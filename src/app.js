@@ -72,6 +72,9 @@
   var Tour = globalThis.WriteOnTour;
   var FullScreen = globalThis.WriteOnFullScreen;
   var TypingPause = globalThis.WriteOnTypingPause;
+  var Days = globalThis.WriteOnDays;
+  var Backups = globalThis.WriteOnBackups;
+  var Typewriter = globalThis.WriteOnTypewriter;
   var Tutorial = globalThis.WriteOnTutorial;
   var Experiments = globalThis.WriteOnExperiments;
   var Estimates = globalThis.WriteOnEstimates;
@@ -477,7 +480,9 @@
     var text = Core.serializeWorkingMarkdown(doc);
     var seen = state.seenDrafts[doc.id];
     logWordsWritten(doc.id, WritingLog.wordsAdded(seen && seen.text, text));
+    var editedBefore = doc.editedAt;
     doc.editedAt = Drafts.editedAfterSave(doc, text, seen, Date.now());
+    if (seen && doc.editedAt !== editedBefore) state.draftsChanged = true; // counted towards the backup nudge once saved (EN-01)
     state.seenDrafts[doc.id] = { text: text, at: doc.editedAt };
   }
 
@@ -623,6 +628,7 @@
         localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: file });
       syncScriptableState();
       accountUi.syncSoon();
+      noteDraftsSaved();
       return true;
     }
 
@@ -630,6 +636,60 @@
     showSave('failed', 'Save failed — click to retry', 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.');
     showToast('Save failed — export a backup or click the save status to retry');
     return false;
+  }
+
+  /**
+   * After a save (EN-01, ADR 0049): the first of the session asks the browser, once on this
+   * device, to keep this page's storage; a day on which a draft's text changed counts towards the
+   * backup nudge.
+   */
+  function noteDraftsSaved() {
+    askToKeepStorage();
+    if (!state.draftsChanged) return;
+    state.draftsChanged = false;
+    var today = Days.dayKey(new Date());
+    if (state.settings.backup.changedDays.indexOf(today) !== -1) return;
+    state.settings.backup = Backups.changed(state.settings.backup, today);
+    saveSettings();
+    renderBackupLine();
+  }
+
+  /** navigator.storage.persist(), where the browser has it, asked once: the browser may then not clear the drafts under storage pressure. */
+  function askToKeepStorage() {
+    var storage = navigator.storage;
+    if (state.settings.backup.persistAsked || !storage || typeof storage.persist !== 'function') return;
+    state.settings.backup = Backups.asked(state.settings.backup);
+    saveSettings();
+    Promise.resolve(storage.persist()).catch(function () {});
+  }
+
+  /** "Last backed up 12 days ago" beside both backup buttons, and that drafts have changed since, once a backup is due. */
+  function renderBackupLine() {
+    var record = state.settings.backup;
+    var now = Date.now();
+    var due = Backups.due(record);
+    ['backupLastLine', 'settingsBackupLast'].forEach(function (id) {
+      el(id).textContent = Backups.line(record, now) + (due ? ' · drafts have changed on ' + Backups.NUDGE_DAYS + ' days since' : '');
+      el(id).title = Backups.title(record, now);
+      el(id).classList.toggle('is-due', due);
+    });
+  }
+
+  /** A backup was made: say so beside the buttons, and owe no nudge. */
+  function noteBackedUp() {
+    state.settings.backup = Backups.backedUp(state.settings.backup, Date.now());
+    saveSettings();
+    renderBackupLine();
+  }
+
+  /** The quiet nudge, once a day, once drafts have changed on seven days without a backup. */
+  function maybeNudgeBackup() {
+    var today = Days.dayKey(new Date());
+    var message = Backups.nudge(state.settings.backup, today);
+    if (!message) return;
+    state.settings.backup = Backups.nudged(state.settings.backup, today);
+    saveSettings();
+    showToast(message, { label: 'Back up now', run: backupAllDrafts });
   }
 
   function scheduleSave() {
@@ -662,6 +722,8 @@
     state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
     state.settings.reviewNotes = ReviewInk.style(state.settings.reviewNotes);
     state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
+    state.settings.backup = Backups.stored(state.settings.backup);
+    Object.assign(state.settings, Typewriter.options(state.settings));
   }
 
   /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
@@ -2369,6 +2431,7 @@
     el('draftsSidebar').classList.toggle('wo-hidden', !state.draftsOpen);
     el('draftsMenuBtn').setAttribute('aria-expanded', state.draftsOpen ? 'true' : 'false');
     el('draftsMenuBtn').classList.toggle('is-active', state.draftsOpen);
+    if (state.draftsOpen) renderBackupLine();
     if (el('minDraftsBtn')) el('minDraftsBtn').classList.toggle('is-active', state.draftsOpen);
     draftsUi.renderDraftsList();
   }
@@ -2385,7 +2448,10 @@
     state.lastExport = { kind: 'drafts-zip', filename: filename, data: bytes };
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
       var res = await window.electronAPI.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
-      if (res && !res.canceled) showToast('Backed up ' + files.length + ' drafts');
+      if (res && !res.canceled) {
+        showToast('Backed up ' + files.length + ' drafts');
+        noteBackedUp();
+      }
       return bytes;
     }
     if (isStandaloneWebApp()) {
@@ -2394,6 +2460,7 @@
       triggerBrowserDownload(filename, bytes, 'application/zip');
       showToast('Backed up ' + files.length + ' drafts (' + filename + ')');
     }
+    noteBackedUp();
     return bytes;
   }
 
@@ -14113,6 +14180,8 @@
       idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
     } catch (_) {}
     applySettingsToDom();
+    renderBackupLine();
+    maybeNudgeBackup();
     // "Saved 5 minutes ago" moves on by itself (slice U10).
     setInterval(renderSaveStatus, SAVE_STATUS_EVERY_MS);
     // After midnight the bar starts again: check the day whenever the page comes back.

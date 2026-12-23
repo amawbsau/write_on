@@ -334,7 +334,11 @@
           <button id="newFolderCancelBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Cancel</button>
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
-        <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
+        <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
+        <div class="wo-drafts-backup">
+          <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Every draft as its working .md, in one .zip" aria-describedby="backupLastLine">Back up all drafts (.zip)</button>
+          <span id="backupLastLine" class="wo-backup-when" role="status"></span>
+        </div>
       </aside>
 
       <main id="pageContainer" class="wo-page-scroll">
@@ -2125,7 +2129,8 @@
           <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
             <p class="wo-setting-note"><span id="settingsDraftsWhere">Drafts are saved as you write, on this device only.</span> A backup is one working .md file per draft, takes and ghosts included, in a .zip.</p>
             <div class="wo-setting-row">
-              <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
+              <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-describedby="settingsBackupLast">Back up all drafts (.zip)</button>
+              <span id="settingsBackupLast" class="wo-setting-status wo-backup-when"></span>
             </div>
           </section>
           <!-- The hosted app's account (docs/adr/0006, W4a, W8p), in place in its tab (U11c): sign in, register from an invitation, recovery codes, invitations, account settings -->

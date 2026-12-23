@@ -1295,6 +1295,22 @@ button {
 
 .wo-drafts-backup {
   align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+/* EN-01: "Last backed up 12 days ago" beside the button; ink once a backup is due, so it is read. */
+.wo-backup-when {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--wo-ink-muted);
+}
+
+.wo-backup-when.is-due {
+  color: var(--wo-ink);
+  font-weight: 600;
 }
 
 /* WH17: Drafts, Finished and Recently deleted, one entry each (folders join this list in WH18). */
@@ -10542,7 +10558,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <button id="newFolderCancelBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Cancel</button>
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
-        <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
+        <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
+        <div class="wo-drafts-backup">
+          <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Every draft as its working .md, in one .zip" aria-describedby="backupLastLine">Back up all drafts (.zip)</button>
+          <span id="backupLastLine" class="wo-backup-when" role="status"></span>
+        </div>
       </aside>
 
       <main id="pageContainer" class="wo-page-scroll">
@@ -12333,7 +12353,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
             <p class="wo-setting-note"><span id="settingsDraftsWhere">Drafts are saved as you write, on this device only.</span> A backup is one working .md file per draft, takes and ghosts included, in a .zip.</p>
             <div class="wo-setting-row">
-              <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
+              <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-describedby="settingsBackupLast">Back up all drafts (.zip)</button>
+              <span id="settingsBackupLast" class="wo-setting-status wo-backup-when"></span>
             </div>
           </section>
           <!-- The hosted app's account (docs/adr/0006, W4a, W8p), in place in its tab (U11c): sign in, register from an invitation, recovery codes, invitations, account settings -->
@@ -24665,7 +24686,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     skimView: false,
     // Review's notes (issue #42, CM7): Tidy until the author chooses By hand; the pen for the ink.
     reviewNotes: 'tidy',
-    reviewPen: 'red'
+    reviewPen: 'red',
+    // Backups (EN-01, ADR 0049; src/backups.js): when the drafts were last backed up, the days since on
+    // which they changed, the nudge's day, and whether the browser was asked to keep storage. This device only.
+    backup: { at: 0, changedDays: [], nudgedOn: '', persistAsked: false },
+    // Focus mode (EN-06, ADR 0049; src/typewriter.js): typewriter scrolling on; dimming off until chosen.
+    typewriter: true,
+    focusDim: 'off'
   });
 
   /** The switches a stored copy may lack or hold as another kind, and the value they then take. */
@@ -44164,6 +44191,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Tour = globalThis.WriteOnTour;
   var FullScreen = globalThis.WriteOnFullScreen;
   var TypingPause = globalThis.WriteOnTypingPause;
+  var Days = globalThis.WriteOnDays;
+  var Backups = globalThis.WriteOnBackups;
+  var Typewriter = globalThis.WriteOnTypewriter;
   var Tutorial = globalThis.WriteOnTutorial;
   var Experiments = globalThis.WriteOnExperiments;
   var Estimates = globalThis.WriteOnEstimates;
@@ -44569,7 +44599,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var text = Core.serializeWorkingMarkdown(doc);
     var seen = state.seenDrafts[doc.id];
     logWordsWritten(doc.id, WritingLog.wordsAdded(seen && seen.text, text));
+    var editedBefore = doc.editedAt;
     doc.editedAt = Drafts.editedAfterSave(doc, text, seen, Date.now());
+    if (seen && doc.editedAt !== editedBefore) state.draftsChanged = true; // counted towards the backup nudge once saved (EN-01)
     state.seenDrafts[doc.id] = { text: text, at: doc.editedAt };
   }
 
@@ -44715,6 +44747,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: file });
       syncScriptableState();
       accountUi.syncSoon();
+      noteDraftsSaved();
       return true;
     }
 
@@ -44722,6 +44755,60 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     showSave('failed', 'Save failed — click to retry', 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.');
     showToast('Save failed — export a backup or click the save status to retry');
     return false;
+  }
+
+  /**
+   * After a save (EN-01, ADR 0049): the first of the session asks the browser, once on this
+   * device, to keep this page's storage; a day on which a draft's text changed counts towards the
+   * backup nudge.
+   */
+  function noteDraftsSaved() {
+    askToKeepStorage();
+    if (!state.draftsChanged) return;
+    state.draftsChanged = false;
+    var today = Days.dayKey(new Date());
+    if (state.settings.backup.changedDays.indexOf(today) !== -1) return;
+    state.settings.backup = Backups.changed(state.settings.backup, today);
+    saveSettings();
+    renderBackupLine();
+  }
+
+  /** navigator.storage.persist(), where the browser has it, asked once: the browser may then not clear the drafts under storage pressure. */
+  function askToKeepStorage() {
+    var storage = navigator.storage;
+    if (state.settings.backup.persistAsked || !storage || typeof storage.persist !== 'function') return;
+    state.settings.backup = Backups.asked(state.settings.backup);
+    saveSettings();
+    Promise.resolve(storage.persist()).catch(function () {});
+  }
+
+  /** "Last backed up 12 days ago" beside both backup buttons, and that drafts have changed since, once a backup is due. */
+  function renderBackupLine() {
+    var record = state.settings.backup;
+    var now = Date.now();
+    var due = Backups.due(record);
+    ['backupLastLine', 'settingsBackupLast'].forEach(function (id) {
+      el(id).textContent = Backups.line(record, now) + (due ? ' · drafts have changed on ' + Backups.NUDGE_DAYS + ' days since' : '');
+      el(id).title = Backups.title(record, now);
+      el(id).classList.toggle('is-due', due);
+    });
+  }
+
+  /** A backup was made: say so beside the buttons, and owe no nudge. */
+  function noteBackedUp() {
+    state.settings.backup = Backups.backedUp(state.settings.backup, Date.now());
+    saveSettings();
+    renderBackupLine();
+  }
+
+  /** The quiet nudge, once a day, once drafts have changed on seven days without a backup. */
+  function maybeNudgeBackup() {
+    var today = Days.dayKey(new Date());
+    var message = Backups.nudge(state.settings.backup, today);
+    if (!message) return;
+    state.settings.backup = Backups.nudged(state.settings.backup, today);
+    saveSettings();
+    showToast(message, { label: 'Back up now', run: backupAllDrafts });
   }
 
   function scheduleSave() {
@@ -44754,6 +44841,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
     state.settings.reviewNotes = ReviewInk.style(state.settings.reviewNotes);
     state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
+    state.settings.backup = Backups.stored(state.settings.backup);
+    Object.assign(state.settings, Typewriter.options(state.settings));
   }
 
   /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
@@ -46461,6 +46550,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('draftsSidebar').classList.toggle('wo-hidden', !state.draftsOpen);
     el('draftsMenuBtn').setAttribute('aria-expanded', state.draftsOpen ? 'true' : 'false');
     el('draftsMenuBtn').classList.toggle('is-active', state.draftsOpen);
+    if (state.draftsOpen) renderBackupLine();
     if (el('minDraftsBtn')) el('minDraftsBtn').classList.toggle('is-active', state.draftsOpen);
     draftsUi.renderDraftsList();
   }
@@ -46477,7 +46567,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     state.lastExport = { kind: 'drafts-zip', filename: filename, data: bytes };
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
       var res = await window.electronAPI.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
-      if (res && !res.canceled) showToast('Backed up ' + files.length + ' drafts');
+      if (res && !res.canceled) {
+        showToast('Backed up ' + files.length + ' drafts');
+        noteBackedUp();
+      }
       return bytes;
     }
     if (isStandaloneWebApp()) {
@@ -46486,6 +46579,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       triggerBrowserDownload(filename, bytes, 'application/zip');
       showToast('Backed up ' + files.length + ' drafts (' + filename + ')');
     }
+    noteBackedUp();
     return bytes;
   }
 
@@ -58205,6 +58299,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
     } catch (_) {}
     applySettingsToDom();
+    renderBackupLine();
+    maybeNudgeBackup();
     // "Saved 5 minutes ago" moves on by itself (slice U10).
     setInterval(renderSaveStatus, SAVE_STATUS_EVERY_MS);
     // After midnight the bar starts again: check the day whenever the page comes back.
