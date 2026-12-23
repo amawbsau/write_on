@@ -5733,6 +5733,107 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   color: var(--wo-ink-muted);
 }
 
+/* The drawing place (ADR 0048, src/drawing-ui.js): the draft steps aside and the canvas has the
+   window. The bundle draws Cancel and Done in a bar of its own above the canvas; the place's
+   title sits at the left of that bar, and its note under it. */
+body.wo-drawing-open #appRoot {
+  visibility: hidden;
+}
+
+.wo-drawing-view {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--wo-z-dialog) + 10);
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-family: var(--wo-font-sans);
+}
+
+.wo-drawing-host {
+  position: absolute;
+  inset: 0;
+}
+
+.wo-drawing-title {
+  position: absolute;
+  z-index: 1;
+  left: 14px;
+  top: 0;
+  width: calc(100% - 200px);
+  height: 52px;
+  line-height: 52px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wo-ink);
+}
+
+.wo-drawing-note {
+  position: absolute;
+  z-index: 6;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: var(--wo-radius);
+  background: var(--wo-popover-bg);
+  box-shadow: var(--wo-shadow-lg);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.wo-drawing-note:empty {
+  display: none;
+}
+
+.wo-drawing-note[role="alert"] {
+  border-color: var(--wo-danger);
+}
+
+/* The bundle's own rules are plain class selectors, added after the page's: these outrank them. */
+#drawingView .wo-drawing {
+  background: var(--wo-chrome);
+  color: var(--wo-ink);
+}
+
+#drawingView .wo-drawing__bar {
+  height: 52px;
+  align-items: center;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+#drawingView .wo-drawing__bar button {
+  font-family: var(--wo-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--wo-radius);
+  border-color: var(--wo-border-strong);
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+}
+
+#drawingView .wo-drawing__bar button[data-wo-drawing="done"] {
+  border-color: var(--wo-accent-fill);
+  background: var(--wo-accent-fill);
+  color: var(--wo-on-accent);
+}
+
+.wo-img-drawing-note {
+  margin: 9px 0 0;
+  max-width: 340px;
+}
+
+.wo-popover-foot #imgEditDrawingBtn {
+  margin-right: auto;
+}
+
 /* Revision 04 — usability, accessibility, resilience and mobile improvements */
 :root { --wo-ghost-opacity: 0.58; }
 
@@ -10500,6 +10601,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <div class="wo-menu-section-label">Insert</div>
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
+            <button id="insertDrawingBtn" class="wo-menu-item" type="button" title="Draw a figure for this piece"><span>Drawing…</span></button>
             <div class="wo-menu-divider"></div>
             <button id="menuFormatTypography" class="wo-menu-item" type="button" title="Format typography across the draft: quotes, dashes and ellipses"><span>Format typography</span></button>
             <button id="menuFullScreen" class="wo-menu-item" type="button" title="Full screen, as a browser's F11 (Esc leaves)"><span>Full screen</span><kbd>F11</kbd></button>
@@ -10590,6 +10692,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <div class="wo-mobile-group-label">Insert</div>
       <button id="mobileImageBtn" class="wo-btn wo-btn-plain" type="button">Image…</button>
       <button id="mobileMathBtn" class="wo-btn wo-btn-plain" type="button">Equation</button>
+      <button id="mobileDrawingBtn" class="wo-btn wo-btn-plain" type="button">Drawing…</button>
       <div class="wo-mobile-group-label">File</div>
       <button id="mobileFileBtn" class="wo-btn wo-btn-plain" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-plain" type="button">Settings</button>
@@ -11187,7 +11290,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <button class="wo-type-chip js-img-width" data-width="full" type="button">Full</button>
         </div>
       </div>
+      <p id="imgDrawingNote" class="wo-setting-status wo-img-drawing-note wo-hidden" role="status"></p>
       <div class="wo-popover-foot">
+        <button id="imgEditDrawingBtn" class="wo-btn wo-btn-accent wo-btn-xs wo-hidden" type="button">Edit drawing</button>
         <button id="imgSetFeatureBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Set as feature image</button>
         <button id="imgDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Remove</button>
       </div>
@@ -11333,6 +11438,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <button id="ctxStrikeBtn" class="wo-type-chip" type="button" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
           <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert image">Img</button>
           <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX equation">∑</button>
+          <button id="ctxInsertDrawingBtn" class="wo-type-chip" type="button" title="Insert drawing">Draw</button>
           <span class="wo-ctx-chip-sep"></span>
           <button class="wo-type-chip js-ctx-blk-type" data-type="p" type="button">Text</button>
           <button class="wo-type-chip js-ctx-blk-type" data-type="h1" type="button">H1</button>
@@ -12611,6 +12717,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     <!-- A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said at once, and it stays. -->
     <div id="fileAlert" class="wo-file-alert wo-hidden" role="alert"></div>
   </div>
+
+  <!-- The drawing place (ADR 0048, src/drawing-ui.js): the draft steps aside for the canvas, which the
+       drawing bundle puts in #drawingHost with Cancel and Done above it. Outside #appRoot, hidden meanwhile. -->
+  <section id="drawingView" class="wo-drawing-view wo-hidden" role="dialog" aria-modal="true" aria-labelledby="drawingTitle">
+    <h2 id="drawingTitle" class="wo-drawing-title" tabindex="-1">Drawing</h2>
+    <p id="drawingNote" class="wo-drawing-note" role="status"></p>
+    <div id="drawingHost" class="wo-drawing-host"></div>
+  </section>
 
   <!-- The tour of the controls (slice T1): a card beside each control in turn, and a ring round it.
        Outside #appRoot, so a dialog that makes the page inert doesn't take it too. -->
@@ -23773,6 +23887,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     command('tools.ideas', 'Actions', 'Idea tools: prompt cards, scaffolds, headlines', [], { run: 'ideaTools', words: 'stuck prompt card headline takes framework pas aida bab shrink ladder marketing', needs: 'clearWriting' }),
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
     command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
+    command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas' }),
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
     command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
@@ -37148,6 +37263,165 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On drawings
+ * The rules of a figure drawn in a piece (docs/adr/0044, stream #259 slice G2). A drawing is one
+ * SVG that carries its scene, stored as any image of the draft is (doc.meta.images, a data URL):
+ * the page can tell one without the canvas, by the mark Excalidraw leaves in the SVG. Here: which
+ * image is a drawing, how large one may be, what it is called and captioned, where the canvas is
+ * asked for, and the copy of a draft given to an export that takes no SVG (Word, LaTeX and
+ * published pages take the PNG). Pure: text and drafts in, text and drafts out.
+ */
+(function (root) {
+  'use strict';
+
+  var Bytes = root.WriteOnBytes;
+
+  // What Excalidraw writes into an SVG that carries its scene (exportEmbedScene).
+  var MARK = 'payload-type:application/vnd.excalidraw+json';
+  var SVG_TYPE = 'image/svg+xml';
+  // One drawing at most: the hosted app holds a draft's images, all together, to 24 MiB.
+  var MAX_BYTES = 2 * 1024 * 1024;
+  var BUNDLE = 'drawing/write-on-drawing.js';
+  var WHERE = 'Drawings are made and changed in the desktop app, the hosted app and the iPad home-screen app. This copy of Write_On shows them as they are.';
+  // The exports that take PNG and JPEG only, and a published page (ADR 0024).
+  var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page'];
+  var PNG_SCALE = 2;
+  var PNG_SIDE = 4096;
+
+  /** Whether an SVG carries a scene the canvas can open again. */
+  function isDrawingSvg(svg) {
+    return typeof svg === 'string' && svg.indexOf(MARK) !== -1;
+  }
+
+  /** An SVG as the data URL a draft stores. */
+  function dataUri(svg) {
+    return 'data:' + SVG_TYPE + ';base64,' + Bytes.toBase64(svg);
+  }
+
+  /** The SVG a stored data URL holds; '' for any other image. */
+  function svgOf(uri) {
+    var image = Bytes.parseDataUrl(uri);
+    return image && image.mimeType === SVG_TYPE ? new TextDecoder().decode(image.bytes) : '';
+  }
+
+  /** Whether a stored image ({ dataUri }) is a drawing. */
+  function isDrawing(image) {
+    return Boolean(image) && isDrawingSvg(svgOf(image.dataUri));
+  }
+
+  function imagesOf(doc) {
+    return (doc && doc.meta && doc.meta.images) || {};
+  }
+
+  /** The ids of a draft's drawings, in the order they were made. */
+  function idsIn(doc) {
+    var images = imagesOf(doc);
+    return Object.keys(images).filter(function (id) { return isDrawing(images[id]); });
+  }
+
+  /** The next drawing's file name: one past the highest, so a name is never used twice. */
+  function fileName(doc) {
+    var images = imagesOf(doc);
+    var highest = Object.keys(images).reduce(function (most, id) {
+      var m = /^drawing-(\d+)\.svg$/.exec(images[id].filename || '');
+      return m ? Math.max(most, Number(m[1])) : most;
+    }, 0);
+    return 'drawing-' + (highest + 1) + '.svg';
+  }
+
+  /** The caption a new figure starts with. */
+  function caption(doc) {
+    return 'Figure ' + (idsIn(doc).length + 1);
+  }
+
+  function byteLength(text) {
+    return Bytes.utf8(text).length;
+  }
+
+  function tooLarge(svg) {
+    return byteLength(svg) > MAX_BYTES;
+  }
+
+  /** Why a drawing was not kept, and what to do about it. */
+  function sizeWords(svg) {
+    var mb = (byteLength(svg) / (1024 * 1024)).toFixed(1);
+    return 'This drawing is ' + mb + ' MB, and a drawing can be up to 2 MB. Take a picture out of it or make it smaller, then choose Done; Cancel leaves the draft as it was.';
+  }
+
+  /** The canvas's one file, beside the page wherever the page is. */
+  function bundleUrl(base) {
+    return new URL(BUNDLE, base).href;
+  }
+
+  function theme(scheme) {
+    return scheme === 'dark' ? 'dark' : 'light';
+  }
+
+  function placeTitle(docTitle, editing) {
+    return 'Drawing · ' + (editing ? 'a figure' : 'a new figure') + ' in “' + (docTitle || 'Untitled') + '”';
+  }
+
+  function labels() {
+    return { done: 'Done', cancel: 'Cancel', name: 'Drawing', canvas: 'Drawing canvas' };
+  }
+
+  /** Whether this export (or 'page', a published page) takes a drawing only as a PNG. */
+  function needsPng(exportId) {
+    return PNG_ONLY.indexOf(exportId) !== -1;
+  }
+
+  function pngName(filename) {
+    return (String(filename || '').replace(/\.svg$/i, '') || 'drawing') + '.png';
+  }
+
+  /** A copy of the draft whose drawings are the PNGs given ({ id: data URL }); the draft is untouched. */
+  function withPngs(doc, pngs) {
+    var images = Object.assign({}, imagesOf(doc));
+    Object.keys(pngs).forEach(function (id) {
+      images[id] = Object.assign({}, images[id], { dataUri: pngs[id], filename: pngName(images[id].filename) });
+    });
+    return Object.assign({}, doc, { meta: Object.assign({}, doc.meta, { images: images }) });
+  }
+
+  /** The pixels of a PNG drawn from an SVG of this size: twice over, no side past 4096. */
+  function rasterSize(width, height) {
+    var w = Math.max(1, width) * PNG_SCALE;
+    var h = Math.max(1, height) * PNG_SCALE;
+    var fit = Math.min(1, PNG_SIDE / Math.max(w, h));
+    return { width: Math.round(w * fit), height: Math.round(h * fit) };
+  }
+
+  var WriteOnDrawings = {
+    MAX_BYTES: MAX_BYTES,
+    PNG_SCALE: PNG_SCALE,
+    WHERE: WHERE,
+    isDrawingSvg: isDrawingSvg,
+    dataUri: dataUri,
+    svgOf: svgOf,
+    isDrawing: isDrawing,
+    idsIn: idsIn,
+    fileName: fileName,
+    caption: caption,
+    tooLarge: tooLarge,
+    sizeWords: sizeWords,
+    bundleUrl: bundleUrl,
+    theme: theme,
+    placeTitle: placeTitle,
+    labels: labels,
+    needsPng: needsPng,
+    pngName: pngName,
+    withPngs: withPngs,
+    rasterSize: rasterSize
+  };
+
+  root.WriteOnDrawings = WriteOnDrawings;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnDrawings;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On's LaTeX exports with their images, and the hosted app's PDF (writing help 14d, issue #22;
  * the owner's decision "images in exports", 13 December 2026; docs/adr/0006, "PDF from LaTeX").
  * A LaTeX export of a draft that shows images becomes a zip: the .tex at its top and each image in
@@ -44717,6 +44991,277 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On's drawing place (docs/adr/0048, stream #259 slice G2): a figure drawn inside a piece.
+ * Tools › Insert › Drawing… (and the palette, the right-click menu and the phone's More menu)
+ * opens it; the draft steps aside and the canvas has the window; Done puts the figure in the text
+ * as an image, with a caption; "Edit drawing" on a selected figure opens it again. A UI part
+ * (docs/adr/0037): app.js calls install(app) once. The canvas is the drawing bundle beside the
+ * page (docs/adr/0044), asked for as one script the first time it is needed; a copy of the app
+ * without it shows the figure and says where drawings are made. The rules are in drawings.js.
+ */
+(function (root) {
+  'use strict';
+
+  var Drawings = root.WriteOnDrawings;
+
+  var OPENING = 'Opening the canvas…';
+  var LEAVE = 'Leave without keeping what you changed in this drawing?';
+  var NOTHING_NEW = 'Nothing was drawn, so nothing was added.';
+  var NOTHING_LEFT = 'The drawing was left empty, so the figure is as it was. Remove takes it out.';
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    // The script being asked for, and the figure being drawn ({ blockId, imgId, svg }) while the place is open.
+    var asking = null;
+    var drawing = null;
+
+    function bridge() {
+      return root.WriteOnDrawing;
+    }
+
+    /** The canvas: there already, or asked for as the one script beside the page. Refused where it is not shipped. */
+    function loadBundle() {
+      if (bridge()) return Promise.resolve(bridge());
+      if (!asking) {
+        asking = new Promise(function (resolve, reject) {
+          var script = document.createElement('script');
+          script.src = Drawings.bundleUrl(document.baseURI);
+          script.onload = function () { resolve(bridge()); };
+          script.onerror = function () {
+            script.remove();
+            asking = null;
+            reject(new Error(Drawings.WHERE));
+          };
+          document.head.appendChild(script);
+        });
+      }
+      return asking;
+    }
+
+    function setNote(words, urgent) {
+      el('drawingNote').setAttribute('role', urgent ? 'alert' : 'status');
+      el('drawingNote').textContent = words;
+    }
+
+    function showPlace(editing) {
+      var doc = app.activeDoc();
+      el('drawingTitle').textContent = Drawings.placeTitle(doc.title, editing);
+      setNote(OPENING, false);
+      document.body.classList.add('wo-drawing-open');
+      el('drawingView').classList.remove('wo-hidden');
+      el('drawingTitle').focus();
+    }
+
+    function hidePlace() {
+      el('drawingView').classList.add('wo-hidden');
+      document.body.classList.remove('wo-drawing-open');
+      setNote('', false);
+      drawing = null;
+    }
+
+    function figureSpan(imgId) {
+      return el('editorContainer').querySelector('.wo-inline-image[data-img-id="' + imgId + '"]');
+    }
+
+    /** The figure selected, as a click selects an image: its popover open, and the keyboard in it. */
+    function selectFigure(at, fresh) {
+      var span = figureSpan(at.imgId);
+      if (!span) return;
+      if (typeof span.scrollIntoView === 'function') span.scrollIntoView({ block: 'center' });
+      app.openImagePopover(at.blockId, span);
+      if (!fresh) return el('imgEditDrawingBtn').focus();
+      el('imgCaptionInput').focus();
+      el('imgCaptionInput').select();
+    }
+
+    /** Back in the draft with nothing changed: on the figure that was open, or in the paragraph the caret was in. */
+    function backTo(at) {
+      if (at.imgId) selectFigure(at, false);
+      else if (at.blockId) app.focusBlock(at.blockId);
+    }
+
+    function storedImage(imgId) {
+      var doc = app.activeDoc();
+      return (imgId && doc && doc.meta.images[imgId]) || null;
+    }
+
+    /** The figure kept in the draft: a new image where the caret was, or the open one drawn again. */
+    function keep(at, svg) {
+      var uri = Drawings.dataUri(svg);
+      var image = storedImage(at.imgId);
+      if (image) {
+        app.pushUndoSnapshot();
+        image.dataUri = uri;
+        app.renderSingleBlock(at.blockId);
+        app.saveToStorage();
+        return selectFigure(at, false);
+      }
+      var doc = app.activeDoc();
+      var made = app.insertImageDataUri(uri, Drawings.fileName(doc), Drawings.caption(doc), at.blockId);
+      selectFigure({ imgId: made.id, blockId: made.blockId }, true);
+    }
+
+    function leftEmpty(at) {
+      app.showToast(at.imgId ? NOTHING_LEFT : NOTHING_NEW);
+      backTo(at);
+    }
+
+    /** What Done or Cancel gave: too large is drawn again with the reason shown; else the place closes. */
+    function finish(canvas, result) {
+      if (result && Drawings.tooLarge(result.svg)) return draw(canvas, result.svg, Drawings.sizeWords(result.svg));
+      var at = drawing;
+      hidePlace();
+      if (!result) return backTo(at);
+      if (result.shapes === 0) return leftEmpty(at);
+      keep(at, result.svg);
+    }
+
+    function confirmLeave() {
+      return root.confirm(LEAVE);
+    }
+
+    function draw(canvas, svg, alert) {
+      setNote(alert || '', Boolean(alert));
+      return canvas.open({
+        host: el('drawingHost'),
+        svg: svg || null,
+        theme: Drawings.theme(document.documentElement.dataset.scheme),
+        labels: Drawings.labels(),
+        confirmCancel: confirmLeave
+      }).then(function (result) { return finish(canvas, result); });
+    }
+
+    /** No canvas in this copy of the app: back in the draft, told where drawings are made. */
+    function noCanvas() {
+      var at = drawing;
+      hidePlace();
+      backTo(at);
+      app.showToast(Drawings.WHERE, null, 9000);
+      if (!at.imgId) return;
+      el('imgDrawingNote').textContent = Drawings.WHERE;
+      el('imgDrawingNote').classList.remove('wo-hidden');
+    }
+
+    /** Open the place on a new figure ({ blockId }) or a stored one ({ blockId, imgId, svg }). */
+    function begin(at) {
+      if (drawing || !app.activeDoc()) return Promise.resolve();
+      if (state.sourceMode) app.toggleSourceMode();
+      app.modal.closePopovers();
+      drawing = at;
+      showPlace(Boolean(at.imgId));
+      return loadBundle().then(function (canvas) { return draw(canvas, at.svg); }, noCanvas);
+    }
+
+    function insert(blockId) {
+      return begin({ blockId: blockId || state.activeBlockId });
+    }
+
+    function insertFromMenu() {
+      var target = state.contextTarget;
+      return insert(target && target.blockId);
+    }
+
+    /** "Edit drawing" on the selected figure. */
+    function editSelected() {
+      var target = state.imageTarget;
+      var image = target && storedImage(target.imgId);
+      if (!image) return Promise.resolve();
+      return begin({ blockId: target.blockId, imgId: target.imgId, svg: Drawings.svgOf(image.dataUri) });
+    }
+
+    /** The image popover's drawing controls, for the image it has opened on. */
+    function syncFigureControls(image) {
+      el('imgEditDrawingBtn').classList.toggle('wo-hidden', !Drawings.isDrawing(image));
+      el('imgDrawingNote').classList.add('wo-hidden');
+    }
+
+    // Esc on the canvas is the canvas's own key (it lets go of a shape, ends a line of text); on the
+    // place's title or its bar it is Cancel, and goes no further: the page's own Esc would close the
+    // figure's popover the moment it opened.
+    function onKeydown(ev) {
+      if (ev.key !== 'Escape' || !ev.target.closest('.wo-drawing-title, .wo-drawing__bar')) return;
+      var cancel = el('drawingHost').querySelector('[data-wo-drawing="cancel"]');
+      if (!cancel) return;
+      ev.stopPropagation();
+      cancel.click();
+    }
+
+    /* Exports ---------------------------------------------------------------------------------- */
+
+    function blobDataUri(blob) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(String(reader.result)); };
+        reader.onerror = function () { reject(reader.error); };
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    /** The SVG drawn to a canvas, for a copy of the app with no drawing bundle. */
+    function rasterise(svg) {
+      return new Promise(function (resolve, reject) {
+        var img = new root.Image();
+        img.onload = function () {
+          try {
+            var size = Drawings.rasterSize(img.naturalWidth, img.naturalHeight);
+            var canvas = document.createElement('canvas');
+            canvas.width = size.width;
+            canvas.height = size.height;
+            canvas.getContext('2d').drawImage(img, 0, 0, size.width, size.height);
+            resolve(canvas.toDataURL('image/png'));
+          } catch (err) {
+            reject(err);
+          }
+        };
+        img.onerror = function () { reject(new Error('The drawing could not be drawn.')); };
+        img.src = Drawings.dataUri(svg);
+      });
+    }
+
+    /** A drawing's PNG as a data URL: from its scene where the canvas is, else from its SVG; null when neither works. */
+    function pngOf(svg) {
+      return loadBundle()
+        .then(function (canvas) { return canvas.toPng(svg, { scale: Drawings.PNG_SCALE }).then(blobDataUri); })
+        .catch(function () { return rasterise(svg); })
+        .catch(function () { return null; });
+    }
+
+    /**
+     * The draft as an export takes it: itself, or, for Word, LaTeX and a published page (which take
+     * no SVG), a promise of a copy with each drawing as its PNG. The draft keeps its SVG.
+     */
+    function exportDoc(exportId, doc) {
+      var ids = Drawings.needsPng(exportId) ? Drawings.idsIn(doc) : [];
+      if (!ids.length) return doc;
+      return Promise.all(ids.map(function (id) { return pngOf(Drawings.svgOf(doc.meta.images[id].dataUri)); })).then(function (pngs) {
+        var made = {};
+        ids.forEach(function (id, i) { if (pngs[i]) made[id] = pngs[i]; });
+        return Drawings.withPngs(doc, made);
+      });
+    }
+
+    function bind() {
+      el('insertDrawingBtn').addEventListener('click', function () { insert(); });
+      el('ctxInsertDrawingBtn').addEventListener('click', insertFromMenu);
+      el('imgEditDrawingBtn').addEventListener('click', editSelected);
+      el('drawingView').addEventListener('keydown', onKeydown);
+    }
+
+    return {
+      bind: bind,
+      insert: insert,
+      isOpen: function () { return Boolean(drawing); },
+      syncFigureControls: syncFigureControls,
+      exportDoc: exportDoc
+    };
+  }
+
+  root.WriteOnDrawingUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Interactive UI Controller
  * Manages Page block editing, Inline & Paragraph Alternative Control,
  * Ghosting, Overflow stash, The Lab, Raw Source view, multi-draft storage,
@@ -45056,6 +45601,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     applySettingsToDom: applySettingsToDom,
     normalizeGoalSettings: normalizeGoalSettings,
     closeTimelapse: closeTimelapse,
+    // What the drawing place (src/drawing-ui.js) uses of app.js: leaving Source, and a draft's images.
+    toggleSourceMode: toggleSourceMode,
+    insertImageDataUri: insertImageDataUri,
+    openImagePopover: openImagePopover,
     recordHistorySnapshot: recordHistorySnapshot,
     // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
     // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
@@ -48824,6 +49373,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
     var isFeature = doc.meta.featureImageRef === imgSrc;
     el('imgSetFeatureBtn').textContent = isFeature ? 'Feature image ✓' : 'Set as feature image';
+    drawingUi.syncFigureControls(imgMeta);
 
     el('imagePopover').classList.remove('wo-hidden');
     if (typeof imgSpan.getBoundingClientRect === 'function') {
@@ -53802,7 +54352,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
     if (!doc) return entry.none;
-    var file = Object.assign({}, entry, { filename: safeFilename(doc.title, entry.ext), share: share }, entry.make(doc));
+    // Word and LaTeX take a drawing as its PNG: only then is there anything to wait for.
+    var made = drawingUi.exportDoc(id, doc);
+    if (made !== doc) made = await made;
+    var file = Object.assign({}, entry, { filename: safeFilename(doc.title, entry.ext), share: share }, entry.make(made));
     if (share) file.kind = 'share-' + entry.kind;
     return exportTextFile(file);
   }
@@ -56735,8 +57288,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   async function publishPage(doc, hide) {
     if (!doc || !(await claimHandleFirst())) return;
-    var article = Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-    var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc), { hideFromSearch: hide }));
+    var sent = await drawingUi.exportDoc('page', doc);
+    var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
+    var res = await Pages.publish(account.api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide }));
     if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
   }
@@ -57562,6 +58116,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
     if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
     el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
+    if (el('mobileDrawingBtn')) el('mobileDrawingBtn').addEventListener('click', function () { closeMobileActions(); drawingUi.insert(); });
     if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
@@ -57945,6 +58500,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     bindHandInk();
     bindShownWords();
     starterUi.bind();
+    drawingUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -58631,6 +59187,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
+      if (drawingUi.isOpen()) return;
       if (handleModalTab(ev)) return;
 
       if (Commands.isPaletteKey(ev)) {
@@ -58730,6 +59287,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   appContext.keepWriting = keepWriting;
   var hostedUi = globalThis.WriteOnHostedUi.install(appContext);
   Object.assign(appContext.hosted, hostedUi.forAccount);
+  // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
+  var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
