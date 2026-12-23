@@ -117,23 +117,153 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 8px;
 }
 
-/* A phone: the canvas has the width; the panel is a strip under it, there only while a change waits. */
+.wo-board-change p:empty {
+  display: none;
+}
+
+.wo-board-change-title + p + .wo-board-change-title:not(:empty) {
+  margin-top: 8px;
+}
+
+.wo-board-change [role="status"] > p:last-child,
+.wo-board-change [role="status"] > p:not(:empty) {
+  margin-bottom: 4px;
+}
+
+.wo-board-new {
+  margin: 0 0 14px;
+}
+
+/* The cards as a list (slice G4): quiet beside the canvas, whole for the keyboard and a screen reader. */
+.wo-board-cards {
+  margin: 0 0 14px;
+  border-top: 1px solid var(--wo-border);
+  padding-top: 10px;
+}
+
+.wo-board-cards summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 4px 0;
+}
+
+.wo-board-cards .wo-board-cards-hint {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+
+.wo-board-col h4 {
+  margin: 10px 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--wo-ink-muted);
+}
+
+.wo-board-col ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.wo-board-panel .wo-board-none {
+  margin: 0;
+  font-size: 13px;
+}
+
+.wo-board-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  padding: 6px 0;
+  border-top: 1px solid var(--wo-border);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.wo-board-words,
+.wo-board-line {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.wo-board-words b {
+  color: var(--wo-accent);
+  font-weight: 600;
+}
+
+.wo-board-line {
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px dashed var(--wo-border-strong);
+  border-radius: var(--wo-radius);
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: inherit;
+}
+
+.wo-board-moves {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.wo-board-moves .wo-icon-btn {
+  flex: none;
+  min-width: 28px;
+  min-height: 28px;
+  border: 1px solid var(--wo-border);
+  border-radius: var(--wo-radius);
+}
+
+.wo-board-moves .wo-icon-btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.wo-board-to {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 28px;
+  border: 1px solid var(--wo-border);
+  border-radius: var(--wo-radius);
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: inherit;
+}
+
+.wo-board-row :focus-visible,
+.wo-board-cards summary:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+/* "Board" in the view switch opens a place: set off from the three views by a hairline. */
+.wo-mode-place {
+  order: 9;
+  margin-left: 3px;
+  border-left: 1px solid var(--wo-border);
+  border-radius: 0 999px 999px 0;
+}
+
+/* A phone: the canvas has the width; the panel is a strip under it with what waits, New card and
+   the list, closed until asked for, which scrolls in what the strip may take. */
 @media (max-width: 760px) {
   .wo-board-view {
     grid-template: "bar" 52px "host" minmax(0, 1fr) "panel" auto / minmax(0, 1fr);
   }
 
   .wo-board-panel {
-    display: none;
+    max-height: 42vh;
     border-left: 0;
     border-top: 1px solid var(--wo-border);
-    padding: 10px 12px;
-  }
-
-  .wo-board-panel.has-change {
-    display: block;
+    padding: 8px 12px;
   }
 
   .wo-board-panel h3,
@@ -142,6 +272,30 @@
   }
 
   .wo-board-change {
+    margin: 0 0 8px;
+  }
+
+  .wo-board-new {
+    float: right;
+    margin: 0 0 0 8px;
+  }
+
+  .wo-board-cards {
     margin: 0;
+    border-top: 0;
+    padding-top: 0;
+  }
+
+  .wo-board-cards summary {
+    min-height: 32px;
+    line-height: 32px;
+    padding: 0;
+  }
+
+  .wo-board-moves .wo-icon-btn,
+  .wo-board-to,
+  .wo-board-line {
+    min-height: 40px;
+    min-width: 40px;
   }
 }

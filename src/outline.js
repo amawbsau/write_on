@@ -18,6 +18,7 @@
   var MANY_WORDS = 180;
   var SAME_JOB = 0.5;
   var MIN_CONTENT = 3;
+  var NOT_WRITTEN = 'Not written yet';
   var HEADINGS = { h1: 1, h2: 2, h3: 3, h4: 4, h5: 5, h6: 6 };
 
   /** Opening words that point back to the paragraph before. */
@@ -93,6 +94,14 @@
     };
   }
 
+  /** An empty paragraph kept for its note: one the Board made from a card "not written yet" (ADR 0052). */
+  function plannedRow(id, number) {
+    return {
+      kind: 'paragraph', blockId: id, number: number, job: NOT_WRITTEN, lead: '', words: 0, sentences: 0,
+      note: '', flags: [], content: [], planned: true
+    };
+  }
+
   /** Flag both of each pair of paragraphs whose jobs share most of their words. */
   function flagSameJobs(paras) {
     paras.forEach(function (a, i) {
@@ -161,17 +170,20 @@
    * The outline of clean blocks ([{ id, type, text }], text without markup) with the stored notes:
    * { rows, notes (relinked, to store when changed), orphans (notes whose paragraph has gone),
    * changed }. A row is a heading ({ kind, blockId, level, text }) or a paragraph ({ kind,
-   * blockId, number, job, lead, words, sentences, note, flags: [{ id, text }] }).
+   * blockId, number, job, lead, words, sentences, note, flags: [{ id, text }] }). An empty paragraph is
+   * a row only while it has a note (`planned`: its job reads "Not written yet").
    */
   function build(blocks, rawNotes) {
     var rows = [];
     var paras = [];
+    var noted = {};
+    storedNotes(rawNotes).forEach(function (n) { noted[n.blockId] = true; });
     blocks.forEach(function (b) {
       var text = String(b.text || '').trim();
-      if (!text) return;
-      if (HEADINGS[b.type]) rows.push({ kind: 'heading', blockId: b.id, level: HEADINGS[b.type], text: text });
+      if (!text && !noted[b.id]) return;
+      if (text && HEADINGS[b.type]) rows.push({ kind: 'heading', blockId: b.id, level: HEADINGS[b.type], text: text });
       if (b.type !== 'p') return;
-      var row = paragraphRow({ id: b.id, text: text }, paras.length + 1);
+      var row = text ? paragraphRow({ id: b.id, text: text }, paras.length + 1) : plannedRow(b.id, paras.length + 1);
       paras.push(row);
       rows.push(row);
     });

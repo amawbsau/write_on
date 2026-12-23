@@ -10,6 +10,11 @@
  * `order` is the draft's order when the board was stored (so a draft that has not changed keeps
  * the writer's arrangement, applied or not); `leads` finds a card again when its block's id is
  * new. Pure: blocks and places in, plans out; src/board-ui.js draws the place and stores.
+ *
+ * Slice G4 added: a card "not written yet" (the writer's own, on the canvas only, until Apply makes
+ * it an empty paragraph whose note is the card's line; the canvas reports it as a place of kind
+ * 'new' with its words); the board as a list, for the keyboard and a screen reader (`columns`,
+ * `shift`, `seatWords`); and the look of the one moved card while its move waits (`dressed`).
  */
 (function (root) {
   'use strict';
@@ -23,28 +28,62 @@
   var GAP_X = 60;
   var GAP_Y = 16;
   var MAX_BYTES = 2 * 1024 * 1024;
+  // A card of the writer's that is no paragraph yet: its id on the canvas starts with NEW.
+  var NEW = 'wo-board-new-';
+  var NEW_TAG = 'new · not written yet';
   var WHERE = 'The Board opens in the desktop app, the hosted app and the iPad home-screen app. In this copy of Write_On, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
 
   function heading(id, text, title) {
     return { id: id, kind: 'heading', text: text, title: title, lead: Outline.lead(title), faded: false };
   }
 
+  /** A card's first line: its number, then what is to be said of it. */
+  function tag(item, moved) {
+    var parts = ['¶ ' + item.number].concat(moved || []);
+    if (item.planned) parts.push('not written yet');
+    if (item.faded) parts.push('ghosted');
+    return parts.join(' · ');
+  }
+
+  /** A paragraph's card. An empty paragraph kept for its note is `planned`: its words are the note. */
   function card(row, ghosted) {
-    var label = '¶ ' + row.number + (ghosted ? ' · ghosted' : '');
-    return { id: row.blockId, kind: 'card', text: label + '\n' + row.job, number: row.number, lead: row.lead, faded: ghosted };
+    var planned = Boolean(row.planned);
+    var item = {
+      id: row.blockId, kind: 'card', number: row.number, name: '¶ ' + row.number, words: planned ? row.note : row.job,
+      lead: row.lead, faded: Boolean(ghosted), planned: planned
+    };
+    item.text = tag(item) + '\n' + item.words;
+    return item;
+  }
+
+  /** The line a new card's words hold: all but its tag, as a note is stored. */
+  function intent(text) {
+    var lines = String(text || '').split('\n');
+    if (lines[0].trim() === NEW_TAG) lines.shift();
+    return Outline.cleanNote(lines.join(' '));
+  }
+
+  function newText(line) {
+    return NEW_TAG + '\n' + line;
+  }
+
+  function newItem(p) {
+    return { id: p.id, kind: 'card', name: 'New card', words: intent(p.text), text: p.text, lead: '', faded: false, planned: true, fresh: true };
   }
 
   /**
    * What the board shows of a draft, in the draft's order. `blocks` are the draft's blocks as
    * [{ id, type, text (no markup), ghosted }]. A heading is a column ({ id, kind: 'heading', text,
-   * title, lead }), a paragraph with words a card ({ id, kind: 'card', text, number, lead, faded }).
+   * title, lead }), a paragraph with words a card ({ id, kind: 'card', text, number, name, words,
+   * lead, faded, planned }). An empty paragraph that has one of `notes` (the draft's paragraph
+   * notes) is a card too, "not written yet".
    */
-  function items(blocks) {
+  function items(blocks, notes) {
     var ghosted = {};
     blocks.forEach(function (b) { ghosted[b.id] = Boolean(b.ghosted); });
     var out = [];
     var columns = 0;
-    Outline.build(blocks, []).rows.forEach(function (row) {
+    Outline.build(blocks, notes || []).rows.forEach(function (row) {
       if (row.kind === 'heading') {
         columns += 1;
         return out.push(heading(row.blockId, columns + ' · ' + row.text, row.text));
@@ -84,8 +123,8 @@
    * stored card's old block id to its new one), inStep (the draft's order is what it was when the
    * board was stored, so the writer's arrangement is kept as it is) }.
    */
-  function plan(blocks, stored) {
-    var list = items(blocks);
+  function plan(blocks, stored, notes) {
+    var list = items(blocks, notes);
     var order = realIds(list);
     if (!stored) return { items: list, order: order, renames: {}, inStep: false };
     var renames = renamesFor(list, stored);
@@ -139,16 +178,113 @@
     return seats;
   }
 
+  function isHeading(item) {
+    return item.kind === 'heading';
+  }
+
+  /** Where a column ends in the list: the index after its last card. */
+  function footOf(list, col) {
+    var i = list.findIndex(function (item) { return item.id === col; }) + 1;
+    while (i < list.length && !isHeading(list[i])) i += 1;
+    return i;
+  }
+
+  /**
+   * The draft's items with the canvas's new cards (places of kind 'new'), each at the foot of the
+   * column it is nearest. With no heading at all they get the "Opening" column.
+   */
+  function withNew(list, places) {
+    var fresh = places.filter(function (p) { return p.kind === 'new'; }).sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+    if (!fresh.length) return list;
+    var out = list.some(isHeading) ? list.slice() : [heading(TOP, 'Opening', '')].concat(list);
+    var at = {};
+    places.forEach(function (p) { at[p.id] = p; });
+    var columns = out.filter(function (item) { return isHeading(item) && at[item.id]; })
+      .map(function (item) { return { id: item.id, x: centre(at[item.id]).x }; });
+    var last = out.filter(isHeading).pop().id;
+    fresh.forEach(function (p) {
+      var col = columns.length ? nearest(columns, centre(p).x).id : last;
+      out.splice(footOf(out, col), 0, newItem(p));
+    });
+    return out;
+  }
+
   /** The order the board gives the draft: each heading where it is in the draft, then its column's cards, top to bottom. */
   function readOrder(list, places) {
     var seats = seated(list, places, true);
     var order = [];
     list.forEach(function (item) {
-      if (item.kind !== 'heading') return;
+      if (!isHeading(item)) return;
       if (item.id !== TOP) order.push(item.id);
       order.push.apply(order, seats[item.id]);
     });
     return order;
+  }
+
+  /**
+   * The board as a list, for the keyboard and a screen reader: [{ id, title, head, cards }], each
+   * column's cards (the new ones too) as they sit, top to bottom.
+   */
+  function columns(list, places) {
+    var full = withNew(list, places);
+    var seats = seated(full, places, true);
+    var byId = {};
+    full.forEach(function (item) { byId[item.id] = item; });
+    return full.filter(isHeading).map(function (head) {
+      return { id: head.id, title: head.text, head: head, cards: seats[head.id].map(function (id) { return byId[id]; }) };
+    });
+  }
+
+  function seatIn(cols, id) {
+    var found = null;
+    cols.forEach(function (col) {
+      var at = col.cards.findIndex(function (item) { return item.id === id; });
+      if (at !== -1) found = { col: col, at: at };
+    });
+    return found;
+  }
+
+  /** A card taken from where it is and put at `to` in `dest`; false when that is where it is. */
+  function reseat(seat, dest, to) {
+    if (!dest || to < 0 || to >= dest.cards.length + (dest === seat.col ? 0 : 1)) return false;
+    var moving = seat.col.cards.splice(seat.at, 1)[0];
+    dest.cards.splice(to, 0, moving);
+    return true;
+  }
+
+  /**
+   * The items as they would be with card `id` moved in the list: `to` is 'up', 'down', or a column's
+   * id (to its foot). Null when it cannot go there. `arrange` then says where the canvas puts it.
+   */
+  function shift(list, places, id, to) {
+    var cols = columns(list, places);
+    var seat = seatIn(cols, id);
+    if (!seat) return null;
+    var step = { up: -1, down: 1 }[to];
+    var dest = step ? seat.col : cols.filter(function (col) { return col.id === to && col !== seat.col; })[0];
+    if (!reseat(seat, dest, step ? seat.at + step : dest ? dest.cards.length : 0)) return null;
+    return cols.reduce(function (out, col) { return out.concat([col.head], col.cards); }, []);
+  }
+
+  /** Where a card is in the list, in words: "¶ 3 is 2 of 2 under “What we tried”." */
+  function seatWords(list, places, id) {
+    var seat = seatIn(columns(list, places), id);
+    if (!seat) return '';
+    var name = seat.col.cards[seat.at].name;
+    return name + ' is ' + (seat.at + 1) + ' of ' + seat.col.cards.length + ' under “' + (seat.col.head.title || seat.col.head.text) + '”.';
+  }
+
+  /** A new card for the canvas: { text, x, y }, at the foot of the last column. */
+  function newCard(list, places) {
+    var cols = columns(list, places);
+    var at = {};
+    places.forEach(function (p) { at[p.id] = p; });
+    var col = cols[cols.length - 1];
+    var head = col && at[col.id];
+    if (!head) return { text: newText(''), x: 0, y: 0 };
+    var foot = col.cards.map(function (item) { return at[item.id]; }).filter(Boolean)
+      .reduce(function (y, p) { return Math.max(y, p.y + p.height); }, head.y + head.height);
+    return { text: newText(''), x: head.x, y: foot + GAP_Y };
   }
 
   /** The draft's own columns: { column id: [card ids] }, less the cards `skip` names. */
@@ -242,23 +378,60 @@
     return name + ' now comes first under “' + before.title + '”.';
   }
 
-  /**
-   * What the board would change in the draft: null when its cards are in the draft's order, else
-   * { order, moved (how many paragraphs), title, detail }.
-   */
-  function pending(list, places) {
+  /** What is said of the paragraphs that moved: { moved, title, detail, one (the one card that moved, if one did) }. */
+  function moveWords(list, order) {
     var was = realIds(list);
-    var order = readOrder(list, places);
-    if (same(was, order)) return null;
+    if (same(was, order)) return { moved: 0, title: '', detail: '', one: null };
     var moved = order.length - keptInOrder(was, order);
     var one = moved === 1 && was.filter(function (id) { return same(without(was, id), without(order, id)); })
       .filter(function (id) { return list.some(function (item) { return item.id === id && item.kind === 'card'; }); })[0];
     return {
-      order: order,
       moved: moved,
       title: moved + (moved === 1 ? ' paragraph moved' : ' paragraphs moved'),
-      detail: one ? whereNow(list, order, one) : 'The draft’s paragraphs will take the order of the cards.'
+      detail: one ? whereNow(list, order, one) : 'The draft’s paragraphs will take the order of the cards.',
+      one: one || null
     };
+  }
+
+  /** What is said of the cards not written yet. */
+  function freshWords(fresh) {
+    if (!fresh.length) return { freshTitle: '', freshDetail: '' };
+    var title = fresh.length + (fresh.length === 1 ? ' card' : ' cards') + ' not written yet';
+    if (fresh.length > 1) return { freshTitle: title, freshDetail: 'Each becomes an empty paragraph with its line as the paragraph’s note.' };
+    var line = fresh[0].words;
+    return { freshTitle: title, freshDetail: line ? '“' + line + '” becomes an empty paragraph with that note.' : 'It becomes an empty paragraph.' };
+  }
+
+  /**
+   * What the board would change in the draft: null when its cards are in the draft's order and none
+   * is new, else { order (new cards' ids among the draft's), moved (how many paragraphs), title,
+   * detail, one, fresh (the new cards), freshTitle, freshDetail }.
+   */
+  function pending(list, places) {
+    var full = withNew(list, places);
+    var order = readOrder(full, places);
+    var fresh = full.filter(function (item) { return item.fresh; });
+    var isNew = {};
+    fresh.forEach(function (item) { isNew[item.id] = true; });
+    var words = moveWords(list, order.filter(function (id) { return !isNew[id]; }));
+    if (!words.moved && !fresh.length) return null;
+    return Object.assign(words, freshWords(fresh), { order: order, fresh: fresh });
+  }
+
+  /**
+   * The items as the canvas shows them while a change waits: the one moved card is marked `moved`
+   * and says the number it will have and the one it has. With no move, or several, the items as given.
+   */
+  function dressed(list, waiting) {
+    if (!waiting || !waiting.one) return list;
+    var cards = {};
+    list.forEach(function (item) { if (item.kind === 'card') cards[item.id] = true; });
+    var now = waiting.order.filter(function (id) { return cards[id]; }).indexOf(waiting.one) + 1;
+    return list.map(function (item) {
+      if (item.id !== waiting.one) return item;
+      var said = now === item.number ? 'moved' : 'moved from ' + item.number;
+      return Object.assign({}, item, { moved: true, text: tag(Object.assign({}, item, { number: now }), [said]) + '\n' + item.words });
+    });
   }
 
   /**
@@ -279,6 +452,23 @@
     var whole = order.every(function (id) { return named[id] === 1 && groups[id]; });
     if (!whole) return null;
     return order.reduce(function (out, id) { return out.concat(groups[id]); }, first);
+  }
+
+  /**
+   * What Apply does to the draft: { blocks (in the cards' order, each new card an empty paragraph
+   * made by `makeBlock` at its place), notes (the paragraph notes, with each new card's line as its
+   * paragraph's), adopted ([{ from (the new card), block (its paragraph's id), line }]) }. Null when
+   * the order cannot be applied. Nothing given is changed.
+   */
+  function applied(blocks, notes, waiting, makeBlock) {
+    var made = waiting.fresh.map(function () { return makeBlock(); });
+    var adopted = waiting.fresh.map(function (item, i) { return { from: item.id, block: made[i].id, line: item.words }; });
+    var renamed = {};
+    adopted.forEach(function (a) { renamed[a.from] = a.block; });
+    var next = reorder(blocks.concat(made), waiting.order.map(function (id) { return renamed[id] || id; }));
+    if (!next) return null;
+    var out = adopted.reduce(function (all, a) { return Outline.setNote(all, { blockId: a.block, lead: '' }, a.line); }, notes || []);
+    return { blocks: next, notes: out, adopted: adopted };
   }
 
   /** The board as a draft's meta keeps it: the canvas's scene, the draft's order now, and each item's opening words. */
@@ -334,6 +524,16 @@
     GAP_X: GAP_X,
     GAP_Y: GAP_Y,
     WHERE: WHERE,
+    NEW: NEW,
+    NEW_TAG: NEW_TAG,
+    intent: intent,
+    newText: newText,
+    columns: columns,
+    shift: shift,
+    seatWords: seatWords,
+    newCard: newCard,
+    dressed: dressed,
+    applied: applied,
     items: items,
     plan: plan,
     readOrder: readOrder,

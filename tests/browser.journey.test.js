@@ -2152,7 +2152,7 @@ test('on a phone, More opens a sheet in five groups (Help since T1) above the bo
     assert.deepEqual(sheet.groups, ['View', 'Read & review', 'Insert', 'File', 'Help'], 'the view modes\' switch first (slice 15f)');
     assert.ok(sheet.left >= 0 && sheet.right <= sheet.vw && sheet.top >= 0, 'the sheet fits the screen: ' + JSON.stringify(sheet));
     assert.ok(sheet.bottom <= sheet.barTop, 'the sheet sits above the bottom bar: ' + JSON.stringify(sheet));
-    assert.deepEqual(sheet.items, ['write', 'edits', 'review', 'mobileStatsBtn', 'mobileSourceBtn', 'mobileSpineBtn', 'mobileBoardBtn', 'mobileEarBtn',
+    assert.deepEqual(sheet.items, ['write', 'edits', 'review', 'mobileBoardBtn', 'mobileStatsBtn', 'mobileSourceBtn', 'mobileSpineBtn', 'mobileEarBtn',
       'mobileTimelapseBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileDrawingBtn', 'mobileFileBtn', 'mobileSettingsBtn', 'mobileTourBtn', 'mobileTutorialBtn'],
     'Overflow, Lab and Publish are in the bars, not in More');
     assert.deepEqual(s.errors, []);
@@ -2679,7 +2679,7 @@ test('between 1100 and 1279 px More\'s sheet holds only the View row, opened und
         bar: document.querySelector('.wo-topbar').getBoundingClientRect().bottom <= panel.top
       };
     });
-    assert.deepEqual(sheet.buttons, ['write', 'edits', 'review'], 'only the View row: the rest is in the top bar');
+    assert.deepEqual(sheet.buttons, ['write', 'edits', 'review', 'mobileBoardBtn'], 'only the View row, Board its fourth entry (ADR 0052): the rest is in the top bar');
     assert.ok(sheet.under, 'the sheet opens under More');
     assert.ok(sheet.bar, 'below the top bar');
     await s.page.click('#mobileViewModeSwitch [data-mode="edits"]');

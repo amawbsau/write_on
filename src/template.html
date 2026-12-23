@@ -82,6 +82,7 @@
           <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
           <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your takes and ghosts">Edits</button>
           <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
+          <button id="viewBoardBtn" class="wo-mode-btn wo-mode-place" type="button" data-place="board" aria-haspopup="dialog" title="Board: plan the piece on cards, with arrows and notes">Board</button>
         </div>
 
         <div class="wo-dropdown-wrap">
@@ -247,6 +248,7 @@
         <button class="wo-mode-btn" type="button" role="radio" data-mode="write" aria-checked="false" title="Write: the text only">Write</button>
         <button class="wo-mode-btn" type="button" role="radio" data-mode="edits" aria-checked="false" title="Edits: your takes and ghosts">Edits</button>
         <button class="wo-mode-btn" type="button" role="radio" data-mode="review" aria-checked="true" title="Review: everything, the Lab's and the checks' findings included">Review</button>
+        <button id="mobileBoardBtn" class="wo-mode-btn wo-mode-place" type="button" data-place="board" aria-haspopup="dialog" title="Board: plan the piece on cards, with arrows and notes">Board</button>
       </div>
       <div class="wo-mobile-group-label">Read &amp; review</div>
       <button id="mobileOverflowBtn" class="wo-btn wo-btn-outline" type="button">Overflow</button>
@@ -254,7 +256,6 @@
       <button id="mobileStatsBtn" class="wo-btn wo-btn-plain" type="button">Words &amp; target</button>
       <button id="mobileSourceBtn" class="wo-btn wo-btn-plain" type="button">Source</button>
       <button id="mobileSpineBtn" class="wo-btn wo-btn-plain" type="button">Outline &amp; reorder</button>
-      <button id="mobileBoardBtn" class="wo-btn wo-btn-plain" type="button">Board…</button>
       <button id="mobileEarBtn" class="wo-btn wo-btn-plain" type="button">Read aloud</button>
       <button id="mobileTimelapseBtn" class="wo-btn wo-btn-plain" type="button">Time-Lapse</button>
       <div class="wo-mobile-group-label">Insert</div>
@@ -2535,8 +2536,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       <h2 id="boardTitle" class="wo-board-title" tabindex="-1">Board</h2>
       <button id="boardCloseBtn" class="wo-btn wo-btn-sm" type="button">Back to the draft</button>
     </div>
-    <div id="boardHost" class="wo-board-host"></div>
-    <p id="boardNote" class="wo-board-note" role="status"></p>
+    <!-- The panel comes before the canvas for the keyboard: Tab reaches the list without crossing the canvas's own controls. -->
     <aside id="boardPanel" class="wo-board-panel" aria-label="The board and the draft">
       <h3>Board</h3>
       <p>Each card is a paragraph of the draft, under its heading. Move a card to reorder the piece, then apply it. Arrows, sketches and notes stay on the board.</p>
@@ -2544,14 +2544,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         <div role="status">
           <p id="boardChangeTitle" class="wo-board-change-title"></p>
           <p id="boardChangeDetail"></p>
+          <p id="boardFreshTitle" class="wo-board-change-title"></p>
+          <p id="boardFreshDetail"></p>
         </div>
         <div class="wo-board-change-actions">
           <button id="boardApplyBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Apply to the draft</button>
           <button id="boardUndoBtn" class="wo-btn wo-btn-sm" type="button">Undo</button>
         </div>
       </div>
-      <p>Stored with the draft. Left out of every export and of the word count.</p>
+      <button id="boardNewBtn" class="wo-btn wo-btn-sm wo-board-new" type="button" title="A card for a paragraph that is not written yet">New card</button>
+      <!-- The same cards as a list (slice G4): the canvas is opaque to the keyboard and a screen reader. -->
+      <details id="boardCards" class="wo-board-cards" open>
+        <summary id="boardCardsSummary">Cards</summary>
+        <p class="wo-board-cards-hint">The same cards as a list. Move one here and the canvas follows.</p>
+        <div id="boardList" class="wo-board-list"></div>
+      </details>
+      <p id="boardSaid" class="wo-sr-only" role="status"></p>
+      <p class="wo-board-stored">Stored with the draft. Left out of every export and of the word count.</p>
     </aside>
+    <div id="boardHost" class="wo-board-host"></div>
+    <p id="boardNote" class="wo-board-note" role="status"></p>
   </section>
 
   <!-- The tour of the controls (slice T1): a card beside each control in turn, and a ring round it.

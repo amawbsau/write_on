@@ -136,3 +136,22 @@ test('removeNote drops one note, as the panel’s × on an orphan does', functio
   var orphan = notes[1];
   assert.deepEqual(Outline.removeNote(notes, orphan), [notes[0]]);
 });
+
+test('an empty paragraph that has a note is a row, "Not written yet", and keeps its note (the Board, ADR 0052)', function () {
+  var blocks = [
+    { id: 'a', type: 'p', text: 'The tide was out.' },
+    { id: 'e', type: 'p', text: '' },
+    { id: 'f', type: 'p', text: '  ' },
+    { id: 'b', type: 'p', text: 'Gulls sat along the wall.' }
+  ];
+  var out = Outline.build(blocks, [{ blockId: 'e', lead: '', note: 'What the wall was for' }]);
+  assert.deepEqual(out.rows.map(function (r) { return [r.blockId, r.number, r.job, r.note]; }), [
+    ['a', 1, 'The tide was out.', ''],
+    ['e', 2, 'Not written yet', 'What the wall was for'],
+    ['b', 3, 'Gulls sat along the wall.', '']
+  ]);
+  assert.equal(out.rows[1].planned, true);
+  assert.deepEqual(out.orphans, []);
+  assert.equal(out.changed, false);
+  assert.equal(Outline.build(blocks, []).rows.length, 2);
+});

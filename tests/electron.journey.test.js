@@ -1099,11 +1099,22 @@ test('the spelling languages are chosen in Settings, kept for the next start, an
 
 // EL-12: Help › About Write_On says which version this is, where new ones are published and the
 // licences of what is shipped; the version is at the foot of Settings too.
+/**
+ * The first run's tour, ended once it is there. It opens when the stored copy has been read, which
+ * on a slow machine is after the page is ready: an Escape pressed before that ends nothing, and
+ * the tour then opens later and takes the next Escape (it listens ahead of every dialog).
+ */
+async function endFirstRunTour(win) {
+  await win.waitForSelector('#tourCard:not(.wo-hidden)');
+  await win.keyboard.press('Escape');
+  await win.waitForSelector('#tourCard.wo-hidden', { state: 'attached' });
+}
+
 test('Help › About Write_On shows the version, where new versions are and the licences; the version is at the foot of Settings (EL-12)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
     var version = require('../package.json').version;
-    await s.win.keyboard.press('Escape');
+    await endFirstRunTour(s.win);
     var help = await s.app.evaluate(function (electron) {
       var menu = electron.Menu.getApplicationMenu().items.filter(function (item) { return item.label === 'Help'; })[0];
       var labels = menu.submenu.items.map(function (item) { return item.label; });
