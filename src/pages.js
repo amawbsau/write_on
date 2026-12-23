@@ -180,18 +180,17 @@
     return api.put(ROUTE + '/page?draftId=' + encodeURIComponent(draftId), sent).then(answer('page', function (r) { return { page: r.json.page }; }));
   }
 
-  function pageOf(pages, draftId) {
-    return (pages || []).filter(function (p) { return p.draftId === draftId; })[0] || null;
+  /**
+   * The id a draft's page is kept under. `synced` is the server's id for the draft (this device's until its first
+   * sync), so every device publishes it at one address; but a page published before that first sync is kept under
+   * this device's id (`local`), and stays the draft's page: found, published again and taken down under that id.
+   */
+  function idFor(pages, synced, local) {
+    return !pageOf(pages, synced) && pageOf(pages, local) ? local : synced;
   }
 
-  /**
-   * The id a draft's page is kept under. A draft published before its first sync was sent under the
-   * id it had then (`localId`), and its page keeps that id; otherwise it is the server's id once the
-   * draft has one (`syncedId`), so every device keeps one address, and until then its own.
-   */
-  function draftIdOf(pages, localId, syncedId) {
-    if (pageOf(pages, localId)) return localId;
-    return syncedId || localId;
+  function pageOf(pages, draftId) {
+    return (pages || []).filter(function (p) { return p.draftId === draftId; })[0] || null;
   }
 
   function dateOf(ms) {
@@ -274,7 +273,7 @@
     unpublish: unpublish,
     change: change,
     pageOf: pageOf,
-    draftIdOf: draftIdOf,
+    idFor: idFor,
     view: view,
     unpublishedLine: unpublishedLine,
     listView: listView
