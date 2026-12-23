@@ -164,6 +164,7 @@
             <div class="wo-menu-section-label">Insert</div>
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
+            <button id="insertDrawingBtn" class="wo-menu-item" type="button" title="Draw a figure for this piece"><span>Drawing…</span></button>
             <div class="wo-menu-divider"></div>
             <button id="menuFormatTypography" class="wo-menu-item" type="button" title="Format typography across the draft: quotes, dashes and ellipses"><span>Format typography</span></button>
             <button id="menuFullScreen" class="wo-menu-item" type="button" title="Full screen, as a browser's F11 (Esc leaves)"><span>Full screen</span><kbd>F11</kbd></button>
@@ -254,6 +255,7 @@
       <div class="wo-mobile-group-label">Insert</div>
       <button id="mobileImageBtn" class="wo-btn wo-btn-plain" type="button">Image…</button>
       <button id="mobileMathBtn" class="wo-btn wo-btn-plain" type="button">Equation</button>
+      <button id="mobileDrawingBtn" class="wo-btn wo-btn-plain" type="button">Drawing…</button>
       <div class="wo-mobile-group-label">File</div>
       <button id="mobileFileBtn" class="wo-btn wo-btn-plain" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-plain" type="button">Settings</button>
@@ -847,7 +849,9 @@
           <button class="wo-type-chip js-img-width" data-width="full" type="button">Full</button>
         </div>
       </div>
+      <p id="imgDrawingNote" class="wo-setting-status wo-img-drawing-note wo-hidden" role="status"></p>
       <div class="wo-popover-foot">
+        <button id="imgEditDrawingBtn" class="wo-btn wo-btn-accent wo-btn-xs wo-hidden" type="button">Edit drawing</button>
         <button id="imgSetFeatureBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Set as feature image</button>
         <button id="imgDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Remove</button>
       </div>
@@ -993,6 +997,7 @@
           <button id="ctxStrikeBtn" class="wo-type-chip" type="button" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
           <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert image">Img</button>
           <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX equation">∑</button>
+          <button id="ctxInsertDrawingBtn" class="wo-type-chip" type="button" title="Insert drawing">Draw</button>
           <span class="wo-ctx-chip-sep"></span>
           <button class="wo-type-chip js-ctx-blk-type" data-type="p" type="button">Text</button>
           <button class="wo-type-chip js-ctx-blk-type" data-type="h1" type="button">H1</button>
@@ -2252,6 +2257,14 @@
     <!-- A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said at once, and it stays. -->
     <div id="fileAlert" class="wo-file-alert wo-hidden" role="alert"></div>
   </div>
+
+  <!-- The drawing place (ADR 0048, src/drawing-ui.js): the draft steps aside for the canvas, which the
+       drawing bundle puts in #drawingHost with Cancel and Done above it. Outside #appRoot, hidden meanwhile. -->
+  <section id="drawingView" class="wo-drawing-view wo-hidden" role="dialog" aria-modal="true" aria-labelledby="drawingTitle">
+    <h2 id="drawingTitle" class="wo-drawing-title" tabindex="-1">Drawing</h2>
+    <p id="drawingNote" class="wo-drawing-note" role="status"></p>
+    <div id="drawingHost" class="wo-drawing-host"></div>
+  </section>
 
   <!-- The tour of the controls (slice T1): a card beside each control in turn, and a ring round it.
        Outside #appRoot, so a dialog that makes the page inert doesn't take it too. -->
