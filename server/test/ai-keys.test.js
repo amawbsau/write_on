@@ -46,7 +46,7 @@ test('a key is saved, listed by provider and time only, and used by the server',
   assert.deepEqual(s.aiKeys.save('ada', { provider: 'anthropic', key: key }), { provider: 'anthropic', savedAt: 1000 });
   s.time.now = 2000;
   s.aiKeys.save('ada', { provider: 'openai', key: dummy() });
-  assert.deepEqual(s.aiKeys.list('ada'), [{ provider: 'anthropic', savedAt: 1000 }, { provider: 'openai', savedAt: 2000 }]);
+  assert.deepEqual(s.aiKeys.list('ada'), [{ provider: 'anthropic', savedAt: 1000, tried: 'untried' }, { provider: 'openai', savedAt: 2000, tried: 'untried' }]);
   assert.equal(s.aiKeys.key('ada', 'anthropic'), key);
   assert.equal(s.aiKeys.key('ada', 'gemini'), null);
   assert.equal(s.aiKeys.key('ada', 'ollama'), null);
@@ -58,7 +58,7 @@ test('saving again replaces the key and its time', function () {
   var second = dummy();
   s.time.now = 5000;
   s.aiKeys.save('ada', { provider: 'gemini', key: second });
-  assert.deepEqual(s.aiKeys.list('ada'), [{ provider: 'gemini', savedAt: 5000 }]);
+  assert.deepEqual(s.aiKeys.list('ada'), [{ provider: 'gemini', savedAt: 5000, tried: 'untried' }]);
   assert.equal(s.aiKeys.key('ada', 'gemini'), second);
 });
 
@@ -131,4 +131,24 @@ test('after a rotation every key is resealed under the new key, in batches, and 
   assert.deepEqual(s.db.prepare('SELECT DISTINCT key_id FROM ai_keys').all().map(function (r) { return r.key_id; }), ['a2']);
   assert.equal(rotated.key('ada', 'anthropic'), keys.ada);
   assert.equal(rotated.key('bo', 'openai'), keys.bo);
+});
+
+test('how a key\'s try went is kept with it, and forgotten when the key is replaced (HO-15)', function () {
+  var s = setup();
+  s.aiKeys.save('ada', { provider: 'anthropic', key: dummy() });
+  s.aiKeys.noteTried('ada', 'anthropic', 'refused');
+  assert.equal(s.aiKeys.list('ada')[0].tried, 'refused');
+  assert.deepEqual(s.aiKeys.list('bo'), []);
+  s.aiKeys.save('ada', { provider: 'anthropic', key: dummy() });
+  assert.equal(s.aiKeys.list('ada')[0].tried, 'untried', 'a new key hasn\'t been tried');
+  s.aiKeys.noteTried('ada', 'anthropic', 'ready');
+  assert.equal(s.aiKeys.list('ada')[0].tried, 'ready');
+  s.aiKeys.noteTried('ada', 'anthropic', 'anything else');
+  assert.equal(s.aiKeys.list('ada')[0].tried, 'untried', 'only the four outcomes are kept');
+});
+
+test('a save may name Azure\'s endpoint and API version, for the try; they are not stored with the key', function () {
+  var s = setup();
+  assert.deepEqual(s.aiKeys.save('ada', { provider: 'azure', key: dummy(), endpoint: 'https://my-resource.openai.azure.com', apiVersion: '2024-10-21' }), { provider: 'azure', savedAt: 1000 });
+  rejects(function () { s.aiKeys.save('ada', { provider: 'azure', key: dummy(), host: 'evil.example' }); }, 400, 'bad_key');
 });

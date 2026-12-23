@@ -12,12 +12,19 @@
 //   POST /api/auth/signin/finish      { ceremony, response }    -> { user } + session
 //   POST /api/auth/recover            { code }                  -> { user, codesLeft } + session
 //   POST /api/auth/signout                                      -> session ended
-//   POST /api/auth/passkeys/begin     (signed in)               -> { ceremony, options }
+//   POST /api/auth/passkeys/begin     (signed in) { label? }    -> { ceremony, options }; 400 bad_label
 //   POST /api/auth/passkeys/finish    (signed in) { ceremony, response } -> { passkeys }
 //   POST /api/invitations             (admin) { admin }         -> { id, url, admin, expiresAt }
+//   POST /api/invitations/check       { invitation }            -> { live }   (ADR 0050)
 //
 // A body with any field but its route's is 400: bad_auth for registration, the ceremonies' finish
 // and recovery, bad_invitation for an invitation (stream #186, owner decision Q2).
+//
+// The check (HO-08, ADR 0050) lets the page say an invitation is dead before it asks for a name.
+// It is kept from being an oracle: it answers one boolean, live or not, never who made the
+// invitation, for whom, as an admin or until when; a token is 256 random bits, so a guess learns
+// nothing; it is rate-limited per client as sign-in is, on a count of its own; and the token comes
+// in the body of a POST, never in an address, so no log holds it.
 var http = require('./http.js');
 
 var HttpError = http.HttpError;
@@ -27,6 +34,8 @@ var BODY_LIMIT = 64 * 1024;
 var BODIES = {
   invitation: { optional: ['admin'] },
   registration: { optional: ['invitation', 'name'] },
+  check: { optional: ['invitation'] },
+  passkey: { optional: ['label'] },
   ceremony: { optional: ['ceremony', 'response'] },
   recovery: { optional: ['code'] }
 };
@@ -110,12 +119,22 @@ function authRoutes(options) {
       POST: function (req) { return { json: { signedOut: true }, cookie: sessions.end(req) }; }
     },
     '/api/auth/passkeys/begin': {
-      POST: async function (req) { return { json: await accounts.beginAddPasskey(signedIn(req)) }; }
+      POST: async function (req) {
+        var user = signedIn(req);
+        return { json: await accounts.beginAddPasskey(user, await read(req, BODIES.passkey)) };
+      }
     },
     '/api/auth/passkeys/finish': {
       POST: async function (req) {
         var user = signedIn(req);
         return { json: await accounts.finishAddPasskey(user, await read(req, BODIES.ceremony)) };
+      }
+    },
+    '/api/invitations/check': {
+      POST: async function (req) {
+        limited(limits.invitation, req);
+        var request = http.fields(await body(req), BODIES.check, 'bad_invitation');
+        return { json: { live: accounts.invitationLive(request.invitation) } };
       }
     },
     '/api/invitations': {

@@ -11,6 +11,7 @@ var INVITATION_TTL_MS = 7 * 86400000;
 var CEREMONY_TTL_MS = 5 * 60000;
 var RECOVERY_CODES = 10;
 var NAME_MAX = 80;
+var LABEL_MAX = 40;
 var PRUNE_ABOVE = 1000;
 
 /** Makes an invitation: the link to send (its token only in the fragment, never in a log). */
@@ -28,6 +29,14 @@ function cleanName(raw) {
   var name = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : '';
   // eslint-disable-next-line no-control-regex
   return name.length <= NAME_MAX && !/[\u0000-\u001f\u007f]/.test(name) ? name : '';
+}
+
+/** A passkey's name as its writer gave it (ADR 0050): one line, trimmed, at most 40 characters, '' for none; null when it isn't one. */
+function cleanLabel(raw) {
+  if (raw === undefined) return '';
+  var label = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim() : null;
+  // eslint-disable-next-line no-control-regex
+  return label !== null && label.length <= LABEL_MAX && !/[\u0000-\u001f\u007f]/.test(label) ? label : null;
 }
 
 /** Ten new recovery codes, to be shown once and stored only as hashes. */
@@ -115,11 +124,18 @@ function createAccounts(options) {
     return { user: db.user(userId), codesLeft: db.recoveryCodesLeft(userId) };
   }
 
-  async function beginAddPasskey(user) {
+  /** Whether a token is a live invitation's (HO-08, ADR 0050): unused and unexpired. Nothing else of it is told. */
+  function invitationLive(token) {
+    return typeof token === 'string' && token !== '' && db.invitation(tokens.hashToken(token), clock()) !== null;
+  }
+
+  async function beginAddPasskey(user, body) {
+    var label = cleanLabel((body || {}).label);
+    if (label === null) throw new HttpError(400, 'bad_label');
     var subject = db.identityOf(user.id, provider.name) || tokens.randomToken();
     var exclude = db.passkeysOf(user.id).map(function (p) { return p.id; });
     var begun = await provider.beginRegistration({ subject: subject, userName: user.name, exclude: exclude });
-    return { ceremony: ceremonies.keep('add', begun.state, { userId: user.id }), options: begun.options };
+    return { ceremony: ceremonies.keep('add', begun.state, { userId: user.id, label: label }), options: begun.options };
   }
 
   async function finishAddPasskey(user, body) {
@@ -129,7 +145,7 @@ function createAccounts(options) {
     var now = clock();
     db.transaction(function () {
       if (!db.identityUser(provider.name, done.subject)) db.addIdentity({ provider: provider.name, subject: done.subject, userId: user.id, now: now });
-      done.commit(now);
+      done.commit(now, ceremony.extra.label);
     });
     log.info('passkey added', { userId: user.id });
     return { passkeys: db.passkeysOf(user.id).length };
@@ -137,6 +153,7 @@ function createAccounts(options) {
 
   return {
     invite: function (request) { return invite(db, Object.assign({ now: clock(), origin: options.origin }, request)); },
+    invitationLive: invitationLive,
     beginRegistration: beginRegistration,
     finishRegistration: finishRegistration,
     beginSignIn: beginSignIn,
@@ -147,4 +164,4 @@ function createAccounts(options) {
   };
 }
 
-module.exports = { createAccounts: createAccounts, invite: invite, cleanName: cleanName, newRecoveryCodes: newRecoveryCodes };
+module.exports = { createAccounts: createAccounts, invite: invite, cleanName: cleanName, cleanLabel: cleanLabel, newRecoveryCodes: newRecoveryCodes };

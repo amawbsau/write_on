@@ -334,7 +334,8 @@
       var isReady = view.state === 'ready';
       var asking = isReady && aiKeys.removing === prov;
       el('aiStoredStatus').textContent = view.status;
-      el('aiStoredTick').classList.toggle('wo-hidden', !isReady);
+      el('aiStoredTick').classList.toggle('wo-hidden', !(isReady && view.tick)); // the tick only for a key its provider took (HO-15)
+      el('aiStoredRow').classList.toggle('is-refused', isReady && view.tried === 'refused');
       el('aiStoreKeyBtn').classList.toggle('wo-hidden', isReady);
       el('aiCancelReplaceBtn').classList.toggle('wo-hidden', view.state !== 'replace');
       el('aiReplaceKeyBtn').classList.toggle('wo-hidden', !isReady);
@@ -605,9 +606,11 @@
 
     function storeAiKey() {
       var prov = state.settings.provider;
-      return aiKeysWork(AiKeys.save(account.api, prov, state.settings.apiKey).then(function (r) {
+      // Azure's endpoint and API version go with the key, so the server can try it at the writer's resource (HO-15).
+      var azure = { endpoint: state.settings.azureEndpoint, apiVersion: state.settings.azureApiVersion };
+      return aiKeysWork(AiKeys.save(account.api, prov, state.settings.apiKey, azure).then(function (r) {
         if (!r.ok) return accountUi.serverFailed(r, onKeysLine);
-        showToast('Key saved to your account');
+        showToast(AiKeys.savedText(r.key));
         return loadStoredAiKeys();
       }));
     }

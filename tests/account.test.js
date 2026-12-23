@@ -408,6 +408,7 @@ test('passkeys are listed by when they were made and last used, never by their i
   ]);
   assert.deepEqual(rows.map(function (r) { return r.id; }), ['cred-1', 'cred-2']);
   assert.equal(rows[0].label, 'Passkey 1');
+  assert.equal(rows[0].name, '');
   assert.match(rows[0].detail, /^made 1\d Dec 2026; last used 1\d Dec 2026$/);
   assert.match(rows[1].detail, /^made 1\d Dec 2026; not used yet$/);
   rows.forEach(function (r) { assert.equal(r.detail.indexOf('cred'), -1); });
@@ -551,4 +552,107 @@ test('postBinary reads a 200 as bytes and anything else as JSON, with the same h
   assert.deepEqual(failed, { status: 422, json: { error: 'latex_failed' }, bytes: null });
   var offline = await Account.client(function () { return Promise.reject(new Error('x')); }).postBinary('/api/pdf', {});
   assert.deepEqual(offline, { status: 0, json: null, bytes: null });
+});
+
+// H2 of stream #259 (ADR 0050): the invitation checked on arrival (HO-08), passkeys named by their
+// writer (HO-09) and the save status's line while signed out on the hosted app (HO-05).
+
+test('a link is read as an invitation, a damaged one, or neither (HO-08)', function () {
+  assert.equal(Account.invitationLink('#invite=Abc_def-1234567890xyz'), 'whole');
+  assert.equal(Account.invitationLink('#invite=short'), 'damaged');
+  assert.equal(Account.invitationLink('#invite='), 'damaged');
+  assert.equal(Account.invitationLink('#invite=Abc_def-1234567890xyz and more'), 'damaged');
+  assert.equal(Account.invitationLink('#other=Abc_def-1234567890xyz'), 'none');
+  assert.equal(Account.invitationLink(''), 'none');
+  assert.equal(Account.invitationLink(undefined), 'none');
+});
+
+var TOKEN = 'Abc_def-1234567890xyz';
+
+test('arriving with a live invitation opens the join form; the token goes in a POST body, never an address', async function () {
+  var fetchImpl = fakeFetch({ 'POST /api/invitations/check': { status: 200, json: { live: true } } });
+  var arrived = await Account.arrive(Account.client(fetchImpl), '#invite=' + TOKEN);
+  assert.deepEqual(arrived, { open: true, invitation: TOKEN, message: '' });
+  assert.deepEqual(fetchImpl.calls.map(function (c) { return [c.key, c.body]; }), [['POST /api/invitations/check', { invitation: TOKEN }]]);
+  assert.equal(fetchImpl.calls[0].init.headers['X-Write-On'], '1');
+});
+
+test('arriving with a dead invitation says so at once, with no form', async function () {
+  var fetchImpl = fakeFetch({ 'POST /api/invitations/check': { status: 200, json: { live: false } } });
+  assert.deepEqual(await Account.arrive(Account.client(fetchImpl), '#invite=' + TOKEN), {
+    open: true, invitation: null, message: 'This invitation has been used, revoked or has expired. Ask for a new one.'
+  });
+});
+
+test('a damaged link says it is incomplete, and asks the server nothing', async function () {
+  var fetchImpl = fakeFetch({});
+  assert.deepEqual(await Account.arrive(Account.client(fetchImpl), '#invite=Abc'), {
+    open: true, invitation: null, message: 'This invitation link is incomplete. Ask for it again.'
+  });
+  assert.equal(fetchImpl.calls.length, 0);
+});
+
+test('a link without an invitation opens nothing and asks nothing', async function () {
+  var fetchImpl = fakeFetch({});
+  assert.deepEqual(await Account.arrive(Account.client(fetchImpl), '#elsewhere'), { open: false, invitation: null, message: '' });
+  assert.equal(fetchImpl.calls.length, 0);
+});
+
+test('when the check can\'t be made (offline, limited, an older server) the form shows as before: joining still checks', async function () {
+  var answers = [new TypeError('Failed to fetch'), { status: 429, json: { error: 'too_many_requests' } }, { status: 404, json: { error: 'not_found' } }, { status: 200, json: { alive: 'yes' } }];
+  for (var i = 0; i < answers.length; i += 1) {
+    var arrived = await Account.arrive(Account.client(fakeFetch({ 'POST /api/invitations/check': answers[i] })), '#invite=' + TOKEN);
+    assert.deepEqual(arrived, { open: true, invitation: TOKEN, message: '' }, String(i));
+  }
+});
+
+test('a passkey is added with the name its writer gave it, trimmed; without one, no label is sent (HO-09)', async function () {
+  var routes = {
+    'POST /api/auth/passkeys/begin': { status: 200, json: { ceremony: 'c1', options: { challenge: 'x' } } },
+    'POST /api/auth/passkeys/finish': { status: 200, json: { passkeys: 2 } }
+  };
+  var named = fakeFetch(routes);
+  await Account.addPasskey(Account.client(named), fakePasskeys(), '  MacBook ');
+  assert.deepEqual(named.calls[0].body, { label: 'MacBook' });
+  var bare = fakeFetch(routes);
+  await Account.addPasskey(Account.client(bare), fakePasskeys(), '   ');
+  assert.deepEqual(bare.calls[0].body, {});
+  var long = await Account.addPasskey(Account.client(fakeFetch({ 'POST /api/auth/passkeys/begin': { status: 400, json: { error: 'bad_label' } } })), fakePasskeys(), 'x'.repeat(41));
+  assert.deepEqual(long, { ok: false, message: 'A passkey’s name is one line of up to 40 characters.', signedOut: false });
+});
+
+test('a passkey is renamed with PUT, by its id; a refusal is said in words, a 401 signs the page out', async function () {
+  var fetchImpl = fakeFetch({ 'PUT /api/account/passkey?id=cred%2F1': { status: 200, json: { passkey: { id: 'cred/1', label: 'Phone' } } } });
+  var r = await Account.renamePasskey(Account.client(fetchImpl), 'cred/1', ' Phone ');
+  assert.deepEqual(r, { ok: true, passkey: { id: 'cred/1', label: 'Phone' } });
+  assert.deepEqual(fetchImpl.calls[0].body, { label: 'Phone' });
+  var bad = await Account.renamePasskey(Account.client(fakeFetch({ 'PUT /api/account/passkey?id=a': { status: 400, json: { error: 'bad_label' } } })), 'a', 'x');
+  assert.equal(bad.message, 'A passkey’s name is one line of up to 40 characters.');
+  var gone = await Account.renamePasskey(Account.client(fakeFetch({ 'PUT /api/account/passkey?id=a': { status: 401, json: { error: 'not_signed_in' } } })), 'a', 'x');
+  assert.equal(gone.signedOut, true);
+});
+
+test('a named passkey is listed by its name, an unnamed one by its number; the question before removing names it', function () {
+  var day = Date.UTC(2026, 11, 12, 12);
+  var rows = Account.passkeyRows([
+    { id: 'a', label: 'MacBook', createdAt: day, usedAt: null },
+    { id: 'b', label: '', createdAt: day, usedAt: null },
+    { id: 'c', createdAt: day, usedAt: null }
+  ]);
+  assert.deepEqual(rows.map(function (r) { return [r.label, r.name]; }), [['MacBook', 'MacBook'], ['Passkey 2', ''], ['Passkey 3', '']]);
+  assert.equal(Account.removePasskeyQuestion(rows[0]), 'Remove “MacBook”? The device or password manager that holds it won’t sign you in any more.');
+  assert.equal(Account.removePasskeyQuestion(rows[1]), 'Remove Passkey 2 (made 12 Dec 2026; not used yet)? The device or password manager that holds it won’t sign you in any more.');
+});
+
+test('signed out on the hosted app, a saved draft\'s line says it is on this device only, and offers to sign in (HO-05)', function () {
+  var saved = { state: 'saved', at: 1 };
+  var calm = { tone: 'calm' };
+  assert.deepEqual(Account.saveLine({ hosted: true, user: null }, saved, calm), { text: 'Saved on this device only', action: 'Sign in to sync' });
+  assert.equal(Account.saveLine({ hosted: false, user: null }, saved, calm), null, 'the offline page and the desktop app say nothing of accounts');
+  assert.equal(Account.saveLine({ hosted: true, user: { name: 'Ada' } }, saved, calm), null, 'signed in');
+  assert.deepEqual(Account.saveLine({ hosted: true, user: null }, { state: 'saving' }, calm), { text: 'Saving…', action: 'Sign in to sync' }, 'the offer stays while a save is under way');
+  assert.equal(Account.saveLine({ hosted: true, user: null }, { state: 'recovery' }, calm), null);
+  assert.equal(Account.saveLine({ hosted: true, user: null }, { state: 'failed' }, { tone: 'needs' }), null, 'a failed save keeps its own words');
+  assert.equal(Account.saveLine({ hosted: true, user: null }, saved, { tone: 'needs' }), null, 'what the sync needs comes first');
+  assert.equal(Account.saveLine({ hosted: true, user: null }, undefined, undefined), null);
 });

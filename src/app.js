@@ -515,6 +515,7 @@
       tip.appendChild(row);
     });
     tip.appendChild(saveTipFoot());
+    if (accountUi) accountUi.renderSaveTip(tip, shown); // signed out on the hosted app: "Sign in to sync" (HO-05, src/account-ui.js)
     statusEl.classList.toggle('is-saved', save.state === 'saved' || save.state === 'recovery');
     statusEl.classList.toggle('is-error', save.state === 'failed');
     statusEl.classList.toggle('is-recovery', save.state === 'recovery');
