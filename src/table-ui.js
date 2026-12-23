@@ -70,7 +70,7 @@
 
     /** A cell's words as they will read: its takes settled, its Markdown as an export renders it. */
     function shownHtml(source) {
-      return Publish.renderHtmlRuns(Core.resolveInlineClean(source), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
+      return Publish.renderHtmlRuns(Core.citationsAsText(Core.resolveInlineClean(source), app.activeDoc()), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
     }
 
     /** A cell's Markdown in the draft, or '' once its table has gone or changed shape. */

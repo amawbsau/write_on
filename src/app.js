@@ -335,6 +335,10 @@
     markCaretBlock: markCaretBlock,
     typeInBlock: typeInBlock,
     blockChanged: blockChanged,
+    // What a citation (src/citation-ui.js) uses of app.js: a paragraph's Markdown from the page, and where a popover goes.
+    serializeEditable: serializeEditableDom,
+    splitEditable: splitEditableSelectionMarkdown,
+    positionFloatingElement: positionFloatingElement,
     renderLawWeek: function () { starterUi.renderLawWeek(); },
     // What account-ui.js calls on the hosted places: PDF and pages stay here; app.js adds the rest from hosted-ui.js.
     hosted: {
@@ -1659,7 +1663,7 @@
     } else if (r.hardBreak) {
       parent.appendChild(hardBreakElement());
     } else {
-      parent.appendChild(styledWords(r));
+      parent.appendChild(citationUi.words(r, styledWords, parent)); // a citation among the words is (Author, year), ADR 0055
     }
   }
 
@@ -2016,6 +2020,7 @@
       if (node.classList && node.classList.contains('wo-note')) {
         return Notes.markup(node.getAttribute('data-note-style'), decodeURIComponent(node.getAttribute('data-note-text') || ''));
       }
+      if (node.classList && node.classList.contains('wo-cite')) return decodeURIComponent(node.getAttribute('data-cite') || '');
       if (node.classList && node.classList.contains('wo-math')) {
         var tex = decodeURIComponent(node.getAttribute('data-math-tex') || '');
         var isDisp = node.getAttribute('data-math-display') === '1';
@@ -2095,7 +2100,7 @@
     return written !== null ? written : joinChildren(rootNode);
   }
 
-  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-esc', 'wo-newthought', 'wo-br'];
+  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-cite', 'wo-inline-image', 'wo-esc', 'wo-newthought', 'wo-br'];
   var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
 
   /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
@@ -9061,13 +9066,18 @@
 
   /**
    * One LaTeX target (article, book or handout) with the draft's images (writing help 14d):
-   * { tex, texName, zip }, where zip, the .tex and images/, is there only when the draft shows images.
+   * { tex, texName, zip, holds }, where zip is there only when the draft shows images (in images/) or
+   * cites its references (references.bib, ADR 0055). For the server's PDF (`forPdf`), which takes
+   * the .tex and images alone, the bibliography is written into the .tex instead.
    */
-  function latexMade(doc, kind) {
+  function latexMade(doc, kind, forPdf) {
     var found = LatexBundle.collect(doc, Core);
-    var opts = { images: found.paths };
+    var bib = forPdf ? null : LatexBundle.bibFile(doc, Core);
+    var opts = { images: found.paths, bibliography: forPdf ? 'inline' : 'file' };
     var made = { tex: kind === 'article' ? Latex.exportLatex(doc, opts) : Notes.tufteLatex(doc, Core, kind, opts), texName: safeFilename(doc.title, 'tex') };
-    if (found.files.length) made.zip = Bytes.buildStoredZip(LatexBundle.entries(made.texName, made.tex, found.files));
+    var files = found.files.concat(bib || []);
+    made.holds = LatexBundle.contents(found.files.length, bib);
+    if (files.length) made.zip = Bytes.buildStoredZip(LatexBundle.entries(made.texName, made.tex, files));
     return made;
   }
 
@@ -9076,7 +9086,7 @@
     return function (doc) {
       var made = latexMade(doc, kind);
       if (!made.zip) return { data: made.tex };
-      var zipLabel = label + ' with images';
+      var zipLabel = label + ' with ' + made.holds;
       return { filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: zipLabel, saved: zipLabel, data: made.zip };
     };
   }
@@ -9206,7 +9216,7 @@
     closeAllPopoversExcept(null);
     var doc = activeDoc();
     if (!doc) return null;
-    var made = latexMade(doc, kind);
+    var made = latexMade(doc, kind, true);
     showToast('Making the PDF…');
     var got = await LatexBundle.requestPdf(fetch.bind(window), LatexBundle.pdfBody(made));
     if (!got.ok) {
@@ -9529,7 +9539,7 @@
    */
   function escapeLeavesFocus() {
     if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
-    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
+    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
@@ -10031,7 +10041,7 @@
     return false;
   }
 
-  var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
+  var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
 
   function closeAllPopoversExcept(keepId) {
     POPOVER_IDS.forEach(
@@ -13315,6 +13325,7 @@
     drawingUi.bind();
     boardUi.bind();
     tableUi.bind();
+    citationUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -14111,6 +14122,8 @@
   var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
+  // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
+  var citationUi = globalThis.WriteOnCitationUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }

@@ -67,6 +67,20 @@
     return found;
   }
 
+  /**
+   * The draft's references for a LaTeX export's zip (ADR 0055): references.bib, the BibTeX as the
+   * draft holds it, when the draft cites a work it has; else null.
+   */
+  function bibFile(doc, Core) {
+    var text = (doc && doc.meta && doc.meta.references) || '';
+    return Core.citedKeys(doc).found.length ? { name: 'references.bib', data: text + '\n' } : null;
+  }
+
+  /** What a LaTeX export's zip holds beside the .tex, in words, for its label. */
+  function contents(images, bib) {
+    return [images ? 'images' : '', bib ? 'references' : ''].filter(Boolean).join(' and ');
+  }
+
   /** The zip's entries: the .tex at the top, then the images. */
   function entries(texName, tex, files) {
     return [{ name: texName, data: tex }].concat(files);
@@ -131,6 +145,8 @@
 
   var api = {
     collect: collect,
+    bibFile: bibFile,
+    contents: contents,
     entries: entries,
     pdfBody: pdfBody,
     pdfFailure: pdfFailure,
