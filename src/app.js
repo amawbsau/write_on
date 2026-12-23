@@ -12355,7 +12355,7 @@
     });
     el('accountTypefaceChoices').addEventListener('change', function (e) {
       el('accountTypefaceRow').disabled = true;
-      state.accountTypefaceSent = changeTypeface(e.target.value, accountUi.setAccountStatus).finally(function () { el('accountTypefaceRow').disabled = false; });
+      state.accountTypefaceSent = changeTypeface(e.target.value, accountUi.sayPagesTypeface).finally(function () { el('accountTypefaceRow').disabled = false; });
     });
     el('pageCopyBtn').addEventListener('click', function () { copyToClipboard(el('pageAddressLink').textContent, 'Address copied'); });
   }

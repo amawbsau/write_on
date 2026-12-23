@@ -529,7 +529,8 @@ test('the typeface kept with the account shows wherever I sign in, in Publish an
     assert.deepEqual(faces(ctx, 'accountTypefaceChoices'), [['serif', false], ['alegreya-sans', false], ['ibm-plex-mono', true]]);
     await choose(ctx, 'accountTypefaceChoices', 'serif', 'accountTypefaceSent');
     assert.deepEqual(sent(server, 'PUT /api/pages/typeface')[0].body, { typeface: 'serif' });
-    assert.match($(ctx, 'accountStatus').textContent, /now set in the reader’s own serif/);
+    assert.match($(ctx, 'accountPagesStatus').textContent, /now set in the reader’s own serif/, 'said under the choice (HO-02)');
+    assert.equal($(ctx, 'accountStatus').textContent, '');
     await openPublish(ctx);
     assert.deepEqual(faces(ctx, 'pageTypefaceChoices')[0], ['serif', true]);
   } finally { await appDom.closeApp(ctx.dom); }

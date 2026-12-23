@@ -49,6 +49,7 @@ function view(ctx) {
     .map(function (s) { return s.getAttribute('data-account-view'); });
 }
 function status(ctx) { return $(ctx, 'accountStatus').textContent; }
+function line(ctx, id) { return $(ctx, id).textContent; }
 async function click(ctx, id) { $(ctx, id).click(); await settle(); }
 
 function who(ctx) { return $(ctx, 'settingsAccountWho').textContent; }
@@ -99,7 +100,8 @@ test('a passkey is added on this device, and the list then has it; the first can
   assert.equal(passkey.asked.length, 1);
   assert.equal(passkey.asked[0].publicKey.challenge, 'Y2hhbGxlbmdl');
   assert.deepEqual(server.passkeys[1].response, { made: true });
-  assert.match(status(ctx), /Passkey added/);
+  assert.match(line(ctx, 'accountPasskeysStatus'), /Passkey added/, 'said beside the passkeys (HO-02)');
+  assert.equal(status(ctx), '');
   var rows = Array.prototype.map.call(ctx.doc.querySelectorAll('#accountPasskeys li span'), function (s) { return s.textContent; });
   assert.equal(rows.length, 2);
   assert.match(rows[1], /^Passkey 2: .*not used yet$/);
@@ -115,12 +117,12 @@ test('adding a passkey: a cancel says nothing, and a browser without passkeys sa
   await ready(ctx);
   await openSettings(ctx);
   await click(ctx, 'accountAddPasskeyBtn');
-  assert.equal(status(ctx), '', 'cancelled by the person: no error');
+  assert.equal(status(ctx) + line(ctx, 'accountPasskeysStatus'), '', 'cancelled by the person: no error');
   assert.equal(server.passkeys.length, 2);
   assert.equal($(ctx, 'accountAddPasskeyBtn').disabled, false);
   passkey.fail = 'NotSupportedError';
   await click(ctx, 'accountAddPasskeyBtn');
-  assert.match(status(ctx), /can.t use passkeys/);
+  assert.match(line(ctx, 'accountPasskeysStatus'), /can.t use passkeys/);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -142,7 +144,10 @@ test('a passkey is removed only after asking, and the last one can\'t be', async
   await settle();
   await click(ctx, 'accountConfirmBtn');
   assert.deepEqual(server.passkeys.map(function (p) { return p.id; }), ['cred-one']);
-  assert.match(status(ctx), /Passkey removed/);
+  assert.match(line(ctx, 'accountPasskeysStatus'), /Passkey removed/, 'said beside the passkeys (HO-02)');
+  assert.equal(status(ctx), '');
+  assert.equal(hidden(ctx, 'accountConfirm'), true);
+  assert.equal(ctx.doc.activeElement, $(ctx, 'accountAddPasskeyBtn'), 'focus goes back to the passkeys');
   assert.equal(ctx.doc.querySelectorAll('#accountPasskeys li').length, 1);
   assert.equal(ctx.doc.querySelectorAll('[data-remove-passkey]').length, 0, 'the only passkey has no Remove');
   var call = server.calls.filter(function (c) { return c.key === 'DELETE /api/account/passkey'; })[0];
@@ -159,7 +164,9 @@ test('the server\'s refusal of the last passkey is said in words', async functio
   ctx.doc.querySelector('[data-remove-passkey="cred-one"]').click();
   await settle();
   await click(ctx, 'accountConfirmBtn');
-  assert.match(status(ctx), /only passkey/);
+  assert.equal(hidden(ctx, 'accountConfirm'), false, 'the question stays open (HO-02)');
+  assert.match(line(ctx, 'accountConfirmStatus'), /only passkey/, 'with the refusal inside it');
+  assert.equal(status(ctx), '');
   assert.equal(server.user, WRITER, 'still signed in');
   await appDom.closeApp(ctx.dom);
 });
@@ -224,8 +231,18 @@ test('deleting the account waits for the name, says why when refused, and keeps 
   typeName('Writer ');
   assert.equal($(ctx, 'accountConfirmBtn').disabled, false);
   await click(ctx, 'accountConfirmBtn');
-  assert.match(status(ctx), /only admin/);
+  // HO-02: the confirmation stays open with the refusal in it, not a screen above at the top of the tab.
+  assert.equal(hidden(ctx, 'accountConfirm'), false, 'the confirmation stays open');
+  assert.match(line(ctx, 'accountConfirmStatus'), /only admin, so the account stays/);
+  assert.equal($(ctx, 'accountConfirmStatus').getAttribute('role'), 'alert');
+  assert.ok($(ctx, 'accountConfirm').contains($(ctx, 'accountConfirmStatus')));
+  assert.equal(status(ctx), '');
+  assert.equal($(ctx, 'accountConfirmName').value, 'Writer ', 'what was typed is kept');
+  assert.equal($(ctx, 'accountConfirmBtn').disabled, false);
   assert.equal(server.deleted, false);
+  await click(ctx, 'accountConfirmCancelBtn');
+  assert.equal(hidden(ctx, 'accountConfirm'), true);
+  assert.equal(line(ctx, 'accountConfirmStatus'), '', 'Cancel takes the refusal with it');
 
   server.onlyAdmin = false;
   await click(ctx, 'accountDeleteBtn');
@@ -265,4 +282,40 @@ test('signed out, or as a file, there are no account settings to reach', async f
   var file = open(null);
   assert.equal(hidden(file, 'settingsTab-account'), true);
   await appDom.closeApp(file.dom);
+});
+
+test('HO-02: a result is said beside the button that asked: signing out everywhere that fails, and a confirmation that can\'t reach the server', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  await openSettings(ctx);
+  server.down = true;
+  await click(ctx, 'accountSignOutEverywhereBtn');
+  assert.match(line(ctx, 'accountSignOutEverywhereStatus'), /Can’t reach|reach Write_On/);
+  assert.equal(status(ctx), '');
+  assert.deepEqual(view(ctx), ['signedIn']);
+  await click(ctx, 'accountNewCodesBtn');
+  await click(ctx, 'accountConfirmBtn');
+  assert.equal(hidden(ctx, 'accountConfirm'), false, 'the question stays open');
+  assert.match(line(ctx, 'accountConfirmStatus'), /reach Write_On/);
+  assert.equal(line(ctx, 'accountSignOutEverywhereStatus'), '', 'the last result gives way to the next');
+  server.down = false;
+  await click(ctx, 'accountConfirmBtn');
+  assert.deepEqual(view(ctx), ['codes']);
+  assert.equal(line(ctx, 'accountConfirmStatus'), '');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('HO-02: a session the server ended during a confirmation is said at the top, with the sign-in', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  await openSettings(ctx);
+  await click(ctx, 'accountNewCodesBtn');
+  server.user = null;
+  await click(ctx, 'accountConfirmBtn');
+  assert.deepEqual(view(ctx), ['signedOut']);
+  assert.match(status(ctx), /signed out/);
+  assert.equal(hidden(ctx, 'accountConfirm'), true);
+  await appDom.closeApp(ctx.dom);
 });

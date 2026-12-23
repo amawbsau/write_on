@@ -59,8 +59,8 @@ async function openSettings(page) {
   await page.waitForFunction(function () { return /recovery code/.test(document.getElementById('accountCodesLeft').textContent); });
 }
 
-function statusMatches(page, pattern) {
-  return page.waitForFunction(function (source) { return new RegExp(source).test(document.getElementById('accountStatus').textContent); }, pattern.source);
+function statusMatches(page, pattern, id) {
+  return page.waitForFunction(function (a) { return new RegExp(a.source).test(document.getElementById(a.id).textContent); }, { source: pattern.source, id: id || 'accountStatus' });
 }
 
 async function recoverWith(page, code) {
@@ -69,6 +69,24 @@ async function recoverWith(page, code) {
   await page.click('#accountRecoverBtn');
 }
 
+
+/** Copies the link of the nth waiting invitation that has one (newest first) from its own row (HO-03), and reads it back. */
+async function copyLink(page, nth) {
+  await page.evaluate(function () { return navigator.clipboard.writeText(''); });
+  await page.locator('[data-copy-invite]').nth(nth || 0).click();
+  await page.waitForFunction(function () { return /copied/.test(document.getElementById('accountInviteStatus').textContent); });
+  return page.evaluate(function () { return navigator.clipboard.readText(); });
+}
+
+/** Is the line in view: inside the window and not under anything (HO-02: a result is said where it was asked for)? */
+function inView(page, id) {
+  return page.evaluate(function (lineId) {
+    var line = document.getElementById(lineId);
+    var r = line.getBoundingClientRect();
+    var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth && (top === line || line.contains(top));
+  }, id);
+}
 
 /** The account, as a person opens it since slice U11c: Settings and its Account tab, which holds it. */
 async function openAccountFromSettings(page) {
@@ -124,14 +142,26 @@ test('the owner and a writer manage their accounts from Settings\' Account tab',
   assert.equal(await owner.page.evaluate(function () { return document.activeElement.id; }), 'accountConfirmName');
   assert.equal(await owner.page.isDisabled('#accountConfirmBtn'), true);
   await owner.page.fill('#accountConfirmName', 'Owner');
-  await owner.page.click('#accountConfirmBtn');
-  await statusMatches(owner.page, /only admin/);
+  await owner.page.focus('#accountConfirmBtn');
+  await owner.page.keyboard.press('Enter');
+  // HO-02: the refusal is inside the confirmation, which stays open and in view on a phone; nothing is said out of sight.
+  await owner.page.waitForFunction(function () { return /only admin, so the account stays/.test(document.getElementById('accountConfirmStatus').textContent); });
+  assert.equal(await owner.page.isVisible('#accountConfirm'), true, 'the confirmation stays open');
+  assert.equal(await inView(owner.page, 'accountConfirmStatus'), true, 'the reason is in view');
+  assert.equal(await owner.page.textContent('#accountStatus'), '');
+  assert.equal(await owner.page.inputValue('#accountConfirmName'), 'Owner');
+  await owner.page.click('#accountConfirmCancelBtn');
+  assert.equal(await owner.page.isVisible('#accountConfirm'), false);
 
   // A writer joins, writes, signs out everywhere, signs in again and deletes the account.
   await owner.page.click('#accountInviteBtn');
-  await owner.page.waitForSelector('#accountInviteLinkRow:not(.wo-hidden)');
+  await owner.page.waitForSelector('[data-copy-invite]');
+  var actions = await owner.page.$$eval('#accountInvitations li', function (rows) {
+    return rows.map(function (li) { var r = li.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth && li.scrollWidth <= li.clientWidth; });
+  });
+  assert.deepEqual(actions, [true, true], 'a row with Copy link and Revoke fits a phone, as the used one does');
   var writer = await person();
-  await join(writer, await owner.page.inputValue('#accountInviteLink'), 'Writer');
+  await join(writer, await copyLink(owner.page, 0), 'Writer');
   await writer.page.keyboard.press('Escape');
   await writer.page.click('.wo-editable');
   await writer.page.keyboard.type('Kept on this device.');
@@ -174,13 +204,14 @@ test('a writer adds a passkey from another authenticator, signs in with it and r
 
   // The device that already holds this account's passkey can't make a second one.
   await writer.page.click('#accountAddPasskeyBtn');
-  await statusMatches(writer.page, /already has a passkey/);
+  await statusMatches(writer.page, /already has a passkey/, 'accountPasskeysStatus');
   assert.equal(await writer.page.$$eval('#accountPasskeys li', function (l) { return l.length; }), 1);
 
   // Another authenticator can; the list then has two, and the first can be removed.
   await newAuthenticator(writer);
   await writer.page.click('#accountAddPasskeyBtn');
-  await statusMatches(writer.page, /Passkey added/);
+  await statusMatches(writer.page, /Passkey added/, 'accountPasskeysStatus');
+  assert.equal(await inView(writer.page, 'accountPasskeysStatus'), true, 'said beside the passkeys, in view (HO-02)');
   await writer.page.waitForFunction(function () { return document.querySelectorAll('#accountPasskeys li').length === 2; });
   assert.equal(await writer.page.$$eval('[data-remove-passkey]', function (l) { return l.length; }), 2);
 
@@ -195,7 +226,9 @@ test('a writer adds a passkey from another authenticator, signs in with it and r
   // The first passkey, on the device that's gone, is removed; the new one is then the only one.
   await writer.page.click('#accountPasskeys li:first-child [data-remove-passkey]');
   await writer.page.click('#accountConfirmBtn');
-  await statusMatches(writer.page, /Passkey removed/);
+  await statusMatches(writer.page, /Passkey removed/, 'accountPasskeysStatus');
+  assert.equal(await inView(writer.page, 'accountPasskeysStatus'), true);
+  assert.equal(await writer.page.evaluate(function () { return document.activeElement.id; }), 'accountAddPasskeyBtn', 'focus goes back to the passkeys');
   await writer.page.waitForFunction(function () { return document.querySelectorAll('#accountPasskeys li').length === 1; });
   assert.equal(await writer.page.$$eval('[data-remove-passkey]', function (l) { return l.length; }), 0);
 
