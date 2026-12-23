@@ -77,7 +77,7 @@ the fragment, so it never reaches a server log.
 | `POST /api/auth/recover` | `{ code }` | `{ user, codesLeft }` and a session; the code is spent |
 | `POST /api/auth/signout` | | the session ended |
 | `POST /api/auth/passkeys/begin`, `.../finish` | as registration | another passkey for the signed-in user |
-| `POST /api/invitations` | `{ admin }` | `{ url, admin, expiresAt }` (admins only); 400 `bad_invitation` for any other field |
+| `POST /api/invitations` | `{ admin }` | `{ id, url, admin, expiresAt }` (admins only; `id` is the invitation's in `GET /api/invitations`, never its token); 400 `bad_invitation` for any other field |
 
 `options` and `response` are WebAuthn's JSON forms (`PublicKeyCredential.parseCreationOptionsFromJSON`,
 `credential.toJSON()`). A ceremony lasts five minutes and is used once. A registration, finish or

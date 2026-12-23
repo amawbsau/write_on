@@ -28,3 +28,5 @@ Consequence: an Ollama server on another machine over plain `http` is refused (u
 ## Amendment, 23 December 2026: one copy, handed files, the window's place (owner decisions in stream #259)
 
 [ADR 0043](0043-one-copy-handed-files-and-the-windows-place.md) widens two things here, both by the owner's choice: main also reads the first `.md`, `.markdown` or `.txt` path among a launch's arguments (never a path the page names), and such a `.md` path is approved for Save as a dialog's is; `window-prefs.json` also stores the window's bounds and whether it was maximised. The app takes the single-instance lock.
+
+A further amendment to ADR 0043 (slice D2, the same day) changes what main answers, not what it may reach: `openFile`, `saveFile` and `exportFile` reply `{ ok: false, reason, filePath }` with the system's error code when a file can't be read or written, and the Save dialog for a path not approved this session opens on that path. Rule 3 above is unchanged: the dialog still asks.

@@ -99,6 +99,13 @@
   padding: 4px 0;
 }
 
+/* A row's own buttons (HO-03: Copy link and Revoke on each waiting invitation), kept together beside its words. */
+.wo-account-row-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
 /* Account settings (W8p): headings for each part, and the confirmation row. */
 .wo-account-view h4 {
   margin: 6px 0 0;

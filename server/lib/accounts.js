@@ -17,8 +17,10 @@ var PRUNE_ABOVE = 1000;
 function invite(db, request) {
   var token = tokens.randomToken();
   var expiresAt = request.now + INVITATION_TTL_MS;
-  db.createInvitation({ tokenHash: tokens.hashToken(token), admin: request.admin === true, createdBy: request.createdBy || null, now: request.now, expiresAt: expiresAt });
-  return { url: request.origin + '/#invite=' + token, admin: request.admin === true, expiresAt: new Date(expiresAt).toISOString() };
+  var id = tokens.hashToken(token);
+  db.createInvitation({ tokenHash: id, admin: request.admin === true, createdBy: request.createdBy || null, now: request.now, expiresAt: expiresAt });
+  // `id` is the one the admin's list gives (the token's hash), so the page can put the link on its row (HO-03).
+  return { id: id, url: request.origin + '/#invite=' + token, admin: request.admin === true, expiresAt: new Date(expiresAt).toISOString() };
 }
 
 /** A display name: one line, trimmed, 1 to 80 characters; '' when it isn't one. */

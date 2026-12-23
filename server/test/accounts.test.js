@@ -41,6 +41,7 @@ test('an invitation is a link with its token in the fragment, valid for seven da
   assert.match(invitation.url, /^http:\/\/localhost:8080\/#invite=[A-Za-z0-9_-]{43}$/);
   assert.equal(invitation.admin, true);
   assert.equal(invitation.expiresAt, new Date(s.now.t + 7 * DAY).toISOString());
+  assert.equal(invitation.id, tokens.hashToken(tokenOf(invitation)), 'HO-03: its id as the list gives it, so the page can put the link on its row');
   assert.equal(s.db.invitation(tokenOf(invitation), s.now.t), null);
   assert.ok(s.db.invitation(tokens.hashToken(tokenOf(invitation)), s.now.t));
   assert.equal(s.accounts.invite({}).admin, false);

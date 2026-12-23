@@ -585,6 +585,35 @@ input[aria-invalid="true"] {
   font-size: 12px;
 }
 
+/* HO-01: each row takes its own page down; a page whose draft isn't here asks first, in its row. */
+.wo-page-list button {
+  justify-self: start;
+  margin-top: 4px;
+}
+
+.wo-page-list-ask {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: var(--wo-radius);
+}
+
+.wo-page-list-ask p {
+  margin: 0;
+}
+
+.wo-page-list-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.wo-page-list-answers button {
+  margin-top: 0;
+}
+
 /* Folded, the CORS help is one link; open, it is the boxed help */
 .wo-cors-link:not([open]) {
   border-color: transparent;

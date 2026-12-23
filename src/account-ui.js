@@ -51,15 +51,33 @@
      * nothing is fetched.
      * ------------------------------------------------------------------------*/
 
-    var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null };
+    // `links` holds the invitation links made since signing in, by invitation id: in memory only, for their rows' Copy (HO-03).
+    var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null, links: {} };
 
     function accountKeys() {
       var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
       return Account.passkeys(creds, window.PublicKeyCredential);
     }
 
+    /*
+     * Each result is said where it was asked for (HO-02, stream #259): a line beside the passkeys, the pages'
+     * typeface, Sign out everywhere and the invitations, and one inside the confirmation, which stays open on a
+     * refusal. The line at the top of the tab keeps signing in and out. One result shows at a time.
+     */
+    var ACCOUNT_LINES = ['accountStatus', 'accountPasskeysStatus', 'accountPagesStatus', 'accountSignOutEverywhereStatus', 'accountConfirmStatus', 'accountInviteStatus'];
+
+    function sayBeside(id, message) {
+      ACCOUNT_LINES.forEach(function (line) { el(line).textContent = ''; });
+      el(id).textContent = message || '';
+    }
+
     function setAccountStatus(message) {
-      el('accountStatus').textContent = message || '';
+      sayBeside('accountStatus', message);
+    }
+
+    /** A failure said beside what was pressed, always in words; a session the server ended is said at the top, with the sign-in. */
+    function failedAt(id) {
+      return function (result) { sayBeside(result.signedOut ? 'accountStatus' : id, result.message); };
     }
 
     /**
@@ -199,6 +217,7 @@
     /** This page is signed out (by sign-out, sign-out everywhere, deletion or an ended session). */
     function signedOutHere(message) {
       account.user = null;
+      account.links = {};
       stopSync();
       renderAccountButton();
       noteSync(null);
@@ -214,30 +233,41 @@
       });
     }
 
+    function rowButton(label, name, attr, id) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-btn wo-btn-plain wo-btn-xs';
+      btn.textContent = label;
+      btn.setAttribute(attr, id);
+      btn.setAttribute('aria-label', label + ': ' + name);
+      return btn;
+    }
+
+    /** One row per invitation; a waiting one carries its own Copy link (while this session holds the link) and Revoke (HO-03). */
     function renderInvitations(list) {
       var ul = el('accountInvitations');
       ul.innerHTML = '';
-      Account.invitationRows(list).forEach(function (row) {
+      Account.invitationRows(list, account.links, new Date()).forEach(function (row) {
         var li = document.createElement('li');
         var text = document.createElement('span');
+        var actions = document.createElement('span');
+        actions.className = 'wo-account-row-actions';
         text.textContent = row.label + ': ' + row.detail;
-        li.appendChild(text);
-        if (row.canRevoke) {
-          var revoke = document.createElement('button');
-          revoke.type = 'button';
-          revoke.className = 'wo-btn wo-btn-plain wo-btn-xs';
-          revoke.textContent = 'Revoke';
-          revoke.setAttribute('data-revoke', row.id);
-          revoke.setAttribute('aria-label', 'Revoke: ' + row.label + ', ' + row.detail);
-          li.appendChild(revoke);
-        }
+        if (row.canCopy) actions.appendChild(rowButton('Copy link', row.label + ', ' + row.detail, 'data-copy-invite', row.id));
+        if (row.canRevoke) actions.appendChild(rowButton('Revoke', row.label + ', ' + row.detail, 'data-revoke', row.id));
+        li.append(text, actions);
         ul.appendChild(li);
       });
     }
 
+    /** The list as the server has it; a failure is said beside it, once while the page already says it is offline (DR12). */
     function loadInvitations() {
       return Account.invitations(account.api).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) {
+          return serverFailed(r, function (result) {
+            sayBeside(result.signedOut ? 'accountStatus' : 'accountInviteStatus', Account.statusFor(result, pageKnowsOffline()));
+          });
+        }
         renderInvitations(r.invitations);
         return true;
       });
@@ -245,20 +275,35 @@
 
     function makeInvitation() {
       return Account.invite(account.api, el('accountInviteAdmin').checked).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
-        el('accountInviteLink').value = r.url;
-        el('accountInviteLinkRow').classList.remove('wo-hidden');
-        setAccountStatus((r.admin ? 'An admin invitation' : 'An invitation') + ' is ready: send the link to the person you’re inviting.');
+        if (!r.ok) return serverFailed(r, failedAt('accountInviteStatus'));
+        account.links[r.id] = r.url;
+        sayBeside('accountInviteStatus', (r.admin ? 'An admin invitation' : 'An invitation') + ' is ready: copy its link below and send it to the person you’re inviting.');
         return loadInvitations();
       });
     }
 
+    function copyInvitation(id) {
+      return writeClipboard(account.links[id]).then(function () { sayBeside('accountInviteStatus', 'Invitation link copied.'); });
+    }
+
+    /** Revoked, its link is forgotten with its row; focus goes to the button above, not nowhere. */
     function revokeInvitation(id) {
       return Account.revoke(account.api, id).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
-        setAccountStatus('Revoked: that link no longer works.');
-        return loadInvitations();
+        if (!r.ok) return serverFailed(r, failedAt('accountInviteStatus'));
+        delete account.links[id];
+        sayBeside('accountInviteStatus', 'Revoked: that link no longer works.');
+        return loadInvitations().then(function (loaded) {
+          el('accountInviteBtn').focus();
+          return loaded;
+        });
       });
+    }
+
+    function onInvitationClick(ev) {
+      var copy = ev.target.closest('[data-copy-invite]');
+      var revoke = ev.target.closest('[data-revoke]');
+      if (copy) return copyInvitation(copy.getAttribute('data-copy-invite'));
+      return revoke ? revokeInvitation(revoke.getAttribute('data-revoke')) : null;
     }
 
     function bindAccount() {
@@ -271,13 +316,7 @@
       });
       el('accountCodesDoneBtn').addEventListener('click', forgetRecoveryCodes);
       el('accountInviteBtn').addEventListener('click', makeInvitation);
-      el('accountCopyInviteBtn').addEventListener('click', function () {
-        writeClipboard(el('accountInviteLink').value).then(function () { showToast('Invitation link copied'); });
-      });
-      el('accountInvitations').addEventListener('click', function (ev) {
-        var btn = ev.target.closest('[data-revoke]');
-        if (btn) revokeInvitation(btn.getAttribute('data-revoke'));
-      });
+      el('accountInvitations').addEventListener('click', onInvitationClick);
     }
 
     /* Account settings (W8p; logic in src/account.js): the person's passkeys (adding one, W8q), new recovery codes,
@@ -292,15 +331,7 @@
         var text = document.createElement('span');
         text.textContent = row.label + ': ' + row.detail;
         li.appendChild(text);
-        if (row.canRemove) {
-          var remove = document.createElement('button');
-          remove.type = 'button';
-          remove.className = 'wo-btn wo-btn-plain wo-btn-xs';
-          remove.textContent = 'Remove';
-          remove.setAttribute('data-remove-passkey', row.id);
-          remove.setAttribute('aria-label', 'Remove: ' + row.label + ', ' + row.detail);
-          li.appendChild(remove);
-        }
+        if (row.canRemove) li.appendChild(rowButton('Remove', row.label + ', ' + row.detail, 'data-remove-passkey', row.id));
         ul.appendChild(li);
       });
     }
@@ -327,11 +358,15 @@
       return loadAccountSettings();
     }
 
+    /** Removed, the list is read again and focus goes back to the passkeys, where the result is said. */
     function removeAccountPasskey(id) {
       return Account.removePasskey(account.api, id).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
-        setAccountStatus('Passkey removed: it no longer signs you in.');
-        return loadAccountSettings();
+        if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
+        sayBeside('accountPasskeysStatus', 'Passkey removed: it no longer signs you in.');
+        return loadAccountSettings().then(function () {
+          el('accountAddPasskeyBtn').focus();
+          return true;
+        });
       });
     }
 
@@ -339,18 +374,18 @@
     function addAccountPasskey() {
       var btn = el('accountAddPasskeyBtn');
       btn.disabled = true;
-      setAccountStatus('Waiting for your passkey…');
+      sayBeside('accountPasskeysStatus', 'Waiting for your passkey…');
       return Account.addPasskey(account.api, accountKeys()).then(function (r) {
         btn.disabled = false;
-        if (!r.ok) return serverFailed(r, onAccountLine);
-        setAccountStatus('Passkey added: it signs you in too.');
+        if (!r.ok) return serverFailed(r, failedAt('accountPasskeysStatus'));
+        sayBeside('accountPasskeysStatus', 'Passkey added: it signs you in too.');
         return loadAccountSettings();
       });
     }
 
     function makeNewRecoveryCodes() {
       return Account.newRecoveryCodes(account.api).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
         showRecoveryCodes(r.recoveryCodes);
         setAccountStatus('Your new recovery codes: the old ones no longer work.');
         showAccountView('codes');
@@ -361,7 +396,7 @@
 
     function signOutEverywhere() {
       return Account.signOutEverywhere(account.api).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return serverFailed(r, failedAt('accountSignOutEverywhereStatus'));
         signedOutHere('Signed out everywhere, on this device too. Your drafts are still here.');
         el('accountSignInBtn').focus();
         return true;
@@ -370,7 +405,7 @@
 
     function deleteTheAccount(name) {
       return Account.deleteAccount(account.api, name).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
         signedOutHere('Your account is deleted, with its drafts on the server. The drafts on this device are still here.');
         el('accountSignInBtn').focus();
         return true;
@@ -399,15 +434,23 @@
     function hideAccountConfirm() {
       account.confirm = null;
       el('accountConfirm').classList.add('wo-hidden');
+      el('accountConfirmStatus').textContent = '';
     }
 
+    /**
+     * The confirmed change, one at a time. Done, the question closes; refused, it stays open with the reason
+     * inside it (HO-02), what was typed kept, so the person sees the account is as it was.
+     */
     function confirmAccountAction() {
       var asked = account.confirm;
-      var name = el('accountConfirmName').value;
-      hideAccountConfirm();
       if (!asked) return Promise.resolve(false);
       var ask = ACCOUNT_CONFIRMS[asked.kind];
-      return ask.run(ask.name ? name : asked.id);
+      el('accountConfirmBtn').disabled = true;
+      return ask.run(ask.name ? el('accountConfirmName').value : asked.id).then(function (done) {
+        el('accountConfirmBtn').disabled = false;
+        if (done && account.confirm === asked) hideAccountConfirm();
+        return done;
+      });
     }
 
     function cancelAccountConfirm() {
@@ -542,6 +585,7 @@
     function serverSignedOut() {
       if (!account.user) return;
       account.user = null;
+      account.links = {};
       stopSync();
       renderAccountButton();
       showAccountView('signedOut');
@@ -686,6 +730,7 @@
       refreshAccountTab: refreshAccountTab,
       renderAccountButton: renderAccountButton,
       setAccountStatus: setAccountStatus,
+      sayPagesTypeface: function (message) { sayBeside('accountPagesStatus', message); },
       serverFailed: serverFailed,
       serverSignedOut: serverSignedOut,
       openWhatSyncNeeds: openWhatSyncNeeds,

@@ -284,6 +284,7 @@
     renderPageBlocks: renderPageBlocks,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
+    saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
     // the layout test, and the law-a-week line the Starter draws above the list.
@@ -589,11 +590,6 @@
     renderSaveStatus();
   }
 
-  /** The name of the file the draft is kept in, or '' (the save status names it, slice U10). */
-  function savedFile(doc) {
-    return doc && doc.filePath ? baseName(doc.filePath) : '';
-  }
-
   async function saveToStorage() {
     var doc = activeDoc();
     if (doc) {
@@ -623,9 +619,10 @@
 
     if (localOk || idbOk) {
       state.saveFailed = false;
-      var file = savedFile(doc);
-      showSave(localOk ? 'saved' : 'recovery', file || (localOk ? 'Saved locally' : 'Saved on this device'),
-        localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: file });
+      // The file the draft is kept in, and whether it holds these words (slice U10; EL-02, src/file-ui.js).
+      var kept = fileUi.saved(doc);
+      showSave(localOk ? 'saved' : 'recovery', kept.file || (localOk ? 'Saved locally' : 'Saved on this device'),
+        localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
       syncScriptableState();
       accountUi.syncSoon();
       noteDraftsSaved();
@@ -897,6 +894,10 @@
   // The Keep-writing place (src/keep-writing-ui.js): the goal bar and confetti, the chain calendar,
   // sprints and the nudge, milestones and the weekly recap, and where you left off.
   var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
+
+  // A draft's file in the desktop app (src/file-ui.js): open, save and export through the bridge, a
+  // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
+  var fileUi = globalThis.WriteOnFileUi.install(appContext);
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
@@ -2454,7 +2455,7 @@
     var filename = Drafts.backupName(now);
     state.lastExport = { kind: 'drafts-zip', filename: filename, data: bytes };
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var res = await window.electronAPI.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
+      var res = await fileUi.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
       if (res && !res.canceled) {
         showToast('Backed up ' + files.length + ' drafts');
         noteBackedUp();
@@ -8795,7 +8796,7 @@
   async function openWorkingMarkdown() {
     closeAllPopoversExcept(null);
     if (window.electronAPI && typeof window.electronAPI.openFile === 'function') {
-      var res = await window.electronAPI.openFile();
+      var res = await fileUi.open();
       if (!res || res.canceled) return;
       loadOpenedMarkdown(res.content, res.filePath);
       return;
@@ -8817,6 +8818,7 @@
     state.activeDocId = doc.id;
     state.trimProposals = [];
     renderPageBlocks();
+    fileUi.written(doc);
     saveToStorage();
     showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
   }
@@ -8832,7 +8834,7 @@
     state.lastExport = { kind: 'working-md', filename: defaultName, data: content };
 
     if (window.electronAPI && typeof window.electronAPI.saveFile === 'function') {
-      var res = await window.electronAPI.saveFile({
+      var res = await fileUi.save(doc, {
         filePath: saveAs ? null : doc.filePath,
         defaultName: defaultName,
         content: content
@@ -9018,7 +9020,7 @@
       var payload = { format: file.format, defaultName: file.filename };
       if (typeof file.data === 'string') payload.content = file.data;
       else payload.bytes = Array.from(file.data);
-      var res = await window.electronAPI.exportFile(payload);
+      var res = await fileUi.exportFile(payload);
       if (res && !res.canceled) showToast('Exported ' + (file.saved || file.label));
     } else if (isStandaloneWebApp()) {
       await shareFileOrDownload(file.filename, file.data, file.mime, false);
@@ -11916,21 +11918,14 @@
     el('pagePublishResult').classList.toggle('wo-hidden', !message);
   }
 
-  function pageListItem(item) {
-    var li = document.createElement('li');
-    var link = document.createElement('a');
-    link.href = item.address;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = item.address;
-    li.append(draftSpan('wo-page-list-title', item.title), link, draftSpan('wo-page-list-state', item.state));
-    return li;
+  /** The draft among this device's (not deleted) whose page is kept under `draftId`, if it is here (HO-01). */
+  function draftOfPage(draftId) {
+    if (!account.user) return null;
+    return DraftLists.live(state.docs).filter(function (d) { return pageDraftId(d) === draftId; })[0] || null;
   }
 
   function renderPageList() {
-    var items = Pages.listView(pagesKept.pages, location.origin);
-    el('pageListEmpty').classList.toggle('wo-hidden', items.length > 0);
-    el('pageList').replaceChildren.apply(el('pageList'), items.map(pageListItem));
+    hostedUi.pageList.render(Pages.listView(pagesKept.pages, location.origin, draftOfPage));
   }
 
   /** The draft's page as kept, or null before its first publish. */
@@ -12020,19 +12015,34 @@
     return true;
   }
 
-  async function publishPage() {
-    var doc = activeDoc();
+  async function publishPage(doc, hide) {
     if (!doc || !(await claimHandleFirst())) return;
     var article = Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-    var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc), { hideFromSearch: el('pageHideCheck').checked }));
+    var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc), { hideFromSearch: hide }));
     if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
   }
 
-  async function unpublishPage() {
-    var res = await Pages.unpublish(account.api, pageDraftId(activeDoc()));
+  function publishOpenDraft() {
+    return publishPage(activeDoc(), el('pageHideCheck').checked);
+  }
+
+  async function unpublishPage(draftId) {
+    var res = await Pages.unpublish(account.api, draftId);
     if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
-    keepPage(res.page, 'Unpublished: the page is gone. Publishing again brings it back at the same address.');
+    keepPage(res.page, Pages.unpublishedLine(Boolean(draftOfPage(draftId))));
+  }
+
+  function unpublishOpenDraft() {
+    return unpublishPage(pageDraftId(activeDoc()));
+  }
+
+  /** A row of Your pages (HO-01): its page taken down, or published again from its draft with the search setting it has. */
+  function pageRowAction(kind, draftId) {
+    return pageAction(function () {
+      if (kind === 'unpublish') return unpublishPage(draftId);
+      return publishPage(draftOfPage(draftId), Pages.pageOf(pagesKept.pages, draftId).hideFromSearch);
+    })();
   }
 
   /** A published page's address or search setting changed at once; before its first publish, the setting goes with it. */
@@ -12099,8 +12109,9 @@
 
   function wirePagePanel() {
     el('pubTabPage').addEventListener('click', function () { switchPublishTab('page'); });
-    el('pagePublishBtn').addEventListener('click', pageAction(publishPage));
-    el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishPage));
+    el('pagePublishBtn').addEventListener('click', pageAction(publishOpenDraft));
+    el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishOpenDraft));
+    hostedUi.pageList.bind(pageRowAction);
     el('pageHideCheck').addEventListener('change', pageAction(changeHidden));
     el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
     el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
@@ -12110,7 +12121,7 @@
     });
     el('accountTypefaceChoices').addEventListener('change', function (e) {
       el('accountTypefaceRow').disabled = true;
-      state.accountTypefaceSent = changeTypeface(e.target.value, accountUi.setAccountStatus).finally(function () { el('accountTypefaceRow').disabled = false; });
+      state.accountTypefaceSent = changeTypeface(e.target.value, accountUi.sayPagesTypeface).finally(function () { el('accountTypefaceRow').disabled = false; });
     });
     el('pageCopyBtn').addEventListener('click', function () { copyToClipboard(el('pageAddressLink').textContent, 'Address copied'); });
   }

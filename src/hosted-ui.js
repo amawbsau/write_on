@@ -640,7 +640,104 @@
       });
     }
 
+    /* --------------------------------------------------------------------------
+     * The hosted app: the list of my pages in Publish › Write_On page (HO-01, stream #259; the rows are
+     * src/pages.js's). A page outlives its draft, so each row takes its own page down, or publishes it
+     * again from its draft where this device has it. A page whose draft isn't here asks first, in its
+     * row: taken down, it can't come back from here. app.js sends the change (pageList.bind).
+     * ------------------------------------------------------------------------*/
+
+    var pageList = { items: [], asking: null, act: null };
+
+    function pagePart(tag, className, text) {
+      var part = document.createElement(tag);
+      part.className = className;
+      part.textContent = text;
+      return part;
+    }
+
+    function pageRowButton(label, does, style) {
+      var btn = pagePart('button', 'wo-btn wo-btn-xs ' + style, label);
+      btn.type = 'button';
+      btn.setAttribute('data-page-do', does);
+      return btn;
+    }
+
+    /** The question in a row, the safe answer first. */
+    function pageRowAsk(action) {
+      var ask = pagePart('div', 'wo-page-list-ask', '');
+      var answers = pagePart('div', 'wo-page-list-answers', '');
+      ask.setAttribute('role', 'group');
+      ask.setAttribute('aria-label', action.name);
+      answers.append(pageRowButton('Keep it published', 'keep', 'wo-btn-outline'), pageRowButton('Take it down', action.kind, 'wo-btn-plain'));
+      ask.append(pagePart('p', '', action.ask), answers);
+      return ask;
+    }
+
+    function pageRowAction(item) {
+      if (pageList.asking === item.draftId) return pageRowAsk(item.action);
+      var btn = pageRowButton(item.action.label, item.action.ask ? 'ask' : item.action.kind, 'wo-btn-outline');
+      btn.setAttribute('aria-label', item.action.name);
+      return btn;
+    }
+
+    function pageRow(item) {
+      var li = document.createElement('li');
+      var link = pagePart('a', '', item.address);
+      link.href = item.address;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      li.setAttribute('data-page', item.draftId);
+      li.append(pagePart('span', 'wo-page-list-title', item.title), link, pagePart('span', 'wo-page-list-state', item.state));
+      if (item.action) li.append(pageRowAction(item));
+      return li;
+    }
+
+    function renderPageList(items) {
+      pageList.items = items;
+      el('pageListEmpty').classList.toggle('wo-hidden', items.length > 0);
+      el('pageList').replaceChildren.apply(el('pageList'), items.map(pageRow));
+    }
+
+    /** Focus stays in the row that was acted on: on what it now offers, else on its address. */
+    function focusPageRow(draftId) {
+      var row = Array.prototype.filter.call(el('pageList').children, function (li) { return li.getAttribute('data-page') === draftId; })[0];
+      if (row) (row.querySelector('button') || row.querySelector('a')).focus();
+    }
+
+    function askInPageRow(draftId, asking) {
+      pageList.asking = asking ? draftId : null;
+      renderPageList(pageList.items);
+      focusPageRow(draftId);
+    }
+
+    /** A row's change, one at a time: its buttons wait while it is sent, then the row is as the server left it. */
+    function sendPageRow(does, draftId) {
+      pageList.asking = null;
+      Array.prototype.forEach.call(el('pageList').querySelectorAll('button'), function (btn) { btn.disabled = true; });
+      return pageList.act(does, draftId).then(function () {
+        renderPageList(pageList.items);
+        focusPageRow(draftId);
+      });
+    }
+
+    function onPageListClick(ev) {
+      var btn = ev.target.closest('[data-page-do]');
+      if (!btn) return null;
+      var draftId = btn.closest('li').getAttribute('data-page');
+      var does = btn.getAttribute('data-page-do');
+      if (does === 'ask' || does === 'keep') return askInPageRow(draftId, does === 'ask');
+      return sendPageRow(does, draftId);
+    }
+
+    /** `act(kind, draftId)` sends a row's 'unpublish' or 'publish' and resolves when the list is as it now is. */
+    function bindPageList(act) {
+      pageList.act = act;
+      el('pageList').addEventListener('click', onPageListClick);
+    }
+
     return {
+      pageList: { render: renderPageList, bind: bindPageList },
       aiChoice: aiChoice,
       goalsSync: goalsSync,
       aiKeyParam: aiKeyParam,
