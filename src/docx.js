@@ -368,7 +368,7 @@
 
   /** The draft's clean blocks as Word paragraphs, with the numbering its lists need and the footnotes its notes make. */
   function bodyOf(doc, mediaCollector, footnotes) {
-    var cleanBlocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
+    var cleanBlocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'text' });
     var docImagesMap = (doc && doc.meta && doc.meta.images) || {};
     function runsFor(text) {
       return Notes.docxRuns(text, function (t) { return renderDocxRuns(t, mediaCollector, docImagesMap); }, footnotes);

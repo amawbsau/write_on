@@ -14,7 +14,7 @@ var appDom = require('./helpers/app-dom.js');
 // names, as Tools and Settings are): capitals that belong.
 var PROPER = [
   'Write_On', 'Ghost', 'LinkedIn', 'Ollama', 'Google', 'Gemini', 'Markdown', 'HTML', 'PDF', 'URL', 'URN', 'API', 'AI',
-  'OAuth', 'CORS', 'LaTeX', 'Tufte', 'CriticMarkup', 'Caddy', 'Nginx', 'Charter', 'Georgia', 'Inter', 'Ctrl', 'Shift',
+  'OAuth', 'CORS', 'LaTeX', 'Tufte', 'CriticMarkup', 'BibTeX', 'Caddy', 'Nginx', 'Charter', 'Georgia', 'Inter', 'Ctrl', 'Shift',
   'Alt', 'Cmd', 'Esc', 'Enter', 'Return', 'Tab', 'Mac', 'Windows', 'iPad', 'Safari', 'Electron', 'WordNet', 'Midnight',
   'Gwilym', 'Lab', 'Overflow', 'Drafts', 'Library', 'Finished', 'Tools', 'Settings', 'Publish', 'Edits', 'Review', 'I', 'OK'
 ];

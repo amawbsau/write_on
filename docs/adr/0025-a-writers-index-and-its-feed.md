@@ -2,6 +2,8 @@
 
 **Status: accepted, 15 December 2026.** Builds on [ADR 0023](0023-published-pages-are-sanitised-html-served-with-no-script.md) and [ADR 0024](0024-published-pages-images-addresses-and-search.md). The owner's brief (issue #158, "Owner decisions", confirmed 13 December 2026) asks for an optional index page of a writer's published pieces at `/@name` (newest first; title, date, opening line), off until the writer turns it on, with an RSS feed when on; slice PP3 adds that pages hidden from search engines are left out of the feed and the index's sitemap.
 
+**Amended 23 December 2026 (slice H3, stream #259; [ADR 0054](0054-pages-for-readers-and-writers.md)):** the index's heading and title, and the feed's title and description, are the name the writer gave for their pages (`handles.display_name`), their @name when they gave none; and each page links the feed from its head while the index is on.
+
 ## Context
 
 PP1 and PP2 made single pages, reached only by their links. The index is a second public thing the server makes from what writers send, and the feed is read by programs (feed readers), not browsers, as XML. Both must show only what the writer has chosen to make public, and nothing in a title or a page may become markup in either.

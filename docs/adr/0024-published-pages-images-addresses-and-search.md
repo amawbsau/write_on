@@ -2,6 +2,8 @@
 
 **Status: accepted, 15 December 2026.** Builds on [ADR 0023](0023-published-pages-are-sanitised-html-served-with-no-script.md). The owner's brief (issue #158, "Owner decisions", confirmed 13 December 2026) asks that a draft's images be copied to the server at publish time and served from the same origin; that changing a page's address or the `@name` redirect the old addresses; that pages be indexable by default with a per-page "Hide from search engines"; and slice PP2 adds a list of the writer's pages in the app.
 
+**Amended 23 December 2026 (slice H3, stream #259; [ADR 0054](0054-pages-for-readers-and-writers.md)):** a page's first image is named in its head as `og:image`, by its whole address at `/@/images/…`, so a shared link previews with it; and every page names its canonical address, under `/@name/` on the main host too. A page hidden from search engines carries both: hiding is about search engines' lists, not a link the writer shares.
+
 ## Context
 
 PP1 kept no `<img>`: a draft's images live in the draft as data URIs (`doc.meta.images`, referenced as `wo-img://id`), and the public page may load nothing from anywhere but its own server. Images are made by a signed-in writer and served to anyone, so they must be what they claim to be, bounded in size, and unable to act as a page. The public page is `sandbox`ed, so its origin is opaque.

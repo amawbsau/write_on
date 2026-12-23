@@ -8,7 +8,8 @@
 // answering 410 Gone. Changing a page's address or the @name keeps the old ones leading to it, and no
 // one else can take them. A writer may turn on an index of their published pages at /@name (PP3); it is
 // off until they do. Their pages and index are set in the typeface they choose (PP5), the reader's own
-// serif until then. Deleted with the person (db.js, ON DELETE CASCADE).
+// serif until then, and carry the name they give for them (stream #259 H3, docs/adr/0054), their @name until
+// then. Deleted with the person (db.js, ON DELETE CASCADE).
 var http = require('./http.js');
 var pageHtml = require('./page-html.js');
 var pageImages = require('./page-images.js');
@@ -24,6 +25,13 @@ var TITLE_MAX = 300;
 var HTML_MAX = 1000000;
 // The index reads only the start of each page: enough for its opening line, bounded however long the page.
 var OPENING_READ = 8000;
+// The name on a writer's pages: one line of at most this many characters.
+var NAME_MAX = 60;
+// Not in a name: control characters, and the marks that turn text's direction round or hide in it.
+// eslint-disable-next-line no-control-regex
+var NOT_IN_NAME = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/;
+// A kept page's first image: the allowlist writes an <img> only so (page-html.js), at an address page-images.js made.
+var FIRST_IMAGE = /<img src="(\/@\/images\/[0-9a-f]{64}\.[a-z]+)"/;
 var HttpError = http.HttpError;
 // A publish's fields and a change of a page's settings: these and nothing else.
 var BODIES = {
@@ -60,14 +68,17 @@ var SQL = {
   dropOldSlug: 'DELETE FROM slug_redirects WHERE user_id = ? AND slug = ?',
   dropImages: 'DELETE FROM page_images WHERE user_id = ? AND draft_id = ?',
   addImage: 'INSERT OR IGNORE INTO page_images (user_id, draft_id, hash, type, data) VALUES (?, ?, ?, ?, ?)',
-  public: 'SELECT p.handle, p.title, p.html, p.hide_from_search, p.published_at, p.updated_at, p.state, h.index_on, h.typeface FROM pages p JOIN handles h ON h.user_id = p.user_id WHERE p.handle = ? AND p.slug = ?',
+  public: 'SELECT p.handle, p.title, p.html, p.hide_from_search, p.published_at, p.updated_at, p.state, h.index_on, h.typeface, h.display_name FROM pages p JOIN handles h ON h.user_id = p.user_id WHERE p.handle = ? AND p.slug = ?',
   indexOn: 'SELECT index_on FROM handles WHERE user_id = ?',
   setIndex: 'UPDATE handles SET index_on = ? WHERE user_id = ?',
   typeface: 'SELECT typeface FROM handles WHERE user_id = ?',
   setTypeface: 'UPDATE handles SET typeface = ? WHERE user_id = ?',
+  name: 'SELECT display_name FROM handles WHERE user_id = ?',
+  setName: 'UPDATE handles SET display_name = ? WHERE user_id = ?',
+  publishedAt: 'SELECT published_at FROM pages WHERE user_id = ? AND draft_id = ?',
   // A writer by their @name or an old one, with their @name now, whether their index is on and their typeface.
-  writer: 'SELECT h.user_id, h.handle, h.index_on, h.typeface FROM handles h WHERE h.handle = $name UNION ALL ' +
-    'SELECT h.user_id, h.handle, h.index_on, h.typeface FROM handle_redirects r JOIN handles h ON h.user_id = r.user_id WHERE r.handle = $name LIMIT 1',
+  writer: 'SELECT h.user_id, h.handle, h.index_on, h.typeface, h.display_name FROM handles h WHERE h.handle = $name UNION ALL ' +
+    'SELECT h.user_id, h.handle, h.index_on, h.typeface, h.display_name FROM handle_redirects r JOIN handles h ON h.user_id = r.user_id WHERE r.handle = $name LIMIT 1',
   pieces: "SELECT slug, title, substr(html, 1, " + OPENING_READ + ") AS start, hide_from_search, published_at, updated_at FROM pages WHERE user_id = ? AND state = 'published' ORDER BY published_at DESC, slug",
   // An old address: the page its writer's @name (or an old one) and its slug (or an old one) lead to now.
   moved: 'SELECT p.handle, p.slug FROM pages p WHERE p.user_id = (' +
@@ -101,6 +112,20 @@ function handleOf(value) {
   if (!HANDLE.test(handle) || handle.slice(2, 4) === '--') throw bad('bad_handle');
   if (RESERVED.indexOf(handle) !== -1 || pagesHost.RESERVED_HOSTS.indexOf(handle) !== -1) throw bad('reserved_handle');
   return handle;
+}
+
+/** The name on a writer's pages as kept: one line, trimmed, its spaces closed up, '' for none; refused unless it can be one. */
+function nameOf(value) {
+  if (typeof value !== 'string' || NOT_IN_NAME.test(value)) throw bad('bad_name');
+  var name = value.replace(/\s+/g, ' ').trim();
+  if (name.length > NAME_MAX) throw bad('bad_name');
+  return name;
+}
+
+/** The path of the first image a kept page shows, or null. */
+function firstImage(html) {
+  var m = FIRST_IMAGE.exec(html);
+  return m ? m[1] : null;
 }
 
 function isText(value, max) {
@@ -258,7 +283,9 @@ function createPages(options) {
     if (row.state !== 'published') return { gone: true };
     return {
       handle: row.handle, title: row.title, html: row.html, hideFromSearch: row.hide_from_search === 1, publishedAt: row.published_at,
-      updatedAt: row.updated_at, index: row.index_on === 1, typeface: pageFonts.faceOf(row.typeface)
+      updatedAt: row.updated_at, index: row.index_on === 1, typeface: pageFonts.faceOf(row.typeface), name: row.display_name,
+      // What a link preview is made from (HE-03): the opening line the index gives, and the first image.
+      opening: pageIndex.openingLine(row.html.slice(0, OPENING_READ)), image: firstImage(row.html)
     };
   }
 
@@ -284,12 +311,26 @@ function createPages(options) {
     return face;
   }
 
-  /** The public index read: { handle, typeface, pages } newest first, { moved: '/@name' } from an old @name, or null while off. */
+  /** The name on the person's pages: '' until they give one, or before an @name. */
+  function name(userId) {
+    var row = q.name.get(userId);
+    return row ? row.display_name : '';
+  }
+
+  /** Sets the name on the person's pages ('' takes it off): every page and the index say it at once. The name as kept. */
+  function setName(userId, value) {
+    if (!handle(userId)) throw new HttpError(409, 'no_handle');
+    var kept = nameOf(value);
+    q.setName.run(kept, userId);
+    return kept;
+  }
+
+  /** The public index read: { handle, name, typeface, pages } newest first, { moved: '/@name' } from an old @name, or null while off. */
   function index(name) {
     var writer = q.writer.get({ name: name });
     if (!writer || writer.index_on !== 1) return null;
     if (writer.handle !== name) return { moved: '/@' + writer.handle };
-    return { handle: writer.handle, typeface: pageFonts.faceOf(writer.typeface), pages: q.pieces.all(writer.user_id).map(toPiece) };
+    return { handle: writer.handle, name: writer.display_name, typeface: pageFonts.faceOf(writer.typeface), pages: q.pieces.all(writer.user_id).map(toPiece) };
   }
 
   /** An image a published page shows (of the writer named, if one is), by its hash and kind: { type, data, hideFromSearch }, or null. */
@@ -316,10 +357,11 @@ function createPages(options) {
     for (var i = 0; i < drafts.length; i += 1) yield exportedPage(userId, q.ofDraft.get(userId, drafts[i]));
   }
 
-  /** Everything of the person's pages, for the account export: { handle, oldHandles, index, typeface, pages }, pages read as they're taken. */
+  /** Everything of the person's pages, for the account export: { handle, name, oldHandles, index, typeface, pages }, pages read as they're taken. */
   function exported(userId) {
     return {
       handle: handle(userId),
+      name: name(userId),
       oldHandles: q.oldHandles.all(userId).map(function (r) { return r.handle; }),
       index: Boolean((q.indexOn.get(userId) || {}).index_on),
       typeface: typeface(userId),
@@ -352,6 +394,13 @@ function createPages(options) {
     setIndex: setIndex,
     typeface: typeface,
     setTypeface: setTypeface,
+    name: name,
+    setName: setName,
+    /** When the person's page of a draft was first published, or null before it has been (a preview's frame, HE-04). */
+    publishedAt: function (userId, draftId) {
+      var row = q.publishedAt.get(userId, String(draftId));
+      return row ? row.published_at : null;
+    },
     published: published,
     index: index,
     image: image,
@@ -366,4 +415,4 @@ function createPages(options) {
   };
 }
 
-module.exports = { createPages: createPages, handleOf: handleOf, RESERVED: RESERVED, BODIES: BODIES };
+module.exports = { createPages: createPages, handleOf: handleOf, RESERVED: RESERVED, BODIES: BODIES, NAME_MAX: NAME_MAX };

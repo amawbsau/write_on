@@ -140,3 +140,19 @@ test('on a writer\'s subdomain the index links from its root, and the feed and s
   var map = pageIndex.sitemap(Object.assign({ origin: 'https://keepwriti.ng', site: 'https://ada.keepwriti.ng' }, o));
   assert.match(map, /<loc>https:\/\/ada\.keepwriti\.ng\/settling-in<\/loc>/);
 });
+
+// Stream #259, slice H3 (docs/adr/0054, HE-02): the writer's name for their pages.
+test('HE-02: the index is headed by the writer\'s name, and its feed is titled with it; without one, the @name', function () {
+  var o = { handle: 'hazel', name: 'Hazel <Marsh>', origin: 'https://write.example', pages: [piece()] };
+  var html = pageIndex.indexPage(o);
+  assert.match(html, /<title>Hazel &lt;Marsh&gt;<\/title>/);
+  assert.match(html, /<h1>Hazel &lt;Marsh&gt;<\/h1>/);
+  assert.match(html, /<header class="wo-page-head"><span>Hazel &lt;Marsh&gt;<\/span>/);
+  assert.match(html, /title="Hazel &lt;Marsh&gt;" href="\/@hazel\/feed\.xml"/);
+  var xml = pageIndex.feed(o);
+  assert.match(xml, /<channel>\n<title>Hazel &lt;Marsh&gt;<\/title>/);
+  assert.match(xml, /<description>Pieces by Hazel &lt;Marsh&gt;, published with Write_On\.<\/description>/);
+  var plain = pageIndex.indexPage({ handle: 'hazel', name: '', pages: [] });
+  assert.match(plain, /<h1>@hazel<\/h1>/);
+  assert.match(pageIndex.feed({ handle: 'hazel', origin: 'https://write.example', pages: [] }), /<title>@hazel<\/title>/);
+});

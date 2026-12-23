@@ -52,7 +52,7 @@ test('off, nothing changes: the pages are under /@name on the one host, whatever
     assert.equal(w.s.running.providerUrl, null, 'no provider without a pages domain');
     var page = await visit(w.url, '/@bo/on-walking', 'bo.localhost:8080');
     assert.equal(page.status, 200);
-    assert.doesNotMatch(page.body, /canonical/);
+    assert.match(page.body, /<link rel="canonical" href="http:\/\/localhost:8080\/@bo\/on-walking" \/>/, 'its address is the main host\'s, whatever the Host (HE-03)');
     assert.equal((await visit(w.url, '/', 'bo.localhost:8080')).body, '<p>page</p>', 'the app, as before');
     assert.equal(w.page.address, undefined);
     assert.equal((await call(w.s, 'GET', '/api/pages', undefined, { cookie: w.people.bo })).json.site, undefined);
@@ -68,6 +68,9 @@ test('a writer\'s subdomain serves their page, index, feed and images, under the
     assert.match(page.body, /Steps/);
     assert.match(page.body, /<link rel="canonical" href="http:\/\/bo\.localhost:8080\/on-walking" \/>/);
     assert.match(page.body, /<a href="\/">@bo<\/a>/);
+    assert.match(page.body, /<meta property="og:url" content="http:\/\/bo\.localhost:8080\/on-walking" \/>/, 'HE-03: a link preview\'s address is the subdomain\'s');
+    assert.match(page.body, /<meta property="og:image" content="http:\/\/bo\.localhost:8080\/@\/images\/[0-9a-f]{64}\.png" \/>/, 'and its image is asked of the subdomain, which serves it');
+    assert.match(page.body, /<link rel="alternate" type="application\/rss\+xml" title="@bo" href="\/feed\.xml" \/>/);
     assert.match(page.headers['content-security-policy'], /sandbox/);
     assert.doesNotMatch(page.headers['content-security-policy'], /script-src/);
     assert.equal(page.headers['set-cookie'], undefined);
@@ -220,4 +223,13 @@ test('the provider in wildcard mode: one router and the wildcard certificate', a
     var routers = JSON.parse((await visit(s.running.providerUrl, '/traefik', 'write_on:8081')).body).http.routers;
     assert.deepEqual(routers['write-on-pages'].tls, { certResolver: 'dns', domains: [{ main: '*.localhost' }] });
   } finally { await s.running.close(); }
+});
+
+// Stream #259, slice H3 (docs/adr/0054, HE-04).
+test('HE-04: a preview\'s frame links the writer\'s index as their pages do: at the root of their subdomain', async function () {
+  var w = await published(ON);
+  try {
+    var frame = (await call(w.s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: w.people.bo })).json;
+    assert.match(frame.before, /<a href="\/">@bo<\/a>/);
+  } finally { await w.s.running.close(); }
 });

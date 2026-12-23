@@ -158,7 +158,7 @@ test('migrations: a version 1 database (accounts only) gains drafts, AI keys, th
   assert.equal(v2.user('u1').name, 'Ada');
   v2.close();
   var after = inspect();
-  assert.equal(after.version, 14);
+  assert.equal(after.version, 15);
   ['drafts', 'versions', 'history_settings', 'ai_keys', 'shelves', 'ai_choice', 'goals', 'writing_logs', 'handles', 'pages', 'page_images', 'slug_redirects', 'handle_redirects'].forEach(function (t) { assert.ok(after.tables.indexOf(t) !== -1, t); });
   var columns = new DatabaseSync(file);
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('handles')").all().some(function (c) { return c.name === 'index_on'; }), 'the index setting (PP3)');
@@ -166,7 +166,8 @@ test('migrations: a version 1 database (accounts only) gains drafts, AI keys, th
   assert.ok(azure.indexOf('endpoint') !== -1 && azure.indexOf('api_version') !== -1, 'Azure OpenAI\'s endpoint and API version (W15)');
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('passkeys')").all().some(function (c) { return c.name === 'label'; }), 'a passkey\'s label (HO-09)');
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('ai_keys')").all().some(function (c) { return c.name === 'tried'; }), 'how a stored key\'s try went (HO-15)');
+  assert.ok(columns.prepare("SELECT name FROM pragma_table_info('handles')").all().some(function (c) { return c.name === 'display_name'; }), 'the name on a writer\'s pages (HE-02)');
   columns.close();
   openDatabase(file).close();
-  assert.equal(inspect().version, 14, 'opening again changes nothing');
+  assert.equal(inspect().version, 15, 'opening again changes nothing');
 });
