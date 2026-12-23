@@ -57,12 +57,25 @@
     return Core.parseInlineTokens(raw).map(tokenText).join('').replace(/[ \t]{2,}/g, ' ').trim();
   }
 
+  /** A table's shown take, each cell's own takes, ghosts and notes marked; a ghosted table is left out, as code is. */
+  function tableText(raw, Core) {
+    var Tables = root.WriteOnTables || require('./tables.js');
+    return Tables.map(raw, function (cell) { return inline(cell, Core); });
+  }
+
+  /** The blocks whose text is kept whole, and left out when ghosted: (shown text, Core) → text. */
+  var WHOLE = {
+    code: function (raw) { return String(raw || ''); },
+    table: tableText,
+    hr: function () { return '---'; }
+  };
+
   /** A block's text with its marks: '' when it has none to show. */
   function blockText(b, Core) {
     var clean = function (raw) { return Core.resolveInlineClean(raw || ''); };
     var idx = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
-    if (b.type === 'code') return b.ghosted ? '' : String(b.variants[idx] || '');
-    if (b.type === 'hr') return b.ghosted ? '' : '---';
+    var whole = Object.prototype.hasOwnProperty.call(WHOLE, b.type) ? WHOLE[b.type] : null;
+    if (whole) return b.ghosted ? '' : whole(b.variants[idx], Core);
     if (b.ghosted) return change(clean(b.variants[idx]), '');
     if (b.variants.length > 1) return choice(b.variants.map(clean), idx);
     return inline(b.variants[idx], Core);

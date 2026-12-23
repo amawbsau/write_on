@@ -294,7 +294,7 @@
 
     /** The shown, unghosted blocks with their type, as plain text: headings kept, rules left out. */
     function plainBlocks(doc) {
-      return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+      return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr' && b.type !== 'table'; }).map(function (b) {
         return { id: b.id, type: b.type, text: Core.stripMarkdownFormatting(b.text) };
       });
     }
@@ -396,7 +396,7 @@
 
     /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
     function plainParagraphs(doc) {
-      return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+      return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr' && b.type !== 'table'; }).map(function (b) {
         return { id: b.id, text: Core.stripMarkdownFormatting(b.text) };
       });
     }

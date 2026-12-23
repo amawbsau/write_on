@@ -886,7 +886,7 @@ test('Ghost\'s admin token is signed the same on a page with no crypto.subtle (t
   var ctx = { TextEncoder: TextEncoder, atob: atob, btoa: btoa, Uint8Array: Uint8Array, Uint32Array: Uint32Array, DataView: DataView, Promise: Promise, JSON: JSON, Math: Math, Date: Date, String: String, Error: Error, parseInt: parseInt, Object: Object, Array: Array };
   ctx.globalThis = ctx;
   ctx.WriteOnCore = Core;
-  ['bytes.js', 'transport.js', 'links.js', 'md-formats.js', 'publishing.js'].forEach(function (file) {
+  ['bytes.js', 'transport.js', 'links.js', 'md-formats.js', 'tables.js', 'publishing.js'].forEach(function (file) {
     vm.runInNewContext(fs.readFileSync(path.join(src, file), 'utf8'), ctx, { filename: path.join(src, file) });
   });
   assert.equal(ctx.crypto, undefined);

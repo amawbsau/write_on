@@ -11,6 +11,7 @@
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
   var Bytes = sibling('WriteOnBytes', './bytes.js');
+  var Tables = sibling('WriteOnTables', './tables.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -206,6 +207,35 @@
     return '<w:p><w:pPr><w:pStyle w:val="Code"/></w:pPr><w:r>' + lines.join('<w:br/>') + '</w:r></w:p>';
   }
 
+  var TABLE_WIDTH = 9360; // the page between its margins, in twentieths of a point
+  var TABLE_EDGE = ' w:val="single" w:sz="4" w:space="0" w:color="B9B2A6"/>';
+  var TABLE_BORDERS = '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(function (side) {
+    return '<w:' + side + TABLE_EDGE;
+  }).join('') + '</w:tblBorders>';
+
+  /** A table's cell: one paragraph, the heading row's in the Table Heading style, aligned as its column is. */
+  function docxCell(text, align, width, head, runsFor) {
+    var jc = align ? '<w:jc w:val="' + align + '"/>' : '';
+    return '<w:tc><w:tcPr><w:tcW w:w="' + width + '" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:pStyle w:val="' +
+      (head ? 'TableHeading' : 'TableText') + '"/>' + jc + '</w:pPr>' + runsFor(text) + '</w:p></w:tc>';
+  }
+
+  /** A table in Word (ADR 0053): a real table the width of the page, its first row a heading row repeated on each page. */
+  function docxTable(text, runsFor) {
+    var model = Tables.parse(text);
+    var width = Math.floor(TABLE_WIDTH / model.aligns.length);
+    var grid = model.aligns.map(function () { return '<w:gridCol w:w="' + width + '"/>'; }).join('');
+    var rows = model.rows.map(function (row, r) {
+      var cells = row.map(function (cell, c) { return docxCell(cell, model.aligns[c], width, r === 0, runsFor); }).join('');
+      return '<w:tr>' + (r === 0 ? '<w:trPr><w:tblHeader/></w:trPr>' : '') + cells + '</w:tr>';
+    }).join('');
+    return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>' + TABLE_BORDERS + '</w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>' +
+      rows + '</w:tbl>' + AFTER_TABLE;
+  }
+
+  // Word joins two tables with nothing between them, and wants a paragraph after a table that ends the file.
+  var AFTER_TABLE = '<w:p><w:pPr><w:spacing w:after="0" w:line="120" w:lineRule="exact"/></w:pPr></w:p>';
+
   var RULE_PARAGRAPH =
     '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="8" w:color="D5CFC5"/></w:pBdr>' +
     '<w:spacing w:before="180" w:after="180"/></w:pPr></w:p>';
@@ -228,6 +258,7 @@
   /** One block as its paragraph. */
   function blockParagraph(b, i, nums, lists, runsFor) {
     if (b.type === 'code') return docxCodeParagraph(b.text);
+    if (b.type === 'table') return docxTable(b.text, runsFor);
     if (b.type === 'hr') return RULE_PARAGRAPH;
     if (/^h[1-6]$/.test(b.type)) return styledParagraph('Heading' + b.type[1], runsFor(b.text));
     if (b.type === 'quote') return styledParagraph('Quote', runsFor(b.text));
@@ -300,6 +331,10 @@
     '<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' +
     '<w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F2EFE9"/><w:spacing w:before="120" w:after="180" w:line="260" w:lineRule="auto"/></w:pPr>' +
     '<w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="19"/><w:szCs w:val="19"/></w:rPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="TableText"><w:name w:val="Table Text"/><w:basedOn w:val="Normal"/>' +
+    '<w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="TableHeading"><w:name w:val="Table Heading"/><w:basedOn w:val="TableText"/>' +
+    '<w:pPr><w:keepNext/></w:pPr><w:rPr><w:b/></w:rPr></w:style>' +
     '<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/>' +
     '<w:pPr><w:ind w:left="540" w:hanging="270"/><w:spacing w:after="100" w:line="320" w:lineRule="auto"/></w:pPr></w:style>' +
     '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="1F5F99"/><w:u w:val="single"/></w:rPr></w:style>' +
