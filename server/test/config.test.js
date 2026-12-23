@@ -18,6 +18,7 @@ test('with nothing set it runs locally on port 8080, serving the committed build
   assert.equal(config.host, '127.0.0.1');
   assert.equal(config.origin, 'http://localhost:8080');
   assert.equal(config.page, path.resolve(__dirname, '..', '..', 'write_on.html'));
+  assert.equal(config.drawing, path.resolve(__dirname, '..', '..', 'drawing'), 'the drawing bundle beside the page');
   assert.equal(config.production, false);
   assert.equal(config.dataDir, path.resolve(__dirname, '..', 'data'));
   assert.equal(config.rpId, 'localhost');
@@ -38,6 +39,7 @@ test('reads each setting from its variable', function () {
     HOST: '0.0.0.0',
     WRITE_ON_ORIGIN: 'https://keepwriti.ng',
     WRITE_ON_PAGE: '/srv/write_on.html',
+    WRITE_ON_DRAWING: '/srv/drawing',
     WRITE_ON_DATA_DIR: '/var/lib/write_on',
     WRITE_ON_TRUST_PROXY: '1',
     WRITE_ON_PDF_SOCKET: '/run/write_on-pdf/pdf.sock',
@@ -51,6 +53,7 @@ test('reads each setting from its variable', function () {
     origin: 'https://keepwriti.ng',
     rpId: 'keepwriti.ng',
     page: '/srv/write_on.html',
+    drawing: '/srv/drawing',
     dataDir: '/var/lib/write_on',
     authProvider: 'passkey',
     oidc: { issuer: '', clientId: '' },

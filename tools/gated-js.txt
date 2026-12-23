@@ -26,6 +26,7 @@ server/lib/db.js
 server/lib/drafts-db.js
 server/lib/drafts-routes.js
 server/lib/drafts.js
+server/lib/drawing-files.js
 server/lib/encryption.js
 server/lib/goals-routes.js
 server/lib/goals.js

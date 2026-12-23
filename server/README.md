@@ -37,6 +37,7 @@ and exits 1.
 | `HOST` | `127.0.0.1` | Address to listen on; `0.0.0.0` inside a container |
 | `WRITE_ON_ORIGIN` | `http://localhost:<PORT>` | The origin people use, e.g. `https://keepwriti.ng`. Passkeys and cookies are bound to it. `https` except for `localhost`; required when `NODE_ENV=production` |
 | `WRITE_ON_PAGE` | `../write_on.html` | The built page to serve, read once at start |
+| `WRITE_ON_DRAWING` | `../drawing` | The drawing bundle's folder ([ADR 0044](../docs/adr/0044-drawings-excalidraw-as-a-bundle-beside-the-page.md)), read once at start and served at `/drawing/…`. Absent, the server starts without it and drawings can't be edited there; incomplete, it refuses to start |
 | `WRITE_ON_DATA_DIR` | `server/data` | Where the SQLite database lives (`write_on.sqlite`), created mode 700; required in production |
 | `WRITE_ON_AUTH_PROVIDER` | `passkey` | The sign-in provider: `passkey`, or `oidc` (a stub until Authentik comes in; it answers 501) |
 | `WRITE_ON_OIDC_ISSUER`, `WRITE_ON_OIDC_CLIENT_ID` | | Authentik's issuer URL (https) and client id, needed for `oidc` (`lib/provider-oidc.js` says how to set Authentik up) |
