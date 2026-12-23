@@ -415,4 +415,4 @@ function createPages(options) {
   };
 }
 
-module.exports = { createPages: createPages, handleOf: handleOf, RESERVED: RESERVED, BODIES: BODIES };
+module.exports = { createPages: createPages, handleOf: handleOf, RESERVED: RESERVED, BODIES: BODIES, NAME_MAX: NAME_MAX };
