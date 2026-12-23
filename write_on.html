@@ -1295,6 +1295,22 @@ button {
 
 .wo-drafts-backup {
   align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+/* EN-01: "Last backed up 12 days ago" beside the button; ink once a backup is due, so it is read. */
+.wo-backup-when {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--wo-ink-muted);
+}
+
+.wo-backup-when.is-due {
+  color: var(--wo-ink);
+  font-weight: 600;
 }
 
 /* WH17: Drafts, Finished and Recently deleted, one entry each (folders join this list in WH18). */
@@ -3945,6 +3961,20 @@ del.wo-alt-cut {
   color: var(--wo-ink);
 }
 
+/* What is wrong with a field, under it (ED-06): ink for contrast in every theme, the bar says error. */
+.wo-field-error {
+  margin: -4px 0 10px;
+  padding: 2px 0 2px 8px;
+  border-left: 3px solid var(--wo-danger);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--wo-ink);
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--wo-danger);
+}
+
 .wo-setting-status {
   font-size: 12px;
   color: var(--wo-ink-muted);
@@ -4642,6 +4672,47 @@ html[data-chrome="minimal"] .wo-page-footer-actions {
 html[data-chrome="minimal"] .wo-page-scroll {
   padding-top: 62px;
   padding-bottom: 84px;
+}
+
+/* EN-06 (ADR 0049): typewriter scrolling needs room under the last line to hold it two-fifths down. */
+html[data-typewriter="on"] .wo-page-scroll {
+  padding-bottom: 60vh;
+}
+
+/* EN-06: all but the paragraph with the caret fades; in sentence mode, all but its sentence, which
+   the page marks with a highlight (src/typewriter.js says which). Nothing fades until the caret is
+   in the page. */
+html[data-focus-dim] #editorContainer:has(.wo-block.is-caret) .wo-block:not(.is-caret) {
+  opacity: 0.32;
+  transition: opacity 180ms ease;
+}
+
+html[data-focus-dim] #editorContainer .wo-block.is-caret {
+  transition: opacity 180ms ease;
+}
+
+html[data-focus-dim="sentence"] #editorContainer .wo-block.is-caret .wo-editable {
+  color: color-mix(in srgb, var(--wo-ink) 32%, transparent);
+}
+
+html[data-focus-dim="sentence"] ::highlight(wo-current-sentence) {
+  color: var(--wo-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-focus-dim] #editorContainer .wo-block {
+    transition: none !important;
+  }
+}
+
+@media print {
+  html[data-focus-dim] #editorContainer .wo-block {
+    opacity: 1 !important;
+  }
+
+  html[data-focus-dim="sentence"] #editorContainer .wo-block.is-caret .wo-editable {
+    color: inherit;
+  }
 }
 
 html[data-chrome="minimal"] .wo-page-sheet {
@@ -5660,6 +5731,107 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   font-family: var(--wo-font-sans);
   font-size: 12.5px;
   color: var(--wo-ink-muted);
+}
+
+/* The drawing place (ADR 0048, src/drawing-ui.js): the draft steps aside and the canvas has the
+   window. The bundle draws Cancel and Done in a bar of its own above the canvas; the place's
+   title sits at the left of that bar, and its note under it. */
+body.wo-drawing-open #appRoot {
+  visibility: hidden;
+}
+
+.wo-drawing-view {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--wo-z-dialog) + 10);
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-family: var(--wo-font-sans);
+}
+
+.wo-drawing-host {
+  position: absolute;
+  inset: 0;
+}
+
+.wo-drawing-title {
+  position: absolute;
+  z-index: 1;
+  left: 14px;
+  top: 0;
+  width: calc(100% - 200px);
+  height: 52px;
+  line-height: 52px;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--wo-ink);
+}
+
+.wo-drawing-note {
+  position: absolute;
+  z-index: 6;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: var(--wo-radius);
+  background: var(--wo-popover-bg);
+  box-shadow: var(--wo-shadow-lg);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.wo-drawing-note:empty {
+  display: none;
+}
+
+.wo-drawing-note[role="alert"] {
+  border-color: var(--wo-danger);
+}
+
+/* The bundle's own rules are plain class selectors, added after the page's: these outrank them. */
+#drawingView .wo-drawing {
+  background: var(--wo-chrome);
+  color: var(--wo-ink);
+}
+
+#drawingView .wo-drawing__bar {
+  height: 52px;
+  align-items: center;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+#drawingView .wo-drawing__bar button {
+  font-family: var(--wo-font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: var(--wo-radius);
+  border-color: var(--wo-border-strong);
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+}
+
+#drawingView .wo-drawing__bar button[data-wo-drawing="done"] {
+  border-color: var(--wo-accent-fill);
+  background: var(--wo-accent-fill);
+  color: var(--wo-on-accent);
+}
+
+.wo-img-drawing-note {
+  margin: 9px 0 0;
+  max-width: 340px;
+}
+
+.wo-popover-foot #imgEditDrawingBtn {
+  margin-right: auto;
 }
 
 /* Revision 04 — usability, accessibility, resilience and mobile improvements */
@@ -10466,6 +10638,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <div class="wo-menu-section-label">Insert</div>
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
+            <button id="insertDrawingBtn" class="wo-menu-item" type="button" title="Draw a figure for this piece"><span>Drawing…</span></button>
             <div class="wo-menu-divider"></div>
             <button id="menuFormatTypography" class="wo-menu-item" type="button" title="Format typography across the draft: quotes, dashes and ellipses"><span>Format typography</span></button>
             <button id="menuFullScreen" class="wo-menu-item" type="button" title="Full screen, as a browser's F11 (Esc leaves)"><span>Full screen</span><kbd>F11</kbd></button>
@@ -10556,6 +10729,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <div class="wo-mobile-group-label">Insert</div>
       <button id="mobileImageBtn" class="wo-btn wo-btn-plain" type="button">Image…</button>
       <button id="mobileMathBtn" class="wo-btn wo-btn-plain" type="button">Equation</button>
+      <button id="mobileDrawingBtn" class="wo-btn wo-btn-plain" type="button">Drawing…</button>
       <div class="wo-mobile-group-label">File</div>
       <button id="mobileFileBtn" class="wo-btn wo-btn-plain" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-plain" type="button">Settings</button>
@@ -10636,7 +10810,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <button id="newFolderCancelBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Cancel</button>
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
-        <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
+        <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
+        <div class="wo-drafts-backup">
+          <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Every draft as its working .md, in one .zip" aria-describedby="backupLastLine">Back up all drafts (.zip)</button>
+          <span id="backupLastLine" class="wo-backup-when" role="status"></span>
+        </div>
       </aside>
 
       <main id="pageContainer" class="wo-page-scroll">
@@ -11149,7 +11327,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <button class="wo-type-chip js-img-width" data-width="full" type="button">Full</button>
         </div>
       </div>
+      <p id="imgDrawingNote" class="wo-setting-status wo-img-drawing-note wo-hidden" role="status"></p>
       <div class="wo-popover-foot">
+        <button id="imgEditDrawingBtn" class="wo-btn wo-btn-accent wo-btn-xs wo-hidden" type="button">Edit drawing</button>
         <button id="imgSetFeatureBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Set as feature image</button>
         <button id="imgDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Remove</button>
       </div>
@@ -11295,6 +11475,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <button id="ctxStrikeBtn" class="wo-type-chip" type="button" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
           <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert image">Img</button>
           <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX equation">∑</button>
+          <button id="ctxInsertDrawingBtn" class="wo-type-chip" type="button" title="Insert drawing">Draw</button>
           <span class="wo-ctx-chip-sep"></span>
           <button class="wo-type-chip js-ctx-blk-type" data-type="p" type="button">Text</button>
           <button class="wo-type-chip js-ctx-blk-type" data-type="h1" type="button">H1</button>
@@ -11864,12 +12045,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <h3>Ghost admin connection</h3>
             <div class="wo-setting-row">
               <label for="blogSiteUrlInput">Blog URL</label>
-              <input id="blogSiteUrlInput" type="text" placeholder="https://your-blog.example" />
+              <input id="blogSiteUrlInput" type="text" placeholder="https://your-blog.example" aria-describedby="blogSiteUrlError" />
             </div>
+            <!-- ED-06: what is wrong with the connection is said under the field it concerns, the address first -->
+            <p id="blogSiteUrlError" class="wo-field-error wo-hidden" role="alert"></p>
             <div class="wo-setting-row">
               <label for="blogApiKeyInput">Admin API key</label>
-              <input id="blogApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
+              <input id="blogApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" aria-describedby="blogApiKeyError" />
             </div>
+            <p id="blogApiKeyError" class="wo-field-error wo-hidden" role="alert"></p>
             <div class="wo-setting-row">
             <!-- Only where the page fetches Ghost itself: hidden in the desktop app, Scriptable and the hosted app (DR5b) -->
             <div id="blogProxyUrlRow" class="wo-setting-row">
@@ -12198,6 +12382,21 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <label for="settingLeftOff">Open drafts where you left off</label>
             </div>
             <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
+            <!-- EN-06: focus mode's typewriter scrolling and dimming (ADR 0049, src/typewriter.js) -->
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingTypewriter" class="wo-switch" type="checkbox" role="switch" checked aria-describedby="settingTypewriterNote" />
+              <label for="settingTypewriter">Typewriter scrolling in focus mode</label>
+            </div>
+            <p id="settingTypewriterNote" class="wo-setting-note">In focus mode the line you are writing stays about two-fifths of the way down the window, not at its bottom edge.</p>
+            <div class="wo-setting-row">
+              <label for="settingFocusDim">In focus mode, dim</label>
+              <select id="settingFocusDim" aria-describedby="settingFocusDimNote">
+                <option value="off">Nothing</option>
+                <option value="paragraph">All but the current paragraph</option>
+                <option value="sentence">All but the current sentence</option>
+              </select>
+            </div>
+            <p id="settingFocusDimNote" class="wo-setting-note">The rest of the page fades while you write and comes back when you leave focus mode. Nothing in the draft changes.</p>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format draft typography</button>
@@ -12424,7 +12623,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
             <p class="wo-setting-note"><span id="settingsDraftsWhere">Drafts are saved as you write, on this device only.</span> A backup is one working .md file per draft, takes and ghosts included, in a .zip.</p>
             <div class="wo-setting-row">
-              <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
+              <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-describedby="settingsBackupLast">Back up all drafts (.zip)</button>
+              <span id="settingsBackupLast" class="wo-setting-status wo-backup-when"></span>
             </div>
           </section>
           <!-- The hosted app's account (docs/adr/0006, W4a, W8p), in place in its tab (U11c): sign in, register from an invitation, recovery codes, invitations, account settings -->
@@ -12558,6 +12758,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     <!-- A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said at once, and it stays. -->
     <div id="fileAlert" class="wo-file-alert wo-hidden" role="alert"></div>
   </div>
+
+  <!-- The drawing place (ADR 0048, src/drawing-ui.js): the draft steps aside for the canvas, which the
+       drawing bundle puts in #drawingHost with Cancel and Done above it. Outside #appRoot, hidden meanwhile. -->
+  <section id="drawingView" class="wo-drawing-view wo-hidden" role="dialog" aria-modal="true" aria-labelledby="drawingTitle">
+    <h2 id="drawingTitle" class="wo-drawing-title" tabindex="-1">Drawing</h2>
+    <p id="drawingNote" class="wo-drawing-note" role="status"></p>
+    <div id="drawingHost" class="wo-drawing-host"></div>
+  </section>
 
   <!-- The tour of the controls (slice T1): a card beside each control in turn, and a ring round it.
        Outside #appRoot, so a dialog that makes the page inert doesn't take it too. -->
@@ -21435,10 +21643,51 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return u;
   }
 
-  /** What the publishing text calls the blog: its host as entered, or "your blog" before one is. */
+  /**
+   * The host of a blog address that could be one (ED-06 A): http or https, taken as https when no
+   * scheme is typed, and a host that is localhost or has a dot. Null for anything else.
+   */
+  function ghostHost(siteUrl) {
+    var typed = String(siteUrl || '').trim();
+    var address = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : 'https://' + typed;
+    var m = /^https?:\/\/([^\s/?#@:]+)(:\d{1,5})?(?:[/?#]\S*)?$/i.exec(address);
+    if (!m) return null;
+    var named = m[1].toLowerCase() === 'localhost' || /^[^.]+(\.[^.]+)+$/.test(m[1]);
+    return named ? m[1] + (m[2] || '') : null;
+  }
+
+  /** What the publishing text calls the blog: the host of a valid address, or "your blog" (L2, ED-06). */
   function ghostBlogName(siteUrl) {
-    var host = String(siteUrl || '').trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[/?#]/)[0];
-    return host || 'your blog';
+    return ghostHost(siteUrl) || 'your blog';
+  }
+
+  var GHOST_URL_EXAMPLE = 'like https://blog.example.com.';
+
+  function ghostUrlProblem(siteUrl) {
+    if (!String(siteUrl || '').trim()) return "Enter your blog's Ghost URL, " + GHOST_URL_EXAMPLE;
+    return ghostHost(siteUrl) ? '' : "This doesn't look like a web address. Enter your blog's Ghost URL, " + GHOST_URL_EXAMPLE;
+  }
+
+  function ghostKeyProblem(adminApiKey) {
+    var key = String(adminApiKey || '').trim();
+    if (!key) return 'Enter your Admin API key: in Ghost, Settings › Integrations, add a custom integration and copy its Admin API key.';
+    var parts = key.split(':');
+    if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) {
+      return 'An Admin API key is two parts joined by a colon, id:secret. Copy it again from Ghost (Settings › Integrations).';
+    }
+    return hexToBytes(parts[1]) ? '' : 'The part of the key after the colon should be only the digits and the letters a to f. Copy it again from Ghost.';
+  }
+
+  /**
+   * The first thing wrong with the Ghost connection as entered, the address before the key (ED-06
+   * A): { field: 'siteUrl' | 'adminApiKey', message }, or null when it can be tried.
+   */
+  function ghostConnectionProblem(params) {
+    var p = params || {};
+    var url = ghostUrlProblem(p.siteUrl);
+    if (url) return { field: 'siteUrl', message: url };
+    var key = ghostKeyProblem(p.adminApiKey);
+    return key ? { field: 'adminApiKey', message: key } : null;
   }
 
   async function testBlogConnection(params, transportFn) {
@@ -22201,6 +22450,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
     blogHelpPlaces: blogHelpPlaces,
     ghostBlogName: ghostBlogName,
+    ghostConnectionProblem: ghostConnectionProblem,
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,
     formatDraftForLinkedin: formatDraftForLinkedin,
@@ -23678,6 +23928,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     command('tools.ideas', 'Actions', 'Idea tools: prompt cards, scaffolds, headlines', [], { run: 'ideaTools', words: 'stuck prompt card headline takes framework pas aida bab shrink ladder marketing', needs: 'clearWriting' }),
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
     command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
+    command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas' }),
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
     command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
@@ -24845,7 +25096,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     skimView: false,
     // Review's notes (issue #42, CM7): Tidy until the author chooses By hand; the pen for the ink.
     reviewNotes: 'tidy',
-    reviewPen: 'red'
+    reviewPen: 'red',
+    // Backups (EN-01, ADR 0049; src/backups.js): when the drafts were last backed up, the days since on
+    // which they changed, the nudge's day, and whether the browser was asked to keep storage. This device only.
+    backup: { at: 0, changedDays: [], nudgedOn: '', persistAsked: false },
+    // Focus mode (EN-06, ADR 0049; src/typewriter.js): typewriter scrolling on; dimming off until chosen.
+    typewriter: true,
+    focusDim: 'off'
   });
 
   /** The switches a stored copy may lack or hold as another kind, and the value they then take. */
@@ -37159,6 +37416,165 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On drawings
+ * The rules of a figure drawn in a piece (docs/adr/0044, stream #259 slice G2). A drawing is one
+ * SVG that carries its scene, stored as any image of the draft is (doc.meta.images, a data URL):
+ * the page can tell one without the canvas, by the mark Excalidraw leaves in the SVG. Here: which
+ * image is a drawing, how large one may be, what it is called and captioned, where the canvas is
+ * asked for, and the copy of a draft given to an export that takes no SVG (Word, LaTeX and
+ * published pages take the PNG). Pure: text and drafts in, text and drafts out.
+ */
+(function (root) {
+  'use strict';
+
+  var Bytes = root.WriteOnBytes;
+
+  // What Excalidraw writes into an SVG that carries its scene (exportEmbedScene).
+  var MARK = 'payload-type:application/vnd.excalidraw+json';
+  var SVG_TYPE = 'image/svg+xml';
+  // One drawing at most: the hosted app holds a draft's images, all together, to 24 MiB.
+  var MAX_BYTES = 2 * 1024 * 1024;
+  var BUNDLE = 'drawing/write-on-drawing.js';
+  var WHERE = 'Drawings are made and changed in the desktop app, the hosted app and the iPad home-screen app. This copy of Write_On shows them as they are.';
+  // The exports that take PNG and JPEG only, and a published page (ADR 0024).
+  var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page'];
+  var PNG_SCALE = 2;
+  var PNG_SIDE = 4096;
+
+  /** Whether an SVG carries a scene the canvas can open again. */
+  function isDrawingSvg(svg) {
+    return typeof svg === 'string' && svg.indexOf(MARK) !== -1;
+  }
+
+  /** An SVG as the data URL a draft stores. */
+  function dataUri(svg) {
+    return 'data:' + SVG_TYPE + ';base64,' + Bytes.toBase64(svg);
+  }
+
+  /** The SVG a stored data URL holds; '' for any other image. */
+  function svgOf(uri) {
+    var image = Bytes.parseDataUrl(uri);
+    return image && image.mimeType === SVG_TYPE ? new TextDecoder().decode(image.bytes) : '';
+  }
+
+  /** Whether a stored image ({ dataUri }) is a drawing. */
+  function isDrawing(image) {
+    return Boolean(image) && isDrawingSvg(svgOf(image.dataUri));
+  }
+
+  function imagesOf(doc) {
+    return (doc && doc.meta && doc.meta.images) || {};
+  }
+
+  /** The ids of a draft's drawings, in the order they were made. */
+  function idsIn(doc) {
+    var images = imagesOf(doc);
+    return Object.keys(images).filter(function (id) { return isDrawing(images[id]); });
+  }
+
+  /** The next drawing's file name: one past the highest, so a name is never used twice. */
+  function fileName(doc) {
+    var images = imagesOf(doc);
+    var highest = Object.keys(images).reduce(function (most, id) {
+      var m = /^drawing-(\d+)\.svg$/.exec(images[id].filename || '');
+      return m ? Math.max(most, Number(m[1])) : most;
+    }, 0);
+    return 'drawing-' + (highest + 1) + '.svg';
+  }
+
+  /** The caption a new figure starts with. */
+  function caption(doc) {
+    return 'Figure ' + (idsIn(doc).length + 1);
+  }
+
+  function byteLength(text) {
+    return Bytes.utf8(text).length;
+  }
+
+  function tooLarge(svg) {
+    return byteLength(svg) > MAX_BYTES;
+  }
+
+  /** Why a drawing was not kept, and what to do about it. */
+  function sizeWords(svg) {
+    var mb = (byteLength(svg) / (1024 * 1024)).toFixed(1);
+    return 'This drawing is ' + mb + ' MB, and a drawing can be up to 2 MB. Take a picture out of it or make it smaller, then choose Done; Cancel leaves the draft as it was.';
+  }
+
+  /** The canvas's one file, beside the page wherever the page is. */
+  function bundleUrl(base) {
+    return new URL(BUNDLE, base).href;
+  }
+
+  function theme(scheme) {
+    return scheme === 'dark' ? 'dark' : 'light';
+  }
+
+  function placeTitle(docTitle, editing) {
+    return 'Drawing · ' + (editing ? 'a figure' : 'a new figure') + ' in “' + (docTitle || 'Untitled') + '”';
+  }
+
+  function labels() {
+    return { done: 'Done', cancel: 'Cancel', name: 'Drawing', canvas: 'Drawing canvas' };
+  }
+
+  /** Whether this export (or 'page', a published page) takes a drawing only as a PNG. */
+  function needsPng(exportId) {
+    return PNG_ONLY.indexOf(exportId) !== -1;
+  }
+
+  function pngName(filename) {
+    return (String(filename || '').replace(/\.svg$/i, '') || 'drawing') + '.png';
+  }
+
+  /** A copy of the draft whose drawings are the PNGs given ({ id: data URL }); the draft is untouched. */
+  function withPngs(doc, pngs) {
+    var images = Object.assign({}, imagesOf(doc));
+    Object.keys(pngs).forEach(function (id) {
+      images[id] = Object.assign({}, images[id], { dataUri: pngs[id], filename: pngName(images[id].filename) });
+    });
+    return Object.assign({}, doc, { meta: Object.assign({}, doc.meta, { images: images }) });
+  }
+
+  /** The pixels of a PNG drawn from an SVG of this size: twice over, no side past 4096. */
+  function rasterSize(width, height) {
+    var w = Math.max(1, width) * PNG_SCALE;
+    var h = Math.max(1, height) * PNG_SCALE;
+    var fit = Math.min(1, PNG_SIDE / Math.max(w, h));
+    return { width: Math.round(w * fit), height: Math.round(h * fit) };
+  }
+
+  var WriteOnDrawings = {
+    MAX_BYTES: MAX_BYTES,
+    PNG_SCALE: PNG_SCALE,
+    WHERE: WHERE,
+    isDrawingSvg: isDrawingSvg,
+    dataUri: dataUri,
+    svgOf: svgOf,
+    isDrawing: isDrawing,
+    idsIn: idsIn,
+    fileName: fileName,
+    caption: caption,
+    tooLarge: tooLarge,
+    sizeWords: sizeWords,
+    bundleUrl: bundleUrl,
+    theme: theme,
+    placeTitle: placeTitle,
+    labels: labels,
+    needsPng: needsPng,
+    pngName: pngName,
+    withPngs: withPngs,
+    rasterSize: rasterSize
+  };
+
+  root.WriteOnDrawings = WriteOnDrawings;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnDrawings;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On's LaTeX exports with their images, and the hosted app's PDF (writing help 14d, issue #22;
  * the owner's decision "images in exports", 13 December 2026; docs/adr/0006, "PDF from LaTeX").
  * A LaTeX export of a draft that shows images becomes a zip: the .tex at its top and each image in
@@ -37742,6 +38158,290 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   root.WriteOnFullScreen = WriteOnFullScreen;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnFullScreen;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Typing Pause
+ * Whole-draft work waits for a pause in typing (review of 23 December 2026, ED-03 A). A keystroke
+ * updates the paragraph being typed in and asks for the rest `soon()`: the word count, the Lab's
+ * badge and the checks, which read every paragraph. Each keystroke puts that off again, so it runs
+ * once, about 300 ms after typing stops. Anything that needs it sooner (a save to a file, an
+ * export, a publish, a view switch, the Lab opening) calls `now()` first; `cancel()` is for the
+ * work itself, when it runs for another reason.
+ */
+(function (root) {
+  'use strict';
+
+  var WAIT_MS = 300;
+
+  /** `options` is { wait, run, set, clear }: `set` and `clear` as setTimeout and clearTimeout. */
+  function create(options) {
+    var timer = null;
+
+    function cancel() {
+      if (timer === null) return;
+      options.clear(timer);
+      timer = null;
+    }
+
+    function fire() {
+      timer = null;
+      options.run();
+    }
+
+    function soon() {
+      cancel();
+      timer = options.set(fire, options.wait);
+    }
+
+    /** Do waiting work at once. True when there was some. */
+    function now() {
+      if (timer === null) return false;
+      cancel();
+      options.run();
+      return true;
+    }
+
+    function pending() {
+      return timer !== null;
+    }
+
+    return { soon: soon, now: now, cancel: cancel, pending: pending };
+  }
+
+  var WriteOnTypingPause = { WAIT_MS: WAIT_MS, create: create };
+
+  root.WriteOnTypingPause = WriteOnTypingPause;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnTypingPause;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Backups
+ * When the drafts were last backed up, and when to say so (review of 23 December 2026, EN-01 A;
+ * ADR 0049). The record is kept with the settings, on this device only: the moment of the last
+ * "Back up all drafts", the days since on which drafts changed, the day the nudge was last shown
+ * and whether the browser has been asked to keep this page's storage. The Library says "Last
+ * backed up 12 days ago" beside the button; once drafts have changed on seven days without a
+ * backup it says that too, and the page nudges once a day. Pure: days and moments are arguments.
+ */
+(function (root) {
+  'use strict';
+
+  var Days = root.WriteOnDays || require('./days.js');
+
+  /** Days on which drafts changed without a backup before the nudge. */
+  var NUDGE_DAYS = 7;
+  var DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+  var DAY_MS = 24 * 60 * 60 * 1000;
+
+  function isObject(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function dayKeys(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (key, i) {
+      return typeof key === 'string' && DAY_KEY.test(key) && list.indexOf(key) === i;
+    }).slice(-NUDGE_DAYS);
+  }
+
+  /** The record as stored, put right: anything else reads as never backed up, nothing changed. */
+  function stored(raw) {
+    var r = isObject(raw) ? raw : {};
+    var at = Number(r.at);
+    return {
+      at: Number.isFinite(at) && at > 0 ? at : 0,
+      changedDays: dayKeys(r.changedDays),
+      nudgedOn: typeof r.nudgedOn === 'string' && DAY_KEY.test(r.nudgedOn) ? r.nudgedOn : '',
+      persistAsked: r.persistAsked === true
+    };
+  }
+
+  /** The record once drafts have changed on this day: the day is counted once, and only seven are kept. */
+  function changed(record, day) {
+    var r = stored(record);
+    if (r.changedDays.indexOf(day) !== -1) return r;
+    r.changedDays = dayKeys(r.changedDays.concat(day));
+    return r;
+  }
+
+  /** The record after a backup at `now`: no changed days, no nudge owed. */
+  function backedUp(record, now) {
+    var r = stored(record);
+    return { at: now, changedDays: [], nudgedOn: '', persistAsked: r.persistAsked };
+  }
+
+  /** Whole calendar days from one moment to a later one. */
+  function daysBetween(at, now) {
+    var from = Days.dateOf(Days.dayKey(new Date(at)));
+    var to = Days.dateOf(Days.dayKey(new Date(now)));
+    return Math.max(0, Math.round((to - from) / DAY_MS));
+  }
+
+  function ago(days) {
+    if (days === 0) return 'today';
+    return days === 1 ? 'yesterday' : days + ' days ago';
+  }
+
+  /** Whether drafts have changed on enough days since the last backup to say so. */
+  function due(record) {
+    return stored(record).changedDays.length >= NUDGE_DAYS;
+  }
+
+  /** The line beside the button: "Never backed up", "Last backed up today", "… 12 days ago". */
+  function line(record, now) {
+    var r = stored(record);
+    return r.at ? 'Last backed up ' + ago(daysBetween(r.at, now)) : 'Never backed up';
+  }
+
+  /** The line's title: the moment of the backup, and what a backup is for. */
+  function title(record, now) {
+    var r = stored(record);
+    var when = r.at ? 'Backed up ' + Days.when(r.at, now, 'moment') + '. ' : '';
+    return when + 'A backup is a copy outside this app: keep one in case this device or its browser storage is lost.';
+  }
+
+  /** What the nudge says, or null while none is owed: once a day, once drafts have changed on seven days. */
+  function nudge(record, today) {
+    var r = stored(record);
+    if (!due(r) || r.nudgedOn === today) return null;
+    return r.at
+      ? 'Your drafts have changed on ' + NUDGE_DAYS + ' days since the last backup'
+      : 'Your drafts have changed on ' + NUDGE_DAYS + ' days and have never been backed up';
+  }
+
+  /** The record once the nudge has been shown on this day. */
+  function nudged(record, today) {
+    var r = stored(record);
+    r.nudgedOn = today;
+    return r;
+  }
+
+  /** The record once the browser has been asked to keep this page's storage. */
+  function asked(record) {
+    var r = stored(record);
+    r.persistAsked = true;
+    return r;
+  }
+
+  var WriteOnBackups = {
+    NUDGE_DAYS: NUDGE_DAYS,
+    stored: stored,
+    changed: changed,
+    backedUp: backedUp,
+    due: due,
+    line: line,
+    title: title,
+    nudge: nudge,
+    nudged: nudged,
+    asked: asked
+  };
+
+  root.WriteOnBackups = WriteOnBackups;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnBackups;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Typewriter
+ * Focus mode's typewriter scrolling and dimming (review of 23 December 2026, EN-06 B; ADR 0049):
+ * where to scroll so the line being written stays about two-fifths down the writing area, how to
+ * scroll there (at once when the system asks for reduced motion), the two settings, and which
+ * sentence holds the caret. Pure: the page measures and scrolls, and paints the sentence.
+ */
+(function (root) {
+  'use strict';
+
+  /** How far down the writing area the line being written is held. */
+  var HOLD = 0.4;
+  var DIMS = ['off', 'paragraph', 'sentence'];
+  var DIM_LABELS = { off: 'Nothing', paragraph: 'All but the current paragraph', sentence: 'All but the current sentence' };
+  /** A sentence's end: its stop, any closing quotes or brackets, then space; or a line break. */
+  var SENTENCE_END = /[.!?…]+["'”’)\]]*\s+|\n+/g;
+
+  /** The two settings, put right: typewriter scrolling is on unless turned off; dimming is off unless chosen. */
+  function options(settings) {
+    var s = settings || {};
+    return {
+      typewriter: s.typewriter !== false,
+      focusDim: DIMS.indexOf(s.focusDim) === -1 ? 'off' : s.focusDim
+    };
+  }
+
+  /** What the page does now: both only in focus mode. */
+  function active(settings, focusMode) {
+    var o = options(settings);
+    return { typewriter: Boolean(focusMode) && o.typewriter, dim: focusMode ? o.focusDim : 'off' };
+  }
+
+  /**
+   * The scroll position that puts the caret's line two-fifths down the writing area, or null when
+   * it is there already (within a pixel) or the page cannot scroll that far. `m` is
+   * { caretTop, caretBottom, areaTop, areaBottom, scrollTop, maxScroll } in pixels: the caret's
+   * line and the area as the window shows them, and the scroller's position and its limit.
+   */
+  function scrollTo(m) {
+    var line = (m.caretTop + m.caretBottom) / 2;
+    var held = m.areaTop + HOLD * (m.areaBottom - m.areaTop);
+    var target = Math.round(Math.min(Math.max(0, m.maxScroll), Math.max(0, m.scrollTop + line - held)));
+    return Math.abs(target - m.scrollTop) < 1 ? null : target;
+  }
+
+  /** How to scroll there: smoothly, or at once when the system asks for reduced motion. */
+  function behavior(reducedMotion) {
+    return reducedMotion ? 'auto' : 'smooth';
+  }
+
+  /** Every sentence of the text as { start, end }, the space after its stop left out. */
+  function sentences(text) {
+    var spans = [];
+    var from = text.length - text.replace(/^\s+/, '').length;
+    var match;
+    SENTENCE_END.lastIndex = 0;
+    while ((match = SENTENCE_END.exec(text))) {
+      spans.push({ start: from, end: match.index + match[0].replace(/\s+$/, '').length });
+      from = match.index + match[0].length;
+    }
+    if (text.slice(from).trim()) spans.push({ start: from, end: text.length });
+    return spans;
+  }
+
+  /**
+   * The sentence the caret is in, as { start, end } offsets into the paragraph's text: the one it
+   * is inside or at the end of; in the space after a sentence, with none begun, the one before.
+   * Null for a paragraph with no words.
+   */
+  function sentenceAt(text, offset) {
+    var spans = sentences(String(text || ''));
+    var found = null;
+    spans.forEach(function (span) {
+      if (span.start <= offset) found = span;
+    });
+    return found || spans[0] || null;
+  }
+
+  var WriteOnTypewriter = {
+    HOLD: HOLD,
+    DIMS: DIMS,
+    DIM_LABELS: DIM_LABELS,
+    options: options,
+    active: active,
+    scrollTo: scrollTo,
+    behavior: behavior,
+    sentences: sentences,
+    sentenceAt: sentenceAt
+  };
+
+  root.WriteOnTypewriter = WriteOnTypewriter;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnTypewriter;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -44603,6 +45303,277 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On's drawing place (docs/adr/0048, stream #259 slice G2): a figure drawn inside a piece.
+ * Tools › Insert › Drawing… (and the palette, the right-click menu and the phone's More menu)
+ * opens it; the draft steps aside and the canvas has the window; Done puts the figure in the text
+ * as an image, with a caption; "Edit drawing" on a selected figure opens it again. A UI part
+ * (docs/adr/0037): app.js calls install(app) once. The canvas is the drawing bundle beside the
+ * page (docs/adr/0044), asked for as one script the first time it is needed; a copy of the app
+ * without it shows the figure and says where drawings are made. The rules are in drawings.js.
+ */
+(function (root) {
+  'use strict';
+
+  var Drawings = root.WriteOnDrawings;
+
+  var OPENING = 'Opening the canvas…';
+  var LEAVE = 'Leave without keeping what you changed in this drawing?';
+  var NOTHING_NEW = 'Nothing was drawn, so nothing was added.';
+  var NOTHING_LEFT = 'The drawing was left empty, so the figure is as it was. Remove takes it out.';
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    // The script being asked for, and the figure being drawn ({ blockId, imgId, svg }) while the place is open.
+    var asking = null;
+    var drawing = null;
+
+    function bridge() {
+      return root.WriteOnDrawing;
+    }
+
+    /** The canvas: there already, or asked for as the one script beside the page. Refused where it is not shipped. */
+    function loadBundle() {
+      if (bridge()) return Promise.resolve(bridge());
+      if (!asking) {
+        asking = new Promise(function (resolve, reject) {
+          var script = document.createElement('script');
+          script.src = Drawings.bundleUrl(document.baseURI);
+          script.onload = function () { resolve(bridge()); };
+          script.onerror = function () {
+            script.remove();
+            asking = null;
+            reject(new Error(Drawings.WHERE));
+          };
+          document.head.appendChild(script);
+        });
+      }
+      return asking;
+    }
+
+    function setNote(words, urgent) {
+      el('drawingNote').setAttribute('role', urgent ? 'alert' : 'status');
+      el('drawingNote').textContent = words;
+    }
+
+    function showPlace(editing) {
+      var doc = app.activeDoc();
+      el('drawingTitle').textContent = Drawings.placeTitle(doc.title, editing);
+      setNote(OPENING, false);
+      document.body.classList.add('wo-drawing-open');
+      el('drawingView').classList.remove('wo-hidden');
+      el('drawingTitle').focus();
+    }
+
+    function hidePlace() {
+      el('drawingView').classList.add('wo-hidden');
+      document.body.classList.remove('wo-drawing-open');
+      setNote('', false);
+      drawing = null;
+    }
+
+    function figureSpan(imgId) {
+      return el('editorContainer').querySelector('.wo-inline-image[data-img-id="' + imgId + '"]');
+    }
+
+    /** The figure selected, as a click selects an image: its popover open, and the keyboard in it. */
+    function selectFigure(at, fresh) {
+      var span = figureSpan(at.imgId);
+      if (!span) return;
+      if (typeof span.scrollIntoView === 'function') span.scrollIntoView({ block: 'center' });
+      app.openImagePopover(at.blockId, span);
+      if (!fresh) return el('imgEditDrawingBtn').focus();
+      el('imgCaptionInput').focus();
+      el('imgCaptionInput').select();
+    }
+
+    /** Back in the draft with nothing changed: on the figure that was open, or in the paragraph the caret was in. */
+    function backTo(at) {
+      if (at.imgId) selectFigure(at, false);
+      else if (at.blockId) app.focusBlock(at.blockId);
+    }
+
+    function storedImage(imgId) {
+      var doc = app.activeDoc();
+      return (imgId && doc && doc.meta.images[imgId]) || null;
+    }
+
+    /** The figure kept in the draft: a new image where the caret was, or the open one drawn again. */
+    function keep(at, svg) {
+      var uri = Drawings.dataUri(svg);
+      var image = storedImage(at.imgId);
+      if (image) {
+        app.pushUndoSnapshot();
+        image.dataUri = uri;
+        app.renderSingleBlock(at.blockId);
+        app.saveToStorage();
+        return selectFigure(at, false);
+      }
+      var doc = app.activeDoc();
+      var made = app.insertImageDataUri(uri, Drawings.fileName(doc), Drawings.caption(doc), at.blockId);
+      selectFigure({ imgId: made.id, blockId: made.blockId }, true);
+    }
+
+    function leftEmpty(at) {
+      app.showToast(at.imgId ? NOTHING_LEFT : NOTHING_NEW);
+      backTo(at);
+    }
+
+    /** What Done or Cancel gave: too large is drawn again with the reason shown; else the place closes. */
+    function finish(canvas, result) {
+      if (result && Drawings.tooLarge(result.svg)) return draw(canvas, result.svg, Drawings.sizeWords(result.svg));
+      var at = drawing;
+      hidePlace();
+      if (!result) return backTo(at);
+      if (result.shapes === 0) return leftEmpty(at);
+      keep(at, result.svg);
+    }
+
+    function confirmLeave() {
+      return root.confirm(LEAVE);
+    }
+
+    function draw(canvas, svg, alert) {
+      setNote(alert || '', Boolean(alert));
+      return canvas.open({
+        host: el('drawingHost'),
+        svg: svg || null,
+        theme: Drawings.theme(document.documentElement.dataset.scheme),
+        labels: Drawings.labels(),
+        confirmCancel: confirmLeave
+      }).then(function (result) { return finish(canvas, result); });
+    }
+
+    /** No canvas in this copy of the app: back in the draft, told where drawings are made. */
+    function noCanvas() {
+      var at = drawing;
+      hidePlace();
+      backTo(at);
+      app.showToast(Drawings.WHERE, null, 9000);
+      if (!at.imgId) return;
+      el('imgDrawingNote').textContent = Drawings.WHERE;
+      el('imgDrawingNote').classList.remove('wo-hidden');
+    }
+
+    /** Open the place on a new figure ({ blockId }) or a stored one ({ blockId, imgId, svg }). */
+    function begin(at) {
+      if (drawing || !app.activeDoc()) return Promise.resolve();
+      if (state.sourceMode) app.toggleSourceMode();
+      app.modal.closePopovers();
+      drawing = at;
+      showPlace(Boolean(at.imgId));
+      return loadBundle().then(function (canvas) { return draw(canvas, at.svg); }, noCanvas);
+    }
+
+    function insert(blockId) {
+      return begin({ blockId: blockId || state.activeBlockId });
+    }
+
+    function insertFromMenu() {
+      var target = state.contextTarget;
+      return insert(target && target.blockId);
+    }
+
+    /** "Edit drawing" on the selected figure. */
+    function editSelected() {
+      var target = state.imageTarget;
+      var image = target && storedImage(target.imgId);
+      if (!image) return Promise.resolve();
+      return begin({ blockId: target.blockId, imgId: target.imgId, svg: Drawings.svgOf(image.dataUri) });
+    }
+
+    /** The image popover's drawing controls, for the image it has opened on. */
+    function syncFigureControls(image) {
+      el('imgEditDrawingBtn').classList.toggle('wo-hidden', !Drawings.isDrawing(image));
+      el('imgDrawingNote').classList.add('wo-hidden');
+    }
+
+    // Esc on the canvas is the canvas's own key (it lets go of a shape, ends a line of text); on the
+    // place's title or its bar it is Cancel, and goes no further: the page's own Esc would close the
+    // figure's popover the moment it opened.
+    function onKeydown(ev) {
+      if (ev.key !== 'Escape' || !ev.target.closest('.wo-drawing-title, .wo-drawing__bar')) return;
+      var cancel = el('drawingHost').querySelector('[data-wo-drawing="cancel"]');
+      if (!cancel) return;
+      ev.stopPropagation();
+      cancel.click();
+    }
+
+    /* Exports ---------------------------------------------------------------------------------- */
+
+    function blobDataUri(blob) {
+      return new Promise(function (resolve, reject) {
+        var reader = new FileReader();
+        reader.onload = function () { resolve(String(reader.result)); };
+        reader.onerror = function () { reject(reader.error); };
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    /** The SVG drawn to a canvas, for a copy of the app with no drawing bundle. */
+    function rasterise(svg) {
+      return new Promise(function (resolve, reject) {
+        var img = new root.Image();
+        img.onload = function () {
+          try {
+            var size = Drawings.rasterSize(img.naturalWidth, img.naturalHeight);
+            var canvas = document.createElement('canvas');
+            canvas.width = size.width;
+            canvas.height = size.height;
+            canvas.getContext('2d').drawImage(img, 0, 0, size.width, size.height);
+            resolve(canvas.toDataURL('image/png'));
+          } catch (err) {
+            reject(err);
+          }
+        };
+        img.onerror = function () { reject(new Error('The drawing could not be drawn.')); };
+        img.src = Drawings.dataUri(svg);
+      });
+    }
+
+    /** A drawing's PNG as a data URL: from its scene where the canvas is, else from its SVG; null when neither works. */
+    function pngOf(svg) {
+      return loadBundle()
+        .then(function (canvas) { return canvas.toPng(svg, { scale: Drawings.PNG_SCALE }).then(blobDataUri); })
+        .catch(function () { return rasterise(svg); })
+        .catch(function () { return null; });
+    }
+
+    /**
+     * The draft as an export takes it: itself, or, for Word, LaTeX and a published page (which take
+     * no SVG), a promise of a copy with each drawing as its PNG. The draft keeps its SVG.
+     */
+    function exportDoc(exportId, doc) {
+      var ids = Drawings.needsPng(exportId) ? Drawings.idsIn(doc) : [];
+      if (!ids.length) return doc;
+      return Promise.all(ids.map(function (id) { return pngOf(Drawings.svgOf(doc.meta.images[id].dataUri)); })).then(function (pngs) {
+        var made = {};
+        ids.forEach(function (id, i) { if (pngs[i]) made[id] = pngs[i]; });
+        return Drawings.withPngs(doc, made);
+      });
+    }
+
+    function bind() {
+      el('insertDrawingBtn').addEventListener('click', function () { insert(); });
+      el('ctxInsertDrawingBtn').addEventListener('click', insertFromMenu);
+      el('imgEditDrawingBtn').addEventListener('click', editSelected);
+      el('drawingView').addEventListener('keydown', onKeydown);
+    }
+
+    return {
+      bind: bind,
+      insert: insert,
+      isOpen: function () { return Boolean(drawing); },
+      syncFigureControls: syncFigureControls,
+      exportDoc: exportDoc
+    };
+  }
+
+  root.WriteOnDrawingUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Interactive UI Controller
  * Manages Page block editing, Inline & Paragraph Alternative Control,
  * Ghosting, Overflow stash, The Lab, Raw Source view, multi-draft storage,
@@ -44675,6 +45646,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
   var FullScreen = globalThis.WriteOnFullScreen;
+  var TypingPause = globalThis.WriteOnTypingPause;
+  var Days = globalThis.WriteOnDays;
+  var Backups = globalThis.WriteOnBackups;
+  var Typewriter = globalThis.WriteOnTypewriter;
   var Tutorial = globalThis.WriteOnTutorial;
   var Experiments = globalThis.WriteOnExperiments;
   var Estimates = globalThis.WriteOnEstimates;
@@ -44938,6 +45913,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     applySettingsToDom: applySettingsToDom,
     normalizeGoalSettings: normalizeGoalSettings,
     closeTimelapse: closeTimelapse,
+    // What the drawing place (src/drawing-ui.js) uses of app.js: leaving Source, and a draft's images.
+    toggleSourceMode: toggleSourceMode,
+    insertImageDataUri: insertImageDataUri,
+    openImagePopover: openImagePopover,
     recordHistorySnapshot: recordHistorySnapshot,
     // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
     // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
@@ -45081,7 +46060,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var text = Core.serializeWorkingMarkdown(doc);
     var seen = state.seenDrafts[doc.id];
     logWordsWritten(doc.id, WritingLog.wordsAdded(seen && seen.text, text));
+    var editedBefore = doc.editedAt;
     doc.editedAt = Drafts.editedAfterSave(doc, text, seen, Date.now());
+    if (seen && doc.editedAt !== editedBefore) state.draftsChanged = true; // counted towards the backup nudge once saved (EN-01)
     state.seenDrafts[doc.id] = { text: text, at: doc.editedAt };
   }
 
@@ -45224,6 +46205,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
       syncScriptableState();
       accountUi.syncSoon();
+      noteDraftsSaved();
       return true;
     }
 
@@ -45231,6 +46213,60 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     showSave('failed', 'Save failed — click to retry', 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.');
     showToast('Save failed — export a backup or click the save status to retry');
     return false;
+  }
+
+  /**
+   * After a save (EN-01, ADR 0049): the first of the session asks the browser, once on this
+   * device, to keep this page's storage; a day on which a draft's text changed counts towards the
+   * backup nudge.
+   */
+  function noteDraftsSaved() {
+    askToKeepStorage();
+    if (!state.draftsChanged) return;
+    state.draftsChanged = false;
+    var today = Days.dayKey(new Date());
+    if (state.settings.backup.changedDays.indexOf(today) !== -1) return;
+    state.settings.backup = Backups.changed(state.settings.backup, today);
+    storeSettings();
+    renderBackupLine();
+  }
+
+  /** navigator.storage.persist(), where the browser has it, asked once: the browser may then not clear the drafts under storage pressure. */
+  function askToKeepStorage() {
+    var storage = navigator.storage;
+    if (state.settings.backup.persistAsked || !storage || typeof storage.persist !== 'function') return;
+    state.settings.backup = Backups.asked(state.settings.backup);
+    storeSettings();
+    Promise.resolve(storage.persist()).catch(function () {});
+  }
+
+  /** "Last backed up 12 days ago" beside both backup buttons, and that drafts have changed since, once a backup is due. */
+  function renderBackupLine() {
+    var record = state.settings.backup;
+    var now = Date.now();
+    var due = Backups.due(record);
+    ['backupLastLine', 'settingsBackupLast'].forEach(function (id) {
+      el(id).textContent = Backups.line(record, now) + (due ? ' · drafts have changed on ' + Backups.NUDGE_DAYS + ' days since' : '');
+      el(id).title = Backups.title(record, now);
+      el(id).classList.toggle('is-due', due);
+    });
+  }
+
+  /** A backup was made: say so beside the buttons, and owe no nudge. */
+  function noteBackedUp() {
+    state.settings.backup = Backups.backedUp(state.settings.backup, Date.now());
+    storeSettings();
+    renderBackupLine();
+  }
+
+  /** The quiet nudge, once a day, once drafts have changed on seven days without a backup. */
+  function maybeNudgeBackup() {
+    var today = Days.dayKey(new Date());
+    var message = Backups.nudge(state.settings.backup, today);
+    if (!message) return;
+    state.settings.backup = Backups.nudged(state.settings.backup, today);
+    storeSettings();
+    showToast(message, { label: 'Back up now', run: backupAllDrafts });
   }
 
   function scheduleSave() {
@@ -45263,6 +46299,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
     state.settings.reviewNotes = ReviewInk.style(state.settings.reviewNotes);
     state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
+    state.settings.backup = Backups.stored(state.settings.backup);
+    Object.assign(state.settings, Typewriter.options(state.settings));
   }
 
   /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
@@ -45606,7 +46644,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return Boolean(s.provider && s.provider !== 'none' && (aiKeyParam() || s.provider === 'ollama'));
   }
 
-  function saveSettings() {
+  /** Store the settings and nothing more: for what is kept on this device only and changes nothing on the page (the backup record, ADR 0049). */
+  function storeSettings() {
     try {
       var rawSet = JSON.stringify(settingsForPersistence());
       localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
@@ -45615,6 +46654,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     } catch (_) {
       // ignore
     }
+  }
+
+  function saveSettings() {
+    storeSettings();
     applySettingsToDom();
     if (hostedUi) { // the hosted app, signed in: the provider and model (W11) and Goals & habits (W12a) go to the account
       hostedUi.aiChoice.changed();
@@ -45897,6 +46940,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     checkChoice('settingTheme', chosenTheme);
     checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
+    applyFocusHelp();
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     syncPointerMode();
     renderViewMode(mode);
@@ -46839,7 +47883,48 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     });
   }
 
+  /**
+   * Whole-draft work waits for a pause in typing (ED-03 A, src/typing-pause.js): a keystroke updates
+   * its own paragraph and asks for the count, the Lab's badge and the checks soon; they run about
+   * 300 ms after typing stops, or at once when something needs them (settleTyping).
+   */
+  var typingPause = TypingPause.create({
+    wait: TypingPause.WAIT_MS,
+    run: afterTypingPause,
+    set: function (fn, ms) { return setTimeout(fn, ms); },
+    clear: function (id) { clearTimeout(id); }
+  });
+
+  function afterTypingPause() {
+    refreshStatsAndLabIndicators();
+    if (state.titleTyped && state.draftsOpen) draftsUi.renderDraftsList(); // the Library names the draft as it is typed (ED-04)
+    state.titleTyped = false;
+  }
+
+  /** The count, the badges and the checks, right now if typing left them waiting: before a save to a file, an export, a publish, a view switch, the Lab. */
+  function settleTyping() {
+    return typingPause.now();
+  }
+
+  /**
+   * Anything but typing settles the counts first: a click, a right-click, a shortcut. A press only
+   * puts waiting work off, because the work redraws the open panels and a button redrawn between
+   * its press and its release would lose the click; the click that follows does the work first.
+   */
+  function bindTypingPause() {
+    document.addEventListener('pointerdown', function () {
+      if (typingPause.pending()) typingPause.soon();
+    }, true);
+    document.addEventListener('click', settleTyping, true);
+    document.addEventListener('contextmenu', settleTyping, true);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(Escape|F\d+)$/.test(ev.key)) settleTyping();
+    }, true);
+    window.addEventListener('pagehide', settleTyping);
+  }
+
   function refreshStatsAndLabIndicators() {
+    typingPause.cancel();
     var doc = activeDoc();
     if (!doc) return;
     var stats = Core.computeDocumentStats(doc);
@@ -46939,12 +48024,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('draftsSidebar').classList.toggle('wo-hidden', !state.draftsOpen);
     el('draftsMenuBtn').setAttribute('aria-expanded', state.draftsOpen ? 'true' : 'false');
     el('draftsMenuBtn').classList.toggle('is-active', state.draftsOpen);
+    if (state.draftsOpen) renderBackupLine();
     if (el('minDraftsBtn')) el('minDraftsBtn').classList.toggle('is-active', state.draftsOpen);
     draftsUi.renderDraftsList();
   }
 
   /** "Back up all drafts (.zip)": every draft as its working .md, in one .zip. An export; nothing stored changes. */
   async function backupAllDrafts() {
+    settleTyping();
     var now = Date.now();
     var files = Drafts.backupFiles(state.docs.map(function (d) {
       return { title: d.title, content: Tags.frontMatter(Tags.tagsOf(d)) + Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)) };
@@ -46954,7 +48041,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     state.lastExport = { kind: 'drafts-zip', filename: filename, data: bytes };
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
       var res = await fileUi.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
-      if (res && !res.canceled) showToast('Backed up ' + files.length + ' drafts');
+      if (res && !res.canceled) {
+        showToast('Backed up ' + files.length + ' drafts');
+        noteBackedUp();
+      }
       return bytes;
     }
     if (isStandaloneWebApp()) {
@@ -46963,6 +48053,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       triggerBrowserDownload(filename, bytes, 'application/zip');
       showToast('Backed up ' + files.length + ' drafts (' + filename + ')');
     }
+    noteBackedUp();
     return bytes;
   }
 
@@ -47346,6 +48437,106 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var rect = caretRect(sel);
     var shift = Toolbar.caretScroll(rect, visibleWritingArea(), Math.max(24, 2 * (rect.bottom - rect.top)));
     if (shift) el('pageContainer').scrollTop += shift;
+  }
+
+  /** Focus mode's typewriter scrolling and dimming as they are now (EN-06, src/typewriter.js): both only in focus mode. */
+  function focusHelp() {
+    return Typewriter.active(state.settings, state.settings.chrome === 'minimal');
+  }
+
+  function canPaintSentence() {
+    return Boolean(window.CSS && window.CSS.highlights) && typeof window.Highlight === 'function';
+  }
+
+  /** The page's root says what focus mode does, for the stylesheet; without the highlight a sentence needs, the paragraph is kept lit. */
+  function applyFocusHelp() {
+    var help = focusHelp();
+    var html = document.documentElement;
+    var dim = help.dim === 'sentence' && !canPaintSentence() ? 'paragraph' : help.dim;
+    if (help.typewriter) html.setAttribute('data-typewriter', 'on');
+    else html.removeAttribute('data-typewriter');
+    if (dim === 'off') html.removeAttribute('data-focus-dim');
+    else html.setAttribute('data-focus-dim', dim);
+    paintCurrentSentence();
+  }
+
+  function prefersReducedMotion() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  /** The selection, when its caret is in the page's text; else null. */
+  function pageSelection() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    return sel && sel.rangeCount && el('editorContainer').contains(sel.focusNode) ? sel : null;
+  }
+
+  /** Typewriter scrolling (EN-06): the line being written is held two-fifths down the writing area, smoothly unless the system asks for less motion. */
+  function holdWritingLine() {
+    var sel = focusHelp().typewriter ? pageSelection() : null;
+    if (!sel) return;
+    var rect = caretRect(sel);
+    var area = visibleWritingArea();
+    var scroller = el('pageContainer');
+    var top = Typewriter.scrollTo({
+      caretTop: rect.top,
+      caretBottom: rect.bottom,
+      areaTop: area.top,
+      areaBottom: area.bottom,
+      scrollTop: scroller.scrollTop,
+      maxScroll: scroller.scrollHeight - scroller.clientHeight
+    });
+    if (top === null) return;
+    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: top, behavior: Typewriter.behavior(prefersReducedMotion()) });
+    else scroller.scrollTop = top;
+  }
+
+  /** The range of `editable`'s text from `start` to `end`, counted in characters. */
+  function textRange(editable, start, end) {
+    var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
+    var range = document.createRange();
+    var seen = 0;
+    var begun = false;
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      var next = seen + node.nodeValue.length;
+      if (!begun && start <= next) {
+        range.setStart(node, start - seen);
+        begun = true;
+      }
+      if (begun && end <= next) {
+        range.setEnd(node, end - seen);
+        return range;
+      }
+      seen = next;
+    }
+    return null;
+  }
+
+  /** Dimming to the sentence (EN-06): mark the sentence that holds the caret, so the stylesheet can leave it lit. */
+  function paintCurrentSentence() {
+    if (!canPaintSentence()) return;
+    window.CSS.highlights.delete('wo-current-sentence');
+    var sel = focusHelp().dim === 'sentence' ? pageSelection() : null;
+    var node = sel && (sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentNode);
+    var editable = node && node.closest('.wo-editable');
+    if (!editable) return;
+    var span = Typewriter.sentenceAt(editable.textContent, caretOffsetIn(editable));
+    var range = span && textRange(editable, span.start, span.end);
+    if (range) window.CSS.highlights.set('wo-current-sentence', new window.Highlight(range));
+  }
+
+  function bindFocusHelp() {
+    el('editorContainer').addEventListener('input', holdWritingLine);
+    el('editorContainer').addEventListener('keyup', holdWritingLine);
+    el('editorContainer').addEventListener('input', paintCurrentSentence); // the sentence grows as it is typed
+    document.addEventListener('selectionchange', paintCurrentSentence);
+    el('settingTypewriter').addEventListener('change', function (e) {
+      state.settings.typewriter = Boolean(e.target.checked);
+      saveSettings();
+    });
+    el('settingFocusDim').addEventListener('change', function (e) {
+      state.settings.focusDim = Typewriter.options({ focusDim: e.target.value }).focusDim;
+      saveSettings();
+    });
   }
 
   /** "Write something…" shows only in the empty paragraph that holds the caret (slice U1; the stylesheet keys on is-caret). */
@@ -47751,7 +48942,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       ensureStartOfDay();
       if (block.type === 'code') {
         block.variants[block.activeVariant] = codeText(editable);
-        refreshStatsAndLabIndicators();
+        typingPause.soon();
         scheduleSave();
         return;
       }
@@ -47760,7 +48951,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
       if (block.type === 'quote' && !(ev && ev.isComposing)) syncQuoteMarks(editable, serialized);
-      applyLabMarkersToBlocks();
 
       // Markdown block prefix shortcuts when starting a paragraph
       if (block.type === 'p') {
@@ -47799,10 +48989,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         doc.title = cleanTitle;
         el('docTitleInput').value = cleanTitle;
         document.title = DraftLists.windowTitle(cleanTitle);
-        if (state.draftsOpen) draftsUi.renderDraftsList(); // the Library names the draft as it is typed (ED-04)
+        state.titleTyped = true; // the Library names the draft once typing pauses (ED-04, ED-03)
       }
 
-      refreshStatsAndLabIndicators();
+      typingPause.soon();
 
       if (state.altTarget && state.altTarget.blockId === blockId && !el('altPopover').classList.contains('wo-hidden')) {
         if (state.altTarget.mode === 'block') {
@@ -48501,6 +49691,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     }
     var isFeature = doc.meta.featureImageRef === imgSrc;
     el('imgSetFeatureBtn').textContent = isFeature ? 'Feature image ✓' : 'Set as feature image';
+    drawingUi.syncFigureControls(imgMeta);
 
     el('imagePopover').classList.remove('wo-hidden');
     if (typeof imgSpan.getBoundingClientRect === 'function') {
@@ -52472,6 +53663,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     saveSettings();
     refreshStatsAndLabIndicators();
     showToast(nextMinimal ? FocusView.enterToast(touchMode(), midnightPhone()) : 'Toolbar back');
+    holdWritingLine();
     return state.settings.chrome;
   }
 
@@ -52542,6 +53734,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * included; entering Review recomputes the findings. Hiding never removes anything.
    */
   function setViewMode(mode, quiet) {
+    settleTyping();
     var next = ViewMode.normalize(mode, state.settings.skimView);
     if (!next) return currentViewMode();
     var prev = currentViewMode();
@@ -53005,6 +54198,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   function switchDraft(docId) {
+    settleTyping();
     closeTimelapse(); // Time-Lapse is of one draft
     if (state.sourceMode) toggleSourceMode();
     state.activeDocId = docId;
@@ -53216,6 +54410,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   async function saveWorkingMarkdown(saveAs) {
+    settleTyping();
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
@@ -53468,13 +54663,17 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * it (exportTextFile). With share, it goes to the share sheet (kind "share-…") wherever it runs.
    */
   async function exportDraft(id, options) {
+    settleTyping();
     var entry = EXPORTS[id];
     var share = Boolean(options && options.share);
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
     if (!doc) return entry.none;
-    var file = Object.assign({}, entry, { filename: safeFilename(doc.title, entry.ext), share: share }, entry.make(doc));
+    // Word and LaTeX take a drawing as its PNG: only then is there anything to wait for.
+    var made = drawingUi.exportDoc(id, doc);
+    if (made !== doc) made = await made;
+    var file = Object.assign({}, entry, { filename: safeFilename(doc.title, entry.ext), share: share }, entry.make(made));
     if (share) file.kind = 'share-' + entry.kind;
     return exportTextFile(file);
   }
@@ -55363,6 +56562,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   function toggleLabDrawer(force) {
+    settleTyping();
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
     if (state.labOpen) viewModeForLab();
     if (state.labOpen) onlyPanelWhenNarrow('lab');
@@ -56031,6 +57231,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
     if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
+    el('settingTypewriter').checked = state.settings.typewriter;
+    el('settingFocusDim').value = state.settings.focusDim;
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
     el('settingAiSendShelves').checked = state.settings.aiSendShelves;
@@ -56404,8 +57606,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   async function publishPage(doc, hide) {
     if (!doc || !(await claimHandleFirst())) return;
-    var article = Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-    var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc), { hideFromSearch: hide }));
+    var sent = await drawingUi.exportDoc('page', doc);
+    var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
+    var res = await Pages.publish(account.api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide }));
     if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
   }
@@ -56529,6 +57732,22 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (draft) draft.textContent = 'Draft on ' + name;
   }
 
+  var BLOG_FIELDS = { siteUrl: ['blogSiteUrlInput', 'blogSiteUrlError'], adminApiKey: ['blogApiKeyInput', 'blogApiKeyError'] };
+
+  /** Say what is wrong with the Ghost connection under the field it concerns, and go there (ED-06 A); null clears both. */
+  function showBlogFieldProblem(problem) {
+    Object.keys(BLOG_FIELDS).forEach(function (field) {
+      var wrong = Boolean(problem) && problem.field === field;
+      var input = el(BLOG_FIELDS[field][0]);
+      var note = el(BLOG_FIELDS[field][1]);
+      note.textContent = wrong ? problem.message : '';
+      note.classList.toggle('wo-hidden', !wrong);
+      if (wrong) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+      if (wrong) input.focus();
+    });
+  }
+
   function readPublishFieldsToSettings() {
     state.settings.ghost = Object.assign({}, state.settings.ghost, {
       siteUrl: el('blogSiteUrlInput') ? el('blogSiteUrlInput').value.trim() : '',
@@ -56564,6 +57783,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   function openPublishModal(defaultTab) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) return;
     closeAllPopoversExcept(null);
@@ -56616,6 +57836,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   async function publishCurrentDraftToBlog(overrides, transportFn) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
@@ -56667,6 +57888,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   async function publishCurrentDraftToLinkedin(overrides, transportFn) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
@@ -56948,10 +58170,17 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         node.addEventListener('change', readPublishFieldsToSettings);
       }
     });
+    ['blogSiteUrlInput', 'blogApiKeyInput'].forEach(function (id) {
+      el(id).addEventListener('input', function () { showBlogFieldProblem(null); });
+    });
     if (el('testBlogBtn')) {
       el('testBlogBtn').addEventListener('click', async function () {
         readPublishFieldsToSettings();
         var st = el('blogConnStatus');
+        var problem = Publish.ghostConnectionProblem(state.settings.ghost);
+        showBlogFieldProblem(problem);
+        st.textContent = '';
+        if (problem) return;
         st.textContent = 'Connecting…';
         try {
           var res = await Publish.testBlogConnection(state.settings.ghost);
@@ -57205,6 +58434,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
     if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
     el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
+    if (el('mobileDrawingBtn')) el('mobileDrawingBtn').addEventListener('click', function () { closeMobileActions(); drawingUi.insert(); });
     if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
@@ -57588,6 +58818,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     bindHandInk();
     bindShownWords();
     starterUi.bind();
+    drawingUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -58212,6 +59443,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
     document.addEventListener('selectionchange', syncFocusCount);
+    bindTypingPause();
+    bindFocusHelp();
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });
@@ -58272,6 +59505,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
+      if (drawingUi.isOpen()) return;
       if (handleModalTab(ev)) return;
 
       if (Commands.isPaletteKey(ev)) {
@@ -58371,6 +59605,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   appContext.keepWriting = keepWriting;
   var hostedUi = globalThis.WriteOnHostedUi.install(appContext);
   Object.assign(appContext.hosted, hostedUi.forAccount);
+  // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
+  var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
@@ -58661,6 +59897,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
     } catch (_) {}
     applySettingsToDom();
+    renderBackupLine();
+    maybeNudgeBackup();
     // "Saved 5 minutes ago" moves on by itself (slice U10).
     setInterval(renderSaveStatus, SAVE_STATUS_EVERY_MS);
     // After midnight the bar starts again: check the day whenever the page comes back.

@@ -3,9 +3,9 @@
 // The drawing bundle in real Chromium (docs/adr/0044). Beside the page opened as a file, with
 // the network blocked, and served by the hosted app under its Content-Security-Policy, it loads
 // as one script, asks for nothing else, and a drawing made in it comes back as one SVG that
-// carries its scene: opened again, the same shapes are there. The page builds no drawing place
-// yet (stream #259, slice G2), so these journeys load the bundle as the page will: one script
-// element, asked for when a drawing is opened.
+// carries its scene: opened again, the same shapes are there. These journeys are of the bundle
+// and its bridge alone, loaded as the page loads it (one script element); the drawing place the
+// page builds on it has its own (tests/drawing-place.journey.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var path = require('node:path');

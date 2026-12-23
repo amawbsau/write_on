@@ -395,10 +395,51 @@
     return u;
   }
 
-  /** What the publishing text calls the blog: its host as entered, or "your blog" before one is. */
+  /**
+   * The host of a blog address that could be one (ED-06 A): http or https, taken as https when no
+   * scheme is typed, and a host that is localhost or has a dot. Null for anything else.
+   */
+  function ghostHost(siteUrl) {
+    var typed = String(siteUrl || '').trim();
+    var address = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : 'https://' + typed;
+    var m = /^https?:\/\/([^\s/?#@:]+)(:\d{1,5})?(?:[/?#]\S*)?$/i.exec(address);
+    if (!m) return null;
+    var named = m[1].toLowerCase() === 'localhost' || /^[^.]+(\.[^.]+)+$/.test(m[1]);
+    return named ? m[1] + (m[2] || '') : null;
+  }
+
+  /** What the publishing text calls the blog: the host of a valid address, or "your blog" (L2, ED-06). */
   function ghostBlogName(siteUrl) {
-    var host = String(siteUrl || '').trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[/?#]/)[0];
-    return host || 'your blog';
+    return ghostHost(siteUrl) || 'your blog';
+  }
+
+  var GHOST_URL_EXAMPLE = 'like https://blog.example.com.';
+
+  function ghostUrlProblem(siteUrl) {
+    if (!String(siteUrl || '').trim()) return "Enter your blog's Ghost URL, " + GHOST_URL_EXAMPLE;
+    return ghostHost(siteUrl) ? '' : "This doesn't look like a web address. Enter your blog's Ghost URL, " + GHOST_URL_EXAMPLE;
+  }
+
+  function ghostKeyProblem(adminApiKey) {
+    var key = String(adminApiKey || '').trim();
+    if (!key) return 'Enter your Admin API key: in Ghost, Settings › Integrations, add a custom integration and copy its Admin API key.';
+    var parts = key.split(':');
+    if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) {
+      return 'An Admin API key is two parts joined by a colon, id:secret. Copy it again from Ghost (Settings › Integrations).';
+    }
+    return hexToBytes(parts[1]) ? '' : 'The part of the key after the colon should be only the digits and the letters a to f. Copy it again from Ghost.';
+  }
+
+  /**
+   * The first thing wrong with the Ghost connection as entered, the address before the key (ED-06
+   * A): { field: 'siteUrl' | 'adminApiKey', message }, or null when it can be tried.
+   */
+  function ghostConnectionProblem(params) {
+    var p = params || {};
+    var url = ghostUrlProblem(p.siteUrl);
+    if (url) return { field: 'siteUrl', message: url };
+    var key = ghostKeyProblem(p.adminApiKey);
+    return key ? { field: 'adminApiKey', message: key } : null;
   }
 
   async function testBlogConnection(params, transportFn) {
@@ -1161,6 +1202,7 @@
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
     blogHelpPlaces: blogHelpPlaces,
     ghostBlogName: ghostBlogName,
+    ghostConnectionProblem: ghostConnectionProblem,
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,
     formatDraftForLinkedin: formatDraftForLinkedin,

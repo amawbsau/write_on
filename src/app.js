@@ -71,6 +71,10 @@
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
   var FullScreen = globalThis.WriteOnFullScreen;
+  var TypingPause = globalThis.WriteOnTypingPause;
+  var Days = globalThis.WriteOnDays;
+  var Backups = globalThis.WriteOnBackups;
+  var Typewriter = globalThis.WriteOnTypewriter;
   var Tutorial = globalThis.WriteOnTutorial;
   var Experiments = globalThis.WriteOnExperiments;
   var Estimates = globalThis.WriteOnEstimates;
@@ -334,6 +338,10 @@
     applySettingsToDom: applySettingsToDom,
     normalizeGoalSettings: normalizeGoalSettings,
     closeTimelapse: closeTimelapse,
+    // What the drawing place (src/drawing-ui.js) uses of app.js: leaving Source, and a draft's images.
+    toggleSourceMode: toggleSourceMode,
+    insertImageDataUri: insertImageDataUri,
+    openImagePopover: openImagePopover,
     recordHistorySnapshot: recordHistorySnapshot,
     // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
     // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
@@ -477,7 +485,9 @@
     var text = Core.serializeWorkingMarkdown(doc);
     var seen = state.seenDrafts[doc.id];
     logWordsWritten(doc.id, WritingLog.wordsAdded(seen && seen.text, text));
+    var editedBefore = doc.editedAt;
     doc.editedAt = Drafts.editedAfterSave(doc, text, seen, Date.now());
+    if (seen && doc.editedAt !== editedBefore) state.draftsChanged = true; // counted towards the backup nudge once saved (EN-01)
     state.seenDrafts[doc.id] = { text: text, at: doc.editedAt };
   }
 
@@ -620,6 +630,7 @@
         localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
       syncScriptableState();
       accountUi.syncSoon();
+      noteDraftsSaved();
       return true;
     }
 
@@ -627,6 +638,60 @@
     showSave('failed', 'Save failed — click to retry', 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.');
     showToast('Save failed — export a backup or click the save status to retry');
     return false;
+  }
+
+  /**
+   * After a save (EN-01, ADR 0049): the first of the session asks the browser, once on this
+   * device, to keep this page's storage; a day on which a draft's text changed counts towards the
+   * backup nudge.
+   */
+  function noteDraftsSaved() {
+    askToKeepStorage();
+    if (!state.draftsChanged) return;
+    state.draftsChanged = false;
+    var today = Days.dayKey(new Date());
+    if (state.settings.backup.changedDays.indexOf(today) !== -1) return;
+    state.settings.backup = Backups.changed(state.settings.backup, today);
+    storeSettings();
+    renderBackupLine();
+  }
+
+  /** navigator.storage.persist(), where the browser has it, asked once: the browser may then not clear the drafts under storage pressure. */
+  function askToKeepStorage() {
+    var storage = navigator.storage;
+    if (state.settings.backup.persistAsked || !storage || typeof storage.persist !== 'function') return;
+    state.settings.backup = Backups.asked(state.settings.backup);
+    storeSettings();
+    Promise.resolve(storage.persist()).catch(function () {});
+  }
+
+  /** "Last backed up 12 days ago" beside both backup buttons, and that drafts have changed since, once a backup is due. */
+  function renderBackupLine() {
+    var record = state.settings.backup;
+    var now = Date.now();
+    var due = Backups.due(record);
+    ['backupLastLine', 'settingsBackupLast'].forEach(function (id) {
+      el(id).textContent = Backups.line(record, now) + (due ? ' · drafts have changed on ' + Backups.NUDGE_DAYS + ' days since' : '');
+      el(id).title = Backups.title(record, now);
+      el(id).classList.toggle('is-due', due);
+    });
+  }
+
+  /** A backup was made: say so beside the buttons, and owe no nudge. */
+  function noteBackedUp() {
+    state.settings.backup = Backups.backedUp(state.settings.backup, Date.now());
+    storeSettings();
+    renderBackupLine();
+  }
+
+  /** The quiet nudge, once a day, once drafts have changed on seven days without a backup. */
+  function maybeNudgeBackup() {
+    var today = Days.dayKey(new Date());
+    var message = Backups.nudge(state.settings.backup, today);
+    if (!message) return;
+    state.settings.backup = Backups.nudged(state.settings.backup, today);
+    storeSettings();
+    showToast(message, { label: 'Back up now', run: backupAllDrafts });
   }
 
   function scheduleSave() {
@@ -659,6 +724,8 @@
     state.settings.aiSendShelves = AiOptions.sendsShelves(state.settings);
     state.settings.reviewNotes = ReviewInk.style(state.settings.reviewNotes);
     state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
+    state.settings.backup = Backups.stored(state.settings.backup);
+    Object.assign(state.settings, Typewriter.options(state.settings));
   }
 
   /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
@@ -1002,7 +1069,8 @@
     return Boolean(s.provider && s.provider !== 'none' && (aiKeyParam() || s.provider === 'ollama'));
   }
 
-  function saveSettings() {
+  /** Store the settings and nothing more: for what is kept on this device only and changes nothing on the page (the backup record, ADR 0049). */
+  function storeSettings() {
     try {
       var rawSet = JSON.stringify(settingsForPersistence());
       localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
@@ -1011,6 +1079,10 @@
     } catch (_) {
       // ignore
     }
+  }
+
+  function saveSettings() {
+    storeSettings();
     applySettingsToDom();
     if (hostedUi) { // the hosted app, signed in: the provider and model (W11) and Goals & habits (W12a) go to the account
       hostedUi.aiChoice.changed();
@@ -1293,6 +1365,7 @@
     checkChoice('settingTheme', chosenTheme);
     checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
+    applyFocusHelp();
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     syncPointerMode();
     renderViewMode(mode);
@@ -2235,7 +2308,48 @@
     });
   }
 
+  /**
+   * Whole-draft work waits for a pause in typing (ED-03 A, src/typing-pause.js): a keystroke updates
+   * its own paragraph and asks for the count, the Lab's badge and the checks soon; they run about
+   * 300 ms after typing stops, or at once when something needs them (settleTyping).
+   */
+  var typingPause = TypingPause.create({
+    wait: TypingPause.WAIT_MS,
+    run: afterTypingPause,
+    set: function (fn, ms) { return setTimeout(fn, ms); },
+    clear: function (id) { clearTimeout(id); }
+  });
+
+  function afterTypingPause() {
+    refreshStatsAndLabIndicators();
+    if (state.titleTyped && state.draftsOpen) draftsUi.renderDraftsList(); // the Library names the draft as it is typed (ED-04)
+    state.titleTyped = false;
+  }
+
+  /** The count, the badges and the checks, right now if typing left them waiting: before a save to a file, an export, a publish, a view switch, the Lab. */
+  function settleTyping() {
+    return typingPause.now();
+  }
+
+  /**
+   * Anything but typing settles the counts first: a click, a right-click, a shortcut. A press only
+   * puts waiting work off, because the work redraws the open panels and a button redrawn between
+   * its press and its release would lose the click; the click that follows does the work first.
+   */
+  function bindTypingPause() {
+    document.addEventListener('pointerdown', function () {
+      if (typingPause.pending()) typingPause.soon();
+    }, true);
+    document.addEventListener('click', settleTyping, true);
+    document.addEventListener('contextmenu', settleTyping, true);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(Escape|F\d+)$/.test(ev.key)) settleTyping();
+    }, true);
+    window.addEventListener('pagehide', settleTyping);
+  }
+
   function refreshStatsAndLabIndicators() {
+    typingPause.cancel();
     var doc = activeDoc();
     if (!doc) return;
     var stats = Core.computeDocumentStats(doc);
@@ -2335,12 +2449,14 @@
     el('draftsSidebar').classList.toggle('wo-hidden', !state.draftsOpen);
     el('draftsMenuBtn').setAttribute('aria-expanded', state.draftsOpen ? 'true' : 'false');
     el('draftsMenuBtn').classList.toggle('is-active', state.draftsOpen);
+    if (state.draftsOpen) renderBackupLine();
     if (el('minDraftsBtn')) el('minDraftsBtn').classList.toggle('is-active', state.draftsOpen);
     draftsUi.renderDraftsList();
   }
 
   /** "Back up all drafts (.zip)": every draft as its working .md, in one .zip. An export; nothing stored changes. */
   async function backupAllDrafts() {
+    settleTyping();
     var now = Date.now();
     var files = Drafts.backupFiles(state.docs.map(function (d) {
       return { title: d.title, content: Tags.frontMatter(Tags.tagsOf(d)) + Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)) };
@@ -2350,7 +2466,10 @@
     state.lastExport = { kind: 'drafts-zip', filename: filename, data: bytes };
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
       var res = await fileUi.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
-      if (res && !res.canceled) showToast('Backed up ' + files.length + ' drafts');
+      if (res && !res.canceled) {
+        showToast('Backed up ' + files.length + ' drafts');
+        noteBackedUp();
+      }
       return bytes;
     }
     if (isStandaloneWebApp()) {
@@ -2359,6 +2478,7 @@
       triggerBrowserDownload(filename, bytes, 'application/zip');
       showToast('Backed up ' + files.length + ' drafts (' + filename + ')');
     }
+    noteBackedUp();
     return bytes;
   }
 
@@ -2742,6 +2862,106 @@
     var rect = caretRect(sel);
     var shift = Toolbar.caretScroll(rect, visibleWritingArea(), Math.max(24, 2 * (rect.bottom - rect.top)));
     if (shift) el('pageContainer').scrollTop += shift;
+  }
+
+  /** Focus mode's typewriter scrolling and dimming as they are now (EN-06, src/typewriter.js): both only in focus mode. */
+  function focusHelp() {
+    return Typewriter.active(state.settings, state.settings.chrome === 'minimal');
+  }
+
+  function canPaintSentence() {
+    return Boolean(window.CSS && window.CSS.highlights) && typeof window.Highlight === 'function';
+  }
+
+  /** The page's root says what focus mode does, for the stylesheet; without the highlight a sentence needs, the paragraph is kept lit. */
+  function applyFocusHelp() {
+    var help = focusHelp();
+    var html = document.documentElement;
+    var dim = help.dim === 'sentence' && !canPaintSentence() ? 'paragraph' : help.dim;
+    if (help.typewriter) html.setAttribute('data-typewriter', 'on');
+    else html.removeAttribute('data-typewriter');
+    if (dim === 'off') html.removeAttribute('data-focus-dim');
+    else html.setAttribute('data-focus-dim', dim);
+    paintCurrentSentence();
+  }
+
+  function prefersReducedMotion() {
+    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  }
+
+  /** The selection, when its caret is in the page's text; else null. */
+  function pageSelection() {
+    var sel = window.getSelection ? window.getSelection() : null;
+    return sel && sel.rangeCount && el('editorContainer').contains(sel.focusNode) ? sel : null;
+  }
+
+  /** Typewriter scrolling (EN-06): the line being written is held two-fifths down the writing area, smoothly unless the system asks for less motion. */
+  function holdWritingLine() {
+    var sel = focusHelp().typewriter ? pageSelection() : null;
+    if (!sel) return;
+    var rect = caretRect(sel);
+    var area = visibleWritingArea();
+    var scroller = el('pageContainer');
+    var top = Typewriter.scrollTo({
+      caretTop: rect.top,
+      caretBottom: rect.bottom,
+      areaTop: area.top,
+      areaBottom: area.bottom,
+      scrollTop: scroller.scrollTop,
+      maxScroll: scroller.scrollHeight - scroller.clientHeight
+    });
+    if (top === null) return;
+    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: top, behavior: Typewriter.behavior(prefersReducedMotion()) });
+    else scroller.scrollTop = top;
+  }
+
+  /** The range of `editable`'s text from `start` to `end`, counted in characters. */
+  function textRange(editable, start, end) {
+    var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
+    var range = document.createRange();
+    var seen = 0;
+    var begun = false;
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      var next = seen + node.nodeValue.length;
+      if (!begun && start <= next) {
+        range.setStart(node, start - seen);
+        begun = true;
+      }
+      if (begun && end <= next) {
+        range.setEnd(node, end - seen);
+        return range;
+      }
+      seen = next;
+    }
+    return null;
+  }
+
+  /** Dimming to the sentence (EN-06): mark the sentence that holds the caret, so the stylesheet can leave it lit. */
+  function paintCurrentSentence() {
+    if (!canPaintSentence()) return;
+    window.CSS.highlights.delete('wo-current-sentence');
+    var sel = focusHelp().dim === 'sentence' ? pageSelection() : null;
+    var node = sel && (sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentNode);
+    var editable = node && node.closest('.wo-editable');
+    if (!editable) return;
+    var span = Typewriter.sentenceAt(editable.textContent, caretOffsetIn(editable));
+    var range = span && textRange(editable, span.start, span.end);
+    if (range) window.CSS.highlights.set('wo-current-sentence', new window.Highlight(range));
+  }
+
+  function bindFocusHelp() {
+    el('editorContainer').addEventListener('input', holdWritingLine);
+    el('editorContainer').addEventListener('keyup', holdWritingLine);
+    el('editorContainer').addEventListener('input', paintCurrentSentence); // the sentence grows as it is typed
+    document.addEventListener('selectionchange', paintCurrentSentence);
+    el('settingTypewriter').addEventListener('change', function (e) {
+      state.settings.typewriter = Boolean(e.target.checked);
+      saveSettings();
+    });
+    el('settingFocusDim').addEventListener('change', function (e) {
+      state.settings.focusDim = Typewriter.options({ focusDim: e.target.value }).focusDim;
+      saveSettings();
+    });
   }
 
   /** "Write something…" shows only in the empty paragraph that holds the caret (slice U1; the stylesheet keys on is-caret). */
@@ -3147,7 +3367,7 @@
       ensureStartOfDay();
       if (block.type === 'code') {
         block.variants[block.activeVariant] = codeText(editable);
-        refreshStatsAndLabIndicators();
+        typingPause.soon();
         scheduleSave();
         return;
       }
@@ -3156,7 +3376,6 @@
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
       if (block.type === 'quote' && !(ev && ev.isComposing)) syncQuoteMarks(editable, serialized);
-      applyLabMarkersToBlocks();
 
       // Markdown block prefix shortcuts when starting a paragraph
       if (block.type === 'p') {
@@ -3195,10 +3414,10 @@
         doc.title = cleanTitle;
         el('docTitleInput').value = cleanTitle;
         document.title = DraftLists.windowTitle(cleanTitle);
-        if (state.draftsOpen) draftsUi.renderDraftsList(); // the Library names the draft as it is typed (ED-04)
+        state.titleTyped = true; // the Library names the draft once typing pauses (ED-04, ED-03)
       }
 
-      refreshStatsAndLabIndicators();
+      typingPause.soon();
 
       if (state.altTarget && state.altTarget.blockId === blockId && !el('altPopover').classList.contains('wo-hidden')) {
         if (state.altTarget.mode === 'block') {
@@ -3897,6 +4116,7 @@
     }
     var isFeature = doc.meta.featureImageRef === imgSrc;
     el('imgSetFeatureBtn').textContent = isFeature ? 'Feature image ✓' : 'Set as feature image';
+    drawingUi.syncFigureControls(imgMeta);
 
     el('imagePopover').classList.remove('wo-hidden');
     if (typeof imgSpan.getBoundingClientRect === 'function') {
@@ -7868,6 +8088,7 @@
     saveSettings();
     refreshStatsAndLabIndicators();
     showToast(nextMinimal ? FocusView.enterToast(touchMode(), midnightPhone()) : 'Toolbar back');
+    holdWritingLine();
     return state.settings.chrome;
   }
 
@@ -7938,6 +8159,7 @@
    * included; entering Review recomputes the findings. Hiding never removes anything.
    */
   function setViewMode(mode, quiet) {
+    settleTyping();
     var next = ViewMode.normalize(mode, state.settings.skimView);
     if (!next) return currentViewMode();
     var prev = currentViewMode();
@@ -8401,6 +8623,7 @@
   }
 
   function switchDraft(docId) {
+    settleTyping();
     closeTimelapse(); // Time-Lapse is of one draft
     if (state.sourceMode) toggleSourceMode();
     state.activeDocId = docId;
@@ -8612,6 +8835,7 @@
   }
 
   async function saveWorkingMarkdown(saveAs) {
+    settleTyping();
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
@@ -8864,13 +9088,17 @@
    * it (exportTextFile). With share, it goes to the share sheet (kind "share-…") wherever it runs.
    */
   async function exportDraft(id, options) {
+    settleTyping();
     var entry = EXPORTS[id];
     var share = Boolean(options && options.share);
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
     if (!doc) return entry.none;
-    var file = Object.assign({}, entry, { filename: safeFilename(doc.title, entry.ext), share: share }, entry.make(doc));
+    // Word and LaTeX take a drawing as its PNG: only then is there anything to wait for.
+    var made = drawingUi.exportDoc(id, doc);
+    if (made !== doc) made = await made;
+    var file = Object.assign({}, entry, { filename: safeFilename(doc.title, entry.ext), share: share }, entry.make(made));
     if (share) file.kind = 'share-' + entry.kind;
     return exportTextFile(file);
   }
@@ -10759,6 +10987,7 @@
   }
 
   function toggleLabDrawer(force) {
+    settleTyping();
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
     if (state.labOpen) viewModeForLab();
     if (state.labOpen) onlyPanelWhenNarrow('lab');
@@ -11427,6 +11656,8 @@
     if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
     if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
+    el('settingTypewriter').checked = state.settings.typewriter;
+    el('settingFocusDim').value = state.settings.focusDim;
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
     el('settingAiSendShelves').checked = state.settings.aiSendShelves;
@@ -11800,8 +12031,9 @@
 
   async function publishPage(doc, hide) {
     if (!doc || !(await claimHandleFirst())) return;
-    var article = Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-    var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc), { hideFromSearch: hide }));
+    var sent = await drawingUi.exportDoc('page', doc);
+    var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
+    var res = await Pages.publish(account.api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide }));
     if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
   }
@@ -11925,6 +12157,22 @@
     if (draft) draft.textContent = 'Draft on ' + name;
   }
 
+  var BLOG_FIELDS = { siteUrl: ['blogSiteUrlInput', 'blogSiteUrlError'], adminApiKey: ['blogApiKeyInput', 'blogApiKeyError'] };
+
+  /** Say what is wrong with the Ghost connection under the field it concerns, and go there (ED-06 A); null clears both. */
+  function showBlogFieldProblem(problem) {
+    Object.keys(BLOG_FIELDS).forEach(function (field) {
+      var wrong = Boolean(problem) && problem.field === field;
+      var input = el(BLOG_FIELDS[field][0]);
+      var note = el(BLOG_FIELDS[field][1]);
+      note.textContent = wrong ? problem.message : '';
+      note.classList.toggle('wo-hidden', !wrong);
+      if (wrong) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+      if (wrong) input.focus();
+    });
+  }
+
   function readPublishFieldsToSettings() {
     state.settings.ghost = Object.assign({}, state.settings.ghost, {
       siteUrl: el('blogSiteUrlInput') ? el('blogSiteUrlInput').value.trim() : '',
@@ -11960,6 +12208,7 @@
   }
 
   function openPublishModal(defaultTab) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) return;
     closeAllPopoversExcept(null);
@@ -12012,6 +12261,7 @@
   }
 
   async function publishCurrentDraftToBlog(overrides, transportFn) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
@@ -12063,6 +12313,7 @@
   }
 
   async function publishCurrentDraftToLinkedin(overrides, transportFn) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
@@ -12344,10 +12595,17 @@
         node.addEventListener('change', readPublishFieldsToSettings);
       }
     });
+    ['blogSiteUrlInput', 'blogApiKeyInput'].forEach(function (id) {
+      el(id).addEventListener('input', function () { showBlogFieldProblem(null); });
+    });
     if (el('testBlogBtn')) {
       el('testBlogBtn').addEventListener('click', async function () {
         readPublishFieldsToSettings();
         var st = el('blogConnStatus');
+        var problem = Publish.ghostConnectionProblem(state.settings.ghost);
+        showBlogFieldProblem(problem);
+        st.textContent = '';
+        if (problem) return;
         st.textContent = 'Connecting…';
         try {
           var res = await Publish.testBlogConnection(state.settings.ghost);
@@ -12601,6 +12859,7 @@
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
     if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
     el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
+    if (el('mobileDrawingBtn')) el('mobileDrawingBtn').addEventListener('click', function () { closeMobileActions(); drawingUi.insert(); });
     if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
@@ -12984,6 +13243,7 @@
     bindHandInk();
     bindShownWords();
     starterUi.bind();
+    drawingUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -13608,6 +13868,8 @@
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
     document.addEventListener('selectionchange', syncFocusCount);
+    bindTypingPause();
+    bindFocusHelp();
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });
@@ -13668,6 +13930,7 @@
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
+      if (drawingUi.isOpen()) return;
       if (handleModalTab(ev)) return;
 
       if (Commands.isPaletteKey(ev)) {
@@ -13767,6 +14030,8 @@
   appContext.keepWriting = keepWriting;
   var hostedUi = globalThis.WriteOnHostedUi.install(appContext);
   Object.assign(appContext.hosted, hostedUi.forAccount);
+  // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
+  var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
@@ -14057,6 +14322,8 @@
       idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
     } catch (_) {}
     applySettingsToDom();
+    renderBackupLine();
+    maybeNudgeBackup();
     // "Saved 5 minutes ago" moves on by itself (slice U10).
     setInterval(renderSaveStatus, SAVE_STATUS_EVERY_MS);
     // After midnight the bar starts again: check the day whenever the page comes back.

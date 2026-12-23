@@ -68,7 +68,8 @@ test('+ New starts in the title: the first line typed names the draft, Enter mov
   await page.click('#newDraftBtn');
   await page.keyboard.type('Harbour lights');
   assert.equal(await page.inputValue('#docTitleInput'), 'Harbour lights', 'the top bar has the title');
-  assert.match(await page.textContent('#draftsList'), /Harbour lights/, 'and so has the Library');
+  // The Library's row is whole-draft work: it follows about 300 ms after typing stops (ED-03).
+  await page.waitForFunction(function () { return /Harbour lights/.test(document.getElementById('draftsList').textContent); });
   await page.keyboard.press('Enter');
   await page.keyboard.type('The boats came home.');
   var blocks = await page.evaluate(function () {

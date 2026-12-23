@@ -182,6 +182,22 @@
 
 .wo-drafts-backup {
   align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+/* EN-01: "Last backed up 12 days ago" beside the button; ink once a backup is due, so it is read. */
+.wo-backup-when {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--wo-ink-muted);
+}
+
+.wo-backup-when.is-due {
+  color: var(--wo-ink);
+  font-weight: 600;
 }
 
 /* WH17: Drafts, Finished and Recently deleted, one entry each (folders join this list in WH18). */

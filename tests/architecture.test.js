@@ -114,9 +114,13 @@ var LOGIC_MODULES = {
   'src/log-sync.js': [], // the API client is passed in (the writing log added up across devices, ADR 0017)
   'src/pages.js': [], // the API client is passed in (publishing a draft as a Write_On page, ADR 0023)
   'src/storage-words.js': [],
+  'src/drawings.js': [],
   'src/tour.js': [],
   'src/tutorial.js': [],
   'src/full-screen.js': [],
+  'src/typing-pause.js': [], // setTimeout and clearTimeout are passed in (ED-03)
+  'src/backups.js': [],
+  'src/typewriter.js': [],
   'src/bytes.js': [],
   'src/latex-bundle.js': [], // fetch and the API client are passed in (the hosted app's PDF, ADR 0006)
   'electron/navigation.js': [],
