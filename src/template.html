@@ -2204,7 +2204,11 @@
               <h3 id="accountSettingsHeading" tabindex="-1">Account settings</h3>
               <h4>Passkeys</h4>
               <ul id="accountPasskeys" class="wo-account-invitations" aria-label="Your passkeys"></ul>
-              <p>Add one for another device or password manager, so you’re never down to one.</p>
+              <p>Add one for another device or password manager, so you’re never down to one. Name each so you can tell them apart.</p>
+              <div class="wo-setting-stack">
+                <label for="accountPasskeyName">A name for the new passkey</label>
+                <input id="accountPasskeyName" class="wo-setting-textarea" type="text" maxlength="40" autocomplete="off" placeholder="MacBook, 1Password…" />
+              </div>
               <button id="accountAddPasskeyBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Add a passkey</button>
               <p id="accountPasskeysStatus" class="wo-account-status" role="status"></p>
               <h4>Recovery codes</h4>

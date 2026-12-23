@@ -29,9 +29,11 @@ function providers(reply) {
   return { sent: sent, fetch: fetch };
 }
 
-async function withKey(s, cookie, provider, key) {
+/** Saves a key, and forgets the one models call that tries it (ADR 0050): these tests count the relay's own. */
+async function withKey(s, cookie, provider, key, p) {
   var saved = await call(s, 'PUT', '/api/ai-keys', { provider: provider, key: key }, { cookie: cookie });
   assert.equal(saved.status, 200);
+  if (p) p.sent.length = 0;
 }
 
 test('signed out, the relay answers 401 and sends nothing', async function () {
@@ -51,7 +53,7 @@ test('a signed-in writer\'s call goes to the provider with their stored key; the
   try {
     var c = (await h.twoPeople(s)).bo;
     var key = dummy();
-    await withKey(s, c, 'anthropic', key);
+    await withKey(s, c, 'anthropic', key, p);
     var body = { model: 'claude-x', max_tokens: 512, system: 'Be brief.', messages: [{ role: 'user', content: 'Say it better.' }] };
     var res = await call(s, 'POST', RELAY, { provider: 'anthropic', call: 'generate', body: body }, { cookie: c });
     assert.equal(res.status, 200);
@@ -69,7 +71,7 @@ test('a provider\'s refusal comes back as its status, with ok false, not as the 
   var s = await h.server({ aiFetch: p.fetch });
   try {
     var c = (await h.twoPeople(s)).bo;
-    await withKey(s, c, 'openai', dummy());
+    await withKey(s, c, 'openai', dummy(), p);
     var res = await call(s, 'POST', RELAY, { provider: 'openai', call: 'models' }, { cookie: c });
     assert.equal(res.status, 200);
     assert.deepEqual(res.json, { ok: false, status: 401, text: '{"error":{"message":"invalid x-api-key"}}' });
@@ -93,7 +95,7 @@ test('bad requests are 400, a body over 2 MiB is 413, and nothing is sent', asyn
   var s = await h.server({ aiFetch: p.fetch });
   try {
     var c = (await h.twoPeople(s)).bo;
-    await withKey(s, c, 'gemini', dummy());
+    await withKey(s, c, 'gemini', dummy(), p);
     var asks = [
       [{ provider: 'ollama', call: 'models' }, 'bad_provider'],
       [{ provider: 'gemini', call: 'tags' }, 'bad_call'],
@@ -127,7 +129,7 @@ test('security: the relay needs this origin and X-Write-On, like every other cha
   var s = await h.server({ aiFetch: p.fetch });
   try {
     var c = (await h.twoPeople(s)).bo;
-    await withKey(s, c, 'openai', dummy());
+    await withKey(s, c, 'openai', dummy(), p);
     var res = await call(s, 'POST', RELAY, { provider: 'openai', call: 'models' }, { cookie: c, crossSite: true });
     assert.equal(res.status, 403);
     assert.equal((await call(s, 'GET', RELAY, undefined, { cookie: c })).status, 405);
@@ -140,7 +142,7 @@ test('security: one person\'s call never uses another\'s key', async function ()
   var s = await h.server({ aiFetch: p.fetch });
   try {
     var people = await h.twoPeople(s);
-    await withKey(s, people.ada, 'openai', dummy());
+    await withKey(s, people.ada, 'openai', dummy(), p);
     var res = await call(s, 'POST', RELAY, { provider: 'openai', call: 'models' }, { cookie: people.bo });
     assert.equal(res.status, 409);
     assert.equal(p.sent.length, 0);
@@ -152,8 +154,8 @@ test('security: the relay is rate-limited per person, with Retry-After', async f
   var s = await h.server({ aiFetch: p.fetch, limits: { aiRelay: { max: 2, windowMs: 60000 } } });
   try {
     var people = await h.twoPeople(s);
-    await withKey(s, people.bo, 'openai', dummy());
-    await withKey(s, people.ada, 'openai', dummy());
+    await withKey(s, people.bo, 'openai', dummy(), p);
+    await withKey(s, people.ada, 'openai', dummy(), p);
     var ask = { provider: 'openai', call: 'models' };
     assert.equal((await call(s, 'POST', RELAY, ask, { cookie: people.bo })).status, 200);
     assert.equal((await call(s, 'POST', RELAY, ask, { cookie: people.bo })).status, 200);
@@ -179,7 +181,7 @@ test('security: no key, prompt or reply appears in the log or the response; only
     var prompt = 'PROMPT-' + crypto.randomBytes(6).toString('hex');
     var responses = [];
     for (var provider of Object.keys(keys)) {
-      await withKey(s, c, provider, keys[provider]);
+      await withKey(s, c, provider, keys[provider]); // its try goes to the same host, and is counted here
       var generate = await call(s, 'POST', RELAY, { provider: provider, call: 'generate', model: 'm-1', body: { messages: [{ content: prompt }] } }, { cookie: c });
       var models = await call(s, 'POST', RELAY, { provider: provider, call: 'models' }, { cookie: c });
       [generate, models].forEach(function (res) {
@@ -188,9 +190,9 @@ test('security: no key, prompt or reply appears in the log or the response; only
       });
     }
     assert.deepEqual(p.sent.map(function (x) { return new URL(x.url).host; }), [
-      'api.anthropic.com', 'api.anthropic.com',
-      'generativelanguage.googleapis.com', 'generativelanguage.googleapis.com',
-      'api.openai.com', 'api.openai.com'
+      'api.anthropic.com', 'api.anthropic.com', 'api.anthropic.com',
+      'generativelanguage.googleapis.com', 'generativelanguage.googleapis.com', 'generativelanguage.googleapis.com',
+      'api.openai.com', 'api.openai.com', 'api.openai.com'
     ]);
     var log = s.lines.join('\n');
     assert.match(log, /"msg":"ai relayed","userId":"[^"]+","provider":"gemini","call":"generate","status":200/);
@@ -209,7 +211,7 @@ test('security: an Azure OpenAI call (W15) goes only to the writer\'s resource i
   try {
     var c = (await h.twoPeople(s)).bo;
     var key = dummy();
-    await withKey(s, c, 'azure', key);
+    await withKey(s, c, 'azure', key, p);
     var ask = { provider: 'azure', call: 'generate', endpoint: 'https://bo-writes.openai.azure.com', apiVersion: '2024-10-21', model: 'writer', body: { messages: [] } };
     var res = await call(s, 'POST', RELAY, ask, { cookie: c });
     assert.equal(res.status, 200);

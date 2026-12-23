@@ -52,7 +52,8 @@
      * ------------------------------------------------------------------------*/
 
     // `links` holds the invitation links made since signing in, by invitation id: in memory only, for their rows' Copy (HO-03).
-    var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null, links: {} };
+    // `passkeys` is the list as last read, and `renaming` the id of the one whose name is being typed (HO-09).
+    var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null, links: {}, passkeys: [], renaming: null };
 
     function accountKeys() {
       var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
@@ -91,10 +92,67 @@
       });
       el('settingsAccountWho').textContent = Account.button(account.user).who;
       showAccountWho();
+      renderSaveStatus(); // its popout offers to sign in while no one is (HO-05)
       hosted.renderHistoryButton();
       hosted.renderAiKeys();
       hosted.renderGoals();
       hosted.renderPdf();
+    }
+
+    /**
+     * The save status's popout while no one is signed in on the hosted app (HO-05, stream #259): its line says
+     * the draft is on this device only, and a button in it opens the Account tab. app.js calls this as it draws
+     * the popout (`tip`) for `shown` (Toolbar.saveStatus); everywhere else it leaves the popout as it is.
+     */
+    var saveTip = { focused: false };
+
+    function renderSaveTip(tip, shown) {
+      var line = Account.saveLine(account, state.saveShown, shown);
+      tip.classList.toggle('has-action', Boolean(line));
+      if (!line) return;
+      Array.prototype.forEach.call(tip.querySelectorAll(':scope > div:not(.wo-save-tip-foot)'), function (row) { row.remove(); });
+      var row = document.createElement('div');
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-save-tip-action';
+      btn.textContent = line.action;
+      btn.addEventListener('focus', function () { saveTip.focused = true; });
+      // Leaving the button forgets it and lets the popout go; being redrawn away from under the focus does not.
+      btn.addEventListener('blur', function () {
+        if (!btn.isConnected) return;
+        saveTip.focused = false;
+        tip.parentNode.classList.remove('is-open');
+      });
+      btn.addEventListener('click', openAccountFromSaveTip);
+      row.append(line.text + ' · ', btn);
+      tip.insertBefore(row, tip.firstChild);
+      keepSaveTipFocus(tip, btn);
+    }
+
+    /** The popout is drawn again at every save and every few seconds: a button that held the focus keeps it, the popout held open for it. */
+    function keepSaveTipFocus(tip, btn) {
+      if (!saveTip.focused || document.activeElement !== document.body) return;
+      tip.parentNode.classList.add('is-open');
+      btn.focus();
+    }
+
+    /**
+     * Tab from the nib reaches the popout's button: the popout shows by itself only while the nib holds the
+     * focus, so it is held open as the focus crosses, and let go when the focus leaves the button.
+     */
+    function bindSaveTip() {
+      el('saveNib').addEventListener('keydown', function (ev) {
+        var wrap = el('saveNib').parentNode;
+        var offers = el('saveStatusTip').classList.contains('has-action') && !wrap.classList.contains('is-shut');
+        if (ev.key === 'Tab' && !ev.shiftKey && offers) wrap.classList.add('is-open');
+      });
+    }
+
+    function openAccountFromSaveTip(ev) {
+      ev.stopPropagation();
+      saveTip.focused = false;
+      el('saveNib').parentNode.classList.remove('is-open');
+      openAccount();
     }
 
     /** "No one is signed in" leads the tab only while that is what it is: an invitation leads with its welcome (DR3). */
@@ -323,17 +381,102 @@
      * the export, signing out everywhere and deleting the account. Each change that can't be undone
      * asks first in a row inside the dialog (#accountConfirm), focus on Cancel. */
 
+    function rowActions(buttons) {
+      var actions = document.createElement('div');
+      actions.className = 'wo-account-row-actions';
+      buttons.forEach(function (btn) { actions.appendChild(btn); });
+      return actions;
+    }
+
+    /** A passkey's row: its name (or number) and dates, with Rename, and Remove unless it is the only one (HO-09). */
+    function passkeyRow(row) {
+      var text = document.createElement('span');
+      var named = row.label + ', ' + row.detail;
+      text.textContent = row.label + ': ' + row.detail;
+      var buttons = [rowButton('Rename', named, 'data-rename-passkey', row.id)];
+      if (row.canRemove) buttons.push(rowButton('Remove', named, 'data-remove-passkey', row.id));
+      return [text, rowActions(buttons)];
+    }
+
+    /** The row while its name is typed: a box holding the name it has, Save and Cancel. */
+    function passkeyRenameRow(row) {
+      var box = document.createElement('input');
+      box.type = 'text';
+      box.className = 'wo-setting-textarea wo-account-passkey-name';
+      box.maxLength = 40;
+      box.value = row.name;
+      box.placeholder = 'MacBook, 1Password…';
+      box.autocomplete = 'off';
+      box.setAttribute('aria-label', 'Name for ' + row.label);
+      box.setAttribute('data-passkey-name', row.id);
+      return [box, rowActions([rowButton('Save', 'the name for ' + row.label, 'data-save-passkey', row.id), rowButton('Cancel', 'naming ' + row.label, 'data-cancel-passkey', row.id)])];
+    }
+
     function renderPasskeys(list) {
       var ul = el('accountPasskeys');
+      account.passkeys = list || [];
       ul.innerHTML = '';
-      Account.passkeyRows(list).forEach(function (row) {
+      Account.passkeyRows(account.passkeys).forEach(function (row) {
         var li = document.createElement('li');
-        var text = document.createElement('span');
-        text.textContent = row.label + ': ' + row.detail;
-        li.appendChild(text);
-        if (row.canRemove) li.appendChild(rowButton('Remove', row.label + ', ' + row.detail, 'data-remove-passkey', row.id));
+        var parts = account.renaming === row.id ? passkeyRenameRow(row) : passkeyRow(row);
+        li.append(parts[0], parts[1]);
         ul.appendChild(li);
       });
+    }
+
+    /** One passkey's row as the list has it now, or undefined once it is gone. */
+    function passkeyRowOf(id) {
+      return Account.passkeyRows(account.passkeys).filter(function (row) { return row.id === id; })[0];
+    }
+
+    /** Opens (an id) or closes (null) the name box on a row, and puts the focus where the writer goes on. */
+    function showPasskeyRename(id, focusSelector) {
+      account.renaming = id;
+      renderPasskeys(account.passkeys);
+      var next = el('accountPasskeys').querySelector(focusSelector);
+      if (next) next.focus();
+    }
+
+    function renameButton(id) {
+      return '[data-rename-passkey="' + id + '"]';
+    }
+
+    /** The typed name is kept with the passkey on the server; a refusal is said beside the list and the box stays. */
+    function saveAccountPasskeyName(id) {
+      var box = el('accountPasskeys').querySelector('input');
+      return Account.renamePasskey(account.api, id, box.value).then(function (r) {
+        if (!r.ok) return serverFailed(r, failedAt('accountPasskeysStatus'));
+        account.renaming = null;
+        sayBeside('accountPasskeysStatus', r.passkey.label ? 'Renamed to “' + r.passkey.label + '”.' : 'Name removed: it is listed by its number again.');
+        return loadAccountSettings().then(function () {
+          showPasskeyRename(null, renameButton(id));
+          return true;
+        });
+      });
+    }
+
+    function onPasskeyClick(ev) {
+      var hit = function (attr) {
+        var btn = ev.target.closest('[' + attr + ']');
+        return btn ? btn.getAttribute(attr) : null;
+      };
+      var remove = hit('data-remove-passkey');
+      var rename = hit('data-rename-passkey');
+      var save = hit('data-save-passkey');
+      var cancel = hit('data-cancel-passkey');
+      if (remove) return askAccountConfirm('passkey', remove);
+      if (rename) return showPasskeyRename(rename, 'input');
+      if (cancel) return showPasskeyRename(null, renameButton(cancel));
+      return save ? saveAccountPasskeyName(save) : null;
+    }
+
+    /** In the name box, Enter saves and Escape leaves the name as it was; neither reaches Settings. */
+    function onPasskeyKey(ev) {
+      var id = ev.target.getAttribute('data-passkey-name');
+      if (!id || (ev.key !== 'Enter' && ev.key !== 'Escape')) return null;
+      ev.preventDefault();
+      ev.stopPropagation();
+      return ev.key === 'Enter' ? saveAccountPasskeyName(id) : showPasskeyRename(null, renameButton(id));
     }
 
     function loadAccountSettings() {
@@ -352,7 +495,8 @@
     /** The account settings, under the signed-in view: the export's link, then the passkeys and codes left as they load. */
     function showAccountSettings() {
       el('accountExportLink').setAttribute('href', Account.EXPORT_ROUTE);
-      el('accountPasskeys').innerHTML = '';
+      account.renaming = null;
+      renderPasskeys([]);
       el('accountCodesLeft').textContent = '';
       hosted.loadPages();
       return loadAccountSettings();
@@ -370,15 +514,17 @@
       });
     }
 
-    /** Another passkey on this device (W8q): a cancel by the person says nothing. */
+    /** Another passkey on this device (W8q), with the name typed for it (HO-09): a cancel by the person says nothing. */
     function addAccountPasskey() {
       var btn = el('accountAddPasskeyBtn');
+      var name = el('accountPasskeyName').value.trim();
       btn.disabled = true;
       sayBeside('accountPasskeysStatus', 'Waiting for your passkey…');
-      return Account.addPasskey(account.api, accountKeys()).then(function (r) {
+      return Account.addPasskey(account.api, accountKeys(), name).then(function (r) {
         btn.disabled = false;
         if (!r.ok) return serverFailed(r, failedAt('accountPasskeysStatus'));
-        sayBeside('accountPasskeysStatus', 'Passkey added: it signs you in too.');
+        el('accountPasskeyName').value = '';
+        sayBeside('accountPasskeysStatus', (name ? '“' + name + '”' : 'Passkey') + ' added: it signs you in too.');
         return loadAccountSettings();
       });
     }
@@ -413,7 +559,7 @@
     }
 
     var ACCOUNT_CONFIRMS = {
-      passkey: { text: 'Remove this passkey? The device that holds it won’t sign you in any more.', action: 'Remove it', run: removeAccountPasskey },
+      passkey: { text: function (id) { return Account.removePasskeyQuestion(passkeyRowOf(id)); }, action: 'Remove it', run: removeAccountPasskey },
       codes: { text: 'Make ten new recovery codes? The ones you have now stop working.', action: 'Make new codes', run: makeNewRecoveryCodes },
       remove: { text: 'Delete your account and everything of it on the server? This can’t be undone. Type your name to confirm.', action: 'Delete the account', run: deleteTheAccount, name: true }
     };
@@ -422,7 +568,7 @@
       var ask = ACCOUNT_CONFIRMS[kind];
       account.confirm = { kind: kind, id: id };
       setAccountStatus('');
-      el('accountConfirmText').textContent = ask.text;
+      el('accountConfirmText').textContent = typeof ask.text === 'function' ? ask.text(id) : ask.text;
       el('accountConfirmBtn').textContent = ask.action;
       el('accountConfirmNameRow').classList.toggle('wo-hidden', !ask.name);
       el('accountConfirmName').value = '';
@@ -459,10 +605,8 @@
     }
 
     function bindAccountSettings() {
-      el('accountPasskeys').addEventListener('click', function (ev) {
-        var btn = ev.target.closest('[data-remove-passkey]');
-        if (btn) askAccountConfirm('passkey', btn.getAttribute('data-remove-passkey'));
-      });
+      el('accountPasskeys').addEventListener('click', onPasskeyClick);
+      el('accountPasskeys').addEventListener('keydown', onPasskeyKey);
       el('accountAddPasskeyBtn').addEventListener('click', addAccountPasskey);
       el('accountNewCodesBtn').addEventListener('click', function () { askAccountConfirm('codes'); });
       el('accountSignOutEverywhereBtn').addEventListener('click', signOutEverywhere);
@@ -479,6 +623,7 @@
       if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
       bindAccount();
       bindAccountSettings();
+      bindSaveTip();
       hosted.bindHistory();
       hosted.bindAiKeys();
       account.api = Account.client(fetch.bind(window));
@@ -487,12 +632,22 @@
         account.user = found.user;
         renderAccountButton();
         if (found.user) startSync();
-        if (!found.hosted) return found;
-        account.invitation = Account.invitationIn(location.hash);
-        if (account.invitation) {
-          history.replaceState(null, '', location.pathname + location.search);
-          openAccount();
-        }
+        return found.hosted ? arriveAtAccount(found) : found;
+      });
+    }
+
+    /**
+     * An invitation link (HO-08, ADR 0050): the server is asked whether it is live before the join form shows, so
+     * a used, revoked or expired one says so at once, and a damaged one says it is incomplete. Either way the
+     * token leaves the address bar and the Account tab opens.
+     */
+    function arriveAtAccount(found) {
+      return Account.arrive(account.api, location.hash).then(function (arrived) {
+        if (!arrived.open) return found;
+        history.replaceState(null, '', location.pathname + location.search);
+        account.invitation = arrived.invitation;
+        openAccount();
+        setAccountStatus(arrived.message);
         return found;
       });
     }
@@ -729,6 +884,7 @@
       openAccount: openAccount,
       refreshAccountTab: refreshAccountTab,
       renderAccountButton: renderAccountButton,
+      renderSaveTip: renderSaveTip,
       setAccountStatus: setAccountStatus,
       sayPagesTypeface: function (message) { sayBeside('accountPagesStatus', message); },
       serverFailed: serverFailed,

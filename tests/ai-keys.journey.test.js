@@ -18,9 +18,10 @@ var app = hostedApp({ start: { aiFetch: standInProvider } });
 
 var outbound = [];
 
-/** The provider, as the server sees it: records each call and answers as Anthropic would. */
+/** The provider, as the server sees it: records each call and answers as Anthropic would; a key that starts "refused-" is refused. */
 function standInProvider(url, init) {
   outbound.push({ url: String(url), headers: init.headers, body: init.body });
+  if (/^refused-/.test(init.headers['x-api-key'])) return Promise.resolve(new Response('{"error":{"type":"authentication_error"}}', { status: 401 }));
   var reply = { content: [{ type: 'text', text: '["bright","plain","lucid"]' }] };
   return Promise.resolve(new Response(JSON.stringify(reply), { status: 200, headers: { 'content-type': 'application/json' } }));
 }
@@ -65,6 +66,11 @@ test('signed in, a key kept on the server is used through the relay and never co
   await page.fill('#settingApiKey', key);
   await page.click('#aiStoreKeyBtn');
   await page.waitForFunction(function () { return /^Ready: your Anthropic key is kept on your account/.test(document.getElementById('aiStoredStatus').textContent); });
+  // "Ready" is said of a key that was tried (HO-15): saving it made the server list Anthropic's models once with it.
+  assert.deepEqual(outbound.map(function (o) { return o.url; }), ['https://api.anthropic.com/v1/models']);
+  assert.equal(outbound[0].headers['x-api-key'], key);
+  assert.equal(await page.isVisible('#aiStoredTick'), true);
+  outbound.length = 0;
 
   // Kept, it reads as ready with no key box (W13). With the box emptied (through Replace key…, then
   // Cancel), the page holds no key at all: the server's is used.
@@ -98,6 +104,26 @@ test('signed in, a key kept on the server is used through the relay and never co
   await page.waitForFunction(function () { return /^Paste a key to use AI\./.test(document.getElementById('aiStoredStatus').textContent); });
   var keys = await page.evaluate(function () { return fetch('/api/ai-keys').then(function (r) { return r.json(); }); });
   assert.deepEqual(keys, { keys: [] });
+
+  // A key Anthropic refuses is kept, and said to be refused at once, with no tick, and again after a reload (HO-15).
+  var bad = 'refused-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  await page.fill('#settingApiKey', bad);
+  await page.click('#aiStoreKeyBtn');
+  await page.waitForFunction(function () { return /^Anthropic refused this key/.test(document.getElementById('aiStoredStatus').textContent); });
+  assert.equal(await page.isVisible('#aiStoredTick'), false);
+  assert.equal(await page.isVisible('#aiReplaceKeyBtn'), true);
+  assert.deepEqual((await page.evaluate(function () { return fetch('/api/ai-keys').then(function (r) { return r.json(); }); })).keys.map(function (k) { return [k.provider, k.tried]; }), [['anthropic', 'refused']]);
+  await page.reload();
+  await page.waitForSelector('.wo-editable');
+  await page.evaluate(function () { return window.WriteOnApp.getState().accountReady.then(function () { return window.WriteOnApp.getState().aiKeysReady; }); });
+  await page.click('#settingsBtn');
+  await page.click('#settingsTab-ai');
+  await page.selectOption('#settingProvider', 'anthropic');
+  await page.waitForFunction(function () { return /^Anthropic refused this key/.test(document.getElementById('aiStoredStatus').textContent); });
+  assert.equal(await page.isVisible('#aiStoredTick'), false);
+  await page.click('#aiDeleteStoredKeyBtn');
+  await page.click('#aiRemoveYesBtn');
+  await page.waitForFunction(function () { return /^Paste a key to use AI\./.test(document.getElementById('aiStoredStatus').textContent); });
 
   assert.deepEqual(leaks, [], 'no response to the page carries the key');
   assert.deepEqual(problems, []);

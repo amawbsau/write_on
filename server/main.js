@@ -44,6 +44,8 @@ var LIMITS = {
   signin: { max: 10, windowMs: 60000 },
   // Per client: five recovery codes a quarter hour.
   recover: { max: 5, windowMs: 15 * 60000 },
+  // Checking an invitation on arrival (ADR 0050): per client, as sign-in is, on a count of its own.
+  invitation: { max: 10, windowMs: 60000 },
   // Saving or deleting stored AI keys: limited like sign-in, ten a minute per client.
   aiKeys: { max: 10, windowMs: 60000 },
   // The AI relay, per person: thirty calls a minute, several times what a writer asks for.
@@ -79,13 +81,14 @@ function routesFor(config, store, log, opts, page) {
   var goals = createGoals({ db: store, keys: draftKeys });
   var writingLogs = createWritingLogs({ db: store, keys: draftKeys });
   var aiKeys = createAiKeys({ db: store, keys: encryption.aiKeysFor(config) });
-  var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }), log: log });
+  var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }),
+    trySend: aiRelay.createSender({ fetch: opts.aiFetch, timeoutMs: aiRelay.TRY_TIMEOUT_MS }), log: log });
   var pageStore = createPages({ db: store });
   var pages = pagesRoutes({ pages: pageStore, sessions: sessions, origin: config.origin, pagesDomain: config.pages, fonts: createFonts(page), limit: createRateLimiter(limits.pages) });
   var routes = combine([authRoutes({
     accounts: createAccounts({ db: store, provider: createProvider(config, store), origin: config.origin, log: log }),
     sessions: sessions,
-    limits: { signin: createRateLimiter(limits.signin), recover: createRateLimiter(limits.recover) },
+    limits: { signin: createRateLimiter(limits.signin), recover: createRateLimiter(limits.recover), invitation: createRateLimiter(limits.invitation) },
     trustProxy: config.trustProxy
   }), draftsRoutes({ drafts: drafts, sessions: sessions }),
   shelvesRoutes({ shelves: shelves, sessions: sessions }),
@@ -93,7 +96,7 @@ function routesFor(config, store, log, opts, page) {
   aiChoiceRoutes({ aiChoice: aiChoice, sessions: sessions, limit: createRateLimiter(limits.aiChoice) }),
   goalsRoutes({ goals: goals, sessions: sessions, limit: createRateLimiter(limits.goals) }),
   writingLogsRoutes({ writingLogs: writingLogs, sessions: sessions, limit: createRateLimiter(limits.writingLog) }),
-  aiKeysRoutes({ aiKeys: aiKeys, sessions: sessions, log: log,
+  aiKeysRoutes({ aiKeys: aiKeys, relay: relay, sessions: sessions, log: log,
     limit: createRateLimiter(limits.aiKeys), trustProxy: config.trustProxy }),
   aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay) }),
   pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf) }), pages.routes,

@@ -129,3 +129,40 @@
 @media (max-width: 640px) {
   .wo-account-codes { columns: 1; }
 }
+
+/* A passkey's name being typed on its row (HO-09): the box takes the room its words had. */
+.wo-account-passkey-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Settings > AI: a key its provider refused when it was saved (HO-15) says so in the danger ink. */
+#aiStoredRow.is-refused #aiStoredStatus {
+  color: var(--wo-danger);
+}
+
+/* The save status's popout while it offers to sign in (HO-05): it takes a click, and reaches up to the nib
+   so the pointer can cross to it (the keyboard's way across is held open by src/account-ui.js). */
+.wo-save-tip.has-action {
+  pointer-events: auto;
+}
+
+.wo-save-tip.has-action::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -8px;
+  height: 8px;
+}
+
+.wo-save-tip-action {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--wo-accent-ink, var(--wo-accent));
+  text-decoration: underline;
+  cursor: pointer;
+}

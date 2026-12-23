@@ -16,6 +16,10 @@ var HttpError = httpLib.HttpError;
 // The Anthropic API version the page sends today (src/core.js).
 var ANTHROPIC_VERSION = '2023-06-01';
 var TIMEOUT_MS = 60000;
+// A saved key's one try (tryKey, ADR 0050): the writer is waiting on Save, so ten seconds, not a minute.
+var TRY_TIMEOUT_MS = 10000;
+// The statuses with which a provider refuses a key; Gemini answers a bad key with 400.
+var REFUSES = [401, 403];
 var REPLY_LIMIT = 2 * 1024 * 1024;
 // A Gemini model name as its API lists them, without "models/": it goes in the path.
 var MODEL = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -62,6 +66,7 @@ var PROVIDERS = {
     base: fixed('generativelanguage.googleapis.com'),
     query: noQuery,
     needsModel: MODEL,
+    refuses: [400, 401, 403],
     models: function () { return '/v1beta/models'; },
     generate: function (model) { return '/v1beta/models/' + model + ':generateContent'; },
     headers: function (key) { return { 'x-goog-api-key': key }; }
@@ -118,12 +123,52 @@ function initFor(spec, key) {
   return { method: spec.body === undefined ? 'GET' : 'POST', headers: headers, body: spec.body };
 }
 
+/** The models call that tries a saved key, from the save's own fields; null when it can't be made (Azure without its endpoint). */
+function tryFor(request) {
+  var asked = { provider: request.provider, call: 'models' };
+  if (request.endpoint !== undefined) asked.endpoint = request.endpoint;
+  if (request.apiVersion !== undefined) asked.apiVersion = request.apiVersion;
+  try {
+    return callFor(asked);
+  } catch (err) {
+    return null;
+  }
+}
+
+/** What a provider's answer to the try says of the key. */
+function outcomeOf(provider, status) {
+  if (status >= 200 && status < 300) return 'ready';
+  return (provider.refuses || REFUSES).indexOf(status) !== -1 ? 'refused' : 'unreachable';
+}
+
 function createRelay(options) {
   var aiKeys = options.aiKeys;
   var send = options.send;
+  var trySend = options.trySend;
   var log = options.log;
 
+  async function tried(userId, request) {
+    var spec = tryFor(request);
+    if (!spec) return 'untried';
+    try {
+      return outcomeOf(spec.provider, (await trySend(spec.url, initFor(spec, aiKeys.key(userId, spec.name)))).status);
+    } catch (err) {
+      return 'unreachable';
+    }
+  }
+
   return {
+    /**
+     * Tries a person's just-saved key once by listing its provider's models (HO-15, ADR 0050):
+     * 'ready', 'refused' (the provider said no to the key), 'unreachable' (no answer, or one that
+     * says nothing of the key) or 'untried' (the call can't be made). Never throws; only the
+     * provider and the outcome are logged, and the reply is dropped.
+     */
+    tryKey: async function (userId, request) {
+      var outcome = await tried(userId, request);
+      log.info('ai key tried', { userId: userId, provider: request.provider, outcome: outcome });
+      return outcome;
+    },
     /** Makes a person's call with their stored key: { ok, status, text } from the provider. */
     relay: async function (userId, request) {
       var spec = callFor(request);
@@ -182,4 +227,4 @@ function createSender(options) {
   };
 }
 
-module.exports = { BODIES: BODIES, createRelay: createRelay, createSender: createSender, PROVIDERS: PROVIDERS, AZURE_ENDPOINT: AZURE_ENDPOINT, API_VERSION: API_VERSION, TIMEOUT_MS: TIMEOUT_MS, REPLY_LIMIT: REPLY_LIMIT };
+module.exports = { BODIES: BODIES, createRelay: createRelay, createSender: createSender, PROVIDERS: PROVIDERS, AZURE_ENDPOINT: AZURE_ENDPOINT, API_VERSION: API_VERSION, TIMEOUT_MS: TIMEOUT_MS, TRY_TIMEOUT_MS: TRY_TIMEOUT_MS, REPLY_LIMIT: REPLY_LIMIT };

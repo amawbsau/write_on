@@ -76,8 +76,9 @@ the fragment, so it never reaches a server log.
 | `POST /api/auth/signin/finish` | `{ ceremony, response }` | `{ user }` and a session |
 | `POST /api/auth/recover` | `{ code }` | `{ user, codesLeft }` and a session; the code is spent |
 | `POST /api/auth/signout` | | the session ended |
-| `POST /api/auth/passkeys/begin`, `.../finish` | as registration | another passkey for the signed-in user |
+| `POST /api/auth/passkeys/begin`, `.../finish` | as registration; `begin` takes `{ label }`, optional | another passkey for the signed-in user, with the name they gave it (one line, at most 40 characters; 400 `bad_label`, ADR 0050) |
 | `POST /api/invitations` | `{ admin }` | `{ id, url, admin, expiresAt }` (admins only; `id` is the invitation's in `GET /api/invitations`, never its token); 400 `bad_invitation` for any other field |
+| `POST /api/invitations/check` | `{ invitation }` | `{ live }`: whether the token is an unused, unexpired invitation's, and nothing else of it (ADR 0050). Signed out; rate-limited per client as sign-in is, on a count of its own; 400 `bad_invitation` for any other field |
 
 `options` and `response` are WebAuthn's JSON forms (`PublicKeyCredential.parseCreationOptionsFromJSON`,
 `credential.toJSON()`). A ceremony lasts five minutes and is used once. A registration, finish or
@@ -255,7 +256,8 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 
 | Route | Body | Gives |
 |---|---|---|
-| `GET /api/account` | | `{ user, passkeys: [{ id, createdAt, usedAt }], recoveryCodesLeft }` |
+| `GET /api/account` | | `{ user, passkeys: [{ id, label, createdAt, usedAt }], recoveryCodesLeft }`; `label` is the name the writer gave the passkey, `''` until they do |
+| `PUT /api/account/passkey?id=` | `{ label }` | `{ passkey: { id, label } }`: named, or with `''` back to its number; 400 `bad_label` unless one line of at most 40 characters, or for any other field |
 | `DELETE /api/account/passkey?id=` | | `{ passkeys: n }` left; 409 `last_passkey` for the only one |
 | `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
@@ -297,8 +299,8 @@ otherwise), and changes need this origin and `X-Write-On: 1` like every other.
 
 | Route | Body | Answer |
 |---|---|---|
-| `GET /api/ai-keys` | | `{ keys: [{ provider, savedAt }] }`, by provider; never a key |
-| `PUT /api/ai-keys` | `{ provider, key }` | `{ key: { provider, savedAt } }`: saved, replacing any key for that provider; 400 `bad_provider`, or `bad_key` unless 8 to 1,000 printable characters without spaces, or for any other field |
+| `GET /api/ai-keys` | | `{ keys: [{ provider, savedAt, tried }] }`, by provider; never a key. `tried` is how the key's one try went when it was saved: `ready`, `refused`, `unreachable` or `untried` |
+| `PUT /api/ai-keys` | `{ provider, key }`, and for Azure `endpoint` and `apiVersion` | `{ key: { provider, savedAt, tried } }`: saved, replacing any key for that provider, then tried once (below); 400 `bad_provider`, or `bad_key` unless 8 to 1,000 printable characters without spaces, or for any other field |
 | `DELETE /api/ai-keys/key?provider=` | | `{ deleted: true }`; 404 when none is saved |
 
 What they do, and why:
@@ -312,7 +314,13 @@ What they do, and why:
   `Retry-After`). Listing isn't.
 - **Deleted with the account** (`ON DELETE CASCADE`, then overwritten by `secure_delete`), and
   **left out of the export**, which holds no key.
-- **Never logged:** `ai key saved` and `ai key deleted` name the user's id and the provider,
+- **Tried once when saved** (ADR 0050): the server lists the provider's models with the key (the
+  relay's `models` call, ten seconds at most) and answers `tried`: `ready`, `refused` (the provider
+  said no to the key: 401 or 403, for Gemini also 400), `unreachable` (no answer, or one that says
+  nothing of the key) or `untried` (Azure without its endpoint and API version, which the page sends
+  with the save and which are not stored here). The key is stored first and stays whatever the
+  answer; the outcome is kept with it and cleared when the key is replaced.
+- **Never logged:** `ai key saved`, `ai key tried` (with its outcome) and `ai key deleted` name the user's id and the provider,
   nothing more. Tests named `security: ...` in `test/ai-keys-routes.test.js` hold these rules,
   among them that a key never appears in the database file, the log or any response.
 

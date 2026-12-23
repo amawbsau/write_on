@@ -15,6 +15,9 @@
   var Days = root.WriteOnDays || require('./days.js');
 
   var INVITATION = /^#invite=([A-Za-z0-9_-]{16,200})$/;
+  var INVITATION_START = /^#invite=/;
+  // The save status's line while signed out on the hosted app (HO-05), by the save's state.
+  var SAVE_LINES = { saved: 'Saved on this device only', saving: 'Saving…' };
 
   var FAILURES = {
     offline: 'Can’t reach Write_On’s server. Check the connection and try again.',
@@ -32,6 +35,8 @@
     last_passkey: 'That’s your only passkey, so it stays: without it you could sign in only with a recovery code.',
     last_admin: 'You’re the only admin, so the account stays: invite another admin first.',
     confirm_required: 'Type your name exactly as it shows here to delete the account.',
+    invitation_damaged: 'This invitation link is incomplete. Ask for it again.',
+    bad_label: 'A passkey’s name is one line of up to 40 characters.',
     NotAllowedError: 'The passkey was cancelled or timed out.',
     InvalidStateError: 'This device already has a passkey for this account.',
     NotSupportedError: 'This browser can’t use passkeys here.',
@@ -47,6 +52,48 @@
   function invitationIn(hash) {
     var match = INVITATION.exec(String(hash || ''));
     return match ? match[1] : null;
+  }
+
+  /** What a link's fragment is (HO-08): 'whole' (an invitation's token), 'damaged' (it starts as one but isn't), or 'none'. */
+  function invitationLink(hash) {
+    if (invitationIn(hash)) return 'whole';
+    return INVITATION_START.test(String(hash || '')) ? 'damaged' : 'none';
+  }
+
+  /** Whether the server says the invitation is live (ADR 0050): true, false, or null when it couldn't be asked. The token goes in the body. */
+  function checkInvitation(api, token) {
+    return api.post('/api/invitations/check', { invitation: token }).then(function (r) {
+      return r.status === 200 && r.json && typeof r.json.live === 'boolean' ? r.json.live : null;
+    });
+  }
+
+  /**
+   * Arriving at the hosted app (HO-08): { open, invitation, message }. A whole invitation is checked
+   * before its form shows: live (or not known, so joining itself still checks) gives `invitation`;
+   * dead gives the words to say at once. A damaged link says so and asks nothing. `open` says
+   * whether the Account tab opens.
+   */
+  function arrive(api, hash) {
+    var kind = invitationLink(hash);
+    if (kind === 'none') return Promise.resolve({ open: false, invitation: null, message: '' });
+    if (kind === 'damaged') return Promise.resolve({ open: true, invitation: null, message: FAILURES.invitation_damaged });
+    var token = invitationIn(hash);
+    return checkInvitation(api, token).then(function (live) {
+      if (live === false) return { open: true, invitation: null, message: FAILURES.invitation_invalid };
+      return { open: true, invitation: token, message: '' };
+    });
+  }
+
+  /**
+   * The save status's line while no one is signed in on the hosted app (HO-05): the draft is on this
+   * device only, and signing in syncs it; while a save is under way the offer stays beside "Saving…". Null
+   * everywhere else, and when the status already asks something of the writer. `save` is the page's
+   * saveShown, `shown` Toolbar.saveStatus's.
+   */
+  function saveLine(account, save, shown) {
+    var calm = Boolean(save) && Boolean(shown) && shown.tone === 'calm' && Object.prototype.hasOwnProperty.call(SAVE_LINES, save.state);
+    if (!account.hosted || account.user || !calm) return null;
+    return { text: SAVE_LINES[save.state], action: 'Sign in to sync' };
   }
 
   function parseJson(text) {
@@ -338,9 +385,20 @@
     return r;
   }
 
-  /** Another passkey on this device or password manager (W8q): { ok, passkeys } (how many there are now). */
-  function addPasskey(api, keys) {
-    return api.post('/api/auth/passkeys/begin').then(function (begun) {
+  /** A passkey's name as typed, trimmed; the body that carries it, empty when there is none. */
+  function labelBody(label) {
+    var trimmed = String(label || '').trim();
+    return trimmed ? { label: trimmed } : {};
+  }
+
+  /** Names a passkey (HO-09): { ok, passkey: { id, label } }; an empty name goes back to its number. */
+  function renamePasskey(api, id, label) {
+    return api.put('/api/account/passkey?id=' + encodeURIComponent(id), { label: String(label || '').trim() }).then(function (r) { return settled(r, 200); });
+  }
+
+  /** Another passkey on this device or password manager (W8q), with the name its writer gave it (HO-09): { ok, passkeys } (how many there are now). */
+  function addPasskey(api, keys, label) {
+    return api.post('/api/auth/passkeys/begin', labelBody(label)).then(function (begun) {
       if (begun.status !== 200 || !begun.json) return settled(begun, 200);
       return keys.create(begun.json.options).then(function (credential) {
         return api.post('/api/auth/passkeys/finish', { ceremony: begun.json.ceremony, response: credential })
@@ -358,12 +416,19 @@
     return 'made ' + day(item.createdAt) + '; ' + (item.usedAt ? 'last used ' + day(item.usedAt) : 'not used yet');
   }
 
-  /** The passkeys by number and dates (their ids mean nothing to a person); the only one can't be removed. */
+  /** The passkeys by the name their writer gave them (HO-09), else by number, and dates (their ids mean nothing to a person); the only one can't be removed. */
   function passkeyRows(list) {
     var all = list || [];
     return all.map(function (item, i) {
-      return { id: item.id, label: 'Passkey ' + (i + 1), detail: passkeyDetail(item), canRemove: all.length > 1 };
+      var name = item.label || '';
+      return { id: item.id, name: name, label: name || 'Passkey ' + (i + 1), detail: passkeyDetail(item), canRemove: all.length > 1 };
     });
+  }
+
+  /** What Remove asks of one row, naming the passkey so the writer knows which goes (HO-09). */
+  function removePasskeyQuestion(row) {
+    var which = row.name ? '“' + row.name + '”' : row.label + ' (' + row.detail + ')';
+    return 'Remove ' + which + '? The device or password manager that holds it won’t sign you in any more.';
   }
 
   function codesLeftText(n) {
@@ -450,6 +515,9 @@
     mayBeHosted: mayBeHosted,
     statusFor: statusFor,
     invitationIn: invitationIn,
+    invitationLink: invitationLink,
+    arrive: arrive,
+    saveLine: saveLine,
     client: client,
     detect: detect,
     failure: failure,
@@ -471,6 +539,8 @@
     settings: settings,
     removePasskey: removePasskey,
     addPasskey: addPasskey,
+    renamePasskey: renamePasskey,
+    removePasskeyQuestion: removePasskeyQuestion,
     newRecoveryCodes: newRecoveryCodes,
     signOutEverywhere: signOutEverywhere,
     deleteAccount: deleteAccount,
