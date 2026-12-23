@@ -651,7 +651,7 @@
     var today = Days.dayKey(new Date());
     if (state.settings.backup.changedDays.indexOf(today) !== -1) return;
     state.settings.backup = Backups.changed(state.settings.backup, today);
-    saveSettings();
+    storeSettings();
     renderBackupLine();
   }
 
@@ -660,7 +660,7 @@
     var storage = navigator.storage;
     if (state.settings.backup.persistAsked || !storage || typeof storage.persist !== 'function') return;
     state.settings.backup = Backups.asked(state.settings.backup);
-    saveSettings();
+    storeSettings();
     Promise.resolve(storage.persist()).catch(function () {});
   }
 
@@ -679,7 +679,7 @@
   /** A backup was made: say so beside the buttons, and owe no nudge. */
   function noteBackedUp() {
     state.settings.backup = Backups.backedUp(state.settings.backup, Date.now());
-    saveSettings();
+    storeSettings();
     renderBackupLine();
   }
 
@@ -689,7 +689,7 @@
     var message = Backups.nudge(state.settings.backup, today);
     if (!message) return;
     state.settings.backup = Backups.nudged(state.settings.backup, today);
-    saveSettings();
+    storeSettings();
     showToast(message, { label: 'Back up now', run: backupAllDrafts });
   }
 
@@ -1068,7 +1068,8 @@
     return Boolean(s.provider && s.provider !== 'none' && (aiKeyParam() || s.provider === 'ollama'));
   }
 
-  function saveSettings() {
+  /** Store the settings and nothing more: for what is kept on this device only and changes nothing on the page (the backup record, ADR 0049). */
+  function storeSettings() {
     try {
       var rawSet = JSON.stringify(settingsForPersistence());
       localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
@@ -1077,6 +1078,10 @@
     } catch (_) {
       // ignore
     }
+  }
+
+  function saveSettings() {
+    storeSettings();
     applySettingsToDom();
     if (hostedUi) { // the hosted app, signed in: the provider and model (W11) and Goals & habits (W12a) go to the account
       hostedUi.aiChoice.changed();

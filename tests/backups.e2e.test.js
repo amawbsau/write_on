@@ -169,3 +169,16 @@ test('a browser that refuses, or has no such request, is left alone', async func
   assert.match(ctx.doc.getElementById('saveStatus').textContent, /Saved/);
   await appDom.closeApp(ctx.dom);
 });
+
+test('keeping the record redraws nothing and sends nothing: only the stored settings change', async function () {
+  var ctx = withDraft();
+  ctx.doc.documentElement.setAttribute('data-chrome', 'marked');
+  type(ctx, 'The boats came home at dusk.');
+  await appDom.settle(ctx);
+  assert.deepEqual(storedBackup(ctx).changedDays, [TODAY]);
+  ctx.doc.getElementById('backupDraftsBtn').click();
+  await appDom.settle(ctx);
+  assert.equal(line(ctx), 'Last backed up today');
+  assert.equal(ctx.doc.documentElement.getAttribute('data-chrome'), 'marked', 'the settings were not applied to the page again');
+  await appDom.closeApp(ctx.dom);
+});
