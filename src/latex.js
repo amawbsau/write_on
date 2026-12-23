@@ -11,6 +11,7 @@
   var Notes = sibling('WriteOnNotes', './notes.js');
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
+  var Tables = sibling('WriteOnTables', './tables.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -145,6 +146,7 @@
     if (usesMath(blocks)) lines.splice(4, 0, '\\usepackage{amsmath,amssymb}');
     if (usesStrike(blocks)) lines.push('\\usepackage[normalem]{ulem}');
     if (Object.keys(images).length) lines.push('\\usepackage{graphicx}');
+    if (usesTables(blocks)) lines.push('\\usepackage{booktabs}');
     lines.push('');
     if (title) lines.push('\\title{' + escapeLatex(title) + '}', '\\date{}', '');
     lines.push('\\begin{document}');
@@ -153,8 +155,18 @@
     return lines;
   }
 
+  function usesTables(blocks) {
+    return blocks.some(function (b) { return b.type === 'table'; });
+  }
+
+  /** A table (ADR 0053): a tabular with booktabs' rules, each cell's words as LaTeX. */
+  function latexTable(b, words) {
+    return Tables.latex(Tables.parse(b.text), words);
+  }
+
   /** One non-list, non-code block's lines. `run` renders its words. */
   function blockLines(b, run) {
+    if (b.type === 'table') return latexTable(b, run);
     if (b.type === 'hr') return ['\\bigskip\\hrule\\bigskip', ''];
     if (b.type === 'quote') return ['\\begin{quote}', run(b.text), '\\end{quote}', ''];
     var command = HEAD_COMMANDS[b.type] || MINOR_HEADINGS[b.type];
@@ -198,6 +210,8 @@
     formatLatexRuns: formatLatexRuns,
     latexList: latexList,
     latexCode: latexCode,
+    latexTable: latexTable,
+    usesTables: usesTables,
     usesStrike: usesStrike
   };
 

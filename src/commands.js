@@ -40,6 +40,7 @@
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
     command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
     command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas' }),
+    command('insert.table', 'Actions', 'Insert table', ['insertTableBtn'], { words: 'grid rows columns cells pipe' }),
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
     command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),

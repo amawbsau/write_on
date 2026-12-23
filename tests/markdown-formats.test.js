@@ -411,3 +411,9 @@ test('U22: a quote\'s text is split into its two typed marks, its words and what
   assert.deepEqual(Formats.quoteMarks('Gulls'), { open: '', words: 'Gulls', close: '', tail: '' });
   assert.deepEqual(Formats.quoteMarks('“'), { open: '', words: '“', close: '', tail: '' });
 });
+
+test('a table stays a table whatever it is asked to become (ADR 0053)', function () {
+  var table = { type: 'table', variants: ['| a |\n|---|'], activeVariant: 0 };
+  assert.equal(Formats.retype(table, 'h1').type, 'table');
+  assert.deepEqual(table.variants, ['| a |\n|---|']);
+});

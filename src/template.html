@@ -165,6 +165,7 @@
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <button id="insertDrawingBtn" class="wo-menu-item" type="button" title="Draw a figure for this piece"><span>Drawing…</span></button>
+            <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with"><span>Table</span></button>
             <div class="wo-menu-divider"></div>
             <button id="menuFormatTypography" class="wo-menu-item" type="button" title="Format typography across the draft: quotes, dashes and ellipses"><span>Format typography</span></button>
             <button id="menuFullScreen" class="wo-menu-item" type="button" title="Full screen, as a browser's F11 (Esc leaves)"><span>Full screen</span><kbd>F11</kbd></button>
@@ -942,7 +943,34 @@
       <button id="blkGhostToggleBtn" class="wo-menu-item" type="button"><span>Ghost / restore paragraph</span></button>
       <button id="blkSweepOverflowBtn" class="wo-menu-item" type="button"><span>Sweep to Overflow</span></button>
       <div class="wo-menu-divider"></div>
-      <div class="wo-block-types-row" aria-label="Block format">
+      <div id="blkTableTools" class="wo-table-tools wo-hidden" role="group" aria-labelledby="blkTableWhere">
+        <div id="blkTableWhere" class="wo-menu-section-label">Table</div>
+        <div class="wo-table-tools-row" role="group" aria-label="Row">
+          <span class="wo-table-tools-name">Row</span>
+          <button class="wo-type-chip" data-table-op="row-above" type="button" aria-label="Add a row above">Add above</button>
+          <button class="wo-type-chip" data-table-op="row-below" type="button" aria-label="Add a row below">Add below</button>
+          <button class="wo-type-chip" data-table-op="row-up" type="button" aria-label="Move the row up">Move up</button>
+          <button class="wo-type-chip" data-table-op="row-down" type="button" aria-label="Move the row down">Move down</button>
+          <button class="wo-type-chip" data-table-op="row-delete" type="button" aria-label="Delete the row">Delete</button>
+        </div>
+        <div class="wo-table-tools-row" role="group" aria-label="Column">
+          <span class="wo-table-tools-name">Column</span>
+          <button class="wo-type-chip" data-table-op="col-left" type="button" aria-label="Add a column to the left">Add left</button>
+          <button class="wo-type-chip" data-table-op="col-right" type="button" aria-label="Add a column to the right">Add right</button>
+          <button class="wo-type-chip" data-table-op="col-move-left" type="button" aria-label="Move the column left">Move left</button>
+          <button class="wo-type-chip" data-table-op="col-move-right" type="button" aria-label="Move the column right">Move right</button>
+          <button class="wo-type-chip" data-table-op="col-delete" type="button" aria-label="Delete the column">Delete</button>
+        </div>
+        <div class="wo-table-tools-row" role="group" aria-label="Column alignment">
+          <span class="wo-table-tools-name">Align</span>
+          <button class="wo-type-chip" data-table-op="align-none" type="button" aria-label="Column alignment: not set">Not set</button>
+          <button class="wo-type-chip" data-table-op="align-left" type="button" aria-label="Align the column left">Left</button>
+          <button class="wo-type-chip" data-table-op="align-center" type="button" aria-label="Centre the column">Centre</button>
+          <button class="wo-type-chip" data-table-op="align-right" type="button" aria-label="Align the column right">Right</button>
+        </div>
+        <div class="wo-menu-divider"></div>
+      </div>
+      <div id="blkTypesRow" class="wo-block-types-row" aria-label="Block format">
         <button class="wo-type-chip js-blk-type" data-type="p" type="button">Text</button>
         <button class="wo-type-chip js-blk-type" data-type="h1" type="button">H1</button>
         <button class="wo-type-chip js-blk-type" data-type="h2" type="button">H2</button>

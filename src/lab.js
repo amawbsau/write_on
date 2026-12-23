@@ -242,7 +242,7 @@
 
   /** The draft's live blocks as the Lab reads them: plain text and sentences. */
   function labBlocks(doc) {
-    return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+    return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr' && b.type !== 'table'; }).map(function (b) {
       var plain = Core.stripMarkdownFormatting(b.text);
       return { id: b.id, plain: plain, sentences: Words.splitSentences(plain) };
     });

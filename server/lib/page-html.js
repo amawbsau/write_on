@@ -41,7 +41,8 @@ var CHECKS = {
   display: matches(/^(?:block|inline)$/),
   encoding: exactly('application/x-tex'),
   alt: matches(/^[^]{0,1000}$/),
-  loading: exactly('lazy')
+  loading: exactly('lazy'),
+  align: matches(/^(?:left|center|right)$/)
 };
 
 var MATH_ATTRS = ['mathvariant', 'stretchy', 'fence', 'separator', 'lspace', 'rspace', 'width', 'height', 'depth',
@@ -53,7 +54,9 @@ var ELEMENTS = {
   h1: [], h2: [], h3: [], h4: [], h5: [], h6: [], p: [], blockquote: [], ul: [], ol: ['start'], li: [], pre: [], hr: [], br: [],
   em: [], strong: [], s: [], del: [], sup: [], sub: [], code: ['class'], a: ['href'],
   div: ['class'], span: ['class'], label: ['for', 'class'], input: ['type', 'id', 'class'], img: ['src', 'alt', 'loading'],
-  math: ['xmlns', 'display'], annotation: ['encoding']
+  math: ['xmlns', 'display'], annotation: ['encoding'],
+  // A table (docs/adr/0053, src/tables.js): its six elements, and nothing on them but a cell's alignment.
+  table: [], thead: [], tbody: [], tr: [], th: ['align'], td: ['align']
 };
 ['semantics', 'mrow', 'mi', 'mo', 'mn', 'ms', 'mtext', 'mspace', 'msup', 'msub', 'msubsup', 'mfrac', 'msqrt', 'mroot',
   'mover', 'munder', 'munderover', 'mtable', 'mtr', 'mtd', 'mstyle', 'mpadded', 'mphantom', 'menclose'].forEach(function (name) {
@@ -218,6 +221,12 @@ var CSS = [
   'hr{border:0;border-top:1px solid var(--rule)}',
   'pre{overflow-x:auto;font-size:.85em}',
   'article img{max-width:100%;height:auto}',
+  '.table-scroll{overflow-x:auto}',
+  'table{border-collapse:collapse;font-size:1.05rem;line-height:1.35;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}',
+  'th,td{padding:.35rem .9rem .35rem 0;text-align:left;vertical-align:top}',
+  'th{border-bottom:1px solid var(--ink);font-weight:400;font-style:italic}',
+  'th[align=center],td[align=center]{text-align:center}',
+  'th[align=right],td[align=right]{text-align:right}',
   '.inline-note{font-size:.85em}',
   '.newthought{font-variant:small-caps;font-size:1.15em;letter-spacing:.03em}',
   '.sidenote,.marginnote{float:right;clear:right;margin-right:-60%;width:50%;margin-top:.3rem;margin-bottom:0;font-size:1rem;line-height:1.3;vertical-align:baseline;position:relative;color:var(--soft)}',

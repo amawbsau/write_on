@@ -159,6 +159,8 @@ src/storage-words.js
 src/strategy.js
 src/style-guides.js
 src/sync.js
+src/table-ui.js
+src/tables.js
 src/tags.js
 src/thesaurus-data.js
 src/thesaurus.js
