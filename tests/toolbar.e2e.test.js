@@ -41,6 +41,8 @@ test('Tools lists its tools by plain name, with no brand names (DR4)', async fun
     'Equation',
     'Drawing…',
     'Table',
+    'Citation…',
+    'References…',
     'Format typography',
     'Full screen',
     'Find…',

@@ -5922,6 +5922,93 @@ body.wo-drawing-open #appRoot {
   background: var(--wo-accent-wash);
 }
 
+/* Citations (ADR 0055): (Author, year) in a paragraph, the citation popover and References… */
+.wo-cite {
+  cursor: pointer;
+  border-radius: 3px;
+  white-space: normal;
+  box-shadow: inset 0 -1px 0 var(--wo-border-strong);
+}
+.wo-cite:hover { background: var(--wo-chrome-hover); }
+.wo-cite-item.is-missing {
+  text-decoration: underline wavy var(--wo-danger);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.wo-cite-popover { width: min(24rem, calc(100vw - 1.5rem)); }
+.wo-cite-reference {
+  margin: 0 0 0.5rem;
+  min-height: 1.3em;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.wo-cite-field {
+  display: grid;
+  gap: 0.2rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.8rem;
+}
+.wo-cite-field input {
+  width: 100%;
+  min-height: 2rem;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 0.9rem;
+}
+.wo-cite-results {
+  display: grid;
+  gap: 2px;
+  max-height: 11rem;
+  overflow-y: auto;
+  margin-bottom: 0.35rem;
+}
+.wo-cite-result {
+  min-height: 1.75rem;
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.wo-cite-result:hover { background: var(--wo-chrome-hover); }
+.wo-cite-results-note {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+.wo-cite-results-note:empty { display: none; }
+.wo-references-modal { width: min(46rem, calc(100vw - 1.5rem)); }
+.wo-references-hint { margin: 0 0 0.6rem; font-size: 0.9rem; }
+#referencesInput {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 14rem;
+  font-family: var(--wo-font-mono);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+.wo-references-unread {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+.wo-references-unread:empty { display: none; }
+.wo-references-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+
 /* Revision 04 — usability, accessibility, resilience and mobile improvements */
 :root { --wo-ghost-opacity: 0.58; }
 
@@ -10728,7 +10815,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <button id="insertDrawingBtn" class="wo-menu-item" type="button" title="Draw a figure for this piece"><span>Drawing…</span></button>
             <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with"><span>Table</span></button>
+            <button id="insertCitationBtn" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="citePopover" title="Cite one of this draft's references where the caret is"><span>Citation…</span></button>
             <div class="wo-menu-divider"></div>
+            <button id="menuReferences" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="referencesModal" title="References: this draft's sources, as BibTeX, kept with the draft"><span>References…</span></button>
             <button id="menuFormatTypography" class="wo-menu-item" type="button" title="Format typography across the draft: quotes, dashes and ellipses"><span>Format typography</span></button>
             <button id="menuFullScreen" class="wo-menu-item" type="button" title="Full screen, as a browser's F11 (Esc leaves)"><span>Full screen</span><kbd>F11</kbd></button>
             <div class="wo-menu-divider"></div>
@@ -11480,6 +11569,33 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       </div>
     </div>
 
+    <!-- A citation: its reference, its key and locator; a new one found among the draft's references (ADR 0055) -->
+    <div id="citePopover" class="wo-popover wo-cite-popover wo-hidden" role="dialog" aria-label="Citation">
+      <div class="wo-popover-head">
+        <span>Citation</span>
+        <button id="citeCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="wo-math-popover-body">
+        <p id="citeReference" class="wo-cite-reference" aria-live="polite"></p>
+        <label class="wo-cite-field"><span>Find a reference</span>
+          <input id="citeSearch" type="search" autocomplete="off" spellcheck="false" placeholder="Author, year or title" />
+        </label>
+        <div id="citeResults" class="wo-cite-results" role="group" aria-label="References found"></div>
+        <p id="citeResultsNote" class="wo-cite-results-note" aria-live="polite"></p>
+        <label class="wo-cite-field"><span>Key</span>
+          <input id="citeKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+        <label class="wo-cite-field"><span>Page or part (optional)</span>
+          <input id="citeLocator" type="text" autocomplete="off" placeholder="p. 12" />
+        </label>
+      </div>
+      <div class="wo-popover-foot">
+        <button id="citeApplyBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Apply</button>
+        <button id="citeDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Remove</button>
+        <button id="citeReferencesBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="referencesModal">References…</button>
+      </div>
+    </div>
+
     <!-- Ghost Span Popover -->
     <div id="ghostPopover" class="wo-popover wo-ghost-popover wo-hidden" role="dialog" aria-label="Ghosted text actions">
       <div class="wo-popover-head">
@@ -11720,6 +11836,29 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="45">45 minutes</button>
           </div>
           <button id="sprintStopBtn" class="wo-btn wo-btn-outline wo-hidden" type="button">Stop sprint</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- The draft's references, as BibTeX (ADR 0055) -->
+    <div id="referencesModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="referencesHeading">
+      <div class="wo-modal wo-references-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="referencesHeading">References</h2>
+            <span id="referencesStatus" class="wo-setting-status" aria-live="polite"></span>
+          </div>
+          <button id="closeReferencesBtn" class="wo-icon-btn" type="button" aria-label="Close References without saving">×</button>
+        </div>
+        <div class="wo-modal-body">
+          <p class="wo-references-hint">This draft's sources, as BibTeX. Paste them here or open a .bib file. They are kept with the draft and written into its .md file.</p>
+          <textarea id="referencesInput" rows="12" spellcheck="false" autocapitalize="off" aria-label="References, as BibTeX" placeholder="@book{key, author = {Last, First}, title = {Title}, publisher = {Publisher}, year = 2026}"></textarea>
+          <ul id="referencesUnread" class="wo-references-unread" aria-label="Entries that could not be read"></ul>
+          <div class="wo-references-actions">
+            <button id="referencesOpenBtn" class="wo-btn wo-btn-outline" type="button">Add from a .bib file…</button>
+            <button id="referencesSaveBtn" class="wo-btn wo-btn-accent" type="button">Save</button>
+          </div>
+          <input id="referencesFileInput" type="file" accept=".bib,.bibtex,.txt" class="wo-hidden" aria-label="A .bib file" />
         </div>
       </div>
     </div>
@@ -14281,6 +14420,817 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On Citations
+ * A citation in a draft (review of 23 December 2026, EN-04 C; docs/adr/0055): Pandoc's syntax,
+ * kept in the paragraph's text as notes are. [@key], [@key, p. 12], [see @a; @b] and [-@key] (the
+ * author left out) are citations wherever they are written; @key in running text is one only when
+ * the draft has a reference with that key, so an @name in a post stays a name. Here: reading a
+ * line into its words and citations, writing a citation back, and a citation as natbib's LaTeX.
+ * What a citation shows ((Author, year)) is src/references.js. Nothing here touches the page.
+ */
+(function (root) {
+  'use strict';
+
+  // A key: a letter, digit or _, then those and Pandoc's inner punctuation, which never ends it.
+  var KEY = '[A-Za-z0-9_](?:[A-Za-z0-9_]|[:.#$%&+?<>~/-](?=[A-Za-z0-9_]))*';
+  var BARE = new RegExp('@(' + KEY + ')', 'y');
+  var ITEM = new RegExp('^(?:([^@]*\\s)|)(-?)@(' + KEY + ')([^@]*)$');
+  var LOCATOR = /^ \[([^\][@*`$\n]+)\](?![({])/;
+  var NOT_INSIDE = /[[*`$\n]/;
+
+  function item(text) {
+    var m = ITEM.exec(text.trim());
+    if (!m) return null;
+    return { key: m[3], prefix: (m[1] || '').trim(), locator: m[4].replace(/^\s*,?\s*/, '').trim(), noAuthor: m[2] === '-' };
+  }
+
+  /** The bracketed citation that opens at i, or null: a note's or a link's bracket is not one. */
+  function readBracket(str, i) {
+    var close = str.indexOf(']', i);
+    if (close === -1 || str[i - 1] === '^' || /[({]/.test(str[close + 1] || '')) return null;
+    var inner = str.slice(i + 1, close);
+    if (NOT_INSIDE.test(inner)) return null;
+    var items = inner.split(';').map(item);
+    if (items.indexOf(null) !== -1) return null;
+    return { kind: 'cite', inText: false, items: items, raw: str.slice(i, close + 1), end: close + 1 };
+  }
+
+  /** The @key in running text at i, with a locator in brackets after it, when the draft knows the key. */
+  function readBare(str, i, known) {
+    if (!known || /[A-Za-z0-9_.]/.test(str[i - 1] || '')) return null;
+    BARE.lastIndex = i;
+    var m = BARE.exec(str);
+    if (!m || !known(m[1])) return null;
+    var end = i + m[0].length;
+    var loc = LOCATOR.exec(str.slice(end));
+    var one = { key: m[1], prefix: '', locator: loc ? loc[1].trim() : '', noAuthor: false };
+    end += loc ? loc[0].length : 0;
+    return { kind: 'cite', inText: true, items: [one], raw: str.slice(i, end), end: end };
+  }
+
+  function readAt(str, i, known) {
+    if (str[i] === '[') return readBracket(str, i);
+    return str[i] === '@' ? readBare(str, i, known) : null;
+  }
+
+  /**
+   * A line cut into { kind: 'text', value } and the citations between them ({ kind: 'cite', inText,
+   * items: [{ key, prefix, locator, noAuthor }], raw }). `known(key)` says whether the draft has a
+   * reference; without it no @key in running text is read. A backslash keeps the next character.
+   */
+  function split(text, known) {
+    var str = String(text == null ? '' : text);
+    var out = [];
+    var buf = '';
+    var i = 0;
+    while (i < str.length) {
+      var hit = readAt(str, i, known);
+      if (hit) {
+        if (buf) out.push({ kind: 'text', value: buf });
+        buf = '';
+        out.push({ kind: 'cite', inText: hit.inText, items: hit.items, raw: hit.raw });
+        i = hit.end;
+      } else {
+        var step = str[i] === '\\' ? 2 : 1;
+        buf += str.substr(i, step);
+        i += step;
+      }
+    }
+    if (buf) out.push({ kind: 'text', value: buf });
+    return out;
+  }
+
+  /** The pieces of a line that citations are read in: all of it, less what `atoms` matches (code, equations, links). */
+  function pieces(str, atoms) {
+    if (!atoms) return [{ text: str, read: true }];
+    var out = [];
+    var at = 0;
+    var re = new RegExp(atoms.source, 'g');
+    for (var m = re.exec(str); m; m = re.exec(str)) {
+      out.push({ text: str.slice(at, m.index), read: true }, { text: m[0], read: false });
+      at = m.index + m[0].length;
+    }
+    out.push({ text: str.slice(at), read: true });
+    return out;
+  }
+
+  /**
+   * A line with each citation put through `fn` (citation → text). opts.known as for split;
+   * opts.atoms, the pattern of what a line keeps whole (core's INLINE_ATOMS), so a citation in code
+   * is left as written. A citation replaced by nothing takes the space before it.
+   */
+  function replace(text, fn, opts) {
+    var str = String(text == null ? '' : text);
+    var o = opts || {};
+    if (str.indexOf('@') === -1) return str;
+    var out = '';
+    var dropped = false;
+    pieces(str, o.atoms).forEach(function (piece) {
+      var segs = piece.read ? split(piece.text, o.known) : [{ kind: 'text', value: piece.text }];
+      segs.forEach(function (seg) {
+        var made = seg.kind === 'cite' ? fn(seg) : seg.value;
+        if (seg.kind === 'cite' && !made) {
+          out = out.replace(/[ \t]+$/, '');
+          dropped = true;
+        }
+        out += made;
+      });
+    });
+    return dropped ? out.trim() : out;
+  }
+
+  /** The keys a line cites, in order, each as often as it is cited. */
+  function keys(text, opts) {
+    var out = [];
+    replace(text, function (cite) {
+      cite.items.forEach(function (it) { out.push(it.key); });
+      return cite.raw;
+    }, opts);
+    return out;
+  }
+
+  /** A citation as Pandoc's syntax. */
+  function write(cite) {
+    var one = cite.items[0];
+    if (cite.inText) return '@' + one.key + (one.locator ? ' [' + one.locator + ']' : '');
+    return '[' + cite.items.map(function (it) {
+      return (it.prefix ? it.prefix + ' ' : '') + (it.noAuthor ? '-' : '') + '@' + it.key + (it.locator ? ', ' + it.locator : '');
+    }).join('; ') + ']';
+  }
+
+  /** What was typed as a key, as a key: the characters a key may hold, no punctuation at its end. */
+  function cleanKey(text) {
+    return String(text == null ? '' : text).replace(/[^A-Za-z0-9_:.#$%&+?<>~/-]/g, '').replace(/^[^A-Za-z0-9_]+|[^A-Za-z0-9_]+$/g, '');
+  }
+
+  /** What was typed as a locator or a prefix, as one: a citation's own marks taken out. */
+  function cleanWords(text) {
+    return String(text == null ? '' : text).replace(/[[\];@*`$]/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  /** A bracketed citation of one key, or null when there is no key. */
+  function make(key, locator) {
+    var k = cleanKey(key);
+    if (!k) return null;
+    return { kind: 'cite', inText: false, items: [{ key: k, prefix: '', locator: cleanWords(locator), noAuthor: false }] };
+  }
+
+  function isPlain(it) {
+    return !it.prefix && !it.locator && !it.noAuthor;
+  }
+
+  function optional(text, escape) {
+    return '[' + escape(text) + ']';
+  }
+
+  function latexOne(it, command, escape) {
+    var args = it.prefix ? optional(it.prefix, escape) + optional(it.locator, escape) : it.locator ? optional(it.locator, escape) : '';
+    return '\\' + command + args + '{' + it.key + '}';
+  }
+
+  /** Several keys, some with words of their own: natbib's \citetext round each one's \citealp or \citeyear. */
+  function latexMixed(items, escape) {
+    return '\\citetext{' + items.map(function (it) {
+      return (it.prefix ? escape(it.prefix) + ' ' : '') + '\\' + (it.noAuthor ? 'citeyear' : 'citealp') + '{' + it.key + '}' +
+        (it.locator ? ', ' + escape(it.locator) : '');
+    }).join('; ') + '}';
+  }
+
+  /** A citation as natbib's LaTeX: \citet in running text, \citep in brackets, \citeyearpar without the author. */
+  function latex(cite, escape) {
+    var items = cite.items;
+    if (cite.inText) return latexOne(items[0], 'citet', escape);
+    if (items.length === 1) return latexOne(items[0], items[0].noAuthor ? 'citeyearpar' : 'citep', escape);
+    if (items.every(isPlain)) return '\\citep{' + items.map(function (it) { return it.key; }).join(',') + '}';
+    return latexMixed(items, escape);
+  }
+
+  var WriteOnCitations = {
+    split: split,
+    replace: replace,
+    keys: keys,
+    write: write,
+    make: make,
+    cleanKey: cleanKey,
+    cleanWords: cleanWords,
+    latex: latex
+  };
+
+  root.WriteOnCitations = WriteOnCitations;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnCitations;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On BibTeX
+ * A draft's references (docs/adr/0055) are BibTeX, kept as the writer gave it. Here it is read:
+ * each entry's type, key and fields, its authors and editors as names, the LaTeX in a field as the
+ * words it sets. Text between entries is a comment, as in BibTeX. An entry that can't be read is
+ * not dropped: it is listed with its text, its line and why, and the reading goes on at the next
+ * entry. The text itself is never changed here. Pure.
+ */
+(function (root) {
+  'use strict';
+
+  var MONTHS = {
+    jan: 'January', feb: 'February', mar: 'March', apr: 'April', may: 'May', jun: 'June',
+    jul: 'July', aug: 'August', sep: 'September', oct: 'October', nov: 'November', dec: 'December'
+  };
+  var CLOSERS = { '{': '}', '(': ')' };
+  // An accent command and the combining mark it puts on the letter after it.
+  var ACCENTS = {
+    '"': '\u0308', '\'': '\u0301', '`': '\u0300', '^': '\u0302', '~': '\u0303', '=': '\u0304', '.': '\u0307',
+    c: '\u0327', v: '\u030C', u: '\u0306', H: '\u030B', k: '\u0328', r: '\u030A'
+  };
+  var LETTERS = { ss: '\u00df', o: '\u00f8', O: '\u00d8', ae: '\u00e6', AE: '\u00c6', aa: '\u00e5', AA: '\u00c5', l: '\u0142', L: '\u0141', i: 'i', j: 'j' };
+  var SKIPPED = { comment: true, preamble: true };
+
+  /* LaTeX in a value ----------------------------------------------------------------------- */
+
+  function accented(all, mark, a, word, b, c) {
+    return ((a || b || c) + ACCENTS[mark || word]).normalize('NFC');
+  }
+
+  function letter(all, name) {
+    return Object.prototype.hasOwnProperty.call(LETTERS, name) ? LETTERS[name] : all;
+  }
+
+  /** A field's value as the words LaTeX would set: accents, the usual symbols, commands and braces taken off. */
+  function words(value) {
+    return String(value)
+      .replace(/\\([a-zA-Z]+)(?:\{\}|\s+|(?![a-zA-Z]))/g, letter)
+      .replace(/\\(["'`^~=.])\s*\{?([A-Za-z])\}?|\\([cvuHkr])(?:\{([A-Za-z])\}|\s+([A-Za-z]))/g, accented)
+      .replace(/\\([&%$#_{}])/g, '$1')
+      .replace(/\\[a-zA-Z]+\*?\s*(?=\{)/g, '')
+      .replace(/\\([a-zA-Z]+)/g, '$1')
+      .replace(/\\(.)/g, '$1')
+      .replace(/---/g, '\u2014').replace(/--/g, '\u2013')
+      .replace(/[{}]/g, '').replace(/~/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  /* Names ---------------------------------------------------------------------------------- */
+
+  /** A value cut at each top-level match of `at` (outside braces). */
+  function cut(value, at) {
+    var out = [];
+    var depth = 0;
+    var start = 0;
+    for (var i = 0; i < value.length; i += 1) {
+      if (value[i] === '{') depth += 1;
+      else if (value[i] === '}') depth -= 1;
+      var m = depth === 0 ? at.exec(value.slice(i)) : null;
+      if (m) {
+        out.push(value.slice(start, i));
+        start = i + m[0].length;
+        i = start - 1;
+      }
+    }
+    out.push(value.slice(start));
+    return out;
+  }
+
+  /** "First von Last": the last word is the family name, with the lower-case words before it. */
+  function fromWords(parts) {
+    var at = parts.length - 1;
+    while (at > 1 && /^[a-z]/.test(parts[at - 1])) at -= 1;
+    return { family: words(parts.slice(at).join(' ')), given: words(parts.slice(0, at).join(' ')) };
+  }
+
+  function name(raw) {
+    var text = raw.trim();
+    if (text === 'others') return { others: true };
+    if (/^\{[^{}]*\}$/.test(text)) return { family: words(text), given: '' };
+    var byComma = cut(text, /^,/);
+    if (byComma.length > 1) return { family: words(byComma[0]), given: words(byComma[byComma.length - 1]) };
+    return fromWords(cut(text, /^\s+/).filter(Boolean));
+  }
+
+  /** An author or editor field as names: [{ family, given }], an "and others" as { others: true }. */
+  function names(raw) {
+    if (!raw || !raw.trim()) return [];
+    return cut(raw, /^\s+and\s+/).map(name);
+  }
+
+  /* Reading an entry ----------------------------------------------------------------------- */
+
+  /** The index of the character that closes the bracket at `open`, or -1. */
+  function closing(text, open) {
+    var close = CLOSERS[text[open]];
+    var depth = 0;
+    for (var i = open; i < text.length; i += 1) {
+      if (text[i] === '\\') i += 1;
+      else if (text[i] === text[open] || text[i] === '{') depth += 1;
+      else if ((text[i] === close || text[i] === '}') && --depth === 0) return i;
+    }
+    return -1;
+  }
+
+  /** The end of a quoted value that opens at i (braces inside it pair up), or -1. */
+  function quoteEnd(body, i) {
+    var depth = 0;
+    for (var j = i + 1; j < body.length; j += 1) {
+      if (body[j] === '\\') j += 1;
+      else if (body[j] === '{') depth += 1;
+      else if (body[j] === '}') depth -= 1;
+      else if (body[j] === '"' && depth === 0) return j;
+    }
+    return -1;
+  }
+
+  /** One piece of a value at i: braced, quoted, or a number or @string name: { text, end }, or null. */
+  function valuePiece(body, i, strings) {
+    if (body[i] === '{') {
+      var close = closing(body, i);
+      return close === -1 ? null : { text: body.slice(i + 1, close), end: close + 1 };
+    }
+    if (body[i] === '"') {
+      var end = quoteEnd(body, i);
+      return end === -1 ? null : { text: body.slice(i + 1, end), end: end + 1 };
+    }
+    var word = /^[A-Za-z0-9_.:+-]+/.exec(body.slice(i));
+    if (!word) return null;
+    var key = word[0].toLowerCase();
+    var known = Object.prototype.hasOwnProperty.call(strings, key) ? strings[key] : MONTHS[key];
+    return { text: known === undefined ? word[0] : known, end: i + word[0].length };
+  }
+
+  /** A field's value at i, its pieces joined across #: { text, end }, or null. */
+  function readValue(body, i, strings) {
+    var text = '';
+    var at = i;
+    for (;;) {
+      var piece = valuePiece(body, at, strings);
+      if (!piece) return null;
+      text += piece.text;
+      var more = /^\s*#\s*/.exec(body.slice(piece.end));
+      if (!more) return { text: text, end: piece.end };
+      at = piece.end + more[0].length;
+    }
+  }
+
+  /** The fields of an entry's body after its key: { name: raw value }, or null when one can't be read. */
+  function readFields(body, strings) {
+    var fields = {};
+    var i = 0;
+    for (;;) {
+      i += /^[\s,]*/.exec(body.slice(i))[0].length;
+      if (i >= body.length) return fields;
+      var head = /^([A-Za-z][\w-]*)\s*=\s*/.exec(body.slice(i));
+      var value = head ? readValue(body, i + head[0].length, strings) : null;
+      if (!value) return null;
+      var field = head[1].toLowerCase();
+      if (!Object.prototype.hasOwnProperty.call(fields, field)) fields[field] = value.text;
+      i = value.end;
+    }
+  }
+
+  /** Why an entry's key can't be used, or ''. */
+  function keyFault(key, seen) {
+    if (!key) return 'it has no key';
+    if (/\s/.test(key)) return 'its key has a space in it';
+    return seen[key] ? 'its key is used by an earlier entry' : '';
+  }
+
+  /** An entry from its type and body: { entry } or { reason }. */
+  function readEntry(type, body, strings, seen) {
+    var comma = body.indexOf(',');
+    var key = (comma === -1 ? body : body.slice(0, comma)).trim();
+    var fault = keyFault(key, seen);
+    if (fault) return { reason: fault };
+    var raw = readFields(comma === -1 ? '' : body.slice(comma + 1), strings);
+    if (!raw) return { reason: 'a field has no value' };
+    var fields = {};
+    Object.keys(raw).forEach(function (field) { fields[field] = words(raw[field]); });
+    return { entry: { key: key, type: type, fields: fields, authors: names(raw.author), editors: names(raw.editor) } };
+  }
+
+  /** Where the entry that opens at `at` stops when it never closes: the next line that starts an entry, or the end. */
+  function nextEntry(text, at) {
+    var next = /\n[ \t]*@/.exec(text.slice(at + 1));
+    return next ? at + 1 + next.index : text.length;
+  }
+
+  function lineOf(text, at) {
+    return text.slice(0, at).split('\n').length;
+  }
+
+  /** What was read into `read` from the entry at `at` (its type and opening bracket in `head`); the index reading goes on from. */
+  function take(text, at, head, read, strings, seen) {
+    var open = at + head[0].length - 1;
+    var close = head[2] ? closing(text, open) : -1;
+    var end = close === -1 ? nextEntry(text, at) : close + 1;
+    var type = head[1].toLowerCase();
+    var unread = function (reason) { read.unread.push({ raw: text.slice(at, end).trim(), line: lineOf(text, at), reason: reason }); };
+    if (close === -1) {
+      unread('it is never closed');
+    } else if (type === 'string') {
+      Object.assign(strings, lowerKeys(readFields(text.slice(open + 1, close), strings) || {}));
+    } else if (!SKIPPED[type]) {
+      var got = readEntry(type, text.slice(open + 1, close), strings, seen);
+      if (got.entry) {
+        seen[got.entry.key] = true;
+        read.entries.push(got.entry);
+      } else {
+        unread(got.reason);
+      }
+    }
+    return end;
+  }
+
+  function lowerKeys(fields) {
+    var out = {};
+    Object.keys(fields).forEach(function (k) { out[k.toLowerCase()] = fields[k]; });
+    return out;
+  }
+
+  /**
+   * BibTeX read: { entries: [{ key, type, fields, authors, editors }], unread: [{ raw, line, reason }] }.
+   * An entry starts at an @ that begins a line or follows a closed entry; other text is passed over.
+   */
+  function parse(source) {
+    var text = String(source == null ? '' : source).replace(/\r\n/g, '\n');
+    var read = { entries: [], unread: [] };
+    var strings = {};
+    var seen = {};
+    var start = /(^|\n)[ \t]*@/g;
+    for (var m = start.exec(text); m; m = start.exec(text)) {
+      var at = m.index + m[0].length - 1;
+      var head = /^@([A-Za-z]+)\s*([{(])?/.exec(text.slice(at));
+      if (head) start.lastIndex = Math.max(take(text, at, head, read, strings, seen) - 1, start.lastIndex);
+    }
+    return read;
+  }
+
+  var WriteOnBibtex = { parse: parse, names: names, words: words };
+
+  root.WriteOnBibtex = WriteOnBibtex;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnBibtex;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On References
+ * What a draft's citations show and the list at its end (docs/adr/0055), in one plain author-date
+ * style after APA's seventh edition, without its finer rules: (Author, year) in the text, "Author
+ * (year)" for an @key in running text, and "Author, A. (Year). Title. Where." in the list. There is
+ * no citation-style processor: this one style is all. A reference is written as a line of the
+ * app's Markdown, so every export sets it with the code it already has. Also here: the index of a
+ * draft's BibTeX (src/bibtex.js), the search the citation picker uses, and the section of a .md
+ * that carries the BibTeX. Pure.
+ */
+(function (root) {
+  'use strict';
+
+  var Bibtex = root.WriteOnBibtex || require('./bibtex.js');
+
+  var MARKER = '<!-- references -->';
+  var LABEL_MAX = 30;
+  // Entries whose title is a part of something larger, so it is set plain and the larger thing in italics.
+  var PARTS = { article: true, incollection: true, inproceedings: true, inbook: true, conference: true };
+  var THESES = { phdthesis: 'Doctoral thesis', mastersthesis: 'Master\u2019s thesis', thesis: 'Thesis' };
+  var REPORTS = { techreport: true, report: true };
+
+  /* The index ------------------------------------------------------------------------------- */
+
+  function yearOf(entry) {
+    var m = /\d{4}/.exec((entry.fields.year || '') + ' ' + (entry.fields.date || ''));
+    return m ? m[0] : 'n.d.';
+  }
+
+  function people(entry) {
+    return entry.authors.length ? entry.authors : entry.editors;
+  }
+
+  function shortTitle(entry) {
+    var title = entry.fields.title || entry.key;
+    if (title.length <= LABEL_MAX) return title;
+    return title.slice(0, title.lastIndexOf(' ', LABEL_MAX)) + '\u2026';
+  }
+
+  /** Who a citation names: one family name, two joined by `and`, or the first and "et al.". */
+  function labelOf(entry, and) {
+    var who = people(entry).filter(function (p) { return !p.others; });
+    if (!who.length) return shortTitle(entry);
+    if (who.length === 2 && people(entry).length === 2) return who[0].family + ' ' + and + ' ' + who[1].family;
+    return who[0].family + (people(entry).length > 1 ? ' et al.' : '');
+  }
+
+  function compare(a, b) {
+    return a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0;
+  }
+
+  /** Entries with the same authors and year get a, b, c after the year, in the list's order. */
+  function letterYears(entries) {
+    var groups = {};
+    entries.forEach(function (e) {
+      var id = e.label + '|' + e.year;
+      (groups[id] = groups[id] || []).push(e);
+    });
+    Object.keys(groups).forEach(function (id) {
+      if (groups[id].length < 2 || groups[id][0].year === 'n.d.') return;
+      groups[id].forEach(function (e, i) { e.year += String.fromCharCode(97 + i); });
+    });
+  }
+
+  function build(text) {
+    var read = Bibtex.parse(text);
+    var byKey = Object.create(null);
+    var entries = read.entries.map(function (e) {
+      var made = Object.assign({}, e, { label: labelOf(e, '&'), narrative: labelOf(e, 'and'), year: yearOf(e) });
+      made.sortKey = [made.label.toLowerCase(), made.year, (e.fields.title || '').toLowerCase()].join('\u0001');
+      byKey[e.key] = made;
+      return made;
+    }).sort(compare);
+    letterYears(entries);
+    return {
+      entries: entries,
+      unread: read.unread,
+      has: function (key) { return key in byKey; },
+      entry: function (key) { return byKey[key] || null; }
+    };
+  }
+
+  var EMPTY = build('');
+  var last = { text: '', index: EMPTY };
+
+  /** The index of a BibTeX text: its entries in the list's order, each with its label and year. Read once per text. */
+  function index(text) {
+    var str = typeof text === 'string' ? text : '';
+    if (!str) return EMPTY; // most drafts have none: they never push another draft's out of memory
+    if (last.text !== str) last = { text: str, index: build(str) };
+    return last.index;
+  }
+
+  /** The index of a draft's references (its meta.references). */
+  function of(doc) {
+    return index(doc && doc.meta ? doc.meta.references : '');
+  }
+
+  /* In the text ----------------------------------------------------------------------------- */
+
+  function itemText(it, entry) {
+    var core = !entry ? it.key + '?' : it.noAuthor ? entry.year : entry.label + ', ' + entry.year;
+    return (it.prefix ? it.prefix + ' ' : '') + core + (it.locator ? ', ' + it.locator : '');
+  }
+
+  /** A citation as the pieces a page draws: { open, close, sep, items: [{ key, text, missing }] }. */
+  function parts(cite, idx) {
+    var first = idx.entry(cite.items[0].key);
+    if (cite.inText && first) {
+      var when = first.year + (cite.items[0].locator ? ', ' + cite.items[0].locator : '');
+      return { open: first.narrative + ' (', close: ')', sep: '', items: [{ key: first.key, text: when, missing: false }] };
+    }
+    return {
+      open: '(', close: ')', sep: '; ',
+      items: cite.items.map(function (it) {
+        return { key: it.key, text: itemText(it, idx.entry(it.key)), missing: !idx.has(it.key) };
+      })
+    };
+  }
+
+  /** A citation as it reads in the text: (Smith, 2020, p. 12), or Smith (2020) in running text. */
+  function inText(cite, idx) {
+    var p = parts(cite, idx);
+    return p.open + p.items.map(function (it) { return it.text; }).join(p.sep) + p.close;
+  }
+
+  /** A citation as the counts and the Lab read it: in running text its author, in brackets nothing. */
+  function prose(cite, idx) {
+    var entry = idx.entry(cite.items[0].key);
+    return cite.inText && entry ? entry.narrative : '';
+  }
+
+  /* The list -------------------------------------------------------------------------------- */
+
+  /** Field text as Markdown that reads as itself. */
+  function esc(text) {
+    return String(text || '').replace(/([\\*_[\]<>$`~{}|])/g, '\\$1');
+  }
+
+  function italic(text) {
+    return text ? '*' + esc(text) + '*' : '';
+  }
+
+  /** A piece of a reference with a full stop, unless it ends in one, a ? or a !; '' stays ''. */
+  function stop(text) {
+    return !text || /[.?!]$/.test(text) ? text : text + '.';
+  }
+
+  function initials(given) {
+    return given.split(/\s+/).filter(Boolean).map(function (word) {
+      return word.split('-').filter(Boolean).map(function (p) { return p[0].toUpperCase() + '.'; }).join('-');
+    }).join(' ');
+  }
+
+  function listName(p) {
+    return esc(p.family) + (p.given ? ', ' + initials(p.given) : '');
+  }
+
+  function runName(p) {
+    return (p.given ? initials(p.given) + ' ' : '') + esc(p.family);
+  }
+
+  /** Names in a row: "A, B, & C" at the head of a reference (serial), "A & B" inside one. */
+  function row(list, write, serial) {
+    var named = list.filter(function (p) { return !p.others; }).map(write);
+    if (named.length < list.length) return named.join(', ') + ', et al.';
+    if (named.length < 2) return named.join('');
+    var comma = serial || named.length > 2 ? ',' : '';
+    return named.slice(0, -1).join(', ') + comma + ' & ' + named[named.length - 1];
+  }
+
+  function editorMark(list) {
+    return list.length > 1 ? '(Eds.)' : '(Ed.)';
+  }
+
+  function head(entry) {
+    if (entry.authors.length) return stop(row(entry.authors, listName, true));
+    if (entry.editors.length) return row(entry.editors, listName, true) + ' ' + editorMark(entry.editors) + '.';
+    return '';
+  }
+
+  function thesisNote(entry) {
+    var f = entry.fields;
+    var kind = entry.type === 'thesis' && f.type ? f.type : THESES[entry.type];
+    return ' \\[' + esc([kind, f.school || f.institution].filter(Boolean).join(', ')) + '\\]';
+  }
+
+  function reportNote(entry) {
+    var f = entry.fields;
+    var words = [f.type, f.number ? 'No. ' + f.number : ''].filter(Boolean).join(' ');
+    return words ? ' (' + esc(words) + ')' : '';
+  }
+
+  /** What follows a whole work's title inside its sentence. */
+  function titleNote(entry) {
+    if (THESES[entry.type]) return thesisNote(entry);
+    return REPORTS[entry.type] ? reportNote(entry) : '';
+  }
+
+  function title(entry) {
+    var t = entry.fields.title;
+    if (!t) return '';
+    return stop(PARTS[entry.type] ? esc(t) : italic(t) + titleNote(entry));
+  }
+
+  function pagesNote(pages) {
+    if (!pages) return '';
+    return ' (' + (/[\u2013,-]/.test(pages) ? 'pp. ' : 'p. ') + esc(pages) + ')';
+  }
+
+  /** "In E. Editor (Ed.), *Book* (pp. 1–20)." for a chapter or a paper in proceedings. */
+  function inBook(entry) {
+    var f = entry.fields;
+    if (!f.booktitle) return '';
+    var eds = entry.authors.length && entry.editors.length ? row(entry.editors, runName, false) + ' ' + editorMark(entry.editors) + ', ' : '';
+    return 'In ' + eds + italic(f.booktitle) + pagesNote(f.pages) + '.';
+  }
+
+  function inJournal(f) {
+    var issue = (f.volume || '') + (f.number ? '(' + f.number + ')' : '');
+    return stop([italic(f.journal), esc(issue), esc(f.pages)].filter(Boolean).join(', '));
+  }
+
+  /** Where a work is found: its journal, the book it is in, or who put it out. */
+  function where(entry) {
+    var f = entry.fields;
+    if (entry.type === 'article') return [inJournal(f)];
+    var maker = THESES[entry.type] ? '' : f.publisher || f.institution || f.organization || f.howpublished || '';
+    return [inBook(entry), stop(esc(maker))];
+  }
+
+  function link(f) {
+    var address = f.doi ? (/^https?:/.test(f.doi) ? f.doi : 'https://doi.org/' + f.doi) : f.url || '';
+    if (!address) return '';
+    return /[<>\s]/.test(address) ? esc(address) : '<' + address + '>';
+  }
+
+  /** One reference as a line of Markdown. */
+  function entryText(entry) {
+    var who = head(entry);
+    var when = '(' + entry.year + ').';
+    var lead = who ? [who, when, title(entry)] : [title(entry), when];
+    return lead.concat(where(entry), [link(entry.fields)]).filter(Boolean).join(' ');
+  }
+
+  /** Cited keys, each once: { found, missing }. */
+  function sort(keys, idx) {
+    var out = { found: [], missing: [] };
+    keys.forEach(function (key) {
+      var list = idx.has(key) ? out.found : out.missing;
+      if (list.indexOf(key) === -1) list.push(key);
+    });
+    return out;
+  }
+
+  function citedEntries(keys, idx) {
+    var found = sort(keys, idx).found;
+    return idx.entries.filter(function (e) { return found.indexOf(e.key) !== -1; });
+  }
+
+  /** The reference list as blocks for an export: a heading and a paragraph a work; none when nothing cited is known. */
+  function listBlocks(keys, idx) {
+    var cited = citedEntries(keys, idx);
+    if (!cited.length) return [];
+    return [{ id: 'references-heading', type: 'h2', text: 'References' }].concat(cited.map(function (e) {
+      return { id: 'reference-' + e.key, type: 'p', text: entryText(e) };
+    }));
+  }
+
+  /** The cited works for a bibliography written into a .tex: [{ key, label, text }], label as natbib reads it. */
+  function bibitems(keys, idx) {
+    return citedEntries(keys, idx).map(function (e) {
+      return { key: e.key, label: e.label + '(' + e.year + ')', text: entryText(e) };
+    });
+  }
+
+  /* The picker and the dialog ---------------------------------------------------------------- */
+
+  function haystack(e) {
+    var names = e.authors.concat(e.editors).map(function (p) { return (p.family || '') + ' ' + (p.given || ''); });
+    return [e.key, e.year, e.fields.title || ''].concat(names).join(' ').toLowerCase();
+  }
+
+  /** The entries that have every word of the query in their key, authors, year or title; all of them for no words. */
+  function search(idx, query) {
+    var wanted = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+    return idx.entries.filter(function (e) {
+      var hay = haystack(e);
+      return wanted.every(function (w) { return hay.indexOf(w) !== -1; });
+    });
+  }
+
+  /** An entry in a line: who, when, what. */
+  function summary(entry) {
+    return entry.label + ' (' + entry.year + '). ' + (entry.fields.title || entry.key);
+  }
+
+  function count(n, one, many) {
+    return n + ' ' + (n === 1 ? one : many);
+  }
+
+  /** The dialog's line: how many references, how many unread, which cited keys have none. */
+  function status(counts) {
+    if (!counts.entries && !counts.unread && !counts.missing.length) return 'No references yet.';
+    var out = [count(counts.entries, 'reference', 'references') + '.'];
+    if (counts.unread) {
+      out.push(count(counts.unread, 'entry', 'entries') + ' could not be read and ' + (counts.unread === 1 ? 'is kept as it is.' : 'are kept as they are.'));
+    }
+    if (counts.missing.length) {
+      out.push(count(counts.missing.length, 'citation has', 'citations have') + ' no reference: ' + counts.missing.join(', ') + '.');
+    }
+    return out.join(' ');
+  }
+
+  /* The section of a .md ---------------------------------------------------------------------- */
+
+  /** The BibTeX as the section a .md carries it in: the marker, then a fenced block longer than any fence inside. */
+  function section(text) {
+    var body = String(text || '').replace(/\s+$/, '');
+    if (!body.trim()) return '';
+    var longest = (body.match(/`{3,}/g) || []).reduce(function (n, run) { return Math.max(n, run.length); }, 2);
+    var fence = new Array(longest + 2).join('`');
+    return MARKER + '\n\n' + fence + 'bibtex\n' + body + '\n' + fence;
+  }
+
+  /** The BibTeX from what follows the marker: inside its fence, or all of it when there is none. */
+  function fromSection(text) {
+    var str = String(text || '').trim();
+    var open = /^(`{3,})bibtex\n/.exec(str);
+    if (!open || str.slice(-open[1].length - 1) !== '\n' + open[1]) return str;
+    return str.slice(open[0].length, -open[1].length - 1);
+  }
+
+  var WriteOnReferences = {
+    MARKER: MARKER,
+    index: index,
+    of: of,
+    parts: parts,
+    inText: inText,
+    prose: prose,
+    entryText: entryText,
+    sort: sort,
+    listBlocks: listBlocks,
+    bibitems: bibitems,
+    search: search,
+    summary: summary,
+    status: status,
+    section: section,
+    fromSection: fromSection
+  };
+
+  root.WriteOnReferences = WriteOnReferences;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnReferences;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On emphasis
  * Bold and italic in a line of Markdown, nested as CommonMark nests them: **bold *and italic*
  * words**. Pure: finds the runs of * and _, pairs them by CommonMark's rules (which runs can open
@@ -16111,11 +17061,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function tufteLatex(doc, Core, kind, opts) {
     var images = (opts && opts.images) || {};
-    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
+    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'keep' });
+    var bib = Latex().bibliography(doc, opts); // the Tufte classes load natbib themselves
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
     blocks = blocks.slice(title.start);
-    var words = function (t) { return Latex().formatLatexRuns(t, images); };
+    var words = function (t) { return Latex().formatLatexRuns(t, images, bib.known); };
     var run = function (t) { return latex(t, words, TUFTE); };
     run.formatRuns = words;
     var headings = HEADINGS[kind] || HEADINGS.handout;
@@ -16134,7 +17085,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         i += 1;
       }
     }
-    lines = lines.concat(fenceEdge(blocks, blocks.length, '', '\\end{fullwidth}'));
+    lines = lines.concat(fenceEdge(blocks, blocks.length, '', '\\end{fullwidth}'), bib.lines);
     lines.push('\\end{document}');
     return lines.join('\n');
   }
@@ -16218,7 +17169,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * to the server with `{ keepImageRefs: true }`, its images as the draft's wo-img://id, sent beside it.
    */
   function article(doc, Core, renderRuns, options) {
-    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
+    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'text' });
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
     blocks = blocks.slice(title.start);
@@ -17517,6 +18468,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
   var Tables = sibling('WriteOnTables', './tables.js');
+  var Citations = sibling('WriteOnCitations', './citations.js');
+  var References = sibling('WriteOnReferences', './references.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -18224,17 +19177,27 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return { before: text.slice(0, hit.index), after: text.slice(hit.index + hit[0].length), found: true };
   }
 
-  /** A working .md cut into its body, overflow cards, overflow notes and images sections. */
+  /**
+   * A working .md cut into its body, overflow cards, overflow notes, references (ADR 0055: null
+   * when the file has no such section) and images sections.
+   */
   function splitWorkingSections(raw) {
     var images = splitAtMarker(raw, /<!--\s*writeon-images\s*-->/);
-    var notes = splitAtMarker(images.before, /<!--\s*overflow-notes\s*-->/);
+    var refs = splitAtMarker(images.before, /<!--\s*references\s*-->/);
+    var notes = splitAtMarker(refs.before, /<!--\s*overflow-notes\s*-->/);
     var overflow = splitAtMarker(notes.before, /<!--\s*overflow\s*-->/);
     return {
       body: overflow.before,
       overflow: overflow.after,
       overflowNotes: notes.after.trim(),
+      references: refs.found ? References.fromSection(refs.after) : null,
       images: images.after
     };
+  }
+
+  /** The references a file carries, as meta: the file's own win over a draft's; a file with no section changes nothing (ADR 0055). */
+  function fileReferences(sections) {
+    return sections.references === null ? {} : { references: sections.references };
   }
 
   function parseWorkingMarkdown(mdText, opts) {
@@ -18245,6 +19208,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var inferredTitle = parsedBody.explicitTitle || o.title || inferTitleFromBlocks(blocks);
     var existingImages = o.meta && o.meta.images ? clone(o.meta.images) : {};
     var mergedImages = Object.assign(existingImages, parseWorkingImagesSection(sections.images));
+    var meta = Object.assign({ overflowNotes: sections.overflowNotes }, o.meta || {}, { images: mergedImages }, fileReferences(sections));
 
     return createDocument({
       id: o.id,
@@ -18252,7 +19216,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       filePath: o.filePath || null,
       blocks: blocks,
       overflow: parseOverflowSection(sections.overflow),
-      meta: Object.assign({ overflowNotes: sections.overflowNotes }, o.meta || {}, { images: mergedImages })
+      meta: meta
     });
   }
 
@@ -18319,6 +19283,17 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return notes ? '\n\n<!-- overflow-notes -->\n\n' + notes : '';
   }
 
+  /**
+   * The draft's BibTeX in its section (ADR 0055), always below an overflow-notes marker: an older
+   * Write_On, which splits at that marker and not at this one, then shows the BibTeX at the foot of
+   * its overflow notes and writes it back where it was, and never reads it as cards or paragraphs.
+   */
+  function referencesSection(doc) {
+    var section = References.section(doc.meta && doc.meta.references);
+    if (!section) return '';
+    return (overflowNotesSection(doc) ? '' : '\n\n<!-- overflow-notes -->') + '\n\n' + section;
+  }
+
   function imageSection(doc) {
     if (!doc.meta || !doc.meta.images) return '';
     var refIds = collectReferencedImageIds(doc).filter(function (imgId) {
@@ -18351,16 +19326,49 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     });
 
     var images = opts && opts.omitImagePayloads ? '' : imageSection(doc);
-    return Notes.joinFenced(chunks) + overflowSection(doc) + overflowNotesSection(doc) + images + '\n';
+    return Notes.joinFenced(chunks) + overflowSection(doc) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
   }
 
   /* --------------------------------------------------------------------------
    * Clean Settled Resolution & Document Stats
    * ------------------------------------------------------------------------*/
 
-  /** A table's settled text: each cell's takes chosen and ghosts gone. A cell's notes are left out of every export (ADR 0053). */
-  function cleanTable(text) {
-    return Tables.map(text, function (cell) { return resolveInlineClean(cell); });
+  function unchanged(text) {
+    return text;
+  }
+
+  /** A table's settled text: each cell's takes chosen and ghosts gone, its citations as `cite` writes them. A cell's notes are left out of every export (ADR 0053). */
+  function cleanTable(text, cite) {
+    var write = cite || unchanged;
+    return Tables.map(text, function (cell) { return write(resolveInlineClean(cell)); });
+  }
+
+  /** What each way of reading a draft makes of a citation (ADR 0055): (citation, index) → its words. */
+  var CITED_AS = {
+    // The counts, the Lab and the checks: a citation's words are not the draft's.
+    prose: References.prose,
+    // An export with no citations of its own: (Author, year), and a reference list after the last block.
+    text: References.inText,
+    // Markdown and LaTeX: Pandoc's syntax, as written.
+    keep: function (cite) { return cite.raw; }
+  };
+
+  /**
+   * How a draft's citations are read: `write` rewrites a line's citations, and `keys` gathers every
+   * key it met. A line with no @ is passed straight through.
+   */
+  function citationReader(doc, mode) {
+    var index = References.of(doc);
+    var as = CITED_AS[Object.prototype.hasOwnProperty.call(CITED_AS, mode) ? mode : 'prose'];
+    var keys = [];
+    var opts = { known: index.has, atoms: INLINE_ATOMS };
+    function write(text) {
+      return Citations.replace(text, function (cite) {
+        cite.items.forEach(function (it) { keys.push(it.key); });
+        return as(cite, index);
+      }, opts);
+    }
+    return { write: write, keys: keys, index: index };
   }
 
   /** How a block's shown text is settled when it isn't inline Markdown: (text) → clean text. */
@@ -18371,9 +19379,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   };
 
   /** A shown block's clean text ({ id, type, text }, and fullwidth when it is wide), or null when it has none. */
-  function cleanBlockOf(b, opts) {
+  function cleanBlockOf(b, opts, cite) {
     var settle = Object.prototype.hasOwnProperty.call(CLEAN_TEXT, b.type) ? CLEAN_TEXT[b.type] : null;
-    var text = settle ? settle(shownVariant(b)) : resolveInlineClean(shownVariant(b), opts);
+    var text = settle ? settle(shownVariant(b), cite || unchanged) : (cite || unchanged)(resolveInlineClean(shownVariant(b), opts));
     if (text.length === 0) return null;
     var cb = { id: b.id, type: b.type || 'p', text: text };
     ['fullwidth', 'indent', 'start', 'lang'].forEach(function (key) {
@@ -18382,15 +19390,36 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return cb;
   }
 
+  /**
+   * The draft's shown, unghosted blocks as clean text. opts.keepNotes keeps side and margin notes;
+   * opts.citations says what a citation becomes (ADR 0055): left out of the words by default,
+   * 'text' for (Author, year) with the reference list as the last blocks, 'keep' for Pandoc's syntax.
+   */
   function resolveCleanBlocks(doc, opts) {
     var clean = [];
     if (!doc || !Array.isArray(doc.blocks)) return clean;
+    var mode = opts && opts.citations;
+    var reader = citationReader(doc, mode);
 
     for (var i = 0; i < doc.blocks.length; i += 1) {
-      var cb = doc.blocks[i].ghosted ? null : cleanBlockOf(doc.blocks[i], opts);
+      var cb = doc.blocks[i].ghosted ? null : cleanBlockOf(doc.blocks[i], opts, reader.write);
       if (cb) clean.push(cb);
     }
-    return clean;
+    return mode === 'text' ? clean.concat(References.listBlocks(reader.keys, reader.index)) : clean;
+  }
+
+  /** The keys the draft's shown words cite, each once: { found, missing } (missing: no reference has that key). */
+  function citedKeys(doc) {
+    var reader = citationReader(doc, 'keep');
+    ((doc && doc.blocks) || []).forEach(function (b) {
+      if (!b.ghosted) cleanBlockOf(b, { keepNotes: true }, reader.write);
+    });
+    return References.sort(reader.keys, reader.index);
+  }
+
+  /** A line with its citations as they will read, (Author, year), for a place that shows one line of a draft. */
+  function citationsAsText(text, doc) {
+    return citationReader(doc, 'text').write(text);
   }
 
   /** True when b is the next item of the same list as prev: both items, both wide or both not, and the same kind unless one is nested. */
@@ -18416,8 +19445,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return Notes.joinFenced(lines) + (lines.length ? '\n' : '');
   }
 
+  /**
+   * The draft as clean Markdown: citations in Pandoc's syntax and, when it cites anything, the
+   * BibTeX in its section at the end (ADR 0055), so the one file opens again with its references.
+   */
   function serializeCleanMarkdown(doc) {
-    return cleanMarkdownOf(resolveCleanBlocks(doc, { keepNotes: true }));
+    var md = cleanMarkdownOf(resolveCleanBlocks(doc, { keepNotes: true, citations: 'keep' }));
+    var cited = citedKeys(doc);
+    var section = cited.found.length + cited.missing.length ? References.section(doc.meta && doc.meta.references) : '';
+    return section ? md.replace(/\n$/, '') + '\n\n' + section + '\n' : md;
   }
 
   /** The words in a line of Markdown, as a reader sees them (src/words.js). */
@@ -18504,6 +19540,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     parseWorkingMarkdown: parseWorkingMarkdown,
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,
+    citedKeys: citedKeys,
+    citationsAsText: citationsAsText,
     serializeCleanMarkdown: serializeCleanMarkdown,
     cleanMarkdownOf: cleanMarkdownOf,
     countWords: countWords,
@@ -19242,7 +20280,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   /** The draft's clean blocks as Word paragraphs, with the numbering its lists need and the footnotes its notes make. */
   function bodyOf(doc, mediaCollector, footnotes) {
-    var cleanBlocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
+    var cleanBlocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'text' });
     var docImagesMap = (doc && doc.meta && doc.meta.images) || {};
     function runsFor(text) {
       return Notes.docxRuns(text, function (t) { return renderDocxRuns(t, mediaCollector, docImagesMap); }, footnotes);
@@ -19304,6 +20342,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
   var Tables = sibling('WriteOnTables', './tables.js');
+  var Citations = sibling('WriteOnCitations', './citations.js');
+  var References = sibling('WriteOnReferences', './references.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -19336,19 +20376,44 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return r.alt ? ('\\emph{[Image: ' + escapeLatex(r.alt) + ']}') : '\\emph{[Image]}';
   }
 
-  /** One inline run in LaTeX. */
-  function latexRun(r, images) {
+  /** One inline run in LaTeX. `known` says which keys the draft has a reference for (ADR 0055). */
+  function latexRun(r, images, known) {
     if (r.math) return r.display ? ('\\[' + r.text.trim() + '\\]') : ('$' + r.text + '$');
     if (r.image) return latexImage(r, images);
     if (r.link) return latexLink(r);
     if (r.hardBreak) return '\\\\\n';
-    return latexStyled(r, escapeLatex(r.text));
+    if (r.code || r.escaped) return latexStyled(r, escapeLatex(r.text));
+    return Citations.split(r.text, known).map(function (seg) {
+      return seg.kind === 'cite' ? Citations.latex(seg, escapeLatex) : latexStyled(r, escapeLatex(seg.value));
+    }).join('');
   }
 
-  function formatLatexRuns(text, images) {
+  function formatLatexRuns(text, images, known) {
     return Core.parseInlineRuns(text)
-      .map(function (r) { return latexRun(r, images); })
+      .map(function (r) { return latexRun(r, images, known); })
       .join('');
+  }
+
+  /**
+   * The draft's bibliography for a LaTeX export (ADR 0055): { known, natbib, lines }. `lines` close
+   * the document: \\bibliography{references} for the .bib that goes beside the .tex, or, for
+   * opts.bibliography 'inline' (a PDF made from the .tex alone), the cited works written out. Empty
+   * when the draft cites nothing it has a reference for.
+   */
+  function bibliography(doc, opts) {
+    var index = References.of(doc);
+    var cited = Core.citedKeys(doc);
+    var out = { known: index.has, natbib: cited.found.length + cited.missing.length > 0, lines: [] };
+    if (!cited.found.length) return out;
+    if (!opts || opts.bibliography !== 'inline') {
+      out.lines = ['\\bibliographystyle{plainnat}', '\\bibliography{references}', ''];
+      return out;
+    }
+    var items = References.bibitems(cited.found, index).map(function (item) {
+      return '\\bibitem[' + escapeLatex(item.label) + ']{' + item.key + '} ' + formatLatexRuns(item.text, {});
+    });
+    out.lines = ['\\begin{thebibliography}{99}'].concat(items, ['\\end{thebibliography}', '']);
+    return out;
   }
 
   /** A run's escaped words in its style: code, bold, italic or both, struck through (ulem's \\sout) or not. */
@@ -19424,7 +20489,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   /** The preamble up to \\begin{document}: only the packages the draft uses. */
-  function preamble(blocks, images, title) {
+  function preamble(blocks, images, title, natbib) {
     var lines = [
       '\\documentclass[11pt]{article}',
       '\\usepackage[utf8]{inputenc}',
@@ -19439,6 +20504,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (usesStrike(blocks)) lines.push('\\usepackage[normalem]{ulem}');
     if (Object.keys(images).length) lines.push('\\usepackage{graphicx}');
     if (usesTables(blocks)) lines.push('\\usepackage{booktabs}');
+    if (natbib) lines.push('\\usepackage{natbib}');
     lines.push('');
     if (title) lines.push('\\title{' + escapeLatex(title) + '}', '\\date{}', '');
     lines.push('\\begin{document}');
@@ -19485,13 +20551,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    */
   function exportLatex(doc, opts) {
     var images = (opts && opts.images) || {};
-    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
-    var run = function (t) { return Notes.latex(t, function (w) { return formatLatexRuns(w, images); }); };
+    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'keep' });
+    var bib = bibliography(doc, opts);
+    var run = function (t) { return Notes.latex(t, function (w) { return formatLatexRuns(w, images, bib.known); }); };
     var raw = titleOf(doc, blocks);
     var title = raw && raw !== 'Untitled' ? raw : '';
     // A leading H1 that exactly matches the \title is skipped as redundant.
     var skip = blocks.length > 0 && blocks[0].type === 'h1' && title && Core.stripMarkdownFormatting(blocks[0].text).trim() === title.trim();
-    var lines = preamble(blocks, images, title).concat(bodyLines(blocks, skip ? 1 : 0, run));
+    var lines = preamble(blocks, images, title, bib.natbib).concat(bodyLines(blocks, skip ? 1 : 0, run), bib.lines);
     lines.push('\\end{document}');
     return lines.join('\n');
   }
@@ -19500,6 +20567,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     exportLatex: exportLatex,
     escapeLatex: escapeLatex,
     formatLatexRuns: formatLatexRuns,
+    bibliography: bibliography,
     latexList: latexList,
     latexCode: latexCode,
     latexTable: latexTable,
@@ -22368,7 +23436,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
     var imageMetaMap = (doc && doc.meta && doc.meta.images) || {};
-    var cleanBlocks = Core.resolveCleanBlocks(doc);
+    var cleanBlocks = Core.resolveCleanBlocks(doc, { citations: 'text' });
     var postTitle = String(o.title || (doc && doc.title) || '').trim();
     var startIdx = 0;
     if (
@@ -22746,7 +23814,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   function formatDraftForLinkedin(doc) {
-    var cleanBlocks = Core.resolveCleanBlocks(doc);
+    var cleanBlocks = Core.resolveCleanBlocks(doc, { citations: 'text' });
     var firstImageRef = '';
     var lines = [];
 
@@ -24512,6 +25580,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
     command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas' }),
     command('insert.table', 'Actions', 'Insert table', ['insertTableBtn'], { words: 'grid rows columns cells pipe' }),
+    command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography' }),
+    command('tools.references', 'Actions', 'References…', ['menuReferences'], { words: 'bibliography bibtex bib sources citations cite' }),
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
     command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
@@ -46228,7 +47298,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     /** A cell's words as they will read: its takes settled, its Markdown as an export renders it. */
     function shownHtml(source) {
-      return Publish.renderHtmlRuns(Core.resolveInlineClean(source), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
+      return Publish.renderHtmlRuns(Core.citationsAsText(Core.resolveInlineClean(source), app.activeDoc()), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
     }
 
     /** A cell's Markdown in the draft, or '' once its table has gone or changed shape. */
@@ -46521,6 +47591,389 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   root.WriteOnTableUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Citation UI part (docs/adr/0037-a-ui-part-per-place.md; docs/adr/0055)
+ * Citations on the page. A citation in a paragraph shows as (Author, year), one piece the caret
+ * steps over, in the manner of a side note; a key with no reference is marked. Clicking one opens
+ * the citation popover: its reference, its key and locator to change, Remove. The same popover,
+ * with a search over the draft's references, puts a new one at the caret (Tools › Insert ›
+ * Citation…, the palette). References… is the dialog that holds the draft's BibTeX. The rules are
+ * in src/citations.js, src/bibtex.js and src/references.js; app.js draws a paragraph's words
+ * through `words` and gives this part what it needs of the page.
+ */
+(function (root) {
+  'use strict';
+
+  var Citations = root.WriteOnCitations;
+  var References = root.WriteOnReferences;
+  var Core = root.WriteOnCore;
+
+  var MAX_RESULTS = 8;
+  // What a paragraph keeps whole: a citation inside one of these is part of it, not a piece of its own.
+  var INSIDE = '.wo-alt, .wo-ghost, .wo-note';
+  var NOT_TYPED = '.wo-cite, .wo-alt, .wo-ghost, .wo-note, .wo-math, code, a';
+
+  function install(app) {
+    var el = app.el;
+    var target = null; // { blockId, chip, item } for a citation on the page, or { blockId, range } for a new one
+    var caret = null; // { blockId, range }: where the caret last was in a paragraph
+
+    function index() {
+      return References.of(app.activeDoc());
+    }
+
+    /* On the page ---------------------------------------------------------------------------- */
+
+    function chipTitle(cite, idx) {
+      return cite.items.map(function (it) {
+        var entry = idx.entry(it.key);
+        return entry ? References.summary(entry) : 'No reference has the key ' + it.key;
+      }).join('\n') + '\nClick to change';
+    }
+
+    /** A citation as the page shows it: (Author, year), each key a piece of its own to click. */
+    function chip(cite, idx) {
+      var parts = References.parts(cite, idx);
+      var span = document.createElement('span');
+      span.className = 'wo-cite';
+      span.setAttribute('contenteditable', 'false');
+      span.setAttribute('data-cite', encodeURIComponent(cite.raw));
+      span.title = chipTitle(cite, idx);
+      span.appendChild(document.createTextNode(parts.open));
+      parts.items.forEach(function (it, i) {
+        if (i > 0) span.appendChild(document.createTextNode(parts.sep));
+        var piece = document.createElement('span');
+        piece.className = 'wo-cite-item' + (it.missing ? ' is-missing' : '');
+        piece.setAttribute('data-cite-item', String(i));
+        piece.textContent = it.text;
+        span.appendChild(piece);
+      });
+      span.appendChild(document.createTextNode(parts.close));
+      span.classList.toggle('is-missing', parts.items.some(function (it) { return it.missing; }));
+      return span;
+    }
+
+    /** A run of a paragraph's words as nodes: `styled` draws the words, and each citation among them is a chip. */
+    function words(run, styled) {
+      if (run.escaped || run.text.indexOf('@') === -1) return styled(run);
+      var idx = index();
+      var segs = Citations.split(run.text, idx.has);
+      var frag = document.createDocumentFragment();
+      segs.forEach(function (seg) {
+        frag.appendChild(seg.kind === 'cite' ? chip(seg, idx) : styled(Object.assign({}, run, { text: seg.value })));
+      });
+      return frag;
+    }
+
+    function editableOf(blockId) {
+      return el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
+    }
+
+    function blockIdOf(node) {
+      var block = node && node.closest ? node.closest('.wo-block') : null;
+      return block ? block.getAttribute('data-block-id') : null;
+    }
+
+    /** The citation a chip holds, read from the syntax it carries. */
+    function citeOf(node) {
+      var raw = decodeURIComponent(node.getAttribute('data-cite') || '');
+      return Citations.split(raw, function () { return true; }).filter(function (s) { return s.kind === 'cite'; })[0] || null;
+    }
+
+    /** The paragraph's words written back to the draft from the page, as typing writes them, and drawn again. */
+    function store(blockId) {
+      var block = app.findBlock(app.activeDoc(), blockId);
+      var box = editableOf(blockId);
+      if (!block || !box) return;
+      block.variants[block.activeVariant] = app.serializeEditable(box);
+      app.renderSingleBlock(blockId);
+      app.saveToStorage();
+    }
+
+    /* The popover ----------------------------------------------------------------------------- */
+
+    function say(text) {
+      el('citeReference').textContent = text;
+    }
+
+    /** The reference the key box names, in words; or that there is none. */
+    function showReference() {
+      var key = Citations.cleanKey(el('citeKey').value);
+      var entry = index().entry(key);
+      if (entry) say(Core.stripMarkdownFormatting(References.entryText(entry)).replace(/[<>]/g, ''));
+      else say(key ? 'No reference has the key ' + key + '.' : '');
+    }
+
+    function resultsNote(idx, found) {
+      if (!idx.entries.length) return 'This draft has no references yet. Add them in References\u2026';
+      if (!found.length) return 'No reference matches.';
+      return found.length > MAX_RESULTS ? 'The first ' + MAX_RESULTS + ' of ' + found.length + '. Type more to narrow them.' : '';
+    }
+
+    function choose(key) {
+      el('citeKey').value = key;
+      showReference();
+      el('citeLocator').focus();
+    }
+
+    function showResults() {
+      var idx = index();
+      var found = References.search(idx, el('citeSearch').value);
+      var list = el('citeResults');
+      list.textContent = '';
+      found.slice(0, MAX_RESULTS).forEach(function (entry) {
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'wo-cite-result';
+        btn.textContent = References.summary(entry);
+        btn.addEventListener('click', function () { choose(entry.key); });
+        list.appendChild(btn);
+      });
+      el('citeResultsNote').textContent = resultsNote(idx, found);
+    }
+
+    function rectOf(node) {
+      return node && node.getBoundingClientRect ? node.getBoundingClientRect() : null;
+    }
+
+    function show(at, key, locator, focusId) {
+      app.modal.closePopovers();
+      el('citeKey').value = key;
+      el('citeLocator').value = locator;
+      el('citeSearch').value = '';
+      el('citeDeleteBtn').classList.toggle('wo-hidden', !target.chip);
+      showReference();
+      showResults();
+      el('citePopover').classList.remove('wo-hidden');
+      app.positionFloatingElement(el('citePopover'), rectOf(at), false);
+      el(focusId).focus();
+    }
+
+    function close() {
+      el('citePopover').classList.add('wo-hidden');
+      target = null;
+    }
+
+    /** The popover on a citation of the page; `piece` is the key clicked, else its first. */
+    function openChip(node, piece) {
+      var cite = citeOf(node);
+      if (!cite) return;
+      var item = piece ? Number(piece.getAttribute('data-cite-item')) : 0;
+      var it = cite.items[item] || cite.items[0];
+      target = { blockId: blockIdOf(node), chip: node, item: cite.items.indexOf(it) };
+      show(node, it.key, it.locator, 'citeKey');
+    }
+
+    /** The citation just before the caret, which Citation… then opens: how one is reached without a mouse. */
+    function chipBefore(range) {
+      if (!range || !range.collapsed) return null;
+      var node = range.startContainer;
+      var before = node.nodeType === 3 ? (range.startOffset === 0 || !node.nodeValue.slice(0, range.startOffset).replace(/\u200B/g, '') ? node.previousSibling : null)
+        : node.childNodes[range.startOffset - 1];
+      return before && before.classList && before.classList.contains('wo-cite') ? before : null;
+    }
+
+    function caretHere() {
+      if (!caret || !caret.range.startContainer.isConnected) return null;
+      var box = editableOf(caret.blockId);
+      return box && box.contains(caret.range.startContainer) ? caret : null;
+    }
+
+    /** Citation…: the citation before the caret to change, or a new one where the caret is (else at the end of its paragraph). */
+    function insert() {
+      var here = caretHere();
+      var before = here ? chipBefore(here.range) : null;
+      if (before && !before.closest(INSIDE)) return openChip(before, null);
+      var blockId = here ? here.blockId : app.state.activeBlockId;
+      var block = app.findBlock(app.activeDoc(), blockId);
+      if (!block || block.type === 'table' || block.type === 'hr' || block.type === 'code') {
+        return app.showToast('Put the caret in a paragraph first, where the citation should go.');
+      }
+      target = { blockId: block.id, range: here ? here.range : null };
+      return show(editableOf(block.id), '', '', 'citeSearch');
+    }
+
+    /** A new citation's place in its paragraph: the words before the caret and after it. */
+    function placeOf(block, range) {
+      var box = editableOf(block.id);
+      if (box && range && box.contains(range.startContainer)) return app.splitEditable(box, range);
+      return { beforeMd: Core.shownVariant(block), selectedMd: '', afterMd: '' };
+    }
+
+    function addNew(cite) {
+      var block = app.findBlock(app.activeDoc(), target.blockId);
+      if (!block) return;
+      var parts = placeOf(block, target.range);
+      var lead = (parts.beforeMd + parts.selectedMd).replace(/\s+$/, '');
+      var tail = parts.afterMd.replace(/^\s+/, '');
+      var gap = tail && /^[\p{L}\p{N}([]/u.test(tail) ? ' ' : '';
+      block.variants[block.activeVariant] = lead + (lead ? ' ' : '') + Citations.write(cite) + gap + tail;
+      app.renderSingleBlock(block.id);
+      app.saveToStorage();
+    }
+
+    /** The chip's citation with one key changed; in running text it stays so only while the draft has the key. */
+    function changed(cite, item, made) {
+      cite.items[item] = Object.assign({}, cite.items[item], { key: made.items[0].key, locator: made.items[0].locator });
+      if (cite.inText && !index().has(made.items[0].key)) cite.inText = false;
+      return cite;
+    }
+
+    function rewrite(cite) {
+      target.chip.setAttribute('data-cite', encodeURIComponent(Citations.write(cite)));
+      store(target.blockId);
+    }
+
+    function apply() {
+      var made = Citations.make(el('citeKey').value, el('citeLocator').value);
+      if (!target) return;
+      if (!made) return say('A citation needs a key.');
+      app.pushUndoSnapshot();
+      if (target.chip) rewrite(changed(citeOf(target.chip), target.item, made));
+      else addNew(made);
+      close();
+    }
+
+    /** Remove: the one key of several, or the citation with the space before it. */
+    function remove() {
+      if (!target || !target.chip) return;
+      var cite = citeOf(target.chip);
+      app.pushUndoSnapshot();
+      if (cite.items.length > 1) {
+        cite.items.splice(target.item, 1);
+        rewrite(cite);
+      } else {
+        var prev = target.chip.previousSibling;
+        if (prev && prev.nodeType === 3) prev.nodeValue = prev.nodeValue.replace(/ (\u200B*)$/, '$1');
+        target.chip.remove();
+        store(target.blockId);
+      }
+      close();
+    }
+
+    /* A paragraph's own citations --------------------------------------------------------------- */
+
+    function onPageClick(ev) {
+      var node = ev.target && ev.target.closest ? ev.target.closest('.wo-cite') : null;
+      if (!node || node.closest(INSIDE) || !node.closest('.wo-editable')) return;
+      ev.stopPropagation();
+      ev.preventDefault();
+      openChip(node, ev.target.closest('.wo-cite-item'));
+    }
+
+    /** Whether the paragraph holds a citation typed as text, not yet drawn. */
+    function hasTyped(box) {
+      if (box.textContent.indexOf('@') === -1) return false;
+      var copy = box.cloneNode(true);
+      Array.prototype.forEach.call(copy.querySelectorAll(NOT_TYPED), function (node) { node.remove(); });
+      return Citations.keys(copy.textContent, { known: index().has }).length > 0;
+    }
+
+    /** The caret leaves a paragraph: a citation typed there is drawn as (Author, year). */
+    function onLeave(ev) {
+      var box = ev.target && ev.target.classList && ev.target.classList.contains('wo-editable') ? ev.target : null;
+      var blockId = box ? blockIdOf(box) : null;
+      if (blockId && hasTyped(box)) app.renderSingleBlock(blockId);
+    }
+
+    function onSelection() {
+      var sel = root.getSelection ? root.getSelection() : null;
+      var range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      var start = range ? (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement) : null;
+      var box = start && start.closest ? start.closest('#editorContainer .wo-editable') : null;
+      if (box) caret = { blockId: blockIdOf(box), range: range.cloneRange() };
+    }
+
+    /* References… -------------------------------------------------------------------------------- */
+
+    /** The dialog's line and its list of what could not be read, for the BibTeX in the box. */
+    function showStatus() {
+      var idx = References.index(el('referencesInput').value);
+      var cited = Core.citedKeys(app.activeDoc());
+      var missing = cited.found.concat(cited.missing).filter(function (key) { return !idx.has(key); });
+      el('referencesStatus').textContent = References.status({ entries: idx.entries.length, unread: idx.unread.length, missing: missing });
+      var list = el('referencesUnread');
+      list.textContent = '';
+      idx.unread.forEach(function (u) {
+        var li = document.createElement('li');
+        li.textContent = 'Line ' + u.line + ': ' + u.reason + '. ' + u.raw.split('\n')[0];
+        list.appendChild(li);
+      });
+    }
+
+    function openReferences(trigger) {
+      if (!app.activeDoc()) return;
+      close();
+      app.modal.closePopovers();
+      el('referencesInput').value = app.activeMeta().references || '';
+      showStatus();
+      app.modal.open('referencesModal', trigger);
+    }
+
+    function saveReferences() {
+      app.pushUndoSnapshot();
+      app.activeMeta().references = el('referencesInput').value.replace(/\r\n/g, '\n').trim();
+      app.modal.close('referencesModal');
+      app.renderPageBlocks();
+      app.saveToStorage();
+      app.showToast('References saved with this draft');
+    }
+
+    /** A .bib file's entries, added below what the box holds. */
+    function addFile(file) {
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        var had = el('referencesInput').value.trim();
+        el('referencesInput').value = (had ? had + '\n\n' : '') + String(reader.result || '').replace(/\r\n/g, '\n').trim();
+        showStatus();
+      };
+      reader.readAsText(file);
+    }
+
+    function onEnter(id, run) {
+      el(id).addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        run();
+      });
+    }
+
+    function bind() {
+      el('editorContainer').addEventListener('click', onPageClick);
+      el('editorContainer').addEventListener('focusout', onLeave);
+      document.addEventListener('selectionchange', onSelection);
+      el('insertCitationBtn').addEventListener('click', function () { insert(); });
+      el('citeSearch').addEventListener('input', showResults);
+      el('citeKey').addEventListener('input', showReference);
+      onEnter('citeSearch', function () {
+        var first = References.search(index(), el('citeSearch').value)[0];
+        if (first) choose(first.key);
+      });
+      onEnter('citeKey', apply);
+      onEnter('citeLocator', apply);
+      el('citeApplyBtn').addEventListener('click', apply);
+      el('citeDeleteBtn').addEventListener('click', remove);
+      el('citeCloseBtn').addEventListener('click', close);
+      el('citeReferencesBtn').addEventListener('click', function () { openReferences(el('menuReferences')); });
+      el('menuReferences').addEventListener('click', function () { openReferences(el('toolsMenuBtn')); });
+      el('referencesInput').addEventListener('input', showStatus);
+      el('referencesSaveBtn').addEventListener('click', saveReferences);
+      el('closeReferencesBtn').addEventListener('click', function () { app.modal.close('referencesModal'); });
+      el('referencesOpenBtn').addEventListener('click', function () { el('referencesFileInput').click(); });
+      el('referencesFileInput').addEventListener('change', function () {
+        addFile(el('referencesFileInput').files[0]);
+        el('referencesFileInput').value = '';
+      });
+    }
+
+    return { words: words, insert: insert, openReferences: openReferences, bind: bind };
+  }
+
+  root.WriteOnCitationUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -46859,6 +48312,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     markCaretBlock: markCaretBlock,
     typeInBlock: typeInBlock,
     blockChanged: blockChanged,
+    // What a citation (src/citation-ui.js) uses of app.js: a paragraph's Markdown from the page, and where a popover goes.
+    serializeEditable: serializeEditableDom,
+    splitEditable: splitEditableSelectionMarkdown,
+    positionFloatingElement: positionFloatingElement,
     renderLawWeek: function () { starterUi.renderLawWeek(); },
     // What account-ui.js calls on the hosted places: PDF and pages stay here; app.js adds the rest from hosted-ui.js.
     hosted: {
@@ -48180,7 +49637,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     } else if (r.hardBreak) {
       parent.appendChild(hardBreakElement());
     } else {
-      parent.appendChild(styledWords(r));
+      parent.appendChild(citationUi.words(r, styledWords)); // a citation among the words is (Author, year), ADR 0055
     }
   }
 
@@ -48537,6 +49994,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       if (node.classList && node.classList.contains('wo-note')) {
         return Notes.markup(node.getAttribute('data-note-style'), decodeURIComponent(node.getAttribute('data-note-text') || ''));
       }
+      if (node.classList && node.classList.contains('wo-cite')) return decodeURIComponent(node.getAttribute('data-cite') || '');
       if (node.classList && node.classList.contains('wo-math')) {
         var tex = decodeURIComponent(node.getAttribute('data-math-tex') || '');
         var isDisp = node.getAttribute('data-math-display') === '1';
@@ -48616,7 +50074,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return written !== null ? written : joinChildren(rootNode);
   }
 
-  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-esc', 'wo-newthought', 'wo-br'];
+  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-cite', 'wo-inline-image', 'wo-esc', 'wo-newthought', 'wo-br'];
   var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
 
   /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
@@ -56049,7 +57507,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    */
   function escapeLeavesFocus() {
     if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
-    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
+    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
@@ -56551,7 +58009,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return false;
   }
 
-  var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
+  var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
 
   function closeAllPopoversExcept(keepId) {
     POPOVER_IDS.forEach(
@@ -59828,6 +61286,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     starterUi.bind();
     drawingUi.bind();
     tableUi.bind();
+    citationUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -60618,6 +62077,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
+  // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
+  var citationUi = globalThis.WriteOnCitationUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }

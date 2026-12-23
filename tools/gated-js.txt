@@ -69,10 +69,13 @@ src/alternatives.js
 src/articles.js
 src/azure-openai.js
 src/backups.js
+src/bibtex.js
 src/brief.js
 src/bytes.js
 src/channel-preview.js
 src/channels.js
+src/citation-ui.js
+src/citations.js
 src/claims.js
 src/commands.js
 src/consistency.js
@@ -139,6 +142,7 @@ src/read-aloud.js
 src/readability.js
 src/readers-report.js
 src/readers.js
+src/references.js
 src/repeats.js
 src/review-ink.js
 src/rhythm.js

@@ -1,0 +1,86 @@
+/* Citations (ADR 0055): (Author, year) in a paragraph, the citation popover and References… */
+.wo-cite {
+  cursor: pointer;
+  border-radius: 3px;
+  white-space: normal;
+  box-shadow: inset 0 -1px 0 var(--wo-border-strong);
+}
+.wo-cite:hover { background: var(--wo-chrome-hover); }
+.wo-cite-item.is-missing {
+  text-decoration: underline wavy var(--wo-danger);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.wo-cite-popover { width: min(24rem, calc(100vw - 1.5rem)); }
+.wo-cite-reference {
+  margin: 0 0 0.5rem;
+  min-height: 1.3em;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.wo-cite-field {
+  display: grid;
+  gap: 0.2rem;
+  margin-bottom: 0.5rem;
+  font-size: 0.8rem;
+}
+.wo-cite-field input {
+  width: 100%;
+  min-height: 2rem;
+  box-sizing: border-box;
+  font: inherit;
+  font-size: 0.9rem;
+}
+.wo-cite-results {
+  display: grid;
+  gap: 2px;
+  max-height: 11rem;
+  overflow-y: auto;
+  margin-bottom: 0.35rem;
+}
+.wo-cite-result {
+  min-height: 1.75rem;
+  padding: 0.25rem 0.4rem;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.84rem;
+  text-align: left;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.wo-cite-result:hover { background: var(--wo-chrome-hover); }
+.wo-cite-results-note {
+  margin: 0 0 0.5rem;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+.wo-cite-results-note:empty { display: none; }
+.wo-references-modal { width: min(46rem, calc(100vw - 1.5rem)); }
+.wo-references-hint { margin: 0 0 0.6rem; font-size: 0.9rem; }
+#referencesInput {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 14rem;
+  font-family: var(--wo-font-mono);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  resize: vertical;
+}
+.wo-references-unread {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+.wo-references-unread:empty { display: none; }
+.wo-references-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}

@@ -166,7 +166,9 @@
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <button id="insertDrawingBtn" class="wo-menu-item" type="button" title="Draw a figure for this piece"><span>Drawing…</span></button>
             <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with"><span>Table</span></button>
+            <button id="insertCitationBtn" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="citePopover" title="Cite one of this draft's references where the caret is"><span>Citation…</span></button>
             <div class="wo-menu-divider"></div>
+            <button id="menuReferences" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="referencesModal" title="References: this draft's sources, as BibTeX, kept with the draft"><span>References…</span></button>
             <button id="menuFormatTypography" class="wo-menu-item" type="button" title="Format typography across the draft: quotes, dashes and ellipses"><span>Format typography</span></button>
             <button id="menuFullScreen" class="wo-menu-item" type="button" title="Full screen, as a browser's F11 (Esc leaves)"><span>Full screen</span><kbd>F11</kbd></button>
             <div class="wo-menu-divider"></div>
@@ -918,6 +920,33 @@
       </div>
     </div>
 
+    <!-- A citation: its reference, its key and locator; a new one found among the draft's references (ADR 0055) -->
+    <div id="citePopover" class="wo-popover wo-cite-popover wo-hidden" role="dialog" aria-label="Citation">
+      <div class="wo-popover-head">
+        <span>Citation</span>
+        <button id="citeCloseBtn" class="wo-icon-btn wo-icon-btn-sm" type="button" aria-label="Close">×</button>
+      </div>
+      <div class="wo-math-popover-body">
+        <p id="citeReference" class="wo-cite-reference" aria-live="polite"></p>
+        <label class="wo-cite-field"><span>Find a reference</span>
+          <input id="citeSearch" type="search" autocomplete="off" spellcheck="false" placeholder="Author, year or title" />
+        </label>
+        <div id="citeResults" class="wo-cite-results" role="group" aria-label="References found"></div>
+        <p id="citeResultsNote" class="wo-cite-results-note" aria-live="polite"></p>
+        <label class="wo-cite-field"><span>Key</span>
+          <input id="citeKey" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+        <label class="wo-cite-field"><span>Page or part (optional)</span>
+          <input id="citeLocator" type="text" autocomplete="off" placeholder="p. 12" />
+        </label>
+      </div>
+      <div class="wo-popover-foot">
+        <button id="citeApplyBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Apply</button>
+        <button id="citeDeleteBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Remove</button>
+        <button id="citeReferencesBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="referencesModal">References…</button>
+      </div>
+    </div>
+
     <!-- Ghost Span Popover -->
     <div id="ghostPopover" class="wo-popover wo-ghost-popover wo-hidden" role="dialog" aria-label="Ghosted text actions">
       <div class="wo-popover-head">
@@ -1158,6 +1187,29 @@
             <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="45">45 minutes</button>
           </div>
           <button id="sprintStopBtn" class="wo-btn wo-btn-outline wo-hidden" type="button">Stop sprint</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- The draft's references, as BibTeX (ADR 0055) -->
+    <div id="referencesModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="referencesHeading">
+      <div class="wo-modal wo-references-modal">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="referencesHeading">References</h2>
+            <span id="referencesStatus" class="wo-setting-status" aria-live="polite"></span>
+          </div>
+          <button id="closeReferencesBtn" class="wo-icon-btn" type="button" aria-label="Close References without saving">×</button>
+        </div>
+        <div class="wo-modal-body">
+          <p class="wo-references-hint">This draft's sources, as BibTeX. Paste them here or open a .bib file. They are kept with the draft and written into its .md file.</p>
+          <textarea id="referencesInput" rows="12" spellcheck="false" autocapitalize="off" aria-label="References, as BibTeX" placeholder="@book{key, author = {Last, First}, title = {Title}, publisher = {Publisher}, year = 2026}"></textarea>
+          <ul id="referencesUnread" class="wo-references-unread" aria-label="Entries that could not be read"></ul>
+          <div class="wo-references-actions">
+            <button id="referencesOpenBtn" class="wo-btn wo-btn-outline" type="button">Add from a .bib file…</button>
+            <button id="referencesSaveBtn" class="wo-btn wo-btn-accent" type="button">Save</button>
+          </div>
+          <input id="referencesFileInput" type="file" accept=".bib,.bibtex,.txt" class="wo-hidden" aria-label="A .bib file" />
         </div>
       </div>
     </div>

@@ -122,6 +122,9 @@ var LOGIC_MODULES = {
   'src/backups.js': [],
   'src/typewriter.js': [],
   'src/tables.js': [], // a pipe table read, written and exported (ADR 0053)
+  'src/citations.js': [], // Pandoc's citations read and written (ADR 0055)
+  'src/bibtex.js': [], // a draft's references read from BibTeX (ADR 0055)
+  'src/references.js': [], // (Author, year), the reference list and the .md's section (ADR 0055)
   'src/bytes.js': [],
   'src/latex-bundle.js': [], // fetch and the API client are passed in (the hosted app's PDF, ADR 0006)
   'electron/navigation.js': [],

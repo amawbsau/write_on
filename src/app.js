@@ -333,6 +333,10 @@
     markCaretBlock: markCaretBlock,
     typeInBlock: typeInBlock,
     blockChanged: blockChanged,
+    // What a citation (src/citation-ui.js) uses of app.js: a paragraph's Markdown from the page, and where a popover goes.
+    serializeEditable: serializeEditableDom,
+    splitEditable: splitEditableSelectionMarkdown,
+    positionFloatingElement: positionFloatingElement,
     renderLawWeek: function () { starterUi.renderLawWeek(); },
     // What account-ui.js calls on the hosted places: PDF and pages stay here; app.js adds the rest from hosted-ui.js.
     hosted: {
@@ -1654,7 +1658,7 @@
     } else if (r.hardBreak) {
       parent.appendChild(hardBreakElement());
     } else {
-      parent.appendChild(styledWords(r));
+      parent.appendChild(citationUi.words(r, styledWords)); // a citation among the words is (Author, year), ADR 0055
     }
   }
 
@@ -2011,6 +2015,7 @@
       if (node.classList && node.classList.contains('wo-note')) {
         return Notes.markup(node.getAttribute('data-note-style'), decodeURIComponent(node.getAttribute('data-note-text') || ''));
       }
+      if (node.classList && node.classList.contains('wo-cite')) return decodeURIComponent(node.getAttribute('data-cite') || '');
       if (node.classList && node.classList.contains('wo-math')) {
         var tex = decodeURIComponent(node.getAttribute('data-math-tex') || '');
         var isDisp = node.getAttribute('data-math-display') === '1';
@@ -2090,7 +2095,7 @@
     return written !== null ? written : joinChildren(rootNode);
   }
 
-  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-esc', 'wo-newthought', 'wo-br'];
+  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-cite', 'wo-inline-image', 'wo-esc', 'wo-newthought', 'wo-br'];
   var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
 
   /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
@@ -9523,7 +9528,7 @@
    */
   function escapeLeavesFocus() {
     if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
-    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
+    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
@@ -10025,7 +10030,7 @@
     return false;
   }
 
-  var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
+  var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
 
   function closeAllPopoversExcept(keepId) {
     POPOVER_IDS.forEach(
@@ -13302,6 +13307,7 @@
     starterUi.bind();
     drawingUi.bind();
     tableUi.bind();
+    citationUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -14092,6 +14098,8 @@
   var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
+  // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
+  var citationUi = globalThis.WriteOnCitationUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }

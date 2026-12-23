@@ -740,6 +740,11 @@
     };
   }
 
+  /** The references a file carries, as meta: the file's own win over a draft's; a file with no section changes nothing (ADR 0055). */
+  function fileReferences(sections) {
+    return sections.references === null ? {} : { references: sections.references };
+  }
+
   function parseWorkingMarkdown(mdText, opts) {
     var o = opts || {};
     var sections = splitWorkingSections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
@@ -748,8 +753,7 @@
     var inferredTitle = parsedBody.explicitTitle || o.title || inferTitleFromBlocks(blocks);
     var existingImages = o.meta && o.meta.images ? clone(o.meta.images) : {};
     var mergedImages = Object.assign(existingImages, parseWorkingImagesSection(sections.images));
-    var meta = Object.assign({ overflowNotes: sections.overflowNotes }, o.meta || {}, { images: mergedImages });
-    if (sections.references !== null) meta.references = sections.references; // the file's own win (ADR 0055)
+    var meta = Object.assign({ overflowNotes: sections.overflowNotes }, o.meta || {}, { images: mergedImages }, fileReferences(sections));
 
     return createDocument({
       id: o.id,
@@ -874,13 +878,14 @@
    * Clean Settled Resolution & Document Stats
    * ------------------------------------------------------------------------*/
 
-  /** A table's settled text: each cell's takes chosen and ghosts gone, its citations as `cite` writes them. A cell's notes are left out of every export (ADR 0053). */
-  function cleanTable(text, cite) {
-    return Tables.map(text, function (cell) { return cite(resolveInlineClean(cell)); });
-  }
-
   function unchanged(text) {
     return text;
+  }
+
+  /** A table's settled text: each cell's takes chosen and ghosts gone, its citations as `cite` writes them. A cell's notes are left out of every export (ADR 0053). */
+  function cleanTable(text, cite) {
+    var write = cite || unchanged;
+    return Tables.map(text, function (cell) { return write(resolveInlineClean(cell)); });
   }
 
   /** What each way of reading a draft makes of a citation (ADR 0055): (citation, index) → its words. */
