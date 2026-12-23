@@ -60,3 +60,10 @@ test('a signed-in flag without the hosted app changes nothing', function () {
 test('no context at all reads as the file', function () {
   assert.deepEqual(Words.words(), Words.words(FILE));
 });
+
+test('in the desktop app the words name Write_On, not a tab or a browser (EL-14)', function () {
+  var w = Words.words({ desktop: true, provider: 'anthropic' });
+  assert.equal(w.credentials, 'Credentials are session-only. Closing Write_On forgets API, Ghost and LinkedIn secrets.');
+  assert.match(w.keys, /kept in memory until you close Write_On and are never written to this device\.$/);
+  assert.doesNotMatch(w.keys + w.credentials + w.drafts, /tab|browser/);
+});

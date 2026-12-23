@@ -53,3 +53,7 @@ Consequences:
 - The fingerprint is worked out on each save of a draft that has a file (one pass over its Markdown). ED-03 (whole-draft work after a pause) may want it moved there.
 - Opening a file that the app reads differently from how it writes it (another editor's Markdown) is "in step" until the first edit, though Save would rewrite it in Write_On's form: the mark says the file holds these words, not these bytes.
 - `fileMark` is one more field in a draft's meta and in a backup of the browser's storage; exported files never carry it.
+
+## Amendment, 23 December 2026: the spelling languages are kept beside the window's place (slice D3)
+
+`window-prefs.json` gains `spellLanguages`, the spelling languages chosen in Settings › Writing ([ADR 0051](0051-shipped-spelling-dictionaries-languages-and-about.md)): an array of the codes of shipped dictionaries. A file without it starts with the system's language where that is shipped.

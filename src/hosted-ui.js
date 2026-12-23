@@ -310,7 +310,7 @@
     /** Where drafts and keys are kept, in words true for how the app runs now (DR3, src/storage-words.js). */
     function renderStorageWords() {
       var prov = state.settings.provider;
-      var words = StorageWords.words({ hosted: account.hosted, signedIn: Boolean(account.user), keptKey: AiKeys.has(aiKeys.keys, prov), provider: prov });
+      var words = StorageWords.words({ hosted: account.hosted, signedIn: Boolean(account.user), keptKey: AiKeys.has(aiKeys.keys, prov), provider: prov, desktop: Boolean(window.electronAPI) });
       el('settingsDraftsWhere').textContent = words.drafts;
       el('aiKeysNote').textContent = words.keys;
       el('aiCredentialsNote').textContent = words.credentials;

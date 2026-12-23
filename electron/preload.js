@@ -41,6 +41,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   setSpellcheck: function (enabled) {
     return ipcRenderer.invoke('writeon:setSpellcheck', Boolean(enabled));
   },
+  spelling: function () {
+    return ipcRenderer.invoke('writeon:spelling');
+  },
+  setSpellLanguages: function (codes) {
+    return ipcRenderer.invoke('writeon:setSpellLanguages', codes);
+  },
+  about: function () {
+    return ipcRenderer.invoke('writeon:about');
+  },
   onSpellcheckContext: function (callback) {
     if (typeof callback !== 'function') return;
     ipcRenderer.on('writeon:spellcheck-context', function (_ev, data) {
