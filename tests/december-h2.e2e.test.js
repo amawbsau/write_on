@@ -334,3 +334,83 @@ test('an Azure key is saved with the endpoint and API version in Settings, so th
   assert.deepEqual([body.provider, body.endpoint, body.apiVersion], ['azure', 'https://my-resource.openai.azure.com', '2024-10-21']);
   await appDom.closeApp(ctx.dom);
 });
+
+// The popout's button by keyboard (HO-05): the popout shows by itself only while the nib holds the focus, so it is
+// held open as Tab crosses to the button, and a redraw (every save, every few seconds) doesn't take the focus away.
+
+function key(ctx, target, name, shift) {
+  target.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: name, shiftKey: Boolean(shift), bubbles: true, cancelable: true }));
+}
+
+test('Tab from the nib holds the popout open for its button; leaving the button lets it go', async function () {
+  var ctx = open(fakeServer(null), 'http://localhost/');
+  await ready(ctx);
+  var nib = $(ctx, 'saveNib');
+  var wrap = nib.parentNode;
+  key(ctx, nib, 'Tab', true);
+  assert.equal(wrap.classList.contains('is-open'), false, 'Shift+Tab goes the other way');
+  key(ctx, nib, 'Enter');
+  assert.equal(wrap.classList.contains('is-open'), false);
+  wrap.classList.add('is-shut');
+  key(ctx, nib, 'Tab');
+  assert.equal(wrap.classList.contains('is-open'), false, 'closed with Escape, it stays closed');
+  wrap.classList.remove('is-shut');
+  key(ctx, nib, 'Tab');
+  assert.equal(wrap.classList.contains('is-open'), true);
+  var button = ctx.doc.querySelector('#saveStatusTip button');
+  button.focus();
+  button.blur();
+  assert.equal(wrap.classList.contains('is-open'), false, 'the focus left: the popout goes');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a redraw of the popout keeps the focus on its button, and the popout open; a redraw with nothing focused opens nothing', async function () {
+  var ctx = open(fakeServer(null), 'http://localhost/');
+  await ready(ctx);
+  var wrap = $(ctx, 'saveNib').parentNode;
+  ctx.App.getState().saveShown = { state: 'saved', text: 'Saved', title: '', at: Date.now() };
+  $(ctx, 'settingsBtn').click(); // anything that draws the account again draws the status again
+  $(ctx, 'closeSettingsBtn').click();
+  ctx.doc.activeElement.blur();
+  var first = ctx.doc.querySelector('#saveStatusTip button');
+  first.focus();
+  assert.equal(ctx.doc.activeElement, first);
+  $(ctx, 'docTitleInput').value = 'A new title';
+  $(ctx, 'docTitleInput').dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  await new Promise(function (resolve) { setTimeout(resolve, 500); });
+  var second = ctx.doc.querySelector('#saveStatusTip button');
+  assert.notEqual(second, first, 'the popout was drawn again by the save');
+  assert.equal(ctx.doc.activeElement, second, 'and its button still holds the focus');
+  assert.equal(wrap.classList.contains('is-open'), true);
+  assert.match(tipLines(ctx)[0], /^Saved on this device only · Sign in to sync$/);
+
+  second.blur();
+  $(ctx, 'docTitleInput').value = 'Another title';
+  $(ctx, 'docTitleInput').dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  await new Promise(function (resolve) { setTimeout(resolve, 500); });
+  assert.equal(wrap.classList.contains('is-open'), false, 'nothing was focused, so nothing is opened');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a name emptied in the list goes back to the passkey\'s number; other keys in the box do nothing', async function () {
+  var server = fakeServer(WRITER);
+  server.passkeys[0].label = 'MacBook';
+  var ctx = open(server, 'http://localhost/');
+  await ready(ctx);
+  await openAccountTab(ctx);
+  key(ctx, ctx.doc.querySelector('[data-rename-passkey="cred-one"]'), 'Enter');
+  assert.equal(ctx.doc.querySelector('#accountPasskeys input'), null, 'a key on a button is the button\'s own');
+  await click(ctx, ctx.doc.querySelector('[data-rename-passkey="cred-one"]'));
+  var box = ctx.doc.querySelector('#accountPasskeys input');
+  key(ctx, box, 'a');
+  assert.ok(ctx.doc.querySelector('#accountPasskeys input'), 'typing leaves the box open');
+  box.value = '   ';
+  await click(ctx, ctx.doc.querySelector('[data-save-passkey="cred-one"]'));
+  assert.equal(server.passkeys[0].label, '');
+  assert.equal($(ctx, 'accountPasskeysStatus').textContent, 'Name removed: it is listed by its number again.');
+  assert.match(passkeyRows(ctx)[0], /^Passkey 1: /);
+  ctx.doc.querySelector('#accountPasskeys li > span').click();
+  await settle();
+  assert.equal(hidden(ctx, 'accountConfirm'), true, 'a click on a row\'s words does nothing');
+  await appDom.closeApp(ctx.dom);
+});
