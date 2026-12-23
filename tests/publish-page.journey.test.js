@@ -157,6 +157,54 @@ test('a writer publishes a draft; a reader sees it in Write_On\'s typography, no
   var gone = await reader('light');
   assert.equal((await gone.page.goto(address)).status(), 410);
   await gone.context.close();
+
+  // HO-01 (stream #259): a page outlives its draft, so its row in Your pages takes it down, here by keyboard.
+  // (The same writer as above: a sixth registration in this file would meet the server's sign-in limit.)
+  var again = w.page.getByRole('button', { name: 'Publish again: ' + address, exact: true });
+  await again.focus();
+  await w.page.keyboard.press('Enter');
+  var take = w.page.getByRole('button', { name: 'Unpublish: On walking', exact: true });
+  await take.waitFor();
+  assert.equal(await take.textContent(), 'Unpublish', 'with its draft here, the row takes it down at once');
+  assert.equal(await take.evaluate(function (btn) { return btn === document.activeElement; }), true, 'focus stays in the row');
+  await w.page.keyboard.press('Escape');
+  await w.page.evaluate(function () {
+    document.getElementById('draftsMenuBtn').click();
+    document.querySelector('[aria-label="Delete draft On walking"]').click();
+    document.querySelector('#draftsLists [data-list="deleted"]').click();
+    document.querySelector('[aria-label="Delete now On walking"]').click();
+    return window.WriteOnApp.syncNow();
+  });
+  await w.page.keyboard.press('Escape');
+  var still = await reader('light');
+  assert.equal((await still.page.goto(address)).status(), 200, 'the page outlives its draft');
+  await still.context.close();
+
+  await w.page.click('#publishModalBtn');
+  await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
+  await w.page.click('#pubTabPage');
+  assert.equal(await take.textContent(), 'Unpublish…', 'its draft gone, the row asks first');
+  await take.focus();
+  await w.page.keyboard.press('Enter');
+  var group = w.page.getByRole('group', { name: 'Unpublish: On walking', exact: true });
+  assert.match(await group.textContent(), /draft isn’t among the drafts on this device/);
+  assert.equal(await w.page.evaluate(function () { return document.activeElement.textContent; }), 'Keep it published', 'focus on the safe answer');
+  var box = await group.boundingBox();
+  var panel = await w.page.locator('#pubPanelPage').boundingBox();
+  assert.ok(box.x >= panel.x && box.x + box.width <= panel.x + panel.width, 'the question fits the dialog');
+  await w.page.keyboard.press('Tab');
+  assert.equal(await w.page.evaluate(function () { return document.activeElement.textContent; }), 'Take it down');
+  await w.page.keyboard.press('Enter');
+  await w.page.waitForFunction(function () { return /can’t be published again from here/.test(document.getElementById('pagePublishResult').textContent); });
+  assert.equal(await w.page.evaluate(function () { return document.activeElement.textContent; }), address, 'focus stays in the row, on its address');
+  assert.equal(await w.page.locator('#pageList button').count(), 0, 'taken down with no draft: nothing more to press');
+  var result = await w.page.locator('#pagePublishResult').boundingBox();
+  var dialog = await w.page.locator('#publishModal .wo-modal').first().boundingBox();
+  assert.ok(result && dialog && result.y >= dialog.y && result.y + result.height <= dialog.y + dialog.height, 'the result is said in view');
+  var down = await reader('light');
+  assert.equal((await down.page.goto(address)).status(), 410, 'taken down from its row');
+  await down.context.close();
+  assert.deepEqual(w.seen.problems, []);
   await w.context.close();
 });
 
@@ -351,60 +399,5 @@ test('the writer chooses their pages\' typeface; a reader\'s page and index load
   await mono.context.close();
   assert.deepEqual(w.seen.problems, []);
   assert.deepEqual(w.seen.elsewhere, []);
-  await w.context.close();
-});
-
-// HO-01 (stream #259): a page outlives its draft, so its row in Your pages takes it down, here by keyboard.
-test('HO-01: a page whose draft was deleted for good stays public until its row in Your pages takes it down', async function () {
-  var w = await writer();
-  await w.page.click('#publishModalBtn');
-  await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await w.page.click('#pubTabPage');
-  await w.page.fill('#pageHandleInput', 'keeper');
-  await w.page.click('#pagePublishBtn');
-  await w.page.waitForSelector('#pageAddressRow:not(.wo-hidden)');
-  var address = await w.page.textContent('#pageAddressLink');
-  assert.equal(await w.page.getByRole('button', { name: 'Unpublish: On walking', exact: true }).textContent(), 'Unpublish', 'with its draft here, the row takes it down at once');
-  await w.page.keyboard.press('Escape');
-
-  await w.page.evaluate(function () {
-    document.getElementById('draftsMenuBtn').click();
-    document.querySelector('[aria-label="Delete draft On walking"]').click();
-    document.querySelector('#draftsLists [data-list="deleted"]').click();
-    document.querySelector('[aria-label="Delete now On walking"]').click();
-    return window.WriteOnApp.syncNow();
-  });
-  await w.page.keyboard.press('Escape');
-  var still = await reader('light');
-  assert.equal((await still.page.goto(address)).status(), 200, 'the page outlives its draft');
-  await still.context.close();
-
-  await w.page.click('#publishModalBtn');
-  await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await w.page.click('#pubTabPage');
-  var ask = w.page.getByRole('button', { name: 'Unpublish: On walking', exact: true });
-  assert.equal(await ask.textContent(), 'Unpublish…', 'its draft gone, the row asks first');
-  await ask.focus();
-  await w.page.keyboard.press('Enter');
-  var group = w.page.getByRole('group', { name: 'Unpublish: On walking', exact: true });
-  assert.match(await group.textContent(), /draft isn’t among the drafts on this device/);
-  assert.equal(await w.page.evaluate(function () { return document.activeElement.textContent; }), 'Keep it published', 'focus on the safe answer');
-  var box = await group.boundingBox();
-  var panel = await w.page.locator('#pubPanelPage').boundingBox();
-  assert.ok(box.x >= panel.x && box.x + box.width <= panel.x + panel.width, 'the question fits the dialog');
-  await w.page.keyboard.press('Tab');
-  assert.equal(await w.page.evaluate(function () { return document.activeElement.textContent; }), 'Take it down');
-  await w.page.keyboard.press('Enter');
-  await w.page.evaluate(function () { return window.WriteOnApp.getState().pageSent; });
-  await w.page.waitForFunction(function () { return /can’t be published again from here/.test(document.getElementById('pagePublishResult').textContent); });
-  assert.equal(await w.page.evaluate(function () { return document.activeElement.textContent; }), address, 'focus stays in the row, on its address');
-  assert.equal(await w.page.locator('#pageList button').count(), 0, 'taken down with no draft: nothing more to press');
-  var result = await w.page.locator('#pagePublishResult').boundingBox();
-  var dialog = await w.page.locator('#publishModal .wo-modal').first().boundingBox();
-  assert.ok(result && dialog && result.y >= dialog.y && result.y + result.height <= dialog.y + dialog.height, 'the result is said in view');
-  var gone = await reader('light');
-  assert.equal((await gone.page.goto(address)).status(), 410);
-  await gone.context.close();
-  assert.deepEqual(w.seen.problems, []);
   await w.context.close();
 });
