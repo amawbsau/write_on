@@ -39,6 +39,7 @@ test('Tools lists its tools by plain name, with no brand names (DR4)', async fun
     'Give me a starter…', // shown only with the starter on (Keep writing K6)
     'Image…',
     'Equation',
+    'Drawing…',
     'Format typography',
     'Full screen',
     'Find…',

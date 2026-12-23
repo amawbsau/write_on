@@ -850,6 +850,50 @@ test('the desktop app loads the drawing bundle from its own files and a drawing 
   }
 });
 
+// Figures drawn in a piece (docs/adr/0048, stream #259 slice G2): the desktop app ships the drawing
+// bundle beside its page and loads it as a file, with no Content-Security-Policy behind it.
+test('Tools › Insert › Drawing… draws a figure into the draft, and "Edit drawing" opens it again (DR-02)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    var win = s.win;
+    var elsewhere = [];
+    win.on('request', function (req) { if (!/^(file|data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
+    // A fresh profile opens the tour of the controls: put it away first.
+    await win.keyboard.press('Escape');
+    await win.evaluate(function () { document.getElementById('insertDrawingBtn').click(); });
+    await win.waitForSelector('#drawingHost canvas.interactive');
+    var box = await win.evaluate(function () { var r = document.querySelector('#drawingHost canvas.interactive').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await win.keyboard.press('r');
+    await win.mouse.move(box.x - 80, box.y - 50);
+    await win.mouse.down();
+    await win.mouse.move(box.x + 80, box.y + 50, { steps: 5 });
+    await win.mouse.up();
+    await win.click('#drawingHost [data-wo-drawing="done"]');
+    await win.waitForSelector('#drawingView', { state: 'hidden' });
+
+    var kept = await win.evaluate(function () {
+      var images = window.WriteOnApp.getDoc().meta.images;
+      var id = Object.keys(images)[0];
+      return window.WriteOnDrawing.sceneOf(window.WriteOnDrawings.svgOf(images[id].dataUri)).then(function (scene) {
+        return { name: images[id].filename, shapes: scene.elements.map(function (el) { return el.type; }), shown: document.querySelector('#editorContainer .wo-inline-image img').naturalWidth > 100 };
+      });
+    });
+    assert.deepEqual(kept, { name: 'drawing-1.svg', shapes: ['rectangle'], shown: true });
+    assert.equal(await win.evaluate(function () { return document.activeElement.id; }), 'imgCaptionInput');
+
+    await win.click('#imgEditDrawingBtn');
+    await win.waitForSelector('#drawingHost canvas.interactive');
+    await win.click('#drawingHost [data-wo-drawing="cancel"]');
+    await win.waitForSelector('#drawingView', { state: 'hidden' });
+    assert.equal(await win.evaluate(function () { return document.activeElement.id; }), 'imgEditDrawingBtn');
+    assert.equal(await win.evaluate(function () { return Object.keys(window.WriteOnApp.getDoc().meta.images).length; }), 1);
+    assert.deepEqual(elsewhere, [], 'the canvas asks for nothing off the device');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
 /** A proxy that refuses everything and notes what was asked of it: all the app asks of the network. */
 function refusingProxy() {
   var asked = [];

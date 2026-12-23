@@ -175,7 +175,9 @@ test('iPad PWA bundle includes valid PNG icons, manifest, offline SW, zip, and l
     assert.ok(fs.readFileSync(path.join(pwaDir, 'drawing', name)).equals(fs.readFileSync(path.join(ROOT, 'drawing', name))), 'the PWA holds the committed drawing/' + name);
   });
   assert.ok(sw.includes("'./drawing/write-on-drawing.js'"), 'the worker caches the bundle at install');
-  assert.ok(!/<script[^>]+src=|write-on-drawing/.test(pwaHtml), 'the page itself never names the bundle in its markup');
+  // Its code holds the bundle's address (src/drawings.js) and asks for it when a drawing is opened; no tag does.
+  assert.ok(!/<(?:script|link)[^>]+(?:src|href)=/.test(pwaHtml.replace(/<link[^>]+rel="(?:manifest|icon|apple-touch-icon)"[^>]*>/g, '')), 'the page itself never names the bundle in its markup');
+  assert.ok(pwaHtml.includes("'drawing/write-on-drawing.js'"), 'the page asks for the bundle beside it');
   assert.notEqual(pwaBuilder.cacheName(pwaHtml), pwaBuilder.cacheName(pwaHtml + ' '), 'another page, another cache');
   assert.equal(manifest.background_color, manifest.theme_color, 'the launch screen and the status bar share the paper colour');
 

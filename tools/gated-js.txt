@@ -85,6 +85,8 @@ src/docx.js
 src/draft-lists.js
 src/drafts-ui.js
 src/drafts.js
+src/drawing-ui.js
+src/drawings.js
 src/emphasis.js
 src/estimates.js
 src/experiments.js

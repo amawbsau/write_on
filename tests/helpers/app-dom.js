@@ -69,6 +69,8 @@ function openApp(options) {
       if (!opts.firstRunTour) win.__WRITE_ON_NO_FIRST_RUN_TOUR__ = true;
       // Every place the app runs has TextEncoder (src/bytes.js); jsdom's window alone doesn't.
       if (!win.TextEncoder) win.TextEncoder = TextEncoder;
+      // Nor TextDecoder, which reads a stored drawing's SVG (src/drawings.js).
+      if (!win.TextDecoder) win.TextDecoder = TextDecoder;
       if (typeof opts.beforeParse === 'function') opts.beforeParse(win);
       seedStorage(win, opts.storage);
     }
