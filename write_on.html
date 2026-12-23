@@ -5763,6 +5763,154 @@ body.wo-drawing-open #appRoot {
   margin-right: auto;
 }
 
+
+/* The Board (ADR 0052, src/board-ui.js): the draft steps aside (the drawing place's rule hides
+   #appRoot) for a bar, the canvas the drawing bundle puts in #boardHost, and a panel that says
+   what the cards would change in the draft. */
+.wo-board-view {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--wo-z-dialog) + 10);
+  display: grid;
+  grid-template: "bar bar" 52px "host panel" minmax(0, 1fr) / minmax(0, 1fr) 300px;
+  background: var(--wo-chrome);
+  color: var(--wo-ink);
+  font-family: var(--wo-font-sans);
+}
+
+.wo-board-view.wo-hidden {
+  display: none;
+}
+
+.wo-board-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px 0 14px;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-board-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wo-board-bar .wo-btn {
+  flex: none;
+}
+
+.wo-board-host {
+  grid-area: host;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+
+#boardHost > .wo-drawing {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  min-height: 0;
+}
+
+.wo-board-note {
+  grid-area: host;
+  align-self: start;
+  justify-self: center;
+  z-index: 6;
+  max-width: calc(100% - 24px);
+  margin: 64px 0 0;
+  padding: 10px 14px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: var(--wo-radius);
+  background: var(--wo-popover-bg);
+  box-shadow: var(--wo-shadow-lg);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.wo-board-note:empty {
+  display: none;
+}
+
+.wo-board-note[role="alert"] {
+  border-color: var(--wo-danger);
+}
+
+.wo-board-panel {
+  grid-area: panel;
+  overflow-y: auto;
+  padding: 18px 16px;
+  border-left: 1px solid var(--wo-border);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.wo-board-panel h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+
+.wo-board-panel p {
+  margin: 0 0 12px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-board-change {
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: var(--wo-radius);
+  background: var(--wo-sheet);
+}
+
+.wo-board-change .wo-board-change-title {
+  margin: 0;
+  font-weight: 600;
+  color: var(--wo-ink);
+}
+
+.wo-board-change-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A phone: the canvas has the width; the panel is a strip under it, there only while a change waits. */
+@media (max-width: 760px) {
+  .wo-board-view {
+    grid-template: "bar" 52px "host" minmax(0, 1fr) "panel" auto / minmax(0, 1fr);
+  }
+
+  .wo-board-panel {
+    display: none;
+    border-left: 0;
+    border-top: 1px solid var(--wo-border);
+    padding: 10px 12px;
+  }
+
+  .wo-board-panel.has-change {
+    display: block;
+  }
+
+  .wo-board-panel h3,
+  .wo-board-panel > p {
+    display: none;
+  }
+
+  .wo-board-change {
+    margin: 0;
+  }
+}
+
 /* Revision 04 — usability, accessibility, resilience and mobile improvements */
 :root { --wo-ghost-opacity: 0.58; }
 
@@ -10520,6 +10668,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <div id="toolsMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="Tools">
             <button id="spineViewBtn" class="wo-menu-item" type="button" title="Outline &amp; reorder: the draft's argument, paragraph by paragraph"><span>Outline &amp; reorder</span><kbd></kbd></button>
             <button id="outlinePanelBtn" class="wo-menu-item" type="button" aria-controls="outlineDrawer" title="Paragraph notes: each paragraph's job, the questions worth asking and your one-line notes, beside the page"><span>Paragraph notes</span></button>
+            <button id="boardBtn" class="wo-menu-item" type="button" title="Board: plan the piece on cards, with arrows and notes"><span>Board…</span></button>
             <button id="earPassBtn" class="wo-menu-item" type="button" title="Read aloud: hear the draft, sentence by sentence"><span>Read aloud</span><kbd></kbd></button>
             <button id="readFromHereBtn" class="wo-menu-item" type="button" title="Read from here: hear the draft from the paragraph the caret is in"><span>Read from here</span><kbd></kbd></button>
             <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: replay this draft's history and restore an earlier state"><span>Time-Lapse</span></button>
@@ -10616,6 +10765,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <button id="mobileStatsBtn" class="wo-btn wo-btn-plain" type="button">Words &amp; target</button>
       <button id="mobileSourceBtn" class="wo-btn wo-btn-plain" type="button">Source</button>
       <button id="mobileSpineBtn" class="wo-btn wo-btn-plain" type="button">Outline &amp; reorder</button>
+      <button id="mobileBoardBtn" class="wo-btn wo-btn-plain" type="button">Board…</button>
       <button id="mobileEarBtn" class="wo-btn wo-btn-plain" type="button">Read aloud</button>
       <button id="mobileTimelapseBtn" class="wo-btn wo-btn-plain" type="button">Time-Lapse</button>
       <div class="wo-mobile-group-label">Insert</div>
@@ -12630,6 +12780,33 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     <h2 id="drawingTitle" class="wo-drawing-title" tabindex="-1">Drawing</h2>
     <p id="drawingNote" class="wo-drawing-note" role="status"></p>
     <div id="drawingHost" class="wo-drawing-host"></div>
+  </section>
+
+  <!-- The Board (ADR 0052, src/board-ui.js): the draft steps aside for a canvas of its paragraphs as
+       cards, which the drawing bundle puts in #boardHost, and a panel that says what moving them
+       would change. Outside #appRoot, hidden meanwhile. -->
+  <section id="boardView" class="wo-board-view wo-hidden" role="dialog" aria-modal="true" aria-labelledby="boardTitle">
+    <div class="wo-board-bar">
+      <h2 id="boardTitle" class="wo-board-title" tabindex="-1">Board</h2>
+      <button id="boardCloseBtn" class="wo-btn wo-btn-sm" type="button">Back to the draft</button>
+    </div>
+    <div id="boardHost" class="wo-board-host"></div>
+    <p id="boardNote" class="wo-board-note" role="status"></p>
+    <aside id="boardPanel" class="wo-board-panel" aria-label="The board and the draft">
+      <h3>Board</h3>
+      <p>Each card is a paragraph of the draft, under its heading. Move a card to reorder the piece, then apply it. Arrows, sketches and notes stay on the board.</p>
+      <div id="boardChange" class="wo-board-change wo-hidden">
+        <div role="status">
+          <p id="boardChangeTitle" class="wo-board-change-title"></p>
+          <p id="boardChangeDetail"></p>
+        </div>
+        <div class="wo-board-change-actions">
+          <button id="boardApplyBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Apply to the draft</button>
+          <button id="boardUndoBtn" class="wo-btn wo-btn-sm" type="button">Undo</button>
+        </div>
+      </div>
+      <p>Stored with the draft. Left out of every export and of the word count.</p>
+    </aside>
   </section>
 
   <!-- The tour of the controls (slice T1): a card beside each control in turn, and a ring round it.
@@ -22945,7 +23122,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   };
 
   /**
-   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045), in the
+   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045, 0052), in the
    * order a round trip has always written them. Each exports metaFields(meta): what of it the draft
    * keeps. The modules load after this one in the page, so each is found when first needed.
    */
@@ -22960,7 +23137,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     ['WriteOnExperiments', './experiments.js'],
     ['WriteOnReaders', './readers.js'],
     ['WriteOnChannels', './channels.js'],
-    ['WriteOnOverflowBin', './overflow-bin.js']
+    ['WriteOnOverflowBin', './overflow-bin.js'],
+    ['WriteOnBoard', './board.js']
   ];
 
   /** What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. */
@@ -23744,6 +23922,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X' }),
     command('tools.readersReport', 'Actions', 'Reader’s report from your AI', [], { run: 'readersReport', words: 'ai comments' }),
     command('tools.outlinePanel', 'Actions', 'Paragraph notes: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'outline spine flags' }),
+    command('tools.board', 'Actions', 'Board: plan the piece on cards', ['boardBtn'], { words: 'plan cards canvas columns arrange reorder arrows notes sketch' }),
     command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { words: 'spoken ear listen speak', keys: 'Mod+Shift+P' }),
     command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { words: 'read aloud listen speak caret spoken ear' }),
     command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions' }),
@@ -37280,6 +37459,364 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On's Board: the rules (stream #259 slice G3, finding DR-03, the owner's choice B;
+ * docs/adr/0052). The Board is a free canvas for planning a piece: each heading of the draft is a
+ * column, each paragraph a card under it, and the writer's arrows, sketches and notes sit around
+ * them. The draft says which cards there are and what they say; the board says where they sit.
+ * Cards are read column by column, top to bottom, and that order can be applied to the draft.
+ * The board is one field of the draft's meta, never in the working .md, so no export, file or
+ * count holds it:
+ *   meta.board: { v: 1, scene: { elements, files, background }, order: [block ids], leads: { id: opening words } }
+ * `order` is the draft's order when the board was stored (so a draft that has not changed keeps
+ * the writer's arrangement, applied or not); `leads` finds a card again when its block's id is
+ * new. Pure: blocks and places in, plans out; src/board-ui.js draws the place and stores.
+ */
+(function (root) {
+  'use strict';
+
+  var need = function (name, file) { return root[name] || (typeof require === 'function' ? require(file) : null); };
+  var Outline = need('WriteOnOutline', './outline.js');
+  var Bytes = need('WriteOnBytes', './bytes.js');
+
+  // The column of paragraphs that come before the first heading: not a block of the draft.
+  var TOP = 'wo-board-top';
+  var GAP_X = 60;
+  var GAP_Y = 16;
+  var MAX_BYTES = 2 * 1024 * 1024;
+  var WHERE = 'The Board opens in the desktop app, the hosted app and the iPad home-screen app. In this copy of Write_On, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
+
+  function heading(id, text, title) {
+    return { id: id, kind: 'heading', text: text, title: title, lead: Outline.lead(title), faded: false };
+  }
+
+  function card(row, ghosted) {
+    var label = '¶ ' + row.number + (ghosted ? ' · ghosted' : '');
+    return { id: row.blockId, kind: 'card', text: label + '\n' + row.job, number: row.number, lead: row.lead, faded: ghosted };
+  }
+
+  /**
+   * What the board shows of a draft, in the draft's order. `blocks` are the draft's blocks as
+   * [{ id, type, text (no markup), ghosted }]. A heading is a column ({ id, kind: 'heading', text,
+   * title, lead }), a paragraph with words a card ({ id, kind: 'card', text, number, lead, faded }).
+   */
+  function items(blocks) {
+    var ghosted = {};
+    blocks.forEach(function (b) { ghosted[b.id] = Boolean(b.ghosted); });
+    var out = [];
+    var columns = 0;
+    Outline.build(blocks, []).rows.forEach(function (row) {
+      if (row.kind === 'heading') {
+        columns += 1;
+        return out.push(heading(row.blockId, columns + ' · ' + row.text, row.text));
+      }
+      if (!out.length) out.push(heading(TOP, 'Opening', ''));
+      out.push(card(row, ghosted[row.blockId]));
+    });
+    return out;
+  }
+
+  function realIds(list) {
+    return list.filter(function (item) { return item.id !== TOP; }).map(function (item) { return item.id; });
+  }
+
+  /** Stored ids that the draft no longer has, each given the unclaimed item with the same opening words. */
+  function renamesFor(list, stored) {
+    var here = {};
+    var known = {};
+    list.forEach(function (item) { here[item.id] = true; });
+    stored.order.forEach(function (id) { known[id] = true; });
+    var free = list.filter(function (item) { return !known[item.id] && item.id !== TOP; });
+    var renames = {};
+    stored.order.forEach(function (old) {
+      if (here[old]) return;
+      var at = free.findIndex(function (item) { return item.lead !== '' && item.lead === stored.leads[old]; });
+      if (at !== -1) renames[old] = free.splice(at, 1)[0].id;
+    });
+    return renames;
+  }
+
+  function same(a, b) {
+    return a.length === b.length && a.every(function (x, i) { return x === b[i]; });
+  }
+
+  /**
+   * The board for this draft: { items, order (the draft's headings and cards by id), renames (a
+   * stored card's old block id to its new one), inStep (the draft's order is what it was when the
+   * board was stored, so the writer's arrangement is kept as it is) }.
+   */
+  function plan(blocks, stored) {
+    var list = items(blocks);
+    var order = realIds(list);
+    if (!stored) return { items: list, order: order, renames: {}, inStep: false };
+    var renames = renamesFor(list, stored);
+    var was = stored.order.map(function (id) { return renames[id] || id; });
+    return { items: list, order: order, renames: renames, inStep: same(was, order) };
+  }
+
+  function centre(p) {
+    return { x: p.x + p.width / 2, y: p.y + p.height / 2 };
+  }
+
+  function nearest(columns, x) {
+    return columns.reduce(function (best, col) {
+      return Math.abs(col.x - x) < Math.abs(best.x - x) ? col : best;
+    });
+  }
+
+  function byPlace(a, b) {
+    return a.y - b.y || a.x - b.x || a.at - b.at;
+  }
+
+  /** A card's column and centre: by its place; without one, the foot of its `own` column when `last`, else none. */
+  function seatOf(p, columns, own, last) {
+    if (p && columns.length) {
+      var c = centre(p);
+      return { col: nearest(columns, c.x).id, x: c.x, y: c.y };
+    }
+    return last ? { col: own, x: 0, y: Infinity } : null;
+  }
+
+  /**
+   * The cards of each column by where they sit: { column id: [card ids, top to bottom] }. A card
+   * belongs to the column whose heading is nearest across; one with no place (or `skip`ped) is
+   * left out, unless `last` is set, which puts it at the foot of its own column in the draft.
+   */
+  function seated(list, places, last) {
+    var at = {};
+    places.forEach(function (p) { at[p.id] = p; });
+    var columns = list.filter(function (item) { return item.kind === 'heading' && at[item.id]; })
+      .map(function (item) { return { id: item.id, x: centre(at[item.id]).x }; });
+    var seats = {};
+    var own = TOP;
+    list.forEach(function (item, i) {
+      if (item.kind === 'heading') { own = item.id; seats[own] = seats[own] || []; return; }
+      var seat = seatOf(at[item.id], columns, own, last);
+      if (seat) (seats[seat.col] = seats[seat.col] || []).push({ id: item.id, x: seat.x, y: seat.y, at: i });
+    });
+    Object.keys(seats).forEach(function (id) {
+      seats[id] = seats[id].sort(byPlace).map(function (seat) { return seat.id; });
+    });
+    return seats;
+  }
+
+  /** The order the board gives the draft: each heading where it is in the draft, then its column's cards, top to bottom. */
+  function readOrder(list, places) {
+    var seats = seated(list, places, true);
+    var order = [];
+    list.forEach(function (item) {
+      if (item.kind !== 'heading') return;
+      if (item.id !== TOP) order.push(item.id);
+      order.push.apply(order, seats[item.id]);
+    });
+    return order;
+  }
+
+  /** The draft's own columns: { column id: [card ids] }, less the cards `skip` names. */
+  function draftColumns(list, skip) {
+    var cols = {};
+    var own = TOP;
+    list.forEach(function (item) {
+      if (item.kind === 'heading') { own = item.id; cols[own] = []; } else if (!skip[item.id]) cols[own].push(item.id);
+    });
+    return cols;
+  }
+
+  /** New columns go to the right of those already placed, level with them. */
+  function placeHeadings(list, at, moves) {
+    var placed = list.filter(function (item) { return item.kind === 'heading' && at[item.id] && !at[item.id].fresh; })
+      .map(function (item) { return at[item.id]; });
+    var right = placed.length ? Math.max.apply(null, placed.map(function (p) { return p.x + p.width; })) + GAP_X : 0;
+    var top = placed.length ? placed[0].y : 0;
+    list.forEach(function (item) {
+      var p = at[item.id];
+      if (item.kind !== 'heading' || !p || !p.fresh) return;
+      at[item.id] = Object.assign({}, p, { x: right, y: top, fresh: false });
+      if (p.x !== right || p.y !== top) moves.push({ id: item.id, x: right, y: top });
+      right += p.width + GAP_X;
+    });
+  }
+
+  function stack(head, cards, at, moves) {
+    var y = head.y + head.height + GAP_Y;
+    cards.forEach(function (id) {
+      var p = at[id];
+      if (!p) return;
+      if (p.x !== head.x || p.y !== y) moves.push({ id: id, x: head.x, y: y });
+      y += p.height + GAP_Y;
+    });
+  }
+
+  /**
+   * Where things must go for the board to agree with the draft: [{ id, x, y }]. `places` are the
+   * canvas's cards and headings ([{ id, kind, x, y, width, height, fresh }], fresh when just made).
+   * New headings go to the right; a column whose cards are not in the draft's order, or that has a
+   * new card, is stacked again under its heading. With `keep` (the draft's order is as it was) and
+   * nothing new, nothing moves: the writer's arrangement stays, applied or not.
+   */
+  function arrange(list, places, keep) {
+    var at = {};
+    var fresh = {};
+    places.forEach(function (p) { at[p.id] = p; if (p.fresh) fresh[p.id] = true; });
+    if (keep && !Object.keys(fresh).length) return [];
+    var moves = [];
+    placeHeadings(list, at, moves);
+    var settled = places.filter(function (p) { return !fresh[p.id] || p.kind === 'heading'; })
+      .map(function (p) { return at[p.id]; });
+    var seats = seated(list, settled, false);
+    var wanted = draftColumns(list, fresh);
+    var whole = draftColumns(list, {});
+    Object.keys(whole).forEach(function (col) {
+      var hasNew = whole[col].some(function (id) { return fresh[id]; });
+      if (!at[col] || (!hasNew && same(seats[col] || [], wanted[col]))) return;
+      stack(at[col], whole[col], at, moves);
+    });
+    return moves;
+  }
+
+  /** The length of the longest run of ids that keeps its order from `was` to `now`. */
+  function keptInOrder(was, now) {
+    var rank = {};
+    was.forEach(function (id, i) { rank[id] = i; });
+    var best = [];
+    now.forEach(function (id, i) {
+      best[i] = 1;
+      for (var j = 0; j < i; j += 1) {
+        if (rank[now[j]] < rank[id]) best[i] = Math.max(best[i], best[j] + 1);
+      }
+    });
+    return Math.max.apply(null, [0].concat(best));
+  }
+
+  function without(order, id) {
+    return order.filter(function (x) { return x !== id; });
+  }
+
+  /** Where the one moved card now comes, in words. */
+  function whereNow(list, order, moved) {
+    var byId = {};
+    list.forEach(function (item) { byId[item.id] = item; });
+    var before = byId[order[order.indexOf(moved) - 1]];
+    var name = '¶ ' + byId[moved].number;
+    if (!before) return name + ' now comes first, before the first heading.';
+    if (before.kind === 'card') return name + ' now comes after ¶ ' + before.number + '.';
+    return name + ' now comes first under “' + before.title + '”.';
+  }
+
+  /**
+   * What the board would change in the draft: null when its cards are in the draft's order, else
+   * { order, moved (how many paragraphs), title, detail }.
+   */
+  function pending(list, places) {
+    var was = realIds(list);
+    var order = readOrder(list, places);
+    if (same(was, order)) return null;
+    var moved = order.length - keptInOrder(was, order);
+    var one = moved === 1 && was.filter(function (id) { return same(without(was, id), without(order, id)); })
+      .filter(function (id) { return list.some(function (item) { return item.id === id && item.kind === 'card'; }); })[0];
+    return {
+      order: order,
+      moved: moved,
+      title: moved + (moved === 1 ? ' paragraph moved' : ' paragraphs moved'),
+      detail: one ? whereNow(list, order, one) : 'The draft’s paragraphs will take the order of the cards.'
+    };
+  }
+
+  /**
+   * The draft's blocks in the board's order: each heading and card of `order` with the blocks that
+   * follow it (a list under its paragraph, an empty line), and what came before the first of them
+   * still first. Null when `order` names a block twice or one the draft lacks. `blocks` is not changed.
+   */
+  function reorder(blocks, order) {
+    var named = {};
+    order.forEach(function (id) { named[id] = (named[id] || 0) + 1; });
+    var groups = {};
+    var first = [];
+    var open = first;
+    blocks.forEach(function (block) {
+      if (named[block.id]) open = groups[block.id] = [];
+      open.push(block);
+    });
+    var whole = order.every(function (id) { return named[id] === 1 && groups[id]; });
+    if (!whole) return null;
+    return order.reduce(function (out, id) { return out.concat(groups[id]); }, first);
+  }
+
+  /** The board as a draft's meta keeps it: the canvas's scene, the draft's order now, and each item's opening words. */
+  function record(scene, list) {
+    var leads = {};
+    list.forEach(function (item) { if (item.id !== TOP) leads[item.id] = item.lead; });
+    return { v: 1, scene: scene, order: realIds(list), leads: leads };
+  }
+
+  function isRecord(board) {
+    return Boolean(board) && board.v === 1 && Boolean(board.scene) && Array.isArray(board.scene.elements) && Array.isArray(board.order);
+  }
+
+  /** The board a draft's meta holds, or null when it holds none this copy can read. */
+  function stored(meta) {
+    var board = meta && meta.board;
+    if (!isRecord(board)) return null;
+    return Object.assign({}, board, { leads: board.leads || {} });
+  }
+
+  /** What a draft keeps through Source (ADR 0035): the board, whole. */
+  function metaFields(meta) {
+    return isRecord(meta.board) ? { board: meta.board } : {};
+  }
+
+  function bytesOf(board) {
+    return Bytes.utf8(JSON.stringify(board)).length;
+  }
+
+  function tooLarge(board) {
+    return bytesOf(board) > MAX_BYTES;
+  }
+
+  function sizeWords(board) {
+    var mb = (bytesOf(board) / (1024 * 1024)).toFixed(1);
+    return 'This board is ' + mb + ' MB, and a board can be up to 2 MB. It is not being stored: take a picture off it or clear some of it.';
+  }
+
+  /** A draft put back by the page's undo (`restored`) with the board the draft has now: undo is for the words. */
+  function keepThroughUndo(restored, current) {
+    if (!current || !current.meta || !restored.meta) return restored;
+    if (current.meta.board) restored.meta.board = current.meta.board;
+    else delete restored.meta.board;
+    return restored;
+  }
+
+  function placeTitle(docTitle) {
+    return 'Board · “' + (docTitle || 'Untitled') + '”';
+  }
+
+  var WriteOnBoard = {
+    TOP: TOP,
+    GAP_X: GAP_X,
+    GAP_Y: GAP_Y,
+    WHERE: WHERE,
+    items: items,
+    plan: plan,
+    readOrder: readOrder,
+    arrange: arrange,
+    pending: pending,
+    reorder: reorder,
+    record: record,
+    stored: stored,
+    metaFields: metaFields,
+    tooLarge: tooLarge,
+    sizeWords: sizeWords,
+    keepThroughUndo: keepThroughUndo,
+    placeTitle: placeTitle
+  };
+
+  root.WriteOnBoard = WriteOnBoard;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnBoard;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On's LaTeX exports with their images, and the hosted app's PDF (writing help 14d, issue #22;
  * the owner's decision "images in exports", 13 December 2026; docs/adr/0006, "PDF from LaTeX").
  * A LaTeX export of a draft that shows images becomes a zip: the .tex at its top and each image in
@@ -44825,6 +45362,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return {
       bind: bind,
       insert: insert,
+      loadBundle: loadBundle,
       isOpen: function () { return Boolean(drawing); },
       syncFigureControls: syncFigureControls,
       exportDoc: exportDoc
@@ -44832,6 +45370,216 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   root.WriteOnDrawingUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's Board (docs/adr/0052, stream #259 slice G3): a place of its own for planning a piece.
+ * Tools › Board… (and the palette, and the phone's More menu) opens it: the draft steps aside and
+ * a free canvas has the window, with a card for each paragraph under its heading's column. The
+ * writer moves cards, draws, connects and pins notes; the panel says what moving the cards would
+ * change in the draft, and "Apply to the draft" does it, undone by Undo here or the page's own
+ * undo. The board is stored with the draft (meta.board) as it changes. A UI part (docs/adr/0037):
+ * app.js calls install(app) once. The canvas is the drawing bundle's (docs/adr/0044), asked for
+ * through the drawing place's loader; a copy of the app without it says where the Board opens and
+ * leaves a stored board as it is. The rules are in board.js.
+ */
+(function (root) {
+  'use strict';
+
+  var Board = root.WriteOnBoard;
+  var Drawings = root.WriteOnDrawings;
+  var Core = root.WriteOnCore;
+
+  var OPENING = 'Opening the board…';
+  var APPLIED = 'Applied to the draft';
+  var APPLIED_DETAIL = 'The draft’s paragraphs are in the order of the cards. Undo puts them back.';
+  var STORE_AFTER_MS = 1500;
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    // The open board: { canvas (the bundle's handle, once up), plan, pending, applied, changed, timer, at (the block to go back to) }.
+    var board = null;
+
+    function plainText(block) {
+      return Core.stripMarkdownFormatting(Core.resolveInlineClean(Core.shownVariant(block)));
+    }
+
+    /** The draft's blocks as the rules read them: plain words, ghosted or not. */
+    function blocksOf(doc) {
+      return doc.blocks.map(function (b) {
+        return { id: b.id, type: b.type || 'p', ghosted: Boolean(b.ghosted), text: b.type === 'code' || b.type === 'hr' ? '' : plainText(b) };
+      });
+    }
+
+    function setNote(words, urgent) {
+      el('boardNote').setAttribute('role', urgent ? 'alert' : 'status');
+      el('boardNote').textContent = words;
+    }
+
+    /** The panel's box: what the cards would change, or that it has been applied. */
+    function renderChange() {
+      var waiting = board.pending;
+      var shown = Boolean(waiting) || board.applied;
+      el('boardChange').classList.toggle('wo-hidden', !shown);
+      el('boardPanel').classList.toggle('has-change', shown);
+      el('boardChangeTitle').textContent = waiting ? waiting.title : shown ? APPLIED : '';
+      el('boardChangeDetail').textContent = waiting ? waiting.detail : shown ? APPLIED_DETAIL : '';
+      el('boardApplyBtn').classList.toggle('wo-hidden', !waiting);
+    }
+
+    function showPlace() {
+      el('boardTitle').textContent = Board.placeTitle(app.activeDoc().title);
+      setNote(OPENING, false);
+      renderChange();
+      document.body.classList.add('wo-drawing-open');
+      el('boardView').classList.remove('wo-hidden');
+      el('boardTitle').focus();
+    }
+
+    function hidePlace() {
+      var at = board.at;
+      clearTimeout(board.timer);
+      board = null;
+      el('boardView').classList.add('wo-hidden');
+      document.body.classList.remove('wo-drawing-open');
+      setNote('', false);
+      var doc = app.activeDoc();
+      var first = doc && doc.blocks[0];
+      // Back in the draft: in the paragraph the caret was in, or the first when it was in none.
+      if (at || first) app.focusBlock(at || first.id);
+    }
+
+    /** The board kept with the draft; one over the limit is not, and the place says so. */
+    function store() {
+      clearTimeout(board.timer);
+      var doc = app.activeDoc();
+      var record = Board.record(board.canvas.scene(), board.plan.items);
+      if (Board.tooLarge(record)) return setNote(Board.sizeWords(record), true);
+      setNote('', false);
+      doc.meta.board = record;
+      board.changed = false;
+      app.saveToStorage();
+    }
+
+    /** The cards the draft has now, where the board has them; where the two disagree the draft wins unless `keep`. */
+    function sync(keep) {
+      var items = board.plan.items;
+      var places = board.canvas.setCards(items);
+      var moves = Board.arrange(items, places, keep);
+      if (moves.length) places = board.canvas.move(moves);
+      board.pending = Board.pending(items, places);
+      renderChange();
+    }
+
+    /** The draft read again, and the cards made to agree with it. */
+    function follow() {
+      board.plan = Board.plan(blocksOf(app.activeDoc()), null);
+      sync(false);
+      store();
+    }
+
+    /** The writer changed the board: say what it would do to the draft, and store it soon. */
+    function onChange(places) {
+      board.applied = false;
+      board.changed = true;
+      board.pending = Board.pending(board.plan.items, places);
+      renderChange();
+      clearTimeout(board.timer);
+      board.timer = setTimeout(store, STORE_AFTER_MS);
+    }
+
+    function apply() {
+      var doc = app.activeDoc();
+      var blocks = board.pending && Board.reorder(doc.blocks, board.pending.order);
+      if (!blocks) return;
+      app.pushUndoSnapshot();
+      doc.blocks = blocks;
+      app.renderPageBlocks();
+      board.applied = true;
+      follow();
+      el('boardUndoBtn').focus();
+    }
+
+    /** Undo: after Apply, the page's own undo and the cards follow; before it, the cards go back to the draft's order. */
+    function undo() {
+      if (board.applied) app.performUndo();
+      board.applied = false;
+      follow();
+      el('boardTitle').focus();
+    }
+
+    function close() {
+      if (!board) return;
+      if (board.canvas && board.changed) store();
+      if (board.canvas) board.canvas.close();
+      hidePlace();
+    }
+
+    /** No canvas in this copy of the app: back in the draft, told where the Board opens. The stored board is not touched. */
+    function noCanvas() {
+      hidePlace();
+      app.showToast(Board.WHERE, null, 9000);
+    }
+
+    function start(bridge) {
+      if (!bridge.openBoard) return noCanvas();
+      var mine = board;
+      var doc = app.activeDoc();
+      var stored = Board.stored(doc.meta);
+      mine.plan = Board.plan(blocksOf(doc), stored);
+      return bridge.openBoard({
+        host: el('boardHost'),
+        scene: stored && stored.scene,
+        renames: mine.plan.renames,
+        theme: Drawings.theme(document.documentElement.dataset.scheme),
+        labels: { name: 'Board', canvas: 'Board canvas' },
+        onChange: onChange
+      }).then(function (canvas) {
+        if (board !== mine) return canvas.close();
+        mine.canvas = canvas;
+        setNote('', false);
+        sync(mine.plan.inStep);
+        if (!stored) canvas.fit();
+      });
+    }
+
+    /** Open the Board on the active draft. */
+    function open() {
+      if (board || !app.activeDoc()) return Promise.resolve();
+      if (state.sourceMode) app.toggleSourceMode();
+      app.modal.closePopovers();
+      board = { canvas: null, plan: null, pending: null, applied: false, changed: false, timer: null, at: state.activeBlockId };
+      showPlace();
+      return app.loadCanvas().then(start, noCanvas);
+    }
+
+    // Esc on the place's own bar and panel leaves; on the canvas it is the canvas's own key. It goes
+    // no further, so the page's Esc does nothing behind the board.
+    function onKeydown(ev) {
+      if (ev.key !== 'Escape' || ev.target.closest('#boardHost')) return;
+      ev.stopPropagation();
+      close();
+    }
+
+    function bind() {
+      el('boardBtn').addEventListener('click', open);
+      el('boardCloseBtn').addEventListener('click', close);
+      el('boardApplyBtn').addEventListener('click', apply);
+      el('boardUndoBtn').addEventListener('click', undo);
+      el('boardView').addEventListener('keydown', onKeydown);
+    }
+
+    return {
+      bind: bind,
+      open: open,
+      close: close,
+      isOpen: function () { return Boolean(board); }
+    };
+  }
+
+  root.WriteOnBoardUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -44904,6 +45652,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Critic = globalThis.WriteOnCritic;
   var LatexBundle = globalThis.WriteOnLatexBundle;
   var Outline = globalThis.WriteOnOutline;
+  var Board = globalThis.WriteOnBoard;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
@@ -45175,6 +45924,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     toggleSourceMode: toggleSourceMode,
     insertImageDataUri: insertImageDataUri,
     openImagePopover: openImagePopover,
+    performUndo: performUndo, // the Board's Undo after Apply (src/board-ui.js)
     recordHistorySnapshot: recordHistorySnapshot,
     // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
     // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
@@ -48962,7 +49712,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var replaced = false;
     for (var i = 0; i < state.docs.length; i += 1) {
       if (state.docs[i].id === restored.id) {
-        state.docs[i] = restored;
+        state.docs[i] = Board.keepThroughUndo(restored, state.docs[i]); // undo is for the words (ADR 0052)
         replaced = true;
         break;
       }
@@ -57447,6 +58197,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
     el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
     if (el('mobileDrawingBtn')) el('mobileDrawingBtn').addEventListener('click', function () { closeMobileActions(); drawingUi.insert(); });
+    if (el('mobileBoardBtn')) el('mobileBoardBtn').addEventListener('click', function () { closeMobileActions(); boardUi.open(); });
     if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
     if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
@@ -57831,6 +58582,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     bindShownWords();
     starterUi.bind();
     drawingUi.bind();
+    boardUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -58515,7 +59267,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
-      if (drawingUi.isOpen()) return;
+      if (drawingUi.isOpen() || boardUi.isOpen()) return;
       if (handleModalTab(ev)) return;
 
       if (Commands.isPaletteKey(ev)) {
@@ -58617,6 +59369,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   Object.assign(appContext.hosted, hostedUi.forAccount);
   // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
   var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
+  // The Board (src/board-ui.js, ADR 0052): planning a piece on cards, on the drawing place's canvas.
+  appContext.loadCanvas = drawingUi.loadBundle;
+  var boardUi = globalThis.WriteOnBoardUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
