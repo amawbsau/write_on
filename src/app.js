@@ -11954,6 +11954,22 @@
     if (draft) draft.textContent = 'Draft on ' + name;
   }
 
+  var BLOG_FIELDS = { siteUrl: ['blogSiteUrlInput', 'blogSiteUrlError'], adminApiKey: ['blogApiKeyInput', 'blogApiKeyError'] };
+
+  /** Say what is wrong with the Ghost connection under the field it concerns, and go there (ED-06 A); null clears both. */
+  function showBlogFieldProblem(problem) {
+    Object.keys(BLOG_FIELDS).forEach(function (field) {
+      var wrong = Boolean(problem) && problem.field === field;
+      var input = el(BLOG_FIELDS[field][0]);
+      var note = el(BLOG_FIELDS[field][1]);
+      note.textContent = wrong ? problem.message : '';
+      note.classList.toggle('wo-hidden', !wrong);
+      if (wrong) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+      if (wrong) input.focus();
+    });
+  }
+
   function readPublishFieldsToSettings() {
     state.settings.ghost = Object.assign({}, state.settings.ghost, {
       siteUrl: el('blogSiteUrlInput') ? el('blogSiteUrlInput').value.trim() : '',
@@ -12376,10 +12392,17 @@
         node.addEventListener('change', readPublishFieldsToSettings);
       }
     });
+    ['blogSiteUrlInput', 'blogApiKeyInput'].forEach(function (id) {
+      el(id).addEventListener('input', function () { showBlogFieldProblem(null); });
+    });
     if (el('testBlogBtn')) {
       el('testBlogBtn').addEventListener('click', async function () {
         readPublishFieldsToSettings();
         var st = el('blogConnStatus');
+        var problem = Publish.ghostConnectionProblem(state.settings.ghost);
+        showBlogFieldProblem(problem);
+        st.textContent = '';
+        if (problem) return;
         st.textContent = 'Connecting…';
         try {
           var res = await Publish.testBlogConnection(state.settings.ghost);

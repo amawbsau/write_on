@@ -208,6 +208,20 @@
   color: var(--wo-ink);
 }
 
+/* What is wrong with a field, under it (ED-06): ink for contrast in every theme, the bar says error. */
+.wo-field-error {
+  margin: -4px 0 10px;
+  padding: 2px 0 2px 8px;
+  border-left: 3px solid var(--wo-danger);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--wo-ink);
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--wo-danger);
+}
+
 .wo-setting-status {
   font-size: 12px;
   color: var(--wo-ink-muted);

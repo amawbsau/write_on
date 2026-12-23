@@ -3945,6 +3945,20 @@ del.wo-alt-cut {
   color: var(--wo-ink);
 }
 
+/* What is wrong with a field, under it (ED-06): ink for contrast in every theme, the bar says error. */
+.wo-field-error {
+  margin: -4px 0 10px;
+  padding: 2px 0 2px 8px;
+  border-left: 3px solid var(--wo-danger);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--wo-ink);
+}
+
+input[aria-invalid="true"] {
+  border-color: var(--wo-danger);
+}
+
 .wo-setting-status {
   font-size: 12px;
   color: var(--wo-ink-muted);
@@ -11756,12 +11770,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <h3>Ghost admin connection</h3>
             <div class="wo-setting-row">
               <label for="blogSiteUrlInput">Blog URL</label>
-              <input id="blogSiteUrlInput" type="text" placeholder="https://your-blog.example" />
+              <input id="blogSiteUrlInput" type="text" placeholder="https://your-blog.example" aria-describedby="blogSiteUrlError" />
             </div>
+            <!-- ED-06: what is wrong with the connection is said under the field it concerns, the address first -->
+            <p id="blogSiteUrlError" class="wo-field-error wo-hidden" role="alert"></p>
             <div class="wo-setting-row">
               <label for="blogApiKeyInput">Admin API key</label>
-              <input id="blogApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
+              <input id="blogApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" aria-describedby="blogApiKeyError" />
             </div>
+            <p id="blogApiKeyError" class="wo-field-error wo-hidden" role="alert"></p>
             <div class="wo-setting-row">
             <!-- Only where the page fetches Ghost itself: hidden in the desktop app, Scriptable and the hosted app (DR5b) -->
             <div id="blogProxyUrlRow" class="wo-setting-row">
@@ -21319,10 +21336,51 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return u;
   }
 
-  /** What the publishing text calls the blog: its host as entered, or "your blog" before one is. */
+  /**
+   * The host of a blog address that could be one (ED-06 A): http or https, taken as https when no
+   * scheme is typed, and a host that is localhost or has a dot. Null for anything else.
+   */
+  function ghostHost(siteUrl) {
+    var typed = String(siteUrl || '').trim();
+    var address = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : 'https://' + typed;
+    var m = /^https?:\/\/([^\s/?#@:]+)(:\d{1,5})?(?:[/?#]\S*)?$/i.exec(address);
+    if (!m) return null;
+    var named = m[1].toLowerCase() === 'localhost' || /^[^.]+(\.[^.]+)+$/.test(m[1]);
+    return named ? m[1] + (m[2] || '') : null;
+  }
+
+  /** What the publishing text calls the blog: the host of a valid address, or "your blog" (L2, ED-06). */
   function ghostBlogName(siteUrl) {
-    var host = String(siteUrl || '').trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, '').split(/[/?#]/)[0];
-    return host || 'your blog';
+    return ghostHost(siteUrl) || 'your blog';
+  }
+
+  var GHOST_URL_EXAMPLE = 'like https://blog.example.com.';
+
+  function ghostUrlProblem(siteUrl) {
+    if (!String(siteUrl || '').trim()) return "Enter your blog's Ghost URL, " + GHOST_URL_EXAMPLE;
+    return ghostHost(siteUrl) ? '' : "This doesn't look like a web address. Enter your blog's Ghost URL, " + GHOST_URL_EXAMPLE;
+  }
+
+  function ghostKeyProblem(adminApiKey) {
+    var key = String(adminApiKey || '').trim();
+    if (!key) return 'Enter your Admin API key: in Ghost, Settings › Integrations, add a custom integration and copy its Admin API key.';
+    var parts = key.split(':');
+    if (parts.length !== 2 || !parts[0].trim() || !parts[1].trim()) {
+      return 'An Admin API key is two parts joined by a colon, id:secret. Copy it again from Ghost (Settings › Integrations).';
+    }
+    return hexToBytes(parts[1]) ? '' : 'The part of the key after the colon should be only the digits and the letters a to f. Copy it again from Ghost.';
+  }
+
+  /**
+   * The first thing wrong with the Ghost connection as entered, the address before the key (ED-06
+   * A): { field: 'siteUrl' | 'adminApiKey', message }, or null when it can be tried.
+   */
+  function ghostConnectionProblem(params) {
+    var p = params || {};
+    var url = ghostUrlProblem(p.siteUrl);
+    if (url) return { field: 'siteUrl', message: url };
+    var key = ghostKeyProblem(p.adminApiKey);
+    return key ? { field: 'adminApiKey', message: key } : null;
   }
 
   async function testBlogConnection(params, transportFn) {
@@ -22085,6 +22143,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
     blogHelpPlaces: blogHelpPlaces,
     ghostBlogName: ghostBlogName,
+    ghostConnectionProblem: ghostConnectionProblem,
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,
     formatDraftForLinkedin: formatDraftForLinkedin,
@@ -55987,6 +56046,22 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (draft) draft.textContent = 'Draft on ' + name;
   }
 
+  var BLOG_FIELDS = { siteUrl: ['blogSiteUrlInput', 'blogSiteUrlError'], adminApiKey: ['blogApiKeyInput', 'blogApiKeyError'] };
+
+  /** Say what is wrong with the Ghost connection under the field it concerns, and go there (ED-06 A); null clears both. */
+  function showBlogFieldProblem(problem) {
+    Object.keys(BLOG_FIELDS).forEach(function (field) {
+      var wrong = Boolean(problem) && problem.field === field;
+      var input = el(BLOG_FIELDS[field][0]);
+      var note = el(BLOG_FIELDS[field][1]);
+      note.textContent = wrong ? problem.message : '';
+      note.classList.toggle('wo-hidden', !wrong);
+      if (wrong) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+      if (wrong) input.focus();
+    });
+  }
+
   function readPublishFieldsToSettings() {
     state.settings.ghost = Object.assign({}, state.settings.ghost, {
       siteUrl: el('blogSiteUrlInput') ? el('blogSiteUrlInput').value.trim() : '',
@@ -56409,10 +56484,17 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         node.addEventListener('change', readPublishFieldsToSettings);
       }
     });
+    ['blogSiteUrlInput', 'blogApiKeyInput'].forEach(function (id) {
+      el(id).addEventListener('input', function () { showBlogFieldProblem(null); });
+    });
     if (el('testBlogBtn')) {
       el('testBlogBtn').addEventListener('click', async function () {
         readPublishFieldsToSettings();
         var st = el('blogConnStatus');
+        var problem = Publish.ghostConnectionProblem(state.settings.ghost);
+        showBlogFieldProblem(problem);
+        st.textContent = '';
+        if (problem) return;
         st.textContent = 'Connecting…';
         try {
           var res = await Publish.testBlogConnection(state.settings.ghost);

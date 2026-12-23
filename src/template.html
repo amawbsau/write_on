@@ -1562,12 +1562,15 @@
             <h3>Ghost admin connection</h3>
             <div class="wo-setting-row">
               <label for="blogSiteUrlInput">Blog URL</label>
-              <input id="blogSiteUrlInput" type="text" placeholder="https://your-blog.example" />
+              <input id="blogSiteUrlInput" type="text" placeholder="https://your-blog.example" aria-describedby="blogSiteUrlError" />
             </div>
+            <!-- ED-06: what is wrong with the connection is said under the field it concerns, the address first -->
+            <p id="blogSiteUrlError" class="wo-field-error wo-hidden" role="alert"></p>
             <div class="wo-setting-row">
               <label for="blogApiKeyInput">Admin API key</label>
-              <input id="blogApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
+              <input id="blogApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" aria-describedby="blogApiKeyError" />
             </div>
+            <p id="blogApiKeyError" class="wo-field-error wo-hidden" role="alert"></p>
             <div class="wo-setting-row">
             <!-- Only where the page fetches Ghost itself: hidden in the desktop app, Scriptable and the hosted app (DR5b) -->
             <div id="blogProxyUrlRow" class="wo-setting-row">
