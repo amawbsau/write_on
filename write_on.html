@@ -48428,16 +48428,29 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       return span;
     }
 
-    /** A run of a paragraph's words as nodes: `styled` draws the words, and each citation among them is a chip. */
-    function words(run, styled) {
-      if (run.escaped || run.text.indexOf('@') === -1) return styled(run);
+    /**
+     * A run of a paragraph's words as nodes for `parent`: `styled` draws the words, and each citation
+     * among them is a chip. A link's words are its own (no export reads a citation there).
+     */
+    function words(run, styled, parent) {
+      if (run.escaped || run.text.indexOf('@') === -1 || parent.closest('a')) return styled(run);
       var idx = index();
       var segs = Citations.split(run.text, idx.has);
       var frag = document.createDocumentFragment();
       segs.forEach(function (seg) {
-        frag.appendChild(seg.kind === 'cite' ? chip(seg, idx) : styled(Object.assign({}, run, { text: seg.value })));
+        frag.appendChild(seg.kind === 'cite' ? inStyle(chip(seg, idx), run) : styled(Object.assign({}, run, { text: seg.value })));
       });
       return frag;
+    }
+
+    /** A citation inside the bold or italic of the words round it, so the paragraph is written back with its marks unbroken. */
+    function inStyle(node, run) {
+      return ['italic', 'bold'].reduce(function (inner, look) {
+        if (!run[look]) return inner;
+        var wrap = document.createElement(look === 'bold' ? 'strong' : 'em');
+        wrap.appendChild(inner);
+        return wrap;
+      }, node);
     }
 
     function editableOf(blockId) {
@@ -50415,7 +50428,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     } else if (r.hardBreak) {
       parent.appendChild(hardBreakElement());
     } else {
-      parent.appendChild(citationUi.words(r, styledWords)); // a citation among the words is (Author, year), ADR 0055
+      parent.appendChild(citationUi.words(r, styledWords, parent)); // a citation among the words is (Author, year), ADR 0055
     }
   }
 

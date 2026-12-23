@@ -1660,7 +1660,7 @@
     } else if (r.hardBreak) {
       parent.appendChild(hardBreakElement());
     } else {
-      parent.appendChild(citationUi.words(r, styledWords)); // a citation among the words is (Author, year), ADR 0055
+      parent.appendChild(citationUi.words(r, styledWords, parent)); // a citation among the words is (Author, year), ADR 0055
     }
   }
 

@@ -328,6 +328,21 @@ test('a draft with citations and its references is stored and read back', async 
   assert.equal(ctx.Core.storedDraft(stored).meta.references, BIB);
 });
 
+test('bold, italic and struck words keep a citation inside them, and are written back as they were', async function () {
+  var md = 'It is **so see [@doe2019] there** and *as @doe2019 says* and ***both [@doe2019]*** and ~~not [@doe2019]~~ now.';
+  var ctx = await open('# T\n\n' + md + '\n' + SECTION);
+  assert.equal(chips(ctx, 1).length, 4);
+  assert.equal(chips(ctx, 1)[0].parentNode.tagName, 'STRONG');
+  assert.equal(chips(ctx, 1)[1].parentNode.tagName, 'EM');
+  assert.equal(chips(ctx, 1)[2].parentNode.tagName + chips(ctx, 1)[2].parentNode.parentNode.tagName, 'EMSTRONG');
+  editable(ctx, 1).dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'insertText', data: '' }));
+  assert.equal(raw(ctx, 1), md);
+  click(ctx, chips(ctx, 1)[0]);
+  setValue(ctx, 'citeLocator', 'p. 2');
+  byId(ctx, 'citeApplyBtn').click();
+  assert.equal(raw(ctx, 1), md.replace('[@doe2019] there', '[@doe2019, p. 2] there'));
+});
+
 test('a citation in a note belongs to the note: clicking it opens the note, and Citation… after it adds a new one', async function () {
   var ctx = await open('# T\n\nWords^[see @doe2019] here.\n' + SECTION);
   var inNote = editable(ctx, 1).querySelector('.wo-note .wo-cite');
@@ -337,7 +352,10 @@ test('a citation in a note belongs to the note: clicking it opens the note, and 
   assert.ok(shown(ctx, 'notePopover'));
 });
 
-test('an escaped @ is never a citation', async function () {
+test('an escaped @ is never a citation, nor one in a link\'s words', async function () {
+  var linked = await open('# T\n\nRead [what @doe2019 said](https://a.example/x) today.\n' + SECTION);
+  assert.equal(chips(linked, 1).length, 0);
+  assert.equal(editable(linked, 1).querySelector('a').textContent, 'what @doe2019 said');
   var ctx = await open('# T\n\nAn escaped \\@doe2019 here.\n' + SECTION);
   assert.equal(chips(ctx, 1).length, 0);
   assert.equal(editable(ctx, 1).textContent.replace(/\u200B/g, ''), 'An escaped @doe2019 here.');
