@@ -12,6 +12,7 @@
   var Links = root.WriteOnLinks || require('./links.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var Bytes = root.WriteOnBytes || require('./bytes.js');
+  var Tables = root.WriteOnTables || require('./tables.js');
   var Transport = root.WriteOnTransport || require('./transport.js'); // the network: Ghost, LinkedIn
 
   function escapeHtml(str) {
@@ -540,6 +541,24 @@
     return { html: html, containsMath: containsMath };
   }
 
+  /** A table in a Ghost post (ADR 0053): an HTML card, which Ghost keeps as it is sent. */
+  function ghostTable(b, imageUrlMap) {
+    var table = Tables.html(Tables.parse(b.text), function (cell) {
+      return renderHtmlRunsForGhost(cell, { imageUrlMap: imageUrlMap, parseInlineRuns: Core.parseInlineRuns }).html;
+    });
+    return '<!--kg-card-begin: html-->\n' + table + '\n<!--kg-card-end: html-->';
+  }
+
+  /** A table in a LinkedIn post, which has none (ADR 0053): a row a line, its cells parted by a bar. */
+  function linkedinTable(b) {
+    return Tables.text(Tables.parse(b.text), function (cell) {
+      return Core.parseInlineRuns(cell).map(function (r) {
+        if (r.image) return '';
+        return r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '';
+      }).join('').trim();
+    });
+  }
+
   function buildGhostPostHtml(doc, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
@@ -580,6 +599,12 @@
 
       if (b.type === 'hr' || b.type === 'code') {
         chunks.push(b.type === 'hr' ? '<hr />' : Formats.htmlCode(b));
+        i += 1;
+        continue;
+      }
+
+      if (b.type === 'table') {
+        chunks.push(ghostTable(b, imageUrlMap));
         i += 1;
         continue;
       }
@@ -925,6 +950,10 @@
       var b = cleanBlocks[i];
       if (b.type === 'hr' || b.type === 'code') {
         lines.push({ text: b.type === 'hr' ? '---' : b.text });
+        continue;
+      }
+      if (b.type === 'table') {
+        lines.push({ text: linkedinTable(b) });
         continue;
       }
       var runs = Core.parseInlineRuns(b.text);

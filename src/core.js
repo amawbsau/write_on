@@ -12,6 +12,7 @@
   var MdImport = sibling('WriteOnMdImport', './md-import.js');
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
+  var Tables = sibling('WriteOnTables', './tables.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -317,6 +318,7 @@
       var code = Formats.collectFence(lines, 0);
       return { type: 'code', text: code.text, lang: code.lang };
     }
+    if (Tables.isTable(raw)) return { type: 'table', text: raw };
     var line = raw.trim();
     var heading = /^(#{2,6})\s+/.exec(line);
     if (heading) return { type: 'h' + heading[1].length, text: line.slice(heading[0].length) };
@@ -490,6 +492,11 @@
     return found([listShape(codeBlock, null, ctx)], code.next);
   }
 
+  /** A pipe table (ADR 0053): kept line for line, so one left alone is written back as it was read. */
+  function readTable(table, ctx) {
+    return found([listShape(createBlock('table', [table.text], 0, false), null, ctx)], table.next);
+  }
+
   /** Full-width blocks ::: {.fullwidth} ... ::: (Pandoc's fenced div, for Tufte layouts). */
   function readFullwidth(lines, i, ctx) {
     var fence = Notes.collectFence(lines, i);
@@ -569,7 +576,8 @@
     if (GHOST_OPEN.test(trimmed)) return readGhostBlock(lines, i, ctx);
     var altMatch = ALT_OPEN.exec(trimmed);
     if (altMatch) return readAltBlock(lines, i, ctx, altMatch);
-    return readPlainBlock(lines, i, ctx);
+    var table = Tables.readAt(lines, i);
+    return table ? readTable(table, ctx) : readPlainBlock(lines, i, ctx);
   }
 
   function parseBodyBlocks(bodyText, listCtx) {
@@ -846,13 +854,22 @@
    * Clean Settled Resolution & Document Stats
    * ------------------------------------------------------------------------*/
 
+  /** A table's settled text: each cell's takes chosen and ghosts gone. A cell's notes are left out of every export (ADR 0053). */
+  function cleanTable(text) {
+    return Tables.map(text, function (cell) { return resolveInlineClean(cell); });
+  }
+
+  /** How a block's shown text is settled when it isn't inline Markdown: (text) → clean text. */
+  var CLEAN_TEXT = {
+    hr: function () { return '---'; },
+    code: String,
+    table: cleanTable
+  };
+
   /** A shown block's clean text ({ id, type, text }, and fullwidth when it is wide), or null when it has none. */
   function cleanBlockOf(b, opts) {
-    var text = '---';
-    if (b.type !== 'hr') {
-      var shown = shownVariant(b);
-      text = b.type === 'code' ? String(shown) : resolveInlineClean(shown, opts);
-    }
+    var settle = Object.prototype.hasOwnProperty.call(CLEAN_TEXT, b.type) ? CLEAN_TEXT[b.type] : null;
+    var text = settle ? settle(shownVariant(b)) : resolveInlineClean(shownVariant(b), opts);
     if (text.length === 0) return null;
     var cb = { id: b.id, type: b.type || 'p', text: text };
     ['fullwidth', 'indent', 'start', 'lang'].forEach(function (key) {
@@ -906,15 +923,20 @@
 
   var splitSentences = Words.splitSentences;
 
-  /** The words, characters and sentences of the shown, unghosted text. */
+  /** A table's words as a reader sees them: its cells', without the pipes and dashes (ADR 0053). */
+  function tableWords(text) {
+    return Tables.plain(text, stripMarkdownFormatting);
+  }
+
+  /** The words, characters and sentences of the shown, unghosted text. A table's words count; it has no sentences. */
   function activeTotals(cleanBlocks) {
     var totals = { words: 0, chars: 0, sentences: 0 };
     cleanBlocks.forEach(function (cb) {
       if (cb.type === 'hr') return;
-      var plain = stripMarkdownFormatting(cb.text);
+      var plain = cb.type === 'table' ? tableWords(cb.text) : stripMarkdownFormatting(cb.text);
       totals.words += countWords(plain);
       totals.chars += plain.length;
-      totals.sentences += splitSentences(plain).length || (plain.trim() ? 1 : 0);
+      if (cb.type !== 'table') totals.sentences += splitSentences(plain).length || (plain.trim() ? 1 : 0);
     });
     return totals;
   }
@@ -927,7 +949,9 @@
       if (tok.kind === 'alt') stats.alternatives += 1;
       if (tok.kind === 'ghost' && !blk.ghosted) stats.ghostedWords += countWords(tok.text);
     });
-    if (blk.ghosted && blk.type !== 'hr') {
+    if (blk.ghosted && blk.type === 'table') {
+      stats.ghostedWords += countWords(tableWords(cleanTable(raw)));
+    } else if (blk.ghosted && blk.type !== 'hr') {
       stats.ghostedWords += countWords(resolveInlineClean(raw)) + countWords(extractInlineGhostText(raw));
     }
     return stats;

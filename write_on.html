@@ -5834,6 +5834,94 @@ body.wo-drawing-open #appRoot {
   margin-right: auto;
 }
 
+/* A table block (ADR 0053, src/table-ui.js): a grid that scrolls inside its own container. */
+.wo-table-wrap {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 6px 0 10px;
+}
+
+.wo-table {
+  border-collapse: collapse;
+  font-size: 0.94em;
+  line-height: 1.4;
+  border-top: 2px solid var(--wo-ink);
+  border-bottom: 2px solid var(--wo-ink);
+}
+
+.wo-table th,
+.wo-table td {
+  padding: 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-table th {
+  font-weight: 600;
+  border-bottom-color: var(--wo-ink);
+}
+
+.wo-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.wo-table [data-align="center"] {
+  text-align: center;
+}
+
+.wo-table [data-align="right"] {
+  text-align: right;
+}
+
+.wo-cell {
+  min-width: 4.5em;
+  min-height: 1.4em;
+  padding: 5px 10px;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.wo-cell:focus {
+  background: var(--wo-accent-wash);
+  box-shadow: inset 0 0 0 2px var(--wo-accent);
+  border-radius: 3px;
+}
+
+.wo-block.is-ghosted .wo-table {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+/* The table tools in the block menu. */
+.wo-table-tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+}
+
+.wo-table-tools-name {
+  flex: 0 0 100%;
+  font-size: 11px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-table-tools .wo-type-chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.wo-table-tools .wo-type-chip[aria-pressed="true"] {
+  border-color: var(--wo-accent);
+  color: var(--wo-accent);
+  background: var(--wo-accent-wash);
+}
+
 /* Revision 04 — usability, accessibility, resilience and mobile improvements */
 :root { --wo-ghost-opacity: 0.58; }
 
@@ -10602,6 +10690,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <button id="insertDrawingBtn" class="wo-menu-item" type="button" title="Draw a figure for this piece"><span>Drawing…</span></button>
+            <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with"><span>Table</span></button>
             <div class="wo-menu-divider"></div>
             <button id="menuFormatTypography" class="wo-menu-item" type="button" title="Format typography across the draft: quotes, dashes and ellipses"><span>Format typography</span></button>
             <button id="menuFullScreen" class="wo-menu-item" type="button" title="Full screen, as a browser's F11 (Esc leaves)"><span>Full screen</span><kbd>F11</kbd></button>
@@ -11379,7 +11468,34 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <button id="blkGhostToggleBtn" class="wo-menu-item" type="button"><span>Ghost / restore paragraph</span></button>
       <button id="blkSweepOverflowBtn" class="wo-menu-item" type="button"><span>Sweep to Overflow</span></button>
       <div class="wo-menu-divider"></div>
-      <div class="wo-block-types-row" aria-label="Block format">
+      <div id="blkTableTools" class="wo-table-tools wo-hidden" role="group" aria-labelledby="blkTableWhere">
+        <div id="blkTableWhere" class="wo-menu-section-label">Table</div>
+        <div class="wo-table-tools-row" role="group" aria-label="Row">
+          <span class="wo-table-tools-name">Row</span>
+          <button class="wo-type-chip" data-table-op="row-above" type="button" aria-label="Add a row above">Add above</button>
+          <button class="wo-type-chip" data-table-op="row-below" type="button" aria-label="Add a row below">Add below</button>
+          <button class="wo-type-chip" data-table-op="row-up" type="button" aria-label="Move the row up">Move up</button>
+          <button class="wo-type-chip" data-table-op="row-down" type="button" aria-label="Move the row down">Move down</button>
+          <button class="wo-type-chip" data-table-op="row-delete" type="button" aria-label="Delete the row">Delete</button>
+        </div>
+        <div class="wo-table-tools-row" role="group" aria-label="Column">
+          <span class="wo-table-tools-name">Column</span>
+          <button class="wo-type-chip" data-table-op="col-left" type="button" aria-label="Add a column to the left">Add left</button>
+          <button class="wo-type-chip" data-table-op="col-right" type="button" aria-label="Add a column to the right">Add right</button>
+          <button class="wo-type-chip" data-table-op="col-move-left" type="button" aria-label="Move the column left">Move left</button>
+          <button class="wo-type-chip" data-table-op="col-move-right" type="button" aria-label="Move the column right">Move right</button>
+          <button class="wo-type-chip" data-table-op="col-delete" type="button" aria-label="Delete the column">Delete</button>
+        </div>
+        <div class="wo-table-tools-row" role="group" aria-label="Column alignment">
+          <span class="wo-table-tools-name">Align</span>
+          <button class="wo-type-chip" data-table-op="align-none" type="button" aria-label="Column alignment: not set">Not set</button>
+          <button class="wo-type-chip" data-table-op="align-left" type="button" aria-label="Align the column left">Left</button>
+          <button class="wo-type-chip" data-table-op="align-center" type="button" aria-label="Centre the column">Centre</button>
+          <button class="wo-type-chip" data-table-op="align-right" type="button" aria-label="Align the column right">Right</button>
+        </div>
+        <div class="wo-menu-divider"></div>
+      </div>
+      <div id="blkTypesRow" class="wo-block-types-row" aria-label="Block format">
         <button class="wo-type-chip js-blk-type" data-type="p" type="button">Text</button>
         <button class="wo-type-chip js-blk-type" data-type="h1" type="button">H1</button>
         <button class="wo-type-chip js-blk-type" data-type="h2" type="button">H2</button>
@@ -13790,6 +13906,338 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On Tables
+ * A table in a draft (review of 23 December 2026, EN-04 C; docs/adr/0053): a Pandoc pipe table in
+ * the working .md, kept as a block's text line for line, as a code block's is. Here: reading one
+ * from the .md's lines, a table as { aligns, rows } with its header as row 0, writing it back, the
+ * arithmetic of cells, rows and columns, and what each export makes of it. A cell's text is one
+ * line of inline Markdown. Nothing here touches the page.
+ */
+(function (root) {
+  'use strict';
+
+  var MARKS = { '': '---', left: ':--', center: ':--:', right: '--:' };
+  var LATEX_COLUMNS = { '': 'l', left: 'l', center: 'c', right: 'r' };
+
+  /** The index of the } that closes the { at i, or -1. */
+  function closingBrace(line, i) {
+    var depth = 0;
+    for (var j = i; j < line.length; j += 1) {
+      if (line[j] === '{') depth += 1;
+      else if (line[j] === '}') depth -= 1;
+      if (depth === 0) return j;
+    }
+    return -1;
+  }
+
+  /**
+   * A line as the pieces a pipe can't part: an escaped character, a braced take or ghost
+   * ({a || >b}, {~~c~~}), a pipe, or one character.
+   */
+  function pieces(line) {
+    var out = [];
+    var i = 0;
+    while (i < line.length) {
+      var end = i + 1;
+      if (line[i] === '\\' && i + 1 < line.length) end = i + 2;
+      else if (line[i] === '{' && closingBrace(line, i) !== -1) end = closingBrace(line, i) + 1;
+      out.push(line.slice(i, end));
+      i = end;
+    }
+    return out;
+  }
+
+  /** A cell's text as typed: an escaped pipe is a pipe. */
+  function unescapeCell(text) {
+    return pieces(text.trim()).map(function (p) { return p === '\\|' ? '|' : p; }).join('');
+  }
+
+  /** A cell's text as the .md holds it: one line, its own pipes escaped. */
+  function escapeCell(text) {
+    var line = String(text == null ? '' : text).replace(/\s*\n\s*/g, ' ').trim();
+    return pieces(line).map(function (p) { return p === '|' ? '\\|' : p; }).join('');
+  }
+
+  /** A row's cells, or null for a line with no pipe. The outer pipes are optional. */
+  function rowCells(line) {
+    var cells = [''];
+    pieces(String(line).trim()).forEach(function (p) {
+      if (p === '|') cells.push('');
+      else cells[cells.length - 1] += p;
+    });
+    if (cells.length === 1) return null;
+    if (!cells[0].trim()) cells.shift();
+    if (cells.length && !cells[cells.length - 1].trim()) cells.pop();
+    return cells.map(unescapeCell);
+  }
+
+  function alignOf(cell) {
+    if (!/^:?-+:?$/.test(cell)) return null;
+    var left = cell[0] === ':';
+    var right = cell[cell.length - 1] === ':';
+    if (left && right) return 'center';
+    if (right) return 'right';
+    return left ? 'left' : '';
+  }
+
+  /** The alignments a line of dashes gives its columns, or null when it isn't one. */
+  function alignsOf(line) {
+    var cells = line === undefined ? null : rowCells(line);
+    if (!cells || !cells.length) return null;
+    var aligns = cells.map(alignOf);
+    return aligns.indexOf(null) === -1 ? aligns : null;
+  }
+
+  /** The table that starts at lines[i]: { text, next }, or null. */
+  function readAt(lines, i) {
+    var head = rowCells(lines[i]);
+    var aligns = alignsOf(lines[i + 1]);
+    if (!head || !aligns || !head.length || head.length !== aligns.length || alignsOf(lines[i])) return null;
+    var next = i + 2;
+    while (next < lines.length && lines[next].trim() && rowCells(lines[next])) next += 1;
+    return { text: lines.slice(i, next).join('\n'), next: next };
+  }
+
+  function linesOf(text) {
+    return String(text == null ? '' : text).replace(/\r\n/g, '\n').split('\n');
+  }
+
+  /** Whether the whole text is one table. */
+  function isTable(text) {
+    var lines = linesOf(text);
+    var read = readAt(lines, 0);
+    return Boolean(read) && read.next === lines.length;
+  }
+
+  /** A row with exactly n cells: filled out with empty ones, or its extra cells' words kept in the last. */
+  function fit(cells, n) {
+    var row = cells.slice(0, n - 1);
+    if (cells.length >= n) row.push(cells.slice(n - 1).join(' | '));
+    while (row.length < n) row.push('');
+    return row;
+  }
+
+  /** A table's text as { aligns, rows }, row 0 its header. Text that is no table is one cell. */
+  function parse(text) {
+    var lines = linesOf(text);
+    if (!isTable(text)) return { aligns: [''], rows: [[lines.join(' ').replace(/\s+/g, ' ').trim()]] };
+    var aligns = alignsOf(lines[1]);
+    var rows = [lines[0]].concat(lines.slice(2)).map(function (line) { return fit(rowCells(line), aligns.length); });
+    return { aligns: aligns, rows: rows };
+  }
+
+  function rowLine(cells) {
+    return '| ' + cells.map(escapeCell).join(' | ') + ' |';
+  }
+
+  /** A table as the .md holds it: a row a line, a space inside each pipe, the alignment in the dashes. */
+  function serialize(model) {
+    var dashes = '|' + model.aligns.map(function (a) { return MARKS[a]; }).join('|') + '|';
+    return [rowLine(model.rows[0]), dashes].concat(model.rows.slice(1).map(rowLine)).join('\n');
+  }
+
+  function blanks(n) {
+    return Array.from({ length: n }, function () { return ''; });
+  }
+
+  /** An empty table of `cols` columns: a header and `rows` rows. */
+  function blank(cols, rows) {
+    return { aligns: blanks(cols), rows: Array.from({ length: rows + 1 }, function () { return blanks(cols); }) };
+  }
+
+  function copy(model) {
+    return { aligns: model.aligns.slice(), rows: model.rows.map(function (r) { return r.slice(); }) };
+  }
+
+  function setCell(model, r, c, text) {
+    var out = copy(model);
+    out.rows[r][c] = String(text);
+    return out;
+  }
+
+  /** An empty row put at index `at`: never above the header, at most after the last row. */
+  function addRow(model, at) {
+    var out = copy(model);
+    out.rows.splice(Math.max(1, Math.min(at, out.rows.length)), 0, blanks(out.aligns.length));
+    return out;
+  }
+
+  function isBodyRow(model, r) {
+    return r >= 1 && r < model.rows.length;
+  }
+
+  function removeRow(model, r) {
+    var out = copy(model);
+    if (isBodyRow(model, r)) out.rows.splice(r, 1);
+    return out;
+  }
+
+  function moveRow(model, r, delta) {
+    var out = copy(model);
+    if (!isBodyRow(model, r) || !isBodyRow(model, r + delta)) return out;
+    out.rows.splice(r + delta, 0, out.rows.splice(r, 1)[0]);
+    return out;
+  }
+
+  function isColumn(model, c) {
+    return c >= 0 && c < model.aligns.length;
+  }
+
+  /** An empty column put at index `at`. */
+  function addColumn(model, at) {
+    var out = copy(model);
+    var c = Math.max(0, Math.min(at, out.aligns.length));
+    out.aligns.splice(c, 0, '');
+    out.rows.forEach(function (row) { row.splice(c, 0, ''); });
+    return out;
+  }
+
+  /** The table without column c; its last column stays. */
+  function removeColumn(model, c) {
+    var out = copy(model);
+    if (!isColumn(model, c) || model.aligns.length === 1) return out;
+    out.aligns.splice(c, 1);
+    out.rows.forEach(function (row) { row.splice(c, 1); });
+    return out;
+  }
+
+  function moveColumn(model, c, delta) {
+    var out = copy(model);
+    if (!isColumn(model, c) || !isColumn(model, c + delta)) return out;
+    [out.aligns].concat(out.rows).forEach(function (row) { row.splice(c + delta, 0, row.splice(c, 1)[0]); });
+    return out;
+  }
+
+  function setAlign(model, c, align) {
+    var out = copy(model);
+    if (isColumn(model, c) && Object.prototype.hasOwnProperty.call(MARKS, align)) out.aligns[c] = align;
+    return out;
+  }
+
+  /** The cell `delta` on from (r, c) in reading order: { r, c }, or null past either end. */
+  function step(model, r, c, delta) {
+    var cols = model.aligns.length;
+    var at = r * cols + c + delta;
+    if (at < 0 || at >= model.rows.length * cols) return null;
+    return { r: Math.floor(at / cols), c: at % cols };
+  }
+
+  /** The cell of the table nearest (r, c). */
+  function clamp(model, r, c) {
+    return {
+      r: Math.max(0, Math.min(r, model.rows.length - 1)),
+      c: Math.max(0, Math.min(c, model.aligns.length - 1))
+    };
+  }
+
+  function mapCells(model, fn) {
+    return { aligns: model.aligns.slice(), rows: model.rows.map(function (row) { return row.map(fn); }) };
+  }
+
+  /** A table's text with each cell's text put through `fn`. */
+  function map(text, fn) {
+    return serialize(mapCells(parse(text), fn));
+  }
+
+  /** A table's words: a row a line, its cells as `strip` reads them. */
+  function plain(text, strip) {
+    return parse(text).rows.map(function (row) { return row.map(strip).join(' ').trim(); }).join('\n');
+  }
+
+  /** The table a typed row of pipes starts (`| Name | Role |` then Enter), or null. */
+  function fromTyped(text) {
+    var line = String(text == null ? '' : text).trim();
+    var cells = /^\|.*\|$/.test(line) ? rowCells(line) : null;
+    if (!cells || !cells.some(Boolean) || alignsOf(line)) return null;
+    return serialize({ aligns: blanks(cells.length), rows: [cells, blanks(cells.length)] });
+  }
+
+  /** Rows of tab-separated cells, as a spreadsheet or a web page's table copies them, as a table; or null. */
+  function fromTabbed(text) {
+    var rows = linesOf(text).filter(function (l) { return l.trim(); }).map(function (l) { return l.split('\t'); });
+    var cols = rows.length ? rows[0].length : 0;
+    if (rows.length < 2 || cols < 2 || rows.some(function (r) { return r.length !== cols; })) return null;
+    return serialize({ aligns: blanks(cols), rows: rows });
+  }
+
+  function plural(n, word) {
+    return n + ' ' + word + (n === 1 ? '' : 's');
+  }
+
+  /** A table's name for a screen reader: its headings, or its width, and how many rows. */
+  function label(model) {
+    var heads = model.rows[0].filter(function (h) { return h.trim(); });
+    var name = heads.length ? 'Table: ' + heads.join(', ') : 'Table, ' + plural(model.aligns.length, 'column');
+    return name + '. ' + plural(model.rows.length - 1, 'row');
+  }
+
+  /* Exports ---------------------------------------------------------------- */
+
+  function htmlRow(model, row, tag, inline) {
+    return '<tr>' + row.map(function (cell, c) {
+      var align = model.aligns[c] ? ' align="' + model.aligns[c] + '"' : '';
+      return '<' + tag + align + '>' + inline(cell) + '</' + tag + '>';
+    }).join('') + '</tr>';
+  }
+
+  /** A table in HTML: a real table inside a container that scrolls sideways; `inline` renders a cell's words. */
+  function html(model, inline) {
+    var lines = ['<div class="table-scroll">', '<table>', '<thead>', htmlRow(model, model.rows[0], 'th', inline), '</thead>'];
+    if (model.rows.length > 1) {
+      lines.push('<tbody>');
+      model.rows.slice(1).forEach(function (row) { lines.push(htmlRow(model, row, 'td', inline)); });
+      lines.push('</tbody>');
+    }
+    return lines.concat(['</table>', '</div>']).join('\n');
+  }
+
+  /** A table's LaTeX lines: a centred tabular with booktabs' three rules; `inline` renders a cell's words. */
+  function latex(model, inline) {
+    var rows = model.rows.map(function (row) { return row.map(inline).join(' & ') + ' \\\\'; });
+    var columns = model.aligns.map(function (a) { return LATEX_COLUMNS[a]; }).join('');
+    return ['\\begin{center}', '\\begin{tabular}{' + columns + '}', '\\toprule', rows[0], '\\midrule']
+      .concat(rows.slice(1), ['\\bottomrule', '\\end{tabular}', '\\end{center}', '']);
+  }
+
+  /** A table where there are none (a LinkedIn post): a row a line, its cells parted by a bar. */
+  function text(model, inline) {
+    return model.rows.map(function (row) { return row.map(inline).join(' | '); }).join('\n');
+  }
+
+  var WriteOnTables = {
+    readAt: readAt,
+    isTable: isTable,
+    parse: parse,
+    serialize: serialize,
+    blank: blank,
+    setCell: setCell,
+    addRow: addRow,
+    removeRow: removeRow,
+    moveRow: moveRow,
+    addColumn: addColumn,
+    removeColumn: removeColumn,
+    moveColumn: moveColumn,
+    setAlign: setAlign,
+    step: step,
+    clamp: clamp,
+    map: map,
+    plain: plain,
+    fromTyped: fromTyped,
+    fromTabbed: fromTabbed,
+    label: label,
+    html: html,
+    latex: latex,
+    text: text
+  };
+
+  root.WriteOnTables = WriteOnTables;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnTables;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On emphasis
  * Bold and italic in a line of Markdown, nested as CommonMark nests them: **bold *and italic*
  * words**. Pure: finds the runs of * and _, pairs them by CommonMark's rules (which runs can open
@@ -15562,6 +16010,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function latexBlock(b, run, headings) {
     if (b.type === 'hr') return ['\\bigskip', ''];
+    if (b.type === 'table') return Latex().latexTable(b, run.formatRuns);
     if (b.fullwidth && b.type === 'p') return [latex(b.text, run.formatRuns, WIDE), ''];
     if (headings[b.type]) return ['\\' + headings[b.type] + '{' + run(b.text) + '}', ''];
     if (b.type === 'quote') return ['\\begin{quote}', run(b.text), '\\end{quote}', ''];
@@ -15586,6 +16035,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (uses.math) lines.push('\\usepackage{amsmath,amssymb}');
     if (uses.strike) lines.push('\\usepackage[normalem]{ulem}');
     if (uses.graphics) lines.push('\\usepackage{graphicx}');
+    if (uses.tables) lines.push('\\usepackage{booktabs}');
     lines.push('');
     if (title) lines.push('\\title{' + escape(title) + '}', '\\author{}', '\\date{}', '');
     lines.push('\\begin{document}');
@@ -15612,6 +16062,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return root.WriteOnLatex || require('./latex.js');
   }
 
+  function Tables() {
+    return root.WriteOnTables || require('./tables.js');
+  }
+
   function tufteLatex(doc, Core, kind, opts) {
     var images = (opts && opts.images) || {};
     var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
@@ -15622,7 +16076,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var run = function (t) { return latex(t, words, TUFTE); };
     run.formatRuns = words;
     var headings = HEADINGS[kind] || HEADINGS.handout;
-    var uses = { math: usesMath(blocks, Core), strike: Latex().usesStrike(blocks), graphics: Object.keys(images).length > 0 };
+    var uses = { math: usesMath(blocks, Core), strike: Latex().usesStrike(blocks), graphics: Object.keys(images).length > 0,
+      tables: Latex().usesTables(blocks) };
     var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, uses, Latex().escapeLatex);
     var i = 0;
     while (i < blocks.length) {
@@ -15651,6 +16106,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     'h1{font-weight:400;font-size:2.6rem;line-height:1.1}',
     'blockquote{margin-left:1.5rem;font-style:italic}',
     'img{max-width:100%}',
+    '.table-scroll{overflow-x:auto}',
+    'table{border-collapse:collapse;font-size:1.05rem;line-height:1.35;border-top:2px solid #111;border-bottom:2px solid #111}',
+    'th,td{padding:.35rem .9rem .35rem 0;text-align:left;vertical-align:top}',
+    'th{border-bottom:1px solid #111;font-weight:400;font-style:italic}',
+    'th[align=center],td[align=center]{text-align:center}',
+    'th[align=right],td[align=right]{text-align:right}',
     '.inline-note{font-size:.85em}',
     '.newthought{font-variant:small-caps;font-size:1.15em;letter-spacing:.03em}',
     '.sidenote,.marginnote{float:right;clear:right;margin-right:-60%;width:50%;margin-top:.3rem;margin-bottom:0;font-size:1rem;line-height:1.3;vertical-align:baseline;position:relative}',
@@ -15692,6 +16153,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   function htmlBlock(b, inline) {
     if (b.type === 'hr') return '<hr />';
     if (b.type === 'code') return Formats.htmlCode(b);
+    if (b.type === 'table') return Tables().html(Tables().parse(b.text), function (cell) { return inline(cell, true); });
     if (b.fullwidth && b.type === 'p') return '<p>' + inline(b.text, true) + '</p>';
     if (b.type === 'quote') return '<blockquote><p>' + inline(b.text) + '</p></blockquote>';
     var tag = HTML_TAGS[b.type] || 'p';
@@ -15865,12 +16327,25 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return Core.parseInlineTokens(raw).map(tokenText).join('').replace(/[ \t]{2,}/g, ' ').trim();
   }
 
+  /** A table's shown take, each cell's own takes, ghosts and notes marked; a ghosted table is left out, as code is. */
+  function tableText(raw, Core) {
+    var Tables = root.WriteOnTables || require('./tables.js');
+    return Tables.map(raw, function (cell) { return inline(cell, Core); });
+  }
+
+  /** The blocks whose text is kept whole, and left out when ghosted: (shown text, Core) → text. */
+  var WHOLE = {
+    code: function (raw) { return String(raw || ''); },
+    table: tableText,
+    hr: function () { return '---'; }
+  };
+
   /** A block's text with its marks: '' when it has none to show. */
   function blockText(b, Core) {
     var clean = function (raw) { return Core.resolveInlineClean(raw || ''); };
     var idx = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
-    if (b.type === 'code') return b.ghosted ? '' : String(b.variants[idx] || '');
-    if (b.type === 'hr') return b.ghosted ? '' : '---';
+    var whole = Object.prototype.hasOwnProperty.call(WHOLE, b.type) ? WHOLE[b.type] : null;
+    if (whole) return b.ghosted ? '' : whole(b.variants[idx], Core);
     if (b.ghosted) return change(clean(b.variants[idx]), '');
     if (b.variants.length > 1) return choice(b.variants.map(clean), idx);
     return inline(b.variants[idx], Core);
@@ -16998,6 +17473,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var MdImport = sibling('WriteOnMdImport', './md-import.js');
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
+  var Tables = sibling('WriteOnTables', './tables.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -17303,6 +17779,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var code = Formats.collectFence(lines, 0);
       return { type: 'code', text: code.text, lang: code.lang };
     }
+    if (Tables.isTable(raw)) return { type: 'table', text: raw };
     var line = raw.trim();
     var heading = /^(#{2,6})\s+/.exec(line);
     if (heading) return { type: 'h' + heading[1].length, text: line.slice(heading[0].length) };
@@ -17476,6 +17953,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return found([listShape(codeBlock, null, ctx)], code.next);
   }
 
+  /** A pipe table (ADR 0053): kept line for line, so one left alone is written back as it was read. */
+  function readTable(table, ctx) {
+    return found([listShape(createBlock('table', [table.text], 0, false), null, ctx)], table.next);
+  }
+
   /** Full-width blocks ::: {.fullwidth} ... ::: (Pandoc's fenced div, for Tufte layouts). */
   function readFullwidth(lines, i, ctx) {
     var fence = Notes.collectFence(lines, i);
@@ -17555,7 +18037,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (GHOST_OPEN.test(trimmed)) return readGhostBlock(lines, i, ctx);
     var altMatch = ALT_OPEN.exec(trimmed);
     if (altMatch) return readAltBlock(lines, i, ctx, altMatch);
-    return readPlainBlock(lines, i, ctx);
+    var table = Tables.readAt(lines, i);
+    return table ? readTable(table, ctx) : readPlainBlock(lines, i, ctx);
   }
 
   function parseBodyBlocks(bodyText, listCtx) {
@@ -17832,13 +18315,22 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * Clean Settled Resolution & Document Stats
    * ------------------------------------------------------------------------*/
 
+  /** A table's settled text: each cell's takes chosen and ghosts gone. A cell's notes are left out of every export (ADR 0053). */
+  function cleanTable(text) {
+    return Tables.map(text, function (cell) { return resolveInlineClean(cell); });
+  }
+
+  /** How a block's shown text is settled when it isn't inline Markdown: (text) → clean text. */
+  var CLEAN_TEXT = {
+    hr: function () { return '---'; },
+    code: String,
+    table: cleanTable
+  };
+
   /** A shown block's clean text ({ id, type, text }, and fullwidth when it is wide), or null when it has none. */
   function cleanBlockOf(b, opts) {
-    var text = '---';
-    if (b.type !== 'hr') {
-      var shown = shownVariant(b);
-      text = b.type === 'code' ? String(shown) : resolveInlineClean(shown, opts);
-    }
+    var settle = Object.prototype.hasOwnProperty.call(CLEAN_TEXT, b.type) ? CLEAN_TEXT[b.type] : null;
+    var text = settle ? settle(shownVariant(b)) : resolveInlineClean(shownVariant(b), opts);
     if (text.length === 0) return null;
     var cb = { id: b.id, type: b.type || 'p', text: text };
     ['fullwidth', 'indent', 'start', 'lang'].forEach(function (key) {
@@ -17892,15 +18384,20 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   var splitSentences = Words.splitSentences;
 
-  /** The words, characters and sentences of the shown, unghosted text. */
+  /** A table's words as a reader sees them: its cells', without the pipes and dashes (ADR 0053). */
+  function tableWords(text) {
+    return Tables.plain(text, stripMarkdownFormatting);
+  }
+
+  /** The words, characters and sentences of the shown, unghosted text. A table's words count; it has no sentences. */
   function activeTotals(cleanBlocks) {
     var totals = { words: 0, chars: 0, sentences: 0 };
     cleanBlocks.forEach(function (cb) {
       if (cb.type === 'hr') return;
-      var plain = stripMarkdownFormatting(cb.text);
+      var plain = cb.type === 'table' ? tableWords(cb.text) : stripMarkdownFormatting(cb.text);
       totals.words += countWords(plain);
       totals.chars += plain.length;
-      totals.sentences += splitSentences(plain).length || (plain.trim() ? 1 : 0);
+      if (cb.type !== 'table') totals.sentences += splitSentences(plain).length || (plain.trim() ? 1 : 0);
     });
     return totals;
   }
@@ -17913,7 +18410,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       if (tok.kind === 'alt') stats.alternatives += 1;
       if (tok.kind === 'ghost' && !blk.ghosted) stats.ghostedWords += countWords(tok.text);
     });
-    if (blk.ghosted && blk.type !== 'hr') {
+    if (blk.ghosted && blk.type === 'table') {
+      stats.ghostedWords += countWords(tableWords(cleanTable(raw)));
+    } else if (blk.ghosted && blk.type !== 'hr') {
       stats.ghostedWords += countWords(resolveInlineClean(raw)) + countWords(extractInlineGhostText(raw));
     }
     return stats;
@@ -18220,7 +18719,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   /** The draft's live blocks as the Lab reads them: plain text and sentences. */
   function labBlocks(doc) {
-    return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+    return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr' && b.type !== 'table'; }).map(function (b) {
       var plain = Core.stripMarkdownFormatting(b.text);
       return { id: b.id, plain: plain, sentences: Words.splitSentences(plain) };
     });
@@ -18343,6 +18842,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
   var Bytes = sibling('WriteOnBytes', './bytes.js');
+  var Tables = sibling('WriteOnTables', './tables.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -18538,6 +19038,35 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return '<w:p><w:pPr><w:pStyle w:val="Code"/></w:pPr><w:r>' + lines.join('<w:br/>') + '</w:r></w:p>';
   }
 
+  var TABLE_WIDTH = 9360; // the page between its margins, in twentieths of a point
+  var TABLE_EDGE = ' w:val="single" w:sz="4" w:space="0" w:color="B9B2A6"/>';
+  var TABLE_BORDERS = '<w:tblBorders>' + ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(function (side) {
+    return '<w:' + side + TABLE_EDGE;
+  }).join('') + '</w:tblBorders>';
+
+  /** A table's cell: one paragraph, the heading row's in the Table Heading style, aligned as its column is. */
+  function docxCell(text, align, width, head, runsFor) {
+    var jc = align ? '<w:jc w:val="' + align + '"/>' : '';
+    return '<w:tc><w:tcPr><w:tcW w:w="' + width + '" w:type="dxa"/></w:tcPr><w:p><w:pPr><w:pStyle w:val="' +
+      (head ? 'TableHeading' : 'TableText') + '"/>' + jc + '</w:pPr>' + runsFor(text) + '</w:p></w:tc>';
+  }
+
+  /** A table in Word (ADR 0053): a real table the width of the page, its first row a heading row repeated on each page. */
+  function docxTable(text, runsFor) {
+    var model = Tables.parse(text);
+    var width = Math.floor(TABLE_WIDTH / model.aligns.length);
+    var grid = model.aligns.map(function () { return '<w:gridCol w:w="' + width + '"/>'; }).join('');
+    var rows = model.rows.map(function (row, r) {
+      var cells = row.map(function (cell, c) { return docxCell(cell, model.aligns[c], width, r === 0, runsFor); }).join('');
+      return '<w:tr>' + (r === 0 ? '<w:trPr><w:tblHeader/></w:trPr>' : '') + cells + '</w:tr>';
+    }).join('');
+    return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/>' + TABLE_BORDERS + '</w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>' +
+      rows + '</w:tbl>' + AFTER_TABLE;
+  }
+
+  // Word joins two tables with nothing between them, and wants a paragraph after a table that ends the file.
+  var AFTER_TABLE = '<w:p><w:pPr><w:spacing w:after="0" w:line="120" w:lineRule="exact"/></w:pPr></w:p>';
+
   var RULE_PARAGRAPH =
     '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="8" w:color="D5CFC5"/></w:pBdr>' +
     '<w:spacing w:before="180" w:after="180"/></w:pPr></w:p>';
@@ -18560,6 +19089,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   /** One block as its paragraph. */
   function blockParagraph(b, i, nums, lists, runsFor) {
     if (b.type === 'code') return docxCodeParagraph(b.text);
+    if (b.type === 'table') return docxTable(b.text, runsFor);
     if (b.type === 'hr') return RULE_PARAGRAPH;
     if (/^h[1-6]$/.test(b.type)) return styledParagraph('Heading' + b.type[1], runsFor(b.text));
     if (b.type === 'quote') return styledParagraph('Quote', runsFor(b.text));
@@ -18632,6 +19162,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     '<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>' +
     '<w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F2EFE9"/><w:spacing w:before="120" w:after="180" w:line="260" w:lineRule="auto"/></w:pPr>' +
     '<w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas" w:cs="Consolas"/><w:sz w:val="19"/><w:szCs w:val="19"/></w:rPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="TableText"><w:name w:val="Table Text"/><w:basedOn w:val="Normal"/>' +
+    '<w:pPr><w:spacing w:before="40" w:after="40"/></w:pPr></w:style>' +
+    '<w:style w:type="paragraph" w:styleId="TableHeading"><w:name w:val="Table Heading"/><w:basedOn w:val="TableText"/>' +
+    '<w:pPr><w:keepNext/></w:pPr><w:rPr><w:b/></w:rPr></w:style>' +
     '<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/>' +
     '<w:pPr><w:ind w:left="540" w:hanging="270"/><w:spacing w:after="100" w:line="320" w:lineRule="auto"/></w:pPr></w:style>' +
     '<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="1F5F99"/><w:u w:val="single"/></w:rPr></w:style>' +
@@ -18726,6 +19260,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Notes = sibling('WriteOnNotes', './notes.js');
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
+  var Tables = sibling('WriteOnTables', './tables.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -18860,6 +19395,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (usesMath(blocks)) lines.splice(4, 0, '\\usepackage{amsmath,amssymb}');
     if (usesStrike(blocks)) lines.push('\\usepackage[normalem]{ulem}');
     if (Object.keys(images).length) lines.push('\\usepackage{graphicx}');
+    if (usesTables(blocks)) lines.push('\\usepackage{booktabs}');
     lines.push('');
     if (title) lines.push('\\title{' + escapeLatex(title) + '}', '\\date{}', '');
     lines.push('\\begin{document}');
@@ -18868,8 +19404,18 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return lines;
   }
 
+  function usesTables(blocks) {
+    return blocks.some(function (b) { return b.type === 'table'; });
+  }
+
+  /** A table (ADR 0053): a tabular with booktabs' rules, each cell's words as LaTeX. */
+  function latexTable(b, words) {
+    return Tables.latex(Tables.parse(b.text), words);
+  }
+
   /** One non-list, non-code block's lines. `run` renders its words. */
   function blockLines(b, run) {
+    if (b.type === 'table') return latexTable(b, run);
     if (b.type === 'hr') return ['\\bigskip\\hrule\\bigskip', ''];
     if (b.type === 'quote') return ['\\begin{quote}', run(b.text), '\\end{quote}', ''];
     var command = HEAD_COMMANDS[b.type] || MINOR_HEADINGS[b.type];
@@ -18913,6 +19459,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     formatLatexRuns: formatLatexRuns,
     latexList: latexList,
     latexCode: latexCode,
+    latexTable: latexTable,
+    usesTables: usesTables,
     usesStrike: usesStrike
   };
 
@@ -21219,6 +21767,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Links = root.WriteOnLinks || require('./links.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var Bytes = root.WriteOnBytes || require('./bytes.js');
+  var Tables = root.WriteOnTables || require('./tables.js');
   var Transport = root.WriteOnTransport || require('./transport.js'); // the network: Ghost, LinkedIn
 
   function escapeHtml(str) {
@@ -21747,6 +22296,24 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return { html: html, containsMath: containsMath };
   }
 
+  /** A table in a Ghost post (ADR 0053): an HTML card, which Ghost keeps as it is sent. */
+  function ghostTable(b, imageUrlMap) {
+    var table = Tables.html(Tables.parse(b.text), function (cell) {
+      return renderHtmlRunsForGhost(cell, { imageUrlMap: imageUrlMap, parseInlineRuns: Core.parseInlineRuns }).html;
+    });
+    return '<!--kg-card-begin: html-->\n' + table + '\n<!--kg-card-end: html-->';
+  }
+
+  /** A table in a LinkedIn post, which has none (ADR 0053): a row a line, its cells parted by a bar. */
+  function linkedinTable(b) {
+    return Tables.text(Tables.parse(b.text), function (cell) {
+      return Core.parseInlineRuns(cell).map(function (r) {
+        if (r.image) return '';
+        return r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '';
+      }).join('').trim();
+    });
+  }
+
   function buildGhostPostHtml(doc, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
@@ -21787,6 +22354,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
       if (b.type === 'hr' || b.type === 'code') {
         chunks.push(b.type === 'hr' ? '<hr />' : Formats.htmlCode(b));
+        i += 1;
+        continue;
+      }
+
+      if (b.type === 'table') {
+        chunks.push(ghostTable(b, imageUrlMap));
         i += 1;
         continue;
       }
@@ -22132,6 +22705,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var b = cleanBlocks[i];
       if (b.type === 'hr' || b.type === 'code') {
         lines.push({ text: b.type === 'hr' ? '---' : b.text });
+        continue;
+      }
+      if (b.type === 'table') {
+        lines.push({ text: linkedinTable(b) });
         continue;
       }
       var runs = Core.parseInlineRuns(b.text);
@@ -23888,6 +24465,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
     command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
     command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas' }),
+    command('insert.table', 'Actions', 'Insert table', ['insertTableBtn'], { words: 'grid rows columns cells pipe' }),
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
     command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
@@ -43957,7 +44535,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     /** The shown, unghosted blocks with their type, as plain text: headings kept, rules left out. */
     function plainBlocks(doc) {
-      return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+      return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr' && b.type !== 'table'; }).map(function (b) {
         return { id: b.id, type: b.type, text: Core.stripMarkdownFormatting(b.text) };
       });
     }
@@ -44059,7 +44637,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
     function plainParagraphs(doc) {
-      return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
+      return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr' && b.type !== 'table'; }).map(function (b) {
         return { id: b.id, text: Core.stripMarkdownFormatting(b.text) };
       });
     }
@@ -45262,6 +45840,356 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On Table UI part (docs/adr/0037-a-ui-part-per-place.md; docs/adr/0053)
+ * A table block on the page: a real table whose cells are typed in. A cell shows its words as
+ * they will read and, while the caret is in it, its Markdown. Tab and Shift+Tab step through the
+ * cells (Tab in the last adds a row), Enter and the arrows move by row, and the block menu's table
+ * tools add, remove and move the caret's row and column and align the column. The rules are in
+ * src/tables.js; app.js draws the block around the table and calls in here.
+ */
+(function (root) {
+  'use strict';
+
+  var Tables = root.WriteOnTables;
+  var Core = root.WriteOnCore;
+  var Publish = root.WriteOnPublish;
+
+  /** What each of the block menu's table tools does to the table at cell `at`: the new table and where the caret goes. */
+  var OPS = {
+    'row-above': function (m, at) { return { model: Tables.addRow(m, at.r), r: Math.max(1, at.r), c: at.c }; },
+    'row-below': function (m, at) { return { model: Tables.addRow(m, at.r + 1), r: at.r + 1, c: at.c }; },
+    'row-up': function (m, at) { return { model: Tables.moveRow(m, at.r, -1), r: at.r - 1, c: at.c }; },
+    'row-down': function (m, at) { return { model: Tables.moveRow(m, at.r, 1), r: at.r + 1, c: at.c }; },
+    'row-delete': function (m, at) { return { model: Tables.removeRow(m, at.r), r: at.r, c: at.c }; },
+    'col-left': function (m, at) { return { model: Tables.addColumn(m, at.c), r: at.r, c: at.c }; },
+    'col-right': function (m, at) { return { model: Tables.addColumn(m, at.c + 1), r: at.r, c: at.c + 1 }; },
+    'col-move-left': function (m, at) { return { model: Tables.moveColumn(m, at.c, -1), r: at.r, c: at.c - 1 }; },
+    'col-move-right': function (m, at) { return { model: Tables.moveColumn(m, at.c, 1), r: at.r, c: at.c + 1 }; },
+    'col-delete': function (m, at) { return { model: Tables.removeColumn(m, at.c), r: at.r, c: at.c }; },
+    'align-none': function (m, at) { return { model: Tables.setAlign(m, at.c, ''), r: at.r, c: at.c }; },
+    'align-left': function (m, at) { return { model: Tables.setAlign(m, at.c, 'left'), r: at.r, c: at.c }; },
+    'align-center': function (m, at) { return { model: Tables.setAlign(m, at.c, 'center'), r: at.r, c: at.c }; },
+    'align-right': function (m, at) { return { model: Tables.setAlign(m, at.c, 'right'), r: at.r, c: at.c }; }
+  };
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    var current = null; // { blockId, r, c }: the cell the caret was last in, which the block menu's tools act on
+
+    function tableBlock(blockId) {
+      var block = app.findBlock(app.activeDoc(), blockId);
+      return block && block.type === 'table' ? block : null;
+    }
+
+    function modelOf(block) {
+      return Tables.parse(Core.shownVariant(block));
+    }
+
+    function store(block, model) {
+      block.variants[block.activeVariant] = Tables.serialize(model);
+    }
+
+    function blockNode(blockId) {
+      return el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+    }
+
+    function cellBox(blockId, r, c) {
+      var node = blockNode(blockId);
+      return node ? node.querySelector('.wo-cell[data-r="' + r + '"][data-c="' + c + '"]') : null;
+    }
+
+    /** The draft's images by their wo-img:// address, so one in a cell shows. */
+    function imageMap() {
+      var images = app.activeMeta().images || {};
+      var map = {};
+      Object.keys(images).forEach(function (id) { map['wo-img://' + id] = images[id].dataUri; });
+      return map;
+    }
+
+    /** A cell's words as they will read: its takes settled, its Markdown as an export renders it. */
+    function shownHtml(source) {
+      return Publish.renderHtmlRuns(Core.resolveInlineClean(source), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
+    }
+
+    /** A cell's Markdown in the draft, or '' once its table has gone or changed shape. */
+    function sourceOf(blockId, r, c) {
+      var block = tableBlock(blockId);
+      var row = block ? modelOf(block).rows[r] : null;
+      return row && row[c] !== undefined ? row[c] : '';
+    }
+
+    function caretToEnd(box) {
+      try {
+        var range = document.createRange();
+        range.selectNodeContents(box);
+        range.collapse(false);
+        var sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } catch (_) {
+        // a headless DOM without ranges
+      }
+    }
+
+    /** The caret arrives: the cell shows its Markdown (only a cell with marks changes, and its caret goes to the end). */
+    function enter(box, blockId, r, c) {
+      state.activeBlockId = blockId;
+      app.markCaretBlock(blockId);
+      current = { blockId: blockId, r: r, c: c };
+      var source = sourceOf(blockId, r, c);
+      if (box.textContent === source) return;
+      box.textContent = source;
+      caretToEnd(box);
+    }
+
+    /** The caret leaves: the cell shows its words as they will read. */
+    function leave(box, blockId, r, c) {
+      if (box.isConnected) box.innerHTML = shownHtml(sourceOf(blockId, r, c));
+    }
+
+    function typed(box, blockId, r, c) {
+      var block = tableBlock(blockId);
+      if (!block) return;
+      app.typeInBlock(blockId, function () {
+        store(block, Tables.setCell(modelOf(block), r, c, box.textContent.replace(/\u00a0/g, ' ')));
+      });
+    }
+
+    function focusCell(blockId, r, c) {
+      var box = cellBox(blockId, r, c);
+      if (!box) return false;
+      box.focus();
+      caretToEnd(box);
+      return true;
+    }
+
+    /** A table's first cell, or its last when arriving from below. False for any other block. */
+    function focus(blockId, atEnd) {
+      var block = tableBlock(blockId);
+      if (!block) return false;
+      var model = modelOf(block);
+      return atEnd ? focusCell(blockId, model.rows.length - 1, model.aligns.length - 1) : focusCell(blockId, 0, 0);
+    }
+
+    /** A table changed in its shape: remembered for Undo, stored, drawn again, the caret put in cell `at`. */
+    function change(block, model, at) {
+      app.pushUndoSnapshot();
+      store(block, model);
+      redraw(blockNode(block.id), block);
+      focusCell(block.id, at.r, at.c);
+      app.blockChanged(block.id);
+    }
+
+    /** Out of the table to the block above or below, rules stepped over; `make` adds a paragraph when the table ends the draft. */
+    function leaveTable(ev, blockId, delta, make) {
+      var doc = app.activeDoc();
+      var at = doc.blocks.indexOf(app.findBlock(doc, blockId)) + delta;
+      while (doc.blocks[at] && doc.blocks[at].type === 'hr') at += delta;
+      if (!doc.blocks[at] && !make) return;
+      ev.preventDefault();
+      if (!doc.blocks[at]) {
+        app.pushUndoSnapshot();
+        doc.blocks.push(Core.createBlock('p', ['']));
+        app.renderPageBlocks();
+        app.scheduleSave();
+      }
+      app.focusBlock(doc.blocks[at].id, delta < 0);
+    }
+
+    function vertical(ev, blockId, r, c, delta, make) {
+      var rows = modelOf(tableBlock(blockId)).rows.length;
+      if (r + delta < 0 || r + delta >= rows) return leaveTable(ev, blockId, delta, make);
+      ev.preventDefault();
+      return focusCell(blockId, r + delta, c);
+    }
+
+    /** Tab and Shift+Tab: the next or the last cell; Tab in the last cell adds a row; Shift+Tab in the first leaves the table. */
+    function tab(ev, blockId, r, c, delta) {
+      var block = tableBlock(blockId);
+      var model = modelOf(block);
+      var next = Tables.step(model, r, c, delta);
+      if (!next && delta < 0) return;
+      ev.preventDefault();
+      if (next) focusCell(blockId, next.r, next.c);
+      else change(block, Tables.addRow(model, model.rows.length), { r: model.rows.length, c: 0 });
+    }
+
+    var KEYS = {
+      Tab: function (ev, blockId, r, c) { tab(ev, blockId, r, c, ev.shiftKey ? -1 : 1); },
+      Enter: function (ev, blockId, r, c) { vertical(ev, blockId, r, c, 1, true); },
+      ArrowDown: function (ev, blockId, r, c) { vertical(ev, blockId, r, c, 1, false); },
+      ArrowUp: function (ev, blockId, r, c) { vertical(ev, blockId, r, c, -1, false); }
+    };
+
+    function key(ev, blockId, r, c) {
+      var move = Object.prototype.hasOwnProperty.call(KEYS, ev.key) ? KEYS[ev.key] : null;
+      if (!move || ev.isComposing || ev.ctrlKey || ev.metaKey || ev.altKey || !tableBlock(blockId)) return;
+      move(ev, blockId, r, c);
+    }
+
+    /** Pasted words go in as plain text on one line, whatever was copied. */
+    function paste(ev, box, blockId, r, c) {
+      var text = ev.clipboardData ? String(ev.clipboardData.getData('text/plain') || '') : '';
+      ev.preventDefault();
+      var sel = window.getSelection();
+      if (!text || !sel.rangeCount) return;
+      var range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(document.createTextNode(text.replace(/\s*\n\s*/g, ' ')));
+      range.collapse(false);
+      typed(box, blockId, r, c);
+    }
+
+    function cellLabel(model, r, c) {
+      var column = 'Column ' + (c + 1);
+      if (r === 0) return column + ' heading';
+      return (model.rows[0][c].trim() || column) + ', row ' + r;
+    }
+
+    function cellNode(block, model, r, c) {
+      var cell = document.createElement(r === 0 ? 'th' : 'td');
+      if (r === 0) cell.setAttribute('scope', 'col');
+      if (model.aligns[c]) cell.setAttribute('data-align', model.aligns[c]);
+      var box = document.createElement('div');
+      box.className = 'wo-cell';
+      box.setAttribute('contenteditable', 'true');
+      box.setAttribute('role', 'textbox');
+      box.setAttribute('spellcheck', state.settings.spellcheck !== false ? 'true' : 'false');
+      box.setAttribute('aria-label', cellLabel(model, r, c));
+      box.setAttribute('data-r', String(r));
+      box.setAttribute('data-c', String(c));
+      box.innerHTML = shownHtml(model.rows[r][c]);
+      var id = block.id;
+      box.addEventListener('focus', function () { enter(box, id, r, c); });
+      box.addEventListener('blur', function () { leave(box, id, r, c); });
+      box.addEventListener('input', function () { typed(box, id, r, c); });
+      box.addEventListener('keydown', function (ev) { key(ev, id, r, c); });
+      box.addEventListener('paste', function (ev) { paste(ev, box, id, r, c); });
+      // The editor never follows a link itself.
+      box.addEventListener('click', function (ev) { if (ev.target.closest('a')) ev.preventDefault(); });
+      cell.appendChild(box);
+      return cell;
+    }
+
+    function section(tag, block, model, from, to) {
+      var part = document.createElement(tag);
+      for (var r = from; r < to; r += 1) {
+        var row = document.createElement('tr');
+        for (var c = 0; c < model.aligns.length; c += 1) row.appendChild(cellNode(block, model, r, c));
+        part.appendChild(row);
+      }
+      return part;
+    }
+
+    /** A table block's table, in a container that scrolls sideways so the page never does. */
+    function build(block) {
+      var model = modelOf(block);
+      var wrap = document.createElement('div');
+      wrap.className = 'wo-table-wrap';
+      var table = document.createElement('table');
+      table.className = 'wo-table';
+      table.setAttribute('aria-label', Tables.label(model));
+      table.appendChild(section('thead', block, model, 0, 1));
+      if (model.rows.length > 1) table.appendChild(section('tbody', block, model, 1, model.rows.length));
+      wrap.appendChild(table);
+      return wrap;
+    }
+
+    /** A table block's table drawn again in its place (its text changed elsewhere: a take, Undo, the menu). */
+    function redraw(blockEl, block) {
+      var old = blockEl.querySelector('.wo-table-wrap');
+      if (old) blockEl.replaceChild(build(block), old);
+    }
+
+    function isEmptyParagraph(block) {
+      return Boolean(block) && block.type === 'p' && !block.ghosted && block.variants.length === 1 && !block.variants[0].trim();
+    }
+
+    /** A new table shown with the caret in cell (r, 0); a paragraph follows it, so there is somewhere to write on. */
+    function show(doc, block, r) {
+      if (doc.blocks[doc.blocks.length - 1] === block) doc.blocks.push(Core.createBlock('p', ['']));
+      app.renderPageBlocks();
+      focusCell(block.id, r, 0);
+      app.blockChanged(block.id);
+    }
+
+    /** Tools › Insert › Table: three columns and two rows after the caret's block, or in place of an empty paragraph. */
+    function insert() {
+      var doc = app.activeDoc();
+      if (!doc) return;
+      app.pushUndoSnapshot();
+      var made = Core.createBlock('table', [Tables.serialize(Tables.blank(3, 2))]);
+      var at = doc.blocks.indexOf(app.findBlock(doc, state.activeBlockId));
+      if (isEmptyParagraph(doc.blocks[at])) doc.blocks.splice(at, 1, made);
+      else doc.blocks.splice(at === -1 ? doc.blocks.length : at + 1, 0, made);
+      show(doc, made, 0);
+    }
+
+    /** A paragraph that is a typed row of pipes becomes a table at Enter, the caret in its first empty row. True when it did. */
+    function startFromTyped(block, text) {
+      var table = Tables.fromTyped(text);
+      if (!table) return false;
+      app.pushUndoSnapshot();
+      block.type = 'table';
+      block.variants[block.activeVariant] = table;
+      show(app.activeDoc(), block, 1);
+      return true;
+    }
+
+    /** The cell the menu's tools act on: the caret's last cell in this table, or its last cell. */
+    function menuCell(block, model) {
+      var at = current && current.blockId === block.id ? current : { r: model.rows.length - 1, c: model.aligns.length - 1 };
+      return Tables.clamp(model, at.r, at.c);
+    }
+
+    function eachTool(fn) {
+      Array.prototype.forEach.call(el('blkTableTools').querySelectorAll('[data-table-op]'), function (btn) {
+        fn(btn, btn.getAttribute('data-table-op'));
+      });
+    }
+
+    /** The block menu for this block: the table tools for a table (in place of the block formats), each one off where it would change nothing. */
+    function syncMenu(block) {
+      var isTable = block.type === 'table';
+      el('blkTableTools').classList.toggle('wo-hidden', !isTable);
+      el('blkTypesRow').classList.toggle('wo-hidden', isTable);
+      if (!isTable) return;
+      var model = modelOf(block);
+      var at = menuCell(block, model);
+      var was = Tables.serialize(model);
+      el('blkTableWhere').textContent = (at.r === 0 ? 'Heading row' : 'Row ' + at.r) + ', column ' + (at.c + 1);
+      eachTool(function (btn, op) {
+        var same = Tables.serialize(OPS[op](model, at).model) === was;
+        if (op.indexOf('align-') === 0) btn.setAttribute('aria-pressed', same ? 'true' : 'false');
+        else btn.disabled = same;
+      });
+    }
+
+    function run(op) {
+      var block = tableBlock(state.blockMenuId);
+      if (!block) return;
+      var model = modelOf(block);
+      var made = OPS[op](model, menuCell(block, model));
+      app.modal.closePopovers();
+      change(block, made.model, Tables.clamp(made.model, made.r, made.c));
+    }
+
+    function bind() {
+      el('insertTableBtn').addEventListener('click', function () { insert(); });
+      eachTool(function (btn, op) {
+        btn.addEventListener('click', function () { run(op); });
+      });
+    }
+
+    return { build: build, redraw: redraw, focus: focus, insert: insert, startFromTyped: startFromTyped, syncMenu: syncMenu, bind: bind };
+  }
+
+  root.WriteOnTableUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Interactive UI Controller
  * Manages Page block editing, Inline & Paragraph Alternative Control,
  * Ghosting, Overflow stash, The Lab, Raw Source view, multi-draft storage,
@@ -45279,6 +46207,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var Toolbar = globalThis.WriteOnToolbar;
   var Links = globalThis.WriteOnLinks;
   var Formats = globalThis.WriteOnFormats;
+  var Tables = globalThis.WriteOnTables;
   var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
   var DraftLists = globalThis.WriteOnDraftLists;
@@ -45591,6 +46520,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
     renderIdeas: function () { return labToolsUi.renderIdeas(); },
     forgetPlace: function (id) { keepWriting.forgetPlace(id); },
+    // What a table's cells (src/table-ui.js) use of app.js: the caret's block and typing's bookkeeping.
+    markCaretBlock: markCaretBlock,
+    typeInBlock: typeInBlock,
+    blockChanged: blockChanged,
     renderLawWeek: function () { starterUi.renderLawWeek(); },
     // What account-ui.js calls on the hosted places: PDF and pages stay here; app.js adds the rest from hosted-ui.js.
     hosted: {
@@ -48018,6 +48951,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         var hr = document.createElement('div');
         hr.className = 'wo-hr-line';
         blockEl.appendChild(hr);
+      } else if (block.type === 'table') {
+        blockEl.appendChild(tableUi.build(block));
       } else {
         var editable = createEditableContent(block);
         wireEditableEvents(editable, block.id);
@@ -48058,6 +48993,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     refreshStyleReport(doc);
 
     var editable = blockEl.querySelector('.wo-editable');
+    if (block.type === 'table') tableUi.redraw(blockEl, block);
     if (editable && block.type === 'code') {
       renderCodeInto(editable, block.variants[block.activeVariant] || '');
     } else if (editable && block.type !== 'hr') {
@@ -48236,7 +49172,36 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     if (block) block.classList.add('is-caret');
   }
 
+  /**
+   * Typing in a block that isn't a paragraph's own editable (a table's cell, ADR 0053): `write` puts
+   * the words in the draft, between Undo's snapshot and the day's marks, the count after the pause and the save.
+   */
+  function typeInBlock(blockId, write) {
+    var now = Date.now();
+    if (now - state.lastTypingUndoAt > 1200) {
+      pushUndoSnapshot();
+      state.lastTypingUndoAt = now;
+      markSessionActivity(blockId, 'drafted');
+    }
+    write();
+    blockChanged(blockId);
+  }
+
+  /** After a change to a block made outside a paragraph's own editable: the day's marks, the count after the pause, the save. */
+  function blockChanged(blockId) {
+    state.sessionTouchedBlocks[blockId] = true;
+    ensureStartOfDay();
+    typingPause.soon();
+    scheduleSave();
+  }
+
+  /** A block text can't be joined to or put into: a rule or a table. */
+  function isWholeBlock(blk) {
+    return blk.type === 'hr' || blk.type === 'table';
+  }
+
   function focusBlock(blockId, atEnd) {
+    if (tableUi.focus(blockId, atEnd)) return;
     var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
     if (!blockEl) return;
     if (atEnd && blockEl.classList.contains('wo-code')) {
@@ -48750,6 +49715,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         return;
       }
 
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && block.type === 'p' && tableUi.startFromTyped(block, serializeEditableDom(editable))) {
+        ev.preventDefault();
+        return;
+      }
+
       if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && titleLeadsToEmptyParagraph(doc, idx) && isCaretAtEnd(editable)) {
         ev.preventDefault();
         focusBlock(doc.blocks[1].id, false);
@@ -48811,7 +49781,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           scheduleSave();
           return;
         }
-        if (idx > 0 && doc.blocks[idx - 1].type !== 'hr') {
+        if (idx > 0 && !isWholeBlock(doc.blocks[idx - 1])) {
           ev.preventDefault();
           pushUndoSnapshot();
           var prev = doc.blocks[idx - 1];
@@ -49500,7 +50470,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     var bid = explicitBlockId || state.activeBlockId || (doc.blocks[0] && doc.blocks[0].id);
     var blk = findBlock(doc, bid);
-    if (!blk || blk.type === 'hr') {
+    if (!blk || isWholeBlock(blk)) {
       blk = Core.createBlock('p', ['']);
       doc.blocks.push(blk);
       bid = blk.id;
@@ -49527,7 +50497,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     pushUndoSnapshot();
     var changedCount = 0;
     doc.blocks.forEach(function (blk) {
-      if (blk.type === 'hr') return;
+      if (isWholeBlock(blk)) return; // a table's line of dashes is not prose
       blk.variants = blk.variants.map(function (v) {
         var nextV = Publish.applySmartTypography(v);
         if (nextV !== v) changedCount += 1;
@@ -49678,6 +50648,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   function pasteText(ev, blockId, editable, text) {
     var sel = window.getSelection();
     var range = sel && sel.rangeCount && editable.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0) : null;
+    text = Tables.fromTabbed(text) || text; // a spreadsheet's rows, or a web page's table, as a table (ADR 0053)
     var kind = Links.pasteKind(text, Boolean(range && range.toString().trim()));
     var blk = findBlock(activeDoc(), blockId);
     if (kind === 'none' || !range || !blk) return;
@@ -49700,19 +50671,20 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   function pasteBlocks(blk, parts, text) {
     var doc = activeDoc();
     var pasted = Core.parseWorkingMarkdown(text).blocks;
-    var first = pasted.shift();
+    // A table can't join the words before the caret: it follows them as a block of its own.
+    var first = pasted[0].type === 'table' && parts.beforeMd.trim() ? Core.createBlock('p', ['']) : pasted.shift();
     var lead = /^\s/.test(text) && /\S$/.test(parts.beforeMd) ? ' ' : '';
     if (!parts.beforeMd.trim() && blk.type === 'p') blk.type = first.type;
     blk.variants[blk.activeVariant] = parts.beforeMd + lead + first.variants[first.activeVariant];
     var last = pasted.length ? pasted[pasted.length - 1] : blk;
-    if (last.type === 'hr' && parts.afterMd.trim()) {
+    if (isWholeBlock(last) && (parts.afterMd.trim() || last.type === 'table')) {
       last = Core.createBlock('p', ['']);
       pasted.push(last);
     }
-    if (last.type !== 'hr') last.variants[last.activeVariant] += parts.afterMd;
+    if (!isWholeBlock(last)) last.variants[last.activeVariant] += parts.afterMd;
     doc.blocks.splice.apply(doc.blocks, [findBlockIndex(doc, blk.id) + 1, 0].concat(pasted));
     renderPageBlocks();
-    if (last.type === 'hr') focusBlock(blk.id, true);
+    if (isWholeBlock(last)) focusBlock(blk.id, true);
     else caretBeforeTail(last.id, parts.afterMd);
     saveToStorage();
   }
@@ -52407,6 +53379,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     for (var i = 0; i < chips.length; i += 1) {
       chips[i].classList.toggle('is-current', chips[i].getAttribute('data-type') === blk.type);
     }
+    tableUi.syncMenu(blk);
 
     menu.classList.remove('wo-hidden');
     if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
@@ -54476,7 +55449,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    */
   function addNote(style, blockId, range) {
     var blk = findBlock(activeDoc(), blockId || state.activeBlockId);
-    if (!blk || blk.type === 'hr') return null;
+    if (!blk || isWholeBlock(blk)) return null;
     var parts = notePlace(blk, range);
     var lead = parts.beforeMd.replace(/\s+$/, '');
     var gap = lead !== parts.beforeMd && /^[\p{L}\p{N}]/u.test(parts.afterMd) ? ' ' : '';
@@ -58506,6 +59479,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     bindShownWords();
     starterUi.bind();
     drawingUi.bind();
+    tableUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -59294,6 +60268,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   Object.assign(appContext.hosted, hostedUi.forAccount);
   // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
   var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
+  // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
+  var tableUi = globalThis.WriteOnTableUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }

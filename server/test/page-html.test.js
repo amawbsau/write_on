@@ -214,3 +214,22 @@ test('HO-04: below 760 px a note\'s checkbox is hidden from sight, not from the 
   assert.match(narrow, /label\.margin-toggle[^{]*\{display:inline-block;min-width:24px;min-height:24px/);
   assert.match(narrow, /label\.margin-toggle:has\(\+input\.margin-toggle:focus-visible\)\{outline:2px solid/);
 });
+
+test('a table (ADR 0053) is kept as the renderer makes it: its six elements and a cell\'s alignment', function () {
+  var made = '<div class="table-scroll">\n<table>\n<thead>\n<tr><th>Name</th><th align="right">Start</th></tr>\n</thead>\n<tbody>\n' +
+    '<tr><td><em>Ada</em></td><td align="right">1843</td></tr>\n</tbody>\n</table>\n</div>';
+  assert.equal(clean(made), made);
+});
+
+test('security: a table keeps no attribute but a cell\'s align, and that only as left, center or right', function () {
+  assert.equal(clean('<table style="x" onclick="x()" border="1"><tr align="right"><td align="justify" colspan="2" style="x">a</td><th align="center" scope="col">b</th></tr></table>'),
+    '<table><tr><td>a</td><th align="center">b</th></tr></table>');
+  assert.equal(clean('<table><caption>c</caption><colgroup><col></colgroup><tfoot><tr><td>a</td></tr></tfoot></table>'),
+    '<table>c<tr><td>a</td></tr></table>');
+});
+
+test('a wide table scrolls inside its own container, and its alignment shows', function () {
+  var style = pageHtml.styleFor('');
+  assert.match(style, /\.table-scroll\{overflow-x:auto\}/);
+  assert.match(style, /td\[align=right\]\{text-align:right\}/);
+});

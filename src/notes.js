@@ -151,6 +151,7 @@
 
   function latexBlock(b, run, headings) {
     if (b.type === 'hr') return ['\\bigskip', ''];
+    if (b.type === 'table') return Latex().latexTable(b, run.formatRuns);
     if (b.fullwidth && b.type === 'p') return [latex(b.text, run.formatRuns, WIDE), ''];
     if (headings[b.type]) return ['\\' + headings[b.type] + '{' + run(b.text) + '}', ''];
     if (b.type === 'quote') return ['\\begin{quote}', run(b.text), '\\end{quote}', ''];
@@ -175,6 +176,7 @@
     if (uses.math) lines.push('\\usepackage{amsmath,amssymb}');
     if (uses.strike) lines.push('\\usepackage[normalem]{ulem}');
     if (uses.graphics) lines.push('\\usepackage{graphicx}');
+    if (uses.tables) lines.push('\\usepackage{booktabs}');
     lines.push('');
     if (title) lines.push('\\title{' + escape(title) + '}', '\\author{}', '\\date{}', '');
     lines.push('\\begin{document}');
@@ -201,6 +203,10 @@
     return root.WriteOnLatex || require('./latex.js');
   }
 
+  function Tables() {
+    return root.WriteOnTables || require('./tables.js');
+  }
+
   function tufteLatex(doc, Core, kind, opts) {
     var images = (opts && opts.images) || {};
     var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
@@ -211,7 +217,8 @@
     var run = function (t) { return latex(t, words, TUFTE); };
     run.formatRuns = words;
     var headings = HEADINGS[kind] || HEADINGS.handout;
-    var uses = { math: usesMath(blocks, Core), strike: Latex().usesStrike(blocks), graphics: Object.keys(images).length > 0 };
+    var uses = { math: usesMath(blocks, Core), strike: Latex().usesStrike(blocks), graphics: Object.keys(images).length > 0,
+      tables: Latex().usesTables(blocks) };
     var lines = latexPreamble(HEADINGS[kind] ? kind : 'handout', title.text, uses, Latex().escapeLatex);
     var i = 0;
     while (i < blocks.length) {
@@ -240,6 +247,12 @@
     'h1{font-weight:400;font-size:2.6rem;line-height:1.1}',
     'blockquote{margin-left:1.5rem;font-style:italic}',
     'img{max-width:100%}',
+    '.table-scroll{overflow-x:auto}',
+    'table{border-collapse:collapse;font-size:1.05rem;line-height:1.35;border-top:2px solid #111;border-bottom:2px solid #111}',
+    'th,td{padding:.35rem .9rem .35rem 0;text-align:left;vertical-align:top}',
+    'th{border-bottom:1px solid #111;font-weight:400;font-style:italic}',
+    'th[align=center],td[align=center]{text-align:center}',
+    'th[align=right],td[align=right]{text-align:right}',
     '.inline-note{font-size:.85em}',
     '.newthought{font-variant:small-caps;font-size:1.15em;letter-spacing:.03em}',
     '.sidenote,.marginnote{float:right;clear:right;margin-right:-60%;width:50%;margin-top:.3rem;margin-bottom:0;font-size:1rem;line-height:1.3;vertical-align:baseline;position:relative}',
@@ -281,6 +294,7 @@
   function htmlBlock(b, inline) {
     if (b.type === 'hr') return '<hr />';
     if (b.type === 'code') return Formats.htmlCode(b);
+    if (b.type === 'table') return Tables().html(Tables().parse(b.text), function (cell) { return inline(cell, true); });
     if (b.fullwidth && b.type === 'p') return '<p>' + inline(b.text, true) + '</p>';
     if (b.type === 'quote') return '<blockquote><p>' + inline(b.text) + '</p></blockquote>';
     var tag = HTML_TAGS[b.type] || 'p';
