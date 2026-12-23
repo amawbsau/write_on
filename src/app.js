@@ -71,6 +71,7 @@
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
   var FullScreen = globalThis.WriteOnFullScreen;
+  var TypingPause = globalThis.WriteOnTypingPause;
   var Tutorial = globalThis.WriteOnTutorial;
   var Experiments = globalThis.WriteOnExperiments;
   var Estimates = globalThis.WriteOnEstimates;
@@ -2233,7 +2234,42 @@
     });
   }
 
+  /**
+   * Whole-draft work waits for a pause in typing (ED-03 A, src/typing-pause.js): a keystroke updates
+   * its own paragraph and asks for the count, the Lab's badge and the checks soon; they run about
+   * 300 ms after typing stops, or at once when something needs them (settleTyping).
+   */
+  var typingPause = TypingPause.create({
+    wait: TypingPause.WAIT_MS,
+    run: afterTypingPause,
+    set: function (fn, ms) { return setTimeout(fn, ms); },
+    clear: function (id) { clearTimeout(id); }
+  });
+
+  function afterTypingPause() {
+    refreshStatsAndLabIndicators();
+    if (state.titleTyped && state.draftsOpen) draftsUi.renderDraftsList(); // the Library names the draft as it is typed (ED-04)
+    state.titleTyped = false;
+  }
+
+  /** The count, the badges and the checks, right now if typing left them waiting: before a save to a file, an export, a publish, a view switch, the Lab. */
+  function settleTyping() {
+    return typingPause.now();
+  }
+
+  /** Anything but typing settles the counts first: a press anywhere, a shortcut, the caret leaving the page. */
+  function bindTypingPause() {
+    document.addEventListener('pointerdown', settleTyping, true);
+    document.addEventListener('mousedown', settleTyping, true);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(Escape|F\d+)$/.test(ev.key)) settleTyping();
+    }, true);
+    el('editorContainer').addEventListener('focusout', settleTyping);
+    window.addEventListener('pagehide', settleTyping);
+  }
+
   function refreshStatsAndLabIndicators() {
+    typingPause.cancel();
     var doc = activeDoc();
     if (!doc) return;
     var stats = Core.computeDocumentStats(doc);
@@ -2339,6 +2375,7 @@
 
   /** "Back up all drafts (.zip)": every draft as its working .md, in one .zip. An export; nothing stored changes. */
   async function backupAllDrafts() {
+    settleTyping();
     var now = Date.now();
     var files = Drafts.backupFiles(state.docs.map(function (d) {
       return { title: d.title, content: Tags.frontMatter(Tags.tagsOf(d)) + Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)) };
@@ -3145,7 +3182,7 @@
       ensureStartOfDay();
       if (block.type === 'code') {
         block.variants[block.activeVariant] = codeText(editable);
-        refreshStatsAndLabIndicators();
+        typingPause.soon();
         scheduleSave();
         return;
       }
@@ -3154,7 +3191,6 @@
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
       if (block.type === 'quote' && !(ev && ev.isComposing)) syncQuoteMarks(editable, serialized);
-      applyLabMarkersToBlocks();
 
       // Markdown block prefix shortcuts when starting a paragraph
       if (block.type === 'p') {
@@ -3193,10 +3229,10 @@
         doc.title = cleanTitle;
         el('docTitleInput').value = cleanTitle;
         document.title = DraftLists.windowTitle(cleanTitle);
-        if (state.draftsOpen) draftsUi.renderDraftsList(); // the Library names the draft as it is typed (ED-04)
+        state.titleTyped = true; // the Library names the draft once typing pauses (ED-04, ED-03)
       }
 
-      refreshStatsAndLabIndicators();
+      typingPause.soon();
 
       if (state.altTarget && state.altTarget.blockId === blockId && !el('altPopover').classList.contains('wo-hidden')) {
         if (state.altTarget.mode === 'block') {
@@ -7936,6 +7972,7 @@
    * included; entering Review recomputes the findings. Hiding never removes anything.
    */
   function setViewMode(mode, quiet) {
+    settleTyping();
     var next = ViewMode.normalize(mode, state.settings.skimView);
     if (!next) return currentViewMode();
     var prev = currentViewMode();
@@ -8399,6 +8436,7 @@
   }
 
   function switchDraft(docId) {
+    settleTyping();
     closeTimelapse(); // Time-Lapse is of one draft
     if (state.sourceMode) toggleSourceMode();
     state.activeDocId = docId;
@@ -8609,6 +8647,7 @@
   }
 
   async function saveWorkingMarkdown(saveAs) {
+    settleTyping();
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
@@ -8861,6 +8900,7 @@
    * it (exportTextFile). With share, it goes to the share sheet (kind "share-…") wherever it runs.
    */
   async function exportDraft(id, options) {
+    settleTyping();
     var entry = EXPORTS[id];
     var share = Boolean(options && options.share);
     closeAllPopoversExcept(null);
@@ -10756,6 +10796,7 @@
   }
 
   function toggleLabDrawer(force) {
+    settleTyping();
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
     if (state.labOpen) viewModeForLab();
     if (state.labOpen) onlyPanelWhenNarrow('lab');
@@ -11948,6 +11989,7 @@
   }
 
   function openPublishModal(defaultTab) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) return;
     closeAllPopoversExcept(null);
@@ -12000,6 +12042,7 @@
   }
 
   async function publishCurrentDraftToBlog(overrides, transportFn) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
@@ -12051,6 +12094,7 @@
   }
 
   async function publishCurrentDraftToLinkedin(overrides, transportFn) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
@@ -13596,6 +13640,7 @@
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
     document.addEventListener('selectionchange', syncFocusCount);
+    bindTypingPause();
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });

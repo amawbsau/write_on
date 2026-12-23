@@ -37359,6 +37359,291 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On Typing Pause
+ * Whole-draft work waits for a pause in typing (review of 23 December 2026, ED-03 A). A keystroke
+ * updates the paragraph being typed in and asks for the rest `soon()`: the word count, the Lab's
+ * badge and the checks, which read every paragraph. Each keystroke puts that off again, so it runs
+ * once, about 300 ms after typing stops. Anything that needs it sooner (a save to a file, an
+ * export, a publish, a view switch, the Lab opening) calls `now()` first; `cancel()` is for the
+ * work itself, when it runs for another reason.
+ */
+(function (root) {
+  'use strict';
+
+  var WAIT_MS = 300;
+
+  /** `options` is { wait, run, set, clear }: `set` and `clear` as setTimeout and clearTimeout. */
+  function create(options) {
+    var timer = null;
+
+    function cancel() {
+      if (timer === null) return;
+      options.clear(timer);
+      timer = null;
+    }
+
+    function fire() {
+      timer = null;
+      options.run();
+    }
+
+    function soon() {
+      cancel();
+      timer = options.set(fire, options.wait);
+    }
+
+    /** Do waiting work at once. True when there was some. */
+    function now() {
+      if (timer === null) return false;
+      cancel();
+      options.run();
+      return true;
+    }
+
+    function pending() {
+      return timer !== null;
+    }
+
+    return { soon: soon, now: now, cancel: cancel, pending: pending };
+  }
+
+  var WriteOnTypingPause = { WAIT_MS: WAIT_MS, create: create };
+
+  root.WriteOnTypingPause = WriteOnTypingPause;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnTypingPause;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Backups
+ * When the drafts were last backed up, and when to say so (review of 23 December 2026, EN-01 A;
+ * ADR 0049). The record is kept with the settings, on this device only: the moment of the last
+ * "Back up all drafts", the days since on which drafts changed, the day the nudge was last shown
+ * and whether the browser has been asked to keep this page's storage. The Library says "Last
+ * backed up 12 days ago" beside the button; once drafts have changed on seven days without a
+ * backup it says that too, and the page nudges once a day. Pure: days and moments are arguments.
+ */
+(function (root) {
+  'use strict';
+
+  var Days = root.WriteOnDays || require('./days.js');
+
+  /** Days on which drafts changed without a backup before the nudge. */
+  var NUDGE_DAYS = 7;
+  var DAY_KEY = /^\d{4}-\d{2}-\d{2}$/;
+  var DAY_MS = 24 * 60 * 60 * 1000;
+
+  function isObject(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function dayKeys(list) {
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (key, i) {
+      return typeof key === 'string' && DAY_KEY.test(key) && list.indexOf(key) === i;
+    }).slice(-NUDGE_DAYS);
+  }
+
+  /** The record as stored, put right: anything else reads as never backed up, nothing changed. */
+  function stored(raw) {
+    var r = isObject(raw) ? raw : {};
+    var at = Number(r.at);
+    return {
+      at: Number.isFinite(at) && at > 0 ? at : 0,
+      changedDays: dayKeys(r.changedDays),
+      nudgedOn: typeof r.nudgedOn === 'string' && DAY_KEY.test(r.nudgedOn) ? r.nudgedOn : '',
+      persistAsked: r.persistAsked === true
+    };
+  }
+
+  /** The record once drafts have changed on this day: the day is counted once, and only seven are kept. */
+  function changed(record, day) {
+    var r = stored(record);
+    if (r.changedDays.indexOf(day) !== -1) return r;
+    r.changedDays = dayKeys(r.changedDays.concat(day));
+    return r;
+  }
+
+  /** The record after a backup at `now`: no changed days, no nudge owed. */
+  function backedUp(record, now) {
+    var r = stored(record);
+    return { at: now, changedDays: [], nudgedOn: '', persistAsked: r.persistAsked };
+  }
+
+  /** Whole calendar days from one moment to a later one. */
+  function daysBetween(at, now) {
+    var from = Days.dateOf(Days.dayKey(new Date(at)));
+    var to = Days.dateOf(Days.dayKey(new Date(now)));
+    return Math.max(0, Math.round((to - from) / DAY_MS));
+  }
+
+  function ago(days) {
+    if (days === 0) return 'today';
+    return days === 1 ? 'yesterday' : days + ' days ago';
+  }
+
+  /** Whether drafts have changed on enough days since the last backup to say so. */
+  function due(record) {
+    return stored(record).changedDays.length >= NUDGE_DAYS;
+  }
+
+  /** The line beside the button: "Never backed up", "Last backed up today", "… 12 days ago". */
+  function line(record, now) {
+    var r = stored(record);
+    return r.at ? 'Last backed up ' + ago(daysBetween(r.at, now)) : 'Never backed up';
+  }
+
+  /** The line's title: the moment of the backup, and what a backup is for. */
+  function title(record, now) {
+    var r = stored(record);
+    var when = r.at ? 'Backed up ' + Days.when(r.at, now, 'moment') + '. ' : '';
+    return when + 'A backup is a copy outside this app: keep one in case this device or its browser storage is lost.';
+  }
+
+  /** What the nudge says, or null while none is owed: once a day, once drafts have changed on seven days. */
+  function nudge(record, today) {
+    var r = stored(record);
+    if (!due(r) || r.nudgedOn === today) return null;
+    return r.at
+      ? 'Your drafts have changed on ' + NUDGE_DAYS + ' days since the last backup'
+      : 'Your drafts have changed on ' + NUDGE_DAYS + ' days and have never been backed up';
+  }
+
+  /** The record once the nudge has been shown on this day. */
+  function nudged(record, today) {
+    var r = stored(record);
+    r.nudgedOn = today;
+    return r;
+  }
+
+  /** The record once the browser has been asked to keep this page's storage. */
+  function asked(record) {
+    var r = stored(record);
+    r.persistAsked = true;
+    return r;
+  }
+
+  var WriteOnBackups = {
+    NUDGE_DAYS: NUDGE_DAYS,
+    stored: stored,
+    changed: changed,
+    backedUp: backedUp,
+    due: due,
+    line: line,
+    title: title,
+    nudge: nudge,
+    nudged: nudged,
+    asked: asked
+  };
+
+  root.WriteOnBackups = WriteOnBackups;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnBackups;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Typewriter
+ * Focus mode's typewriter scrolling and dimming (review of 23 December 2026, EN-06 B; ADR 0049):
+ * where to scroll so the line being written stays about two-fifths down the writing area, how to
+ * scroll there (at once when the system asks for reduced motion), the two settings, and which
+ * sentence holds the caret. Pure: the page measures and scrolls, and paints the sentence.
+ */
+(function (root) {
+  'use strict';
+
+  /** How far down the writing area the line being written is held. */
+  var HOLD = 0.4;
+  var DIMS = ['off', 'paragraph', 'sentence'];
+  var DIM_LABELS = { off: 'Nothing', paragraph: 'All but the current paragraph', sentence: 'All but the current sentence' };
+  /** A sentence's end: its stop, any closing quotes or brackets, then space; or a line break. */
+  var SENTENCE_END = /[.!?…]+["'”’)\]]*\s+|\n+/g;
+
+  /** The two settings, put right: typewriter scrolling is on unless turned off; dimming is off unless chosen. */
+  function options(settings) {
+    var s = settings || {};
+    return {
+      typewriter: s.typewriter !== false,
+      focusDim: DIMS.indexOf(s.focusDim) === -1 ? 'off' : s.focusDim
+    };
+  }
+
+  /** What the page does now: both only in focus mode. */
+  function active(settings, focusMode) {
+    var o = options(settings);
+    return { typewriter: Boolean(focusMode) && o.typewriter, dim: focusMode ? o.focusDim : 'off' };
+  }
+
+  /**
+   * The scroll position that puts the caret's line two-fifths down the writing area, or null when
+   * it is there already (within a pixel) or the page cannot scroll that far. `m` is
+   * { caretTop, caretBottom, areaTop, areaBottom, scrollTop, maxScroll } in pixels: the caret's
+   * line and the area as the window shows them, and the scroller's position and its limit.
+   */
+  function scrollTo(m) {
+    var line = (m.caretTop + m.caretBottom) / 2;
+    var held = m.areaTop + HOLD * (m.areaBottom - m.areaTop);
+    var target = Math.round(Math.min(Math.max(0, m.maxScroll), Math.max(0, m.scrollTop + line - held)));
+    return Math.abs(target - m.scrollTop) < 1 ? null : target;
+  }
+
+  /** How to scroll there: smoothly, or at once when the system asks for reduced motion. */
+  function behavior(reducedMotion) {
+    return reducedMotion ? 'auto' : 'smooth';
+  }
+
+  /** Every sentence of the text as { start, end }, the space after its stop left out. */
+  function sentences(text) {
+    var spans = [];
+    var from = text.length - text.replace(/^\s+/, '').length;
+    var match;
+    SENTENCE_END.lastIndex = 0;
+    while ((match = SENTENCE_END.exec(text))) {
+      var end = match.index + match[0].replace(/\s+$/, '').length;
+      if (end > from) spans.push({ start: from, end: end });
+      from = match.index + match[0].length;
+    }
+    if (text.slice(from).trim()) spans.push({ start: from, end: text.length });
+    return spans;
+  }
+
+  /**
+   * The sentence the caret is in, as { start, end } offsets into the paragraph's text: the one it
+   * is inside or at the end of; in the space after a sentence, with none begun, the one before.
+   * Null for a paragraph with no words.
+   */
+  function sentenceAt(text, offset) {
+    var spans = sentences(String(text || ''));
+    var found = null;
+    spans.forEach(function (span) {
+      if (span.start <= offset) found = span;
+    });
+    return found || spans[0] || null;
+  }
+
+  var WriteOnTypewriter = {
+    HOLD: HOLD,
+    DIMS: DIMS,
+    DIM_LABELS: DIM_LABELS,
+    options: options,
+    active: active,
+    scrollTo: scrollTo,
+    behavior: behavior,
+    sentences: sentences,
+    sentenceAt: sentenceAt
+  };
+
+  root.WriteOnTypewriter = WriteOnTypewriter;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnTypewriter;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -43819,6 +44104,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
   var FullScreen = globalThis.WriteOnFullScreen;
+  var TypingPause = globalThis.WriteOnTypingPause;
   var Tutorial = globalThis.WriteOnTutorial;
   var Experiments = globalThis.WriteOnExperiments;
   var Estimates = globalThis.WriteOnEstimates;
@@ -45981,7 +46267,42 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     });
   }
 
+  /**
+   * Whole-draft work waits for a pause in typing (ED-03 A, src/typing-pause.js): a keystroke updates
+   * its own paragraph and asks for the count, the Lab's badge and the checks soon; they run about
+   * 300 ms after typing stops, or at once when something needs them (settleTyping).
+   */
+  var typingPause = TypingPause.create({
+    wait: TypingPause.WAIT_MS,
+    run: afterTypingPause,
+    set: function (fn, ms) { return setTimeout(fn, ms); },
+    clear: function (id) { clearTimeout(id); }
+  });
+
+  function afterTypingPause() {
+    refreshStatsAndLabIndicators();
+    if (state.titleTyped && state.draftsOpen) draftsUi.renderDraftsList(); // the Library names the draft as it is typed (ED-04)
+    state.titleTyped = false;
+  }
+
+  /** The count, the badges and the checks, right now if typing left them waiting: before a save to a file, an export, a publish, a view switch, the Lab. */
+  function settleTyping() {
+    return typingPause.now();
+  }
+
+  /** Anything but typing settles the counts first: a press anywhere, a shortcut, the caret leaving the page. */
+  function bindTypingPause() {
+    document.addEventListener('pointerdown', settleTyping, true);
+    document.addEventListener('mousedown', settleTyping, true);
+    document.addEventListener('keydown', function (ev) {
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || /^(Escape|F\d+)$/.test(ev.key)) settleTyping();
+    }, true);
+    el('editorContainer').addEventListener('focusout', settleTyping);
+    window.addEventListener('pagehide', settleTyping);
+  }
+
   function refreshStatsAndLabIndicators() {
+    typingPause.cancel();
     var doc = activeDoc();
     if (!doc) return;
     var stats = Core.computeDocumentStats(doc);
@@ -46087,6 +46408,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   /** "Back up all drafts (.zip)": every draft as its working .md, in one .zip. An export; nothing stored changes. */
   async function backupAllDrafts() {
+    settleTyping();
     var now = Date.now();
     var files = Drafts.backupFiles(state.docs.map(function (d) {
       return { title: d.title, content: Tags.frontMatter(Tags.tagsOf(d)) + Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)) };
@@ -46893,7 +47215,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       ensureStartOfDay();
       if (block.type === 'code') {
         block.variants[block.activeVariant] = codeText(editable);
-        refreshStatsAndLabIndicators();
+        typingPause.soon();
         scheduleSave();
         return;
       }
@@ -46902,7 +47224,6 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
       if (block.type === 'quote' && !(ev && ev.isComposing)) syncQuoteMarks(editable, serialized);
-      applyLabMarkersToBlocks();
 
       // Markdown block prefix shortcuts when starting a paragraph
       if (block.type === 'p') {
@@ -46941,10 +47262,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         doc.title = cleanTitle;
         el('docTitleInput').value = cleanTitle;
         document.title = DraftLists.windowTitle(cleanTitle);
-        if (state.draftsOpen) draftsUi.renderDraftsList(); // the Library names the draft as it is typed (ED-04)
+        state.titleTyped = true; // the Library names the draft once typing pauses (ED-04, ED-03)
       }
 
-      refreshStatsAndLabIndicators();
+      typingPause.soon();
 
       if (state.altTarget && state.altTarget.blockId === blockId && !el('altPopover').classList.contains('wo-hidden')) {
         if (state.altTarget.mode === 'block') {
@@ -51684,6 +52005,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * included; entering Review recomputes the findings. Hiding never removes anything.
    */
   function setViewMode(mode, quiet) {
+    settleTyping();
     var next = ViewMode.normalize(mode, state.settings.skimView);
     if (!next) return currentViewMode();
     var prev = currentViewMode();
@@ -52147,6 +52469,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   function switchDraft(docId) {
+    settleTyping();
     closeTimelapse(); // Time-Lapse is of one draft
     if (state.sourceMode) toggleSourceMode();
     state.activeDocId = docId;
@@ -52357,6 +52680,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   async function saveWorkingMarkdown(saveAs) {
+    settleTyping();
     closeAllPopoversExcept(null);
     if (state.sourceMode) toggleSourceMode();
     var doc = activeDoc();
@@ -52609,6 +52933,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * it (exportTextFile). With share, it goes to the share sheet (kind "share-…") wherever it runs.
    */
   async function exportDraft(id, options) {
+    settleTyping();
     var entry = EXPORTS[id];
     var share = Boolean(options && options.share);
     closeAllPopoversExcept(null);
@@ -54504,6 +54829,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   function toggleLabDrawer(force) {
+    settleTyping();
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
     if (state.labOpen) viewModeForLab();
     if (state.labOpen) onlyPanelWhenNarrow('lab');
@@ -55696,6 +56022,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   function openPublishModal(defaultTab) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) return;
     closeAllPopoversExcept(null);
@@ -55748,6 +56075,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   async function publishCurrentDraftToBlog(overrides, transportFn) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
@@ -55799,6 +56127,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 
   async function publishCurrentDraftToLinkedin(overrides, transportFn) {
+    settleTyping();
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
     readPublishFieldsToSettings();
@@ -57344,6 +57673,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
     document.addEventListener('selectionchange', syncFocusCount);
+    bindTypingPause();
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });
