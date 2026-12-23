@@ -16,8 +16,9 @@
   var STORAGE_KEY = 'writeon_sync_v1';
   var DRAFTS = '/api/drafts';
   var TITLE_LIMIT = 1000;
-  // This device's Time-Lapse and session counts stay on it (the server keeps its own history).
-  var LOCAL_ONLY = ['historySnapshots', 'sessionStats'];
+  // This device's Time-Lapse and session counts stay on it (the server keeps its own history), and
+  // so does which words this device's file holds (fileMark, src/file-status.js, ADR 0043).
+  var LOCAL_ONLY = ['historySnapshots', 'sessionStats', 'fileMark'];
 
   /** What a draft sends: its title, its working Markdown (`text`) and its meta, less what stays here. */
   function body(doc, text) {

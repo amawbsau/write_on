@@ -207,20 +207,39 @@ function bringWindowForward() {
 }
 
 /**
- * Open a file a launch handed over (EL-06, ADR 0043). Main reads it here, from a path only a
- * launch's arguments gave (launch.js), and the page takes it by the way it already opens files:
- * the File › Open action, whose openFile call is answered with this file in place of the dialog.
+ * The openFile reply for a path a dialog or a launch gave: its text, the path approved for Save;
+ * or, when it can't be read, the reason (EL-03), which the page says.
  */
-function openHandedFile(filePath) {
-  if (!filePath || !mainWindow || mainWindow.isDestroyed()) return;
+function readForPage(filePath) {
   var content;
   try {
     content = fs.readFileSync(filePath, 'utf8');
-  } catch (_) {
-    return; // not there, or not readable: nothing opens
+  } catch (err) {
+    return ipcGuard.fileFailure(err, filePath);
   }
   approvedPaths.approve(filePath);
-  handedFile = { canceled: false, filePath: filePath, content: content };
+  return { ok: true, canceled: false, filePath: filePath, content: content };
+}
+
+/** Write a file the page asked for; null, or why it could not be written (EL-03). */
+function writeForPage(filePath, data) {
+  try {
+    fs.writeFileSync(filePath, data, typeof data === 'string' ? 'utf8' : undefined);
+    return null;
+  } catch (err) {
+    return ipcGuard.fileFailure(err, filePath);
+  }
+}
+
+/**
+ * Open a file a launch handed over (EL-06, ADR 0043). Main reads it here, from a path only a
+ * launch's arguments gave (launch.js), and the page takes it by the way it already opens files:
+ * the File › Open action, whose openFile call is answered with this file in place of the dialog.
+ * A file that can't be read travels the same way, as a refusal the page says (EL-03).
+ */
+function openHandedFile(filePath) {
+  if (!filePath || !mainWindow || mainWindow.isDestroyed()) return;
+  handedFile = readForPage(filePath);
   sendMenuAction('open-md');
 }
 
@@ -324,10 +343,7 @@ function registerIpcHandlers() {
     if (result.canceled || !result.filePaths || result.filePaths.length === 0) {
       return { canceled: true };
     }
-    var filePath = result.filePaths[0];
-    var content = fs.readFileSync(filePath, 'utf8');
-    approvedPaths.approve(filePath);
-    return { canceled: false, filePath: filePath, content: content };
+    return readForPage(result.filePaths[0]);
   });
 
   ipcMain.handle('writeon:saveFile', async function (_ev, payload) {
@@ -336,7 +352,8 @@ function registerIpcHandlers() {
     if (!targetPath) {
       var res = await dialog.showSaveDialog(mainWindow, {
         title: 'Save Working Markdown File',
-        defaultPath: p.defaultName || 'draft.md',
+        // On the draft's own file when it has one (EL-04): the dialog still asks, once a session.
+        defaultPath: ipcGuard.saveDialogPath(p),
         filters: [{ name: 'Markdown Files', extensions: ['md'] }]
       });
       if (res.canceled || !res.filePath) {
@@ -345,8 +362,7 @@ function registerIpcHandlers() {
       targetPath = res.filePath;
       approvedPaths.approve(targetPath);
     }
-    fs.writeFileSync(targetPath, String(p.content || ''), 'utf8');
-    return { canceled: false, filePath: targetPath, saved: true };
+    return writeForPage(targetPath, String(p.content || '')) || { ok: true, canceled: false, filePath: targetPath, saved: true };
   });
 
   ipcMain.handle('writeon:exportFile', async function (_ev, payload) {
@@ -370,13 +386,8 @@ function registerIpcHandlers() {
       return { canceled: true };
     }
 
-    if (Array.isArray(p.bytes)) {
-      fs.writeFileSync(res.filePath, Buffer.from(p.bytes));
-    } else {
-      fs.writeFileSync(res.filePath, String(p.content || ''), 'utf8');
-    }
-
-    return { canceled: false, filePath: res.filePath, exported: true };
+    var data = Array.isArray(p.bytes) ? Buffer.from(p.bytes) : String(p.content || '');
+    return writeForPage(res.filePath, data) || { ok: true, canceled: false, filePath: res.filePath, exported: true };
   });
 
   ipcMain.handle('writeon:aiRequest', async function (_ev, payload) {

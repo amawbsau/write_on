@@ -18,6 +18,8 @@ Copy the folder (or unzip the archive) onto a Windows PC and launch **`Write_On.
 
 Write_On runs as one copy: starting it again brings its window forward. A `.md`, `.markdown` or `.txt` file handed to it ("Open with", a file dropped on `Write_On.exe`, `Write_On.exe chapter.md`) opens as File › Open would. The window comes back where and as large as it was left, and never opens larger than the screen.
 
+A draft opened from or saved to a file says where its words are: "Saved to report.md" once the file is written (Ctrl+S), and "Saved on this device · report.md not updated", with a ● before the window's title, while the file is behind. A file that can't be opened, saved or exported is said in plain words, and the draft stays safe in the app. After a restart, Save asks once, on the file the draft came from.
+
 On Windows the app looks like a Windows app: the toolbar is the title bar, under Windows' own caption buttons (snap layouts on hover), the chrome is in the system font and takes the system accent, and on Windows 11 the Mica backdrop shows through it. The **System** theme follows Windows' light or dark.
 
 To rebuild from source:

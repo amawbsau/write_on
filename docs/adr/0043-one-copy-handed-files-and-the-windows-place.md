@@ -34,3 +34,22 @@ ADR 0003 and its amendment hold what main does for the page: it reads a file onl
 - macOS hands files by the `open-file` event, not by arguments. No macOS build is shipped; a macOS build would need that event wired to the same function.
 - `electron/launch.js` is a new shipped file (`scripts/build-win.js`, `tests/package.test.js`).
 - Words typed in the last 180 ms before closing are still lost (EL-07): the new `close` handler keeps the window's place only. That finding is not decided yet.
+
+## Amendment, 23 December 2026: the truth about the file (slice D2: EL-02 A, EL-03 B, EL-04 A, the owner's choices in stream #259; the detail decided by Claude and easy to undo)
+
+The review found that the save status named the draft's file after every save to the app's own storage (EL-02), that a file that could not be read or written failed in silence (EL-03), and that Save after a restart opened its dialog on a name made from the title (EL-04).
+
+1. **Main answers, it does not throw.** `openFile`, `saveFile` and `exportFile` reply `{ ok: false, reason, filePath }` when the file can't be read or written. `reason` is Node's error code (`ENOENT`, `EACCES`, `ENOSPC`, `EBUSY`…) or `UNKNOWN`, made by `electron/ipc-guard.js` (`fileFailure`); nothing else of the error crosses. The page turns it into words (`src/file-status.js`, `failureWords`): the code is the contract, and the words can change without touching main. A reply that worked carries `ok: true` beside what it had; a cancelled dialog is `{ canceled: true }` as before.
+2. **A handed file that can't be read is said too.** It travels as decision 3 above has it: main keeps the refusal and sends the File › Open action, and the page's `openFile` is answered with it. (The consequence above, "opens nothing and says nothing", no longer holds.)
+3. **The page says a refusal in `#fileAlert`**, `role="alert"`, which stays until dismissed: "Couldn't save report.md: its folder is no longer there. Your draft is still safe in Write_On.", with Save as… beside a failed save. `src/file-ui.js`, a UI part, owns it and every call to the three bridge methods; a call that throws (an older main) is said the same way.
+4. **`meta.fileMark` is stored with a draft**: a fingerprint (two 32-bit hashes, 16 hex digits at most) of the draft's working Markdown, without image payloads, as its file last had it: set when the file is opened and when it is written. It is not the words and cannot be turned back into them. It is kept through Source view (`Drafts` `META_FIELDS`) and is never sent to the hosted app (`Sync` `LOCAL_ONLY`): it is about this device's file. Only the desktop app sets it.
+5. **The save status says which place the words are in.** In the desktop app, for a draft with a file: "Saved to report.md …" while the draft's fingerprint is the stored one; "Saved on this device · report.md not updated" when it is not; "Saved on this device · report.md not written" after a write failed, until one works (held for the session only). A draft stored with a path and no mark (from before this) reads "not updated": the app cannot know, and one Save settles it. The tone stays calm: the draft is safe.
+6. **The window's title carries "● " before it while the draft shown has a file that is behind**, as editors mark unsaved changes. Closing or quitting still does not ask (EL-02 C was not chosen).
+7. **The Save dialog opens on the draft's own file** when `saveFile` is given a full path that is not approved this session (`ipc-guard.js`, `saveDialogPath`): Enter, and the system's "Replace?", keep one file. A path that does not end in `.md` is offered beside itself as `.md`. This only fills the dialog in; ADR 0003's rule (no write without a dialog to a path no dialog or launch gave this session) is unchanged.
+
+Consequences:
+
+- In a browser and on the iPad nothing changes: there the app writes no file of its own, the status names the opened file as before, and no mark is stored. Whether "Saved to report.md" is right there is a question of its own.
+- The fingerprint is worked out on each save of a draft that has a file (one pass over its Markdown). ED-03 (whole-draft work after a pause) may want it moved there.
+- Opening a file that the app reads differently from how it writes it (another editor's Markdown) is "in step" until the first edit, though Save would rewrite it in Write_On's form: the mark says the file holds these words, not these bytes.
+- `fileMark` is one more field in a draft's meta and in a backup of the browser's storage; exported files never carry it.

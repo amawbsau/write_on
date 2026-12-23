@@ -125,6 +125,18 @@ test('a draft kept in a file names it, in the same plain time', function () {
   assert.equal(Toolbar.saveStatus(save, null, now).text, 'Saved to notes.md 3 minutes ago');
 });
 
+test('a draft whose file is behind says where the words are and that the file is not (EL-02, EL-03)', function () {
+  var now = new Date(2026, 11, 23, 21, 30).getTime();
+  var behind = { state: 'saved', text: 'report.md', title: '', at: now - 3 * 60000, file: 'report.md', fileBehind: 'not updated' };
+  var shown = Toolbar.saveStatus(behind, null, now);
+  assert.equal(shown.text, 'Saved on this device · report.md not updated');
+  assert.equal(shown.tone, 'calm', 'nothing is wrong: the draft is safe');
+  assert.deepEqual(shown.detail, ['Saved on this device · report.md not updated']);
+  var failed = Object.assign({}, behind, { fileBehind: 'not written' });
+  assert.equal(Toolbar.saveStatus(failed, null, now).text, 'Saved on this device · report.md not written');
+  assert.equal(Toolbar.saveStatus(Object.assign({}, behind, { fileBehind: '' }), null, now).text, 'Saved to report.md 3 minutes ago');
+});
+
 test('saved here but not yet synced says so, in one line', function () {
   var now = new Date(2026, 11, 13, 21, 30).getTime();
   var save = { state: 'saved', text: 'Saved locally', title: '', at: now - 2000 };

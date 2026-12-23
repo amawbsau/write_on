@@ -66,7 +66,34 @@ function createApprovedPaths() {
   };
 }
 
+/**
+ * The answer to the page when a file could not be read or written (EL-03, ADR 0043's amendment):
+ * { ok: false, reason, filePath }. `reason` is Node's error code (ENOENT, EACCES, ENOSPC, EBUSY…)
+ * or UNKNOWN; the page says it in plain words (src/file-status.js). Nothing else of the error is passed on.
+ */
+function fileFailure(err, filePath) {
+  var code = err && typeof err.code === 'string' && /^[A-Z0-9_]+$/.test(err.code) ? err.code : 'UNKNOWN';
+  return { ok: false, reason: code, filePath: typeof filePath === 'string' ? filePath : '' };
+}
+
+/**
+ * Where the Save dialog opens (EL-04): on the draft's own file when it has a full path, so Enter
+ * and the system's "Replace?" keep one file (a file of another kind is offered beside itself as
+ * .md); else on the name made from the title. The dialog still asks: this only fills it in.
+ */
+function saveDialogPath(payload) {
+  var p = payload || {};
+  if (typeof p.filePath === 'string' && path.isAbsolute(p.filePath)) {
+    if (isMarkdownPath(p.filePath)) return p.filePath;
+    var at = path.parse(p.filePath);
+    return path.join(at.dir, at.name + '.md');
+  }
+  return typeof p.defaultName === 'string' && p.defaultName ? p.defaultName : 'draft.md';
+}
+
 module.exports = {
+  fileFailure: fileFailure,
+  saveDialogPath: saveDialogPath,
   checkFetchUrl: checkFetchUrl,
   guardedOptions: guardedOptions,
   createApprovedPaths: createApprovedPaths

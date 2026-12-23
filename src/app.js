@@ -280,6 +280,7 @@
     renderPageBlocks: renderPageBlocks,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
+    saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
     // the layout test, and the law-a-week line the Starter draws above the list.
@@ -584,11 +585,6 @@
     renderSaveStatus();
   }
 
-  /** The name of the file the draft is kept in, or '' (the save status names it, slice U10). */
-  function savedFile(doc) {
-    return doc && doc.filePath ? baseName(doc.filePath) : '';
-  }
-
   async function saveToStorage() {
     var doc = activeDoc();
     if (doc) {
@@ -618,9 +614,10 @@
 
     if (localOk || idbOk) {
       state.saveFailed = false;
-      var file = savedFile(doc);
-      showSave(localOk ? 'saved' : 'recovery', file || (localOk ? 'Saved locally' : 'Saved on this device'),
-        localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: file });
+      // The file the draft is kept in, and whether it holds these words (slice U10; EL-02, src/file-ui.js).
+      var kept = fileUi.saved(doc);
+      showSave(localOk ? 'saved' : 'recovery', kept.file || (localOk ? 'Saved locally' : 'Saved on this device'),
+        localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
       syncScriptableState();
       accountUi.syncSoon();
       return true;
@@ -835,6 +832,10 @@
   // The Keep-writing place (src/keep-writing-ui.js): the goal bar and confetti, the chain calendar,
   // sprints and the nudge, milestones and the weekly recap, and where you left off.
   var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
+
+  // A draft's file in the desktop app (src/file-ui.js): open, save and export through the bridge, a
+  // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
+  var fileUi = globalThis.WriteOnFileUi.install(appContext);
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
@@ -2348,7 +2349,7 @@
     var filename = Drafts.backupName(now);
     state.lastExport = { kind: 'drafts-zip', filename: filename, data: bytes };
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var res = await window.electronAPI.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
+      var res = await fileUi.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
       if (res && !res.canceled) showToast('Backed up ' + files.length + ' drafts');
       return bytes;
     }
@@ -8583,7 +8584,7 @@
   async function openWorkingMarkdown() {
     closeAllPopoversExcept(null);
     if (window.electronAPI && typeof window.electronAPI.openFile === 'function') {
-      var res = await window.electronAPI.openFile();
+      var res = await fileUi.open();
       if (!res || res.canceled) return;
       loadOpenedMarkdown(res.content, res.filePath);
       return;
@@ -8605,6 +8606,7 @@
     state.activeDocId = doc.id;
     state.trimProposals = [];
     renderPageBlocks();
+    fileUi.written(doc);
     saveToStorage();
     showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
   }
@@ -8619,7 +8621,7 @@
     state.lastExport = { kind: 'working-md', filename: defaultName, data: content };
 
     if (window.electronAPI && typeof window.electronAPI.saveFile === 'function') {
-      var res = await window.electronAPI.saveFile({
+      var res = await fileUi.save(doc, {
         filePath: saveAs ? null : doc.filePath,
         defaultName: defaultName,
         content: content
@@ -8805,7 +8807,7 @@
       var payload = { format: file.format, defaultName: file.filename };
       if (typeof file.data === 'string') payload.content = file.data;
       else payload.bytes = Array.from(file.data);
-      var res = await window.electronAPI.exportFile(payload);
+      var res = await fileUi.exportFile(payload);
       if (res && !res.canceled) showToast('Exported ' + (file.saved || file.label));
     } else if (isStandaloneWebApp()) {
       await shareFileOrDownload(file.filename, file.data, file.mime, false);
