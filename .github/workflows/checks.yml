@@ -19,7 +19,9 @@ permissions:
 jobs:
   checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # 30 minutes since 23 December 2026: the suites grew with stream #259 and a slow runner took
+    # coverage alone to 15 minutes, so three passing runs in one evening were cut off at 20.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
