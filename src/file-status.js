@@ -3,8 +3,8 @@
  * A draft opened from or saved to a file is kept in two places: the app's own storage, on every
  * save, and the file, only when the writer saves it. This module says which the words are in:
  * a fingerprint of the draft as its file last had it (meta.fileMark), what the save status says
- * for it (EL-02), the window title's mark, and a failed open, save or export in plain words
- * (EL-03). Pure: src/file-ui.js does the page's side.
+ * for it (EL-02), the window title's mark, a failed open, save or export in plain words (EL-03),
+ * and a file that changed outside Write_On (EE-03, ADR 0057). Pure: src/file-ui.js does the page's side.
  */
 (function (root) {
   'use strict';
@@ -101,6 +101,22 @@
     return 'Couldn\'t ' + action + ' ' + name + ': ' + why(reading ? READING : WRITING, f.reason) + '.' + (reading ? '' : SAFE);
   }
 
+  /** The file no longer holds what the draft's mark says (it changed outside Write_On): the mark goes. Gives the draft. */
+  function stale(doc) {
+    if (doc && doc.meta) delete doc.meta.fileMark;
+    return doc || null;
+  }
+
+  /**
+   * A file that changed outside Write_On, in plain words (EE-03, ADR 0057). `behind` says the draft
+   * had moved on from its file before the change, so neither holds the other's words.
+   */
+  function changedWords(filePath, behind) {
+    var name = baseName(filePath) || 'The file';
+    return name + ' changed outside Write_On' + (behind ? ', and this draft has changes it doesn\'t hold' : '') +
+      '. Load opens what it holds now as a new draft; this draft stays in your library.';
+  }
+
   var WriteOnFileStatus = {
     fingerprint: fingerprint,
     baseName: baseName,
@@ -108,6 +124,8 @@
     status: status,
     metaFields: metaFields,
     windowTitle: windowTitle,
+    stale: stale,
+    changedWords: changedWords,
     failureWords: failureWords
   };
 

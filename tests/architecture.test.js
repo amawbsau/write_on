@@ -130,7 +130,9 @@ var LOGIC_MODULES = {
   'electron/ipc-guard.js': [],
   'electron/launch.js': [], // a launch's arguments are passed in (ADR 0043)
   'electron/spelling.js': [], // the file system and the folders are passed in (ADR 0051)
-  'electron/about.js': [] // the version and a reader of the shipped files are passed in (ADR 0051)
+  'electron/about.js': [], // the version and a reader of the shipped files are passed in (ADR 0051)
+  'electron/recent-files.js': [], // the stored list is passed in (ADR 0057)
+  'electron/disk-check.js': [] // the file system is passed in (ADR 0057)
 };
 
 /** The browser globals a module refers to (real references, not words in strings). */
@@ -241,7 +243,15 @@ test('the Electron window keeps the renderer isolated and its navigation limited
   assert.match(main, /setWindowOpenHandler\(/, 'new windows go through navigation.js');
   assert.match(main, /'will-navigate'/, 'navigation goes through navigation.js');
   assert.match(main, /app\.requestSingleInstanceLock\(\)/, 'one copy only (EL-01, ADR 0043)');
+  // ADR 0057: the page names no path to be shown in its folder or read again, and never touches Open Recent.
+  assert.match(main, /ipcMain\.handle\('writeon:showInFolder', function \(\) \{/, 'Show in folder takes no path from the page');
+  assert.match(main, /ipcMain\.handle\('writeon:loadChangedFile', function \(\) \{/, 'Load takes no path from the page');
+  assert.equal(main.split('shell.showItemInFolder(').length, 2, 'one place shows a file in its folder');
+  assert.match(main, /shell\.showItemInFolder\(filePath\)/);
+  assert.doesNotMatch(main, /ipcMain\.handle\('writeon:[^']*[Rr]ecent/, 'no channel reads or changes Open Recent');
   var preload = read('electron/preload.js');
   assert.match(preload, /contextBridge\.exposeInMainWorld\('electronAPI'/);
   assert.doesNotMatch(preload, /window\.\w+\s*=|globalThis\.\w+\s*=/, 'the preload exposes only through contextBridge');
+  assert.doesNotMatch(preload, /recent/i, 'the bridge has no way to Open Recent');
+  assert.match(preload, /invoke\('writeon:showInFolder'\)/, 'and passes no path to Show in folder');
 });

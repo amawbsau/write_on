@@ -57,3 +57,9 @@ Consequences:
 ## Amendment, 23 December 2026: the spelling languages are kept beside the window's place (slice D3)
 
 `window-prefs.json` gains `spellLanguages`, the spelling languages chosen in Settings › Writing ([ADR 0051](0051-shipped-spelling-dictionaries-languages-and-about.md)): an array of the codes of shipped dictionaries. A file without it starts with the system's language where that is shipped.
+
+## Amendment, 23 December 2026: recent files are kept beside the window's place, and Open Recent approves as a launch does (slice D4)
+
+`window-prefs.json` gains `recentFiles`, the last eight full paths main opened or saved for a draft, newest first ([ADR 0057](0057-open-recent-show-in-folder-and-a-file-changed-on-disk.md)): written only by main, never read by or sent to the page, emptied by File › Open Recent › Clear Recent. A file chosen there travels as a handed file does (decision 3) and, when it is `.md`, is approved for Save as one is (decision 4). The consequence above that Open Recent and "already open" belong to slice D4 is met in part: a file opened twice is still two drafts.
+
+`meta.fileMark` (the amendment above) is also taken away when main notices that the file changed outside Write_On, so the status says the file does not hold the draft's words.

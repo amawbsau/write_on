@@ -19,6 +19,9 @@ function open(disk, options) {
   disk.files = disk.files || {};
   disk.saves = [];
   disk.exports = [];
+  disk.known = {}; // the paths main read or wrote this session (ADR 0057)
+  disk.shown = [];
+  disk.loads = 0;
   var ctx = appDom.open(Object.assign({
     width: 1400,
     beforeParse: function (win) {
@@ -26,6 +29,7 @@ function open(disk, options) {
         onMenuAction: function (cb) { disk.menu = cb; },
         openFile: function () {
           if (disk.fail) return disk.fail('open');
+          if (disk.opens) disk.known[disk.opens] = true;
           return Promise.resolve(disk.opens ? { ok: true, canceled: false, filePath: disk.opens, content: disk.files[disk.opens] } : { canceled: true });
         },
         saveFile: function (payload) {
@@ -34,6 +38,7 @@ function open(disk, options) {
           var target = payload.filePath || disk.chosen;
           if (!target) return Promise.resolve({ canceled: true });
           disk.files[target] = payload.content;
+          disk.known[target] = true;
           return Promise.resolve({ ok: true, canceled: false, filePath: target, saved: true });
         },
         exportFile: function (payload) {
@@ -42,6 +47,26 @@ function open(disk, options) {
           return Promise.resolve({ ok: true, canceled: false, filePath: '/home/ann/' + payload.defaultName, exported: true });
         }
       };
+      if (disk.olderMain) return;
+      // ADR 0057: the page says which file is shown; main shows it in its folder and says when it changed.
+      Object.assign(win.electronAPI, {
+        activeFile: function (filePath) {
+          disk.active = disk.known[filePath] ? filePath : null;
+          return Promise.resolve({ known: Boolean(disk.active) });
+        },
+        showInFolder: function () {
+          disk.shown.push({ args: arguments.length, file: disk.active });
+          return Promise.resolve(Boolean(disk.active));
+        },
+        loadChangedFile: function () {
+          disk.loads += 1;
+          if (disk.fail) return disk.fail('load');
+          var changed = disk.changedFile;
+          disk.changedFile = null;
+          return Promise.resolve(changed ? { ok: true, canceled: false, filePath: changed, content: disk.files[changed] } : { canceled: true });
+        },
+        onFileChanged: function (cb) { disk.fileChanged = cb; }
+      });
     }
   }, options));
   return ctx;
@@ -343,5 +368,195 @@ test('in a browser there is no file to be behind: the status and the title are a
   assert.match(status(ctx), /^Saved to report\.md/);
   assert.equal(ctx.doc.title, 'Quarterly report — Write_On');
   assert.equal(ctx.App.getDoc().meta.fileMark, undefined, 'nothing new is stored where there is no file');
+  await appDom.closeApp(ctx.dom);
+});
+
+// Slice D4 (ADR 0057): where the file is (EE-02), and a file that changed outside Write_On (EE-03).
+
+function tip(ctx) { return ctx.doc.getElementById('saveStatusTip'); }
+function tipButton(ctx) { return tip(ctx).querySelector('button.wo-save-tip-action'); }
+function alertButtons(ctx) {
+  return Array.prototype.map.call(alertBox(ctx).querySelectorAll('button'), function (b) { return b.textContent; });
+}
+function pressAlert(ctx, label) {
+  Array.prototype.filter.call(alertBox(ctx).querySelectorAll('button'), function (b) { return b.textContent === label; })[0].click();
+}
+/** The file changes outside Write_On and main says so, as it does when the window regains focus. */
+function changeOutside(disk, text) {
+  disk.files[REPORT] = text;
+  disk.changedFile = REPORT;
+  disk.fileChanged({ filePath: REPORT });
+}
+
+test('the status\'s popout says where the draft\'s file is, with Show in folder, which names no path to main (EE-02)', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  await wait(260);
+  assert.equal(tip(ctx).querySelector('.wo-save-tip-path').textContent, REPORT, 'the full path: two files can share a name');
+  assert.ok(tip(ctx).querySelector('.wo-save-tip-foot'), 'the logo\'s line is still at the foot');
+  assert.equal(tip(ctx).lastElementChild.className, 'wo-save-tip-foot');
+  var btn = tipButton(ctx);
+  assert.equal(btn.textContent, 'Show in folder');
+  assert.equal(tip(ctx).classList.contains('has-action'), true, 'the popout takes a click and Tab');
+  btn.click();
+  await wait(20);
+  assert.deepEqual(disk.shown, [{ args: 0, file: REPORT }], 'main shows the active file: the page handed it no path');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Show in folder is reached by Tab from the nib and keeps the focus while the popout is drawn again at each save', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  await wait(260);
+  var nib = ctx.doc.getElementById('saveNib');
+  nib.focus();
+  nib.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+  assert.equal(nib.parentNode.classList.contains('is-open'), true, 'held open as the focus crosses');
+  tipButton(ctx).focus();
+  saveAgain(ctx);
+  await wait(260);
+  assert.equal(ctx.doc.activeElement, tipButton(ctx), 'a new button, and the focus is on it');
+  assert.equal(nib.parentNode.classList.contains('is-open'), true);
+  tipButton(ctx).blur();
+  await wait(20);
+  assert.equal(nib.parentNode.classList.contains('is-open'), false, 'leaving the button lets the popout go');
+  saveAgain(ctx);
+  await wait(260);
+  assert.notEqual(ctx.doc.activeElement, tipButton(ctx), 'and a redraw does not take the focus back');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a file main has not read or written this session is named with no button; once saved it has one (EE-02)', async function () {
+  var disk = {};
+  var first = await openReport(disk);
+  await wait(260);
+  var stored = first.win.localStorage.getItem(appDom.KEYS.docs);
+  await appDom.closeApp(first.dom);
+
+  var storage = {};
+  storage[appDom.KEYS.docs] = stored;
+  var next = { files: {} };
+  var ctx = open(next, { storage: storage });
+  await appDom.settle(ctx);
+  saveAgain(ctx);
+  await wait(260);
+  assert.equal(tip(ctx).querySelector('.wo-save-tip-path').textContent, REPORT, 'the path is the draft\'s own: it is said');
+  assert.equal(tipButton(ctx), null, 'main was not given this file this session, so it offers nothing');
+  assert.equal(tip(ctx).classList.contains('has-action'), false);
+
+  next.menu('save-md');
+  await wait(80);
+  assert.equal(tipButton(ctx).textContent, 'Show in folder', 'Save\'s dialog gave main the file');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a draft with no file, an older main and a browser show no path (EE-02)', async function () {
+  var disk = {};
+  var ctx = open(disk);
+  await appDom.settle(ctx);
+  saveAgain(ctx);
+  await wait(260);
+  assert.equal(tip(ctx).querySelector('.wo-save-tip-path'), null);
+  assert.equal(tipButton(ctx), null);
+  await appDom.closeApp(ctx.dom);
+
+  var older = await openReport({ olderMain: true });
+  await wait(260);
+  assert.equal(tip(older).querySelector('.wo-save-tip-path').textContent, REPORT);
+  assert.equal(tipButton(older), null, 'a main that can\'t show it is not asked to');
+
+  var storage = {};
+  storage[appDom.KEYS.docs] = older.win.localStorage.getItem(appDom.KEYS.docs);
+  await appDom.closeApp(older.dom);
+  var browser = appDom.open({ width: 1400, storage: storage });
+  await appDom.settle(browser);
+  browser.doc.getElementById('docTitleInput').dispatchEvent(new browser.win.Event('input', { bubbles: true }));
+  await wait(260);
+  assert.equal(browser.App.getDoc().filePath, REPORT);
+  assert.equal(tip(browser).querySelector('.wo-save-tip-path'), null, 'a browser writes no file of its own');
+  await appDom.closeApp(browser.dom);
+});
+
+test('a file changed outside Write_On is said, with Load and Keep mine; Keep mine leaves the draft and the status says the file is behind (EE-03)', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  await wait(260);
+  assert.match(status(ctx), /^Saved to report\.md/);
+  var before = ctx.App.getState().docs.length;
+
+  changeOutside(disk, '# Quarterly report\n\nRewritten in another editor.\n');
+  await wait(260);
+  assert.equal(alertShown(ctx), true);
+  assert.equal(alertBox(ctx).getAttribute('role'), 'alert');
+  assert.equal(alertBox(ctx).classList.contains('is-notice'), true, 'a notice, not a failure');
+  assert.equal(alertBox(ctx).querySelector('.wo-file-alert-words').textContent,
+    'report.md changed outside Write_On. Load opens what it holds now as a new draft; this draft stays in your library.');
+  assert.deepEqual(alertButtons(ctx), ['Load', 'Keep mine']);
+  assert.equal(status(ctx), 'Saved on this device · report.md not updated', 'the file no longer holds this draft\'s words');
+  assert.equal(ctx.doc.title, '● Quarterly report — Write_On');
+  assert.equal(disk.loads, 0, 'the file\'s new words are not asked for until Load');
+
+  alertBox(ctx).querySelector('button:last-of-type').focus();
+  pressAlert(ctx, 'Keep mine');
+  await wait(60);
+  assert.equal(alertShown(ctx), false);
+  assert.equal(disk.loads, 0);
+  assert.equal(ctx.App.getState().docs.length, before);
+  assert.match(ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable').textContent, /As it is on disk\./);
+  assert.ok(ctx.doc.activeElement.closest('.wo-editable'), 'the keys are back in the page');
+
+  // Mine goes over it with Save, and the two are in step again.
+  disk.menu('save-md');
+  await wait(80);
+  assert.match(disk.files[REPORT], /As it is on disk\./);
+  assert.match(status(ctx), /^Saved to report\.md/);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Load opens what the file holds now as a new draft, and the draft that was there stays in the library (EE-03)', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  typeMore(ctx, ' Mine, not yet in the file.');
+  await wait(260);
+  var mine = ctx.App.getDoc().id;
+  var before = ctx.App.getState().docs.length;
+
+  changeOutside(disk, '# Quarterly report\n\nRewritten in another editor.\n');
+  await wait(60);
+  assert.match(alertBox(ctx).querySelector('.wo-file-alert-words').textContent,
+    /^report\.md changed outside Write_On, and this draft has changes it doesn't hold\. Load opens/);
+  pressAlert(ctx, 'Load');
+  await wait(260);
+  assert.equal(disk.loads, 1);
+  assert.equal(alertShown(ctx), false);
+  var state = ctx.App.getState();
+  assert.equal(state.docs.length, before + 1);
+  assert.notEqual(ctx.App.getDoc().id, mine);
+  assert.equal(ctx.App.getDoc().filePath, REPORT);
+  assert.match(ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable').textContent, /Rewritten in another editor\./);
+  assert.match(status(ctx), /^Saved to report\.md/, 'the new draft is what the file holds');
+  var kept = state.docs.filter(function (d) { return d.id === mine; })[0];
+  assert.match(JSON.stringify(kept.blocks), /Mine, not yet in the file\./, 'nothing of mine is lost');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a Load that can\'t read the file says so; a change to a file no draft is kept in is passed over (EE-03)', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  await wait(260);
+  disk.fileChanged({ filePath: '/home/ann/another.md' });
+  disk.fileChanged(null);
+  await wait(60);
+  assert.equal(alertShown(ctx), false);
+
+  changeOutside(disk, 'x');
+  await wait(60);
+  disk.fail = function () { return Promise.resolve({ ok: false, reason: 'ENOENT', filePath: REPORT }); };
+  var before = ctx.App.getState().docs.length;
+  pressAlert(ctx, 'Load');
+  await wait(60);
+  assert.equal(alertBox(ctx).querySelector('.wo-file-alert-words').textContent, 'Couldn\'t open report.md: it is no longer there.');
+  assert.equal(alertBox(ctx).classList.contains('is-notice'), false);
+  assert.equal(ctx.App.getState().docs.length, before);
   await appDom.closeApp(ctx.dom);
 });

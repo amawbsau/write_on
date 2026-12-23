@@ -4,9 +4,11 @@
 # New modules start here. electron/main.js and electron/preload.js only wire modules to
 # in the pull request that brings it within the gates; once listed, it stays within them.
 electron/about.js
+electron/disk-check.js
 electron/ipc-guard.js
 electron/launch.js
 electron/navigation.js
+electron/recent-files.js
 electron/spelling.js
 electron/window-options.js
 server/backup.js
