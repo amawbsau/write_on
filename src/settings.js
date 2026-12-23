@@ -99,7 +99,13 @@
     skimView: false,
     // Review's notes (issue #42, CM7): Tidy until the author chooses By hand; the pen for the ink.
     reviewNotes: 'tidy',
-    reviewPen: 'red'
+    reviewPen: 'red',
+    // Backups (EN-01, ADR 0049; src/backups.js): when the drafts were last backed up, the days since on
+    // which they changed, the nudge's day, and whether the browser was asked to keep storage. This device only.
+    backup: { at: 0, changedDays: [], nudgedOn: '', persistAsked: false },
+    // Focus mode (EN-06, ADR 0049; src/typewriter.js): typewriter scrolling on; dimming off until chosen.
+    typewriter: true,
+    focusDim: 'off'
   });
 
   /** The switches a stored copy may lack or hold as another kind, and the value they then take. */
