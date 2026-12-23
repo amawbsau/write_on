@@ -150,7 +150,7 @@ test('an export holds the writer\'s @name, old @names, index, typeface and pages
     var people = await h.twoPeople(s);
     var c = people.bo;
     var empty = await call(s, 'GET', '/api/account/export', undefined, { cookie: c });
-    assert.deepEqual(empty.json.pages, { handle: null, oldHandles: [], index: false, typeface: 'serif', pages: [] });
+    assert.deepEqual(empty.json.pages, { handle: null, name: '', oldHandles: [], index: false, typeface: 'serif', pages: [] });
     await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }, { cookie: c });
     await call(s, 'PUT', '/api/pages/handle', { handle: 'bo-writes' }, { cookie: c });
     await call(s, 'PUT', '/api/pages/index', { on: true }, { cookie: c });

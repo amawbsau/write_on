@@ -214,3 +214,79 @@ test('HO-04: below 760 px a note\'s checkbox is hidden from sight, not from the 
   assert.match(narrow, /label\.margin-toggle[^{]*\{display:inline-block;min-width:24px;min-height:24px/);
   assert.match(narrow, /label\.margin-toggle:has\(\+input\.margin-toggle:focus-visible\)\{outline:2px solid/);
 });
+
+// Stream #259, slice H3 (docs/adr/0054): a name on the pages, link-preview metadata, and the page's frame for a preview.
+function h3Page(more) {
+  var at = Date.UTC(2026, 11, 23, 9, 30);
+  return pageHtml.page(Object.assign({ title: 'On walking', html: '<p>Steps.</p>', handle: 'hazel', publishedAt: at, updatedAt: at }, more));
+}
+
+test('HE-02: the byline is the writer\'s name for their pages, escaped; without one, the @name as before', function () {
+  assert.match(h3Page({ name: 'Hazel <Marsh> & co' }), /<header class="wo-page-head"><span>Hazel &lt;Marsh&gt; &amp; co · 23 December 2026<\/span>/);
+  assert.match(h3Page({ name: 'Hazel Marsh', index: true }), /<a href="\/@hazel">Hazel Marsh<\/a> · 23 December 2026/);
+  assert.match(h3Page({ name: '' }), /<span>@hazel · 23 December 2026<\/span>/);
+  assert.match(h3Page({}), /<span>@hazel · 23 December 2026<\/span>/);
+});
+
+test('HE-02: the page names its author: the name, else the @name', function () {
+  assert.match(h3Page({ name: 'Hazel "H" Marsh' }), /<meta name="author" content="Hazel &quot;H&quot; Marsh" \/>/);
+  assert.match(h3Page({}), /<meta name="author" content="@hazel" \/>/);
+});
+
+test('HE-03: a page says what a link preview needs: description, title, kind, address and dates', function () {
+  var page = h3Page({ opening: 'Steps & "more".', canonical: 'https://write.example/@hazel/on-walking' });
+  assert.match(page, /<meta name="description" content="Steps &amp; &quot;more&quot;\." \/>/);
+  assert.match(page, /<meta property="og:type" content="article" \/>/);
+  assert.match(page, /<meta property="og:title" content="On walking" \/>/);
+  assert.match(page, /<meta property="og:description" content="Steps &amp; &quot;more&quot;\." \/>/);
+  assert.match(page, /<link rel="canonical" href="https:\/\/write\.example\/@hazel\/on-walking" \/>/);
+  assert.match(page, /<meta property="og:url" content="https:\/\/write\.example\/@hazel\/on-walking" \/>/);
+  assert.match(page, /<meta property="article:published_time" content="2026-12-23T09:30:00\.000Z" \/>/);
+  assert.match(page, /<meta property="article:modified_time" content="2026-12-23T09:30:00\.000Z" \/>/);
+  assert.match(page, /<meta name="twitter:card" content="summary" \/>/);
+  assert.doesNotMatch(page, /og:image/);
+  assert.doesNotMatch(page, /<script/i);
+  assert.ok(page.indexOf('og:title') < page.indexOf('<style>'), 'in the head');
+});
+
+test('HE-03: a page with no opening line or address leaves those out, and says nothing empty', function () {
+  var page = h3Page({ opening: '' });
+  assert.doesNotMatch(page, /description|og:url|canonical/);
+  assert.doesNotMatch(page, /content=""/);
+});
+
+test('HE-03: the preview image is the page\'s first image, by its whole address', function () {
+  var page = h3Page({ image: 'https://write.example/@/images/' + 'a'.repeat(64) + '.png' });
+  assert.match(page, new RegExp('<meta property="og:image" content="https://write\\.example/@/images/a{64}\\.png" />'));
+  assert.match(page, /<meta name="twitter:card" content="summary_large_image" \/>/);
+});
+
+test('HE-03: a page links its writer\'s feed only while their index is on', function () {
+  assert.match(h3Page({ index: true, name: 'Hazel Marsh' }), /<link rel="alternate" type="application\/rss\+xml" title="Hazel Marsh" href="\/@hazel\/feed\.xml" \/>/);
+  assert.match(h3Page({ index: true, home: '' }), /<link rel="alternate" type="application\/rss\+xml" title="@hazel" href="\/feed\.xml" \/>/);
+  assert.doesNotMatch(h3Page({ index: false }), /rel="alternate"/);
+});
+
+test('security: hostile words in the title, name and opening line are text in the head, never markup', function () {
+  var page = h3Page({ title: '"><script>alert(1)</script>', name: '"><script>alert(2)</script>', opening: '"><script>alert(3)</script>', index: true });
+  assert.doesNotMatch(page, /<script/i);
+  assert.doesNotMatch(page, /content=""/);
+});
+
+test('HE-04: the page\'s frame is the page itself, in two parts around where the article goes', function () {
+  var at = Date.UTC(2026, 11, 23);
+  var o = { handle: 'hazel', name: 'Hazel Marsh', publishedAt: at, updatedAt: at, typeface: 'alegreya-sans' };
+  var frame = pageHtml.frame(o);
+  assert.deepEqual(Object.keys(frame).sort(), ['after', 'before']);
+  var whole = pageHtml.page(Object.assign({ title: 'Preview', html: '<p>Mine</p>', hideFromSearch: true }, o));
+  assert.equal(frame.before + '<p>Mine</p>' + frame.after, whole);
+  assert.ok(frame.before.indexOf(pageHtml.styleFor('alegreya-sans')) !== -1, 'the pages\' own stylesheet, in the writer\'s typeface');
+  assert.match(frame.before, /Hazel Marsh · 23 December 2026/);
+  assert.match(frame.before, /<article>\n$/);
+  assert.match(frame.after, /^\n<\/article>/);
+});
+
+test('HE-04: before an @name the frame\'s byline is the date alone', function () {
+  var at = Date.UTC(2026, 11, 23);
+  assert.match(pageHtml.frame({ handle: null, publishedAt: at, updatedAt: at }).before, /<span>23 December 2026<\/span>/);
+});

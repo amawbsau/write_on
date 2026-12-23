@@ -328,11 +328,41 @@ function canonicalOf(address) {
   return address ? '<link rel="canonical" href="' + escapeAttr(address) + '" />\n' : '';
 }
 
-/** The writer's @name at a page's head: a link to their index when it is on (PP3), at home ('' on their subdomain). */
-function bylineOf(handle, index, home) {
-  var name = '@' + escapeText(handle);
-  var href = home === undefined ? '/@' + handle : home || '/';
-  return index ? '<a href="' + escapeAttr(href) + '">' + name + '</a>' : name;
+/** Who a page is by: the name its writer gave for their pages (HE-02), else their @name. */
+function writerOf(o) {
+  return o.name || '@' + o.handle;
+}
+
+/** The writer at a page's head: a link to their index when it is on (PP3), at home ('' on their subdomain). */
+function bylineOf(p) {
+  var name = escapeText(writerOf(p));
+  var href = p.home === undefined ? '/@' + p.handle : p.home || '/';
+  return p.index ? '<a href="' + escapeAttr(href) + '">' + name + '</a>' : name;
+}
+
+/** One line of a head's metadata, or '' when it has nothing to say. */
+function meta(key, name, content) {
+  return content ? '<meta ' + key + '="' + name + '" content="' + escapeAttr(content) + '" />\n' : '';
+}
+
+/** The writer's feed, linked from a page's head while their index is on (HE-03), as the index links it. */
+function feedOf(p) {
+  if (!p.index) return '';
+  var home = p.home === undefined ? '/@' + p.handle : p.home;
+  return '<link rel="alternate" type="application/rss+xml" title="' + escapeAttr(writerOf(p)) + '" href="' + escapeAttr(home + '/feed.xml') + '" />\n';
+}
+
+/**
+ * What a link preview is made from (HE-03, docs/adr/0054): the page's opening line as its description, its author,
+ * its address, title, kind and dates, and its first image by its whole address. Every value is escaped here; nothing is fetched.
+ */
+function previewMeta(p) {
+  return meta('name', 'description', p.opening) + meta('name', 'author', writerOf(p)) + canonicalOf(p.canonical) + feedOf(p) +
+    meta('property', 'og:type', 'article') + meta('property', 'og:title', p.title) + meta('property', 'og:description', p.opening) +
+    meta('property', 'og:url', p.canonical) + meta('property', 'og:image', p.image) +
+    meta('property', 'article:published_time', new Date(p.publishedAt).toISOString()) +
+    meta('property', 'article:modified_time', new Date(p.updatedAt).toISOString()) +
+    meta('name', 'twitter:card', p.image ? 'summary_large_image' : 'summary');
 }
 
 // A note's toggle as sanitise() keeps the renderer's (src/notes.js): a side note's id starts sn-, a margin note's mn-.
@@ -351,12 +381,25 @@ function namedNotes(html) {
 }
 
 /**
- * The whole page for a published fragment: { title, html (already sanitised), handle, publishedAt,
- * updatedAt, hideFromSearch, index, typeface }, and on a writer's subdomain home ('') and canonical (its address).
+ * The whole page for a published fragment: { title, html (already sanitised), handle, name, publishedAt,
+ * updatedAt, hideFromSearch, index, typeface, opening, image and canonical (whole addresses) }, and on a writer's subdomain home ('').
  */
 function page(p) {
-  return shell({ typeface: p.typeface, title: p.title, noindex: p.hideFromSearch, head: canonicalOf(p.canonical),
-    byline: bylineOf(p.handle, p.index, p.home) + ' · ' + when(p), body: '<article>\n' + namedNotes(p.html) + '\n</article>' });
+  return shell({ typeface: p.typeface, title: p.title, noindex: p.hideFromSearch, head: previewMeta(p),
+    byline: (p.handle ? bylineOf(p) + ' · ' : '') + when(p), body: '<article>\n' + namedNotes(p.html) + '\n</article>' });
 }
 
-module.exports = { sanitise: sanitise, canonicalOf: canonicalOf, page: page, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: dateOf, CSP: CSP, STYLE: STYLE, cspFor: cspFor, styleFor: styleFor };
+// Where the article goes in a frame: nothing page() writes holds it (every `<` there is a tag's, and no comment).
+var ARTICLE_HERE = '<!--article-->';
+
+/**
+ * A page with no article, in two parts around where one goes (HE-04, docs/adr/0054): { before, after }, for the app to
+ * show a draft as its page would look, in a frame of its own, before anything is sent. { handle (null before an @name:
+ * the byline is then the date alone), name, index, typeface, publishedAt, updatedAt }.
+ */
+function frame(o) {
+  var parts = page(Object.assign({}, o, { title: 'Preview', html: ARTICLE_HERE, hideFromSearch: true })).split(ARTICLE_HERE);
+  return { before: parts[0], after: parts[1] };
+}
+
+module.exports = { sanitise: sanitise, canonicalOf: canonicalOf, writerOf: writerOf, page: page, frame: frame, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: dateOf, CSP: CSP, STYLE: STYLE, cspFor: cspFor, styleFor: styleFor };

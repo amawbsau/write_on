@@ -39,7 +39,7 @@ test('the public read: a page, gone, or nothing; what it gives is only what the 
   s.pages.claim('u1', 'ada');
   s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p onclick="x">Hi</p>' });
   var found = s.pages.published('ada', 't');
-  assert.deepEqual(Object.keys(found).sort(), ['handle', 'hideFromSearch', 'html', 'index', 'publishedAt', 'title', 'typeface', 'updatedAt']);
+  assert.deepEqual(Object.keys(found).sort(), ['handle', 'hideFromSearch', 'html', 'image', 'index', 'name', 'opening', 'publishedAt', 'title', 'typeface', 'updatedAt']);
   assert.equal(found.html, '<p>Hi</p>', 'kept already rebuilt');
   assert.equal(s.pages.published('ada', 'nope'), null);
   s.pages.unpublish('u1', 'd1');
@@ -212,7 +212,7 @@ test('the public index read: nothing while off; when on, only published pages, n
   assert.equal(s.pages.index('nobody'), null);
   s.pages.setIndex('u1', true);
   var index = s.pages.index('ada');
-  assert.deepEqual(Object.keys(index).sort(), ['handle', 'pages', 'typeface']);
+  assert.deepEqual(Object.keys(index).sort(), ['handle', 'name', 'pages', 'typeface']);
   assert.equal(index.handle, 'ada');
   assert.deepEqual(index.pages.map(function (p) { return [p.slug, p.title, p.opening, p.hideFromSearch]; }),
     [['second', 'Second', 'Then.', true], ['first', 'First, again', 'Again.', false]], 'newest first by first publish, the gone one left out');
@@ -237,7 +237,7 @@ test('an old @name leads to the index while it is on; a page says whether its wr
 test('exported before an @name: no name, no pages', function () {
   var s = store();
   var out = s.pages.exported('u1');
-  assert.deepEqual(Object.assign({}, out, { pages: Array.from(out.pages) }), { handle: null, oldHandles: [], index: false, typeface: 'serif', pages: [] });
+  assert.deepEqual(Object.assign({}, out, { pages: Array.from(out.pages) }), { handle: null, name: '', oldHandles: [], index: false, typeface: 'serif', pages: [] });
   s.db.close();
 });
 
@@ -362,5 +362,60 @@ test('an image by its writer: only one their published pages show', function () 
   assert.ok(s.pages.image(hash, 'png'), 'anyone\'s, on the main host');
   assert.ok(s.pages.image(hash, 'png', 'ada'));
   assert.equal(s.pages.image(hash, 'png', 'bo'), null);
+  s.db.close();
+});
+
+// Stream #259, slice H3 (docs/adr/0054).
+test('HE-02: the name on a writer\'s pages is empty until they give one; it needs an @name, and is kept tidy', function () {
+  var s = store();
+  assert.equal(s.pages.name('u1'), '');
+  assert.throws(function () { s.pages.setName('u1', 'Hazel'); }, { status: 409, code: 'no_handle' });
+  s.pages.claim('u1', 'hazel');
+  assert.equal(s.pages.name('u1'), '');
+  [null, undefined, 7, ['Hazel'], {}, 'x'.repeat(61), 'Ha\u0000zel', 'Ha\u202Ezel', 'Hazel\nMarsh\u0007'].forEach(function (v) {
+    assert.throws(function () { s.pages.setName('u1', v); }, { status: 400, code: 'bad_name' }, String(v));
+  });
+  assert.equal(s.pages.setName('u1', '  Hazel   Marsh '), 'Hazel Marsh', 'trimmed, its spaces closed up');
+  assert.equal(s.pages.name('u1'), 'Hazel Marsh');
+  assert.equal(s.pages.setName('u1', 'x'.repeat(60)), 'x'.repeat(60));
+  assert.equal(s.pages.setName('u1', '   '), '', 'emptied: the @name shows again');
+  assert.equal(s.pages.name('u1'), '');
+  s.db.close();
+});
+
+test('HE-02: the name goes on every page and the index at once, and in the export', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p>x</p>' });
+  s.pages.setIndex('u1', true);
+  assert.equal(s.pages.published('ada', 't').name, '');
+  assert.equal(s.pages.index('ada').name, '');
+  s.pages.setName('u1', 'Ada Lovelace');
+  assert.equal(s.pages.published('ada', 't').name, 'Ada Lovelace');
+  assert.equal(s.pages.index('ada').name, 'Ada Lovelace');
+  assert.equal(s.pages.exported('u1').name, 'Ada Lovelace');
+  assert.equal(s.pages.name('u2'), '', 'another writer\'s is their own');
+  s.db.close();
+});
+
+test('HE-03: the public read gives the page\'s opening line and its first image\'s path, null without one', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<h1>T</h1><p>First <em>line</em>.</p><p><img src="wo-img://a"><img src="wo-img://b"></p>', images: { a: GIF, b: PNG } });
+  var found = s.pages.published('ada', 't');
+  assert.equal(found.opening, 'First line.');
+  assert.match(found.image, /^\/@\/images\/[0-9a-f]{64}\.gif$/);
+  assert.ok(found.html.indexOf('<img src="' + found.image + '"') !== -1, 'the first the page shows');
+  s.pages.publish('u1', { draftId: 'd2', title: 'Plain', slug: 'plain', html: '<h1>Plain</h1>' });
+  var plain = s.pages.published('ada', 'plain');
+  assert.equal(plain.opening, '');
+  assert.equal(plain.image, null);
+  s.db.close();
+});
+
+test('HE-04: what a preview\'s frame needs of a draft: when its page was first published, null before', function () {
+  var s = withPeople();
+  assert.equal(s.pages.publishedAt('u1', 'd1'), null);
+  var page = s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '' }).page;
+  assert.equal(s.pages.publishedAt('u1', 'd1'), page.publishedAt);
+  assert.equal(s.pages.publishedAt('u2', 'd1'), null, 'only the writer\'s own');
   s.db.close();
 });
