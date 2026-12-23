@@ -86,7 +86,7 @@ test('the server keeps the article as the notes export renders it: the typograph
 
 test('load: the @name and pages, or a failure in words', async function () {
   var api = fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'ada', index: true, typeface: 'ibm-plex-mono', pages: [{ draftId: 'd1' }] } } });
-  assert.deepEqual(await Pages.load(api), { ok: true, handle: 'ada', index: true, typeface: 'ibm-plex-mono', pages: [{ draftId: 'd1' }] });
+  assert.deepEqual(await Pages.load(api), { ok: true, handle: 'ada', name: '', index: true, typeface: 'ibm-plex-mono', pages: [{ draftId: 'd1' }] });
   var older = fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'ada', pages: [] } } });
   assert.equal((await Pages.load(older)).index, false, 'an answer without the setting: off');
   assert.equal((await Pages.load(older)).typeface, 'serif', 'an answer without the typeface: the default');
@@ -317,6 +317,101 @@ test('the server\'s addresses are shown when it gives them: a page\'s, the list\
   }).then(function (claimed) {
     assert.deepEqual(claimed, { ok: true, handle: 'ada', site: 'https://ada.w.example' });
   });
+});
+
+// Stream #259, slice H3 (docs/adr/0054): HE-01, HE-02 and HE-04, the page's side.
+function walking(text) {
+  var doc = Core.parseWorkingMarkdown('# On walking\n\n' + (text || 'Steps and more.'));
+  doc.id = 'doc_w';
+  doc.title = 'On walking';
+  return doc;
+}
+
+function articleOf(doc) {
+  return Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
+}
+
+test('HE-01: a publish leaves a mark of what was sent in the draft\'s meta: never the words, and kept through Source', function () {
+  var doc = walking();
+  delete doc.meta;
+  assert.equal(Pages.sent(doc, articleOf(doc)), doc);
+  assert.match(doc.meta.pageMark, /^[0-9a-f]{2,16}$/);
+  assert.deepEqual(Pages.metaFields(doc.meta), { pageMark: doc.meta.pageMark });
+  assert.deepEqual(Pages.metaFields({ pageMark: 7 }), {});
+  assert.deepEqual(Pages.metaFields(undefined), {});
+  assert.equal(Pages.sent(null, { html: '' }), null);
+});
+
+test('HE-01: a draft is behind its page when what it would send differs from what was sent: its words or its title', function () {
+  var doc = walking();
+  Pages.sent(doc, articleOf(doc));
+  assert.equal(Pages.behind(doc, articleOf(doc)), false, 'as published');
+  var edited = walking('Steps, and more besides.');
+  edited.meta.pageMark = doc.meta.pageMark;
+  assert.equal(Pages.behind(edited, articleOf(edited)), true);
+  doc.title = 'On walking far';
+  assert.equal(Pages.behind(doc, articleOf(doc)), true, 'the title is sent too');
+  var unmarked = walking();
+  assert.equal(Pages.behind(unmarked, articleOf(unmarked)), false, 'published before the mark was kept, or from a device without it: nothing is claimed');
+  assert.equal(Pages.behind(null, { html: '' }), false);
+});
+
+test('HE-01: the tab says when a published page is behind its draft, and only then', function () {
+  var page = { draftId: 'd1', slug: 'on-walking', path: '/@ada/on-walking', state: 'published', updatedAt: new Date(2026, 11, 23, 12).getTime() };
+  assert.equal(Pages.view(page, 'https://w.example', true).line, 'Published 23 December 2026. The draft has changed since: Publish again to update the page.');
+  assert.equal(Pages.view(page, 'https://w.example', true).behind, true);
+  assert.equal(Pages.view(page, 'https://w.example', false).line, 'Published 23 December 2026. It changes only when you publish again.');
+  assert.equal(Pages.view(page, 'https://w.example').behind, false);
+  var gone = Object.assign({}, page, { state: 'gone' });
+  assert.match(Pages.view(gone, 'https://w.example', true).line, /^Unpublished/);
+  assert.equal(Pages.view(gone, 'https://w.example', true).behind, false);
+  assert.match(Pages.view(null, 'https://w.example', true).line, /^Not published/);
+});
+
+test('HE-02: load gives the name on my pages; setName keeps it, or says why not; too long a name is not sent', async function () {
+  var loaded = await Pages.load(fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'hazel', name: 'Hazel Marsh', index: false, typeface: 'serif', pages: [] } } }));
+  assert.equal(loaded.name, 'Hazel Marsh');
+  var older = await Pages.load(fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'hazel', index: false, typeface: 'serif', pages: [] } } }));
+  assert.equal(older.name, '', 'a server from before names');
+  var api = fakeApi({ 'PUT /api/pages/name': { status: 200, json: { name: 'Hazel Marsh' } } });
+  assert.deepEqual(await Pages.setName(api, '  Hazel   Marsh '), { ok: true, name: 'Hazel Marsh' });
+  assert.deepEqual(api.calls[0].body, { name: 'Hazel Marsh' }, 'tidied as the server keeps it');
+  var unsent = fakeApi({});
+  var long = await Pages.setName(unsent, 'x'.repeat(61));
+  assert.equal(long.ok, false);
+  assert.match(long.message, /60/);
+  assert.equal(unsent.calls.length, 0);
+  var none = await Pages.setName(fakeApi({ 'PUT /api/pages/name': { status: 409, json: { error: 'no_handle' } } }), 'Hazel');
+  assert.match(none.message, /@name first/);
+  var bad = await Pages.setName(fakeApi({ 'PUT /api/pages/name': { status: 400, json: { error: 'bad_name' } } }), 'Ha\u0000zel');
+  assert.match(bad.message, /one line/);
+  assert.equal(Pages.nameSetLine('Hazel Marsh', 'hazel'), 'Your pages now carry the name Hazel Marsh.');
+  assert.equal(Pages.nameSetLine('', 'hazel'), 'Your pages now carry your @name, @hazel.');
+});
+
+test('HE-04: the frame for a preview is asked of the server by the draft\'s id alone', async function () {
+  var api = fakeApi({ 'GET /api/pages/preview': { status: 200, json: { before: '<article>\n', after: '\n</article>' } } });
+  assert.deepEqual(await Pages.frame(api, 'd 1'), { ok: true, before: '<article>\n', after: '\n</article>' });
+  assert.deepEqual(api.calls, [{ method: 'GET', route: '/api/pages/preview?draftId=d%201', body: undefined }]);
+  var off = await Pages.frame(fakeApi({}), 'd1');
+  assert.equal(off.ok, false);
+  assert.match(off.message, /reach/);
+  var odd = await Pages.frame(fakeApi({ 'GET /api/pages/preview': { status: 200, json: { before: 7, after: '' } } }), 'd1');
+  assert.equal(odd.ok, false, 'a frame is two texts');
+});
+
+test('HE-04: the preview is the server\'s own page around the draft\'s article, images as the draft has them', function () {
+  var at = Date.UTC(2026, 11, 23);
+  var frame = pageHtml.frame({ handle: 'hazel', name: 'Hazel Marsh', publishedAt: at, updatedAt: at });
+  var doc = withImages();
+  var article = Notes.article(doc, Core, Publish.renderHtmlRuns);
+  var html = Pages.previewDoc(frame, article);
+  assert.match(html, /^<!DOCTYPE html>/);
+  assert.match(html, /<article>\n<h1>Cats<\/h1>/);
+  assert.match(html, /<img src="data:image\/png;base64,/, 'shown from the draft, not from the server');
+  assert.match(html, /Hazel Marsh · 23 December 2026/);
+  assert.ok(html.indexOf(pageHtml.STYLE) !== -1, 'in the pages\' own stylesheet, which only the server holds');
+  assert.match(html, /<\/article>\n<footer/);
 });
 
 // Found in H3 (stream #259) behind a journey that failed under load: a page published before its draft's first sync.

@@ -8,16 +8,20 @@
  * at /@name/slug with no script. The @name is claimed at the first publish and can be changed, as can a
  * page's address: old ones lead to the new. PP3 (docs/adr/0025): an index of the writer's pages at /@name,
  * with an RSS feed, off until they turn it on. PP5 (docs/adr/0028): the typeface of every page and the index,
- * the writer's setting kept with their account. Pure: the page passes in the API client (WriteOnAccount.client).
+ * the writer's setting kept with their account. Stream #259, H3 (docs/adr/0054): the name on the writer's pages; a mark
+ * in the draft's meta of what its page was published from (meta.pageMark), so the tab can say when the page is behind
+ * the draft; and a preview made here, in the server's own page, before anything is sent. Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
   'use strict';
 
   var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+  var FileStatus = root.WriteOnFileStatus || (typeof require === 'function' ? require('./file-status.js') : null);
 
   var ROUTE = '/api/pages';
   var SLUG_MAX = 80;
+  var NAME_MAX = 60;
   var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var IMAGE_REF = /<img src="wo-img:\/\/([^"]+)"/g;
@@ -36,6 +40,7 @@
   var DEFAULT_TYPEFACE = 'serif';
 
   var HANDLE_FORM = 'An @name is 2 to 30 letters (a to z), digits or hyphens, not starting or ending with a hyphen.';
+  var NAME_FORM = 'A name for your pages is one line of up to 60 characters.';
   var SLUG_FORM = 'An address is up to 80 letters (a to z) and digits, with single hyphens between words.';
   var MESSAGES = {
     bad_handle: HANDLE_FORM,
@@ -46,6 +51,7 @@
     image_too_large: 'An image in this draft is over 5 MB. Make it smaller and publish again.',
     images_too_large: 'This draft’s images are too many or too large for one page: at most 40 images, 15 MB in all.',
     no_handle: 'Choose your @name first: it’s part of the page’s address.',
+    bad_name: NAME_FORM,
     bad_typeface: 'That isn’t one of the typefaces Write_On offers for pages.',
     bad_page: 'This draft couldn’t be published as it is.',
     too_large: 'This draft is too long to publish as one page.',
@@ -137,7 +143,7 @@
 
   function load(api) {
     return api.get(ROUTE).then(answer('pages', function (r) {
-      return withSite({ handle: r.json.handle, index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages }, r.json);
+      return withSite({ handle: r.json.handle, name: typeof r.json.name === 'string' ? r.json.name : '', index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages }, r.json);
     }));
   }
 
@@ -145,6 +151,64 @@
   function setTypeface(api, id) {
     if (typefaceOf(id) !== id) return Promise.resolve({ ok: false, signedOut: false, message: MESSAGES.bad_typeface });
     return api.put(ROUTE + '/typeface', { typeface: id }).then(answer('typeface', function (r) { return { typeface: typefaceOf(r.json.typeface) }; }));
+  }
+
+  /** A name as the server keeps it: one line, trimmed, its spaces closed up. */
+  function nameOf(text) {
+    return String(text || '').replace(/\s+/g, ' ').trim();
+  }
+
+  /** Sets the name on every page and the index ('' for the @name), at once: the name now kept, or why not. */
+  function setName(api, text) {
+    var name = nameOf(text);
+    if (name.length > NAME_MAX) return Promise.resolve({ ok: false, signedOut: false, message: NAME_FORM });
+    return api.put(ROUTE + '/name', { name: name }).then(answer('name', function (r) { return { name: nameOf(r.json.name) }; }));
+  }
+
+  /** The line once the name is set: what readers now see above each page. */
+  function nameSetLine(name, handle) {
+    return name ? 'Your pages now carry the name ' + name + '.' : 'Your pages now carry your @name, @' + handle + '.';
+  }
+
+  /** What a publish of this draft sends that a reader would see: a mark of it, never the words (file-status.js). */
+  function markOf(doc, article) {
+    return FileStatus.fingerprint(String(doc.title || '') + '\n' + article.html);
+  }
+
+  /** Notes that the draft's page now holds `article`: its mark goes in the draft's meta (HE-01). Gives the draft. */
+  function sent(doc, article) {
+    if (!doc) return null;
+    if (!doc.meta) doc.meta = {};
+    doc.meta.pageMark = markOf(doc, article);
+    return doc;
+  }
+
+  /** Whether the draft has changed since its page was published: only where a mark of that publish is kept. */
+  function behind(doc, article) {
+    var mark = doc && doc.meta && doc.meta.pageMark;
+    return typeof mark === 'string' && mark !== markOf(doc, article);
+  }
+
+  /** The field this module keeps in a draft's meta (kept through Source view, src/drafts.js). */
+  function metaFields(meta) {
+    return meta && typeof meta.pageMark === 'string' ? { pageMark: meta.pageMark } : {};
+  }
+
+  /**
+   * The writer's own page with no article, from the server (HE-04): { ok, before, after }, for a preview made
+   * here. Only the draft's id is sent, so the page's first date shows; nothing of the draft's words.
+   */
+  function frame(api, draftId) {
+    return api.get(ROUTE + '/preview?draftId=' + encodeURIComponent(draftId)).then(function (result) {
+      var a = Account.answer(result, [200]);
+      if (!a.ok || typeof a.json.before !== 'string' || typeof a.json.after !== 'string') return failure(result);
+      return { ok: true, before: a.json.before, after: a.json.after };
+    });
+  }
+
+  /** The preview's whole document: the server's page around the draft's article (WriteOnNotes.article, images embedded). */
+  function previewDoc(parts, article) {
+    return parts.before + article.html + parts.after;
   }
 
   /** Turns the index of my pages on or off: whether it now is, or why not. */
@@ -203,19 +267,19 @@
     return page.address || origin + page.path;
   }
 
-  /** What the tab says of a draft's page, and which buttons it offers. */
-  function view(page, origin) {
+  /** What the tab says of a draft's page, and which buttons it offers; `changed` is whether the draft has moved on since (HE-01). */
+  function view(page, origin, changed) {
     if (!page) {
-      return { state: 'none', address: '', publish: 'Publish', canUnpublish: false,
+      return { state: 'none', address: '', publish: 'Publish', canUnpublish: false, behind: false,
         line: 'Not published. Publishing makes this draft a public page that anyone with its address can read.' };
     }
     var address = addressOf(page, origin);
     if (page.state !== 'published') {
-      return { state: 'gone', address: address, publish: 'Publish again', canUnpublish: false,
+      return { state: 'gone', address: address, publish: 'Publish again', canUnpublish: false, behind: false,
         line: 'Unpublished: its address answers “gone” until you publish again.' };
     }
-    return { state: 'published', address: address, publish: 'Publish again', canUnpublish: true,
-      line: 'Published ' + dateOf(page.updatedAt) + '. It changes only when you publish again.' };
+    return { state: 'published', address: address, publish: 'Publish again', canUnpublish: true, behind: Boolean(changed),
+      line: 'Published ' + dateOf(page.updatedAt) + (changed ? '. The draft has changed since: Publish again to update the page.' : '. It changes only when you publish again.') };
   }
 
   function stateOf(page) {
@@ -268,6 +332,14 @@
     TYPEFACES: TYPEFACES,
     typefaceOf: typefaceOf,
     setTypeface: setTypeface,
+    NAME_MAX: NAME_MAX,
+    setName: setName,
+    nameSetLine: nameSetLine,
+    sent: sent,
+    behind: behind,
+    metaFields: metaFields,
+    frame: frame,
+    previewDoc: previewDoc,
     claim: claim,
     publish: publish,
     unpublish: unpublish,

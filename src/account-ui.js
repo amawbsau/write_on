@@ -254,7 +254,54 @@
       });
     }
 
+    /** The codes as a file to keep (HE-05): for whom, where and when, made here. */
+    function recoveryCodesFile() {
+      return Account.codesFile(account.codes, { name: account.user.name, host: location.host, now: Date.now() });
+    }
+
+    function downloadRecoveryCodes() {
+      var file = recoveryCodesFile();
+      app.download(file.name, file.text, 'text/plain;charset=utf-8');
+      showToast('Recovery codes downloaded');
+    }
+
+    function sheetLine(tag, words) {
+      var node = document.createElement(tag);
+      node.textContent = words;
+      return node;
+    }
+
+    /** The sheet that is printed: the codes and what they are for, a child of the body so the print style can show it alone. */
+    function recoveryCodesSheet() {
+      var file = recoveryCodesFile();
+      var sheet = document.createElement('section');
+      sheet.id = 'accountCodesSheet';
+      sheet.className = 'wo-print-sheet';
+      sheet.appendChild(sheetLine('h1', 'Write_On recovery codes'));
+      file.lines.forEach(function (line) { sheet.appendChild(sheetLine('p', line)); });
+      sheet.appendChild(sheetLine('p', Account.CODES_FOR));
+      var list = document.createElement('ol');
+      account.codes.forEach(function (code) { list.appendChild(sheetLine('li', code)); });
+      sheet.appendChild(list);
+      return sheet;
+    }
+
+    /** After printing, or when the codes are put away: the sheet is taken out of the page. */
+    function clearRecoveryCodesSheet() {
+      var sheet = el('accountCodesSheet');
+      if (sheet) sheet.remove();
+      document.documentElement.classList.remove('wo-print-codes');
+    }
+
+    function printRecoveryCodes() {
+      clearRecoveryCodesSheet();
+      document.body.appendChild(recoveryCodesSheet());
+      document.documentElement.classList.add('wo-print-codes');
+      window.print();
+    }
+
     function forgetRecoveryCodes() {
+      clearRecoveryCodesSheet();
       if (state.internalClipboard === Account.codesText(account.codes)) state.internalClipboard = '';
       account.codes = [];
       el('accountCodesList').innerHTML = '';
@@ -372,6 +419,9 @@
       el('accountCopyCodesBtn').addEventListener('click', function () {
         writeClipboard(Account.codesText(account.codes)).then(function () { showToast('Recovery codes copied'); });
       });
+      el('accountDownloadCodesBtn').addEventListener('click', downloadRecoveryCodes);
+      el('accountPrintCodesBtn').addEventListener('click', printRecoveryCodes);
+      window.addEventListener('afterprint', clearRecoveryCodesSheet);
       el('accountCodesDoneBtn').addEventListener('click', forgetRecoveryCodes);
       el('accountInviteBtn').addEventListener('click', makeInvitation);
       el('accountInvitations').addEventListener('click', onInvitationClick);

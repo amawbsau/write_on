@@ -287,6 +287,7 @@
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
     saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
+    download: triggerBrowserDownload, // the recovery codes as a file (src/account-ui.js, HE-05)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
     // the layout test, and the law-a-week line the Starter draws above the list.
@@ -11910,11 +11911,11 @@
    * Opened as a file, as the desktop app or signed out, the tab doesn't show and nothing is asked.
    */
   var Pages = globalThis.WriteOnPages;
-  var pagesKept = { handle: null, index: false, typeface: 'serif', pages: [] };
+  var pagesKept = { handle: null, name: '', index: false, typeface: 'serif', pages: [] };
 
   /** What the server says of my pages, kept for the tab and the account's settings. */
   function keepPagesLoaded(res) {
-    pagesKept = { handle: res.handle, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
+    pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
   }
 
   var TYPEFACE_SAMPLE = 'Words on the page, and a note in the margin.';
@@ -12038,7 +12039,8 @@
 
   function renderPagePanel() {
     var page = activePage();
-    var v = Pages.view(page, location.origin);
+    var v = Pages.view(page, location.origin, pagesUi.behind(activeDoc()));
+    pagesUi.render(pagesKept, v);
     ['pageHandleRow', 'pageHandleNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(pagesKept.handle)); });
     el('pageStatusLine').textContent = v.line;
     el('pageAddressRow').classList.toggle('wo-hidden', !v.address);
@@ -12062,6 +12064,7 @@
     el('pubTabPage').classList.toggle('wo-hidden', !on);
     pageResult('');
     if (!on) return null;
+    pagesUi.opened();
     el('pageHideCheck').checked = false;
     buildTypefaceChoices('pageTypefaceChoices', 'pageTypeface');
     renderPagePanel();
@@ -12097,6 +12100,7 @@
     var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
     var res = await Pages.publish(account.api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide }));
     if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
+    await pagesUi.published(doc);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
   }
 
@@ -12170,7 +12174,7 @@
     pageResult(res.index ? 'Your index is on: anyone can see your published pages listed at its address.' : 'Your index is off: your pages are reached only by their links.');
   }
 
-  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck', 'pageTypefaceRow'];
+  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck', 'pageTypefaceRow', 'pageNameBtn', 'pagePreviewBtn'];
 
   /** One change at a time: the controls wait while it is sent. */
   function pageAction(fn) {
@@ -12189,6 +12193,8 @@
     el('pagePublishBtn').addEventListener('click', pageAction(publishOpenDraft));
     el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishOpenDraft));
     hostedUi.pageList.bind(pageRowAction);
+    pagesUi.bind({ kept: function () { return pagesKept; }, draftId: pageDraftId, say: pageResult, failed: onPagePanel, action: pageAction,
+      exportDoc: function (doc) { return drawingUi.exportDoc('page', doc); } });
     el('pageHideCheck').addEventListener('change', pageAction(changeHidden));
     el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
     el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
@@ -12341,7 +12347,7 @@
 
     var res = await Publish.publishToBlog(
       {
-        doc: doc,
+        doc: await drawingUi.exportDoc('ghost', doc), // a drawing as its PNG; the draft keeps its SVG (ADR 0048)
         siteUrl: o.siteUrl || state.settings.ghost.siteUrl,
         adminApiKey: o.adminApiKey || state.settings.ghost.adminApiKey,
         proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : state.settings.ghost.proxyUrl,
@@ -12382,7 +12388,7 @@
     var o = overrides || {};
     var res = await Publish.publishToLinkedin(
       {
-        doc: doc,
+        doc: await drawingUi.exportDoc('linkedin', doc),
         accessToken: o.accessToken || state.settings.linkedin.accessToken,
         authorUrn: o.authorUrn !== undefined ? o.authorUrn : state.settings.linkedin.authorUrn,
         visibility: o.visibility || (el('liVisibilitySelect') ? el('liVisibilitySelect').value : 'PUBLIC'),
@@ -14101,6 +14107,8 @@
   // The Board (src/board-ui.js, ADR 0052): planning a piece on cards, on the drawing place's canvas.
   appContext.loadCanvas = drawingUi.loadBundle;
   var boardUi = globalThis.WriteOnBoardUi.install(appContext);
+  // The Write_On page tab's status line, name and preview (src/pages-ui.js, ADR 0054).
+  var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;

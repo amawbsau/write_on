@@ -301,9 +301,35 @@
     return { text: 'Account settings', who: 'Signed in as ' + user.name + '.', title: 'Your Write_On account: sign out, account settings, invitations' };
   }
 
+  // What the codes are for, on the file and the printed sheet.
+  var CODES_FOR = 'Each code signs you in once if you lose your passkey. Keep them somewhere safe: anyone who has one can sign in as you.';
+
   /** The recovery codes as text to copy or keep. */
   function codesText(codes) {
     return 'Write_On recovery codes (each works once)\n\n' + codes.join('\n') + '\n';
+  }
+
+  /** Part of a file's name from any words: lower case, accents dropped, hyphens for the rest. */
+  function namePart(words) {
+    return String(words || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
+  }
+
+  /**
+   * The recovery codes as a text file to keep (HE-05, docs/adr/0054): { name, text, lines }. Named for the site
+   * and the writer; it says who and where the codes are for, when they were made and what they do, then the
+   * codes, numbered. `lines` are the for-and-when lines alone, which the printed sheet shows too. `o` is
+   * { name, host, now }. Made in the page: nothing is stored or sent.
+   */
+  function codesFile(codes, o) {
+    var who = [o.name && 'For ' + o.name, o.host && 'at ' + o.host].filter(Boolean).join(' ');
+    var lines = (who ? [who] : []).concat(['Made ' + day(o.now)]);
+    var parts = ['write-on-recovery-codes', namePart(String(o.host || '').replace(/:\d+$/, '')), namePart(o.name)].filter(Boolean);
+    return {
+      name: parts.join('-') + '.txt',
+      lines: lines,
+      text: ['Write_On recovery codes'].concat(lines).join('\n') + '\n\n' + CODES_FOR + '\n\n' +
+        codes.map(function (code, i) { return (i + 1) + '. ' + code; }).join('\n') + '\n'
+    };
   }
 
   /** "14 Dec 2026", as the save status writes a day (DR3). */
@@ -534,6 +560,8 @@
     revoke: revoke,
     button: button,
     codesText: codesText,
+    codesFile: codesFile,
+    CODES_FOR: CODES_FOR,
     invitationRows: invitationRows,
     EXPORT_ROUTE: EXPORT_ROUTE,
     settings: settings,
