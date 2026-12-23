@@ -63,6 +63,21 @@ async function frameTexts(w) {
   });
 }
 
+/** The preview's <iframe> in the page's own DOM tree, as the browser's tools give it. */
+function previewNode(root) {
+  var found = null;
+  (function walk(node) {
+    if (node.nodeName === 'IFRAME' && (node.attributes || []).indexOf('pagePreviewFrame') !== -1) found = node;
+    (node.children || []).forEach(walk);
+  })(root);
+  return found;
+}
+
+/**
+ * Reads the frame's document with `read(cdp, root)`. A browser may keep a sandboxed frame in the page's process (its
+ * document is then in the page's tree, under the <iframe>) or give it a process and a session of its own: either way
+ * the document is read through the browser's tools, never by a script in the frame.
+ */
 async function inFrame(w, read) {
   // The browser makes the frame's page a moment after the frame is put in: wait for it, not for a time.
   await w.page.waitForFunction(function () { return document.getElementById('pagePreviewFrame') !== null; });
@@ -72,20 +87,24 @@ async function inFrame(w, read) {
     if (!frame) await new Promise(function (resolve) { setTimeout(resolve, 50); });
   }
   assert.ok(frame, 'the frame holds a page');
+  var inPage = previewNode((await w.cdp.send('DOM.getDocument', { depth: -1, pierce: true })).root);
+  if (inPage && inPage.contentDocument) return read(w.cdp, inPage.contentDocument);
   var cdp = await w.context.newCDPSession(frame);
-  var tree = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });
-  var out = await read(cdp, tree.root);
+  var out = await read(cdp, (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })).root);
   await cdp.detach();
   return out;
 }
 
-/** Where the side note is beside its paragraph, in the frame's own pixels: { note, text } boxes, note null while hidden. */
+/**
+ * Where the side note is beside its paragraph: { note, text }, each { x, right } from the browser's own boxes
+ * (note null while it isn't shown). The same scale applies to both, so they compare whichever session read them.
+ */
 function noteAndText(w) {
   return inFrame(w, async function (cdp, root) {
     async function box(selector) {
       var found = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: selector });
       var model = await cdp.send('DOM.getBoxModel', { nodeId: found.nodeId }).catch(function () { return null; });
-      return model ? { x: model.model.border[0], width: model.model.width } : null;
+      return model ? { x: model.model.border[0], right: model.model.border[2] } : null;
     }
     return { note: await box('.sidenote'), text: await box('article > p') };
   });
@@ -170,7 +189,7 @@ test('a writer keeps their codes as a file and on paper, names their pages, prev
   assert.ok(shown.indexOf('Published with Write_On.') !== -1, 'the page\'s own foot');
   assert.ok(shown.some(function (t) { return /^\d+ [A-Z][a-z]+ \d{4}$/.test(t); }), 'before an @name the byline is the date');
   var desk = await noteAndText(w);
-  assert.ok(desk.note && desk.note.x > desk.text.x + desk.text.width - 1, 'as on a desk, the side note sits in the margin: ' + JSON.stringify(desk));
+  assert.ok(desk.note && desk.note.x > desk.text.right - 1, 'as on a desk, the side note sits in the margin: ' + JSON.stringify(desk));
   await page.click('#pagePreviewPhoneBtn');
   assert.equal((await noteAndText(w)).note, null, 'as on a phone, it waits behind its number');
   assert.ok((await page.locator('#pagePreviewFrame').boundingBox()).width <= 390);
