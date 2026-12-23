@@ -157,6 +157,35 @@ test('finished and deleted travel with the account: marked on one device, they s
   await appDom.closeApp(other.dom);
 });
 
+test('deleted Overflow cards travel with the account as meta, out of the text: deleted on one device, waiting on another (ADR 0045)', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  var doc = write(ctx, 'Harbour piece.');
+  doc.overflow = [{ id: 'ov_sync_1', text: 'Gulls on the wall.', createdAt: 1 }, { id: 'ov_sync_2', text: 'Nets drying.', createdAt: 2 }];
+  ctx.App.toggleOverflowDrawer(true);
+  ctx.doc.querySelector('#overflowList .wo-card .wo-card-delete').click();
+  await ctx.App.syncNow();
+  var sent = server.drafts.S1;
+  assert.equal(sent.meta.deletedCards.length, 1);
+  assert.equal(sent.meta.deletedCards[0].text, 'Gulls on the wall.');
+  assert.equal(sent.text.indexOf('Gulls'), -1, 'the working text sent leaves the deleted card out');
+  assert.match(sent.text, /Nets drying\./);
+  await appDom.closeApp(ctx.dom);
+
+  var other = open(server);
+  await ready(other);
+  var pulled = other.App.getState().docs.filter(function (d) { return d.overflow.length === 1; })[0];
+  other.App.switchDraft(pulled.id);
+  other.App.toggleOverflowDrawer(true);
+  assert.equal(other.doc.querySelector('#overflowDeleted .wo-deleted-card-text').textContent, 'Gulls on the wall.');
+  other.doc.querySelector('#overflowDeleted [aria-label="Restore card: Gulls on the wall."]').click();
+  await other.App.syncNow();
+  assert.equal('deletedCards' in server.drafts.S1.meta, false, 'restored there, it is a card again on the server');
+  assert.match(server.drafts.S1.text, /Gulls on the wall\./);
+  await appDom.closeApp(other.dom);
+});
+
 test('a session that ended on the server leaves the drafts here and offers sign-in', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);

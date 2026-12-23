@@ -16,6 +16,8 @@ A pre-packaged Windows x64 Electron build lives in:
 
 Copy the folder (or unzip the archive) onto a Windows PC and launch **`Write_On.exe`** for native File Open/Save/Export dialogs and CORS-free BYOK AI requests.
 
+Write_On runs as one copy: starting it again brings its window forward. A `.md`, `.markdown` or `.txt` file handed to it ("Open with", a file dropped on `Write_On.exe`, `Write_On.exe chapter.md`) opens as File › Open would. The window comes back where and as large as it was left, and never opens larger than the screen.
+
 On Windows the app looks like a Windows app: the toolbar is the title bar, under Windows' own caption buttons (snap layouts on hover), the chrome is in the system font and takes the system accent, and on Windows 11 the Mica backdrop shows through it. The **System** theme follows Windows' light or dark.
 
 To rebuild from source:
@@ -50,7 +52,7 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 | **Ghost / Restore** | `Ctrl+Shift+G` | Dim selection or paragraph (`{~~...~~}` / `:::ghost`), excluded from counts & exports |
 | **Side note / Margin note** | Palette or right-click | Add a numbered side note (`^[note]`) or a margin note (`[note]{.marginnote}`) at the caret or around the selection; shown in the right margin on a wide screen, inline on a narrow one; click one to edit it. Left out of the Lab, the checks and the counts |
 | **Sweep to Overflow** | `Ctrl+Shift+O` | Move selection or block to the Overflow stash |
-| **Overflow Drawer** | `Ctrl+Shift+D` | View, capture, copy, or insert stashed cards. The palette's **Overflow: new card and scratch notes** goes straight to the box for a new card and the draft's **Scratch notes** (word ideas, a rough outline) |
+| **Overflow Drawer** | `Ctrl+Shift+D` | View, capture, copy, or insert stashed cards. A card's **Delete** shows "Card deleted · Undo", and the card waits 30 days under **Recently deleted** at the foot of Overflow (Restore, Delete now); deleted cards are in no saved file, export or count. The palette's **Overflow: new card and scratch notes** goes straight to the box for a new card and the draft's **Scratch notes** (word ideas, a rough outline) |
 | **The Lab Drawer** | `Ctrl+Shift+L` | Spot winding sentences, filler, passive voice & test 10–50% trims (a trim dims its cuts on the page to walk through, never rewrites). **Things to verify** lists the draft's numbers, dates, names, quotations and absolutes, each with a tick for checked (kept with the draft) and Show me |
 | **Outline & reorder** | `Ctrl+Shift+X` | Tools: the draft's argument on the page, paragraph by paragraph, with reorder controls (the Spine view) |
 | **Paragraph notes** | Tools | Beside the page: each paragraph's job, the questions worth asking and your one-line notes |

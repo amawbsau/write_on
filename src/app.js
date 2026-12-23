@@ -19,6 +19,7 @@
   var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
   var DraftLists = globalThis.WriteOnDraftLists;
+  var OverflowBin = globalThis.WriteOnOverflowBin;
   var Folders = globalThis.WriteOnFolders;
   var Tags = globalThis.WriteOnTags;
   var Commands = globalThis.WriteOnCommands;
@@ -32,10 +33,7 @@
   var WatchList = globalThis.WriteOnWatchList;
   var Brief = globalThis.WriteOnBrief;
   var PieceKinds = globalThis.WriteOnPieceKinds;
-  var Strategy = globalThis.WriteOnStrategy;
   var Claims = globalThis.WriteOnClaims;
-  var Spell = globalThis.WriteOnSpellcheck;
-  var Marketing = globalThis.WriteOnMarketingChecks;
   var Jargon = globalThis.WriteOnJargon;
   var ChannelPreview = globalThis.WriteOnChannelPreview;
   var Channels = globalThis.WriteOnChannels;
@@ -43,7 +41,6 @@
   var Shelves = globalThis.WriteOnShelves;
   var ProblemLog = globalThis.WriteOnProblemLog;
   var Positioning = globalThis.WriteOnPositioning;
-  var PositioningLaws = globalThis.WriteOnPositioningLaws;
   var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var ReadAloud = globalThis.WriteOnReadAloud;
@@ -58,9 +55,7 @@
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var ViewMode = globalThis.WriteOnViewMode;
-  var Skim = globalThis.WriteOnSkim;
   var ReviewInk = globalThis.WriteOnReviewInk;
-  var ShowWords = globalThis.WriteOnShowWords;
   var WritingLog = globalThis.WriteOnWritingLog;
   var WritingChain = globalThis.WriteOnWritingChain;
   var Sprints = globalThis.WriteOnSprints;
@@ -302,19 +297,19 @@
     // plain paragraphs the checks read, the AI calls, and the page's marks and history.
     aiAttempt: aiAttempt,
     aiParams: aiParams,
-    bodyParagraphs: bodyParagraphs,
-    cardButton: cardButton,
+    bodyParagraphs: function (doc) { return labFindingsUi.bodyParagraphs(doc); },
+    cardButton: function (label, onClick) { return labFindingsUi.cardButton(label, onClick); },
     findBlock: findBlock,
-    labFindingCard: labFindingCard,
-    labWorthALook: labWorthALook,
+    labFindingCard: function (f) { return labFindingsUi.labFindingCard(f); },
+    labWorthALook: function () { return labFindingsUi.labWorthALook(); },
     markSessionActivity: markSessionActivity,
-    markShownWords: markShownWords,
+    markShownWords: function (f, target) { return labFindingsUi.markShownWords(f, target); },
     phraseListIds: phraseListIds,
-    plainParagraphs: plainParagraphs,
+    plainParagraphs: function (doc) { return labFindingsUi.plainParagraphs(doc); },
     pushUndoSnapshot: pushUndoSnapshot,
     renderLabDrawer: function () { return labDrawerUi.renderLabDrawer(); },
     renderSingleBlock: renderSingleBlock,
-    showMeButton: showMeButton,
+    showMeButton: function (label, show) { return labFindingsUi.showMeButton(label, show); },
     // What the hosted app's account and sync places still use of app.js: the settings and drafts they
     // touch, and what the hosted app's server places (src/hosted-ui.js) need of it.
     renderSaveStatus: renderSaveStatus,
@@ -343,10 +338,10 @@
     // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
     shownThemeHas: shownThemeHas,
     updateBudgetAndSessionUi: updateBudgetAndSessionUi,
-    pointFound: pointFound,
-    draftBrief: draftBrief,
-    endingFound: endingFound,
-    renderBackedClaims: renderBackedClaims,
+    pointFound: function (doc, oneThing) { return labFindingsUi.pointFound(doc, oneThing); },
+    draftBrief: function (doc) { return labFindingsUi.draftBrief(doc); },
+    endingFound: function (doc, callToAction) { return labFindingsUi.endingFound(doc, callToAction); },
+    renderBackedClaims: function (meta, on) { return labFindingsUi.renderBackedClaims(meta, on); },
     renderAiReaders: function () { return labDrawerUi.renderAiReaders(); },
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
@@ -365,8 +360,8 @@
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
     renderPositioning: function () { return labDrawerUi.renderPositioning(); },
     renderProblems: function () { return labDrawerUi.renderProblems(); },
-    labButton: labButton,
-    draftKind: draftKind,
+    labButton: function (label, className, onClick) { return labFindingsUi.labButton(label, className, onClick); },
+    draftKind: function (doc) { return labFindingsUi.draftKind(doc); },
     findBlockIndex: findBlockIndex
   };
 
@@ -924,6 +919,49 @@
   var gutterLeft = labToolsUi.gutterLeft;
   var svgPath = labToolsUi.svgPath;
   var bindHandInk = labToolsUi.bindHandInk;
+
+  // The Lab's findings and their marks (src/lab-findings-ui.js): Show me, what's worth a look, the finding cards and the things to verify.
+  Object.assign(appContext, {
+    appendGlossButtons: appendGlossButtons,
+    appendNeverCheckButtons: appendNeverCheckButtons,
+    applyStyleFindingAsAlt: applyStyleFindingAsAlt,
+    benefitsFound: benefitsFound,
+    claimsFound: claimsFound,
+    consistencyClashes: consistencyClashes,
+    craftLensReport: craftLensReport,
+    gutterLeft: gutterLeft,
+    isHeading: isHeading,
+    likelySlips: likelySlips,
+    listedPhrases: listedPhrases,
+    openBlockAltPopover: openBlockAltPopover,
+    openInlineAltPopover: openInlineAltPopover,
+    refreshStyleReport: refreshStyleReport,
+    relRect: relRect,
+    shelfOffers: function () { return SHELF_OFFERS; },
+    shortcutLabel: shortcutLabel,
+    showLabFinding: showLabFinding,
+    SVG_NS: SVG_NS,
+    stumblesFound: stumblesFound,
+    svgPath: svgPath,
+    textNodesOf: textNodesOf,
+    usedOftenFound: usedOftenFound,
+    writeAnotherVersion: writeAnotherVersion
+  });
+  var labFindingsUi = globalThis.WriteOnLabFindingsUi.install(appContext);
+  var escapeShownWords = labFindingsUi.escapeShownWords;
+  var bindShownWords = labFindingsUi.bindShownWords;
+  var bodyParagraphs = labFindingsUi.bodyParagraphs;
+  var draftKind = labFindingsUi.draftKind;
+  var rhythmReport = labFindingsUi.rhythmReport;
+  var renderRhythmSummary = labFindingsUi.renderRhythmSummary;
+  var showLongestSentence = labFindingsUi.showLongestSentence;
+  var plainParagraphs = labFindingsUi.plainParagraphs;
+  var labWorthALook = labFindingsUi.labWorthALook;
+  var labButtonTitle = labFindingsUi.labButtonTitle;
+  var labButton = labFindingsUi.labButton;
+  var cardButton = labFindingsUi.cardButton;
+  var lensSwatch = labFindingsUi.lensSwatch;
+  var renderThingsToVerify = labFindingsUi.renderThingsToVerify;
 
   // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI options fold, the problem log, the positioning card and the drawer itself.
   Object.assign(appContext, {
@@ -2738,6 +2776,14 @@
    * Block Editable Events (Caret-safe Input, Markdown Triggers, Enter/Backspace)
    * ------------------------------------------------------------------------*/
 
+  /** Whether block `idx` is the draft's title with an empty paragraph waiting under it, as in a new draft (ED-04). */
+  function titleLeadsToEmptyParagraph(doc, idx) {
+    var title = doc.blocks[0];
+    var next = doc.blocks[1];
+    if (idx !== 0 || title.type !== 'h1' || !next || next.type !== 'p' || next.ghosted) return false;
+    return next.variants.length === 1 && next.variants[0].trim() === '';
+  }
+
   /** Whether there is a block beyond in `dir` and the selection's focus is on the editable's first (-1) or last (1) line. */
   function caretOnEdgeLine(editable, idx, dir) {
     var sel = window.getSelection();
@@ -3147,6 +3193,7 @@
         doc.title = cleanTitle;
         el('docTitleInput').value = cleanTitle;
         document.title = DraftLists.windowTitle(cleanTitle);
+        if (state.draftsOpen) draftsUi.renderDraftsList(); // the Library names the draft as it is typed (ED-04)
       }
 
       refreshStatsAndLabIndicators();
@@ -3217,6 +3264,12 @@
       if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && block.type === 'p' && Formats.codeTrigger(serializeEditableDom(editable))) {
         ev.preventDefault();
         startCodeBlock(block, Formats.codeTrigger(serializeEditableDom(editable)).lang);
+        return;
+      }
+
+      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && titleLeadsToEmptyParagraph(doc, idx) && isCaretAtEnd(editable)) {
+        ev.preventDefault();
+        focusBlock(doc.blocks[1].id, false);
         return;
       }
 
@@ -4378,11 +4431,33 @@
     }
   }
 
+  /** The first take the selection is on, in or reaches into (its span), or null. */
+  function takeUnderSelection(selInfo) {
+    var spans = selInfo.editable.querySelectorAll('.wo-alt');
+    for (var i = 0; i < spans.length; i += 1) {
+      if (selInfo.range.intersectsNode(spans[i])) return spans[i];
+    }
+    return null;
+  }
+
+  /** + Take on a take (ED-01): its list opens with the box for a new take focused; nothing is wrapped. */
+  function openTakeUnderSelection(selInfo) {
+    var span = takeUnderSelection(selInfo);
+    if (!span) return false;
+    el('selectionToolbar').classList.add('wo-hidden');
+    state.selectionState = null;
+    clearBrowserSelection();
+    openInlineAltPopover(selInfo.blockId, span.getAttribute('data-alt-id'), span);
+    el('altNewInput').focus();
+    return true;
+  }
+
   function makeInlineAltFromSelection(selInfo, initialOptions) {
     if (!selInfo || !selInfo.editable || !selInfo.range) return;
     var doc = activeDoc();
     var blk = findBlock(doc, selInfo.blockId);
     if (!blk) return;
+    if (openTakeUnderSelection(selInfo)) return;
 
     var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
     var wsMatch = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
@@ -6919,12 +6994,83 @@
       empty.className = 'wo-empty-state';
       empty.textContent = 'Overflow is empty. Write a note to keep it here, or select lines or blocks and sweep them here to keep spare thoughts nearby.';
       list.appendChild(empty);
-      return;
     }
 
-    doc.overflow.forEach(function (card, idx) {
-      list.appendChild(buildOverflowCard(doc, card, idx));
+    doc.overflow.forEach(function (card) {
+      list.appendChild(buildOverflowCard(doc, card));
     });
+    var deleted = buildDeletedCards(doc);
+    if (deleted) list.appendChild(deleted);
+  }
+
+  function afterOverflowChange() {
+    refreshStatsAndLabIndicators();
+    saveToStorage();
+  }
+
+  /** A card's Delete (ED-02): it waits in Recently deleted, and "Card deleted · Undo" puts it back where it was. */
+  function deleteOverflowCard(doc, cardId) {
+    var at = OverflowBin.remove(doc, cardId, Date.now());
+    if (at === -1) return;
+    afterOverflowChange();
+    showToast('Card deleted', { label: 'Undo', run: function () {
+      if (OverflowBin.restore(doc, cardId, at)) afterOverflowChange();
+    } });
+  }
+
+  function deletedCardButton(text, label, run) {
+    var btn = overflowCardButton(text, run);
+    btn.setAttribute('aria-label', label);
+    return btn;
+  }
+
+  /** One card waiting in Recently deleted: its words, when it goes for good, Restore and Delete now. */
+  function buildDeletedCard(doc, card, now) {
+    var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(card.text));
+    var name = OverflowBin.name(plain);
+    var row = document.createElement('li');
+    row.className = 'wo-deleted-card';
+    var text = document.createElement('p');
+    text.className = 'wo-deleted-card-text';
+    text.textContent = plain;
+    var gone = document.createElement('p');
+    gone.className = 'wo-deleted-card-gone';
+    gone.textContent = OverflowBin.goneIn(card, now);
+    var actions = document.createElement('div');
+    actions.className = 'wo-card-actions';
+    actions.appendChild(deletedCardButton('Restore', 'Restore card: ' + name, function () {
+      if (OverflowBin.restore(doc, card.id)) afterOverflowChange();
+    }));
+    var deleteNow = deletedCardButton('Delete now', 'Delete now, card: ' + name, function () {
+      if (OverflowBin.deleteNow(doc, card.id)) afterOverflowChange();
+    });
+    deleteNow.classList.add('wo-card-delete');
+    actions.appendChild(deleteNow);
+    row.appendChild(text);
+    row.appendChild(gone);
+    row.appendChild(actions);
+    return row;
+  }
+
+  /** Recently deleted, at the foot of Overflow (ED-02 C, ADR 0045): null while no card is waiting. */
+  function buildDeletedCards(doc) {
+    var cards = OverflowBin.list(doc);
+    if (!cards.length) return null;
+    var now = Date.now();
+    var section = document.createElement('section');
+    section.id = 'overflowDeleted';
+    section.className = 'wo-overflow-deleted';
+    section.setAttribute('aria-labelledby', 'overflowDeletedTitle');
+    var title = document.createElement('h3');
+    title.id = 'overflowDeletedTitle';
+    title.className = 'wo-lab-section-title';
+    title.textContent = 'Recently deleted (' + cards.length + ')';
+    var rows = document.createElement('ul');
+    rows.className = 'wo-deleted-cards';
+    cards.forEach(function (card) { rows.appendChild(buildDeletedCard(doc, card, now)); });
+    section.appendChild(title);
+    section.appendChild(rows);
+    return section;
   }
 
   /** A plain Enter adds or keeps (U2); Shift+Enter is a new line, and an IME's Enter ends its word. */
@@ -7001,7 +7147,7 @@
     });
   }
 
-  function buildOverflowCard(doc, card, idx) {
+  function buildOverflowCard(doc, card) {
     var cardEl = document.createElement('div');
     cardEl.className = 'wo-card';
     cardEl.setAttribute('data-overflow-id', card.id);
@@ -7028,11 +7174,12 @@
     actions.appendChild(overflowCardButton('Copy', function () {
       copyToClipboard(card.text, 'Copied Overflow card');
     }));
-    actions.appendChild(overflowCardButton('Delete', function () {
-      doc.overflow.splice(idx, 1);
-      refreshStatsAndLabIndicators();
-      saveToStorage();
-    }));
+    // Delete at the right end of the row, apart from Copy (ED-02 B).
+    var deleteBtn = deletedCardButton('Delete', 'Delete this card', function () {
+      deleteOverflowCard(doc, card.id);
+    });
+    deleteBtn.classList.add('wo-card-delete');
+    actions.appendChild(deleteBtn);
 
     cardEl.appendChild(textEl);
     cardEl.appendChild(actions);
@@ -7096,615 +7243,6 @@
     saveToStorage();
     showToast('Inserted card back into draft');
     return true;
-  }
-
-  /* --------------------------------------------------------------------------
-   * "Show me" marks the words (slice U8, issue #21; logic in src/show-words.js). The owner's
-   * decision of 13 December: B where the margin left of the text has room (a soft accent fill, a
-   * hand-drawn circle round each occurrence, a bracket joining their lines and a note in Caveat),
-   * the bracket the review ink's wavy rule, clear of the gutter (U18, the owner's decision of 15 December),
-   * A where it hasn't (the fill alone). An overlay: the text and what is stored are untouched. The
-   * marks clear on typing, a click, the next Show me or after a few seconds, and follow a resize.
-   * ------------------------------------------------------------------------*/
-
-  /** Mark f's words, with target the paragraph shown; false when f names no words or none are on the page. */
-  function markShownWords(f, target) {
-    clearShownWords();
-    var words = ShowWords.wordsFor(f);
-    if (!words) return false;
-    state.shownWords = { finding: f, words: words, target: target };
-    if (!drawShownWords()) {
-      clearShownWords();
-      return false;
-    }
-    state.shownWordsTimer = setTimeout(clearShownWords, ShowWords.LASTS);
-    redrawWhenHandLoads();
-    return true;
-  }
-
-  /**
-   * Outside Midnight blue the note is the first thing in Caveat, so the font may still be loading
-   * when the marks are first drawn: draw them again once it is in, sized for it (U8 follow-up).
-   */
-  function redrawWhenHandLoads() {
-    var shown = state.shownWords;
-    if (!document.fonts || !document.fonts.load) return;
-    document.fonts.load('22px Caveat').then(function () {
-      if (state.shownWords === shown && !drawShownWords()) clearShownWords();
-    }, function () {});
-  }
-
-  /** The Show me whose marks are showing: it reads Hide and takes them away (U11c). */
-  var shownButton = null;
-
-  /** Show me, as a quiet button that reads Hide while its marks show; label names it to a screen reader. */
-  function showMeButton(label, show) {
-    var btn = cardButton('Show me', function () {
-      if (shownButton === btn) {
-        clearShownWords();
-        return;
-      }
-      show();
-      if (state.shownWords) holdShowMe(btn, true);
-    });
-    btn.classList.add('wo-show-me');
-    btn.setAttribute('data-show-label', label);
-    if (label !== 'Show me') btn.setAttribute('aria-label', label);
-    return btn;
-  }
-
-  function holdShowMe(btn, on) {
-    var label = btn.getAttribute('data-show-label');
-    btn.textContent = on ? 'Hide' : 'Show me';
-    if (label !== 'Show me') btn.setAttribute('aria-label', on ? label.replace(/^Show me/, 'Hide') : label);
-    shownButton = on ? btn : null;
-  }
-
-  /** Esc takes Show me's marks away first, when there are any. */
-  function escapeShownWords() {
-    if (!state.shownWords) return false;
-    clearShownWords();
-    return true;
-  }
-
-  function clearShownWords() {
-    if (shownButton) holdShowMe(shownButton, false);
-    clearTimeout(state.shownWordsTimer);
-    state.shownWordsTimer = null;
-    state.shownWords = null;
-    el('shownWords').innerHTML = '';
-    el('shownWords').removeAttribute('data-layout');
-  }
-
-  /** Each occurrence's rects, a rect a line, relative to origin, in one paragraph's editable. */
-  function occurrenceRects(editable, words, origin) {
-    var nodes = textNodesOf(editable);
-    var texts = nodes.map(function (t) { return t.nodeValue; });
-    var text = texts.join('');
-    var found = [];
-    words.words.forEach(function (w) { found = found.concat(ShowWords.occurrences(text, w, words.opener)); });
-    return found.map(function (o) {
-      var start = ShowWords.point(texts, o.start, true);
-      var end = ShowWords.point(texts, o.end);
-      var range = document.createRange();
-      range.setStart(nodes[start.node], start.offset);
-      range.setEnd(nodes[end.node], end.offset);
-      return Array.prototype.filter.call(range.getClientRects(), function (r) { return r.width > 0; })
-        .map(function (r) { return relRect(r, origin); });
-    }).filter(function (rects) { return rects.length; });
-  }
-
-  /** The marked paragraphs on the page: each one's id, text left and occurrences' rects. */
-  function shownWordsPlaces(shown, origin) {
-    return ShowWords.places(shown.finding).map(function (id, index) {
-      var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + id + '"] .wo-editable');
-      if (!editable || !editable.getClientRects().length) return null;
-      var box = editable.getBoundingClientRect();
-      var rails = editable.closest('.wo-block').querySelectorAll('.wo-cadence-rail');
-      var left = ShowWords.edge(box.left, Array.prototype.map.call(rails, function (r) { return r.getBoundingClientRect().left; }));
-      return {
-        id: id, edge: left, left: left - origin.left, gutter: gutterLeft(editable, origin), seed: index,
-        found: occurrenceRects(editable, shown.words, origin)
-      };
-    }).filter(function (p) { return p && p.found.length; });
-  }
-
-  function svgRect(svg, r, className) {
-    var rect = document.createElementNS(SVG_NS, 'rect');
-    rect.setAttribute('x', String(r.left - 2));
-    rect.setAttribute('y', String(r.top));
-    rect.setAttribute('width', String(r.right - r.left + 4));
-    rect.setAttribute('height', String(r.bottom - r.top));
-    rect.setAttribute('rx', '3');
-    rect.setAttribute('class', className);
-    svg.appendChild(rect);
-  }
-
-  /** How far B's note ends left of the rule's line: the rule's wobble and lean, and 14 px clear. */
-  var SHOWN_NOTE_GAP = 22;
-
-  /**
-   * B's note, right-aligned before the rule at the shown paragraph's first marked line, at its
-   * widest starting at the page's edge (U8 follow-up: it was 2 px past it); room is from the
-   * page's edge to the rule's line.
-   */
-  function shownWordsNote(box, text, span, room) {
-    var note = document.createElement('p');
-    note.className = 'wo-shown-note';
-    note.textContent = text;
-    note.style.left = (span.left - SHOWN_NOTE_GAP) + 'px';
-    note.style.top = (span.top - 4) + 'px';
-    note.style.maxWidth = Math.max(60, room - SHOWN_NOTE_GAP) + 'px';
-    box.appendChild(note);
-    return note;
-  }
-
-  /** Whether a note is on the page: a word wider than the margin can push it past the edge. */
-  function noteOnPage(note, pageLeft) {
-    return note.getBoundingClientRect().left >= pageLeft - 0.5;
-  }
-
-  /** Measure and draw the marks, A when asked; false when none of the words are on the page. */
-  function drawShownWords(onlyA) {
-    var box = el('shownWords');
-    var shown = state.shownWords;
-    box.innerHTML = '';
-    if (!shown) return false;
-    var origin = box.getBoundingClientRect();
-    var places = shownWordsPlaces(shown, origin);
-    if (!places.length) return false;
-    var current = places.filter(function (p) { return p.id === shown.target; })[0] || places[0];
-    var pageLeft = Math.max(0, el('pageContainer').getBoundingClientRect().left);
-    var room = current.edge - pageLeft;
-    var layout = onlyA ? 'A' : ShowWords.layout(room);
-    box.setAttribute('data-layout', layout);
-    var svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('class', 'wo-shown-svg');
-    box.appendChild(svg);
-    var count = 0;
-    places.forEach(function (p) {
-      var rects = [].concat.apply([], p.found);
-      count += p.found.length;
-      rects.forEach(function (r) { svgRect(svg, r, 'wo-shown-fill'); });
-      if (layout === 'A') return;
-      rects.forEach(function (r, i) { svgPath(svg, ReviewInk.circle(r, i + 1), 'wo-shown-circle'); });
-      var span = ShowWords.span(rects, Math.min(p.gutter, p.left) - 8);
-      svgPath(svg, ReviewInk.rule(span, span.left, p.seed), 'wo-shown-bracket');
-      p.span = span;
-    });
-    if (layout !== 'B') return true;
-    // A note that can't fit in the margin isn't drawn off the page: the marks are A instead.
-    var noteRoom = origin.left + current.span.left - pageLeft;
-    return noteOnPage(shownWordsNote(box, ShowWords.note(shown.words, count), current.span, noteRoom), pageLeft) || drawShownWords(true);
-  }
-
-  /** The marks clear on typing and on a click, and are drawn again once the window settles at a new size. */
-  function bindShownWords() {
-    el('editorContainer').addEventListener('input', clearShownWords);
-    document.addEventListener('pointerdown', function (ev) {
-      if (state.shownWords && !(shownButton && shownButton.contains(ev.target))) clearShownWords();
-    }, true);
-    var queued = false;
-    window.addEventListener('resize', function () {
-      if (queued || !state.shownWords) return;
-      queued = true;
-      window.requestAnimationFrame(function () {
-        queued = false;
-        if (state.shownWords && !drawShownWords()) clearShownWords();
-      });
-    });
-  }
-
-  /** The plain paragraphs less the headings. */
-  function bodyParagraphs(doc) {
-    var headings = doc.blocks.filter(isHeading).map(function (b) { return b.id; });
-    return plainParagraphs(doc).filter(function (p) { return headings.indexOf(p.id) === -1; });
-  }
-
-  /**
-   * The jargon (src/jargon.js, issue #42 CM4) for the brief's reader, with the author's glossary,
-   * asked of the paragraphs less the headings.
-   */
-  function jargonFound(doc) {
-    var brief = Brief.forChecks(doc.meta);
-    return Jargon.find(bodyParagraphs(doc), {
-      audience: brief.audience, glossary: state.settings.jargonGlossary, unquote: Quotes.withoutQuotes
-    });
-  }
-
-  /** The figures with nothing to compare them with (src/marketing-checks.js, CM4), headings left out. */
-  function comparisonsFound(doc) {
-    return Marketing.comparisons(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
-  }
-
-  /** The shown, unghosted blocks with their type, as plain text: headings kept, rules left out. */
-  function plainBlocks(doc) {
-    return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
-      return { id: b.id, type: b.type, text: Core.stripMarkdownFormatting(b.text) };
-    });
-  }
-
-  /**
-   * Point first (src/skim.js, issue #42 CM5): the brief's one thing asked of the opening paragraph
-   * and of each section's heading and first sentence, and a slow start asked for the point.
-   */
-  function pointFound(doc, oneThing) {
-    return Skim.check(plainBlocks(doc), oneThing);
-  }
-
-  /** The vague words (src/marketing-checks.js, CM6), headings left out. */
-  function vagueFound(doc) {
-    return Marketing.vague(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
-  }
-
-  /**
-   * Balance the sources (src/marketing-checks.js, issue #42 CM13), headings left out: GOV.UK's
-   * buzzwords (never checking what the author said never to), a piece with nothing concrete to
-   * stick, and a long first sentence.
-   */
-  function addSourcesLenses(lenses, doc, headings) {
-    var skip = state.settings.phraseNeverCheck;
-    lenses.buzzwords = craftLensReport('buzzwords ' + headings + ' ' + JSON.stringify(skip), doc, function () {
-      return Marketing.buzzwords(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes, skip: WatchList.stored(skip) });
-    });
-    lenses.stick = craftLensReport('stick ' + headings, doc, function () { return Marketing.stick(bodyParagraphs(doc)); });
-    lenses.opening = craftLensReport('opening ' + headings, doc, function () { return Marketing.opener(bodyParagraphs(doc)); });
-  }
-
-  /** The draft's kind of piece (src/piece-kinds.js, issue #147 TS1), '' for none. */
-  function draftKind(doc) {
-    return PieceKinds.kindOf(doc.meta);
-  }
-
-  /** The brief as the checks read it for the draft's kind (a strategy's has no call to action); null while the checks are off. */
-  function draftBrief(doc) {
-    return PieceKinds.briefFor(draftKind(doc), Brief.forChecks(doc.meta));
-  }
-
-  /**
-   * The lenses as the draft's kind wants them (#147 TS1): those it leaves out go (a strategy has no
-   * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt). A kind
-   * that speaks for the business, with a positioning card kept, gets the positioning lens (TS3).
-   */
-  function kindLenses(lenses, doc, headings) {
-    var kind = draftKind(doc);
-    var out = PieceKinds.lenses(kind, lenses);
-    if (PieceKinds.addsLens(kind, 'badStrategy')) {
-      out.badStrategy = craftLensReport('badStrategy ' + headings, doc, function () { return Strategy.check(plainBlocks(doc)); });
-    }
-    var card = state.settings.positioning;
-    if (PieceKinds.checksPositioning(kind) && !Positioning.isEmpty(card)) {
-      out.positioning = craftLensReport('positioning ' + headings + ' ' + JSON.stringify(card), doc, function () {
-        var paragraphs = bodyParagraphs(doc);
-        // A word the card lists as a rival's (issue #166, ML2, after Ries & Trout's Exclusivity).
-        return Positioning.check(paragraphs, card).concat(PositioningLaws.check(paragraphs, Positioning.card(card)));
-      });
-    }
-    return out;
-  }
-
-  /** A strong end (src/skim.js, CM6): the last paragraph's weak phrases, and the brief's call to action. */
-  function endingFound(doc, callToAction) {
-    return Skim.ending(plainBlocks(doc), callToAction);
-  }
-
-  /** The headings' ids, part of the name of a lens report that leaves headings out. */
-  function headingKey(doc) {
-    return doc.blocks.filter(isHeading).map(function (b) { return b.id; }).join('|');
-  }
-
-  /**
-   * The rhythm view (src/rhythm.js, writing help item 3) of the paragraphs less the headings, while
-   * it is on: each sentence's length, the runs, the repeated openers, the longest and the average.
-   */
-  function rhythmReport(doc) {
-    if (!state.craftCadence || !doc) return null;
-    return craftLensReport('rhythm ' + headingKey(doc), doc, function () {
-      return Rhythm.measure(bodyParagraphs(doc), { unquote: Quotes.withoutQuotes });
-    });
-  }
-
-  /** The rhythm view's line in the Lab: the sentences, their average and the longest, while it is on. */
-  function renderRhythmSummary() {
-    var doc = activeDoc();
-    var report = rhythmReport(doc);
-    el('rhythmView').classList.toggle('wo-hidden', !report);
-    if (!report) return;
-    el('rhythmSummary').textContent = Rhythm.summary(report, Preflight.numbered(doc.blocks));
-    el('rhythmLongestBtn').classList.toggle('wo-hidden', !report.longest);
-  }
-
-  function showLongestSentence() {
-    var report = rhythmReport(activeDoc());
-    if (report && report.longest) focusAndPulseBlock(report.longest.blockId);
-  }
-
-  /** The draft's shown, unghosted paragraphs as plain text, rules left out. */
-  function plainParagraphs(doc) {
-    return Core.resolveCleanBlocks(doc).filter(function (b) { return b.type !== 'hr'; }).map(function (b) {
-      return { id: b.id, text: Core.stripMarkdownFormatting(b.text) };
-    });
-  }
-
-  /**
-   * The findings worth a look in the open draft, ranked, without those set aside: the Lab's own,
-   * the consistency check's clashes, the likely slips and the phrase lists (always on: they only ask), and
-   * those of the style guides and the Abstraction Thermometer when they're on. Echo Radar,
-   * on by default, keeps its repeats in its own list (one card a paragraph swamped the list);
-   * writing help item 6 ("Used often") revisits repeats.
-   */
-  function labWorthALook() {
-    var doc = activeDoc();
-    if (!doc || !state.labReport) return [];
-    var style = refreshStyleReport(doc);
-    var lenses = {
-      lab: state.labReport.findings,
-      style: style ? style.findings : [],
-      consistency: craftLensReport('consistency', doc, function () { return consistencyClashes(doc); }),
-      slips: craftLensReport('slips', doc, function () { return likelySlips(doc); }),
-      phrases: craftLensReport('phrases ' + WatchList.optionsKey(state.settings), doc, function () { return listedPhrases(doc); })
-    };
-    if (state.craftAbstract && Guides.analyzeAbstraction) {
-      lenses.abstract = craftLensReport('abstract', doc, function () { return Guides.analyzeAbstraction(doc); });
-    }
-    var rhythm = rhythmReport(doc);
-    if (rhythm) lenses.rhythm = rhythm.openers;
-    if (state.craftRepeats) {
-      lenses.repeats = craftLensReport('repeats ' + headingKey(doc) + ' ' + WatchList.optionsKey(state.settings), doc, function () {
-        return usedOftenFound(doc);
-      });
-    }
-    if (Brief.checksOn(doc.meta)) {
-      var backedKey = Claims.backed(doc.meta.backedClaims).join('|');
-      lenses.claims = craftLensReport('claims ' + backedKey, doc, function () { return claimsFound(doc); });
-      var headings = headingKey(doc);
-      lenses.benefits = craftLensReport('benefits ' + headings, doc, function () { return benefitsFound(doc); });
-      var jargonKey = Brief.forChecks(doc.meta).audience + ' ' + Jargon.glossaryKey(state.settings.jargonGlossary);
-      lenses.jargon = craftLensReport('jargon ' + headings + ' ' + jargonKey, doc, function () { return jargonFound(doc); });
-      lenses.compare = craftLensReport('compare ' + headings, doc, function () { return comparisonsFound(doc); });
-      var brief = draftBrief(doc);
-      lenses.point = craftLensReport('point ' + headings + ' ' + brief.oneThing, doc, function () { return pointFound(doc, brief.oneThing); });
-      lenses.vague = craftLensReport('vague ' + headings, doc, function () { return vagueFound(doc); });
-      lenses.end = craftLensReport('end ' + headings + ' ' + brief.callToAction, doc, function () { return endingFound(doc, brief.callToAction); });
-      addSourcesLenses(lenses, doc, headings);
-      lenses = kindLenses(lenses, doc, headings);
-    }
-    if (state.keptStumbles[doc.id]) lenses.stumbles = stumblesFound(doc);
-    var ids = doc.blocks.map(function (b) { return b.id; });
-    return LabView.worthALook(LabView.collect(lenses), ids, state.labIgnored, Preflight.numbered(doc.blocks));
-  }
-
-  /** The Lab button's tooltip: how many findings it counts, and its shortcut from the registry. */
-  function labButtonTitle(count) {
-    var cmd = Commands.COMMANDS.filter(function (c) { return c.id === 'view.lab'; })[0];
-    return LabView.buttonTitle(count) + ' (' + shortcutLabel(cmd.keys) + ')';
-  }
-
-  function labButton(label, className, onClick) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'wo-btn wo-btn-xs ' + className;
-    btn.textContent = label;
-    btn.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      onClick();
-    });
-    return btn;
-  }
-
-  /**
-   * A Lab card's button, quiet (the owner's decisions of 13 December, U11c): words in the card's
-   * size with no box, and by touch a 44 px target that isn't drawn.
-   */
-  function cardButton(label, onClick) {
-    return labButton(label, 'wo-btn-plain wo-btn-quiet', onClick);
-  }
-
-  /** Filler, or a phrase a style guide would cut: ghost each one the finding names, in one undo step. */
-  function ghostLabFinding(f) {
-    var blk = findBlock(activeDoc(), f.blockId);
-    if (!blk) return;
-    pushUndoSnapshot();
-    f.matches.forEach(function (word) {
-      var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: word, replacement: '' });
-      if (res.applied) blk.variants[blk.activeVariant] = res.text;
-    });
-    markSessionActivity(blk.id, 'ghosted');
-    recordHistorySnapshot('Ghosted from the Lab');
-    renderSingleBlock(blk.id);
-    saveToStorage();
-    refreshStatsAndLabIndicators();
-  }
-
-  /**
-   * A long sentence, passive voice or an adverb: make the words an alternative of themselves and
-   * open it, so the writer can write the other take. Where the words can't be found as plain
-   * text (formatting inside them), open the paragraph's alternatives instead.
-   */
-  function alternativeForLabFinding(f) {
-    var blk = findBlock(activeDoc(), f.blockId);
-    if (!blk) return;
-    var raw = blk.variants[blk.activeVariant];
-    var tokens = LabView.withAlternative(Core.parseInlineTokens(raw), f.matches[0]);
-    if (!tokens) {
-      openBlockAltPopover(blk.id);
-      // The writer asked for a take to write: the copy is made here, not by opening the tab (U11a).
-      if (blk.variants.length < 2) writeAnotherVersion();
-      return;
-    }
-    var priorAlts = Core.parseInlineTokens(raw.slice(0, raw.indexOf(f.matches[0]))).filter(function (t) {
-      return t.kind === 'alt';
-    }).length;
-    pushUndoSnapshot();
-    blk.variants[blk.activeVariant] = Core.serializeInlineTokens(tokens);
-    renderSingleBlock(blk.id);
-    saveToStorage();
-    refreshStatsAndLabIndicators();
-    var span = el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blk.id + '"] .wo-alt')[priorAlts];
-    if (span) openInlineAltPopover(blk.id, span.getAttribute('data-alt-id'), span);
-  }
-
-  var LAB_REMEDIES = {
-    ghost: ghostLabFinding,
-    alternative: alternativeForLabFinding,
-    suggestion: function (f) { applyStyleFindingAsAlt(f.blockId, f.matches[0], f.suggestion); },
-    show: showLabFinding
-  };
-
-  function lensSwatch(lens) {
-    var swatch = document.createElement('span');
-    swatch.className = 'wo-lens-swatch ' + LabView.lensClass(lens);
-    swatch.setAttribute('aria-hidden', 'true');
-    return swatch;
-  }
-
-  /** The lenses whose cards offer "Never check" for their words (GOV.UK's buzzwords too, CM13). */
-  var NEVER_CHECK_LENSES = ['phrases', 'repeats', 'buzzwords'];
-
-  function labFindingCard(f) {
-    var card = document.createElement('div');
-    card.className = 'wo-card wo-finding-card';
-    card.setAttribute('data-lens', f.lens);
-    var placeEl = document.createElement('span');
-    placeEl.className = 'wo-finding-place' + (f.severity === 'high' ? ' is-high' : '');
-    placeEl.appendChild(lensSwatch(f.lens));
-    placeEl.appendChild(document.createTextNode(f.paragraph ? '¶ ' + f.paragraph : '¶'));
-    var msg = document.createElement('p');
-    msg.className = 'wo-card-text';
-    msg.textContent = f.description;
-    var acts = document.createElement('div');
-    acts.className = 'wo-card-actions';
-    acts.appendChild(labRemedyButton(f));
-    acts.appendChild(cardButton('Ignore', function () {
-      state.labIgnored[f.key] = true;
-      refreshStatsAndLabIndicators();
-    }));
-    if (NEVER_CHECK_LENSES.indexOf(f.lens) !== -1) appendNeverCheckButtons(acts, f.matches);
-    if (f.lens === 'claims') appendBackedButtons(acts, f.matches);
-    if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
-    card.appendChild(placeEl);
-    card.appendChild(msg);
-    if (f.note) card.appendChild(cardNote(f.note));
-    if (LabView.untickNote(f.lens)) card.appendChild(cardNote(LabView.untickNote(f.lens)));
-    card.appendChild(acts);
-    if (SHELF_OFFERS[f.lens]) card.appendChild(SHELF_OFFERS[f.lens](f));
-    card.addEventListener('click', function () {
-      focusAndPulseBlock(f.blockId);
-    });
-    return card;
-  }
-
-  /** A card's remedy: Show me reads Hide while its marks show (U11c). */
-  function labRemedyButton(f) {
-    if (f.remedy.id === 'show') return showMeButton('Show me', function () { showLabFinding(f); });
-    return cardButton(f.remedy.label, function () { LAB_REMEDIES[f.remedy.id](f); });
-  }
-
-  function cardNote(text) {
-    var note = document.createElement('p');
-    note.className = 'wo-card-note';
-    note.textContent = text;
-    return note;
-  }
-
-  /** On a claim card, a tick for each claim to mark it as backed in this draft (issue #42, CM2). */
-  function appendBackedButtons(acts, matches) {
-    matches.forEach(function (words) {
-      var btn = cardButton('✓ Backed: “' + words + '”', function () {
-        setBackedClaims(activeDoc(), Claims.withBacked(activeDoc().meta.backedClaims, words));
-      });
-      btn.title = 'I can show the evidence: stop asking about this claim in this draft';
-      acts.appendChild(btn);
-    });
-  }
-
-  /** Keep the draft's backed claims in its own record, only those ticked, and ask the Lab again. */
-  function setBackedClaims(doc, list) {
-    var meta = doc.meta;
-    var kept = Claims.backed(list);
-    if (kept.length) meta.backedClaims = kept;
-    else delete meta.backedClaims;
-    scheduleSave();
-    refreshStatsAndLabIndicators();
-  }
-
-  /** The Lab's list of the claims ticked as backed in this draft, each to untick, while the checks are on. */
-  function renderBackedClaims(meta, on) {
-    var list = on ? Claims.backed(meta.backedClaims) : [];
-    var holder = el('labBackedClaimsList');
-    holder.innerHTML = '';
-    list.forEach(function (words) {
-      var item = document.createElement('li');
-      var btn = labButton('✓ ' + words, 'wo-btn-plain wo-backed-claim', function () {
-        setBackedClaims(activeDoc(), Claims.withoutBacked(activeDoc().meta.backedClaims, words));
-      });
-      btn.title = 'Untick: ask about this claim again';
-      btn.setAttribute('aria-label', 'Untick “' + words + '”');
-      item.appendChild(btn);
-      holder.appendChild(item);
-    });
-    el('labBackedClaims').classList.toggle('wo-hidden', list.length === 0);
-  }
-
-  /**
-   * The things to verify in the open draft (src/claims.js, writing help item 11): numbers, dates,
-   * names, quotations and absolutes in its paragraphs less the headings, each ticked when the draft
-   * keeps it with its backed claims. Found once per change of the draft; the ticks read each time.
-   */
-  function thingsToVerify(doc) {
-    var items = craftLensReport('verify ' + headingKey(doc), doc, function () {
-      return Claims.toVerify(bodyParagraphs(doc), {
-        unquote: Quotes.withoutQuotes, quotedRanges: Quotes.quotedRanges, isWord: Spell.isKnownWord
-      });
-    });
-    return Claims.verifyList(items, doc.meta.backedClaims);
-  }
-
-  /** Tick or untick a thing to verify: kept with the draft's backed claims, so its claim card goes too. */
-  function setVerified(words, checked) {
-    var doc = activeDoc();
-    var list = doc.meta.backedClaims;
-    setBackedClaims(doc, checked ? Claims.withBacked(list, words) : Claims.withoutBacked(list, words));
-  }
-
-  function verifyRow(thing) {
-    var row = document.createElement('li');
-    row.className = 'wo-verify-item' + (thing.checked ? ' is-checked' : '');
-    row.setAttribute('data-verify-key', thing.key);
-    var label = document.createElement('label');
-    var box = document.createElement('input');
-    box.type = 'checkbox';
-    box.checked = thing.checked;
-    box.addEventListener('change', function () { setVerified(thing.words, box.checked); });
-    var kind = document.createElement('span');
-    kind.className = 'wo-verify-kind';
-    kind.textContent = Claims.VERIFY_KINDS[thing.kind];
-    var words = document.createElement('span');
-    words.className = 'wo-verify-words';
-    words.textContent = thing.words + (thing.count > 1 ? ' (×' + thing.count + ')' : '');
-    label.appendChild(box);
-    label.appendChild(kind);
-    label.appendChild(words);
-    var show = showMeButton('Show me ' + Claims.VERIFY_KINDS[thing.kind].toLowerCase() + ' “' + thing.words + '”', function () { showLabFinding(thing); });
-    row.appendChild(label);
-    row.appendChild(show);
-    return row;
-  }
-
-  /** The Lab's list of things to verify, its count, and the tick that had focus kept focused. */
-  function renderThingsToVerify() {
-    var list = thingsToVerify(activeDoc());
-    var holder = el('labVerifyList');
-    var focused = document.activeElement && holder.contains(document.activeElement) &&
-      document.activeElement.closest('[data-verify-key]');
-    var focusKey = focused ? focused.getAttribute('data-verify-key') : null;
-    holder.innerHTML = '';
-    list.items.forEach(function (thing) { holder.appendChild(verifyRow(thing)); });
-    el('labVerifyCount').textContent = String(list.total - list.checked);
-    el('labVerifySummary').textContent = Claims.verifySummary(list);
-    Array.prototype.forEach.call(holder.children, function (row) {
-      if (row.getAttribute('data-verify-key') === focusKey) row.querySelector('input').focus();
-    });
   }
 
   /** Azure OpenAI's resource and API version (W15), for every AI call: used only when Azure is the provider. */
@@ -8853,9 +8391,10 @@
     state.docs.unshift(newDoc);
     state.activeDocId = newDoc.id;
     state.trimProposals = [];
-    state.activeBlockId = newDoc.blocks[1].id;
+    // The caret starts in the title, so the first line typed names the draft (ED-04).
+    state.activeBlockId = newDoc.blocks[0].id;
     renderPageBlocks();
-    focusBlock(newDoc.blocks[1].id, false);
+    focusBlock(newDoc.blocks[0].id, false);
     saveToStorage();
   }
 
@@ -8944,10 +8483,17 @@
     state.activeDocId = DraftLists.fallback(state.docs, state.activeDocId);
   }
 
-  /** Drafts deleted 30 days ago or more go for good. True if any went. */
+  /** Overflow cards deleted 30 days ago or more go for good, in every draft (ADR 0045). True if any went. */
+  function purgeDeletedCards() {
+    var now = Date.now();
+    return state.docs.filter(function (d) { return OverflowBin.purge(d, now); }).length > 0;
+  }
+
+  /** Drafts deleted 30 days ago or more go for good, and so do deleted Overflow cards. True if any went. */
   function purgeDeletedDrafts() {
+    var cardsWent = purgeDeletedCards();
     var out = DraftLists.purge(state.docs, Date.now());
-    if (!out.gone.length) return false;
+    if (!out.gone.length) return cardsWent;
     out.gone.forEach(forgetDraftForGood);
     state.docs = out.docs;
     keepADraftShown();

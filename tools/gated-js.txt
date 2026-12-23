@@ -4,6 +4,7 @@
 # New modules start here. electron/main.js and electron/preload.js only wire modules to
 # Electron: the journeys against Electron (tests/electron.journey.test.js) cover them.
 electron/ipc-guard.js
+electron/launch.js
 electron/navigation.js
 electron/window-options.js
 server/backup.js
@@ -25,6 +26,7 @@ server/lib/db.js
 server/lib/drafts-db.js
 server/lib/drafts-routes.js
 server/lib/drafts.js
+server/lib/drawing-files.js
 server/lib/encryption.js
 server/lib/goals-routes.js
 server/lib/goals.js
@@ -95,6 +97,7 @@ src/inline-runs.js
 src/jargon.js
 src/keep-writing-ui.js
 src/lab-drawer-ui.js
+src/lab-findings-ui.js
 src/lab-places-ui.js
 src/lab-tools-ui.js
 src/lab-ui.js
@@ -116,6 +119,7 @@ src/milestones.js
 src/notes.js
 src/offline-takes.js
 src/outline.js
+src/overflow-bin.js
 src/pages.js
 src/phrase-lists.js
 src/phrase-pattern.js

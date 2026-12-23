@@ -5,7 +5,8 @@ var fs = require('fs');
 var execFileSync = require('child_process').execFileSync;
 var packager = require('@electron/packager').packager; // a named export since packager 19
 
-var SHIPPED = /^\/(electron(\/(main|preload|navigation|window-options|ipc-guard)\.js|\/icon\.(png|ico))?|write_on\.html|package\.json)$/;
+// What app.asar holds. Exported so tests/package.test.js checks the same list.
+var SHIPPED = /^\/(electron(\/(main|preload|navigation|window-options|ipc-guard|launch)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|package\.json)$/;
 
 async function buildWin() {
   var rootDir = path.resolve(__dirname, '..');
@@ -14,6 +15,9 @@ async function buildWin() {
 
   if (!fs.existsSync(writeOnHtml)) {
     throw new Error('write_on.html missing — run build:html first.');
+  }
+  if (!fs.existsSync(path.join(rootDir, 'drawing', 'write-on-drawing.js'))) {
+    throw new Error('drawing/write-on-drawing.js missing — run build:drawing first.');
   }
 
   console.log('Packaging Write_On for Windows (win32-x64)...');
@@ -25,8 +29,8 @@ async function buildWin() {
     out: distDir,
     overwrite: true,
     asar: true,
-    // Ship only the app: its Electron files, the built page and package.json (no node_modules:
-    // the app has no runtime dependencies). tests/package.test.js checks app.asar's contents.
+    // Ship only the app: its Electron files, the built page, the drawing bundle beside it
+    // (docs/adr/0044) and package.json (no node_modules: the app has no runtime dependencies). tests/package.test.js checks app.asar's contents.
     ignore: function (file) {
       return file !== '' && !SHIPPED.test(file);
     }
@@ -47,7 +51,11 @@ async function buildWin() {
   console.log('Created portable Windows archive:', zipPath);
 }
 
-buildWin().catch(function (err) {
-  console.error(err);
-  process.exit(1);
-});
+if (require.main === module) {
+  buildWin().catch(function (err) {
+    console.error(err);
+    process.exit(1);
+  });
+}
+
+module.exports = { SHIPPED: SHIPPED };
