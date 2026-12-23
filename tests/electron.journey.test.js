@@ -894,6 +894,47 @@ test('Tools › Insert › Drawing… draws a figure into the draft, and "Edit d
   }
 });
 
+// The Board (docs/adr/0052, stream #259 slice G3): in the desktop app the canvas is the same bundle,
+// loaded as a file; a card moved on it reorders the draft, and the page's own undo puts it back.
+test('Tools › Board… shows the draft as cards; a moved card is applied to the draft and undone (DR-03)', { skip: needsDisplay && 'no display' }, async function () {
+  var moves = require('./helpers/board-moves.js');
+  var s = await launch();
+  try {
+    var win = s.win;
+    var elsewhere = [];
+    win.on('request', function (req) { if (!/^(file|data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
+    // A fresh profile opens the tour of the controls: put it away first.
+    await win.keyboard.press('Escape');
+    await moves.seedPiece(win);
+    var written = await moves.lines(win);
+    await moves.openBoard(win);
+    var size = await win.evaluate(function () { return { w: window.innerWidth, h: window.innerHeight }; });
+    await win.mouse.click(40, size.h - 120);
+    await moves.draw(win, 'r', [80, size.h - 110], [180, size.h - 60]);
+    await moves.settle(win);
+
+    var at = await moves.spots(win);
+    var boats = at['Two boats were in.'];
+    var gulls = at['Gulls sat along the wall.'];
+    await moves.drag(win, [boats.x, boats.y], [gulls.x, gulls.y - gulls.height / 2 - 4]);
+    assert.equal(await win.textContent('#boardChangeTitle'), '1 paragraph moved');
+    await win.click('#boardApplyBtn');
+    assert.deepEqual(await moves.lines(win), ['Tides', 'The tide was out when we came.', 'The wall', 'Two boats were in.', 'Gulls sat along the wall.', 'Nets were drying on it.', 'The boats']);
+    await win.click('#boardCloseBtn');
+    await win.waitForSelector('#boardView', { state: 'hidden' });
+    var kept = await moves.storedScene(win);
+    assert.equal(kept.filter(function (e) { return e.customData && e.customData.woBoard; }).length, 7);
+    assert.equal(kept.filter(function (e) { return e.type === 'rectangle' && !e.customData; }).length, 1, 'the note is stored with the draft');
+
+    await win.evaluate(function () { window.WriteOnApp.performUndo(); });
+    assert.deepEqual(await moves.lines(win), written);
+    assert.deepEqual(elsewhere, [], 'the Board asks for nothing off the device');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
 /** A proxy that refuses everything and notes what was asked of it: all the app asks of the network. */
 function refusingProxy() {
   var asked = [];

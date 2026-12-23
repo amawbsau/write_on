@@ -1,0 +1,87 @@
+/* A table block (ADR 0053, src/table-ui.js): a grid that scrolls inside its own container. */
+.wo-table-wrap {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 6px 0 10px;
+}
+
+.wo-table {
+  border-collapse: collapse;
+  font-size: 0.94em;
+  line-height: 1.4;
+  border-top: 2px solid var(--wo-ink);
+  border-bottom: 2px solid var(--wo-ink);
+}
+
+.wo-table th,
+.wo-table td {
+  padding: 0;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-table th {
+  font-weight: 600;
+  border-bottom-color: var(--wo-ink);
+}
+
+.wo-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.wo-table [data-align="center"] {
+  text-align: center;
+}
+
+.wo-table [data-align="right"] {
+  text-align: right;
+}
+
+.wo-cell {
+  min-width: 4.5em;
+  min-height: 1.4em;
+  padding: 5px 10px;
+  outline: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.wo-cell:focus {
+  background: var(--wo-accent-wash);
+  box-shadow: inset 0 0 0 2px var(--wo-accent);
+  border-radius: 3px;
+}
+
+.wo-block.is-ghosted .wo-table {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+/* The table tools in the block menu. */
+.wo-table-tools-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px;
+}
+
+.wo-table-tools-name {
+  flex: 0 0 100%;
+  font-size: 11px;
+  color: var(--wo-ink-muted);
+}
+
+.wo-table-tools .wo-type-chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.wo-table-tools .wo-type-chip[aria-pressed="true"] {
+  border-color: var(--wo-accent);
+  color: var(--wo-accent);
+  background: var(--wo-accent-wash);
+}

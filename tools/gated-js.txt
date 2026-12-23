@@ -71,6 +71,8 @@ src/alternatives.js
 src/articles.js
 src/azure-openai.js
 src/backups.js
+src/board-ui.js
+src/board.js
 src/brief.js
 src/bytes.js
 src/channel-preview.js
@@ -161,6 +163,8 @@ src/storage-words.js
 src/strategy.js
 src/style-guides.js
 src/sync.js
+src/table-ui.js
+src/tables.js
 src/tags.js
 src/thesaurus-data.js
 src/thesaurus.js

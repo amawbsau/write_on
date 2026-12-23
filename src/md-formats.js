@@ -284,9 +284,11 @@
 
   /**
    * A block made another kind: code's lines join into one when it stops being code; a list item
-   * keeps its level, a numbered one its start, and anything else loses both.
+   * keeps its level, a numbered one its start, and anything else loses both. A table stays a table
+   * (ADR 0053): its rows are no one line of text.
    */
   function retype(b, type) {
+    if (b.type === 'table') return b;
     if (b.type === 'code' && type !== 'code') {
       b.variants = b.variants.map(function (v) { return String(v).split('\n').join(' ').replace(/\s+/g, ' ').trim(); });
     }

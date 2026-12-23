@@ -31,6 +31,7 @@ test('Tools lists its tools by plain name, with no brand names (DR4)', async fun
   assert.deepEqual(itemLabels(ctx.doc.getElementById('toolsMenu')), [
     'Outline & reorder', // the Spine view, unchanged; its brand tag gone (DR4)
     'Paragraph notes', // writing help item 10: beside the page; was "Outline panel" (DR4)
+    'Board…', // the Board (ADR 0052)
     'Read aloud',
     'Read from here', // writing help item 7
     'Time-Lapse', // slice U1: findable beyond the word count's button
@@ -40,6 +41,7 @@ test('Tools lists its tools by plain name, with no brand names (DR4)', async fun
     'Image…',
     'Equation',
     'Drawing…',
+    'Table',
     'Format typography',
     'Full screen',
     'Find…',
