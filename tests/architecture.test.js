@@ -119,7 +119,8 @@ var LOGIC_MODULES = {
   'src/latex-bundle.js': [], // fetch and the API client are passed in (the hosted app's PDF, ADR 0006)
   'electron/navigation.js': [],
   'electron/window-options.js': [],
-  'electron/ipc-guard.js': []
+  'electron/ipc-guard.js': [],
+  'electron/launch.js': [] // a launch's arguments are passed in (ADR 0043)
 };
 
 /** The browser globals a module refers to (real references, not words in strings). */
@@ -195,6 +196,7 @@ test('the Electron window keeps the renderer isolated and its navigation limited
   assert.doesNotMatch(main, /sandbox:\s*false|webSecurity:\s*false|enableRemoteModule|allowRunningInsecureContent:\s*true/);
   assert.match(main, /setWindowOpenHandler\(/, 'new windows go through navigation.js');
   assert.match(main, /'will-navigate'/, 'navigation goes through navigation.js');
+  assert.match(main, /app\.requestSingleInstanceLock\(\)/, 'one copy only (EL-01, ADR 0043)');
   var preload = read('electron/preload.js');
   assert.match(preload, /contextBridge\.exposeInMainWorld\('electronAPI'/);
   assert.doesNotMatch(preload, /window\.\w+\s*=|globalThis\.\w+\s*=/, 'the preload exposes only through contextBridge');

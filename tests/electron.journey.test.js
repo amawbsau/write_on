@@ -9,15 +9,18 @@ var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var os = require('node:os');
 var path = require('node:path');
+var spawn = require('node:child_process').spawn;
 var electronDriver = require('playwright')._electron;
 
 var APP = path.resolve(__dirname, '..', process.env.WRITE_ON_ELECTRON_APP || '.');
 var needsDisplay = process.platform === 'linux' && !process.env.DISPLAY;
 
-async function launch(existingUserData, extraEnv) {
+var BASE_ARGS = (process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []).concat([APP]);
+
+async function launch(existingUserData, extraEnv, extraArgs) {
   var userData = existingUserData || fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-electron-'));
   var app = await electronDriver.launch({
-    args: (process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : []).concat([APP]),
+    args: BASE_ARGS.concat(extraArgs || []),
     env: Object.assign({}, process.env, { WRITE_ON_USER_DATA: userData }, extraEnv || {})
   });
   var win = await app.firstWindow();
@@ -25,6 +28,46 @@ async function launch(existingUserData, extraEnv) {
   win.on('pageerror', function (err) { errors.push(err.message); });
   await win.waitForSelector('.wo-editable');
   return { app: app, win: win, errors: errors, userData: userData };
+}
+
+/** Start Write_On again on the same profile, as a second double-click would; resolves with its exit code. */
+function launchAgain(userData, extraArgs, cwd) {
+  return new Promise(function (resolve, reject) {
+    var child = spawn(require('electron'), BASE_ARGS.concat(extraArgs || []), {
+      env: Object.assign({}, process.env, { WRITE_ON_USER_DATA: userData }),
+      cwd: cwd || process.cwd(),
+      stdio: 'ignore'
+    });
+    var timer = setTimeout(function () {
+      child.kill();
+      reject(new Error('the second copy kept running'));
+    }, 20000);
+    child.on('error', reject);
+    child.on('exit', function (code) {
+      clearTimeout(timer);
+      resolve(code);
+    });
+  });
+}
+
+function windowBounds(app) {
+  return app.evaluate(function (electron) { return electron.BrowserWindow.getAllWindows()[0].getBounds(); });
+}
+
+function workArea(app) {
+  return app.evaluate(function (electron) { return electron.screen.getPrimaryDisplay().workArea; });
+}
+
+function writeMarkdown(dir, name, text) {
+  var file = path.join(dir, name);
+  fs.writeFileSync(file, text, 'utf8');
+  return file;
+}
+
+function waitForDraftFrom(win, file) {
+  return win.waitForFunction(function (wanted) {
+    return window.WriteOnApp.getDoc().filePath === wanted;
+  }, file);
 }
 
 /** The main process's view of its one window: full screen, menu bar, frame. */
@@ -445,5 +488,140 @@ test('with Match the system in dark, the tour\'s card is drawn in the dark theme
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
+  }
+});
+
+test('starting Write_On a second time starts no second copy: the first window comes forward with its drafts (EL-01)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    assert.equal(await s.app.evaluate(function (electron) { return electron.app.hasSingleInstanceLock(); }), true);
+    await s.app.evaluate(function (electron) {
+      var w = electron.BrowserWindow.getAllWindows()[0];
+      global.woFocused = 0;
+      w.on('focus', function () { global.woFocused += 1; });
+      w.blur();
+      w.hide();
+    });
+    var draft = await s.win.evaluate(function () { return window.WriteOnApp.getDoc().id; });
+
+    assert.equal(await launchAgain(s.userData), 0, 'the second copy quits by itself');
+
+    await s.win.waitForFunction(function () { return document.visibilityState === 'visible'; });
+    var facts = await s.app.evaluate(function (electron) {
+      var all = electron.BrowserWindow.getAllWindows();
+      return { windows: all.length, visible: all[0].isVisible(), minimized: all[0].isMinimized() };
+    });
+    assert.deepEqual(facts, { windows: 1, visible: true, minimized: false }, 'one window, brought back');
+    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getDoc().id; }), draft, 'the same draft, untouched');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('a .md handed over at the start opens as File › Open would, and Save writes it without asking (EL-06)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-handed-'));
+  var file = writeMarkdown(dir, 'chapter.md', '# Chapter nine\n\nThe harbour was empty by noon.\n');
+  var s = await launch(null, null, [file]);
+  try {
+    await waitForDraftFrom(s.win, file);
+    assert.match(await s.win.evaluate(function () { return document.getElementById('pageView').textContent; }), /The harbour was empty by noon\./);
+    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getDoc().title; }), 'Chapter nine');
+    // The path came from the launch, so Save goes to it without a dialog (ADR 0043); a dialog here would never answer.
+    var saved = await s.win.evaluate(function (target) {
+      return window.electronAPI.saveFile({ filePath: target, content: '# Chapter nine\n\nSaved from the app.\n' });
+    }, file);
+    assert.equal(saved.filePath, file);
+    assert.match(fs.readFileSync(file, 'utf8'), /Saved from the app\./);
+    // Handing over is used once: File › Open afterwards is the dialog again, not the same file.
+    assert.equal(await s.app.evaluate(function (electron) {
+      var shown = 0;
+      electron.dialog.showOpenDialog = function () { shown += 1; return Promise.resolve({ canceled: true, filePaths: [] }); };
+      global.woOpenDialogs = function () { return shown; };
+      return shown;
+    }), 0);
+    assert.deepEqual(await s.win.evaluate(function () { return window.electronAPI.openFile(); }), { canceled: true });
+    assert.equal(await s.app.evaluate(function () { return global.woOpenDialogs(); }), 1);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('a file handed to a second launch opens in the first window, by a relative path too; other kinds are passed over (EL-06)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-handed-'));
+  var notes = writeMarkdown(dir, 'notes.txt', 'Plain notes from the field.\n');
+  var later = writeMarkdown(dir, 'later.markdown', '# Later\n\nA second file.\n');
+  writeMarkdown(dir, 'config.json', '{"not":"a draft"}');
+  var s = await launch();
+  try {
+    var count = await s.win.evaluate(function () { return window.WriteOnApp.getState().docs.length; });
+
+    assert.equal(await launchAgain(s.userData, [notes]), 0);
+    await waitForDraftFrom(s.win, notes);
+    assert.match(await s.win.evaluate(function () { return document.getElementById('pageView').textContent; }), /Plain notes from the field\./);
+
+    assert.equal(await launchAgain(s.userData, ['later.markdown'], dir), 0);
+    await waitForDraftFrom(s.win, later);
+
+    assert.equal(await launchAgain(s.userData, [path.join(dir, 'config.json')]), 0);
+    assert.equal(await launchAgain(s.userData, [path.join(dir, 'missing.md')]), 0);
+    await new Promise(function (r) { setTimeout(r, 500); });
+    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getState().docs.length; }), count + 2, 'two drafts opened, no more');
+    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getDoc().filePath; }), later);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('the window comes back where and as large as it was left (EL-15)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  var userData = s.userData;
+  var left = { x: 40, y: 30, width: 900, height: 640 };
+  try {
+    await s.app.evaluate(function (electron, b) { electron.BrowserWindow.getAllWindows()[0].setBounds(b); }, left);
+    left = await windowBounds(s.app);
+    assert.equal(left.width, 900);
+    assert.equal(left.height, 640);
+  } finally {
+    await s.app.close();
+  }
+  var stored = JSON.parse(fs.readFileSync(path.join(userData, 'window-prefs.json'), 'utf8'));
+  assert.deepEqual(stored.bounds, left);
+  assert.equal(stored.maximized, false);
+  assert.deepEqual(Object.keys(stored.bounds).sort(), ['height', 'width', 'x', 'y'], 'four numbers, nothing else');
+
+  var again = await launch(userData);
+  try {
+    assert.deepEqual(await windowBounds(again.app), left);
+  } finally {
+    await again.app.close();
+  }
+});
+
+test('a window never opens larger than the screen or out of reach (EL-15)', { skip: needsDisplay && 'no display' }, async function () {
+  var userData = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-electron-'));
+  fs.writeFileSync(path.join(userData, 'window-prefs.json'), JSON.stringify({ bounds: { x: 10, y: 10, width: 6000, height: 4000 } }));
+  var big = await launch(userData);
+  try {
+    var area = await workArea(big.app);
+    var b = await windowBounds(big.app);
+    assert.ok(b.width <= area.width && b.height <= area.height, 'cut to the work area: ' + JSON.stringify(b));
+  } finally {
+    await big.app.close();
+  }
+
+  fs.writeFileSync(path.join(userData, 'window-prefs.json'), JSON.stringify({ bounds: { x: 90000, y: 90000, width: 800, height: 600 } }));
+  var lost = await launch(userData);
+  try {
+    var screenArea = await workArea(lost.app);
+    var at = await windowBounds(lost.app);
+    assert.equal(at.width, 800);
+    assert.equal(at.height, 600);
+    assert.ok(at.x >= screenArea.x && at.x + at.width <= screenArea.x + screenArea.width, 'on the screen across: ' + JSON.stringify(at));
+    assert.ok(at.y >= screenArea.y && at.y + at.height <= screenArea.y + screenArea.height, 'on the screen down: ' + JSON.stringify(at));
+  } finally {
+    await lost.app.close();
   }
 });

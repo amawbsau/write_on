@@ -10,6 +10,8 @@ var CLEAR = '#00000000';
 var TITLE_BAR_HEIGHT = 52; // the toolbar's height (.wo-topbar)
 var FIRST_MICA_BUILD = 22621; // Windows 11 22H2, where Electron's backgroundMaterial works
 var STANDARD_LOOK = { windows: false, titleBarOverlay: false, mica: false };
+var STANDARD_SIZE = { width: 1280, height: 860 };
+var MIN_ON_DISPLAY = 100; // px of the window, each way, that must be on a display for it to be reachable
 
 /** What the platform offers: Windows draws caption buttons over the page; Windows 11 adds Mica. */
 function windowLook(platform, release) {
@@ -27,8 +29,8 @@ function windowOptions(prefs, bounds, look) {
   var l = look || STANDARD_LOOK;
   var hidden = menuBarHidden(prefs);
   var opts = {
-    width: b.width || 1280,
-    height: b.height || 860,
+    width: b.width || STANDARD_SIZE.width,
+    height: b.height || STANDARD_SIZE.height,
     x: b.x,
     y: b.y,
     minWidth: 720,
@@ -49,6 +51,69 @@ function windowOptions(prefs, bounds, look) {
     opts.backgroundColor = CLEAR;
   }
   return opts;
+}
+
+function isSize(n) {
+  return typeof n === 'number' && isFinite(n) && n > 0;
+}
+
+function isPlace(n) {
+  return typeof n === 'number' && isFinite(n);
+}
+
+/** Stored bounds as four whole numbers, or null if they are not bounds. */
+function readBounds(b) {
+  if (!b || !isPlace(b.x) || !isPlace(b.y) || !isSize(b.width) || !isSize(b.height)) return null;
+  return { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) };
+}
+
+function overlap(aStart, aLength, bStart, bLength) {
+  return Math.min(aStart + aLength, bStart + bLength) - Math.max(aStart, bStart);
+}
+
+/** The first work area that holds enough of the bounds to reach the window, or null. */
+function displayHolding(b, workAreas) {
+  return (workAreas || []).filter(function (area) {
+    return overlap(b.x, b.width, area.x, area.width) >= MIN_ON_DISPLAY &&
+      overlap(b.y, b.height, area.y, area.height) >= MIN_ON_DISPLAY;
+  })[0] || null;
+}
+
+/** One axis within a work area: a length longer than the area's starts where the area does. */
+function within(start, length, areaStart, areaLength) {
+  return length > areaLength ? { start: areaStart, length: areaLength } : { start: start, length: length };
+}
+
+/**
+ * Where a new window opens (EL-15, ADR 0043). `displays` is { primary, all }: work areas, given by
+ * main. A window rebuilt in place takes the bounds it is given. Remembered bounds are restored
+ * where they still fall on a display, cut to it; otherwise the remembered (or standard) size, no
+ * larger than the main display's work area, with no place, which centres it.
+ */
+function windowBounds(prefs, explicitBounds, displays) {
+  if (explicitBounds) return explicitBounds;
+  var d = displays || {};
+  var stored = readBounds(prefs && prefs.bounds);
+  var home = stored && displayHolding(stored, d.all);
+  if (home) {
+    var across = within(stored.x, stored.width, home.x, home.width);
+    var down = within(stored.y, stored.height, home.y, home.height);
+    return { x: across.start, y: down.start, width: across.length, height: down.length };
+  }
+  var size = stored || STANDARD_SIZE;
+  var area = d.primary || size;
+  return { width: Math.min(size.width, area.width), height: Math.min(size.height, area.height) };
+}
+
+/**
+ * What window-prefs.json keeps of a closing window: its bounds when not maximised and whether it
+ * was maximised. Bounds that cannot be read are left out, so the ones already stored stay.
+ */
+function storedWindowState(normalBounds, maximized) {
+  var state = { maximized: Boolean(maximized) };
+  var bounds = readBounds(normalBounds);
+  if (bounds) state.bounds = bounds;
+  return state;
 }
 
 /** The look the page is told, from the options its window was made with. */
@@ -101,6 +166,8 @@ function altMenuStep(armed, input) {
 module.exports = {
   windowLook: windowLook,
   windowOptions: windowOptions,
+  windowBounds: windowBounds,
+  storedWindowState: storedWindowState,
   pageLook: pageLook,
   overlayColors: overlayColors,
   accentHex: accentHex,

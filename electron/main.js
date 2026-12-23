@@ -8,8 +8,10 @@ var electron = require('electron');
 var navigation = require('./navigation.js');
 var windowOptions = require('./window-options.js');
 var ipcGuard = require('./ipc-guard.js');
+var launch = require('./launch.js');
 
-// The paths the open and save dialogs returned this session: the only ones saveFile writes to without asking.
+// The paths the open and save dialogs returned this session, and the ones a launch handed over
+// (ADR 0043): the only ones saveFile writes to without asking.
 var approvedPaths = ipcGuard.createApprovedPaths();
 
 var app = electron.app;
@@ -37,6 +39,8 @@ var windowLook = windowOptions.windowLook(
 var mainWindowOptions = null;
 var pendingOAuthServer = null;
 var lastContextMenuParams = null;
+// A file a launch handed over, read and waiting for the page to take it through openFile (ADR 0043).
+var handedFile = null;
 
 function getPrefsPath() {
   return path.join(app.getPath('userData'), 'window-prefs.json');
@@ -134,9 +138,18 @@ function buildAppMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+/** The work areas of the displays, for placing a window (window-options.js decides). */
+function displayWorkAreas() {
+  return {
+    primary: electron.screen.getPrimaryDisplay().workArea,
+    all: electron.screen.getAllDisplays().map(function (d) { return d.workArea; })
+  };
+}
+
 function createWindow(explicitBounds) {
   var prefs = readWindowPrefs();
-  var winOpts = Object.assign(windowOptions.windowOptions(prefs, explicitBounds, windowLook), {
+  var bounds = windowOptions.windowBounds(prefs, explicitBounds, displayWorkAreas());
+  var winOpts = Object.assign(windowOptions.windowOptions(prefs, bounds, windowLook), {
     icon: path.join(__dirname, 'icon.png'),
     webPreferences: {
       contextIsolation: true,
@@ -157,6 +170,11 @@ function createWindow(explicitBounds) {
     mainWindow.setMenuBarVisibility(false);
   }
   watchWindowKeys(win, winOpts.autoHideMenuBar);
+  if (!explicitBounds && prefs.maximized) win.maximize();
+  // The window's place is kept as it closes (EL-15, ADR 0043): its bounds when not maximised.
+  win.on('close', function () {
+    writeWindowPrefs(windowOptions.storedWindowState(win.getNormalBounds(), win.isMaximized()));
+  });
 
   mainWindow.loadFile(APP_PAGE);
 
@@ -178,6 +196,32 @@ function createWindow(explicitBounds) {
   win.on('closed', function () {
     if (mainWindow === win) mainWindow = null;
   });
+}
+
+/** A second launch starts no second copy (EL-01): the window there is comes forward. */
+function bringWindowForward() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+/**
+ * Open a file a launch handed over (EL-06, ADR 0043). Main reads it here, from a path only a
+ * launch's arguments gave (launch.js), and the page takes it by the way it already opens files:
+ * the File › Open action, whose openFile call is answered with this file in place of the dialog.
+ */
+function openHandedFile(filePath) {
+  if (!filePath || !mainWindow || mainWindow.isDestroyed()) return;
+  var content;
+  try {
+    content = fs.readFileSync(filePath, 'utf8');
+  } catch (_) {
+    return; // not there, or not readable: nothing opens
+  }
+  approvedPaths.approve(filePath);
+  handedFile = { canceled: false, filePath: filePath, content: content };
+  sendMenuAction('open-md');
 }
 
 // Esc leaves full screen (the page still sees the key, to close what it has open). In a window
@@ -264,6 +308,11 @@ function buildNativeContextMenuTemplate(params) {
 
 function registerIpcHandlers() {
   ipcMain.handle('writeon:openFile', async function () {
+    if (handedFile) {
+      var handed = handedFile;
+      handedFile = null;
+      return handed;
+    }
     var result = await dialog.showOpenDialog(mainWindow, {
       title: 'Open Working Markdown File',
       properties: ['openFile'],
@@ -548,10 +597,14 @@ function systemAccent() {
   }
 }
 
-app.whenReady().then(function () {
+function start() {
   buildAppMenu();
   registerIpcHandlers();
   createWindow();
+  // The page listens for menu actions once it has loaded; a file handed over at the start waits for that.
+  mainWindow.webContents.once('did-finish-load', function () {
+    openHandedFile(launch.handedFile(process.argv, process.cwd()));
+  });
 
   // The system's light or dark, for the "System" theme: told as it changes (prefers-color-scheme
   // does not follow nativeTheme everywhere, Linux among them).
@@ -566,7 +619,19 @@ app.whenReady().then(function () {
       createWindow();
     }
   });
-});
+}
+
+// One copy only (EL-01): two processes on one profile cannot both keep its storage, so a second
+// launch hands its arguments to the first and quits. The profile is set above, before the lock.
+if (app.requestSingleInstanceLock()) {
+  app.on('second-instance', function (_ev, argv, workingDirectory) {
+    bringWindowForward();
+    openHandedFile(launch.handedFile(argv, workingDirectory));
+  });
+  app.whenReady().then(start);
+} else {
+  app.quit();
+}
 
 app.on('window-all-closed', function () {
   if (process.platform !== 'darwin') {
