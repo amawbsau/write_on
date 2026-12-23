@@ -128,6 +128,8 @@ test('the owner joins from the invitation link, keeps the codes, signs out and i
   await owner.page.keyboard.press('Enter');
   await owner.page.waitForFunction(function () { return /Revoked: that link no longer works/.test(document.getElementById('accountInviteStatus').textContent); });
   assert.equal(await inView(owner.page, 'accountInviteStatus'), true, 'Revoked is said in view, beside the invitations (HO-02)');
+  // "Revoked" is said as the server answers; the list is read again a moment later, and the row goes with it.
+  await owner.page.waitForFunction(function () { return document.querySelectorAll('[data-copy-invite]').length === 0; });
   assert.equal(await owner.page.locator('[data-copy-invite]').count(), 0, 'a revoked link is nowhere left to copy (HO-03)');
   assert.equal(await owner.page.evaluate(function () { return document.activeElement.id; }), 'accountInviteBtn', 'focus isn\'t lost with the row');
   // The dead link says so as the page arrives (HO-08): no join form, no name asked for.
