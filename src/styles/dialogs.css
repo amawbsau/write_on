@@ -846,3 +846,46 @@ input[aria-invalid="true"] {
     max-width: 100%;
   }
 }
+
+/* Write_On page, H3 (docs/adr/0054). HE-01: the line stands out while the page is behind its draft. */
+.wo-setting-status.is-behind {
+  color: var(--wo-ink);
+  font-weight: 600;
+}
+
+/* HE-02: the name's field takes the row's room, its button beside it. */
+.wo-page-name input[type="text"] {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+/* HE-04: the preview takes the tab's place while it is open; the dock, with Publish, stays under it. */
+.wo-page-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wo-page-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wo-page-preview-head h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.wo-page-preview-frame {
+  width: 100%;
+  height: min(62vh, 720px);
+  border: 1px solid var(--wo-border);
+  border-radius: 6px;
+  background: #fffff8;
+}
+
+#pubPanelPage.is-previewing > .wo-settings-group {
+  display: none;
+}

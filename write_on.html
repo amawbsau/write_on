@@ -4600,6 +4600,49 @@ input[aria-invalid="true"] {
   }
 }
 
+/* Write_On page, H3 (docs/adr/0054). HE-01: the line stands out while the page is behind its draft. */
+.wo-setting-status.is-behind {
+  color: var(--wo-ink);
+  font-weight: 600;
+}
+
+/* HE-02: the name's field takes the row's room, its button beside it. */
+.wo-page-name input[type="text"] {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+/* HE-04: the preview takes the tab's place while it is open; the dock, with Publish, stays under it. */
+.wo-page-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.wo-page-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wo-page-preview-head h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.wo-page-preview-frame {
+  width: 100%;
+  height: min(62vh, 720px);
+  border: 1px solid var(--wo-border);
+  border-radius: 6px;
+  background: #fffff8;
+}
+
+#pubPanelPage.is-previewing > .wo-settings-group {
+  display: none;
+}
+
 /* Toast Notifications */
 .wo-toasts {
   position: fixed;
@@ -10293,6 +10336,40 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
   }
 }
 
+/* The recovery codes on paper (HE-05, docs/adr/0054): Print puts a sheet of the codes and what they
+   are for in the body and marks the page; only the sheet is printed. */
+.wo-print-sheet {
+  display: none;
+}
+
+@media print {
+  html.wo-print-codes body {
+    background: #fff !important;
+  }
+  html.wo-print-codes body > *:not(.wo-print-sheet) {
+    display: none !important;
+  }
+  html.wo-print-codes .wo-print-sheet {
+    display: block;
+    padding: 0;
+    color: #000;
+    font: 12pt/1.5 Georgia, 'Times New Roman', serif;
+  }
+  .wo-print-sheet h1 {
+    margin: 0 0 6pt;
+    font-size: 18pt;
+    font-weight: 400;
+  }
+  .wo-print-sheet p {
+    margin: 0 0 6pt;
+  }
+  .wo-print-sheet ol {
+    margin: 14pt 0 0;
+    padding-left: 24pt;
+    font: 13pt/2 ui-monospace, 'Courier New', monospace;
+  }
+}
+
 /* No jump as the app starts (finding 16): until init has run (app.js sets data-booted), the
  * stylesheet already draws the phone's bars as init leaves them: Drafts and More are kept out of
  * the top bar and their places in the bottom bar are held; the page's foot, which the draft pushes
@@ -12185,6 +12262,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
         <!-- Write_On page (issue #158, PP1, PP2 and PP3; docs/adr/0023, 0024, 0025; src/pages.js): the hosted app, signed in only -->
         <div id="pubPanelPage" class="wo-modal-body wo-hidden">
+          <!-- HE-04 (docs/adr/0054; src/pages-ui.js): the draft as its page, made here; the frame can run nothing -->
+          <section id="pagePreview" class="wo-page-preview wo-hidden" aria-labelledby="pagePreviewHeading">
+            <div class="wo-page-preview-head">
+              <h3 id="pagePreviewHeading" tabindex="-1">Preview</h3>
+              <button id="pagePreviewCloseBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Close preview</button>
+            </div>
+            <p class="wo-setting-note">This draft as a reader would see it. Nothing has been sent: the page is made here, and is public only once you publish.</p>
+            <iframe id="pagePreviewFrame" class="wo-page-preview-frame" sandbox="" title="This draft as its page" referrerpolicy="no-referrer"></iframe>
+          </section>
           <section class="wo-settings-group">
             <h3>A page of this draft</h3>
             <p class="wo-setting-note">A public, read-only page in Write_On’s typography, notes in the margin: no tracking, no scripts. It changes only when you publish again. Its images are copied with it: PNG, JPEG, GIF or WebP, up to 5 MB each.</p>
@@ -12225,6 +12311,13 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <section class="wo-settings-group">
             <h3>Your pages</h3>
             <!-- PP5 (docs/adr/0028): the typeface of every page and the index, kept with the account; built from WriteOnPages.TYPEFACES -->
+            <!-- HE-02 (docs/adr/0054; src/pages-ui.js): the name on every page and the index, kept with the account -->
+            <div id="pageNameRow" class="wo-setting-row wo-page-name wo-hidden">
+              <label for="pageNameInput">Name on your pages</label>
+              <input id="pageNameInput" type="text" autocomplete="name" spellcheck="false" maxlength="60" aria-describedby="pageNameNote" />
+              <button id="pageNameBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Save name</button>
+            </div>
+            <p id="pageNameNote" class="wo-setting-note wo-hidden">Shown above each page, at the head of your index and as your feed’s title. Empty, your @name shows there. Every page changes at once.</p>
             <fieldset id="pageTypefaceRow" class="wo-typeface wo-hidden" aria-describedby="pageTypefaceNote">
               <legend>Typeface for your published pages</legend>
               <div id="pageTypefaceChoices" class="wo-typeface-choices"></div>
@@ -12246,6 +12339,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <div class="wo-publish-dock">
             <div id="pagePublishResult" class="wo-pub-result wo-hidden" role="status"></div>
             <div class="wo-modal-foot">
+              <button id="pagePreviewBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Preview</button>
               <button id="pageUnpublishBtn" class="wo-btn wo-btn-outline wo-btn-sm wo-hidden" type="button">Unpublish</button>
               <button id="pagePublishBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish</button>
             </div>
@@ -12656,10 +12750,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
             <section data-account-view="codes" class="wo-account-view wo-hidden" aria-labelledby="accountCodesHeading">
               <h3 id="accountCodesHeading">Your recovery codes</h3>
-              <p>Each code signs you in once if you lose your passkey. They’re shown only now: copy them somewhere safe, such as a password manager.</p>
+              <p>Each code signs you in once if you lose your passkey. They’re shown only now: keep them somewhere safe, such as a password manager, a file or a printed sheet.</p>
               <ol id="accountCodesList" class="wo-account-codes"></ol>
               <div class="wo-account-actions">
                 <button id="accountCopyCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy the codes</button>
+                <button id="accountDownloadCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Download as a text file</button>
+                <button id="accountPrintCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Print</button>
                 <button id="accountCodesDoneBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">I’ve kept them</button>
               </div>
             </section>
@@ -23122,7 +23218,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   };
 
   /**
-   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045), in the
+   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045, 0054), in the
    * order a round trip has always written them. Each exports metaFields(meta): what of it the draft
    * keeps. The modules load after this one in the page, so each is found when first needed.
    */
@@ -23137,7 +23233,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     ['WriteOnExperiments', './experiments.js'],
     ['WriteOnReaders', './readers.js'],
     ['WriteOnChannels', './channels.js'],
-    ['WriteOnOverflowBin', './overflow-bin.js']
+    ['WriteOnOverflowBin', './overflow-bin.js'],
+    ['WriteOnPages', './pages.js']
   ];
 
   /** What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. */
@@ -33753,9 +33850,35 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return { text: 'Account settings', who: 'Signed in as ' + user.name + '.', title: 'Your Write_On account: sign out, account settings, invitations' };
   }
 
+  // What the codes are for, on the file and the printed sheet.
+  var CODES_FOR = 'Each code signs you in once if you lose your passkey. Keep them somewhere safe: anyone who has one can sign in as you.';
+
   /** The recovery codes as text to copy or keep. */
   function codesText(codes) {
     return 'Write_On recovery codes (each works once)\n\n' + codes.join('\n') + '\n';
+  }
+
+  /** Part of a file's name from any words: lower case, accents dropped, hyphens for the rest. */
+  function namePart(words) {
+    return String(words || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9.]+/g, '-').replace(/^[-.]+|[-.]+$/g, '');
+  }
+
+  /**
+   * The recovery codes as a text file to keep (HE-05, docs/adr/0054): { name, text, lines }. Named for the site
+   * and the writer; it says who and where the codes are for, when they were made and what they do, then the
+   * codes, numbered. `lines` are the for-and-when lines alone, which the printed sheet shows too. `o` is
+   * { name, host, now }. Made in the page: nothing is stored or sent.
+   */
+  function codesFile(codes, o) {
+    var who = [o.name && 'For ' + o.name, o.host && 'at ' + o.host].filter(Boolean).join(' ');
+    var lines = (who ? [who] : []).concat(['Made ' + day(o.now)]);
+    var parts = ['write-on-recovery-codes', namePart(String(o.host || '').replace(/:\d+$/, '')), namePart(o.name)].filter(Boolean);
+    return {
+      name: parts.join('-') + '.txt',
+      lines: lines,
+      text: ['Write_On recovery codes'].concat(lines).join('\n') + '\n\n' + CODES_FOR + '\n\n' +
+        codes.map(function (code, i) { return (i + 1) + '. ' + code; }).join('\n') + '\n'
+    };
   }
 
   /** "14 Dec 2026", as the save status writes a day (DR3). */
@@ -33986,6 +34109,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     revoke: revoke,
     button: button,
     codesText: codesText,
+    codesFile: codesFile,
+    CODES_FOR: CODES_FOR,
     invitationRows: invitationRows,
     EXPORT_ROUTE: EXPORT_ROUTE,
     settings: settings,
@@ -37082,16 +37207,20 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
  * at /@name/slug with no script. The @name is claimed at the first publish and can be changed, as can a
  * page's address: old ones lead to the new. PP3 (docs/adr/0025): an index of the writer's pages at /@name,
  * with an RSS feed, off until they turn it on. PP5 (docs/adr/0028): the typeface of every page and the index,
- * the writer's setting kept with their account. Pure: the page passes in the API client (WriteOnAccount.client).
+ * the writer's setting kept with their account. Stream #259, H3 (docs/adr/0054): the name on the writer's pages; a mark
+ * in the draft's meta of what its page was published from (meta.pageMark), so the tab can say when the page is behind
+ * the draft; and a preview made here, in the server's own page, before anything is sent. Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
   'use strict';
 
   var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+  var FileStatus = root.WriteOnFileStatus || (typeof require === 'function' ? require('./file-status.js') : null);
 
   var ROUTE = '/api/pages';
   var SLUG_MAX = 80;
+  var NAME_MAX = 60;
   var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var IMAGE_REF = /<img src="wo-img:\/\/([^"]+)"/g;
@@ -37110,6 +37239,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var DEFAULT_TYPEFACE = 'serif';
 
   var HANDLE_FORM = 'An @name is 2 to 30 letters (a to z), digits or hyphens, not starting or ending with a hyphen.';
+  var NAME_FORM = 'A name for your pages is one line of up to 60 characters.';
   var SLUG_FORM = 'An address is up to 80 letters (a to z) and digits, with single hyphens between words.';
   var MESSAGES = {
     bad_handle: HANDLE_FORM,
@@ -37120,6 +37250,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     image_too_large: 'An image in this draft is over 5 MB. Make it smaller and publish again.',
     images_too_large: 'This draft’s images are too many or too large for one page: at most 40 images, 15 MB in all.',
     no_handle: 'Choose your @name first: it’s part of the page’s address.',
+    bad_name: NAME_FORM,
     bad_typeface: 'That isn’t one of the typefaces Write_On offers for pages.',
     bad_page: 'This draft couldn’t be published as it is.',
     too_large: 'This draft is too long to publish as one page.',
@@ -37211,7 +37342,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function load(api) {
     return api.get(ROUTE).then(answer('pages', function (r) {
-      return withSite({ handle: r.json.handle, index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages }, r.json);
+      return withSite({ handle: r.json.handle, name: typeof r.json.name === 'string' ? r.json.name : '', index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages }, r.json);
     }));
   }
 
@@ -37219,6 +37350,64 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   function setTypeface(api, id) {
     if (typefaceOf(id) !== id) return Promise.resolve({ ok: false, signedOut: false, message: MESSAGES.bad_typeface });
     return api.put(ROUTE + '/typeface', { typeface: id }).then(answer('typeface', function (r) { return { typeface: typefaceOf(r.json.typeface) }; }));
+  }
+
+  /** A name as the server keeps it: one line, trimmed, its spaces closed up. */
+  function nameOf(text) {
+    return String(text || '').replace(/\s+/g, ' ').trim();
+  }
+
+  /** Sets the name on every page and the index ('' for the @name), at once: the name now kept, or why not. */
+  function setName(api, text) {
+    var name = nameOf(text);
+    if (name.length > NAME_MAX) return Promise.resolve({ ok: false, signedOut: false, message: NAME_FORM });
+    return api.put(ROUTE + '/name', { name: name }).then(answer('name', function (r) { return { name: nameOf(r.json.name) }; }));
+  }
+
+  /** The line once the name is set: what readers now see above each page. */
+  function nameSetLine(name, handle) {
+    return name ? 'Your pages now carry the name ' + name + '.' : 'Your pages now carry your @name, @' + handle + '.';
+  }
+
+  /** What a publish of this draft sends that a reader would see: a mark of it, never the words (file-status.js). */
+  function markOf(doc, article) {
+    return FileStatus.fingerprint(String(doc.title || '') + '\n' + article.html);
+  }
+
+  /** Notes that the draft's page now holds `article`: its mark goes in the draft's meta (HE-01). Gives the draft. */
+  function sent(doc, article) {
+    if (!doc) return null;
+    if (!doc.meta) doc.meta = {};
+    doc.meta.pageMark = markOf(doc, article);
+    return doc;
+  }
+
+  /** Whether the draft has changed since its page was published: only where a mark of that publish is kept. */
+  function behind(doc, article) {
+    var mark = doc && doc.meta && doc.meta.pageMark;
+    return typeof mark === 'string' && mark !== markOf(doc, article);
+  }
+
+  /** The field this module keeps in a draft's meta (kept through Source view, src/drafts.js). */
+  function metaFields(meta) {
+    return meta && typeof meta.pageMark === 'string' ? { pageMark: meta.pageMark } : {};
+  }
+
+  /**
+   * The writer's own page with no article, from the server (HE-04): { ok, before, after }, for a preview made
+   * here. Only the draft's id is sent, so the page's first date shows; nothing of the draft's words.
+   */
+  function frame(api, draftId) {
+    return api.get(ROUTE + '/preview?draftId=' + encodeURIComponent(draftId)).then(function (result) {
+      var a = Account.answer(result, [200]);
+      if (!a.ok || typeof a.json.before !== 'string' || typeof a.json.after !== 'string') return failure(result);
+      return { ok: true, before: a.json.before, after: a.json.after };
+    });
+  }
+
+  /** The preview's whole document: the server's page around the draft's article (WriteOnNotes.article, images embedded). */
+  function previewDoc(parts, article) {
+    return parts.before + article.html + parts.after;
   }
 
   /** Turns the index of my pages on or off: whether it now is, or why not. */
@@ -37268,19 +37457,19 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return page.address || origin + page.path;
   }
 
-  /** What the tab says of a draft's page, and which buttons it offers. */
-  function view(page, origin) {
+  /** What the tab says of a draft's page, and which buttons it offers; `changed` is whether the draft has moved on since (HE-01). */
+  function view(page, origin, changed) {
     if (!page) {
-      return { state: 'none', address: '', publish: 'Publish', canUnpublish: false,
+      return { state: 'none', address: '', publish: 'Publish', canUnpublish: false, behind: false,
         line: 'Not published. Publishing makes this draft a public page that anyone with its address can read.' };
     }
     var address = addressOf(page, origin);
     if (page.state !== 'published') {
-      return { state: 'gone', address: address, publish: 'Publish again', canUnpublish: false,
+      return { state: 'gone', address: address, publish: 'Publish again', canUnpublish: false, behind: false,
         line: 'Unpublished: its address answers “gone” until you publish again.' };
     }
-    return { state: 'published', address: address, publish: 'Publish again', canUnpublish: true,
-      line: 'Published ' + dateOf(page.updatedAt) + '. It changes only when you publish again.' };
+    return { state: 'published', address: address, publish: 'Publish again', canUnpublish: true, behind: Boolean(changed),
+      line: 'Published ' + dateOf(page.updatedAt) + (changed ? '. The draft has changed since: Publish again to update the page.' : '. It changes only when you publish again.') };
   }
 
   function stateOf(page) {
@@ -37333,6 +37522,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     TYPEFACES: TYPEFACES,
     typefaceOf: typefaceOf,
     setTypeface: setTypeface,
+    NAME_MAX: NAME_MAX,
+    setName: setName,
+    nameSetLine: nameSetLine,
+    sent: sent,
+    behind: behind,
+    metaFields: metaFields,
+    frame: frame,
+    previewDoc: previewDoc,
     claim: claim,
     publish: publish,
     unpublish: unpublish,
@@ -37436,8 +37633,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   var MAX_BYTES = 2 * 1024 * 1024;
   var BUNDLE = 'drawing/write-on-drawing.js';
   var WHERE = 'Drawings are made and changed in the desktop app, the hosted app and the iPad home-screen app. This copy of Write_On shows them as they are.';
-  // The exports that take PNG and JPEG only, and a published page (ADR 0024).
-  var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page'];
+  // The exports that take PNG and JPEG only, a published page (ADR 0024), and a post sent to Ghost or LinkedIn,
+  // neither of which takes an SVG as an image (stream #259, H3).
+  var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page', 'ghost', 'linkedin'];
   var PNG_SCALE = 2;
   var PNG_SIDE = 4096;
 
@@ -37518,7 +37716,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return { done: 'Done', cancel: 'Cancel', name: 'Drawing', canvas: 'Drawing canvas' };
   }
 
-  /** Whether this export (or 'page', a published page) takes a drawing only as a PNG. */
+  /** Whether this export (or 'page', a published page; 'ghost' or 'linkedin', a post) takes a drawing only as a PNG. */
   function needsPng(exportId) {
     return PNG_ONLY.indexOf(exportId) !== -1;
   }
@@ -40693,7 +40891,54 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       });
     }
 
+    /** The codes as a file to keep (HE-05): for whom, where and when, made here. */
+    function recoveryCodesFile() {
+      return Account.codesFile(account.codes, { name: account.user.name, host: location.host, now: Date.now() });
+    }
+
+    function downloadRecoveryCodes() {
+      var file = recoveryCodesFile();
+      app.download(file.name, file.text, 'text/plain;charset=utf-8');
+      showToast('Recovery codes downloaded');
+    }
+
+    function sheetLine(tag, words) {
+      var node = document.createElement(tag);
+      node.textContent = words;
+      return node;
+    }
+
+    /** The sheet that is printed: the codes and what they are for, a child of the body so the print style can show it alone. */
+    function recoveryCodesSheet() {
+      var file = recoveryCodesFile();
+      var sheet = document.createElement('section');
+      sheet.id = 'accountCodesSheet';
+      sheet.className = 'wo-print-sheet';
+      sheet.appendChild(sheetLine('h1', 'Write_On recovery codes'));
+      file.lines.forEach(function (line) { sheet.appendChild(sheetLine('p', line)); });
+      sheet.appendChild(sheetLine('p', Account.CODES_FOR));
+      var list = document.createElement('ol');
+      account.codes.forEach(function (code) { list.appendChild(sheetLine('li', code)); });
+      sheet.appendChild(list);
+      return sheet;
+    }
+
+    /** After printing, or when the codes are put away: the sheet is taken out of the page. */
+    function clearRecoveryCodesSheet() {
+      var sheet = el('accountCodesSheet');
+      if (sheet) sheet.remove();
+      document.documentElement.classList.remove('wo-print-codes');
+    }
+
+    function printRecoveryCodes() {
+      clearRecoveryCodesSheet();
+      document.body.appendChild(recoveryCodesSheet());
+      document.documentElement.classList.add('wo-print-codes');
+      window.print();
+    }
+
     function forgetRecoveryCodes() {
+      clearRecoveryCodesSheet();
       if (state.internalClipboard === Account.codesText(account.codes)) state.internalClipboard = '';
       account.codes = [];
       el('accountCodesList').innerHTML = '';
@@ -40811,6 +41056,9 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       el('accountCopyCodesBtn').addEventListener('click', function () {
         writeClipboard(Account.codesText(account.codes)).then(function () { showToast('Recovery codes copied'); });
       });
+      el('accountDownloadCodesBtn').addEventListener('click', downloadRecoveryCodes);
+      el('accountPrintCodesBtn').addEventListener('click', printRecoveryCodes);
+      window.addEventListener('afterprint', clearRecoveryCodesSheet);
       el('accountCodesDoneBtn').addEventListener('click', forgetRecoveryCodes);
       el('accountInviteBtn').addEventListener('click', makeInvitation);
       el('accountInvitations').addEventListener('click', onInvitationClick);
@@ -45574,6 +45822,131 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 ;
 /*
+ * Write_On page, the parts added for readers and writers (stream #259, slice H3; docs/adr/0054): in
+ * Publish's third tab, the line that says when a published page is behind its draft (HE-01), the name
+ * on the writer's pages, beside the typeface (HE-02), and a preview of the draft as its page, made
+ * here in a frame that can run nothing, before anything is sent (HE-04). A UI part (docs/adr/0037):
+ * app.js calls install(app) once, then bind(ties) with what it still owns of the tab: the pages as
+ * the server has them, a draft's id for its page, where a result is said, and its one-change-at-a-time
+ * wrapper. The rules are in pages.js.
+ */
+(function (root) {
+  'use strict';
+
+  var Pages = root.WriteOnPages;
+  var Notes = root.WriteOnNotes;
+  var Core = root.WriteOnCore;
+  var Publish = root.WriteOnPublish;
+
+  function install(app) {
+    var el = app.el;
+    // What app.js owns of the tab (bind), and the name as the field last showed it from the server.
+    var ties = null;
+    var shownName = null;
+
+    function api() {
+      return app.accountUi.account.api;
+    }
+
+    /** The draft's article as a publish sends it: its images by their ids in the draft. */
+    function articleSent(doc) {
+      return Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
+    }
+
+    /** Whether the draft has changed since its page was published (HE-01). */
+    function behind(doc) {
+      return Boolean(doc) && Pages.behind(doc, articleSent(doc));
+    }
+
+    /** After a publish: the mark of what was sent is kept with the draft, on this device and with the account. */
+    function published(doc) {
+      Pages.sent(doc, articleSent(doc));
+      return app.saveToStorage();
+    }
+
+    /** The name's field: shown once there is an @name; what the server has, unless something else is being typed. */
+    function renderName(kept) {
+      ['pageNameRow', 'pageNameNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', !kept.handle); });
+      if (kept.name === shownName) return;
+      shownName = kept.name;
+      el('pageNameInput').value = kept.name;
+    }
+
+    /** As the tab is drawn: `kept` is the pages as the server has them, `view` what Pages.view says of the draft's page. */
+    function render(kept, view) {
+      el('pageStatusLine').classList.toggle('is-behind', view.behind);
+      renderName(kept);
+    }
+
+    /** The name on every page and the index, at once; the result is said where the tab says its others. */
+    async function saveName() {
+      var kept = ties.kept();
+      var res = await Pages.setName(api(), el('pageNameInput').value);
+      if (!res.ok) {
+        el('pageNameInput').focus();
+        return app.accountUi.serverFailed(res, ties.failed);
+      }
+      kept.name = res.name;
+      shownName = res.name;
+      el('pageNameInput').value = res.name;
+      return ties.say(Pages.nameSetLine(res.name, kept.handle));
+    }
+
+    function showPreview(on) {
+      el('pubPanelPage').classList.toggle('is-previewing', on);
+      el('pagePreview').classList.toggle('wo-hidden', !on);
+      el('pagePreviewBtn').classList.toggle('wo-hidden', on);
+      if (!on) el('pagePreviewFrame').removeAttribute('srcdoc');
+    }
+
+    /**
+     * The draft as its page (HE-04): the server's own page with no article, asked for by the draft's id alone,
+     * around the article made here, its images from the draft (a drawing as the PNG its page would carry).
+     */
+    async function openPreview() {
+      var doc = app.activeDoc();
+      var frame = await Pages.frame(api(), ties.draftId(doc));
+      if (!frame.ok) return app.accountUi.serverFailed(frame, ties.failed);
+      var shown = await ties.exportDoc(doc);
+      el('pagePreviewFrame').setAttribute('srcdoc', Pages.previewDoc(frame, Notes.article(shown, Core, Publish.renderHtmlRuns)));
+      showPreview(true);
+      return el('pagePreviewHeading').focus();
+    }
+
+    function closePreview() {
+      showPreview(false);
+      el('pagePreviewBtn').focus();
+    }
+
+    function onNameKey(e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      el('pageNameBtn').click();
+    }
+
+    function bind(given) {
+      ties = given;
+      el('pageNameBtn').addEventListener('click', ties.action(saveName));
+      el('pageNameInput').addEventListener('keydown', onNameKey);
+      el('pagePreviewBtn').addEventListener('click', ties.action(openPreview));
+      el('pagePreviewCloseBtn').addEventListener('click', closePreview);
+    }
+
+    return {
+      bind: bind,
+      render: render,
+      behind: behind,
+      published: published,
+      /** As Publish opens: on its settings, with no preview left from before. */
+      opened: function () { showPreview(false); }
+    };
+  }
+
+  root.WriteOnPagesUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Interactive UI Controller
  * Manages Page block editing, Inline & Paragraph Alternative Control,
  * Ghosting, Overflow stash, The Lab, Raw Source view, multi-draft storage,
@@ -45860,6 +46233,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
     saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
+    download: triggerBrowserDownload, // the recovery codes as a file (src/account-ui.js, HE-05)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
     // the layout test, and the law-a-week line the Starter draws above the list.
@@ -57423,11 +57797,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
    * Opened as a file, as the desktop app or signed out, the tab doesn't show and nothing is asked.
    */
   var Pages = globalThis.WriteOnPages;
-  var pagesKept = { handle: null, index: false, typeface: 'serif', pages: [] };
+  var pagesKept = { handle: null, name: '', index: false, typeface: 'serif', pages: [] };
 
   /** What the server says of my pages, kept for the tab and the account's settings. */
   function keepPagesLoaded(res) {
-    pagesKept = { handle: res.handle, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
+    pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
   }
 
   var TYPEFACE_SAMPLE = 'Words on the page, and a note in the margin.';
@@ -57551,7 +57925,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
   function renderPagePanel() {
     var page = activePage();
-    var v = Pages.view(page, location.origin);
+    var v = Pages.view(page, location.origin, pagesUi.behind(activeDoc()));
+    pagesUi.render(pagesKept, v);
     ['pageHandleRow', 'pageHandleNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(pagesKept.handle)); });
     el('pageStatusLine').textContent = v.line;
     el('pageAddressRow').classList.toggle('wo-hidden', !v.address);
@@ -57575,6 +57950,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('pubTabPage').classList.toggle('wo-hidden', !on);
     pageResult('');
     if (!on) return null;
+    pagesUi.opened();
     el('pageHideCheck').checked = false;
     buildTypefaceChoices('pageTypefaceChoices', 'pageTypeface');
     renderPagePanel();
@@ -57610,6 +57986,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
     var res = await Pages.publish(account.api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide }));
     if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
+    await pagesUi.published(doc);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
   }
 
@@ -57683,7 +58060,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     pageResult(res.index ? 'Your index is on: anyone can see your published pages listed at its address.' : 'Your index is off: your pages are reached only by their links.');
   }
 
-  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck', 'pageTypefaceRow'];
+  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck', 'pageTypefaceRow', 'pageNameBtn', 'pagePreviewBtn'];
 
   /** One change at a time: the controls wait while it is sent. */
   function pageAction(fn) {
@@ -57702,6 +58079,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     el('pagePublishBtn').addEventListener('click', pageAction(publishOpenDraft));
     el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishOpenDraft));
     hostedUi.pageList.bind(pageRowAction);
+    pagesUi.bind({ kept: function () { return pagesKept; }, draftId: pageDraftId, say: pageResult, failed: onPagePanel, action: pageAction,
+      exportDoc: function (doc) { return drawingUi.exportDoc('page', doc); } });
     el('pageHideCheck').addEventListener('change', pageAction(changeHidden));
     el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
     el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
@@ -57854,7 +58233,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
     var res = await Publish.publishToBlog(
       {
-        doc: doc,
+        doc: await drawingUi.exportDoc('ghost', doc), // a drawing as its PNG; the draft keeps its SVG (ADR 0048)
         siteUrl: o.siteUrl || state.settings.ghost.siteUrl,
         adminApiKey: o.adminApiKey || state.settings.ghost.adminApiKey,
         proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : state.settings.ghost.proxyUrl,
@@ -57895,7 +58274,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     var o = overrides || {};
     var res = await Publish.publishToLinkedin(
       {
-        doc: doc,
+        doc: await drawingUi.exportDoc('linkedin', doc),
         accessToken: o.accessToken || state.settings.linkedin.accessToken,
         authorUrn: o.authorUrn !== undefined ? o.authorUrn : state.settings.linkedin.authorUrn,
         visibility: o.visibility || (el('liVisibilitySelect') ? el('liVisibilitySelect').value : 'PUBLIC'),
@@ -59607,6 +59986,8 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   Object.assign(appContext.hosted, hostedUi.forAccount);
   // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
   var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
+  // The Write_On page tab's status line, name and preview (src/pages-ui.js, ADR 0054).
+  var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }

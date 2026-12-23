@@ -1711,6 +1711,15 @@
 
         <!-- Write_On page (issue #158, PP1, PP2 and PP3; docs/adr/0023, 0024, 0025; src/pages.js): the hosted app, signed in only -->
         <div id="pubPanelPage" class="wo-modal-body wo-hidden">
+          <!-- HE-04 (docs/adr/0054; src/pages-ui.js): the draft as its page, made here; the frame can run nothing -->
+          <section id="pagePreview" class="wo-page-preview wo-hidden" aria-labelledby="pagePreviewHeading">
+            <div class="wo-page-preview-head">
+              <h3 id="pagePreviewHeading" tabindex="-1">Preview</h3>
+              <button id="pagePreviewCloseBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Close preview</button>
+            </div>
+            <p class="wo-setting-note">This draft as a reader would see it. Nothing has been sent: the page is made here, and is public only once you publish.</p>
+            <iframe id="pagePreviewFrame" class="wo-page-preview-frame" sandbox="" title="This draft as its page" referrerpolicy="no-referrer"></iframe>
+          </section>
           <section class="wo-settings-group">
             <h3>A page of this draft</h3>
             <p class="wo-setting-note">A public, read-only page in Write_On’s typography, notes in the margin: no tracking, no scripts. It changes only when you publish again. Its images are copied with it: PNG, JPEG, GIF or WebP, up to 5 MB each.</p>
@@ -1751,6 +1760,13 @@
           <section class="wo-settings-group">
             <h3>Your pages</h3>
             <!-- PP5 (docs/adr/0028): the typeface of every page and the index, kept with the account; built from WriteOnPages.TYPEFACES -->
+            <!-- HE-02 (docs/adr/0054; src/pages-ui.js): the name on every page and the index, kept with the account -->
+            <div id="pageNameRow" class="wo-setting-row wo-page-name wo-hidden">
+              <label for="pageNameInput">Name on your pages</label>
+              <input id="pageNameInput" type="text" autocomplete="name" spellcheck="false" maxlength="60" aria-describedby="pageNameNote" />
+              <button id="pageNameBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Save name</button>
+            </div>
+            <p id="pageNameNote" class="wo-setting-note wo-hidden">Shown above each page, at the head of your index and as your feed’s title. Empty, your @name shows there. Every page changes at once.</p>
             <fieldset id="pageTypefaceRow" class="wo-typeface wo-hidden" aria-describedby="pageTypefaceNote">
               <legend>Typeface for your published pages</legend>
               <div id="pageTypefaceChoices" class="wo-typeface-choices"></div>
@@ -1772,6 +1788,7 @@
           <div class="wo-publish-dock">
             <div id="pagePublishResult" class="wo-pub-result wo-hidden" role="status"></div>
             <div class="wo-modal-foot">
+              <button id="pagePreviewBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Preview</button>
               <button id="pageUnpublishBtn" class="wo-btn wo-btn-outline wo-btn-sm wo-hidden" type="button">Unpublish</button>
               <button id="pagePublishBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish</button>
             </div>
@@ -2182,10 +2199,12 @@
 
             <section data-account-view="codes" class="wo-account-view wo-hidden" aria-labelledby="accountCodesHeading">
               <h3 id="accountCodesHeading">Your recovery codes</h3>
-              <p>Each code signs you in once if you lose your passkey. They’re shown only now: copy them somewhere safe, such as a password manager.</p>
+              <p>Each code signs you in once if you lose your passkey. They’re shown only now: keep them somewhere safe, such as a password manager, a file or a printed sheet.</p>
               <ol id="accountCodesList" class="wo-account-codes"></ol>
               <div class="wo-account-actions">
                 <button id="accountCopyCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy the codes</button>
+                <button id="accountDownloadCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Download as a text file</button>
+                <button id="accountPrintCodesBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Print</button>
                 <button id="accountCodesDoneBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">I’ve kept them</button>
               </div>
             </section>
