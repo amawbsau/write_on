@@ -241,7 +241,7 @@ function fakeServer(user) {
     },
     'POST /api/invitations': function (body) {
       if (!s.user.admin) return [403, { error: 'admin_only' }];
-      return [201, { url: 'https://write-on.example/#invite=FAKE-' + s.next++, admin: body.admin === true, expiresAt: '2026-12-27T00:00:00.000Z' }];
+      return [201, { id: 'inv-' + s.next, url: 'https://write-on.example/#invite=FAKE-' + s.next++, admin: body.admin === true, expiresAt: '2026-12-27T00:00:00.000Z' }];
     },
     'GET /api/pages': function () {
       return [200, { handle: s.pages.handle, index: s.pages.index, typeface: s.pages.typeface, pages: s.pages.list.slice() }];

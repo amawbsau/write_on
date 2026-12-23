@@ -298,7 +298,7 @@ test('changing the @name moves every page; the list shows each one with its stat
     assert.equal(hidden(ctx, 'pageListEmpty'), true);
     var items = $(ctx, 'pageList').querySelectorAll('li');
     assert.equal(items.length, 2);
-    assert.match(items[0].textContent, /^On walkinghttp:\/\/localhost\/@walker\/on-walkingPublished$/, 'the latest changed first');
+    assert.match(items[0].textContent, /^On walkinghttp:\/\/localhost\/@walker\/on-walkingPublishedUnpublish$/, 'the latest changed first');
     assert.match(items[1].textContent, /Unpublished/);
     assert.equal(items[0].querySelector('a').getAttribute('href'), 'http://localhost/@walker/on-walking');
     assert.equal(hidden(ctx, 'pageRenameDetails'), false);
@@ -313,6 +313,88 @@ test('changing the @name moves every page; the list shows each one with its stat
     assert.match($(ctx, 'pageList').textContent, /@rambler\/older/);
     assert.match($(ctx, 'pagePublishResult').textContent, /now @rambler/);
     assert.equal($(ctx, 'pageRenameInput').value, '');
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
+// HO-01 (stream #259): a page outlives its draft, so each row of "Your pages" takes its own page down.
+function row(ctx, n) { return $(ctx, 'pageList').querySelectorAll('li')[n]; }
+
+function takenDown(server, id) {
+  return server.calls.filter(function (c) { return c.key === 'DELETE /api/pages/page' && c.route === '/api/pages/page?draftId=' + id; }).length;
+}
+
+function rowButtons(ctx, n) {
+  return Array.prototype.map.call(row(ctx, n).querySelectorAll('button'), function (b) { return b.textContent; });
+}
+
+async function pressIn(ctx, n, label) {
+  Array.prototype.filter.call(row(ctx, n).querySelectorAll('button'), function (b) { return b.textContent === label; })[0].click();
+  await ctx.App.getState().pageSent;
+  await settle();
+}
+
+test('HO-01: a row of Your pages takes its page down and publishes it again from its draft, focus staying in the row', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await published(ctx);
+    var id = server.pages.list[0].draftId;
+    assert.deepEqual(rowButtons(ctx, 0), ['Unpublish']);
+    assert.equal(row(ctx, 0).querySelector('button').getAttribute('aria-label'), 'Unpublish: On walking');
+    await pressIn(ctx, 0, 'Unpublish');
+    assert.equal(takenDown(server, id), 1);
+    assert.match(row(ctx, 0).textContent, /Unpublished/);
+    assert.match($(ctx, 'pagePublishResult').textContent, /Unpublished: the page is gone\. Publishing again brings it back/);
+    assert.deepEqual(rowButtons(ctx, 0), ['Publish again']);
+    assert.equal(ctx.doc.activeElement, row(ctx, 0).querySelector('button'), 'focus moves to what the row now offers');
+    assert.equal(hidden(ctx, 'pageUnpublishBtn'), true, 'the dialog\'s own buttons follow');
+
+    await pressIn(ctx, 0, 'Publish again');
+    var post = sent(server, 'POST /api/pages').pop();
+    assert.equal(post.body.draftId, id);
+    assert.match(post.body.html, /a side note/);
+    assert.match(row(ctx, 0).textContent, /PublishedUnpublish$/);
+    assert.deepEqual(rowButtons(ctx, 0), ['Unpublish']);
+    assert.equal(ctx.doc.activeElement, row(ctx, 0).querySelector('button'));
+    assert.match($(ctx, 'pagePublishResult').textContent, /Published again/);
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
+test('HO-01: a page whose draft is gone can still be taken down from its row, after saying it can\'t come back from here', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    server.pages.handle = 'walker';
+    server.pages.list.push({ draftId: 'lost', slug: 'older', path: '/@walker/older', title: 'Older', state: 'published', hideFromSearch: true });
+    await ready(ctx);
+    await openPublish(ctx);
+    $(ctx, 'pubTabPage').click();
+    assert.deepEqual(rowButtons(ctx, 0), ['Unpublish…']);
+    await pressIn(ctx, 0, 'Unpublish…');
+    assert.equal(takenDown(server, 'lost'), 0, 'nothing is sent before the answer');
+    assert.match(row(ctx, 0).querySelector('[role="group"]').textContent, /draft isn’t among the drafts on this device/);
+    assert.deepEqual(rowButtons(ctx, 0), ['Keep it published', 'Take it down']);
+    assert.equal(ctx.doc.activeElement.textContent, 'Keep it published', 'focus on the safe answer');
+
+    await pressIn(ctx, 0, 'Keep it published');
+    assert.deepEqual(rowButtons(ctx, 0), ['Unpublish…']);
+    assert.equal(ctx.doc.activeElement, row(ctx, 0).querySelector('button'));
+    assert.equal(takenDown(server, 'lost'), 0);
+
+    server.down = true;
+    await pressIn(ctx, 0, 'Unpublish…');
+    await pressIn(ctx, 0, 'Take it down');
+    assert.match($(ctx, 'pagePublishResult').textContent, /Can’t reach/);
+    assert.deepEqual(rowButtons(ctx, 0), ['Unpublish…'], 'a failure leaves the page as it was');
+    server.down = false;
+
+    await pressIn(ctx, 0, 'Unpublish…');
+    await pressIn(ctx, 0, 'Take it down');
+    assert.equal(takenDown(server, 'lost'), 2, 'asked once more, and this time it went');
+    assert.match(row(ctx, 0).textContent, /Unpublished/);
+    assert.deepEqual(rowButtons(ctx, 0), [], 'taken down with no draft here: nothing more to press');
+    assert.equal(ctx.doc.activeElement, row(ctx, 0).querySelector('a'), 'focus stays in the row, on its address');
+    assert.match($(ctx, 'pagePublishResult').textContent, /Its draft isn’t on this device, so it can’t be published again from here/);
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
@@ -447,7 +529,8 @@ test('the typeface kept with the account shows wherever I sign in, in Publish an
     assert.deepEqual(faces(ctx, 'accountTypefaceChoices'), [['serif', false], ['alegreya-sans', false], ['ibm-plex-mono', true]]);
     await choose(ctx, 'accountTypefaceChoices', 'serif', 'accountTypefaceSent');
     assert.deepEqual(sent(server, 'PUT /api/pages/typeface')[0].body, { typeface: 'serif' });
-    assert.match($(ctx, 'accountStatus').textContent, /now set in the reader’s own serif/);
+    assert.match($(ctx, 'accountPagesStatus').textContent, /now set in the reader’s own serif/, 'said under the choice (HO-02)');
+    assert.equal($(ctx, 'accountStatus').textContent, '');
     await openPublish(ctx);
     assert.deepEqual(faces(ctx, 'pageTypefaceChoices')[0], ['serif', true]);
   } finally { await appDom.closeApp(ctx.dom); }

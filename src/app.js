@@ -11698,21 +11698,14 @@
     el('pagePublishResult').classList.toggle('wo-hidden', !message);
   }
 
-  function pageListItem(item) {
-    var li = document.createElement('li');
-    var link = document.createElement('a');
-    link.href = item.address;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = item.address;
-    li.append(draftSpan('wo-page-list-title', item.title), link, draftSpan('wo-page-list-state', item.state));
-    return li;
+  /** The draft among this device's (not deleted) whose page is kept under `draftId`, if it is here (HO-01). */
+  function draftOfPage(draftId) {
+    if (!account.user) return null;
+    return DraftLists.live(state.docs).filter(function (d) { return pageDraftId(d) === draftId; })[0] || null;
   }
 
   function renderPageList() {
-    var items = Pages.listView(pagesKept.pages, location.origin);
-    el('pageListEmpty').classList.toggle('wo-hidden', items.length > 0);
-    el('pageList').replaceChildren.apply(el('pageList'), items.map(pageListItem));
+    hostedUi.pageList.render(Pages.listView(pagesKept.pages, location.origin, draftOfPage));
   }
 
   /** The draft's page as kept, or null before its first publish. */
@@ -11802,19 +11795,34 @@
     return true;
   }
 
-  async function publishPage() {
-    var doc = activeDoc();
+  async function publishPage(doc, hide) {
     if (!doc || !(await claimHandleFirst())) return;
     var article = Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-    var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc), { hideFromSearch: el('pageHideCheck').checked }));
+    var res = await Pages.publish(account.api, Pages.body(doc, article, pageDraftId(doc), { hideFromSearch: hide }));
     if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
   }
 
-  async function unpublishPage() {
-    var res = await Pages.unpublish(account.api, pageDraftId(activeDoc()));
+  function publishOpenDraft() {
+    return publishPage(activeDoc(), el('pageHideCheck').checked);
+  }
+
+  async function unpublishPage(draftId) {
+    var res = await Pages.unpublish(account.api, draftId);
     if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
-    keepPage(res.page, 'Unpublished: the page is gone. Publishing again brings it back at the same address.');
+    keepPage(res.page, Pages.unpublishedLine(Boolean(draftOfPage(draftId))));
+  }
+
+  function unpublishOpenDraft() {
+    return unpublishPage(pageDraftId(activeDoc()));
+  }
+
+  /** A row of Your pages (HO-01): its page taken down, or published again from its draft with the search setting it has. */
+  function pageRowAction(kind, draftId) {
+    return pageAction(function () {
+      if (kind === 'unpublish') return unpublishPage(draftId);
+      return publishPage(draftOfPage(draftId), Pages.pageOf(pagesKept.pages, draftId).hideFromSearch);
+    })();
   }
 
   /** A published page's address or search setting changed at once; before its first publish, the setting goes with it. */
@@ -11881,8 +11889,9 @@
 
   function wirePagePanel() {
     el('pubTabPage').addEventListener('click', function () { switchPublishTab('page'); });
-    el('pagePublishBtn').addEventListener('click', pageAction(publishPage));
-    el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishPage));
+    el('pagePublishBtn').addEventListener('click', pageAction(publishOpenDraft));
+    el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishOpenDraft));
+    hostedUi.pageList.bind(pageRowAction);
     el('pageHideCheck').addEventListener('change', pageAction(changeHidden));
     el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
     el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
@@ -11892,7 +11901,7 @@
     });
     el('accountTypefaceChoices').addEventListener('change', function (e) {
       el('accountTypefaceRow').disabled = true;
-      state.accountTypefaceSent = changeTypeface(e.target.value, accountUi.setAccountStatus).finally(function () { el('accountTypefaceRow').disabled = false; });
+      state.accountTypefaceSent = changeTypeface(e.target.value, accountUi.sayPagesTypeface).finally(function () { el('accountTypefaceRow').disabled = false; });
     });
     el('pageCopyBtn').addEventListener('click', function () { copyToClipboard(el('pageAddressLink').textContent, 'Address copied'); });
   }

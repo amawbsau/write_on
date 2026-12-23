@@ -205,6 +205,8 @@ test('sign out, and the admin makes, lists and revokes invitations', async funct
   assert.match(refused.message, /admin/i);
   var gone = await Account.invitations(Account.client(fakeFetch({ 'GET /api/invitations': { status: 401, json: { error: 'not_signed_in' } } })));
   assert.match(gone.message, /signed out/i);
+  assert.equal(gone.signedOut, true, 'an ended session is known as one, so the page signs out the one way and says it with the sign-in (HO-02)');
+  assert.equal(refused.signedOut, false);
   var kept = await Account.revoke(Account.client(fakeFetch({ 'DELETE /api/invitations/invitation?id=x': { status: 409, json: { error: 'invitation_used' } } })), 'x');
   assert.match(kept.message, /used/i);
 });
@@ -221,18 +223,26 @@ test('every failure has words: the server\'s codes, an unknown code, and an answ
 test('the codes as text to copy, and the invitations as rows', function () {
   assert.equal(Account.codesText(['A', 'B']), 'Write_On recovery codes (each works once)\n\nA\nB\n');
   var at = new Date(2026, 11, 20, 12).getTime();
+  var made = new Date(2026, 11, 13, 9, 5).toISOString();
   var rows = Account.invitationRows([
-    { id: 'p', admin: true, state: 'pending', expiresAt: at },
-    { id: 'u', admin: false, state: 'used', usedBy: 'Writer', usedAt: at },
+    { id: 'p', admin: true, state: 'pending', createdAt: made, expiresAt: at },
+    { id: 'q', admin: false, state: 'pending', createdAt: new Date(2026, 11, 13, 14, 30).toISOString(), expiresAt: at },
+    { id: 'u', admin: false, state: 'used', usedBy: 'Writer', createdAt: made, usedAt: at },
     { id: 'n', admin: false, state: 'used', usedBy: null, usedAt: at },
-    { id: 'e', admin: false, state: 'expired', expiresAt: at }
-  ]);
+    { id: 'e', admin: false, state: 'expired', createdAt: made, expiresAt: at },
+    { id: 'o', admin: false, state: 'pending', expiresAt: at }
+  ], { p: 'https://w.example/#invite=one', u: 'https://w.example/#invite=used', e: 'https://w.example/#invite=late' }, new Date(2026, 11, 13, 15));
+  // HO-03: waiting rows are told apart by when each was made, and only a waiting one whose link this session holds can be copied.
   assert.deepEqual(rows, [
-    { id: 'p', label: 'Admin invitation', detail: 'waiting; expires 20 Dec 2026', canRevoke: true },
-    { id: 'u', label: 'Invitation', detail: 'used by Writer on 20 Dec 2026', canRevoke: false },
-    { id: 'n', label: 'Invitation', detail: 'used by a deleted account on 20 Dec 2026', canRevoke: false },
-    { id: 'e', label: 'Invitation', detail: 'expired 20 Dec 2026', canRevoke: true }
+    { id: 'p', label: 'Admin invitation', detail: 'made today at 09:05; waiting; expires 20 Dec 2026', canRevoke: true, canCopy: true },
+    { id: 'q', label: 'Invitation', detail: 'made today at 14:30; waiting; expires 20 Dec 2026', canRevoke: true, canCopy: false },
+    { id: 'u', label: 'Invitation', detail: 'used by Writer on 20 Dec 2026', canRevoke: false, canCopy: false },
+    { id: 'n', label: 'Invitation', detail: 'used by a deleted account on 20 Dec 2026', canRevoke: false, canCopy: false },
+    { id: 'e', label: 'Invitation', detail: 'made today at 09:05; expired 20 Dec 2026', canRevoke: true, canCopy: false },
+    { id: 'o', label: 'Invitation', detail: 'waiting; expires 20 Dec 2026', canRevoke: true, canCopy: false }
   ]);
+  assert.equal(Account.invitationRows([{ id: 'p', admin: false, state: 'pending', expiresAt: at }])[0].canCopy, false);
+  assert.match(Account.invitationRows([{ id: 'p', admin: false, state: 'pending', createdAt: made, expiresAt: at }], {}, new Date(2026, 11, 15, 8))[0].detail, /^made 13 Dec at 09:05; waiting/, 'on a later day it names the day');
   assert.deepEqual(Account.invitationRows(undefined), []);
 });
 
