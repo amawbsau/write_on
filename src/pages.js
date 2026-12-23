@@ -214,10 +214,35 @@
     return page.hideFromSearch ? 'Published, hidden from search engines' : 'Published';
   }
 
-  /** The list of my pages as the tab shows it, in the server's order (the latest changed first). */
-  function listView(pages, origin) {
+  var NO_DRAFT_ASK = 'This page’s draft isn’t among the drafts on this device, so once taken down it can’t be published again from here.';
+
+  /**
+   * What a row of the list offers (HO-01): a live page can be taken down, whatever happened to its draft (asking
+   * first when the draft isn't here, since it then can't come back); one taken down is published again from its
+   * draft, where this device has it. `named` is the page's title, or its address once taken down.
+   */
+  function rowAction(page, named, here) {
+    if (page.state === 'published') {
+      return { kind: 'unpublish', label: here ? 'Unpublish' : 'Unpublish…', name: 'Unpublish: ' + named, ask: here ? '' : NO_DRAFT_ASK };
+    }
+    return here ? { kind: 'publish', label: 'Publish again', name: 'Publish again: ' + named, ask: '' } : null;
+  }
+
+  /** What taking a page down says: how it comes back, or that from here it can't. */
+  function unpublishedLine(here) {
+    return 'Unpublished: the page is gone. ' + (here ? 'Publishing again brings it back at the same address.'
+      : 'Its draft isn’t on this device, so it can’t be published again from here.');
+  }
+
+  /**
+   * The list of my pages as the tab shows it, in the server's order (the latest changed first); `here(draftId)`
+   * says whether this device has the page's draft.
+   */
+  function listView(pages, origin, here) {
     return (pages || []).map(function (p) {
-      return { draftId: p.draftId, title: p.title || '(unpublished)', address: addressOf(p, origin), state: stateOf(p) };
+      var address = addressOf(p, origin);
+      return { draftId: p.draftId, title: p.title || '(unpublished)', address: address, state: stateOf(p),
+        action: rowAction(p, p.title || address, Boolean(here && here(p.draftId))) };
     });
   }
 
@@ -240,6 +265,7 @@
     change: change,
     pageOf: pageOf,
     view: view,
+    unpublishedLine: unpublishedLine,
     listView: listView
   };
 

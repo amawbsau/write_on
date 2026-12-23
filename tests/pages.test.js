@@ -218,12 +218,38 @@ test('the list of my pages: each one\'s title, address and state', function () {
     { draftId: 'b', title: 'Two', path: '/@ada/two', state: 'published', hideFromSearch: true },
     { draftId: 'c', title: '', path: '/@ada/three', state: 'gone', hideFromSearch: false }
   ];
-  assert.deepEqual(Pages.listView(pages, 'https://w.example'), [
-    { draftId: 'a', title: 'One', address: 'https://w.example/@ada/one', state: 'Published' },
-    { draftId: 'b', title: 'Two', address: 'https://w.example/@ada/two', state: 'Published, hidden from search engines' },
-    { draftId: 'c', title: '(unpublished)', address: 'https://w.example/@ada/three', state: 'Unpublished: its address answers “gone”' }
+  var rows = Pages.listView(pages, 'https://w.example');
+  assert.deepEqual(rows.map(function (r) { return [r.draftId, r.title, r.address, r.state]; }), [
+    ['a', 'One', 'https://w.example/@ada/one', 'Published'],
+    ['b', 'Two', 'https://w.example/@ada/two', 'Published, hidden from search engines'],
+    ['c', '(unpublished)', 'https://w.example/@ada/three', 'Unpublished: its address answers “gone”']
   ]);
   assert.deepEqual(Pages.listView(null, 'x'), []);
+});
+
+// HO-01: any page can be taken down from the list, whatever happened to its draft.
+test('HO-01: each row offers what can be done to its page: Unpublish while live, Publish again where this device has its draft', function () {
+  var pages = [
+    { draftId: 'a', title: 'One', path: '/@ada/one', state: 'published', hideFromSearch: false },
+    { draftId: 'b', title: 'Two', path: '/@ada/two', state: 'published', hideFromSearch: true },
+    { draftId: 'c', title: '', path: '/@ada/three', state: 'gone', hideFromSearch: false },
+    { draftId: 'd', title: '', path: '/@ada/four', state: 'gone', hideFromSearch: false }
+  ];
+  var here = function (id) { return id === 'a' || id === 'c'; };
+  var actions = Pages.listView(pages, 'https://w.example', here).map(function (r) { return r.action; });
+  assert.deepEqual(actions[0], { kind: 'unpublish', label: 'Unpublish', name: 'Unpublish: One', ask: '' });
+  assert.equal(actions[1].kind, 'unpublish');
+  assert.equal(actions[1].label, 'Unpublish…', 'a page whose draft isn’t here asks first: it can’t be published again from here');
+  assert.equal(actions[1].name, 'Unpublish: Two');
+  assert.match(actions[1].ask, /draft isn’t among the drafts on this device.*can’t be published again from here/);
+  assert.deepEqual(actions[2], { kind: 'publish', label: 'Publish again', name: 'Publish again: https://w.example/@ada/three', ask: '' });
+  assert.equal(actions[3], null, 'taken down and no draft here: nothing to press');
+  assert.equal(Pages.listView(pages, 'https://w.example')[0].action.label, 'Unpublish…', 'with no drafts known, every live page asks first');
+});
+
+test('HO-01: what taking a page down says, by whether its draft is here', function () {
+  assert.match(Pages.unpublishedLine(true), /Publishing again brings it back at the same address/);
+  assert.match(Pages.unpublishedLine(false), /Its draft isn’t on this device, so it can’t be published again from here/);
 });
 
 // PP3 (docs/adr/0025): the index of my pages, off until I turn it on.
