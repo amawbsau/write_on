@@ -131,6 +131,7 @@ test('Tools › Insert › Drawing… opens the place on the one script beside t
   assert.equal(markdown(ctx), before, 'nothing is stored while drawing');
 
   await done(ctx, { svg: svg('first draft') });
+  assert.deepEqual(here(toasts(ctx)), ['Drawing added'], 'said as what it is, not as an inline image');
   assert.equal(shown(ctx, 'drawingView'), false);
   assert.equal(ctx.doc.body.classList.contains('wo-drawing-open'), false);
   var images = draft(ctx).meta.images;

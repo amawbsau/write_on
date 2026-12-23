@@ -8,6 +8,12 @@
  * app.js calls install(app) once. The canvas is the drawing bundle's (docs/adr/0044), asked for
  * through the drawing place's loader; a copy of the app without it says where the Board opens and
  * leaves a stored board as it is. The rules are in board.js.
+ *
+ * Slice G4: the panel also holds the cards as a list (the canvas is opaque to the keyboard and a
+ * screen reader), each with "move up", "move down" and "to column…", which move the card on the
+ * canvas; "New card" makes a card for a paragraph not written yet, which Apply makes an empty
+ * paragraph with the card's line as its note; the one card whose move waits is dressed as moved;
+ * and "Board" in the view switch opens the place (it is a place, not a view of the page).
  */
 (function (root) {
   'use strict';
@@ -19,12 +25,19 @@
   var OPENING = 'Opening the board…';
   var APPLIED = 'Applied to the draft';
   var APPLIED_DETAIL = 'The draft’s paragraphs are in the order of the cards. Undo puts them back.';
+  var IN_ORDER = 'The cards are in the draft’s order.';
+  var NO_FURTHER = 'It cannot go further that way.';
   var STORE_AFTER_MS = 1500;
+  // The moved card is dressed a moment after the writer lets go, never under their hand.
+  var DRESS_AFTER_MS = 250;
+  var PHONE = '(max-width: 760px)';
+  var MOVES = [['up', '↑', 'up'], ['down', '↓', 'down']];
 
   function install(app) {
     var state = app.state;
     var el = app.el;
-    // The open board: { canvas (the bundle's handle, once up), plan, pending, applied, changed, timer, at (the block to go back to) }.
+    // The open board: { canvas (the bundle's handle, once up), plan, places (the cards' on the canvas),
+    // pending, applied, changed, timer, dressTimer, dressKey, at (the block to go back to) }.
     var board = null;
 
     function plainText(block) {
@@ -43,21 +56,139 @@
       el('boardNote').textContent = words;
     }
 
+    function make(tag, className, text) {
+      var node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text) node.textContent = text;
+      return node;
+    }
+
+    function items() {
+      return board.plan.items;
+    }
+
+    /** What the list just did, for a screen reader: said even when the same words are said twice. */
+    function say(words) {
+      el('boardSaid').textContent = '';
+      el('boardSaid').textContent = words;
+    }
+
+    /** The panel's words: what the cards would change, or that it has been applied. */
+    function changeWords() {
+      var waiting = board.pending;
+      if (waiting) return waiting;
+      return board.applied ? { title: APPLIED, detail: APPLIED_DETAIL, freshTitle: '', freshDetail: '', moved: 1 } : null;
+    }
+
     /** The panel's box: what the cards would change, or that it has been applied. */
     function renderChange() {
-      var waiting = board.pending;
-      var shown = Boolean(waiting) || board.applied;
+      var words = changeWords() || { title: '', detail: '', freshTitle: '', freshDetail: '', moved: 0 };
+      var shown = Boolean(changeWords());
       el('boardChange').classList.toggle('wo-hidden', !shown);
       el('boardPanel').classList.toggle('has-change', shown);
-      el('boardChangeTitle').textContent = waiting ? waiting.title : shown ? APPLIED : '';
-      el('boardChangeDetail').textContent = waiting ? waiting.detail : shown ? APPLIED_DETAIL : '';
-      el('boardApplyBtn').classList.toggle('wo-hidden', !waiting);
+      el('boardChangeTitle').textContent = words.title;
+      el('boardChangeDetail').textContent = words.detail;
+      el('boardFreshTitle').textContent = words.freshTitle;
+      el('boardFreshDetail').textContent = words.freshDetail;
+      el('boardApplyBtn').classList.toggle('wo-hidden', !board.pending);
+      // Undo puts moved paragraphs back; a new card alone has nothing to undo.
+      el('boardUndoBtn').classList.toggle('wo-hidden', !words.moved);
+    }
+
+    function moveButton(item, move, ends) {
+      var btn = make('button', 'wo-icon-btn', move[1]);
+      btn.type = 'button';
+      btn.setAttribute('data-move', move[0]);
+      btn.setAttribute('aria-label', 'Move ' + item.name + ' ' + move[2]);
+      btn.title = 'Move ' + move[2];
+      if (ends[move[0]]) btn.setAttribute('aria-disabled', 'true');
+      return btn;
+    }
+
+    function columnPicker(item, col, cols) {
+      var pick = make('select', 'wo-board-to');
+      pick.setAttribute('data-move', 'column');
+      pick.setAttribute('aria-label', 'Move ' + item.name + ' to column…');
+      pick.appendChild(make('option', '', 'To column…')).value = '';
+      cols.forEach(function (other) {
+        if (other !== col) pick.appendChild(make('option', '', other.title)).value = other.id;
+      });
+      return pick;
+    }
+
+    /** A new card's line, to edit here, and the way to take the card away. */
+    function freshParts(item, row, moves) {
+      var line = make('input', 'wo-board-line');
+      line.type = 'text';
+      line.value = item.words;
+      line.maxLength = 200;
+      line.placeholder = 'What this paragraph will do';
+      line.setAttribute('aria-label', 'New card, not written yet: what its paragraph will do');
+      row.appendChild(line);
+      var drop = make('button', 'wo-icon-btn', '×');
+      drop.type = 'button';
+      drop.setAttribute('data-move', 'remove');
+      drop.setAttribute('aria-label', 'Remove this new card');
+      drop.title = 'Remove';
+      moves.appendChild(drop);
+    }
+
+    function cardRow(item, at, col, cols) {
+      var row = make('li', 'wo-board-row' + (item.fresh ? ' is-new' : ''));
+      row.setAttribute('data-card', item.id);
+      var moves = make('span', 'wo-board-moves');
+      MOVES.forEach(function (move) {
+        moves.appendChild(moveButton(item, move, { up: at === 0, down: at === col.cards.length - 1 }));
+      });
+      if (cols.length > 1) moves.appendChild(columnPicker(item, col, cols));
+      if (item.fresh) freshParts(item, row, moves);
+      else {
+        var words = make('span', 'wo-board-words');
+        words.appendChild(make('b', '', item.name + (item.planned ? ' · not written yet' : '')));
+        words.appendChild(document.createTextNode(' ' + item.words));
+        row.appendChild(words);
+      }
+      row.appendChild(moves);
+      return row;
+    }
+
+    /** The cards as a list: each column with its cards as they sit, and the ways to move each. */
+    function renderList() {
+      var cols = Board.columns(items(), board.places);
+      var list = el('boardList');
+      list.textContent = '';
+      var count = 0;
+      cols.forEach(function (col) {
+        var section = make('section', 'wo-board-col');
+        section.appendChild(make('h4', '', col.title));
+        var cards = section.appendChild(make('ol'));
+        if (!col.cards.length) section.appendChild(make('p', 'wo-board-none', 'No cards.'));
+        col.cards.forEach(function (item, at) { cards.appendChild(cardRow(item, at, col, cols)); });
+        count += col.cards.length;
+        list.appendChild(section);
+      });
+      el('boardCardsSummary').textContent = 'Cards (' + count + ')';
+    }
+
+    function control(id, move) {
+      var rows = Array.prototype.filter.call(el('boardList').querySelectorAll('[data-card]'), function (row) {
+        return row.getAttribute('data-card') === id;
+      });
+      return rows.length ? rows[0].querySelector(move === 'line' ? 'input' : '[data-move="' + move + '"]') : null;
+    }
+
+    function phone() {
+      return typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches;
     }
 
     function showPlace() {
       el('boardTitle').textContent = Board.placeTitle(app.activeDoc().title);
       setNote(OPENING, false);
+      say('');
       renderChange();
+      el('boardList').textContent = '';
+      // On a phone the canvas has the room: the list is one tap away.
+      el('boardCards').open = !phone();
       document.body.classList.add('wo-drawing-open');
       el('boardView').classList.remove('wo-hidden');
       el('boardTitle').focus();
@@ -66,6 +197,7 @@
     function hidePlace() {
       var at = board.at;
       clearTimeout(board.timer);
+      clearTimeout(board.dressTimer);
       board = null;
       el('boardView').classList.add('wo-hidden');
       document.body.classList.remove('wo-drawing-open');
@@ -88,39 +220,124 @@
       app.saveToStorage();
     }
 
+    /** The cards on the canvas are at `places`: say what that would change, in the panel and the list. */
+    function read(places, keepList) {
+      board.places = places;
+      board.pending = Board.pending(items(), places);
+      renderChange();
+      if (!keepList) renderList();
+    }
+
+    /** The one card whose move waits is dressed as moved (and undressed when it no longer is). */
+    function dress() {
+      var list = Board.dressed(items(), board.pending);
+      var key = list === items() ? '' : board.pending.one + ' ' + board.pending.order.join(' ');
+      if (key === board.dressKey) return;
+      board.dressKey = key;
+      board.places = board.canvas.setCards(list);
+    }
+
+    function dressSoon() {
+      clearTimeout(board.dressTimer);
+      board.dressTimer = setTimeout(function () {
+        if (board.canvas.busy()) return dressSoon();
+        dress();
+      }, DRESS_AFTER_MS);
+    }
+
     /** The cards the draft has now, where the board has them; where the two disagree the draft wins unless `keep`. */
     function sync(keep) {
-      var items = board.plan.items;
-      var places = board.canvas.setCards(items);
-      var moves = Board.arrange(items, places, keep);
+      var places = board.canvas.setCards(items());
+      board.dressKey = '';
+      var moves = Board.arrange(items(), places, keep);
       if (moves.length) places = board.canvas.move(moves);
-      board.pending = Board.pending(items, places);
-      renderChange();
+      read(places, false);
+      dress();
     }
 
     /** The draft read again, and the cards made to agree with it. */
     function follow() {
-      board.plan = Board.plan(blocksOf(app.activeDoc()), null);
+      var doc = app.activeDoc();
+      board.plan = Board.plan(blocksOf(doc), null, doc.meta.paragraphNotes);
       sync(false);
       store();
     }
 
-    /** The writer changed the board: say what it would do to the draft, and store it soon. */
-    function onChange(places) {
+    /** The board changed, by the writer's hand or the list: say what it would do to the draft, and store it soon. */
+    function touched(places, keepList) {
       board.applied = false;
       board.changed = true;
-      board.pending = Board.pending(board.plan.items, places);
-      renderChange();
+      read(places, keepList);
       clearTimeout(board.timer);
       board.timer = setTimeout(store, STORE_AFTER_MS);
     }
 
+    function onChange(places) {
+      touched(places, false);
+      dressSoon();
+    }
+
+    /** A card moved from the list: the canvas puts it there, and where it now is is said. */
+    function moveCard(id, to, from) {
+      var next = Board.shift(items(), board.places, id, to);
+      if (!next) return say(Board.seatWords(items(), board.places, id) + ' ' + NO_FURTHER);
+      touched(board.canvas.move(Board.arrange(next, board.places, false)), false);
+      dress();
+      say(Board.seatWords(items(), board.places, id) + (board.pending ? '' : ' ' + IN_ORDER));
+      control(id, from).focus();
+    }
+
+    /** A card for a paragraph not written yet, at the foot of the last column; its line is typed in the list. */
+    function newCard() {
+      if (!board.canvas) return;
+      var had = {};
+      board.places.forEach(function (p) { had[p.id] = true; });
+      touched(board.canvas.addCard(Board.newCard(items(), board.places)), false);
+      var made = board.places.filter(function (p) { return !had[p.id]; })[0];
+      say('New card added. ' + Board.seatWords(items(), board.places, made.id));
+      el('boardCards').open = true;
+      control(made.id, 'line').focus();
+    }
+
+    function removeCard(id) {
+      touched(board.canvas.remove(id), false);
+      say('New card removed.');
+      el('boardNewBtn').focus();
+    }
+
+    function cardOf(target) {
+      return target.closest('[data-card]').getAttribute('data-card');
+    }
+
+    function onListClick(ev) {
+      var btn = ev.target.closest('button[data-move]');
+      if (!btn) return;
+      var move = btn.getAttribute('data-move');
+      if (move === 'remove') removeCard(cardOf(btn));
+      else moveCard(cardOf(btn), move, move);
+    }
+
+    /** "To column…" chosen, or a new card's line typed: the list stays as it is under the writer's hands. */
+    function onListChange(ev) {
+      var id = cardOf(ev.target);
+      if (ev.target.matches('select')) return ev.target.value ? moveCard(id, ev.target.value, 'column') : null;
+      touched(board.canvas.setWords(id, Board.newText(Board.intent(ev.target.value))), true);
+    }
+
+    function storeNotes(doc, notes) {
+      if (notes.length) doc.meta.paragraphNotes = notes;
+      else delete doc.meta.paragraphNotes;
+    }
+
     function apply() {
       var doc = app.activeDoc();
-      var blocks = board.pending && Board.reorder(doc.blocks, board.pending.order);
-      if (!blocks) return;
+      var next = board.pending && Board.applied(doc.blocks, doc.meta.paragraphNotes, board.pending, function () { return Core.createBlock('p', ['']); });
+      if (!next) return;
       app.pushUndoSnapshot();
-      doc.blocks = blocks;
+      doc.blocks = next.blocks;
+      storeNotes(doc, next.notes);
+      // Each new card is its paragraph's card from here on.
+      board.canvas.adopt(next.adopted);
       app.renderPageBlocks();
       board.applied = true;
       follow();
@@ -153,13 +370,13 @@
       var mine = board;
       var doc = app.activeDoc();
       var stored = Board.stored(doc.meta);
-      mine.plan = Board.plan(blocksOf(doc), stored);
+      mine.plan = Board.plan(blocksOf(doc), stored, doc.meta.paragraphNotes);
       return bridge.openBoard({
         host: el('boardHost'),
         scene: stored && stored.scene,
         renames: mine.plan.renames,
         theme: Drawings.theme(document.documentElement.dataset.scheme),
-        labels: { name: 'Board', canvas: 'Board canvas' },
+        labels: { name: 'Board', canvas: 'Board canvas', newCard: Board.NEW_TAG },
         onChange: onChange
       }).then(function (canvas) {
         if (board !== mine) return canvas.close();
@@ -175,7 +392,7 @@
       if (board || !app.activeDoc()) return Promise.resolve();
       if (state.sourceMode) app.toggleSourceMode();
       app.modal.closePopovers();
-      board = { canvas: null, plan: null, pending: null, applied: false, changed: false, timer: null, at: state.activeBlockId };
+      board = { canvas: null, plan: null, places: [], pending: null, applied: false, changed: false, timer: null, dressTimer: null, dressKey: '', at: state.activeBlockId };
       showPlace();
       return app.loadCanvas().then(start, noCanvas);
     }
@@ -190,6 +407,12 @@
 
     function bind() {
       el('boardBtn').addEventListener('click', open);
+      // "Board" in the view switch opens the place: it is no view of the page, so the switch keeps the
+      // view it had. The More sheet's entry (#mobileBoardBtn) is wired by app.js, which closes the sheet.
+      el('viewBoardBtn').addEventListener('click', open);
+      el('boardNewBtn').addEventListener('click', newCard);
+      el('boardList').addEventListener('click', onListClick);
+      el('boardList').addEventListener('change', onListChange);
       el('boardCloseBtn').addEventListener('click', close);
       el('boardApplyBtn').addEventListener('click', apply);
       el('boardUndoBtn').addEventListener('click', undo);

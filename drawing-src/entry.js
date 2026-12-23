@@ -9,7 +9,8 @@
 //   WriteOnDrawing.sceneOf(svg) -> Promise of the scene the SVG carries ({ elements, files, appState })
 //   WriteOnDrawing.isDrawing(svg) -> whether the SVG carries a scene
 //   WriteOnDrawing.openBoard({ host, scene, renames, theme, labels, onChange })
-//     -> Promise of the Board's canvas (docs/adr/0052): { setCards, move, scene, fit, close }
+//     -> Promise of the Board's canvas (docs/adr/0052): { setCards, move, addCard, setWords,
+//        remove, adopt, busy, scene, fit, close }
 //
 // A drawing is one SVG that carries its own scene (exportEmbedScene), so `open` needs nothing else.
 // The Board is a scene the page stores itself; its cards are the page's, made and moved here.
@@ -34,6 +35,9 @@ var OWN_CSS = [
   '.wo-drawing__canvas{position:relative;flex:1 1 auto;min-height:0}',
   // Nothing in the canvas leads off the page (docs/adr/0048): the Library, whose "Browse libraries"
   // is a link to libraries.excalidraw.com, and the Help dialog's links to Excalidraw's own sites.
+  // A card of the Board looks as the page says: Excalidraw's panel of strokes and fills is not
+  // shown while only cards are selected, where it would cover the first column.
+  '.wo-drawing--cards .selected-shape-actions{display:none!important}',
   '.wo-drawing .default-sidebar-trigger,.wo-drawing .library-menu-browse-button,.excalidraw .HelpDialog__header{display:none!important}'
 ].join('\n');
 
@@ -146,7 +150,8 @@ function labelsOf(options) {
     done: given.done || 'Done',
     cancel: given.cancel || 'Cancel',
     name: given.name || 'Drawing',
-    canvas: given.canvas || 'Drawing canvas'
+    canvas: given.canvas || 'Drawing canvas',
+    newCard: given.newCard || 'new'
   };
 }
 
@@ -214,18 +219,51 @@ function open(options) {
 // customData.woBoard = { kind, block (the draft's block id), faded }. The page says which there
 // are and what they say (setCards) and where they go when the draft and the board disagree (move);
 // the writer moves them freely, and draws, connects and pins notes around them.
+// A card "not written yet" (slice G4) is the writer's own: customData.woBoard = { kind: 'new' },
+// known to the page as NEW_CARD + its element's id, its words the writer's to edit. Once Apply has
+// made it a paragraph it is that block's card and keeps its line ({ kind: 'card', block, line })
+// until the paragraph has words; if the paragraph goes first, it is a new card again.
 var CARD_WIDTH = 260;
+var NEW_CARD = 'wo-board-new-';
+var INK = '#1b1b1f';
+var QUIET_INK = '#6b675f';
 var CARD_LOOKS = {
   heading: { backgroundColor: '#f1efe9', strokeColor: '#cfcabd', locked: true, verticalAlign: 'middle' },
-  card: { backgroundColor: '#ffffff', strokeColor: '#cfcabd', locked: false, verticalAlign: 'top' }
+  card: { backgroundColor: '#ffffff', strokeColor: '#cfcabd', locked: false, verticalAlign: 'top' },
+  new: { backgroundColor: '#ffffff', strokeColor: '#cfcabd', locked: false, verticalAlign: 'top' }
 };
+var PLANNED_LOOK = { strokeStyle: 'dashed', ink: QUIET_INK };
+// A ghosted paragraph's card: faint, its words grey (the review's mock-up).
+var FADED_LOOK = { opacity: 45, wordsOpacity: 70, ink: QUIET_INK };
+// The one card whose move waits: the page's accent, twice the line.
+var MOVED_LOOK = { strokeColor: '#b4571a', strokeWidth: 2 };
 
 function boardData(element) {
   return (!element.isDeleted && element.customData && element.customData.woBoard) || null;
 }
 
+/** The id the page knows a card by: its block's, or for a card not written yet, one from its element. */
+function blockOf(element, data) {
+  return data.kind === 'new' ? NEW_CARD + element.id : data.block;
+}
+
+function lookOf(item) {
+  var look = Object.assign({ strokeWidth: 1, strokeStyle: 'solid', ink: INK, opacity: 100, wordsOpacity: 100 }, CARD_LOOKS[item.kind]);
+  if (item.planned || item.kind === 'new') Object.assign(look, PLANNED_LOOK);
+  if (item.faded) Object.assign(look, FADED_LOOK);
+  if (item.moved) Object.assign(look, MOVED_LOOK);
+  return look;
+}
+
+function dataOf(item) {
+  if (item.kind === 'new') return { kind: 'new' };
+  var data = { kind: item.kind, block: item.id, faded: Boolean(item.faded) };
+  if (item.planned) data.line = item.words || '';
+  return data;
+}
+
 function makeCard(item, old) {
-  var look = CARD_LOOKS[item.kind];
+  var look = lookOf(item);
   var made = convertToExcalidrawElements([{
     type: 'rectangle',
     id: old ? old.id : undefined,
@@ -235,17 +273,18 @@ function makeCard(item, old) {
     backgroundColor: look.backgroundColor,
     strokeColor: look.strokeColor,
     fillStyle: 'solid',
-    strokeWidth: 1,
+    strokeWidth: look.strokeWidth,
+    strokeStyle: look.strokeStyle,
     roughness: 0,
     roundness: { type: 3, value: 10 },
-    opacity: item.faded ? 45 : 100,
+    opacity: look.opacity,
     locked: look.locked,
-    customData: { woBoard: { kind: item.kind, block: item.id, faded: Boolean(item.faded) } },
-    label: { text: item.text, fontSize: 16, fontFamily: FONT_FAMILY.Nunito, textAlign: 'left', verticalAlign: look.verticalAlign, strokeColor: '#1b1b1f' }
+    customData: { woBoard: dataOf(item) },
+    label: { text: item.text, fontSize: 16, fontFamily: FONT_FAMILY.Nunito, textAlign: 'left', verticalAlign: look.verticalAlign, strokeColor: look.ink }
   }], { regenerateIds: false });
   var rect = made[0];
   // The words keep one id per card, and the card keeps the arrows the writer tied to it.
-  var label = Object.assign({}, made[1], { id: rect.id + '-words', opacity: rect.opacity });
+  var label = Object.assign({}, made[1], { id: rect.id + '-words', opacity: look.wordsOpacity });
   var arrows = ((old && old.boundElements) || []).filter(function (bound) { return bound.type !== 'text'; });
   return [Object.assign({}, rect, { boundElements: [{ type: 'text', id: label.id }].concat(arrows) }), label];
 }
@@ -258,18 +297,24 @@ function untied(element, gone) {
   return Object.keys(change).length ? newElementWith(element, change) : element;
 }
 
-/** The scene with exactly these cards: each made, or made again where it was; a card not listed is taken away. */
-function withCards(current, items) {
+/**
+ * The scene with exactly these cards: each made, or made again where it was; a card not listed is
+ * taken away. The writer's cards not written yet stay as they are; one that had become a paragraph
+ * which is no longer in the draft is a card not written yet again (`newTag` is its first line).
+ */
+function withCards(current, items, newTag) {
   var wanted = {};
   items.forEach(function (item) { wanted[item.id] = item; });
   var olds = {};
   var gone = {};
   var copies = {};
+  var back = {};
   current.forEach(function (element) {
     var data = boardData(element);
-    if (!data) return;
+    if (!data || data.kind === 'new') return;
     var item = wanted[data.block];
-    if (!item || item.kind !== data.kind) gone[element.id] = true;
+    if (!item && typeof data.line === 'string') back[element.id] = data.line;
+    else if (!item || item.kind !== data.kind) gone[element.id] = true;
     else if (olds[data.block]) copies[element.id] = true;
     else olds[data.block] = element;
   });
@@ -278,7 +323,8 @@ function withCards(current, items) {
   var fresh = {};
   var next = [];
   current.forEach(function (element) {
-    if (gone[element.id] || (element.type === 'text' && (gone[element.containerId] || ours[element.containerId]))) return;
+    if (gone[element.id] || (element.type === 'text' && (gone[element.containerId] || ours[element.containerId] || element.containerId in back))) return;
+    if (element.id in back) return next.push.apply(next, makeCard({ kind: 'new', text: newTag + '\n' + back[element.id] }, element));
     if (ours[element.id]) return next.push.apply(next, makeCard(wanted[ours[element.id]], element));
     // A copy the writer made of a card is a shape of theirs, not a second card.
     next.push(untied(copies[element.id] ? newElementWith(element, { customData: {} }) : element, gone));
@@ -322,7 +368,8 @@ function withMoves(current, moves) {
   var delta = {};
   current.forEach(function (element) {
     var data = boardData(element);
-    if (data && to[data.block]) delta[element.id] = { dx: to[data.block].x - element.x, dy: to[data.block].y - element.y };
+    var move = data && to[blockOf(element, data)];
+    if (move) delta[element.id] = { dx: move.x - element.x, dy: move.y - element.y };
   });
   return current.map(function (element) {
     var own = delta[element.id] || (element.type === 'text' && delta[element.containerId]);
@@ -331,14 +378,50 @@ function withMoves(current, moves) {
   });
 }
 
+/** The scene with the cards `pick` names (by the page's id for them) each replaced by what `change` gives: elements, or none. */
+function withEach(current, pick, change) {
+  var chosen = {};
+  current.forEach(function (element) {
+    var data = boardData(element);
+    if (data && pick(blockOf(element, data))) chosen[element.id] = blockOf(element, data);
+  });
+  var next = [];
+  current.forEach(function (element) {
+    if (element.type === 'text' && chosen[element.containerId]) return;
+    if (!chosen[element.id]) return next.push(element);
+    next.push.apply(next, change(element, chosen[element.id], current.filter(function (e) { return e.containerId === element.id; })[0]));
+  });
+  return next;
+}
+
 function placesOf(elements, fresh) {
+  var words = {};
+  elements.forEach(function (element) {
+    if (element.type === 'text' && element.containerId && !element.isDeleted) words[element.containerId] = element.originalText || element.text || '';
+  });
   var places = [];
   elements.forEach(function (element) {
     var data = boardData(element);
     if (!data) return;
-    places.push({ id: data.block, kind: data.kind, x: element.x, y: element.y, width: element.width, height: element.height, fresh: Boolean(fresh[data.block]) });
+    var id = blockOf(element, data);
+    var place = { id: id, kind: data.kind, x: element.x, y: element.y, width: element.width, height: element.height, fresh: Boolean(fresh[id]) };
+    // A card not written yet says its own words: they are the writer's.
+    if (data.kind === 'new') place.text = words[element.id] || '';
+    places.push(place);
   });
   return places;
+}
+
+/** Whether only cards of the Board are selected (their look is the page's, so the canvas's panel of looks is not shown). */
+function onlyCardsSelected(elements, appState) {
+  var picked = (appState && appState.selectedElementIds) || {};
+  var some = false;
+  var all = elements.every(function (element) {
+    if (!picked[element.id] || element.isDeleted) return true;
+    some = true;
+    return Boolean(boardData(element));
+  });
+  return some && all;
 }
 
 // The cards' words are measured as they are made, so their face has to be there first. Excalidraw
@@ -365,6 +448,11 @@ function renamed(scene, renames) {
  * up, with its handle:
  *   setCards(items) -> places   the cards and headings there must be ([{ id, kind, text, faded }])
  *   move(moves)     -> places   put cards somewhere ([{ id, x, y }])
+ *   addCard(card)   -> places   a card not written yet, the writer's ({ text, x, y })
+ *   setWords(id, text) -> places   a card not written yet says this
+ *   remove(id)      -> places   a card not written yet is taken away
+ *   adopt(list)     the cards not written yet that are now paragraphs ([{ from, block, line }])
+ *   busy()          whether the writer is in the middle of something (a drag, typing in a card)
  *   scene()         -> { elements, files, background }, to store
  *   fit()           show the whole board
  *   close()
@@ -398,10 +486,35 @@ function openBoard(options) {
     }
     var handle = {
       setCards: function (items) {
-        var next = withCards(all(), items);
+        var next = withCards(all(), items, labels.newCard);
         return put(next.elements, next.fresh);
       },
       move: function (moves) { return put(withMoves(all(), moves)); },
+      addCard: function (card) {
+        return put(all().concat(makeCard({ kind: 'new', text: card.text }, { x: card.x, y: card.y, width: CARD_WIDTH })));
+      },
+      setWords: function (id, text) {
+        return put(withEach(all(), function (card) { return card === id; }, function (element) {
+          return makeCard({ kind: 'new', text: text }, element);
+        }));
+      },
+      remove: function (id) {
+        return put(withEach(all(), function (card) { return card === id; }, function (element, card, words) {
+          return [element].concat(words || []).map(function (e) { return newElementWith(e, { isDeleted: true }); });
+        }));
+      },
+      adopt: function (list) {
+        var to = {};
+        list.forEach(function (a) { to[a.from] = a; });
+        put(withEach(all(), function (card) { return Boolean(to[card]); }, function (element, card, words) {
+          var data = { kind: 'card', block: to[card].block, faded: false, line: to[card].line };
+          return [newElementWith(element, { customData: { woBoard: data } })].concat(words || []);
+        }));
+      },
+      busy: function () {
+        var state = api.getAppState();
+        return state.cursorButton === 'down' || Boolean(state.editingTextElement);
+      },
       places: function () { return placesOf(all(), {}); },
       scene: function () {
         return JSON.parse(JSON.stringify({ elements: api.getSceneElements(), files: api.getFiles(), background: api.getAppState().viewBackgroundColor }));
@@ -420,7 +533,8 @@ function openBoard(options) {
       var ready = function () { resolve(handle); };
       cardFace(el.ownerDocument, 40).then(ready, ready);
     }
-    function onChange(elements) {
+    function onChange(elements, appState) {
+      el.classList.toggle('wo-drawing--cards', onlyCardsSelected(elements, appState));
       var hash = hashElementsVersion(elements);
       var first = lastHash === null;
       if (hash === lastHash) return;

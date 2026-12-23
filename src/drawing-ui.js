@@ -106,7 +106,7 @@
         return selectFigure(at, false);
       }
       var doc = app.activeDoc();
-      var made = app.insertImageDataUri(uri, Drawings.fileName(doc), Drawings.caption(doc), at.blockId);
+      var made = app.insertImageDataUri(uri, Drawings.fileName(doc), Drawings.caption(doc), at.blockId, 'Drawing added');
       selectFigure({ imgId: made.id, blockId: made.blockId }, true);
     }
 

@@ -29,44 +29,66 @@ function here(value) {
  * fresh), moves them as told, and lets the test move one as a writer would.
  */
 function fakeBridge() {
-  var bridge = { opens: [], closed: 0, extra: [] };
+  var bridge = { opens: [], closed: 0, extra: [], busy: false, made: 0 };
   bridge.openBoard = function (options) {
     bridge.opens.push(options);
     var cards = {};
     ((options.scene && options.scene.elements) || []).forEach(function (e) {
-      if (e.block) cards[(options.renames && options.renames[e.block]) || e.block] = { kind: e.kind, x: e.x, y: e.y, text: e.text };
+      if (e.block) cards[(options.renames && options.renames[e.block]) || e.block] = { kind: e.kind, x: e.x, y: e.y, text: e.text, line: e.line };
       else bridge.extra.push(e);
     });
     function places(fresh) {
       return Object.keys(cards).map(function (id) {
-        return { id: id, kind: cards[id].kind, x: cards[id].x, y: cards[id].y, width: 260, height: 60, fresh: Boolean(fresh[id]) };
+        var place = { id: id, kind: cards[id].kind, x: cards[id].x, y: cards[id].y, width: 260, height: 60, fresh: Boolean(fresh[id]) };
+        if (place.kind === 'new') place.text = cards[id].text;
+        return place;
       });
+    }
+    function addNew(card) {
+      bridge.made += 1;
+      cards[Board.NEW + bridge.made] = { kind: 'new', x: card.x, y: card.y, text: card.text };
     }
     bridge.cards = cards;
     bridge.handle = {
       setCards: function (items) {
         var fresh = {};
         var next = {};
+        var wanted = {};
         items.forEach(function (item) {
+          wanted[item.id] = true;
           if (!cards[item.id]) fresh[item.id] = true;
-          next[item.id] = Object.assign({ x: 0, y: 0 }, cards[item.id], { kind: item.kind, text: item.text, faded: item.faded });
+          next[item.id] = Object.assign({ x: 0, y: 0 }, cards[item.id], { kind: item.kind, text: item.text, faded: item.faded, moved: Boolean(item.moved), line: item.planned ? item.words : undefined });
         });
+        var kept = Object.keys(cards).filter(function (id) { return !wanted[id] && (cards[id].kind === 'new' || typeof cards[id].line === 'string'); })
+          .map(function (id) { return cards[id]; });
         Object.keys(cards).forEach(function (id) { delete cards[id]; });
         Object.assign(cards, next);
+        // The writer's new cards stay; one whose paragraph has gone is a new card again.
+        kept.forEach(function (card) { addNew(card.kind === 'new' ? card : { x: card.x, y: card.y, text: options.labels.newCard + '\n' + card.line }); });
         return places(fresh);
       },
       move: function (moves) {
         moves.forEach(function (m) { cards[m.id].x = m.x; cards[m.id].y = m.y; });
         return places({});
       },
+      addCard: function (card) { addNew(card); return places({}); },
+      setWords: function (id, text) { cards[id].text = text; return places({}); },
+      remove: function (id) { delete cards[id]; return places({}); },
+      adopt: function (list) {
+        list.forEach(function (a) {
+          cards[a.block] = Object.assign(cards[a.from], { kind: 'card', line: a.line });
+          delete cards[a.from];
+        });
+      },
+      busy: function () { return bridge.busy; },
       scene: function () {
-        var elements = Object.keys(cards).map(function (id) { return { block: id, kind: cards[id].kind, x: cards[id].x, y: cards[id].y, text: cards[id].text }; });
+        var elements = Object.keys(cards).map(function (id) { return { block: id, kind: cards[id].kind, x: cards[id].x, y: cards[id].y, text: cards[id].text, line: cards[id].line }; });
         return { elements: elements.concat(bridge.extra), files: {}, background: '#faf8f4' };
       },
       fit: function () { bridge.fitted = (bridge.fitted || 0) + 1; },
       close: function () { bridge.closed += 1; }
     };
-    /** The writer drags a card (or draws: no id). */
+    /** The writer drags a card (or draws: no id), or types in one. */
     bridge.drag = function (id, at) {
       if (id) Object.assign(cards[id], at);
       else bridge.extra.push(at);
@@ -365,4 +387,194 @@ test('a copy of the app without the bundle says where the Board opens, and keeps
   none.App.getState().activeDocId = null;
   byId(none, 'boardBtn').click();
   assert.equal(shown(none, 'boardView'), false, 'no draft, no board');
+});
+
+/* Slice G4: the cards as a list, new cards, the moved card's look, and "Board" in the view switch. */
+
+function listed(ctx) {
+  return here(Array.prototype.map.call(byId(ctx, 'boardList').querySelectorAll('.wo-board-col'), function (col) {
+    return [col.querySelector('h4').textContent].concat(Array.prototype.map.call(col.querySelectorAll('[data-card]'), function (row) {
+      var line = row.querySelector('input');
+      return line ? 'new: ' + line.value : row.querySelector('.wo-board-words').textContent;
+    }));
+  }));
+}
+
+function named(ctx, label) {
+  return Array.prototype.filter.call(byId(ctx, 'boardList').querySelectorAll('[aria-label]'), function (node) {
+    return node.getAttribute('aria-label') === label;
+  })[0];
+}
+
+function choose(ctx, control, value) {
+  control.value = value;
+  control.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+}
+
+test('the cards are a list in the panel: each column with its cards, each card with ways to move it', async function () {
+  var ctx = await open();
+  await openBoard(ctx);
+  assert.deepEqual(listed(ctx), [
+    ['1 · Tides', '¶ 1 The tide was out when we came.'],
+    ['2 · The wall', '¶ 2 Gulls sat along the wall.', '¶ 3 Nets were drying on it.'],
+    ['3 · The boats', '¶ 4 Two boats were in.']
+  ]);
+  assert.equal(byId(ctx, 'boardCardsSummary').textContent, 'Cards (4)');
+  assert.equal(byId(ctx, 'boardCards').open, true);
+  assert.equal(byId(ctx, 'boardSaid').getAttribute('role'), 'status');
+  assert.equal(named(ctx, 'Move ¶ 2 up').getAttribute('aria-disabled'), 'true', 'first in its column');
+  assert.equal(named(ctx, 'Move ¶ 3 down').getAttribute('aria-disabled'), 'true');
+  assert.equal(named(ctx, 'Move ¶ 3 up').hasAttribute('aria-disabled'), false);
+  assert.deepEqual(here(Array.prototype.map.call(named(ctx, 'Move ¶ 3 to column…').options, function (o) { return o.textContent; })),
+    ['To column…', '1 · Tides', '3 · The boats']);
+});
+
+test('a card moved in the list moves on the canvas, is said, and is applied to the draft; focus stays on the control', async function () {
+  var ctx = await open();
+  await openBoard(ctx);
+  var gulls = cardId(ctx, 'Gulls');
+  var nets = cardId(ctx, 'Nets');
+  var up = named(ctx, 'Move ¶ 3 up');
+  up.focus();
+  up.click();
+  assert.equal(ctx.bridge.cards[nets].y < ctx.bridge.cards[gulls].y, true, 'the canvas followed');
+  assert.deepEqual(listed(ctx)[1], ['2 · The wall', '¶ 3 Nets were drying on it.', '¶ 2 Gulls sat along the wall.']);
+  assert.equal(byId(ctx, 'boardSaid').textContent, '¶ 3 is 1 of 2 under “The wall”.');
+  assert.equal(byId(ctx, 'boardChangeTitle').textContent, '1 paragraph moved');
+  assert.equal(ctx.doc.activeElement, named(ctx, 'Move ¶ 3 up'), 'the keyboard is where it was');
+  assert.equal(ctx.bridge.cards[nets].moved || ctx.bridge.cards[gulls].moved, true, 'the moved card is dressed at once');
+
+  named(ctx, 'Move ¶ 3 up').click();
+  assert.equal(byId(ctx, 'boardSaid').textContent, '¶ 3 is 1 of 2 under “The wall”. It cannot go further that way.');
+  named(ctx, 'Move ¶ 3 down').click();
+  assert.equal(byId(ctx, 'boardSaid').textContent, '¶ 3 is 2 of 2 under “The wall”. The cards are in the draft’s order.');
+  assert.equal(shown(ctx, 'boardChange'), false);
+
+  var to = named(ctx, 'Move ¶ 4 to column…');
+  choose(ctx, to, '');
+  assert.equal(shown(ctx, 'boardChange'), false, 'the prompt is no column');
+  choose(ctx, to, to.options[2].value);
+  assert.deepEqual(listed(ctx)[1], ['2 · The wall', '¶ 2 Gulls sat along the wall.', '¶ 3 Nets were drying on it.', '¶ 4 Two boats were in.']);
+  assert.deepEqual(listed(ctx)[2], ['3 · The boats']);
+  assert.equal(byId(ctx, 'boardList').querySelectorAll('.wo-board-none').length, 1);
+  assert.equal(byId(ctx, 'boardSaid').textContent, '¶ 4 is 3 of 3 under “The wall”.');
+  assert.equal(ctx.doc.activeElement, named(ctx, 'Move ¶ 4 to column…'));
+  byId(ctx, 'boardApplyBtn').click();
+  assert.deepEqual(here(paragraphs(ctx)).slice(-3), ['Nets were drying on it.', 'Two boats were in.', 'The boats']);
+  await tick(1600);
+  assert.equal(draft(ctx).meta.board.v, 1);
+});
+
+test('New card: a card not written yet, its line typed in the list; Apply makes it an empty paragraph with that note, and Undo takes it back', async function () {
+  var ctx = await open();
+  await openBoard(ctx);
+  var before = markdown(ctx);
+  byId(ctx, 'boardNewBtn').click();
+  var id = Board.NEW + '1';
+  assert.equal(ctx.bridge.cards[id].text, Board.newText(''));
+  assert.equal(ctx.bridge.cards[id].x, 2 * (260 + Board.GAP_X), 'at the foot of the last column');
+  assert.equal(ctx.bridge.cards[id].y > ctx.bridge.cards[cardId(ctx, 'Two boats')].y, true);
+  assert.deepEqual(listed(ctx)[2], ['3 · The boats', '¶ 4 Two boats were in.', 'new: ']);
+  var line = byId(ctx, 'boardList').querySelector('input');
+  assert.equal(ctx.doc.activeElement, line, 'ready for its line');
+  assert.equal(byId(ctx, 'boardSaid').textContent, 'New card added. New card is 2 of 2 under “The boats”.');
+  assert.equal(byId(ctx, 'boardFreshTitle').textContent, '1 card not written yet');
+  assert.equal(byId(ctx, 'boardFreshDetail').textContent, 'It becomes an empty paragraph.');
+  assert.equal(byId(ctx, 'boardChangeTitle').textContent, '');
+  assert.equal(shown(ctx, 'boardApplyBtn'), true);
+  assert.equal(shown(ctx, 'boardUndoBtn'), false, 'nothing moved: nothing to undo');
+
+  choose(ctx, line, '  Where the boats  go in winter ');
+  assert.equal(ctx.bridge.cards[id].text, 'new · not written yet\nWhere the boats go in winter');
+  assert.equal(byId(ctx, 'boardFreshDetail').textContent, '“Where the boats go in winter” becomes an empty paragraph with that note.');
+  assert.equal(byId(ctx, 'boardList').querySelector('input'), line, 'the list is not made again under the writer\'s hands');
+  named(ctx, 'Move New card up').click();
+  assert.deepEqual(listed(ctx)[2], ['3 · The boats', 'new: Where the boats go in winter', '¶ 4 Two boats were in.']);
+  assert.equal(markdown(ctx), before, 'the draft waits for Apply');
+
+  byId(ctx, 'boardApplyBtn').click();
+  var blocks = draft(ctx).blocks;
+  var boats = blocks.findIndex(function (b) { return words(ctx, b) === 'Two boats were in.'; });
+  var made = blocks[boats - 1];
+  assert.equal(words(ctx, made), '');
+  assert.equal(made.type, 'p');
+  assert.deepEqual(here(draft(ctx).meta.paragraphNotes), [{ blockId: made.id, lead: '', note: 'Where the boats go in winter' }]);
+  assert.equal(ctx.bridge.cards[id], undefined);
+  assert.equal(ctx.bridge.cards[made.id].text, '¶ 4 · not written yet\nWhere the boats go in winter', 'the card is that paragraph\'s card');
+  assert.deepEqual(listed(ctx)[2], ['3 · The boats', '¶ 4 · not written yet Where the boats go in winter', '¶ 5 Two boats were in.']);
+  assert.equal(byId(ctx, 'boardChangeTitle').textContent, 'Applied to the draft');
+  assert.equal(byId(ctx, 'boardFreshTitle').textContent, '');
+  assert.equal(markdown(ctx).indexOf('Where the boats go in winter'), -1, 'the note is not in the file');
+
+  byId(ctx, 'boardUndoBtn').click();
+  assert.equal(markdown(ctx), before);
+  assert.equal(draft(ctx).meta.paragraphNotes, undefined);
+  assert.equal(ctx.bridge.cards[made.id], undefined);
+  assert.equal(ctx.bridge.cards[Board.NEW + '2'].text, 'new · not written yet\nWhere the boats go in winter', 'a new card again');
+  assert.equal(byId(ctx, 'boardFreshTitle').textContent, '1 card not written yet');
+
+  named(ctx, 'Remove this new card').click();
+  assert.equal(ctx.bridge.cards[Board.NEW + '2'], undefined);
+  assert.equal(shown(ctx, 'boardChange'), false);
+  assert.equal(byId(ctx, 'boardSaid').textContent, 'New card removed.');
+  assert.equal(ctx.doc.activeElement, byId(ctx, 'boardNewBtn'));
+});
+
+test('a new card typed in on the canvas shows in the list, and is kept with the board', async function () {
+  var ctx = await open();
+  byId(ctx, 'boardBtn').click();
+  byId(ctx, 'boardNewBtn').click();
+  assert.equal(byId(ctx, 'boardList').children.length, 0, 'no canvas yet: no card');
+  await openBoard(ctx);
+  byId(ctx, 'boardNewBtn').click();
+  ctx.bridge.drag(Board.NEW + '1', { text: 'new · not written yet\nWhy the nets' });
+  assert.equal(byId(ctx, 'boardList').querySelector('input').value, 'Why the nets');
+  byId(ctx, 'boardCloseBtn').click();
+  await openBoard(ctx);
+  assert.equal(byId(ctx, 'boardFreshTitle').textContent, '1 card not written yet');
+  assert.equal(byId(ctx, 'boardList').querySelector('input').value, 'Why the nets');
+});
+
+test('while one move waits its card is dressed as moved, a moment after the writer lets go', async function () {
+  var ctx = await open();
+  await openBoard(ctx);
+  var boats = cardId(ctx, 'Two boats');
+  var gulls = ctx.bridge.cards[cardId(ctx, 'Gulls')];
+  ctx.bridge.busy = true;
+  ctx.bridge.drag(boats, { x: gulls.x, y: gulls.y - 10 });
+  await tick(320);
+  assert.equal(ctx.bridge.cards[boats].moved, false, 'not under the writer\'s hand');
+  ctx.bridge.busy = false;
+  await tick(320);
+  assert.equal(ctx.bridge.cards[boats].moved, true);
+  assert.equal(ctx.bridge.cards[boats].text, '¶ 2 · moved from 4\nTwo boats were in.');
+  byId(ctx, 'boardUndoBtn').click();
+  assert.equal(ctx.bridge.cards[boats].moved, false);
+  assert.equal(ctx.bridge.cards[boats].text, '¶ 4\nTwo boats were in.');
+});
+
+test('"Board" in the view switch opens the place and is no view of the page: the switch keeps the view it had', async function () {
+  var ctx = await open();
+  var entry = byId(ctx, 'viewModeSwitch').querySelector('[data-place="board"]');
+  assert.equal(entry.textContent, 'Board');
+  assert.equal(entry.hasAttribute('role'), false, 'a button that opens a place, not a radio');
+  assert.equal(entry.getAttribute('aria-haspopup'), 'dialog');
+  var view = ctx.App.getState().settings.viewMode;
+  var checked = byId(ctx, 'viewModeSwitch').querySelector('[aria-checked="true"]').getAttribute('data-mode');
+  entry.click();
+  await tick();
+  assert.equal(shown(ctx, 'boardView'), true);
+  assert.equal(ctx.App.getState().settings.viewMode, view);
+  byId(ctx, 'boardCloseBtn').click();
+  assert.equal(byId(ctx, 'viewModeSwitch').querySelector('[aria-checked="true"]').getAttribute('data-mode'), checked);
+  assert.equal(byId(ctx, 'viewModeSwitch').querySelectorAll('[role="radio"]').length, 3);
+
+  byId(ctx, 'mobileMoreBtn').click();
+  assert.equal(shown(ctx, 'mobileActions'), true);
+  assert.equal(byId(ctx, 'mobileBoardBtn').parentNode, byId(ctx, 'mobileViewModeSwitch'), 'the More sheet\'s one way to the Board is in its switch');
+  byId(ctx, 'mobileBoardBtn').click();
+  await tick();
+  assert.equal(shown(ctx, 'boardView'), true);
+  assert.equal(shown(ctx, 'mobileActions'), false, 'the More sheet closes');
+  assert.equal(byId(ctx, 'mobileMoreBtn').getAttribute('aria-expanded'), 'false');
 });
