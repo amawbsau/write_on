@@ -64,7 +64,13 @@ async function frameTexts(w) {
 }
 
 async function inFrame(w, read) {
-  var frame = w.page.frames().filter(function (f) { return f.url() === 'about:srcdoc'; })[0];
+  // The browser makes the frame's page a moment after the frame is put in: wait for it, not for a time.
+  await w.page.waitForFunction(function () { return document.getElementById('pagePreviewFrame') !== null; });
+  var frame = null;
+  for (var tries = 0; !frame && tries < 300; tries += 1) {
+    frame = w.page.frames().filter(function (f) { return f.url() === 'about:srcdoc'; })[0] || null;
+    if (!frame) await new Promise(function (resolve) { setTimeout(resolve, 50); });
+  }
   assert.ok(frame, 'the frame holds a page');
   var cdp = await w.context.newCDPSession(frame);
   var tree = await cdp.send('DOM.getDocument', { depth: -1, pierce: true });

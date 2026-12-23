@@ -38251,6 +38251,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return api.put(ROUTE + '/page?draftId=' + encodeURIComponent(draftId), sent).then(answer('page', function (r) { return { page: r.json.page }; }));
   }
 
+  /**
+   * The id a draft's page is kept under. `synced` is the server's id for the draft (this device's until its first
+   * sync), so every device publishes it at one address; but a page published before that first sync is kept under
+   * this device's id (`local`), and stays the draft's page: found, published again and taken down under that id.
+   */
+  function idFor(pages, synced, local) {
+    return !pageOf(pages, synced) && pageOf(pages, local) ? local : synced;
+  }
+
   function pageOf(pages, draftId) {
     return (pages || []).filter(function (p) { return p.draftId === draftId; })[0] || null;
   }
@@ -38343,6 +38352,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     unpublish: unpublish,
     change: change,
     pageOf: pageOf,
+    idFor: idFor,
     view: view,
     unpublishedLine: unpublishedLine,
     listView: listView
@@ -59696,10 +59706,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return state.accountPagesReady;
   }
 
-  /** The id a draft's page is kept under: the server's once synced, so every device keeps one address. */
+  /** The id a draft's page is kept under: the server's once synced, so every device keeps one address (Pages.idFor). */
   function pageDraftId(doc) {
     var entry = Sync.book(accountUi.syncBooks(), account.user.id).map[doc.id];
-    return entry ? entry.id : doc.id;
+    return Pages.idFor(pagesKept.pages, entry ? entry.id : doc.id, doc.id);
   }
 
   function pageResult(message) {

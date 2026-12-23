@@ -399,3 +399,35 @@ test('a drawing goes to LinkedIn as a PNG', async function () {
     assert.equal(Buffer.from(put.init.bodyBytes).subarray(1, 4).toString('latin1'), 'PNG');
   } finally { await appDom.closeApp(ctx.dom); }
 });
+
+// Found behind tests/publish-page.journey.test.js failing under load: the page must still be the draft's once the draft has synced.
+test('a page published before its draft\'s first sync is still that draft\'s page afterwards: shown, published again at its address, and taken down', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await ctx.App.getState().accountReady;
+    await settle();
+    ctx.App.createNewDraft();
+    var local = ctx.App.getDoc().id;
+    ctx.App.getDoc().title = 'Just begun';
+    ctx.App.getDoc().blocks[0].variants[0] = 'Begun a moment ago.';
+    await openPage(ctx);
+    $(ctx, 'pageHandleInput').value = 'hazel';
+    await press(ctx, 'pagePublishBtn');
+    var first = sent(server, 'POST /api/pages')[0].body.draftId;
+    assert.equal(first, local, 'published before its first sync: under this device\'s id');
+    await ctx.App.syncNow();
+    await settle();
+    await closeDialog(ctx);
+    await openPage(ctx);
+    assert.match($(ctx, 'pageStatusLine').textContent, /^Published /, 'the tab still knows the draft\'s page');
+    assert.equal(hidden(ctx, 'pageUnpublishBtn'), false);
+    await press(ctx, 'pagePublishBtn');
+    assert.equal(sent(server, 'POST /api/pages')[1].body.draftId, first, 'published again as the same page, not a second one');
+    assert.equal(server.pages.list.length, 1);
+    await press(ctx, 'pageUnpublishBtn');
+    assert.equal(sent(server, 'DELETE /api/pages/page')[0].route, '/api/pages/page?draftId=' + encodeURIComponent(local));
+    assert.match($(ctx, 'pageStatusLine').textContent, /^Unpublished/);
+    assert.equal(hidden(ctx, 'pageUnpublishBtn'), true);
+  } finally { await appDom.closeApp(ctx.dom); }
+});

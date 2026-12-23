@@ -34,6 +34,8 @@ The review's last hosted findings were ideas, not faults:
 
 6. **A drawing goes to Ghost and LinkedIn as a PNG** (left from G2, ADR 0048): `Drawings.needsPng` now lists `ghost` and `linkedin`, and both publishes take the draft through `drawingUi.exportDoc`. Neither service takes an SVG as an image. The draft keeps its SVG.
 
+7. **A page published before its draft's first sync stays that draft's page** (a fault found in this slice, behind a journey that failed under load). A page is kept under the draft's id on the server, "so every device publishes it at the same address" (ADR 0023); a draft published in the seconds before its first sync was kept under this device's id, and once the draft synced the tab looked for its page under the server's id: "Not published", Unpublish answered 404, and Publish again made a second page. `Pages.idFor` now finds the page under whichever id it was published with (the server's first). Another device still can't match such a page to its copy of the draft; publishing there makes a second page, as before. Decision 1 makes the window certain rather than rare, since a publish now saves the draft and so starts a sync three seconds later.
+
 ## Consequences
 
 - Stored: one column (`handles.display_name`, migration 15) and one field of a draft's meta (`pageMark`, a fingerprint). Sent: `PUT /api/pages/name`, `GET /api/pages/preview`, and `name` in `GET /api/pages`. Served: more words in a public page's head. Each is easy to take away again: the column and the field can be ignored, the head's lines dropped.

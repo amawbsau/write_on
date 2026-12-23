@@ -11981,10 +11981,10 @@
     return state.accountPagesReady;
   }
 
-  /** The id a draft's page is kept under: the server's once synced, so every device keeps one address. */
+  /** The id a draft's page is kept under: the server's once synced, so every device keeps one address (Pages.idFor). */
   function pageDraftId(doc) {
     var entry = Sync.book(accountUi.syncBooks(), account.user.id).map[doc.id];
-    return entry ? entry.id : doc.id;
+    return Pages.idFor(pagesKept.pages, entry ? entry.id : doc.id, doc.id);
   }
 
   function pageResult(message) {
