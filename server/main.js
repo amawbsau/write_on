@@ -34,6 +34,7 @@ var writingLogsRoutes = require('./lib/writing-logs-routes.js').writingLogsRoute
 var createPages = require('./lib/pages.js').createPages;
 var pagesRoutes = require('./lib/pages-routes.js').pagesRoutes;
 var createFonts = require('./lib/page-fonts.js').createFonts;
+var drawingFiles = require('./lib/drawing-files.js');
 var encryption = require('./lib/encryption.js');
 var version = require('./package.json').version;
 
@@ -95,7 +96,8 @@ function routesFor(config, store, log, opts, page) {
   aiKeysRoutes({ aiKeys: aiKeys, sessions: sessions, log: log,
     limit: createRateLimiter(limits.aiKeys), trustProxy: config.trustProxy }),
   aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay) }),
-  pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf) }), pages.routes]);
+  pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf) }), pages.routes,
+  drawingFiles.drawingRoutes(opts.drawing)]);
   return { routes: routes, prefixes: pages.prefixes, site: pages.site, provider: pages.provider };
 }
 
@@ -140,13 +142,14 @@ async function start(env, options) {
   var log = opts.log || createLogger();
   var config = loadConfig(env);
   var page = await fs.promises.readFile(config.page);
+  var drawing = drawingFiles.readDrawing(config.drawing);
   var store = db.openDatabase(db.databaseFile(config));
-  var routes = routesFor(config, store, log, opts, page);
+  var routes = routesFor(config, store, log, Object.assign({}, opts, { drawing: drawing }), page);
   var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes.routes, prefixes: routes.prefixes, site: routes.site }));
   await listen(server, config.port, config.host);
   var provider = await startProvider(config, routes.provider, log);
   var port = server.address().port;
-  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), pdf: config.pdfSocket ? 'on' : 'off',
+  log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), pdf: config.pdfSocket ? 'on' : 'off', drawing: drawing ? 'on' : 'off',
     pages: config.pages ? config.pages.domain + ' (' + config.pages.mode + ')' : 'off', traefik: provider ? provider.address().port : 'off', version: version });
   return {
     server: server,

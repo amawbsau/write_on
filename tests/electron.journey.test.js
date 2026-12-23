@@ -800,3 +800,52 @@ test('after a restart, Save opens its dialog on the draft\'s own file, so one fi
     await s.app.close();
   }
 });
+
+// The drawing bundle beside the page (docs/adr/0044): from the checkout and from inside app.asar,
+// the window loads it as one classic script from its own files, a drawing made in it carries its
+// scene, and the window asks for nothing that is not one of the app's files.
+test('the desktop app loads the drawing bundle from its own files and a drawing round-trips, with nothing asked of the network', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    var asked = [];
+    s.win.on('request', function (req) { if (!/^(data|blob|about):/.test(req.url())) asked.push(req.url()); });
+    await s.win.keyboard.press('Escape');
+    await s.win.evaluate(function () {
+      return new Promise(function (resolve, reject) {
+        var script = document.createElement('script');
+        script.src = new URL('drawing/write-on-drawing.js', document.baseURI).href;
+        script.onload = function () { resolve(); };
+        script.onerror = function () { reject(new Error('the drawing bundle did not load')); };
+        document.head.appendChild(script);
+      });
+    });
+    await s.win.evaluate(function () { window.woDrawn = window.WriteOnDrawing.open({}); });
+    await s.win.waitForSelector('.wo-drawing canvas.interactive');
+    var box = await s.win.locator('.wo-drawing canvas.interactive').boundingBox();
+    var cx = box.x + box.width / 2;
+    var cy = box.y + box.height / 2;
+    await s.win.keyboard.press('r');
+    await s.win.mouse.move(cx - 80, cy - 40);
+    await s.win.mouse.down();
+    await s.win.mouse.move(cx + 80, cy + 60, { steps: 5 });
+    await s.win.mouse.up();
+    await s.win.keyboard.press('t');
+    await s.win.mouse.click(cx + 160, cy);
+    await s.win.keyboard.type('On the desktop');
+    await s.win.keyboard.press('Escape');
+    await s.win.click('[data-wo-drawing="done"]');
+    var shapes = await s.win.evaluate(function () {
+      return window.woDrawn.then(function (result) {
+        return window.WriteOnDrawing.sceneOf(result.svg).then(function (scene) {
+          return { fonts: /@font-face/.test(result.svg), shapes: scene.elements.map(function (el) { return [el.type, el.text || '']; }) };
+        });
+      });
+    });
+    assert.deepEqual(shapes, { fonts: true, shapes: [['rectangle', ''], ['text', 'On the desktop']] });
+    assert.equal(asked.length, 1, asked.join(', '));
+    assert.match(asked[0], /^file:\/\/.*\/drawing\/write-on-drawing\.js$/);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});

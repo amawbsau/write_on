@@ -190,6 +190,40 @@ test('the built page loads nothing from the network', function () {
   assert.doesNotMatch(html, /<link[^>]+href\s*=\s*["']https?:/i);
 });
 
+// The drawing bundle (docs/adr/0044) is built apart from the page and loaded only when a drawing
+// is opened. The page stays plain JavaScript: nothing it is built from, nor the desktop app, the
+// server or the build of write_on.html, reaches React, Excalidraw or the bundle's sources.
+test('the page, the desktop app and the server never import the drawing bundle or what it is built from', function () {
+  var FORBIDDEN = /(?:require\(\s*|from\s+|import\s*\(?\s*)['"](?:react|react-dom|@excalidraw|esbuild|[^'"]*drawing-src|[^'"]*write-on-drawing)[/'"]/;
+  var problems = [];
+  ['src', 'electron', 'server', 'server/lib'].forEach(function (dir) {
+    fs.readdirSync(path.join(ROOT, dir)).filter(function (name) { return /\.(js|html)$/.test(name); }).forEach(function (name) {
+      if (FORBIDDEN.test(read(dir + '/' + name))) problems.push(dir + '/' + name);
+    });
+  });
+  if (FORBIDDEN.test(read('scripts/build-single-html.js'))) problems.push('scripts/build-single-html.js');
+  assert.deepEqual(problems, []);
+  assert.match('var React = require("react");', FORBIDDEN, 'the rule catches a require');
+  assert.match("import { Excalidraw } from '@excalidraw/excalidraw';", FORBIDDEN, 'and an import');
+  var page = read('write_on.html');
+  assert.ok(!page.includes(read('drawing/write-on-drawing.js').slice(0, 400)), 'the bundle is not inside write_on.html');
+  assert.doesNotMatch(page, /<script[^>]+src=/i, 'the page names no script file in its markup: the bundle is asked for only when a drawing is opened');
+});
+
+test('the drawing bundle\'s sources import only React, Excalidraw and each other, never the page\'s modules', function () {
+  var allowed = ['react', 'react-dom/client', '@excalidraw/excalidraw', '@excalidraw/excalidraw/index.css'];
+  var problems = [];
+  fs.readdirSync(path.join(ROOT, 'drawing-src')).filter(function (name) { return /\.js$/.test(name); }).forEach(function (name) {
+    var source = read('drawing-src/' + name);
+    assert.doesNotMatch(source, /require\(/, name + ' is an ES module');
+    (source.match(/from\s+['"][^'"]+['"]/g) || []).forEach(function (spec) {
+      var target = spec.replace(/from\s+['"]|['"]$/g, '');
+      if (allowed.indexOf(target) === -1 && !/^\.\/[a-z-]+\.js$/.test(target)) problems.push(name + ': ' + target);
+    });
+  });
+  assert.deepEqual(problems, []);
+});
+
 test('the Electron window keeps the renderer isolated and its navigation limited', function () {
   var main = read('electron/main.js');
   assert.match(main, /contextIsolation:\s*true/);
