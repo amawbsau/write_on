@@ -14,6 +14,47 @@ html[data-chrome="minimal"] .wo-page-scroll {
   padding-bottom: 84px;
 }
 
+/* EN-06 (ADR 0049): typewriter scrolling needs room under the last line to hold it two-fifths down. */
+html[data-typewriter="on"] .wo-page-scroll {
+  padding-bottom: 60vh;
+}
+
+/* EN-06: all but the paragraph with the caret fades; in sentence mode, all but its sentence, which
+   the page marks with a highlight (src/typewriter.js says which). Nothing fades until the caret is
+   in the page. */
+html[data-focus-dim] #editorContainer:has(.wo-block.is-caret) .wo-block:not(.is-caret) {
+  opacity: 0.32;
+  transition: opacity 180ms ease;
+}
+
+html[data-focus-dim] #editorContainer .wo-block.is-caret {
+  transition: opacity 180ms ease;
+}
+
+html[data-focus-dim="sentence"] #editorContainer .wo-block.is-caret .wo-editable {
+  color: color-mix(in srgb, var(--wo-ink) 32%, transparent);
+}
+
+html[data-focus-dim="sentence"] ::highlight(wo-current-sentence) {
+  color: var(--wo-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-focus-dim] #editorContainer .wo-block {
+    transition: none !important;
+  }
+}
+
+@media print {
+  html[data-focus-dim] #editorContainer .wo-block {
+    opacity: 1 !important;
+  }
+
+  html[data-focus-dim="sentence"] #editorContainer .wo-block.is-caret .wo-editable {
+    color: inherit;
+  }
+}
+
 html[data-chrome="minimal"] .wo-page-sheet {
   background: transparent;
   border-color: transparent;

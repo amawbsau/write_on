@@ -41,6 +41,10 @@ test('the defaults are as the app has always started', function () {
   assert.equal(d.reviewNotes, 'tidy');
   assert.equal(d.reviewPen, 'red');
   assert.equal(Settings.DEFAULT_GHOST_OPACITY, 58);
+  // ADR 0049: never backed up, the browser not yet asked; typewriter scrolling on, dimming off.
+  assert.deepEqual(d.backup, { at: 0, changedDays: [], nudgedOn: '', persistAsked: false });
+  assert.equal(d.typewriter, true);
+  assert.equal(d.focusDim, 'off');
 });
 
 test('each call gives fresh defaults, and DEFAULTS cannot be changed', function () {
