@@ -2679,7 +2679,7 @@ test('between 1100 and 1279 px More\'s sheet holds only the View row, opened und
         bar: document.querySelector('.wo-topbar').getBoundingClientRect().bottom <= panel.top
       };
     });
-    assert.deepEqual(sheet.buttons, ['write', 'edits', 'review'], 'only the View row: the rest is in the top bar');
+    assert.deepEqual(sheet.buttons, ['write', 'edits', 'review', 'mobileBoardBtn'], 'only the View row, Board its fourth entry (ADR 0052): the rest is in the top bar');
     assert.ok(sheet.under, 'the sheet opens under More');
     assert.ok(sheet.bar, 'below the top bar');
     await s.page.click('#mobileViewModeSwitch [data-mode="edits"]');
