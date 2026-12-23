@@ -338,7 +338,11 @@
           <button id="newFolderCancelBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Cancel</button>
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
-        <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-drafts-backup" type="button" title="Every draft as its working .md, in one .zip">Back up all drafts (.zip)</button>
+        <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
+        <div class="wo-drafts-backup">
+          <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Every draft as its working .md, in one .zip" aria-describedby="backupLastLine">Back up all drafts (.zip)</button>
+          <span id="backupLastLine" class="wo-backup-when" role="status"></span>
+        </div>
       </aside>
 
       <main id="pageContainer" class="wo-page-scroll">
@@ -1569,12 +1573,15 @@
             <h3>Ghost admin connection</h3>
             <div class="wo-setting-row">
               <label for="blogSiteUrlInput">Blog URL</label>
-              <input id="blogSiteUrlInput" type="text" placeholder="https://your-blog.example" />
+              <input id="blogSiteUrlInput" type="text" placeholder="https://your-blog.example" aria-describedby="blogSiteUrlError" />
             </div>
+            <!-- ED-06: what is wrong with the connection is said under the field it concerns, the address first -->
+            <p id="blogSiteUrlError" class="wo-field-error wo-hidden" role="alert"></p>
             <div class="wo-setting-row">
               <label for="blogApiKeyInput">Admin API key</label>
-              <input id="blogApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" />
+              <input id="blogApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" aria-describedby="blogApiKeyError" />
             </div>
+            <p id="blogApiKeyError" class="wo-field-error wo-hidden" role="alert"></p>
             <div class="wo-setting-row">
             <!-- Only where the page fetches Ghost itself: hidden in the desktop app, Scriptable and the hosted app (DR5b) -->
             <div id="blogProxyUrlRow" class="wo-setting-row">
@@ -1903,6 +1910,21 @@
               <label for="settingLeftOff">Open drafts where you left off</label>
             </div>
             <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
+            <!-- EN-06: focus mode's typewriter scrolling and dimming (ADR 0049, src/typewriter.js) -->
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingTypewriter" class="wo-switch" type="checkbox" role="switch" checked aria-describedby="settingTypewriterNote" />
+              <label for="settingTypewriter">Typewriter scrolling in focus mode</label>
+            </div>
+            <p id="settingTypewriterNote" class="wo-setting-note">In focus mode the line you are writing stays about two-fifths of the way down the window, not at its bottom edge.</p>
+            <div class="wo-setting-row">
+              <label for="settingFocusDim">In focus mode, dim</label>
+              <select id="settingFocusDim" aria-describedby="settingFocusDimNote">
+                <option value="off">Nothing</option>
+                <option value="paragraph">All but the current paragraph</option>
+                <option value="sentence">All but the current sentence</option>
+              </select>
+            </div>
+            <p id="settingFocusDimNote" class="wo-setting-note">The rest of the page fades while you write and comes back when you leave focus mode. Nothing in the draft changes.</p>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format draft typography</button>
@@ -2129,7 +2151,8 @@
           <section id="settingsPanel-drafts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-drafts">
             <p class="wo-setting-note"><span id="settingsDraftsWhere">Drafts are saved as you write, on this device only.</span> A backup is one working .md file per draft, takes and ghosts included, in a .zip.</p>
             <div class="wo-setting-row">
-              <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Back up all drafts (.zip)</button>
+              <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-describedby="settingsBackupLast">Back up all drafts (.zip)</button>
+              <span id="settingsBackupLast" class="wo-setting-status wo-backup-when"></span>
             </div>
           </section>
           <!-- The hosted app's account (docs/adr/0006, W4a, W8p), in place in its tab (U11c): sign in, register from an invitation, recovery codes, invitations, account settings -->

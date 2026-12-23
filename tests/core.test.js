@@ -986,14 +986,51 @@ test('Unit: offline spellcheck engine & light/dark adaptive SVG favicons', funct
   assert.equal(darkPng[1], 0x50);
 });
 
-// Slice L2: the publishing text names the person's own blog, never the owner's.
-test('a blog is named by its host, or "your blog" while no URL is entered', function () {
+// Slice L2: the publishing text names the person's own blog, never the owner's. ED-06 A (review of
+// 23 December 2026): only from an address that could be one; anything else stays "your blog".
+test('a blog is named by the host of a valid address, or "your blog"', function () {
   assert.equal(Publish.ghostBlogName('https://example.com/'), 'example.com');
   assert.equal(Publish.ghostBlogName('  blog.example.org/ghost  '), 'blog.example.org');
   assert.equal(Publish.ghostBlogName('http://localhost:2368'), 'localhost:2368');
+  assert.equal(Publish.ghostBlogName('https://blog.example.com:8443/path?x=1#top'), 'blog.example.com:8443');
   assert.equal(Publish.ghostBlogName(''), 'your blog');
   assert.equal(Publish.ghostBlogName('   '), 'your blog');
   assert.equal(Publish.ghostBlogName(undefined), 'your blog');
+});
+
+test('what is typed in Blog URL names the blog only once it is an address (ED-06)', function () {
+  ['not a url', 'blog', 'https://', 'https://blog', 'ftp://blog.example.com', 'blog..example.com', 'blog.example.com/a b',
+    'https://me@blog.example.com', '.com', 'example.', 'https://blog.example.com:port'].forEach(function (typed) {
+    assert.equal(Publish.ghostBlogName(typed), 'your blog', typed);
+  });
+});
+
+test('Test connection reports the first thing wrong, starting with the address (ED-06)', function () {
+  var KEY = 'abc123:00112233445566778899aabbccddeeff';
+  var none = Publish.ghostConnectionProblem({ siteUrl: '', adminApiKey: '' });
+  assert.equal(none.field, 'siteUrl');
+  assert.match(none.message, /^Enter your blog's Ghost URL, like https:\/\/blog\.example\.com\.$/);
+
+  var bad = Publish.ghostConnectionProblem({ siteUrl: 'not a url', adminApiKey: 'also wrong' });
+  assert.equal(bad.field, 'siteUrl', 'the address is reported before the key');
+  assert.match(bad.message, /doesn't look like a web address/);
+  assert.match(bad.message, /https:\/\/blog\.example\.com/);
+
+  var noKey = Publish.ghostConnectionProblem({ siteUrl: 'blog.example.com', adminApiKey: ' ' });
+  assert.equal(noKey.field, 'adminApiKey');
+  assert.match(noKey.message, /^Enter your Admin API key/);
+
+  var shape = Publish.ghostConnectionProblem({ siteUrl: 'blog.example.com', adminApiKey: 'justonepart' });
+  assert.equal(shape.field, 'adminApiKey');
+  assert.match(shape.message, /two parts joined by a colon/);
+  assert.equal(Publish.ghostConnectionProblem({ siteUrl: 'blog.example.com', adminApiKey: ':secret' }).field, 'adminApiKey');
+
+  var hex = Publish.ghostConnectionProblem({ siteUrl: 'blog.example.com', adminApiKey: 'abc123:not-hex' });
+  assert.equal(hex.field, 'adminApiKey');
+  assert.match(hex.message, /after the colon/);
+
+  assert.equal(Publish.ghostConnectionProblem({ siteUrl: 'https://blog.example.com', adminApiKey: KEY }), null);
+  assert.equal(Publish.ghostConnectionProblem(undefined).field, 'siteUrl');
 });
 
 test('with no Ghost URL, testing and publishing ask for one and send nothing', async function () {

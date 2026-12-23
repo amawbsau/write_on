@@ -15,6 +15,7 @@ The same moment was worded four ways a person could see side by side: the Drafts
    - **An entry in a series says its moment even within the hour** (`when(at, now, 'moment')`): Time-Lapse snapshots and the server's versions are compared with their neighbours, and "today at 11:55" beside "today at 11:58" compares where "5 minutes ago" beside "2 minutes ago" would not.
    - **A line written once and never said again names the clock**: the account's "synced at 09:05" is set as the pass ends, so "just now" there would go stale.
    - **A date on a record or a calendar is a date, not a when**: an invitation's "expires 14 Dec 2026", a published page's "5 December 2026", the writing chain's "Monday 5 December". They say which day, not how recent.
+   - **A backup's age is said in days** (added by [ADR 0049](0049-backups-and-focus-help-in-the-settings-record.md)): "Last backed up 12 days ago", because how long the drafts have gone without a copy is what the writer weighs; its title says the moment the usual way.
 5. **The rule is in `docs/GLOSSARY.md` ("when") and pinned by `tests/days.test.js`**; the callers' tests pin it where it is shown.
 
 ## Consequences

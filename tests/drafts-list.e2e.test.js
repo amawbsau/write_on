@@ -126,8 +126,10 @@ test('Drafts, Finished and Recently deleted are one switch under the search; the
   var order = Array.prototype.map.call(shelves.querySelectorAll('[data-list]'), function (b) { return b.getAttribute('data-list'); });
   assert.deepEqual(order, ['drafts', 'finished', 'deleted']);
   var sidebar = $(ctx, '#draftsSidebar');
-  assert.equal(sidebar.lastElementChild, $(ctx, '#backupDraftsBtn'), 'Back up all drafts at the foot');
-  assert.equal($(ctx, '#draftsList').nextElementSibling, $(ctx, '#backupDraftsBtn'), 'the list takes the height above it');
+  // The button and "Last backed up…" beside it share the foot (EN-01, tests/backups.e2e.test.js).
+  var foot = $(ctx, '#backupDraftsBtn').parentNode;
+  assert.equal(sidebar.lastElementChild, foot, 'Back up all drafts at the foot');
+  assert.equal($(ctx, '#draftsList').nextElementSibling, foot, 'the list takes the height above it');
   shelves.querySelector('[data-list="deleted"]').click();
   assert.equal(shelves.querySelector('[data-list="deleted"]').getAttribute('aria-current'), 'true');
   await appDom.closeApp(ctx.dom);

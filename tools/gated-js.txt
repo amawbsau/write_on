@@ -68,6 +68,7 @@ src/ai-providers.js
 src/alternatives.js
 src/articles.js
 src/azure-openai.js
+src/backups.js
 src/board-ui.js
 src/board.js
 src/brief.js
@@ -167,6 +168,8 @@ src/toolbar.js
 src/tour.js
 src/transport.js
 src/tutorial.js
+src/typewriter.js
+src/typing-pause.js
 src/view-mode.js
 src/watch-list.js
 src/welcome.js

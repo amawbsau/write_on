@@ -345,7 +345,9 @@ test('a new person\'s Blog URL is empty and its example neutral; Send asks for a
   doc.getElementById('testBlogBtn').click();
   await new Promise(function (r) { setTimeout(r, 20); });
   assert.deepEqual(calls, []);
-  assert.match(doc.getElementById('blogConnStatus').textContent, /your blog's Ghost URL/);
+  // Under its field, not beside the button (ED-06 A; tests/publish-address.e2e.test.js).
+  assert.match(doc.getElementById('blogSiteUrlError').textContent, /your blog's Ghost URL/);
+  assert.equal(doc.getElementById('blogConnStatus').textContent, '');
   await appDom.closeApp(dom);
 });
 
