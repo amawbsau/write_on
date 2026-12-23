@@ -195,7 +195,9 @@ test('"Write something…" shows only in the empty paragraph that holds the care
   var ctx = open();
   ctx.App.createNewDraft();
   var first = ctx.doc.querySelector('.wo-block[data-type="p"]');
-  assert.ok(first.classList.contains('is-caret'), 'a new draft\'s first line holds the caret, and its placeholder');
+  assert.ok(!first.classList.contains('is-caret'), 'a new draft\'s caret starts in its title (stream #259, ED-04), so its first line is blank');
+  first.querySelector('.wo-editable').focus();
+  assert.ok(first.classList.contains('is-caret'), 'with the caret, the first line holds its placeholder');
   ctx.doc.getElementById('addParagraphBtn').click();
   var paras = ctx.doc.querySelectorAll('.wo-block[data-type="p"]');
   assert.equal(paras.length, 2);
