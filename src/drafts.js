@@ -114,7 +114,7 @@
   };
 
   /**
-   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045), in the
+   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045, 0052), in the
    * order a round trip has always written them. Each exports metaFields(meta): what of it the draft
    * keeps. The modules load after this one in the page, so each is found when first needed.
    */
@@ -129,7 +129,8 @@
     ['WriteOnExperiments', './experiments.js'],
     ['WriteOnReaders', './readers.js'],
     ['WriteOnChannels', './channels.js'],
-    ['WriteOnOverflowBin', './overflow-bin.js']
+    ['WriteOnOverflowBin', './overflow-bin.js'],
+    ['WriteOnBoard', './board.js']
   ];
 
   /** What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. */
