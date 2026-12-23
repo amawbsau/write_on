@@ -145,6 +145,7 @@ src/positioning.js
 src/preflight.js
 src/problem-log.js
 src/prompt-cards.js
+src/publish-ui.js
 src/quotes.js
 src/read-aloud.js
 src/readability.js

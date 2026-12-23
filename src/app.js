@@ -11781,123 +11781,6 @@
     }
   }
 
-  function renderPublishResultLink(containerEl, leadText, primaryUrl, primaryLabel, secondaryUrl, secondaryLabel) {
-    if (!containerEl) return;
-    containerEl.innerHTML = '';
-    var msg = document.createElement('span');
-    msg.textContent = leadText + ' ';
-    containerEl.appendChild(msg);
-    if (primaryUrl) {
-      var a1 = document.createElement('a');
-      a1.href = primaryUrl;
-      a1.target = '_blank';
-      a1.rel = 'noopener';
-      a1.textContent = primaryLabel || primaryUrl;
-      containerEl.appendChild(a1);
-    }
-    if (secondaryUrl) {
-      containerEl.appendChild(document.createTextNode(' · '));
-      var a2 = document.createElement('a');
-      a2.href = secondaryUrl;
-      a2.target = '_blank';
-      a2.rel = 'noopener';
-      a2.textContent = secondaryLabel || secondaryUrl;
-      containerEl.appendChild(a2);
-    }
-    containerEl.classList.remove('wo-hidden');
-  }
-
-  function populatePublishImageSelect(selectEl, doc, selectedRef) {
-    if (!selectEl) return;
-    var noneLabel = selectEl.id === 'liImageSelect' ? 'None (text only)' : 'None';
-    selectEl.innerHTML = '';
-    var noneOpt = document.createElement('option');
-    noneOpt.value = '';
-    noneOpt.textContent = noneLabel;
-    selectEl.appendChild(noneOpt);
-
-    var imgs = (doc && doc.meta && doc.meta.images) || {};
-    Object.keys(imgs).forEach(function (imgId) {
-      var entry = imgs[imgId];
-      if (!entry || !entry.dataUri) return;
-      var ref = 'wo-img://' + imgId;
-      var opt = document.createElement('option');
-      opt.value = ref;
-      opt.textContent = (entry.alt || entry.filename || imgId).slice(0, 48);
-      selectEl.appendChild(opt);
-    });
-    selectEl.value = selectedRef || '';
-  }
-
-  function updateLinkedinCharCounter() {
-    var ta = el('liCommentaryTextarea');
-    var lbl = el('liCharCount');
-    if (!ta || !lbl) return;
-    var len = String(ta.value || '').length;
-    lbl.textContent = len.toLocaleString() + ' / 3,000 chars';
-    lbl.style.color = len > 3000 ? 'var(--wo-accent)' : '';
-    renderChannelPreviews();
-  }
-
-  function insertTextAtTextareaCaret(ta, textToInsert) {
-    if (!ta) return;
-    var cur = ta.value || '';
-    var start = typeof ta.selectionStart === 'number' ? ta.selectionStart : cur.length;
-    var end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : start;
-    var needSpace = start > 0 && !/\s$/.test(cur.slice(0, start)) && !/^\s/.test(textToInsert);
-    var prefix = (needSpace ? ' ' : '') + textToInsert;
-    ta.value = cur.slice(0, start) + prefix + cur.slice(end);
-    var nextPos = start + prefix.length;
-    if (typeof ta.setSelectionRange === 'function') {
-      ta.focus();
-      ta.setSelectionRange(nextPos, nextPos);
-    }
-    updateLinkedinCharCounter();
-  }
-
-  function renderLinkedinMentionChips() {
-    var box = el('liMentionChips');
-    if (!box) return;
-    box.innerHTML = '';
-    var contacts = Array.isArray(state.settings.linkedinContacts) ? state.settings.linkedinContacts : [];
-    if (contacts.length === 0) {
-      var empty = document.createElement('span');
-      empty.className = 'wo-setting-status';
-      empty.textContent = 'No saved mention contacts yet — save a name & LinkedIn URN below.';
-      box.appendChild(empty);
-      return;
-    }
-
-    contacts.forEach(function (c) {
-      var chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'wo-guide-chip';
-      chip.title = 'Insert @' + c.name + ' (' + c.urn + ')';
-      chip.textContent = '@ ' + c.name + ' ';
-
-      var del = document.createElement('span');
-      del.textContent = '×';
-      del.title = 'Remove saved mention';
-      del.style.marginLeft = '4px';
-      del.style.opacity = '0.7';
-      del.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        state.settings.linkedinContacts = state.settings.linkedinContacts.filter(function (x) {
-          return x.id !== c.id;
-        });
-        saveSettings();
-        renderLinkedinMentionChips();
-      });
-
-      chip.addEventListener('click', function () {
-        insertTextAtTextareaCaret(el('liCommentaryTextarea'), '@[' + c.name + '](' + c.urn + ')');
-      });
-
-      chip.appendChild(del);
-      box.appendChild(chip);
-    });
-  }
-
   // Publish's destinations: each tab and its panel (the Write_On page only where it can publish).
   var PUBLISH_TABS = { blog: ['pubTabBlog', 'pubPanelBlog'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
 
@@ -12253,23 +12136,6 @@
     });
   }
 
-  function readPublishFieldsToSettings() {
-    state.settings.ghost = Object.assign({}, state.settings.ghost, {
-      siteUrl: el('blogSiteUrlInput') ? el('blogSiteUrlInput').value.trim() : '',
-      adminApiKey: el('blogApiKeyInput') ? el('blogApiKeyInput').value.trim() : '',
-      proxyUrl: el('blogProxyUrlInput') ? el('blogProxyUrlInput').value.trim() : '',
-      defaultStatus: el('blogStatusSelect') ? el('blogStatusSelect').value : 'draft'
-    });
-    state.settings.linkedin = Object.assign({}, state.settings.linkedin, {
-      clientId: el('liClientIdInput') ? el('liClientIdInput').value.trim() : '',
-      clientSecret: el('liClientSecretInput') ? el('liClientSecretInput').value.trim() : '',
-      accessToken: el('liAccessTokenInput') ? el('liAccessTokenInput').value.trim() : '',
-      authorUrn: el('liAuthorUrnInput') ? el('liAuthorUrnInput').value.trim() : '',
-      visibility: el('liVisibilitySelect') ? el('liVisibilitySelect').value : 'PUBLIC'
-    });
-    saveSettings();
-  }
-
   /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
   function blogHelpPlaces() {
     return Publish.blogHelpPlaces({
@@ -12304,7 +12170,7 @@
     if (el('blogTagsInput')) el('blogTagsInput').value = gp.tagsCsv || '';
     if (el('blogSlugInput')) el('blogSlugInput').value = gp.slug || '';
     if (el('blogExcerptInput')) el('blogExcerptInput').value = gp.excerpt || '';
-    populatePublishImageSelect(el('blogFeatureImageSelect'), doc, doc.meta.featureImageRef || '');
+    publishUi.fillImageSelect(el('blogFeatureImageSelect'), doc, doc.meta.featureImageRef || '');
     if (el('blogUpdateExistingRow')) {
       var hasExisting = Boolean(gp && gp.id);
       el('blogUpdateExistingRow').classList.toggle('wo-hidden', !hasExisting);
@@ -12318,21 +12184,7 @@
     if (el('blogConnStatus')) el('blogConnStatus').textContent = '';
     if (el('blogPublishResult')) el('blogPublishResult').classList.add('wo-hidden');
 
-    var liCfg = state.settings.linkedin || {};
-    if (el('liClientIdInput')) el('liClientIdInput').value = liCfg.clientId || '';
-    if (el('liClientSecretInput')) el('liClientSecretInput').value = liCfg.clientSecret || '';
-    if (el('liAccessTokenInput')) el('liAccessTokenInput').value = liCfg.accessToken || '';
-    if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = liCfg.authorUrn || '';
-    if (el('liVisibilitySelect')) el('liVisibilitySelect').value = liCfg.visibility || 'PUBLIC';
-    if (el('linkedinGuideDetails')) el('linkedinGuideDetails').open = !liCfg.accessToken;
-
-    var liDraft = Publish.formatDraftForLinkedin ? Publish.formatDraftForLinkedin(doc) : { text: '', firstImageRef: '' };
-    if (el('liCommentaryTextarea')) el('liCommentaryTextarea').value = liDraft.text || '';
-    populatePublishImageSelect(el('liImageSelect'), doc, liDraft.firstImageRef || '');
-    updateLinkedinCharCounter();
-    renderLinkedinMentionChips();
-    if (el('liConnStatus')) el('liConnStatus').textContent = '';
-    if (el('liPublishResult')) el('liPublishResult').classList.add('wo-hidden');
+    publishUi.showLinkedin(doc);
 
     renderPublishPreflight(doc);
     openPagePanel();
@@ -12344,7 +12196,7 @@
     settleTyping();
     var doc = activeDoc();
     if (!doc) throw new Error('No active draft');
-    readPublishFieldsToSettings();
+    publishUi.readFields();
     var o = overrides || {};
     if (!(o.siteUrl || state.settings.ghost.siteUrl) && el('blogSiteUrlInput')) el('blogSiteUrlInput').focus();
     var gp = doc.meta.ghostPost || {};
@@ -12390,82 +12242,6 @@
     };
     saveToStorage();
     return res;
-  }
-
-  async function publishCurrentDraftToLinkedin(overrides, transportFn) {
-    settleTyping();
-    var doc = activeDoc();
-    if (!doc) throw new Error('No active draft');
-    readPublishFieldsToSettings();
-    var o = overrides || {};
-    var res = await Publish.publishToLinkedin(
-      {
-        doc: await drawingUi.exportDoc('linkedin', doc),
-        accessToken: o.accessToken || state.settings.linkedin.accessToken,
-        authorUrn: o.authorUrn !== undefined ? o.authorUrn : state.settings.linkedin.authorUrn,
-        visibility: o.visibility || (el('liVisibilitySelect') ? el('liVisibilitySelect').value : 'PUBLIC'),
-        commentary: o.commentary !== undefined ? o.commentary : (el('liCommentaryTextarea') ? el('liCommentaryTextarea').value : ''),
-        imageRef: o.imageRef !== undefined ? o.imageRef : (el('liImageSelect') ? el('liImageSelect').value : ''),
-        proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : state.settings.ghost.proxyUrl
-      },
-      transportFn
-    );
-
-    if (res && res.authorUrn && !state.settings.linkedin.authorUrn) {
-      state.settings.linkedin.authorUrn = res.authorUrn;
-      if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = res.authorUrn;
-      saveSettings();
-    }
-    return res;
-  }
-
-  async function copyAndOpenLinkedinComposer() {
-    var raw = el('liCommentaryTextarea') ? el('liCommentaryTextarea').value : Publish.formatDraftForLinkedin(activeDoc()).text;
-    var clip = Publish.stripLinkedinMentionsForClipboard ? Publish.stripLinkedinMentionsForClipboard(raw) : raw;
-    await writeClipboard(clip);
-    openExternalUrl('https://www.linkedin.com/feed/?shareActive=true');
-    showToast('Copied clean LinkedIn post — paste into LinkedIn composer');
-    return clip;
-  }
-
-  async function startGuidedLinkedinOAuth() {
-    readPublishFieldsToSettings();
-    var clientId = state.settings.linkedin.clientId;
-    var clientSecret = state.settings.linkedin.clientSecret;
-    var authUrl = Publish.buildLinkedinOAuthUrl({ clientId: clientId });
-    var st = el('liConnStatus');
-
-    if (window.electronAPI && typeof window.electronAPI.startLinkedinOAuth === 'function') {
-      if (st) st.textContent = 'Waiting for browser LinkedIn authorization…';
-      var callbackRes = await window.electronAPI.startLinkedinOAuth({ authUrl: authUrl });
-      if (!clientSecret) {
-        if (el('liAuthCodeInput')) el('liAuthCodeInput').value = callbackRes.code || '';
-        throw new Error('Authorized code received — enter the client secret and click Exchange code.');
-      }
-      if (st) st.textContent = 'Exchanging code for access token…';
-      var tok = await Publish.exchangeLinkedinAuthCode({
-        code: callbackRes.code,
-        redirectUri: callbackRes.redirectUri,
-        clientId: clientId,
-        clientSecret: clientSecret
-      });
-      state.settings.linkedin.accessToken = tok.accessToken;
-      if (el('liAccessTokenInput')) el('liAccessTokenInput').value = tok.accessToken;
-      var prof = await Publish.fetchLinkedinMemberProfile({ accessToken: tok.accessToken });
-      state.settings.linkedin.authorUrn = prof.authorUrn;
-      if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = prof.authorUrn;
-      saveSettings();
-      if (st) st.textContent = 'Connected as ' + prof.name;
-      showToast('Connected LinkedIn: ' + prof.name);
-      return prof;
-    }
-
-    openExternalUrl(authUrl);
-    if (st) {
-      st.textContent = 'Sign in on LinkedIn tab, then copy ?code= from the redirect URL and click Exchange code.';
-    }
-    if (el('liAuthCodeInput')) el('liAuthCodeInput').focus();
-    return { opened: true, authUrl: authUrl };
   }
 
   function findBlockIdAtPointer(ev) {
@@ -12669,18 +12445,12 @@
     }
     wirePagePanel();
     if (el('blogSiteUrlInput')) el('blogSiteUrlInput').addEventListener('input', refreshBlogLabels);
-    ['blogSiteUrlInput', 'blogApiKeyInput', 'blogProxyUrlInput', 'blogStatusSelect', 'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'].forEach(function (id) {
-      var node = el(id);
-      if (node) {
-        node.addEventListener('change', readPublishFieldsToSettings);
-      }
-    });
     ['blogSiteUrlInput', 'blogApiKeyInput'].forEach(function (id) {
       el(id).addEventListener('input', function () { showBlogFieldProblem(null); });
     });
     if (el('testBlogBtn')) {
       el('testBlogBtn').addEventListener('click', async function () {
-        readPublishFieldsToSettings();
+        publishUi.readFields();
         var st = el('blogConnStatus');
         var problem = Publish.ghostConnectionProblem(state.settings.ghost);
         showBlogFieldProblem(problem);
@@ -12719,7 +12489,7 @@
           var postedId = state.activeDocId;
           var res = await publishCurrentDraftToBlog();
           var resBox = el('blogPublishResult');
-          renderPublishResultLink(
+          publishUi.renderResultLink(
             resBox,
             res.status === 'published' ? 'Published to ' + name + '!' : 'Saved Draft on ' + name + '!',
             res.editorUrl,
@@ -12743,119 +12513,7 @@
       });
     }
 
-    if (el('liOAuthConnectBtn')) {
-      el('liOAuthConnectBtn').addEventListener('click', async function () {
-        try {
-          await startGuidedLinkedinOAuth();
-        } catch (err) {
-          if (el('liConnStatus')) el('liConnStatus').textContent = err && err.message ? err.message : 'OAuth setup needed';
-        }
-      });
-    }
-    if (el('liExchangeCodeBtn')) {
-      el('liExchangeCodeBtn').addEventListener('click', async function () {
-        readPublishFieldsToSettings();
-        var code = el('liAuthCodeInput') ? el('liAuthCodeInput').value.trim() : '';
-        var st = el('liConnStatus');
-        if (!code) {
-          if (st) st.textContent = 'Paste the ?code= value first.';
-          return;
-        }
-        try {
-          if (st) st.textContent = 'Exchanging code…';
-          var tok = await Publish.exchangeLinkedinAuthCode({
-            code: code,
-            clientId: state.settings.linkedin.clientId,
-            clientSecret: state.settings.linkedin.clientSecret,
-            proxyUrl: state.settings.ghost.proxyUrl
-          });
-          state.settings.linkedin.accessToken = tok.accessToken;
-          if (el('liAccessTokenInput')) el('liAccessTokenInput').value = tok.accessToken;
-          var prof = await Publish.fetchLinkedinMemberProfile({ accessToken: tok.accessToken, proxyUrl: state.settings.ghost.proxyUrl });
-          state.settings.linkedin.authorUrn = prof.authorUrn;
-          if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = prof.authorUrn;
-          saveSettings();
-          if (st) st.textContent = 'Connected as ' + prof.name;
-        } catch (err) {
-          if (st) st.textContent = err && err.message ? err.message : 'Exchange failed';
-        }
-      });
-    }
-    if (el('liVerifyTokenBtn')) {
-      el('liVerifyTokenBtn').addEventListener('click', async function () {
-        readPublishFieldsToSettings();
-        var st = el('liConnStatus');
-        try {
-          if (st) st.textContent = 'Verifying token…';
-          var prof = await Publish.fetchLinkedinMemberProfile({
-            accessToken: state.settings.linkedin.accessToken,
-            proxyUrl: state.settings.ghost.proxyUrl
-          });
-          state.settings.linkedin.authorUrn = prof.authorUrn;
-          if (el('liAuthorUrnInput')) el('liAuthorUrnInput').value = prof.authorUrn;
-          saveSettings();
-          if (st) st.textContent = 'Verified: ' + prof.name + ' (' + prof.authorUrn + ')';
-        } catch (err) {
-          if (st) st.textContent = err && err.message ? err.message : 'Verification failed';
-        }
-      });
-    }
-    if (el('liAddContactBtn')) {
-      el('liAddContactBtn').addEventListener('click', function () {
-        var name = el('liContactNameInput') ? el('liContactNameInput').value.trim() : '';
-        var urn = el('liContactUrnInput') ? el('liContactUrnInput').value.trim() : '';
-        if (!name || !/^urn:li:(person|organization):[A-Za-z0-9_-]+$/.test(urn)) {
-          showToast('Enter exact name and valid urn:li:person:… or urn:li:organization:…');
-          return;
-        }
-        state.settings.linkedinContacts = state.settings.linkedinContacts || [];
-        state.settings.linkedinContacts.push({ id: Core.nextId('li'), name: name, urn: urn });
-        saveSettings();
-        el('liContactNameInput').value = '';
-        el('liContactUrnInput').value = '';
-        renderLinkedinMentionChips();
-        insertTextAtTextareaCaret(el('liCommentaryTextarea'), '@[' + name + '](' + urn + ')');
-        updateLinkedinCharCounter();
-      });
-    }
-    if (el('liRefreshFromDraftBtn')) {
-      el('liRefreshFromDraftBtn').addEventListener('click', function () {
-        var d = Publish.formatDraftForLinkedin(activeDoc());
-        if (el('liCommentaryTextarea')) el('liCommentaryTextarea').value = d.text || '';
-        updateLinkedinCharCounter();
-      });
-    }
-    if (el('liCommentaryTextarea')) {
-      el('liCommentaryTextarea').addEventListener('input', updateLinkedinCharCounter);
-    }
-    if (el('liCopyAndOpenBtn')) {
-      el('liCopyAndOpenBtn').addEventListener('click', copyAndOpenLinkedinComposer);
-    }
-    if (el('liPublishDirectBtn')) {
-      el('liPublishDirectBtn').addEventListener('click', async function () {
-        var btn = el('liPublishDirectBtn');
-        var prev = btn.textContent;
-        btn.disabled = true;
-        btn.textContent = 'Publishing…';
-        try {
-          var postedId = state.activeDocId;
-          var res = await publishCurrentDraftToLinkedin();
-          renderPublishResultLink(el('liPublishResult'), 'Posted to LinkedIn!', res.postUrl, 'View Post on LinkedIn');
-          showToast('Published to LinkedIn');
-          offerFinished(postedId);
-        } catch (err) {
-          var errBox = el('liPublishResult');
-          if (errBox) {
-            errBox.textContent = err && err.message ? err.message : 'LinkedIn publish failed';
-            errBox.classList.remove('wo-hidden');
-          }
-          showToast(err && err.message ? err.message : 'LinkedIn publish failed');
-        } finally {
-          btn.disabled = false;
-          btn.textContent = prev || 'Publish directly to LinkedIn';
-        }
-      });
-    }
+    publishUi.bind();
   }
 
   /*
@@ -14117,6 +13775,16 @@
   Object.assign(appContext.hosted, hostedUi.forAccount);
   // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
   var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
+  // Publish Studio (src/publish-ui.js): the LinkedIn tab, and what its tabs share.
+  Object.assign(appContext, {
+    settleTyping: settleTyping,
+    openExternalUrl: openExternalUrl,
+    offerFinished: offerFinished,
+    exportDoc: drawingUi.exportDoc
+  });
+  var publishUi = globalThis.WriteOnPublishUi.install(appContext);
+  var publishCurrentDraftToLinkedin = publishUi.publishToLinkedin;
+  var copyAndOpenLinkedinComposer = publishUi.copyAndOpenComposer;
   // The Board (src/board-ui.js, ADR 0052): planning a piece on cards, on the drawing place's canvas.
   appContext.loadCanvas = drawingUi.loadBundle;
   var boardUi = globalThis.WriteOnBoardUi.install(appContext);
