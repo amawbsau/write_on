@@ -1,6 +1,6 @@
 'use strict';
 
-// Deleting an Overflow card (stream #259, ED-02 B and C; ADR 0043), in jsdom: Delete sits at the
+// Deleting an Overflow card (stream #259, ED-02 B and C; ADR 0045), in jsdom: Delete sits at the
 // right end of the card's row, apart from Copy; it shows "Card deleted · Undo" and Undo puts the
 // card back where it was; a deleted card waits in "Recently deleted" at the foot of Overflow with
 // Restore and Delete now, out of the count and the working .md, and is gone for good after 30

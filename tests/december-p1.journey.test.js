@@ -4,7 +4,7 @@
 // opens its list and wraps nothing (ED-01); a new draft starts in its title and Enter moves to the
 // first paragraph (ED-04); an Overflow card's Delete sits at the right end of its row, shows
 // "Card deleted · Undo", and the deleted card waits at the foot of Overflow across a reload
-// (ED-02, ADR 0043). The rules are in jsdom: tests/alternatives.e2e.test.js,
+// (ED-02, ADR 0045). The rules are in jsdom: tests/alternatives.e2e.test.js,
 // tests/draft-lists.e2e.test.js and tests/overflow-bin.e2e.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');

@@ -16,6 +16,8 @@ A pre-packaged Windows x64 Electron build lives in:
 
 Copy the folder (or unzip the archive) onto a Windows PC and launch **`Write_On.exe`** for native File Open/Save/Export dialogs and CORS-free BYOK AI requests.
 
+Write_On runs as one copy: starting it again brings its window forward. A `.md`, `.markdown` or `.txt` file handed to it ("Open with", a file dropped on `Write_On.exe`, `Write_On.exe chapter.md`) opens as File › Open would. The window comes back where and as large as it was left, and never opens larger than the screen.
+
 On Windows the app looks like a Windows app: the toolbar is the title bar, under Windows' own caption buttons (snap layouts on hover), the chrome is in the system font and takes the system accent, and on Windows 11 the Mica backdrop shows through it. The **System** theme follows Windows' light or dark.
 
 To rebuild from source:

@@ -7052,7 +7052,7 @@
     return row;
   }
 
-  /** Recently deleted, at the foot of Overflow (ED-02 C, ADR 0043): null while no card is waiting. */
+  /** Recently deleted, at the foot of Overflow (ED-02 C, ADR 0045): null while no card is waiting. */
   function buildDeletedCards(doc) {
     var cards = OverflowBin.list(doc);
     if (!cards.length) return null;
@@ -8483,7 +8483,7 @@
     state.activeDocId = DraftLists.fallback(state.docs, state.activeDocId);
   }
 
-  /** Overflow cards deleted 30 days ago or more go for good, in every draft (ADR 0043). True if any went. */
+  /** Overflow cards deleted 30 days ago or more go for good, in every draft (ADR 0045). True if any went. */
   function purgeDeletedCards() {
     var now = Date.now();
     return state.docs.filter(function (d) { return OverflowBin.purge(d, now); }).length > 0;

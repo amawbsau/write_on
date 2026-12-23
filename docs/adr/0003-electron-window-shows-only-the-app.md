@@ -24,3 +24,7 @@ A compromised page could ask the main process to fetch any URL (`writeon:aiReque
 3. **`saveFile` writes without a dialog only to a path an open or save dialog returned this session, ending in `.md`**; any other `filePath` shows the Save dialog. A path kept in a draft from an earlier session therefore asks once.
 
 Consequence: an Ollama server on another machine over plain `http` is refused (use https or a tunnel to localhost).
+
+## Amendment, 23 December 2026: one copy, handed files, the window's place (owner decisions in stream #259)
+
+[ADR 0043](0043-one-copy-handed-files-and-the-windows-place.md) widens two things here, both by the owner's choice: main also reads the first `.md`, `.markdown` or `.txt` path among a launch's arguments (never a path the page names), and such a `.md` path is approved for Save as a dialog's is; `window-prefs.json` also stores the window's bounds and whether it was maximised. The app takes the single-instance lock.

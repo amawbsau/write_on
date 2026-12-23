@@ -1,6 +1,6 @@
 'use strict';
 
-// Overflow's recently deleted cards (stream #259, ED-02 C; ADR 0043): a deleted card waits in the
+// Overflow's recently deleted cards (stream #259, ED-02 C; ADR 0045): a deleted card waits in the
 // draft's meta for 30 days, comes back where it was or at the top, and is then gone for good.
 var test = require('node:test');
 var assert = require('node:assert/strict');

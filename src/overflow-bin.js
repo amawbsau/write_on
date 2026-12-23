@@ -1,6 +1,6 @@
 /*
  * Write_On Overflow's recently deleted cards
- * Stream #259, finding ED-02 (owner's choice C, 23 December 2026; docs/adr/0043). A card deleted
+ * Stream #259, finding ED-02 (owner's choice C, 23 December 2026; docs/adr/0045). A card deleted
  * from Overflow waits 30 days before it is gone for good, as a deleted draft does (ADR 0012). The
  * waiting cards are one field of the draft's meta, stored with the draft and synced as meta:
  *   meta.deletedCards: [{ id, text, createdAt, deletedAt }], newest first (absent when empty)

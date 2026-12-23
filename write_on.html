@@ -2617,7 +2617,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   margin-left: auto;
 }
 
-/* Recently deleted cards, at the foot of Overflow (ED-02 C, ADR 0043): quieter than a card. */
+/* Recently deleted cards, at the foot of Overflow (ED-02 C, ADR 0045): quieter than a card. */
 .wo-overflow-deleted {
   margin-top: 6px;
   padding-top: 10px;
@@ -22634,7 +22634,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   };
 
   /**
-   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0043), in the
+   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045), in the
    * order a round trip has always written them. Each exports metaFields(meta): what of it the draft
    * keeps. The modules load after this one in the page, so each is found when first needed.
    */
@@ -22905,7 +22905,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 ;
 /*
  * Write_On Overflow's recently deleted cards
- * Stream #259, finding ED-02 (owner's choice C, 23 December 2026; docs/adr/0043). A card deleted
+ * Stream #259, finding ED-02 (owner's choice C, 23 December 2026; docs/adr/0045). A card deleted
  * from Overflow waits 30 days before it is gone for good, as a deleted draft does (ADR 0012). The
  * waiting cards are one field of the draft's meta, stored with the draft and synced as meta:
  *   meta.deletedCards: [{ id, text, createdAt, deletedAt }], newest first (absent when empty)
@@ -50800,7 +50800,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     return row;
   }
 
-  /** Recently deleted, at the foot of Overflow (ED-02 C, ADR 0043): null while no card is waiting. */
+  /** Recently deleted, at the foot of Overflow (ED-02 C, ADR 0045): null while no card is waiting. */
   function buildDeletedCards(doc) {
     var cards = OverflowBin.list(doc);
     if (!cards.length) return null;
@@ -52231,7 +52231,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
     state.activeDocId = DraftLists.fallback(state.docs, state.activeDocId);
   }
 
-  /** Overflow cards deleted 30 days ago or more go for good, in every draft (ADR 0043). True if any went. */
+  /** Overflow cards deleted 30 days ago or more go for good, in every draft (ADR 0045). True if any went. */
   function purgeDeletedCards() {
     var now = Date.now();
     return state.docs.filter(function (d) { return OverflowBin.purge(d, now); }).length > 0;

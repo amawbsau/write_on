@@ -98,7 +98,7 @@
   margin-left: auto;
 }
 
-/* Recently deleted cards, at the foot of Overflow (ED-02 C, ADR 0043): quieter than a card. */
+/* Recently deleted cards, at the foot of Overflow (ED-02 C, ADR 0045): quieter than a card. */
 .wo-overflow-deleted {
   margin-top: 6px;
   padding-top: 10px;

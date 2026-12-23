@@ -157,7 +157,7 @@ test('finished and deleted travel with the account: marked on one device, they s
   await appDom.closeApp(other.dom);
 });
 
-test('deleted Overflow cards travel with the account as meta, out of the text: deleted on one device, waiting on another (ADR 0043)', async function () {
+test('deleted Overflow cards travel with the account as meta, out of the text: deleted on one device, waiting on another (ADR 0045)', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);
   await ready(ctx);
