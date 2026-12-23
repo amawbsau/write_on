@@ -5,7 +5,9 @@
   white-space: normal;
   box-shadow: inset 0 -1px 0 var(--wo-border-strong);
 }
-.wo-cite:hover { background: var(--wo-chrome-hover); }
+@media (hover: hover) {
+  .wo-cite:hover { background: var(--wo-chrome-hover); }
+}
 .wo-cite-item.is-missing {
   text-decoration: underline wavy var(--wo-danger);
   text-decoration-thickness: 1px;
@@ -56,7 +58,9 @@
   cursor: pointer;
   overflow-wrap: anywhere;
 }
-.wo-cite-result:hover { background: var(--wo-chrome-hover); }
+@media (hover: hover) {
+  .wo-cite-result:hover { background: var(--wo-chrome-hover); }
+}
 .wo-cite-results-note {
   margin: 0 0 0.5rem;
   font-size: 0.8rem;
