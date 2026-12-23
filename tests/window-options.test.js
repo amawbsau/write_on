@@ -132,3 +132,80 @@ test('the system accent colour arrives as a CSS colour, or not at all', function
   assert.equal(W.accentHex('nope'), null);
   assert.equal(W.accentHex(undefined), null);
 });
+
+// EL-15 (ADR 0043): the window's place is remembered, and no window opens larger than the screen.
+var LAPTOP = { x: 0, y: 0, width: 1366, height: 728 };
+var DESK = { x: 0, y: 0, width: 1920, height: 1040 };
+var SECOND = { x: 1920, y: 0, width: 1280, height: 984 };
+
+test('a first window is the standard size where the screen has room, and left to be centred', function () {
+  assert.deepEqual(W.windowBounds({}, null, { primary: DESK, all: [DESK] }), { width: 1280, height: 860 });
+});
+
+test('a first window is no larger than the display\'s work area', function () {
+  assert.deepEqual(W.windowBounds({}, null, { primary: LAPTOP, all: [LAPTOP] }), { width: 1280, height: 728 });
+  assert.deepEqual(W.windowBounds(null, null, { primary: { x: 0, y: 0, width: 1024, height: 600 }, all: [] }), { width: 1024, height: 600 });
+});
+
+test('the remembered bounds are restored where they still fall on a display', function () {
+  var prefs = { bounds: { x: 40, y: 30, width: 900, height: 640 } };
+  assert.deepEqual(W.windowBounds(prefs, null, { primary: DESK, all: [DESK, SECOND] }), { x: 40, y: 30, width: 900, height: 640 });
+  var onSecond = { bounds: { x: 2000, y: 100, width: 900, height: 640 } };
+  assert.deepEqual(W.windowBounds(onSecond, null, { primary: DESK, all: [DESK, SECOND] }), { x: 2000, y: 100, width: 900, height: 640 });
+});
+
+test('bounds on a display that has gone keep their size and are centred on the main one', function () {
+  var prefs = { bounds: { x: 2000, y: 100, width: 900, height: 640 } };
+  assert.deepEqual(W.windowBounds(prefs, null, { primary: DESK, all: [DESK] }), { width: 900, height: 640 });
+});
+
+test('a sliver left on a display is not enough: the window must be reachable', function () {
+  var prefs = { bounds: { x: 1900, y: 100, width: 900, height: 640 } };
+  assert.deepEqual(W.windowBounds(prefs, null, { primary: DESK, all: [DESK] }), { width: 900, height: 640 });
+  var below = { bounds: { x: 100, y: 1000, width: 900, height: 640 } };
+  assert.deepEqual(W.windowBounds(below, null, { primary: DESK, all: [DESK] }), { width: 900, height: 640 });
+});
+
+test('bounds from a larger screen are cut to the display they fall on', function () {
+  var prefs = { bounds: { x: 20, y: 10, width: 1800, height: 1000 } };
+  assert.deepEqual(W.windowBounds(prefs, null, { primary: LAPTOP, all: [LAPTOP] }), { x: 0, y: 0, width: 1366, height: 728 });
+  var wide = { bounds: { x: 20, y: 10, width: 1800, height: 600 } };
+  assert.deepEqual(W.windowBounds(wide, null, { primary: LAPTOP, all: [LAPTOP] }), { x: 0, y: 10, width: 1366, height: 600 });
+});
+
+test('stored bounds that are not four numbers are ignored', function () {
+  var displays = { primary: DESK, all: [DESK] };
+  [{ bounds: 'big' }, { bounds: { x: 0, y: 0, width: 'a', height: 5 } }, { bounds: { x: 0, y: 0, width: 0, height: 600 } },
+    { bounds: { x: NaN, y: 0, width: 900, height: 600 } }, { bounds: { width: 900, height: 600 } }].forEach(function (prefs) {
+    assert.deepEqual(W.windowBounds(prefs, null, displays), { width: 1280, height: 860 });
+  });
+});
+
+test('a window rebuilt in place (the frameless switch) takes the bounds it is given', function () {
+  var given = { x: 5, y: 6, width: 800, height: 600 };
+  assert.deepEqual(W.windowBounds({ bounds: { x: 40, y: 30, width: 900, height: 640 } }, given, { primary: DESK, all: [DESK] }), given);
+});
+
+test('with no display told, the size stands as it is', function () {
+  assert.deepEqual(W.windowBounds({}), { width: 1280, height: 860 });
+  assert.deepEqual(W.windowBounds({ bounds: { x: 40, y: 30, width: 900, height: 640 } }), { width: 900, height: 640 });
+});
+
+test('what is kept of a window: its bounds when not maximised, in whole pixels, and whether it was maximised', function () {
+  assert.deepEqual(W.storedWindowState({ x: 40.4, y: 30, width: 900.6, height: 640, extra: 1 }, false),
+    { bounds: { x: 40, y: 30, width: 901, height: 640 }, maximized: false });
+  assert.deepEqual(W.storedWindowState({ x: 0, y: 0, width: 900, height: 640 }, 1).maximized, true);
+});
+
+test('bounds that cannot be read keep only the maximised flag, so the old ones stay', function () {
+  assert.deepEqual(W.storedWindowState(null, true), { maximized: true });
+  assert.deepEqual(W.storedWindowState({ x: 0, y: 0, width: 0, height: 0 }, false), { maximized: false });
+});
+
+test('the window options take the bounds worked out for them', function () {
+  var opts = W.windowOptions({}, W.windowBounds({ bounds: { x: 40, y: 30, width: 900, height: 640 } }, null, { primary: DESK, all: [DESK] }));
+  assert.equal(opts.x, 40);
+  assert.equal(opts.y, 30);
+  assert.equal(opts.width, 900);
+  assert.equal(opts.height, 640);
+});
