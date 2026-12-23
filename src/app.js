@@ -3696,7 +3696,7 @@
     // Text, when no image took the paste (slice M1).
     editable.addEventListener('paste', function (ev) {
       if (ev.defaultPrevented || !ev.clipboardData || typeof ev.clipboardData.getData !== 'function') return;
-      pasteText(ev, blockId, editable, ev.clipboardData.getData('text/plain'));
+      pasteText(ev, blockId, editable, pastedWords(ev.clipboardData.getData('text/plain')));
     });
 
     editable.addEventListener('drop', function (ev) {
@@ -4457,7 +4457,6 @@
   function pasteText(ev, blockId, editable, text) {
     var sel = window.getSelection();
     var range = sel && sel.rangeCount && editable.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0) : null;
-    text = Tables.fromTabbed(text) || text; // a spreadsheet's rows, or a web page's table, as a table (ADR 0053)
     var kind = Links.pasteKind(text, Boolean(range && range.toString().trim()));
     var blk = findBlock(activeDoc(), blockId);
     if (kind === 'none' || !range || !blk) return;
@@ -4476,20 +4475,33 @@
     saveToStorage();
   }
 
+  /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053). */
+  function pastedWords(text) {
+    return Tables.fromTabbed(text) || text;
+  }
+
+  /** The pasted block that joins the words before the caret, taken off the list; a table can't join words, so an empty one stands in and the table follows. */
+  function pastedLead(pasted, beforeMd) {
+    return pasted[0].type === 'table' && beforeMd.trim() ? Core.createBlock('p', ['']) : pasted.shift();
+  }
+
+  /** The block the words after the caret close: the last one pasted, or a new paragraph after a table (always) or a rule (when there are words). */
+  function pastedTail(pasted, blk, afterMd) {
+    var last = pasted.length ? pasted[pasted.length - 1] : blk;
+    if (last.type !== 'table' && !(last.type === 'hr' && afterMd.trim())) return last;
+    pasted.push(Core.createBlock('p', ['']));
+    return pasted[pasted.length - 1];
+  }
+
   /** Several pasted lines: the first joins the paragraph at the caret, the rest follow as blocks, and the words after the caret close the last. */
   function pasteBlocks(blk, parts, text) {
     var doc = activeDoc();
     var pasted = Core.parseWorkingMarkdown(text).blocks;
-    // A table can't join the words before the caret: it follows them as a block of its own.
-    var first = pasted[0].type === 'table' && parts.beforeMd.trim() ? Core.createBlock('p', ['']) : pasted.shift();
+    var first = pastedLead(pasted, parts.beforeMd);
     var lead = /^\s/.test(text) && /\S$/.test(parts.beforeMd) ? ' ' : '';
     if (!parts.beforeMd.trim() && blk.type === 'p') blk.type = first.type;
     blk.variants[blk.activeVariant] = parts.beforeMd + lead + first.variants[first.activeVariant];
-    var last = pasted.length ? pasted[pasted.length - 1] : blk;
-    if (isWholeBlock(last) && (parts.afterMd.trim() || last.type === 'table')) {
-      last = Core.createBlock('p', ['']);
-      pasted.push(last);
-    }
+    var last = pastedTail(pasted, blk, parts.afterMd);
     if (!isWholeBlock(last)) last.variants[last.activeVariant] += parts.afterMd;
     doc.blocks.splice.apply(doc.blocks, [findBlockIndex(doc, blk.id) + 1, 0].concat(pasted));
     renderPageBlocks();

@@ -40,6 +40,7 @@ test('Tools lists its tools by plain name, with no brand names (DR4)', async fun
     'Image…',
     'Equation',
     'Drawing…',
+    'Table',
     'Format typography',
     'Full screen',
     'Find…',

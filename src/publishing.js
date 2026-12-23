@@ -559,6 +559,13 @@
     });
   }
 
+  /** The blocks a LinkedIn post takes whole, not as a line of words: (block) → text. */
+  var LINKEDIN_WHOLE = {
+    hr: function () { return '---'; },
+    code: function (b) { return b.text; },
+    table: linkedinTable
+  };
+
   function buildGhostPostHtml(doc, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
@@ -948,12 +955,8 @@
     var nums = Formats.numbers(cleanBlocks);
     for (var i = 0; i < cleanBlocks.length; i += 1) {
       var b = cleanBlocks[i];
-      if (b.type === 'hr' || b.type === 'code') {
-        lines.push({ text: b.type === 'hr' ? '---' : b.text });
-        continue;
-      }
-      if (b.type === 'table') {
-        lines.push({ text: linkedinTable(b) });
+      if (Object.prototype.hasOwnProperty.call(LINKEDIN_WHOLE, b.type)) {
+        lines.push({ text: LINKEDIN_WHOLE[b.type](b) });
         continue;
       }
       var runs = Core.parseInlineRuns(b.text);
