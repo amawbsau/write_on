@@ -335,3 +335,67 @@ test('security: azure\'s deployment and api-version can\'t change the path or ad
   assert.equal(url.pathname, '/openai/deployments/gpt-4o.mini_2/chat/completions');
   assert.equal(url.search, '?api-version=2024-10-21');
 });
+
+// Trying a key when it is saved (HO-15, ADR 0050): one models call with the stored key, answered
+// as one of four words, never an error and never the provider's reply.
+
+function trier(map, trySend, log) {
+  return relayLib.createRelay({ aiKeys: keysOf(map), send: async function () { throw new Error('the relay\'s own sender is not used for a try'); }, trySend: trySend, log: log || logOf() });
+}
+
+test('a stored key is tried by listing its provider\'s models once: ready when the provider answers', async function () {
+  var key = dummy();
+  var out = recorder({ status: 200, text: '{"data":[]}' });
+  assert.equal(await trier({ anthropic: key }, out.send).tryKey('u1', { provider: 'anthropic' }), 'ready');
+  assert.equal(out.sent.length, 1);
+  assert.equal(out.sent[0].url, 'https://api.anthropic.com/v1/models');
+  assert.equal(out.sent[0].init.method, 'GET');
+  assert.equal(out.sent[0].init.headers['x-api-key'], key);
+  assert.equal(out.sent[0].init.body, undefined);
+});
+
+test('a key the provider refuses is refused: 401 or 403 anywhere, and Gemini\'s 400', async function () {
+  var cases = [['anthropic', 401, 'refused'], ['openai', 403, 'refused'], ['gemini', 400, 'refused'], ['openai', 400, 'unreachable']];
+  for (var i = 0; i < cases.length; i += 1) {
+    var keys = {};
+    keys[cases[i][0]] = dummy();
+    assert.equal(await trier(keys, recorder({ status: cases[i][1], text: 'no' }).send).tryKey('u1', { provider: cases[i][0] }), cases[i][2], cases[i].join(' '));
+  }
+});
+
+test('a provider that can\'t be reached, times out or is busy never calls the key bad: unreachable', async function () {
+  var keys = { openai: dummy() };
+  var failing = [
+    async function () { throw new HttpError(502, 'provider_unreachable'); },
+    async function () { throw new HttpError(504, 'provider_timeout'); },
+    recorder({ status: 429, text: 'slow down' }).send,
+    recorder({ status: 500, text: 'oops' }).send
+  ];
+  for (var i = 0; i < failing.length; i += 1) {
+    assert.equal(await trier(keys, failing[i]).tryKey('u1', { provider: 'openai' }), 'unreachable', String(i));
+  }
+});
+
+test('azure is tried at the writer\'s endpoint when the save names it, and left untried when it doesn\'t or names another host', async function () {
+  var out = recorder({ status: 200, text: '{}' });
+  var relay = trier({ azure: dummy() }, out.send);
+  assert.equal(await relay.tryKey('u1', { provider: 'azure', endpoint: AZURE, apiVersion: '2024-10-21' }), 'ready');
+  assert.equal(out.sent[0].url, AZURE + '/openai/deployments?api-version=2024-10-21');
+  assert.equal(await relay.tryKey('u1', { provider: 'azure' }), 'untried');
+  assert.equal(await relay.tryKey('u1', { provider: 'azure', endpoint: 'https://evil.example', apiVersion: '2024-10-21' }), 'untried');
+  assert.equal(out.sent.length, 1, 'nothing is sent anywhere else');
+});
+
+test('security: a try logs the provider and the outcome, never the key or the reply', async function () {
+  var key = dummy();
+  var said = 'REPLY-' + crypto.randomBytes(6).toString('hex');
+  var log = logOf();
+  await trier({ gemini: key }, recorder({ status: 400, text: said }).send, log).tryKey('u1', { provider: 'gemini' });
+  var text = log.lines.join('\n');
+  assert.match(text, /"msg":"ai key tried","userId":"u1","provider":"gemini","outcome":"refused"/);
+  [key, said].forEach(function (s) { assert.equal(text.indexOf(s), -1, s); });
+});
+
+test('a try waits ten seconds at most, not the relay\'s minute', function () {
+  assert.equal(relayLib.TRY_TIMEOUT_MS, 10000);
+});

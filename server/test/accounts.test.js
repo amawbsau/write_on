@@ -172,3 +172,40 @@ test('cleanName keeps a name on one line', function () {
   assert.equal(accountsModule.cleanName(' A\tB\nC '), 'A B C');
   assert.equal(accountsModule.cleanName(5), '');
 });
+
+test('an invitation is live until it is used or expires; nothing else about it is told (HO-08)', async function () {
+  var s = setup();
+  var invitation = s.accounts.invite({ admin: true });
+  assert.equal(s.accounts.invitationLive(tokenOf(invitation)), true);
+  assert.equal(s.accounts.invitationLive('not-a-token'), false);
+  assert.equal(s.accounts.invitationLive(undefined), false);
+  assert.equal(s.accounts.invitationLive({ token: tokenOf(invitation) }), false);
+  var begun = await s.accounts.beginRegistration({ invitation: tokenOf(invitation), name: 'Ada' });
+  assert.equal(s.accounts.invitationLive(tokenOf(invitation)), true, 'still live while a registration is under way');
+  await s.accounts.finishRegistration({ ceremony: begun.ceremony, response: s.device.register(begun.options) });
+  assert.equal(s.accounts.invitationLive(tokenOf(invitation)), false, 'used');
+  var late = s.accounts.invite({ admin: false });
+  s.now.t += 7 * DAY;
+  assert.equal(s.accounts.invitationLive(tokenOf(late)), false, 'expired');
+});
+
+test('a passkey is added with the name its writer gave it, kept on one line; a name too long is refused before the ceremony (HO-09)', async function () {
+  var s = setup();
+  var made = await register(s, false);
+  var begun = await s.accounts.beginAddPasskey(made.user, { label: '  Mac\tBook  ' });
+  await s.accounts.finishAddPasskey(made.user, { ceremony: begun.ceremony, response: s.device.register(begun.options) });
+  var labels = s.db.prepare('SELECT label FROM passkeys ORDER BY created_at, rowid').all().map(function (r) { return r.label; });
+  assert.deepEqual(labels, ['', 'Mac Book']);
+  await assert.rejects(s.accounts.beginAddPasskey(made.user, { label: 'x'.repeat(41) }), function (err) { return err.status === 400 && err.code === 'bad_label'; });
+  await assert.rejects(s.accounts.beginAddPasskey(made.user, { label: 7 }), function (err) { return err.code === 'bad_label'; });
+  assert.equal(s.logged.some(function (line) { return JSON.stringify(line).indexOf('Mac Book') !== -1; }), false, 'a label is never logged');
+});
+
+test('cleanLabel keeps a passkey\'s name on one line, at most 40 characters; null when it can\'t be one', function () {
+  assert.equal(accountsModule.cleanLabel(undefined), '');
+  assert.equal(accountsModule.cleanLabel(' 1Password \n vault '), '1Password vault');
+  assert.equal(accountsModule.cleanLabel('x'.repeat(40)), 'x'.repeat(40));
+  assert.equal(accountsModule.cleanLabel('x'.repeat(41)), null);
+  assert.equal(accountsModule.cleanLabel('a\u0000b'), null);
+  assert.equal(accountsModule.cleanLabel(['MacBook']), null);
+});

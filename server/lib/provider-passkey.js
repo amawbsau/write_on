@@ -6,11 +6,12 @@
 //
 // Every provider has this shape (provider-oidc.js is the other):
 //   beginRegistration({ subject, userName, exclude }) -> { options, state }
-//   finishRegistration(state, answer)                 -> { subject, commit(now) }
+//   finishRegistration(state, answer)                 -> { subject, commit(now, label) }
 //   beginSignIn()                                     -> { options, state }
 //   finishSignIn(state, answer)                       -> { subject, commit(now) }
 // `options` go to the browser; `state` stays on the server; `commit` runs inside the caller's
-// transaction, so nothing is kept unless the account change it belongs to is.
+// transaction, so nothing is kept unless the account change it belongs to is. `label` is the name
+// the writer gave the passkey ('' when none, ADR 0050).
 var webauthn = require('@simplewebauthn/server');
 var HttpError = require('./http.js').HttpError;
 
@@ -47,14 +48,15 @@ function createPasskeyProvider(settings) {
     var credential = result.registrationInfo.credential;
     return {
       subject: state.subject,
-      commit: function (now) {
+      commit: function (now, label) {
         store.addPasskey({
           id: credential.id,
           subject: state.subject,
           publicKey: Buffer.from(credential.publicKey),
           counter: credential.counter,
           transports: credential.transports || [],
-          now: now
+          now: now,
+          label: label || ''
         });
       }
     };

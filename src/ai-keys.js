@@ -79,13 +79,22 @@
     return Promise.resolve({ ok: false, signedOut: false, message: text });
   }
 
-  /** Saves `key` for `provider`, replacing any; a key the server would refuse isn't sent. */
-  function save(api, provider, key) {
+  /** Azure's endpoint and API version, sent with its key so the server can try it there (HO-15); nothing for the others. */
+  function tryAt(provider, azure) {
+    var at = azure || {};
+    return provider === 'azure' && at.endpoint && at.apiVersion ? { endpoint: at.endpoint, apiVersion: at.apiVersion } : {};
+  }
+
+  /**
+   * Saves `key` for `provider`, replacing any; a key the server would refuse isn't sent. The server
+   * tries a saved key once with its provider (ADR 0050) and answers how that went in `key.tried`.
+   */
+  function save(api, provider, key, azure) {
     var clean = String(key || '').trim();
     if (!storable(provider)) return refused(FAILURES.bad_provider);
     if (!clean) return refused('Paste a key in the API key box first, then save it to your account.');
     if (!KEY_RULE.test(clean)) return refused(FAILURES.bad_key);
-    return api.put('/api/ai-keys', { provider: provider, key: clean }).then(expect('key'));
+    return api.put('/api/ai-keys', Object.assign({ provider: provider, key: clean }, tryAt(provider, azure))).then(expect('key'));
   }
 
   function remove(api, provider) {
@@ -106,18 +115,50 @@
     add: 'Paste a key to use AI. Keep it on your account to use it on every device.'
   };
 
+  // A kept key's line by how its one try went when it was saved (HO-15): "Ready" only for a key its provider took.
+  var TRIED = {
+    ready: PANEL.ready,
+    refused: function (name) {
+      return name + ' refused this key, so AI won’t work with it. Replace it with a key that works, or remove it.';
+    },
+    unreachable: function (name) {
+      return 'Saved; could not reach ' + name + ' to try it. The key is kept on your account and is used the next time you ask for AI.';
+    },
+    untried: function (name) {
+      return 'Your ' + name + ' key is kept on your account. It hasn’t been tried yet: it is used the next time you ask for AI.';
+    }
+  };
+
+  function keyFor(keys, provider) {
+    return (keys || []).filter(function (k) { return k.provider === provider; })[0];
+  }
+
+  /** How a kept key's try went, in the server's four words; 'untried' for anything else. */
+  function triedOf(key) {
+    return Object.prototype.hasOwnProperty.call(TRIED, key.tried) ? key.tried : 'untried';
+  }
+
+  /** What the toast says once a key is saved, by its try. */
+  function savedText(key) {
+    if (key.tried === 'ready') return 'Key saved to your account: ' + NAMES[key.provider] + ' accepted it';
+    return key.tried === 'refused' ? 'Key saved, but ' + NAMES[key.provider] + ' refused it' : 'Key saved to your account';
+  }
+
   /**
    * What Settings, AI shows for the chosen provider, signed in on the hosted app (W13; the owner's
    * decision of 15 December 2026): `state` is 'ready' while its key is kept on the account (no key
    * box: the key never comes back to the page, so an empty box would look as if none were set),
    * 'replace' after Replace key… (the box, to save a new one), or 'add' while none is kept; `box`
-   * says whether the API key box shows, and `status` is the line under it.
+   * says whether the API key box shows, and `status` is the line under it. A kept key also says how
+   * its try went (`tried`, HO-15), and has its tick only when its provider took it.
    */
   function panel(keys, provider, replacing) {
     var name = NAMES[provider];
-    if (!has(keys, provider)) return { state: 'add', box: true, status: PANEL.add };
+    var key = keyFor(keys, provider);
+    if (!key) return { state: 'add', box: true, status: PANEL.add };
     if (replacing) return { state: 'replace', box: true, status: PANEL.replace(name) };
-    return { state: 'ready', box: false, status: PANEL.ready(name) };
+    var tried = triedOf(key);
+    return { state: 'ready', box: false, tick: tried === 'ready', tried: tried, status: TRIED[tried](name) };
   }
 
   /** The question Remove key from your account asks before the key is deleted. */
@@ -208,6 +249,7 @@
     remove: remove,
     has: has,
     panel: panel,
+    savedText: savedText,
     removeQuestion: removeQuestion,
     keptText: keptText,
     relayRequest: relayRequest,

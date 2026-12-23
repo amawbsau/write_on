@@ -101,7 +101,18 @@ var V12_AI_CHOICE_AZURE = [
   "ALTER TABLE ai_choice ADD COLUMN api_version TEXT NOT NULL DEFAULT ''"
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE];
+// A passkey's name, given by its writer ("MacBook", "1Password"; accounts.js, ADR 0050): '' until they name it.
+var V13_PASSKEY_LABELS = [
+  "ALTER TABLE passkeys ADD COLUMN label TEXT NOT NULL DEFAULT ''"
+];
+
+// How a stored AI key's one try with its provider went when it was saved (ai-keys.js, ADR 0050):
+// 'ready', 'refused' or 'unreachable'; '' for a key that was never tried. Never anything of the key.
+var V14_AI_KEY_TRIED = [
+  "ALTER TABLE ai_keys ADD COLUMN tried TEXT NOT NULL DEFAULT ''"
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;
@@ -148,7 +159,7 @@ function openDatabase(file, migrations) {
     addIdentity: q('INSERT INTO identities (provider, subject, user_id, created_at) VALUES (?, ?, ?, ?)'),
     identityUser: q('SELECT user_id FROM identities WHERE provider = ? AND subject = ?'),
     identityOf: q('SELECT subject FROM identities WHERE user_id = ? AND provider = ? ORDER BY created_at LIMIT 1'),
-    addPasskey: q('INSERT INTO passkeys (id, subject, public_key, counter, transports, created_at) VALUES (?, ?, ?, ?, ?, ?)'),
+    addPasskey: q('INSERT INTO passkeys (id, subject, public_key, counter, transports, created_at, label) VALUES (?, ?, ?, ?, ?, ?, ?)'),
     passkey: q('SELECT * FROM passkeys WHERE id = ?'),
     passkeysOf: q("SELECT p.* FROM passkeys p JOIN identities i ON i.provider = 'passkey' AND i.subject = p.subject WHERE i.user_id = ? ORDER BY p.created_at"),
     touchPasskey: q('UPDATE passkeys SET counter = ?, used_at = ? WHERE id = ?'),
@@ -198,7 +209,7 @@ function openDatabase(file, migrations) {
       var row = stmts.identityOf.get(userId, provider);
       return row ? row.subject : null;
     },
-    addPasskey: function (p) { stmts.addPasskey.run(p.id, p.subject, p.publicKey, p.counter, JSON.stringify(p.transports), p.now); },
+    addPasskey: function (p) { stmts.addPasskey.run(p.id, p.subject, p.publicKey, p.counter, JSON.stringify(p.transports), p.now, p.label || ''); },
     passkey: function (id) { return toPasskey(stmts.passkey.get(id)); },
     passkeysOf: function (userId) { return stmts.passkeysOf.all(userId).map(toPasskey); },
     touchPasskey: function (id, counter, now) { stmts.touchPasskey.run(counter, now, id); },
