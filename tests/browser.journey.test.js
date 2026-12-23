@@ -2930,7 +2930,9 @@ test('"Write something…" shows only in the empty paragraph with the caret, in 
         return list.map(function (n) { return getComputedStyle(n, '::before').content; });
       });
     }
-    assert.deepEqual(await placeholders(), ['"Write something…"'], 'a new draft shows it where the caret starts');
+    assert.deepEqual(await placeholders(), ['none'], 'a new draft\'s caret starts in its title (stream #259, ED-04)');
+    await s.page.keyboard.press('Enter');
+    assert.deepEqual(await placeholders(), ['"Write something…"'], 'Enter moves to the first line, which shows it');
     await s.page.keyboard.press('Enter');
     await s.page.waitForFunction(function () { return document.querySelectorAll('.wo-block[data-type="p"]').length === 2; });
     assert.deepEqual(await placeholders(), ['none', '"Write something…"'], 'only the paragraph with the caret');

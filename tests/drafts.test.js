@@ -134,6 +134,7 @@ var EVERY_META = {
   experiments: [{ id: 'e1', belief: 'People read', test: 'Ask', result: '' }], // ADR 0020
   readers: [{ role: 'signs', who: 'Ana', cares: 'cost' }], // ADR 0020
   sibling: { group: 'g-a', channel: 'email' }, // ADR 0022
+  deletedCards: [{ id: 'ov-1', text: 'Set aside, then deleted.', createdAt: NOW, deletedAt: NOW }], // ADR 0043
   images: { a: { dataUri: 'data:a' } },
   ghostPost: { id: 'p1' },
   featureImageRef: 'wo-img://a',

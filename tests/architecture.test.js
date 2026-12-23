@@ -38,6 +38,7 @@ var LOGIC_MODULES = {
   'src/toolbar.js': [],
   'src/drafts.js': [],
   'src/draft-lists.js': [],
+  'src/overflow-bin.js': [],
   'src/folders.js': [],
   'src/tags.js': [],
   'src/commands.js': [],

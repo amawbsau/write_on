@@ -666,3 +666,72 @@ test('a capital A starting the sentence keeps its case; Plan A inside a sentence
   ctx.doc.querySelectorAll('#altOptionsList .wo-alt-radio')[1].click();
   assert.match(cleanMarkdown(ctx), /An apple fell on Plan A orchards\.$/);
 });
+
+// + Take on a take (stream #259, ED-01 A): with the caret on or in a take, Ctrl+/ and + Take open
+// that take's list with the box for a new take focused; nothing is wrapped.
+
+function caretIn(ctx, node, offset) {
+  var range = ctx.doc.createRange();
+  range.setStart(node, offset);
+  range.collapse(true);
+  var sel = ctx.win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+}
+
+function textNodeIn(ctx, el) {
+  return ctx.doc.createTreeWalker(el, ctx.win.NodeFilter.SHOW_TEXT).nextNode();
+}
+
+var BEANS = '# Notes\n\nThe {beans || >lovely} morning came.\n';
+var BEANS_SOURCE = 'The {beans || >lovely} morning came.';
+
+function assertTakesOpenUnwrapped(ctx, draft) {
+  assert.equal(draft.blocks[1].variants[0], BEANS_SOURCE, 'nothing is wrapped');
+  assert.equal(ctx.doc.querySelectorAll('.wo-block .wo-alt').length, 1);
+  assert.equal(ctx.doc.querySelectorAll('.wo-block .wo-editable')[1].textContent.indexOf('{'), -1, 'the page shows no braces');
+  assert.ok(appDom.shown(ctx, 'altPopover'), 'the take\'s list opens');
+  assert.deepEqual(
+    Array.prototype.map.call(ctx.doc.querySelectorAll('#altOptionsList .wo-alt-option-input'), function (i) { return i.value; }),
+    ['beans', 'lovely']
+  );
+  assert.equal(ctx.doc.activeElement, ctx.doc.getElementById('altNewInput'), 'with the box for a new take focused');
+}
+
+test('Ctrl+/ with the caret in a take opens that take\'s list, ready for a new take; nothing is wrapped', function () {
+  var ctx = open(1400);
+  var draft = openDraft(ctx, BEANS);
+  var span = ctx.doc.querySelector('.wo-block .wo-alt');
+  span.click();
+  press(ctx, ctx.doc.getElementById('altNewInput'), 'Escape');
+  ctx.doc.getElementById('altPopover').classList.add('wo-hidden');
+  caretIn(ctx, textNodeIn(ctx, span), 2);
+  ctx.App.runCommand({ run: 'inlineAlt' });
+  assertTakesOpenUnwrapped(ctx, draft);
+});
+
+test('+ Take on a selection that reaches into a take opens the take\'s list instead of wrapping its markup', function () {
+  var ctx = open(1400);
+  var draft = openDraft(ctx, BEANS);
+  var editable = ctx.doc.querySelectorAll('.wo-block .wo-editable')[1];
+  var span = editable.querySelector('.wo-alt');
+  var range = ctx.doc.createRange();
+  range.setStart(editable.firstChild, 0);
+  range.setEnd(textNodeIn(ctx, span), 3);
+  var sel = ctx.win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+  ctx.doc.getElementById('selAltBtn').click();
+  assertTakesOpenUnwrapped(ctx, draft);
+});
+
+test('+ Take on a plain word beside a take still makes a new take of that word', function () {
+  var ctx = open(1400);
+  var draft = openDraft(ctx, BEANS);
+  var editable = ctx.doc.querySelectorAll('.wo-block .wo-editable')[1];
+  selectWord(ctx, editable, 'morning');
+  ctx.App.runCommand({ run: 'inlineAlt' });
+  assert.equal(draft.blocks[1].variants[0], 'The {beans || >lovely} {morning || morning} came.');
+});
