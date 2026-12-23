@@ -259,6 +259,7 @@
     return {
       bind: bind,
       insert: insert,
+      loadBundle: loadBundle,
       isOpen: function () { return Boolean(drawing); },
       syncFigureControls: syncFigureControls,
       exportDoc: exportDoc

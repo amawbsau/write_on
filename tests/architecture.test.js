@@ -115,6 +115,7 @@ var LOGIC_MODULES = {
   'src/pages.js': [], // the API client is passed in (publishing a draft as a Write_On page, ADR 0023)
   'src/storage-words.js': [],
   'src/drawings.js': [],
+  'src/board.js': [],
   'src/tour.js': [],
   'src/tutorial.js': [],
   'src/full-screen.js': [],
