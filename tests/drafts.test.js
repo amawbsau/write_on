@@ -139,7 +139,8 @@ var EVERY_META = {
   ghostPost: { id: 'p1' },
   featureImageRef: 'wo-img://a',
   wordBudget: 400,
-  paragraphNotes: { b1: 'tighten' }
+  paragraphNotes: { b1: 'tighten' },
+  fileMark: 'abc123' // ADR 0043: the draft as its file has it
 };
 
 test('a Source round trip keeps every meta field the ADRs name, and the five plain ones', function () {

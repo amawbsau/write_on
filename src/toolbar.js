@@ -140,13 +140,15 @@
   /** The calm line once saved (slice U10): when, in plain time, naming the file it is kept in. */
   function savedLine(save, sync, now) {
     if (syncBehind(save, sync)) return 'Saved on this device, not yet synced';
+    // A draft kept in a file whose file doesn't hold these words (EL-02, EL-03; src/file-status.js).
+    if (save.file && save.fileBehind) return 'Saved on this device · ' + save.file + ' ' + save.fileBehind;
     var where = save.file ? 'Saved to ' + save.file : 'Saved';
     return save.at ? where + ' ' + plainTime(save.at, now) : where;
   }
 
   /**
    * The save status beside the title (slice U1). `save` is { state: 'saving' | 'saved' |
-   * 'recovery' | 'failed', text, title, at, file }; `sync` is the last pass, { status, waiting,
+   * 'recovery' | 'failed', text, title, at, file, fileBehind }; `sync` is the last pass, { status, waiting,
    * kept, at }, or null; `now` is the time to say it at (ms). While all is well it is calm, one
    * muted state with one short line, the same in its popout (slice U10): "Saved 5 minutes ago",
    * or "Saved on this device, not yet synced". A failed save, a full store (saved only to the

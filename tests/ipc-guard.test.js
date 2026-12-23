@@ -69,3 +69,26 @@ test('only .md paths are written without a dialog, even if the dialog returned a
   paths.approve('/home/a/Notes.MD');
   assert.equal(paths.allows('/home/a/Notes.MD'), true);
 });
+
+test('a file that could not be read or written is answered with its reason code, never thrown (EL-03)', function () {
+  var gone = Object.assign(new Error('ENOENT: no such file or directory, open \'/home/a/draft.md\''), { code: 'ENOENT' });
+  assert.deepEqual(G.fileFailure(gone, '/home/a/draft.md'), { ok: false, reason: 'ENOENT', filePath: '/home/a/draft.md' });
+  assert.deepEqual(G.fileFailure(new Error('odd'), '/home/a/draft.md'), { ok: false, reason: 'UNKNOWN', filePath: '/home/a/draft.md' });
+  assert.deepEqual(G.fileFailure({ code: 'not a code' }, null), { ok: false, reason: 'UNKNOWN', filePath: '' });
+  assert.deepEqual(G.fileFailure(null, 42), { ok: false, reason: 'UNKNOWN', filePath: '' });
+});
+
+test('the Save dialog opens on the draft\'s own file when it has one (EL-04)', function () {
+  assert.equal(G.saveDialogPath({ filePath: '/home/a/report.md', defaultName: 'quarterly-report.md' }), '/home/a/report.md');
+  assert.equal(G.saveDialogPath({ filePath: '/home/a/notes.txt', defaultName: 'notes.md' }), '/home/a/notes.md', 'a .txt is saved beside itself as .md');
+  assert.equal(G.saveDialogPath({ filePath: '/home/a/README', defaultName: 'readme.md' }), '/home/a/README.md');
+});
+
+test('with no file of its own, or a name that is not a full path, the dialog offers the name from the title', function () {
+  assert.equal(G.saveDialogPath({ filePath: null, defaultName: 'quarterly-report.md' }), 'quarterly-report.md');
+  assert.equal(G.saveDialogPath({ filePath: 'report.md', defaultName: 'quarterly-report.md' }), 'quarterly-report.md');
+  assert.equal(G.saveDialogPath({ filePath: 42, defaultName: 'a.md' }), 'a.md');
+  assert.equal(G.saveDialogPath({}), 'draft.md');
+  assert.equal(G.saveDialogPath(null), 'draft.md');
+  assert.equal(G.saveDialogPath({ defaultName: 7 }), 'draft.md');
+});
