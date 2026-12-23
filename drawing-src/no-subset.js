@@ -1,4 +1,4 @@
-// In place of Excalidraw's font subsetting (docs/adr/0043). Subsetting compiles WebAssembly and
+// In place of Excalidraw's font subsetting (docs/adr/0044). Subsetting compiles WebAssembly and
 // builds functions from strings, which the hosted app's Content-Security-Policy refuses, and
 // rightly. So a drawing's SVG carries each face it uses whole, the same in every shape of the app.
 export var Commands = { Subset: 'SUBSET' };

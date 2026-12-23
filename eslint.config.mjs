@@ -21,7 +21,7 @@ export default [
     },
   },
   {
-    // The drawing bundle's sources (docs/adr/0043): ES modules for esbuild, run only in a browser.
+    // The drawing bundle's sources (docs/adr/0044): ES modules for esbuild, run only in a browser.
     files: ["drawing-src/**/*.js"],
     languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: { ...globals.browser, process: "readonly" } },
   },

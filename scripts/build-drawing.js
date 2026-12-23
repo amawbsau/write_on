@@ -1,6 +1,6 @@
 'use strict';
 
-// `npm run build:drawing` (docs/adr/0043): the drawing bundle, built from the pinned
+// `npm run build:drawing` (docs/adr/0044): the drawing bundle, built from the pinned
 // devDependencies (Excalidraw, React, esbuild) into drawing/, beside the page. One classic
 // script, so it loads from file:// in the desktop app as it does from the hosted app and the
 // iPad PWA. The fonts it ships are inside it as data, and its only `fetch` refuses anything
@@ -19,7 +19,7 @@ var MANIFEST = 'manifest.json';
 var PINNED = ['@excalidraw/excalidraw', 'react', 'react-dom', 'esbuild'];
 
 // The fonts in Excalidraw's package that the bundle ships, each with the licence it is shipped
-// under and where that was established (ADR 0043). A family not listed here is left out: its
+// under and where that was established (ADR 0044). A family not listed here is left out: its
 // address becomes empty data, so nothing is requested for it.
 var FONTS = {
   Assistant: { licence: 'SIL OFL 1.1', copyright: 'Copyright 2020 The Assistant Project Authors (https://github.com/hafontia/Assistant)', source: 'the font\'s own licence record; google/fonts ofl/assistant/OFL.txt' },
@@ -29,7 +29,7 @@ var FONTS = {
   Nunito: { licence: 'SIL OFL 1.1', copyright: 'Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)', source: 'google/fonts ofl/nunito/OFL.txt' },
   Virgil: { licence: 'SIL OFL 1.1', copyright: 'Copyright (c) 2021 - Present, Ellinor Rapp, with Reserved Font Name Virgil', source: 'the font\'s own licence record; excalidraw/virgil LICENSE.md' }
 };
-// Left out, and why (ADR 0043).
+// Left out, and why (ADR 0044).
 var FONTS_LEFT_OUT = {
   Excalifont: 'its file says "All rights reserved" and no licence for it could be established',
   Liberation: 'the file is Liberation Sans 1.05, older than the OFL release, and says only "the license agreement under which you accepted" it',
@@ -159,7 +159,7 @@ function licencesText(packages) {
     'Write_On: the drawing bundle (drawing/' + BUNDLE + ')',
     '',
     'This file holds the licences of the software and fonts inside the bundle. It is written by',
-    'scripts/build-drawing.js; see docs/adr/0043.',
+    'scripts/build-drawing.js; see docs/adr/0044.',
     '',
     '== Fonts ==',
     ''

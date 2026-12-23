@@ -1,6 +1,6 @@
 'use strict';
 
-// The drawing bundle, served from the app's own origin (docs/adr/0043): its three files, read
+// The drawing bundle, served from the app's own origin (docs/adr/0044): its three files, read
 // once at start from the folder beside the page, at /drawing/…, revalidated by ETag. A server
 // without the folder starts and serves no drawing routes: the page then says where drawings
 // can be edited.

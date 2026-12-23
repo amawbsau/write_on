@@ -1,4 +1,4 @@
-// The bundle's only `fetch` (docs/adr/0043): esbuild puts this in place of every free `fetch`
+// The bundle's only `fetch` (docs/adr/0044): esbuild puts this in place of every free `fetch`
 // in Excalidraw and its dependencies. It answers data: URLs (the embedded fonts) from their own
 // bytes and refuses everything else, so no code in the bundle can reach the network.
 function bytesOf(dataUrl) {

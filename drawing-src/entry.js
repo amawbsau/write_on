@@ -1,4 +1,4 @@
-// The drawing bundle's entry (docs/adr/0043): Excalidraw and React behind a small bridge,
+// The drawing bundle's entry (docs/adr/0044): Excalidraw and React behind a small bridge,
 // `window.WriteOnDrawing`. The page is plain JavaScript and never imports React: it loads this
 // one file when a drawing is opened and talks to the bridge.
 //

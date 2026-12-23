@@ -1,7 +1,7 @@
 Write_On: the drawing bundle (drawing/write-on-drawing.js)
 
 This file holds the licences of the software and fonts inside the bundle. It is written by
-scripts/build-drawing.js; see docs/adr/0043.
+scripts/build-drawing.js; see docs/adr/0044.
 
 == Fonts ==
 

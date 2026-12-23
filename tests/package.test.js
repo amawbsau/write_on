@@ -96,10 +96,10 @@ test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, 
     return p.replace(/\\/g, '/');
   });
   var stray = shipped.filter(function (p) {
-    return !/^\/(electron(\/(main|preload|navigation|window-options|ipc-guard)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|package\.json)$/.test(p);
+    return !/^\/(electron(\/(main|preload|navigation|window-options|ipc-guard|launch)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|package\.json)$/.test(p);
   });
   assert.deepEqual(stray, [], 'app.asar holds only electron/, write_on.html, drawing/ and package.json');
-  // The drawing bundle ships beside the page (docs/adr/0043): the three committed files, as they are.
+  // The drawing bundle ships beside the page (docs/adr/0044): the three committed files, as they are.
   ['write-on-drawing.js', 'THIRD-PARTY-LICENSES.txt', 'manifest.json'].forEach(function (name) {
     assert.ok(shipped.indexOf('/drawing/' + name) !== -1, 'app.asar holds drawing/' + name);
     var packed = require('@electron/asar').extractFile(asarPath, 'drawing/' + name);
@@ -162,7 +162,7 @@ test('iPad PWA bundle includes valid PNG icons, manifest, offline SW, zip, and l
   var drawingSha = require('../drawing/manifest.json').sha256;
   assert.ok(sw.includes("var CACHE_NAME = '" + pwaBuilder.cacheName(pwaHtml, drawingSha) + "';"), 'sw.js caches under the name of the page and the drawing bundle it holds');
   assert.notEqual(pwaBuilder.cacheName(pwaHtml, drawingSha), pwaBuilder.cacheName(pwaHtml, 'another'), 'another bundle, another cache');
-  // The drawing bundle ships beside the page and is cached with it, so a drawing opens offline (docs/adr/0043).
+  // The drawing bundle ships beside the page and is cached with it, so a drawing opens offline (docs/adr/0044).
   ['write-on-drawing.js', 'THIRD-PARTY-LICENSES.txt', 'manifest.json'].forEach(function (name) {
     assert.ok(fs.readFileSync(path.join(pwaDir, 'drawing', name)).equals(fs.readFileSync(path.join(ROOT, 'drawing', name))), 'the PWA holds the committed drawing/' + name);
   });
@@ -271,7 +271,7 @@ test('Electron Option 2 icons and Serverless iPad Scriptable bundle are built an
 
   var scrDir = path.join(ROOT, 'dist', 'Write_On-ipad-scriptable');
   var scrZip = path.join(ROOT, 'dist', 'Write_On-ipad-scriptable.zip');
-  // The Scriptable build and the browser edition are the bare page: no drawing bundle (docs/adr/0043).
+  // The Scriptable build and the browser edition are the bare page: no drawing bundle (docs/adr/0044).
   assert.ok(!fs.existsSync(path.join(scrDir, 'drawing')), 'the Scriptable build ships no drawing bundle');
   assert.ok(!fs.existsSync(path.join(ROOT, 'dist', 'Write_On-browser', 'drawing')), 'the browser edition ships no drawing bundle');
   ['Write_On.scriptable', 'Write_On.js', 'Write_On-icon.png', 'write_on.html', 'README-iPad-Scriptable.md'].forEach(function (f) {

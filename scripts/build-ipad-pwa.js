@@ -17,7 +17,7 @@ function cacheName(pageHtml, drawingSha) {
 }
 
 /**
- * The offline worker. `drawingSha` is the drawing bundle's (docs/adr/0043): the bundle is cached
+ * The offline worker. `drawingSha` is the drawing bundle's (docs/adr/0044): the bundle is cached
  * with the page at install, so a drawing opens offline, and a new bundle is a new cache.
  */
 function buildServiceWorkerSource(pageHtml, drawingSha) {
@@ -171,7 +171,7 @@ function writePwaFiles(outDir) {
     ]
   };
   fs.writeFileSync(path.join(outDir, 'manifest.webmanifest'), JSON.stringify(manifest, null, 2) + '\n', 'utf8');
-  // The drawing bundle beside the page, from the committed drawing/ (docs/adr/0043).
+  // The drawing bundle beside the page, from the committed drawing/ (docs/adr/0044).
   drawingBuilder.copyDrawing(path.join(outDir, 'drawing'));
   var drawingSha = JSON.parse(fs.readFileSync(path.join(drawingBuilder.OUT_DIR, 'manifest.json'), 'utf8')).sha256;
   fs.writeFileSync(path.join(outDir, 'sw.js'), buildServiceWorkerSource(pwaHtml, drawingSha), 'utf8');

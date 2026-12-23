@@ -6,7 +6,7 @@ var execFileSync = require('child_process').execFileSync;
 var packager = require('@electron/packager').packager; // a named export since packager 19
 
 // What app.asar holds. Exported so tests/package.test.js checks the same list.
-var SHIPPED = /^\/(electron(\/(main|preload|navigation|window-options|ipc-guard)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|package\.json)$/;
+var SHIPPED = /^\/(electron(\/(main|preload|navigation|window-options|ipc-guard|launch)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|package\.json)$/;
 
 async function buildWin() {
   var rootDir = path.resolve(__dirname, '..');
@@ -30,7 +30,7 @@ async function buildWin() {
     overwrite: true,
     asar: true,
     // Ship only the app: its Electron files, the built page, the drawing bundle beside it
-    // (docs/adr/0043) and package.json (no node_modules: the app has no runtime dependencies). tests/package.test.js checks app.asar's contents.
+    // (docs/adr/0044) and package.json (no node_modules: the app has no runtime dependencies). tests/package.test.js checks app.asar's contents.
     ignore: function (file) {
       return file !== '' && !SHIPPED.test(file);
     }

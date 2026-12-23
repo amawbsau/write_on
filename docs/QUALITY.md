@@ -19,7 +19,7 @@ Per module: at least 90 % line coverage and 90 % branch coverage.
 
 **Gated modules** are listed in `tools/gated-js.txt`, sorted, one per line
 (`tools/gated.test.mjs` keeps it so). Every function and the module as a whole must be within
-the gates. New modules start here. Today: `electron/navigation.js`, `src/storage-policy.js`,
+the gates. New modules start here. Today: `electron/navigation.js`, `electron/ipc-guard.js`, `electron/window-options.js`, `electron/launch.js`, `src/storage-policy.js`,
 `src/toolbar.js`, `src/drafts.js`, `src/draft-lists.js`, `src/folders.js`, `src/tags.js`, `src/commands.js`, `src/find.js`, `src/alternatives.js`, `src/settings-view.js`, `src/consistency.js`, `src/slips.js`, `src/phrase-lists.js`, `src/watch-list.js`, `src/brief.js`, `src/claims.js`, `src/experiments.js`, `src/estimates.js`, `src/readers.js`, `src/marketing-checks.js`, `src/jargon.js`, `src/channel-preview.js`, `src/channels.js`, `src/prompt-cards.js`, `src/piece-kinds.js`, `src/strategy.js`, `src/shelves.js`, `src/problem-log.js`, `src/positioning.js`, `src/positioning-laws.js`, `src/ladder.js`, `src/skim.js`, `src/review-ink.js`, `src/show-words.js`, `src/rhythm.js`, `src/readability.js`, `src/repeats.js`, `src/read-aloud.js`, `src/preflight.js`, `src/notes.js`, `src/lab-view.js`, `src/focus-view.js`, `src/line-nav.js`, `src/thesaurus.js`, `src/thesaurus-data.js`, `src/links.js`, `src/md-formats.js`, `src/emphasis.js`, `src/md-import.js`, `src/view-mode.js`, `src/writing-log.js`, `src/writing-chain.js`, `src/account.js`, `src/sync.js`, `src/shelf-sync.js`, `src/history.js`, `src/snapshots.js`, `src/outline.js`, `src/feedback-only.js`, `src/readers-report.js`, `src/ai-keys.js`, `src/latex-bundle.js`, `src/tour.js`, `src/docx.js`, `src/latex.js`, `src/welcome.js`, `src/transport.js`, `src/ai-providers.js`, `src/offline-takes.js`, every module of the hosted app's server (`server/main.js`, `server/lib/*.js`, [ADR 0006](adr/0006-a-hosted-multi-user-write-on.md)) and the gate tools themselves. The baseline's scope covers `src/`, `electron/`, `server/` and `server/lib/`, so a module in any of them that is neither gated nor recorded fails.
 
 **Legacy modules** are the modules that existed when the gates were adopted. They are far from
@@ -65,7 +65,7 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
   registers `WriteOn…Ui = { install }`, loads before `app.js` and is installed by it with `appContext`;
 - every `src/*.js` is in the build, and `app.js` loads last;
 - the committed `write_on.html` is a fresh build of `src/`, and loads nothing from the network;
-- the drawing bundle is apart ([ADR 0043](adr/0043-drawings-excalidraw-as-a-bundle-beside-the-page.md)): the page's modules, `electron/`, `server/` and the build of
+- the drawing bundle is apart ([ADR 0044](adr/0044-drawings-excalidraw-as-a-bundle-beside-the-page.md)): the page's modules, `electron/`, `server/` and the build of
   `write_on.html` import neither React, Excalidraw, esbuild nor `drawing-src/`, and `drawing-src/` imports only React, Excalidraw and
   its own files; `tests/drawing-bundle.test.js` holds the committed `drawing/` to a fresh build, shippable licences and no address on the network;
 - the server stands alone (`server/test/architecture.test.js`): it requires only Node's built-ins, its own
@@ -83,7 +83,7 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
 | `npm run baseline` | `tools/quality-baseline.mjs` on every module | CI, proof |
 | `npm run test:dom` | the smoke set on the built `write_on.html` (the journeys ran under coverage) | CI, proof |
 | `npm run test:browser` | Chromium journeys: recovery store, phone and iPad layout, focus, menus, the page served by the server | CI, proof |
-| `npm run test:electron` | Electron journeys: boot, frameless switch, navigation | CI, proof |
+| `npm run test:electron` | Electron journeys: boot, frameless switch, navigation, one copy, handed files, the window's place | CI, proof |
 | `npm run test:package` | builds every distribution; checks them; Electron journeys on the packaged `app.asar` | proof |
 | `npm run test:visual` | pixel checks in Chromium (needs `npm run setup:visual` for the spelling dictionary) | proof, optional |
 

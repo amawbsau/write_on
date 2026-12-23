@@ -119,7 +119,8 @@ var LOGIC_MODULES = {
   'src/latex-bundle.js': [], // fetch and the API client are passed in (the hosted app's PDF, ADR 0006)
   'electron/navigation.js': [],
   'electron/window-options.js': [],
-  'electron/ipc-guard.js': []
+  'electron/ipc-guard.js': [],
+  'electron/launch.js': [] // a launch's arguments are passed in (ADR 0043)
 };
 
 /** The browser globals a module refers to (real references, not words in strings). */
@@ -188,7 +189,7 @@ test('the built page loads nothing from the network', function () {
   assert.doesNotMatch(html, /<link[^>]+href\s*=\s*["']https?:/i);
 });
 
-// The drawing bundle (docs/adr/0043) is built apart from the page and loaded only when a drawing
+// The drawing bundle (docs/adr/0044) is built apart from the page and loaded only when a drawing
 // is opened. The page stays plain JavaScript: nothing it is built from, nor the desktop app, the
 // server or the build of write_on.html, reaches React, Excalidraw or the bundle's sources.
 test('the page, the desktop app and the server never import the drawing bundle or what it is built from', function () {
@@ -229,6 +230,7 @@ test('the Electron window keeps the renderer isolated and its navigation limited
   assert.doesNotMatch(main, /sandbox:\s*false|webSecurity:\s*false|enableRemoteModule|allowRunningInsecureContent:\s*true/);
   assert.match(main, /setWindowOpenHandler\(/, 'new windows go through navigation.js');
   assert.match(main, /'will-navigate'/, 'navigation goes through navigation.js');
+  assert.match(main, /app\.requestSingleInstanceLock\(\)/, 'one copy only (EL-01, ADR 0043)');
   var preload = read('electron/preload.js');
   assert.match(preload, /contextBridge\.exposeInMainWorld\('electronAPI'/);
   assert.doesNotMatch(preload, /window\.\w+\s*=|globalThis\.\w+\s*=/, 'the preload exposes only through contextBridge');

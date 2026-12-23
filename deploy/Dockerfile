@@ -18,7 +18,7 @@ RUN npm ci --omit=dev --ignore-scripts && npm cache clean --force
 COPY server/*.js ./
 COPY server/lib ./lib
 COPY write_on.html /app/write_on.html
-# The drawing bundle, served from the app's own origin when a drawing is opened (docs/adr/0043).
+# The drawing bundle, served from the app's own origin when a drawing is opened (docs/adr/0044).
 COPY drawing /app/drawing
 
 # The database, the backups and the compile worker's socket live on volumes, owned by the

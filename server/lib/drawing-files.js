@@ -1,6 +1,6 @@
 'use strict';
 
-// The drawing bundle on the app's own origin (docs/adr/0043): the three files of drawing/,
+// The drawing bundle on the app's own origin (docs/adr/0044): the three files of drawing/,
 // read once at start like the page, and a route for each under /drawing/. The page loads the
 // bundle only when a drawing is opened; `script-src 'self'` already allows it, so the security
 // headers don't change. A server whose folder is absent serves none of it, and the page says

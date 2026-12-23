@@ -1,6 +1,6 @@
 'use strict';
 
-// The drawing bundle in real Chromium (docs/adr/0043). Beside the page opened as a file, with
+// The drawing bundle in real Chromium (docs/adr/0044). Beside the page opened as a file, with
 // the network blocked, and served by the hosted app under its Content-Security-Policy, it loads
 // as one script, asks for nothing else, and a drawing made in it comes back as one SVG that
 // carries its scene: opened again, the same shapes are there. The page builds no drawing place

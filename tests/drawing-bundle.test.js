@@ -1,6 +1,6 @@
 'use strict';
 
-// The drawing bundle as committed (docs/adr/0043): drawing/ is a fresh build of drawing-src/
+// The drawing bundle as committed (docs/adr/0044): drawing/ is a fresh build of drawing-src/
 // from the pinned packages, holds only software and fonts whose licences allow shipping, and
 // names no address on the network. The Chromium journey (tests/drawing.journey.test.js) runs it.
 var test = require('node:test');
