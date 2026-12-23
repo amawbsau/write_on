@@ -179,4 +179,4 @@ function createAccount(options) {
   };
 }
 
-module.exports = { createAccount: createAccount };
+module.exports = { createAccount: createAccount, BODIES: BODIES };

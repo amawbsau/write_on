@@ -48,6 +48,44 @@ test('the stored keys are listed by provider and time, never a key', async funct
   assert.equal(AiKeys.has(null, 'openai'), false);
 });
 
+test('a saved key comes back with how its try went; Azure\'s endpoint and API version go with the save, for the try (HO-15)', async function () {
+  var key = standInKey();
+  var api = fakeApi({ 'PUT /api/ai-keys': [200, { key: { provider: 'azure', savedAt: 9, tried: 'ready' } }] });
+  var saved = await AiKeys.save(api, 'azure', key, { endpoint: 'https://my-resource.openai.azure.com', apiVersion: '2024-10-21' });
+  assert.deepEqual(saved, { ok: true, key: { provider: 'azure', savedAt: 9, tried: 'ready' } });
+  assert.deepEqual(api.calls[0].body, { provider: 'azure', key: key, endpoint: 'https://my-resource.openai.azure.com', apiVersion: '2024-10-21' });
+  await AiKeys.save(api, 'azure', key, { endpoint: '', apiVersion: '' });
+  assert.deepEqual(api.calls[1].body, { provider: 'azure', key: key }, 'an empty endpoint is left out');
+  var other = fakeApi({ 'PUT /api/ai-keys': [200, { key: { provider: 'openai', savedAt: 9, tried: 'ready' } }] });
+  await AiKeys.save(other, 'openai', key, { endpoint: 'https://my-resource.openai.azure.com', apiVersion: '2024-10-21' });
+  assert.deepEqual(other.calls[0].body, { provider: 'openai', key: key }, 'only Azure names an endpoint');
+});
+
+test('the panel says how the key\'s try went: ready only when the provider took it (HO-15)', function () {
+  function of(tried) { return AiKeys.panel([{ provider: 'anthropic', savedAt: 1, tried: tried }], 'anthropic', false); }
+  assert.deepEqual(of('refused'), {
+    state: 'ready', box: false, tick: false, tried: 'refused',
+    status: 'Anthropic refused this key, so AI won’t work with it. Replace it with a key that works, or remove it.'
+  });
+  assert.deepEqual(of('unreachable'), {
+    state: 'ready', box: false, tick: false, tried: 'unreachable',
+    status: 'Saved; could not reach Anthropic to try it. The key is kept on your account and is used the next time you ask for AI.'
+  });
+  var untried = 'Your Anthropic key is kept on your account. It hasn’t been tried yet: it is used the next time you ask for AI.';
+  assert.equal(of('untried').status, untried);
+  assert.equal(of(undefined).status, untried, 'a list from before says nothing of the try');
+  assert.equal(of('something new').status, untried);
+  assert.equal(of('untried').tick, false);
+  assert.equal(of('ready').tick, true);
+});
+
+test('what the toast says after a save follows the try', function () {
+  assert.equal(AiKeys.savedText({ provider: 'openai', tried: 'ready' }), 'Key saved to your account: OpenAI accepted it');
+  assert.equal(AiKeys.savedText({ provider: 'openai', tried: 'refused' }), 'Key saved, but OpenAI refused it');
+  assert.equal(AiKeys.savedText({ provider: 'openai', tried: 'unreachable' }), 'Key saved to your account');
+  assert.equal(AiKeys.savedText({ provider: 'azure' }), 'Key saved to your account');
+});
+
 test('a key is saved with PUT, trimmed, and only its provider and time come back', async function () {
   var key = standInKey();
   var api = fakeApi({ 'PUT /api/ai-keys': [200, { key: { provider: 'openai', savedAt: 9 } }] });
@@ -102,10 +140,12 @@ test('each failure says what happened; a 401 marks the page signed out', async f
 });
 
 test('the panel (W13): a key kept for the provider reads as ready, with no key box, until Replace key…', function () {
-  var keys = [{ provider: 'anthropic', savedAt: 1 }, { provider: 'gemini', savedAt: 2 }];
+  var keys = [{ provider: 'anthropic', savedAt: 1, tried: 'ready' }, { provider: 'gemini', savedAt: 2, tried: 'ready' }];
   assert.deepEqual(AiKeys.panel(keys, 'anthropic', false), {
     state: 'ready',
     box: false,
+    tick: true,
+    tried: 'ready',
     status: 'Ready: your Anthropic key is kept on your account, so AI works on every device you sign in on. Nothing else to do.'
   });
   assert.equal(AiKeys.panel(keys, 'gemini', false).status, 'Ready: your Gemini key is kept on your account, so AI works on every device you sign in on. Nothing else to do.');
@@ -262,6 +302,6 @@ test('azure (W15): a call to the writer\'s resource is a relay request naming th
   assert.equal(AiKeys.relayRequest('https://evil.example/openai/deployments?api-version=2024-10-21', { method: 'GET' }), null);
   assert.equal(AiKeys.relayRequest(spec.url, { method: 'POST', body: 'not json' }), null);
   assert.equal(AiKeys.storable('azure'), true);
-  assert.match(AiKeys.panel([{ provider: 'azure' }], 'azure').status, /your Azure OpenAI key is kept/);
+  assert.match(AiKeys.panel([{ provider: 'azure', tried: 'ready' }], 'azure').status, /your Azure OpenAI key is kept/);
   assert.equal(AiKeys.keptText([{ provider: 'azure' }]), 'Kept on your account: an Azure OpenAI key. Choose Azure OpenAI above to use it.');
 });
