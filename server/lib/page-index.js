@@ -91,12 +91,12 @@ function item(home, p) {
 }
 
 /**
- * The index page: { handle, typeface, pages: [{ slug, title, publishedAt, hideFromSearch, opening }] }, newest
+ * The index page: { handle, name, typeface, pages: [{ slug, title, publishedAt, hideFromSearch, opening }] }, newest
  * first. Pages hidden from search engines are left off it (the owner, PP5): they stay readable by their links.
  * On a writer's subdomain (issue #175), home is '' and canonical its address; otherwise its links are under /@name.
  */
 function indexPage(o) {
-  var name = '@' + o.handle;
+  var name = pageHtml.writerOf(o);
   var home = o.home === undefined ? '/@' + o.handle : o.home;
   var feedPath = pageHtml.escapeAttr(home + '/feed.xml');
   var shown = listed(o.pages);
@@ -131,12 +131,12 @@ function siteOf(o) {
   return o.site || o.origin + '/@' + o.handle;
 }
 
-/** The RSS 2.0 feed of the index: { handle, origin, site?, pages } newest first; the newest fifty listed. */
+/** The RSS 2.0 feed of the index, titled with the writer's name (HE-02): { handle, name?, origin, site?, pages } newest first; the newest fifty listed. */
 function feed(o) {
   var base = siteOf(o);
   return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n<channel>\n' +
-    '<title>' + xmlText('@' + o.handle) + '</title>\n<link>' + xmlText(base) + '</link>\n' +
-    '<description>' + xmlText('Pieces by @' + o.handle + ', published with Write_On.') + '</description>\n' +
+    '<title>' + xmlText(pageHtml.writerOf(o)) + '</title>\n<link>' + xmlText(base) + '</link>\n' +
+    '<description>' + xmlText('Pieces by ' + pageHtml.writerOf(o) + ', published with Write_On.') + '</description>\n' +
     '<atom:link href="' + xmlText(base + '/feed.xml') + '" rel="self" type="application/rss+xml" />\n' +
     listed(o.pages).slice(0, FEED_MAX).map(function (p) { return feedItem(base, p); }).join('') +
     '</channel>\n</rss>\n';

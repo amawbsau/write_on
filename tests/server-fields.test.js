@@ -49,6 +49,7 @@ var ROUTES = {
   'PUT /api/pages/handle': pagesRoutes.BODIES.handle,
   'PUT /api/pages/index': pagesRoutes.BODIES.index,
   'PUT /api/pages/typeface': pagesRoutes.BODIES.typeface,
+  'PUT /api/pages/name': pagesRoutes.BODIES.name,
   'POST /api/auth/register/begin': authRoutes.BODIES.registration,
   'POST /api/auth/register/finish': authRoutes.BODIES.ceremony,
   'POST /api/auth/signin/finish': authRoutes.BODIES.ceremony,
@@ -106,6 +107,7 @@ async function everySender(api, fetchImpl) {
   await Pages.claim(api, 'ada');
   await Pages.setIndex(api, true);
   await Pages.setTypeface(api, Pages.TYPEFACES[0].id);
+  await Pages.setName(api, 'Ada Lovelace');
   await Pages.publish(api, Pages.body(doc, { html: '<p>One.</p>' }, 'S1', { hideFromSearch: true }));
   await Pages.change(api, 'S1', { slug: 'essay-two', hideFromSearch: false });
   await Account.register(api, KEYS, 'invitation-token-0001', 'Ada');

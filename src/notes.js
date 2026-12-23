@@ -209,11 +209,12 @@
 
   function tufteLatex(doc, Core, kind, opts) {
     var images = (opts && opts.images) || {};
-    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
+    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'keep' });
+    var bib = Latex().bibliography(doc, opts); // the Tufte classes load natbib themselves
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
     blocks = blocks.slice(title.start);
-    var words = function (t) { return Latex().formatLatexRuns(t, images); };
+    var words = function (t) { return Latex().formatLatexRuns(t, images, bib.known); };
     var run = function (t) { return latex(t, words, TUFTE); };
     run.formatRuns = words;
     var headings = HEADINGS[kind] || HEADINGS.handout;
@@ -232,7 +233,7 @@
         i += 1;
       }
     }
-    lines = lines.concat(fenceEdge(blocks, blocks.length, '', '\\end{fullwidth}'));
+    lines = lines.concat(fenceEdge(blocks, blocks.length, '', '\\end{fullwidth}'), bib.lines);
     lines.push('\\end{document}');
     return lines.join('\n');
   }
@@ -316,7 +317,7 @@
    * to the server with `{ keepImageRefs: true }`, its images as the draft's wo-img://id, sent beside it.
    */
   function article(doc, Core, renderRuns, options) {
-    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
+    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'text' });
     var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
     var title = docTitle(doc, blocks, plain);
     blocks = blocks.slice(title.start);

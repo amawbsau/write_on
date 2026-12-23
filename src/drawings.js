@@ -19,8 +19,9 @@
   var MAX_BYTES = 2 * 1024 * 1024;
   var BUNDLE = 'drawing/write-on-drawing.js';
   var WHERE = 'Drawings are made and changed in the desktop app, the hosted app and the iPad home-screen app. This copy of Write_On shows them as they are.';
-  // The exports that take PNG and JPEG only, and a published page (ADR 0024).
-  var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page'];
+  // The exports that take PNG and JPEG only, a published page (ADR 0024), and a post sent to Ghost or LinkedIn,
+  // neither of which takes an SVG as an image (stream #259, H3).
+  var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page', 'ghost', 'linkedin'];
   var PNG_SCALE = 2;
   var PNG_SIDE = 4096;
 
@@ -101,7 +102,7 @@
     return { done: 'Done', cancel: 'Cancel', name: 'Drawing', canvas: 'Drawing canvas' };
   }
 
-  /** Whether this export (or 'page', a published page) takes a drawing only as a PNG. */
+  /** Whether this export (or 'page', a published page; 'ghost' or 'linkedin', a post) takes a drawing only as a PNG. */
   function needsPng(exportId) {
     return PNG_ONLY.indexOf(exportId) !== -1;
   }

@@ -12,6 +12,8 @@
   var Links = sibling('WriteOnLinks', './links.js');
   var Formats = sibling('WriteOnFormats', './md-formats.js');
   var Tables = sibling('WriteOnTables', './tables.js');
+  var Citations = sibling('WriteOnCitations', './citations.js');
+  var References = sibling('WriteOnReferences', './references.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -44,19 +46,44 @@
     return r.alt ? ('\\emph{[Image: ' + escapeLatex(r.alt) + ']}') : '\\emph{[Image]}';
   }
 
-  /** One inline run in LaTeX. */
-  function latexRun(r, images) {
+  /** One inline run in LaTeX. `known` says which keys the draft has a reference for (ADR 0055). */
+  function latexRun(r, images, known) {
     if (r.math) return r.display ? ('\\[' + r.text.trim() + '\\]') : ('$' + r.text + '$');
     if (r.image) return latexImage(r, images);
     if (r.link) return latexLink(r);
     if (r.hardBreak) return '\\\\\n';
-    return latexStyled(r, escapeLatex(r.text));
+    if (r.code || r.escaped) return latexStyled(r, escapeLatex(r.text));
+    return Citations.split(r.text, known).map(function (seg) {
+      return seg.kind === 'cite' ? Citations.latex(seg, escapeLatex) : latexStyled(r, escapeLatex(seg.value));
+    }).join('');
   }
 
-  function formatLatexRuns(text, images) {
+  function formatLatexRuns(text, images, known) {
     return Core.parseInlineRuns(text)
-      .map(function (r) { return latexRun(r, images); })
+      .map(function (r) { return latexRun(r, images, known); })
       .join('');
+  }
+
+  /**
+   * The draft's bibliography for a LaTeX export (ADR 0055): { known, natbib, lines }. `lines` close
+   * the document: \\bibliography{references} for the .bib that goes beside the .tex, or, for
+   * opts.bibliography 'inline' (a PDF made from the .tex alone), the cited works written out. Empty
+   * when the draft cites nothing it has a reference for.
+   */
+  function bibliography(doc, opts) {
+    var index = References.of(doc);
+    var cited = Core.citedKeys(doc);
+    var out = { known: index.has, natbib: cited.found.length + cited.missing.length > 0, lines: [] };
+    if (!cited.found.length) return out;
+    if (!opts || opts.bibliography !== 'inline') {
+      out.lines = ['\\bibliographystyle{plainnat}', '\\bibliography{references}', ''];
+      return out;
+    }
+    var items = References.bibitems(cited.found, index).map(function (item) {
+      return '\\bibitem[' + escapeLatex(item.label) + ']{' + item.key + '} ' + formatLatexRuns(item.text, {});
+    });
+    out.lines = ['\\begin{thebibliography}{99}'].concat(items, ['\\end{thebibliography}', '']);
+    return out;
   }
 
   /** A run's escaped words in its style: code, bold, italic or both, struck through (ulem's \\sout) or not. */
@@ -132,7 +159,7 @@
   }
 
   /** The preamble up to \\begin{document}: only the packages the draft uses. */
-  function preamble(blocks, images, title) {
+  function preamble(blocks, images, title, natbib) {
     var lines = [
       '\\documentclass[11pt]{article}',
       '\\usepackage[utf8]{inputenc}',
@@ -147,6 +174,7 @@
     if (usesStrike(blocks)) lines.push('\\usepackage[normalem]{ulem}');
     if (Object.keys(images).length) lines.push('\\usepackage{graphicx}');
     if (usesTables(blocks)) lines.push('\\usepackage{booktabs}');
+    if (natbib) lines.push('\\usepackage{natbib}');
     lines.push('');
     if (title) lines.push('\\title{' + escapeLatex(title) + '}', '\\date{}', '');
     lines.push('\\begin{document}');
@@ -193,13 +221,14 @@
    */
   function exportLatex(doc, opts) {
     var images = (opts && opts.images) || {};
-    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true });
-    var run = function (t) { return Notes.latex(t, function (w) { return formatLatexRuns(w, images); }); };
+    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'keep' });
+    var bib = bibliography(doc, opts);
+    var run = function (t) { return Notes.latex(t, function (w) { return formatLatexRuns(w, images, bib.known); }); };
     var raw = titleOf(doc, blocks);
     var title = raw && raw !== 'Untitled' ? raw : '';
     // A leading H1 that exactly matches the \title is skipped as redundant.
     var skip = blocks.length > 0 && blocks[0].type === 'h1' && title && Core.stripMarkdownFormatting(blocks[0].text).trim() === title.trim();
-    var lines = preamble(blocks, images, title).concat(bodyLines(blocks, skip ? 1 : 0, run));
+    var lines = preamble(blocks, images, title, bib.natbib).concat(bodyLines(blocks, skip ? 1 : 0, run), bib.lines);
     lines.push('\\end{document}');
     return lines.join('\n');
   }
@@ -208,6 +237,7 @@
     exportLatex: exportLatex,
     escapeLatex: escapeLatex,
     formatLatexRuns: formatLatexRuns,
+    bibliography: bibliography,
     latexList: latexList,
     latexCode: latexCode,
     latexTable: latexTable,

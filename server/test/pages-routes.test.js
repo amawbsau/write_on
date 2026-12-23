@@ -42,7 +42,9 @@ test('signed out, every pages route answers 401', async function () {
       await call(s, 'DELETE', '/api/pages/page?draftId=d-1'),
       await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'x', hideFromSearch: false }),
       await call(s, 'PUT', '/api/pages/index', { on: true }),
-      await call(s, 'PUT', '/api/pages/typeface', { typeface: 'alegreya-sans' })
+      await call(s, 'PUT', '/api/pages/typeface', { typeface: 'alegreya-sans' }),
+      await call(s, 'PUT', '/api/pages/name', { name: 'Bo' }),
+      await call(s, 'GET', '/api/pages/preview?draftId=d-1')
     ];
     answers.forEach(function (res) {
       assert.equal(res.status, 401);
@@ -55,7 +57,7 @@ test('a writer claims an @name; it is lower case, unique, and reserved names are
   var s = await h.server();
   try {
     var people = await h.twoPeople(s);
-    assert.deepEqual((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json, { handle: null, index: false, typeface: 'serif', pages: [] });
+    assert.deepEqual((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json, { handle: null, name: '', index: false, typeface: 'serif', pages: [] });
     var bad = ['', 'a', '-bo', 'bo-', 'b o', 'bø', 'x'.repeat(31), 42];
     for (var i = 0; i < bad.length; i += 1) {
       var res = await call(s, 'PUT', '/api/pages/handle', { handle: bad[i] }, { cookie: people.bo });
@@ -645,5 +647,103 @@ test('a server whose page holds no faces answers 404 for their files; its pages 
   var s = await h.server();
   try {
     assert.equal((await visit(s, '/@/fonts/alegreya-sans-400.woff2')).status, 404);
+  } finally { await s.running.close(); }
+});
+
+// Stream #259, slice H3 (docs/adr/0054): a name on the pages, link-preview metadata, and the frame for a preview.
+function setName(s, cookie, name) {
+  return call(s, 'PUT', '/api/pages/name', { name: name }, { cookie: cookie });
+}
+
+test('HE-02: a writer names their pages: the byline, the index and the feed say it at once; emptied, the @name again', async function () {
+  var s = await h.server();
+  try {
+    var people = await h.twoPeople(s);
+    assert.deepEqual((await setName(s, people.bo, 'Bo Marsh')).json, { error: 'no_handle' }, 'it goes with the @name');
+    await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }, { cookie: people.bo });
+    await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
+    await call(s, 'PUT', '/api/pages/index', { on: true }, { cookie: people.bo });
+    var bad = [7, null, ['Bo'], 'x'.repeat(61), 'B\u0000o'];
+    for (var i = 0; i < bad.length; i += 1) {
+      var res = await setName(s, people.bo, bad[i]);
+      assert.equal(res.status, 400, String(bad[i]));
+      assert.deepEqual(res.json, { error: 'bad_name' });
+    }
+    assert.equal((await call(s, 'PUT', '/api/pages/name', { name: 'Bo', also: 1 }, { cookie: people.bo })).status, 400, 'nothing else in it');
+    assert.equal((await call(s, 'PUT', '/api/pages/name', {}, { cookie: people.bo })).status, 400);
+    var set = await setName(s, people.bo, ' Bo  <Marsh> ');
+    assert.equal(set.status, 200);
+    assert.deepEqual(set.json, { name: 'Bo <Marsh>' });
+    assert.equal((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json.name, 'Bo <Marsh>', 'kept with the account');
+    assert.equal((await call(s, 'GET', '/api/pages', undefined, { cookie: people.ada })).json.name, '', 'another writer\'s is their own');
+    var page = (await visit(s, '/@bo/on-walking')).body;
+    assert.match(page, /<a href="\/@bo">Bo &lt;Marsh&gt;<\/a> · /);
+    assert.match(page, /<meta name="author" content="Bo &lt;Marsh&gt;" \/>/);
+    assert.match((await visit(s, '/@bo')).body, /<h1>Bo &lt;Marsh&gt;<\/h1>/);
+    assert.match((await visit(s, '/@bo/feed.xml')).body, /<title>Bo &lt;Marsh&gt;<\/title>/);
+    assert.deepEqual((await setName(s, people.bo, '')).json, { name: '' });
+    assert.match((await visit(s, '/@bo/on-walking')).body, /<a href="\/@bo">@bo<\/a> · /);
+  } finally { await s.running.close(); }
+});
+
+test('security: a writer\'s name for their pages needs this origin and is limited', async function () {
+  var s = await h.server({ limits: { pages: { max: 2, windowMs: 60000 } } });
+  try {
+    var people = await writer(s);
+    assert.equal((await call(s, 'PUT', '/api/pages/name', { name: 'Bo' }, { cookie: people.bo, crossSite: true })).status, 403);
+    assert.equal((await setName(s, people.bo, 'Bo')).status, 200);
+    assert.equal((await setName(s, people.bo, 'Bo')).status, 429);
+  } finally { await s.running.close(); }
+});
+
+test('HE-03: a published page carries what a link preview needs, with its own address and its first image', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    var png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    await call(s, 'POST', '/api/pages', { draftId: 'd-9', title: 'Seen', slug: 'seen', html: '<h1>Seen</h1><p>A first line.</p><p><img src="wo-img://a" alt=""></p>', images: { a: png } }, { cookie: people.bo });
+    var page = (await visit(s, '/@bo/seen')).body;
+    assert.match(page, /<meta name="description" content="A first line\." \/>/);
+    assert.match(page, /<link rel="canonical" href="http:\/\/localhost:8080\/@bo\/seen" \/>/);
+    assert.match(page, /<meta property="og:url" content="http:\/\/localhost:8080\/@bo\/seen" \/>/);
+    assert.match(page, /<meta property="og:title" content="Seen" \/>/);
+    var image = /<meta property="og:image" content="([^"]+)" \/>/.exec(page);
+    assert.match(image[1], /^http:\/\/localhost:8080\/@\/images\/[0-9a-f]{64}\.png$/);
+    assert.equal((await visit(s, image[1].slice('http://localhost:8080'.length))).status, 200, 'the image answers at that address');
+    assert.doesNotMatch(page, /rel="alternate"/, 'no feed while the index is off');
+    await call(s, 'PUT', '/api/pages/index', { on: true }, { cookie: people.bo });
+    assert.match((await visit(s, '/@bo/seen')).body, /<link rel="alternate" type="application\/rss\+xml" title="@bo" href="\/@bo\/feed\.xml" \/>/);
+    await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
+    var plain = (await visit(s, '/@bo/on-walking')).body;
+    assert.doesNotMatch(plain, /og:image/);
+    assert.match(plain, /<meta name="description" content="Steps" \/>/, 'its note left out, as on the index');
+  } finally { await s.running.close(); }
+});
+
+test('HE-04: the frame for a preview: the writer\'s own page, empty, in two parts; nothing of the draft is asked for', async function () {
+  var s = await h.server();
+  try {
+    var people = await h.twoPeople(s);
+    var early = await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.bo });
+    assert.equal(early.status, 200, 'before an @name too');
+    assert.deepEqual(Object.keys(early.json).sort(), ['after', 'before']);
+    assert.match(early.json.before, /<header class="wo-page-head"><span>\d+ [A-Z][a-z]+ \d{4}<\/span>/, 'no @name yet: the date alone');
+    await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }, { cookie: people.bo });
+    await setName(s, people.bo, 'Bo Marsh');
+    await call(s, 'PUT', '/api/pages/typeface', { typeface: 'ibm-plex-mono' }, { cookie: people.bo });
+    var frame = (await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.bo })).json;
+    assert.match(frame.before, /^<!DOCTYPE html>/);
+    assert.match(frame.before, /IBM Plex Mono/, 'in the writer\'s typeface');
+    assert.match(frame.before, /<span>Bo Marsh · \d+ [A-Z][a-z]+ \d{4}<\/span>/);
+    assert.match(frame.before, /<article>\n$/);
+    assert.match(frame.after, /^\n<\/article>/);
+    assert.doesNotMatch(frame.before + frame.after, /<script/i);
+    await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
+    var published = (await visit(s, '/@bo/on-walking')).body;
+    var again = (await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.bo })).json;
+    assert.equal(/<header[\s\S]*<\/header>/.exec(again.before)[0], /<header[\s\S]*<\/header>/.exec(published)[0], 'the head of the page as readers have it');
+    assert.equal((await call(s, 'GET', '/api/pages/preview', undefined, { cookie: people.bo })).status, 200, 'a draft never published needs no id');
+    var other = (await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.ada })).json;
+    assert.doesNotMatch(other.before, /Bo Marsh/, 'security: each writer\'s frame is their own');
   } finally { await s.running.close(); }
 });

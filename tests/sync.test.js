@@ -100,6 +100,7 @@ test('what is sent: the title, the working text and the meta, less this device\'
   assert.equal(d.meta.historySnapshots.length, 1, 'the draft itself is left alone');
   var kept = doc('d2', 'Kept in a file', { fileMark: 'abc123' });
   assert.deepEqual(Sync.body(kept, 'x').meta, {}, 'which words this device\'s file holds stays on this device (ADR 0043)');
+  assert.deepEqual(Sync.body(doc('d3', 'Published', { pageMark: 'def456' }), 'x').meta, { pageMark: 'def456' }, 'what its page was published from goes with the draft, so every device can say when the page is behind (ADR 0054)');
   assert.equal(Sync.body({ id: 'x' }, '').title, '', 'an untitled draft sends an empty title (WH17: nothing is stored as the title)');
   assert.equal(Sync.body({ id: 'x', title: 'a'.repeat(1200), meta: null }, '').title.length, 1000, 'within the server\'s limit');
 });

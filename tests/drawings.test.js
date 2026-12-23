@@ -74,7 +74,7 @@ test('the canvas is one script beside the page, in the page\'s theme, worded by 
 });
 
 test('exports that take no SVG are told so, and given a copy of the draft with each drawing as its PNG', function () {
-  ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page'].forEach(function (id) {
+  ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page', 'ghost', 'linkedin'].forEach(function (id) {
     assert.equal(Drawings.needsPng(id), true, id);
   });
   ['export-html', 'export-clean-md', 'export-critic-md'].forEach(function (id) {

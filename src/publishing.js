@@ -570,7 +570,7 @@
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
     var imageMetaMap = (doc && doc.meta && doc.meta.images) || {};
-    var cleanBlocks = Core.resolveCleanBlocks(doc);
+    var cleanBlocks = Core.resolveCleanBlocks(doc, { citations: 'text' });
     var postTitle = String(o.title || (doc && doc.title) || '').trim();
     var startIdx = 0;
     if (
@@ -948,7 +948,7 @@
   }
 
   function formatDraftForLinkedin(doc) {
-    var cleanBlocks = Core.resolveCleanBlocks(doc);
+    var cleanBlocks = Core.resolveCleanBlocks(doc, { citations: 'text' });
     var firstImageRef = '';
     var lines = [];
 

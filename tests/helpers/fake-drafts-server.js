@@ -29,6 +29,7 @@ var AiKeys = require('../../server/lib/ai-keys.js');
 var http = require('../../server/lib/http.js');
 var Goals = require('../../server/lib/goals.js');
 var Auth = require('../../server/lib/auth-routes.js');
+var pageHtml = require('../../server/lib/page-html.js'); // a preview's frame is the server's own (ADR 0054)
 
 // Each route that reads a body's fields: the server's list and the code it refuses others with.
 var FIELDS = {
@@ -55,7 +56,8 @@ var FIELDS = {
   'PUT /api/pages/page': [require('../../server/lib/pages.js').BODIES.change, 'bad_page'],
   'PUT /api/pages/handle': [require('../../server/lib/pages-routes.js').BODIES.handle, 'bad_handle'],
   'PUT /api/pages/index': [require('../../server/lib/pages-routes.js').BODIES.index, 'bad_index'],
-  'PUT /api/pages/typeface': [require('../../server/lib/pages-routes.js').BODIES.typeface, 'bad_typeface']
+  'PUT /api/pages/typeface': [require('../../server/lib/pages-routes.js').BODIES.typeface, 'bad_typeface'],
+  'PUT /api/pages/name': [require('../../server/lib/pages-routes.js').BODIES.name, 'bad_name']
 };
 
 // The routes that answer signed out, as the server's do.
@@ -93,7 +95,8 @@ function fakeServer(user) {
   s.aiChoice = { provider: null, model: null, updatedAt: null };
   s.goals = { goals: null, updatedAt: null };
   s.writingLogs = {};
-  s.pages = { handle: null, index: false, typeface: 'serif', list: [] };
+  // H3 (ADR 0054): `name` is the name on the writer's pages (`nameFails` makes setting it fail; `previewFails` the preview's frame).
+  s.pages = { handle: null, name: '', index: false, typeface: 'serif', list: [] };
   function pageOf(draftId) {
     return s.pages.list.filter(function (p) { return p.draftId === draftId; })[0];
   }
@@ -253,7 +256,20 @@ function fakeServer(user) {
       return [201, { id: 'inv-' + s.next, url: 'https://write-on.example/#invite=FAKE-' + s.next++, admin: body.admin === true, expiresAt: '2026-12-27T00:00:00.000Z' }];
     },
     'GET /api/pages': function () {
-      return [200, { handle: s.pages.handle, index: s.pages.index, typeface: s.pages.typeface, pages: s.pages.list.slice() }];
+      return [200, { handle: s.pages.handle, name: s.pages.name, index: s.pages.index, typeface: s.pages.typeface, pages: s.pages.list.slice() }];
+    },
+    'PUT /api/pages/name': function (body) {
+      if (!s.pages.handle) return [409, { error: 'no_handle' }];
+      if (s.pages.nameFails) return [500, { error: 'server_error' }];
+      s.pages.name = body.name;
+      return [200, { name: body.name }];
+    },
+    // The server's own frame (server/lib/page-html.js), as its route makes it.
+    'GET /api/pages/preview': function (body, route) {
+      if (s.pages.previewFails) return [500, { error: 'server_error' }];
+      var page = pageOf(param(route, 'draftId'));
+      return [200, pageHtml.frame({ handle: s.pages.handle, name: s.pages.name, index: s.pages.index, typeface: s.pages.typeface,
+        publishedAt: page ? page.publishedAt : s.clock, updatedAt: s.clock })];
     },
     'PUT /api/pages/typeface': function (body) {
       if (!s.pages.handle) return [409, { error: 'no_handle' }];

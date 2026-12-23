@@ -287,6 +287,7 @@
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
     saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
+    download: triggerBrowserDownload, // the recovery codes as a file (src/account-ui.js, HE-05)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
     // the layout test, and the law-a-week line the Starter draws above the list.
@@ -334,6 +335,10 @@
     markCaretBlock: markCaretBlock,
     typeInBlock: typeInBlock,
     blockChanged: blockChanged,
+    // What a citation (src/citation-ui.js) uses of app.js: a paragraph's Markdown from the page, and where a popover goes.
+    serializeEditable: serializeEditableDom,
+    splitEditable: splitEditableSelectionMarkdown,
+    positionFloatingElement: positionFloatingElement,
     renderLawWeek: function () { starterUi.renderLawWeek(); },
     // What account-ui.js calls on the hosted places: PDF and pages stay here; app.js adds the rest from hosted-ui.js.
     hosted: {
@@ -1658,7 +1663,7 @@
     } else if (r.hardBreak) {
       parent.appendChild(hardBreakElement());
     } else {
-      parent.appendChild(styledWords(r));
+      parent.appendChild(citationUi.words(r, styledWords, parent)); // a citation among the words is (Author, year), ADR 0055
     }
   }
 
@@ -2015,6 +2020,7 @@
       if (node.classList && node.classList.contains('wo-note')) {
         return Notes.markup(node.getAttribute('data-note-style'), decodeURIComponent(node.getAttribute('data-note-text') || ''));
       }
+      if (node.classList && node.classList.contains('wo-cite')) return decodeURIComponent(node.getAttribute('data-cite') || '');
       if (node.classList && node.classList.contains('wo-math')) {
         var tex = decodeURIComponent(node.getAttribute('data-math-tex') || '');
         var isDisp = node.getAttribute('data-math-display') === '1';
@@ -2094,7 +2100,7 @@
     return written !== null ? written : joinChildren(rootNode);
   }
 
-  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-inline-image', 'wo-esc', 'wo-newthought', 'wo-br'];
+  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-cite', 'wo-inline-image', 'wo-esc', 'wo-newthought', 'wo-br'];
   var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
 
   /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
@@ -9060,13 +9066,18 @@
 
   /**
    * One LaTeX target (article, book or handout) with the draft's images (writing help 14d):
-   * { tex, texName, zip }, where zip, the .tex and images/, is there only when the draft shows images.
+   * { tex, texName, zip, holds }, where zip is there only when the draft shows images (in images/) or
+   * cites its references (references.bib, ADR 0055). For the server's PDF (`forPdf`), which takes
+   * the .tex and images alone, the bibliography is written into the .tex instead.
    */
-  function latexMade(doc, kind) {
+  function latexMade(doc, kind, forPdf) {
     var found = LatexBundle.collect(doc, Core);
-    var opts = { images: found.paths };
+    var bib = forPdf ? null : LatexBundle.bibFile(doc, Core);
+    var opts = { images: found.paths, bibliography: forPdf ? 'inline' : 'file' };
     var made = { tex: kind === 'article' ? Latex.exportLatex(doc, opts) : Notes.tufteLatex(doc, Core, kind, opts), texName: safeFilename(doc.title, 'tex') };
-    if (found.files.length) made.zip = Bytes.buildStoredZip(LatexBundle.entries(made.texName, made.tex, found.files));
+    var files = found.files.concat(bib || []);
+    made.holds = LatexBundle.contents(found.files.length, bib);
+    if (files.length) made.zip = Bytes.buildStoredZip(LatexBundle.entries(made.texName, made.tex, files));
     return made;
   }
 
@@ -9075,7 +9086,7 @@
     return function (doc) {
       var made = latexMade(doc, kind);
       if (!made.zip) return { data: made.tex };
-      var zipLabel = label + ' with images';
+      var zipLabel = label + ' with ' + made.holds;
       return { filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: zipLabel, saved: zipLabel, data: made.zip };
     };
   }
@@ -9205,7 +9216,7 @@
     closeAllPopoversExcept(null);
     var doc = activeDoc();
     if (!doc) return null;
-    var made = latexMade(doc, kind);
+    var made = latexMade(doc, kind, true);
     showToast('Making the PDF…');
     var got = await LatexBundle.requestPdf(fetch.bind(window), LatexBundle.pdfBody(made));
     if (!got.ok) {
@@ -9528,7 +9539,7 @@
    */
   function escapeLeavesFocus() {
     if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
-    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
+    var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
@@ -10030,7 +10041,7 @@
     return false;
   }
 
-  var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
+  var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
 
   function closeAllPopoversExcept(keepId) {
     POPOVER_IDS.forEach(
@@ -11910,11 +11921,11 @@
    * Opened as a file, as the desktop app or signed out, the tab doesn't show and nothing is asked.
    */
   var Pages = globalThis.WriteOnPages;
-  var pagesKept = { handle: null, index: false, typeface: 'serif', pages: [] };
+  var pagesKept = { handle: null, name: '', index: false, typeface: 'serif', pages: [] };
 
   /** What the server says of my pages, kept for the tab and the account's settings. */
   function keepPagesLoaded(res) {
-    pagesKept = { handle: res.handle, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
+    pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
   }
 
   var TYPEFACE_SAMPLE = 'Words on the page, and a note in the margin.';
@@ -12038,7 +12049,8 @@
 
   function renderPagePanel() {
     var page = activePage();
-    var v = Pages.view(page, location.origin);
+    var v = Pages.view(page, location.origin, pagesUi.behind(activeDoc()));
+    pagesUi.render(pagesKept, v);
     ['pageHandleRow', 'pageHandleNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(pagesKept.handle)); });
     el('pageStatusLine').textContent = v.line;
     el('pageAddressRow').classList.toggle('wo-hidden', !v.address);
@@ -12062,6 +12074,7 @@
     el('pubTabPage').classList.toggle('wo-hidden', !on);
     pageResult('');
     if (!on) return null;
+    pagesUi.opened();
     el('pageHideCheck').checked = false;
     buildTypefaceChoices('pageTypefaceChoices', 'pageTypeface');
     renderPagePanel();
@@ -12097,6 +12110,7 @@
     var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
     var res = await Pages.publish(account.api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide }));
     if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
+    await pagesUi.published(doc);
     keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
   }
 
@@ -12170,7 +12184,7 @@
     pageResult(res.index ? 'Your index is on: anyone can see your published pages listed at its address.' : 'Your index is off: your pages are reached only by their links.');
   }
 
-  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck', 'pageTypefaceRow'];
+  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck', 'pageTypefaceRow', 'pageNameBtn', 'pagePreviewBtn'];
 
   /** One change at a time: the controls wait while it is sent. */
   function pageAction(fn) {
@@ -12189,6 +12203,8 @@
     el('pagePublishBtn').addEventListener('click', pageAction(publishOpenDraft));
     el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishOpenDraft));
     hostedUi.pageList.bind(pageRowAction);
+    pagesUi.bind({ kept: function () { return pagesKept; }, draftId: pageDraftId, say: pageResult, failed: onPagePanel, action: pageAction,
+      exportDoc: function (doc) { return drawingUi.exportDoc('page', doc); } });
     el('pageHideCheck').addEventListener('change', pageAction(changeHidden));
     el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
     el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
@@ -12341,7 +12357,7 @@
 
     var res = await Publish.publishToBlog(
       {
-        doc: doc,
+        doc: await drawingUi.exportDoc('ghost', doc), // a drawing as its PNG; the draft keeps its SVG (ADR 0048)
         siteUrl: o.siteUrl || state.settings.ghost.siteUrl,
         adminApiKey: o.adminApiKey || state.settings.ghost.adminApiKey,
         proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : state.settings.ghost.proxyUrl,
@@ -12382,7 +12398,7 @@
     var o = overrides || {};
     var res = await Publish.publishToLinkedin(
       {
-        doc: doc,
+        doc: await drawingUi.exportDoc('linkedin', doc),
         accessToken: o.accessToken || state.settings.linkedin.accessToken,
         authorUrn: o.authorUrn !== undefined ? o.authorUrn : state.settings.linkedin.authorUrn,
         visibility: o.visibility || (el('liVisibilitySelect') ? el('liVisibilitySelect').value : 'PUBLIC'),
@@ -13309,6 +13325,7 @@
     drawingUi.bind();
     boardUi.bind();
     tableUi.bind();
+    citationUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
       el('settingSmartTypography').addEventListener('change', function (e) {
@@ -14101,8 +14118,12 @@
   // The Board (src/board-ui.js, ADR 0052): planning a piece on cards, on the drawing place's canvas.
   appContext.loadCanvas = drawingUi.loadBundle;
   var boardUi = globalThis.WriteOnBoardUi.install(appContext);
+  // The Write_On page tab's status line, name and preview (src/pages-ui.js, ADR 0054).
+  var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
+  // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
+  var citationUi = globalThis.WriteOnCitationUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
