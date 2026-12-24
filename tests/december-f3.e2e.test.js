@@ -380,12 +380,16 @@ test('choosing a draft closes the Library on every width; the caret is where the
   await appDom.closeApp(ctx.dom);
 });
 
-test('closing the Library by ×, by Esc or by its own button puts the caret back where it was (FW-03)', async function () {
+test('closing the Library by ×, by Esc (inside it or on its button) or by its own button puts the caret back where it was (FW-03)', async function () {
   var ctx = await returning(null, { width: 1440 });
   var closers = [
     function () { click(ctx, 'closeDraftsBtn'); },
     function () { assert.equal(key(ctx, $(ctx, 'draftsSearchInput'), 'Escape').defaultPrevented, true); },
-    function () { click(ctx, 'draftsMenuBtn'); }
+    function () { click(ctx, 'draftsMenuBtn'); },
+    function () {
+      $(ctx, 'draftsMenuBtn').focus(); // where a click that opened it leaves the focus
+      assert.equal(key(ctx, $(ctx, 'draftsMenuBtn'), 'Escape').defaultPrevented, true);
+    }
   ];
   closers.forEach(function (close, i) {
     caretAt(ctx, 1, 4 + i);
@@ -404,14 +408,15 @@ test('with no caret to go back to, closing the Library leaves the focus on its b
   click(ctx, 'draftsMenuBtn');
   click(ctx, 'closeDraftsBtn');
   assert.equal(ctx.doc.activeElement.id, 'draftsMenuBtn');
+  assert.equal(key(ctx, $(ctx, 'draftsMenuBtn'), 'Escape').defaultPrevented, false, 'closed: Esc on its button is not the Library\'s');
   // A caret kept in one draft is not a place in another.
   caretAt(ctx, 1, 3);
   click(ctx, 'draftsMenuBtn');
   $(ctx, 'draftsSearchInput').focus();
-  ctx.App.switchDraft(ctx.letters.id);
-  click(ctx, 'draftsMenuBtn');
-  $(ctx, 'draftsSearchInput').focus();
+  ctx.App.switchDraft(ctx.letters.id); // another way to a draft: the Library stays open
+  assert.equal(shown(ctx, 'draftsSidebar'), true);
   key(ctx, $(ctx, 'draftsSearchInput'), 'Escape');
+  assert.equal(shown(ctx, 'draftsSidebar'), false);
   assert.equal(ctx.doc.activeElement.id, 'draftsMenuBtn');
   await appDom.closeApp(ctx.dom);
 });

@@ -170,8 +170,7 @@ async function journey(width, height, opts) {
     await page.click('#closeDraftsBtn');
     var afterClose = await caret(page);
     assert.deepEqual([afterClose.n, afterClose.offset], [9, chosen.offset], 'after ×');
-    await openLibrary(page);
-    await page.click('#draftsSearchInput');
+    await openLibrary(page); // the click leaves the focus on the Library's button: Esc works from there
     await page.keyboard.press('Escape');
     assert.equal(await shown(page, '#draftsSidebar'), false);
     var afterEsc = await caret(page);

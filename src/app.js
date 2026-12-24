@@ -2525,6 +2525,14 @@
     if (!startingUi.backToCaret()) el('draftsMenuBtn').focus();
   }
 
+  /** Esc in the open Library, or on its own button (where a click to open it leaves the focus), closes it (FW-03). */
+  function escapeLibrary(ev) {
+    if (ev.key !== 'Escape' || !state.draftsOpen) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    closeLibrary();
+  }
+
   /** The Library's button: open it, or close it as its × does. */
   function pressLibraryButton() {
     closeAllPopoversExcept(null);
@@ -11973,12 +11981,8 @@
       ev.preventDefault();
       draftsUi.addFolder(el('newFolderInput').value);
     });
-    el('draftsSidebar').addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Escape') return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      closeLibrary();
-    });
+    el('draftsSidebar').addEventListener('keydown', escapeLibrary);
+    el('draftsMenuBtn').addEventListener('keydown', escapeLibrary);
 
     el('paletteInput').addEventListener('input', renderPalette);
     el('paletteInput').addEventListener('keydown', onPaletteKeydown);
