@@ -1,11 +1,16 @@
 /*
- * Write_On page, the parts added for readers and writers (stream #259, slice H3; docs/adr/0054): in
- * Publish's third tab, the line that says when a published page is behind its draft (HE-01), the name
- * on the writer's pages, beside the typeface (HE-02), and a preview of the draft as its page, made
- * here in a frame that can run nothing, before anything is sent, as on a desk or a phone (HE-04). A UI part (docs/adr/0037):
- * app.js calls install(app) once, then bind(ties) with what it still owns of the tab: the pages as
- * the server has them, a draft's id for its page, where a result is said, and its one-change-at-a-time
- * wrapper. The rules are in pages.js.
+ * Write_On page (issue #158, PP1 and PP2; docs/adr/0023, 0024; logic in src/pages.js): Publish's
+ * third tab, on the hosted app with someone signed in. The @name is claimed at the first publish; the
+ * page's address shows with a copy button; Publish again and Unpublish; its images go with it. PP2:
+ * "Hide from search engines", changing the page's address or the @name (old ones lead on), and the
+ * list of my pages. PP3 (docs/adr/0025): the index of my pages at /@name, with its feed, off until
+ * turned on. PP5 (docs/adr/0028): the typeface of every page and the index, kept with the account, here
+ * and in the account's settings. Stream #259, slice H3 (docs/adr/0054), for readers and writers: the
+ * line that says when a published page is behind its draft (HE-01), the name on the writer's pages
+ * (HE-02), and a preview of the draft as its page, made here in a frame that can run nothing, before
+ * anything is sent, as on a desk or a phone (HE-04). Nothing is sent until a control is used, and only
+ * to this app's own server. Opened as a file, as the desktop app or signed out, the tab doesn't show
+ * and nothing is asked. A UI part (docs/adr/0037): app.js calls install(app) once, then bind().
  */
 (function (root) {
   'use strict';
@@ -14,15 +19,20 @@
   var Notes = root.WriteOnNotes;
   var Core = root.WriteOnCore;
   var Publish = root.WriteOnPublish;
+  var DraftLists = root.WriteOnDraftLists;
+  var Sync = root.WriteOnSync;
+
+  var TYPEFACE_SAMPLE = 'Words on the page, and a note in the margin.';
+  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck', 'pageTypefaceRow', 'pageNameBtn', 'pagePreviewBtn'];
 
   function install(app) {
     var el = app.el;
-    // What app.js owns of the tab (bind), and the name as the field last showed it from the server.
-    var ties = null;
+    // My pages as the server has them, and the name as the field last showed it from the server.
+    var pagesKept = { handle: null, name: '', index: false, typeface: 'serif', pages: [] };
     var shownName = null;
 
-    function api() {
-      return app.accountUi.account.api;
+    function account() {
+      return app.accountUi.account;
     }
 
     /** The draft's article as a publish sends it: its images by their ids in the draft. */
@@ -49,24 +59,23 @@
       el('pageNameInput').value = kept.name;
     }
 
-    /** As the tab is drawn: `kept` is the pages as the server has them, `view` what Pages.view says of the draft's page. */
-    function render(kept, view) {
+    /** As the tab is drawn: what its parts for readers show of `view`, which Pages.view says of the draft's page. */
+    function renderReaderParts(view) {
       el('pageStatusLine').classList.toggle('is-behind', view.behind);
-      renderName(kept);
+      renderName(pagesKept);
     }
 
     /** The name on every page and the index, at once; the result is said where the tab says its others. */
     async function saveName() {
-      var kept = ties.kept();
-      var res = await Pages.setName(api(), el('pageNameInput').value);
+      var res = await Pages.setName(account().api, el('pageNameInput').value);
       if (!res.ok) {
         el('pageNameInput').focus();
-        return app.accountUi.serverFailed(res, ties.failed);
+        return app.accountUi.serverFailed(res, onPagePanel);
       }
-      kept.name = res.name;
+      pagesKept.name = res.name;
       shownName = res.name;
       el('pageNameInput').value = res.name;
-      return ties.say(Pages.nameSetLine(res.name, kept.handle));
+      return pageResult(Pages.nameSetLine(res.name, pagesKept.handle));
     }
 
     /** The frame a preview is shown in: no script, no forms, an origin of its own; made for each preview. */
@@ -96,9 +105,9 @@
      */
     async function openPreview() {
       var doc = app.activeDoc();
-      var frame = await Pages.frame(api(), ties.draftId(doc));
-      if (!frame.ok) return app.accountUi.serverFailed(frame, ties.failed);
-      var shown = await ties.exportDoc(doc);
+      var frame = await Pages.frame(account().api, pageDraftId(doc));
+      if (!frame.ok) return app.accountUi.serverFailed(frame, onPagePanel);
+      var shown = await app.exportDoc('page', doc);
       showPreview(Pages.previewDoc(frame, Notes.article(shown, Core, Publish.renderHtmlRuns)));
       return el('pagePreviewHeading').focus();
     }
@@ -121,11 +130,296 @@
       el('pageNameBtn').click();
     }
 
-    function bind(given) {
-      ties = given;
-      el('pageNameBtn').addEventListener('click', ties.action(saveName));
+    /** What the server says of my pages, kept for the tab and the account's settings. */
+    function keepPagesLoaded(res) {
+      pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
+    }
+
+    /** A radio per typeface, named and previewed in its own face (the app embeds each), built once (PP5). */
+    function buildTypefaceChoices(boxId, name) {
+      var box = el(boxId);
+      if (box.childElementCount) return;
+      Pages.TYPEFACES.forEach(function (face) {
+        var label = document.createElement('label');
+        label.className = 'wo-typeface-choice';
+        var input = document.createElement('input');
+        input.type = 'radio';
+        input.name = name;
+        input.value = face.id;
+        var text = app.draftSpan('wo-typeface-text', '');
+        var sample = app.draftSpan('wo-typeface-sample', TYPEFACE_SAMPLE);
+        sample.style.fontFamily = face.family;
+        text.append(app.draftSpan('wo-typeface-name', face.label), sample, app.draftSpan('wo-typeface-note', face.note));
+        label.append(input, text);
+        box.append(label);
+      });
+    }
+
+    function renderTypefaceChoices(boxId) {
+      Array.prototype.forEach.call(el(boxId).querySelectorAll('input'), function (input) { input.checked = input.value === pagesKept.typeface; });
+    }
+
+    /** The typeface's line once it is set: the face's name, as the setting shows it. */
+    function typefaceSetLine(id) {
+      var face = Pages.TYPEFACES.filter(function (f) { return f.id === id; })[0];
+      var name = id === 'serif' ? 'the reader’s own serif' : face.label;
+      return 'Your pages and index are now set in ' + name + '.';
+    }
+
+    /** Sets my pages' typeface; either place shows what the server now has, and the line goes where it was asked. */
+    async function changeTypeface(id, say) {
+      var res = await Pages.setTypeface(account().api, id);
+      if (res.ok) pagesKept.typeface = res.typeface;
+      renderTypefaceChoices('pageTypefaceChoices');
+      renderAccountTypeface();
+      if (!res.ok && res.signedOut) app.accountUi.serverSignedOut();
+      say(res.ok ? typefaceSetLine(res.typeface) : res.message);
+    }
+
+    /** In the account's settings, on the hosted app: the typeface once there is an @name, else where it starts. */
+    function renderAccountTypeface() {
+      var loaded = Boolean(app.state.accountPagesLoaded);
+      el('accountPagesHeading').classList.toggle('wo-hidden', !loaded);
+      el('accountTypefaceRow').classList.toggle('wo-hidden', !(loaded && pagesKept.handle));
+      el('accountTypefaceNone').classList.toggle('wo-hidden', !loaded || Boolean(pagesKept.handle));
+      renderTypefaceChoices('accountTypefaceChoices');
+    }
+
+    /** As the account's settings show: my pages' typeface, from the server, where pages can be published. */
+    function loadAccountPages() {
+      app.state.accountPagesLoaded = false;
+      renderAccountTypeface();
+      if (!Pages.available(account())) return null;
+      buildTypefaceChoices('accountTypefaceChoices', 'accountTypeface');
+      app.state.accountPagesReady = Pages.load(account().api).then(function (res) {
+        if (res.ok) keepPagesLoaded(res);
+        app.state.accountPagesLoaded = res.ok;
+        renderAccountTypeface();
+      });
+      return app.state.accountPagesReady;
+    }
+
+    /** The id a draft's page is kept under: the server's once synced, so every device keeps one address (Pages.idFor). */
+    function pageDraftId(doc) {
+      var entry = Sync.book(app.accountUi.syncBooks(), account().user.id).map[doc.id];
+      return Pages.idFor(pagesKept.pages, entry ? entry.id : doc.id, doc.id);
+    }
+
+    function pageResult(message) {
+      el('pagePublishResult').textContent = message || '';
+      el('pagePublishResult').classList.toggle('wo-hidden', !message);
+    }
+
+    /** The draft among this device's (not deleted) whose page is kept under `draftId`, if it is here (HO-01). */
+    function draftOfPage(draftId) {
+      if (!account().user) return null;
+      return DraftLists.live(app.state.docs).filter(function (d) { return pageDraftId(d) === draftId; })[0] || null;
+    }
+
+    function renderPageList() {
+      app.hostedUi.pageList.render(Pages.listView(pagesKept.pages, location.origin, draftOfPage));
+    }
+
+    /** The draft's page as kept, or null before its first publish. */
+    function activePage() {
+      var doc = app.activeDoc();
+      return doc ? Pages.pageOf(pagesKept.pages, pageDraftId(doc)) : null;
+    }
+
+    /** Hide from search engines, the address and the @name: what the page now has. */
+    function renderPageSettings(page) {
+      if (page) el('pageHideCheck').checked = page.hideFromSearch;
+      if (page) el('pageSlugInput').value = page.slug;
+      el('pageSlugDetails').classList.toggle('wo-hidden', !page);
+      el('pageRenameDetails').classList.toggle('wo-hidden', !pagesKept.handle);
+      el('pageRenameInput').placeholder = pagesKept.handle || '';
+    }
+
+    /** The typeface of my pages: shown once there is an @name, as the index is. */
+    function renderPageTypeface() {
+      el('pageTypefaceRow').classList.toggle('wo-hidden', !pagesKept.handle);
+      renderTypefaceChoices('pageTypefaceChoices');
+    }
+
+    /** The index of my pages: shown once there is an @name; its address and feed while on. */
+    function renderPageIndex() {
+      var v = Pages.indexView(pagesKept.handle, pagesKept.index, location.origin, pagesKept.site);
+      ['pageIndexRow', 'pageIndexNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', !v.show); });
+      el('pageIndexCheck').checked = v.on;
+      el('pageIndexLinks').classList.toggle('wo-hidden', !v.on);
+      el('pageIndexLink').textContent = v.address;
+      el('pageIndexLink').setAttribute('href', v.address || '#');
+      el('pageFeedLink').setAttribute('href', v.feed || '#');
+    }
+
+    function renderPagePanel() {
+      var page = activePage();
+      var v = Pages.view(page, location.origin, behind(app.activeDoc()));
+      renderReaderParts(v);
+      ['pageHandleRow', 'pageHandleNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(pagesKept.handle)); });
+      el('pageStatusLine').textContent = v.line;
+      el('pageAddressRow').classList.toggle('wo-hidden', !v.address);
+      el('pageAddressLink').textContent = v.address;
+      if (v.address) el('pageAddressLink').setAttribute('href', v.address);
+      el('pagePublishBtn').textContent = v.publish;
+      el('pageUnpublishBtn').classList.toggle('wo-hidden', !v.canUnpublish);
+      renderPageSettings(page);
+      renderPageTypeface();
+      renderPageIndex();
+      renderPageList();
+    }
+
+    function onPagePanel(res) {
+      pageResult(res.message);
+    }
+
+    /** As Publish opens: the tab only where it can publish, then the @name and pages from the server. */
+    function openPagePanel() {
+      var on = Pages.available(account());
+      el('pubTabPage').classList.toggle('wo-hidden', !on);
+      pageResult('');
+      if (!on) return null;
+      showPreview(null);
+      el('pageHideCheck').checked = false;
+      buildTypefaceChoices('pageTypefaceChoices', 'pageTypeface');
+      renderPagePanel();
+      app.state.pagesReady = Pages.load(account().api).then(function (res) {
+        if (!res.ok) return app.accountUi.serverFailed(res, onPagePanel);
+        keepPagesLoaded(res);
+        return renderPagePanel();
+      });
+      return app.state.pagesReady;
+    }
+
+    function keepPage(page, message) {
+      pagesKept.pages = [page].concat(pagesKept.pages.filter(function (p) { return p.draftId !== page.draftId; }));
+      renderPagePanel();
+      pageResult(message);
+    }
+
+    async function claimHandleFirst() {
+      if (pagesKept.handle) return true;
+      var res = await Pages.claim(account().api, el('pageHandleInput').value);
+      if (!res.ok) {
+        el('pageHandleInput').focus();
+        return app.accountUi.serverFailed(res, onPagePanel);
+      }
+      pagesKept.handle = res.handle;
+      pagesKept.site = res.site;
+      return true;
+    }
+
+    async function publishPage(doc, hide) {
+      if (!doc || !(await claimHandleFirst())) return;
+      var sent = await app.exportDoc('page', doc);
+      var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
+      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide }));
+      if (!res.ok) return app.accountUi.serverFailed(res, onPagePanel);
+      await published(doc);
+      keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
+    }
+
+    function publishOpenDraft() {
+      return publishPage(app.activeDoc(), el('pageHideCheck').checked);
+    }
+
+    async function unpublishPage(draftId) {
+      var res = await Pages.unpublish(account().api, draftId);
+      if (!res.ok) return app.accountUi.serverFailed(res, onPagePanel);
+      keepPage(res.page, Pages.unpublishedLine(Boolean(draftOfPage(draftId))));
+    }
+
+    function unpublishOpenDraft() {
+      return unpublishPage(pageDraftId(app.activeDoc()));
+    }
+
+    /** A row of Your pages (HO-01): its page taken down, or published again from its draft with the search setting it has. */
+    function pageRowAction(kind, draftId) {
+      return pageAction(function () {
+        if (kind === 'unpublish') return unpublishPage(draftId);
+        return publishPage(draftOfPage(draftId), Pages.pageOf(pagesKept.pages, draftId).hideFromSearch);
+      })();
+    }
+
+    /** A published page's address or search setting changed at once; before its first publish, the setting goes with it. */
+    async function changePage(wanted, message) {
+      var page = activePage();
+      if (!page) return;
+      var res = await Pages.change(account().api, page.draftId, Object.assign({ slug: page.slug, hideFromSearch: page.hideFromSearch }, wanted));
+      if (!res.ok) {
+        renderPagePanel();
+        return app.accountUi.serverFailed(res, onPagePanel);
+      }
+      keepPage(res.page, message);
+    }
+
+    function changeHidden() {
+      var hide = el('pageHideCheck').checked;
+      return changePage({ hideFromSearch: hide }, hide ? 'Hidden from search engines.' : 'Search engines may list it.');
+    }
+
+    function changeAddress() {
+      return changePage({ slug: el('pageSlugInput').value }, 'Address changed. The old one sends readers to the new.');
+    }
+
+    /** A new @name: every page moves to it, so the list is read again. */
+    async function renameHandle() {
+      var res = await Pages.claim(account().api, el('pageRenameInput').value);
+      if (!res.ok) {
+        el('pageRenameInput').focus();
+        return app.accountUi.serverFailed(res, onPagePanel);
+      }
+      var loaded = await Pages.load(account().api);
+      if (!loaded.ok) return app.accountUi.serverFailed(loaded, onPagePanel);
+      keepPagesLoaded(loaded);
+      el('pageRenameInput').value = '';
+      renderPagePanel();
+      pageResult('Your @name is now @' + res.handle + '. Old addresses send readers on.');
+    }
+
+    /** The index of my pages on or off, at once. */
+    async function changeIndex() {
+      var res = await Pages.setIndex(account().api, el('pageIndexCheck').checked);
+      if (!res.ok) {
+        renderPageIndex();
+        return app.accountUi.serverFailed(res, onPagePanel);
+      }
+      pagesKept.index = res.index;
+      renderPageIndex();
+      pageResult(res.index ? 'Your index is on: anyone can see your published pages listed at its address.' : 'Your index is off: your pages are reached only by their links.');
+    }
+
+    /** One change at a time: the controls wait while it is sent. */
+    function pageAction(fn) {
+      return function () {
+        PAGE_CONTROLS.forEach(function (id) { el(id).disabled = true; });
+        pageResult('');
+        app.state.pageSent = Promise.resolve(fn()).finally(function () {
+          PAGE_CONTROLS.forEach(function (id) { el(id).disabled = false; });
+        });
+        return app.state.pageSent;
+      };
+    }
+
+    function bind() {
+      el('pagePublishBtn').addEventListener('click', pageAction(publishOpenDraft));
+      el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishOpenDraft));
+      app.hostedUi.pageList.bind(pageRowAction);
+      el('pageHideCheck').addEventListener('change', pageAction(changeHidden));
+      el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
+      el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
+      el('pageIndexCheck').addEventListener('change', pageAction(changeIndex));
+      el('pageTypefaceChoices').addEventListener('change', function (e) {
+        return pageAction(function () { return changeTypeface(e.target.value, pageResult); })();
+      });
+      el('accountTypefaceChoices').addEventListener('change', function (e) {
+        el('accountTypefaceRow').disabled = true;
+        app.state.accountTypefaceSent = changeTypeface(e.target.value, app.accountUi.sayPagesTypeface).finally(function () { el('accountTypefaceRow').disabled = false; });
+      });
+      el('pageCopyBtn').addEventListener('click', function () { app.copyToClipboard(el('pageAddressLink').textContent, 'Address copied'); });
+      el('pageNameBtn').addEventListener('click', pageAction(saveName));
       el('pageNameInput').addEventListener('keydown', onNameKey);
-      el('pagePreviewBtn').addEventListener('click', ties.action(openPreview));
+      el('pagePreviewBtn').addEventListener('click', pageAction(openPreview));
       el('pagePreviewCloseBtn').addEventListener('click', closePreview);
       el('pagePreviewDeskBtn').addEventListener('click', function () { previewAs(false); });
       el('pagePreviewPhoneBtn').addEventListener('click', function () { previewAs(true); });
@@ -133,11 +427,8 @@
 
     return {
       bind: bind,
-      render: render,
-      behind: behind,
-      published: published,
-      /** As Publish opens: on its settings, with no preview left from before. */
-      opened: function () { showPreview(null); }
+      open: openPagePanel,
+      loadAccount: loadAccountPages
     };
   }
 
