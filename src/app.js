@@ -4037,7 +4037,9 @@
 
   /** By touch the page shows no key hints (DR4): data-pointer is "touch" or "fine", for the stylesheets in src/styles/ (ADR 0033). */
   function syncPointerMode() {
-    document.documentElement.setAttribute('data-pointer', touchMode() ? 'touch' : 'fine');
+    var mode = touchMode() ? 'touch' : 'fine';
+    // Asked on every click (ED-17): written only when it changes, so nothing watching the attribute is woken for nothing.
+    if (document.documentElement.getAttribute('data-pointer') !== mode) document.documentElement.setAttribute('data-pointer', mode);
   }
 
   /**
