@@ -29090,6 +29090,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     // switch has been used, so a stored `off` without it reads as the old default (src/starting.js).
     leftOff: true,
     leftOffChosen: false,
+    // Set at the first launch of a version that starts in Write (F6, ADR 0067): a copy without it
+    // that has drafts and no chosen view is a writer who is told once (src/starting.js).
+    writeFirstTold: false,
     // The starter (slice K6): off until turned on; even then it deals only when asked.
     starter: false,
     // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
@@ -37116,6 +37119,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return Object.assign({}, goals, { leftOffChosen: goals.leftOff === true });
   }
 
+  /**
+   * The note a writer who never chose a view gets once (F6, ADR 0067): their theme showed Review,
+   * and the view is now Write. "Showing Write · Review", the button going back to Review.
+   */
+  var WRITE_NOTE = { text: 'Showing Write', back: 'Review', ms: 12000 };
+
+  /**
+   * Whether this launch says so: drafts were stored (a return, so not a new writer), no view was
+   * ever chosen, and it has not been said (`writeFirstTold`, set at every launch). The journeys'
+   * kit starts in Review, so it has nothing to say.
+   */
+  function tellsOfWrite(settings, boot) {
+    var s = settings || {};
+    if (!boot || boot.firstRun || boot.sampleFirst) return false;
+    return !s.viewMode && s.writeFirstTold !== true;
+  }
+
   /** Where the caret is: the draft, the paragraph and how far into its text. Null when it is nowhere on the page. */
   function caretPlace(docId, blockId, offset) {
     if (!docId || !blockId) return null;
@@ -37136,6 +37156,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     leftOff: leftOff,
     chooseLeftOff: chooseLeftOff,
     goalsRead: goalsRead,
+    WRITE_NOTE: WRITE_NOTE,
+    tellsOfWrite: tellsOfWrite,
     caretPlace: caretPlace,
     placeHolds: placeHolds
   };
@@ -54058,7 +54080,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * first launch's one quiet line at the foot of the window ("New here? Take the tour · Open the
  * sample draft"), which goes at the first word typed, by its × or when either is taken; and it
  * keeps the place the caret was in when the focus left the page, so that a place that closes (the
- * Library, a popover) can put it back. The rules and the words are starting.js.
+ * Library, a popover) can put it back. It also tells a writer who never chose a view, once, that the
+ * view is now Write (F6). The rules and the words are starting.js.
  */
 (function (root) {
   'use strict';
@@ -54090,6 +54113,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('startOfferDot').classList.toggle('wo-hidden', noSample);
       el('startOffer').classList.remove('wo-hidden');
       return true;
+    }
+
+    /** The note to a writer who never chose a view (F6): once, with the way back to Review. */
+    function tellOfWrite(backToReview) {
+      app.showToast(Starting.WRITE_NOTE.text, { label: Starting.WRITE_NOTE.back, run: backToReview }, Starting.WRITE_NOTE.ms);
     }
 
     function takeTour() {
@@ -54168,6 +54196,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return {
       bind: bind,
       offer: offer,
+      tellOfWrite: tellOfWrite,
       backToCaret: backToCaret,
       backIfLost: backIfLost
     };
@@ -68812,6 +68841,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
+    // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
+    // is stored with the settings below, at every launch, so a new writer is never taken for one.
+    var writeNews = Starting.tellsOfWrite(state.settings, { firstRun: firstRun.made, sampleFirst: sampleFirst });
+    state.settings.writeFirstTold = true;
     tidyShelves();
     rememberDraftTexts();
     try {
@@ -68858,6 +68891,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
     else keepWriting.openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
+    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review as it was: no panel opens
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 

@@ -75,6 +75,23 @@
     return Object.assign({}, goals, { leftOffChosen: goals.leftOff === true });
   }
 
+  /**
+   * The note a writer who never chose a view gets once (F6, ADR 0067): their theme showed Review,
+   * and the view is now Write. "Showing Write · Review", the button going back to Review.
+   */
+  var WRITE_NOTE = { text: 'Showing Write', back: 'Review', ms: 12000 };
+
+  /**
+   * Whether this launch says so: drafts were stored (a return, so not a new writer), no view was
+   * ever chosen, and it has not been said (`writeFirstTold`, set at every launch). The journeys'
+   * kit starts in Review, so it has nothing to say.
+   */
+  function tellsOfWrite(settings, boot) {
+    var s = settings || {};
+    if (!boot || boot.firstRun || boot.sampleFirst) return false;
+    return !s.viewMode && s.writeFirstTold !== true;
+  }
+
   /** Where the caret is: the draft, the paragraph and how far into its text. Null when it is nowhere on the page. */
   function caretPlace(docId, blockId, offset) {
     if (!docId || !blockId) return null;
@@ -95,6 +112,8 @@
     leftOff: leftOff,
     chooseLeftOff: chooseLeftOff,
     goalsRead: goalsRead,
+    WRITE_NOTE: WRITE_NOTE,
+    tellsOfWrite: tellsOfWrite,
     caretPlace: caretPlace,
     placeHolds: placeHolds
   };

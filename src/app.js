@@ -13502,6 +13502,10 @@
     el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
+    // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
+    // is stored with the settings below, at every launch, so a new writer is never taken for one.
+    var writeNews = Starting.tellsOfWrite(state.settings, { firstRun: firstRun.made, sampleFirst: sampleFirst });
+    state.settings.writeFirstTold = true;
     tidyShelves();
     rememberDraftTexts();
     try {
@@ -13548,6 +13552,7 @@
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
     else keepWriting.openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
+    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review as it was: no panel opens
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 
