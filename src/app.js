@@ -291,6 +291,8 @@
     loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
     parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
     settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
+    runCommand: runCommand, // a command chosen in the desktop app's menu bar (ADR 0060, src/desktop-ui.js)
+    commandHolds: commandHolds,
     download: triggerBrowserDownload, // the recovery codes as a file (src/account-ui.js, HE-05)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
@@ -9553,6 +9555,8 @@
     tour: replayTour,
     tutorial: openTutorialDraft
   };
+  // About, Print and the desktop window's zoom (src/desktop-ui.js, ADR 0060).
+  Object.assign(commandActions, desktopUi.actions);
 
   /**
    * Esc leaves focus mode when there is nothing else for it to close: no dialog, menu, popover,
@@ -9732,7 +9736,7 @@
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));

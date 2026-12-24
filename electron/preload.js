@@ -72,6 +72,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
       callback(data);
     });
   },
+  // ADR 0060: the menu bar as the command registry describes it. Data only: labels, shortcuts, command ids, ticks.
+  setMenu: function (menu) {
+    return ipcRenderer.invoke('writeon:setMenu', menu);
+  },
   windowAction: function (action, payload) {
     return ipcRenderer.invoke('writeon:windowAction', { action: action, payload: payload });
   },

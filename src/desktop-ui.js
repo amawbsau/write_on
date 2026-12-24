@@ -7,6 +7,11 @@
  * the first ?? without a key leads to. The desktop app's side is electron/spelling.js and about.js.
  * Slice D5 (EL-09, ADR 0058) adds what Esc does in the desktop window: the page uses it first, and
  * only an Esc nothing used asks the window to leave full screen.
+ * Slice D6 (ADR 0060) adds the menu bar, described from the command registry (src/menu-bar.js) and
+ * sent to the desktop app with its ticks (EL-11), a command chosen there run here, Undo and Redo
+ * among them (EL-10); the keys only the desktop window answers and zoom said in a toast (EL-16);
+ * the day's goal as a fraction for the taskbar icon (EE-05); and Reload and Inspect left out of the
+ * right-click menu in the packaged app (EL-13).
  */
 (function (root) {
   'use strict';
@@ -233,12 +238,162 @@
       }, 0);
     }
 
+    /* ---- The menu bar (EL-10, EL-11): described from the registry, sent as data ---- */
+
+    var Commands = root.WriteOnCommands;
+    var sentMenu = '';
+
+    function viewMode() {
+      var on = document.querySelector('#viewModeSwitch [aria-checked="true"]');
+      return on ? on.getAttribute('data-mode') : '';
+    }
+
+    /** Which toggles are on, by the name each command's `tick` gives (src/commands.js). */
+    function ticks() {
+      var s = app.state;
+      var mode = viewMode();
+      return {
+        lab: s.labOpen,
+        overflow: s.overflowOpen,
+        source: s.sourceMode,
+        outline: s.spineView,
+        notes: s.outlineOpen,
+        focus: s.settings.chrome === 'minimal',
+        readAloud: s.earState.active,
+        modeWrite: mode === 'write',
+        modeEdits: mode === 'edits',
+        modeReview: mode === 'review'
+      };
+    }
+
+    /** Send the menu bar when it is not the one last sent: at the start, and when a tick changes. */
+    function sendMenu() {
+      var menu = root.WriteOnMenuBar.describe(Commands, ticks());
+      var text = JSON.stringify(menu);
+      if (text === sentMenu) return;
+      sentMenu = text;
+      bridge().setMenu(menu);
+    }
+
+    /** After whatever is happening now (a click, a key, a command) has changed what it changes. */
+    function menuSoon() {
+      setTimeout(sendMenu, 0);
+    }
+
+    function inField() {
+      return /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    }
+
+    /**
+     * A command chosen in the menu bar or the native right-click menu, by its id. One whose
+     * condition does not hold does nothing, as its key does nothing; but Undo and Redo chosen in a
+     * text box are that box's own, as Ctrl+Z is there.
+     */
+    function chosen(id) {
+      var cmd = Commands.COMMANDS.filter(function (c) { return c.id === id; })[0];
+      if (!cmd) return; // main's own actions (a file handed over) are app.js's to hear
+      if (!cmd.when || app.commandHolds(cmd.when)) app.runCommand(cmd);
+      else if ((cmd.run === 'undo' || cmd.run === 'redo') && inField()) document.execCommand(cmd.run);
+      menuSoon();
+    }
+
+    function wireMenu() {
+      if (!offers('setMenu')) return;
+      bridge().onMenuAction(chosen);
+      // A tick changes by a click, a key or a command; the view mode and focus mode also when the
+      // stored settings are read, which shows in the root's and the body's classes.
+      window.addEventListener('click', menuSoon, true);
+      window.addEventListener('keydown', menuSoon, true);
+      var watcher = new MutationObserver(menuSoon);
+      watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      watcher.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      menuSoon();
+    }
+
+    /* ---- The desktop window's keys, zoom and Print (EL-16) ---- */
+
+    /** Zoom a step; the desktop app answers the level reached, which is said. */
+    function zoom(action) {
+      if (!offers('windowAction')) return;
+      Promise.resolve(bridge().windowAction(action)).then(function (reached) {
+        if (reached && reached.zoom) app.showToast('Zoom ' + reached.zoom + ' %');
+      });
+    }
+
+    function print() {
+      if (offers('windowAction')) bridge().windowAction('print');
+      else window.print();
+    }
+
+    /** Ctrl+N, Ctrl+comma, Ctrl+P, F11 and the zoom keys: a browser keeps these, the desktop window has none of its own. */
+    function onDesktopKey(ev) {
+      var cmd = Commands.forDesktopKey(Commands.COMMANDS, ev);
+      if (!cmd || ev.defaultPrevented) return;
+      ev.preventDefault();
+      app.runCommand(cmd);
+    }
+
+    /* ---- The day's goal on the taskbar icon (EE-05) ---- */
+
+    var saidGoal = -1;
+
+    /** The goal bar's fraction, to a hundredth; -1 when it is not shown or the goal is met. */
+    function goalFraction() {
+      var bar = el('goalBar');
+      var goal = Number(bar.getAttribute('aria-valuemax'));
+      var words = Number(bar.getAttribute('aria-valuenow'));
+      if (bar.classList.contains('wo-hidden') || !(goal > 0) || words >= goal) return -1;
+      return Math.round(words / goal * 100) / 100;
+    }
+
+    /** Tell the window the fraction when it is not the one last told. The fraction is all that is said. */
+    function syncGoal() {
+      var fraction = goalFraction();
+      if (fraction === saidGoal) return;
+      saidGoal = fraction;
+      bridge().windowAction('goalProgress', { fraction: fraction });
+    }
+
+    function wireGoal() {
+      // Whatever draws the goal bar (src/keep-writing-ui.js), the icon follows what it shows.
+      new MutationObserver(syncGoal).observe(el('goalBar'), { attributes: true, attributeFilter: ['class', 'aria-valuenow', 'aria-valuemax'] });
+    }
+
+    /* ---- Reload and Inspect, out of the packaged app (EL-13) ---- */
+
+    function hideDeveloperItems(windowState) {
+      if (!windowState || windowState.developer !== false) return;
+      ['ctxReloadBtn', 'ctxInspectBtn'].forEach(function (id) { el(id).style.display = 'none'; });
+    }
+
+    function wireWindow() {
+      if (!offers('windowAction')) return;
+      window.addEventListener('keydown', watchEscape, true);
+      window.addEventListener('keydown', onDesktopKey);
+      wireGoal();
+      Promise.resolve(bridge().windowAction('getWindowState')).then(hideDeveloperItems);
+    }
+
     wireAbout();
     wireLanguages();
     wireKeyLine();
-    if (offers('windowAction')) window.addEventListener('keydown', watchEscape, true);
+    wireMenu();
+    wireWindow();
 
-    return { openAbout: openAbout, askedAi: askedAi };
+    return {
+      openAbout: openAbout,
+      askedAi: askedAi,
+      /** Whether this is the desktop window: the palette lists zoom only there. */
+      isDesktop: function () { return offers('windowAction'); },
+      /** The command actions this part answers (src/commands.js `run`); app.js adds them to its own. */
+      actions: {
+        about: function () { openAbout(); },
+        print: print,
+        zoomIn: function () { zoom('zoomIn'); },
+        zoomOut: function () { zoom('zoomOut'); },
+        zoomReset: function () { zoom('resetZoom'); }
+      }
+    };
   }
 
   root.WriteOnDesktopUi = { install: install };

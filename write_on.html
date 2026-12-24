@@ -26429,6 +26429,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * `needs` names the setting that must be on for the palette to list it; `moreKeys` gives a
  * command a second shortcut. `labels` names controls that show its shortcut without being
  * clicked by it (the right-click and paragraph menus' items).
+ *
+ * `menu` is a command's name in a menu, where the palette's label says more than a menu item
+ * should: the page's menus and the desktop app's menu bar (src/menu-bar.js, ADR 0060) both show
+ * it. `desktopKeys` are shortcuts only the desktop window answers (a browser keeps Ctrl+N, Ctrl+P
+ * and the zoom keys for itself); `tick` names the state that ticks a command in the menu bar;
+ * `menuKeys` is the shortcut a menu shows for the one command whose key is answered ahead of the
+ * registry (the palette's own Ctrl+K, `isPaletteKey`).
  */
 (function (root) {
   'use strict';
@@ -26444,61 +26451,68 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var COMMANDS = [
     command('edit.find', 'Actions', 'Find…', ['menuFind'], { words: 'search', keys: 'Mod+F' }),
     command('edit.replace', 'Actions', 'Replace…', ['menuReplace'], { words: 'find search', keys: 'Mod+H' }),
-    command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L' }),
-    command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D' }),
+    command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L', menu: 'Lab', tick: 'lab' }),
+    command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D', menu: 'Overflow', tick: 'overflow' }),
     command('overflow.extras', 'Actions', 'Overflow: new card and scratch notes', [], { run: 'overflowExtras', words: 'stash card scratchpad outline notes margin' }),
-    command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U' }),
-    command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X' }),
+    command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U', menu: 'Source', tick: 'source' }),
+    command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X', tick: 'outline' }),
     command('tools.readersReport', 'Actions', 'Reader’s report from your AI', [], { run: 'readersReport', words: 'ai comments' }),
-    command('tools.outlinePanel', 'Actions', 'Paragraph notes: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'outline spine flags' }),
-    command('tools.board', 'Actions', 'Board: plan the piece on cards', ['boardBtn'], { words: 'plan cards canvas columns arrange reorder arrows notes sketch' }),
-    command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { words: 'spoken ear listen speak', keys: 'Mod+Shift+P' }),
+    command('tools.outlinePanel', 'Actions', 'Paragraph notes: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'outline spine flags', menu: 'Paragraph notes', tick: 'notes' }),
+    command('tools.board', 'Actions', 'Board: plan the piece on cards', ['boardBtn'], { words: 'plan cards canvas columns arrange reorder arrows notes sketch', menu: 'Board…' }),
+    command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { words: 'spoken ear listen speak', keys: 'Mod+Shift+P', tick: 'readAloud' }),
     command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { words: 'read aloud listen speak caret spoken ear' }),
-    command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions' }),
+    command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions', menu: 'Time-Lapse' }),
     command('tools.revisionPass', 'Actions', 'Start a revision pass: name a snapshot', [], { run: 'revisionPass', words: 'time-lapse history snapshot compare before after milestone' }),
     command('tools.ideas', 'Actions', 'Idea tools: prompt cards, scaffolds, headlines', [], { run: 'ideaTools', words: 'stuck prompt card headline takes framework pas aida bab shrink ladder marketing', needs: 'clearWriting' }),
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
-    command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
-    command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas' }),
-    command('insert.table', 'Actions', 'Insert table', ['insertTableBtn'], { words: 'grid rows columns cells pipe' }),
-    command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography' }),
+    command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn'], { menu: 'Image…' }),
+    command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas', menu: 'Drawing…' }),
+    command('insert.table', 'Actions', 'Insert table', ['insertTableBtn'], { words: 'grid rows columns cells pipe', menu: 'Table' }),
+    command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography', menu: 'Citation…' }),
     command('tools.references', 'Actions', 'References…', ['menuReferences'], { words: 'bibliography bibtex bib sources citations cite' }),
-    command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
+    command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math', menu: 'Equation' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
-    command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
-    command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide' }),
+    command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M', tick: 'focus' }),
+    command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide', desktopKeys: ['F11'] }),
     command('view.mode', 'Actions', 'View: next mode', [], { run: 'viewModeNext', words: 'write edits review marks plain cycle', keys: 'Mod+.' }),
-    command('view.modeWrite', 'Actions', 'View: Write (text only)', [], { run: 'viewModeWrite', words: 'plain clean reading hide marks' }),
-    command('view.modeEdits', 'Actions', 'View: Edits (your changes)', [], { run: 'viewModeEdits', words: 'alternatives ghosts takes' }),
-    command('view.modeReview', 'Actions', 'View: Review (everything)', [], { run: 'viewModeReview', words: 'findings checks spelling lab' }),
+    command('view.modeWrite', 'Actions', 'View: Write (text only)', [], { run: 'viewModeWrite', words: 'plain clean reading hide marks', menu: 'Write', tick: 'modeWrite' }),
+    command('view.modeEdits', 'Actions', 'View: Edits (your changes)', [], { run: 'viewModeEdits', words: 'alternatives ghosts takes', menu: 'Edits', tick: 'modeEdits' }),
+    command('view.modeReview', 'Actions', 'View: Review (everything)', [], { run: 'viewModeReview', words: 'findings checks spelling lab', menu: 'Review', tick: 'modeReview' }),
+    command('view.zoomIn', 'Actions', 'Zoom in', [], { run: 'zoomIn', words: 'bigger larger text size magnify', desktopKeys: ['Mod+=', 'Mod+Shift+='], needs: 'desktop' }),
+    command('view.zoomOut', 'Actions', 'Zoom out', [], { run: 'zoomOut', words: 'smaller text size', desktopKeys: ['Mod+-'], needs: 'desktop' }),
+    command('view.zoomReset', 'Actions', 'Actual size', [], { run: 'zoomReset', words: 'zoom reset 100 normal text size', desktopKeys: ['Mod+0'], needs: 'desktop' }),
+    command('tools.palette', 'Actions', 'Command palette', ['minPaletteBtn'], { menuKeys: 'Mod+K', palette: false, menu: 'Command palette…' }),
     command('view.labGuide', 'Actions', 'Lab guide: lenses and word budget', [], { run: 'labGuide', words: 'target cap trim' }),
     command('file.open', 'Actions', 'Open .md…', ['menuOpenMd'], { words: 'file', keys: 'Mod+O' }),
     command('file.save', 'Actions', 'Save', ['menuSaveMd'], { words: 'file', keys: 'Mod+S' }),
     command('file.saveAs', 'Actions', 'Save as…', ['menuSaveMdAs'], { words: 'file', keys: 'Mod+Shift+S' }),
-    command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E' }),
+    command('file.print', 'Actions', 'Print…', [], { run: 'print', words: 'paper printer pdf', desktopKeys: ['Mod+P'] }),
+    command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E', menu: 'Markdown (.md)' }),
     command('export.copy', 'Actions', 'Copy as Markdown', ['menuCopyCleanMd'], { words: 'clipboard' }),
-    command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx']),
-    command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex']),
-    command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin' }),
-    command('export.tufteHandout', 'Actions', 'Export LaTeX, Tufte handout (.tex)', ['menuExportTufteHandout'], { words: 'side notes margin' }),
-    command('export.html', 'Actions', 'Export HTML (.html)', ['menuExportHtml'], { words: 'web page margin notes' }),
-    command('export.critic', 'Actions', 'Export CriticMarkup (.md)', ['menuExportCritic'], { words: 'review alternatives ghosts notes changes' }),
+    command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx'], { menu: 'Word (.docx)' }),
+    command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex'], { menu: 'LaTeX (.tex)' }),
+    command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin', menu: 'LaTeX, Tufte book (.tex)' }),
+    command('export.tufteHandout', 'Actions', 'Export LaTeX, Tufte handout (.tex)', ['menuExportTufteHandout'], { words: 'side notes margin', menu: 'LaTeX, Tufte handout (.tex)' }),
+    command('export.html', 'Actions', 'Export HTML (.html)', ['menuExportHtml'], { words: 'web page margin notes', menu: 'HTML with margin notes (.html)' }),
+    command('export.critic', 'Actions', 'Export CriticMarkup (.md)', ['menuExportCritic'], { words: 'review alternatives ghosts notes changes', menu: 'CriticMarkup for review (.md)' }),
     command('notes.side', 'Actions', 'Add a side note', [], { run: 'sideNote', words: 'footnote tufte numbered' }),
     command('notes.margin', 'Actions', 'Add a margin note', [], { run: 'marginNote', words: 'tufte unnumbered' }),
     command('notes.fullwidth', 'Actions', 'Full width on or off (Tufte layout)', [], { run: 'fullWidth', words: 'wide block' }),
-    command('drafts.show', 'Library', 'Show the Library', ['draftsMenuBtn'], { words: 'drafts sidebar search switch list' }),
-    command('drafts.new', 'Library', 'New draft', ['newDraftBtn']),
+    command('drafts.show', 'Library', 'Show the Library', ['draftsMenuBtn'], { words: 'drafts sidebar search switch list', menu: 'Library' }),
+    command('drafts.new', 'Library', 'New draft', ['newDraftBtn'], { desktopKeys: ['Mod+N'] }),
     command('drafts.backup', 'Library', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
     command('drafts.tags', 'Library', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
-    command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences' }),
+    command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences', menu: 'Settings…', desktopKeys: ['Mod+,'] }),
     command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
     command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
     command('settings.sound', 'Settings', 'Typing sounds on or off', ['settingAudio'], { words: 'audio ticks' }),
     command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
-    command('help.tour', 'Settings', 'Help: tour of the controls', [], { run: 'tour', words: 'tutorial guide tips learn walkthrough' }),
-    command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice' }),
-    command('publish.ghost', 'Publish', 'Publish to your blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B' }),
+    command('help.tour', 'Settings', 'Help: tour of the controls', [], { run: 'tour', words: 'tutorial guide tips learn walkthrough', menu: 'Tour of the controls' }),
+    command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice', menu: 'Tutorial draft' }),
+    command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list', menu: 'Shortcuts' }),
+    command('help.about', 'Settings', 'About Write_On', [], { run: 'about', words: 'version licence license fonts release' }),
+    command('publish.ghost', 'Publish', 'Publish to your blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B', menu: 'Publish…' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z', labels: ['ctxUndoBtn'] }),
     command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'], labels: ['ctxRedoBtn'] }),
@@ -26554,6 +26568,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return (c.keys ? [c.keys] : []).concat(c.moreKeys || []);
   }
 
+  /** A command's name in a menu: the page's menus and the desktop app's menu bar show the same one. */
+  function menuLabel(c) {
+    return c.menu || c.label;
+  }
+
+  /** The shortcut a menu shows beside a command: its own, else the one named for menus, else the desktop window's first. */
+  function shownKeys(c) {
+    return c.keys || c.menuKeys || (c.desktopKeys || [])[0] || '';
+  }
+
   /**
    * The key as the registry writes it: brackets by their place on the keyboard (Option+[ types
    * a quote on a Mac), Shift+/ as /, other characters in capitals, named keys as they are.
@@ -26562,16 +26586,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var bracket = { BracketLeft: '[', BracketRight: ']' }[ev.code];
     if (bracket) return bracket;
     if (ev.key === '?') return '/';
+    if (ev.key === '+') return '='; // the same key, with or without Shift, and the number pad's
     return ev.key.length === 1 ? ev.key.toUpperCase() : ev.key;
   }
 
-  /** A key press as the registry writes it ('Mod+Shift+S', 'Alt+]'), or '' when it is no chord. */
+  /** A function key pressed alone ('F11'), or ''. */
+  function functionKey(ev) {
+    return /^F\d+$/.test(ev.key) && !ev.shiftKey ? ev.key : '';
+  }
+
+  /** A key press as the registry writes it ('Mod+Shift+S', 'Alt+]', 'F11'), or '' when it is no chord. */
   function chord(ev) {
     if (!ev.key) return '';
     var mod = ev.ctrlKey || ev.metaKey;
+    if (!mod && !ev.altKey) return functionKey(ev);
     if (mod && !ev.altKey) return 'Mod+' + (ev.shiftKey ? 'Shift+' : '') + keyName(ev);
-    if (ev.altKey && !mod) return 'Alt+' + keyName(ev);
-    return '';
+    return mod ? '' : 'Alt+' + keyName(ev);
   }
 
   /**
@@ -26585,6 +26615,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return list.filter(function (c) {
       return allKeys(c).indexOf(pressed) !== -1 && (!c.when || holds(c.when));
     })[0] || null;
+  }
+
+  /** The command a key press runs in the desktop window alone (`desktopKeys`), or null. */
+  function forDesktopKey(list, ev) {
+    var pressed = chord(ev);
+    if (!pressed) return null;
+    return list.filter(function (c) { return (c.desktopKeys || []).indexOf(pressed) !== -1; })[0] || null;
   }
 
   /** Whether the palette lists a command: all but the keyboard-only ones. */
@@ -26697,7 +26734,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     isMac: isMac,
     keyLabel: keyLabel,
     allKeys: allKeys,
+    menuLabel: menuLabel,
+    shownKeys: shownKeys,
     forKey: forKey,
+    forDesktopKey: forDesktopKey,
     inPalette: inPalette,
     paletteCommands: paletteCommands,
     shortcuts: shortcuts,
@@ -26712,6 +26752,126 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   root.WriteOnCommands = WriteOnCommands;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnCommands;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Menu Bar
+ * The desktop app's menu bar, described from the command registry (stream #259, slice D6: EL-11;
+ * docs/adr/0060): which command sits in which menu, each under the one name and the one shortcut
+ * the registry gives it, with a tick where it is a toggle that is on. The page sends the
+ * description to the desktop app (src/desktop-ui.js), which draws it (electron/app-menu.js). It
+ * is data only: labels, shortcuts as the registry writes them, command ids, ticks, and the names
+ * of the items the desktop app itself owns (`main`: Open Recent, Quit, the clipboard's, and the
+ * developer's items it adds only when it is not the packaged app).
+ */
+(function (root) {
+  'use strict';
+
+  var SEPARATOR = '-';
+
+  /** A view mode: one of three, so its tick is a radio's. */
+  function radio(id) {
+    return { id: id, radio: true };
+  }
+
+  /** An item the desktop app owns; `named` is the browser key whose name it carries. */
+  function own(main, named) {
+    return { main: main, named: named };
+  }
+
+  // File, Edit, View, then the app's own, then Help: the platform's order.
+  var MENUS = [
+    { label: 'File', items: [
+      'drafts.new', 'file.open', own('recent'), 'file.save', 'file.saveAs', SEPARATOR,
+      { label: 'Export', items: ['export.md', 'export.copy', 'export.docx', 'export.latex', 'export.tufteBook', 'export.tufteHandout', 'export.html', SEPARATOR, 'export.critic'] },
+      'publish.ghost', SEPARATOR,
+      'file.print', SEPARATOR,
+      'settings.open', SEPARATOR,
+      own('quit')
+    ] },
+    { label: 'Edit', items: [
+      'edit.undo', 'edit.redo', SEPARATOR,
+      own('cut', 'Cut'), own('copy', 'Copy'), own('paste', 'Paste'), own('pastePlain', 'Paste as plain text'), own('selectAll', 'Select all'), SEPARATOR,
+      'edit.find', 'edit.replace', SEPARATOR,
+      'format.bold', 'format.italic', 'format.quote', 'format.link', SEPARATOR,
+      'alt.inline', 'alt.paragraph', 'edit.ghost', 'edit.sweep', SEPARATOR,
+      'block.menu'
+    ] },
+    { label: 'View', items: [
+      radio('view.modeWrite'), radio('view.modeEdits'), radio('view.modeReview'), SEPARATOR,
+      'drafts.show', 'view.lab', 'view.overflow', 'view.source', 'tools.outline', 'tools.outlinePanel', SEPARATOR,
+      'view.focus', 'view.fullScreen', SEPARATOR,
+      'view.zoomIn', 'view.zoomOut', 'view.zoomReset',
+      own('developer')
+    ] },
+    { label: 'Tools', items: [
+      'tools.palette', SEPARATOR,
+      'tools.board', 'tools.readAloud', 'tools.readFromHere', 'tools.timelapse', SEPARATOR,
+      { label: 'Insert', items: ['insert.image', 'insert.equation', 'insert.drawing', 'insert.table', 'insert.citation'] },
+      'tools.references', 'tools.typography'
+    ] },
+    { label: 'Help', items: ['help.tour', 'help.tutorial', 'help.shortcuts', SEPARATOR, 'help.about'] }
+  ];
+
+  function byId(list, id) {
+    return list.filter(function (c) { return c.id === id; })[0];
+  }
+
+  function ownItem(spec, browserKeys) {
+    var named = browserKeys.filter(function (k) { return k.label === spec.named; })[0];
+    return named ? { main: spec.main, label: named.label, keys: named.keys } : { main: spec.main };
+  }
+
+  function commandItem(spec, c, registry, ticks) {
+    var item = { id: c.id, label: registry.menuLabel(c) };
+    var keys = registry.shownKeys(c);
+    if (keys) item.keys = keys;
+    if (c.tick) item.checked = Boolean(ticks[c.tick]);
+    if (spec.radio) item.radio = true;
+    return item;
+  }
+
+  function describeItem(spec, registry, ticks) {
+    if (spec === SEPARATOR) return { separator: true };
+    if (spec.main) return ownItem(spec, registry.BROWSER_KEYS);
+    if (spec.items) return describeMenu(spec, registry, ticks);
+    var plain = typeof spec === 'string' ? { id: spec } : spec;
+    return commandItem(plain, byId(registry.COMMANDS, plain.id), registry, ticks);
+  }
+
+  function describeMenu(menu, registry, ticks) {
+    return { label: menu.label, items: menu.items.map(function (spec) { return describeItem(spec, registry, ticks); }) };
+  }
+
+  /**
+   * The menu bar as data, from the registry (`WriteOnCommands`) and which ticks are on
+   * (`{ lab: true, … }`, named by each command's `tick`).
+   */
+  function describe(registry, ticks) {
+    return MENUS.map(function (menu) { return describeMenu(menu, registry, ticks || {}); });
+  }
+
+  /** Every command id the menu bar holds, in order. */
+  function commandIds() {
+    var ids = [];
+    function walk(items) {
+      items.forEach(function (spec) {
+        if (spec.items) walk(spec.items);
+        else if (typeof spec === 'string' && spec !== SEPARATOR) ids.push(spec);
+        else if (spec.id) ids.push(spec.id);
+      });
+    }
+    MENUS.forEach(function (menu) { walk(menu.items); });
+    return ids;
+  }
+
+  var WriteOnMenuBar = { MENUS: MENUS, describe: describe, commandIds: commandIds };
+
+  root.WriteOnMenuBar = WriteOnMenuBar;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnMenuBar;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -42401,6 +42561,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * the first ?? without a key leads to. The desktop app's side is electron/spelling.js and about.js.
  * Slice D5 (EL-09, ADR 0058) adds what Esc does in the desktop window: the page uses it first, and
  * only an Esc nothing used asks the window to leave full screen.
+ * Slice D6 (ADR 0060) adds the menu bar, described from the command registry (src/menu-bar.js) and
+ * sent to the desktop app with its ticks (EL-11), a command chosen there run here, Undo and Redo
+ * among them (EL-10); the keys only the desktop window answers and zoom said in a toast (EL-16);
+ * the day's goal as a fraction for the taskbar icon (EE-05); and Reload and Inspect left out of the
+ * right-click menu in the packaged app (EL-13).
  */
 (function (root) {
   'use strict';
@@ -42627,12 +42792,162 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       }, 0);
     }
 
+    /* ---- The menu bar (EL-10, EL-11): described from the registry, sent as data ---- */
+
+    var Commands = root.WriteOnCommands;
+    var sentMenu = '';
+
+    function viewMode() {
+      var on = document.querySelector('#viewModeSwitch [aria-checked="true"]');
+      return on ? on.getAttribute('data-mode') : '';
+    }
+
+    /** Which toggles are on, by the name each command's `tick` gives (src/commands.js). */
+    function ticks() {
+      var s = app.state;
+      var mode = viewMode();
+      return {
+        lab: s.labOpen,
+        overflow: s.overflowOpen,
+        source: s.sourceMode,
+        outline: s.spineView,
+        notes: s.outlineOpen,
+        focus: s.settings.chrome === 'minimal',
+        readAloud: s.earState.active,
+        modeWrite: mode === 'write',
+        modeEdits: mode === 'edits',
+        modeReview: mode === 'review'
+      };
+    }
+
+    /** Send the menu bar when it is not the one last sent: at the start, and when a tick changes. */
+    function sendMenu() {
+      var menu = root.WriteOnMenuBar.describe(Commands, ticks());
+      var text = JSON.stringify(menu);
+      if (text === sentMenu) return;
+      sentMenu = text;
+      bridge().setMenu(menu);
+    }
+
+    /** After whatever is happening now (a click, a key, a command) has changed what it changes. */
+    function menuSoon() {
+      setTimeout(sendMenu, 0);
+    }
+
+    function inField() {
+      return /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    }
+
+    /**
+     * A command chosen in the menu bar or the native right-click menu, by its id. One whose
+     * condition does not hold does nothing, as its key does nothing; but Undo and Redo chosen in a
+     * text box are that box's own, as Ctrl+Z is there.
+     */
+    function chosen(id) {
+      var cmd = Commands.COMMANDS.filter(function (c) { return c.id === id; })[0];
+      if (!cmd) return; // main's own actions (a file handed over) are app.js's to hear
+      if (!cmd.when || app.commandHolds(cmd.when)) app.runCommand(cmd);
+      else if ((cmd.run === 'undo' || cmd.run === 'redo') && inField()) document.execCommand(cmd.run);
+      menuSoon();
+    }
+
+    function wireMenu() {
+      if (!offers('setMenu')) return;
+      bridge().onMenuAction(chosen);
+      // A tick changes by a click, a key or a command; the view mode and focus mode also when the
+      // stored settings are read, which shows in the root's and the body's classes.
+      window.addEventListener('click', menuSoon, true);
+      window.addEventListener('keydown', menuSoon, true);
+      var watcher = new MutationObserver(menuSoon);
+      watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      watcher.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      menuSoon();
+    }
+
+    /* ---- The desktop window's keys, zoom and Print (EL-16) ---- */
+
+    /** Zoom a step; the desktop app answers the level reached, which is said. */
+    function zoom(action) {
+      if (!offers('windowAction')) return;
+      Promise.resolve(bridge().windowAction(action)).then(function (reached) {
+        if (reached && reached.zoom) app.showToast('Zoom ' + reached.zoom + ' %');
+      });
+    }
+
+    function print() {
+      if (offers('windowAction')) bridge().windowAction('print');
+      else window.print();
+    }
+
+    /** Ctrl+N, Ctrl+comma, Ctrl+P, F11 and the zoom keys: a browser keeps these, the desktop window has none of its own. */
+    function onDesktopKey(ev) {
+      var cmd = Commands.forDesktopKey(Commands.COMMANDS, ev);
+      if (!cmd || ev.defaultPrevented) return;
+      ev.preventDefault();
+      app.runCommand(cmd);
+    }
+
+    /* ---- The day's goal on the taskbar icon (EE-05) ---- */
+
+    var saidGoal = -1;
+
+    /** The goal bar's fraction, to a hundredth; -1 when it is not shown or the goal is met. */
+    function goalFraction() {
+      var bar = el('goalBar');
+      var goal = Number(bar.getAttribute('aria-valuemax'));
+      var words = Number(bar.getAttribute('aria-valuenow'));
+      if (bar.classList.contains('wo-hidden') || !(goal > 0) || words >= goal) return -1;
+      return Math.round(words / goal * 100) / 100;
+    }
+
+    /** Tell the window the fraction when it is not the one last told. The fraction is all that is said. */
+    function syncGoal() {
+      var fraction = goalFraction();
+      if (fraction === saidGoal) return;
+      saidGoal = fraction;
+      bridge().windowAction('goalProgress', { fraction: fraction });
+    }
+
+    function wireGoal() {
+      // Whatever draws the goal bar (src/keep-writing-ui.js), the icon follows what it shows.
+      new MutationObserver(syncGoal).observe(el('goalBar'), { attributes: true, attributeFilter: ['class', 'aria-valuenow', 'aria-valuemax'] });
+    }
+
+    /* ---- Reload and Inspect, out of the packaged app (EL-13) ---- */
+
+    function hideDeveloperItems(windowState) {
+      if (!windowState || windowState.developer !== false) return;
+      ['ctxReloadBtn', 'ctxInspectBtn'].forEach(function (id) { el(id).style.display = 'none'; });
+    }
+
+    function wireWindow() {
+      if (!offers('windowAction')) return;
+      window.addEventListener('keydown', watchEscape, true);
+      window.addEventListener('keydown', onDesktopKey);
+      wireGoal();
+      Promise.resolve(bridge().windowAction('getWindowState')).then(hideDeveloperItems);
+    }
+
     wireAbout();
     wireLanguages();
     wireKeyLine();
-    if (offers('windowAction')) window.addEventListener('keydown', watchEscape, true);
+    wireMenu();
+    wireWindow();
 
-    return { openAbout: openAbout, askedAi: askedAi };
+    return {
+      openAbout: openAbout,
+      askedAi: askedAi,
+      /** Whether this is the desktop window: the palette lists zoom only there. */
+      isDesktop: function () { return offers('windowAction'); },
+      /** The command actions this part answers (src/commands.js `run`); app.js adds them to its own. */
+      actions: {
+        about: function () { openAbout(); },
+        print: print,
+        zoomIn: function () { zoom('zoomIn'); },
+        zoomOut: function () { zoom('zoomOut'); },
+        zoomReset: function () { zoom('resetZoom'); }
+      }
+    };
   }
 
   root.WriteOnDesktopUi = { install: install };
@@ -52706,6 +53021,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
     parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
     settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
+    runCommand: runCommand, // a command chosen in the desktop app's menu bar (ADR 0060, src/desktop-ui.js)
+    commandHolds: commandHolds,
     download: triggerBrowserDownload, // the recovery codes as a file (src/account-ui.js, HE-05)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
@@ -61968,6 +62285,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     tour: replayTour,
     tutorial: openTutorialDraft
   };
+  // About, Print and the desktop window's zoom (src/desktop-ui.js, ADR 0060).
+  Object.assign(commandActions, desktopUi.actions);
 
   /**
    * Esc leaves focus mode when there is nothing else for it to close: no dialog, menu, popover,
@@ -62147,7 +62466,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
