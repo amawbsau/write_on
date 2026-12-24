@@ -237,3 +237,52 @@ test('Quote has its own shortcut, Mod+\', free of the browser\'s keys, and label
   var labels = Commands.keyLabels(Commands.COMMANDS).filter(function (l) { return /QuoteBtn$/.test(l.control); });
   assert.deepEqual(labels, [{ control: 'ctxQuoteBtn', keys: "Mod+'" }, { control: 'selQuoteBtn', keys: "Mod+'" }]);
 });
+
+// Slice D6 (stream #259, ADR 0060): one name for a command in every menu, and the keys only the
+// desktop window answers.
+test('a command\'s name in a menu is its menu name where it has one, and the shortcut shown is its own or the desktop\'s first', function () {
+  function cmd(id) { return Commands.COMMANDS.filter(function (c) { return c.id === id; })[0]; }
+  assert.equal(Commands.menuLabel(cmd('export.md')), 'Markdown (.md)');
+  assert.equal(Commands.menuLabel(cmd('file.save')), 'Save');
+  assert.equal(Commands.shownKeys(cmd('file.save')), 'Mod+S');
+  assert.equal(Commands.shownKeys(cmd('view.zoomIn')), 'Mod+=');
+  assert.equal(Commands.shownKeys(cmd('insert.image')), '');
+  assert.equal(Commands.shownKeys(cmd('tools.palette')), 'Mod+K', 'the palette\'s key is answered ahead of the registry; the menu still shows it');
+  assert.equal(Commands.isPaletteKey(key('k', { ctrl: true })), true);
+  assert.deepEqual(Commands.allKeys(cmd('tools.palette')), []);
+  assert.equal(Commands.shownKeys({ id: 'x', desktopKeys: [] }), '');
+});
+
+test('the desktop window\'s keys find their commands: Ctrl+=, with Shift or the number pad\'s plus, Ctrl+N, Ctrl+comma, F11', function () {
+  var list = Commands.COMMANDS;
+  assert.equal(Commands.forDesktopKey(list, key('=', { ctrl: true })).id, 'view.zoomIn');
+  assert.equal(Commands.forDesktopKey(list, key('+', { ctrl: true, shift: true })).id, 'view.zoomIn');
+  assert.equal(Commands.forDesktopKey(list, key('+', { ctrl: true })).id, 'view.zoomIn', 'the number pad\'s plus');
+  assert.equal(Commands.forDesktopKey(list, key('-', { ctrl: true })).id, 'view.zoomOut');
+  assert.equal(Commands.forDesktopKey(list, key('0', { meta: true })).id, 'view.zoomReset');
+  assert.equal(Commands.forDesktopKey(list, key('n', { ctrl: true })).id, 'drafts.new');
+  assert.equal(Commands.forDesktopKey(list, key(',', { ctrl: true })).id, 'settings.open');
+  assert.equal(Commands.forDesktopKey(list, key('p', { ctrl: true })).id, 'file.print');
+  assert.equal(Commands.forDesktopKey(list, key('F11')).id, 'view.fullScreen');
+  assert.equal(Commands.forDesktopKey(list, key('F11', { shift: true })), null);
+  assert.equal(Commands.forDesktopKey(list, key('F5')), null);
+  assert.equal(Commands.forDesktopKey(list, key('n')), null, 'a letter alone is typing');
+  assert.equal(Commands.forDesktopKey(list, key('s', { ctrl: true })), null, 'Ctrl+S is every window\'s, not only the desktop\'s');
+  assert.equal(Commands.forDesktopKey(list, {}), null);
+  assert.equal(Commands.forKey(list, key('n', { ctrl: true })), null, 'in a browser Ctrl+N is not Write_On\'s');
+  assert.equal(Commands.forKey(list, key('F11')), null);
+  var desktop = list.reduce(function (all, c) { return all.concat(c.desktopKeys || []); }, []);
+  var every = list.reduce(function (all, c) { return all.concat(Commands.allKeys(c)); }, desktop);
+  assert.equal(new Set(every).size, every.length, 'no desktop key is another command\'s shortcut');
+});
+
+test('zoom is in the palette only in the desktop window; the palette command and About are registered', function () {
+  var off = Commands.paletteCommands(Commands.COMMANDS, {}).map(function (c) { return c.id; });
+  var on = Commands.paletteCommands(Commands.COMMANDS, { desktop: true }).map(function (c) { return c.id; });
+  ['view.zoomIn', 'view.zoomOut', 'view.zoomReset'].forEach(function (id) {
+    assert.equal(off.indexOf(id), -1);
+    assert.ok(on.indexOf(id) !== -1, id);
+  });
+  ['help.about', 'help.shortcuts', 'file.print'].forEach(function (id) { assert.ok(off.indexOf(id) !== -1, id); });
+  assert.equal(off.indexOf('tools.palette'), -1, 'the palette does not list itself');
+});

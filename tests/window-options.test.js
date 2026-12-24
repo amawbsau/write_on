@@ -211,3 +211,28 @@ test('the window options take the bounds worked out for them', function () {
   assert.equal(opts.width, 900);
   assert.equal(opts.height, 640);
 });
+
+// Slice D6 (stream #259, ADR 0060): zoom in steps that can be said (EL-16), and the goal on the taskbar icon (EE-05).
+test('zoom moves a step at a time between 50 % and 300 %, from wherever it was', function () {
+  assert.equal(W.zoomStep(1, 1), 110);
+  assert.equal(W.zoomStep(1.1, 1), 125);
+  assert.equal(W.zoomStep(1.25, -1), 110);
+  assert.equal(W.zoomStep(1, -1), 90);
+  assert.equal(W.zoomStep(1.0954, 1), 125, 'an old half level (109.5 %) counts as 110');
+  assert.equal(W.zoomStep(1.2, 1), 125, 'between steps, the next one up');
+  assert.equal(W.zoomStep(1.2, -1), 110, 'or down');
+  assert.equal(W.zoomStep(3, 1), 300, 'never past the top');
+  assert.equal(W.zoomStep(5.16, 1), 300);
+  assert.equal(W.zoomStep(0.5, -1), 50, 'nor the bottom');
+  assert.equal(W.zoomStep(0.25, -1), 50);
+  assert.equal(W.zoomStep(2.5, 0), 100, 'no direction is actual size');
+  assert.equal(W.zoomStep(undefined, 1), 110);
+});
+
+test('the goal\'s fraction is the progress bar\'s while the goal is under way; anything else clears it', function () {
+  assert.equal(W.progressValue(0.4), 0.4);
+  assert.equal(W.progressValue(0), 0);
+  [1, 1.5, -1, -0.1, NaN, Infinity, '0.5', null, undefined, { fraction: 0.5 }].forEach(function (off) {
+    assert.equal(W.progressValue(off), -1, String(off));
+  });
+});
