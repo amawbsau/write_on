@@ -37,6 +37,8 @@ function windowOptions(prefs, bounds, look) {
     minHeight: 520,
     title: 'Write_On',
     backgroundColor: SOLID_BACKGROUND,
+    // Made hidden: main shows it once the page has drawn, so no theme opens on this colour (EL-19).
+    show: false,
     frame: !hidden,
     autoHideMenuBar: hidden
   };
@@ -145,11 +147,6 @@ function menuBarHidden(prefs) {
   return Boolean(prefs && prefs.frameless);
 }
 
-/** Esc leaves full screen, as in a browser. */
-function leavesFullScreen(input, isFullScreen) {
-  return Boolean(isFullScreen) && input.type === 'keyDown' && input.key === 'Escape';
-}
-
 /**
  * Alt pressed and let go with no other key shows the menu, as it does above a hidden menu bar.
  * `armed` is true while Alt is down on its own; the step gives the next `armed` and whether to show.
@@ -172,6 +169,5 @@ module.exports = {
   overlayColors: overlayColors,
   accentHex: accentHex,
   menuBarHidden: menuBarHidden,
-  leavesFullScreen: leavesFullScreen,
   altMenuStep: altMenuStep
 };

@@ -5,7 +5,9 @@
  * until dismissed), tells the save status whether the file holds the draft's words, and keeps the
  * mark for unsaved changes on the window's title. Slice D4 (ADR 0057) adds where the file is, with
  * Show in folder, in the save status's popout (EE-02), and a file that changed outside Write_On,
- * with Load and Keep mine (EE-03). Every rule is in src/file-status.js.
+ * with Load and Keep mine (EE-03). Slice D5 (ADR 0058): a file opened again goes to the draft that
+ * has it (EL-05), and Load brings a draft with no changes of its own up to date in place. Every
+ * rule is in src/file-status.js.
  */
 (function (root) {
   'use strict';
@@ -231,28 +233,60 @@
       }
     }
 
-    /** Load (EE-03): main hands over the changed file's words, and they open as File › Open's do. */
-    function loadChanged() {
-      dismiss();
-      attempt(function () { return bridge().loadChangedFile(); }).then(function (res) {
-        if (refused('open', res, '') || !res || res.canceled) return;
-        app.loadOpenedMarkdown(res.content, res.filePath);
-      });
+    /**
+     * The file and its draft differ, and the writer chooses (EE-03, EL-05). The draft's mark goes:
+     * the file doesn't hold its words. Load takes the file's words from `fetch`: into this draft
+     * when it had no changes of its own, and has none since; otherwise as a new draft beside it.
+     */
+    function ask(doc, filePath, words, fetch) {
+      var own = Boolean(statusOf(doc).fileBehind);
+      var asked = FileStatus.fingerprint(textOf(doc));
+      FileStatus.stale(doc);
+      function load() {
+        dismiss();
+        fetch().then(function (res) {
+          if (refused('open', res, '') || !res || res.canceled) return;
+          var untouched = !own && FileStatus.fingerprint(textOf(doc)) === asked;
+          app.loadOpenedMarkdown(res.content, res.filePath, untouched ? doc : null);
+        });
+      }
+      say(words(filePath, own), [alertButton('Load', load), alertButton('Keep mine', dismiss)], true);
+      app.saveToStorage();
     }
 
     /**
      * Main noticed that a draft's file changed outside Write_On (EE-03). The drafts kept in it no
-     * longer have their words in it, so their marks go; then the writer chooses.
+     * longer have their words in it, so their marks go; then the writer chooses. Main hands the
+     * file's words over only at Load.
      */
     function fileChanged(data) {
       var filePath = data && data.filePath;
       var kept = app.state.docs.filter(function (doc) { return Boolean(filePath) && doc.filePath === filePath; });
       if (!kept.length) return;
       var shown = kept.indexOf(app.activeDoc()) !== -1 ? app.activeDoc() : kept[0];
-      var wasBehind = Boolean(statusOf(shown).fileBehind);
-      kept.forEach(FileStatus.stale);
-      say(FileStatus.changedWords(filePath, wasBehind), [alertButton('Load', loadChanged), alertButton('Keep mine', dismiss)], true);
+      kept.forEach(function (doc) { if (doc !== shown) FileStatus.stale(doc); });
+      ask(shown, filePath, FileStatus.changedWords, function () {
+        return attempt(function () { return bridge().loadChangedFile(); });
+      });
+    }
+
+    /**
+     * A file main read for File › Open, a launch or Open Recent. A file no draft is kept in opens
+     * as a new draft. One a draft already has shows that draft, with no second draft of it (EL-05):
+     * when its words are the file's that is all; when they differ, the writer chooses.
+     */
+    function opened(res) {
+      var doc = FileStatus.draftOf(app.state.docs, res.filePath);
+      if (!doc) return app.loadOpenedMarkdown(res.content, res.filePath);
+      told.path = null; // main read the file, so it knows it now, whatever it said before: ask again
+      if (app.activeDoc() !== doc) app.switchDraft(doc.id);
+      if (textOf(app.parseOpenedMarkdown(res.content, res.filePath)) !== textOf(doc)) {
+        return ask(doc, res.filePath, FileStatus.openedWords, function () { return Promise.resolve(res); });
+      }
+      written(doc);
+      dismiss();
       app.saveToStorage();
+      app.showToast(FileStatus.baseName(res.filePath) + ' is already open');
     }
 
     // Whoever sets the title (a draft shown, its title typed), the mark is put back before it is drawn.
@@ -268,7 +302,7 @@
       });
     }
 
-    return { open: open, save: save, exportFile: exportFile, saved: saved, written: written, renderSaveTip: renderSaveTip };
+    return { open: open, opened: opened, save: save, exportFile: exportFile, saved: saved, written: written, renderSaveTip: renderSaveTip };
   }
 
   root.WriteOnFileUi = { install: install };

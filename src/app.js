@@ -289,6 +289,8 @@
     saveToStorage: saveToStorage,
     saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
     loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
+    parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
+    settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
     download: triggerBrowserDownload, // the recovery codes as a file (src/account-ui.js, HE-05)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
@@ -712,9 +714,26 @@
   function scheduleSave() {
     showSave('saving', 'Saving…');
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
-    state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
+    state.dirtySaveTimer = setTimeout(function () {
+      state.dirtySaveTimer = null;
+      saveToStorage();
+    }, 180);
     scheduleFindRefresh();
   }
+
+  /**
+   * Save on the way out (EL-07): a save still waiting when the page goes (the window closed, the
+   * tab closed or reloaded, the iPad app put away) is written now. saveToStorage writes
+   * localStorage before it first waits, so the words are kept though the page ends in this turn.
+   */
+  function saveBeforeLeaving() {
+    if (!state.dirtySaveTimer) return;
+    clearTimeout(state.dirtySaveTimer);
+    state.dirtySaveTimer = null;
+    saveToStorage();
+  }
+  window.addEventListener('pagehide', saveBeforeLeaving);
+  window.addEventListener('beforeunload', saveBeforeLeaving);
 
   function mergeLoadedSettings(parsedSettings) {
     if (!parsedSettings || typeof parsedSettings !== 'object') return;
@@ -8929,23 +8948,40 @@
     if (window.electronAPI && typeof window.electronAPI.openFile === 'function') {
       var res = await fileUi.open();
       if (!res || res.canceled) return;
-      loadOpenedMarkdown(res.content, res.filePath);
+      fileUi.opened(res); // a new draft, or the draft that already has this file (EL-05)
       return;
     }
     el('browserFileInput').click();
   }
 
-  function loadOpenedMarkdown(content, filePath) {
+  /** A working .md's text as a draft: its front matter's tags with it. `id` keeps a draft's own. */
+  function parseOpenedMarkdown(content, filePath, id) {
+    var front = Tags.readFrontMatter(content);
+    var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null, id: id });
+    Tags.addTo(doc, front.tags.join(','));
+    return doc;
+  }
+
+  /**
+   * Show a working .md's text as a draft: a new one, or, given `into` (a draft kept in that file
+   * with no changes of its own, ADR 0058), that draft brought up to date where it is, keeping what
+   * the file doesn't hold as Source view does.
+   */
+  function loadOpenedMarkdown(content, filePath, into) {
     if (state.sourceMode) {
       state.sourceMode = false;
       el('sourceView').classList.add('wo-hidden');
       el('pageView').classList.remove('wo-hidden');
       el('sourceToggleBtn').classList.remove('is-active');
     }
-    var front = Tags.readFrontMatter(content);
-    var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null });
-    Tags.addTo(doc, front.tags.join(','));
-    state.docs.unshift(doc);
+    var at = state.docs.indexOf(into);
+    var doc = parseOpenedMarkdown(content, filePath, at === -1 ? undefined : into.id);
+    if (at === -1) {
+      state.docs.unshift(doc);
+    } else {
+      doc.meta = Drafts.keptThroughSource(into.meta, doc.meta);
+      state.docs[at] = doc;
+    }
     state.activeDocId = doc.id;
     state.trimProposals = [];
     renderPageBlocks();

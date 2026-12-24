@@ -38,12 +38,14 @@ test('a rebuilt window keeps the old one\'s place and size', function () {
   assert.equal(opts.minHeight, 520);
 });
 
-test('Esc leaves full screen, and only when the window is full screen', function () {
-  var esc = { type: 'keyDown', key: 'Escape' };
-  assert.equal(W.leavesFullScreen(esc, true), true);
-  assert.equal(W.leavesFullScreen(esc, false), false);
-  assert.equal(W.leavesFullScreen({ type: 'keyUp', key: 'Escape' }, true), false);
-  assert.equal(W.leavesFullScreen({ type: 'keyDown', key: 'a' }, true), false);
+test('the window is made hidden, for main to show once the page has drawn (EL-19)', function () {
+  assert.equal(W.windowOptions({}, null).show, false);
+  assert.equal(W.windowOptions({ frameless: true }, null).show, false);
+  assert.equal(W.windowOptions({}, null, W.windowLook('win32', '10.0.22631')).show, false);
+});
+
+test('Esc in full screen is the page\'s to decide (EL-09): main has no rule for it', function () {
+  assert.equal(W.leavesFullScreen, undefined);
 });
 
 test('Alt pressed and let go on its own shows the menu; Alt with another key does not', function () {
