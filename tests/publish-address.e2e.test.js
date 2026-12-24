@@ -73,7 +73,7 @@ test('Test connection on a bad address says so under Blog URL, goes there, and s
   var url = ctx.doc.getElementById('blogSiteUrlInput');
   assert.equal(ctx.doc.activeElement, url);
   assert.equal(url.getAttribute('aria-invalid'), 'true');
-  assert.equal(url.getAttribute('aria-describedby'), 'blogSiteUrlError');
+  assert.equal(url.getAttribute('aria-describedby'), 'blogSiteUrlHelp blogSiteUrlError', 'what it is for (ED-15), then what is wrong');
   assert.equal(ctx.doc.getElementById('blogSiteUrlError').getAttribute('role'), 'alert');
   assert.equal(ctx.doc.getElementById('blogSiteUrlError').previousElementSibling.contains(url), true, 'the message is under its field');
   await appDom.closeApp(ctx.dom);
