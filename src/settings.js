@@ -70,6 +70,9 @@
     // switch has been used, so a stored `off` without it reads as the old default (src/starting.js).
     leftOff: true,
     leftOffChosen: false,
+    // Set at the first launch of a version that starts in Write (F6, ADR 0067): a copy without it
+    // that has drafts and no chosen view is a writer who is told once (src/starting.js).
+    writeFirstTold: false,
     // The starter (slice K6): off until turned on; even then it deals only when asked.
     starter: false,
     // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.

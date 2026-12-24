@@ -112,3 +112,31 @@ test('a kept place holds only in its own draft, while its paragraph is there', f
   assert.equal(Starting.placeHolds(place, 'doc-a', null), false);
   assert.equal(Starting.placeHolds(null, 'doc-a', ['blk-2']), false);
 });
+
+// F6 (ADR 0067, decisions 16 to 18): a writer who never chose a view was shown Review by their
+// theme and now starts in Write; they are told once.
+test('a returning writer who never chose a view is told once that the view is Write (F6)', function () {
+  assert.equal(Starting.tellsOfWrite({}, { firstRun: false }), true, 'a copy stored before F6');
+  assert.equal(Starting.tellsOfWrite({ writeFirstTold: false }, { firstRun: false }), true);
+  assert.equal(Starting.tellsOfWrite(null, { firstRun: false }), true, 'drafts stored and no settings at all');
+});
+
+test('never on a first launch, never to a writer who chose a view, never twice, never in the journeys\' kit (F6)', function () {
+  assert.equal(Starting.tellsOfWrite({}, { firstRun: true }), false, 'a new writer has nothing to be told');
+  ['write', 'edits', 'review', 'skim'].forEach(function (mode) {
+    assert.equal(Starting.tellsOfWrite({ viewMode: mode }, { firstRun: false }), false, mode + ' was chosen');
+  });
+  assert.equal(Starting.tellsOfWrite({ writeFirstTold: true }, { firstRun: false }), false, 'told already');
+  assert.equal(Starting.tellsOfWrite({}, { firstRun: false, sampleFirst: true }), false, 'the kit starts in Review');
+  assert.equal(Starting.tellsOfWrite({}, null), false);
+});
+
+test('the note says the view and offers the way back; the flag starts unset and is stored once set (F6)', function () {
+  assert.equal(Starting.WRITE_NOTE.text, 'Showing Write');
+  assert.equal(Starting.WRITE_NOTE.back, 'Review');
+  assert.ok(Starting.WRITE_NOTE.ms >= 7000, 'long enough to be read at a launch');
+  assert.equal(Settings.defaults().writeFirstTold, false);
+  assert.equal(Settings.stored({ writeFirstTold: true }).writeFirstTold, true);
+  assert.equal(Settings.forStorage({ writeFirstTold: true }).writeFirstTold, true);
+  assert.equal(GoalsSync.FIELDS.indexOf('writeFirstTold'), -1, 'this device\'s, not the account\'s');
+});

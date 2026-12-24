@@ -46,10 +46,11 @@ test('the page root carries one class per mode, and the others are cleared', fun
   assert.deepEqual(Mode.ROOT_CLASSES, ['wo-mode-write', 'wo-mode-edits', 'wo-mode-review', 'wo-mode-skim']);
 });
 
-test('Write shows the text only', function () {
-  ['alternatives', 'ghosts', 'takes', 'findings', 'spelling', 'lab'].forEach(function (mark) {
+test('Write shows the text only, with its spelling checked (F6)', function () {
+  ['alternatives', 'ghosts', 'takes', 'findings', 'lab'].forEach(function (mark) {
     assert.equal(Mode.shows('write', mark), false, mark);
   });
+  assert.equal(Mode.shows('write', 'spelling'), true);
 });
 
 test('Edits shows the author\'s own changes and no check results', function () {
@@ -57,7 +58,7 @@ test('Edits shows the author\'s own changes and no check results', function () {
   assert.equal(Mode.shows('edits', 'ghosts'), true);
   assert.equal(Mode.shows('edits', 'takes'), true);
   assert.equal(Mode.shows('edits', 'findings'), false);
-  assert.equal(Mode.shows('edits', 'spelling'), false);
+  assert.equal(Mode.shows('edits', 'spelling'), true, 'spelling is checked wherever the text is typed (F6)');
   assert.equal(Mode.shows('edits', 'lab'), false);
 });
 

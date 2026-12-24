@@ -125,7 +125,7 @@ html[data-chrome="minimal"] #minOverflowCount {
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 24px;
-  font: 500 13px var(--wo-font-sans);
+  font: 500 calc(13px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink-soft);
 }
 

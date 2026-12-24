@@ -22,12 +22,12 @@ button {
 }
 
 .wo-btn-sm {
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   padding: 5px 10px;
 }
 
 .wo-btn-xs {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   padding: 4px 8px;
 }
 
@@ -122,7 +122,7 @@ button {
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   font-weight: 700;
   background: var(--wo-accent-wash-strong);
   color: var(--wo-accent-label);
@@ -192,7 +192,7 @@ button {
 .wo-mobile-mode-switch .wo-mode-btn {
   flex: 1 1 0;
   min-height: var(--wo-touch);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 /* Under 1280 px the title needs the room: More's row is the switch there (slices 15f and 15g). */

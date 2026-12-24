@@ -42,6 +42,15 @@ About 170 jsdom and Chromium journeys were written on a first launch that opened
 13. **With no view stored, the view is Write, in every theme.** `firstView` leaves the themes. A stored view is a view the writer chose or was visibly taken to, and is kept. A writer who never touched the switch and never opened the Lab from Write or Edits was shown Review by their theme; they now start in Write. Review is one press away, and opening the Lab still shows it.
 14. **In Write the Lab's and Overflow's buttons show no number**, in the bar and in focus mode's dock (CSS on the root's `wo-mode-write`). The counts are still kept and are back in Edits and Review; the button's tooltip still says how many.
 
+### Told once, and spelling in Write (slice F6, amended 24 December 2026)
+
+The owner's answers to F3's two questions, recorded in stream #259.
+
+16. **A writer who never chose a view is told once.** On the first launch of this version that finds drafts stored, no `viewMode` stored and no `writeFirstTold`, a toast says "Showing Write" with a button "Review", for twelve seconds. The button sets the view to Review and stores it, as the switch would, but opens no panel: it puts back what their theme showed them. Left alone, the view stays Write and nothing is stored about the view.
+17. **`writeFirstTold` is a boolean in the settings record**, `false` by default and set to `true` at every launch, told or not, before the settings are stored at boot. It stays on this device: it is not one of the account's goals. "Updated, not new" is read from what is stored, with no version number kept: a launch that finds no drafts is a first launch (decision 1) and sets the flag with nothing said, so a new writer is never told; a launch that finds drafts and no flag was last run by a version before this one. A stored `viewMode`, whatever it holds, is a view the writer chose or was visibly taken to (decision 13), and is never told. A writer whose store was cleared and whose drafts came back from the recovery copy is a first launch here, and is not told.
+18. **One writer is told what they knew**: one who ran F3's or F4's build (Write first, no flag yet) and chose no view. Those builds were never shipped: the first Windows build with Write first carries the flag.
+19. **Spelling is checked in every view the text is typed in**: Write, Edits and Review, in every theme (`ViewMode.shows(mode, 'spelling')`, `src/view-mode.js`). Before, the browser's spelling marks were Review's alone, so with Write first a new writer saw none. The switch in Settings › Writing turns it off everywhere. Skim, which is read and not typed in, has none. "Nothing is counted or marked" in decision 13 is about the app's own findings; the desktop app's spellchecker and its dictionaries ([ADR 0051](0051-shipped-spelling-dictionaries-languages-and-about.md)) are unchanged.
+
 ### The journeys' kit
 
 15. **`window.__WRITE_ON_SAMPLE_FIRST__`** replaces `__WRITE_ON_NO_FIRST_RUN_TOUR__`. Set before boot by the test helpers (`tests/helpers/sample-first.js`, `tests/helpers/app-dom.js`), it makes a first launch open on the sample alone, in Review until a view is chosen, with nothing offered: a state a writer reaches by opening the sample and choosing Review. It keeps the journeys written on the sample honest about what they test without rewriting them. The journeys of the first launch itself (`tests/december-f3.*`, the tour's, the iPad's, the hosted tour's, the desktop app's) do not set it. No build sets it.
@@ -58,6 +67,7 @@ About 170 jsdom and Chromium journeys were written on a first launch that opened
 
 - A new writer types their first word with no click. The sample and the tour are one click away until then.
 - `leftOffChosen` is in the settings record and in the account's goals. A server older than this refuses goals that carry it; none is deployed apart from its page.
-- Any writer who had not chosen a view starts in Write after updating.
+- Any writer who had not chosen a view starts in Write after updating, and is told so once (decision 16).
+- `writeFirstTold` is in the settings record, on the device only.
 - Closing the Library on a touch device puts the focus in the text, which brings the keyboard up, when the caret was in the text before.
 - Tests that mean a real first launch ask for it (`firstRun: true`); the rest start on the sample.

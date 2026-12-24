@@ -9,7 +9,7 @@
 
 .wo-plan-note {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -33,7 +33,7 @@
   padding: 8px;
   border: 1px solid var(--wo-border);
   border-radius: var(--wo-radius);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -43,7 +43,7 @@
   grid-template-columns: 5.5em minmax(0, 1fr);
   align-items: baseline;
   gap: 4px 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -66,7 +66,7 @@
 
 .wo-plan-questions li,
 .wo-plan-missed {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-style: italic;
   color: var(--wo-ink);
 }

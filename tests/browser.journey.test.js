@@ -2599,9 +2599,9 @@ test('Shift+Down extends to the start of the next line, and from the last line i
       var review = await look();
       assert.deepEqual(review, { altMarked: true, ghostShown: true, lensMarked: true, spelling: true, switchOn: 'Review', switchLit: true });
       await s.page.click('#viewModeSwitch [data-mode="edits"]');
-      assert.deepEqual(await look(), { altMarked: true, ghostShown: true, lensMarked: false, spelling: false, switchOn: 'Edits', switchLit: true });
+      assert.deepEqual(await look(), { altMarked: true, ghostShown: true, lensMarked: false, spelling: true, switchOn: 'Edits', switchLit: true });
       await s.page.click('#viewModeSwitch [data-mode="write"]');
-      assert.deepEqual(await look(), { altMarked: false, ghostShown: false, lensMarked: false, spelling: false, switchOn: 'Write', switchLit: true });
+      assert.deepEqual(await look(), { altMarked: false, ghostShown: false, lensMarked: false, spelling: true, switchOn: 'Write', switchLit: true });
       await reload(s.page);
       assert.equal(await s.page.evaluate(function () { return document.documentElement.className.match(/wo-mode-\w+/)[0]; }), 'wo-mode-write', 'the mode is stored');
       assert.deepEqual(s.errors, []);

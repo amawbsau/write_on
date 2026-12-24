@@ -4,7 +4,8 @@
  * first launch's one quiet line at the foot of the window ("New here? Take the tour · Open the
  * sample draft"), which goes at the first word typed, by its × or when either is taken; and it
  * keeps the place the caret was in when the focus left the page, so that a place that closes (the
- * Library, a popover) can put it back. The rules and the words are starting.js.
+ * Library, a popover) can put it back. It also tells a writer who never chose a view, once, that the
+ * view is now Write (F6). The rules and the words are starting.js.
  */
 (function (root) {
   'use strict';
@@ -36,6 +37,11 @@
       el('startOfferDot').classList.toggle('wo-hidden', noSample);
       el('startOffer').classList.remove('wo-hidden');
       return true;
+    }
+
+    /** The note to a writer who never chose a view (F6): once, with the way back to Review. */
+    function tellOfWrite(backToReview) {
+      app.showToast(Starting.WRITE_NOTE.text, { label: Starting.WRITE_NOTE.back, run: backToReview }, Starting.WRITE_NOTE.ms);
     }
 
     function takeTour() {
@@ -114,6 +120,7 @@
     return {
       bind: bind,
       offer: offer,
+      tellOfWrite: tellOfWrite,
       backToCaret: backToCaret,
       backIfLost: backIfLost
     };

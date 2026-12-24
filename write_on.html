@@ -931,12 +931,12 @@ button {
 }
 
 .wo-btn-sm {
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   padding: 5px 10px;
 }
 
 .wo-btn-xs {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   padding: 4px 8px;
 }
 
@@ -1031,7 +1031,7 @@ button {
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   font-weight: 700;
   background: var(--wo-accent-wash-strong);
   color: var(--wo-accent-label);
@@ -1101,7 +1101,7 @@ button {
 .wo-mobile-mode-switch .wo-mode-btn {
   flex: 1 1 0;
   min-height: var(--wo-touch);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 /* Under 1280 px the title needs the room: More's row is the switch there (slices 15f and 15g). */
@@ -1160,7 +1160,7 @@ button {
 
 .wo-menu-section-label {
   padding: 4px 10px;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1221,7 +1221,7 @@ button {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   font-weight: 600;
   line-height: 1.3;
   overflow: hidden;
@@ -1230,7 +1230,7 @@ button {
 
 .wo-draft-select-meta {
   display: block;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -1267,7 +1267,7 @@ button {
   border-radius: 7px;
   background: var(--wo-sheet);
   color: var(--wo-ink);
-  font: 13px var(--wo-font-sans);
+  font: calc(13px + var(--wo-chrome-step)) var(--wo-font-sans);
   padding: 7px 10px;
 }
 
@@ -1290,7 +1290,7 @@ button {
 .wo-draft-first-line {
   display: block;
   margin: 2px 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1299,7 +1299,7 @@ button {
 
 .wo-draft-mark {
   flex-shrink: 0;
-  font-size: 10px;
+  font-size: calc(10px + var(--wo-chrome-step));
   padding: 1px 5px;
   border-radius: var(--wo-radius-lg);
   border: 1px solid var(--wo-border);
@@ -1326,7 +1326,7 @@ button {
 
 /* EN-01: "Last backed up 12 days ago" beside the button; ink once a backup is due, so it is read. */
 .wo-backup-when {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   line-height: 1.35;
   color: var(--wo-ink-muted);
 }
@@ -1355,7 +1355,7 @@ button {
   border: none;
   border-radius: 5px;
   padding: 3px 4px;
-  font: 11.5px/1.2 var(--wo-font-sans);
+  font: calc(11.5px + var(--wo-chrome-step))/1.2 var(--wo-font-sans);
   color: var(--wo-ink-muted);
   cursor: pointer;
 }
@@ -1476,7 +1476,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   border: none;
   border-radius: 5px;
   padding: 5px 8px;
-  font: 600 12.5px var(--wo-font-sans);
+  font: 600 calc(12.5px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink-soft);
   cursor: pointer;
   overflow: hidden;
@@ -1500,7 +1500,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 
 .wo-draft-folder {
   max-width: 96px;
-  font: 11.5px var(--wo-font-sans);
+  font: calc(11.5px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink-soft);
   background: transparent;
   border: 1px solid var(--wo-border);
@@ -1549,7 +1549,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   border: none;
   border-radius: var(--wo-radius-sm);
   background: transparent;
-  font: 12px/1.5 var(--wo-font-sans);
+  font: calc(12px + var(--wo-chrome-step))/1.5 var(--wo-font-sans);
   color: var(--wo-ink-muted);
   text-align: left;
   cursor: pointer;
@@ -1579,7 +1579,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   border: 1px solid var(--wo-border);
   border-radius: 999px;
   padding: 0 2px 0 8px;
-  font: 11.5px var(--wo-font-sans);
+  font: calc(11.5px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink-soft);
 }
 
@@ -1607,7 +1607,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 
 .wo-tag-input {
   width: 9em;
-  font: 12px var(--wo-font-sans);
+  font: calc(12px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink);
   background: transparent;
   border: 1px solid var(--wo-border);
@@ -1619,7 +1619,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   display: block;
   flex: 1 1 auto;
   min-width: 0;
-  font: 11px var(--wo-font-sans);
+  font: calc(11px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink-soft);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1653,7 +1653,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   border: none;
   background: transparent;
   color: var(--wo-ink);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   text-align: left;
   border-radius: var(--wo-radius);
   cursor: pointer;
@@ -1667,7 +1667,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 
 .wo-menu-item kbd {
   font-family: var(--wo-font-sans);
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -1703,18 +1703,18 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 
 .wo-stats-grid strong {
   display: block;
-  font-size: 16px;
+  font-size: calc(16px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
 .wo-stats-grid span {
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
 .wo-stats-note {
   margin: 10px 0 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
   line-height: 1.4;
 }
@@ -1729,7 +1729,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 .wo-readability-title,
 .wo-readability-subtitle {
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
   color: var(--wo-ink);
 }
@@ -2597,7 +2597,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--wo-chrome-step));
   line-height: 1.5;
   padding: 8px 10px;
   resize: none;
@@ -2620,7 +2620,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 
 .wo-card-text {
   font-family: var(--wo-editor-font);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--wo-chrome-step));
   line-height: 1.5;
   color: var(--wo-ink);
   margin: 0 0 8px;
@@ -2663,7 +2663,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 
 .wo-deleted-card-text {
   font-family: var(--wo-editor-font);
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink-soft);
   margin: 0 0 6px;
@@ -2674,7 +2674,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 }
 
 .wo-deleted-card-gone {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
   margin: 0 0 4px;
 }
@@ -2695,7 +2695,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--wo-chrome-step));
   line-height: 1.5;
   resize: vertical;
 }
@@ -2734,7 +2734,7 @@ input[type="checkbox"] {
 }
 
 .wo-empty-state {
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
   padding: 14px 8px;
   text-align: center;
@@ -2768,13 +2768,13 @@ input[type="checkbox"] {
 
 .wo-drawer-header h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16px + var(--wo-chrome-step));
   font-weight: 700;
 }
 
 .wo-drawer-sub {
   margin: 3px 0 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
   line-height: 1.4;
 }
@@ -2857,7 +2857,7 @@ input[type="checkbox"] {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -2865,7 +2865,7 @@ input[type="checkbox"] {
 }
 
 .wo-pill-tag {
-  font-size: 10.5px;
+  font-size: calc(10.5px + var(--wo-chrome-step));
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
@@ -2899,17 +2899,17 @@ input[type="checkbox"] {
 .wo-trim-strike {
   color: var(--wo-danger);
   text-decoration: line-through;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-trim-replace {
   color: var(--wo-success);
   font-weight: 600;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-trim-meta {
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
   margin: 4px 0 7px;
 }
@@ -2951,19 +2951,19 @@ input[type="checkbox"] {
 
 .wo-lab-score-value {
   white-space: nowrap;
-  font-size: 20px;
+  font-size: calc(20px + var(--wo-chrome-step));
   font-weight: 700;
   color: var(--wo-ink);
 }
 
 .wo-lab-score-label {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
 .wo-lab-legend {
   margin: 2px 0 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -2983,7 +2983,7 @@ input[type="checkbox"] {
 
 .wo-lab-sources {
   margin-top: 6px;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -3001,7 +3001,7 @@ input[type="checkbox"] {
   max-height: 8em;
   overflow: auto;
   margin: 2px 0 8px;
-  font-size: 10px;
+  font-size: calc(10px + var(--wo-chrome-step));
   white-space: pre-wrap;
 }
 
@@ -3012,7 +3012,7 @@ input[type="checkbox"] {
 
 .wo-lab-fold > summary {
   cursor: pointer;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   font-weight: 600;
   color: var(--wo-ink-muted);
   padding: 4px 0;
@@ -3023,7 +3023,7 @@ input[type="checkbox"] {
 }
 
 .wo-count-chip {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 600;
   background: var(--wo-sheet);
   border: 1px solid var(--wo-border);
@@ -3046,7 +3046,7 @@ input[type="checkbox"] {
 .wo-finding-kind,
 .wo-finding-place {
   display: inline-block;
-  font-size: 10.5px;
+  font-size: calc(10.5px + var(--wo-chrome-step));
   font-weight: 700;
   text-transform: uppercase;
   padding: 1px 6px;
@@ -3069,7 +3069,7 @@ input[type="checkbox"] {
   display: block;
   margin: 2px 0 0;
   font-family: var(--wo-editor-font);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-muted);
 }
@@ -3123,7 +3123,7 @@ input[type="checkbox"] {
     position: absolute;
     top: 12px;
     right: 14px;
-    font-size: 12.5px;
+    font-size: calc(12.5px + var(--wo-chrome-step));
     font-weight: 600;
     color: var(--wo-ink-muted);
   }
@@ -3231,7 +3231,7 @@ input[type="checkbox"] {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 700;
   color: var(--wo-ink-muted);
   margin-bottom: 8px;
@@ -3286,7 +3286,7 @@ input[type="checkbox"] {
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--wo-chrome-step));
   min-width: 0;
 }
 
@@ -3327,7 +3327,7 @@ input[type="checkbox"] {
   min-height: 22px;
   line-height: 1.45;
   padding: 1px 0;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
 }
 
 .wo-alt-option-textarea::-webkit-scrollbar {
@@ -3346,7 +3346,7 @@ input[type="checkbox"] {
   border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   padding: 5px 8px;
   min-width: 0;
 }
@@ -3363,7 +3363,7 @@ input[type="checkbox"] {
 .wo-ghost-preview {
   margin: 0 0 6px;
   font-family: var(--wo-editor-font);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
   background: var(--wo-bg);
   padding: 8px;
@@ -3396,7 +3396,7 @@ input[type="checkbox"] {
   flex: 1;
   min-width: 0;
   font-family: var(--wo-editor-font);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--wo-chrome-step));
   line-height: 1.5;
   color: var(--wo-ink-soft);
 }
@@ -3437,13 +3437,13 @@ input[type="checkbox"] {
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 8px;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
 .wo-alt-keys kbd {
   font-family: var(--wo-font-sans);
-  font-size: 10.5px;
+  font-size: calc(10.5px + var(--wo-chrome-step));
   padding: 0 4px;
   margin-right: 2px;
   border: 1px solid var(--wo-border-strong);
@@ -3464,7 +3464,7 @@ input[type="checkbox"] {
   background: transparent;
   color: var(--wo-ink-soft);
   font-family: var(--wo-meta-font, var(--wo-font-sans));
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 2px 6px;
   border-radius: var(--wo-radius-sm);
@@ -3477,7 +3477,7 @@ input[type="checkbox"] {
 }
 
 .wo-alt-prov {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   white-space: nowrap;
   flex-shrink: 0;
   color: var(--wo-ink-muted);
@@ -3488,7 +3488,7 @@ input[type="checkbox"] {
 }
 
 .wo-alt-chord-tag {
-  font-size: 9.5px;
+  font-size: calc(9.5px + var(--wo-chrome-step));
   font-family: var(--wo-font-mono);
   color: var(--wo-accent);
   margin-left: 2px;
@@ -3513,7 +3513,7 @@ input[type="checkbox"] {
   border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-math-popover-body textarea {
@@ -3541,13 +3541,13 @@ input[type="checkbox"] {
   border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 16px; /* 16 px or more: a phone doesn't zoom in when it takes focus */
+  font-size: calc(16px + var(--wo-chrome-step)); /* 16 px or more: a phone doesn't zoom in when it takes focus */
 }
 
 .wo-link-status {
   margin: 4px 0 0;
   min-height: 1em;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -3592,7 +3592,7 @@ input[type="checkbox"] {
 /* A paragraph's take reads as it will print. */
 .wo-alt-read-key {
   margin: 0 0 8px;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-soft);
 }
@@ -3606,7 +3606,7 @@ input[type="checkbox"] {
   flex: 1;
   min-width: 0;
   font-family: var(--wo-editor-font);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--wo-chrome-step));
   line-height: 1.5;
   color: var(--wo-ink);
   overflow-wrap: anywhere;
@@ -3634,7 +3634,7 @@ del.wo-alt-cut {
   background: transparent;
   padding: 0 4px;
   font: inherit;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-accent-ink, var(--wo-accent));
   cursor: pointer;
 }
@@ -3649,14 +3649,14 @@ del.wo-alt-cut {
 
 .wo-alt-one-take p {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-soft);
 }
 
 .wo-alt-para-hint {
   margin: 6px 0 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-soft);
 }
@@ -3692,7 +3692,7 @@ del.wo-alt-cut {
 }
 
 .wo-menu-note {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   line-height: 1.35;
   color: var(--wo-ink-soft);
 }
@@ -3735,7 +3735,7 @@ del.wo-alt-cut {
  * words is four lines at 430 px. */
 .wo-alt-shorter-note {
   margin: 0 0 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-muted);
 }
@@ -3747,7 +3747,7 @@ del.wo-alt-cut {
 
 /* A sentence's copy, in the row itself; a paragraph's copy keeps the size of the text it lies over. */
 .wo-alt-popover.is-shorter .wo-alt-option-row > .wo-alt-option-textarea {
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--wo-chrome-step));
 }
 
 .wo-alt-popover.is-shorter .wo-alt-option-row:focus-within {
@@ -3803,7 +3803,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
   border: 1px solid var(--wo-border);
   background: var(--wo-bg);
   color: var(--wo-ink-muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 3px 7px;
   border-radius: 5px;
@@ -3826,7 +3826,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
 /* Custom Context Menu */
 .wo-context-menu {
   position: fixed;
-  width: 288px;
+  width: calc(288px + 20 * var(--wo-chrome-step)); /* its longest row stays one line at the largest text (F6) */
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow-y: auto;
@@ -3897,7 +3897,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 17px;
+  font-size: calc(17px + var(--wo-chrome-step));
   padding: 14px 16px;
   min-height: var(--wo-touch);
 }
@@ -3909,7 +3909,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
 
 .wo-palette-group-label {
   padding: 8px 16px 4px;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3938,7 +3938,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
 .wo-palette-item kbd,
 .wo-palette-foot,
 .wo-palette-empty {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -3970,13 +3970,14 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
 
 .wo-modal-foot {
   justify-content: flex-end;
+  flex-wrap: wrap; /* two long buttons on a phone go on two rows, not off its edge (F6) */
   gap: 8px;
   border-top: 1px solid var(--wo-border);
 }
 
 .wo-modal-head h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16px + var(--wo-chrome-step));
 }
 
 .wo-modal-body {
@@ -3988,7 +3989,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
 
 .wo-settings-group h3 {
   margin: 0 0 10px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--wo-ink-muted);
@@ -4002,8 +4003,18 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
   padding: 6px 0;
 }
 
+/* A row of two buttons wraps on a phone at the largest text, not under the dialog's edge (F6). */
+.wo-setting-row:has(> .wo-btn + .wo-btn) {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.wo-setting-row:has(> .wo-btn + .wo-btn) > .wo-setting-status {
+  margin-right: auto;
+}
+
 .wo-setting-row label {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   font-weight: 500;
 }
 
@@ -4018,7 +4029,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
   border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-setting-row-stack {
@@ -4053,7 +4064,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
 
 .wo-setting-note {
   margin: 0 0 10px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
   line-height: 1.45;
 }
@@ -4075,7 +4086,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
 }
 
 .wo-field-help {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink);
   opacity: 0.86;
@@ -4089,7 +4100,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
 
 .wo-publish-advanced summary {
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   font-weight: 600;
   color: var(--wo-ink-muted);
   padding: 6px 0;
@@ -4100,7 +4111,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
   margin: -4px 0 10px;
   padding: 2px 0 2px 8px;
   border-left: 3px solid var(--wo-danger);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
 }
@@ -4110,7 +4121,7 @@ input[aria-invalid="true"] {
 }
 
 .wo-setting-status {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -4140,7 +4151,7 @@ input[aria-invalid="true"] {
   justify-content: space-between;
   gap: 12px;
   padding: 4px 0;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   border-bottom: 1px solid var(--wo-border);
 }
 
@@ -4152,7 +4163,7 @@ input[aria-invalid="true"] {
 
 .wo-shortcut-keys kbd {
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -4187,7 +4198,7 @@ input[aria-invalid="true"] {
   background: transparent;
   color: var(--wo-ink-muted);
   font: inherit;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   text-align: left;
   padding: 7px 10px;
   min-height: 32px;
@@ -4221,7 +4232,7 @@ input[aria-invalid="true"] {
 }
 
 .wo-settings-back-row strong {
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 /* A short window (HO-16: 1280 px at 200% is 640 by 450): the heading, the section list and the Close row
@@ -4261,7 +4272,7 @@ input[aria-invalid="true"] {
 }
 
 .wo-setting-choices-label {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   font-weight: 500;
 }
 
@@ -4281,7 +4292,7 @@ input[aria-invalid="true"] {
   border: 1px solid var(--wo-border);
   border-radius: var(--wo-radius);
   cursor: pointer;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-choice input[type="radio"] {
@@ -4396,7 +4407,7 @@ input[aria-invalid="true"] {
 }
 
 .wo-pub-tabs .wo-alt-tab {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   padding: 6px 10px;
 }
 
@@ -4405,7 +4416,7 @@ input[aria-invalid="true"] {
   border-radius: var(--wo-radius-lg);
   padding: 8px 12px;
   background: var(--wo-bg);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
 }
 
 .wo-cors-details summary {
@@ -4489,7 +4500,7 @@ input[aria-invalid="true"] {
 .wo-page-list li {
   display: grid;
   gap: 2px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-page-list-title {
@@ -4517,7 +4528,7 @@ input[aria-invalid="true"] {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 2px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 #pageNewAddressPrefix {
@@ -4533,7 +4544,7 @@ input[aria-invalid="true"] {
 
 .wo-page-list-state {
   color: var(--wo-ink-muted);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 /* HO-01: each row takes its own page down; a page whose draft isn't here asks first, in its row. */
@@ -4585,7 +4596,7 @@ input[aria-invalid="true"] {
   display: flex;
   flex-direction: column;
   gap: 5px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink-muted);
 }
@@ -4605,7 +4616,7 @@ input[aria-invalid="true"] {
   border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
 }
 
 .wo-li-preview-head {
@@ -4623,7 +4634,7 @@ input[aria-invalid="true"] {
   background: var(--wo-bg);
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   line-height: 1.5;
   resize: vertical;
 }
@@ -4635,7 +4646,7 @@ input[aria-invalid="true"] {
   background: var(--wo-chrome);
   color: var(--wo-ink);
   font-family: var(--wo-font-mono);
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   overflow-x: auto;
   white-space: pre;
 }
@@ -4645,7 +4656,7 @@ input[aria-invalid="true"] {
   border-radius: var(--wo-radius-lg);
   background: var(--wo-accent-wash);
   border: 1px solid var(--wo-accent);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -4723,7 +4734,7 @@ input[aria-invalid="true"] {
 
 .wo-blind-label {
   font-family: var(--wo-font-mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px + var(--wo-chrome-step));
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--wo-ink-soft);
@@ -4777,7 +4788,7 @@ input[aria-invalid="true"] {
     border-bottom: 1px solid var(--wo-border);
     border-radius: 0;
     color: var(--wo-ink);
-    font-size: 16px;
+    font-size: calc(16px + var(--wo-chrome-step));
   }
 
   .wo-settings-tab::after {
@@ -4844,7 +4855,7 @@ input[aria-invalid="true"] {
 
 .wo-page-preview-head h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 /* As on a desk: the frame is twice the stage's width, shown at half size, so the page's notes sit in its
@@ -4908,6 +4919,7 @@ input[aria-invalid="true"] {
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 6px;
   z-index: var(--wo-z-toast);
   pointer-events: none;
@@ -4916,11 +4928,15 @@ input[aria-invalid="true"] {
 .wo-toast {
   background: var(--wo-ink);
   color: var(--wo-sheet);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 7px 14px;
   border-radius: 999px;
   box-shadow: var(--wo-shadow-lg);
+  /* The toasts' box is half the window wide: a short message and its button stay on one line on a
+     phone at the largest text, and a long one wraps inside the window (F6). */
+  width: max-content;
+  max-width: calc(100vw - 24px);
 }
 
 /* A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said above the
@@ -5313,7 +5329,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-budget-row input {
@@ -5323,11 +5339,11 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   border-radius: 5px;
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-budget-status {
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -5376,7 +5392,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.5;
   padding: 8px 10px;
   resize: vertical;
@@ -5393,7 +5409,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   border: 1px solid var(--wo-border-strong);
   background: var(--wo-sheet);
   color: var(--wo-ink-muted);
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 3px 9px;
   border-radius: 999px;
@@ -5422,7 +5438,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink);
   cursor: pointer;
 }
@@ -5911,7 +5927,7 @@ html[data-scheme="dark"] {
   list-style: none;
   margin: 8px 0 0;
   padding: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -6860,7 +6876,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-setting-fieldset legend {
   padding: 0;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   font-weight: 500;
 }
 
@@ -6875,7 +6891,7 @@ html[data-high-contrast="on"] select:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-setting-row select.wo-select-short {
@@ -8857,7 +8873,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-setting-stack {
@@ -8868,7 +8884,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 }
 
 .wo-setting-stack label {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
 }
 
 .wo-setting-textarea {
@@ -8876,7 +8892,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   box-sizing: border-box;
   resize: vertical;
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   padding: 6px 8px;
   border: 1px solid var(--wo-border-strong);
   border-radius: var(--wo-radius);
@@ -8916,7 +8932,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   padding: 8px 10px;
   border: 1px solid var(--wo-border);
   border-radius: var(--wo-radius-lg);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
 }
 
 .wo-brief-summary dt {
@@ -8932,7 +8948,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 /* Claims that need proof (issue #42, CM2): a green claim's one-line note, and the claims ticked as backed. */
 .wo-card-note {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-style: italic;
   line-height: 1.4;
   color: var(--wo-ink);
@@ -8943,7 +8959,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 8px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-backed-claims-label {
@@ -8967,7 +8983,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 .wo-verify-intro,
 .wo-verify-summary {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -8984,7 +9000,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -9020,7 +9036,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -9077,7 +9093,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 }
 
 .wo-brief-switch {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   padding-bottom: 6px;
 }
 
@@ -9130,7 +9146,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 .wo-preflight-panel h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-preflight-panel p {
@@ -9275,12 +9291,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 }
 
 .wo-account-status {
-  font-size: 0.85rem;
+  font-size: calc(0.85rem + var(--wo-chrome-step));
 }
 
 /* What syncing last did (W4b), under who is signed in. */
 .wo-account-sync {
-  font-size: 0.85rem;
+  font-size: calc(0.85rem + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -9359,7 +9375,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 /* Account settings (W8p): headings for each part, and the confirmation row. */
 .wo-account-view h4 {
   margin: 6px 0 0;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem + var(--wo-chrome-step));
 }
 
 .wo-account-confirm {
@@ -9423,7 +9439,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   margin: 0;
   padding: 2px 0 2px 8px;
   border-left: 3px solid var(--wo-danger);
-  font-size: 0.85rem;
+  font-size: calc(0.85rem + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
 }
@@ -9442,7 +9458,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 /* Why the confirmation's button is still off, under the box (HO-10). */
 .wo-account-hint {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: calc(0.85rem + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -9595,12 +9611,12 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 .wo-preview-panel summary {
   cursor: pointer;
   font-weight: 600;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-preview-panel p {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-preview-list {
@@ -9611,7 +9627,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 
 .wo-preview-channel h4 {
   margin: 0 0 4px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-preview-part {
@@ -9620,7 +9636,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   padding: 6px 8px;
   border: 1px solid var(--wo-border);
   border-radius: var(--wo-radius);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   overflow-wrap: anywhere;
 }
 
@@ -9637,7 +9653,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 }
 
 .wo-preview-count {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-preview-part[data-over="true"] .wo-preview-count {
@@ -9741,7 +9757,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
 .wo-reader-status,
 .wo-reader-saying {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -9763,7 +9779,7 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -10818,7 +10834,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 /* On a phone the writing box keeps 16 px too; on the iPad and wider it is in the cards' size. */
 @media (max-width: 640px) {
   :where(html[data-pointer="touch"]) .wo-overflow-form textarea {
-    font-size: 16px;
+    font-size: calc(16px + var(--wo-chrome-step));
   }
 }
 
@@ -10852,7 +10868,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   padding: 12px 2px 2px;
   border-top: 1px solid var(--wo-border);
   color: var(--wo-ink-soft);
-  font: 700 10.5px var(--wo-font-sans);
+  font: 700 calc(10.5px + var(--wo-chrome-step)) var(--wo-font-sans);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -10871,7 +10887,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 }
 /* The sheet's entries in full ink, a little larger than the titles above them. In a sheet narrower
  * than a phone's (Slide Over, the 310 px popover) a long entry wraps to two lines. */
-#mobileActions .wo-btn-plain { color: var(--wo-ink); font-weight: 500; font-size: 16px; line-height: 1.2; white-space: normal; text-align: left; }
+#mobileActions .wo-btn-plain { color: var(--wo-ink); font-weight: 500; font-size: calc(16px + var(--wo-chrome-step)); line-height: 1.2; white-space: normal; text-align: left; }
 
 /* Tablet widths (641–1099 px): the bar keeps what the app is built round, the Lab and Overflow
  * with their counts (ED-11, the owner's choice of 24 December); the view switch, Source, Tools,
@@ -11673,7 +11689,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 .wo-plan-note {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -11697,7 +11713,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   padding: 8px;
   border: 1px solid var(--wo-border);
   border-radius: var(--wo-radius);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -11707,7 +11723,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   grid-template-columns: 5.5em minmax(0, 1fr);
   align-items: baseline;
   gap: 4px 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -11730,7 +11746,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 .wo-plan-questions li,
 .wo-plan-missed {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-style: italic;
   color: var(--wo-ink);
 }
@@ -11772,12 +11788,12 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 .wo-about-body h3 {
   margin: 14px 0 6px;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
 }
 
 .wo-about-licence {
   margin: 0 0 8px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-about-licence summary {
@@ -11797,7 +11813,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   padding: 8px 10px;
   border: 1px solid var(--wo-border);
   border-radius: 6px;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   line-height: 1.45;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -11825,7 +11841,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   align-items: center;
   gap: 8px;
   min-height: 28px;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   font-weight: 400;
 }
 
@@ -11849,7 +11865,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   margin: 0 0 18px;
   padding-bottom: 10px;
   border-bottom: 1px solid var(--wo-border);
-  font: 600 12.5px var(--wo-font-sans);
+  font: 600 calc(12.5px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink-soft);
 }
 
@@ -11937,7 +11953,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 }
 
 .wo-out-for {
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -12200,7 +12216,7 @@ html[data-chrome="minimal"] #minOverflowCount {
   align-items: baseline;
   justify-content: space-between;
   gap: 4px 24px;
-  font: 500 13px var(--wo-font-sans);
+  font: 500 calc(13px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink-soft);
 }
 
@@ -29090,6 +29106,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     // switch has been used, so a stored `off` without it reads as the old default (src/starting.js).
     leftOff: true,
     leftOffChosen: false,
+    // Set at the first launch of a version that starts in Write (F6, ADR 0067): a copy without it
+    // that has drafts and no chosen view is a writer who is told once (src/starting.js).
+    writeFirstTold: false,
     // The starter (slice K6): off until turned on; even then it deals only when asked.
     starter: false,
     // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
@@ -35970,9 +35989,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var MEANS = { write: 'text only', edits: 'your changes', review: 'everything', skim: 'what a skimmer sees' };
 
   // What each mode shows. Edits is the author's own changes; Review adds what the app found.
+  // Spelling is the browser's own check of what is being typed, so every view the text is typed
+  // in has it (F6, the owner's answer of 24 December); Settings' switch turns it off.
+  var TYPED = ['spelling'];
   var OWN = ['alternatives', 'ghosts', 'takes'];
-  var FOUND = ['findings', 'spelling', 'lab'];
-  var SHOWN = { write: [], edits: OWN, review: OWN.concat(FOUND), skim: [] };
+  var FOUND = ['findings', 'lab'];
+  var SHOWN = { write: TYPED, edits: TYPED.concat(OWN), review: TYPED.concat(OWN, FOUND), skim: [] };
 
   // Write is where every theme starts (FW-04, ADR 0067): nothing is counted or marked while a first
   // draft is being written. A view the writer chose is stored, and kept.
@@ -37113,6 +37135,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return Object.assign({}, goals, { leftOffChosen: goals.leftOff === true });
   }
 
+  /**
+   * The note a writer who never chose a view gets once (F6, ADR 0067): their theme showed Review,
+   * and the view is now Write. "Showing Write · Review", the button going back to Review.
+   */
+  var WRITE_NOTE = { text: 'Showing Write', back: 'Review', ms: 12000 };
+
+  /**
+   * Whether this launch says so: drafts were stored (a return, so not a new writer), no view was
+   * ever chosen, and it has not been said (`writeFirstTold`, set at every launch). The journeys'
+   * kit starts in Review, so it has nothing to say.
+   */
+  function tellsOfWrite(settings, boot) {
+    var s = settings || {};
+    if (!boot || boot.firstRun || boot.sampleFirst) return false;
+    return !s.viewMode && s.writeFirstTold !== true;
+  }
+
   /** Where the caret is: the draft, the paragraph and how far into its text. Null when it is nowhere on the page. */
   function caretPlace(docId, blockId, offset) {
     if (!docId || !blockId) return null;
@@ -37133,6 +37172,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     leftOff: leftOff,
     chooseLeftOff: chooseLeftOff,
     goalsRead: goalsRead,
+    WRITE_NOTE: WRITE_NOTE,
+    tellsOfWrite: tellsOfWrite,
     caretPlace: caretPlace,
     placeHolds: placeHolds
   };
@@ -54055,7 +54096,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * first launch's one quiet line at the foot of the window ("New here? Take the tour · Open the
  * sample draft"), which goes at the first word typed, by its × or when either is taken; and it
  * keeps the place the caret was in when the focus left the page, so that a place that closes (the
- * Library, a popover) can put it back. The rules and the words are starting.js.
+ * Library, a popover) can put it back. It also tells a writer who never chose a view, once, that the
+ * view is now Write (F6). The rules and the words are starting.js.
  */
 (function (root) {
   'use strict';
@@ -54087,6 +54129,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('startOfferDot').classList.toggle('wo-hidden', noSample);
       el('startOffer').classList.remove('wo-hidden');
       return true;
+    }
+
+    /** The note to a writer who never chose a view (F6): once, with the way back to Review. */
+    function tellOfWrite(backToReview) {
+      app.showToast(Starting.WRITE_NOTE.text, { label: Starting.WRITE_NOTE.back, run: backToReview }, Starting.WRITE_NOTE.ms);
     }
 
     function takeTour() {
@@ -54165,6 +54212,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return {
       bind: bind,
       offer: offer,
+      tellOfWrite: tellOfWrite,
       backToCaret: backToCaret,
       backIfLost: backIfLost
     };
@@ -54193,6 +54241,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   /** Where a tap or the focus brings the bar back: the bar itself and focus mode's corners and dock. */
   var CHROME = '.wo-topbar, #minimalHud';
   /** The empty page under a draft: the sheet, its foot and the scroll area themselves, never something on them. */
+  /** What the resting bar still shows, so still takes a press: the dimmed title and nib, a save that needs the writer, the window's controls. */
+  var SHOWN_AT_REST = '#docTitleInput, .wo-brand, .wo-save-wrap, #minWinControls';
   var UNDER_THE_TEXT = ['pageContainer', 'pageView', 'pageFootArea'];
 
   function install(app) {
@@ -54201,6 +54251,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var html = document.documentElement;
     var mouse = null; // where the mouse last was: a move that goes nowhere is the page shifting under it
     var keepCaret = false; // the press that brought the resting bar back: its mousedown moves no focus
+    var onlyWakes = false; // that press, on a control the resting bar had faded: its click presses nothing
 
     /* The bar rests (FW-06, FW-07) --------------------------------------------------------------- */
 
@@ -54238,12 +54289,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      */
     function onPointerDown(ev) {
       keepCaret = bar.resting() && Boolean(ev.target.closest(CHROME));
+      onlyWakes = keepCaret && !ev.target.closest(SHOWN_AT_REST);
       if (!inText(ev.target)) bar.wake();
     }
 
     function onMouseDown(ev) {
       if (keepCaret) ev.preventDefault();
       keepCaret = false;
+    }
+
+    /** A mouse left over a faded control presses it with no move first: that click only brought the bar back. */
+    function onClick(ev) {
+      if (onlyWakes && ev.target.closest(CHROME)) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+      onlyWakes = false;
     }
 
     function onFocusIn(ev) {
@@ -54360,6 +54421,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       document.addEventListener('keydown', onKeydown, true);
       document.addEventListener('pointerdown', onPointerDown, true);
       document.addEventListener('mousedown', onMouseDown, true);
+      document.addEventListener('click', onClick, true);
       document.addEventListener('focusin', onFocusIn);
     }
 
@@ -56726,7 +56788,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
     var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
     var mode = currentViewMode();
-    // Spelling underlines are a check's findings: they show only in Review (slice 16).
+    // Spelling is checked in every view the text is typed in (F6); only Skim, which is read, has none.
     var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
 
     html.setAttribute('data-theme', theme);
@@ -68809,6 +68871,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
+    // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
+    // is stored with the settings below, at every launch, so a new writer is never taken for one.
+    var writeNews = Starting.tellsOfWrite(state.settings, { firstRun: firstRun.made, sampleFirst: sampleFirst });
+    state.settings.writeFirstTold = true;
     tidyShelves();
     rememberDraftTexts();
     try {
@@ -68855,6 +68921,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
     else keepWriting.openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
+    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review as it was: no panel opens
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 
