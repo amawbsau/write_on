@@ -343,7 +343,8 @@
     renderLawWeek: function () { starterUi.renderLawWeek(); },
     // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
     hosted: {
-      renderPdf: renderPdfForAccount,
+      // With the account's PDF, what the Publish… button says it can do (pages-ui.js, HO-12).
+      renderPdf: function () { renderPdfForAccount(); pagesUi.renderPublishButton(); },
       loadPages: function () { return pagesUi.loadAccount(); }
     },
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
@@ -13164,7 +13165,8 @@
     preflightItems: preflightItems,
     renderPreflightList: renderPreflightList,
     copyToClipboard: copyToClipboard,
-    openPagePanel: function () { return pagesUi.open(); }
+    openPagePanel: function () { return pagesUi.open(); },
+    pageFirst: function () { return pagesUi.opensFirst(); }
   });
   var publishUi = globalThis.WriteOnPublishUi.install(appContext);
   var openPublishModal = publishUi.open;

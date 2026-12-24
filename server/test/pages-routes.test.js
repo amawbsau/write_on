@@ -57,7 +57,7 @@ test('a writer claims an @name; it is lower case, unique, and reserved names are
   var s = await h.server();
   try {
     var people = await h.twoPeople(s);
-    assert.deepEqual((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json, { handle: null, name: '', index: false, typeface: 'serif', pages: [] });
+    assert.deepEqual((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json, { handle: null, name: '', index: false, typeface: 'serif', pages: [], oldSlugs: [] });
     var bad = ['', 'a', '-bo', 'bo-', 'b o', 'bø', 'x'.repeat(31), 42];
     for (var i = 0; i < bad.length; i += 1) {
       var res = await call(s, 'PUT', '/api/pages/handle', { handle: bad[i] }, { cookie: people.bo });
@@ -117,15 +117,28 @@ test('a page is published at /@name/slug, read without signing in, and published
   } finally { await s.running.close(); }
 });
 
-test('another draft with the same title gets its own address', async function () {
+test('HO-13: a first publish goes out at the address it asked for, or not at all: one a page has, or had, is refused', async function () {
   var s = await h.server();
   try {
     var people = await writer(s);
     await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
     var second = await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { draftId: 'd-2' }), { cookie: people.bo });
-    var third = await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { draftId: 'd-3' }), { cookie: people.bo });
-    assert.equal(second.json.page.path, '/@bo/on-walking-2');
-    assert.equal(third.json.page.path, '/@bo/on-walking-3');
+    assert.equal(second.status, 409);
+    assert.deepEqual(second.json, { error: 'slug_taken' });
+    assert.equal((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json.pages.length, 1, 'nothing was published');
+    var chosen = await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { draftId: 'd-2', slug: 'walking-again' }), { cookie: people.bo });
+    assert.equal(chosen.status, 201);
+    assert.equal(chosen.json.page.path, '/@bo/walking-again', 'the address the writer chose');
+    await call(s, 'PUT', '/api/pages/page?draftId=d-2', { slug: 'strolling', hideFromSearch: false }, { cookie: people.bo });
+    var old = await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { draftId: 'd-3', slug: 'walking-again' }), { cookie: people.bo });
+    assert.deepEqual([old.status, old.json], [409, { error: 'slug_taken' }], 'an old address still leads to its page');
+    assert.equal((await visit(s, '/@bo/walking-again')).headers.location, '/@bo/strolling');
+    var mine = await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo });
+    assert.deepEqual(mine.json.oldSlugs, ['walking-again'], 'the writer is told their old addresses, so the page can suggest a free one');
+    assert.deepEqual((await call(s, 'GET', '/api/pages', undefined, { cookie: people.ada })).json.oldSlugs, [], 'their own only');
+    var theirs = await call(s, 'PUT', '/api/pages/handle', { handle: 'ada' }, { cookie: people.ada });
+    assert.equal(theirs.status, 200);
+    assert.equal((await call(s, 'POST', '/api/pages', PAGE, { cookie: people.ada })).status, 201, 'another writer\'s addresses are their own');
   } finally { await s.running.close(); }
 });
 
@@ -139,7 +152,7 @@ test('unpublishing answers 410 Gone at once; publishing again brings it back at 
     assert.equal(gone.json.page.state, 'gone');
     var read = await visit(s, '/@bo/on-walking');
     assert.equal(read.status, 410);
-    assert.equal(read.body, 'Gone');
+    assert.match(read.body, /This page has been taken down by its writer\./);
     var raw = require('node:fs').readFileSync(s.dbFile).toString('utf8');
     assert.equal(raw.indexOf('a note'), -1, 'its HTML is deleted, not hidden');
     assert.equal((await call(s, 'DELETE', '/api/pages/page?draftId=nope', undefined, { cookie: people.bo })).status, 404);
@@ -217,14 +230,18 @@ test('a publish is checked: its draft, title, address and size', async function 
   try {
     var people = await writer(s);
     var bad = [
-      {}, Object.assign({}, PAGE, { draftId: '' }), Object.assign({}, PAGE, { draftId: 'a/b' }), Object.assign({}, PAGE, { slug: 'Not A Slug' }),
-      Object.assign({}, PAGE, { slug: '' }), Object.assign({}, PAGE, { title: 7 }), Object.assign({}, PAGE, { title: 'x'.repeat(301) }),
+      {}, Object.assign({}, PAGE, { draftId: '' }), Object.assign({}, PAGE, { draftId: 'a/b' }), Object.assign({}, PAGE, { title: 7 }), Object.assign({}, PAGE, { title: 'x'.repeat(301) }),
       Object.assign({}, PAGE, { html: null }), Object.assign({}, PAGE, { extra: true })
     ];
     for (var i = 0; i < bad.length; i += 1) {
       var res = await call(s, 'POST', '/api/pages', bad[i], { cookie: people.bo });
       assert.equal(res.status, 400, JSON.stringify(bad[i]).slice(0, 80));
       assert.deepEqual(res.json, { error: 'bad_page' });
+    }
+    var slugs = ['Not A Slug', '', 'a--b', '-a', 'a-', 'a'.repeat(81), 7, null];
+    for (var j = 0; j < slugs.length; j += 1) {
+      var refused = await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { slug: slugs[j] }), { cookie: people.bo });
+      assert.deepEqual([refused.status, refused.json], [400, { error: 'bad_slug' }], 'HO-13: an address that isn\'t one is refused by name: ' + slugs[j]);
     }
     var untitled = await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { title: '   ' }), { cookie: people.bo });
     assert.equal(untitled.json.page.title, 'Untitled');
@@ -339,7 +356,7 @@ test('changing a page\'s address: the old one answers 301 to the new', async fun
     assert.equal(taken.status, 409);
     assert.deepEqual(taken.json, { error: 'slug_taken' });
     var bad = await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'No Good', hideFromSearch: false }, { cookie: people.bo });
-    assert.deepEqual(bad.json, { error: 'bad_page' });
+    assert.deepEqual(bad.json, { error: 'bad_slug' });
     assert.equal((await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'x', hideFromSearch: false }, { cookie: people.ada })).status, 404, 'only one\'s own');
   } finally { await s.running.close(); }
 });
@@ -377,7 +394,7 @@ test('hidden from search engines: the page and its images say noindex; listed by
     assert.equal(read.headers['x-robots-tag'], 'noindex');
     assert.match(read.body, /<meta name="robots" content="noindex" \/>/);
     assert.equal((await fetchBytes(s, src)).headers['x-robots-tag'], 'noindex');
-    var first = await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { draftId: 'd-2', hideFromSearch: true }), { cookie: people.bo });
+    var first = await call(s, 'POST', '/api/pages', Object.assign({}, PAGE, { draftId: 'd-2', slug: 'quiet', hideFromSearch: true }), { cookie: people.bo });
     assert.equal(first.json.page.hideFromSearch, true, 'chosen at the first publish');
   } finally { await s.running.close(); }
 });
@@ -745,5 +762,87 @@ test('HE-04: the frame for a preview: the writer\'s own page, empty, in two part
     assert.equal((await call(s, 'GET', '/api/pages/preview', undefined, { cookie: people.bo })).status, 200, 'a draft never published needs no id');
     var other = (await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.ada })).json;
     assert.doesNotMatch(other.before, /Bo Marsh/, 'security: each writer\'s frame is their own');
+  } finally { await s.running.close(); }
+});
+
+/** What every answer to a reader with no page to show must be (HO-14): a page of the pages' own kind, that can run nothing. */
+function assertSmallPage(res, status, words) {
+  assert.equal(res.status, status);
+  assert.match(res.headers['content-type'], /^text\/html; charset=utf-8/);
+  assert.match(res.body, /^<!DOCTYPE html>\n<html lang="en">/);
+  assert.match(res.body, /<meta name="viewport"/);
+  assert.match(res.body, words);
+  assert.match(res.body, /<meta name="robots" content="noindex" \/>/);
+  assert.equal(res.headers['x-robots-tag'], 'noindex');
+  assert.equal(res.headers['cache-control'], 'no-cache');
+  assert.doesNotMatch(res.body, /<script|javascript:|\son[a-z]+=/i);
+  assert.match(res.headers['content-security-policy'], /^default-src 'none'; style-src 'sha256-[^']+'; /);
+  assert.match(res.headers['content-security-policy'], /; sandbox$/);
+  assert.equal(res.headers['set-cookie'], undefined);
+}
+
+test('HO-14: a taken-down page answers 410 with a small page of the pages\' own: titled, in English, no script, no link while the index is off', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    await call(s, 'PUT', '/api/pages/name', { name: 'Bo <Marsh>' }, { cookie: people.bo });
+    await call(s, 'PUT', '/api/pages/typeface', { typeface: 'alegreya-sans' }, { cookie: people.bo });
+    await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
+    var shown = await visit(s, '/@bo/on-walking');
+    await call(s, 'DELETE', '/api/pages/page?draftId=d-1', undefined, { cookie: people.bo });
+    var gone = await visit(s, '/@bo/on-walking', people.bo);
+    assertSmallPage(gone, 410, /<h1>Page taken down<\/h1>\n<p>This page has been taken down by its writer\.<\/p>/);
+    assert.match(gone.body, /<title>Page taken down<\/title>/);
+    assert.doesNotMatch(gone.body, /<a /, 'the index is off: there is nowhere to send a reader');
+    assert.doesNotMatch(gone.body, /Marsh|Alegreya/, 'nor is the writer named or their typeface used');
+    assert.doesNotMatch(gone.body, /a note|Steps/, 'nothing of the page');
+    var head = await visit(s, '/@bo/on-walking', null, 'HEAD');
+    assert.equal(head.status, 410);
+    assert.equal(head.body, '');
+    assert.equal(Number(head.headers['content-length']), Buffer.byteLength(gone.body));
+
+    await call(s, 'PUT', '/api/pages/index', { on: true }, { cookie: people.bo });
+    var linked = await visit(s, '/@bo/on-walking');
+    assertSmallPage(linked, 410, /This page has been taken down by its writer\./);
+    assert.match(linked.body, /<p><a href="\/@bo">More from Bo &lt;Marsh&gt;<\/a><\/p>/, 'the index is on: a way on, the name escaped');
+    assert.equal(linked.headers['content-security-policy'], shown.headers['content-security-policy'], 'in the writer\'s typeface, under the pages\' own policy for it');
+    assert.match(linked.body, /Alegreya Sans/);
+    assert.equal((await visit(s, '/@bo')).status, 200, 'and the link leads somewhere');
+  } finally { await s.running.close(); }
+});
+
+test('HO-14: an address with no page answers 404 with a small page; it says nothing of a writer whose index is off', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
+    var none = await visit(s, '/@bo/nothing');
+    assertSmallPage(none, 404, /<h1>Page not found<\/h1>\n<p>There’s no page at this address\.<\/p>/);
+    assert.match(none.body, /<title>Page not found<\/title>/);
+    var nobody = await visit(s, '/@nobody/nothing');
+    assert.equal(none.body, nobody.body, 'a writer whose index is off is answered as no writer is');
+    assert.deepEqual(none.headers['content-security-policy'], nobody.headers['content-security-policy']);
+    var others = ['/@bo', '/@bo/', '/@bo/a/b', '/@BO/on-walking', '/@bo/on-walking.html', '/@nobody'];
+    for (var i = 0; i < others.length; i += 1) assert.equal((await visit(s, others[i])).body, nobody.body, others[i]);
+
+    await call(s, 'PUT', '/api/pages/index', { on: true }, { cookie: people.bo });
+    var linked = await visit(s, '/@bo/nothing');
+    assertSmallPage(linked, 404, /There’s no page at this address\./);
+    assert.match(linked.body, /<p><a href="\/@bo">More from @bo<\/a><\/p>/);
+    await call(s, 'PUT', '/api/pages/handle', { handle: 'bo-marsh' }, { cookie: people.bo });
+    assert.match((await visit(s, '/@bo/nothing')).body, /<a href="\/@bo-marsh">More from @bo-marsh<\/a>/, 'from an old @name, to the index where it is now');
+    assert.equal((await visit(s, '/@nobody/nothing')).body, nobody.body);
+  } finally { await s.running.close(); }
+});
+
+test('HO-14: what is a file stays one: an image, a face, a feed or a sitemap that isn\'t there is plain 404, as is the app\'s own', async function () {
+  var s = await h.server();
+  try {
+    await writer(s);
+    var paths = ['/@/images/' + 'a'.repeat(64) + '.png', '/@/fonts/nothing.woff2', '/@/fonts/', '/@/', '/@/x/y', '/@bo/feed.xml', '/@bo/sitemap.xml', '/nothing'];
+    for (var i = 0; i < paths.length; i += 1) {
+      var res = await visit(s, paths[i]);
+      assert.deepEqual([res.status, res.body, res.headers['content-type']], [404, 'Not found', 'text/plain; charset=utf-8'], paths[i]);
+    }
   } finally { await s.running.close(); }
 });
