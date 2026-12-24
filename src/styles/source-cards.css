@@ -1,0 +1,236 @@
+/* The panel Overflow and Sources share, and the source cards (stream #293, docs/adr/0069;
+ * src/source-cards-ui.js). Colours are the themes' tokens, so every theme follows. */
+
+/* The two tabs, where Overflow's title was: the open one in ink with the squiggle under it. */
+.wo-panel-tabs {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.wo-panel-tab {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--wo-ink-muted);
+  cursor: pointer;
+}
+
+.wo-panel-tab[aria-selected="true"] {
+  color: inherit;
+}
+
+.wo-panel-tab[aria-selected="false"] .wo-overflow-squiggle {
+  visibility: hidden;
+}
+
+.wo-panel-tab:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.wo-panel-tab-count {
+  font: 500 calc(12px + var(--wo-chrome-step)) var(--wo-font-sans);
+  color: var(--wo-ink-muted);
+}
+
+/* In Write nothing is counted (FW-04): the bar's Sources button and the tabs carry no number. */
+html.wo-mode-write #sourcesBadge,
+html.wo-mode-write .wo-panel-tab-count {
+  display: none;
+}
+
+/* Overflow's own parts stay the panel's children for the layout (Midnight blue orders them). */
+.wo-panel-contents {
+  display: contents;
+}
+
+.wo-sources-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* The form a card is made and edited in. */
+.wo-source-form {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--wo-sheet);
+  border: 1px solid var(--wo-border);
+  border-radius: var(--wo-radius-lg);
+}
+
+.wo-source-form h3 {
+  margin: 0;
+  font-size: calc(13.5px + var(--wo-chrome-step));
+}
+
+.wo-source-field {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  font-size: calc(12px + var(--wo-chrome-step));
+  color: var(--wo-ink-muted);
+}
+
+.wo-source-field i {
+  font-style: normal;
+  color: var(--wo-ink-soft);
+}
+
+.wo-source-field-short {
+  flex: 0 0 34%;
+}
+
+.wo-source-field :is(input, select, textarea) {
+  width: 100%;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 7px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: calc(13.5px + var(--wo-chrome-step)) var(--wo-font-sans);
+}
+
+.wo-source-field textarea {
+  font-family: var(--wo-editor-font);
+  font-size: calc(14.5px + var(--wo-chrome-step));
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.wo-source-new {
+  display: grid;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--wo-border);
+}
+
+.wo-source-row,
+.wo-source-form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.wo-source-form-actions {
+  justify-content: flex-end;
+}
+
+/* The cards, grouped by source. */
+.wo-source-group-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 8px;
+  font: 700 calc(11.5px + var(--wo-chrome-step)) var(--wo-font-sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--wo-ink-muted);
+}
+
+.wo-source-group-head span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wo-source-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-source-card {
+  padding: 10px 12px;
+  background: var(--wo-sheet);
+  border: 1px solid var(--wo-border);
+  border-radius: var(--wo-radius-lg);
+  box-shadow: var(--wo-shadow-sm);
+}
+
+.wo-source-card-text {
+  margin: 0 0 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--wo-accent-dotted);
+  font-family: var(--wo-editor-font);
+  font-size: calc(14.5px + var(--wo-chrome-step));
+  line-height: 1.5;
+  color: var(--wo-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wo-source-card-line,
+.wo-source-card-note {
+  margin: 0 0 6px;
+  font-size: calc(12px + var(--wo-chrome-step));
+  line-height: 1.4;
+  color: var(--wo-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.wo-source-card-note {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--wo-accent-wash);
+  color: var(--wo-ink);
+}
+
+.wo-source-card-note strong {
+  color: var(--wo-accent-label);
+}
+
+.wo-source-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.wo-source-card-remove {
+  margin-left: auto;
+}
+
+/* By touch: 44 px targets, and 16 px in the fields so the page is not zoomed. */
+html[data-pointer="touch"] .wo-source-card-actions .wo-btn,
+html[data-pointer="touch"] .wo-sources-panel > div > .wo-btn,
+html[data-pointer="touch"] .wo-source-form-actions .wo-btn,
+html[data-pointer="touch"] .wo-panel-tab {
+  min-width: var(--wo-touch);
+  min-height: var(--wo-touch);
+}
+
+html[data-pointer="touch"] .wo-source-field :is(input, select, textarea) {
+  min-height: var(--wo-touch);
+  font-size: 16px;
+}
+
+/* Midnight blue: the tabs in its script, the open one in the accent; a card's actions show while
+ * the pointer or the keyboard is on it, as Overflow's do. */
+html[data-theme="jason-midnight"] .wo-panel-tab[aria-selected="false"] {
+  color: var(--wo-ink-muted);
+}
+
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-actions {
+  opacity: 0;
+}
+
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card:focus-within .wo-source-card-actions,
+html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList .wo-source-card-actions {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card:hover .wo-source-card-actions {
+    opacity: 1;
+  }
+}
