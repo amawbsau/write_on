@@ -68,8 +68,12 @@ test('+ New starts in the title: the first line typed names the draft, Enter mov
   await page.click('#newDraftBtn');
   await page.keyboard.type('Harbour lights');
   assert.equal(await page.inputValue('#docTitleInput'), 'Harbour lights', 'the top bar has the title');
-  // The Library's row is whole-draft work: it follows about 300 ms after typing stops (ED-03).
+  // + New closed the Library (FW-03). Opened again, its row has the title; Esc puts the caret back in it.
+  assert.equal(await page.isVisible('#draftsSidebar'), false);
+  await page.click('#draftsMenuBtn');
   await page.waitForFunction(function () { return /Harbour lights/.test(document.getElementById('draftsList').textContent); });
+  await page.click('#draftsSearchInput');
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Enter');
   await page.keyboard.type('The boats came home.');
   var blocks = await page.evaluate(function () {

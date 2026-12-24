@@ -15,13 +15,13 @@ var kit = require('./helpers/chromium.js');
 var contextSampleFirst = require('./helpers/sample-first.js').contextSampleFirst;
 var runInvite = require('../server/invite.js').run;
 
-// A server per test (sign-ins are limited per client), and the first-run tour left on: HO-06 is about it.
-var app = kit.hostedApp({ perTest: true, tour: true });
+// A server per test (sign-ins are limited per client), and real first launches where asked: HO-06 is about one.
+var app = kit.hostedApp({ perTest: true, firstRun: true });
 
 async function person(options) {
   var o = options || {};
   var p = await kit.watched(app.browser, app.origin, { passkeys: true, context: { viewport: o.viewport || { width: 1100, height: 800 } } });
-  if (!o.tour) await contextSampleFirst(p.context);
+  if (!o.firstRun) await contextSampleFirst(p.context);
   return p;
 }
 
@@ -76,14 +76,15 @@ function danger(page) {
   });
 }
 
-test('an invitation on a first visit: no tour over the join form; a missing name is said under its box; the tour comes when Settings closes (HO-06, HO-07)', async function () {
-  var p = await person({ tour: true });
+test('an invitation on a first visit: nothing over the join form; a missing name is said under its box; the tour is offered when Settings closes (HO-06, HO-07, FW-01)', async function () {
+  var p = await person({ firstRun: true });
   var page = p.page;
   await openAt(p, invitation());
   await page.waitForSelector('[data-account-view="register"]:not(.wo-hidden)');
   await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
   await page.waitForTimeout(300);
   assert.equal(await page.isHidden('#tourCard'), true, 'the tour does not open over the invitation');
+  assert.equal(await page.isHidden('#startOffer'), true, 'and the first launch\'s line waits');
 
   // No name: the message is under the box, looks like an error, and the keyboard is in the box.
   await page.click('#accountRegisterBtn');
@@ -109,6 +110,10 @@ test('an invitation on a first visit: no tour over the join form; a missing name
   await page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
   assert.equal(await page.isHidden('#tourCard'), true, 'Settings is still open');
   await page.click('#closeSettingsBtn');
+  await page.waitForSelector('#startOffer:not(.wo-hidden)');
+  assert.equal(await page.isHidden('#tourCard'), true, 'the tour is offered, not started (FW-01, ADR 0067)');
+  assert.equal((await look(page, 'startOffer')).inView, true);
+  await page.click('#startOfferTourBtn');
   await page.waitForSelector('#tourCard:not(.wo-hidden)');
   assert.equal(await page.textContent('#tourCount'), '1 of 8');
   assert.equal(await focusedId(page), 'tourTitle');

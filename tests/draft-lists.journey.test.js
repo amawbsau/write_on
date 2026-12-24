@@ -42,8 +42,10 @@ test('Finished and Recently deleted survive a reload; a new draft shows its mute
   await page.keyboard.type('Harbour lights');
   assert.equal(await page.inputValue('#docTitleInput'), 'Harbour lights', 'typed straight into an empty title');
 
+  await page.click('#draftsMenuBtn'); // + New closed the Library (FW-03)
   await page.click('#newDraftBtn');
   await page.keyboard.type('Second piece'); // typed into the title, where a new draft's caret starts (stream #259, ED-04)
+  await page.click('#draftsMenuBtn');
   await page.click('[aria-label="Mark as finished: Harbour lights"]');
   await page.click('[aria-label="Delete draft Second piece"]');
   assert.match(await page.textContent('#toastContainer'), /Draft deleted\s*Undo/);
@@ -99,7 +101,9 @@ test('in Recently deleted, a row\'s title and when it goes take the row\'s width
   await page.click('#newDraftBtn');
   await page.locator('#editorContainer .wo-block[data-type="h1"] .wo-editable').first().click();
   await page.keyboard.type('Testing the shelf');
+  await page.click('#draftsMenuBtn'); // + New closed the Library (FW-03)
   await page.click('#newDraftBtn');
+  await page.click('#draftsMenuBtn');
   await page.click('[aria-label="Delete draft Testing the shelf"]');
   await page.click('#draftsLists [data-list="deleted"]');
   var box = await page.evaluate(function () {

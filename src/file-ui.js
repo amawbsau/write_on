@@ -81,7 +81,9 @@
     /** Focus goes back to the paragraph it was in, or the page's first, when the alert it was in goes. */
     function backToThePage() {
       var first = document.querySelector('#pageView .wo-editable');
-      if (app.state.activeBlockId) app.focusBlock(app.state.activeBlockId, false);
+      // The paragraph last in use may be another draft's (a first launch's title, then a file opened): then the first here.
+      var last = app.state.activeBlockId && document.querySelector('#pageView .wo-block[data-block-id="' + app.state.activeBlockId + '"]');
+      if (last) app.focusBlock(app.state.activeBlockId, false);
       else if (first) first.focus();
     }
 

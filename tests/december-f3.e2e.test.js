@@ -53,10 +53,6 @@ function editables(ctx) {
   return ctx.doc.querySelectorAll('#editorContainer .wo-block .wo-editable');
 }
 
-function blockIdOf(node) {
-  return node.closest('.wo-block').getAttribute('data-block-id');
-}
-
 /** Where the caret is: [the paragraph's number on the page, how far into its text], or null. */
 function caret(ctx) {
   var at = ctx.doc.activeElement;

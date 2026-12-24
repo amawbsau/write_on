@@ -112,7 +112,8 @@
       el('startOfferSampleBtn').addEventListener('click', openSample);
       el('startOfferCloseBtn').addEventListener('click', closeOffer);
       document.addEventListener('input', onInput);
-      document.addEventListener('focusout', keepCaret);
+      // In the capture phase: a title is drawn again by its own blur handler, and the caret must be read before that.
+      document.addEventListener('blur', keepCaret, true);
     }
 
     return {

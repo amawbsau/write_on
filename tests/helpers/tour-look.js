@@ -57,4 +57,31 @@ function overlaps(a, b) {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
 
-module.exports = { lookAtStep: lookAtStep, overlaps: overlaps };
+/**
+ * A first launch offers the tour in the line at the foot of the window and never starts it (FW-01,
+ * ADR 0067): wait for the line, see that nothing opened by itself, take the tour from it (a tap by
+ * touch), and wait for its first card. Answers how readable the line's words were, lowest first.
+ */
+async function takeTour(page, touch) {
+  await page.waitForSelector('#startOffer:not(.wo-hidden)');
+  if (await page.isVisible('#tourCard')) throw new Error('the tour opened by itself');
+  var ratios = await page.evaluate(function () {
+    function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }
+    function lum(c) {
+      return rgb(c).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+        .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+    }
+    var line = document.getElementById('startOffer');
+    var paper = getComputedStyle(line).backgroundColor;
+    return ['startOfferLead', 'startOfferTourBtn', 'startOfferSampleBtn', 'startOfferCloseBtn'].map(function (id) {
+      var x = lum(getComputedStyle(document.getElementById(id)).color), y = lum(paper);
+      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }).sort(function (a, b) { return a - b; });
+  });
+  if (touch) await page.tap('#startOfferTourBtn');
+  else await page.click('#startOfferTourBtn');
+  await page.waitForSelector('#tourCard:not(.wo-hidden)');
+  return ratios;
+}
+
+module.exports = { lookAtStep: lookAtStep, overlaps: overlaps, takeTour: takeTour };

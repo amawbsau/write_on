@@ -736,7 +736,7 @@
      */
     var tourHold = { waiting: false, run: null };
 
-    /** app.js hands the tour's start here: run now, or once the invitation in the address has been dealt with. */
+    /** app.js hands the first launch's line here (once, the tour's start; FW-01): run now, or once the invitation in the address has been dealt with. */
     function afterInvitation(run) {
       if (tourHold.waiting) tourHold.run = run;
       else run();

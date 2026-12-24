@@ -595,7 +595,8 @@ test('Midnight blue in focus mode: his icons, where his are, in his inks', async
         return Array.prototype.map.call(document.querySelectorAll('#minMarksBtn .wo-mid-dot'), function (c) { return getComputedStyle(c).fill !== 'none'; });
       });
     };
-    assert.deepEqual(await fills(), [true, false, false], 'Midnight starts plain, in Write');
+    await s.page.evaluate(function () { window.WriteOnApp.setViewMode('write', true); }); // the kit starts in Review; a first launch in Write
+    assert.deepEqual(await fills(), [true, false, false], 'in Write, the first dot');
     await s.page.click('#minMarksBtn');
     assert.deepEqual(await fills(), [false, true, false], 'Edits');
     await s.page.click('#minMarksBtn');
