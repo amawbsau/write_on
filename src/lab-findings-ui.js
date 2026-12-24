@@ -516,7 +516,10 @@
       saveToStorage();
       refreshStatsAndLabIndicators();
       var span = el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blk.id + '"] .wo-alt')[priorAlts];
-      if (span) openInlineAltPopover(blk.id, span.getAttribute('data-alt-id'), span);
+      if (!span) return;
+      openInlineAltPopover(blk.id, span.getAttribute('data-alt-id'), span);
+      // The words show once, over the box for the take to write (ED-05; the focused-writing review's FW-11).
+      el('altNewInput').focus();
     }
 
     var LAB_REMEDIES = {

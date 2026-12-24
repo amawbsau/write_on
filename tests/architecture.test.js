@@ -84,6 +84,8 @@ var LOGIC_MODULES = {
   'src/lab-view.js': [],
   'src/focus-view.js': [],
   'src/line-nav.js': [],
+  'src/focus-loop.js': [], // the place, its controls and the focus are passed in
+  'src/page-keys.js': [],
   'src/thesaurus.js': [],
   'src/thesaurus-data.js': [],
   'src/links.js': [],

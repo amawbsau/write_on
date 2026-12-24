@@ -163,6 +163,12 @@
   overflow-wrap: break-word;
 }
 
+/* A heading block's text box sits in a heading of its level (ED-09): the heading takes the text's place in the row. */
+.wo-heading {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Native browser spellcheck & grammar underlines restyled to match editorial themes */
 ::spelling-error {
   text-decoration-line: underline;

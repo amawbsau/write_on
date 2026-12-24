@@ -323,7 +323,7 @@ test('E2E Workflow 1: Simulated user exercises inline & paragraph alternatives w
   user.selectTextInBlock(1, 'completely');
   user.click('#selAltBtn');
   assert.ok(user.isVisible('#altPopover'));
-  assert.equal(showingTake(doc), '1 / 2');
+  assert.equal(showingTake(doc), '1 / 1', 'a new take shows the word once (ED-05)');
 
   // Enter "test" and click Add — must NOT give false "That option is already in the list"
   user.typeIntoInput('#altNewInput', 'test');

@@ -50,6 +50,7 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 | :--- | :--- | :--- |
 | **+ Take** | `Ctrl+/` | Wrap selected text or word at caret in `{opt1 \|\| opt2}`: a word's or phrase's takes |
 | **+ Paragraph take** | `Ctrl+Shift+/` | Stack full paragraph takes (`:::alt`) |
+| **Paragraph actions** | `Alt+Enter` | Opens the menu of the paragraph the caret is in (its handle's menu: takes, ghost, sweep, type, delete); arrows walk it, Esc returns to the caret. The page is one Tab stop: the arrows move between paragraphs, Tab goes on to what follows |
 | **Flip Takes Live** | `Alt+[` / `Alt+]` | Cycle takes in context (or hover + `↑`/`↓`) with tactile tick |
 | **Keep the take** | `Ctrl+Enter` | Keep the take that is showing (Keep… in the takes, or Keep this take on its right-click menu) |
 | **?? Suggestions** | Type `??` in alt popover | Pulls 3 variations offline (built-in rules) or via BYOK AI; each take remembers whether you, AI or the offline rules wrote it |
