@@ -41,6 +41,38 @@ async function open(md, settings, more) {
   return ctx;
 }
 
+// A page is slow to open in jsdom, so the tests of a card share one, each leaving it as it found it
+// (Write, the Lab closed, the bar lit, the first draft shown). The Checks job has 30 minutes.
+var pages = {};
+async function page(name, md, settings, more) {
+  if (!pages[name]) pages[name] = await open(md, settings, more);
+  var ctx = pages[name];
+  ctx.at += 60000;
+  return ctx;
+}
+
+test.after(async function () {
+  for (var name of Object.keys(pages)) await appDom.closeApp(pages[name].dom);
+});
+
+/** Another draft shown in the page: `md` as the open draft. */
+function show(ctx, md) {
+  var next = ctx.Core.parseWorkingMarkdown(md, { title: 'Shown' });
+  state(ctx).docs.unshift(next);
+  ctx.App.switchDraft(next.id);
+  return next;
+}
+
+/** Back to the page's first draft, in Write, with nothing open and the bar lit. */
+function reset(ctx) {
+  var docs = state(ctx).docs;
+  ctx.App.switchDraft(docs[docs.length - 1].id);
+  ctx.App.setViewMode('write', true);
+  if (state(ctx).settings.chrome === 'minimal') ctx.App.toggleMinimalChrome(false);
+  mouseTo(ctx, ctx.at % 997, 5);
+  ctx.doc.getElementById('toastContainer').textContent = '';
+}
+
 function editables(ctx) {
   return ctx.doc.querySelectorAll('#editorContainer .wo-block .wo-editable');
 }
@@ -122,16 +154,15 @@ function clickUnderTheText(ctx, id) {
 // FW-05 -----------------------------------------------------------------------------------------
 
 test('the hint line and "+ Add paragraph" are off the page (FW-05)', async function () {
-  var ctx = await open();
+  var ctx = await page('a');
   assert.equal($(ctx, 'addParagraphBtn'), null);
   assert.equal(ctx.doc.querySelector('.wo-hint-inline'), null);
   assert.doesNotMatch($(ctx, 'pageView').textContent, /Add paragraph|Select text for/);
   assert.ok($(ctx, 'starterBtn'), 'the Starter keeps its button there, when it is on');
-  await appDom.closeApp(ctx.dom);
 });
 
 test('a click on the empty page under the text puts the caret at the end of the last paragraph (FW-05)', async function () {
-  var ctx = await open();
+  var ctx = await page('a');
   var before = types(ctx);
   ['pageView', 'pageContainer', 'pageFootArea'].forEach(function (id) {
     ctx.doc.body.focus();
@@ -140,29 +171,29 @@ test('a click on the empty page under the text puts the caret at the end of the 
     assert.equal(ctx.doc.activeElement, list[list.length - 1], id);
   });
   assert.deepEqual(types(ctx), before, 'no paragraph is added to a draft that ends in one');
-  await appDom.closeApp(ctx.dom);
 });
 
 test('a click on the text itself, or above the last block, is left alone (FW-05)', async function () {
-  var ctx = await open();
+  var ctx = await page('a');
   var last = ctx.doc.querySelector('#editorContainer').lastElementChild;
   last.getBoundingClientRect = function () { return { top: 400, bottom: 600 }; };
-  ctx.doc.body.focus();
+  ctx.doc.activeElement.blur();
   clickUnderTheText(ctx, 'pageView'); // at 500: beside the last block, not under it
   editables(ctx)[0].dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true, clientY: 900 }));
   $(ctx, 'starterBtn').dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true, clientY: 900 }));
   assert.equal(ctx.doc.activeElement, ctx.doc.body);
-  await appDom.closeApp(ctx.dom);
+  delete last.getBoundingClientRect;
 });
 
 test('after a table, a rule or a figure the click makes the paragraph to type in (FW-05)', async function () {
+  var ctx = await page('a');
   var endings = {
     table: '| Boat | Tons |\n| --- | --- |\n| Ann | 12 |\n',
     hr: '---\n',
     p: '![The quay](https://example.test/quay.png)\n'
   };
-  for (var kind of Object.keys(endings)) {
-    var ctx = await open('# Harbour\n\nThe boats came in late.\n\n' + endings[kind]);
+  Object.keys(endings).forEach(function (kind) {
+    show(ctx, '# Harbour\n\nThe boats came in late.\n\n' + endings[kind]);
     assert.equal(types(ctx).pop(), kind);
     var count = types(ctx).length;
     clickUnderTheText(ctx, 'pageView');
@@ -173,33 +204,37 @@ test('after a table, a rule or a figure the click makes the paragraph to type in
     assert.equal(ctx.doc.activeElement.textContent, '');
     ctx.App.performUndo();
     assert.equal(types(ctx).length, count, kind + ': Undo takes it away');
-    await appDom.closeApp(ctx.dom);
-  }
+  });
+  reset(ctx);
 });
 
 test('Down at the end of a draft that closes on a rule makes a paragraph after it (FW-05)', async function () {
-  var ctx = await open('# Harbour\n\nThe boats came in late.\n\n---\n');
+  var ctx = await page('a');
+  show(ctx, '# Harbour\n\nThe boats came in late.\n\n---\n');
   var para = editables(ctx)[1];
   caretAtEnd(ctx, para);
   var ev = key(ctx, para, 'ArrowDown');
   assert.equal(ev.defaultPrevented, true);
   assert.deepEqual(types(ctx), ['h1', 'p', 'hr', 'p']);
   assert.equal(ctx.doc.activeElement, editables(ctx)[2]);
-  await appDom.closeApp(ctx.dom);
+  reset(ctx);
 });
 
 test('in Skim view the page is not the draft\'s text: a click under it types nothing (FW-05)', async function () {
-  var ctx = await open('# Harbour\n\nThe boats came in late.\n\n---\n', { skimView: true });
+  var ctx = await page('a');
+  show(ctx, '# Harbour\n\nThe boats came in late.\n\n---\n');
+  choose(ctx, 'settingSkimView', true);
   ctx.App.setViewMode('skim');
   clickUnderTheText(ctx, 'pageView');
   assert.deepEqual(types(ctx), ['h1', 'p', 'hr']);
-  await appDom.closeApp(ctx.dom);
+  choose(ctx, 'settingSkimView', false);
+  reset(ctx);
 });
 
 // FW-06 -----------------------------------------------------------------------------------------
 
 test('the bar rests after two seconds of typing, not before (FW-06)', async function () {
-  var ctx = await open();
+  var ctx = await page('b');
   type(ctx, 'a');
   assert.equal(resting(ctx), false, 'one key rests nothing');
   typeFor(ctx, 1500);
@@ -207,11 +242,11 @@ test('the bar rests after two seconds of typing, not before (FW-06)', async func
   typeFor(ctx, 500);
   assert.equal(resting(ctx), true, 'the run is now past its two seconds');
   assert.equal(ctx.doc.querySelector('.wo-topbar button[tabindex="-1"]:not([role="radio"])'), null, 'nothing leaves the Tab order');
-  await appDom.closeApp(ctx.dom);
+  reset(ctx);
 });
 
 test('the mouse brings it back at once; the page shifting under a still mouse does not (FW-06)', async function () {
-  var ctx = await open();
+  var ctx = await page('b');
   mouseTo(ctx, 300, 300);
   typeFor(ctx, 2400);
   assert.equal(resting(ctx), true);
@@ -222,11 +257,10 @@ test('the mouse brings it back at once; the page shifting under a still mouse do
   typeFor(ctx, 2400);
   ctx.doc.body.dispatchEvent(new ctx.win.Event('wheel', { bubbles: true }));
   assert.equal(resting(ctx), false, 'the wheel is the mouse too');
-  await appDom.closeApp(ctx.dom);
 });
 
 test('Esc and the palette\'s key bring it back; so does the focus moving into the bar (FW-06)', async function () {
-  var ctx = await open();
+  var ctx = await page('b');
   typeFor(ctx, 2400);
   key(ctx, ctx.doc.activeElement, 'Escape');
   assert.equal(resting(ctx), false, 'Esc');
@@ -246,11 +280,11 @@ test('Esc and the palette\'s key bring it back; so does the focus moving into th
   typeFor(ctx, 2400);
   $(ctx, 'pageFootReviewBtn').focus();
   assert.equal(resting(ctx), true, 'the focus elsewhere on the page leaves it resting');
-  await appDom.closeApp(ctx.dom);
+  reset(ctx);
 });
 
 test('a tap outside the text brings it back; a tap in the text leaves it resting (FW-06, by touch)', async function () {
-  var ctx = await open();
+  var ctx = await page('b');
   typeFor(ctx, 2400);
   press(ctx, editables(ctx)[1]);
   assert.equal(resting(ctx), true, 'moving the caret is writing');
@@ -266,11 +300,11 @@ test('a tap outside the text brings it back; a tap in the text leaves it resting
   typeFor(ctx, 2400);
   press(ctx, $(ctx, 'pageContainer'));
   assert.equal(resting(ctx), false, 'the page\'s edge');
-  await appDom.closeApp(ctx.dom);
 });
 
 test('a pause brings it back, and the next run of typing has to last its two seconds again (FW-06)', async function () {
-  var ctx = await open();
+  var ctx = await page('b');
+  var was = ctx.win.WriteOnQuietPage.WAKE_AFTER_MS;
   ctx.win.WriteOnQuietPage.WAKE_AFTER_MS = 40;
   typeFor(ctx, 2400);
   assert.equal(resting(ctx), true);
@@ -278,21 +312,21 @@ test('a pause brings it back, and the next run of typing has to last its two sec
   assert.equal(resting(ctx), false);
   typeFor(ctx, 1000);
   assert.equal(resting(ctx), false);
-  await appDom.closeApp(ctx.dom);
+  await settle(90);
+  ctx.win.WriteOnQuietPage.WAKE_AFTER_MS = was;
 });
 
 test('typing in the title, or in a box that is not the page, rests nothing (FW-06)', async function () {
-  var ctx = await open();
+  var ctx = await page('b');
   for (var i = 0; i < 3; i += 1) {
     $(ctx, 'docTitleInput').dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true }));
     ctx.at += 1500;
   }
   assert.equal(resting(ctx), false);
-  await appDom.closeApp(ctx.dom);
 });
 
 test('Settings › Writing has the switch, on; off, the bar never rests, and it is stored (FW-06)', async function () {
-  var ctx = await open();
+  var ctx = await page('b');
   var sw = $(ctx, 'settingRestBar');
   assert.ok($(ctx, 'settingsPanel-writing').contains(sw));
   assert.equal(sw.getAttribute('role'), 'switch');
@@ -300,6 +334,7 @@ test('Settings › Writing has the switch, on; off, the bar never rests, and it 
   $(ctx, 'settingsBtn').click();
   assert.equal(sw.checked, true);
   assert.equal(state(ctx).settings.restBar, true);
+  key(ctx, ctx.doc.body, 'Escape');
 
   typeFor(ctx, 2400);
   assert.equal(resting(ctx), true);
@@ -308,30 +343,26 @@ test('Settings › Writing has the switch, on; off, the bar never rests, and it 
   assert.equal(stored(ctx).restBar, false);
   typeFor(ctx, 3000);
   assert.equal(resting(ctx), false);
-  await appDom.closeApp(ctx.dom);
-
-  var again = await open(LONG, { restBar: false });
-  again.doc.getElementById('settingsBtn').click();
-  assert.equal(again.doc.getElementById('settingRestBar').checked, false);
-  typeFor(again, 3000);
-  assert.equal(resting(again), false);
-  await appDom.closeApp(again.dom);
+  choose(ctx, 'settingRestBar', true);
+  assert.equal(stored(ctx).restBar, true);
 });
 
 // FW-07 -----------------------------------------------------------------------------------------
 
 test('focus mode opens with no notice over the text; leaving still says the toolbar is back (FW-07)', async function () {
-  var ctx = await open();
+  var ctx = await page('b');
+  reset(ctx);
   ctx.App.toggleMinimalChrome(true);
   assert.deepEqual(toasts(ctx), []);
   assert.equal(shown(ctx, 'minExpandChromeBtn'), true, '"Leave focus" is in its corner');
   ctx.App.toggleMinimalChrome(false);
   assert.deepEqual(toasts(ctx), ['Toolbar back']);
-  await appDom.closeApp(ctx.dom);
+  reset(ctx);
 });
 
 test('in focus mode the first key rests the corners and the dock, whatever the switch says (FW-07)', async function () {
-  var ctx = await open(LONG, { restBar: false });
+  var ctx = await page('b');
+  choose(ctx, 'settingRestBar', false);
   ctx.App.toggleMinimalChrome(true);
   assert.equal(resting(ctx), false);
   type(ctx, 'a');
@@ -344,7 +375,8 @@ test('in focus mode the first key rests the corners and the dock, whatever the s
   type(ctx, 'a');
   ctx.App.toggleMinimalChrome(false);
   assert.equal(resting(ctx), false, 'leaving focus mode shows the bar');
-  await appDom.closeApp(ctx.dom);
+  choose(ctx, 'settingRestBar', true);
+  reset(ctx);
 });
 
 test('"Dim all but" starts on the paragraph: a new install, and a stored off nobody chose (FW-07 B)', async function () {
@@ -352,40 +384,46 @@ test('"Dim all but" starts on the paragraph: a new install, and a stored off nob
   await state(fresh).recoveryReady;
   assert.equal(state(fresh).settings.focusDim, 'paragraph');
   assert.equal(state(fresh).settings.focusDimChosen, false);
+  assert.equal(state(fresh).settings.restBar, true);
+  assert.equal(html(fresh).getAttribute('data-measure'), 'medium', 'and a new install\'s line is medium (FW-08)');
   fresh.App.toggleMinimalChrome(true);
   assert.equal(html(fresh).getAttribute('data-focus-dim'), 'paragraph');
   await appDom.closeApp(fresh.dom);
 
-  var old = await open(LONG, { focusDim: 'off', chrome: 'minimal' });
+  var old = await page('old', LONG, { focusDim: 'off', chrome: 'minimal' });
   assert.equal(html(old).getAttribute('data-focus-dim'), 'paragraph', 'the off every copy stored before now');
   old.doc.getElementById('settingsBtn').click();
   assert.equal(old.doc.getElementById('settingFocusDim').value, 'paragraph');
-  await appDom.closeApp(old.dom);
 });
 
-test('a writer who chose keeps the choice, Nothing included (FW-07 B)', async function () {
-  var sentence = await open(LONG, { focusDim: 'sentence', chrome: 'minimal' });
-  assert.equal(state(sentence).settings.focusDim, 'sentence');
-  await appDom.closeApp(sentence.dom);
-
-  var ctx = await open(LONG, { chrome: 'minimal' });
+test('a writer who chose keeps the choice, Nothing included; so with the switch and the line (FW-07 B, FW-06, FW-08)', async function () {
+  var ctx = await page('old', LONG, { focusDim: 'off', chrome: 'minimal' });
+  choose(ctx, 'settingFocusDim', 'sentence');
+  assert.equal(stored(ctx).focusDim, 'sentence');
   choose(ctx, 'settingFocusDim', 'off');
   assert.equal(html(ctx).getAttribute('data-focus-dim'), null);
   assert.equal(stored(ctx).focusDim, 'off');
   assert.equal(stored(ctx).focusDimChosen, true);
+  choose(ctx, 'settingRestBar', false);
+  choose(ctx, 'settingLineLength', 'wide');
   var kept = stored(ctx);
-  await appDom.closeApp(ctx.dom);
 
-  var again = await open(LONG, kept);
+  var again = await page('again', LONG, kept);
   assert.equal(state(again).settings.focusDim, 'off');
-  assert.equal(html(again).getAttribute('data-focus-dim'), null);
-  await appDom.closeApp(again.dom);
+  assert.equal(html(again).getAttribute('data-focus-dim'), null, 'Nothing, chosen, is kept');
+  assert.equal(html(again).getAttribute('data-measure'), 'wide');
+  again.doc.getElementById('settingsBtn').click();
+  assert.equal(again.doc.getElementById('settingLineLength').value, 'wide');
+  assert.equal(again.doc.getElementById('settingRestBar').checked, false);
+  again.App.toggleMinimalChrome(false);
+  typeFor(again, 3000);
+  assert.equal(resting(again), false, 'the switch, off, is kept');
 });
 
 // FW-08 -----------------------------------------------------------------------------------------
 
 test('Settings › Appearance has "Line length": narrow, medium (the default) and wide (FW-08)', async function () {
-  var ctx = await open();
+  var ctx = await page('a');
   var select = $(ctx, 'settingLineLength');
   assert.ok($(ctx, 'settingsPanel-appearance').contains(select));
   assert.equal(ctx.doc.querySelector('label[for="settingLineLength"]').textContent, 'Line length');
@@ -394,101 +432,98 @@ test('Settings › Appearance has "Line length": narrow, medium (the default) an
   $(ctx, 'settingsBtn').click();
   assert.equal(select.value, 'medium');
   assert.equal(html(ctx).getAttribute('data-measure'), 'medium');
-  await appDom.closeApp(ctx.dom);
+  key(ctx, ctx.doc.body, 'Escape');
 });
 
-test('the chosen length is on the page at once, stored, and there on the next launch (FW-08)', async function () {
-  var ctx = await open();
+test('the chosen length is on the page at once and stored; one that is none of the three is medium (FW-08)', async function () {
+  var ctx = await page('a');
   choose(ctx, 'settingLineLength', 'narrow');
   assert.equal(html(ctx).getAttribute('data-measure'), 'narrow');
   assert.equal(stored(ctx).lineLength, 'narrow');
   choose(ctx, 'settingLineLength', 'wide');
   assert.equal(html(ctx).getAttribute('data-measure'), 'wide');
-  await appDom.closeApp(ctx.dom);
-
-  var again = await open(LONG, { lineLength: 'wide' });
-  assert.equal(html(again).getAttribute('data-measure'), 'wide');
-  again.doc.getElementById('settingsBtn').click();
-  assert.equal(again.doc.getElementById('settingLineLength').value, 'wide');
-  await appDom.closeApp(again.dom);
-
-  var odd = await open(LONG, { lineLength: 'vast' });
-  assert.equal(html(odd).getAttribute('data-measure'), 'medium', 'a length that is none of the three is medium');
-  await appDom.closeApp(odd.dom);
+  $(ctx, 'settingLineLength').value = '';
+  $(ctx, 'settingLineLength').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  assert.equal(html(ctx).getAttribute('data-measure'), 'medium');
+  assert.equal(stored(ctx).lineLength, 'medium');
 });
 
 // FW-16 -----------------------------------------------------------------------------------------
 
-/** Before the page parses: the caret's line ends at `bottom` in an 800 px window. */
-function caretLineAt(bottom) {
-  return function (win) {
-    win.Range.prototype.getClientRects = function () { return [{ top: bottom - 20, bottom: bottom }]; };
-    Object.defineProperty(win, 'innerHeight', { value: 800, configurable: true });
-  };
+/** Before the page parses: the caret's line ends where the test says, in an 800 px window. */
+function caretLine(win) {
+  win.__caretBottom = 760;
+  win.Range.prototype.getClientRects = function () { return [{ top: win.__caretBottom - 20, bottom: win.__caretBottom }]; };
+  Object.defineProperty(win, 'innerHeight', { value: 800, configurable: true });
 }
 
-/** A page 6000 px long in an 800 px window, scrolled to 1000; the scrolls asked for are recorded. */
-function scrollable(ctx) {
-  var scrolls = [];
+/** A page 6000 px long in an 800 px window, scrolled to 1000; the scrolls asked for are recorded, afresh for each test. */
+async function scrollable() {
+  var ctx = await page('room', LONG, null, { beforeParse: caretLine });
   var scroller = $(ctx, 'pageContainer');
-  Object.defineProperty(scroller, 'scrollHeight', { value: 6000 });
-  Object.defineProperty(scroller, 'clientHeight', { value: 800 });
+  if (!ctx.scrolls) {
+    Object.defineProperty(scroller, 'scrollHeight', { value: 6000 });
+    Object.defineProperty(scroller, 'clientHeight', { value: 800 });
+    scroller.scrollTo = function (to) { ctx.scrolls.push(to.top); ctx.how = to.behavior; };
+  }
   scroller.scrollTop = 1000;
-  scroller.scrollTo = function (to) { scrolls.push(to.top); scrolls.how = to.behavior; };
-  return scrolls;
+  ctx.scrolls = [];
+  ctx.win.__caretBottom = 760;
+  return ctx;
 }
 
 test('typing at the end, a line in the bottom two-fifths of the window is lifted out of it (FW-16)', async function () {
-  var ctx = await open(LONG, null, { beforeParse: caretLineAt(760) });
-  var scrolls = scrollable(ctx);
+  var ctx = await scrollable();
   type(ctx, 'a');
   // The band starts at 480 of 800: the line ending at 760 is lifted by 280.
-  assert.deepEqual(Array.from(scrolls), [1280]);
-  assert.equal(scrolls.how, 'smooth');
+  assert.deepEqual(ctx.scrolls, [1280]);
+  assert.equal(ctx.how, 'smooth');
   editables(ctx)[editables(ctx).length - 1].dispatchEvent(new ctx.win.KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
-  assert.deepEqual(Array.from(scrolls), [1280, 1280], 'Enter\'s new line too');
+  assert.deepEqual(ctx.scrolls, [1280, 1280], 'Enter\'s new line too');
   state(ctx).lastPointerType = 'touch';
   type(ctx, 'b');
-  assert.equal(scrolls.how, 'auto', 'by touch at once: the keyboard\'s own scroll would cut a smooth one short');
-  await appDom.closeApp(ctx.dom);
+  assert.equal(ctx.how, 'auto', 'by touch at once: the keyboard\'s own scroll would cut a smooth one short');
+  state(ctx).lastPointerType = 'mouse';
 });
 
 test('a line above the band is left alone, and so is typing in the middle of a draft (FW-16)', async function () {
-  var above = await open(LONG, null, { beforeParse: caretLineAt(400) });
-  var none = scrollable(above);
-  type(above, 'a');
-  assert.deepEqual(Array.from(none), []);
-  await appDom.closeApp(above.dom);
-
-  var middle = await open(LONG, null, { beforeParse: caretLineAt(760) });
-  var scrolls = scrollable(middle);
-  type(middle, 'a', 1);
-  assert.deepEqual(Array.from(scrolls), [], 'the last block is paragraph 2');
-  await appDom.closeApp(middle.dom);
+  var ctx = await scrollable();
+  ctx.win.__caretBottom = 400;
+  type(ctx, 'a');
+  assert.deepEqual(ctx.scrolls, [], 'above the band');
+  ctx.win.__caretBottom = 760;
+  type(ctx, 'a', 1);
+  assert.deepEqual(ctx.scrolls, [], 'the last block is paragraph 2');
+  ctx.doc.activeElement.blur();
+  ctx.win.getSelection().removeAllRanges();
+  editables(ctx)[2].dispatchEvent(new ctx.win.KeyboardEvent('keyup', { key: 'Shift', bubbles: true }));
+  assert.deepEqual(ctx.scrolls, [], 'nor with no caret in the page');
 });
 
 test('typewriter scrolling holds the line its own way: the room does not fight it (FW-16)', async function () {
-  var ctx = await open(LONG, { chrome: 'minimal' }, { beforeParse: caretLineAt(760) });
-  var scrolls = scrollable(ctx);
+  var ctx = await scrollable();
+  ctx.App.toggleMinimalChrome(true);
   type(ctx, 'a');
   // Typewriter: the line's middle (750) to two-fifths of 800 (320): one scroll, to 1430.
-  assert.deepEqual(Array.from(scrolls), [1430]);
+  assert.deepEqual(ctx.scrolls, [1430]);
   choose(ctx, 'settingTypewriter', false);
   type(ctx, 'a');
-  assert.deepEqual(Array.from(scrolls), [1430, 1280], 'with it off, focus mode keeps the room as the page does');
-  await appDom.closeApp(ctx.dom);
+  assert.deepEqual(ctx.scrolls, [1430, 1280], 'with it off, focus mode keeps the room as the page does');
 });
 
 // FW-09 -----------------------------------------------------------------------------------------
 
 test('the foot of a draft says nothing until there is something to read back (FW-09)', async function () {
-  var ctx = await open(SHORT);
+  var ctx = await page('a');
+  show(ctx, SHORT);
   assert.equal(shown(ctx, 'pageFoot'), false);
-  await appDom.closeApp(ctx.dom);
+  reset(ctx);
+  assert.equal(shown(ctx, 'pageFoot'), true);
 });
 
 test('then it says the length, the reading time and the ways to read it back (FW-09)', async function () {
-  var ctx = await open();
+  var ctx = await page('a');
+  ctx.App.refreshStatsAndLabIndicators();
   var stats = ctx.Core.computeDocumentStats(ctx.App.getDoc());
   assert.equal(shown(ctx, 'pageFoot'), true);
   assert.equal($(ctx, 'pageFoot').getAttribute('role'), 'group');
@@ -497,24 +532,23 @@ test('then it says the length, the reading time and the ways to read it back (FW
   assert.equal($(ctx, 'pageFootLead').textContent, 'Read it back:');
   assert.deepEqual(Array.prototype.map.call(ctx.doc.querySelectorAll('#pageFoot button'), function (b) { return b.textContent; }),
     ['Review', 'Read aloud', 'Outline']);
-  var found = state(ctx).labReport ? ctx.doc.getElementById('labBadge').textContent : '0';
+  var found = $(ctx, 'labBadge').textContent;
   assert.equal($(ctx, 'pageFootFindings').textContent, found === '0' ? '' : found + (found === '1' ? ' thing' : ' things') + ' worth a look');
   assert.equal($(ctx, 'pageFootReviewBtn').getAttribute('aria-describedby'), 'pageFootFindings');
-  await appDom.closeApp(ctx.dom);
 });
 
 test('the foot counts on a pause, not at each key (FW-09, F3)', async function () {
-  var ctx = await open();
+  var ctx = await page('a');
   var before = $(ctx, 'pageFootCount').textContent;
   type(ctx, ' one more word here');
   assert.equal($(ctx, 'pageFootCount').textContent, before, 'not while typing');
   await settle(ctx.win.WriteOnTypingPause.WAIT_MS + 80);
   assert.notEqual($(ctx, 'pageFootCount').textContent, before);
-  await appDom.closeApp(ctx.dom);
+  reset(ctx);
 });
 
 test('Review at the foot is one move: the marks and the Lab beside the page (FW-09)', async function () {
-  var ctx = await open();
+  var ctx = await page('a');
   assert.equal(ctx.App.getViewMode(), 'write');
   assert.equal(shown(ctx, 'labDrawer'), false);
   $(ctx, 'pageFootReviewBtn').click();
@@ -525,11 +559,11 @@ test('Review at the foot is one move: the marks and the Lab beside the page (FW-
   assert.equal(ctx.App.getViewMode(), 'review', 'the Lab\'s × closes the Lab only');
   $(ctx, 'pageFootReviewBtn').click();
   assert.equal(shown(ctx, 'labDrawer'), true, 'Review again opens it again');
-  await appDom.closeApp(ctx.dom);
+  reset(ctx);
 });
 
 test('the view switch does the same: Review opens the Lab, Write and Edits close it (FW-09)', async function () {
-  var ctx = await open();
+  var ctx = await page('a');
   function radio(mode) { return ctx.doc.querySelector('#viewModeSwitch [data-mode="' + mode + '"]'); }
   radio('review').click();
   assert.equal(shown(ctx, 'labDrawer'), true);
@@ -540,11 +574,11 @@ test('the view switch does the same: Review opens the Lab, Write and Edits close
   assert.equal(shown(ctx, 'labDrawer'), true, 'More\'s switch too');
   radio('edits').click();
   assert.equal(shown(ctx, 'labDrawer'), false);
-  await appDom.closeApp(ctx.dom);
+  reset(ctx);
 });
 
 test('the Lab has "Back to writing": Write, the Lab closed, the caret where it was (FW-09)', async function () {
-  var ctx = await open();
+  var ctx = await page('a');
   var para = editables(ctx)[1];
   caretAtEnd(ctx, para);
   var back = $(ctx, 'labBackBtn');
@@ -558,47 +592,44 @@ test('the Lab has "Back to writing": Write, the Lab closed, the caret where it w
   assert.equal(ctx.App.getViewMode(), 'write');
   assert.equal(shown(ctx, 'labDrawer'), false);
   assert.equal(ctx.doc.activeElement, editables(ctx)[1]);
-  await appDom.closeApp(ctx.dom);
 });
 
 test('opened by its own button the Lab still shows Review, and "Back to writing" leaves both (FW-09)', async function () {
-  var ctx = await open();
+  var ctx = await page('a');
   $(ctx, 'labToggleBtn').click();
   assert.equal(ctx.App.getViewMode(), 'review');
   $(ctx, 'labBackBtn').click();
   assert.equal(ctx.App.getViewMode(), 'write');
   assert.equal(shown(ctx, 'labDrawer'), false);
-  await appDom.closeApp(ctx.dom);
 });
 
 test('in focus mode choosing Review shows the marks and opens nothing: the page alone (FW-09, FW-07)', async function () {
-  var ctx = await open(LONG, { chrome: 'minimal' });
+  var ctx = await page('a');
+  ctx.App.toggleMinimalChrome(true);
   $(ctx, 'minMarksBtn').click();
   $(ctx, 'minMarksBtn').click();
   assert.equal(ctx.App.getViewMode(), 'review');
   assert.equal(shown(ctx, 'labDrawer'), false);
-  await appDom.closeApp(ctx.dom);
+  reset(ctx);
 });
 
 test('Read aloud and Outline at the foot are the Tools menu\'s own (FW-09)', async function () {
-  var ctx = await open();
+  var ctx = await page('a');
   var pressed = [];
-  ['earPassBtn', 'spineViewBtn'].forEach(function (id) {
-    $(ctx, id).addEventListener('click', function (ev) { ev.stopImmediatePropagation(); pressed.push(id); }, true);
-  });
+  function note(ev) { ev.stopImmediatePropagation(); pressed.push(ev.currentTarget.id); }
+  ['earPassBtn', 'spineViewBtn'].forEach(function (id) { $(ctx, id).addEventListener('click', note, true); });
   $(ctx, 'pageFootAloudBtn').click();
   $(ctx, 'pageFootOutlineBtn').click();
   assert.deepEqual(pressed, ['earPassBtn', 'spineViewBtn']);
-  await appDom.closeApp(ctx.dom);
+  ['earPassBtn', 'spineViewBtn'].forEach(function (id) { $(ctx, id).removeEventListener('click', note, true); });
 });
 
-test('on a phone Review opens the Lab as its own button does, and a card still folds it (FW-09, F2)', async function () {
-  var ctx = await open(LONG, null, { width: 390 });
+test('on a phone Review opens the Lab as its own button does, and "Back to writing" closes it (FW-09, F2)', async function () {
+  var ctx = await page('phone', LONG, null, { width: 390 });
   $(ctx, 'pageFootReviewBtn').click();
   assert.equal(shown(ctx, 'labDrawer'), true);
   assert.equal(shown(ctx, 'labBackBtn'), true);
   $(ctx, 'labBackBtn').click();
   assert.equal(shown(ctx, 'labDrawer'), false);
   assert.equal(ctx.App.getViewMode(), 'write');
-  await appDom.closeApp(ctx.dom);
 });
