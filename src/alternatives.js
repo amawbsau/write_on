@@ -242,8 +242,17 @@
     return offered ? 'Add another take, or ?? to ask for one' : 'Add another take';
   }
 
+  /**
+   * A new take, not yet written (review of 23 December 2026, ED-05): two takes the same, the second
+   * a place kept for the first one typed. `keys` are the takes as plain words.
+   */
+  function isUntouched(keys) {
+    return keys.length === 2 && keys[0] === keys[1];
+  }
+
   var WriteOnAlternatives = {
     addPlaceholder: addPlaceholder,
+    isUntouched: isUntouched,
     GAP: GAP,
     MARGIN: MARGIN,
     ARROW_INSET: ARROW_INSET,

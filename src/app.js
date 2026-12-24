@@ -56,6 +56,7 @@
   var Latex = globalThis.WriteOnLatex;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
+  var FocusLoop = globalThis.WriteOnFocusLoop;
   var ViewMode = globalThis.WriteOnViewMode;
   var ReviewInk = globalThis.WriteOnReviewInk;
   var WritingLog = globalThis.WriteOnWritingLog;
@@ -1582,7 +1583,7 @@
     if (caret >= 0) placeCaretAt(editable, Math.max(0, caret + before.length - parts.open.length));
   }
 
-  var BLOCK_KINDS = { h1: 'Heading', quote: 'Quotation', code: 'Code' };
+  var BLOCK_KINDS = { h1: 'Heading', h2: 'Heading', h3: 'Heading', h4: 'Heading', h5: 'Heading', h6: 'Heading', quote: 'Quotation', code: 'Code' };
 
   /*
    * A code block (slice M2): its text as it is, in monospace, nothing in it read as Markdown. The
@@ -2813,6 +2814,7 @@
       syncAltTargetDomIdsForBlock(state.altTarget.blockId);
     }
     markCaretBlock(state.activeBlockId);
+    pageKeysUi.afterRender();
     draftsUi.renderDraftsList();
     refreshSkimIfShown();
   }
@@ -2860,6 +2862,7 @@
     blockEl.classList.toggle('is-fullwidth', Boolean(block.fullwidth));
     blockEl.classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[blockId]));
     blockEl.setAttribute('data-type', block.type);
+    pageKeysUi.afterBlock(blockEl);
     refreshStatsAndLabIndicators();
     if (typeof syncAltTargetDomIdsForBlock === 'function') syncAltTargetDomIdsForBlock(blockId);
   }
@@ -3508,6 +3511,8 @@
     });
 
     editable.addEventListener('keydown', function (ev) {
+      // Alt+Enter is the paragraph's menu (ADR 0062), answered with the page's other shortcuts: no new paragraph here.
+      if (ev.altKey && ev.key === 'Enter') return;
       var doc = activeDoc();
       var idx = findBlockIndex(doc, blockId);
       if (idx === -1) return;
@@ -5850,6 +5855,47 @@
     openTakeEditor(row, row.querySelector('.wo-alt-option-input'));
   }
 
+  /**
+   * Esc on a new take that never got a second one leaves no take behind (ED-05; the focused-writing
+   * review's FW-11): the word, sentence or paragraph is as it was before + Take.
+   */
+  function dropUntouchedTake() {
+    var target = state.altTarget;
+    if (!target || el('altPopover').classList.contains('wo-hidden')) return;
+    if (target.mode === 'inline') dropUntouchedInlineTake(target);
+    else dropUntouchedCopy(target.blockId);
+  }
+
+  function dropUntouchedInlineTake(target) {
+    var ctx = getAltTokenContext(target.blockId, target.altId);
+    if (!ctx || !Alternatives.isUntouched(ctx.token.options.map(normalizeOptionKey))) return;
+    var after = caretAfterTake();
+    ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[ctx.token.active] || ctx.token.options[0] };
+    commitInlineTokens(target.blockId, ctx.tokens);
+    if (after) placeCaretAt(after.editable, after.offset);
+  }
+
+  /** Where the caret goes once the open take's mark is gone: after its word, in its paragraph. */
+  function caretAfterTake() {
+    var span = altAnchorEl();
+    var editable = span && span.closest('.wo-editable');
+    if (!editable) return null;
+    var before = document.createRange();
+    before.setStart(editable, 0);
+    before.setEndBefore(span);
+    var label = span.querySelector('.wo-alt-label') || span;
+    return { editable: editable, offset: before.toString().length + label.textContent.length };
+  }
+
+  function dropUntouchedCopy(blockId) {
+    var blk = findBlock(activeDoc(), blockId);
+    if (!blk || !Alternatives.isUntouched(blk.variants.map(normalizeOptionKey))) return;
+    blk.variants = [blk.variants[blk.activeVariant]];
+    blk.activeVariant = 0;
+    renderSingleBlock(blockId);
+    scheduleSave();
+  }
+
   function activateAltOptionInPlace(idx) {
     var target = state.altTarget;
     if (!target) return;
@@ -5940,8 +5986,11 @@
     var meta = activeMeta();
     var botMap = meta.botOptions || {};
     var hasBotOpt = false;
+    // A word's new take shows the word once, over the box for the take to come (ED-05).
+    var fresh = target.mode === 'inline' && Alternatives.isUntouched(options.map(normalizeOptionKey));
 
     options.forEach(function (optText, idx) {
+      if (fresh && idx === 1) return;
       var row = document.createElement('div');
       row.className = 'wo-alt-option-row' + (idx === active ? ' is-active' : '') + (target.mode === 'block' ? ' is-multiline' : '');
 
@@ -6031,7 +6080,7 @@
 
       list.appendChild(row);
     });
-    markShowingTake(active);
+    markShowingTake(fresh ? 0 : active);
 
     if (el('altClearBotBtn')) {
       el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBotOpt && options.length > 1));
@@ -8214,6 +8263,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
       btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
     });
+    pageKeysUi.syncRadios();
     if (mode === ViewMode.SKIM) renderSkimView();
     renderHandInk();
     var title = ViewMode.switchTitle(mode, state.settings.skimView);
@@ -9492,6 +9542,7 @@
     sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },
+    blockMenu: function () { pageKeysUi.openMenu(); },
     revisionPass: openRevisionPass,
     readersReport: openReadersReport,
     tour: replayTour,
@@ -9995,15 +10046,7 @@
       modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
       function (node) { return node.offsetParent !== null; }
     );
-    if (!focusable.length) return false;
-    var first = focusable[0], last = focusable[focusable.length - 1];
-    if (ev.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
-      ev.preventDefault(); last.focus(); return true;
-    }
-    if (!ev.shiftKey && document.activeElement === last) {
-      ev.preventDefault(); first.focus(); return true;
-    }
-    return false;
+    return FocusLoop.turn(ev, modal, focusable, document.activeElement);
   }
 
   var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
@@ -12005,8 +12048,9 @@
       if (opening) {
         // From 1100 to 1279 px More sits mid-bar, and the stylesheet opens the sheet under it (slice 15g).
         panel.style.setProperty('--wo-more-left', Math.round(el('mobileMoreBtn').getBoundingClientRect().left) + 'px');
+        // The first control Tab would stop on: in the view switch that is the chosen view (ED-08).
         var shownItems = Array.prototype.filter.call(panel.querySelectorAll('button'), function (b) {
-          return b.getClientRects().length > 0;
+          return b.getClientRects().length > 0 && b.tabIndex !== -1;
         });
         var first = shownItems[0] || panel.querySelector('button');
         if (first) first.focus();
@@ -12316,6 +12360,7 @@
     el('closeSettingsBtn').addEventListener('click', function () {
       closeAccessibleModal('settingsModal');
     });
+    window.addEventListener('resize', showSelectedSettingsTab); // zoomed or turned, the chosen tab stays in sight in the strip (HO-16)
     el('saveSettingsBtn').addEventListener('click', function () {
       closeAccessibleModal('settingsModal');
     });
@@ -12397,6 +12442,7 @@
     drawingUi.bind();
     boardUi.bind();
     tableUi.bind();
+    pageKeysUi.bind();
     citationUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
@@ -13100,6 +13146,7 @@
           return;
         }
         if (!activeModalContext && escapeHandInk()) return;
+        dropUntouchedTake();
         closeAllPopoversExcept(null);
         clearMultiBlockSelection();
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
@@ -13221,6 +13268,11 @@
   var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
+  // The page for the keyboard and a screen reader: one Tab stop, named handles and their menu's key,
+  // headings, the view switch's arrows (src/page-keys-ui.js, ADR 0062).
+  appContext.blockKind = function (type) { return BLOCK_KINDS[type] || 'Paragraph'; };
+  appContext.openBlockMenu = openBlockMenu;
+  var pageKeysUi = globalThis.WriteOnPageKeysUi.install(appContext);
   // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
   var citationUi = globalThis.WriteOnCitationUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
@@ -13479,7 +13531,7 @@
   /** The boot that made the Welcome draft is a first run: the tour opens (not over a recovered copy). */
   function maybeStartFirstRunTour(source) {
     if (source === 'recovery' || !bootMadeWelcome || window.__WRITE_ON_NO_FIRST_RUN_TOUR__ || state.undoStack.length) return;
-    startTour();
+    accountUi.afterInvitation(startTour); // at once, unless an invitation in the address is still to be dealt with (HO-06)
   }
 
   function bindTour() {

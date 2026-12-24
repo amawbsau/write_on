@@ -669,3 +669,61 @@ test('signed out on the hosted app, a saved draft\'s line says it is on this dev
   assert.equal(Account.saveLine({ hosted: true, user: null }, saved, { tone: 'needs' }), null, 'what the sync needs comes first');
   assert.equal(Account.saveLine({ hosted: true, user: null }, undefined, undefined), null);
 });
+
+// H4 of stream #259 (the owner's choices of 24 December 2026): where a sign-in or join failure is said
+// and what it says to do next (HO-07 C), the name to type before deleting and the mismatch as it is typed
+// (HO-10 B), and what deleting takes with it (HO-11 B).
+
+test('a failure names the field it is about, so the page can say it there (HO-07)', async function () {
+  var none = Account.client(fakeFetch({}));
+  var noName = await Account.register(none, fakePasskeys(), 'tok', '  ');
+  assert.equal(noName.field, 'name');
+  assert.equal(noName.message, 'Type your name, then press “Make a passkey and join”.');
+  var noCode = await Account.recover(none, '');
+  assert.equal(noCode.field, 'code');
+  var bad = await Account.recover(Account.client(fakeFetch({ 'POST /api/auth/recover': { status: 401, json: { error: 'recovery_failed' } } })), 'NOPE');
+  assert.equal(bad.field, 'code');
+  assert.match(bad.message, /doesn’t work\. Check it against your list, or try the next one: each works once\./);
+  var served = await Account.register(Account.client(fakeFetch({ 'POST /api/auth/register/begin': { status: 400, json: { error: 'name_required' } } })), fakePasskeys(), 'tok', 'Me');
+  assert.equal(served.field, 'name', 'the server\'s own refusal of the name is the same failure');
+  var limited = await Account.recover(Account.client(fakeFetch({ 'POST /api/auth/recover': { status: 429, json: { error: 'too_many_requests' } } })), 'CODE');
+  assert.equal(limited.field, undefined, 'a failure that is about no field names none');
+  assert.equal((await Account.recover(Account.client(fakeFetch({ 'POST /api/auth/recover': new Error('down') })), 'CODE')).field, undefined);
+});
+
+test('a passkey that was not used says what to do next: by sign-in a recovery code or the other device, by joining to try again (HO-07)', async function () {
+  var signin = { 'POST /api/auth/signin/begin': { status: 200, json: { ceremony: 'c', options: {} } } };
+  var none = await Account.signIn(Account.client(fakeFetch(signin)), fakePasskeys('NotAllowedError'));
+  assert.equal(none.ok, false);
+  assert.equal(none.noPasskey, true, 'the page opens the recovery code with it');
+  assert.equal(none.message, 'No passkey was used. If this device has none for this site, use a recovery code, or sign in on the device that has it and add a passkey for this one.');
+  var odd = await Account.signIn(Account.client(fakeFetch(signin)), fakePasskeys('SecurityError'));
+  assert.equal(odd.noPasskey, true);
+  assert.match(odd.message, /Try again, or use a recovery code/);
+  var join = { 'POST /api/auth/register/begin': { status: 200, json: { ceremony: 'c', options: {} } } };
+  var cancelled = await Account.register(Account.client(fakeFetch(join)), fakePasskeys('NotAllowedError'), 'tok', 'Me');
+  assert.equal(cancelled.message, 'The passkey wasn’t made: it was cancelled or timed out. Press “Make a passkey and join” to try again.');
+  assert.equal(cancelled.field, undefined);
+  assert.equal(cancelled.noPasskey, undefined);
+});
+
+test('deleting the account: the name to type is in the label, and a wrong one says so as it is typed (HO-10)', function () {
+  var hazel = { id: 'u', name: 'Hazel Marsh' };
+  assert.equal(Account.confirmLabel(hazel), 'Type Hazel Marsh to confirm');
+  assert.equal(Account.confirmHint('', hazel), '', 'nothing typed: the label says what to type');
+  assert.equal(Account.confirmHint('   ', hazel), '');
+  assert.equal(Account.confirmHint('hazel marsh', hazel), 'Doesn’t match yet');
+  assert.equal(Account.confirmHint('Hazel', hazel), 'Doesn’t match yet');
+  assert.equal(Account.confirmHint(' Hazel Marsh ', hazel), '');
+});
+
+test('deleting the account says the published pages, their index, feed and @name go too (HO-11)', function () {
+  var start = 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version';
+  assert.equal(Account.deleteQuestion({ handle: 'hazel', pages: [{}, {}, {}] }),
+    start + ', and your 3 published pages, your index, its feed and your @name, @hazel: their addresses stop working at once. This can’t be undone.');
+  assert.match(Account.deleteQuestion({ handle: 'hazel', pages: [{}] }), /, and your published page, your index, its feed and your @name, @hazel: /);
+  assert.match(Account.deleteQuestion({ handle: 'hazel', pages: [] }), /every draft and version, and your index, its feed and your @name, @hazel: their addresses stop working at once\./);
+  assert.equal(Account.deleteQuestion({ handle: null, pages: [] }), start + '. This can’t be undone.', 'no @name: nothing was published');
+  assert.match(Account.deleteQuestion(null), /, and any published pages with their index, feed and @name: their addresses stop working at once\. This can’t be undone\.$/, 'not known yet: said without a count');
+  assert.match(Account.DELETED, /with its drafts and published pages on the server/);
+});

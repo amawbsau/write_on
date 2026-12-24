@@ -642,7 +642,7 @@
      * in the gutter, its list bullet or number, else the text itself; relative to origin.
      */
     function gutterLeft(editable, origin) {
-      var parts = editable.parentNode.querySelectorAll('.wo-block-gutter > *, .wo-list-marker');
+      var parts = editable.closest('.wo-block').querySelectorAll('.wo-block-gutter > *, .wo-list-marker');
       return Array.prototype.reduce.call(parts, function (left, part) {
         var r = part.getBoundingClientRect();
         return r.width > 0 ? Math.min(left, r.left - origin.left) : left;

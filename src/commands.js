@@ -91,6 +91,7 @@
     command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false, labels: ['ctxItalicBtn', 'selItalicBtn'] }),
     command('format.quote', 'Actions', 'Quote', [], { run: 'quote', when: 'canQuote', keys: "Mod+'", palette: false, labels: ['ctxQuoteBtn', 'selQuoteBtn'] }),
     command('format.link', 'Actions', 'Link', [], { run: 'link', when: 'canQuote', keys: 'Mod+Shift+K', palette: false, labels: ['ctxLinkBtn', 'selLinkBtn'] }),
+    command('block.menu', 'Actions', 'Paragraph actions…', [], { run: 'blockMenu', words: 'handle block menu ghost sweep delete type heading list', keys: 'Alt+Enter' }),
     command('alt.settle', 'Actions', 'Keep the take showing', [], { run: 'settle', when: 'altOpen', keys: 'Mod+Enter', palette: false, labels: ['ctxSettleAltBtn'] }),
     command('alt.previous', 'Actions', 'Flip to the previous take', [], { run: 'flipPrevious', keys: 'Alt+[', palette: false }),
     command('alt.next', 'Actions', 'Flip to the next take', [], { run: 'flipNext', keys: 'Alt+]', palette: false, labels: ['ctxFlipAltBtn', 'blkFlipAltBtn'] })

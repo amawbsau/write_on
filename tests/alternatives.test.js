@@ -234,3 +234,10 @@ test('the add box mentions ?? only when ?? has something to offer (#21, U11b)', 
   assert.equal(Alt.addPlaceholder(true), 'Add another take, or ?? to ask for one');
   assert.equal(Alt.addPlaceholder(false), 'Add another take');
 });
+
+test('a new take not yet written is two takes the same; anything else has been written (ED-05)', function () {
+  assert.equal(Alt.isUntouched(['nice', 'nice']), true);
+  assert.equal(Alt.isUntouched(['nice', 'fine']), false);
+  assert.equal(Alt.isUntouched(['nice']), false);
+  assert.equal(Alt.isUntouched(['nice', 'nice', 'nice']), false);
+});

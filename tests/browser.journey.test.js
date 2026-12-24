@@ -2634,15 +2634,24 @@ VIEW_BAND.forEach(function (width) {
         assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'docTitleInput', 'the save status\'s nib comes before the title (U12: focus shows its popout)');
         await s.page.keyboard.press('Tab');
       }
+      // The switch is one Tab stop, on the chosen view, and the arrows go Write, Edits, Review (ED-08, ADR 0062).
+      var landed = await s.page.evaluate(function (sel) {
+        var a = document.activeElement;
+        return Boolean(a.closest(sel)) && a.getAttribute('role') === 'radio' && a.getAttribute('aria-checked') === 'true';
+      }, group);
+      assert.equal(landed, true, 'focus arrives on the chosen view');
       var order = [];
+      var keys = ['Home', 'ArrowRight', 'ArrowRight'];
       for (var i = 0; i < 3; i += 1) {
+        await s.page.keyboard.press(keys[i]);
         order.push(await s.page.evaluate(function () {
           var a = document.activeElement;
           return a.closest('[role="radiogroup"]') ? a.getAttribute('data-mode') : a.id;
         }));
-        await s.page.keyboard.press('Tab');
       }
-      assert.deepEqual(order, ['write', 'edits', 'review'], 'focus goes Write, Edits, Review');
+      assert.deepEqual(order, ['write', 'edits', 'review'], 'the arrows go Write, Edits, Review');
+      await s.page.keyboard.press('Tab');
+      assert.equal(await s.page.evaluate(function (sel) { return document.activeElement.closest(sel + ' [role="radio"]') === null; }, group), true, 'and Tab leaves the three views');
       var row = await s.page.evaluate(function (sel) {
         var W = window.innerWidth;
         var H = window.innerHeight;
