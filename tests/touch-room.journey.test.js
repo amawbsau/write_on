@@ -134,12 +134,17 @@ var TARGETS = function (selectors) {
   return out;
 };
 
-function checkTargets(found, where, expected) {
+// On a phone the Library's three lists and the gutter's takes badge are 44 px tall as drawn (ED-10 B,
+// stream #259, the owner's choice of 24 December 2026); wider they stay drawn small, as below.
+var DRAWN_TALL_ON_A_PHONE = ['.wo-drafts-list-tab', '.wo-gutter-btn.has-badge'];
+
+function checkTargets(found, where, expected, phone) {
   var sels = found.map(function (f) { return f.sel; });
   expected.forEach(function (sel) { assert.ok(sels.indexOf(sel) >= 0, where + ': ' + sel + ' is shown'); });
   found.forEach(function (f) {
     var at = where + ', ' + f.sel + ' "' + f.label + '"';
-    assert.ok(f.height < 36, at + ': drawn under 36 px tall (' + f.height + ')');
+    if (phone && DRAWN_TALL_ON_A_PHONE.indexOf(f.sel) >= 0) assert.ok(f.height >= 44, at + ': drawn 44 px tall on a phone (' + f.height + ')');
+    else assert.ok(f.height < 36, at + ': drawn under 36 px tall (' + f.height + ')');
     assert.equal(f.hit, '44px', at + ': a 44 px target as its ::after');
     assert.deepEqual(f.missed, [], at + ': every press within 44 x 44 lands on it, no neighbour over it');
   });
@@ -161,14 +166,14 @@ test('by touch the controls are drawn small and keep 44 x 44 targets that never 
       await page.tap('#draftsMenuBtn');
       await page.waitForSelector('#draftsSidebar:not(.wo-hidden) .wo-tag-filter');
       checkTargets(await page.evaluate(TARGETS, ['#newDraftBtn', '#newFolderBtn', '.wo-drafts-list-tab', '.wo-tag-filter']), where + ', Drafts',
-        ['#newDraftBtn', '#newFolderBtn', '.wo-drafts-list-tab', '.wo-tag-filter']);
+        ['#newDraftBtn', '#newFolderBtn', '.wo-drafts-list-tab', '.wo-tag-filter'], size.width <= 640);
       await page.tap('#closeDraftsBtn');
 
       // Write mode (Midnight blue's own on a phone) hides the gutter, badge and all.
       var writeMode = await page.evaluate(function () { return document.documentElement.classList.contains('wo-mode-write'); });
       var page2 = writeMode ? ['.wo-page-tags-line'] : ['.wo-gutter-btn.has-badge', '.wo-page-tags-line'];
       if (size.width > 640) page2.push('.wo-stats-pill');
-      checkTargets(await page.evaluate(TARGETS, page2), where + ', the page', page2);
+      checkTargets(await page.evaluate(TARGETS, page2), where + ', the page', page2, size.width <= 640);
 
       await page.tap('.wo-alt');
       await page.waitForSelector('#altPopover:not(.wo-hidden) .wo-alt-option-row');

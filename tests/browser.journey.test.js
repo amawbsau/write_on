@@ -254,21 +254,26 @@ function toolbarButtonBoxes(page) {
   });
 });
 
+// ED-11 A (stream #259, the owner's choice of 24 December 2026): on a tablet the Lab and Overflow are in
+// the bar, and File, Settings and Focus mode in More (they were the other way round).
 test('on a tablet, the writing tools are in More and each reaches its tool', async function () {
   var s = await openApp({ width: 820, height: 1180 });
   try {
     assert.equal(await visible(s.page, 'mobileMoreBtn'), true);
-    assert.equal(await visible(s.page, 'fileMenuBtn'), true, 'File stays in the toolbar');
+    assert.equal(await s.page.isVisible('#fileMenuBtn'), false, 'File has left the toolbar for More');
+    assert.equal(await s.page.isVisible('#labToggleBtn'), true, 'the Lab is in the toolbar');
+    assert.equal(await s.page.isVisible('#overflowToggleBtn'), true, 'Overflow is in the toolbar');
     var items = [
-      ['mobileOverflowBtn', 'overflowDrawer'],
-      ['mobileLabBtn', 'labDrawer'],
+      ['mobileFileBtn', 'fileMenu'],
+      ['mobileSettingsBtn', 'settingsModal'],
       ['mobileMathBtn', 'mathPopover'],
       ['mobilePublishBtn', 'publishModal']
     ];
     for (var i = 0; i < items.length; i += 1) {
       await s.page.keyboard.press('Escape');
       await s.page.click('#mobileMoreBtn');
-      assert.equal(await visible(s.page, 'mobileFileBtn'), false, 'no second File in More');
+      assert.equal(await s.page.isVisible('#mobileLabBtn'), false, 'no second Lab in More');
+      assert.equal(await s.page.isVisible('#mobileOverflowBtn'), false, 'no second Overflow in More');
       await s.page.click('#' + items[i][0]);
       assert.equal(await visible(s.page, items[i][1]), true, items[i][0] + ' opens ' + items[i][1]);
     }
@@ -973,8 +978,11 @@ function settingsGeometry(page) {
       assert.equal(g.tabs.length, 8, 'Writing, Goals & habits and Checks among them (DR6)');
       g.tabs.forEach(function (t, i) { assert.ok(t.width > 0 && t.height >= (viewport === PHONE ? 44 : 28), 'section ' + i + ' is shown: ' + JSON.stringify(t)); });
       if (viewport === PHONE) {
-        // One row that scrolls sideways (DR12, finding 12, replacing DR6's wrapped rows): each tab is reached below.
-        assert.equal(g.tabs.filter(function (t) { return Math.round(t.top) !== Math.round(g.tabs[0].top); }).length, 0, 'the sections are one row');
+        // A list of rows, every one whole and in sight (ED-12 A, stream #259, replacing DR12's sideways row): each is opened below.
+        g.tabs.forEach(function (t, i) {
+          assert.ok(t.left >= 0 && t.right <= g.vw, 'section ' + i + ' is whole on the screen: ' + JSON.stringify(t));
+          if (i) assert.ok(t.top >= g.tabs[i - 1].bottom - 0.5, 'section ' + i + ' is a row under the one before');
+        });
       } else {
         g.tabs.forEach(function (t, i) { assert.ok(t.left >= 0 && t.right <= g.vw, 'section ' + i + ' is whole on the screen, none scrolled off (DR6): ' + JSON.stringify(t)); });
       }
@@ -984,10 +992,13 @@ function settingsGeometry(page) {
       });
       for (var i = 0; i < ids.length; i += 1) {
         await s.page.click('#' + ids[i][0]);
-        var tab = await s.page.evaluate(function (id) { var r = document.getElementById(id).getBoundingClientRect(); return { left: r.left, right: r.right }; }, ids[i][0]);
-        assert.ok(tab.left >= 0 && tab.right <= g.vw, ids[i][0] + ' is whole on the screen once chosen: ' + JSON.stringify(tab));
+        if (viewport !== PHONE) {
+          var tab = await s.page.evaluate(function (id) { var r = document.getElementById(id).getBoundingClientRect(); return { left: r.left, right: r.right }; }, ids[i][0]);
+          assert.ok(tab.left >= 0 && tab.right <= g.vw, ids[i][0] + ' is whole on the screen once chosen: ' + JSON.stringify(tab));
+        }
         assert.equal(await visible(s.page, ids[i][1]), true, ids[i][1] + ' is shown');
         assert.equal(await paintedAtCentre(s.page, ids[i][1]), true, ids[i][1] + ' is painted');
+        if (viewport === PHONE) await s.page.click('#settingsBackBtn'); // the section took the list's place: back to it for the next
       }
       assert.deepEqual(s.errors, []);
     } finally {
@@ -1787,6 +1798,7 @@ test('the text size sample follows the slider', async function () {
           var mid = (p.sw.top + p.sw.bottom) / 2;
           assert.ok(mid > p.label.top && mid < p.label.bottom, p.id + ': on the label\'s line');
         });
+        if (viewport === PHONE) await s.page.click('#settingsBackBtn'); // back to the phone's list of sections (ED-12)
       }
       assert.ok(seen >= 5, 'switches checked: ' + seen);
     } finally {
@@ -2156,7 +2168,7 @@ test('on a phone, More opens a sheet in five groups (Help since T1) above the bo
     assert.ok(sheet.left >= 0 && sheet.right <= sheet.vw && sheet.top >= 0, 'the sheet fits the screen: ' + JSON.stringify(sheet));
     assert.ok(sheet.bottom <= sheet.barTop, 'the sheet sits above the bottom bar: ' + JSON.stringify(sheet));
     assert.deepEqual(sheet.items, ['write', 'edits', 'review', 'mobileBoardBtn', 'mobileStatsBtn', 'mobileSourceBtn', 'mobileSpineBtn', 'mobileEarBtn',
-      'mobileTimelapseBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileDrawingBtn', 'mobileFileBtn', 'mobileSettingsBtn', 'mobileTourBtn', 'mobileTutorialBtn'],
+      'mobileTimelapseBtn', 'mobileFocusBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileDrawingBtn', 'mobileFileBtn', 'mobileSettingsBtn', 'mobileTourBtn', 'mobileTutorialBtn'],
     'Overflow, Lab and Publish are in the bars, not in More');
     assert.deepEqual(s.errors, []);
   } finally {
@@ -3170,6 +3182,7 @@ test('on a phone, Skim view and its Settings switch fit and read well in all fiv
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
       await clickById(page, 'settingsBtn');
+      await clickById(page, 'settingsTab-appearance'); // on a phone Settings opens on its list of sections (ED-12)
       await page.waitForSelector('#settingsModal:not(.wo-hidden) #settingSkimView');
       var measure = function (ids) {
         function rgb(c) { return (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number); }

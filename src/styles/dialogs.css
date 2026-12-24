@@ -319,6 +319,24 @@ input[aria-invalid="true"] {
   overflow-y: auto;
 }
 
+/* Back to the list of sections, and the open section's name: a phone only (ED-12, below). */
+.wo-settings-back-row {
+  display: none;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-settings-back-row .wo-btn {
+  min-height: var(--wo-touch);
+}
+
+.wo-settings-back-row strong {
+  font-size: 14px;
+}
+
 /* A short window (HO-16: 1280 px at 200% is 640 by 450): the heading, the section list and the Close row
    stop being fixed and scroll with the section, which then has the whole window instead of a band of it. */
 @media (max-height: 500px) {
@@ -849,33 +867,51 @@ input[aria-invalid="true"] {
     flex-direction: column;
   }
 
-  /* The sections are one row that scrolls sideways, as the Drafts chips do:
-     wrapped, nine took three rows of a 650 px dialog. The selected tab is scrolled into
-     view on opening and on change (showSelectedSettingsTab in app.js). */
+  /* Settings on a phone (ED-12): its sections as a list of rows first, every one in sight; a tap
+     opens one, which takes the whole dialog with Back above it (data-face, showSettingsFace in
+     app.js). The sideways strip this replaces (DR12) showed three and a half of eight. */
   .wo-settings-nav {
-    flex: 0 0 auto;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    padding: 0 8px;
+    flex: 1 1 auto;
+    gap: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 12px 12px;
     border-right: 0;
-    border-bottom: 1px solid var(--wo-border);
-  }
-
-  .wo-settings-nav::-webkit-scrollbar {
-    display: none;
+    background: transparent;
   }
 
   .wo-settings-tab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     flex: 0 0 auto;
-    min-height: var(--wo-touch);
-    white-space: nowrap;
+    min-height: 48px;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--wo-border);
+    border-radius: 0;
+    color: var(--wo-ink);
+    font-size: 16px;
+  }
+
+  .wo-settings-tab::after {
+    content: "›";
+    color: var(--wo-ink-soft);
+    font-size: 20px;
+    line-height: 1;
   }
 
   .wo-settings-tab[aria-selected="true"] {
-    box-shadow: inset 0 -3px 0 var(--wo-accent);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  #settingsModal[data-face="list"] .wo-settings-panels,
+  #settingsModal[data-face="section"] .wo-settings-nav {
+    display: none;
+  }
+
+  #settingsModal[data-face="section"] .wo-settings-back-row {
+    display: flex;
   }
 
   /* Publish Studio: each label above its input, the input full width. */

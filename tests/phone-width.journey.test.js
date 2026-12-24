@@ -38,7 +38,7 @@ async function phoneRules(page) {
       phoneBar: bar.getClientRects().length > 0 && style(bar).display !== 'none',
       focusChip: style(document.querySelector('.wo-min-chip')).minHeight === '44px',
       settingsChoice: style(document.querySelector('.wo-choice')).minHeight === '44px',
-      settingsTab: style(document.querySelector('.wo-settings-tab')).minHeight === '44px',
+      settingsTab: style(document.querySelector('.wo-settings-tab')).minHeight === '48px', // a row of the phone's list of sections (ED-12)
       settingsInColumn: style(document.querySelector('.wo-settings-layout')).flexDirection === 'column',
       findField: style(document.querySelector('.wo-find-input')).flexBasis === '90px',
       quoteIndent: parseFloat(quoteStyle.paddingLeft) === parseFloat(quoteStyle.fontSize) * 0.75,
