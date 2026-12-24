@@ -1,36 +1,394 @@
+/* The draft on paper (F5 of stream #259; the owner, 24 December 2026). Print prints the piece as
+   Write shows it, whatever view, theme or panel is on the screen: every page of it, black on white,
+   at 11 pt on a column a reader can follow, side notes in the margin, and nothing of the app. All
+   of it is CSS: nothing is drawn by script, and nothing is fetched. No page numbers yet: a margin
+   box in @page (@bottom-center) makes jsdom's parser drop the page's whole stylesheet, so it needs
+   a style element of its own (tests/print-styles.test.js holds this). */
+@page {
+  margin: 20mm 20mm 22mm;
+}
+
 @media print {
-  .wo-topbar,
-  .wo-drawer,
-  .wo-page-footer-actions,
-  .wo-block-gutter,
-  .wo-float-toolbar,
-  .wo-popover,
-  .wo-toasts,
-  .wo-min-hud,
-  .wo-lab-guide,
-  .wo-walkthrough-bar,
-  .wo-cadence-rail {
+  /* Paper is light, in every theme: the inks and lines the page draws with, set to black and grey,
+     and its washes to nothing (a printer leaves fills out, so nothing may depend on one). */
+  html:not(.wo-print-codes) {
+    color-scheme: light !important;
+    --wo-bg: #fff !important;
+    --wo-sheet: #fff !important;
+    --wo-chrome: #fff !important;
+    --wo-ink: #000 !important;
+    --wo-ink-muted: #000 !important;
+    --wo-ink-soft: #000 !important;
+    --wo-accent: #000 !important;
+    --wo-accent-ink: #000 !important;
+    --wo-accent-label: #000 !important;
+    --wo-accent-dotted: transparent !important;
+    --wo-accent-wash: transparent !important;
+    --wo-accent-wash-strong: transparent !important;
+    --wo-hl: transparent !important;
+    --wo-border: #777 !important;
+    --wo-border-strong: #000 !important;
+    --wo-editor-size: 11pt !important;
+    --wo-editor-lh: 1.45 !important;
+    background: #fff !important;
+  }
+
+  /* Only the piece: at each step down to it, everything beside the way is left out. This is what
+     keeps the bar, the Library, the Lab, Overflow, the Board, the drawing place, dialogs, toasts,
+     the goal bar, the hint line, Find, a finished draft's line and Source's box off the paper. */
+  html:not(.wo-print-codes) body > :not(#appRoot),
+  html:not(.wo-print-codes) #appRoot > :not(.wo-main-shell),
+  html:not(.wo-print-codes) .wo-main-shell > :not(#pageContainer),
+  html:not(.wo-print-codes) #pageContainer > :not(#pageView),
+  html:not(.wo-print-codes) #pageView > :not(#editorContainer) {
     display: none !important;
   }
-  .wo-page-scroll {
-    padding: 0;
+
+  /* The app is one screen high and scrolls inside itself; paper is as long as the piece. The page
+     is shown from Source, Skim, the Board and the drawing place too. */
+  html:not(.wo-print-codes),
+  html:not(.wo-print-codes) body,
+  html:not(.wo-print-codes) #appRoot,
+  html:not(.wo-print-codes) .wo-main-shell,
+  html:not(.wo-print-codes) #pageContainer,
+  html:not(.wo-print-codes) #pageView,
+  html:not(.wo-print-codes) #editorContainer {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    visibility: visible !important;
   }
-  .wo-page-sheet {
-    border: none;
-    box-shadow: none;
-    padding: 0;
+
+  /* The column: about 65 characters of 11 pt on A4 and on US Letter. A piece with notes keeps the
+     right of the paper for them (the notes' column and its gutter); one without sits in the middle. */
+  html:not(.wo-print-codes) #editorContainer {
+    --wo-print-notes: 46mm;
+    --wo-print-gutter: 7mm;
+    max-width: 122mm !important;
+    margin: 0 auto !important;
+    color: #000 !important;
+    font-size: 11pt !important;
+    line-height: 1.45 !important;
+    font-variant-ligatures: common-ligatures;
+    counter-reset: wo-sidenote;
   }
-  .wo-block.is-ghosted,
-  .wo-ghost {
+
+  html:not(.wo-print-codes) #editorContainer:has(.wo-note) {
+    max-width: none !important;
+    margin: 0 calc(var(--wo-print-notes) + var(--wo-print-gutter)) 0 0 !important;
+  }
+
+  /* Blocks: no handles, no marks of the Lab or of the caret, a little less air than the screen's. */
+  #editorContainer .wo-block {
+    display: block !important;
+    margin: 0 0 9pt !important;
+    padding: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    border-radius: 0 !important;
+    opacity: 1 !important;
+    transition: none !important;
+  }
+
+  #editorContainer .wo-editable {
+    color: #000 !important;
+    opacity: 1 !important;
+    caret-color: transparent;
+    orphans: 3;
+    widows: 3;
+  }
+
+  #editorContainer .wo-editable:empty::before {
+    content: none !important;
+  }
+
+  #editorContainer :is(button, .wo-block-gutter, .wo-spine-controls, .wo-para-rail, .wo-alt-dots, .wo-alt-badge, .wo-cadence-rail, .wo-abstract-pill, .wo-ghost, .wo-ghost-gap),
+  #editorContainer .wo-block.is-ghosted {
     display: none !important;
   }
-  .wo-alt {
-    background: none;
-    border-bottom: none;
-    padding: 0;
+
+  /* A take, a citation, a finding, a found or a misspelt word: on paper, plain words. */
+  #editorContainer :is(.wo-alt, .wo-alt-label, .wo-cite, .wo-cite-item, .wo-lens-mark, .wo-style-mark, .wo-newthought, mark, .wo-find-hit) {
+    background: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #000 !important;
+    opacity: 1 !important;
+    text-decoration: none !important;
+    cursor: auto;
   }
-  .wo-alt-badge {
-    display: none;
+
+  #editorContainer ::spelling-error,
+  #editorContainer ::grammar-error {
+    text-decoration: none !important;
+    background-color: transparent !important;
+  }
+
+  /* Headings stay with what follows them and are never broken. */
+  #editorContainer .wo-block:is([data-type="h1"], [data-type="h2"], [data-type="h3"], [data-type="h4"], [data-type="h5"], [data-type="h6"]) {
+    break-after: avoid;
+    break-inside: avoid;
+  }
+
+  #editorContainer .wo-block:is([data-type="h1"], [data-type="h2"], [data-type="h3"], [data-type="h4"], [data-type="h5"], [data-type="h6"]) .wo-editable {
+    color: #000 !important;
+    text-wrap: balance;
+  }
+
+  /* Heading 6 is told from the text by its softer ink on the screen; on paper, by a dark grey. */
+  #editorContainer .wo-block[data-type="h6"] .wo-editable {
+    color: #444 !important;
+  }
+
+  #editorContainer .wo-block[data-type="h1"] { margin: 0 0 14pt !important; }
+  #editorContainer .wo-block[data-type="h2"] { margin: 18pt 0 7pt !important; }
+  #editorContainer .wo-block[data-type="h3"] { margin: 14pt 0 5pt !important; }
+  #editorContainer .wo-block:is([data-type="h4"], [data-type="h5"], [data-type="h6"]) { margin: 11pt 0 3pt !important; }
+
+  /* Lists: the marker beside its words; an item is not split, and a list is not left by the
+     sentence that leads to it more than a page can help. */
+  #editorContainer .wo-block:is([data-type="ul"], [data-type="ol"]) {
+    display: flex !important;
+    margin-bottom: 4pt !important;
+    break-inside: avoid;
+  }
+
+  #editorContainer .wo-list-marker {
+    color: #000 !important;
+  }
+
+  #editorContainer .wo-block:is([data-type="ul"], [data-type="ol"]) + .wo-block:not([data-type="ul"], [data-type="ol"]) {
+    margin-top: 9pt !important;
+  }
+
+  /* A quotation: whole, indented, with its marks in grey ink instead of a tint. */
+  #editorContainer .wo-block[data-type="quote"] {
+    break-inside: avoid;
+  }
+
+  #editorContainer .wo-block[data-type="quote"] .wo-editable {
+    padding: 0 1.5em !important;
+  }
+
+  #editorContainer .wo-block[data-type="quote"] .wo-editable::before,
+  #editorContainer .wo-block[data-type="quote"] .wo-editable::after {
+    color: #000 !important;
+    opacity: 1 !important;
+    font-size: 1em !important;
+    line-height: inherit !important;
+    vertical-align: baseline !important;
+    margin: 0 !important;
+  }
+
+  /* Code: whole, wrapped at the column, inside a hairline (its panel would not print). */
+  #editorContainer .wo-editable.wo-code {
+    display: block;
+    padding: 6pt 8pt !important;
+    border: 0.5pt solid #777 !important;
+    border-radius: 0 !important;
+    background: none !important;
+    font-size: 8.5pt !important;
+    line-height: 1.4 !important;
+    white-space: pre-wrap !important;
+    overflow: visible !important;
+    overflow-wrap: anywhere;
+    break-inside: avoid;
+  }
+
+  #editorContainer .wo-editable.wo-code *,
+  #editorContainer .wo-editable code {
+    color: #000 !important;
+    background: none !important;
+  }
+
+  #editorContainer .wo-editable code {
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* A figure: within the column, whole, with its caption; a drawing keeps its own colours. */
+  #editorContainer .wo-inline-image {
+    display: block !important;
+    margin: 4pt 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+    max-width: 100% !important;
+    text-align: center;
+    break-inside: avoid;
+  }
+
+  #editorContainer .wo-inline-image img {
+    display: block;
+    max-width: 100% !important;
+    max-height: 200mm;
+    height: auto !important;
+    margin: 0 auto !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    filter: none !important;
+    opacity: 1 !important;
+  }
+
+  #editorContainer .wo-inline-image-caption {
+    display: block !important;
+    margin-top: 4pt !important;
+    padding: 0 !important;
+    border: 0 !important;
+    color: #000 !important;
+    background: none !important;
+    font-family: inherit !important;
+    font-size: 9pt !important;
+    font-style: italic;
+    opacity: 1 !important;
+  }
+
+  /* A table: ruled as a printed table is, its headings said again on each page it runs to, no row
+     split. */
+  #editorContainer .wo-table-wrap {
+    display: block !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+
+  #editorContainer .wo-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    border: 0 !important;
+    border-top: 1pt solid #000 !important;
+    border-bottom: 1pt solid #000 !important;
+    background: none !important;
+    font-size: 10pt !important;
+  }
+
+  #editorContainer .wo-table thead {
+    display: table-header-group;
+  }
+
+  #editorContainer .wo-table tr {
+    break-inside: avoid;
+    background: none !important;
+  }
+
+  #editorContainer .wo-table :is(th, td) {
+    padding: 3pt 6pt !important;
+    border: 0 !important;
+    background: none !important;
+    color: #000 !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  #editorContainer .wo-table th {
+    border-bottom: 0.5pt solid #000 !important;
+    font-weight: 700;
+  }
+
+  #editorContainer .wo-cell {
+    min-height: 0 !important;
+    padding: 0 !important;
+    color: #000 !important;
+    background: none !important;
+    outline: none !important;
+  }
+
+  /* A rule is a line of ink, not a fill. */
+  #editorContainer .wo-hr-line {
+    height: 0 !important;
+    margin: 12pt 25% !important;
+    background: none !important;
+    border-top: 0.5pt solid #000 !important;
+  }
+
+  /* A link says where it goes, after its words; paper has nothing to click, so no underline. */
+  #editorContainer a.wo-link {
+    color: #000 !important;
+    background: none !important;
+    border: 0 !important;
+    text-decoration: none !important;
+  }
+
+  #editorContainer a.wo-link[href]::after {
+    content: " (" attr(href) ")";
+    font-size: 0.82em;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+
+  /* Side and margin notes: in the right margin beside their line, small, as on a wide screen. */
+  #editorContainer .wo-note {
+    cursor: auto;
+  }
+
+  #editorContainer .wo-note-ref {
+    color: #000 !important;
+  }
+
+  #editorContainer .wo-note-margin > .wo-note-ref {
+    display: none !important;
+  }
+
+  #editorContainer .wo-note-body {
+    display: block !important;
+    float: right !important;
+    clear: right !important;
+    width: var(--wo-print-notes) !important;
+    margin: 1pt calc(-1 * (var(--wo-print-notes) + var(--wo-print-gutter))) 5pt 0 !important;
+    padding: 0 !important;
+    background: none !important;
+    outline: none !important;
+    border: 0 !important;
+    color: #000 !important;
+    font-size: 8pt !important;
+    font-style: normal !important;
+    font-weight: 400 !important;
+    line-height: 1.35 !important;
+    text-align: left !important;
+    letter-spacing: 0 !important;
+    break-inside: avoid;
+  }
+
+  #editorContainer .wo-note-side > .wo-note-body::before {
+    content: counter(wo-sidenote) "\2002";
+    font-weight: 600;
+  }
+
+  /* A full-width block reaches across the notes' column, as it is meant to. */
+  #editorContainer:has(.wo-note) .wo-block.is-fullwidth {
+    margin-right: calc(-1 * (var(--wo-print-notes) + var(--wo-print-gutter))) !important;
+    border: 0 !important;
+  }
+
+  /* Maths in ink. */
+  #editorContainer .wo-math,
+  #editorContainer .katex {
+    color: #000 !important;
+    background: none !important;
+    border: 0 !important;
   }
 }
 

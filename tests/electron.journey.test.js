@@ -1941,3 +1941,49 @@ test('Ctrl+= zooms in, each change says its level, and the palette has zoom (EL-
     await s.app.close();
   }
 });
+
+// F5 (stream #259): what Print… sends to paper from the desktop app is the print stylesheet's
+// page (src/styles/print.css), here as the PDF Chromium makes of it: every page of the piece, in
+// Midnight blue as in a light theme, with nothing of the window around it.
+test('the desktop app prints every page of the piece, black on white, whatever theme and view (F5)', { skip: needsDisplay && 'no display' }, async function () {
+  var printDraft = require('./helpers/print-draft.js');
+  var s = await launch();
+  try {
+    await endFirstRunTour(s.win);
+    await printDraft.seed(s.win);
+    function pages(size) {
+      return s.app.evaluate(function (electron, pageSize) {
+        return electron.BrowserWindow.getAllWindows()[0].webContents.printToPDF({ pageSize: pageSize, preferCSSPageSize: false }).then(function (pdf) {
+          return (pdf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
+        });
+      }, size);
+    }
+    var light = await pages('A4');
+    assert.ok(light >= 4 && light <= 7, 'A4: ' + light + ' pages (1 means the page was cut at the window)');
+    var letter = await pages('Letter');
+    assert.ok(letter >= 4 && letter <= 7, 'US Letter: ' + letter + ' pages');
+    await s.win.evaluate(function () {
+      var select = document.getElementById('settingTheme');
+      select.value = 'jason-midnight';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      window.WriteOnApp.setViewMode('review');
+      window.WriteOnApp.toggleLabDrawer();
+    });
+    var midnight = await pages('A4');
+    assert.ok(midnight >= 4 && midnight <= 7, 'Midnight blue, Review, the Lab open: ' + midnight + ' pages');
+    // What the window's print media draws: the piece in black, on white, and nothing beside it.
+    await s.win.emulateMedia({ media: 'print' });
+    var paper = await s.win.evaluate(function () {
+      var editor = document.getElementById('editorContainer');
+      var around = Array.prototype.filter.call(document.body.querySelectorAll('*'), function (node) {
+        return node.getClientRects().length > 0 && !editor.contains(node) && !node.contains(editor);
+      }).map(function (node) { return node.id || String(node.className); });
+      var text = getComputedStyle(editor.querySelector('.wo-block[data-type="p"] .wo-editable'));
+      return { around: around, ink: text.color, size: text.fontSize, paper: getComputedStyle(document.body).backgroundColor };
+    });
+    assert.deepEqual(paper, { around: [], ink: 'rgb(0, 0, 0)', size: '14.6667px', paper: 'rgb(255, 255, 255)' });
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
