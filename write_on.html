@@ -3753,7 +3753,8 @@ del.wo-alt-cut {
   max-width: calc(100vw - 16px);
 }
 
-.wo-alt-popover.is-shorter .wo-alt-option-textarea {
+/* A sentence's copy, in the row itself; a paragraph's copy keeps the size of the text it lies over. */
+.wo-alt-popover.is-shorter .wo-alt-option-row > .wo-alt-option-textarea {
   font-size: 14.5px;
 }
 
@@ -3767,18 +3768,29 @@ del.wo-alt-cut {
   display: none;
 }
 
-/* Midnight blue shows a word's takes with no labels and no buttons; a shorter take keeps its word
- * counts, Keep and Cancel, which are what the list is for (FW-11). */
-html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-prov {
+/* Midnight blue shows a word's takes with no labels and no buttons, in a sidebar of fixed height.
+ * A sentence's shorter take keeps its word counts, Keep and Cancel there, and its rows keep their
+ * height. A paragraph's copy (a sentence with formatting in it) is laid out to the line in that
+ * sidebar, two whole paragraphs above the keys' hint with no line to spare, so there it is as it
+ * was: the copy open for editing, Ctrl+Enter keeps, Esc on an unchanged copy takes it away. */
+html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter:not(:has(.wo-alt-option-row > .wo-alt-option-textarea)) .wo-alt-shorter-note {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-option-row > .wo-alt-option-textarea ~ .wo-alt-prov {
   display: block;
 }
 
-html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-foot {
+html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter:has(.wo-alt-option-row > .wo-alt-option-textarea) .wo-alt-foot {
   display: flex;
 }
 
 html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
   display: none;
+}
+
+.wo-alt-popover.is-shorter .wo-alt-option-row:has(> .wo-alt-option-textarea) {
+  flex-shrink: 0;
 }
 
 /* Block Gutter Menu */
@@ -50189,7 +50201,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       copy.classList.remove('wo-hidden');
       copy.focus();
       copy.setSelectionRange(copy.value.length, copy.value.length);
-      rows().forEach(function (row) { fit(inputOf(row)); });
+      // A paragraph's takes are sized by the list itself (they lie over the text as it will print).
+      if (state.altTarget.mode === 'inline') rows().forEach(function (row) { fit(inputOf(row)); });
       app.positionAltPopover();
     }
 
@@ -50216,7 +50229,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     el('altCancelBtn').addEventListener('click', cancel);
     el('altOptionsList').addEventListener('input', function (ev) {
       if (!state.altTarget || !state.altTarget.shorter) return;
-      fit(ev.target);
+      if (state.altTarget.mode === 'inline') fit(ev.target);
       labelRows();
     });
 

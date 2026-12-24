@@ -65,7 +65,8 @@
       copy.classList.remove('wo-hidden');
       copy.focus();
       copy.setSelectionRange(copy.value.length, copy.value.length);
-      rows().forEach(function (row) { fit(inputOf(row)); });
+      // A paragraph's takes are sized by the list itself (they lie over the text as it will print).
+      if (state.altTarget.mode === 'inline') rows().forEach(function (row) { fit(inputOf(row)); });
       app.positionAltPopover();
     }
 
@@ -92,7 +93,7 @@
     el('altCancelBtn').addEventListener('click', cancel);
     el('altOptionsList').addEventListener('input', function (ev) {
       if (!state.altTarget || !state.altTarget.shorter) return;
-      fit(ev.target);
+      if (state.altTarget.mode === 'inline') fit(ev.target);
       labelRows();
     });
 
