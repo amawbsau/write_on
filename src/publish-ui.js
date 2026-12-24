@@ -1,20 +1,27 @@
 /*
- * Write_On Publish Studio UI part (docs/adr/0037-a-ui-part-per-place.md): the LinkedIn tab, and what
- * the Studio's tabs share. The LinkedIn tab: the post made from the draft, its count against
- * LinkedIn's 3,000, saved mentions, signing in (OAuth, a pasted code or a pasted token), Post, and
- * Copy and open LinkedIn. Shared with the Ghost tab: the connection fields read into the settings,
- * the image picker and the line that links to what was sent. A UI part: app.js calls install(app)
- * once, then bind() with the rest of the Studio's listeners. What is sent is made in publishing.js.
- * The LinkedIn tokens stay session-only, as the Ghost admin key does (storage-policy.js).
+ * Write_On Publish Studio UI part (docs/adr/0037-a-ui-part-per-place.md): opening the Studio, its
+ * tabs, the channel previews and the "still open" line; the Ghost tab (the connection and its
+ * problems, the post's fields, Send); and the LinkedIn tab (the post made from the draft, its count
+ * against LinkedIn's 3,000, saved mentions, signing in by OAuth, a pasted code or a pasted token,
+ * Post, and Copy and open LinkedIn). The Write_On page tab is pages-ui.js. A UI part: app.js calls
+ * install(app) once, then bind(). What is sent is made in publishing.js. The Ghost admin key and the
+ * LinkedIn tokens stay session-only (storage-policy.js).
  */
 (function (root) {
   'use strict';
 
   var Core = root.WriteOnCore;
   var Publish = root.WriteOnPublish;
+  var Pages = root.WriteOnPages;
+  var Brief = root.WriteOnBrief;
+  var ChannelPreview = root.WriteOnChannelPreview;
+  var Preflight = root.WriteOnPreflight;
 
   var LINKEDIN_LIMIT = 3000;
   var MENTION_URN = /^urn:li:(person|organization):[A-Za-z0-9_-]+$/;
+  // Publish's destinations: each tab and its panel (the Write_On page only where it can publish).
+  var PUBLISH_TABS = { blog: ['pubTabBlog', 'pubPanelBlog'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
+  var BLOG_FIELDS = { siteUrl: ['blogSiteUrlInput', 'blogSiteUrlError'], adminApiKey: ['blogApiKeyInput', 'blogApiKeyError'] };
 
   function install(app) {
     var state = app.state;
@@ -133,7 +140,7 @@
       var len = String(ta.value || '').length;
       lbl.textContent = len.toLocaleString() + ' / 3,000 chars';
       lbl.style.color = len > LINKEDIN_LIMIT ? 'var(--wo-accent)' : '';
-      app.renderChannelPreviews();
+      renderChannelPreviews();
     }
 
     /** Where the post's selection starts and ends; its end when it says neither. */
@@ -416,10 +423,374 @@
       updateCharCounter();
     }
 
+    /** A field's words, trimmed; `missing` as it is where the page has no such field. */
+    function wordsOf(id, missing) {
+      return el(id) ? trimmed(id) : missing;
+    }
+
+    function reveal(id, shown) {
+      var node = el(id);
+      if (node) node.classList.toggle('wo-hidden', !shown);
+    }
+
+    function isChecked(id) {
+      var node = el(id);
+      return Boolean(node) && node.checked;
+    }
+
+    /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
+    function blogName() {
+      return Publish.ghostBlogName(valueOf('blogSiteUrlInput', ''));
+    }
+
+    /** Name the blog in the Ghost tab, its Send button and the draft option (slice L2). */
+    function refreshBlogLabels() {
+      var name = blogName();
+      say('pubTabBlog', (name === 'your blog' ? 'Your blog' : name) + ' (Ghost)');
+      var send = el('sendBlogBtn');
+      if (send && !send.disabled) send.textContent = 'Send to ' + name;
+      var status = el('blogStatusSelect');
+      var draft = status ? status.querySelector('option[value="draft"]') : null;
+      if (draft) draft.textContent = 'Draft on ' + name;
+    }
+
+    /** Say what is wrong with the Ghost connection under the field it concerns, and go there (ED-06 A); null clears both. */
+    function showBlogFieldProblem(problem) {
+      Object.keys(BLOG_FIELDS).forEach(function (field) {
+        var wrong = Boolean(problem) && problem.field === field;
+        var input = el(BLOG_FIELDS[field][0]);
+        var note = el(BLOG_FIELDS[field][1]);
+        note.textContent = wrong ? problem.message : '';
+        note.classList.toggle('wo-hidden', !wrong);
+        if (wrong) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+        if (wrong) input.focus();
+      });
+    }
+
+    /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
+    function blogHelpPlaces() {
+      return Publish.blogHelpPlaces({
+        protocol: location.protocol,
+        electron: Boolean(window.electronAPI),
+        scriptable: Boolean(window.scriptableAPI),
+        hosted: app.accountUi.account.hosted
+      });
+    }
+
+    function showBlogHelp() {
+      var places = blogHelpPlaces();
+      el('blogCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
+      el('blogCorsDetails').open = false;
+      el('blogProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
+    }
+
+    /** The connection as kept: the blog, its key (this session's) and the proxy. */
+    function fillConnection(cfg) {
+      fill('blogSiteUrlInput', cfg.siteUrl || '');
+      refreshBlogLabels();
+      fill('blogApiKeyInput', cfg.adminApiKey || '');
+      fill('blogProxyUrlInput', cfg.proxyUrl || '');
+    }
+
+    /** The post's fields, from what was last sent of this draft. */
+    function fillPost(doc, gp, cfg) {
+      fill('blogTitleInput', doc.title || 'Untitled');
+      fill('blogStatusSelect', gp.status || cfg.defaultStatus || 'draft');
+      fill('blogTagsInput', gp.tagsCsv || '');
+      fill('blogSlugInput', gp.slug || '');
+      fill('blogExcerptInput', gp.excerpt || '');
+      fillImageSelect(el('blogFeatureImageSelect'), doc, doc.meta.featureImageRef || '');
+    }
+
+    /** "Update the post sent before", ticked, once there is one. */
+    function showUpdateExisting(gp) {
+      var hasExisting = Boolean(gp.id);
+      reveal('blogUpdateExistingRow', hasExisting);
+      var check = el('blogUpdateExistingCheck');
+      if (check && el('blogUpdateExistingRow')) check.checked = hasExisting;
+    }
+
+    function showCorsSnippet() {
+      var origin = location.origin && location.origin !== 'null' ? location.origin : '*';
+      say('blogCorsSnippetCode', Publish.getGhostCorsConfigSnippet(origin));
+    }
+
+    /** The Ghost tab as Publish opens. */
+    function showGhost(doc) {
+      var cfg = state.settings.ghost || {};
+      var gp = doc.meta.ghostPost || {};
+      fillConnection(cfg);
+      fillPost(doc, gp, cfg);
+      showUpdateExisting(gp);
+      showCorsSnippet();
+      showBlogHelp();
+      say('blogConnStatus', '');
+      reveal('blogPublishResult', false);
+    }
+
+    /** The post sent before, where it is to be updated rather than a new one made. */
+    function existingPost(o, gp) {
+      var update = o.updateExisting !== undefined
+        ? Boolean(o.updateExisting)
+        : Boolean(gp.id && gp.updatedAt && isChecked('blogUpdateExistingCheck'));
+      return update ? { id: gp.id, updatedAt: gp.updatedAt } : { id: '', updatedAt: '' };
+    }
+
+    /** The post's own fields as they are sent and then kept: each the caller's, else the tab's. */
+    function postFields(o) {
+      return {
+        tagsCsv: o.tagsCsv !== undefined ? o.tagsCsv : trimmed('blogTagsInput'),
+        slug: o.slug !== undefined ? o.slug : trimmed('blogSlugInput'),
+        excerpt: o.excerpt !== undefined ? o.excerpt : trimmed('blogExcerptInput')
+      };
+    }
+
+    /** Where the post goes: each the caller's, else the settings'. */
+    function connection(o) {
+      var kept = state.settings.ghost;
+      return {
+        siteUrl: o.siteUrl || kept.siteUrl,
+        adminApiKey: o.adminApiKey || kept.adminApiKey,
+        proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : kept.proxyUrl
+      };
+    }
+
+    /** What publishing.js is asked to send: `sent` is the draft as Ghost takes it. */
+    function blogRequest(o, doc, sent, fields, existing) {
+      return Object.assign({ doc: sent }, connection(o), {
+        title: o.title || wordsOf('blogTitleInput', doc.title),
+        status: o.status || valueOf('blogStatusSelect', 'draft'),
+        tagsCsv: fields.tagsCsv,
+        slug: fields.slug,
+        excerpt: fields.excerpt,
+        featureImageRef: given(o.featureImageRef, 'blogFeatureImageSelect', doc.meta.featureImageRef),
+        existingPostId: existing.id,
+        updatedAt: existing.updatedAt
+      });
+    }
+
+    /** What Ghost answered, kept with the draft for the next send. */
+    function keepGhostPost(doc, res, fields) {
+      doc.meta.ghostPost = {
+        id: res.id,
+        updatedAt: res.updatedAt,
+        url: res.url,
+        editorUrl: res.editorUrl,
+        status: res.status,
+        slug: (res.post && res.post.slug) || fields.slug,
+        tagsCsv: fields.tagsCsv,
+        excerpt: fields.excerpt
+      };
+      app.saveToStorage();
+    }
+
+    async function publishToBlog(overrides, transportFn) {
+      app.settleTyping();
+      var doc = app.activeDoc();
+      if (!doc) throw new Error('No active draft');
+      readFields();
+      var o = overrides || {};
+      var urlField = el('blogSiteUrlInput');
+      if (!(o.siteUrl || state.settings.ghost.siteUrl) && urlField) urlField.focus();
+      var existing = existingPost(o, doc.meta.ghostPost || {});
+      var fields = postFields(o);
+      var sent = await app.exportDoc('ghost', doc); // a drawing as its PNG; the draft keeps its SVG (ADR 0048)
+      var res = await Publish.publishToBlog(blogRequest(o, doc, sent, fields, existing), transportFn);
+      keepGhostPost(doc, res, fields);
+      return res;
+    }
+
+    async function testConnection() {
+      readFields();
+      var problem = Publish.ghostConnectionProblem(state.settings.ghost);
+      showBlogFieldProblem(problem);
+      say('blogConnStatus', '');
+      if (problem) return;
+      say('blogConnStatus', 'Connecting…');
+      try {
+        var res = await Publish.testBlogConnection(state.settings.ghost);
+        say('blogConnStatus', 'Connected to ' + (res.siteTitle || res.url));
+      } catch (err) {
+        say('blogConnStatus', why(err, 'Ghost test failed'));
+      }
+    }
+
+    function copyCorsSnippet() {
+      var code = el('blogCorsSnippetCode');
+      app.copyToClipboard(code ? code.textContent : '', 'Copied Nginx CORS config');
+    }
+
+    function copyGhostHtml() {
+      var doc = app.activeDoc();
+      var html = Publish.buildGhostPostHtml(doc, { title: wordsOf('blogTitleInput', doc.title) });
+      app.copyToClipboard(html, 'Copied clean Ghost HTML');
+    }
+
+    /** What was sent, linked: the editor, and the live post once published. */
+    function sayPosted(res, name) {
+      var live = res.status === 'published';
+      renderResultLink(
+        el('blogPublishResult'),
+        live ? 'Published to ' + name + '!' : 'Saved Draft on ' + name + '!',
+        res.editorUrl,
+        'Open in Ghost Editor',
+        live ? res.url : '',
+        live ? 'View Live Post' : ''
+      );
+      app.showToast(live ? 'Published to ' + name : 'Saved Ghost draft');
+    }
+
+    async function send() {
+      var btn = el('sendBlogBtn');
+      var name = blogName();
+      btn.disabled = true;
+      btn.textContent = 'Sending…';
+      try {
+        var postedId = state.activeDocId;
+        var res = await publishToBlog();
+        sayPosted(res, name);
+        if (res.status === 'published') app.offerFinished(postedId);
+      } catch (err) {
+        sayFailed('blogPublishResult', why(err, 'Ghost publish failed'));
+      } finally {
+        btn.disabled = false;
+        refreshBlogLabels();
+      }
+    }
+
+    /**
+     * Publish Studio's channel previews (issue #42, CM8; src/channel-preview.js): where the title,
+     * excerpt, post and opening get cut off, with counts, while the draft has the checks on.
+     */
+    function renderChannelPreviews() {
+      var doc = app.activeDoc();
+      var on = Brief.checksOn(doc.meta);
+      el('publishPreviews').classList.toggle('wo-hidden', !on);
+      var list = el('publishPreviewsList');
+      list.innerHTML = '';
+      if (!on) return;
+      var result = ChannelPreview.previews({
+        title: el('blogTitleInput').value.trim() || doc.title,
+        excerpt: el('blogExcerptInput').value,
+        linkedin: el('liCommentaryTextarea').value,
+        opening: ChannelPreview.opening(app.bodyParagraphs(doc)),
+        brief: Brief.forChecks(doc.meta)
+      });
+      var oneThing = el('publishPreviewsOneThing');
+      oneThing.textContent = result.oneThing ? 'Your one thing: ' + result.oneThing : '';
+      oneThing.classList.toggle('wo-hidden', !result.oneThing);
+      result.channels.forEach(function (channel) { list.appendChild(channelPreviewNode(channel)); });
+    }
+
+    function previewRow(p) {
+      var row = document.createElement('div');
+      row.className = 'wo-preview-part';
+      row.setAttribute('data-part', p.id);
+      row.setAttribute('data-cut', String(p.cut));
+      row.setAttribute('data-over', String(Boolean(p.over)));
+      [['wo-preview-label', p.label], ['wo-preview-text', p.shown], ['wo-preview-count', ChannelPreview.note(p)]]
+        .forEach(function (bit) {
+          var span = document.createElement('span');
+          span.className = bit[0];
+          span.textContent = bit[1];
+          row.appendChild(span);
+        });
+      return row;
+    }
+
+    /** One channel's places, as the Studio and a linked copy's card show them. */
+    function channelPreviewNode(channel) {
+      var section = document.createElement('section');
+      section.className = 'wo-preview-channel';
+      section.setAttribute('data-channel', channel.id);
+      var heading = document.createElement('h4');
+      heading.textContent = channel.label;
+      section.appendChild(heading);
+      channel.parts.forEach(function (p) { section.appendChild(previewRow(p)); });
+      return section;
+    }
+
+    /** The previews again after the brief changes, while Publish Studio is open beneath it. */
+    function refreshChannelPreviewsIfOpen() {
+      if (!el('publishModal').classList.contains('wo-hidden')) renderChannelPreviews();
+    }
+
+    /** Fold or unfold the list under the line above Send. */
+    function foldPublishPreflight(folded) {
+      el('publishPreflightMore').classList.toggle('wo-hidden', folded);
+      el('publishPreflightReviewBtn').setAttribute('aria-expanded', String(!folded));
+    }
+
+    /** Publish Studio's line of what is still open, above Send, while anything is (DR5); Review unfolds the list. */
+    function renderPublishPreflight(doc) {
+      var items = app.preflightItems(doc);
+      el('publishPreflight').classList.toggle('wo-hidden', !items.length);
+      el('publishPreflightSummary').textContent = Preflight.line(items);
+      app.renderPreflightList('publishPreflightList', items, 'publishModal');
+      foldPublishPreflight(true);
+    }
+
+    function switchPublishTab(tab) {
+      var name = Object.prototype.hasOwnProperty.call(PUBLISH_TABS, tab) ? tab : 'blog';
+      Object.keys(PUBLISH_TABS).forEach(function (each) {
+        var ids = PUBLISH_TABS[each];
+        if (el(ids[0])) el(ids[0]).classList.toggle('is-active', each === name);
+        reveal(ids[1], each === name);
+      });
+      var dock = document.querySelector('#' + PUBLISH_TABS[name][1] + ' .wo-publish-dock');
+      if (dock && el('publishPreflight')) dock.insertBefore(el('publishPreflight'), dock.firstChild);
+    }
+
+    /** The page tab only where it can publish; else Ghost's. */
+    function tabToShow(wanted) {
+      return wanted === 'page' && !Pages.available(app.accountUi.account) ? 'blog' : wanted;
+    }
+
+    function openPublishModal(defaultTab) {
+      app.settleTyping();
+      var doc = app.activeDoc();
+      if (!doc) return;
+      app.modal.closePopovers();
+      showGhost(doc);
+      showLinkedin(doc);
+      renderPublishPreflight(doc);
+      app.openPagePanel();
+      switchPublishTab(tabToShow(defaultTab));
+      if (el('publishModal')) app.modal.open('publishModal', document.activeElement);
+    }
+
     var CONNECTION_FIELDS = ['blogSiteUrlInput', 'blogApiKeyInput', 'blogProxyUrlInput', 'blogStatusSelect',
       'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'];
 
+    function bindStudio() {
+      on('closePublishModalBtn', 'click', function () { app.modal.close('publishModal'); });
+      Object.keys(PUBLISH_TABS).forEach(function (name) {
+        on(PUBLISH_TABS[name][0], 'click', function () { switchPublishTab(name); });
+      });
+      on('publishPreflightReviewBtn', 'click', function () {
+        foldPublishPreflight(el('publishPreflightReviewBtn').getAttribute('aria-expanded') === 'true');
+      });
+      on('publishPreflightGoBtn', 'click', function () {
+        el('publishPreflight').classList.add('wo-hidden');
+        el('publishHeading').focus();
+      });
+    }
+
+    function bindGhost() {
+      on('blogSiteUrlInput', 'input', refreshBlogLabels);
+      Object.keys(BLOG_FIELDS).forEach(function (field) {
+        on(BLOG_FIELDS[field][0], 'input', function () { showBlogFieldProblem(null); });
+      });
+      on('testBlogBtn', 'click', testConnection);
+      on('copyBlogCorsBtn', 'click', copyCorsSnippet);
+      on('copyBlogHtmlBtn', 'click', copyGhostHtml);
+      on('sendBlogBtn', 'click', send);
+    }
+
     function bind() {
+      bindStudio();
+      bindGhost();
       CONNECTION_FIELDS.forEach(function (id) { on(id, 'change', readFields); });
       on('liOAuthConnectBtn', 'click', connect);
       on('liExchangeCodeBtn', 'click', exchangeCode);
@@ -433,12 +804,14 @@
 
     return {
       bind: bind,
-      readFields: readFields,
-      renderResultLink: renderResultLink,
-      fillImageSelect: fillImageSelect,
-      showLinkedin: showLinkedin,
+      open: openPublishModal,
+      blogHelpPlaces: blogHelpPlaces,
+      publishToBlog: publishToBlog,
       publishToLinkedin: publishToLinkedin,
-      copyAndOpenComposer: copyAndOpenComposer
+      copyAndOpenComposer: copyAndOpenComposer,
+      renderChannelPreviews: renderChannelPreviews,
+      refreshChannelPreviewsIfOpen: refreshChannelPreviewsIfOpen,
+      channelPreviewNode: channelPreviewNode
     };
   }
 
