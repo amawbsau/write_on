@@ -578,3 +578,27 @@ test('"Board" in the view switch opens the place and is no view of the page: the
   assert.equal(shown(ctx, 'mobileActions'), false, 'the More sheet closes');
   assert.equal(byId(ctx, 'mobileMoreBtn').getAttribute('aria-expanded'), 'false');
 });
+
+test('Tab stays in the Board: from its last control to its first, and Shift+Tab from its title to its last (P5)', async function () {
+  var ctx = await open();
+  await openBoard(ctx);
+  // jsdom lays nothing out: say that the place's controls are on screen, as a browser would.
+  ctx.win.Element.prototype.getClientRects = function () { return [{}]; };
+  var view = byId(ctx, 'boardView');
+  var stops = ctx.win.WriteOnFocusLoop.stops(view);
+  assert.ok(stops.length > 2, 'the bar, the panel and the list');
+  assert.equal(stops[0], byId(ctx, 'boardCloseBtn'));
+  function tab(target, shift) {
+    target.focus();
+    var ev = new ctx.win.KeyboardEvent('keydown', { key: 'Tab', shiftKey: Boolean(shift), bubbles: true, cancelable: true });
+    target.dispatchEvent(ev);
+    return ev.defaultPrevented;
+  }
+  assert.equal(tab(stops[stops.length - 1]), true);
+  assert.equal(ctx.doc.activeElement, stops[0], 'Tab past the last control comes round to the first');
+  assert.equal(tab(byId(ctx, 'boardTitle'), true), true);
+  assert.equal(ctx.doc.activeElement, stops[stops.length - 1], 'Shift+Tab from the title goes to the last, not to the page behind');
+  assert.equal(tab(stops[1]), false, 'in between, Tab is the browser\'s');
+  assert.equal(shown(ctx, 'boardView'), true);
+  await appDom.closeApp(ctx.dom);
+});

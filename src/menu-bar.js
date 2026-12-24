@@ -38,7 +38,8 @@
       own('cut', 'Cut'), own('copy', 'Copy'), own('paste', 'Paste'), own('pastePlain', 'Paste as plain text'), own('selectAll', 'Select all'), SEPARATOR,
       'edit.find', 'edit.replace', SEPARATOR,
       'format.bold', 'format.italic', 'format.quote', 'format.link', SEPARATOR,
-      'alt.inline', 'alt.paragraph', 'edit.ghost', 'edit.sweep'
+      'alt.inline', 'alt.paragraph', 'edit.ghost', 'edit.sweep', SEPARATOR,
+      'block.menu'
     ] },
     { label: 'View', items: [
       radio('view.modeWrite'), radio('view.modeEdits'), radio('view.modeReview'), SEPARATOR,

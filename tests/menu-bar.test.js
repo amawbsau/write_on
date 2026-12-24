@@ -46,6 +46,7 @@ test('each command has the registry\'s menu name and its one shortcut', function
   assert.deepEqual(item(described, 'view.zoomIn'), { id: 'view.zoomIn', label: 'Zoom in', keys: 'Mod+=' });
   assert.deepEqual(item(described, 'view.fullScreen'), { id: 'view.fullScreen', label: 'Full screen', keys: 'F11' });
   assert.deepEqual(item(described, 'insert.image'), { id: 'insert.image', label: 'Image…' });
+  assert.deepEqual(item(described, 'block.menu'), { id: 'block.menu', label: 'Paragraph actions…', keys: 'Alt+Enter' }, 'the paragraph\'s menu, by its key (P5)');
 });
 
 test('what the review found missing is there: Help, Find, Replace, Print, Settings, the Library and the palette', function () {

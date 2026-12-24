@@ -409,3 +409,27 @@ test('without the bundle the PNG is drawn from the SVG on a canvas; where that f
   assert.match(wordText(await ctx.App.exportDocxFile()), /word\/media\/[^\s]+\.png/);
   await appDom.closeApp(ctx.dom);
 });
+
+test('Tab stays in the drawing place: from its last control to its first, and Shift+Tab from its title to its last (P5)', async function () {
+  var ctx = await open();
+  byId(ctx, 'insertDrawingBtn').click();
+  await tick();
+  await bundleLoads(ctx);
+  // jsdom lays nothing out: say that the place's controls are on screen, as a browser would.
+  ctx.win.Element.prototype.getClientRects = function () { return [{}]; };
+  var view = byId(ctx, 'drawingView');
+  var stops = ctx.win.WriteOnFocusLoop.stops(view);
+  assert.ok(stops.length >= 2, 'Done and Cancel at least');
+  function tab(target, shift) {
+    target.focus();
+    var ev = new ctx.win.KeyboardEvent('keydown', { key: 'Tab', shiftKey: Boolean(shift), bubbles: true, cancelable: true });
+    target.dispatchEvent(ev);
+    return ev.defaultPrevented;
+  }
+  assert.equal(tab(stops[stops.length - 1]), true);
+  assert.equal(ctx.doc.activeElement, stops[0], 'Tab past the last control comes round to the first');
+  assert.equal(tab(byId(ctx, 'drawingTitle'), true), true);
+  assert.equal(ctx.doc.activeElement, stops[stops.length - 1], 'Shift+Tab from the title goes to the last, not to the page behind');
+  assert.equal(shown(ctx, 'drawingView'), true);
+  await appDom.closeApp(ctx.dom);
+});

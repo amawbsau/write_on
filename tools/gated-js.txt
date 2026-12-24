@@ -103,6 +103,7 @@ src/feedback-only.js
 src/file-status.js
 src/file-ui.js
 src/find.js
+src/focus-loop.js
 src/focus-view.js
 src/folders.js
 src/full-screen.js
@@ -137,6 +138,8 @@ src/notes.js
 src/offline-takes.js
 src/outline.js
 src/overflow-bin.js
+src/page-keys-ui.js
+src/page-keys.js
 src/pages-ui.js
 src/pages.js
 src/phrase-lists.js

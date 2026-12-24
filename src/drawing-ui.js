@@ -11,6 +11,7 @@
   'use strict';
 
   var Drawings = root.WriteOnDrawings;
+  var FocusLoop = root.WriteOnFocusLoop;
 
   var OPENING = 'Opening the canvas…';
   var LEAVE = 'Leave without keeping what you changed in this drawing?';
@@ -187,7 +188,9 @@
     // Esc on the canvas is the canvas's own key (it lets go of a shape, ends a line of text); on the
     // place's title or its bar it is Cancel, and goes no further: the page's own Esc would close the
     // figure's popover the moment it opened.
+    // Tab stays in the place: from its last control to its first, and back (src/focus-loop.js).
     function onKeydown(ev) {
+      if (FocusLoop.keep(ev, el('drawingView'))) return;
       if (ev.key !== 'Escape' || !ev.target.closest('.wo-drawing-title, .wo-drawing__bar')) return;
       var cancel = el('drawingHost').querySelector('[data-wo-drawing="cancel"]');
       if (!cancel) return;
