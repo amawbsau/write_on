@@ -40,7 +40,7 @@ The rule so far (ADR 0003's amendment of 20 December, ADR 0043): main reads a fi
 13. **It never loops.** Main notes a file as it writes it, so Write_On's own save is not a change; and a change, once said, is the new state main holds, so it is said once.
 14. **The page says it in `#fileAlert`**, as a notice: "report.md changed outside Write_On. Load opens what it holds now as a new draft; this draft stays in your library.", with **Load** and **Keep mine**. When the draft had moved on from its file before the change (`meta.fileMark`, ADR 0043's amendment), the words say so: "…, and this draft has changes it doesn't hold."
 15. **The draft's mark goes when the change is noticed** (`FileStatus.stale`), because the file no longer holds its words: the status reads "Saved on this device · report.md not updated" and the window's title carries "● ", whichever button is pressed.
-16. **Load opens the file's words as a new draft, as File › Open does**; the draft that was there stays in the library with its file's path. Nothing is merged and nothing is lost: the other version is a draft beside mine, which is the app's own idea (EE-03 B, the difference as paragraph takes, was not chosen). **Keep mine** closes the notice; Ctrl+S then writes mine over the file, as the status says it would.
+16. *(Amended by [ADR 0058](0058-a-file-opened-twice-the-save-on-the-way-out-and-esc-in-full-screen.md), 24 December 2026: when the draft had no changes of its own, Load brings that draft up to date in place; what follows holds when it had.)* **Load opens the file's words as a new draft, as File › Open does**; the draft that was there stays in the library with its file's path. Nothing is merged and nothing is lost: the other version is a draft beside mine, which is the app's own idea (EE-03 B, the difference as paragraph takes, was not chosen). **Keep mine** closes the notice; Ctrl+S then writes mine over the file, as the status says it would.
 
 ## Consequences
 
@@ -49,6 +49,6 @@ The rule so far (ADR 0003's amendment of 20 December, ADR 0043): main reads a fi
 - After a restart, a draft's file is not looked at for changes and has no Show in folder until it is opened or saved again in that session: main was not given it. Open Recent makes that one choice.
 - The check runs when the window regains focus, not while it has it: a file changed while the writer is typing is noticed the next time they come back.
 - A draft kept in a file but not shown is not looked at. When it is shown and the window next regains focus, it is.
-- Load when the draft had no changes of its own leaves two drafts of the same file in the library, the older reading "not updated". Replacing in place was not chosen: it would discard a draft without the writer asking.
+- Load when the draft had no changes of its own leaves two drafts of the same file in the library, the older reading "not updated". Replacing in place was not chosen: it would discard a draft without the writer asking. *(The owner has since chosen it for that one case: ADR 0058.)*
 - Open Recent is in the app's menu bar only (Alt brings it where the bar is hidden); the page's own File & Export menu does not list it, because the page cannot read the list.
 - The Windows taskbar's jump list (EE-01 B) was not chosen: nothing is handed to Windows.

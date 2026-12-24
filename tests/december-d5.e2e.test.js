@@ -120,6 +120,21 @@ test('Esc that closes something stays in full screen; the next Esc, with nothing
   await appDom.closeApp(ctx.dom);
 });
 
+test('Esc that leaves focus mode was used: the window stays in full screen, and the next Esc leaves it (EL-09)', async function () {
+  var calls = [];
+  var ctx = openDesktop(calls);
+  await appDom.settle(ctx);
+  ctx.doc.getElementById('chromeToggleBtn').click();
+  await wait(20);
+  assert.equal(ctx.App.getState().settings.chrome, 'minimal');
+  await pressEscape(ctx);
+  assert.notEqual(ctx.App.getState().settings.chrome, 'minimal', 'Esc left focus mode');
+  assert.equal(leaves(calls), 0);
+  await pressEscape(ctx);
+  assert.equal(leaves(calls), 1);
+  await appDom.closeApp(ctx.dom);
+});
+
 test('Esc while a dialog stays open is the dialog\'s, and Esc that only moves the focus was used (EL-09)', async function () {
   var calls = [];
   var ctx = openDesktop(calls);
