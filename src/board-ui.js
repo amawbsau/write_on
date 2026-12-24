@@ -19,6 +19,7 @@
   'use strict';
 
   var Board = root.WriteOnBoard;
+  var FocusLoop = root.WriteOnFocusLoop;
   var Drawings = root.WriteOnDrawings;
   var Core = root.WriteOnCore;
 
@@ -398,8 +399,10 @@
     }
 
     // Esc on the place's own bar and panel leaves; on the canvas it is the canvas's own key. It goes
-    // no further, so the page's Esc does nothing behind the board.
+    // no further, so the page's Esc does nothing behind the board. Tab stays in the place: from its
+    // last control to its first, and back (src/focus-loop.js).
     function onKeydown(ev) {
+      if (FocusLoop.keep(ev, el('boardView'))) return;
       if (ev.key !== 'Escape' || ev.target.closest('#boardHost')) return;
       ev.stopPropagation();
       close();

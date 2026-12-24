@@ -2035,6 +2035,12 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   overflow-wrap: break-word;
 }
 
+/* A heading block's text box sits in a heading of its level (ED-09): the heading takes the text's place in the row. */
+.wo-heading {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Native browser spellcheck & grammar underlines restyled to match editorial themes */
 ::spelling-error {
   text-decoration-line: underline;
@@ -26367,6 +26373,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false, labels: ['ctxItalicBtn', 'selItalicBtn'] }),
     command('format.quote', 'Actions', 'Quote', [], { run: 'quote', when: 'canQuote', keys: "Mod+'", palette: false, labels: ['ctxQuoteBtn', 'selQuoteBtn'] }),
     command('format.link', 'Actions', 'Link', [], { run: 'link', when: 'canQuote', keys: 'Mod+Shift+K', palette: false, labels: ['ctxLinkBtn', 'selLinkBtn'] }),
+    command('block.menu', 'Actions', 'Paragraph actions…', [], { run: 'blockMenu', words: 'handle block menu ghost sweep delete type heading list', keys: 'Alt+Enter' }),
     command('alt.settle', 'Actions', 'Keep the take showing', [], { run: 'settle', when: 'altOpen', keys: 'Mod+Enter', palette: false, labels: ['ctxSettleAltBtn'] }),
     command('alt.previous', 'Actions', 'Flip to the previous take', [], { run: 'flipPrevious', keys: 'Alt+[', palette: false }),
     command('alt.next', 'Actions', 'Flip to the next take', [], { run: 'flipNext', keys: 'Alt+]', palette: false, labels: ['ctxFlipAltBtn', 'blkFlipAltBtn'] })
@@ -27188,8 +27195,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return offered ? 'Add another take, or ?? to ask for one' : 'Add another take';
   }
 
+  /**
+   * A new take, not yet written (review of 23 December 2026, ED-05): two takes the same, the second
+   * a place kept for the first one typed. `keys` are the takes as plain words.
+   */
+  function isUntouched(keys) {
+    return keys.length === 2 && keys[0] === keys[1];
+  }
+
   var WriteOnAlternatives = {
     addPlaceholder: addPlaceholder,
+    isUntouched: isUntouched,
     GAP: GAP,
     MARGIN: MARGIN,
     ARROW_INSET: ARROW_INSET,
@@ -34106,6 +34122,135 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   root.WriteOnLineNav = WriteOnLineNav;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnLineNav;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On focus loop
+ * Keeping the keyboard inside a place that covers the page (a dialog, the Board, the drawing
+ * place): Tab from its last control goes to its first, Shift+Tab from its first (or from a title
+ * before it that only a script can focus) goes to its last. The rule is here; which controls a
+ * place has, and which are on screen, is the caller's to say.
+ */
+(function (root) {
+  'use strict';
+
+  /** What Tab can stop on, before asking which are on screen. */
+  var TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [contenteditable="true"]:not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])';
+
+  var FOLLOWS = 4; // Node.DOCUMENT_POSITION_FOLLOWING
+
+  /** Whether `b` comes after `a` in the document. */
+  function follows(a, b) {
+    return Boolean(a.compareDocumentPosition(b) & FOLLOWS);
+  }
+
+  /** Whether the focus is at or before the place's first stop, or not in the place at all. */
+  function atStart(place, items, active) {
+    return active === items[0] || !place.contains(active) || follows(active, items[0]);
+  }
+
+  /** Whether the focus is at or after the place's last stop, or not in the place at all. */
+  function atEnd(place, items, active) {
+    var last = items[items.length - 1];
+    return active === last || !place.contains(active) || (follows(last, active) && !last.contains(active));
+  }
+
+  /**
+   * Where a Tab press should put the focus to stay in `place`, whose stops on screen are `items` in
+   * document order: the other end when the focus is at an end, else null (the browser's own move stays inside).
+   */
+  function wrap(place, items, active, back) {
+    if (!items.length || !active) return null;
+    if (back) return atStart(place, items, active) ? items[items.length - 1] : null;
+    return atEnd(place, items, active) ? items[0] : null;
+  }
+
+  /** Answer a keydown: a Tab that would leave `place` goes round instead. True when it did. */
+  function turn(ev, place, items, active) {
+    if (ev.key !== 'Tab') return false;
+    var to = wrap(place, items, active, ev.shiftKey);
+    if (!to) return false;
+    ev.preventDefault();
+    to.focus();
+    return true;
+  }
+
+  /** Whether a control is on screen: it has a box, and is not hidden with its box kept. */
+  function onScreen(node) {
+    return node.getClientRects().length > 0 && node.ownerDocument.defaultView.getComputedStyle(node).visibility !== 'hidden';
+  }
+
+  /** Of a group of radio buttons Tab stops only on the chosen one (on each, while none is chosen). */
+  function radioStop(node, nodes) {
+    if (node.type !== 'radio' || node.checked) return true;
+    return !nodes.some(function (other) { return other.type === 'radio' && other.name === node.name && other.checked; });
+  }
+
+  /** The place's Tab stops that are on screen, in document order. */
+  function stops(place) {
+    var nodes = Array.prototype.filter.call(place.querySelectorAll(TABBABLE), onScreen);
+    return nodes.filter(function (node) { return radioStop(node, nodes); });
+  }
+
+  /** A place's keydown handler's line: keep a Tab inside it. */
+  function keep(ev, place) {
+    return ev.key === 'Tab' && turn(ev, place, stops(place), place.ownerDocument.activeElement);
+  }
+
+  var WriteOnFocusLoop = { TABBABLE: TABBABLE, wrap: wrap, turn: turn, stops: stops, keep: keep };
+
+  root.WriteOnFocusLoop = WriteOnFocusLoop;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnFocusLoop;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On page keys
+ * The rules of the page for the keyboard and a screen reader (review of 23 December 2026, ED-07,
+ * ED-08; docs/adr/0062): where an arrow, Home or End moves among a row of choices, and what a
+ * paragraph's handle is called. The page's part is src/page-keys-ui.js.
+ */
+(function (root) {
+  'use strict';
+
+  /** A radio group's keys: Left and Up go back, Right and Down go on, Home and End go to the ends. */
+  var RADIO_KEYS = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: 'first', End: 'last' };
+  /** A menu's keys: Up and Down, Home and End. */
+  var MENU_KEYS = { ArrowDown: 1, ArrowUp: -1, Home: 'first', End: 'last' };
+
+  /** The place `key` moves to from `at` among `count`, wrapping at both ends; -1 when the key moves nothing. */
+  function stepFor(keys, key, at, count) {
+    var move = Object.prototype.hasOwnProperty.call(keys, key) ? keys[key] : 0;
+    if (!move || !count) return -1;
+    if (move === 'first') return 0;
+    if (move === 'last') return count - 1;
+    return (at + move + count) % count;
+  }
+
+  /**
+   * What a handle is called: by the paragraph it acts on ("Actions for paragraph 3"), and by its
+   * takes when it has them, as a press then opens those.
+   */
+  function handleName(kind, position, showing, takes) {
+    var what = String(kind).toLowerCase() + ' ' + position;
+    return takes > 1 ? 'Takes of ' + what + ': ' + showing + ' of ' + takes + ' showing' : 'Actions for ' + what;
+  }
+
+  /** The level of a heading block's type ('h2' is 2); 0 for any other block. */
+  function headingLevel(type) {
+    var level = /^h([1-6])$/.exec(String(type || ''));
+    return level ? Number(level[1]) : 0;
+  }
+
+  var WriteOnPageKeys = { RADIO_KEYS: RADIO_KEYS, MENU_KEYS: MENU_KEYS, stepFor: stepFor, handleName: handleName, headingLevel: headingLevel };
+
+  root.WriteOnPageKeys = WriteOnPageKeys;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnPageKeys;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -47273,7 +47418,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      * in the gutter, its list bullet or number, else the text itself; relative to origin.
      */
     function gutterLeft(editable, origin) {
-      var parts = editable.parentNode.querySelectorAll('.wo-block-gutter > *, .wo-list-marker');
+      var parts = editable.closest('.wo-block').querySelectorAll('.wo-block-gutter > *, .wo-list-marker');
       return Array.prototype.reduce.call(parts, function (left, part) {
         var r = part.getBoundingClientRect();
         return r.width > 0 ? Math.min(left, r.left - origin.left) : left;
@@ -47940,7 +48085,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       saveToStorage();
       refreshStatsAndLabIndicators();
       var span = el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blk.id + '"] .wo-alt')[priorAlts];
-      if (span) openInlineAltPopover(blk.id, span.getAttribute('data-alt-id'), span);
+      if (!span) return;
+      openInlineAltPopover(blk.id, span.getAttribute('data-alt-id'), span);
+      // The words show once, over the box for the take to write (ED-05; the focused-writing review's FW-11).
+      el('altNewInput').focus();
     }
 
     var LAB_REMEDIES = {
@@ -48764,6 +48912,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   'use strict';
 
   var Drawings = root.WriteOnDrawings;
+  var FocusLoop = root.WriteOnFocusLoop;
 
   var OPENING = 'Opening the canvas…';
   var LEAVE = 'Leave without keeping what you changed in this drawing?';
@@ -48940,7 +49089,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     // Esc on the canvas is the canvas's own key (it lets go of a shape, ends a line of text); on the
     // place's title or its bar it is Cancel, and goes no further: the page's own Esc would close the
     // figure's popover the moment it opened.
+    // Tab stays in the place: from its last control to its first, and back (src/focus-loop.js).
     function onKeydown(ev) {
+      if (FocusLoop.keep(ev, el('drawingView'))) return;
       if (ev.key !== 'Escape' || !ev.target.closest('.wo-drawing-title, .wo-drawing__bar')) return;
       var cancel = el('drawingHost').querySelector('[data-wo-drawing="cancel"]');
       if (!cancel) return;
@@ -49044,6 +49195,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   'use strict';
 
   var Board = root.WriteOnBoard;
+  var FocusLoop = root.WriteOnFocusLoop;
   var Drawings = root.WriteOnDrawings;
   var Core = root.WriteOnCore;
 
@@ -49423,8 +49575,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
 
     // Esc on the place's own bar and panel leaves; on the canvas it is the canvas's own key. It goes
-    // no further, so the page's Esc does nothing behind the board.
+    // no further, so the page's Esc does nothing behind the board. Tab stays in the place: from its
+    // last control to its first, and back (src/focus-loop.js).
     function onKeydown(ev) {
+      if (FocusLoop.keep(ev, el('boardView'))) return;
       if (ev.key !== 'Escape' || ev.target.closest('#boardHost')) return;
       ev.stopPropagation();
       close();
@@ -50225,6 +50379,231 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   root.WriteOnCitationUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On page keys UI part (docs/adr/0037-a-ui-part-per-place.md; docs/adr/0062)
+ * The page for the keyboard and a screen reader (review of 23 December 2026, ED-07, ED-08, ED-09):
+ * the page is one Tab stop, on the paragraph the caret was last in; each paragraph's handle is
+ * out of the Tab order, named for the paragraph it acts on, and its menu opens from the paragraph
+ * with a key; a heading block is a heading of its level round its text box; and the view switch is
+ * a radio group the arrows move. app.js draws the page and calls in here.
+ */
+(function (root) {
+  'use strict';
+
+  var Keys = root.WriteOnPageKeys;
+
+  /** Where the caret can be on the page: a paragraph's text, or a table's cell. */
+  var STOPS = '.wo-editable, .wo-cell';
+  /** A block's own controls beside its text, for the pointer and touch: never a Tab stop. */
+  var BLOCK_CONTROLS = '.wo-block-gutter button, .wo-spine-controls button';
+  /** The view switches: the top bar's, and the More sheet's row. */
+  var SWITCHES = ['viewModeSwitch', 'mobileViewModeSwitch'];
+
+  function all(node, selector) {
+    return Array.prototype.slice.call(node.querySelectorAll(selector));
+  }
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    var menuFor = null; // { blockId, range }: the paragraph whose menu the key opened, and where its caret was
+
+    function page() {
+      return el('editorContainer');
+    }
+
+    function blockNode(blockId) {
+      return page().querySelector('.wo-block[data-block-id="' + blockId + '"]');
+    }
+
+    /* One Tab stop (ED-07) ----------------------------------------------------------------------- */
+
+    /** The page's one stop: where the focus is, else the paragraph the caret was last in, else the first. */
+    function stopNode(stops) {
+      var focused = document.activeElement;
+      if (stops.indexOf(focused) !== -1) return focused;
+      var last = state.activeBlockId ? blockNode(state.activeBlockId) : null;
+      return (last && last.querySelector(STOPS)) || stops[0] || null;
+    }
+
+    function syncTabStops() {
+      var stops = all(page(), STOPS);
+      var stop = stopNode(stops);
+      stops.forEach(function (node) { node.tabIndex = node === stop ? 0 : -1; });
+      all(page(), BLOCK_CONTROLS).forEach(function (btn) { btn.tabIndex = -1; });
+    }
+
+    /* Handles named (ED-07) ---------------------------------------------------------------------- */
+
+    function nameHandle(blockEl, position) {
+      var handle = blockEl.querySelector('.wo-gutter-btn');
+      var block = app.findBlock(app.activeDoc(), blockEl.getAttribute('data-block-id'));
+      if (!handle || !block) return;
+      handle.setAttribute('aria-label', Keys.handleName(app.blockKind(block.type), position, block.activeVariant + 1, block.variants.length));
+    }
+
+    /* Headings (ED-09) --------------------------------------------------------------------------- */
+
+    /** A heading block's text box sits in a heading of its level, so the draft's sections can be listed and jumped between. */
+    function wrapHeading(blockEl) {
+      var level = Keys.headingLevel(blockEl.getAttribute('data-type'));
+      var editable = blockEl.querySelector('.wo-editable');
+      if (!level || !editable || editable.parentNode.classList.contains('wo-heading')) return;
+      var heading = document.createElement('div');
+      heading.className = 'wo-heading';
+      heading.setAttribute('role', 'heading');
+      heading.setAttribute('aria-level', String(level));
+      editable.parentNode.insertBefore(heading, editable);
+      heading.appendChild(editable);
+    }
+
+    /** After the page is drawn: its headings, its handles' names and its one Tab stop. */
+    function afterRender() {
+      all(page(), '.wo-block').forEach(function (blockEl, i) {
+        wrapHeading(blockEl);
+        nameHandle(blockEl, i + 1);
+      });
+      syncTabStops();
+    }
+
+    /** After one paragraph is drawn again: its handle's name (its takes may have changed) and the stops. */
+    function afterBlock(blockEl) {
+      nameHandle(blockEl, all(page(), '.wo-block').indexOf(blockEl) + 1);
+      syncTabStops();
+    }
+
+    /* The handle's menu from the paragraph (ED-07; Alt+Enter, ADR 0062) -------------------------- */
+
+    function menuItems() {
+      return all(el('blockMenu'), 'button:not([disabled])').filter(function (item) {
+        return !item.closest('.wo-hidden');
+      });
+    }
+
+    function caretRange() {
+      var sel = root.getSelection();
+      return sel && sel.rangeCount ? sel.getRangeAt(0).cloneRange() : null;
+    }
+
+    /** Open the menu of the paragraph the caret is in, with the focus on its first action. */
+    function openMenu() {
+      var blockId = state.activeBlockId;
+      var blockEl = blockId ? blockNode(blockId) : null;
+      if (!blockEl) return false;
+      var range = caretRange();
+      app.openBlockMenu(blockId, blockEl.querySelector('.wo-gutter-btn'));
+      menuFor = { blockId: blockId, range: range && blockEl.contains(range.startContainer) ? range : null };
+      var items = menuItems();
+      if (items.length) items[0].focus();
+      return true;
+    }
+
+    /** The text box or cell a remembered caret is in, while it is still on the page. */
+    function stopOf(range) {
+      var node = range ? range.startContainer : null;
+      if (!node || !node.isConnected) return null;
+      return (node.nodeType === 1 ? node : node.parentNode).closest(STOPS);
+    }
+
+    /** Back to the paragraph the menu was opened from, the caret where it was. */
+    function backToParagraph() {
+      var from = menuFor;
+      menuFor = null;
+      if (!blockNode(from.blockId)) return;
+      var stop = stopOf(from.range);
+      if (!stop) {
+        app.focusBlock(from.blockId, true);
+        return;
+      }
+      stop.focus();
+      var sel = root.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(from.range);
+    }
+
+    /** Whether the menu showing is the one the key opened (a click on a handle opens it too, and keeps the pointer's ways). */
+    function openedByKey() {
+      if (menuFor && menuFor.blockId !== state.blockMenuId && !el('blockMenu').classList.contains('wo-hidden')) menuFor = null;
+      return Boolean(menuFor);
+    }
+
+    function onMenuKeydown(ev) {
+      if (!openedByKey()) return;
+      if (ev.key === 'Escape' || ev.key === 'Tab') {
+        ev.preventDefault();
+        ev.stopPropagation();
+        app.modal.closePopovers();
+        backToParagraph();
+        return;
+      }
+      var items = menuItems();
+      var next = Keys.stepFor(Keys.MENU_KEYS, ev.key, items.indexOf(document.activeElement), items.length);
+      if (next === -1) return;
+      ev.preventDefault();
+      items[next].focus();
+    }
+
+    /** An action chosen by key closes the menu: the focus goes back to the paragraph unless the action took it. */
+    function onMenuClick() {
+      if (!openedByKey() || !el('blockMenu').classList.contains('wo-hidden')) return;
+      var focused = document.activeElement;
+      if (focused !== document.body && !el('blockMenu').contains(focused)) {
+        menuFor = null;
+        return;
+      }
+      backToParagraph();
+    }
+
+    /* The view switch (ED-08) -------------------------------------------------------------------- */
+
+    function radios(group) {
+      return all(group, '[role="radio"]');
+    }
+
+    /** One Tab stop in each switch, on the chosen view. */
+    function syncRadios() {
+      SWITCHES.forEach(function (id) {
+        var list = radios(el(id));
+        var chosen = list.filter(function (r) { return r.getAttribute('aria-checked') === 'true'; })[0] || list[0];
+        list.forEach(function (r) { r.tabIndex = r === chosen ? 0 : -1; });
+      });
+    }
+
+    function onRadioKeydown(ev) {
+      var radio = ev.target.closest('[role="radio"]');
+      if (!radio || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      var list = radios(ev.currentTarget);
+      var next = Keys.stepFor(Keys.RADIO_KEYS, ev.key, list.indexOf(radio), list.length);
+      if (next === -1) return;
+      ev.preventDefault();
+      list[next].click();
+      list[next].focus();
+    }
+
+    function bind() {
+      page().addEventListener('focusin', function (ev) {
+        if (ev.target.matches(STOPS)) syncTabStops();
+      });
+      el('blockMenu').addEventListener('keydown', onMenuKeydown);
+      el('blockMenu').addEventListener('click', onMenuClick);
+      SWITCHES.forEach(function (id) {
+        el(id).addEventListener('keydown', onRadioKeydown);
+      });
+    }
+
+    return {
+      bind: bind,
+      afterRender: afterRender,
+      afterBlock: afterBlock,
+      syncRadios: syncRadios,
+      openMenu: openMenu
+    };
+  }
+
+  root.WriteOnPageKeysUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -51544,6 +51923,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Latex = globalThis.WriteOnLatex;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
+  var FocusLoop = globalThis.WriteOnFocusLoop;
   var ViewMode = globalThis.WriteOnViewMode;
   var ReviewInk = globalThis.WriteOnReviewInk;
   var WritingLog = globalThis.WriteOnWritingLog;
@@ -53050,7 +53430,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (caret >= 0) placeCaretAt(editable, Math.max(0, caret + before.length - parts.open.length));
   }
 
-  var BLOCK_KINDS = { h1: 'Heading', quote: 'Quotation', code: 'Code' };
+  var BLOCK_KINDS = { h1: 'Heading', h2: 'Heading', h3: 'Heading', h4: 'Heading', h5: 'Heading', h6: 'Heading', quote: 'Quotation', code: 'Code' };
 
   /*
    * A code block (slice M2): its text as it is, in monospace, nothing in it read as Markdown. The
@@ -54281,6 +54661,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       syncAltTargetDomIdsForBlock(state.altTarget.blockId);
     }
     markCaretBlock(state.activeBlockId);
+    pageKeysUi.afterRender();
     draftsUi.renderDraftsList();
     refreshSkimIfShown();
   }
@@ -54328,6 +54709,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     blockEl.classList.toggle('is-fullwidth', Boolean(block.fullwidth));
     blockEl.classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[blockId]));
     blockEl.setAttribute('data-type', block.type);
+    pageKeysUi.afterBlock(blockEl);
     refreshStatsAndLabIndicators();
     if (typeof syncAltTargetDomIdsForBlock === 'function') syncAltTargetDomIdsForBlock(blockId);
   }
@@ -54976,6 +55358,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     });
 
     editable.addEventListener('keydown', function (ev) {
+      // Alt+Enter is the paragraph's menu (ADR 0062), answered with the page's other shortcuts: no new paragraph here.
+      if (ev.altKey && ev.key === 'Enter') return;
       var doc = activeDoc();
       var idx = findBlockIndex(doc, blockId);
       if (idx === -1) return;
@@ -57318,6 +57702,47 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     openTakeEditor(row, row.querySelector('.wo-alt-option-input'));
   }
 
+  /**
+   * Esc on a new take that never got a second one leaves no take behind (ED-05; the focused-writing
+   * review's FW-11): the word, sentence or paragraph is as it was before + Take.
+   */
+  function dropUntouchedTake() {
+    var target = state.altTarget;
+    if (!target || el('altPopover').classList.contains('wo-hidden')) return;
+    if (target.mode === 'inline') dropUntouchedInlineTake(target);
+    else dropUntouchedCopy(target.blockId);
+  }
+
+  function dropUntouchedInlineTake(target) {
+    var ctx = getAltTokenContext(target.blockId, target.altId);
+    if (!ctx || !Alternatives.isUntouched(ctx.token.options.map(normalizeOptionKey))) return;
+    var after = caretAfterTake();
+    ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[ctx.token.active] || ctx.token.options[0] };
+    commitInlineTokens(target.blockId, ctx.tokens);
+    if (after) placeCaretAt(after.editable, after.offset);
+  }
+
+  /** Where the caret goes once the open take's mark is gone: after its word, in its paragraph. */
+  function caretAfterTake() {
+    var span = altAnchorEl();
+    var editable = span && span.closest('.wo-editable');
+    if (!editable) return null;
+    var before = document.createRange();
+    before.setStart(editable, 0);
+    before.setEndBefore(span);
+    var label = span.querySelector('.wo-alt-label') || span;
+    return { editable: editable, offset: before.toString().length + label.textContent.length };
+  }
+
+  function dropUntouchedCopy(blockId) {
+    var blk = findBlock(activeDoc(), blockId);
+    if (!blk || !Alternatives.isUntouched(blk.variants.map(normalizeOptionKey))) return;
+    blk.variants = [blk.variants[blk.activeVariant]];
+    blk.activeVariant = 0;
+    renderSingleBlock(blockId);
+    scheduleSave();
+  }
+
   function activateAltOptionInPlace(idx) {
     var target = state.altTarget;
     if (!target) return;
@@ -57408,8 +57833,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var meta = activeMeta();
     var botMap = meta.botOptions || {};
     var hasBotOpt = false;
+    // A word's new take shows the word once, over the box for the take to come (ED-05).
+    var fresh = target.mode === 'inline' && Alternatives.isUntouched(options.map(normalizeOptionKey));
 
     options.forEach(function (optText, idx) {
+      if (fresh && idx === 1) return;
       var row = document.createElement('div');
       row.className = 'wo-alt-option-row' + (idx === active ? ' is-active' : '') + (target.mode === 'block' ? ' is-multiline' : '');
 
@@ -57499,7 +57927,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
       list.appendChild(row);
     });
-    markShowingTake(active);
+    markShowingTake(fresh ? 0 : active);
 
     if (el('altClearBotBtn')) {
       el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBotOpt && options.length > 1));
@@ -59681,6 +60109,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
       btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
     });
+    pageKeysUi.syncRadios();
     if (mode === ViewMode.SKIM) renderSkimView();
     renderHandInk();
     var title = ViewMode.switchTitle(mode, state.settings.skimView);
@@ -60949,6 +61378,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },
+    blockMenu: function () { pageKeysUi.openMenu(); },
     revisionPass: openRevisionPass,
     readersReport: openReadersReport,
     tour: replayTour,
@@ -61452,15 +61882,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
       function (node) { return node.offsetParent !== null; }
     );
-    if (!focusable.length) return false;
-    var first = focusable[0], last = focusable[focusable.length - 1];
-    if (ev.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) {
-      ev.preventDefault(); last.focus(); return true;
-    }
-    if (!ev.shiftKey && document.activeElement === last) {
-      ev.preventDefault(); first.focus(); return true;
-    }
-    return false;
+    return FocusLoop.turn(ev, modal, focusable, document.activeElement);
   }
 
   var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
@@ -63855,6 +64277,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     drawingUi.bind();
     boardUi.bind();
     tableUi.bind();
+    pageKeysUi.bind();
     citationUi.bind();
     bindPhraseSettings();
     if (el('settingSmartTypography')) {
@@ -64558,6 +64981,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
           return;
         }
         if (!activeModalContext && escapeHandInk()) return;
+        dropUntouchedTake();
         closeAllPopoversExcept(null);
         clearMultiBlockSelection();
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
@@ -64669,6 +65093,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
+  // The page for the keyboard and a screen reader: one Tab stop, named handles and their menu's key,
+  // headings, the view switch's arrows (src/page-keys-ui.js, ADR 0062).
+  appContext.blockKind = function (type) { return BLOCK_KINDS[type] || 'Paragraph'; };
+  appContext.openBlockMenu = openBlockMenu;
+  var pageKeysUi = globalThis.WriteOnPageKeysUi.install(appContext);
   // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
   var citationUi = globalThis.WriteOnCitationUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
