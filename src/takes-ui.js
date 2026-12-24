@@ -1,0 +1,731 @@
+/*
+ * Write_On's takes (ADR 0037; stream #188, app-split step 6 part 8): what a writer does with the
+ * open take. Adding takes, asking for more (an AI provider or the offline generator), clearing the
+ * suggested ones, linking choices, the Word, Sentence and Paragraph tabs, blind A/B, removing a
+ * take and keeping one. A UI part: app.js builds the app context and calls install(app) once; the
+ * takes list itself, and showing and cycling its takes, are still app.js's.
+ */
+(function (root) {
+  'use strict';
+
+  var Alternatives = root.WriteOnAlternatives;
+  var AiProviders = root.WriteOnAiProviders;
+  var Audio = root.WriteOnAudio;
+  var Core = root.WriteOnCore;
+  var FeedbackOnly = root.WriteOnFeedbackOnly;
+  var Guides = root.WriteOnGuides;
+  var OfflineTakes = root.WriteOnOfflineTakes;
+
+  /** The part, wired to the app context. Returns the actions app.js's buttons, menus and keys run. */
+  function install(app) {
+    var el = app.el;
+    var state = app.state;
+    var showToast = app.showToast;
+    var key = app.normalizeOptionKey;
+
+    /** A take added by "+ Take" and never changed: two that read the same. */
+    function isUntouchedPair(takes) {
+      return takes.length === 2 && key(takes[0]) === key(takes[1]);
+    }
+
+    function closeTakes() {
+      el('altPopover').classList.add('wo-hidden');
+      state.altTarget = null;
+    }
+
+    function wordContext(target) {
+      return app.getAltTokenContext(target.blockId, target.altId);
+    }
+
+    function paragraph(target) {
+      return app.findBlock(app.activeDoc(), target.blockId);
+    }
+
+    /** The open take's list: a word's (with its context) or a paragraph's, and the one showing. */
+    function readTarget(target) {
+      if (target.mode === 'inline') {
+        var ctx = wordContext(target);
+        if (!ctx) return null;
+        var options = ctx.token.options;
+        return { ctx: ctx, takes: options.slice(), current: options[ctx.token.active] || options[0] || '' };
+      }
+      var blk = paragraph(target);
+      if (!blk) return null;
+      return { blk: blk, takes: blk.variants.slice(), current: blk.variants[blk.activeVariant] || blk.variants[0] || '' };
+    }
+
+    function spaced(text) {
+      return String(text == null ? '' : text).replace(/\s+/g, ' ').trim().toLowerCase();
+    }
+
+    /** The typed takes not already there, each once. */
+    function newTypedTakes(items, existing) {
+      var there = isUntouchedPair(existing) ? [existing[0]] : existing;
+      var seen = {};
+      there.forEach(function (take) {
+        if (spaced(take)) seen[spaced(take)] = true;
+      });
+      var fresh = [];
+      items.forEach(function (item) {
+        var text = String(item == null ? '' : item).trim();
+        var k = spaced(text);
+        if (text && k && !seen[k]) {
+          seen[k] = true;
+          fresh.push(text);
+        }
+      });
+      return fresh;
+    }
+
+    /** Record in the draft who suggested each take, so it keeps its source. */
+    function noteSources(takes, source) {
+      var meta = app.activeDoc().meta;
+      takes.forEach(function (take) {
+        if (take) meta.botOptions[String(take).trim()] = source === true ? 'ai' : source;
+      });
+    }
+
+    function pushNew(list, takes) {
+      takes.forEach(function (take) {
+        if (take && list.indexOf(take) === -1) list.push(take);
+      });
+    }
+
+    function addToWord(target, ctx, takes, activateFirstNew) {
+      var token = ctx.token;
+      if (isUntouchedPair(token.options)) {
+        token.options.pop();
+        token.active = 0;
+      }
+      var start = token.options.length;
+      pushNew(token.options, takes);
+      if (token.options.length < 2) token.options.push(token.options[0] || '');
+      if (activateFirstNew && token.options.length > start && start > 0) token.active = start;
+      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+    }
+
+    function addToParagraph(target, blk, takes, activateFirstNew) {
+      if (isUntouchedPair(blk.variants)) {
+        blk.variants.pop();
+        blk.activeVariant = 0;
+      }
+      var start = blk.variants.length;
+      pushNew(blk.variants, takes);
+      if (activateFirstNew && blk.variants.length > start) blk.activeVariant = start;
+      app.renderSingleBlock(target.blockId);
+      app.scheduleSave();
+    }
+
+    /**
+     * Add takes to the open one. `source` is who suggested them ('ai' or 'offline'; true reads as
+     * 'ai'), recorded in the draft so each take keeps its source; falsy for the writer's own.
+     */
+    function appendAltOptions(newItems, activateFirstNew, source) {
+      var target = state.altTarget;
+      if (!target || !Array.isArray(newItems) || newItems.length === 0) return [];
+      var read = readTarget(target);
+      if (!read) return [];
+      var accepted = source
+        ? OfflineTakes.filterDistinctAlternatives(newItems, read.current, read.takes, newItems.length)
+        : newTypedTakes(newItems, read.takes);
+      if (!accepted.length) return [];
+      if (source) noteSources(accepted, source);
+      if (read.ctx) addToWord(target, read.ctx, accepted, activateFirstNew);
+      else addToParagraph(target, read.blk, accepted, activateFirstNew);
+      if (Audio) Audio.playTick(accepted.length);
+      app.renderAltPopoverContent();
+      return accepted;
+    }
+
+    /** Run one of a take's actions from a menu: on that take, with the popovers closed. */
+    function runOnTakes(target, action) {
+      app.modal.closePopovers();
+      if (!target) return;
+      state.altTarget = target;
+      action();
+      if (el('altPopover').classList.contains('wo-hidden')) state.altTarget = null;
+    }
+
+    /** The takes nobody suggested, or the first one when every take was suggested. */
+    function writersOwn(takes) {
+      var suggested = app.activeDoc().meta.botOptions || {};
+      var kept = takes.filter(function (take) {
+        return !suggested[String(take || '').trim()];
+      });
+      return kept.length ? kept : [takes[0] || ''];
+    }
+
+    function clearFromWord(target) {
+      var ctx = wordContext(target);
+      if (!ctx) return false;
+      var kept = writersOwn(ctx.token.options);
+      if (kept.length === 1) {
+        ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: kept[0] };
+        app.commitInlineTokens(target.blockId, ctx.tokens);
+        closeTakes();
+        return true;
+      }
+      ctx.token.options = kept;
+      ctx.token.active = 0;
+      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      app.renderAltPopoverContent();
+      return true;
+    }
+
+    function clearFromParagraph(target) {
+      var blk = paragraph(target);
+      if (!blk) return false;
+      blk.variants = writersOwn(blk.variants);
+      blk.activeVariant = 0;
+      app.renderSingleBlock(target.blockId);
+      app.saveToStorage();
+      if (blk.variants.length <= 1) closeTakes();
+      else app.renderAltPopoverContent();
+      return true;
+    }
+
+    function clearBotAlternatives() {
+      var target = state.altTarget;
+      if (!target) return false;
+      app.pushUndoSnapshot();
+      var cleared = target.mode === 'inline' ? clearFromWord(target) : clearFromParagraph(target);
+      if (cleared) showToast('Cleared AI suggestions');
+      return cleared;
+    }
+
+    function linkInlineChords(explicitGroup) {
+      var target = state.altTarget;
+      if (!target || target.mode !== 'inline') return false;
+      var ctx = wordContext(target);
+      if (!ctx) return false;
+
+      app.pushUndoSnapshot();
+      var unlink = ctx.token.chordGroup && !explicitGroup;
+      var group = explicitGroup || '1';
+      if (unlink) {
+        delete ctx.token.chordGroup;
+      } else {
+        ctx.token.chordGroup = group;
+        ctx.tokens.forEach(function (t) {
+          if (t.kind === 'alt' && !t.chordGroup) t.chordGroup = group;
+        });
+      }
+      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      app.renderAltPopoverContent();
+      showToast(unlink ? 'Unlinked chord' : 'Linked chord #' + group + ' across paired takes');
+      return true;
+    }
+
+    /** The Word tab: a word's takes as they are, or the paragraph's first word with takes. */
+    function openWordTab(target) {
+      state.altSentenceOffer = false;
+      if (target.mode !== 'block') {
+        app.renderAltPopoverContent();
+        return;
+      }
+      var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"]');
+      var firstAlt = blockEl ? blockEl.querySelector('.wo-alt') : null;
+      if (firstAlt) app.openInlineAltPopover(target.blockId, firstAlt.getAttribute('data-alt-id'), firstAlt);
+      else showToast('Select any word and press + Take for its takes');
+    }
+
+    function openSentenceTab(target) {
+      if (target.mode !== 'inline') {
+        app.openBlockAltPopover(target.blockId);
+        return;
+      }
+      // Opening the tab never changes the draft (slice U11a): a word's sentence is offered as one
+      // take, made a second only by "Write another take".
+      if (!el('altTabSentence').classList.contains('is-active')) state.altSentenceOffer = true;
+      app.renderAltPopoverContent();
+    }
+
+    function switchAltGranularityTab(tab) {
+      var target = state.altTarget;
+      if (!target) return;
+      if (tab === 'paragraph') app.openBlockAltPopover(target.blockId);
+      else if (tab === 'word') openWordTab(target);
+      else if (tab === 'sentence') openSentenceTab(target);
+    }
+
+    function shownTokenText(t) {
+      if (t.kind === 'text') return t.value;
+      return t.kind === 'ghost' ? '' : t.options[t.active] || '';
+    }
+
+    function shownText(tokens) {
+      return tokens.map(shownTokenText).join('');
+    }
+
+    /** Where the last sentence in `before` starts. */
+    function sentenceStart(before) {
+      var last = Math.max(before.lastIndexOf('. '), before.lastIndexOf('! '), before.lastIndexOf('? '));
+      return last === -1 ? 0 : last + 2;
+    }
+
+    /** The sentence around a word's take: the text before and after it, and either side. */
+    function sentenceParts(ctx) {
+      var before = shownText(ctx.tokens.slice(0, ctx.tokenIndex));
+      var after = shownText(ctx.tokens.slice(ctx.tokenIndex + 1));
+      var start = sentenceStart(before);
+      var stop = after.match(/[.!?](?=\s|$)/);
+      var end = stop ? stop.index + 1 : after.length;
+      return {
+        head: before.slice(0, start),
+        prefix: before.slice(start),
+        suffix: after.slice(0, end),
+        tail: after.slice(end),
+        showing: ctx.token.options[ctx.token.active] || ctx.token.options[1] || ctx.token.options[0] || ''
+      };
+    }
+
+    /** The word's take becomes the sentence's: its first take and the showing one (slice 7). */
+    function makeSentenceTakes() {
+      var target = state.altTarget;
+      var ctx = wordContext(target);
+      if (!ctx) return;
+      var parts = sentenceParts(ctx);
+      var first = parts.prefix + (ctx.token.options[0] || '') + parts.suffix;
+      var second = parts.prefix + parts.showing + parts.suffix;
+      var tokens = [];
+      if (parts.head) tokens.push({ kind: 'text', value: parts.head });
+      tokens.push({ kind: 'alt', options: [first, second], active: first === second ? 0 : 1 });
+      if (parts.tail) tokens.push({ kind: 'text', value: parts.tail });
+      var headTakes = Core.parseInlineTokens(parts.head).filter(function (t) { return t.kind === 'alt'; }).length;
+      app.commitInlineTokens(target.blockId, tokens, headTakes);
+      app.renderAltPopoverContent();
+    }
+
+    function copyTokens(tokens) {
+      return tokens.map(function (t) {
+        return Object.assign({}, t, t.options ? { options: t.options.slice() } : {});
+      });
+    }
+
+    /** Choices linked to the one being compared show the same take beside it. */
+    function alignLinked(tokens, context, takeIdx) {
+      if (!context.chordGroup || typeof takeIdx !== 'number') return;
+      tokens.forEach(function (t, k) {
+        if (k !== context.tokenIndex && t.kind === 'alt' && t.chordGroup === context.chordGroup) {
+          t.active = Math.max(0, Math.min(takeIdx, t.options.length - 1));
+        }
+      });
+    }
+
+    /** The paragraph's text with the take at `context.tokenIndex` marked off by \uE000 and \uE001. */
+    function markedText(cand, context, takeIdx) {
+      var tokens = copyTokens(context.tokens);
+      var at = context.tokenIndex;
+      if (tokens[at]) {
+        alignLinked(tokens, context, takeIdx);
+        tokens[at] = { kind: 'alt', options: [cand], active: 0 };
+        tokens = Guides.syncArticlesInTokens(tokens, at).tokens;
+        tokens[at] = { kind: 'text', value: '\uE000' + cand + '\uE001' };
+      }
+      return Core.resolveInlineClean(Core.serializeInlineTokens(tokens))
+        .replace(/[ \t]+\uE000[ \t]+/g, ' \uE000')
+        .replace(/[ \t]+\uE001[ \t]+/g, '\uE001 ')
+        .replace(/[ \t]*\uE001[ \t]*([,.;:!?)\]])/g, '\uE001$1');
+    }
+
+    /** At most 90 characters of the paragraph either side of the take. */
+    function around(full) {
+      var from = full.indexOf('\uE000');
+      var to = full.indexOf('\uE001');
+      if (from === -1 || to < from) return null;
+      var prefix = full.slice(0, from);
+      var suffix = full.slice(to + 1);
+      if (prefix.length > 90) prefix = '…' + prefix.slice(-90).replace(/^\S*[ \t]/, '');
+      if (suffix.length > 90) suffix = suffix.slice(0, 90).replace(/[ \t]\S*$/, '') + '…';
+      return { prefix: prefix, mid: full.slice(from + 1, to), suffix: suffix };
+    }
+
+    function blindPreview(candidateText, context, takeIdx) {
+      var cand = Core.resolveInlineClean(candidateText);
+      var parts = context ? around(markedText(cand, context, takeIdx)) : null;
+      return parts || { prefix: '', mid: cand, suffix: '' };
+    }
+
+    function fillBlindCard(cardEl, round, takeIdx) {
+      cardEl.innerHTML = '';
+      var parts = blindPreview(round.options[takeIdx] || '', round.inlineContext, takeIdx);
+      if (!round.inlineContext) {
+        app.appendFormattedRuns(cardEl, parts.mid);
+        return;
+      }
+      if (parts.prefix) app.appendFormattedRuns(cardEl, parts.prefix);
+      var spot = document.createElement('strong');
+      spot.className = 'wo-blind-spot';
+      app.appendFormattedRuns(spot, parts.mid);
+      cardEl.appendChild(spot);
+      if (parts.suffix) app.appendFormattedRuns(cardEl, parts.suffix);
+    }
+
+    /** The winner shows; the others stay as takes, or move to Overflow when that was ticked. */
+    function keepWinner(round, winner) {
+      var stash = el('blindStashLosersCheck') ? el('blindStashLosersCheck').checked : false;
+      state.altTarget = Object.assign({}, round.target);
+      if (stash) {
+        app.activateAltIndex(winner);
+        settleActiveAlt(true);
+        return;
+      }
+      app.pushUndoSnapshot();
+      app.activateAltIndex(winner);
+      app.markSessionActivity(round.target.blockId, 'flipped');
+      app.recordHistorySnapshot('Selected Blind A/B winner');
+      app.refreshStatsAndLabIndicators();
+      app.saveToStorage();
+      showToast('Blind A/B winner selected — the other takes kept');
+    }
+
+    function finishBlind(round) {
+      keepWinner(round, round.leftIdx);
+      app.modal.close('blindSettleModal');
+      state.blindState = null;
+      // Started from a menu (slice 15e), no takes list is open: leave no take as the open one.
+      if (el('altPopover').classList.contains('wo-hidden')) state.altTarget = null;
+    }
+
+    function renderBlindRound() {
+      var round = state.blindState;
+      if (!round) return;
+      if (round.leftIdx === null && round.queue.length > 0) round.leftIdx = round.queue.shift();
+      if (round.rightIdx === null && round.queue.length > 0) round.rightIdx = round.queue.shift();
+      if (round.leftIdx !== null && round.rightIdx === null) {
+        finishBlind(round);
+        return;
+      }
+      el('blindRoundLabel').textContent = 'Round ' + round.round + ' · Order shuffled & provenance hidden';
+      fillBlindCard(el('blindCardLeft'), round, round.leftIdx);
+      fillBlindCard(el('blindCardRight'), round, round.rightIdx);
+    }
+
+    /** What blind A/B would compare for the open take, or null when there are not two. */
+    function blindChoices(target) {
+      if (target.mode !== 'inline') {
+        var blk = paragraph(target);
+        if (!blk || blk.variants.length < 2) return null;
+        return { target: Object.assign({}, target), options: blk.variants.slice(), active: blk.activeVariant || 0, inlineContext: null };
+      }
+      var ctx = wordContext(target);
+      if (!ctx || ctx.token.options.length < 2) return null;
+      return {
+        target: Object.assign({}, target, { domOrder: ctx.domOrder }),
+        options: ctx.token.options.slice(),
+        active: ctx.token.active || 0,
+        inlineContext: { tokens: copyTokens(ctx.tokens), tokenIndex: ctx.tokenIndex, chordGroup: ctx.token.chordGroup || null }
+      };
+    }
+
+    /** One index per distinct wording (the showing take's where it repeats): never two the same. */
+    function distinctTakes(options, active) {
+      var indices = [];
+      var seen = new Map();
+      options.forEach(function (option, idx) {
+        var k = key(option);
+        if (!k) return;
+        if (!seen.has(k)) {
+          seen.set(k, indices.length);
+          indices.push(idx);
+        } else if (idx === active) {
+          indices[seen.get(k)] = idx;
+        }
+      });
+      return indices;
+    }
+
+    function shuffle(list) {
+      for (var s = list.length - 1; s > 0; s -= 1) {
+        var r = Math.floor(Math.random() * (s + 1));
+        var tmp = list[s];
+        list[s] = list[r];
+        list[r] = tmp;
+      }
+      return list;
+    }
+
+    function startBlindSettle() {
+      var target = state.altTarget;
+      var choices = target ? blindChoices(target) : null;
+      if (!choices) return false;
+      if (el('blindStashLosersCheck')) el('blindStashLosersCheck').checked = false;
+      var queue = distinctTakes(choices.options, choices.active);
+      if (queue.length < 2) {
+        showToast('Add or edit a second distinct variation before running Blind A/B');
+        if (el('altNewInput')) el('altNewInput').focus();
+        return false;
+      }
+      state.blindState = {
+        target: choices.target,
+        options: choices.options,
+        inlineContext: choices.inlineContext,
+        queue: shuffle(queue),
+        leftIdx: null,
+        rightIdx: null,
+        round: 1
+      };
+      renderBlindRound();
+      if (el('blindSettleModal')) app.modal.open('blindSettleModal', document.activeElement);
+      return true;
+    }
+
+    function chooseBlindCandidate(side) {
+      var round = state.blindState;
+      if (!round) return false;
+      round.leftIdx = side === 'right' ? round.rightIdx : round.leftIdx;
+      round.rightIdx = null;
+      round.round += 1;
+      renderBlindRound();
+      return true;
+    }
+
+    function removeFromWord(target, idx) {
+      var ctx = wordContext(target);
+      if (!ctx || ctx.token.options.length <= 1) return;
+      var token = ctx.token;
+      token.options.splice(idx, 1);
+      token.active = Math.max(0, Math.min(token.active, token.options.length - 1));
+      if (token.options.length === 1) {
+        ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: token.options[0] };
+        app.commitInlineTokens(target.blockId, ctx.tokens);
+        closeTakes();
+        return;
+      }
+      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      app.renderAltPopoverContent();
+    }
+
+    function removeFromParagraph(target, idx) {
+      var blk = paragraph(target);
+      if (!blk || blk.variants.length <= 1) return;
+      blk.variants.splice(idx, 1);
+      blk.activeVariant = Math.max(0, Math.min(blk.activeVariant, blk.variants.length - 1));
+      app.renderSingleBlock(target.blockId);
+      app.scheduleSave();
+      if (blk.variants.length === 1) closeTakes();
+      else app.renderAltPopoverContent();
+    }
+
+    function removeAltOption(idx) {
+      var target = state.altTarget;
+      if (!target) return;
+      if (target.mode === 'inline') removeFromWord(target, idx);
+      else removeFromParagraph(target, idx);
+    }
+
+    /** The takes not kept go to Overflow as cards, each wording once. */
+    function stashOthers(takes, kept, chosen) {
+      var seen = new Set([key(chosen)]);
+      var doc = app.activeDoc();
+      takes.forEach(function (take, idx) {
+        var k = key(take);
+        if (idx === kept || !k || seen.has(k)) return;
+        seen.add(k);
+        doc.overflow.unshift({ id: Core.nextId('ov'), text: take.trim(), createdAt: Date.now() });
+      });
+    }
+
+    function keepWordTake(target, stashUnused) {
+      var ctx = wordContext(target);
+      if (!ctx) return false;
+      var chosen = ctx.token.options[ctx.token.active] || '';
+      if (stashUnused) stashOthers(ctx.token.options, ctx.token.active, chosen);
+      ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: chosen };
+      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      return true;
+    }
+
+    function keepParagraphTake(target, stashUnused) {
+      var blk = paragraph(target);
+      if (!blk) return false;
+      var chosen = blk.variants[blk.activeVariant] || '';
+      if (stashUnused) stashOthers(blk.variants, blk.activeVariant, chosen);
+      blk.variants = [chosen];
+      blk.activeVariant = 0;
+      app.renderSingleBlock(target.blockId);
+      app.saveToStorage();
+      return true;
+    }
+
+    function settleActiveAlt(stashUnused) {
+      var target = state.altTarget;
+      if (!target) return false;
+      app.pushUndoSnapshot();
+      var kept = target.mode === 'inline' ? keepWordTake(target, stashUnused) : keepParagraphTake(target, stashUnused);
+      if (!kept) return false;
+      app.markSessionActivity(target.blockId, 'settled');
+      app.recordHistorySnapshot('Kept a take');
+      app.refreshStatsAndLabIndicators();
+      if (Audio) Audio.playSettle();
+      closeTakes();
+      showToast(stashUnused ? 'Kept the take showing & stashed the others' : 'Kept the take showing');
+      return true;
+    }
+
+    /**
+     * Whether ?? has a take to offer for text (writing help item 6, the owner's decision of 13
+     * December 2026: nothing is shown that isn't available): an AI provider is set up, or the
+     * offline generator has a take not already among existing.
+     */
+    function suggestOffered(text, existing) {
+      var clean = Core.stripMarkdownFormatting(String(text || '').trim());
+      var offline = clean ? OfflineTakes.suggestOfflineAlternatives(clean, '', '', existing || [clean]).alternatives : [];
+      return Alternatives.canSuggest(FeedbackOnly.wordingSettings(state.settings), offline);
+    }
+
+    /** What a word's take asks for: the word showing, its takes and the text around it. */
+    function wordRequest(target) {
+      var ctx = wordContext(target);
+      if (!ctx) return null;
+      var text = ctx.token.options[ctx.token.active] || ctx.token.options[0] || '';
+      return {
+        targetText: text,
+        existingOptions: ctx.token.options.slice(),
+        level: OfflineTakes.inferAlternativeLevel(text, 'inline'),
+        blockType: ctx.block.type || 'p',
+        surroundingText: OfflineTakes.buildAlternativeContext(app.activeDoc(), {
+          blockId: target.blockId, mode: 'inline', targetText: text, tokens: ctx.tokens, tokenIndex: ctx.tokenIndex
+        })
+      };
+    }
+
+    function paragraphRequest(target) {
+      var blk = paragraph(target);
+      if (!blk) return null;
+      var text = Core.resolveInlineClean(blk.variants[blk.activeVariant]);
+      return {
+        targetText: text,
+        existingOptions: blk.variants.map(function (v) { return Core.resolveInlineClean(v); }),
+        level: 'paragraph',
+        blockType: blk.type || 'p',
+        surroundingText: OfflineTakes.buildAlternativeContext(app.activeDoc(), {
+          blockId: target.blockId, mode: 'block', targetText: text
+        })
+      };
+    }
+
+    function collapseWordPair(target) {
+      var ctx = wordContext(target);
+      if (!ctx || !isUntouchedPair(ctx.token.options)) return;
+      ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[0] };
+      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      closeTakes();
+    }
+
+    function collapseParagraphPair(target) {
+      var blk = paragraph(target);
+      if (!blk || !isUntouchedPair(blk.variants)) return;
+      blk.variants.pop();
+      blk.activeVariant = 0;
+      app.renderSingleBlock(target.blockId);
+      app.scheduleSave();
+      closeTakes();
+    }
+
+    /** Nothing came: a take made only to hold suggestions is taken away again. */
+    function collapseUntouched(target, opts) {
+      if (!opts.collapsePlaceholderOnEmpty) return;
+      if (target.mode === 'inline') collapseWordPair(target);
+      else collapseParagraphPair(target);
+    }
+
+    async function askProvider(request, steer) {
+      var wording = FeedbackOnly.wordingSettings(state.settings);
+      app.desktopUi.askedAi(wording.provider);
+      return FeedbackOnly.alternatives(await AiProviders.requestAiAlternatives({
+        provider: wording.provider,
+        apiKey: app.aiKeyParam(),
+        model: state.settings.model,
+        baseUrl: state.settings.baseUrl,
+        azure: app.aiAzure(),
+        targetText: request.targetText,
+        surroundingText: request.surroundingText,
+        existingOptions: request.existingOptions,
+        level: request.level,
+        blockType: request.blockType,
+        steer: steer || ''
+      }, app.aiTransport()), state.settings);
+    }
+
+    /** A word that is wholly bold or italic keeps that on each suggestion that has no mark of its own. */
+    function keepEmphasis(takes, targetText) {
+      var runs = Core.parseInlineRuns(targetText);
+      if (runs.length !== 1) return takes;
+      var mark = (runs[0].bold ? '**' : '') + (runs[0].italic ? '*' : '');
+      if (!mark) return takes;
+      return takes.map(function (take) {
+        return take && take.indexOf('*') === -1 ? mark + take + mark : take;
+      });
+    }
+
+    function suggestionsFrom(res, request, target) {
+      var takes = OfflineTakes.filterDistinctAlternatives(
+        res && Array.isArray(res.alternatives) ? res.alternatives : [],
+        request.targetText,
+        request.existingOptions,
+        3
+      );
+      return target.mode === 'inline' && takes.length ? keepEmphasis(takes, request.targetText) : takes;
+    }
+
+    function sayNothingNew(res, targetText) {
+      showToast(res && res.source === 'offline'
+        ? 'No offline synonyms for "' + Core.stripMarkdownFormatting(targetText) + '" — connect AI in Settings or type your own'
+        : 'No new distinct takes found');
+    }
+
+    async function suggestFor(target, request, steer, opts) {
+      try {
+        var res = await askProvider(request, steer);
+        var added = appendAltOptions(suggestionsFrom(res, request, target), true, Alternatives.suggestionSource(res));
+        if (added.length === 0) {
+          collapseUntouched(target, opts);
+          sayNothingNew(res, request.targetText);
+          return [];
+        }
+        showToast('Added ' + added.length + ' ' + res.source + ' take' + (added.length === 1 ? '' : 's'));
+        return added;
+      } catch (err) {
+        collapseUntouched(target, opts);
+        showToast(err && err.message ? err.message : 'Suggestion failed');
+        return [];
+      }
+    }
+
+    async function triggerSuggestForCurrentAlt(steer, opts) {
+      var target = state.altTarget;
+      if (!target) return [];
+      var request = target.mode === 'inline' ? wordRequest(target) : paragraphRequest(target);
+      if (!request) return [];
+      var button = el('altAiSuggestBtn');
+      var label = button.textContent;
+      button.disabled = true;
+      button.textContent = 'Thinking…';
+      try {
+        return await suggestFor(target, request, steer, opts || {});
+      } finally {
+        button.disabled = false;
+        button.textContent = label;
+      }
+    }
+
+    return {
+      appendAltOptions: appendAltOptions,
+      chooseBlindCandidate: chooseBlindCandidate,
+      clearBotAlternatives: clearBotAlternatives,
+      linkInlineChords: linkInlineChords,
+      makeSentenceTakes: makeSentenceTakes,
+      removeAltOption: removeAltOption,
+      runOnTakes: runOnTakes,
+      sentenceParts: sentenceParts,
+      settleActiveAlt: settleActiveAlt,
+      startBlindSettle: startBlindSettle,
+      suggestOffered: suggestOffered,
+      switchAltGranularityTab: switchAltGranularityTab,
+      triggerSuggestForCurrentAlt: triggerSuggestForCurrentAlt
+    };
+  }
+
+  root.WriteOnTakesUi = { install: install };
+})(globalThis);

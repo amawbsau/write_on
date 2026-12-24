@@ -1,0 +1,303 @@
+'use strict';
+
+// What a writer does with the open take (src/takes-ui.js, ADR 0037), in jsdom: adding takes, asking
+// for more, clearing the suggested ones, linking choices, the Word and Sentence tabs, blind A/B,
+// removing and keeping a take, and the guards for when there is no take to act on. The popover's own
+// drawing is in tests/alternatives.e2e.test.js.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var appDom = require('./helpers/app-dom.js');
+var byId = appDom.byId;
+var shown = appDom.shown;
+
+function block(id, takes, active) {
+  return { id: id, type: 'p', variants: takes, activeVariant: active || 0 };
+}
+
+async function using(blocks, run, settings) {
+  var ctx = appDom.open({
+    width: 1400,
+    drafts: [{ id: 'doc-a', title: 'Boats', updatedAt: 2, overflow: [], meta: {}, blocks: blocks }],
+    settings: settings
+  });
+  try {
+    await run(ctx);
+  } finally {
+    await appDom.closeApp(ctx.dom);
+  }
+}
+
+function draft(ctx) {
+  var state = ctx.App.getState();
+  return state.docs.filter(function (d) { return d.id === state.activeDocId; })[0];
+}
+
+function raw(ctx, i) {
+  var blk = draft(ctx).blocks[i || 0];
+  return blk.variants[blk.activeVariant];
+}
+
+function stashed(ctx) {
+  return Array.from(draft(ctx).overflow, function (card) { return card.text; });
+}
+
+function toasts(ctx) {
+  return byId(ctx, 'toastContainer').textContent;
+}
+
+/** Open the first word's takes in the first paragraph. */
+function openWord(ctx) {
+  ctx.doc.querySelector('.wo-alt').click();
+  return ctx.App.getState().altTarget;
+}
+
+var WORD = 'The {old || >new} boat sails.';
+
+test('every action on a take does nothing while no take is open', async function () {
+  await using([block('b0', ['A boat.'])], async function (ctx) {
+    var App = ctx.App;
+    assert.deepEqual(Array.from(App.appendAltOptions(['x'])), []);
+    assert.equal(App.clearBotAlternatives(), false);
+    assert.equal(App.linkInlineChords(), false);
+    App.switchAltGranularityTab('word');
+    assert.equal(App.startBlindSettle(), false);
+    assert.equal(App.chooseBlindCandidate('left'), false);
+    assert.equal(App.settleActiveAlt(false), false);
+    assert.deepEqual(Array.from(await App.triggerSuggestForCurrentAlt('')), []);
+    assert.equal(raw(ctx), 'A boat.');
+  });
+});
+
+test('and nothing when the take it names has gone from the draft', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    var App = ctx.App;
+    var targets = [{ mode: 'inline', blockId: 'gone', altId: 'x' }, { mode: 'block', blockId: 'gone' }];
+    for (var i = 0; i < targets.length; i += 1) {
+      App.getState().altTarget = targets[i];
+      assert.deepEqual(Array.from(App.appendAltOptions(['x'])), []);
+      assert.equal(App.clearBotAlternatives(), false);
+      assert.equal(App.linkInlineChords(), false);
+      assert.equal(App.startBlindSettle(), false);
+      assert.equal(App.settleActiveAlt(false), false);
+      assert.deepEqual(Array.from(await App.triggerSuggestForCurrentAlt('')), []);
+    }
+    assert.equal(raw(ctx), WORD);
+  });
+});
+
+test('typed takes are added once each, in place of an untouched pair, and repeats are refused', async function () {
+  await using([block('b0', ['The {old || >old} boat.']), block('b1', ['One.', 'One.']), block('b2', ['Two.', 'Three.'])], async function (ctx) {
+    var App = ctx.App;
+    openWord(ctx);
+    assert.deepEqual(Array.from(App.appendAltOptions(['old', ' grey ', 'grey', ''], true)), ['grey']);
+    assert.match(raw(ctx, 0), /\{old \|\| >grey\}/);
+    App.openBlockAltPopover('b1');
+    assert.deepEqual(Array.from(App.appendAltOptions(['Uno.'], true)), ['Uno.']);
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['One.', 'Uno.']);
+    assert.equal(draft(ctx).blocks[1].activeVariant, 1);
+    App.openBlockAltPopover('b2');
+    assert.deepEqual(Array.from(App.appendAltOptions(['two.'], true)), []);
+    App.appendAltOptions(['Four.'], false);
+    assert.equal(draft(ctx).blocks[2].activeVariant, 0);
+  });
+});
+
+test('Clear suggestions leaves the writer\'s takes, and closes the list when one is left', async function () {
+  await using([block('b0', [WORD]), block('b1', ['Mine.', 'Also mine.'])], async function (ctx) {
+    var App = ctx.App;
+    openWord(ctx);
+    App.appendAltOptions(['ancient'], false, 'offline');
+    assert.equal(App.clearBotAlternatives(), true);
+    assert.match(raw(ctx, 0), /\{old \|\| new\}/);
+    assert.match(toasts(ctx), /Cleared AI suggestions/);
+    var meta = draft(ctx).meta;
+    meta.botOptions.new = 'ai';
+    openWord(ctx);
+    App.clearBotAlternatives();
+    assert.equal(raw(ctx, 0), 'The old boat sails.');
+    assert.ok(!shown(ctx, 'altPopover'));
+
+    App.openBlockAltPopover('b1');
+    App.appendAltOptions(['Theirs.'], true, true);
+    App.clearBotAlternatives();
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['Mine.', 'Also mine.']);
+    assert.ok(shown(ctx, 'altPopover'));
+    meta.botOptions['Mine.'] = 'ai';
+    meta.botOptions['Also mine.'] = 'ai';
+    App.clearBotAlternatives();
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['Mine.']);
+    assert.ok(!shown(ctx, 'altPopover'));
+  });
+});
+
+test('linked choices switch together, and linking again unlinks', async function () {
+  await using([block('b0', ['A {b || c} and a {d || e}.'])], async function (ctx) {
+    var App = ctx.App;
+    openWord(ctx);
+    assert.equal(App.linkInlineChords(), true);
+    assert.match(toasts(ctx), /Linked chord #1/);
+    var linked = raw(ctx);
+    assert.equal(App.linkInlineChords(), true);
+    assert.match(toasts(ctx), /Unlinked chord/);
+    assert.notEqual(raw(ctx), linked);
+    assert.equal(App.linkInlineChords('2'), true);
+    assert.match(toasts(ctx), /Linked chord #2/);
+    App.getState().altTarget = { mode: 'block', blockId: 'b0' };
+    assert.equal(App.linkInlineChords(), false);
+  });
+});
+
+test('the tabs move between a word, its sentence and its paragraph', async function () {
+  await using([block('b0', ['No. The {old || new} boat sails! Then.']), block('b1', ['Plain.'])], async function (ctx) {
+    var App = ctx.App;
+    openWord(ctx);
+    App.switchAltGranularityTab('sentence');
+    assert.ok(byId(ctx, 'altTabSentence').classList.contains('is-active'));
+    App.switchAltGranularityTab('sentence');
+    App.switchAltGranularityTab('word');
+    assert.ok(byId(ctx, 'altTabWord').classList.contains('is-active'));
+    App.switchAltGranularityTab('paragraph');
+    assert.equal(App.getState().altTarget.mode, 'block');
+    App.switchAltGranularityTab('word');
+    assert.equal(App.getState().altTarget.mode, 'inline');
+    App.switchAltGranularityTab('paragraph');
+    App.switchAltGranularityTab('sentence');
+    assert.equal(App.getState().altTarget.mode, 'block');
+    App.switchAltGranularityTab('elsewhere');
+    App.openBlockAltPopover('b1');
+    App.switchAltGranularityTab('word');
+    assert.match(toasts(ctx), /Select any word and press \+ Take/);
+  });
+});
+
+test('another take on the Sentence tab makes the sentence the take, with the words around it kept', async function () {
+  await using([block('b0', ['No. The {old || >new} boat sails! Then {a || b}.'])], async function (ctx) {
+    openWord(ctx);
+    ctx.App.switchAltGranularityTab('sentence');
+    byId(ctx, 'altAnotherBtn').click();
+    assert.match(raw(ctx), /^No\. \{The old boat sails! \|\| >The new boat sails!\}/);
+    // As the code stands, a take elsewhere in the paragraph is left as the words showing.
+    assert.match(raw(ctx), / Then a\.$/);
+  });
+});
+
+test('blind A/B shows two takes at a time and keeps the winner, stashing the rest when asked', async function () {
+  await using([block('b0', ['The {old || new || grey} boat.']), block('b1', ['One.', 'Two.'])], async function (ctx) {
+    var App = ctx.App;
+    openWord(ctx);
+    assert.equal(App.startBlindSettle(), true);
+    assert.equal(byId(ctx, 'blindRoundLabel').textContent, 'Round 1 · Order shuffled & provenance hidden');
+    assert.match(byId(ctx, 'blindCardLeft').textContent, /The (old|new|grey) boat\./);
+    App.chooseBlindCandidate('right');
+    byId(ctx, 'blindStashLosersCheck').checked = true;
+    App.chooseBlindCandidate('left');
+    assert.equal(App.getState().blindState, null);
+    assert.equal(stashed(ctx).length, 2);
+    assert.doesNotMatch(raw(ctx, 0), /\{/);
+
+    App.openBlockAltPopover('b1');
+    App.startBlindSettle();
+    assert.equal(byId(ctx, 'blindCardLeft').querySelector('.wo-blind-spot'), null);
+    App.chooseBlindCandidate('left');
+    assert.match(toasts(ctx), /Blind A\/B winner selected/);
+    assert.equal(draft(ctx).blocks[1].variants.length, 2);
+  });
+});
+
+test('blind A/B needs two takes that differ', async function () {
+  await using([block('b0', ['The {old || old} boat.']), block('b1', ['Only.']), block('b2', ['Same.', ' Same. ', ''], 1)], async function (ctx) {
+    var App = ctx.App;
+    openWord(ctx);
+    assert.equal(App.startBlindSettle(), false);
+    assert.match(toasts(ctx), /second distinct variation/);
+    App.getState().altTarget = { mode: 'block', blockId: 'b1' };
+    assert.equal(App.startBlindSettle(), false);
+    App.getState().altTarget = { mode: 'block', blockId: 'b2' };
+    assert.equal(App.startBlindSettle(), false);
+  });
+});
+
+test('blind A/B cuts a long sentence around the takes and tries linked choices together', async function () {
+  var long = 'word '.repeat(40);
+  await using([block('b0', [long + 'the {#1: old || new} boat , {#1: sails || rows} ' + long])], async function (ctx) {
+    openWord(ctx);
+    ctx.App.startBlindSettle();
+    var card = byId(ctx, 'blindCardLeft').textContent;
+    assert.ok(card.startsWith('…'), card);
+    assert.ok(card.endsWith('…'), card);
+    assert.ok(byId(ctx, 'blindCardLeft').querySelector('.wo-blind-spot'));
+  });
+});
+
+test('removing a take leaves the others; the last but one closes the list', async function () {
+  await using([block('b0', ['The {old || >new || grey} boat.']), block('b1', ['One.', 'Two.', 'Three.'], 2)], async function (ctx) {
+    function removeFirst() {
+      ctx.doc.querySelector('#altOptionsList [title="Remove option"]').click();
+    }
+    openWord(ctx);
+    removeFirst();
+    assert.match(raw(ctx, 0), /\{>?new \|\| >?grey\}/);
+    removeFirst();
+    assert.equal(raw(ctx, 0), 'The grey boat.');
+    assert.ok(!shown(ctx, 'altPopover'));
+    ctx.App.openBlockAltPopover('b1');
+    removeFirst();
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['Two.', 'Three.']);
+    removeFirst();
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['Three.']);
+    assert.ok(!shown(ctx, 'altPopover'));
+  });
+});
+
+test('keeping a take can set the others aside, each once', async function () {
+  await using([block('b0', ['The {old || new || New || old} boat.']), block('b1', ['One.', 'Two.', 'two.', ''])], async function (ctx) {
+    openWord(ctx);
+    assert.equal(ctx.App.settleActiveAlt(true), true);
+    assert.equal(raw(ctx, 0), 'The old boat.');
+    assert.deepEqual(stashed(ctx), ['New', 'new']);
+    ctx.App.openBlockAltPopover('b1');
+    ctx.App.settleActiveAlt(true);
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['One.']);
+    assert.deepEqual(stashed(ctx), ['two.', 'Two.', 'New', 'new']);
+    assert.match(toasts(ctx), /stashed the others/);
+  });
+});
+
+test('asking for takes with no provider says when there is nothing new, and drops an untouched pair', async function () {
+  await using([block('b0', ['The {zyzzq || zyzzq} boat.']), block('b1', ['Zyzzq.', 'Zyzzq.']), block('b2', ['The **{happy || glad}** boat.'])], async function (ctx) {
+    var App = ctx.App;
+    openWord(ctx);
+    await App.triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: true });
+    assert.equal(raw(ctx, 0), 'The zyzzq boat.');
+    assert.match(toasts(ctx), /No offline synonyms for "zyzzq"/);
+    App.openBlockAltPopover('b1');
+    await App.triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: true });
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['Zyzzq.']);
+  });
+});
+
+test('suggested takes keep the word\'s emphasis, and a refused call says why', async function () {
+  await using([block('b0', ['The {***happy*** || glad} boat.']), block('b1', ['The {**happy** || zyzzq} {*sad* || a}.'])], async function (ctx) {
+    var App = ctx.App;
+    var answer = { alternatives: ['cheerful'], source: 'openai' };
+    ctx.win.WriteOnAiProviders.requestAiAlternatives = async function () {
+      if (answer instanceof Error) throw answer;
+      return answer;
+    };
+    openWord(ctx);
+    assert.deepEqual(Array.from(await App.triggerSuggestForCurrentAlt('')), ['***cheerful***']);
+    assert.match(toasts(ctx), /Added 1 openai take(?!s)/);
+    answer = { alternatives: [], source: 'openai' };
+    await App.triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: true });
+    assert.match(toasts(ctx), /No new distinct takes found/);
+    answer = null;
+    await App.triggerSuggestForCurrentAlt('');
+    answer = new Error('');
+    await App.triggerSuggestForCurrentAlt('');
+    assert.match(toasts(ctx), /Suggestion failed/);
+    answer = new Error('The key was refused');
+    await App.triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: true });
+    assert.match(toasts(ctx), /The key was refused/);
+    assert.equal(byId(ctx, 'altAiSuggestBtn').disabled, false);
+  });
+});
