@@ -17,6 +17,8 @@
   /** Where a tap or the focus brings the bar back: the bar itself and focus mode's corners and dock. */
   var CHROME = '.wo-topbar, #minimalHud';
   /** The empty page under a draft: the sheet, its foot and the scroll area themselves, never something on them. */
+  /** What the resting bar still shows, so still takes a press: the dimmed title and nib, a save that needs the writer, the window's controls. */
+  var SHOWN_AT_REST = '#docTitleInput, .wo-brand, .wo-save-wrap, #minWinControls';
   var UNDER_THE_TEXT = ['pageContainer', 'pageView', 'pageFootArea'];
 
   function install(app) {
@@ -25,6 +27,7 @@
     var html = document.documentElement;
     var mouse = null; // where the mouse last was: a move that goes nowhere is the page shifting under it
     var keepCaret = false; // the press that brought the resting bar back: its mousedown moves no focus
+    var onlyWakes = false; // that press, on a control the resting bar had faded: its click presses nothing
 
     /* The bar rests (FW-06, FW-07) --------------------------------------------------------------- */
 
@@ -62,12 +65,22 @@
      */
     function onPointerDown(ev) {
       keepCaret = bar.resting() && Boolean(ev.target.closest(CHROME));
+      onlyWakes = keepCaret && !ev.target.closest(SHOWN_AT_REST);
       if (!inText(ev.target)) bar.wake();
     }
 
     function onMouseDown(ev) {
       if (keepCaret) ev.preventDefault();
       keepCaret = false;
+    }
+
+    /** A mouse left over a faded control presses it with no move first: that click only brought the bar back. */
+    function onClick(ev) {
+      if (onlyWakes && ev.target.closest(CHROME)) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+      onlyWakes = false;
     }
 
     function onFocusIn(ev) {
@@ -184,6 +197,7 @@
       document.addEventListener('keydown', onKeydown, true);
       document.addEventListener('pointerdown', onPointerDown, true);
       document.addEventListener('mousedown', onMouseDown, true);
+      document.addEventListener('click', onClick, true);
       document.addEventListener('focusin', onFocusIn);
     }
 

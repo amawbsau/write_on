@@ -302,6 +302,36 @@ test('a tap outside the text brings it back; a tap in the text leaves it resting
   assert.equal(resting(ctx), false, 'the page\'s edge');
 });
 
+// F4's leftover, done in F6: a mouse left over a control the resting bar has faded presses it with
+// no move first. That press only brings the bar back, as a tap does.
+test('a press on a control the resting bar hides brings the bar back and presses nothing; what still shows is pressed', async function () {
+  var ctx = await page('b');
+  function pressAndClick(target) {
+    press(ctx, target);
+    var click = new ctx.win.MouseEvent('click', { bubbles: true, cancelable: true });
+    target.dispatchEvent(click);
+    return click.defaultPrevented;
+  }
+  typeFor(ctx, 2400);
+  assert.equal(pressAndClick($(ctx, 'draftsMenuBtn')), true, 'the click is swallowed');
+  assert.equal(resting(ctx), false, 'and the bar is back');
+  assert.equal(shown(ctx, 'draftsSidebar'), false, 'the Library did not open under a faded button');
+  assert.equal(pressAndClick($(ctx, 'draftsMenuBtn')), false, 'on the lit bar a click is a click');
+  assert.equal(shown(ctx, 'draftsSidebar'), true);
+  $(ctx, 'draftsMenuBtn').click();
+  typeFor(ctx, 2400);
+  assert.equal(pressAndClick($(ctx, 'docTitleInput')), false, 'the dimmed title still shows: its click is its own');
+  typeFor(ctx, 2400);
+  assert.equal(pressAndClick($(ctx, 'minWinControls')), false, 'and so do the window\'s controls');
+  typeFor(ctx, 2400);
+  press(ctx, $(ctx, 'draftsMenuBtn'));
+  press(ctx, $(ctx, 'pageContainer'));
+  $(ctx, 'draftsMenuBtn').click();
+  assert.equal(shown(ctx, 'draftsSidebar'), true, 'a press that ended elsewhere swallows no later click');
+  $(ctx, 'draftsMenuBtn').click();
+  reset(ctx);
+});
+
 test('a pause brings it back, and the next run of typing has to last its two seconds again (FW-06)', async function () {
   var ctx = await page('b');
   var was = ctx.win.WriteOnQuietPage.WAKE_AFTER_MS;
