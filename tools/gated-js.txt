@@ -102,6 +102,8 @@ src/feedback-only.js
 src/file-status.js
 src/file-ui.js
 src/find.js
+src/finish-ui.js
+src/finish.js
 src/focus-view.js
 src/folders.js
 src/full-screen.js

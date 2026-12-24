@@ -189,7 +189,7 @@ test('in the desktop app the zip goes to the save dialog as bytes, named .zip', 
   assert.equal(asked[0].defaultName, 'pictures.zip');
   assert.equal(asked[0].content, undefined);
   assert.ok(Array.isArray(asked[0].bytes) && asked[0].bytes[0] === 0x50, 'the zip’s bytes');
-  assert.match(ctx.doc.getElementById('toastContainer').textContent, /Exported LaTeX, Tufte book with images/);
+  assert.match(ctx.doc.getElementById('toastContainer').textContent, /Saved pictures\.zip \(LaTeX, Tufte book with images\)/);
   await appDom.closeApp(ctx.dom);
 });
 

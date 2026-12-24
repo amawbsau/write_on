@@ -496,15 +496,6 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   padding: 6px 8px;
 }
 
-.wo-finished-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  font: 600 12px var(--wo-font-sans);
-  color: var(--wo-ink-soft);
-}
-
 .wo-toast-act {
   margin-left: 10px;
   background: transparent;

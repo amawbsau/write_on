@@ -4,7 +4,7 @@
 // and one exportDraft(id, { share }) carry them all: each leaves Source view, builds the file,
 // records it as the last export and hands it to the one writer (Electron's save dialog, the
 // share sheet in the installed app, or a download). These pin what each one does today: its
-// file name, its kind, the type it is written as, and the words the toast says.
+// file name, its kind, the type it is written as, and the words of the message that stays (ADR 0065).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -13,15 +13,15 @@ var DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.
 var MD_MIME = 'text/markdown;charset=utf-8';
 var TEX_MIME = 'application/x-tex;charset=utf-8';
 
-// menu item, desktop action, kind, file name, type, toast after a download, toast after the save dialog
+// menu item, desktop action, kind, file name, type
 var FORMATS = [
-  ['menuExportCleanMd', 'export-clean-md', 'clean-md', 'pinned.clean.md', MD_MIME, 'Clean Markdown', 'Clean Markdown'],
-  ['menuExportDocx', 'export-docx', 'docx', 'pinned.docx', DOCX_MIME, 'Microsoft Word', 'Microsoft Word (.docx)'],
-  ['menuExportLatex', 'export-tex', 'tex', 'pinned.tex', TEX_MIME, 'LaTeX', 'LaTeX (.tex)'],
-  ['menuExportTufteBook', 'export-tufte-book', 'tex-tufte-book', 'pinned.tex', TEX_MIME, 'LaTeX, Tufte book', 'LaTeX, Tufte book'],
-  ['menuExportTufteHandout', 'export-tufte-handout', 'tex-tufte-handout', 'pinned.tex', TEX_MIME, 'LaTeX, Tufte handout', 'LaTeX, Tufte handout'],
-  ['menuExportHtml', 'export-html', 'html', 'pinned.html', 'text/html;charset=utf-8', 'HTML', 'HTML'],
-  ['menuExportCritic', 'export-critic-md', 'critic-md', 'pinned.critic.md', MD_MIME, 'CriticMarkup', 'CriticMarkup']
+  ['menuExportCleanMd', 'export-clean-md', 'clean-md', 'pinned.clean.md', MD_MIME],
+  ['menuExportDocx', 'export-docx', 'docx', 'pinned.docx', DOCX_MIME],
+  ['menuExportLatex', 'export-tex', 'tex', 'pinned.tex', TEX_MIME],
+  ['menuExportTufteBook', 'export-tufte-book', 'tex-tufte-book', 'pinned.tex', TEX_MIME],
+  ['menuExportTufteHandout', 'export-tufte-handout', 'tex-tufte-handout', 'pinned.tex', TEX_MIME],
+  ['menuExportHtml', 'export-html', 'html', 'pinned.html', 'text/html;charset=utf-8'],
+  ['menuExportCritic', 'export-critic-md', 'critic-md', 'pinned.critic.md', MD_MIME]
 ];
 
 var SETTLED = '# Pinned\n\nAll settled.\n';
@@ -78,7 +78,7 @@ FORMATS.forEach(function (f) {
     assert.equal(made.kind, f[2]);
     assert.equal(made.filename, f[3]);
     assert.deepEqual(ctx.downloads, [{ name: f[3], type: f[4] }]);
-    assert.match(toast(ctx), new RegExp('Exported ' + f[5].replace(/[()]/g, '\\$&') + ' \\(' + f[3].replace(/\./g, '\\.') + '\\)'));
+    assert.ok(toast(ctx).indexOf('Saved ' + f[3] + ' · 3 words') === 0, toast(ctx));
     await appDom.closeApp(ctx.dom);
   });
 
@@ -100,8 +100,7 @@ FORMATS.forEach(function (f) {
     assert.equal(saved[0].defaultName, f[3]);
     assert.equal(f[2] === 'docx' ? Array.isArray(saved[0].bytes) : typeof saved[0].content === 'string', true, 'text as content, Word as bytes');
     assert.equal(ctx.App.getLastExport().kind, f[2]);
-    assert.ok(toast(ctx).indexOf('Exported ' + f[6]) !== -1, toast(ctx));
-    assert.ok(toast(ctx).indexOf('Exported ' + f[6] + ' (') === -1 || f[6].slice(-1) === ')', 'no file name after the dialog');
+    assert.ok(toast(ctx).indexOf('Saved ' + f[3] + ' · 3 words') === 0, toast(ctx)); // this stand-in main names no path: the name offered
     assert.equal(ctx.downloads.length, 0);
     await appDom.closeApp(ctx.dom);
   });
