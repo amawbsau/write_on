@@ -20,7 +20,8 @@
    * A passive or a long sentence is never ghosted.
    */
   var REMEDIES = {
-    shorter: { id: 'alternative', label: 'Try a shorter take' },
+    // copy: the take opens as a copy to shorten under the sentence as written (FW-11; src/shorter-take-ui.js).
+    shorter: { id: 'alternative', label: 'Try a shorter take', copy: true },
     active: { id: 'alternative', label: 'Add an active take' },
     verb: { id: 'alternative', label: 'Try a stronger verb' },
     another: { id: 'alternative', label: 'Try another take' },
@@ -511,6 +512,63 @@
     return shown;
   }
 
+  /** A long sentence's card quotes this many of its words (the focused-writing review's FW-10). */
+  var QUOTE_WORDS = 12;
+  var QUOTED = { longSentence: true, veryLongSentence: true };
+
+  function wordsOf(text) {
+    return String(text == null ? '' : text).split(/\s+/).filter(Boolean);
+  }
+
+  /** The first n words of a text, with … when there are more. */
+  function firstWords(text, n) {
+    var words = wordsOf(text);
+    return words.slice(0, n).join(' ') + (words.length > n ? '…' : '');
+  }
+
+  function indexOfKey(findings, key) {
+    return findings.map(function (f) { return f.key; }).indexOf(key);
+  }
+
+  /**
+   * The Lab folded to one card on a phone (FW-10): where the finding with this key is among those
+   * worth a look ("2 of 7") and what the way back to the list is called ("All 7"); null when gone.
+   */
+  function foldPlace(findings, key) {
+    var index = indexOfKey(findings, key);
+    if (index === -1) return null;
+    return { index: index, total: findings.length, label: (index + 1) + ' of ' + findings.length, all: 'All ' + findings.length };
+  }
+
+  /** The finding after the one with this key, the first after the last; null with none. */
+  function foldNext(findings, key) {
+    return findings[(indexOfKey(findings, key) + 1) % findings.length] || null;
+  }
+
+  /** The finding the fold shows once the list has changed: its own, else the one now at its place, else the last; null with none. */
+  function foldKept(findings, key, index) {
+    var at = indexOfKey(findings, key);
+    return findings[at !== -1 ? at : Math.min(index, findings.length - 1)] || null;
+  }
+
+  /** What Ghost these did (FW-12): "3 words ghosted", counting each word of a phrase; '' for nothing. */
+  function ghostedNote(phrases) {
+    var count = wordsOf(phrases.join(' ')).length;
+    if (!count) return '';
+    return count + (count === 1 ? ' word' : ' words') + ' ghosted';
+  }
+
+  /** Where `after` has an item `before` had not, each list in the page's order (the ghosts just made). */
+  function addedAt(before, after) {
+    var added = [];
+    var b = 0;
+    after.forEach(function (item, i) {
+      if (item === before[b]) b += 1;
+      else added.push(i);
+    });
+    return added;
+  }
+
   /** Where a finding sits in the page (any block, a heading's too); last when its block has gone. */
   function place(f, blockIds) {
     var at = blockIds.indexOf(f.blockId);
@@ -535,6 +593,7 @@
       .map(function (f) {
         f.key = keyOf(f);
         f.description = KINDS[f.kind].describe(f, counted);
+        if (QUOTED[f.kind]) f.quote = firstWords(f.matches[0], QUOTE_WORDS);
         return f;
       })
       .filter(function (f) { return !ignored[f.key]; })
@@ -612,6 +671,12 @@
     scores: scores,
     collect: collect,
     worthALook: worthALook,
+    firstWords: firstWords,
+    foldPlace: foldPlace,
+    foldNext: foldNext,
+    foldKept: foldKept,
+    ghostedNote: ghostedNote,
+    addedAt: addedAt,
     remedyFor: remedyFor,
     lensClass: lensClass,
     legend: legend,

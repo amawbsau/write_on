@@ -54,8 +54,8 @@ test('filler in one paragraph is one finding, with every word to ghost', functio
 test('each finding has the right remedy: passive voice gets an active alternative, never Ghost', function () {
   var byKind = {};
   Lab.worthALook(REPORT.findings, BLOCKS, {}).forEach(function (f) { byKind[f.kind] = f.remedy; });
-  assert.deepEqual(byKind.veryLongSentence, { id: 'alternative', label: 'Try a shorter take' });
-  assert.deepEqual(byKind.longSentence, { id: 'alternative', label: 'Try a shorter take' });
+  assert.deepEqual(byKind.veryLongSentence, { id: 'alternative', label: 'Try a shorter take', copy: true });
+  assert.deepEqual(byKind.longSentence, { id: 'alternative', label: 'Try a shorter take', copy: true });
   assert.deepEqual(byKind.passive, { id: 'alternative', label: 'Add an active take' });
   assert.deepEqual(byKind.filler, { id: 'ghost', label: 'Ghost these' });
   assert.deepEqual(byKind.adverb, { id: 'alternative', label: 'Try a stronger verb' });
@@ -655,4 +655,57 @@ test('a card\'s ¶ number skips the title and headings, and the cards keep the p
   assert.deepEqual(list.map(function (f) { return [f.blockId, f.paragraph]; }), [['p1', 1], ['h2', 0], ['p2', 2]]);
   assert.deepEqual(Lab.worthALook([finding('filler', 'p2', 'very')], page, {}).map(function (f) { return f.paragraph; }), [4],
     'without a numbered list, every block is numbered as before');
+});
+
+// The focused-writing review (stream #259, F2): a long sentence's card quotes it (FW-10), the Lab
+// folded to one card on a phone says where it is (FW-10), and Ghost these says what it did (FW-12).
+var HERON = 'There is a heron that stands on the same lock gate nearly every day, and a man who paints the same bridge in every kind of weather.';
+
+test('a long sentence\'s card quotes its first dozen words (FW-10)', function () {
+  assert.equal(Lab.firstWords(HERON, 12), 'There is a heron that stands on the same lock gate nearly…');
+  assert.equal(Lab.firstWords('Short one.', 12), 'Short one.');
+  assert.equal(Lab.firstWords('  One   two  three ', 2), 'One two…');
+  var shown = Lab.worthALook([
+    finding('longSentence', 'p3', HERON, { wordCount: 27 }),
+    finding('veryLongSentence', 'p2', HERON + ' ' + HERON, { wordCount: 54 }),
+    finding('filler', 'p1', 'just')
+  ], BLOCKS, {});
+  assert.deepEqual(shown.map(function (f) { return f.quote; }), [
+    'There is a heron that stands on the same lock gate nearly…',
+    'There is a heron that stands on the same lock gate nearly…',
+    undefined
+  ]);
+  assert.equal(shown[1].description, 'A long sentence: 27 words.', 'what the card says is as it was');
+});
+
+test('the folded Lab says which finding of how many, and what comes next (FW-10)', function () {
+  var list = [{ key: 'a' }, { key: 'b' }, { key: 'c' }];
+  assert.deepEqual(Lab.foldPlace(list, 'b'), { index: 1, total: 3, label: '2 of 3', all: 'All 3' });
+  assert.equal(Lab.foldPlace(list, 'gone'), null);
+  assert.equal(Lab.foldNext(list, 'a').key, 'b');
+  assert.equal(Lab.foldNext(list, 'c').key, 'a', 'after the last, the first');
+  assert.equal(Lab.foldNext(list, 'gone').key, 'a');
+  assert.equal(Lab.foldNext([], 'a'), null);
+});
+
+test('when the folded finding has gone, the one now in its place is shown (FW-10)', function () {
+  var list = [{ key: 'a' }, { key: 'c' }];
+  assert.equal(Lab.foldKept(list, 'a', 0).key, 'a', 'still there');
+  assert.equal(Lab.foldKept(list, 'b', 1).key, 'c', 'the next took its place');
+  assert.equal(Lab.foldKept(list, 'z', 5).key, 'c', 'past the end: the last');
+  assert.equal(Lab.foldKept([], 'a', 0), null);
+});
+
+test('Ghost these says how many words went (FW-12)', function () {
+  assert.equal(Lab.ghostedNote(['basically', 'really', 'very']), '3 words ghosted');
+  assert.equal(Lab.ghostedNote(['really']), '1 word ghosted');
+  assert.equal(Lab.ghostedNote(['sort of', 'really']), '3 words ghosted', 'a phrase counts each of its words');
+  assert.equal(Lab.ghostedNote([]), '');
+});
+
+test('the ghosts just made are those that were not there before, in the page\'s order (FW-12)', function () {
+  assert.deepEqual(Lab.addedAt(['old'], ['basically', 'old', 'really']), [0, 2]);
+  assert.deepEqual(Lab.addedAt([], ['really']), [0]);
+  assert.deepEqual(Lab.addedAt(['really'], ['really', 'really']), [1], 'the same word twice: the later one is new');
+  assert.deepEqual(Lab.addedAt(['a', 'b'], ['a', 'b']), []);
 });

@@ -117,6 +117,7 @@ src/jargon.js
 src/keep-writing-ui.js
 src/lab-drawer-ui.js
 src/lab-findings-ui.js
+src/lab-fold-ui.js
 src/lab-places-ui.js
 src/lab-tools-ui.js
 src/lab-ui.js
@@ -166,6 +167,7 @@ src/settings-view.js
 src/settings.js
 src/shelf-sync.js
 src/shelves.js
+src/shorter-take-ui.js
 src/show-words.js
 src/skim.js
 src/slips.js

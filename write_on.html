@@ -3062,6 +3062,81 @@ input[type="checkbox"] {
   color: var(--wo-danger-label, var(--wo-danger));
 }
 
+/* A long sentence's first words on its card, so the card says which sentence it means (the
+ * focused-writing review's FW-10). */
+.wo-finding-quote {
+  display: block;
+  margin: 2px 0 0;
+  font-family: var(--wo-editor-font);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--wo-ink-muted);
+}
+
+/* Ghost these (FW-12): each ghost just made is lit for a few seconds, so every cut is seen. */
+.wo-editable .wo-ghost.is-just-ghosted {
+  background: var(--wo-accent-wash);
+  box-shadow: 0 0 0 2px var(--wo-accent-wash), 0 0 0 3px var(--wo-accent);
+  border-radius: 3px;
+}
+
+/* The Lab folded to one card on a phone (FW-10; src/lab-fold-ui.js): the card sits above the bar,
+ * the page and the lit sentence above it. Only at a phone's width; wider, the fold is never shown. */
+.wo-lab-folded {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .wo-drawer.is-folded {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: calc(var(--wo-phone-bar-h) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px) + 8px);
+    width: auto;
+    max-width: none;
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+  /* Every other part of the Lab is put away, whatever shows it (a section, a fold, a form). */
+  .wo-drawer.is-folded > :not(.wo-lab-folded) {
+    display: none !important;
+  }
+  .wo-drawer.is-folded > .wo-lab-folded:not(.wo-hidden) {
+    display: block;
+  }
+  .wo-lab-folded .wo-finding-card {
+    position: relative;
+    box-shadow: var(--wo-shadow-lg);
+  }
+  /* Midnight blue draws a card with no ground of its own: over the page the fold needs one. */
+  html[data-theme="jason-midnight"] .wo-lab-folded .wo-finding-card {
+    padding: 12px 14px;
+    background: var(--wo-chrome);
+    border: 1px solid var(--wo-border);
+    border-radius: 10px;
+  }
+  .wo-lab-folded-count {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--wo-ink-muted);
+  }
+  .wo-lab-folded .wo-lab-folded-all {
+    margin-left: auto;
+  }
+  .wo-lab-folded .wo-lab-folded-next {
+    border: 1px solid var(--wo-border-strong);
+    border-radius: 8px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+
 /* Floating Selection Toolbar */
 /* Slice T2: never wider than the viewport less its 12 px gutters; on a narrow screen it wraps. */
 .wo-float-toolbar {
@@ -3651,6 +3726,62 @@ del.wo-alt-cut {
   display: block;
   width: 100%;
   box-sizing: border-box;
+}
+
+/* The Lab's shorter take (the focused-writing review's FW-11; src/shorter-take-ui.js): a line that
+ * says what to do, then the sentence as written and its copy, each run to the row's width with its
+ * word count under it; the copy is where the caret is. Wider than a word's takes: a sentence of 27
+ * words is four lines at 430 px. */
+.wo-alt-shorter-note {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--wo-ink-muted);
+}
+
+.wo-alt-popover.is-shorter {
+  width: 560px;
+  max-width: calc(100vw - 16px);
+}
+
+/* A sentence's copy, in the row itself; a paragraph's copy keeps the size of the text it lies over. */
+.wo-alt-popover.is-shorter .wo-alt-option-row > .wo-alt-option-textarea {
+  font-size: 14.5px;
+}
+
+.wo-alt-popover.is-shorter .wo-alt-option-row:focus-within {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+/* Blind A/B compares takes already written; a copy not yet shortened has nothing to compare. */
+.wo-alt-popover.is-shorter #altBlindSettleBtn {
+  display: none;
+}
+
+/* Midnight blue shows a word's takes with no labels and no buttons, in a sidebar of fixed height.
+ * A sentence's shorter take keeps its word counts, Keep and Cancel there, and its rows keep their
+ * height. A paragraph's copy (a sentence with formatting in it) is laid out to the line in that
+ * sidebar, two whole paragraphs above the keys' hint with no line to spare, so there it is as it
+ * was: the copy open for editing, Ctrl+Enter keeps, Esc on an unchanged copy takes it away. */
+html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter:not(:has(.wo-alt-option-row > .wo-alt-option-textarea)) .wo-alt-shorter-note {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-option-row > .wo-alt-option-textarea ~ .wo-alt-prov {
+  display: block;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter:has(.wo-alt-option-row > .wo-alt-option-textarea) .wo-alt-foot {
+  display: flex;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
+  display: none;
+}
+
+.wo-alt-popover.is-shorter .wo-alt-option-row:has(> .wo-alt-option-textarea) {
+  flex-shrink: 0;
 }
 
 /* Block Gutter Menu */
@@ -12046,6 +12177,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           </div>
           <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close the Lab" aria-label="Close the Lab">×</button>
         </div>
+        <div id="labFold" class="wo-lab-folded wo-hidden" role="region" aria-label="Finding"></div>
 
         <div id="labClearWriting" class="wo-lab-cw">
           <!-- The header in rows (slice U11c): the checks' switch, then Brief… and Ideas… side by side as quiet buttons -->
@@ -12283,6 +12415,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         <button id="altCloseBtn" class="wo-icon-btn wo-icon-btn-sm wo-alt-close" type="button" title="Close" aria-label="Close">×</button>
       </div>
       <p id="altReadKey" class="wo-alt-read-key wo-hidden">Read as it will print. <span class="wo-alt-read-choice">Dotted</span>: a word with its own takes. <mark class="wo-alt-diff">Marked</mark>: differs from the showing take.</p>
+      <p id="altShorterNote" class="wo-alt-shorter-note wo-hidden"></p>
       <div id="altOptionsList" class="wo-alt-options"></div>
       <div id="altOneTake" class="wo-alt-one-take wo-hidden">
         <p>One take so far. Write another: it starts as a copy you can change.</p>
@@ -12296,6 +12429,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       </form>
       <div class="wo-popover-foot wo-alt-foot">
         <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Keep the take that is showing">Keep this take</button>
+        <button id="altCancelBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button" title="Take the copy away: the sentence stays as written">Cancel</button>
         <button id="altBlindSettleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Compare shuffled pairs without bias">Blind A/B</button>
         <span class="wo-alt-more">
           <button id="altMoreBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-haspopup="menu" aria-controls="altMoreMenu" aria-expanded="false">More
@@ -20861,8 +20995,44 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     });
   }
 
+  /*
+   * "kind of" and "sort of" hedge ("it was kind of cold") or are a noun and its "of" ("every kind
+   * of weather"): the focused-writing review's FW-12. They are the noun after a determiner (the
+   * review's eight, and these, those, some, no, another, an, each, one, either, neither, such,
+   * whatever, whichever), after a possessive (my, the writer's) and after the few adjectives that
+   * come between ("the same kind of", "a different sort of"). After a, an, another, some, any, no,
+   * every, what or which, one word more may come between ("a strange kind of quiet"): a noun there
+   * is rare. After the, this or that it is not ("the plan kind of worked"), so there only the
+   * listed adjectives count. "kind of you" is kindness. "all kinds of" was never on the list.
+   */
+  var KIND_OF_RE = /^(?:kind|sort) of$/i;
+  var BEFORE_A_KIND = {};
+  ('every what that this the a which any these those some no another an each one either neither such whatever whichever ' +
+    'my your his her its our their ' +
+    'same different other right wrong new special particular certain similar best worst only first last').split(' ')
+    .forEach(function (w) { BEFORE_A_KIND[w] = true; });
+
+  var A_WORD_THEN_A_KIND = /(?:^|[^\p{L}\p{N}])(?:a|an|another|some|any|no|every|what|which)\s+[\p{L}\p{N}'\u2019-]+\s+$/iu;
+
+  /** The word that ends text, lower case, with a possessive read as one ("writer's" is "'s"). */
+  function lastWord(text) {
+    var m = /([\p{L}\p{N}]+)(['\u2019]s)?\s+$/u.exec(text);
+    if (!m) return '';
+    return m[2] ? '\'s' : m[1].toLowerCase();
+  }
+
+  /** Whether phrase at text[index] is filler there: all but "kind of" and "sort of" always are. */
+  function fillerUse(text, index, phrase) {
+    if (!KIND_OF_RE.test(phrase)) return true;
+    var lead = text.slice(0, index).replace(/[*_~`]+/g, '');
+    var before = lastWord(lead);
+    if (before === '\'s' || BEFORE_A_KIND[before] || A_WORD_THEN_A_KIND.test(lead)) return false;
+    return !(/^kind/i.test(phrase) && /^\s+(?:you|him|her|them|us|me)\b/i.test(text.slice(index + phrase.length)));
+  }
+
   function fillers(block) {
     return unquotedFindings(FILLER_RE, block, function (hit) {
+      if (!fillerUse(block.plain, hit.index, hit.text)) return null;
       return labFinding('filler', 'info', hit.text, 'Filler / hedge "' + hit.text + '" — test if cutting sharpens it.');
     });
   }
@@ -20931,6 +21101,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   var WriteOnLab = {
     analyzeLab: analyzeLab,
+    fillerUse: fillerUse,
     LAB_LENSES: LAB_LENSES,
     LONG_SENTENCE_WORDS: LONG_SENTENCE_WORDS,
     VERY_LONG_SENTENCE_WORDS: VERY_LONG_SENTENCE_WORDS,
@@ -21883,10 +22054,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return run ? ghostInRun(value, idx, proposal, run) : ghostInText(value, idx, proposal);
   }
 
+  /** Where the phrase first stands in a text, of the places proposal.accept(value, index) takes (all, without one); -1 for none. */
+  function phraseIn(value, proposal) {
+    var idx = value.indexOf(proposal.phrase);
+    while (idx !== -1 && proposal.accept && !proposal.accept(value, idx)) idx = value.indexOf(proposal.phrase, idx + 1);
+    return idx;
+  }
+
+  /**
+   * The variant with the proposal's phrase ghosted where it first stands in plain text (and its
+   * replacement after it). proposal.accept, when given, passes over the places it refuses.
+   */
   function applyTrimToVariant(rawVariant, proposal) {
     var applied = false;
     var updated = parseInlineTokens(rawVariant).map(function (tok) {
-      var idx = applied || tok.kind !== 'text' ? -1 : tok.value.indexOf(proposal.phrase);
+      var idx = applied || tok.kind !== 'text' ? -1 : phraseIn(tok.value, proposal);
       if (idx === -1) return tok;
       applied = true;
       return { kind: 'text', value: trimInText(tok.value, idx, proposal) };
@@ -27901,9 +28083,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return keys.length === 2 && keys[0] === keys[1];
   }
 
+  /*
+   * The Lab's "Try a shorter take" (the focused-writing review's FW-11): the list says what to do,
+   * each row says which it is and how long, and the main button keeps the copy.
+   */
+  var SHORTER_NOTE = 'Shorten the copy. The first stays as it is until you keep one.';
+  var KEEP_SHORTER = 'Keep the shorter take';
+
+  /** A shorter take's row: "as written · 27 words", "yours · 16 words · showing". */
+  function shorterLabel(index, take, isShowing) {
+    var count = words(String(take == null ? '' : take).replace(/\*\*|__|~~|[*`]/g, '')).length;
+    return (index === 0 ? 'as written' : 'yours') + ' · ' + count + (count === 1 ? ' word' : ' words') + (isShowing ? ' · showing' : '');
+  }
+
   var WriteOnAlternatives = {
     addPlaceholder: addPlaceholder,
     isUntouched: isUntouched,
+    SHORTER_NOTE: SHORTER_NOTE,
+    KEEP_SHORTER: KEEP_SHORTER,
+    shorterLabel: shorterLabel,
     GAP: GAP,
     MARGIN: MARGIN,
     ARROW_INSET: ARROW_INSET,
@@ -32969,6 +33167,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return { words: words, opener: f.kind === 'opener', doubled: f.kind === 'repeatedWord' };
   }
 
+  var SENTENCES = { longSentence: true, veryLongSentence: true };
+
+  /**
+   * The sentence a finding about a long sentence asks to light (the focused-writing review's FW-10):
+   * marked whole with the fill alone; null for findings about anything else.
+   */
+  function sentenceFor(f) {
+    var sentence = String((f.matches || [f.match])[0] || '').trim();
+    if (!SENTENCES[f.kind] || !sentence) return null;
+    return { words: [sentence], opener: false, doubled: false, sentence: true };
+  }
+
   /** The paragraphs to mark: an echo's first and second, a used-often finding's every one; each once. */
   function places(f) {
     var ids = (f.alsoIn || []).concat(f.blockIds || [f.blockId]);
@@ -33001,8 +33211,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return { node: i, offset: at };
   }
 
-  function layout(room) {
-    return room >= ROOM ? 'B' : 'A';
+  /** B where the margin has room, A (the fill alone) where it has not or when only the fill is asked for. */
+  function layout(room, fillOnly) {
+    return !fillOnly && room >= ROOM ? 'B' : 'A';
   }
 
   function times(n) {
@@ -33043,6 +33254,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     ROOM: ROOM,
     LASTS: LASTS,
     wordsFor: wordsFor,
+    sentenceFor: sentenceFor,
     places: places,
     occurrences: occurrences,
     point: point,
@@ -33871,7 +34083,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
    * A passive or a long sentence is never ghosted.
    */
   var REMEDIES = {
-    shorter: { id: 'alternative', label: 'Try a shorter take' },
+    // copy: the take opens as a copy to shorten under the sentence as written (FW-11; src/shorter-take-ui.js).
+    shorter: { id: 'alternative', label: 'Try a shorter take', copy: true },
     active: { id: 'alternative', label: 'Add an active take' },
     verb: { id: 'alternative', label: 'Try a stronger verb' },
     another: { id: 'alternative', label: 'Try another take' },
@@ -34362,6 +34575,63 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return shown;
   }
 
+  /** A long sentence's card quotes this many of its words (the focused-writing review's FW-10). */
+  var QUOTE_WORDS = 12;
+  var QUOTED = { longSentence: true, veryLongSentence: true };
+
+  function wordsOf(text) {
+    return String(text == null ? '' : text).split(/\s+/).filter(Boolean);
+  }
+
+  /** The first n words of a text, with … when there are more. */
+  function firstWords(text, n) {
+    var words = wordsOf(text);
+    return words.slice(0, n).join(' ') + (words.length > n ? '…' : '');
+  }
+
+  function indexOfKey(findings, key) {
+    return findings.map(function (f) { return f.key; }).indexOf(key);
+  }
+
+  /**
+   * The Lab folded to one card on a phone (FW-10): where the finding with this key is among those
+   * worth a look ("2 of 7") and what the way back to the list is called ("All 7"); null when gone.
+   */
+  function foldPlace(findings, key) {
+    var index = indexOfKey(findings, key);
+    if (index === -1) return null;
+    return { index: index, total: findings.length, label: (index + 1) + ' of ' + findings.length, all: 'All ' + findings.length };
+  }
+
+  /** The finding after the one with this key, the first after the last; null with none. */
+  function foldNext(findings, key) {
+    return findings[(indexOfKey(findings, key) + 1) % findings.length] || null;
+  }
+
+  /** The finding the fold shows once the list has changed: its own, else the one now at its place, else the last; null with none. */
+  function foldKept(findings, key, index) {
+    var at = indexOfKey(findings, key);
+    return findings[at !== -1 ? at : Math.min(index, findings.length - 1)] || null;
+  }
+
+  /** What Ghost these did (FW-12): "3 words ghosted", counting each word of a phrase; '' for nothing. */
+  function ghostedNote(phrases) {
+    var count = wordsOf(phrases.join(' ')).length;
+    if (!count) return '';
+    return count + (count === 1 ? ' word' : ' words') + ' ghosted';
+  }
+
+  /** Where `after` has an item `before` had not, each list in the page's order (the ghosts just made). */
+  function addedAt(before, after) {
+    var added = [];
+    var b = 0;
+    after.forEach(function (item, i) {
+      if (item === before[b]) b += 1;
+      else added.push(i);
+    });
+    return added;
+  }
+
   /** Where a finding sits in the page (any block, a heading's too); last when its block has gone. */
   function place(f, blockIds) {
     var at = blockIds.indexOf(f.blockId);
@@ -34386,6 +34656,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       .map(function (f) {
         f.key = keyOf(f);
         f.description = KINDS[f.kind].describe(f, counted);
+        if (QUOTED[f.kind]) f.quote = firstWords(f.matches[0], QUOTE_WORDS);
         return f;
       })
       .filter(function (f) { return !ignored[f.key]; })
@@ -34463,6 +34734,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     scores: scores,
     collect: collect,
     worthALook: worthALook,
+    firstWords: firstWords,
+    foldPlace: foldPlace,
+    foldNext: foldNext,
+    foldKept: foldKept,
+    ghostedNote: ghostedNote,
+    addedAt: addedAt,
     remedyFor: remedyFor,
     lensClass: lensClass,
     legend: legend,
@@ -48757,6 +49034,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var Guides = root.WriteOnGuides;
   var Jargon = root.WriteOnJargon;
+  var Lab = root.WriteOnLab;
   var LabView = root.WriteOnLabView;
   var Marketing = root.WriteOnMarketingChecks;
   var OfflineTakes = root.WriteOnOfflineTakes;
@@ -48792,11 +49070,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var focusAndPulseBlock = app.focusAndPulseBlock;
     var gutterLeft = app.gutterLeft;
     var isHeading = app.isHeading;
+    var labFold = app.labFold;
     var likelySlips = app.likelySlips;
     var listedPhrases = app.listedPhrases;
     var markSessionActivity = app.markSessionActivity;
     var openBlockAltPopover = app.openBlockAltPopover;
     var openInlineAltPopover = app.openInlineAltPopover;
+    var performUndo = app.performUndo;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var recordHistorySnapshot = app.recordHistorySnapshot;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
@@ -48806,8 +49086,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var saveToStorage = app.saveToStorage;
     var scheduleSave = app.scheduleSave;
     var shelfOffers = app.shelfOffers;
+    var shorterTake = app.shorterTake;
     var shortcutLabel = app.shortcutLabel;
     var showLabFinding = app.showLabFinding;
+    var showToast = app.showToast;
     var state = app.state;
     var stumblesFound = app.stumblesFound;
     var svgPath = app.svgPath;
@@ -48824,10 +49106,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      * marks clear on typing, a click, the next Show me or after a few seconds, and follow a resize.
      * ------------------------------------------------------------------------*/
 
-    /** Mark f's words, with target the paragraph shown; false when f names no words or none are on the page. */
-    function markShownWords(f, target) {
+    /**
+     * Mark f's words (or `given`, a long sentence's own), with target the paragraph shown; false when
+     * f names no words or none are on the page.
+     */
+    function markShownWords(f, target, given) {
       clearShownWords();
-      var words = ShowWords.wordsFor(f);
+      var words = given || ShowWords.wordsFor(f);
       if (!words) return false;
       state.shownWords = { finding: f, words: words, target: target };
       if (!drawShownWords()) {
@@ -48973,7 +49258,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       var current = places.filter(function (p) { return p.id === shown.target; })[0] || places[0];
       var pageLeft = Math.max(0, el('pageContainer').getBoundingClientRect().left);
       var room = current.edge - pageLeft;
-      var layout = onlyA ? 'A' : ShowWords.layout(room);
+      var layout = ShowWords.layout(room, onlyA || shown.words.sentence);
       box.setAttribute('data-layout', layout);
       var svg = document.createElementNS(SVG_NS, 'svg');
       svg.setAttribute('class', 'wo-shown-svg');
@@ -49217,20 +49502,52 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return labButton(label, 'wo-btn-plain wo-btn-quiet', onClick);
     }
 
-    /** Filler, or a phrase a style guide would cut: ghost each one the finding names, in one undo step. */
+    /** A paragraph's ghosts on the page, in its order. */
+    function ghostsOf(blockId) {
+      var found = el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blockId + '"] .wo-ghost');
+      return Array.prototype.slice.call(found);
+    }
+
+    function textOf(node) {
+      return node.textContent;
+    }
+
+    /** Light the ghosts a paragraph did not have `before` for a few seconds (FW-12): the writer sees each cut. */
+    function lightNewGhosts(blockId, before) {
+      var ghosts = ghostsOf(blockId);
+      var lit = LabView.addedAt(before, ghosts.map(textOf)).map(function (i) { return ghosts[i]; });
+      lit.forEach(function (g) { g.classList.add('is-just-ghosted'); });
+      setTimeout(function () {
+        lit.forEach(function (g) { g.classList.remove('is-just-ghosted'); });
+      }, ShowWords.LASTS);
+    }
+
+    /**
+     * Filler, or a phrase a style guide would cut: ghost each one the finding names, where it is
+     * filler (never the "kind of" of "every kind of weather"), in one undo step; then say how many
+     * words went, with Undo, and light each ghost (the focused-writing review's FW-12).
+     */
     function ghostLabFinding(f) {
       var blk = findBlock(activeDoc(), f.blockId);
       if (!blk) return;
+      var before = ghostsOf(blk.id).map(textOf);
+      var done = [];
       pushUndoSnapshot();
       f.matches.forEach(function (word) {
-        var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: word, replacement: '' });
-        if (res.applied) blk.variants[blk.activeVariant] = res.text;
+        var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], {
+          phrase: word, replacement: '', accept: function (value, at) { return Lab.fillerUse(value, at, word); }
+        });
+        if (!res.applied) return;
+        blk.variants[blk.activeVariant] = res.text;
+        done.push(word);
       });
       markSessionActivity(blk.id, 'ghosted');
       recordHistorySnapshot('Ghosted from the Lab');
       renderSingleBlock(blk.id);
       saveToStorage();
       refreshStatsAndLabIndicators();
+      lightNewGhosts(blk.id, before);
+      if (done.length) showToast(LabView.ghostedNote(done), { label: 'Undo', run: performUndo });
     }
 
     /**
@@ -49246,7 +49563,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (!tokens) {
         openBlockAltPopover(blk.id);
         // The writer asked for a take to write: the copy is made here, not by opening the tab (U11a).
-        if (blk.variants.length < 2) writeAnotherVersion();
+        if (blk.variants.length < 2) {
+          writeAnotherVersion();
+          // A paragraph that had takes already keeps its list as it is: Cancel must never take them.
+          if (f.remedy.copy) shorterTake.open();
+        }
         return;
       }
       var priorAlts = Core.parseInlineTokens(raw.slice(0, raw.indexOf(f.matches[0]))).filter(function (t) {
@@ -49260,8 +49581,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       var span = el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blk.id + '"] .wo-alt')[priorAlts];
       if (!span) return;
       openInlineAltPopover(blk.id, span.getAttribute('data-alt-id'), span);
-      // The words show once, over the box for the take to write (ED-05; the focused-writing review's FW-11).
-      el('altNewInput').focus();
+      // A shorter take's copy opens for rewriting under the sentence as written (the focused-writing
+      // review's FW-11); any other take shows the words once, over the box for the take to write (ED-05).
+      if (f.remedy.copy) shorterTake.open();
+      else el('altNewInput').focus();
     }
 
     var LAB_REMEDIES = {
@@ -49292,6 +49615,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       var msg = document.createElement('p');
       msg.className = 'wo-card-text';
       msg.textContent = f.description;
+      card.setAttribute('data-key', f.key);
       var acts = document.createElement('div');
       acts.className = 'wo-card-actions';
       acts.appendChild(labRemedyButton(f));
@@ -49304,14 +49628,45 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
       card.appendChild(placeEl);
       card.appendChild(msg);
+      if (f.quote) card.appendChild(cardQuote(f.quote));
       if (f.note) card.appendChild(cardNote(f.note));
       if (LabView.untickNote(f.lens)) card.appendChild(cardNote(LabView.untickNote(f.lens)));
       card.appendChild(acts);
       if (shelfOffers()[f.lens]) card.appendChild(shelfOffers()[f.lens](f));
-      card.addEventListener('click', function () {
-        focusAndPulseBlock(f.blockId);
-      });
+      card.addEventListener('click', function () { chooseFinding(f); });
       return card;
+    }
+
+    /** A long sentence's first words, so the card says which sentence it means (FW-10). */
+    function cardQuote(words) {
+      var quote = document.createElement('q');
+      quote.className = 'wo-finding-quote';
+      quote.textContent = words;
+      return quote;
+    }
+
+    /**
+     * Choose a finding (the focused-writing review's FW-10): a long sentence is lit alone, anything
+     * else pulses its paragraph; on a phone the Lab folds to this one card, the page above it, and
+     * the sentence stays lit until the next tap.
+     */
+    function chooseFinding(f) {
+      var folded = labFold.fold(f);
+      if (!lightSentence(f, folded)) focusAndPulseBlock(f.blockId);
+    }
+
+    /** Light a long sentence where it stands and bring it into view; false when it isn't one or isn't found as written. */
+    function lightSentence(f, stays) {
+      var sentence = ShowWords.sentenceFor(f);
+      if (!sentence || !markShownWords(f, f.blockId, sentence)) return false;
+      if (stays) {
+        clearTimeout(state.shownWordsTimer);
+        state.shownWordsTimer = null;
+      }
+      var lines = el('shownWords').querySelectorAll('.wo-shown-fill');
+      var middle = lines[Math.floor(lines.length / 2)];
+      if (typeof middle.scrollIntoView === 'function') middle.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return true;
     }
 
     /** A card's remedy: Show me reads Hide while its marks show (U11c). */
@@ -49447,6 +49802,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       cardButton: cardButton,
       lensSwatch: lensSwatch,
       labFindingCard: labFindingCard,
+      chooseFinding: chooseFinding,
       renderBackedClaims: renderBackedClaims,
       renderThingsToVerify: renderThingsToVerify
     };
@@ -50046,6 +50402,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         listEl.appendChild(labFindingCard(f));
       });
       renderLensLegend(findings);
+      app.labFold.refresh();
 
       renderTrimProposals();
       renderStyleGuidesSection();
@@ -50069,6 +50426,232 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   root.WriteOnLabDrawerUi = { install: install };
+})(globalThis);
+
+;
+/*
+ * Write_On's Lab folded to one card on a phone (ADR 0037; the focused-writing review's FW-10, stream
+ * #259, F2). The Lab fills a phone's screen, so a finding's place in the page was behind it: choosing
+ * a card now folds the Lab to that card above the bar ("1 of 7", its remedy, Ignore, All 7, Next),
+ * with the page above it. A UI part: app.js builds the app context and calls install(app) once. Which
+ * finding is shown, where it is among them and what follows are src/lab-view.js's (foldPlace,
+ * foldNext, foldKept); the layout is src/styles/lab.css's, at a phone's width only.
+ */
+(function (root) {
+  'use strict';
+
+  var LabView = root.WriteOnLabView;
+
+  /** The part, wired to the app context. Returns fold, unfold and refresh, and whether it is folded. */
+  function install(app) {
+    var el = app.el;
+    var state = app.state;
+
+    /** The finding the fold shows: its key and its place among those worth a look; null while unfolded. */
+    var shown = null;
+
+    function foldButton(label, className, onClick) {
+      var btn = app.cardButton(label, onClick);
+      btn.classList.add(className);
+      return btn;
+    }
+
+    /** Draw the one card: the finding's own card, its place ("2 of 7"), All and Next. */
+    function draw(f, place) {
+      var box = el('labFold');
+      box.innerHTML = '';
+      box.setAttribute('aria-label', 'Finding ' + place.label);
+      var count = document.createElement('span');
+      count.className = 'wo-lab-folded-count';
+      count.textContent = place.label;
+      var card = app.labFindingCard(f);
+      var acts = card.querySelector('.wo-card-actions');
+      acts.appendChild(foldButton(place.all, 'wo-lab-folded-all', showAll));
+      var next = foldButton('Next ›', 'wo-lab-folded-next', showNext);
+      next.setAttribute('aria-label', 'Next finding');
+      next.disabled = place.total < 2;
+      acts.appendChild(next);
+      card.insertBefore(count, card.firstChild);
+      box.appendChild(card);
+      shown = { key: f.key, index: place.index };
+      el('labDrawer').classList.add('is-folded');
+      box.classList.remove('wo-hidden');
+    }
+
+    /** The focus goes to Next, or with one finding (Next has nowhere to go) to All. */
+    function focusNext() {
+      var next = el('labFold').querySelector('.wo-lab-folded-next');
+      (next.disabled ? el('labFold').querySelector('.wo-lab-folded-all') : next).focus();
+    }
+
+    /**
+     * Fold the Lab to f's card: only on a phone, with the Lab open (a card in the review ink's notes
+     * folds nothing). The focus goes to Next. False when it does not fold.
+     */
+    function fold(f) {
+      if (!state.labOpen || !app.phoneWidth()) return false;
+      if (shown && shown.key === f.key) return true;
+      var place = LabView.foldPlace(app.labWorthALook(), f.key);
+      if (!place) return false;
+      draw(f, place);
+      focusNext();
+      return true;
+    }
+
+    function unfold() {
+      shown = null;
+      el('labDrawer').classList.remove('is-folded');
+      el('labFold').classList.add('wo-hidden');
+      el('labFold').innerHTML = '';
+    }
+
+    /** All: the whole list again, at the card that was folded, with the focus on its first button. */
+    function showAll() {
+      var key = shown.key;
+      unfold();
+      var cards = el('labFindingsList').querySelectorAll('.wo-finding-card');
+      var card = Array.prototype.filter.call(cards, function (c) { return c.getAttribute('data-key') === key; })[0];
+      if (typeof card.scrollIntoView === 'function') card.scrollIntoView({ block: 'center' });
+      card.querySelector('button').focus();
+    }
+
+    /** Next: choose the finding after this one, as a tap on its card would. */
+    function showNext() {
+      app.chooseLabFinding(LabView.foldNext(app.labWorthALook(), shown.key));
+    }
+
+    /**
+     * The findings were asked for again (a remedy acted, the writer typed): keep the fold on its
+     * finding, or on the one now in its place; with none left, or off a phone, the list comes back.
+     */
+    function refresh() {
+      if (!shown) return;
+      var findings = app.labWorthALook();
+      var f = app.phoneWidth() ? LabView.foldKept(findings, shown.key, shown.index) : null;
+      if (!f) {
+        unfold();
+        return;
+      }
+      var focused = el('labFold').contains(document.activeElement);
+      draw(f, LabView.foldPlace(findings, f.key));
+      if (focused) focusNext();
+    }
+
+    return {
+      fold: fold,
+      unfold: unfold,
+      refresh: refresh,
+      isFolded: function () { return Boolean(shown); }
+    };
+  }
+
+  root.WriteOnLabFoldUi = { install: install };
+})(globalThis);
+
+;
+/*
+ * Write_On's shorter take (ADR 0037; the focused-writing review's FW-11, stream #259, F2). The Lab's
+ * "Try a shorter take" makes a copy of a long sentence for the writer to shorten. This part dresses
+ * the takes list for that: a line saying what to do, the sentence as written above its copy, each
+ * with its word count, the caret in the copy, "Keep the shorter take" and Cancel, which takes the
+ * copy away. A UI part: app.js builds the app context and calls install(app) once; the takes list
+ * itself is app.js's, which marks its target `shorter` here and calls dress() when it has drawn or
+ * changed the list. The words are src/alternatives.js's (SHORTER_NOTE, KEEP_SHORTER, shorterLabel).
+ */
+(function (root) {
+  'use strict';
+
+  var Alternatives = root.WriteOnAlternatives;
+
+  /** The part, wired to the app context. Returns open (the Lab's remedy) and dress (after each drawing). */
+  function install(app) {
+    var el = app.el;
+    var state = app.state;
+
+    function rows() {
+      return Array.prototype.slice.call(el('altOptionsList').querySelectorAll('.wo-alt-option-row'));
+    }
+
+    function inputOf(row) {
+      return row.querySelector('.wo-alt-option-input');
+    }
+
+    /** A copy's box as tall as its words (a sentence of 27 words runs to several lines). */
+    function fit(input) {
+      input.style.height = 'auto';
+      input.style.height = input.scrollHeight + 'px';
+    }
+
+    /** Each row says which it is and how long: "as written · 27 words", "yours · 16 words · showing". */
+    function labelRows() {
+      rows().forEach(function (row, i) {
+        var showing = row.classList.contains('is-active');
+        row.classList.add('is-multiline');
+        row.querySelector('.wo-alt-prov').textContent = Alternatives.shorterLabel(i, inputOf(row).value, showing);
+        if (i === 1 && showing) el('altSettleBtn').textContent = Alternatives.KEEP_SHORTER;
+      });
+    }
+
+    /**
+     * Dress the takes list when it is a shorter take's, and undress it when it is not: the line that
+     * says what to do, Cancel, the rows' labels and the main button's name.
+     */
+    function dress() {
+      var on = Boolean(state.altTarget && state.altTarget.shorter);
+      el('altShorterNote').classList.toggle('wo-hidden', !on);
+      el('altCancelBtn').classList.toggle('wo-hidden', !on);
+      el('altPopover').classList.toggle('is-shorter', on);
+      el('altShorterNote').textContent = on ? Alternatives.SHORTER_NOTE : '';
+      if (on) labelRows();
+    }
+
+    /**
+     * The Lab's remedy, once the take is made and its list is open: mark the list a shorter take's,
+     * draw it so, and put the caret at the end of the copy.
+     */
+    function open() {
+      state.altTarget.shorter = true;
+      app.renderAltPopoverContent();
+      var copy = inputOf(rows()[1]);
+      copy.classList.remove('wo-hidden');
+      copy.focus();
+      copy.setSelectionRange(copy.value.length, copy.value.length);
+      // A paragraph's takes are sized by the list itself (they lie over the text as it will print).
+      if (state.altTarget.mode === 'inline') rows().forEach(function (row) { fit(inputOf(row)); });
+      app.positionAltPopover();
+    }
+
+    /** Cancel: the sentence (or paragraph) is as written again, with no take; Undo brings the copy back. */
+    function cancel() {
+      var target = state.altTarget;
+      app.pushUndoSnapshot();
+      if (target.mode === 'inline') {
+        var ctx = app.getAltTokenContext(target.blockId, target.altId);
+        ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[0] };
+        app.commitInlineTokens(target.blockId, ctx.tokens);
+      } else {
+        var blk = app.findBlock(app.activeDoc(), target.blockId);
+        blk.variants = [blk.variants[0]];
+        blk.activeVariant = 0;
+        app.renderSingleBlock(blk.id);
+        app.scheduleSave();
+      }
+      state.altTarget = null;
+      el('altPopover').classList.add('wo-hidden');
+      app.refreshStatsAndLabIndicators();
+    }
+
+    el('altCancelBtn').addEventListener('click', cancel);
+    el('altOptionsList').addEventListener('input', function (ev) {
+      if (!state.altTarget || !state.altTarget.shorter) return;
+      if (state.altTarget.mode === 'inline') fit(ev.target);
+      labelRows();
+    });
+
+    return { open: open, dress: dress };
+  }
+
+  root.WriteOnShorterTakeUi = { install: install };
 })(globalThis);
 
 ;
@@ -54462,7 +55045,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     usedOftenFound: usedOftenFound,
     writeAnotherVersion: writeAnotherVersion
   });
+  // The Lab folded to one card on a phone (src/lab-fold-ui.js) and the Lab's shorter take (src/shorter-take-ui.js): FW-10, FW-11.
+  Object.assign(appContext, {
+    labFold: { fold: function (f) { return labFoldUi.fold(f); }, refresh: function () { labFoldUi.refresh(); } },
+    shorterTake: { open: function () { shorterTakeUi.open(); } },
+    chooseLabFinding: function (f) { labFindingsUi.chooseFinding(f); },
+    phoneWidth: phoneWidth,
+    renderAltPopoverContent: renderAltPopoverContent,
+    positionAltPopover: positionAltPopover,
+    getAltTokenContext: getAltTokenContext,
+    commitInlineTokens: commitInlineTokens
+  });
   var labFindingsUi = globalThis.WriteOnLabFindingsUi.install(appContext);
+  var labFoldUi = globalThis.WriteOnLabFoldUi.install(appContext);
+  var shorterTakeUi = globalThis.WriteOnShorterTakeUi.install(appContext);
   var escapeShownWords = labFindingsUi.escapeShownWords;
   var bindShownWords = labFindingsUi.bindShownWords;
   var bodyParagraphs = labFindingsUi.bodyParagraphs;
@@ -59350,6 +59946,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       prov.textContent = Alternatives.takeLabel(rows[r].getAttribute('data-source'), showing);
       if (showing) el('altSettleBtn').textContent = Alternatives.keepLabel(rows[r].querySelector('.wo-alt-option-input').value);
     }
+    shorterTakeUi.dress();
   }
 
   function renderAltPopoverContent() {
@@ -59392,13 +59989,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (el('altTabParagraph')) el('altTabParagraph').classList.toggle('is-active', activeTab === 'paragraph');
     showOneTake(target, ctx, options);
     if (state.altSentenceOffer) return;
-    var around = target.mode === 'inline' ? Alternatives.sentenceAround(ctx.tokens, ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
+    var around = target.mode === 'inline' && !target.shorter ? Alternatives.sentenceAround(ctx.tokens, ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
 
     var meta = activeMeta();
     var botMap = meta.botOptions || {};
     var hasBotOpt = false;
     // A word's new take shows the word once, over the box for the take to come (ED-05).
-    var fresh = target.mode === 'inline' && Alternatives.isUntouched(options.map(normalizeOptionKey));
+    var fresh = target.mode === 'inline' && !target.shorter && Alternatives.isUntouched(options.map(normalizeOptionKey));
 
     options.forEach(function (optText, idx) {
       if (fresh && idx === 1) return;
@@ -59426,7 +60023,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       });
 
       var input;
-      if (target.mode === 'block') {
+      if (target.mode === 'block' || target.shorter) {
         input = document.createElement('textarea');
         input.rows = 1;
         input.className = 'wo-alt-option-input wo-alt-option-textarea';
@@ -59447,7 +60044,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       });
       bindTakeReturn(input);
       input.addEventListener('input', function () {
-        if (target.mode === 'block') autoSizeAltTextarea(input);
+        if (input.rows) autoSizeAltTextarea(input);
         else input.size = Math.max(3, input.value.length + 1);
         updateAltOptionText(idx, input.value);
       });
@@ -59510,6 +60107,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
           : 'Compare shuffled variations without bias';
     }
     el('altSettleBtn').disabled = options.length < 2;
+    shorterTakeUi.dress();
     if (target.mode === 'block' && el('altPopover') && !el('altPopover').classList.contains('wo-hidden')) {
       autoSizeAllAltTextareas();
     }
@@ -64511,6 +65109,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (state.labOpen) viewModeForLab();
     if (state.labOpen) onlyPanelWhenNarrow('lab');
     el('labDrawer').classList.toggle('wo-hidden', !state.labOpen);
+    if (!state.labOpen) labFoldUi.unfold();
     el('labToggleBtn').classList.toggle('is-active', state.labOpen);
     el('labToggleBtn').setAttribute('aria-pressed', state.labOpen ? 'true' : 'false');
     syncOpenDrawersLayout();

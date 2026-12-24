@@ -35,6 +35,18 @@
     return { words: words, opener: f.kind === 'opener', doubled: f.kind === 'repeatedWord' };
   }
 
+  var SENTENCES = { longSentence: true, veryLongSentence: true };
+
+  /**
+   * The sentence a finding about a long sentence asks to light (the focused-writing review's FW-10):
+   * marked whole with the fill alone; null for findings about anything else.
+   */
+  function sentenceFor(f) {
+    var sentence = String((f.matches || [f.match])[0] || '').trim();
+    if (!SENTENCES[f.kind] || !sentence) return null;
+    return { words: [sentence], opener: false, doubled: false, sentence: true };
+  }
+
   /** The paragraphs to mark: an echo's first and second, a used-often finding's every one; each once. */
   function places(f) {
     var ids = (f.alsoIn || []).concat(f.blockIds || [f.blockId]);
@@ -67,8 +79,9 @@
     return { node: i, offset: at };
   }
 
-  function layout(room) {
-    return room >= ROOM ? 'B' : 'A';
+  /** B where the margin has room, A (the fill alone) where it has not or when only the fill is asked for. */
+  function layout(room, fillOnly) {
+    return !fillOnly && room >= ROOM ? 'B' : 'A';
   }
 
   function times(n) {
@@ -109,6 +122,7 @@
     ROOM: ROOM,
     LASTS: LASTS,
     wordsFor: wordsFor,
+    sentenceFor: sentenceFor,
     places: places,
     occurrences: occurrences,
     point: point,

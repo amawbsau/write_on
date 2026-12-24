@@ -162,3 +162,65 @@ test('the Lab guide lenses do not flag a filler or over-formal word inside a lon
   var tone = Guides.analyzeLabGuideLenses(draft(['We met: synergyé, ñsynergy and synergy.']), ['tone']);
   assert.deepEqual(tone.findings.map(function (f) { return f.phrase; }), ['synergy']);
 });
+
+// The focused-writing review's FW-12 (stream #259, F2): "kind of" and "sort of" are filler only
+// where they hedge. After a determiner they are a noun and its "of": "every kind of weather".
+function fillerIn(sentence) {
+  return kinds(Lab.analyzeLab(draft([sentence])).findings).filter(function (k) { return k.indexOf('filler:') === 0; });
+}
+
+test('"kind of" and "sort of" after a determiner are not filler; where they hedge they are (FW-12)', function () {
+  var nouns = [
+    'A man paints the same bridge in every kind of weather.',
+    'What kind of bird is that?',
+    'It is that kind of town.',
+    'This sort of thing happens.',
+    'She is the kind of person who waits.',
+    'It was a kind of joke.',
+    'Which sort of paint lasts?',
+    'He takes any kind of work.',
+    'These kind of mistakes are common.',
+    'Those sort of days are rare.',
+    'It was some kind of mistake.',
+    'There is no kind of excuse for it.',
+    'Another kind of writer would stop.',
+    'An odd one, an kind of typo.',
+    'Each kind of boat has a name.',
+    'It is my kind of town.',
+    'It was the writer’s kind of joke.',
+    'It is the same kind of bridge.',
+    'A different sort of quiet fell.',
+    'The Wrong Kind Of Snow fell.'
+  ];
+  nouns.forEach(function (s) { assert.deepEqual(fillerIn(s), [], s); });
+  assert.deepEqual(fillerIn('It was kind of cold.'), ['filler:kind of']);
+  assert.deepEqual(fillerIn('I sort of agree.'), ['filler:sort of']);
+  assert.deepEqual(fillerIn('Kind of a mess, that.'), ['filler:Kind of']);
+  assert.deepEqual(fillerIn('The plan kind of worked.'), ['filler:kind of'], 'a noun between the determiner and the hedge');
+  assert.deepEqual(fillerIn('The boat was sort of green.'), ['filler:sort of']);
+});
+
+test('after a, an, another, some, any, no, every, what or which and one more word, it is still the noun (FW-12)', function () {
+  ['A strange kind of quiet fell.', 'It was an odd sort of day.', 'What other kind of bird is there?', 'Every possible kind of weather came.',
+    'No real kind of answer came.', 'Some new sort of engine, they said.'].forEach(function (s) { assert.deepEqual(fillerIn(s), [], s); });
+  assert.deepEqual(fillerIn('The plan kind of worked.'), ['filler:kind of'], 'after "the" and a word it may be either: only the listed adjectives make it the noun');
+  assert.deepEqual(fillerIn('This boat sort of leaks.'), ['filler:sort of']);
+});
+
+test('"kind of you" is kindness, not a hedge (FW-12)', function () {
+  assert.deepEqual(fillerIn('It was kind of you to come.'), []);
+  assert.deepEqual(fillerIn('How kind of them.'), []);
+  assert.deepEqual(fillerIn('It was kind of them, really.'), ['filler:really']);
+});
+
+test('all kinds of, and every other filler word, are as they were (FW-12)', function () {
+  assert.deepEqual(fillerIn('There were all kinds of boats.'), [], 'the plural was never on the list');
+  assert.deepEqual(fillerIn('The long way is basically different in every kind of weather, really.'), ['filler:basically', 'filler:really']);
+});
+
+test('fillerUse says whether the words at a place hedge, for the remedy that ghosts them (FW-12)', function () {
+  var text = 'In every kind of weather it is kind of cold.';
+  assert.equal(Lab.fillerUse(text, text.indexOf('kind of'), 'kind of'), false);
+  assert.equal(Lab.fillerUse(text, text.lastIndexOf('kind of'), 'kind of'), true);
+  assert.equal(Lab.fillerUse('Every really good day.', 6, 'really'), true, 'only kind of and sort of are asked');
+});

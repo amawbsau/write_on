@@ -250,9 +250,25 @@
     return keys.length === 2 && keys[0] === keys[1];
   }
 
+  /*
+   * The Lab's "Try a shorter take" (the focused-writing review's FW-11): the list says what to do,
+   * each row says which it is and how long, and the main button keeps the copy.
+   */
+  var SHORTER_NOTE = 'Shorten the copy. The first stays as it is until you keep one.';
+  var KEEP_SHORTER = 'Keep the shorter take';
+
+  /** A shorter take's row: "as written · 27 words", "yours · 16 words · showing". */
+  function shorterLabel(index, take, isShowing) {
+    var count = words(String(take == null ? '' : take).replace(/\*\*|__|~~|[*`]/g, '')).length;
+    return (index === 0 ? 'as written' : 'yours') + ' · ' + count + (count === 1 ? ' word' : ' words') + (isShowing ? ' · showing' : '');
+  }
+
   var WriteOnAlternatives = {
     addPlaceholder: addPlaceholder,
     isUntouched: isUntouched,
+    SHORTER_NOTE: SHORTER_NOTE,
+    KEEP_SHORTER: KEEP_SHORTER,
+    shorterLabel: shorterLabel,
     GAP: GAP,
     MARGIN: MARGIN,
     ARROW_INSET: ARROW_INSET,

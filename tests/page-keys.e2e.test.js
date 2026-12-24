@@ -412,16 +412,19 @@ function labButton(ctx, label) {
   return Array.from(ctx.doc.querySelectorAll('#labFindingsList .wo-finding-card button')).filter(function (b) { return b.textContent === label; })[0];
 }
 
-test('the Lab\'s "Try a shorter take" shows the sentence once with the box focused, and Esc leaves the sentence as it was (FW-11)', async function () {
+// F2 (stream #259) built the rest of FW-11: the copy is a row of its own with the caret in it
+// (tests/december-f2.e2e.test.js); Esc on it, unchanged, still leaves the sentence as it was.
+test('the Lab\'s "Try a shorter take" opens the copy with the caret in it, and Esc leaves the sentence as it was (FW-11)', async function () {
   var ctx = await open('# Heron\n\n' + LONG + '\n');
   labButton(ctx, 'Try a shorter take').click();
   assert.equal(shown(ctx, 'altPopover'), true);
-  assert.equal(rows(ctx).length, 1);
-  assert.equal(ctx.doc.activeElement.id, 'altNewInput');
+  assert.equal(rows(ctx).length, 2);
+  assert.equal(ctx.doc.activeElement, rows(ctx)[1].querySelector('.wo-alt-option-input'));
   assert.notEqual(text(ctx, 1), LONG, 'the take is in the draft while the list is open');
+  assert.equal(ctx.Core.computeDocumentStats(ctx.App.getDoc()).alternativeCount, 1);
   press(ctx, ctx.doc.activeElement, 'Escape');
   assert.equal(text(ctx, 1), LONG);
-  assert.equal(ctx.Core.computeDocumentStats(ctx.App.getDoc()).openAlternatives || 0, 0);
+  assert.equal(ctx.Core.computeDocumentStats(ctx.App.getDoc()).alternativeCount, 0);
   await appDom.closeApp(ctx.dom);
 });
 

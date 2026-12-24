@@ -526,3 +526,59 @@ del.wo-alt-cut {
   width: 100%;
   box-sizing: border-box;
 }
+
+/* The Lab's shorter take (the focused-writing review's FW-11; src/shorter-take-ui.js): a line that
+ * says what to do, then the sentence as written and its copy, each run to the row's width with its
+ * word count under it; the copy is where the caret is. Wider than a word's takes: a sentence of 27
+ * words is four lines at 430 px. */
+.wo-alt-shorter-note {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--wo-ink-muted);
+}
+
+.wo-alt-popover.is-shorter {
+  width: 560px;
+  max-width: calc(100vw - 16px);
+}
+
+/* A sentence's copy, in the row itself; a paragraph's copy keeps the size of the text it lies over. */
+.wo-alt-popover.is-shorter .wo-alt-option-row > .wo-alt-option-textarea {
+  font-size: 14.5px;
+}
+
+.wo-alt-popover.is-shorter .wo-alt-option-row:focus-within {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+/* Blind A/B compares takes already written; a copy not yet shortened has nothing to compare. */
+.wo-alt-popover.is-shorter #altBlindSettleBtn {
+  display: none;
+}
+
+/* Midnight blue shows a word's takes with no labels and no buttons, in a sidebar of fixed height.
+ * A sentence's shorter take keeps its word counts, Keep and Cancel there, and its rows keep their
+ * height. A paragraph's copy (a sentence with formatting in it) is laid out to the line in that
+ * sidebar, two whole paragraphs above the keys' hint with no line to spare, so there it is as it
+ * was: the copy open for editing, Ctrl+Enter keeps, Esc on an unchanged copy takes it away. */
+html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter:not(:has(.wo-alt-option-row > .wo-alt-option-textarea)) .wo-alt-shorter-note {
+  display: none;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-option-row > .wo-alt-option-textarea ~ .wo-alt-prov {
+  display: block;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter:has(.wo-alt-option-row > .wo-alt-option-textarea) .wo-alt-foot {
+  display: flex;
+}
+
+html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
+  display: none;
+}
+
+.wo-alt-popover.is-shorter .wo-alt-option-row:has(> .wo-alt-option-textarea) {
+  flex-shrink: 0;
+}

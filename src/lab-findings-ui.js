@@ -15,6 +15,7 @@
   var Core = root.WriteOnCore;
   var Guides = root.WriteOnGuides;
   var Jargon = root.WriteOnJargon;
+  var Lab = root.WriteOnLab;
   var LabView = root.WriteOnLabView;
   var Marketing = root.WriteOnMarketingChecks;
   var OfflineTakes = root.WriteOnOfflineTakes;
@@ -50,11 +51,13 @@
     var focusAndPulseBlock = app.focusAndPulseBlock;
     var gutterLeft = app.gutterLeft;
     var isHeading = app.isHeading;
+    var labFold = app.labFold;
     var likelySlips = app.likelySlips;
     var listedPhrases = app.listedPhrases;
     var markSessionActivity = app.markSessionActivity;
     var openBlockAltPopover = app.openBlockAltPopover;
     var openInlineAltPopover = app.openInlineAltPopover;
+    var performUndo = app.performUndo;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var recordHistorySnapshot = app.recordHistorySnapshot;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
@@ -64,8 +67,10 @@
     var saveToStorage = app.saveToStorage;
     var scheduleSave = app.scheduleSave;
     var shelfOffers = app.shelfOffers;
+    var shorterTake = app.shorterTake;
     var shortcutLabel = app.shortcutLabel;
     var showLabFinding = app.showLabFinding;
+    var showToast = app.showToast;
     var state = app.state;
     var stumblesFound = app.stumblesFound;
     var svgPath = app.svgPath;
@@ -82,10 +87,13 @@
      * marks clear on typing, a click, the next Show me or after a few seconds, and follow a resize.
      * ------------------------------------------------------------------------*/
 
-    /** Mark f's words, with target the paragraph shown; false when f names no words or none are on the page. */
-    function markShownWords(f, target) {
+    /**
+     * Mark f's words (or `given`, a long sentence's own), with target the paragraph shown; false when
+     * f names no words or none are on the page.
+     */
+    function markShownWords(f, target, given) {
       clearShownWords();
-      var words = ShowWords.wordsFor(f);
+      var words = given || ShowWords.wordsFor(f);
       if (!words) return false;
       state.shownWords = { finding: f, words: words, target: target };
       if (!drawShownWords()) {
@@ -231,7 +239,7 @@
       var current = places.filter(function (p) { return p.id === shown.target; })[0] || places[0];
       var pageLeft = Math.max(0, el('pageContainer').getBoundingClientRect().left);
       var room = current.edge - pageLeft;
-      var layout = onlyA ? 'A' : ShowWords.layout(room);
+      var layout = ShowWords.layout(room, onlyA || shown.words.sentence);
       box.setAttribute('data-layout', layout);
       var svg = document.createElementNS(SVG_NS, 'svg');
       svg.setAttribute('class', 'wo-shown-svg');
@@ -475,20 +483,52 @@
       return labButton(label, 'wo-btn-plain wo-btn-quiet', onClick);
     }
 
-    /** Filler, or a phrase a style guide would cut: ghost each one the finding names, in one undo step. */
+    /** A paragraph's ghosts on the page, in its order. */
+    function ghostsOf(blockId) {
+      var found = el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blockId + '"] .wo-ghost');
+      return Array.prototype.slice.call(found);
+    }
+
+    function textOf(node) {
+      return node.textContent;
+    }
+
+    /** Light the ghosts a paragraph did not have `before` for a few seconds (FW-12): the writer sees each cut. */
+    function lightNewGhosts(blockId, before) {
+      var ghosts = ghostsOf(blockId);
+      var lit = LabView.addedAt(before, ghosts.map(textOf)).map(function (i) { return ghosts[i]; });
+      lit.forEach(function (g) { g.classList.add('is-just-ghosted'); });
+      setTimeout(function () {
+        lit.forEach(function (g) { g.classList.remove('is-just-ghosted'); });
+      }, ShowWords.LASTS);
+    }
+
+    /**
+     * Filler, or a phrase a style guide would cut: ghost each one the finding names, where it is
+     * filler (never the "kind of" of "every kind of weather"), in one undo step; then say how many
+     * words went, with Undo, and light each ghost (the focused-writing review's FW-12).
+     */
     function ghostLabFinding(f) {
       var blk = findBlock(activeDoc(), f.blockId);
       if (!blk) return;
+      var before = ghostsOf(blk.id).map(textOf);
+      var done = [];
       pushUndoSnapshot();
       f.matches.forEach(function (word) {
-        var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], { phrase: word, replacement: '' });
-        if (res.applied) blk.variants[blk.activeVariant] = res.text;
+        var res = OfflineTakes.applyTrimToVariant(blk.variants[blk.activeVariant], {
+          phrase: word, replacement: '', accept: function (value, at) { return Lab.fillerUse(value, at, word); }
+        });
+        if (!res.applied) return;
+        blk.variants[blk.activeVariant] = res.text;
+        done.push(word);
       });
       markSessionActivity(blk.id, 'ghosted');
       recordHistorySnapshot('Ghosted from the Lab');
       renderSingleBlock(blk.id);
       saveToStorage();
       refreshStatsAndLabIndicators();
+      lightNewGhosts(blk.id, before);
+      if (done.length) showToast(LabView.ghostedNote(done), { label: 'Undo', run: performUndo });
     }
 
     /**
@@ -504,7 +544,11 @@
       if (!tokens) {
         openBlockAltPopover(blk.id);
         // The writer asked for a take to write: the copy is made here, not by opening the tab (U11a).
-        if (blk.variants.length < 2) writeAnotherVersion();
+        if (blk.variants.length < 2) {
+          writeAnotherVersion();
+          // A paragraph that had takes already keeps its list as it is: Cancel must never take them.
+          if (f.remedy.copy) shorterTake.open();
+        }
         return;
       }
       var priorAlts = Core.parseInlineTokens(raw.slice(0, raw.indexOf(f.matches[0]))).filter(function (t) {
@@ -518,8 +562,10 @@
       var span = el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blk.id + '"] .wo-alt')[priorAlts];
       if (!span) return;
       openInlineAltPopover(blk.id, span.getAttribute('data-alt-id'), span);
-      // The words show once, over the box for the take to write (ED-05; the focused-writing review's FW-11).
-      el('altNewInput').focus();
+      // A shorter take's copy opens for rewriting under the sentence as written (the focused-writing
+      // review's FW-11); any other take shows the words once, over the box for the take to write (ED-05).
+      if (f.remedy.copy) shorterTake.open();
+      else el('altNewInput').focus();
     }
 
     var LAB_REMEDIES = {
@@ -550,6 +596,7 @@
       var msg = document.createElement('p');
       msg.className = 'wo-card-text';
       msg.textContent = f.description;
+      card.setAttribute('data-key', f.key);
       var acts = document.createElement('div');
       acts.className = 'wo-card-actions';
       acts.appendChild(labRemedyButton(f));
@@ -562,14 +609,45 @@
       if (f.lens === 'jargon') appendGlossButtons(acts, f.matches);
       card.appendChild(placeEl);
       card.appendChild(msg);
+      if (f.quote) card.appendChild(cardQuote(f.quote));
       if (f.note) card.appendChild(cardNote(f.note));
       if (LabView.untickNote(f.lens)) card.appendChild(cardNote(LabView.untickNote(f.lens)));
       card.appendChild(acts);
       if (shelfOffers()[f.lens]) card.appendChild(shelfOffers()[f.lens](f));
-      card.addEventListener('click', function () {
-        focusAndPulseBlock(f.blockId);
-      });
+      card.addEventListener('click', function () { chooseFinding(f); });
       return card;
+    }
+
+    /** A long sentence's first words, so the card says which sentence it means (FW-10). */
+    function cardQuote(words) {
+      var quote = document.createElement('q');
+      quote.className = 'wo-finding-quote';
+      quote.textContent = words;
+      return quote;
+    }
+
+    /**
+     * Choose a finding (the focused-writing review's FW-10): a long sentence is lit alone, anything
+     * else pulses its paragraph; on a phone the Lab folds to this one card, the page above it, and
+     * the sentence stays lit until the next tap.
+     */
+    function chooseFinding(f) {
+      var folded = labFold.fold(f);
+      if (!lightSentence(f, folded)) focusAndPulseBlock(f.blockId);
+    }
+
+    /** Light a long sentence where it stands and bring it into view; false when it isn't one or isn't found as written. */
+    function lightSentence(f, stays) {
+      var sentence = ShowWords.sentenceFor(f);
+      if (!sentence || !markShownWords(f, f.blockId, sentence)) return false;
+      if (stays) {
+        clearTimeout(state.shownWordsTimer);
+        state.shownWordsTimer = null;
+      }
+      var lines = el('shownWords').querySelectorAll('.wo-shown-fill');
+      var middle = lines[Math.floor(lines.length / 2)];
+      if (typeof middle.scrollIntoView === 'function') middle.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return true;
     }
 
     /** A card's remedy: Show me reads Hide while its marks show (U11c). */
@@ -705,6 +783,7 @@
       cardButton: cardButton,
       lensSwatch: lensSwatch,
       labFindingCard: labFindingCard,
+      chooseFinding: chooseFinding,
       renderBackedClaims: renderBackedClaims,
       renderThingsToVerify: renderThingsToVerify
     };

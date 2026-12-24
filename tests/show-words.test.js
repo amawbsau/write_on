@@ -103,3 +103,17 @@ test('the marks start left of the text, or left of what the margin already holds
 test('the marks last a few seconds', function () {
   assert.ok(ShowWords.LASTS >= 3000 && ShowWords.LASTS <= 10000);
 });
+
+// The focused-writing review's FW-10 (stream #259, F2): a long sentence's card lights that sentence.
+test('a long sentence is marked whole, with the fill alone (FW-10)', function () {
+  var s = 'There is a heron (grey) that stands on the gate, and a man who paints: every day.';
+  assert.deepEqual(ShowWords.sentenceFor({ kind: 'longSentence', matches: [s] }), { words: [s], opener: false, doubled: false, sentence: true });
+  assert.deepEqual(ShowWords.sentenceFor({ kind: 'veryLongSentence', match: s }).words, [s]);
+  assert.equal(ShowWords.sentenceFor({ kind: 'filler', matches: ['really'] }), null);
+  assert.equal(ShowWords.sentenceFor({ kind: 'longSentence', matches: [' '] }), null);
+  var text = 'The long way is different. ' + s + ' In 2019 it rained.';
+  assert.deepEqual(ShowWords.occurrences(text, s), [{ start: 27, end: 27 + s.length }]);
+  assert.equal(ShowWords.layout(400, true), 'A', 'never the circles and the note');
+  assert.equal(ShowWords.layout(400), 'B');
+  assert.equal(ShowWords.layout(40), 'A');
+});

@@ -241,3 +241,14 @@ test('a new take not yet written is two takes the same; anything else has been w
   assert.equal(Alt.isUntouched(['nice']), false);
   assert.equal(Alt.isUntouched(['nice', 'nice', 'nice']), false);
 });
+
+// The focused-writing review's FW-11 (stream #259, F2): the Lab's shorter take says what to do.
+test('a shorter take\'s rows say which is which and how long each is (FW-11)', function () {
+  assert.equal(Alt.SHORTER_NOTE, 'Shorten the copy. The first stays as it is until you keep one.');
+  assert.equal(Alt.KEEP_SHORTER, 'Keep the shorter take');
+  assert.equal(Alt.shorterLabel(0, 'There is a heron that stands.', false), 'as written · 6 words');
+  assert.equal(Alt.shorterLabel(0, 'There is a heron that stands.', true), 'as written · 6 words · showing');
+  assert.equal(Alt.shorterLabel(1, 'A **heron** stands.', true), 'yours · 3 words · showing');
+  assert.equal(Alt.shorterLabel(1, 'Heron.', false), 'yours · 1 word');
+  assert.equal(Alt.shorterLabel(1, '  ', true), 'yours · 0 words · showing');
+});
