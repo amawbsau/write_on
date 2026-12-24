@@ -63,3 +63,7 @@ Consequences:
 `window-prefs.json` gains `recentFiles`, the last eight full paths main opened or saved for a draft, newest first ([ADR 0057](0057-open-recent-show-in-folder-and-a-file-changed-on-disk.md)): written only by main, never read by or sent to the page, emptied by File › Open Recent › Clear Recent. A file chosen there travels as a handed file does (decision 3) and, when it is `.md`, is approved for Save as one is (decision 4). The consequence above that Open Recent and "already open" belong to slice D4 is met in part: a file opened twice is still two drafts.
 
 `meta.fileMark` (the amendment above) is also taken away when main notices that the file changed outside Write_On, so the status says the file does not hold the draft's words.
+
+## Amendment, 24 December 2026: a handed file that is already a draft (owner decision in stream #259)
+
+A file handed over by a launch, as one chosen in File › Open or Open Recent, goes to the draft that already has it rather than opening a second draft of it; when its words differ from the draft's, the writer is asked ([ADR 0058](0058-a-file-opened-twice-the-save-on-the-way-out-and-esc-in-full-screen.md), EL-05 A). What main does for a handed file is unchanged. The window whose bounds this ADR remembers is now made hidden and shown, maximised if it was, once its page has drawn (EL-19 A).

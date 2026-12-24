@@ -622,6 +622,14 @@ html.wo-titlebar-overlay .wo-topbar .wo-menu {
   -webkit-app-region: no-drag;
 }
 
+/* Where the toolbar is the title bar, the title is only as wide as its words (EL-08), so the bar
+   beside it is bare: it drags the window, and a double-click there maximises it. */
+html.wo-frameless .wo-title-input,
+html.wo-titlebar-overlay .wo-title-input {
+  field-sizing: content;
+  flex: 0 1 auto;
+}
+
 /* Mica behind the window: the chrome is translucent over it. */
 html.wo-mica .wo-topbar {
   background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
@@ -25259,7 +25267,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * save, and the file, only when the writer saves it. This module says which the words are in:
  * a fingerprint of the draft as its file last had it (meta.fileMark), what the save status says
  * for it (EL-02), the window title's mark, a failed open, save or export in plain words (EL-03),
- * and a file that changed outside Write_On (EE-03, ADR 0057). Pure: src/file-ui.js does the page's side.
+ * a file that changed outside Write_On (EE-03, ADR 0057), and a file opened again when a draft
+ * already has it (EL-05, ADR 0058). Pure: src/file-ui.js does the page's side.
  */
 (function (root) {
   'use strict';
@@ -25311,8 +25320,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return doc;
   }
 
-  function inStep(doc, text) {
-    return Boolean(doc.meta) && doc.meta.fileMark === fingerprint(text);
+  /** True while the draft's file holds `text`, the draft's words: it has no changes of its own. Never guessed without a mark. */
+  function holds(doc, text) {
+    return Boolean(doc && doc.meta) && doc.meta.fileMark === fingerprint(text);
+  }
+
+  /** The draft kept in the file at `filePath`: the first with that path that is not deleted, or null (EL-05). */
+  function draftOf(docs, filePath) {
+    if (!filePath) return null;
+    return (docs || []).filter(function (doc) {
+      return doc.filePath === filePath && !(doc.meta && doc.meta.deletedAt);
+    })[0] || null;
   }
 
   /**
@@ -25324,7 +25342,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   function status(doc, text, failedName) {
     if (failedName) return { file: failedName, fileBehind: 'not written' };
     if (!doc || !doc.filePath) return { file: '', fileBehind: '' };
-    return { file: baseName(doc.filePath), fileBehind: inStep(doc, text) ? '' : 'not updated' };
+    return { file: baseName(doc.filePath), fileBehind: holds(doc, text) ? '' : 'not updated' };
   }
 
   /** The field this module keeps in a draft's meta (kept through Source view, src/drafts.js). */
@@ -25362,14 +25380,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return doc || null;
   }
 
+  var IN_PLACE = 'Load brings this draft up to date with it; Keep mine leaves the draft as it is.';
+  var BESIDE = '; this draft stays in your library.';
+
   /**
-   * A file that changed outside Write_On, in plain words (EE-03, ADR 0057). `behind` says the draft
-   * had moved on from its file before the change, so neither holds the other's words.
+   * A file that changed outside Write_On, in plain words (EE-03, ADR 0057). `own` says the draft
+   * had moved on from its file before the change, so neither holds the other's words: Load then
+   * opens a new draft. Without changes of its own, Load brings the draft up to date (ADR 0058).
    */
-  function changedWords(filePath, behind) {
+  function changedWords(filePath, own) {
     var name = baseName(filePath) || 'The file';
-    return name + ' changed outside Write_On' + (behind ? ', and this draft has changes it doesn\'t hold' : '') +
-      '. Load opens what it holds now as a new draft; this draft stays in your library.';
+    if (!own) return name + ' changed outside Write_On. ' + IN_PLACE;
+    return name + ' changed outside Write_On, and this draft has changes it doesn\'t hold. Load opens what it holds now as a new draft' + BESIDE;
+  }
+
+  /** A file opened again whose words are not its draft's (EL-05, ADR 0058); `own` as for changedWords. */
+  function openedWords(filePath, own) {
+    var name = baseName(filePath) || 'The file';
+    if (!own) return name + ' is already this draft, and it has changed on disk since. ' + IN_PLACE;
+    return name + ' is already this draft, and the draft has changes the file doesn\'t hold. Load opens the file as a new draft' + BESIDE;
   }
 
   var WriteOnFileStatus = {
@@ -25380,7 +25409,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     metaFields: metaFields,
     windowTitle: windowTitle,
     stale: stale,
+    holds: holds,
+    draftOf: draftOf,
     changedWords: changedWords,
+    openedWords: openedWords,
     failureWords: failureWords
   };
 
@@ -41680,7 +41712,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * until dismissed), tells the save status whether the file holds the draft's words, and keeps the
  * mark for unsaved changes on the window's title. Slice D4 (ADR 0057) adds where the file is, with
  * Show in folder, in the save status's popout (EE-02), and a file that changed outside Write_On,
- * with Load and Keep mine (EE-03). Every rule is in src/file-status.js.
+ * with Load and Keep mine (EE-03). Slice D5 (ADR 0058): a file opened again goes to the draft that
+ * has it (EL-05), and Load brings a draft with no changes of its own up to date in place. Every
+ * rule is in src/file-status.js.
  */
 (function (root) {
   'use strict';
@@ -41906,28 +41940,60 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       }
     }
 
-    /** Load (EE-03): main hands over the changed file's words, and they open as File › Open's do. */
-    function loadChanged() {
-      dismiss();
-      attempt(function () { return bridge().loadChangedFile(); }).then(function (res) {
-        if (refused('open', res, '') || !res || res.canceled) return;
-        app.loadOpenedMarkdown(res.content, res.filePath);
-      });
+    /**
+     * The file and its draft differ, and the writer chooses (EE-03, EL-05). The draft's mark goes:
+     * the file doesn't hold its words. Load takes the file's words from `fetch`: into this draft
+     * when it had no changes of its own, and has none since; otherwise as a new draft beside it.
+     */
+    function ask(doc, filePath, words, fetch) {
+      var own = Boolean(statusOf(doc).fileBehind);
+      var asked = FileStatus.fingerprint(textOf(doc));
+      FileStatus.stale(doc);
+      function load() {
+        dismiss();
+        fetch().then(function (res) {
+          if (refused('open', res, '') || !res || res.canceled) return;
+          var untouched = !own && FileStatus.fingerprint(textOf(doc)) === asked;
+          app.loadOpenedMarkdown(res.content, res.filePath, untouched ? doc : null);
+        });
+      }
+      say(words(filePath, own), [alertButton('Load', load), alertButton('Keep mine', dismiss)], true);
+      app.saveToStorage();
     }
 
     /**
      * Main noticed that a draft's file changed outside Write_On (EE-03). The drafts kept in it no
-     * longer have their words in it, so their marks go; then the writer chooses.
+     * longer have their words in it, so their marks go; then the writer chooses. Main hands the
+     * file's words over only at Load.
      */
     function fileChanged(data) {
       var filePath = data && data.filePath;
       var kept = app.state.docs.filter(function (doc) { return Boolean(filePath) && doc.filePath === filePath; });
       if (!kept.length) return;
       var shown = kept.indexOf(app.activeDoc()) !== -1 ? app.activeDoc() : kept[0];
-      var wasBehind = Boolean(statusOf(shown).fileBehind);
-      kept.forEach(FileStatus.stale);
-      say(FileStatus.changedWords(filePath, wasBehind), [alertButton('Load', loadChanged), alertButton('Keep mine', dismiss)], true);
+      kept.forEach(function (doc) { if (doc !== shown) FileStatus.stale(doc); });
+      ask(shown, filePath, FileStatus.changedWords, function () {
+        return attempt(function () { return bridge().loadChangedFile(); });
+      });
+    }
+
+    /**
+     * A file main read for File › Open, a launch or Open Recent. A file no draft is kept in opens
+     * as a new draft. One a draft already has shows that draft, with no second draft of it (EL-05):
+     * when its words are the file's that is all; when they differ, the writer chooses.
+     */
+    function opened(res) {
+      var doc = FileStatus.draftOf(app.state.docs, res.filePath);
+      if (!doc) return app.loadOpenedMarkdown(res.content, res.filePath);
+      told.path = null; // main read the file, so it knows it now, whatever it said before: ask again
+      if (app.activeDoc() !== doc) app.switchDraft(doc.id);
+      if (textOf(app.parseOpenedMarkdown(res.content, res.filePath)) !== textOf(doc)) {
+        return ask(doc, res.filePath, FileStatus.openedWords, function () { return Promise.resolve(res); });
+      }
+      written(doc);
+      dismiss();
       app.saveToStorage();
+      app.showToast(FileStatus.baseName(res.filePath) + ' is already open');
     }
 
     // Whoever sets the title (a draft shown, its title typed), the mark is put back before it is drawn.
@@ -41943,7 +42009,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       });
     }
 
-    return { open: open, save: save, exportFile: exportFile, saved: saved, written: written, renderSaveTip: renderSaveTip };
+    return { open: open, opened: opened, save: save, exportFile: exportFile, saved: saved, written: written, renderSaveTip: renderSaveTip };
   }
 
   root.WriteOnFileUi = { install: install };
@@ -41957,6 +42023,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * the foot of Settings, the spelling languages beside the Spellcheck switch (the desktop app's
  * shipped dictionaries), and, where keys are session-only, the line under an empty key box that
  * the first ?? without a key leads to. The desktop app's side is electron/spelling.js and about.js.
+ * Slice D5 (EL-09, ADR 0058) adds what Esc does in the desktop window: the page uses it first, and
+ * only an Esc nothing used asks the window to leave full screen.
  */
 (function (root) {
   'use strict';
@@ -42135,9 +42203,58 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('forgetCredentialsBtn').addEventListener('click', function () { setTimeout(syncKeyLine, 0); });
     }
 
+    /* ---- Esc in full screen (EL-09) ---- */
+
+    var ESC_ATTRIBUTES = ['class', 'hidden', 'open', 'style', 'aria-expanded'];
+
+    function isElement(node) {
+      return node.nodeType === 1;
+    }
+
+    /**
+     * A change Esc made to the page: an element put in or taken out, or one of the attributes that
+     * show and hide things given another value. Words drawn again, a class set to what it was and
+     * a control first said to be shut (aria-expanded from nothing to false) are not changes.
+     */
+    function changed(record) {
+      if (record.type === 'childList') {
+        return Array.prototype.some.call(record.addedNodes, isElement) || Array.prototype.some.call(record.removedNodes, isElement);
+      }
+      var now = record.target.getAttribute(record.attributeName);
+      if (record.attributeName === 'aria-expanded') return record.oldValue === 'true' && now !== 'true';
+      return now !== record.oldValue;
+    }
+
+    /** A dialog, drawing place or Board on screen: Esc is its key while it is. */
+    function dialogOpen() {
+      return Array.prototype.some.call(document.querySelectorAll('[role="dialog"]'), function (node) {
+        return !node.closest('.wo-hidden') && !node.hidden;
+      });
+    }
+
+    /**
+     * Watch one Esc from before the page hears it until its handlers have run. The page used it if
+     * something on it changed, the focus moved, or a dialog is still open. Unused, the window is
+     * asked to leave full screen: a window not in full screen is left as it is (electron/main.js).
+     */
+    function watchEscape(ev) {
+      if (ev.key !== 'Escape') return;
+      app.settleTyping(); // the counts that were waiting are drawn now, so they are not taken for Esc's doing
+      var used = false;
+      var focused = document.activeElement;
+      var watcher = new MutationObserver(function (records) { used = used || records.some(changed); });
+      watcher.observe(document.documentElement, { subtree: true, childList: true, attributeFilter: ESC_ATTRIBUTES, attributeOldValue: true });
+      setTimeout(function () {
+        watcher.disconnect();
+        if (used || document.activeElement !== focused || dialogOpen()) return;
+        bridge().windowAction('leaveFullScreen');
+      }, 0);
+    }
+
     wireAbout();
     wireLanguages();
     wireKeyLine();
+    if (offers('windowAction')) window.addEventListener('keydown', watchEscape, true);
 
     return { openAbout: openAbout, askedAi: askedAi };
   }
@@ -51777,6 +51894,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     saveToStorage: saveToStorage,
     saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
     loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
+    parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
+    settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
     download: triggerBrowserDownload, // the recovery codes as a file (src/account-ui.js, HE-05)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
@@ -52200,9 +52319,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   function scheduleSave() {
     showSave('saving', 'Saving…');
     if (state.dirtySaveTimer) clearTimeout(state.dirtySaveTimer);
-    state.dirtySaveTimer = setTimeout(function () { saveToStorage(); }, 180);
+    state.dirtySaveTimer = setTimeout(function () {
+      state.dirtySaveTimer = null;
+      saveToStorage();
+    }, 180);
     scheduleFindRefresh();
   }
+
+  /**
+   * Save on the way out (EL-07): a save still waiting when the page goes (the window closed, the
+   * tab closed or reloaded, the iPad app put away) is written now. saveToStorage writes
+   * localStorage before it first waits, so the words are kept though the page ends in this turn.
+   */
+  function saveBeforeLeaving() {
+    if (!state.dirtySaveTimer) return;
+    clearTimeout(state.dirtySaveTimer);
+    state.dirtySaveTimer = null;
+    saveToStorage();
+  }
+  window.addEventListener('pagehide', saveBeforeLeaving);
+  window.addEventListener('beforeunload', saveBeforeLeaving);
 
   function mergeLoadedSettings(parsedSettings) {
     if (!parsedSettings || typeof parsedSettings !== 'object') return;
@@ -60368,23 +60504,40 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (window.electronAPI && typeof window.electronAPI.openFile === 'function') {
       var res = await fileUi.open();
       if (!res || res.canceled) return;
-      loadOpenedMarkdown(res.content, res.filePath);
+      fileUi.opened(res); // a new draft, or the draft that already has this file (EL-05)
       return;
     }
     el('browserFileInput').click();
   }
 
-  function loadOpenedMarkdown(content, filePath) {
+  /** A working .md's text as a draft: its front matter's tags with it. `id` keeps a draft's own. */
+  function parseOpenedMarkdown(content, filePath, id) {
+    var front = Tags.readFrontMatter(content);
+    var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null, id: id });
+    Tags.addTo(doc, front.tags.join(','));
+    return doc;
+  }
+
+  /**
+   * Show a working .md's text as a draft: a new one, or, given `into` (a draft kept in that file
+   * with no changes of its own, ADR 0058), that draft brought up to date where it is, keeping what
+   * the file doesn't hold as Source view does.
+   */
+  function loadOpenedMarkdown(content, filePath, into) {
     if (state.sourceMode) {
       state.sourceMode = false;
       el('sourceView').classList.add('wo-hidden');
       el('pageView').classList.remove('wo-hidden');
       el('sourceToggleBtn').classList.remove('is-active');
     }
-    var front = Tags.readFrontMatter(content);
-    var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null });
-    Tags.addTo(doc, front.tags.join(','));
-    state.docs.unshift(doc);
+    var at = state.docs.indexOf(into);
+    var doc = parseOpenedMarkdown(content, filePath, at === -1 ? undefined : into.id);
+    if (at === -1) {
+      state.docs.unshift(doc);
+    } else {
+      doc.meta = Drafts.keptThroughSource(into.meta, doc.meta);
+      state.docs[at] = doc;
+    }
     state.activeDocId = doc.id;
     state.trimProposals = [];
     renderPageBlocks();
