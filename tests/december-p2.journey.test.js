@@ -284,8 +284,13 @@ test('focus mode can dim all but the current paragraph, or all but the current s
       };
     });
   }
+  // "Dim all but" starts on the paragraph (FW-07 B, ADR 0068): it is there with nothing chosen.
+  var first = await look();
+  assert.equal(first.current, '1');
+  assert.ok(Number(first.other) < 0.5, 'all but the paragraph, from the start: ' + first.other);
+  await setSetting(page, 'settingFocusDim', 'off');
   var off = await look();
-  assert.deepEqual([off.current, off.other, off.sentence], ['1', '1', null], 'nothing dims until it is chosen');
+  assert.deepEqual([off.current, off.other, off.sentence], ['1', '1', null], 'nothing dims once Nothing is chosen');
 
   await setSetting(page, 'settingFocusDim', 'paragraph');
   var para = await look();

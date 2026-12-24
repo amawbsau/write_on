@@ -80,6 +80,7 @@
   var Days = globalThis.WriteOnDays;
   var Backups = globalThis.WriteOnBackups;
   var Typewriter = globalThis.WriteOnTypewriter;
+  var QuietPage = globalThis.WriteOnQuietPage;
   var Tutorial = globalThis.WriteOnTutorial;
   var Experiments = globalThis.WriteOnExperiments;
   var Estimates = globalThis.WriteOnEstimates;
@@ -768,6 +769,7 @@
     state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
     state.settings.backup = Backups.stored(state.settings.backup);
     Object.assign(state.settings, Typewriter.options(state.settings));
+    Object.assign(state.settings, QuietPage.options(state.settings));
   }
 
   /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
@@ -1427,6 +1429,7 @@
     checkChoice('settingTheme', chosenTheme);
     checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
+    quietUi.apply();
     applyFocusHelp();
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     syncPointerMode();
@@ -2436,6 +2439,8 @@
     el('labBadge').textContent = String(labCount);
     el('minLabCount').textContent = String(labCount);
     el('labToggleBtn').title = labButtonTitle(labCount);
+    // The foot of the draft says the count, here: on a pause, never per key (FW-09).
+    quietUi.renderFoot({ words: stats.activeWords, minutes: stats.readingTimeMinutes, findings: labCount });
 
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && Guides.analyzeLabGuideLenses) {
       state.labLensReport = Guides.analyzeLabGuideLenses(doc, state.activeLabLenses);
@@ -3001,8 +3006,16 @@
       scrollTop: scroller.scrollTop,
       maxScroll: scroller.scrollHeight - scroller.clientHeight
     });
-    if (top === null) return;
-    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: top, behavior: Typewriter.behavior(prefersReducedMotion()) });
+    if (top !== null) scrollPageTo(top);
+  }
+
+  /**
+   * The page scrolled to `top`, smoothly unless the system asks for less motion; at once (`atOnce`)
+   * where the keyboard's own scroll (keepCaretInView) would cut a smooth one short.
+   */
+  function scrollPageTo(top, atOnce) {
+    var scroller = el('pageContainer');
+    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: top, behavior: Typewriter.behavior(atOnce || prefersReducedMotion()) });
     else scroller.scrollTop = top;
   }
 
@@ -3050,9 +3063,26 @@
       saveSettings();
     });
     el('settingFocusDim').addEventListener('change', function (e) {
-      state.settings.focusDim = Typewriter.options({ focusDim: e.target.value }).focusDim;
+      Object.assign(state.settings, Typewriter.chooseDim(e.target.value)); // a choice from now on (ADR 0068)
       saveSettings();
     });
+  }
+
+  /**
+   * The caret after the draft's last block (FW-05, src/quiet-page.js): at the end of its text, or
+   * in a new paragraph when it ends in a rule, a table, a code block or a figure.
+   */
+  function typeAfterTheDraft() {
+    var doc = activeDoc();
+    var last = doc.blocks[doc.blocks.length - 1];
+    if (QuietPage.needsParagraphAfter(last && { type: last.type, text: (last.variants || [])[last.activeVariant || 0] })) {
+      pushUndoSnapshot();
+      last = Core.createBlock('p', ['']);
+      doc.blocks.push(last);
+      renderPageBlocks();
+      saveToStorage();
+    }
+    focusBlock(last.id, true);
   }
 
   /** "Write something…" shows only in the empty paragraph that holds the caret (slice U1; the stylesheet keys on is-caret). */
@@ -3708,6 +3738,10 @@
         if (nextIndex < doc.blocks.length) {
           ev.preventDefault();
           focusBlock(doc.blocks[nextIndex].id, false);
+        } else {
+          // Only rules follow: Down makes the paragraph "+ Add paragraph" used to (FW-05).
+          ev.preventDefault();
+          typeAfterTheDraft();
         }
       }
     });
@@ -8280,7 +8314,9 @@
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = nextMinimal;
     saveSettings();
     refreshStatsAndLabIndicators();
-    showToast(nextMinimal ? FocusView.enterToast(touchMode(), midnightPhone()) : 'Toolbar back');
+    // Focus mode opens with no notice over the text (FW-07): "Leave focus ×" is in its corner until the first key.
+    if (!nextMinimal) showToast('Toolbar back');
+    quietUi.wake();
     holdWritingLine();
     return state.settings.chrome;
   }
@@ -8375,6 +8411,17 @@
     return next;
   }
 
+
+  /**
+   * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
+   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it. Not
+   * in focus mode, which shows the page alone: there the Lab is opened from the dock.
+   */
+  function chooseViewMode(mode) {
+    var next = setViewMode(mode);
+    if (next === 'review' && !state.labOpen && state.settings.chrome !== 'minimal') toggleLabDrawer(true);
+    return next;
+  }
 
   /** The Lab's findings show only in Review: opening it elsewhere moves there first. */
   function viewModeForLab() {
@@ -9596,11 +9643,11 @@
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
-    viewModeNext: function () { setViewMode(ViewMode.next(currentViewMode(), state.settings.skimView)); },
+    viewModeNext: function () { chooseViewMode(ViewMode.next(currentViewMode(), state.settings.skimView)); },
     ideaTools: function () { openIdeas(); },
-    viewModeWrite: function () { setViewMode('write'); },
-    viewModeEdits: function () { setViewMode('edits'); },
-    viewModeReview: function () { setViewMode('review'); },
+    viewModeWrite: function () { chooseViewMode('write'); },
+    viewModeEdits: function () { chooseViewMode('edits'); },
+    viewModeReview: function () { chooseViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); },
     overflowExtras: function () { openOverflowExtras(true); },
     sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
@@ -9656,7 +9703,7 @@
       if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);
     }
     Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
-      btn.addEventListener('click', function () { setViewMode(btn.getAttribute('data-mode')); });
+      btn.addEventListener('click', function () { chooseViewMode(btn.getAttribute('data-mode')); });
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
       var cmd = Commands.COMMANDS.filter(function (c) { return c.id === btn.getAttribute('data-command'); })[0];
@@ -11616,6 +11663,7 @@
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
     el('settingTypewriter').checked = state.settings.typewriter;
     el('settingFocusDim').value = state.settings.focusDim;
+    quietUi.syncSettingsFields();
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
     el('settingAiSendShelves').checked = state.settings.aiSendShelves;
@@ -12452,16 +12500,6 @@
       }
     });
 
-    // Page footer add paragraph
-    el('addParagraphBtn').addEventListener('click', function () {
-      var doc = activeDoc();
-      var blk = Core.createBlock('p', ['']);
-      doc.blocks.push(blk);
-      renderPageBlocks();
-      focusBlock(blk.id, false);
-      saveToStorage();
-    });
-
     // Overflow form & scratchpad
     el('overflowExtrasBtn').addEventListener('click', function () {
       openOverflowExtras(!el('overflowDrawer').classList.contains('is-extras-open'));
@@ -13128,6 +13166,19 @@
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
   Object.assign(appContext, { startTour: startTour, skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);
+  // The quiet page (src/quiet-page-ui.js, ADR 0068): the resting bar, the room under the line, the draft's foot.
+  Object.assign(appContext, {
+    pageSelection: pageSelection,
+    caretRect: caretRect,
+    visibleWritingArea: visibleWritingArea,
+    scrollPageTo: scrollPageTo,
+    typingOnTouch: typingOnTouch,
+    typewriterOn: function () { return focusHelp().typewriter; },
+    chooseView: chooseViewMode,
+    backToCaret: startingUi.backToCaret,
+    typeAfterTheDraft: typeAfterTheDraft
+  });
+  var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -13491,6 +13542,7 @@
     bindUi();
     bindTour();
     startingUi.bind();
+    quietUi.bind();
     renderPageBlocks();
     // A first launch starts with the caret in the empty draft's title (FW-01); a return, where the writer left off (FW-02).
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);

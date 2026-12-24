@@ -2241,10 +2241,9 @@ html .wo-editable .wo-ghost::spelling-error {
   display: none;
 }
 
-/* Nor File's and Tools' keys, focus mode's Ctrl+K or the hint line under the page, by touch (DR4). */
+/* Nor File's and Tools' keys or focus mode's Ctrl+K, by touch (DR4). */
 html[data-pointer="touch"] :is(#fileMenu, #toolsMenu) kbd,
-html[data-pointer="touch"] #minPaletteKey,
-html[data-pointer="touch"] .wo-page-footer-actions .wo-hint-inline {
+html[data-pointer="touch"] #minPaletteKey {
   display: none;
 }
 
@@ -2528,7 +2527,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   }
 }
 
-/* Footer Hints */
+/* The foot of the page: the Starter's button and the draft's foot line (quiet-page.css) */
 .wo-page-footer-actions {
   margin-top: 28px;
   padding-top: 18px;
@@ -2538,19 +2537,6 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-}
-
-.wo-hint-inline {
-  font-size: 12px;
-  color: var(--wo-ink-soft);
-}
-
-.wo-hint-inline code {
-  font-family: var(--wo-font-mono);
-  font-size: 11px;
-  background: var(--wo-chrome);
-  padding: 1px 4px;
-  border-radius: var(--wo-radius-sm);
 }
 
 /* Raw Source View */
@@ -10943,7 +10929,6 @@ html[data-pointer="touch"] .wo-gutter-btn {
   .wo-nib { min-width: var(--wo-touch); min-height: var(--wo-touch); }
   #draftsMenuBtn,
   #statsPillBtn,
-  #addParagraphBtn,
   #newDraftBtn,
   #closeDraftsBtn,
   #backupDraftsBtn,
@@ -10972,7 +10957,6 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #chromeToggleBtn,
   #settingsBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: var(--wo-touch); }
-  .wo-page-footer-actions .wo-hint-inline { display: none; }
   #publishModalBtn { min-height: var(--wo-touch); flex-shrink: 0; }
   #mobileAccountBtn { min-height: var(--wo-touch); }
 
@@ -12089,6 +12073,233 @@ html.wo-mode-write #minOverflowCount {
   }
 }
 
+/* The quiet page (focused writing review FW-05 to FW-09 and FW-16, ADR 0068; src/quiet-page.js and
+   src/quiet-page-ui.js): the bar rests while typing, a line is as long as Settings says, there is
+   room under the line being written, and the foot of a draft offers the ways to read it back. */
+
+/* The bar rests (FW-06): its controls fade out and the title stays, dimmed. Nothing leaves the Tab
+   order, and the focus moving into the bar brings it back. The desktop window's own controls stay,
+   and the bar is still where a frameless window drags from. */
+/* It fades out and is back at once: the fade is the resting state's own, so nothing else that
+   changes these (a theme, a view) is slowed by it. */
+html.wo-bar-resting .wo-topbar,
+html.wo-bar-resting .wo-topbar-left > *,
+html.wo-bar-resting .wo-topbar-right > *,
+html.wo-bar-resting #minimalHud .wo-min-line,
+html.wo-bar-resting #minimalHud .wo-mid-views,
+html.wo-bar-resting #minimalHud .wo-min-leave,
+html.wo-bar-resting #minimalHud .wo-min-dock,
+html.wo-bar-resting #minimalHud .wo-mid-foot,
+html.wo-bar-resting #minimalHud .wo-min-target,
+html.wo-bar-resting #pageFoot {
+  transition: opacity 320ms ease, background-color 320ms ease, border-color 320ms ease;
+}
+
+/* The foot of the draft rests with the bar: nothing under the line while it is being written. */
+html.wo-bar-resting #pageFoot {
+  opacity: 0;
+}
+
+html.wo-bar-resting .wo-topbar {
+  background-color: transparent;
+  border-bottom-color: transparent;
+}
+
+html.wo-bar-resting .wo-topbar-left > :not(#docTitleInput):not(.wo-brand):not(.wo-save-wrap:has(.is-needs)),
+html.wo-bar-resting .wo-topbar-right > :not(#minWinControls) {
+  opacity: 0;
+}
+
+/* The title and the nib stay, dimmed; a save that needs the writer is said at full strength. */
+html.wo-bar-resting .wo-topbar-left > #docTitleInput,
+html.wo-bar-resting .wo-topbar-left > .wo-brand:not(:has(.wo-nib:not([data-look="calm"]))) {
+  opacity: 0.5;
+}
+
+/* Focus mode (FW-07): while typing only the page shows; the corners and the dock return as the bar
+   does. The window's own controls stay. */
+html.wo-bar-resting #minimalHud .wo-min-line,
+html.wo-bar-resting #minimalHud .wo-mid-views,
+html.wo-bar-resting #minimalHud .wo-min-leave,
+html.wo-bar-resting #minimalHud .wo-min-dock,
+html.wo-bar-resting #minimalHud .wo-mid-foot,
+html.wo-bar-resting #minimalHud .wo-min-target {
+  opacity: 0;
+}
+
+/* By touch there is no mouse to move: a tap outside the text brings the bar back, and that tap
+   presses nothing it could not see. */
+html[data-pointer="touch"].wo-bar-resting .wo-topbar > *,
+html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-top > :not(.wo-min-top-right),
+html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-leave,
+html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-dock,
+html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-mid-foot,
+html[data-pointer="touch"].wo-bar-resting #pageFoot {
+  pointer-events: none;
+}
+
+/* Less motion: no fade, the hiding still happens. */
+@media (prefers-reduced-motion: reduce) {
+  html.wo-bar-resting .wo-topbar,
+  html.wo-bar-resting .wo-topbar-left > *,
+  html.wo-bar-resting .wo-topbar-right > *,
+  html.wo-bar-resting #minimalHud .wo-min-line,
+  html.wo-bar-resting #minimalHud .wo-mid-views,
+  html.wo-bar-resting #minimalHud .wo-min-leave,
+  html.wo-bar-resting #minimalHud .wo-min-dock,
+  html.wo-bar-resting #minimalHud .wo-mid-foot,
+  html.wo-bar-resting #minimalHud .wo-min-target,
+  html.wo-bar-resting #pageFoot {
+    transition: none;
+  }
+}
+
+/* Focus mode keeps no counts (FW-07): the dock's Lab and Overflow carry no number in any view. */
+html[data-chrome="minimal"] #minLabCount,
+html[data-chrome="minimal"] #minOverflowCount {
+  display: none;
+}
+
+@media screen {
+  /* Line length (FW-08): the text column in ems of the page's text, so the measure follows the
+     text size. Medium is about 70 characters a line, narrow about 62; wide is the sheet as it was.
+     The sheet's own padding and border (130 px) are added. */
+  html[data-measure="medium"]:not([data-theme="jason-midnight"]) .wo-page-sheet {
+    max-width: calc(28.2 * var(--wo-editor-size) + 130px);
+  }
+
+  html[data-measure="narrow"]:not([data-theme="jason-midnight"]) .wo-page-sheet {
+    max-width: calc(25.2 * var(--wo-editor-size) + 130px);
+  }
+
+  /* Midnight blue counts its column in characters: 65 is its own measure and stays its medium. */
+  html[data-theme="jason-midnight"][data-measure="narrow"] .wo-page-sheet {
+    max-width: calc(62ch + 2px);
+  }
+
+  html[data-theme="jason-midnight"][data-measure="wide"] .wo-page-sheet {
+    max-width: calc(80ch + 2px);
+  }
+
+  /* Room under the line being written (FW-16): two-fifths of the window below the last block.
+     Typewriter scrolling keeps its own three-fifths (EN-06). */
+  html:not([data-typewriter="on"]) .wo-page-scroll {
+    padding-bottom: calc(40vh + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+}
+
+/* The foot of a draft (FW-05, FW-09): nothing at all until there is something to read back. */
+.wo-page-footer-actions:not(:has(> :not(.wo-hidden))) {
+  display: none;
+}
+
+.wo-page-foot {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  font: 500 13px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+}
+
+.wo-page-foot.wo-hidden {
+  display: none;
+}
+
+.wo-page-foot-ways {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+/* Review and what it found stay on one line together. */
+.wo-page-foot-way {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.wo-page-foot-link {
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--wo-radius-sm);
+  background: transparent;
+  color: var(--wo-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wo-page-foot-review {
+  color: var(--wo-accent-ink, var(--wo-accent));
+}
+
+.wo-page-foot-findings:empty {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-page-foot-link:hover {
+    text-decoration: underline;
+  }
+}
+
+html[data-pointer="touch"] .wo-page-foot-link {
+  min-height: var(--wo-touch);
+  padding: 0 8px;
+}
+
+/* On a phone every control is a 44 px target, by mouse too, and the ways are rows under their lead. */
+@media (max-width: 640px) {
+  .wo-page-foot-link {
+    min-height: var(--wo-touch);
+  }
+
+  .wo-page-foot-lead {
+    flex: 1 0 100%;
+  }
+
+  .wo-page-foot-dot {
+    display: none;
+  }
+
+  .wo-page-foot-ways {
+    gap: 0 14px;
+  }
+
+  .wo-page-foot-ways .wo-page-foot-link {
+    padding-left: 0;
+  }
+}
+
+/* A finished page has its own line (FW-15); its foot says nothing more. */
+.wo-finished-page #pageFoot {
+  display: none;
+}
+
+/* The Lab's way back to writing (FW-09), between its name and its ×. */
+.wo-lab-back {
+  flex: 0 0 auto;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* Midnight blue pins the Lab's × to the corner: the way back stops short of it. */
+html[data-theme="jason-midnight"] .wo-lab-back {
+  margin-right: 48px;
+}
+
+@media print {
+  .wo-page-footer-actions {
+    display: none;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -12510,12 +12721,24 @@ html.wo-mode-write #minOverflowCount {
             <ul id="starterKeptList" class="wo-starter-kept wo-hidden" aria-label="Starters kept for later"></ul>
           </section>
 
-          <div class="wo-page-footer-actions">
-            <button id="addParagraphBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">+ Add paragraph</button>
+          <!-- The foot of a draft (FW-05, FW-09, ADR 0068; src/quiet-page-ui.js): nothing until there is
+               something to read back, then its length and the ways to read it back. -->
+          <div id="pageFootArea" class="wo-page-footer-actions">
             <button id="starterBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page">Starter</button>
-            <span class="wo-hint-inline">
-              Select text for <strong>+ Take</strong> (<code>Ctrl+/</code>) · <strong>Ghost</strong> (<code>Ctrl+Shift+G</code>) · <strong>→ Overflow</strong> (<code>Ctrl+Shift+O</code>) · <strong>B</strong>/<em>I</em> (<code>Ctrl+B</code>/<code>I</code>) · <code>↑</code>/<code>↓</code> or <code>Alt+[</code>/<code>]</code> flips takes
-            </span>
+            <div id="pageFoot" class="wo-page-foot wo-hidden" role="group">
+              <span id="pageFootCount" class="wo-page-foot-count"></span>
+              <span class="wo-page-foot-ways">
+                <span id="pageFootLead" class="wo-page-foot-lead"></span>
+                <span class="wo-page-foot-way">
+                  <button id="pageFootReviewBtn" class="wo-page-foot-link wo-page-foot-review" type="button" aria-describedby="pageFootFindings"></button>
+                  <span id="pageFootFindings" class="wo-page-foot-findings"></span>
+                </span>
+                <span class="wo-page-foot-dot" aria-hidden="true">·</span>
+                <button id="pageFootAloudBtn" class="wo-page-foot-link" type="button"></button>
+                <span class="wo-page-foot-dot" aria-hidden="true">·</span>
+                <button id="pageFootOutlineBtn" class="wo-page-foot-link" type="button"></button>
+              </span>
+            </div>
           </div>
         </div>
 
@@ -12662,6 +12885,8 @@ html.wo-mode-write #minOverflowCount {
             <h2>The Lab</h2>
             <p class="wo-drawer-sub">Things worth a look in this draft.</p>
           </div>
+          <!-- FW-09: Write again in one move: the Lab closed, the marks hidden, the caret back (src/quiet-page-ui.js) -->
+          <button id="labBackBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-lab-back" type="button"></button>
           <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close the Lab" aria-label="Close the Lab">×</button>
         </div>
         <div id="labFold" class="wo-lab-folded wo-hidden" role="region" aria-label="Finding"></div>
@@ -14071,6 +14296,12 @@ html.wo-mode-write #minOverflowCount {
               <input id="settingFontSize" type="range" min="15" max="23" step="1" value="19" />
             </div>
             <p id="settingFontSizeSample" class="wo-size-sample">Write first, choose later: the words you keep are the ones that earn it.</p>
+            <!-- FW-08: how long a line of the page is (ADR 0068, src/quiet-page.js) -->
+            <div class="wo-setting-row">
+              <label for="settingLineLength">Line length</label>
+              <select id="settingLineLength" aria-describedby="settingLineLengthNote"></select>
+            </div>
+            <p id="settingLineLengthNote" class="wo-setting-note">How many characters a line of the page holds. It follows the text size. A printed page keeps its own.</p>
             <div class="wo-setting-row">
               <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
               <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" aria-describedby="settingGhostOpacityNote" />
@@ -14154,6 +14385,12 @@ html.wo-mode-write #minOverflowCount {
               <label for="settingLeftOff">Open drafts where you left off</label>
             </div>
             <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
+            <!-- FW-06: the bar rests while typing (ADR 0068, src/quiet-page.js) -->
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingRestBar" class="wo-switch" type="checkbox" role="switch" checked aria-describedby="settingRestBarNote" />
+              <label for="settingRestBar">Rest the toolbar while typing</label>
+            </div>
+            <p id="settingRestBarNote" class="wo-setting-note">After a couple of seconds of typing the toolbar fades to the draft's title. Moving the mouse, pausing, Esc or the command palette brings it back; by touch, a tap outside the text.</p>
             <!-- EN-06: focus mode's typewriter scrolling and dimming (ADR 0049, src/typewriter.js) -->
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingTypewriter" class="wo-switch" type="checkbox" role="switch" checked aria-describedby="settingTypewriterNote" />
@@ -14168,7 +14405,7 @@ html.wo-mode-write #minOverflowCount {
                 <option value="sentence">All but the current sentence</option>
               </select>
             </div>
-            <p id="settingFocusDimNote" class="wo-setting-note">The rest of the page fades while you write and comes back when you leave focus mode. Nothing in the draft changes.</p>
+            <p id="settingFocusDimNote" class="wo-setting-note">The rest of the page fades while you write and comes back when you leave focus mode. Nothing in the draft changes. It starts on the paragraph.</p>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format draft typography</button>
@@ -28890,9 +29127,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     // Backups (EN-01, ADR 0049; src/backups.js): when the drafts were last backed up, the days since on
     // which they changed, the nudge's day, and whether the browser was asked to keep storage. This device only.
     backup: { at: 0, changedDays: [], nudgedOn: '', persistAsked: false },
-    // Focus mode (EN-06, ADR 0049; src/typewriter.js): typewriter scrolling on; dimming off until chosen.
+    // Focus mode (EN-06, ADR 0049; src/typewriter.js): typewriter scrolling on. All but the paragraph
+    // dims (FW-07 B, ADR 0068); `focusDimChosen` once the choice has been used, so a stored `off`
+    // without it reads as the old default.
     typewriter: true,
-    focusDim: 'off'
+    focusDim: 'paragraph',
+    focusDimChosen: false,
+    // The quiet page (FW-06, FW-08, ADR 0068; src/quiet-page.js): the bar rests while typing until
+    // turned off; a line is medium (about 70 characters) until another length is chosen. This device only.
+    restBar: true,
+    lineLength: 'medium'
   });
 
   /** The switches a stored copy may lack or hold as another kind, and the value they then take. */
@@ -35318,15 +35562,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
 
   /**
-   * The toast on entering focus mode: Esc with a keyboard; by touch, the way out on screen (slice
-   * U11a), "Leave ×" where it reads so, on a phone in Midnight blue (U19, the owner's wording).
-   */
-  function enterToast(touch, shortLeave) {
-    if (!touch) return 'Focus mode: Esc leaves';
-    return shortLeave ? 'Focus mode: tap Leave × to leave focus' : 'Focus mode: tap Leave focus × to leave';
-  }
-
-  /**
    * The full count a tap on the phone's short count shows (U19): "162 words, 942 characters",
    * the selection's, with "selected", while there is one.
    */
@@ -35345,8 +35580,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     countLine: countLine,
     shortCount: shortCount,
     fullCount: fullCount,
-    targetLine: targetLine,
-    enterToast: enterToast
+    targetLine: targetLine
   };
 
   root.WriteOnFocusView = WriteOnFocusView;
@@ -43286,7 +43520,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 ;
 /*
  * Write_On Typewriter
- * Focus mode's typewriter scrolling and dimming (review of 23 December 2026, EN-06 B; ADR 0049):
+ * Focus mode's typewriter scrolling and dimming (review of 23 December 2026, EN-06 B; ADR 0049;
+ * the dimming's default, FW-07 B, ADR 0068):
  * where to scroll so the line being written stays about two-fifths down the writing area, how to
  * scroll there (at once when the system asks for reduced motion), the two settings, and which
  * sentence holds the caret. Pure: the page measures and scrolls, and paints the sentence.
@@ -43301,13 +43536,32 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   /** A sentence's end: its stop, any closing quotes or brackets, then space; or a line break. */
   var SENTENCE_END = /[.!?…]+["'”’)\]]*\s+|\n+/g;
 
-  /** The two settings, put right: typewriter scrolling is on unless turned off; dimming is off unless chosen. */
+  /** What "Dim all but" starts on (FW-07 B, ADR 0068): the paragraph. */
+  var DIM = 'paragraph';
+
+  /**
+   * "Dim all but" as the stored settings have it. `focusDimChosen` is set the first time the
+   * choice is used, so an `off` without it is the default every copy stored before ADR 0068,
+   * never a choice, and reads as the paragraph; a paragraph or a sentence was always chosen.
+   */
+  function dim(s) {
+    if (DIMS.indexOf(s.focusDim) === -1) return DIM;
+    return s.focusDim === 'off' && s.focusDimChosen !== true ? DIM : s.focusDim;
+  }
+
+  /** The settings, put right: typewriter scrolling is on unless turned off; all but the paragraph dims unless chosen otherwise. */
   function options(settings) {
     var s = settings || {};
     return {
       typewriter: s.typewriter !== false,
-      focusDim: DIMS.indexOf(s.focusDim) === -1 ? 'off' : s.focusDim
+      focusDim: dim(s),
+      focusDimChosen: s.focusDimChosen === true
     };
+  }
+
+  /** The choice, used: its value, and that it was chosen. */
+  function chooseDim(value) {
+    return { focusDim: DIMS.indexOf(value) === -1 ? DIM : value, focusDimChosen: true };
   }
 
   /** What the page does now: both only in focus mode. */
@@ -43367,6 +43621,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     DIMS: DIMS,
     DIM_LABELS: DIM_LABELS,
     options: options,
+    chooseDim: chooseDim,
     active: active,
     scrollTo: scrollTo,
     behavior: behavior,
@@ -43377,6 +43632,160 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   root.WriteOnTypewriter = WriteOnTypewriter;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnTypewriter;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On: the quiet page (focused writing review FW-06, FW-07, FW-08, FW-09, FW-16; docs/adr/0068).
+ * The rules of a page that keeps out of the way while it is written on: when the bar rests and
+ * when it comes back, how long a line is, how much room is kept under the line being written,
+ * and what the foot of a draft says once there is something to read back. Pure: the page listens,
+ * measures, scrolls and draws (src/quiet-page-ui.js).
+ */
+(function (root) {
+  'use strict';
+
+  /** The bar rests after this much typing, and is back after this long a pause. */
+  var REST_AFTER_MS = 2000;
+  var WAKE_AFTER_MS = 3000;
+  /** The share of the writing area kept clear under the line being written. */
+  var ROOM = 0.4;
+  /** The foot of a draft speaks from this many words: a few sentences, something to read back. */
+  var FOOT_FROM_WORDS = 40;
+
+  var LENGTHS = ['narrow', 'medium', 'wide'];
+  var LENGTH = 'medium';
+  var LENGTH_LABELS = { narrow: 'Narrow (about 62 characters)', medium: 'Medium (about 70)', wide: 'Wide (about 80)' };
+
+  var FOOT = {
+    name: 'Read it back',
+    lead: 'Read it back:',
+    review: 'Review',
+    aloud: 'Read aloud',
+    outline: 'Outline',
+    back: 'Back to writing'
+  };
+
+  /** The two settings, put right: the bar rests unless that is turned off; a line is medium unless chosen. */
+  function options(settings) {
+    var s = settings || {};
+    return {
+      restBar: s.restBar !== false,
+      lineLength: LENGTHS.indexOf(s.lineLength) === -1 ? LENGTH : s.lineLength
+    };
+  }
+
+  /**
+   * Whether typing rests the chrome, and after how long: in focus mode always and at the first
+   * key (FW-07); elsewhere after two seconds of typing, while Settings has it on (FW-06). Null
+   * when typing rests nothing.
+   */
+  function restAfter(settings, focusMode) {
+    if (focusMode) return 0;
+    return options(settings).restBar ? WriteOnQuietPage.REST_AFTER_MS : null;
+  }
+
+  /**
+   * The resting bar's clock. `typed(after)` is a key in the text: once a run of typing has lasted
+   * `after` ms the bar rests. A pause of `wakeAfter` ends the run and brings the bar back, and so
+   * does `wake()` (the mouse, Esc, the palette, the focus moving into the bar), at once.
+   * `o` is { wakeAfter, now, set, clear, change }: `set` and `clear` as setTimeout and
+   * clearTimeout (the page's `set` reads WAKE_AFTER_MS itself), `change(resting)` told only when
+   * it changes.
+   */
+  function rest(o) {
+    var began = null;
+    var timer = null;
+    var resting = false;
+
+    function become(next) {
+      if (resting === next) return;
+      resting = next;
+      o.change(next);
+    }
+
+    function wake() {
+      if (timer !== null) o.clear(timer);
+      timer = null;
+      began = null;
+      become(false);
+    }
+
+    function typed(after) {
+      var at = o.now();
+      if (began === null) began = at;
+      if (timer !== null) o.clear(timer);
+      timer = o.set(wake, o.wakeAfter);
+      if (at - began >= after) become(true);
+    }
+
+    return { typed: typed, wake: wake, resting: function () { return resting; } };
+  }
+
+  /**
+   * The scroll position that lifts the caret's line out of the band kept clear at the foot of
+   * the writing area, or null when it is above the band already or the page cannot scroll. `m` is
+   * { caretBottom, areaTop, areaBottom, scrollTop, maxScroll } in pixels, as Typewriter.scrollTo's.
+   */
+  function roomScroll(m) {
+    var band = m.areaTop + (1 - ROOM) * (m.areaBottom - m.areaTop);
+    var target = Math.round(Math.min(Math.max(0, m.maxScroll), m.scrollTop + m.caretBottom - band));
+    return target - m.scrollTop < 1 ? null : target;
+  }
+
+  /** A block's kinds that hold no line of text to carry on from. */
+  var NO_TEXT = ['hr', 'code', 'table'];
+  var ENDS_IN_A_FIGURE = /!\[[^\]]*\]\([^)]*\)\s*$/;
+
+  /**
+   * Whether typing after a draft needs a new paragraph: when it ends in a rule, a table, a code
+   * block or a figure, or has no block at all. Otherwise the caret goes to the end of its last
+   * block. `last` is { type, text } of the last block.
+   */
+  function needsParagraphAfter(last) {
+    if (!last || NO_TEXT.indexOf(last.type) !== -1) return true;
+    return ENDS_IN_A_FIGURE.test(String(last.text || ''));
+  }
+
+  function plural(n, word) {
+    return n + ' ' + word + (n === 1 ? '' : 's');
+  }
+
+  /**
+   * The foot of a draft: "342 words · 2 minutes to read", and beside Review how much it found.
+   * `s` is { words, minutes, findings }. Not shown until there is something to read back.
+   */
+  function footLine(s) {
+    var words = Math.max(0, Math.floor(Number(s && s.words) || 0));
+    var minutes = Math.max(1, Math.floor(Number(s && s.minutes) || 0));
+    var findings = Math.max(0, Math.floor(Number(s && s.findings) || 0));
+    return {
+      shown: words >= FOOT_FROM_WORDS,
+      count: plural(words, 'word') + ' · ' + plural(minutes, 'minute') + ' to read',
+      findings: findings ? plural(findings, 'thing') + ' worth a look' : ''
+    };
+  }
+
+  var WriteOnQuietPage = {
+    REST_AFTER_MS: REST_AFTER_MS,
+    WAKE_AFTER_MS: WAKE_AFTER_MS,
+    ROOM: ROOM,
+    FOOT_FROM_WORDS: FOOT_FROM_WORDS,
+    LENGTHS: LENGTHS,
+    LENGTH_LABELS: LENGTH_LABELS,
+    FOOT: FOOT,
+    options: options,
+    restAfter: restAfter,
+    rest: rest,
+    roomScroll: roomScroll,
+    needsParagraphAfter: needsParagraphAfter,
+    footLine: footLine
+  };
+
+  root.WriteOnQuietPage = WriteOnQuietPage;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnQuietPage;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -53766,6 +54175,209 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On: the quiet page, on the page (focused writing review FW-05 to FW-09 and FW-16;
+ * docs/adr/0068). A UI part (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app)
+ * once, then bind(). It rests the bar while the text is typed in and brings it back (the mouse, a
+ * pause, Esc, the palette, the focus moving into the bar, a tap outside the text); keeps room under
+ * the line being written; draws the foot of a draft, with the ways to read it back, and the Lab's
+ * "Back to writing"; sets the line's length; and puts the caret after a draft's last block when the
+ * empty page under it is clicked. The rules and the words are quiet-page.js.
+ */
+(function (root) {
+  'use strict';
+
+  var Quiet = root.WriteOnQuietPage;
+  var Commands = root.WriteOnCommands;
+
+  var RESTING = 'wo-bar-resting';
+  /** Where a tap or the focus brings the bar back: the bar itself and focus mode's corners and dock. */
+  var CHROME = '.wo-topbar, #minimalHud';
+  /** The empty page under a draft: the sheet, its foot and the scroll area themselves, never something on them. */
+  var UNDER_THE_TEXT = ['pageContainer', 'pageView', 'pageFootArea'];
+
+  function install(app) {
+    var el = app.el;
+    var state = app.state;
+    var html = document.documentElement;
+    var mouse = null; // where the mouse last was: a move that goes nowhere is the page shifting under it
+    var keepCaret = false; // the press that brought the resting bar back: its mousedown moves no focus
+
+    /* The bar rests (FW-06, FW-07) --------------------------------------------------------------- */
+
+    var bar = Quiet.rest({
+      now: function () { return Date.now(); },
+      set: function (fn) { return setTimeout(fn, Quiet.WAKE_AFTER_MS); },
+      clear: function (id) { clearTimeout(id); },
+      change: function (resting) { html.classList.toggle(RESTING, resting); }
+    });
+
+    function inText(node) {
+      return Boolean(node && node.closest && node.closest('#editorContainer'));
+    }
+
+    function onTyped(ev) {
+      if (!inText(ev.target)) return;
+      var after = Quiet.restAfter(state.settings, state.settings.chrome === 'minimal');
+      if (after !== null) bar.typed(after);
+      keepRoom();
+    }
+
+    function onMouseMove(ev) {
+      var moved = !mouse || mouse.x !== ev.screenX || mouse.y !== ev.screenY;
+      mouse = { x: ev.screenX, y: ev.screenY };
+      if (moved) bar.wake();
+    }
+
+    function onKeydown(ev) {
+      if (ev.key === 'Escape' || Commands.isPaletteKey(ev)) bar.wake();
+    }
+
+    /**
+     * A press outside the text: by touch, the tap on the page's edge or the dimmed title. A tap on
+     * the resting bar only brings it back, so it must not take the caret (and the keyboard) away.
+     */
+    function onPointerDown(ev) {
+      keepCaret = bar.resting() && Boolean(ev.target.closest(CHROME));
+      if (!inText(ev.target)) bar.wake();
+    }
+
+    function onMouseDown(ev) {
+      if (keepCaret) ev.preventDefault();
+      keepCaret = false;
+    }
+
+    function onFocusIn(ev) {
+      if (ev.target.closest(CHROME)) bar.wake();
+    }
+
+    /* Room under the line being written (FW-16) -------------------------------------------------- */
+
+    /** The caret, when it is in the draft's last block: typing at the end. */
+    function caretAtTheEnd() {
+      var sel = app.pageSelection();
+      var node = sel && (sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentNode);
+      var block = node && node.closest('.wo-block');
+      return block && block === el('editorContainer').lastElementChild ? sel : null;
+    }
+
+    /** Typing at the end, the caret's line is kept above the band at the foot of the window. Typewriter scrolling holds the line its own way. */
+    function keepRoom() {
+      var sel = app.typewriterOn() ? null : caretAtTheEnd();
+      if (!sel) return;
+      var area = app.visibleWritingArea();
+      var scroller = el('pageContainer');
+      var top = Quiet.roomScroll({
+        caretBottom: app.caretRect(sel).bottom,
+        areaTop: area.top,
+        areaBottom: area.bottom,
+        scrollTop: scroller.scrollTop,
+        maxScroll: scroller.scrollHeight - scroller.clientHeight
+      });
+      if (top !== null) app.scrollPageTo(top, app.typingOnTouch()); // by touch at once: the keyboard's own scroll would cut a smooth one short
+    }
+
+    /* The foot of a draft, and the way back (FW-05, FW-09) --------------------------------------- */
+
+    /** The foot line as the counts now stand: called when they are worked out, on a pause, never per key. */
+    function renderFoot(stats) {
+      var line = Quiet.footLine(stats);
+      el('pageFoot').classList.toggle('wo-hidden', !line.shown);
+      el('pageFootCount').textContent = line.count;
+      el('pageFootFindings').textContent = line.findings;
+    }
+
+    function backToWriting() {
+      app.chooseView('write');
+      app.backToCaret();
+    }
+
+    /** A click on the empty page under the text types after it (FW-05: "+ Add paragraph" is gone). */
+    function onPageClick(ev) {
+      if (UNDER_THE_TEXT.indexOf(ev.target.id) === -1 || html.classList.contains('wo-mode-skim')) return;
+      var last = el('editorContainer').lastElementChild;
+      if (last && ev.clientY < last.getBoundingClientRect().bottom) return;
+      app.typeAfterTheDraft();
+    }
+
+    /* Settings (FW-06, FW-08) -------------------------------------------------------------------- */
+
+    /** The line's length on the page's root, for the stylesheet. */
+    function apply() {
+      html.setAttribute('data-measure', Quiet.options(state.settings).lineLength);
+    }
+
+    function syncSettingsFields() {
+      var o = Quiet.options(state.settings);
+      el('settingRestBar').checked = o.restBar;
+      el('settingLineLength').value = o.lineLength;
+    }
+
+    function fillLengths() {
+      Quiet.LENGTHS.forEach(function (id) {
+        var option = document.createElement('option');
+        option.value = id;
+        option.textContent = Quiet.LENGTH_LABELS[id];
+        el('settingLineLength').appendChild(option);
+      });
+    }
+
+    function bindSettings() {
+      fillLengths();
+      el('settingRestBar').addEventListener('change', function (ev) {
+        state.settings.restBar = Boolean(ev.target.checked);
+        bar.wake();
+        app.saveSettings();
+      });
+      el('settingLineLength').addEventListener('change', function (ev) {
+        state.settings.lineLength = Quiet.options({ lineLength: ev.target.value }).lineLength;
+        apply();
+        app.saveSettings();
+      });
+    }
+
+    function bindFoot() {
+      el('pageFoot').setAttribute('aria-label', Quiet.FOOT.name);
+      el('pageFootLead').textContent = Quiet.FOOT.lead;
+      el('pageFootReviewBtn').textContent = Quiet.FOOT.review;
+      el('pageFootAloudBtn').textContent = Quiet.FOOT.aloud;
+      el('pageFootOutlineBtn').textContent = Quiet.FOOT.outline;
+      el('labBackBtn').textContent = '← ' + Quiet.FOOT.back;
+      el('labBackBtn').setAttribute('aria-label', Quiet.FOOT.back);
+      el('pageFootReviewBtn').addEventListener('click', function () { app.chooseView('review'); });
+      el('pageFootAloudBtn').addEventListener('click', function () { el('earPassBtn').click(); });
+      el('pageFootOutlineBtn').addEventListener('click', function () { el('spineViewBtn').click(); });
+      el('labBackBtn').addEventListener('click', backToWriting);
+    }
+
+    function bind() {
+      bindSettings();
+      bindFoot();
+      el('editorContainer').addEventListener('input', onTyped);
+      el('editorContainer').addEventListener('keyup', keepRoom); // Enter's new paragraph is no input
+      el('pageContainer').addEventListener('click', onPageClick);
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('wheel', bar.wake, { passive: true });
+      document.addEventListener('keydown', onKeydown, true);
+      document.addEventListener('pointerdown', onPointerDown, true);
+      document.addEventListener('mousedown', onMouseDown, true);
+      document.addEventListener('focusin', onFocusIn);
+    }
+
+    return {
+      bind: bind,
+      apply: apply,
+      syncSettingsFields: syncSettingsFields,
+      renderFoot: renderFoot,
+      wake: bar.wake,
+      resting: bar.resting
+    };
+  }
+
+  root.WriteOnQuietPageUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Publish Studio UI part (docs/adr/0037-a-ui-part-per-place.md): opening the Studio, its
  * tabs (which one it opens on: docs/adr/0065), the channel previews and the "still open" line; the
  * "Copy or save a file" tab (the copies and File's exports, FW-13); the Ghost tab (the connection and its
@@ -54775,6 +55387,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Days = globalThis.WriteOnDays;
   var Backups = globalThis.WriteOnBackups;
   var Typewriter = globalThis.WriteOnTypewriter;
+  var QuietPage = globalThis.WriteOnQuietPage;
   var Tutorial = globalThis.WriteOnTutorial;
   var Experiments = globalThis.WriteOnExperiments;
   var Estimates = globalThis.WriteOnEstimates;
@@ -55463,6 +56076,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     state.settings.reviewPen = ReviewInk.pen(state.settings.reviewPen);
     state.settings.backup = Backups.stored(state.settings.backup);
     Object.assign(state.settings, Typewriter.options(state.settings));
+    Object.assign(state.settings, QuietPage.options(state.settings));
   }
 
   /** Settings › Goals & habits, normalised: from storage, or from the account (W12a). */
@@ -56122,6 +56736,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     checkChoice('settingTheme', chosenTheme);
     checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
+    quietUi.apply();
     applyFocusHelp();
     html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
     syncPointerMode();
@@ -57131,6 +57746,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     el('labBadge').textContent = String(labCount);
     el('minLabCount').textContent = String(labCount);
     el('labToggleBtn').title = labButtonTitle(labCount);
+    // The foot of the draft says the count, here: on a pause, never per key (FW-09).
+    quietUi.renderFoot({ words: stats.activeWords, minutes: stats.readingTimeMinutes, findings: labCount });
 
     if (state.activeLabLenses && state.activeLabLenses.length > 0 && Guides.analyzeLabGuideLenses) {
       state.labLensReport = Guides.analyzeLabGuideLenses(doc, state.activeLabLenses);
@@ -57696,8 +58313,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       scrollTop: scroller.scrollTop,
       maxScroll: scroller.scrollHeight - scroller.clientHeight
     });
-    if (top === null) return;
-    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: top, behavior: Typewriter.behavior(prefersReducedMotion()) });
+    if (top !== null) scrollPageTo(top);
+  }
+
+  /**
+   * The page scrolled to `top`, smoothly unless the system asks for less motion; at once (`atOnce`)
+   * where the keyboard's own scroll (keepCaretInView) would cut a smooth one short.
+   */
+  function scrollPageTo(top, atOnce) {
+    var scroller = el('pageContainer');
+    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: top, behavior: Typewriter.behavior(atOnce || prefersReducedMotion()) });
     else scroller.scrollTop = top;
   }
 
@@ -57745,9 +58370,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       saveSettings();
     });
     el('settingFocusDim').addEventListener('change', function (e) {
-      state.settings.focusDim = Typewriter.options({ focusDim: e.target.value }).focusDim;
+      Object.assign(state.settings, Typewriter.chooseDim(e.target.value)); // a choice from now on (ADR 0068)
       saveSettings();
     });
+  }
+
+  /**
+   * The caret after the draft's last block (FW-05, src/quiet-page.js): at the end of its text, or
+   * in a new paragraph when it ends in a rule, a table, a code block or a figure.
+   */
+  function typeAfterTheDraft() {
+    var doc = activeDoc();
+    var last = doc.blocks[doc.blocks.length - 1];
+    if (QuietPage.needsParagraphAfter(last && { type: last.type, text: (last.variants || [])[last.activeVariant || 0] })) {
+      pushUndoSnapshot();
+      last = Core.createBlock('p', ['']);
+      doc.blocks.push(last);
+      renderPageBlocks();
+      saveToStorage();
+    }
+    focusBlock(last.id, true);
   }
 
   /** "Write something…" shows only in the empty paragraph that holds the caret (slice U1; the stylesheet keys on is-caret). */
@@ -58403,6 +59045,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         if (nextIndex < doc.blocks.length) {
           ev.preventDefault();
           focusBlock(doc.blocks[nextIndex].id, false);
+        } else {
+          // Only rules follow: Down makes the paragraph "+ Add paragraph" used to (FW-05).
+          ev.preventDefault();
+          typeAfterTheDraft();
         }
       }
     });
@@ -62975,7 +63621,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = nextMinimal;
     saveSettings();
     refreshStatsAndLabIndicators();
-    showToast(nextMinimal ? FocusView.enterToast(touchMode(), midnightPhone()) : 'Toolbar back');
+    // Focus mode opens with no notice over the text (FW-07): "Leave focus ×" is in its corner until the first key.
+    if (!nextMinimal) showToast('Toolbar back');
+    quietUi.wake();
     holdWritingLine();
     return state.settings.chrome;
   }
@@ -63070,6 +63718,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return next;
   }
 
+
+  /**
+   * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
+   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it. Not
+   * in focus mode, which shows the page alone: there the Lab is opened from the dock.
+   */
+  function chooseViewMode(mode) {
+    var next = setViewMode(mode);
+    if (next === 'review' && !state.labOpen && state.settings.chrome !== 'minimal') toggleLabDrawer(true);
+    return next;
+  }
 
   /** The Lab's findings show only in Review: opening it elsewhere moves there first. */
   function viewModeForLab() {
@@ -64291,11 +64950,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
-    viewModeNext: function () { setViewMode(ViewMode.next(currentViewMode(), state.settings.skimView)); },
+    viewModeNext: function () { chooseViewMode(ViewMode.next(currentViewMode(), state.settings.skimView)); },
     ideaTools: function () { openIdeas(); },
-    viewModeWrite: function () { setViewMode('write'); },
-    viewModeEdits: function () { setViewMode('edits'); },
-    viewModeReview: function () { setViewMode('review'); },
+    viewModeWrite: function () { chooseViewMode('write'); },
+    viewModeEdits: function () { chooseViewMode('edits'); },
+    viewModeReview: function () { chooseViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); },
     overflowExtras: function () { openOverflowExtras(true); },
     sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
@@ -64351,7 +65010,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);
     }
     Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
-      btn.addEventListener('click', function () { setViewMode(btn.getAttribute('data-mode')); });
+      btn.addEventListener('click', function () { chooseViewMode(btn.getAttribute('data-mode')); });
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
       var cmd = Commands.COMMANDS.filter(function (c) { return c.id === btn.getAttribute('data-command'); })[0];
@@ -66311,6 +66970,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
     el('settingTypewriter').checked = state.settings.typewriter;
     el('settingFocusDim').value = state.settings.focusDim;
+    quietUi.syncSettingsFields();
     el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
     el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
     el('settingAiSendShelves').checked = state.settings.aiSendShelves;
@@ -67147,16 +67807,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       }
     });
 
-    // Page footer add paragraph
-    el('addParagraphBtn').addEventListener('click', function () {
-      var doc = activeDoc();
-      var blk = Core.createBlock('p', ['']);
-      doc.blocks.push(blk);
-      renderPageBlocks();
-      focusBlock(blk.id, false);
-      saveToStorage();
-    });
-
     // Overflow form & scratchpad
     el('overflowExtrasBtn').addEventListener('click', function () {
       openOverflowExtras(!el('overflowDrawer').classList.contains('is-extras-open'));
@@ -67823,6 +68473,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
   Object.assign(appContext, { startTour: startTour, skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);
+  // The quiet page (src/quiet-page-ui.js, ADR 0068): the resting bar, the room under the line, the draft's foot.
+  Object.assign(appContext, {
+    pageSelection: pageSelection,
+    caretRect: caretRect,
+    visibleWritingArea: visibleWritingArea,
+    scrollPageTo: scrollPageTo,
+    typingOnTouch: typingOnTouch,
+    typewriterOn: function () { return focusHelp().typewriter; },
+    chooseView: chooseViewMode,
+    backToCaret: startingUi.backToCaret,
+    typeAfterTheDraft: typeAfterTheDraft
+  });
+  var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -68186,6 +68849,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     bindUi();
     bindTour();
     startingUi.bind();
+    quietUi.bind();
     renderPageBlocks();
     // A first launch starts with the caret in the empty draft's title (FW-01); a return, where the writer left off (FW-02).
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);

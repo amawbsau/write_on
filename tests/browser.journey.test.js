@@ -2105,7 +2105,7 @@ test('on a phone, the bottom bar holds Drafts, Overflow, Lab, Format and More as
     assert.ok(boxes[0].bottom >= boxes[0].vh - 12, 'the bar sits at the foot of the screen');
     await addParagraph(s.page, 'The last paragraph of the draft');
     await s.page.evaluate(function () { var sc = document.querySelector('.wo-page-scroll'); sc.scrollTop = sc.scrollHeight; });
-    assert.equal(await paintedAtCentre(s.page, 'addParagraphBtn'), true, 'the page foot clears the bar');
+    assert.equal(await paintedAtCentre(s.page, 'pageFootReviewBtn'), true, 'the page foot clears the bar');
     var opens = [['mobileBarOverflowBtn', 'overflowDrawer'], ['mobileBarLabBtn', 'labDrawer']];
     for (var j = 0; j < opens.length; j += 1) {
       await s.page.keyboard.press('Escape');
@@ -3061,7 +3061,8 @@ test('on a desktop the save status is the nib, its popout says where the draft i
       Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
       IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
     });
-    await s.page.click('.wo-block[data-type="p"] .wo-editable');
+    // At the paragraph's first words: its middle may be a take's token, which takes no typing.
+    await s.page.click('.wo-block[data-type="p"] .wo-editable', { position: { x: 6, y: 10 } });
     await s.page.keyboard.type('!');
     await s.page.waitForFunction(function () { return /Save failed/.test(document.getElementById('saveStatus').textContent); });
     var words = await s.page.$eval('#saveStatus', function (n) { return { w: n.getBoundingClientRect().width, size: getComputedStyle(n).fontSize }; });

@@ -44,7 +44,11 @@ test('the defaults are as the app has always started', function () {
   // ADR 0049: never backed up, the browser not yet asked; typewriter scrolling on, dimming off.
   assert.deepEqual(d.backup, { at: 0, changedDays: [], nudgedOn: '', persistAsked: false });
   assert.equal(d.typewriter, true);
-  assert.equal(d.focusDim, 'off');
+  // ADR 0068: all but the paragraph dims until the choice is used; the bar rests; a line is medium.
+  assert.equal(d.focusDim, 'paragraph');
+  assert.equal(d.focusDimChosen, false);
+  assert.equal(d.restBar, true);
+  assert.equal(d.lineLength, 'medium');
 });
 
 test('each call gives fresh defaults, and DEFAULTS cannot be changed', function () {

@@ -583,21 +583,21 @@ function toasts(ctx) {
   return Array.prototype.map.call(ctx.doc.querySelectorAll('#toastContainer .wo-toast'), function (t) { return t.textContent; });
 }
 
-test('U19: on a phone in Midnight blue, the hint on entering focus names "Leave ×"', function () {
+// FW-07 B (stream #259, ADR 0068): focus mode opens with no notice over the text, by touch too. The
+// hints of U11a and U19 are gone; the button they named is in its corner until the first key.
+test('FW-07: entering focus mode by touch says nothing over the text; "Leave ×" is on screen', function () {
   var ctx = openAt(true);
   midnight(ctx);
   enterFocus(ctx);
-  assert.equal(toasts(ctx).pop(), 'Focus mode: tap Leave × to leave focus');
-});
-
-test('U19: elsewhere the hint is as it was (a phone in another theme, Midnight wider than a phone)', function () {
+  assert.deepEqual(toasts(ctx), []);
+  assert.ok(!ctx.doc.getElementById('minExpandChromeBtn').closest('.wo-hidden'));
   var phone = openAt(true);
   enterFocus(phone);
-  assert.equal(toasts(phone).pop(), 'Focus mode: tap Leave focus × to leave', 'a phone in another theme');
+  assert.deepEqual(toasts(phone), [], 'a phone in another theme');
   var wide = openAt(false);
   midnight(wide);
   enterFocus(wide);
-  assert.equal(toasts(wide).pop(), 'Focus mode: tap Leave focus × to leave', 'Midnight wider than a phone');
+  assert.deepEqual(toasts(wide), [], 'Midnight wider than a phone');
 });
 
 test('U19: on a phone in Midnight blue, a tap on the count shows the full count and keeps the view', function () {

@@ -48,9 +48,9 @@ test('scrolling is smooth, and at once when the system asks for reduced motion',
 });
 
 test('typewriter scrolling is on unless turned off; dimming is off unless chosen', function () {
-  assert.deepEqual(Typewriter.options(undefined), { typewriter: true, focusDim: 'off' });
-  assert.deepEqual(Typewriter.options({ typewriter: false, focusDim: 'sentence' }), { typewriter: false, focusDim: 'sentence' });
-  assert.deepEqual(Typewriter.options({ typewriter: 'no', focusDim: 'everything' }), { typewriter: true, focusDim: 'off' });
+  assert.deepEqual(Typewriter.options(undefined), { typewriter: true, focusDim: 'paragraph', focusDimChosen: false });
+  assert.deepEqual(Typewriter.options({ typewriter: false, focusDim: 'sentence' }), { typewriter: false, focusDim: 'sentence', focusDimChosen: false });
+  assert.deepEqual(Typewriter.options({ typewriter: 'no', focusDim: 'everything' }), { typewriter: true, focusDim: 'paragraph', focusDimChosen: false });
   assert.deepEqual(Typewriter.DIMS, ['off', 'paragraph', 'sentence']);
   assert.deepEqual(Object.keys(Typewriter.DIM_LABELS), Typewriter.DIMS);
 });
@@ -58,7 +58,8 @@ test('typewriter scrolling is on unless turned off; dimming is off unless chosen
 test('both work only in focus mode', function () {
   assert.deepEqual(Typewriter.active({ focusDim: 'paragraph' }, true), { typewriter: true, dim: 'paragraph' });
   assert.deepEqual(Typewriter.active({ focusDim: 'paragraph' }, false), { typewriter: false, dim: 'off' });
-  assert.deepEqual(Typewriter.active({ typewriter: false }, true), { typewriter: false, dim: 'off' });
+  assert.deepEqual(Typewriter.active({ typewriter: false }, true), { typewriter: false, dim: 'paragraph' }, 'the paragraph, until the choice is used (ADR 0068)');
+  assert.deepEqual(Typewriter.active({ typewriter: false, focusDim: 'off', focusDimChosen: true }, true), { typewriter: false, dim: 'off' });
 });
 
 var TEXT = 'One short sentence. Is this the second? Yes!  And a last one';
@@ -103,4 +104,19 @@ test('a paragraph with no words has no sentence', function () {
 
 test('a caret before the first word is in the first sentence', function () {
   assert.equal(sentence('  Hello there.', 0), 'Hello there.');
+});
+
+test('"Dim all but" starts on the paragraph; an off nobody chose is the old default (FW-07 B, ADR 0068)', function () {
+  assert.equal(Typewriter.options({ focusDim: 'off' }).focusDim, 'paragraph', 'stored before the choice was marked');
+  assert.equal(Typewriter.options({ focusDim: 'off', focusDimChosen: false }).focusDim, 'paragraph');
+  assert.equal(Typewriter.options({ focusDim: 'off', focusDimChosen: true }).focusDim, 'off', 'a writer who chose Nothing keeps it');
+  assert.equal(Typewriter.options({ focusDim: 'sentence' }).focusDim, 'sentence', 'a sentence was always a choice');
+  assert.equal(Typewriter.options({ focusDim: 'off', focusDimChosen: 'yes' }).focusDimChosen, false);
+});
+
+test('using the choice marks it as chosen', function () {
+  assert.deepEqual(Typewriter.chooseDim('off'), { focusDim: 'off', focusDimChosen: true });
+  assert.deepEqual(Typewriter.chooseDim('sentence'), { focusDim: 'sentence', focusDimChosen: true });
+  assert.deepEqual(Typewriter.chooseDim('everything'), { focusDim: 'paragraph', focusDimChosen: true });
+  assert.deepEqual(Typewriter.active(Typewriter.chooseDim('off'), true), { typewriter: true, dim: 'off' });
 });

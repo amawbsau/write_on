@@ -433,12 +433,24 @@
             <ul id="starterKeptList" class="wo-starter-kept wo-hidden" aria-label="Starters kept for later"></ul>
           </section>
 
-          <div class="wo-page-footer-actions">
-            <button id="addParagraphBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">+ Add paragraph</button>
+          <!-- The foot of a draft (FW-05, FW-09, ADR 0068; src/quiet-page-ui.js): nothing until there is
+               something to read back, then its length and the ways to read it back. -->
+          <div id="pageFootArea" class="wo-page-footer-actions">
             <button id="starterBtn" class="wo-btn wo-btn-plain wo-btn-xs wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page">Starter</button>
-            <span class="wo-hint-inline">
-              Select text for <strong>+ Take</strong> (<code>Ctrl+/</code>) · <strong>Ghost</strong> (<code>Ctrl+Shift+G</code>) · <strong>→ Overflow</strong> (<code>Ctrl+Shift+O</code>) · <strong>B</strong>/<em>I</em> (<code>Ctrl+B</code>/<code>I</code>) · <code>↑</code>/<code>↓</code> or <code>Alt+[</code>/<code>]</code> flips takes
-            </span>
+            <div id="pageFoot" class="wo-page-foot wo-hidden" role="group">
+              <span id="pageFootCount" class="wo-page-foot-count"></span>
+              <span class="wo-page-foot-ways">
+                <span id="pageFootLead" class="wo-page-foot-lead"></span>
+                <span class="wo-page-foot-way">
+                  <button id="pageFootReviewBtn" class="wo-page-foot-link wo-page-foot-review" type="button" aria-describedby="pageFootFindings"></button>
+                  <span id="pageFootFindings" class="wo-page-foot-findings"></span>
+                </span>
+                <span class="wo-page-foot-dot" aria-hidden="true">·</span>
+                <button id="pageFootAloudBtn" class="wo-page-foot-link" type="button"></button>
+                <span class="wo-page-foot-dot" aria-hidden="true">·</span>
+                <button id="pageFootOutlineBtn" class="wo-page-foot-link" type="button"></button>
+              </span>
+            </div>
           </div>
         </div>
 
@@ -585,6 +597,8 @@
             <h2>The Lab</h2>
             <p class="wo-drawer-sub">Things worth a look in this draft.</p>
           </div>
+          <!-- FW-09: Write again in one move: the Lab closed, the marks hidden, the caret back (src/quiet-page-ui.js) -->
+          <button id="labBackBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-lab-back" type="button"></button>
           <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close the Lab" aria-label="Close the Lab">×</button>
         </div>
         <div id="labFold" class="wo-lab-folded wo-hidden" role="region" aria-label="Finding"></div>
@@ -1994,6 +2008,12 @@
               <input id="settingFontSize" type="range" min="15" max="23" step="1" value="19" />
             </div>
             <p id="settingFontSizeSample" class="wo-size-sample">Write first, choose later: the words you keep are the ones that earn it.</p>
+            <!-- FW-08: how long a line of the page is (ADR 0068, src/quiet-page.js) -->
+            <div class="wo-setting-row">
+              <label for="settingLineLength">Line length</label>
+              <select id="settingLineLength" aria-describedby="settingLineLengthNote"></select>
+            </div>
+            <p id="settingLineLengthNote" class="wo-setting-note">How many characters a line of the page holds. It follows the text size. A printed page keeps its own.</p>
             <div class="wo-setting-row">
               <label for="settingGhostOpacity">Ghost visibility (<span id="settingGhostOpacityVal">58</span>%)</label>
               <input id="settingGhostOpacity" type="range" min="35" max="80" step="5" value="58" aria-describedby="settingGhostOpacityNote" />
@@ -2077,6 +2097,12 @@
               <label for="settingLeftOff">Open drafts where you left off</label>
             </div>
             <p id="settingLeftOffNote" class="wo-setting-note">Opening a draft puts the caret at your last edit and shows the last line you wrote, faintly. The place is kept on this device only.</p>
+            <!-- FW-06: the bar rests while typing (ADR 0068, src/quiet-page.js) -->
+            <div class="wo-setting-row wo-setting-switch">
+              <input id="settingRestBar" class="wo-switch" type="checkbox" role="switch" checked aria-describedby="settingRestBarNote" />
+              <label for="settingRestBar">Rest the toolbar while typing</label>
+            </div>
+            <p id="settingRestBarNote" class="wo-setting-note">After a couple of seconds of typing the toolbar fades to the draft's title. Moving the mouse, pausing, Esc or the command palette brings it back; by touch, a tap outside the text.</p>
             <!-- EN-06: focus mode's typewriter scrolling and dimming (ADR 0049, src/typewriter.js) -->
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingTypewriter" class="wo-switch" type="checkbox" role="switch" checked aria-describedby="settingTypewriterNote" />
@@ -2091,7 +2117,7 @@
                 <option value="sentence">All but the current sentence</option>
               </select>
             </div>
-            <p id="settingFocusDimNote" class="wo-setting-note">The rest of the page fades while you write and comes back when you leave focus mode. Nothing in the draft changes.</p>
+            <p id="settingFocusDimNote" class="wo-setting-note">The rest of the page fades while you write and comes back when you leave focus mode. Nothing in the draft changes. It starts on the paragraph.</p>
             <div class="wo-setting-row">
               <span class="wo-setting-status">Apply smart typography to the text already written</span>
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format draft typography</button>

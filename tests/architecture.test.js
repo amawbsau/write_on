@@ -126,6 +126,7 @@ var LOGIC_MODULES = {
   'src/typing-pause.js': [], // setTimeout and clearTimeout are passed in (ED-03)
   'src/backups.js': [],
   'src/typewriter.js': [],
+  'src/quiet-page.js': [], // the clock is passed in (ADR 0068)
   'src/tables.js': [], // a pipe table read, written and exported (ADR 0053)
   'src/citations.js': [], // Pandoc's citations read and written (ADR 0055)
   'src/bibtex.js': [], // a draft's references read from BibTeX (ADR 0055)

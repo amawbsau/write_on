@@ -107,9 +107,16 @@
     // Backups (EN-01, ADR 0049; src/backups.js): when the drafts were last backed up, the days since on
     // which they changed, the nudge's day, and whether the browser was asked to keep storage. This device only.
     backup: { at: 0, changedDays: [], nudgedOn: '', persistAsked: false },
-    // Focus mode (EN-06, ADR 0049; src/typewriter.js): typewriter scrolling on; dimming off until chosen.
+    // Focus mode (EN-06, ADR 0049; src/typewriter.js): typewriter scrolling on. All but the paragraph
+    // dims (FW-07 B, ADR 0068); `focusDimChosen` once the choice has been used, so a stored `off`
+    // without it reads as the old default.
     typewriter: true,
-    focusDim: 'off'
+    focusDim: 'paragraph',
+    focusDimChosen: false,
+    // The quiet page (FW-06, FW-08, ADR 0068; src/quiet-page.js): the bar rests while typing until
+    // turned off; a line is medium (about 70 characters) until another length is chosen. This device only.
+    restBar: true,
+    lineLength: 'medium'
   });
 
   /** The switches a stored copy may lack or hold as another kind, and the value they then take. */
