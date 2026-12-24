@@ -20,6 +20,7 @@
   var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
   var DraftLists = globalThis.WriteOnDraftLists;
+  var Finish = globalThis.WriteOnFinish;
   var OverflowBin = globalThis.WriteOnOverflowBin;
   var Folders = globalThis.WriteOnFolders;
   var Tags = globalThis.WriteOnTags;
@@ -2690,7 +2691,7 @@
 
     el('docTitleInput').value = DraftLists.isUntitled(doc.title) ? '' : doc.title;
     document.title = DraftLists.windowTitle(doc.title);
-    el('finishedNote').classList.toggle('wo-hidden', DraftLists.listOf(doc) !== 'finished');
+    finishUi.render(doc);
     draftsUi.renderPageTags();
     var container = el('editorContainer');
     container.innerHTML = '';
@@ -8248,6 +8249,7 @@
 
   /** The view mode in use (slice 16): the stored one, else the theme's first-run mode. */
   function currentViewMode() {
+    if (finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
     return ViewMode.resolve(state.settings.viewMode, state.settings.theme, state.settings.skimView);
   }
 
@@ -8815,22 +8817,15 @@
   function markDraftFinished(docId) {
     var doc = draftById(docId);
     if (!doc) return;
-    DraftLists.markFinished(doc);
+    Finish.mark(doc, Date.now());
     afterShelfChange();
   }
 
   function moveDraftBack(docId) {
     var doc = draftById(docId);
     if (!doc) return;
-    DraftLists.moveBack(doc);
+    Finish.moveBack(doc);
     afterShelfChange();
-  }
-
-  /** After a successful post: offer to mark the draft finished, never doing it by itself (WH17). */
-  function offerFinished(docId) {
-    var doc = draftById(docId);
-    if (!doc || DraftLists.listOf(doc) !== 'drafts') return;
-    showToast('Mark as finished?', { label: 'Mark as finished', run: function () { markDraftFinished(docId); } });
   }
 
   /** Gone for good: its snapshots, its place and, signed in, the account's copy go with it. */
@@ -9121,18 +9116,18 @@
   async function exportTextFile(file) {
     state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
     if (file.share) {
-      await shareFileOrDownload(file.filename, file.data, file.mime, true);
+      if (await shareFileOrDownload(file.filename, file.data, file.mime, true)) finishUi.saved(file);
     } else if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
       var payload = { format: file.format, defaultName: file.filename };
       if (typeof file.data === 'string') payload.content = file.data;
       else payload.bytes = Array.from(file.data);
       var res = await fileUi.exportFile(payload);
-      if (res && !res.canceled) showToast('Exported ' + (file.saved || file.label));
+      if (res && !res.canceled) finishUi.saved(file, res.filePath);
     } else if (isStandaloneWebApp()) {
-      await shareFileOrDownload(file.filename, file.data, file.mime, false);
+      if (await shareFileOrDownload(file.filename, file.data, file.mime, false)) finishUi.saved(file);
     } else {
       triggerBrowserDownload(file.filename, file.data, file.mime);
-      showToast('Exported ' + file.label + ' (' + file.filename + ')');
+      finishUi.saved(file);
     }
     return file.data;
   }
@@ -11986,6 +11981,7 @@
     // Publish Studio
     pagesUi.bind();
     publishUi.bind();
+    finishUi.bind();
   }
 
   /*
@@ -12317,9 +12313,7 @@
     });
     el('menuCopyCleanMd').addEventListener('click', exportAfterCheck(function () {
       closeAllPopoversExcept(null);
-      var clean = Core.serializeCleanMarkdown(activeDoc());
-      state.lastExport = { kind: 'clean-md-copy', filename: 'clipboard', data: clean };
-      copyToClipboard(clean, 'Copied Clean Markdown');
+      return finishUi.copyMarkdown();
     }));
     [['menuPdfArticle', 'article'], ['menuPdfTufteBook', 'book'], ['menuPdfTufteHandout', 'handout']].forEach(function (pair) {
       el(pair[0]).addEventListener('click', exportAfterCheck(function () { return exportPdfFile(pair[1]); }));
@@ -13243,11 +13237,20 @@
   Object.assign(appContext.hosted, hostedUi.forAccount);
   // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
   var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
-  // Publish Studio (src/publish-ui.js): the Studio and its Ghost and LinkedIn tabs.
+  // The end of a piece (src/finish-ui.js, ADR 0065): the finished draft's line and the message after a way out.
+  Object.assign(appContext, {
+    showView: function () { renderViewMode(currentViewMode()); },
+    openPublish: function (tab) { publishUi.open(tab); }
+  });
+  var finishUi = globalThis.WriteOnFinishUi.install(appContext);
+  // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
     openExternalUrl: openExternalUrl,
-    offerFinished: offerFinished,
+    wentOut: finishUi.wentOut,
+    copyText: finishUi.copyText,
+    copyMarkdown: finishUi.copyMarkdown,
+    exportDraft: exportDraft,
     exportDoc: drawingUi.exportDoc,
     preflightItems: preflightItems,
     renderPreflightList: renderPreflightList,

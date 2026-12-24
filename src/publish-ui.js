@@ -1,6 +1,7 @@
 /*
  * Write_On Publish Studio UI part (docs/adr/0037-a-ui-part-per-place.md): opening the Studio, its
- * tabs, the channel previews and the "still open" line; the Ghost tab (the connection and its
+ * tabs (which one it opens on: docs/adr/0065), the channel previews and the "still open" line; the
+ * "Copy or save a file" tab (the copies and File's exports, FW-13); the Ghost tab (the connection and its
  * problems, the post's fields, Send); and the LinkedIn tab (the post made from the draft, its count
  * against LinkedIn's 3,000, saved mentions, signing in by OAuth, a pasted code or a pasted token,
  * Post, and Copy and open LinkedIn). The Write_On page tab is pages-ui.js. A UI part: app.js calls
@@ -19,8 +20,8 @@
 
   var LINKEDIN_LIMIT = 3000;
   var MENTION_URN = /^urn:li:(person|organization):[A-Za-z0-9_-]+$/;
-  // Publish's destinations: each tab and its panel (the Write_On page only where it can publish).
-  var PUBLISH_TABS = { blog: ['pubTabBlog', 'pubPanelBlog'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
+  // Publish's ways out: each tab and its panel (the Write_On page only where it can publish).
+  var PUBLISH_TABS = { file: ['pubTabFile', 'pubPanelFile'], blog: ['pubTabBlog', 'pubPanelBlog'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
   var BLOG_FIELDS = { siteUrl: ['blogSiteUrlInput', 'blogSiteUrlError'], adminApiKey: ['blogApiKeyInput', 'blogApiKeyError'] };
 
   function install(app) {
@@ -73,6 +74,7 @@
         visibility: valueOf('liVisibilitySelect', 'PUBLIC')
       });
       app.saveSettings();
+      renderPostButton();
     }
 
     function newLink(url, label) {
@@ -238,13 +240,31 @@
       liAuthorUrnInput: 'authorUrn'
     };
 
+    function hasToken() {
+      return Boolean((state.settings.linkedin || {}).accessToken);
+    }
+
+    /** Post directly says what it still needs, until there is a token (FW-14). */
+    function renderPostButton() {
+      say('liPublishDirectBtn', hasToken() ? 'Post directly to LinkedIn' : 'Post directly (set up first)');
+    }
+
+    /** No token yet: unfold the set-up and go to its first field, in place of a post that can only fail. */
+    function showSetUp() {
+      var guide = el('linkedinGuideDetails');
+      guide.open = true;
+      say('liConnStatus', 'Posting from here needs a LinkedIn developer app, set up once. Copy & open LinkedIn composer needs none.');
+      el('liClientIdInput').focus();
+    }
+
     /** The LinkedIn tab as Publish opens: the connection as kept, and the post made from the draft. */
     function showLinkedin(doc) {
       var cfg = state.settings.linkedin || {};
       Object.keys(LINKEDIN_FIELDS).forEach(function (id) { fill(id, cfg[LINKEDIN_FIELDS[id]] || ''); });
       fill('liVisibilitySelect', cfg.visibility || 'PUBLIC');
       var guide = el('linkedinGuideDetails');
-      if (guide) guide.open = !cfg.accessToken;
+      if (guide) guide.open = false; // FW-14: the post first, what needs a developer app folded under it
+      renderPostButton();
 
       var draft = Publish.formatDraftForLinkedin(doc);
       fill('liCommentaryTextarea', draft.text || '');
@@ -302,12 +322,14 @@
       await app.writeClipboard(clip);
       app.openExternalUrl('https://www.linkedin.com/feed/?shareActive=true');
       app.showToast('Copied clean LinkedIn post — paste into LinkedIn composer');
+      app.wentOut({ kind: 'linkedin-copy' });
       return clip;
     }
 
     function keepToken(token) {
       state.settings.linkedin.accessToken = token;
       fill('liAccessTokenInput', token);
+      renderPostButton();
     }
 
     /** A new token kept, then whose it is; the member's URN is kept too. */
@@ -400,6 +422,8 @@
     }
 
     async function post() {
+      readFields();
+      if (!hasToken()) return showSetUp();
       var btn = el('liPublishDirectBtn');
       var prev = btn.textContent;
       btn.disabled = true;
@@ -409,12 +433,12 @@
         var res = await publishToLinkedin();
         renderResultLink(el('liPublishResult'), 'Posted to LinkedIn!', res.postUrl, 'View Post on LinkedIn');
         app.showToast('Published to LinkedIn');
-        app.offerFinished(postedId);
+        if (postedId === state.activeDocId) app.wentOut({ kind: 'linkedin' });
       } catch (err) {
         sayFailed('liPublishResult', why(err, 'LinkedIn publish failed'));
       } finally {
         btn.disabled = false;
-        btn.textContent = prev || 'Publish directly to LinkedIn';
+        btn.textContent = prev;
       }
     }
 
@@ -650,7 +674,7 @@
         var postedId = state.activeDocId;
         var res = await publishToBlog();
         sayPosted(res, name);
-        if (res.status === 'published') app.offerFinished(postedId);
+        if (res.status === 'published' && postedId === state.activeDocId) app.wentOut({ kind: 'ghost', name: name === 'your blog' ? '' : name });
       } catch (err) {
         sayFailed('blogPublishResult', why(err, 'Ghost publish failed'));
       } finally {
@@ -732,7 +756,7 @@
     }
 
     function switchPublishTab(tab) {
-      var name = Object.prototype.hasOwnProperty.call(PUBLISH_TABS, tab) ? tab : 'blog';
+      var name = isTab(tab) ? tab : 'file';
       Object.keys(PUBLISH_TABS).forEach(function (each) {
         var ids = PUBLISH_TABS[each];
         if (el(ids[0])) el(ids[0]).classList.toggle('is-active', each === name);
@@ -742,13 +766,63 @@
       if (dock && el('publishPreflight')) dock.insertBefore(el('publishPreflight'), dock.firstChild);
     }
 
+    function isTab(name) {
+      return Object.prototype.hasOwnProperty.call(PUBLISH_TABS, name);
+    }
+
+    function pageOffered() {
+      return Pages.available(app.accountUi.account);
+    }
+
+    /** The tab last used on this device, while it can still be shown; else none. */
+    function lastUsed() {
+      var kept = state.settings.publishTab;
+      if (!isTab(kept)) return '';
+      return kept === 'page' && !pageOffered() ? '' : kept;
+    }
+
+    /** Keep the tab the writer chose, for the next time Publish opens (this device's settings). */
+    function keepTab(name) {
+      if (state.settings.publishTab === name) return;
+      state.settings.publishTab = name;
+      app.saveSettings();
+    }
+
     /**
-     * The page tab only where it can publish; else Ghost's. And Publish… itself, which asks for Ghost's, opens where
-     * this draft is published (HO-12, docs/adr/0061): on the page tab when pages-ui.js says so (app.pageFirst).
+     * The tab Publish opens on (FW-13 and HO-12; docs/adr/0065), the first of these that applies:
+     * 1. the way out that was asked for by name (LinkedIn from the palette, a file from a finished page),
+     *    the page only where it can publish;
+     * 2. for Publish… itself (which asks for 'blog'): the Write_On page tab where this draft has a page, or
+     *    a signed-in writer has an @name and no blog (app.pageFirst, pages-ui.js);
+     * 3. the tab last used;
+     * 4. "Copy or save a file", which needs no set-up.
      */
     function tabToShow(wanted) {
-      if (!Pages.available(app.accountUi.account)) return wanted === 'page' ? 'blog' : wanted;
-      return wanted === 'blog' && app.pageFirst() ? 'page' : wanted;
+      var offered = pageOffered();
+      if (isTab(wanted) && wanted !== 'blog' && (wanted !== 'page' || offered)) return wanted;
+      if (offered && app.pageFirst()) return 'page';
+      return lastUsed() || 'file';
+    }
+
+    /** The line at the foot of the file tab: what every copy and file holds, and how long it is. */
+    function showFileTab(doc) {
+      var words = Core.computeDocumentStats(doc).activeWords;
+      say('fileSendsLine', 'Every one sends the text as it will print: ' + words.toLocaleString('en-GB') + (words === 1 ? ' word' : ' words') +
+        '. Ghosted words, takes not showing and Overflow stay here.');
+      foldMoreFormats(true);
+    }
+
+    function foldMoreFormats(folded) {
+      reveal('fileMoreFormats', !folded);
+      el('fileMoreBtn').setAttribute('aria-expanded', String(!folded));
+    }
+
+    /** A copy or a file from the first tab: the dialog closes, and the message says what went out. */
+    function leaveWith(run) {
+      return function () {
+        app.modal.close('publishModal');
+        return run();
+      };
     }
 
     // Whether the writer has chosen a tab since Publish opened: the dialog then stays where they put it.
@@ -764,6 +838,7 @@
       var doc = app.activeDoc();
       if (!doc) return;
       app.modal.closePopovers();
+      showFileTab(doc);
       showGhost(doc);
       showLinkedin(doc);
       renderPublishPreflight(doc);
@@ -783,6 +858,7 @@
       Object.keys(PUBLISH_TABS).forEach(function (name) {
         on(PUBLISH_TABS[name][0], 'click', function () {
           tabChosen = true;
+          keepTab(name);
           switchPublishTab(name);
         });
       });
@@ -792,6 +868,17 @@
       on('publishPreflightGoBtn', 'click', function () {
         el('publishPreflight').classList.add('wo-hidden');
         el('publishHeading').focus();
+      });
+    }
+
+    function bindFileTab() {
+      on('fileCopyTextBtn', 'click', leaveWith(app.copyText));
+      on('fileCopyMdBtn', 'click', leaveWith(app.copyMarkdown));
+      on('fileMoreBtn', 'click', function () {
+        foldMoreFormats(el('fileMoreBtn').getAttribute('aria-expanded') === 'true');
+      });
+      Array.prototype.forEach.call(el('pubPanelFile').querySelectorAll('[data-export]'), function (btn) {
+        btn.addEventListener('click', leaveWith(function () { return app.exportDraft(btn.getAttribute('data-export')); }));
       });
     }
 
@@ -808,6 +895,7 @@
 
     function bind() {
       bindStudio();
+      bindFileTab();
       bindGhost();
       CONNECTION_FIELDS.forEach(function (id) { on(id, 'change', readFields); });
       on('liOAuthConnectBtn', 'click', connect);

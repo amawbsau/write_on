@@ -70,6 +70,9 @@ test('the line sits just above the active tab\'s Send, and follows the tab', asy
   try {
     byId(ctx, 'publishModalBtn').click();
     var line = byId(ctx, 'publishPreflight');
+    assert.ok(byId(ctx, 'pubPanelFile').contains(line), 'on the first tab, under its copies and files (FW-13)');
+    assert.equal(shown(ctx, 'publishPreflight'), true);
+    byId(ctx, 'pubTabBlog').click();
     var ghostFoot = byId(ctx, 'pubPanelBlog').querySelector('.wo-modal-foot');
     assert.ok(byId(ctx, 'pubPanelBlog').contains(line));
     assert.equal(line.parentElement, ghostFoot.parentElement, 'in the foot that stays in view');
@@ -107,7 +110,7 @@ test('Publish Studio\'s words are in sentence case and its draft option comes fi
   try {
     byId(ctx, 'publishModalBtn').click();
     assert.equal(byId(ctx, 'publishHeading').nextElementSibling.textContent,
-      'Sends the text as it will print, with its images. Ghosted words and Overflow stay here.');
+      'Take the finished text out: copy it, save a file, or send it to your blog or LinkedIn.');
     assert.equal(labelOf(ctx, 'blogTitleInput'), 'Post title');
     assert.equal(labelOf(ctx, 'blogStatusSelect'), 'Publish as');
     assert.equal(labelOf(ctx, 'blogTagsInput'), 'Tags');
@@ -140,6 +143,7 @@ test('opened as a file, the CORS help waits behind a link; the proxy URL sits wi
   var ctx = openAt('file:///C:/Users/someone/Downloads/write_on.html');
   try {
     ctx.App.openPublishModal('blog');
+    byId(ctx, 'pubTabBlog').click();
     var help = byId(ctx, 'blogCorsDetails');
     assert.equal(shown(ctx, 'blogCorsDetails'), true);
     assert.equal(help.open, false, 'folded until asked');
@@ -158,6 +162,7 @@ test('served over http(s), the CORS help is hidden and the proxy URL still reach
   var ctx = openAt('http://localhost:8765/write_on.html');
   try {
     ctx.App.openPublishModal('blog');
+    byId(ctx, 'pubTabBlog').click();
     assert.equal(shown(ctx, 'blogCorsDetails'), false);
     assert.equal(shown(ctx, 'blogProxyUrlRow'), true);
   } finally {

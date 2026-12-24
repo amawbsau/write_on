@@ -1674,6 +1674,7 @@ test('on a phone, the channel previews in Publish Studio fit and read well in al
       await clickById(page, 'labToggleBtn');
       await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
       await page.waitForSelector('#publishPreviews:not(.wo-hidden)');
+      await page.click('#pubTabBlog');
       await page.fill('#blogTitleInput', 'How we kept a Victorian terrace warm all winter on a fraction of the old heating bills');
       await page.click('#publishPreviewsHeading');
       await page.waitForSelector('#publishPreviewsList [data-channel="email"] [data-part="subject"] .wo-preview-text');
@@ -1824,6 +1825,7 @@ function publishGeometry(page) {
     var s = await openApp(viewport);
     try {
       await clickById(s.page, 'publishModalBtn');
+      await clickById(s.page, 'pubTabBlog');
       var g = await publishGeometry(s.page);
       g.tabSizes.forEach(function (px) { assert.ok(px >= 13, 'tab text ' + px + ' px'); });
       assert.ok(g.placeholder <= g.room, 'the placeholder fits: ' + g.placeholder + ' in ' + g.room);
@@ -1860,6 +1862,7 @@ function publishGeometry(page) {
           await waitForBoot(page);
           await addParagraph(page, 'We could of gone on the day. The date is TK.');
           await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
+          await page.tap('#pubTabBlog');
           var g = await page.evaluate(function () {
             function box(id) { var r = document.getElementById(id).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }
             var send = box('sendBlogBtn');

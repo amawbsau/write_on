@@ -843,7 +843,7 @@ test('a file that can\'t be saved, exported or opened is said in an alert on scr
     await menuAction(s.app, 'export-clean-md');
     await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
     assert.equal((await fileAlert(s.win)).words, 'Couldn\'t export ' + path.basename(dir) + ': a folder has that name. Your draft is still safe in Write_On.');
-    assert.doesNotMatch(await s.win.evaluate(function () { return document.getElementById('toastContainer').textContent; }), /Exported/);
+    assert.doesNotMatch(await s.win.evaluate(function () { return document.getElementById('toastContainer').textContent; }), /Exported|Saved/);
 
     // Open a file deleted since it was listed.
     var count = await s.win.evaluate(function () { return window.WriteOnApp.getState().docs.length; });

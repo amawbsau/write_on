@@ -108,6 +108,7 @@ test('"not a url" names no blog, and Test connection says so under Blog URL, wit
   var t = await openPage();
   var page = t.page;
   await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
+  await page.click('#pubTabBlog');
   await page.fill('#blogSiteUrlInput', 'not a url');
   assert.equal(await page.textContent('#pubTabBlog'), 'Your blog (Ghost)');
   assert.equal(await page.textContent('#sendBlogBtn'), 'Send to your blog');
