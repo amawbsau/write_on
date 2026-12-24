@@ -394,6 +394,7 @@
       chosen = { docId: null, slug: null };
       await published(doc);
       keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
+      if (doc.id === app.state.activeDocId) app.wentOut({ kind: 'page' }); // the end is offered after a publish (FW-15, ADR 0065)
     }
 
     /** The open draft: at the address shown for a first publish, which is checked before anything is sent, the @name included. */

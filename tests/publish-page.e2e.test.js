@@ -194,7 +194,7 @@ test('signed out, opened as a file or without the server, the tab doesn\'t show 
     await openPublish(ctx);
     assert.equal(hidden(ctx, 'pubTabPage'), true);
     assert.equal(hidden(ctx, 'pubPanelPage'), true);
-    assert.equal(hidden(ctx, 'pubPanelBlog'), false, 'Ghost as before');
+    assert.equal(hidden(ctx, 'pubPanelFile'), false, 'the first tab, as anywhere');
     assert.equal(sent(signedOut, 'GET /api/pages').length, 0);
   } finally { await appDom.closeApp(ctx.dom); }
   var file = open(null, 'file:///write_on.html');

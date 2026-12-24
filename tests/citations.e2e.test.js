@@ -558,7 +558,7 @@ test('a LaTeX export of a draft that cites its references is a zip: the .tex and
     assert.ok(zip.indexOf('\\bibliography{references}') !== -1, id);
     assert.ok(zip.indexOf('@book{doe2019, author = {Doe, John}') !== -1, id + ' holds the BibTeX itself');
   }
-  assert.match(byId(ctx, 'toastContainer').textContent, /Exported LaTeX, Tufte handout with references/);
+  assert.match(byId(ctx, 'toastContainer').textContent, /Saved study\.zip \(LaTeX, Tufte handout with references\)/);
 });
 
 test('a draft that cites nothing it has still gives the plain .tex', async function () {
