@@ -742,9 +742,21 @@
       if (dock && el('publishPreflight')) dock.insertBefore(el('publishPreflight'), dock.firstChild);
     }
 
-    /** The page tab only where it can publish; else Ghost's. */
+    /**
+     * The page tab only where it can publish; else Ghost's. And Publish… itself, which asks for Ghost's, opens where
+     * this draft is published (HO-12, docs/adr/0061): on the page tab when pages-ui.js says so (app.pageFirst).
+     */
     function tabToShow(wanted) {
-      return wanted === 'page' && !Pages.available(app.accountUi.account) ? 'blog' : wanted;
+      if (!Pages.available(app.accountUi.account)) return wanted === 'page' ? 'blog' : wanted;
+      return wanted === 'blog' && app.pageFirst() ? 'page' : wanted;
+    }
+
+    // Whether the writer has chosen a tab since Publish opened: the dialog then stays where they put it.
+    var tabChosen = false;
+
+    /** Still as the dialog opened: no tab chosen, and nothing in Ghost's form being used. */
+    function asOpened() {
+      return !tabChosen && !el('pubPanelBlog').contains(document.activeElement);
     }
 
     function openPublishModal(defaultTab) {
@@ -755,8 +767,11 @@
       showGhost(doc);
       showLinkedin(doc);
       renderPublishPreflight(doc);
-      app.openPagePanel();
+      var listed = app.openPagePanel();
+      tabChosen = false;
       switchPublishTab(tabToShow(defaultTab));
+      // The list of my pages may say this draft has a page, or the writer an @name: the tab follows it once (HO-12).
+      if (listed) listed.then(function () { if (asOpened()) switchPublishTab(tabToShow(defaultTab)); });
       if (el('publishModal')) app.modal.open('publishModal', document.activeElement);
     }
 
@@ -766,7 +781,10 @@
     function bindStudio() {
       on('closePublishModalBtn', 'click', function () { app.modal.close('publishModal'); });
       Object.keys(PUBLISH_TABS).forEach(function (name) {
-        on(PUBLISH_TABS[name][0], 'click', function () { switchPublishTab(name); });
+        on(PUBLISH_TABS[name][0], 'click', function () {
+          tabChosen = true;
+          switchPublishTab(name);
+        });
       });
       on('publishPreflightReviewBtn', 'click', function () {
         foldPublishPreflight(el('publishPreflightReviewBtn').getAttribute('aria-expanded') === 'true');

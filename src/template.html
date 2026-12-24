@@ -1816,6 +1816,16 @@
               <input id="pageHandleInput" type="text" placeholder="yourname" autocomplete="off" spellcheck="false" maxlength="31" aria-describedby="pageHandleNote" />
             </div>
             <p id="pageHandleNote" class="wo-setting-note wo-hidden">Chosen at your first page: every page’s address starts with it.</p>
+            <!-- HO-13 (docs/adr/0061; src/pages-ui.js): where the page will be, before the first publish; its last part can be changed -->
+            <div id="pageNewAddressRow" class="wo-setting-row wo-page-new-address wo-hidden">
+              <label for="pageNewSlugInput">Will be published at</label>
+              <span class="wo-page-new-address-field">
+                <span id="pageNewAddressPrefix"></span>
+                <input id="pageNewSlugInput" type="text" autocomplete="off" spellcheck="false" maxlength="80" aria-describedby="pageNewAddressPrefix pageNewSlugNote pageNewSlugProblem" />
+              </span>
+            </div>
+            <p id="pageNewSlugNote" class="wo-setting-note wo-hidden"></p>
+            <p id="pageNewSlugProblem" class="wo-field-error wo-hidden" role="alert"></p>
             <p id="pageStatusLine" class="wo-setting-status"></p>
             <div id="pageAddressRow" class="wo-setting-row wo-hidden">
               <a id="pageAddressLink" target="_blank" rel="noopener"></a>
