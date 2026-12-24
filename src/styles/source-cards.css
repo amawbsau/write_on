@@ -6,6 +6,7 @@
   display: flex;
   align-items: flex-start;
   gap: 18px;
+  font-style: italic;
 }
 
 .wo-panel-tab {
@@ -218,6 +219,13 @@ html[data-pointer="touch"] .wo-source-field :is(input, select, textarea) {
  * the pointer or the keyboard is on it, as Overflow's do. */
 html[data-theme="jason-midnight"] .wo-panel-tab[aria-selected="false"] {
   color: var(--wo-ink-muted);
+}
+
+/* Its × sits over the panel's top right when the panel is over or under the bar: the form leaves it room. */
+@media (max-width: 960px) {
+  html[data-theme="jason-midnight"] .wo-source-form {
+    margin-top: 30px;
+  }
 }
 
 html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-actions {
