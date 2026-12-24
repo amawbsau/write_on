@@ -21,9 +21,9 @@
   var FOUND = ['findings', 'spelling', 'lab'];
   var SHOWN = { write: [], edits: OWN, review: OWN.concat(FOUND), skim: [] };
 
-  // The view each theme starts in comes from its row in SettingsView.THEMES (stream #189): Midnight
-  // blue starts plain, as its reference does; the others show everything, as the page did before the modes.
-  var SettingsView = root.WriteOnSettingsView || require('./settings-view.js');
+  // Write is where every theme starts (FW-04, ADR 0067): nothing is counted or marked while a first
+  // draft is being written. A view the writer chose is stored, and kept.
+  var FIRST = 'write';
 
   /** The modes offered: Skim joins the three while Skim view is on in Settings. */
   function modes(skimOn) {
@@ -35,9 +35,9 @@
     return modes(skimOn).indexOf(mode) === -1 ? null : mode;
   }
 
-  /** The mode in use: the stored one, else the theme's first-run mode, else Review. */
-  function resolve(stored, theme, skimOn) {
-    return normalize(stored, skimOn) || SettingsView.firstView(theme) || 'review';
+  /** The mode in use: the one the writer chose (the stored one), else `first`, else Write. */
+  function resolve(stored, skimOn, first) {
+    return normalize(stored, skimOn) || normalize(first, false) || FIRST;
   }
 
   /** The mode after this one, for the shortcut and the switch: Write, Edits, Review, (Skim,) Write. */
@@ -91,6 +91,7 @@
 
   var WriteOnViewMode = {
     MODES: MODES,
+    FIRST: FIRST,
     SKIM: SKIM,
     ROOT_CLASSES: WITH_SKIM.map(rootClass),
     modes: modes,

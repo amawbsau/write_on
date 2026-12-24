@@ -4,8 +4,9 @@
 // at 1366 (fine pointer), 1180 × 820 and 820 × 1180 (touch) and 390 × 844 (touch), in all five
 // themes, every step's card is inside the viewport and off its control, its text and buttons at
 // 4.5:1 or more; by touch it names no key and its buttons are 44 px tall. Rotating mid-tour
-// re-places the card; offline it runs the same. Unlike every other journey, the browser here is
-// not passed through withoutTour(): these pages are first runs and open the tour.
+// re-places the card; offline it runs the same. These pages are real first launches (the kit's flag
+// is not set, tests/helpers/sample-first.js): the tour is taken from the line at the foot of the
+// window, whose words are at 4.5:1 or more in every theme too (FW-01, ADR 0067).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -44,7 +45,7 @@ test.after(async function () {
   if (server) server.close();
 });
 
-/** A first run in this theme at this size: the tour opens by itself. */
+/** A first launch in this theme at this size, the tour taken from the line it offers. */
 async function firstRun(theme, size) {
   var context = await browser.newContext({ viewport: size.viewport, hasTouch: size.touch, isMobile: size.touch });
   await context.addInitScript(function (t) {
@@ -54,7 +55,8 @@ async function firstRun(theme, size) {
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
   await page.goto(baseUrl);
-  await page.waitForSelector('#tourCard:not(.wo-hidden)');
+  var ratios = await tourLook.takeTour(page, size.touch);
+  assert.ok(ratios[0] >= 4.5, theme + ' at ' + size.name + ': the line\'s words at ' + ratios[0].toFixed(2));
   return { context: context, page: page, errors: errors };
 }
 

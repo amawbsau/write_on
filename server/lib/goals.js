@@ -11,7 +11,7 @@
 var http = require('./http.js');
 var encryption = require('./encryption.js');
 
-var FLAGS = ['goalBar', 'goalConfetti', 'chainCalendar', 'sprints', 'nudge', 'milestones', 'weeklyRecap', 'leftOff', 'starter'];
+var FLAGS = ['goalBar', 'goalConfetti', 'chainCalendar', 'sprints', 'nudge', 'milestones', 'weeklyRecap', 'leftOff', 'leftOffChosen', 'starter'];
 var MAX_GOAL = 100000; // src/writing-log.js
 
 function isFlag(value) {

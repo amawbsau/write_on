@@ -175,6 +175,8 @@ src/snapshots.js
 src/sprints.js
 src/starter-ui.js
 src/starter.js
+src/starting-ui.js
+src/starting.js
 src/storage-policy.js
 src/storage-words.js
 src/strategy.js

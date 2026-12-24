@@ -1,7 +1,7 @@
 'use strict';
 
-// The tour of the controls (slice T1 of issue #21's tutorial), in jsdom: it opens on the first
-// run only, walks its steps, ends by Done, Skip tour, Esc, typing or a click elsewhere, and is
+// The tour of the controls (slice T1 of issue #21's tutorial), in jsdom: a first launch offers it
+// in the line at the foot of the window and never starts it (FW-01, ADR 0067); taken, it walks its steps, ends by Done, Skip tour, Esc, typing or a click elsewhere, and is
 // taken again from the palette, Tools › Help, More › Help and Settings. Its place, contrast and
 // touch sizes are checked in Chromium (tests/tour.journey.test.js).
 var test = require('node:test');
@@ -18,8 +18,12 @@ async function booted(ctx) {
   return ctx;
 }
 
+/** A first launch, the tour taken from the line at the foot of the window. */
 async function firstRun() {
-  return booted(open({ firstRunTour: true }));
+  var ctx = await booted(open({ firstRun: true }));
+  assert.equal(appDom.shown(ctx, 'tourCard'), false, 'offered, never started by itself');
+  ctx.doc.getElementById('startOfferTourBtn').click();
+  return ctx;
 }
 
 function text(ctx, id) {
@@ -46,7 +50,7 @@ function inPage(ctx) {
   return Boolean(ae && ae.closest('#editorContainer'));
 }
 
-test('a first run opens the tour at step 1, focus on its heading', async function () {
+test('taken from a first launch\'s line, the tour opens at step 1, focus on its heading', async function () {
   var ctx = await firstRun();
   assert.equal(appDom.shown(ctx, 'tourCard'), true);
   var card = ctx.doc.getElementById('tourCard');
@@ -62,15 +66,16 @@ test('a first run opens the tour at step 1, focus on its heading', async functio
   await appDom.closeApp(ctx.dom);
 });
 
-test('a boot with a stored draft, or with the tests\' flag, opens no tour', async function () {
+test('no boot opens the tour by itself: not a first launch, a return, or the journeys\' kit', async function () {
   var first = await booted(open());
-  assert.equal(appDom.shown(first, 'tourCard'), false, 'the flag the test helpers set');
+  assert.equal(appDom.shown(first, 'tourCard'), false, 'the kit the test helpers set');
   await new Promise(function (r) { setTimeout(r, 250); });
   var stored = first.win.localStorage.getItem(appDom.KEYS.docs);
   assert.ok(stored, 'the Welcome draft was saved');
   await appDom.closeApp(first.dom);
-  var again = await booted(open({ firstRunTour: true, storage: { [appDom.KEYS.docs]: stored } }));
-  assert.equal(appDom.shown(again, 'tourCard'), false, 'not a first run');
+  var again = await booted(open({ firstRun: true, storage: { [appDom.KEYS.docs]: stored } }));
+  assert.equal(appDom.shown(again, 'tourCard'), false, 'a return');
+  assert.equal(appDom.shown(again, 'startOffer'), false, 'and nothing is offered on one');
   await appDom.closeApp(again.dom);
 });
 
@@ -106,6 +111,7 @@ test('Skip tour and Esc end it with focus back on the page, the caret where it w
   assert.ok(inPage(ctx));
 
   var editable = ctx.doc.querySelectorAll('#editorContainer .wo-editable')[1];
+  editable.textContent = 'The first words of a first draft.';
   editable.focus();
   var range = ctx.doc.createRange();
   range.setStart(editable.firstChild, 3);
@@ -248,13 +254,14 @@ test('a resize or a theme change re-draws the open step; by touch its words name
 
 test('under Windows\' caption buttons (Window Controls Overlay), the card is placed clear of them (slice T3)', async function () {
   var ctx = await booted(open({
-    firstRunTour: true,
+    firstRun: true,
     beforeParse: function (win) {
       appDom.stubBrowserServices(win);
       // The title-bar area ends where the caption buttons begin: here, across the whole top band.
       win.navigator.windowControlsOverlay = { visible: true, getTitlebarAreaRect: function () { return { left: 0, right: 0, top: 0, bottom: 52 }; } };
     }
   }));
+  click(ctx, 'startOfferTourBtn');
   var card = ctx.doc.getElementById('tourCard');
   card.getBoundingClientRect = function () { return { left: 0, top: 0, right: 340, bottom: 150, width: 340, height: 150 }; };
   ctx.win.dispatchEvent(new ctx.win.Event('resize'));

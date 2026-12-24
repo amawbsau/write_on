@@ -126,11 +126,9 @@ test('changing theme brings the new pairing only when it differs from the old on
   assert.equal(View.pairsFor('gwilym-light').font, 'alegreya', 'what it gives is a copy');
 });
 
-test('each theme names the view it starts in: Midnight blue plain, the others everything', function () {
-  assert.deepEqual(View.THEMES.map(function (t) { return t.firstView; }), ['review', 'review', 'write', 'review', 'review']);
-  assert.equal(View.firstView('jason-midnight'), 'write');
-  assert.equal(View.firstView('gwilym-dark'), 'review');
-  assert.equal(View.firstView('system'), null);
+test('no theme names a view to start in: Write is where every theme starts (FW-04)', function () {
+  assert.deepEqual(View.THEMES.filter(function (t) { return 'firstView' in t; }), []);
+  assert.equal(View.firstView, undefined);
 });
 
 test('the browser\'s colour for each theme is its paper, Warm paper\'s for any other', function () {

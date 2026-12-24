@@ -1,7 +1,8 @@
 'use strict';
 
 // Where you left off, slice K5 of Keep writing (issue #26), in jsdom: behind its switch in
-// Settings > Writing, off by default; with it on, opening a draft puts the caret at the last edit
+// Settings > Writing, on until the writer turns it off (FW-02, ADR 0067; december-f3.e2e.test.js
+// has the default and the choice); with it on, opening a draft puts the caret at the last edit
 // and shows the last line written, faintly. The place is kept on the device under a key of its
 // own, never in a draft (so not in an export or a sync). Focus, layout and motion are checked in
 // Chromium (tests/keep-writing.journey.test.js).
@@ -98,8 +99,10 @@ function dump(ctx) {
   return out;
 }
 
-test('off by default, in Settings > Writing beside the other keep-writing switches; off, nothing is kept and opening a draft is as before', async function () {
-  var ctx = await openWithDrafts();
+var TURNED_OFF = { leftOff: false, leftOffChosen: true };
+
+test('turned off, in Settings > Writing beside the other keep-writing switches: nothing is kept and opening a draft is as before', async function () {
+  var ctx = await openWithDrafts(TURNED_OFF);
   ctx.doc.getElementById('settingsBtn').click();
   var input = ctx.doc.getElementById('settingLeftOff');
   assert.equal(input.checked, false);
@@ -275,7 +278,7 @@ test('the note fades by itself after 8 seconds; opening another draft cancels th
 });
 
 test('no timer and no note while the setting is off', async function () {
-  var ctx = await openWithDrafts();
+  var ctx = await openWithDrafts(TURNED_OFF);
   var held = holdFadeTimers(ctx);
   await typeAtEnd(ctx, 1, ' Gulls.');
   ctx.App.switchDraft(ctx.letters);

@@ -55,7 +55,7 @@ function seedStorage(win, storage) {
  * options.url         page URL (default http://localhost/)
  * options.storage     localStorage entries to seed before the app boots
  * options.beforeParse called with the window before the page parses, for stubs
- * options.firstRunTour leave the first-run tour on (the tour's own tests)
+ * options.firstRun    a real first launch: an empty draft in Write, the line offered (ADR 0067)
  */
 function openApp(options) {
   var opts = options || {};
@@ -64,9 +64,9 @@ function openApp(options) {
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     beforeParse: function (win) {
-      // Every test boots a fresh page, so every one would open the tour of the controls (slice
-      // T1); only the tour's own tests ask for it.
-      if (!opts.firstRunTour) win.__WRITE_ON_NO_FIRST_RUN_TOUR__ = true;
+      // Most tests were written on the sample draft, open, in Review (tests/helpers/sample-first.js);
+      // the tests of the first launch itself ask for it.
+      if (!opts.firstRun) win.__WRITE_ON_SAMPLE_FIRST__ = true;
       // Every place the app runs has TextEncoder (src/bytes.js); jsdom's window alone doesn't.
       if (!win.TextEncoder) win.TextEncoder = TextEncoder;
       // Nor TextDecoder, which reads a stored drawing's SVG (src/drawings.js).
@@ -137,7 +137,7 @@ var KEYS = {
  * options.settings  an object stored as the settings
  * options.storage   other localStorage entries (name: string)
  * options.width     the window's innerWidth
- * options.url, options.firstRunTour, options.beforeParse  as for openApp (beforeParse runs after the stubs)
+ * options.url, options.firstRun, options.beforeParse  as for openApp (beforeParse runs after the stubs)
  */
 function open(options) {
   var opts = options || {};
@@ -149,7 +149,7 @@ function open(options) {
   if (opts.settings) storage[KEYS.settings] = JSON.stringify(opts.settings);
   var dom = openApp({
     url: opts.url,
-    firstRunTour: opts.firstRunTour,
+    firstRun: opts.firstRun,
     storage: storage,
     beforeParse: function (win) {
       stubBrowserServices(win);

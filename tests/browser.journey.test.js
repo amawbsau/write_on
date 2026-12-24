@@ -619,7 +619,8 @@ test('on a desktop, the drafts sidebar sits at the left beside the page and high
     assert.equal(await s.page.locator('#draftsList .wo-draft-row').count(), 2);
     await s.page.keyboard.press('Escape');
     assert.equal(await visible(s.page, 'draftsSidebar'), false, 'Escape closes it');
-    assert.equal(await s.page.evaluate(function () { return document.activeElement.id; }), 'draftsMenuBtn');
+    assert.equal(await s.page.evaluate(function () { return Boolean(document.activeElement.closest('#editorContainer .wo-block[data-type="h1"]')); }), true,
+      'and the caret is back in the new draft\'s title, where it was (FW-03)');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -670,6 +671,7 @@ test('"last edited" holds across reloads, a mode switch and a draft switch, and 
     assert.ok((await draftMeta(s.page, 'Harbour')).endsWith(' · ' + Days.when(edited, Date.now())), 'three days back, the day and time it was edited');
 
     await s.page.locator('#draftsList .wo-draft-row', { hasText: 'Recipes' }).locator('.wo-draft-select').click();
+    await s.page.click('#draftsMenuBtn'); // choosing a draft closed the Library (FW-03)
     await s.page.locator('#draftsList .wo-draft-row', { hasText: 'Harbour' }).locator('.wo-draft-select').click();
     await s.page.click('#viewModeSwitch [data-mode="write"]');
     await waitForSave(s.page);
@@ -3246,7 +3248,7 @@ test('on a phone, Skim view and its Settings switch fit and read well in all fiv
       assert.notEqual(ring.outline, 'none', themes[t] + ': with a focus ring');
       await page.keyboard.press('Enter');
       await page.waitForSelector('#editorContainer .wo-block.is-pulse');
-      var from = themes[t] === 'jason-midnight' ? 'write' : 'review';
+      var from = 'review'; // the journeys' kit starts in Review in every theme (tests/helpers/sample-first.js)
       assert.equal(await page.evaluate(function () { return window.WriteOnApp.getViewMode(); }), from, themes[t] + ': back on the page, in the mode it came from');
       assert.deepEqual(errors, []);
     } finally {

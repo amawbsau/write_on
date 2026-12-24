@@ -36,6 +36,7 @@ test('a draft\'s tags survive a reload, and its chip filters the list', async fu
   await page.click('#newDraftBtn');
   await page.locator('#editorContainer .wo-block[data-type="h1"] .wo-editable').first().click();
   await page.keyboard.type('Harbour');
+  await page.click('#draftsMenuBtn'); // + New closed the Library (FW-03)
   await page.fill('#draftsSearchInput', 'Harbour');
   await page.click('[aria-label="Tags for Harbour"]');
   await page.fill('[aria-label="Add a tag to Harbour"]', 'sea, poetry');

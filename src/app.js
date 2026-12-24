@@ -74,6 +74,7 @@
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
+  var Starting = globalThis.WriteOnStarting;
   var FullScreen = globalThis.WriteOnFullScreen;
   var TypingPause = globalThis.WriteOnTypingPause;
   var Days = globalThis.WriteOnDays;
@@ -283,6 +284,7 @@
     aiTransport: aiTransport,
     focusBlock: focusBlock,
     switchDraft: switchDraft,
+    chooseDraft: chooseDraft,
     createNewDraft: createNewDraft,
     renderPageBlocks: renderPageBlocks,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
@@ -403,7 +405,10 @@
   var bootLocalDocsRaw = null;
   var bootNeedsFirstSave = false;
   var bootFromScriptable = false; // Scriptable's own store is authoritative on the iPad
-  var bootMadeWelcome = false; // this boot made the Welcome draft: a first run, so the tour opens (slice T1)
+  // A first run (FW-01, ADR 0067): this boot made the drafts, so the tour and the sample are offered.
+  var firstRun = { made: false, sampleId: null };
+  // The journeys written on the sample draft open on it, in Review, with nothing offered (tests/helpers/sample-first.js).
+  var sampleFirst = typeof window !== 'undefined' && window.__WRITE_ON_SAMPLE_FIRST__ === true;
   var idbConnection = null;
 
   // One connection, opened on first use and reused; dropped if the browser closes it.
@@ -771,6 +776,9 @@
     ['goalBar', 'goalConfetti', 'chainCalendar', 'sprints', 'nudge', 'milestones', 'weeklyRecap', 'leftOff', 'starter'].forEach(function (name) {
       state.settings[name] = state.settings[name] === true;
     });
+    // Where you left off is on until the writer turns it off (FW-02): an `off` nobody chose is the old default.
+    state.settings.leftOffChosen = state.settings.leftOffChosen === true;
+    state.settings.leftOff = Starting.leftOff(state.settings);
     setChainOptions(WritingChain.options(state.settings));
     state.settings.nudgeAfter = Sprints.normalizePause(state.settings.nudgeAfter);
   }
@@ -830,11 +838,12 @@
     }
 
     // Not saved yet: the recovery store may still hold the drafts (reconcileWithRecoveryStore).
-    var welcome = Welcome.createWelcomeDocument();
-    state.docs = [welcome];
-    state.activeDocId = welcome.id;
+    // A first launch: an empty draft to write in, the sample kept in the Library (FW-01).
+    var first = Starting.firstDrafts(blankDraft(), Welcome.createWelcomeDocument(), sampleFirst);
+    state.docs = first.docs;
+    state.activeDocId = first.activeDocId;
     bootNeedsFirstSave = true;
-    bootMadeWelcome = true;
+    firstRun = { made: true, sampleId: first.sampleId };
   }
 
   // Once booted, read the recovery copy; switch to it if it holds newer edits than the copy the
@@ -2508,6 +2517,27 @@
     if (state.draftsOpen) renderBackupLine();
     if (el('minDraftsBtn')) el('minDraftsBtn').classList.toggle('is-active', state.draftsOpen);
     draftsUi.renderDraftsList();
+  }
+
+  /** The Library closed by its ×, Esc or its own button: the caret back where it was (FW-03), else the focus on its button. */
+  function closeLibrary() {
+    toggleDraftsSidebar(false);
+    if (!startingUi.backToCaret()) el('draftsMenuBtn').focus();
+  }
+
+  /** Esc in the open Library, or on its own button (where a click to open it leaves the focus), closes it (FW-03). */
+  function escapeLibrary(ev) {
+    if (ev.key !== 'Escape' || !state.draftsOpen) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    closeLibrary();
+  }
+
+  /** The Library's button: open it, or close it as its × does. */
+  function pressLibraryButton() {
+    closeAllPopoversExcept(null);
+    if (state.draftsOpen) closeLibrary();
+    else toggleDraftsSidebar(true);
   }
 
   /** "Back up all drafts (.zip)": every draft as its working .md, in one .zip. An export; nothing stored changes. */
@@ -8268,10 +8298,10 @@
     return state.settings.frameless;
   }
 
-  /** The view mode in use (slice 16): the stored one, else the theme's first-run mode. */
+  /** The view mode in use (slice 16): the one the writer chose, else Write in every theme (FW-04). */
   function currentViewMode() {
     if (finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
-    return ViewMode.resolve(state.settings.viewMode, state.settings.theme, state.settings.skimView);
+    return ViewMode.resolve(state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
   }
 
   /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
@@ -8767,16 +8797,18 @@
     }
   }
 
+  /** An empty draft, made now. No title yet: "Untitled draft" is the title line's placeholder (WH17). */
+  function blankDraft() {
+    var doc = Starting.blankDraft();
+    doc.createdAt = Date.now(); // Today's Ink: a draft created today is all today's ink
+    return doc;
+  }
+
   function createNewDraft() {
     if (state.sourceMode) toggleSourceMode();
-    // No title yet: "Untitled draft" is the title line's placeholder (WH17).
-    var newDoc = Core.createDocument({
-      title: '',
-      blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', [''])]
-    });
-    newDoc.title = '';
+    if (state.draftsOpen) toggleDraftsSidebar(false); // the page, whole and in sight, on every width (FW-03)
+    var newDoc = blankDraft();
     state.draftsList = 'drafts';
-    newDoc.createdAt = Date.now(); // Today's Ink: a draft created today is all today's ink
     state.docs.unshift(newDoc);
     state.activeDocId = newDoc.id;
     state.trimProposals = [];
@@ -8796,7 +8828,16 @@
     closeAllPopoversExcept(null);
     renderPageBlocks();
     saveToStorage();
-    keepWriting.openWhereLeftOff();
+    return keepWriting.openWhereLeftOff();
+  }
+
+  /**
+   * A draft the writer chose, in the Library or from the first launch's line: the Library closes on
+   * every width, and the caret is where they left off in it, else at the start of its text (FW-03).
+   */
+  function chooseDraft(docId) {
+    if (state.draftsOpen) toggleDraftsSidebar(false);
+    if (!switchDraft(docId)) skipToPage();
   }
 
   function draftById(docId) {
@@ -10098,6 +10139,10 @@
   }
 
   var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
+
+  function anyPopoverOpen() {
+    return POPOVER_IDS.some(function (id) { return el(id) && !el(id).classList.contains('wo-hidden'); });
+  }
 
   function closeAllPopoversExcept(keepId) {
     POPOVER_IDS.forEach(
@@ -11920,10 +11965,9 @@
     }
     el('draftsMenuBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
-      closeAllPopoversExcept(null);
-      toggleDraftsSidebar();
+      pressLibraryButton();
     });
-    el('closeDraftsBtn').addEventListener('click', function () { toggleDraftsSidebar(false); });
+    el('closeDraftsBtn').addEventListener('click', closeLibrary);
     el('draftsSearchInput').addEventListener('input', draftsUi.renderDraftsList);
     el('draftsLists').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-list]');
@@ -11937,13 +11981,8 @@
       ev.preventDefault();
       draftsUi.addFolder(el('newFolderInput').value);
     });
-    el('draftsSidebar').addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Escape') return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      toggleDraftsSidebar(false);
-      el('draftsMenuBtn').focus();
-    });
+    el('draftsSidebar').addEventListener('keydown', escapeLibrary);
+    el('draftsMenuBtn').addEventListener('keydown', escapeLibrary);
 
     el('paletteInput').addEventListener('input', renderPalette);
     el('paletteInput').addEventListener('keydown', onPaletteKeydown);
@@ -12063,8 +12102,7 @@
     if (el('minDraftsBtn')) {
       el('minDraftsBtn').addEventListener('click', function (ev) {
         ev.stopPropagation();
-        closeAllPopoversExcept(null);
-        toggleDraftsSidebar();
+        pressLibraryButton();
       });
     }
     if (el('insertImageBtn')) {
@@ -12992,7 +13030,10 @@
         }
         if (!activeModalContext && escapeHandInk()) return;
         dropUntouchedTake();
+        var popoverWasOpen = anyPopoverOpen();
         closeAllPopoversExcept(null);
+        // A popover that closed under the focus leaves it nowhere: back to the caret (FW-03; P5's takes list).
+        if (popoverWasOpen && !activeModalContext) startingUi.backIfLost();
         clearMultiBlockSelection();
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
         if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
@@ -13084,6 +13125,9 @@
     openPublish: function (tab) { publishUi.open(tab); }
   });
   var finishUi = globalThis.WriteOnFinishUi.install(appContext);
+  // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
+  Object.assign(appContext, { startTour: startTour, skipToPage: skipToPage });
+  var startingUi = globalThis.WriteOnStartingUi.install(appContext);
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -13243,7 +13287,9 @@
 
   /** The page again, the caret where it was (or at the start of the first paragraph). */
   function returnToPage(saved) {
-    var editable = saved && document.contains(saved.startContainer) ? saved.startContainer.parentElement.closest('.wo-editable') : null;
+    var at = saved && document.contains(saved.startContainer) ? saved.startContainer : null;
+    // An empty line's caret is in the line itself, not in a text node of it (a new draft's title, FW-01).
+    var editable = at ? (at.nodeType === 1 ? at : at.parentElement).closest('.wo-editable') : null;
     if (!editable) {
       skipToPage();
       return;
@@ -13373,10 +13419,13 @@
     else focusBlock(doc.blocks[1].id, false);
   }
 
-  /** The boot that made the Welcome draft is a first run: the tour opens (not over a recovered copy). */
-  function maybeStartFirstRunTour(source) {
-    if (source === 'recovery' || !bootMadeWelcome || window.__WRITE_ON_NO_FIRST_RUN_TOUR__ || state.undoStack.length) return;
-    accountUi.afterInvitation(startTour); // at once, unless an invitation in the address is still to be dealt with (HO-06)
+  /**
+   * A first run offers the tour and the sample in one line; nothing opens by itself (FW-01). Not over
+   * a recovered copy. An invitation in the address is dealt with first (HO-06): the line comes after.
+   */
+  function offerOnFirstRun(source) {
+    var boot = { firstRun: firstRun.made, sampleId: firstRun.sampleId, source: source, edited: state.undoStack.length > 0, sampleFirst: sampleFirst };
+    accountUi.afterInvitation(function () { startingUi.offer(boot); });
   }
 
   function bindTour() {
@@ -13441,15 +13490,18 @@
     }
     bindUi();
     bindTour();
+    startingUi.bind();
     renderPageBlocks();
-    keepWriting.openWhereLeftOff();
+    // A first launch starts with the caret in the empty draft's title (FW-01); a return, where the writer left off (FW-02).
+    if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
+    else keepWriting.openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 
     if (!bootFromScriptable) {
       state.recoveryReady = reconcileWithRecoveryStore();
-      state.recoveryReady.then(maybeStartFirstRunTour, function () {});
+      state.recoveryReady.then(offerOnFirstRun, function () {});
     }
     state.snapshotsReady = Promise.resolve(state.recoveryReady).then(applySnapshotLimit, applySnapshotLimit);
     state.accountReady = accountUi.startAccount();

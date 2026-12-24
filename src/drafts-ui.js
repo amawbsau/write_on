@@ -571,8 +571,7 @@
       btn.appendChild(draftRowLine(r));
       if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
       btn.addEventListener('click', function () {
-        app.switchDraft(r.id);
-        if (app.narrowWidth()) app.toggleDraftsSidebar(false);
+        app.chooseDraft(r.id); // the Library closes on every width (FW-03)
       });
       return btn;
     }

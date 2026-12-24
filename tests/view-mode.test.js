@@ -19,16 +19,19 @@ test('a stored mode is kept; anything else is no mode', function () {
   assert.equal(Mode.normalize('plain'), null);
 });
 
-test('with no stored mode, Midnight blue starts plain, in Write, and the other themes in Review', function () {
-  assert.equal(Mode.resolve(undefined, 'jason-midnight'), 'write');
-  assert.equal(Mode.resolve(undefined, 'light'), 'review', 'everything, as the page showed before the modes');
-  assert.equal(Mode.resolve('nonsense', 'dark'), 'review');
+test('with no stored mode every theme starts in Write (FW-04); the journeys\' kit may name another', function () {
+  assert.equal(Mode.FIRST, 'write');
+  assert.equal(Mode.resolve(undefined), 'write');
+  assert.equal(Mode.resolve('nonsense', false), 'write');
+  assert.equal(Mode.resolve(undefined, false, 'review'), 'review');
+  assert.equal(Mode.resolve(undefined, true, 'skim'), 'write', 'never Skim, which Settings turns on');
+  assert.equal(Mode.resolve(undefined, false, 'everything'), 'write');
 });
 
-test('the stored mode wins over the first-run default', function () {
-  assert.equal(Mode.resolve('review', 'jason-midnight'), 'review');
-  assert.equal(Mode.resolve('edits', 'jason-midnight'), 'edits');
-  assert.equal(Mode.resolve('write', 'light'), 'write');
+test('the mode the writer chose wins over where it starts', function () {
+  assert.equal(Mode.resolve('review'), 'review');
+  assert.equal(Mode.resolve('edits', false, 'review'), 'edits');
+  assert.equal(Mode.resolve('write', false, 'review'), 'write');
 });
 
 test('the shortcut cycles Write, Edits, Review and back to Write', function () {
@@ -95,9 +98,9 @@ test('Skim is a mode only while it is turned on in Settings', function () {
 });
 
 test('a stored Skim falls back to the first-run mode while Skim view is off', function () {
-  assert.equal(Mode.resolve('skim', 'light', true), 'skim');
-  assert.equal(Mode.resolve('skim', 'light', false), 'review');
-  assert.equal(Mode.resolve('skim', 'jason-midnight'), 'write');
+  assert.equal(Mode.resolve('skim', true), 'skim');
+  assert.equal(Mode.resolve('skim', false), 'write');
+  assert.equal(Mode.resolve('skim', false, 'review'), 'review');
 });
 
 test('with Skim on, the shortcut cycles Write, Edits, Review, Skim and back to Write', function () {

@@ -663,7 +663,7 @@ test('on an Android phone, where the keyboard resizes the page, the bottom bar s
 });
 
 // Slice T3 of issue #21's tutorial: the tour of the controls and the tutorial draft on the iPad's
-// builds. These pages are first runs, so their browser is not passed through withoutTour().
+// builds. These pages are real first launches: their browser is not passed through sampleFirst().
 var os = require('node:os');
 var tourLook = require('./helpers/tour-look.js');
 var serveIpad = require('../scripts/serve-ipad.js');
@@ -711,7 +711,7 @@ function draftText(page) {
   });
 }
 
-test('on Scriptable, the first launch (no saved state) is a first run and opens the tour; a launch with drafts is not', async function () {
+test('on Scriptable, the first launch (no saved state) is a first run and offers the tour; a launch with drafts is not', async function () {
   await withTourBrowser(async function (b) {
     var first = await b.newContext({ viewport: AIR_ACROSS, hasTouch: true });
     await first.addInitScript(scriptableBridge, null);
@@ -719,11 +719,11 @@ test('on Scriptable, the first launch (no saved state) is a first run and opens 
     var errors = [];
     page.on('pageerror', function (err) { errors.push(err.message); });
     await page.goto(app.baseUrl);
-    await page.waitForSelector('#tourCard:not(.wo-hidden)');
+    await tourLook.takeTour(page, true);
     assert.equal((await tourLook.lookAtStep(page)).count.slice(0, 2), '1 ');
     await page.waitForFunction(function () { return window.__scriptableSaves.length > 0; });
     var saved = await page.evaluate(function () { return window.__scriptableSaves[window.__scriptableSaves.length - 1]; });
-    assert.deepEqual(saved.docs.map(function (d) { return d.title; }), ['Settling Into the Right Words'], 'the Welcome draft goes to Scriptable, as before');
+    assert.deepEqual(saved.docs.map(function (d) { return d.title; }), ['', 'Settling Into the Right Words'], 'the first launch\'s empty draft and the sample go to Scriptable');
 
     var last = await tapToLastStep(page, 'Scriptable');
     assert.equal(last.title, 'Bold, takes and ghosts');
@@ -746,7 +746,9 @@ test('on Scriptable, the first launch (no saved state) is a first run and opens 
     await next.waitForSelector('.wo-editable');
     await next.waitForTimeout(300);
     assert.equal(await next.isVisible('#tourCard'), false, 'drafts from Scriptable: no tour');
-    assert.equal(await next.evaluate(function () { return window.WriteOnApp.getDoc().title; }), 'Settling Into the Right Words');
+    assert.equal(await next.isVisible('#startOffer'), false, 'and nothing offered: not a first launch');
+    assert.equal(await next.evaluate(function () { return window.WriteOnApp.getDoc().title; }), '', 'the empty draft the first launch opened');
+    assert.deepEqual(await next.evaluate(function () { return window.WriteOnApp.getState().docs.map(function (d) { return d.title; }); }), ['', 'Settling Into the Right Words']);
     await Promise.all([first.close(), again.close()]);
   });
 });
@@ -764,7 +766,7 @@ test('the home-screen app served by serve:ipad runs the tour on its first load, 
       var errors = [];
       page.on('pageerror', function (err) { errors.push(err.message); });
       await page.goto(url);
-      await page.waitForSelector('#tourCard:not(.wo-hidden)');
+      await tourLook.takeTour(page, true);
       await tapToLastStep(page, 'the PWA, first load');
       await page.tap('#tourNextBtn');
       assert.equal(await page.isVisible('#tourCard'), false, 'Done ends it');

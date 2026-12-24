@@ -32,7 +32,7 @@ var SET = {
   dailyGoal: 750, goalBar: true, goalConfetti: true,
   chainCalendar: true, chainRestDays: [0, 6], chainFreezes: 2, chainBy: 'week', chainWeekDays: 4,
   sprints: true, nudge: true, nudgeAfter: 120,
-  milestones: true, weeklyRecap: true, leftOff: true, starter: false
+  milestones: true, weeklyRecap: true, leftOff: true, leftOffChosen: true, starter: false
 };
 
 function rejects(fn, status, code) {
@@ -74,7 +74,7 @@ test('only the known fields, with the values the page itself would keep', functi
     [undefined, 'bad_goals'], [null, 'bad_goals'], [[], 'bad_goals'], ['goals', 'bad_goals'],
     [{ theme: 'dark' }, 'bad_goals'], [{ dailyGoal: 300, apiKey: 'sk-x' }, 'bad_goals'],
     [{ dailyGoal: -1 }, 'bad_goals'], [{ dailyGoal: 100001 }, 'bad_goals'], [{ dailyGoal: 1.5 }, 'bad_goals'], [{ dailyGoal: '300' }, 'bad_goals'],
-    [{ goalBar: 'yes' }, 'bad_goals'], [{ starter: 1 }, 'bad_goals'], [{ leftOff: null }, 'bad_goals'],
+    [{ goalBar: 'yes' }, 'bad_goals'], [{ starter: 1 }, 'bad_goals'], [{ leftOff: null }, 'bad_goals'], [{ leftOffChosen: 'yes' }, 'bad_goals'],
     [{ chainRestDays: 'weekends' }, 'bad_goals'], [{ chainRestDays: [7] }, 'bad_goals'], [{ chainRestDays: [1, 1] }, 'bad_goals'], [{ chainRestDays: ['0'] }, 'bad_goals'],
     [{ chainFreezes: 3 }, 'bad_goals'], [{ chainFreezes: -1 }, 'bad_goals'],
     [{ chainBy: 'month' }, 'bad_goals'], [{ chainWeekDays: 0 }, 'bad_goals'], [{ chainWeekDays: 8 }, 'bad_goals'],

@@ -7,7 +7,7 @@ var os = require('node:os');
 var path = require('node:path');
 var zlib = require('node:zlib');
 var { chromium } = require('playwright');
-var contextWithoutTour = require('./helpers/no-tour.js').contextWithoutTour;
+var contextSampleFirst = require('./helpers/sample-first.js').contextSampleFirst;
 
 var ROOT = path.resolve(__dirname, '..');
 var HTML_URL = 'file://' + path.join(ROOT, 'write_on.html');
@@ -188,7 +188,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     deviceScaleFactor: 2,
     args: ['--no-sandbox', '--enable-spellchecking']
   });
-  await contextWithoutTour(context);
+  await contextSampleFirst(context);
 
   try {
     var page = context.pages()[0] || (await context.newPage());
@@ -645,6 +645,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       App.getState().docs = [d];
       App.switchDraft(d.id);
       document.querySelector('#settingTheme input[value="jason-midnight"]').click();
+      App.setViewMode('write', true); // the kit starts in Review (tests/helpers/sample-first.js); a first launch starts here, in Write
       document.getElementById('chromeToggleBtn').click();
     });
     await page.evaluate(function () { return document.fonts.load('20px "IBM Plex Mono"').then(function () { return document.fonts.ready; }).then(function () { return true; }); });
@@ -671,7 +672,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     assert.ok(save >= 30, 'Expected the save icon in the accent at the foot left, got ' + save + ' pixels');
     var marks = count(740, 24, 766, 42, accent);
     assert.ok(marks >= 30, 'Expected the marks toggle in the accent at the top centre, got ' + marks + ' pixels');
-    // Slice 16: the dots are the view modes and Midnight starts plain, in Write: the left dot
+    // Slice 16: the dots are the view modes; in Write, where every theme starts (FW-04), the left dot
     // (centre 744.5, 29.5) is filled, the middle one (753, 29.5) hollow at its centre.
     var dotFilled = function (cx) { return count(cx - 1, 28.5, cx + 1, 30.5, accent) >= 10; };
     assert.equal(dotFilled(744.5), true, 'the Write dot is filled');

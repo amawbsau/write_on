@@ -4,15 +4,16 @@
 // tutorial), in real Chromium against a running server (docs/adr/0006). A first visit, signed out,
 // is a first run (its tour held until an invitation is dealt with); so is a second device signed in with nothing stored yet, and the drafts that
 // arrive by sync while its tour is open don't interrupt it; the tutorial draft then syncs as any
-// draft does. These pages are first runs, so the browser is not passed through withoutTour().
+// draft does. These pages are real first launches (the kit's flag is not set): the tour is taken from the line they offer.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var kit = require('./helpers/chromium.js');
-var lookAtStep = require('./helpers/tour-look.js').lookAtStep;
+var tourLook = require('./helpers/tour-look.js');
+var lookAtStep = tourLook.lookAtStep;
 var runInvite = require('../server/invite.js').run;
 
 var TUTORIAL = 'Learn Write_On by doing';
-var app = kit.hostedApp({ tour: true });
+var app = kit.hostedApp({ firstRun: true });
 
 async function device(options) {
   var d = await kit.watched(app.browser, app.origin, { passkeys: true, context: options });
@@ -40,7 +41,7 @@ test('hosted: a first visit is a first run; a second device signed in gets the t
   await laptop.page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
   await laptop.page.click('#accountCodesDoneBtn');
   await laptop.page.click('#closeSettingsBtn');
-  await laptop.page.waitForSelector('#tourCard:not(.wo-hidden)');
+  await tourLook.takeTour(laptop.page); // offered when Settings closes, not started (FW-01, ADR 0067)
   assert.equal((await lookAtStep(laptop.page)).count, '1 of 8');
   for (var i = 0; i < 6; i += 1) await laptop.page.click('#tourNextBtn');
   assert.match((await lookAtStep(laptop.page)).words, /your account/, 'Settings holds the account on the hosted app');
@@ -62,8 +63,17 @@ test('hosted: a first visit is a first run; a second device signed in gets the t
       window.__tourOpenWhenDraftsArrived = !document.getElementById('tourCard').classList.contains('wo-hidden');
     }, 5);
   });
+  // The tour is taken, not started at once (FW-01), so the drafts are held back until it is open:
+  // the point here is that they arrive under it.
+  var letDraftsThrough;
+  var tourIsOpen = new Promise(function (resolve) { letDraftsThrough = resolve; });
+  await tablet.page.route(/\/api\/drafts/, async function (route) {
+    await tourIsOpen;
+    await route.continue();
+  });
   await tablet.page.goto(app.origin + '/');
-  await tablet.page.waitForSelector('#tourCard:not(.wo-hidden)');
+  await tourLook.takeTour(tablet.page);
+  letDraftsThrough();
   await tablet.page.click('#tourNextBtn');
   var before = await lookAtStep(tablet.page);
   await tablet.page.waitForFunction(function () {

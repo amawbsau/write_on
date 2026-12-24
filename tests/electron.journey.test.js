@@ -32,6 +32,20 @@ async function launch(existingUserData, extraEnv, extraArgs) {
   return { app: app, win: win, errors: errors, userData: userData };
 }
 
+/**
+ * A fresh profile is a first launch: an empty draft in Write, the sample in the Library (ADR 0067).
+ * The journeys written on the sample open it and choose Review, as a writer would.
+ */
+async function onTheSample(win) {
+  await win.evaluate(function () {
+    var app = window.WriteOnApp;
+    var sample = app.getState().docs.filter(function (d) { return d.title === 'Settling Into the Right Words'; })[0];
+    app.switchDraft(sample.id);
+    app.setViewMode('review', true);
+  });
+  await win.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Settling Into the Right Words'; });
+}
+
 /** The menu bar is the page's once the page has sent it (ADR 0060), a moment after it loads: wait for its Help. */
 function pageMenuDrawn(app) {
   return app.evaluate(function (electron) {
@@ -158,7 +172,7 @@ test('the desktop app boots the editor with its bridge and no page errors', { sk
     // The window takes the page's title: the draft's name, then the app's (DR10, finding 10).
     var draft = await s.win.evaluate(function () { return window.WriteOnApp.getDoc().title; });
     var windowTitle = await s.app.evaluate(function (electron) { return electron.BrowserWindow.getAllWindows()[0].getTitle(); });
-    assert.equal(windowTitle, draft + ' — Write_On');
+    assert.equal(windowTitle, (draft || 'Untitled draft') + ' — Write_On');
     assert.equal(await s.win.evaluate(function () { return typeof window.electronAPI.saveFile; }), 'function');
     var state = await s.win.evaluate(function () { return window.electronAPI.windowAction('getWindowState'); });
     assert.equal(state.frameless, false);
@@ -167,6 +181,55 @@ test('the desktop app boots the editor with its bridge and no page errors', { sk
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
+  }
+});
+
+// F3 of stream #259 (FW-01, FW-02, FW-04; ADR 0067): the desktop app's first launch and its return.
+test('a fresh profile opens an empty page with the caret in its title, in Write, the tour and the sample offered; typing needs no click, and the next launch is where the writer left off', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  var userData = s.userData;
+  var titleHasCaret = function (win) {
+    return win.evaluate(function () {
+      var at = document.activeElement;
+      return Boolean(at && at.closest('#editorContainer .wo-block[data-type="h1"]')) && document.hasFocus();
+    });
+  };
+  try {
+    await s.win.waitForSelector('#startOffer:not(.wo-hidden)');
+    assert.equal(await titleHasCaret(s.win), true, 'the caret is in the empty draft\'s title');
+    assert.equal(await s.win.isVisible('#tourCard'), false, 'no tour opens by itself');
+    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getViewMode(); }), 'write');
+    assert.deepEqual(await s.win.evaluate(function () { return window.WriteOnApp.getState().docs.map(function (d) { return d.title; }); }), ['', 'Settling Into the Right Words']);
+    assert.match(await s.win.textContent('#startOffer'), /New here\?\s*Take the tour\s*·\s*Open the sample draft/);
+    assert.deepEqual([await s.win.isVisible('#labBadge'), await s.win.isVisible('#overflowBadge')], [false, false], 'no counts in Write');
+
+    await s.win.keyboard.type('Notes from the towpath');
+    assert.equal(await s.win.isVisible('#startOffer'), false, 'the line goes at the first key');
+    await s.win.keyboard.press('Enter');
+    await s.win.keyboard.type('Most mornings I walk to work the long way.');
+    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getDoc().title; }), 'Notes from the towpath');
+    assert.equal(await windowTitle(s.app), 'Notes from the towpath — Write_On');
+    await s.win.waitForFunction(function () { return /the long way\./.test(localStorage.getItem('writeon_docs_v1') || ''); });
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+
+  var again = await launch(userData);
+  try {
+    await again.win.waitForSelector('#leftOffNote:not(.wo-hidden)');
+    assert.equal(await again.win.isVisible('#startOffer'), false, 'a return is offered nothing');
+    var caret = await again.win.evaluate(function () {
+      var at = document.activeElement;
+      var sel = window.getSelection();
+      return { text: at.textContent, offset: sel.focusOffset, inPage: Boolean(at.closest('#editorContainer .wo-editable')) };
+    });
+    assert.deepEqual(caret, { text: 'Most mornings I walk to work the long way.', offset: 42, inPage: true }, 'the caret is at the last word written');
+    await again.win.keyboard.type(' It costs me eleven minutes.');
+    assert.match(await again.win.evaluate(function () { return document.activeElement.textContent; }), /the long way\. It costs me eleven minutes\.$/);
+    assert.deepEqual(again.errors, []);
+  } finally {
+    await again.app.close();
   }
 });
 
@@ -266,6 +329,7 @@ test('F11 and View > Full Screen enter full screen as a browser does; F11 leaves
       await pause(300);
       assert.equal((await windowFacts(s.app)).fullScreen, true, 'Esc closed ' + what + ': still in full screen');
     };
+    await s.win.click('#startOfferTourBtn'); // the first launch offers the tour (FW-01)
     await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
     await stays('the tour', '#tourCard.wo-hidden');
     await s.win.keyboard.press('Control+k');
@@ -277,6 +341,7 @@ test('F11 and View > Full Screen enter full screen as a browser does; F11 leaves
     await s.win.click('#settingsBtn');
     await s.win.waitForSelector('#settingsModal:not(.wo-hidden)');
     await stays('Settings', '#settingsModal.wo-hidden');
+    await onTheSample(s.win);
     await s.win.click('.wo-alt-chip, .wo-alt');
     await s.win.waitForSelector('#altPopover:not(.wo-hidden)');
     await stays('a word\'s takes', '#altPopover.wo-hidden');
@@ -501,8 +566,8 @@ test('as Windows 11 with the frame hidden, the frameless setting wins: no captio
 });
 
 // Slice T3 of issue #21's tutorial: the tour of the controls and the tutorial draft on the desktop.
-// The journeys here set no first-run flag (it would need electron/preload.js), so a fresh profile is
-// a first run and opens the tour, as it does for a writer.
+// The journeys here set no kit flag (it would need electron/preload.js), so a fresh profile is a
+// real first launch: an empty draft in Write, the tour offered in the line at the foot (ADR 0067).
 var tourLook = require('./helpers/tour-look.js');
 
 /** The caption buttons' area: right of what Window Controls Overlay leaves the page, as tall as it. */
@@ -537,10 +602,10 @@ async function walkTour(win, where, caption) {
   throw new Error(where + ': no last step');
 }
 
-test('as Windows 11, a fresh profile opens the tour in the title-bar toolbar, clear of the caption buttons; Tools › Help takes it again and its last step opens the tutorial draft', { skip: needsDisplay && 'no display' }, async function () {
+test('as Windows 11, a fresh profile\'s tour, taken from the line it offers, is in the title-bar toolbar, clear of the caption buttons; Tools › Help takes it again and its last step opens the tutorial draft', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch(null, AS_WINDOWS_11);
   try {
-    await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
+    await tourLook.takeTour(s.win);
     await s.win.waitForFunction(function () { return document.documentElement.classList.contains('wo-titlebar-overlay'); });
     var caption = await captionArea(s.win);
     assert.ok(caption && caption.right - caption.left > 0, 'the caption buttons take the top right ' + JSON.stringify(caption));
@@ -566,7 +631,7 @@ test('as Windows 11, a fresh profile opens the tour in the title-bar toolbar, cl
       var docs = window.WriteOnApp.getState().docs;
       return { titles: docs.map(function (d) { return d.title; }), text: document.getElementById('editorContainer').textContent };
     });
-    assert.deepEqual(draft.titles.slice(0, 2), ['Learn Write_On by doing', 'Settling Into the Right Words'], 'the Welcome draft stays');
+    assert.deepEqual(draft.titles, ['Learn Write_On by doing', '', 'Settling Into the Right Words'], 'the first launch\'s empty draft and the sample stay');
     assert.doesNotMatch(draft.text, /Ghost refuses this page/, 'no CORS help in the desktop app');
     assert.deepEqual(s.errors, []);
   } finally {
@@ -577,7 +642,6 @@ test('as Windows 11, a fresh profile opens the tour in the title-bar toolbar, cl
 test('with Match the system in dark, the tour\'s card is drawn in the dark theme and every word on it is at 4.5:1', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
-    await endFirstRunTour(s.win);
     await s.app.evaluate(function (electron) { electron.nativeTheme.themeSource = 'dark'; });
     await s.win.evaluate(function () {
       document.getElementById('settingsBtn').click();
@@ -914,7 +978,6 @@ test('the desktop app loads the drawing bundle from its own files and a drawing 
   try {
     var asked = [];
     s.win.on('request', function (req) { if (!/^(data|blob|about):/.test(req.url())) asked.push(req.url()); });
-    await endFirstRunTour(s.win);
     await s.win.evaluate(function () {
       return new Promise(function (resolve, reject) {
         var script = document.createElement('script');
@@ -963,8 +1026,6 @@ test('Tools › Insert › Drawing… draws a figure into the draft, and "Edit d
     var win = s.win;
     var elsewhere = [];
     win.on('request', function (req) { if (!/^(file|data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
-    // A fresh profile opens the tour of the controls: put it away first.
-    await endFirstRunTour(win);
     await win.evaluate(function () { document.getElementById('insertDrawingBtn').click(); });
     await win.waitForSelector('#drawingHost canvas.interactive');
     var box = await win.evaluate(function () { var r = document.querySelector('#drawingHost canvas.interactive').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
@@ -1008,8 +1069,6 @@ test('Tools › Board… shows the draft as cards; a moved card is applied to th
     var win = s.win;
     var elsewhere = [];
     win.on('request', function (req) { if (!/^(file|data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
-    // A fresh profile opens the tour of the controls: put it away first.
-    await endFirstRunTour(win);
     await moves.seedPiece(win);
     var written = await moves.lines(win);
     await moves.openBoard(win);
@@ -1122,11 +1181,11 @@ test('with spellcheck on nothing is asked of the network, and the shipped dictio
   var proxy = await refusingProxy();
   var s = await launch(null, null, [proxy.arg]);
   try {
+    await onTheSample(s.win); // spelling is checked in Review; a first launch starts in Write
     var manifest = require('../dictionaries/manifest.json');
     assert.equal(await s.app.evaluate(function (electron) { return electron.session.defaultSession.isSpellCheckerEnabled(); }), true);
     assert.deepEqual(await sessionLanguages(s.app), ['en-US']);
     assert.deepEqual(fs.readdirSync(path.join(s.userData, 'Dictionaries')).sort(), manifest.languages.map(function (l) { return l.file; }).sort());
-    await endFirstRunTour(s.win);
     await writeForSpelling(s, 'A speling mistake in colour. ');
     var said = await waitForMisspelt(s, 'speling');
     assert.equal(said.word, 'speling');
@@ -1147,7 +1206,6 @@ test('on a system in a language that is not shipped, an offered one is checked a
   try {
     assert.equal(await s.app.evaluate(function (electron) { return electron.app.getLocale(); }), 'fr');
     assert.deepEqual(await sessionLanguages(s.app), ['en-US']);
-    await endFirstRunTour(s.win);
     await writeForSpelling(s, 'Some wordz. ');
     await pause(3000);
     assert.deepEqual(proxy.asked, []);
@@ -1164,7 +1222,6 @@ test('the spelling languages are chosen in Settings, kept for the next start, an
   var s = await launch(null, null, [proxy.arg]);
   var userData = s.userData;
   try {
-    await endFirstRunTour(s.win);
     await s.win.click('#settingsBtn');
     await s.win.click('#settingsTab-writing');
     var rows = s.win.locator('#spellLanguageList label');
@@ -1205,22 +1262,10 @@ test('the spelling languages are chosen in Settings, kept for the next start, an
 
 // EL-12: Help › About Write_On says which version this is, where new ones are published and the
 // licences of what is shipped; the version is at the foot of Settings too.
-/**
- * The first run's tour, ended once it is there. It opens when the stored copy has been read, which
- * on a slow machine is after the page is ready: an Escape pressed before that ends nothing, and
- * the tour then opens later and takes the next Escape (it listens ahead of every dialog).
- */
-async function endFirstRunTour(win) {
-  await win.waitForSelector('#tourCard:not(.wo-hidden)');
-  await win.keyboard.press('Escape');
-  await win.waitForSelector('#tourCard.wo-hidden', { state: 'attached' });
-}
-
 test('Help › About Write_On shows the version, where new versions are and the licences; the version is at the foot of Settings (EL-12)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
     var version = require('../package.json').version;
-    await endFirstRunTour(s.win);
     var help = (await menuBar(s.app)).bar.Help.map(function (item) { return item.label || item; });
     assert.deepEqual(help, ['Tour of the controls', 'Tutorial draft', 'Shortcuts', '-', 'About Write_On']);
     await chooseMenu(s.app, ['Help', 'About Write_On']);
@@ -1260,7 +1305,6 @@ test('the desktop app says "Closing Write_On forgets…", and after a restart th
   var s = await launch();
   var userData = s.userData;
   try {
-    await endFirstRunTour(s.win);
     await s.win.click('#settingsBtn');
     await s.win.click('#settingsTab-ai');
     assert.equal(await s.win.textContent('#aiCredentialsNote'), 'Credentials are session-only. Closing Write_On forgets API, Ghost and LinkedIn secrets.');
@@ -1403,7 +1447,6 @@ test('the save status\'s popout says where the file is; Show in folder shows tha
   var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
   var s = await launch();
   try {
-    await endFirstRunTour(s.win); // a fresh profile's tour sits over the nib's popout
     await s.app.evaluate(function (electron) {
       global.woShown = [];
       electron.shell.showItemInFolder = function (p) { global.woShown.push(p); };
@@ -1553,7 +1596,6 @@ test('opening a file that is already a draft goes to that draft; changed on disk
   var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
   var s = await launch();
   try {
-    await endFirstRunTour(s.win);
     await standInDialogs(s.app, file);
     await menuAction(s.app, 'open-md');
     await waitForDraftFrom(s.win, file);
@@ -1617,7 +1659,6 @@ test('words typed and the window closed at once are there at the next start (EL-
   var userData = s.userData;
   var closed = new Promise(function (resolve) { s.app.on('close', resolve); });
   try {
-    await endFirstRunTour(s.win);
     await pause(400); // whatever the start had to save is saved
     await s.win.click('.wo-block[data-type="p"] .wo-editable');
     await s.win.keyboard.press('Control+End');
@@ -1694,7 +1735,6 @@ test('where the toolbar is the title bar, the title is only as wide as its words
   var s = await launch(null, AS_WINDOWS_11);
   var userData = s.userData;
   try {
-    await endFirstRunTour(s.win);
     await s.win.waitForFunction(function () { return document.documentElement.classList.contains('wo-titlebar-overlay'); });
     await widenWindow(s);
     await s.win.fill('#docTitleInput', 'Quarterly report');
@@ -1745,7 +1785,7 @@ function ghosted(win) {
 test('the menu bar is the command registry\'s: File, Edit, View, Tools, Help, with the page\'s names, keys and ticks; no Reload in the packaged app (EL-11, EL-13)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
-    await endFirstRunTour(s.win);
+    await onTheSample(s.win);
     var menus = await menuBar(s.app);
     assert.deepEqual(menus.tops, ['&File', '&Edit', '&View', '&Tools', '&Help'], 'each with an access key');
     var bar = menus.bar;
@@ -1840,7 +1880,7 @@ test('the menu bar is the command registry\'s: File, Edit, View, Tools, Help, wi
 test('Edit › Undo and Redo in the menu bar, and in the native right-click menu, run the app\'s own undo (EL-10)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
-    await endFirstRunTour(s.win);
+    await onTheSample(s.win);
     await s.win.locator('.wo-block .wo-editable').nth(2).click();
     await s.win.keyboard.press('Control+Shift+G');
     await s.win.waitForFunction(function () { return window.WriteOnApp.getDoc().blocks.some(function (b) { return b.ghosted; }); });
@@ -1878,7 +1918,6 @@ test('Edit › Undo and Redo in the menu bar, and in the native right-click menu
 test('Ctrl+= zooms in, each change says its level, and the palette has zoom (EL-16); the goal\'s fraction reaches the window\'s progress bar (EE-05)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
-    await endFirstRunTour(s.win);
     function factor() {
       return s.app.evaluate(function (electron) {
         return Math.round(electron.BrowserWindow.getAllWindows()[0].webContents.getZoomFactor() * 100);
@@ -1949,7 +1988,6 @@ test('the desktop app prints every page of the piece, black on white, whatever t
   var printDraft = require('./helpers/print-draft.js');
   var s = await launch();
   try {
-    await endFirstRunTour(s.win);
     await printDraft.seed(s.win);
     function pages(size) {
       return s.app.evaluate(function (electron, pageSize) {

@@ -611,7 +611,7 @@ test('after a reload the open draft starts at the last edit; off, it opens as be
   assert.match(box.text, /Rain on the slates/);
   await app.context.close();
 
-  var off = await openWith({});
+  var off = await openWith({ leftOff: false, leftOffChosen: true }); // turned off by the writer (FW-02)
   await leaveAndReturn(off.page, 'Rain on the slates');
   var offBox = await leftOffBox(off.page);
   assert.equal(offBox.display, 'none');

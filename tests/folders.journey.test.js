@@ -39,6 +39,7 @@ test('folders, a draft\'s folder and a closed folder survive a reload', async fu
   await page.click('#newDraftBtn');
   await page.locator('#editorContainer .wo-block[data-type="h1"] .wo-editable').first().click();
   await page.keyboard.type('Harbour');
+  await page.click('#draftsMenuBtn'); // + New closed the Library (FW-03)
   await addFolder(page, 'Poems');
   await addFolder(page, 'Empty');
   await page.selectOption('[aria-label="Folder for Harbour"]', 'Poems');

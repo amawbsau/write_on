@@ -56,21 +56,20 @@
    * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
    * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
    * What each theme brings is said here once (stream #189): whether it is dark (the page's
-   * data-scheme, which the stylesheet's dark rules key on), its font pairing, the view it starts
-   * in, and Midnight blue's own behaviour: the Lab as a menu (slice 15e), a take previewed as it's
+   * data-scheme, which the stylesheet's dark rules key on), its font pairing, and Midnight blue's own behaviour: the Lab as a menu (slice 15e), a take previewed as it's
    * typed (slice 15f) and the short count and leave button on a phone (U18, U19).
    */
   var THEMES = [
     { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f',
-      dark: false, pairs: PLAIN, firstView: 'review' },
+      dark: false, pairs: PLAIN },
     { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c',
-      dark: true, pairs: PLAIN, firstView: 'review' },
+      dark: true, pairs: PLAIN },
     { id: 'jason-midnight', name: 'Dark, midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf',
-      dark: true, pairs: MIDNIGHT, firstView: 'write', labAsMenu: true, previewWhileTyping: true, compactOnPhone: true },
+      dark: true, pairs: MIDNIGHT, labAsMenu: true, previewWhileTyping: true, compactOnPhone: true },
     { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a',
-      dark: false, pairs: GWILYM, firstView: 'review' },
+      dark: false, pairs: GWILYM },
     { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d',
-      dark: true, pairs: GWILYM, firstView: 'review' }
+      dark: true, pairs: GWILYM }
   ];
 
   /** The theme with this id, or null (System and anything unknown). */
@@ -96,12 +95,6 @@
     var next = pairsFor(nextId);
     var same = Object.keys(next).every(function (k) { return was[k] === next[k]; });
     return same ? null : next;
-  }
-
-  /** The view a theme starts in before one is chosen (slice 16), or null for none of the five. */
-  function firstView(id) {
-    var theme = themeFor(id);
-    return theme ? theme.firstView : null;
   }
 
   /** The browser's colour (the theme-color meta) for a theme: its paper, Warm paper's for any other. */
@@ -172,7 +165,6 @@
     scheme: scheme,
     pairsFor: pairsFor,
     pairsOnChange: pairsOnChange,
-    firstView: firstView,
     browserColour: browserColour,
     themeHas: themeHas,
     SYSTEM_THEME: SYSTEM_THEME,
