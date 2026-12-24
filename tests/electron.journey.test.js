@@ -1621,7 +1621,15 @@ function titleBarFacts(win) {
       var hit = document.elementFromPoint(x, box.top + box.height / 2);
       if (hit && !hit.closest('button, input, .wo-menu, .wo-save-wrap')) bare += 1;
     }
-    return { width: box.width, words: words, bare: bare, region: style.getPropertyValue('-webkit-app-region') || style.webkitAppRegion };
+    var bar = getComputedStyle(document.querySelector('.wo-topbar'));
+    return {
+      width: box.width,
+      words: words,
+      bare: bare,
+      beside: Math.floor(right.left) - Math.ceil(box.right), // the whole stretch from the title to the controls on the right
+      region: style.getPropertyValue('-webkit-app-region') || style.webkitAppRegion,
+      barRegion: bar.getPropertyValue('-webkit-app-region') || bar.webkitAppRegion
+    };
   });
 }
 
@@ -1630,6 +1638,20 @@ async function widenWindow(s) {
   await s.app.evaluate(function (electron) { electron.BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1600, height: 800 }); });
   // The bar has taken the new width too: under Windows' caption buttons its end follows a moment later.
   await s.win.waitForFunction(function () { return document.querySelector('.wo-topbar-right').getBoundingClientRect().right >= 1400; });
+}
+
+/**
+ * EL-08's two claims, in the machine's own measures (its fonts and screen decide the pixels): the
+ * title box is no wider than its words and its padding, and what the title does not need of the bar
+ * beside it is the bar itself, which drags: nine-tenths of that stretch or more (the rest is the
+ * gaps beside the save status).
+ */
+function assertTitleAsWideAsItsWords(facts) {
+  assert.equal(facts.region, 'no-drag', 'the title is still a box to type in');
+  assert.equal(facts.barRegion, 'drag', 'the bar drags the window');
+  assert.ok(facts.width <= facts.words + 32, 'the title box is ' + Math.round(facts.width) + ' px for ' + Math.round(facts.words) + ' px of words');
+  assert.ok(facts.beside > 0, 'there is bar beside the title: ' + facts.beside + ' px');
+  assert.ok(facts.bare >= 0.9 * facts.beside, facts.bare + ' px of the ' + facts.beside + ' px beside the title are bare bar');
 }
 
 // EL-08: where the toolbar is the title bar (Windows' look, and the hidden frame), the title box
@@ -1641,10 +1663,9 @@ test('where the toolbar is the title bar, the title is only as wide as its words
     await endFirstRunTour(s.win);
     await s.win.waitForFunction(function () { return document.documentElement.classList.contains('wo-titlebar-overlay'); });
     await widenWindow(s);
+    await s.win.fill('#docTitleInput', 'Quarterly report');
     var facts = await titleBarFacts(s.win);
-    assert.equal(facts.region, 'no-drag', 'the title is still a box to type in');
-    assert.ok(facts.width <= facts.words + 32, 'the title box is ' + Math.round(facts.width) + ' px for ' + Math.round(facts.words) + ' px of words');
-    assert.ok(facts.bare >= 250, facts.bare + ' px of bare bar beside the title');
+    assertTitleAsWideAsItsWords(facts);
 
     // It grows as the title is typed, to its limit, and shrinks again.
     await s.win.fill('#docTitleInput', 'A much longer title than the one the welcome draft came with, to be typed in full');
@@ -1657,6 +1678,8 @@ test('where the toolbar is the title bar, the title is only as wide as its words
     await s.win.fill('#docTitleInput', '');
     var empty = await titleBarFacts(s.win);
     assert.ok(empty.width >= empty.words, '"Untitled draft" shows whole: ' + empty.width);
+    await s.win.fill('#docTitleInput', 'Quarterly report');
+    await waitForStatus(s.win, /^Saved/);
 
     // The hidden frame is the same bar.
     await s.win.evaluate(function () { return window.electronAPI.windowAction('setFramelessWindow', { frameless: true }); });
@@ -1668,9 +1691,8 @@ test('where the toolbar is the title bar, the title is only as wide as its words
   try {
     await s.win.waitForFunction(function () { return document.documentElement.classList.contains('wo-frameless'); });
     await widenWindow(s);
-    var frameless = await titleBarFacts(s.win);
-    assert.ok(frameless.width <= frameless.words + 32, 'the title box is ' + Math.round(frameless.width) + ' px for ' + Math.round(frameless.words) + ' px of words');
-    assert.ok(frameless.bare >= 250, frameless.bare + ' px of bare bar beside the title');
+    assert.equal(await s.win.inputValue('#docTitleInput'), 'Quarterly report');
+    assertTitleAsWideAsItsWords(await titleBarFacts(s.win));
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
