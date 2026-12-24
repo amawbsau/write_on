@@ -90,20 +90,25 @@ html[data-pointer="touch"] .wo-gutter-btn {
  * than a phone's (Slide Over, the 310 px popover) a long entry wraps to two lines. */
 #mobileActions .wo-btn-plain { color: var(--wo-ink); font-weight: 500; font-size: 16px; line-height: 1.2; white-space: normal; text-align: left; }
 
-/* Tablet widths (641–1099 px): the places, Tools and Publish don't fit beside the title, so they
- * move into More, as on a phone. File, Settings and the icon buttons stay in the toolbar, so More
- * leaves out its own copies of File and Settings here. */
+/* Tablet widths (641–1099 px): the bar keeps what the app is built round, the Lab and Overflow
+ * with their counts (ED-11, the owner's choice of 24 December); the view switch, Source, Tools,
+ * Publish, Focus mode, Settings and File are in More, which leaves out its own Lab and Overflow. */
 @media (min-width: 641px) and (max-width: 1099px) {
-  .wo-places-group,
   .wo-mode-switch,
   .wo-tools-wrap,
+  #sourceToggleBtn,
+  #chromeToggleBtn,
+  #settingsBtn,
+  #fileMenuBtn,
   #publishModalBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
   .wo-mobile-actions { top: calc(52px + env(safe-area-inset-top, 0px)); }
   .wo-mobile-group-label { display: block; }
-  #mobileFileBtn,
-  #mobileSettingsBtn,
+  #mobileOverflowBtn,
+  #mobileLabBtn,
   #mobileStatsBtn { display: none; }
+  /* Nothing follows the places here, so their closing rule would end the bar. */
+  .wo-places-group { border-right: 0; }
 }
 
 /* From 1100 to 1279 px the top bar keeps everything but the view switch, which would squeeze the
@@ -318,3 +323,37 @@ html[data-pointer="touch"] .wo-draft-row > .wo-draft-more {
   right: 2px;
 }
 html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-title { margin-right: 40px; }
+
+/* ED-10 (the owner's choice of 24 December 2026). On a phone, by touch, the rows a thumb works
+ * along are 44 px tall as drawn, by padding and in the type they had: the Lab's and Overflow's card
+ * actions and the other quiet buttons, the Library's three lists, the takes' Word / Sentence /
+ * Paragraph and a paragraph's handle with its badge. (Wider, they stay drawn small over a 44 px
+ * target, as U11c and DR9 left them.) */
+@media (max-width: 640px) {
+  html[data-pointer="touch"] .wo-btn.wo-btn-quiet,
+  html[data-pointer="touch"] .wo-drafts-list-tab,
+  html[data-pointer="touch"] .wo-alt-scope-tabs .wo-alt-tab,
+  html[data-pointer="touch"] .wo-gutter-btn.has-badge { min-height: var(--wo-touch); }
+  html[data-pointer="touch"] .wo-alt-scope-tabs .wo-alt-tab { min-width: var(--wo-touch); }
+  /* The lists' row no longer needs room round a small drawing of itself. */
+  html[data-pointer="touch"] .wo-drafts-shelves { margin-block: 0; }
+}
+
+/* And by touch at every width nothing pressed is under 24 px either way (WCAG 2.2, 2.5.8;
+ * tests/december-p6.journey.test.js walks each place at 390 px): a switch or checkbox is pressed
+ * through its label, which is a 44 px row; a slider, a take's text, a paragraph's type and the
+ * one folded note in Settings get the height. */
+:where(html[data-pointer="touch"]) .wo-setting-switch > label,
+:where(html[data-pointer="touch"]) .wo-craft-check,
+:where(html[data-pointer="touch"]) .wo-chain-rest-day,
+:where(html[data-pointer="touch"]) .wo-phrase-list-checks label {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--wo-touch);
+}
+:where(html[data-pointer="touch"]) .wo-modal input[type="range"],
+:where(html[data-pointer="touch"]) .wo-alt-option-input,
+:where(html[data-pointer="touch"]) .wo-alt-add-form input,
+:where(html[data-pointer="touch"]) .wo-type-chip { min-height: var(--wo-touch); }
+:where(html[data-pointer="touch"]) .wo-type-chip { min-width: var(--wo-touch); }
+:where(html[data-pointer="touch"]) .wo-lab-sources > summary { padding-block: 13px; }

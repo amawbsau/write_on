@@ -258,6 +258,7 @@
       <button id="mobileSpineBtn" class="wo-btn wo-btn-plain" type="button">Outline &amp; reorder</button>
       <button id="mobileEarBtn" class="wo-btn wo-btn-plain" type="button">Read aloud</button>
       <button id="mobileTimelapseBtn" class="wo-btn wo-btn-plain" type="button">Time-Lapse</button>
+      <button id="mobileFocusBtn" class="wo-btn wo-btn-plain" type="button">Focus mode</button>
       <div class="wo-mobile-group-label">Insert</div>
       <button id="mobileImageBtn" class="wo-btn wo-btn-plain" type="button">Image…</button>
       <button id="mobileMathBtn" class="wo-btn wo-btn-plain" type="button">Equation</button>
@@ -1907,6 +1908,11 @@
         </div>
 
         <div class="wo-settings-layout">
+          <!-- On a phone (ED-12) Settings is its list of sections first; a section opened from it has this row above it. -->
+          <div class="wo-settings-back-row">
+            <button id="settingsBackBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" aria-label="Back to the sections of Settings"><span aria-hidden="true">‹</span> Sections</button>
+            <strong id="settingsSectionName"></strong>
+          </div>
           <div id="settingsSections" class="wo-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
             <button id="settingsTab-appearance" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-appearance" aria-selected="true">Appearance</button>
             <button id="settingsTab-writing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-writing" aria-selected="false" tabindex="-1">Writing</button>

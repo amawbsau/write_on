@@ -1317,6 +1317,7 @@
   }
 
   /** The phone layout (640 px and below) and the narrow one (960 px and below): CSS says the same widths. */
+  var POINTER_MODE_WAIT_MS = 350; // longer than a tap takes to become its click (ED-17)
   var PHONE_QUERY = '(max-width: 640px)';
   var NARROW_QUERY = '(max-width: 960px)';
 
@@ -8107,7 +8108,9 @@
     var menu = el(menuId);
     if (!menu) return;
     var vw = window.innerWidth || 1024;
-    if (state.settings.chrome === 'minimal' || vw <= 960) {
+    // Opened from More (ED-11), the menu's own button is not in the bar to hang it from.
+    var fromMore = Boolean(anchorEl) && anchorEl.id === 'mobileMoreBtn';
+    if (state.settings.chrome === 'minimal' || vw <= 960 || fromMore) {
       if (!reparentedMenus[menuId]) {
         reparentedMenus[menuId] = { parent: menu.parentNode, nextSibling: menu.nextSibling };
       }
@@ -9382,7 +9385,7 @@
     // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
     activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
-    if (modalId === 'settingsModal') showSelectedSettingsTab();
+    if (modalId === 'settingsModal') showSettingsFace('open');
     var heading = modal.querySelector('h2');
     if (heading) {
       heading.setAttribute('tabindex', '-1');
@@ -9638,7 +9641,24 @@
       el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
     }
     if (tab.id === 'settingsTab-account') accountUi.refreshAccountTab();
+    showSettingsFace('choose');
+  }
+
+  /**
+   * Settings on a phone (ED-12): the list of sections when it opens, the section once one is chosen
+   * (or asked for by what opened it), the list again after Back. The stylesheet shows one or the
+   * other from data-face below 641 px; wider, the list sits beside the section whatever it says.
+   */
+  function showSettingsFace(event) {
+    var chosen = el('settingsSections').querySelector('[aria-selected="true"]');
+    el('settingsModal').setAttribute('data-face', SettingsView.face(event, phoneWidth()));
+    el('settingsSectionName').textContent = chosen ? chosen.textContent : '';
     showSelectedSettingsTab();
+  }
+
+  /** Is Settings showing only its list of sections (a phone, before one is chosen)? */
+  function settingsListAlone() {
+    return phoneWidth() && el('settingsModal').getAttribute('data-face') === 'list';
   }
 
   /** On a phone the tabs are one row that scrolls sideways (DR12): the selected one is kept in view. */
@@ -9666,14 +9686,20 @@
     var list = el('settingsSections');
     list.addEventListener('click', function (ev) {
       var tab = ev.target.closest('[role="tab"]');
-      if (tab) showSettingsSection(tab);
+      if (!tab) return;
+      showSettingsSection(tab);
+      if (phoneWidth()) el('settingsBackBtn').focus(); // the list has gone: the way back takes the focus
+    });
+    el('settingsBackBtn').addEventListener('click', function () {
+      showSettingsFace('back');
+      list.querySelector('[aria-selected="true"]').focus();
     });
     list.addEventListener('keydown', function (ev) {
       var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
       var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
       if (next === -1) return;
       ev.preventDefault();
-      showSettingsSection(tabs[next]);
+      if (!settingsListAlone()) showSettingsSection(tabs[next]); // in a phone's list the arrows only move along it
       tabs[next].focus();
     });
     el('settingsPublishBtn').addEventListener('click', function () {
@@ -12066,11 +12092,12 @@
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
     if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
     el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
+    el('mobileFocusBtn').addEventListener('click', function () { closeMobileActions(); toggleMinimalChrome(true); }); // ED-11: its button left the tablet's bar
     if (el('mobileDrawingBtn')) el('mobileDrawingBtn').addEventListener('click', function () { closeMobileActions(); drawingUi.insert(); });
     if (el('mobileBoardBtn')) el('mobileBoardBtn').addEventListener('click', function () { closeMobileActions(); boardUi.open(); });
     if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
-    if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
+    if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', phoneWidth() ? el('mobileFileBtn') : el('mobileMoreBtn')); }); // on a tablet it opens under More (ED-11)
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
     // On the hosted app, the account (slice U10: the top bar's account button left for Settings).
     el('mobileAccountBtn').addEventListener('click', function () { closeMobileActions(); accountUi.openAccount(); });
@@ -13065,10 +13092,22 @@
     document.addEventListener('pointerdown', draftsUi.closePageTagsOutside);
 
     // Touch or mouse: the last pointer decides which selection toolbar shows (slice M1).
+    // The stylesheets follow it (data-pointer) only once the press is over (ED-17): changed on
+    // pointerdown, the bar was laid out again under the pointer, so a mouse's click on More on a
+    // touch device landed on what had moved there. The click comes first; a press that ends in
+    // none (a drag, a scroll) is followed a moment after it ends.
+    var pointerModeTimer = 0;
+    function syncPointerModeSoon() {
+      clearTimeout(pointerModeTimer);
+      pointerModeTimer = setTimeout(syncPointerMode, POINTER_MODE_WAIT_MS);
+    }
     document.addEventListener('pointerdown', function (ev) {
       if (ev.pointerType) state.lastPointerType = ev.pointerType;
-      syncPointerMode();
+      clearTimeout(pointerModeTimer);
     }, true);
+    document.addEventListener('click', syncPointerMode, true);
+    document.addEventListener('pointerup', syncPointerModeSoon, true);
+    document.addEventListener('pointercancel', syncPointerModeSoon, true);
 
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
@@ -13692,6 +13731,7 @@
     setTargetWordBudget: setTargetWordBudget,
     runBudgetTrim: runBudgetTrim,
     toggleMinimalChrome: toggleMinimalChrome,
+    openGlossarySetting: openGlossarySetting,
     toggleFramelessWindow: toggleFramelessWindow,
     toggleSpineView: toggleSpineView,
     toggleOutlineDrawer: toggleOutlineDrawer,

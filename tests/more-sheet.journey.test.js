@@ -171,3 +171,40 @@ THEMES.forEach(function (theme) {
     }
   });
 });
+
+// ED-17 B (stream #259, the owner's choice of 24 December 2026): with a mouse on a touch device (an
+// iPad with a trackpad, a touch-screen laptop in a narrow window) a click on More opened nothing.
+// The press changed html[data-pointer] from touch to fine, the bar's 44 px targets shrank under the
+// pointer, More moved 28 px, and the click landed on the bar. The layout now follows the pointer
+// only once the press is over.
+[{ width: 390, height: 844 }, { width: 768, height: 1024 }, { width: 1150, height: 800 }].forEach(function (viewport) {
+  test('with a mouse on a touch device at ' + viewport.width + ' px, a click on More opens the sheet, and a tap after it closes it', async function () {
+    var context = await app.browser.newContext({ viewport: viewport, hasTouch: true, isMobile: viewport.width < 1000 });
+    var page = await context.newPage();
+    var errors = [];
+    page.on('pageerror', function (err) { errors.push(err.message); });
+    try {
+      await page.goto(app.baseUrl);
+      await page.waitForSelector('.wo-editable');
+      assert.equal(await page.getAttribute('html', 'data-pointer'), 'touch', 'a touch device starts laid out for touch');
+      var more = await page.locator('#mobileMoreBtn').boundingBox();
+      // A real mouse click at More's place: down, up and click where the button was when pressed.
+      await page.mouse.click(more.x + more.width / 2, more.y + more.height / 2);
+      assert.equal(await page.getAttribute('#mobileMoreBtn', 'aria-expanded'), 'true', 'the click opens the sheet');
+      assert.equal(await page.isVisible('#mobileActions'), true);
+      assert.equal(await page.getAttribute('html', 'data-pointer'), 'fine', 'and the page is laid out for the mouse afterwards');
+      // And back: a finger on More, wherever the mouse's layout has put it, closes the sheet.
+      var now = await page.locator('#mobileMoreBtn').boundingBox();
+      await page.touchscreen.tap(now.x + now.width / 2, now.y + now.height / 2);
+      assert.equal(await page.getAttribute('#mobileMoreBtn', 'aria-expanded'), 'false', 'the tap lands on More too');
+      assert.equal(await page.getAttribute('html', 'data-pointer'), 'touch');
+      // The other buttons of the bar were missed in the same way: the Library's, with the mouse again.
+      var lib = await page.locator('#draftsMenuBtn').boundingBox();
+      await page.mouse.click(lib.x + lib.width / 2, lib.y + lib.height / 2);
+      await page.waitForSelector('#draftsSidebar:not(.wo-hidden)');
+      assert.deepEqual(errors, []);
+    } finally {
+      await context.close();
+    }
+  });
+});

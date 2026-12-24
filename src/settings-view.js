@@ -3,7 +3,8 @@
  * How the arrow keys move along Settings' section list (docs/reviews/2026-12-11-ui-slices.md,
  * slice 8): the section list is a set of tabs, and the arrows, Home and End move between them.
  * And what Appearance offers (slice 8b): the themes as swatches and the alternative markers as
- * examples, each named by how it looks.
+ * examples, each named by how it looks. And which face Settings shows on a phone (ED-12, stream
+ * #259): the list of sections, or one of them.
  */
 (function (root) {
   'use strict';
@@ -34,6 +35,16 @@
     if (itemLeft < scrollLeft) return Math.max(0, itemLeft - SCROLL_ROOM);
     if (itemLeft + itemWidth > scrollLeft + viewWidth) return itemLeft + itemWidth - viewWidth + SCROLL_ROOM;
     return scrollLeft;
+  }
+
+  /**
+   * Which face of Settings a phone shows (ED-12): 'list', its sections as rows, or 'section', the
+   * one chosen with Back above it. It opens on the list, a choice shows the section and Back the
+   * list again. Wider than a phone the list sits beside the section, so the face is always 'section'.
+   */
+  function face(event, onPhone) {
+    if (!onPhone) return 'section';
+    return event === 'open' || event === 'back' ? 'list' : 'section';
   }
 
   // The font, size and marker a theme brings when it is chosen (see pairsOnChange).
@@ -145,6 +156,7 @@
   var WriteOnSettingsView = {
     tabAfter: tabAfter,
     scrollToShow: scrollToShow,
+    face: face,
     THEMES: THEMES,
     THEME_IDS: THEME_IDS,
     themeFor: themeFor,
