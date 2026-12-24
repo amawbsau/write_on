@@ -345,3 +345,21 @@ test('A word with an ending takes the listed word\'s takes in that ending', func
   assert.deepEqual(take('showed'), ['revealed', 'surfaced', 'proved'], '-e takes -d, any other ending -ed');
   assert.deepEqual(take('closed'), ['finished', 'sealed'], 'a take of several words is left out');
 });
+
+// FW-12 (stream #259, F2): the Lab ghosts the filler it found, not the same words used as a noun.
+test('a trim can pass over an occurrence its finding did not mean', function () {
+  var text = 'In every kind of weather it is kind of cold.';
+  var second = function (value, idx) { return idx > 20; };
+  assert.deepEqual(
+    OfflineTakes.applyTrimToVariant(text, { phrase: 'kind of', replacement: '', accept: second }),
+    { text: 'In every kind of weather it is {~~kind of~~} cold.', applied: true }
+  );
+  assert.deepEqual(
+    OfflineTakes.applyTrimToVariant(text, { phrase: 'kind of', replacement: '', accept: function () { return false; } }),
+    { text: text, applied: false }
+  );
+  assert.deepEqual(
+    OfflineTakes.applyTrimToVariant('A {~~kind of~~} day, kind of.', { phrase: 'kind of', replacement: '', accept: function () { return true; } }),
+    { text: 'A {~~kind of~~} day, {~~kind of~~}.', applied: true }
+  );
+});

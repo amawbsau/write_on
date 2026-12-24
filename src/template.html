@@ -578,6 +578,7 @@
           </div>
           <button id="closeLabBtn" class="wo-icon-btn" type="button" title="Close the Lab" aria-label="Close the Lab">×</button>
         </div>
+        <div id="labFold" class="wo-lab-folded wo-hidden" role="region" aria-label="Finding"></div>
 
         <div id="labClearWriting" class="wo-lab-cw">
           <!-- The header in rows (slice U11c): the checks' switch, then Brief… and Ideas… side by side as quiet buttons -->
@@ -815,6 +816,7 @@
         <button id="altCloseBtn" class="wo-icon-btn wo-icon-btn-sm wo-alt-close" type="button" title="Close" aria-label="Close">×</button>
       </div>
       <p id="altReadKey" class="wo-alt-read-key wo-hidden">Read as it will print. <span class="wo-alt-read-choice">Dotted</span>: a word with its own takes. <mark class="wo-alt-diff">Marked</mark>: differs from the showing take.</p>
+      <p id="altShorterNote" class="wo-alt-shorter-note wo-hidden"></p>
       <div id="altOptionsList" class="wo-alt-options"></div>
       <div id="altOneTake" class="wo-alt-one-take wo-hidden">
         <p>One take so far. Write another: it starts as a copy you can change.</p>
@@ -828,6 +830,7 @@
       </form>
       <div class="wo-popover-foot wo-alt-foot">
         <button id="altSettleBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button" title="Keep the take that is showing">Keep this take</button>
+        <button id="altCancelBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button" title="Take the copy away: the sentence stays as written">Cancel</button>
         <button id="altBlindSettleBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Compare shuffled pairs without bias">Blind A/B</button>
         <span class="wo-alt-more">
           <button id="altMoreBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-haspopup="menu" aria-controls="altMoreMenu" aria-expanded="false">More

@@ -1053,7 +1053,20 @@
     usedOftenFound: usedOftenFound,
     writeAnotherVersion: writeAnotherVersion
   });
+  // The Lab folded to one card on a phone (src/lab-fold-ui.js) and the Lab's shorter take (src/shorter-take-ui.js): FW-10, FW-11.
+  Object.assign(appContext, {
+    labFold: { fold: function (f) { return labFoldUi.fold(f); }, refresh: function () { labFoldUi.refresh(); } },
+    shorterTake: { open: function () { shorterTakeUi.open(); } },
+    chooseLabFinding: function (f) { labFindingsUi.chooseFinding(f); },
+    phoneWidth: phoneWidth,
+    renderAltPopoverContent: renderAltPopoverContent,
+    positionAltPopover: positionAltPopover,
+    getAltTokenContext: getAltTokenContext,
+    commitInlineTokens: commitInlineTokens
+  });
   var labFindingsUi = globalThis.WriteOnLabFindingsUi.install(appContext);
+  var labFoldUi = globalThis.WriteOnLabFoldUi.install(appContext);
+  var shorterTakeUi = globalThis.WriteOnShorterTakeUi.install(appContext);
   var escapeShownWords = labFindingsUi.escapeShownWords;
   var bindShownWords = labFindingsUi.bindShownWords;
   var bodyParagraphs = labFindingsUi.bodyParagraphs;
@@ -5938,6 +5951,7 @@
       prov.textContent = Alternatives.takeLabel(rows[r].getAttribute('data-source'), showing);
       if (showing) el('altSettleBtn').textContent = Alternatives.keepLabel(rows[r].querySelector('.wo-alt-option-input').value);
     }
+    shorterTakeUi.dress();
   }
 
   function renderAltPopoverContent() {
@@ -5980,13 +5994,13 @@
     if (el('altTabParagraph')) el('altTabParagraph').classList.toggle('is-active', activeTab === 'paragraph');
     showOneTake(target, ctx, options);
     if (state.altSentenceOffer) return;
-    var around = target.mode === 'inline' ? Alternatives.sentenceAround(ctx.tokens, ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
+    var around = target.mode === 'inline' && !target.shorter ? Alternatives.sentenceAround(ctx.tokens, ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
 
     var meta = activeMeta();
     var botMap = meta.botOptions || {};
     var hasBotOpt = false;
     // A word's new take shows the word once, over the box for the take to come (ED-05).
-    var fresh = target.mode === 'inline' && Alternatives.isUntouched(options.map(normalizeOptionKey));
+    var fresh = target.mode === 'inline' && !target.shorter && Alternatives.isUntouched(options.map(normalizeOptionKey));
 
     options.forEach(function (optText, idx) {
       if (fresh && idx === 1) return;
@@ -6014,7 +6028,7 @@
       });
 
       var input;
-      if (target.mode === 'block') {
+      if (target.mode === 'block' || target.shorter) {
         input = document.createElement('textarea');
         input.rows = 1;
         input.className = 'wo-alt-option-input wo-alt-option-textarea';
@@ -6035,7 +6049,7 @@
       });
       bindTakeReturn(input);
       input.addEventListener('input', function () {
-        if (target.mode === 'block') autoSizeAltTextarea(input);
+        if (input.rows) autoSizeAltTextarea(input);
         else input.size = Math.max(3, input.value.length + 1);
         updateAltOptionText(idx, input.value);
       });
@@ -6098,6 +6112,7 @@
           : 'Compare shuffled variations without bias';
     }
     el('altSettleBtn').disabled = options.length < 2;
+    shorterTakeUi.dress();
     if (target.mode === 'block' && el('altPopover') && !el('altPopover').classList.contains('wo-hidden')) {
       autoSizeAllAltTextareas();
     }
@@ -11078,6 +11093,7 @@
     if (state.labOpen) viewModeForLab();
     if (state.labOpen) onlyPanelWhenNarrow('lab');
     el('labDrawer').classList.toggle('wo-hidden', !state.labOpen);
+    if (!state.labOpen) labFoldUi.unfold();
     el('labToggleBtn').classList.toggle('is-active', state.labOpen);
     el('labToggleBtn').setAttribute('aria-pressed', state.labOpen ? 'true' : 'false');
     syncOpenDrawersLayout();

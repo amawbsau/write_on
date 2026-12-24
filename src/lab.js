@@ -211,8 +211,39 @@
     });
   }
 
+  /*
+   * "kind of" and "sort of" hedge ("it was kind of cold") or are a noun and its "of" ("every kind
+   * of weather"): the focused-writing review's FW-12. They are the noun after a determiner (the
+   * review's eight, and these, those, some, no, another, an, each, one, either, neither, such,
+   * whatever, whichever), after a possessive (my, the writer's) and after the few adjectives that
+   * come between ("the same kind of", "a different sort of"). "kind of you" is kindness. A noun
+   * between ("the plan kind of worked") leaves it a hedge. "all kinds of" was never on the list.
+   */
+  var KIND_OF_RE = /^(?:kind|sort) of$/i;
+  var BEFORE_A_KIND = {};
+  ('every what that this the a which any these those some no another an each one either neither such whatever whichever ' +
+    'my your his her its our their ' +
+    'same different other right wrong new special particular certain similar best worst only first last').split(' ')
+    .forEach(function (w) { BEFORE_A_KIND[w] = true; });
+
+  /** The word that ends text, lower case, with a possessive read as one ("writer's" is "'s"). */
+  function lastWord(text) {
+    var m = /([\p{L}\p{N}]+)(['\u2019]s)?\s+$/u.exec(text);
+    if (!m) return '';
+    return m[2] ? '\'s' : m[1].toLowerCase();
+  }
+
+  /** Whether phrase at text[index] is filler there: all but "kind of" and "sort of" always are. */
+  function fillerUse(text, index, phrase) {
+    if (!KIND_OF_RE.test(phrase)) return true;
+    var before = lastWord(text.slice(0, index).replace(/[*_~`]+/g, ''));
+    if (before === '\'s' || BEFORE_A_KIND[before]) return false;
+    return !(/^kind/i.test(phrase) && /^\s+(?:you|him|her|them|us|me)\b/i.test(text.slice(index + phrase.length)));
+  }
+
   function fillers(block) {
     return unquotedFindings(FILLER_RE, block, function (hit) {
+      if (!fillerUse(block.plain, hit.index, hit.text)) return null;
       return labFinding('filler', 'info', hit.text, 'Filler / hedge "' + hit.text + '" — test if cutting sharpens it.');
     });
   }
@@ -281,6 +312,7 @@
 
   var WriteOnLab = {
     analyzeLab: analyzeLab,
+    fillerUse: fillerUse,
     LAB_LENSES: LAB_LENSES,
     LONG_SENTENCE_WORDS: LONG_SENTENCE_WORDS,
     VERY_LONG_SENTENCE_WORDS: VERY_LONG_SENTENCE_WORDS,

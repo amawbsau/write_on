@@ -588,6 +588,7 @@
         listEl.appendChild(labFindingCard(f));
       });
       renderLensLegend(findings);
+      app.labFold.refresh();
 
       renderTrimProposals();
       renderStyleGuidesSection();

@@ -207,10 +207,21 @@
     return run ? ghostInRun(value, idx, proposal, run) : ghostInText(value, idx, proposal);
   }
 
+  /** Where the phrase first stands in a text, of the places proposal.accept(value, index) takes (all, without one); -1 for none. */
+  function phraseIn(value, proposal) {
+    var idx = value.indexOf(proposal.phrase);
+    while (idx !== -1 && proposal.accept && !proposal.accept(value, idx)) idx = value.indexOf(proposal.phrase, idx + 1);
+    return idx;
+  }
+
+  /**
+   * The variant with the proposal's phrase ghosted where it first stands in plain text (and its
+   * replacement after it). proposal.accept, when given, passes over the places it refuses.
+   */
   function applyTrimToVariant(rawVariant, proposal) {
     var applied = false;
     var updated = parseInlineTokens(rawVariant).map(function (tok) {
-      var idx = applied || tok.kind !== 'text' ? -1 : tok.value.indexOf(proposal.phrase);
+      var idx = applied || tok.kind !== 'text' ? -1 : phraseIn(tok.value, proposal);
       if (idx === -1) return tok;
       applied = true;
       return { kind: 'text', value: trimInText(tok.value, idx, proposal) };

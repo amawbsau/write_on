@@ -108,7 +108,8 @@ test('Add an active take makes the passive words a take and opens it', async fun
 test('Try a shorter take makes the long sentence an alternative and opens it', async function () {
   var ctx = open();
   button(cards(ctx.doc)[0], 'Try a shorter take').click();
-  assert.equal(source(ctx, 3), '{' + LONG + ' || ' + LONG + '}');
+  // The copy is the take that shows, with the caret in it (the focused-writing review's FW-11; stream #259, F2).
+  assert.equal(source(ctx, 3), '{' + LONG + ' || >' + LONG + '}');
   assert.ok(!ctx.doc.getElementById('altPopover').classList.contains('wo-hidden'));
   await appDom.closeApp(ctx.dom);
 });
