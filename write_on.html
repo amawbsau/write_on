@@ -4086,6 +4086,22 @@ input[aria-invalid="true"] {
   overflow-y: auto;
 }
 
+/* A short window (HO-16: 1280 px at 200% is 640 by 450): the heading, the section list and the Close row
+   stop being fixed and scroll with the section, which then has the whole window instead of a band of it. */
+@media (max-height: 500px) {
+  .wo-settings-modal {
+    overflow-y: auto;
+  }
+
+  .wo-settings-layout {
+    flex: 0 0 auto;
+  }
+
+  .wo-settings-panels {
+    overflow-y: visible;
+  }
+}
+
 /* The text size slider's live sample, in the page's type at the chosen size. */
 .wo-settings-modal input[type="range"] {
   accent-color: var(--wo-accent);
@@ -9245,6 +9261,47 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   cursor: pointer;
 }
 
+/* A sign-in or join failure (HO-07): under the field or button it concerns, as the form pattern has it:
+   ink for contrast in every theme, the bar and the mark say error. Empty, it takes no room. */
+.wo-account-error {
+  margin: 0;
+  padding: 2px 0 2px 8px;
+  border-left: 3px solid var(--wo-danger);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--wo-ink);
+}
+
+.wo-account-error::before {
+  content: 'Error: ';
+  font-weight: 600;
+  color: var(--wo-danger);
+}
+
+.wo-account-error:empty,
+.wo-account-hint:empty {
+  display: none;
+}
+
+/* Why the confirmation's button is still off, under the box (HO-10). */
+.wo-account-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--wo-ink);
+}
+
+/* A button that can't be pressed yet looks it (HO-10: the last Delete kept its full colour and a pointer). */
+.wo-account-body .wo-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* A link in the account's own words (HO-11: the export, inside the confirmation). */
+.wo-account-link {
+  color: var(--wo-accent-ink, var(--wo-accent));
+  text-decoration: underline;
+}
+
 /* The server's versions of a draft (W5): a list beside the chosen version's text or comparison. */
 .wo-history-modal {
   width: 860px;
@@ -13500,12 +13557,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
             <section data-account-view="signedOut" class="wo-account-view wo-hidden" aria-label="Sign in">
               <p>Sign in with the passkey you made when you joined.</p>
-              <button id="accountSignInBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Sign in with a passkey</button>
-              <details class="wo-account-recover">
+              <button id="accountSignInBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" aria-describedby="accountSignInError">Sign in with a passkey</button>
+              <!-- HO-07: what went wrong is said at the control it concerns, as an error, with what to do next -->
+              <p id="accountSignInError" class="wo-account-error" role="alert"></p>
+              <details id="accountRecover" class="wo-account-recover">
                 <summary>Lost your passkey? Use a recovery code</summary>
                 <div class="wo-setting-stack">
                   <label for="accountRecoveryCode">Recovery code</label>
-                  <input id="accountRecoveryCode" class="wo-setting-textarea" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                  <input id="accountRecoveryCode" class="wo-setting-textarea" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="accountRecoveryCodeError" />
+                  <p id="accountRecoveryCodeError" class="wo-account-error" role="alert"></p>
                 </div>
                 <button id="accountRecoverBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign in with the code</button>
               </details>
@@ -13515,13 +13575,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <p>You’ve been invited to Write_On. Give your name, then make a passkey on this device: it’s how you’ll sign in.</p>
               <div class="wo-setting-stack">
                 <label for="accountName">Your name</label>
-                <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" />
+                <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" aria-describedby="accountNameError" />
+                <p id="accountNameError" class="wo-account-error" role="alert"></p>
               </div>
-              <button id="accountRegisterBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make a passkey and join</button>
+              <button id="accountRegisterBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" aria-describedby="accountRegisterError">Make a passkey and join</button>
+              <p id="accountRegisterError" class="wo-account-error" role="alert"></p>
             </section>
 
             <section data-account-view="codes" class="wo-account-view wo-hidden" aria-labelledby="accountCodesHeading">
-              <h3 id="accountCodesHeading">Your recovery codes</h3>
+              <h3 id="accountCodesHeading" tabindex="-1">Your recovery codes</h3>
               <p>Each code signs you in once if you lose your passkey. They’re shown only now: keep them somewhere safe, such as a password manager, a file or a printed sheet.</p>
               <ol id="accountCodesList" class="wo-account-codes"></ol>
               <div class="wo-account-actions">
@@ -13573,13 +13635,16 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <button id="accountSignOutEverywhereBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out everywhere</button>
               <p id="accountSignOutEverywhereStatus" class="wo-account-status" role="status"></p>
               <h4>Deleting the account</h4>
-              <p>Deletes your account, your passkeys and every draft and version on the server. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
+              <p>Deletes your account, your passkeys and every draft and version on the server, and your published pages with their index, feed and @name: their addresses stop working at once. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
               <button id="accountDeleteBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Delete the account…</button>
               <div id="accountConfirm" class="wo-account-confirm wo-hidden" role="group" aria-labelledby="accountConfirmText">
                 <p id="accountConfirmText"></p>
+                <!-- HO-11: the export offered where the deletion is confirmed; HO-10: the name to type in the label, the mismatch under the box -->
+                <p id="accountConfirmExportRow" class="wo-hidden"><a id="accountConfirmExport" class="wo-account-link" download>Export everything first</a>: one file with every draft and version, and your pages with their images.</p>
                 <div id="accountConfirmNameRow" class="wo-setting-stack wo-hidden">
-                  <label for="accountConfirmName">Your name, as it shows here</label>
-                  <input id="accountConfirmName" class="wo-setting-textarea" type="text" autocomplete="off" spellcheck="false" />
+                  <label id="accountConfirmNameLabel" for="accountConfirmName">Type your name to confirm</label>
+                  <input id="accountConfirmName" class="wo-setting-textarea" type="text" autocomplete="off" spellcheck="false" aria-describedby="accountConfirmHint" />
+                  <p id="accountConfirmHint" class="wo-account-hint" role="status"></p>
                 </div>
                 <p id="accountConfirmStatus" class="wo-account-status" role="alert"></p>
                 <div class="wo-account-actions">
@@ -36083,11 +36148,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     offline: 'Can’t reach Write_On’s server. Check the connection and try again.',
     too_many_requests: 'Too many tries. Wait a minute, then try again.',
     ceremony_expired: 'That took too long. Try again.',
-    name_required: 'Give your name first.',
+    name_required: 'Type your name, then press “Make a passkey and join”.',
     invitation_invalid: 'This invitation has been used, revoked or has expired. Ask for a new one.',
     registration_failed: 'The passkey couldn’t be made. Try again.',
     sign_in_failed: 'That passkey isn’t known here. Try another, or use a recovery code.',
-    recovery_failed: 'That recovery code doesn’t work. Check it, or try another.',
+    recovery_failed: 'That recovery code doesn’t work. Check it against your list, or try the next one: each works once.',
     code_required: 'Type one of your recovery codes first.',
     admin_only: 'Only an admin can do that.',
     not_signed_in: 'You’ve been signed out. Sign in again.',
@@ -36100,8 +36165,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     NotAllowedError: 'The passkey was cancelled or timed out.',
     InvalidStateError: 'This device already has a passkey for this account.',
     NotSupportedError: 'This browser can’t use passkeys here.',
-    passkey: 'The browser couldn’t use a passkey here. Try again, or use a recovery code.'
+    passkey: 'The browser couldn’t use a passkey here. Try again, or use a recovery code.',
+    // What to do next when the browser's passkey sheet ends with none used (HO-07): it gives one answer for cancelled, timed out and no passkey here.
+    no_passkey: 'No passkey was used. If this device has none for this site, use a recovery code, or sign in on the device that has it and add a passkey for this one.',
+    passkey_not_made: 'The passkey wasn’t made: it was cancelled or timed out. Press “Make a passkey and join” to try again.'
   };
+
+  // The field a failure is about (HO-07): the page says it under that field and puts the focus there.
+  var FIELDS = { name_required: 'name', code_required: 'code', recovery_failed: 'code' };
+  var DELETED = 'Your account is deleted, with its drafts and published pages on the server. The drafts on this device are still here.';
 
   /** Only a page served over http or https can be the hosted app; a file, the iPad's and Electron's builds never are. */
   function mayBeHosted(protocol) {
@@ -36224,8 +36296,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return FAILURES[code] || 'Something went wrong (' + result.status + '). Try again.';
   }
 
-  function failed(message) {
-    return { ok: false, message: message };
+  /** A failure in words; `code` (the server's, or the page's own) says which field it is about, if any. */
+  function failed(message, code) {
+    var r = { ok: false, message: message };
+    if (FIELDS[code]) r.field = FIELDS[code];
+    return r;
   }
 
   /**
@@ -36286,7 +36361,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   /** { ok: true, ...json } when the call answered `want`, else { ok: false, message }, `offline` when unreachable. */
   function outcome(result, want) {
     if (result.status === want && result.json) return Object.assign({ ok: true }, result.json);
-    var r = failed(failure(result));
+    var r = failed(failure(result), result.json && result.json.error);
     if (result.status === 0) r.offline = true;
     return r;
   }
@@ -36299,39 +36374,49 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return r.offline && knownOffline ? '' : r.message;
   }
 
-  /** What a passkey failure from the browser says. */
-  function passkeyFailure(err) {
+  /** What a passkey failure from the browser says; `notAllowed` are a ceremony's own words for a sheet that ended with no passkey. */
+  function passkeyFailure(err, notAllowed) {
     var name = err && err.name;
-    return failed(FAILURES[name] || FAILURES.passkey);
+    return failed((name === 'NotAllowedError' && notAllowed) || FAILURES[name] || FAILURES.passkey);
   }
 
-  /** A ceremony: begin, use the passkey with the options, finish with the credential. */
-  function ceremony(api, route, beginBody, useKey, want) {
+  /** Joining: a cancelled sheet says how to try again. */
+  function joinKeyFailure(err) {
+    return passkeyFailure(err, FAILURES.passkey_not_made);
+  }
+
+  /** Signing in: any failure of the passkey leads to the recovery code (`noPasskey`), and says what else to do. */
+  function signInKeyFailure(err) {
+    return Object.assign(passkeyFailure(err, FAILURES.no_passkey), { noPasskey: true });
+  }
+
+  /** A ceremony: begin, use the passkey with the options, finish with the credential; `keyFailed` reads the browser's failure. */
+  function ceremony(api, route, beginBody, useKey, want, keyFailed) {
     return api.post(route + '/begin', beginBody).then(function (begun) {
-      if (begun.status !== 200 || !begun.json) return failed(failure(begun));
+      if (begun.status !== 200 || !begun.json) return outcome(begun, -1);
       return useKey(begun.json.options).then(function (credential) {
         return api.post(route + '/finish', { ceremony: begun.json.ceremony, response: credential })
           .then(function (finished) { return outcome(finished, want); });
-      }, passkeyFailure);
+      }, keyFailed);
     });
   }
 
   /** Registration from an invitation: { ok, user, recoveryCodes } (the codes shown once, never kept). */
   function register(api, keys, invitation, name) {
     var trimmed = String(name || '').trim();
-    if (!trimmed) return Promise.resolve(failed(FAILURES.name_required));
-    return ceremony(api, '/api/auth/register', { invitation: invitation, name: trimmed }, keys.create, 201);
+    if (!trimmed) return Promise.resolve(failed(FAILURES.name_required, 'name_required'));
+    return ceremony(api, '/api/auth/register', { invitation: invitation, name: trimmed }, keys.create, 201, joinKeyFailure);
   }
 
   /** Sign-in with a passkey: { ok, user }. */
   function signIn(api, keys) {
-    return ceremony(api, '/api/auth/signin', {}, keys.get, 200);
+    return ceremony(api, '/api/auth/signin', {}, keys.get, 200, signInKeyFailure);
   }
 
   /** Sign-in with a recovery code, which is spent: { ok, user, codesLeft }. */
   function recover(api, code) {
     var trimmed = String(code || '').trim();
-    if (!trimmed) return Promise.resolve(failed(FAILURES.code_required));
+    if (!trimmed) return Promise.resolve(failed(FAILURES.code_required, 'code_required'));
     return api.post('/api/auth/recover', { code: trimmed }).then(function (r) { return outcome(r, 200); });
   }
 
@@ -36498,6 +36583,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return Boolean(user) && String(typed || '').trim() === user.name;
   }
 
+  /** The label of the box that confirms deleting the account: it shows the name to type (HO-10). */
+  function confirmLabel(user) {
+    return 'Type ' + user.name + ' to confirm';
+  }
+
+  /** Under that box as it is typed in: why the button is still off, once something is typed that isn't the name (HO-10). */
+  function confirmHint(typed, user) {
+    return String(typed || '').trim() && !namesAccount(typed, user) ? 'Doesn’t match yet' : '';
+  }
+
+  /** The writer's published pages as deleting the account takes them (HO-11); `kept` is { handle, pages } as the page last read them, null when it hasn't. */
+  function pagesGoing(kept) {
+    if (!kept) return ', and any published pages with their index, feed and @name: their addresses stop working at once';
+    if (!kept.handle) return '';
+    var n = kept.pages.length;
+    var pages = n > 1 ? 'your ' + n + ' published pages, ' : 'your published page, ';
+    return ', and ' + (n ? pages : '') + 'your index, its feed and your @name, @' + kept.handle + ': their addresses stop working at once';
+  }
+
+  /** What deleting the account asks, saying all that goes (HO-11). */
+  function deleteQuestion(kept) {
+    return 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version' + pagesGoing(kept) + '. This can’t be undone.';
+  }
+
   function passkeyDetail(item) {
     return 'made ' + day(item.createdAt) + '; ' + (item.usedAt ? 'last used ' + day(item.usedAt) : 'not used yet');
   }
@@ -36633,6 +36742,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     signOutEverywhere: signOutEverywhere,
     deleteAccount: deleteAccount,
     namesAccount: namesAccount,
+    confirmLabel: confirmLabel,
+    confirmHint: confirmHint,
+    deleteQuestion: deleteQuestion,
+    DELETED: DELETED,
     passkeyRows: passkeyRows,
     codesLeftText: codesLeftText,
     creationOptions: creationOptions,
@@ -44230,6 +44343,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var Welcome = root.WriteOnWelcome;
   var Account = root.WriteOnAccount;
+  var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
   var ShelfSync = root.WriteOnShelfSync;
   var Shelves = root.WriteOnShelves;
@@ -44283,11 +44397,39 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      * typeface, Sign out everywhere and the invitations, and one inside the confirmation, which stays open on a
      * refusal. The line at the top of the tab keeps signing in and out. One result shows at a time.
      */
-    var ACCOUNT_LINES = ['accountStatus', 'accountPasskeysStatus', 'accountPagesStatus', 'accountSignOutEverywhereStatus', 'accountConfirmStatus', 'accountInviteStatus'];
+    var ACCOUNT_LINES = ['accountStatus', 'accountPasskeysStatus', 'accountPagesStatus', 'accountSignOutEverywhereStatus', 'accountConfirmStatus', 'accountInviteStatus',
+      'accountSignInError', 'accountRecoveryCodeError', 'accountNameError', 'accountRegisterError'];
+    // The fields a sign-in or join failure can be about (HO-07; Account's `field`): each with the line under it.
+    var ACCOUNT_FIELDS = { name: { input: 'accountName', line: 'accountNameError' }, code: { input: 'accountRecoveryCode', line: 'accountRecoveryCodeError' } };
 
     function sayBeside(id, message) {
       ACCOUNT_LINES.forEach(function (line) { el(line).textContent = ''; });
+      Object.keys(ACCOUNT_FIELDS).forEach(function (name) { el(ACCOUNT_FIELDS[name].input).removeAttribute('aria-invalid'); });
       el(id).textContent = message || '';
+    }
+
+    /**
+     * A sign-in or join failure (HO-07 C, stream #259): an error under the field it is about, which is marked
+     * and takes the focus; one about no field goes on `line`, the form's own. Said once while the page already
+     * says it is offline (DR12).
+     */
+    function formFailed(line) {
+      return function (result) {
+        var field = ACCOUNT_FIELDS[result.field];
+        sayBeside(field ? field.line : line, Account.statusFor(result, pageKnowsOffline()));
+        if (!field) return;
+        el(field.input).setAttribute('aria-invalid', 'true');
+        el(field.input).focus();
+      };
+    }
+
+    /** Enter in a box of a form that isn't one submits it (HO-07). */
+    function onEnter(run) {
+      return function (ev) {
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        run();
+      };
     }
 
     function setAccountStatus(message) {
@@ -44336,10 +44478,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       btn.textContent = line.action;
       btn.addEventListener('focus', function () { saveTip.focused = true; });
       // Leaving the button forgets it and lets the popout go; being redrawn away from under the focus does not.
+      // Chromium blurs a button as it is taken out, while it still reads as connected: so look a moment later.
       btn.addEventListener('blur', function () {
-        if (!btn.isConnected) return;
-        saveTip.focused = false;
-        tip.parentNode.classList.remove('is-open');
+        setTimeout(function () {
+          if (!btn.isConnected) return;
+          saveTip.focused = false;
+          tip.parentNode.classList.remove('is-open');
+        }, 0);
       });
       btn.addEventListener('click', openAccountFromSaveTip);
       row.append(line.text + ' · ', btn);
@@ -44432,6 +44577,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       setAccountStatus(Account.statusFor(result, pageKnowsOffline()));
     }
 
+    /** No passkey used (HO-07): the recovery code is opened beside the words that name it; the button to try again keeps the focus. */
+    function signInFailed(r) {
+      if (r.noPasskey) el('accountRecover').open = true;
+      el('accountSignInBtn').focus();
+      return serverFailed(r, formFailed('accountSignInError'));
+    }
+
     /** The sync line already says the page is offline, or the browser does (DR12: the tab says it once). */
     function pageKnowsOffline() {
       var browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -44441,9 +44593,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function signInWithPasskey() {
       setAccountStatus('Waiting for your passkey…');
       return Account.signIn(account.api, accountKeys()).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return signInFailed(r);
         setAccountStatus('');
         becomeSignedIn(r.user);
+        el('accountSettingsHeading').focus();
         showToast('Signed in as ' + r.user.name);
         return true;
       });
@@ -44452,11 +44605,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function registerFromInvitation() {
       setAccountStatus('Waiting for your passkey…');
       return Account.register(account.api, accountKeys(), account.invitation, el('accountName').value).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return serverFailed(r, formFailed('accountRegisterError'));
         account.invitation = null;
         showRecoveryCodes(r.recoveryCodes);
         setAccountStatus('Welcome, ' + r.user.name + '. Your passkey is made.');
         becomeSignedIn(r.user, 'codes');
+        el('accountCodesHeading').focus();
         return true;
       });
     }
@@ -44529,10 +44683,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     function recoverWithCode() {
       return Account.recover(account.api, el('accountRecoveryCode').value).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return serverFailed(r, formFailed('accountRecoveryCodeError'));
         el('accountRecoveryCode').value = '';
         setAccountStatus('Signed in with a recovery code; it won’t work again. ' + r.codesLeft + ' left.');
         becomeSignedIn(r.user);
+        el('accountSettingsHeading').focus();
         return true;
       });
     }
@@ -44633,6 +44788,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('accountSignInBtn').addEventListener('click', signInWithPasskey);
       el('accountRegisterBtn').addEventListener('click', registerFromInvitation);
       el('accountRecoverBtn').addEventListener('click', recoverWithCode);
+      el('accountName').addEventListener('keydown', onEnter(registerFromInvitation));
+      el('accountRecoveryCode').addEventListener('keydown', onEnter(recoverWithCode));
       el('accountSignOutBtn').addEventListener('click', signOutOfAccount);
       el('accountCopyCodesBtn').addEventListener('click', function () {
         writeClipboard(Account.codesText(account.codes)).then(function () { showToast('Recovery codes copied'); });
@@ -44820,7 +44977,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function deleteTheAccount(name) {
       return Account.deleteAccount(account.api, name).then(function (r) {
         if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
-        signedOutHere('Your account is deleted, with its drafts on the server. The drafts on this device are still here.');
+        signedOutHere(Account.DELETED);
         el('accountSignInBtn').focus();
         return true;
       });
@@ -44829,8 +44986,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var ACCOUNT_CONFIRMS = {
       passkey: { text: function (id) { return Account.removePasskeyQuestion(passkeyRowOf(id)); }, action: 'Remove it', run: removeAccountPasskey },
       codes: { text: 'Make ten new recovery codes? The ones you have now stop working.', action: 'Make new codes', run: makeNewRecoveryCodes },
-      remove: { text: 'Delete your account and everything of it on the server? This can’t be undone. Type your name to confirm.', action: 'Delete the account', run: deleteTheAccount, name: true }
+      // Deleting says all that goes, the published pages among it (HO-11): without a count until sayPagesGoing has read them.
+      remove: { text: function () { return Account.deleteQuestion(null); }, action: 'Delete the account', run: deleteTheAccount, name: true }
     };
+
+    /** The deletion's question counts the pages and names the @name (HO-11): read as it is asked, and said if the question is still the one open. */
+    function sayPagesGoing(asked) {
+      return Pages.load(account.api).then(function (res) {
+        if (res.ok && account.confirm === asked) el('accountConfirmText').textContent = Account.deleteQuestion(res);
+      });
+    }
 
     function askAccountConfirm(kind, id) {
       var ask = ACCOUNT_CONFIRMS[kind];
@@ -44839,10 +45004,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('accountConfirmText').textContent = typeof ask.text === 'function' ? ask.text(id) : ask.text;
       el('accountConfirmBtn').textContent = ask.action;
       el('accountConfirmNameRow').classList.toggle('wo-hidden', !ask.name);
+      el('accountConfirmExportRow').classList.toggle('wo-hidden', !ask.name);
+      el('accountConfirmExport').setAttribute('href', Account.EXPORT_ROUTE);
+      el('accountConfirmNameLabel').textContent = Account.confirmLabel(account.user);
       el('accountConfirmName').value = '';
+      el('accountConfirmHint').textContent = '';
       el('accountConfirmBtn').disabled = Boolean(ask.name);
       el('accountConfirm').classList.remove('wo-hidden');
       el(ask.name ? 'accountConfirmName' : 'accountConfirmCancelBtn').focus();
+      if (ask.name) sayPagesGoing(account.confirm);
     }
 
     function hideAccountConfirm() {
@@ -44879,16 +45049,50 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('accountNewCodesBtn').addEventListener('click', function () { askAccountConfirm('codes'); });
       el('accountSignOutEverywhereBtn').addEventListener('click', signOutEverywhere);
       el('accountDeleteBtn').addEventListener('click', function () { askAccountConfirm('remove'); });
+      // The button waits for the name; the line under the box says why while what is typed isn't it (HO-10).
       el('accountConfirmName').addEventListener('input', function () {
         el('accountConfirmBtn').disabled = !Account.namesAccount(el('accountConfirmName').value, account.user);
+        el('accountConfirmHint').textContent = Account.confirmHint(el('accountConfirmName').value, account.user);
       });
       el('accountConfirmBtn').addEventListener('click', confirmAccountAction);
       el('accountConfirmCancelBtn').addEventListener('click', cancelAccountConfirm);
     }
 
+    /*
+     * The first run's tour and an invitation (HO-06 A, stream #259): an invitation link is nearly always a first
+     * visit, so the tour would open over the join form. With an invitation in the address the tour waits until it
+     * is dealt with: joined and the codes kept, put aside, or found dead; whichever, Settings closing is the
+     * moment, since the tour never shows over Settings. Where the page isn't Write_On's server nothing holds it.
+     */
+    var tourHold = { waiting: false, run: null };
+
+    /** app.js hands the tour's start here: run now, or once the invitation in the address has been dealt with. */
+    function afterInvitation(run) {
+      if (tourHold.waiting) tourHold.run = run;
+      else run();
+    }
+
+    function letTourStart() {
+      var run = tourHold.run;
+      tourHold.waiting = false;
+      tourHold.run = null;
+      if (run) run();
+    }
+
+    /** Settings was opened for the invitation: the tour is let go when it closes. */
+    function holdTourWhileSettingsOpen() {
+      var seen = new MutationObserver(function () {
+        if (!el('settingsModal').classList.contains('wo-hidden')) return;
+        seen.disconnect();
+        letTourStart();
+      });
+      seen.observe(el('settingsModal'), { attributes: true, attributeFilter: ['class'] });
+    }
+
     /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
     function startAccount() {
       if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
+      tourHold.waiting = Account.invitationLink(location.hash) !== 'none';
       bindAccount();
       bindAccountSettings();
       bindSaveTip();
@@ -44900,7 +45104,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         account.user = found.user;
         renderAccountButton();
         if (found.user) startSync();
-        return found.hosted ? arriveAtAccount(found) : found;
+        if (found.hosted) return arriveAtAccount(found);
+        letTourStart();
+        return found;
       });
     }
 
@@ -44916,6 +45122,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         account.invitation = arrived.invitation;
         openAccount();
         setAccountStatus(arrived.message);
+        holdTourWhileSettingsOpen();
         return found;
       });
     }
@@ -45150,6 +45357,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       account: account,
       startAccount: startAccount,
       openAccount: openAccount,
+      afterInvitation: afterInvitation,
       refreshAccountTab: refreshAccountTab,
       renderAccountButton: renderAccountButton,
       renderSaveTip: renderSaveTip,
@@ -64573,6 +64781,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     el('closeSettingsBtn').addEventListener('click', function () {
       closeAccessibleModal('settingsModal');
     });
+    window.addEventListener('resize', showSelectedSettingsTab); // zoomed or turned, the chosen tab stays in sight in the strip (HO-16)
     el('saveSettingsBtn').addEventListener('click', function () {
       closeAccessibleModal('settingsModal');
     });
@@ -65734,7 +65943,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   /** The boot that made the Welcome draft is a first run: the tour opens (not over a recovered copy). */
   function maybeStartFirstRunTour(source) {
     if (source === 'recovery' || !bootMadeWelcome || window.__WRITE_ON_NO_FIRST_RUN_TOUR__ || state.undoStack.length) return;
-    startTour();
+    accountUi.afterInvitation(startTour); // at once, unless an invitation in the address is still to be dealt with (HO-06)
   }
 
   function bindTour() {

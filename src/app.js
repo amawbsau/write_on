@@ -12366,6 +12366,7 @@
     el('closeSettingsBtn').addEventListener('click', function () {
       closeAccessibleModal('settingsModal');
     });
+    window.addEventListener('resize', showSelectedSettingsTab); // zoomed or turned, the chosen tab stays in sight in the strip (HO-16)
     el('saveSettingsBtn').addEventListener('click', function () {
       closeAccessibleModal('settingsModal');
     });
@@ -13527,7 +13528,7 @@
   /** The boot that made the Welcome draft is a first run: the tour opens (not over a recovered copy). */
   function maybeStartFirstRunTour(source) {
     if (source === 'recovery' || !bootMadeWelcome || window.__WRITE_ON_NO_FIRST_RUN_TOUR__ || state.undoStack.length) return;
-    startTour();
+    accountUi.afterInvitation(startTour); // at once, unless an invitation in the address is still to be dealt with (HO-06)
   }
 
   function bindTour() {

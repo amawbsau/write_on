@@ -2,7 +2,7 @@
 
 // The tour of the controls and the tutorial draft on the hosted app (slice T3 of issue #21's
 // tutorial), in real Chromium against a running server (docs/adr/0006). A first visit, signed out,
-// is a first run; so is a second device signed in with nothing stored yet, and the drafts that
+// is a first run (its tour held until an invitation is dealt with); so is a second device signed in with nothing stored yet, and the drafts that
 // arrive by sync while its tour is open don't interrupt it; the tutorial draft then syncs as any
 // draft does. These pages are first runs, so the browser is not passed through withoutTour().
 var test = require('node:test');
@@ -28,21 +28,23 @@ function titles(d) {
 }
 
 test('hosted: a first visit is a first run; a second device signed in gets the tour, drafts arrive under it, and the tutorial draft syncs', async function () {
-  // The first visit, signed out (an invitation link): the tour opens, and names the account.
+  // The first visit, signed out (an invitation link): the tour waits for the invitation to be dealt with
+  // (HO-06, stream #259), then opens when Settings closes, and names the account.
   var laptop = await device();
   await laptop.page.goto(runInvite(app.env, ['--admin'], function () {}).url);
-  await laptop.page.waitForSelector('#tourCard:not(.wo-hidden)');
-  assert.equal((await lookAtStep(laptop.page)).count, '1 of 8');
-  for (var i = 0; i < 6; i += 1) await laptop.page.click('#tourNextBtn');
-  assert.match((await lookAtStep(laptop.page)).words, /your account/, 'Settings holds the account on the hosted app');
-  await laptop.page.click('#tourSkipBtn');
-
   await laptop.page.evaluate(function () { return window.WriteOnApp.getState().accountReady; });
+  await laptop.page.waitForSelector('[data-account-view="register"]:not(.wo-hidden)');
+  assert.equal(await laptop.page.isHidden('#tourCard'), true, 'no tour over the join form');
   await laptop.page.fill('#accountName', 'Writer');
   await laptop.page.click('#accountRegisterBtn');
   await laptop.page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
   await laptop.page.click('#accountCodesDoneBtn');
   await laptop.page.click('#closeSettingsBtn');
+  await laptop.page.waitForSelector('#tourCard:not(.wo-hidden)');
+  assert.equal((await lookAtStep(laptop.page)).count, '1 of 8');
+  for (var i = 0; i < 6; i += 1) await laptop.page.click('#tourNextBtn');
+  assert.match((await lookAtStep(laptop.page)).words, /your account/, 'Settings holds the account on the hosted app');
+  await laptop.page.click('#tourSkipBtn');
   await laptop.page.evaluate(function () { window.WriteOnApp.createNewDraft(); });
   await laptop.page.keyboard.type('Notes from the laptop.');
   await laptop.page.waitForTimeout(400);

@@ -12,6 +12,7 @@
   var Core = root.WriteOnCore;
   var Welcome = root.WriteOnWelcome;
   var Account = root.WriteOnAccount;
+  var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
   var ShelfSync = root.WriteOnShelfSync;
   var Shelves = root.WriteOnShelves;
@@ -65,11 +66,39 @@
      * typeface, Sign out everywhere and the invitations, and one inside the confirmation, which stays open on a
      * refusal. The line at the top of the tab keeps signing in and out. One result shows at a time.
      */
-    var ACCOUNT_LINES = ['accountStatus', 'accountPasskeysStatus', 'accountPagesStatus', 'accountSignOutEverywhereStatus', 'accountConfirmStatus', 'accountInviteStatus'];
+    var ACCOUNT_LINES = ['accountStatus', 'accountPasskeysStatus', 'accountPagesStatus', 'accountSignOutEverywhereStatus', 'accountConfirmStatus', 'accountInviteStatus',
+      'accountSignInError', 'accountRecoveryCodeError', 'accountNameError', 'accountRegisterError'];
+    // The fields a sign-in or join failure can be about (HO-07; Account's `field`): each with the line under it.
+    var ACCOUNT_FIELDS = { name: { input: 'accountName', line: 'accountNameError' }, code: { input: 'accountRecoveryCode', line: 'accountRecoveryCodeError' } };
 
     function sayBeside(id, message) {
       ACCOUNT_LINES.forEach(function (line) { el(line).textContent = ''; });
+      Object.keys(ACCOUNT_FIELDS).forEach(function (name) { el(ACCOUNT_FIELDS[name].input).removeAttribute('aria-invalid'); });
       el(id).textContent = message || '';
+    }
+
+    /**
+     * A sign-in or join failure (HO-07 C, stream #259): an error under the field it is about, which is marked
+     * and takes the focus; one about no field goes on `line`, the form's own. Said once while the page already
+     * says it is offline (DR12).
+     */
+    function formFailed(line) {
+      return function (result) {
+        var field = ACCOUNT_FIELDS[result.field];
+        sayBeside(field ? field.line : line, Account.statusFor(result, pageKnowsOffline()));
+        if (!field) return;
+        el(field.input).setAttribute('aria-invalid', 'true');
+        el(field.input).focus();
+      };
+    }
+
+    /** Enter in a box of a form that isn't one submits it (HO-07). */
+    function onEnter(run) {
+      return function (ev) {
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        run();
+      };
     }
 
     function setAccountStatus(message) {
@@ -118,10 +147,13 @@
       btn.textContent = line.action;
       btn.addEventListener('focus', function () { saveTip.focused = true; });
       // Leaving the button forgets it and lets the popout go; being redrawn away from under the focus does not.
+      // Chromium blurs a button as it is taken out, while it still reads as connected: so look a moment later.
       btn.addEventListener('blur', function () {
-        if (!btn.isConnected) return;
-        saveTip.focused = false;
-        tip.parentNode.classList.remove('is-open');
+        setTimeout(function () {
+          if (!btn.isConnected) return;
+          saveTip.focused = false;
+          tip.parentNode.classList.remove('is-open');
+        }, 0);
       });
       btn.addEventListener('click', openAccountFromSaveTip);
       row.append(line.text + ' · ', btn);
@@ -214,6 +246,13 @@
       setAccountStatus(Account.statusFor(result, pageKnowsOffline()));
     }
 
+    /** No passkey used (HO-07): the recovery code is opened beside the words that name it; the button to try again keeps the focus. */
+    function signInFailed(r) {
+      if (r.noPasskey) el('accountRecover').open = true;
+      el('accountSignInBtn').focus();
+      return serverFailed(r, formFailed('accountSignInError'));
+    }
+
     /** The sync line already says the page is offline, or the browser does (DR12: the tab says it once). */
     function pageKnowsOffline() {
       var browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -223,9 +262,10 @@
     function signInWithPasskey() {
       setAccountStatus('Waiting for your passkey…');
       return Account.signIn(account.api, accountKeys()).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return signInFailed(r);
         setAccountStatus('');
         becomeSignedIn(r.user);
+        el('accountSettingsHeading').focus();
         showToast('Signed in as ' + r.user.name);
         return true;
       });
@@ -234,11 +274,12 @@
     function registerFromInvitation() {
       setAccountStatus('Waiting for your passkey…');
       return Account.register(account.api, accountKeys(), account.invitation, el('accountName').value).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return serverFailed(r, formFailed('accountRegisterError'));
         account.invitation = null;
         showRecoveryCodes(r.recoveryCodes);
         setAccountStatus('Welcome, ' + r.user.name + '. Your passkey is made.');
         becomeSignedIn(r.user, 'codes');
+        el('accountCodesHeading').focus();
         return true;
       });
     }
@@ -311,10 +352,11 @@
 
     function recoverWithCode() {
       return Account.recover(account.api, el('accountRecoveryCode').value).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return serverFailed(r, formFailed('accountRecoveryCodeError'));
         el('accountRecoveryCode').value = '';
         setAccountStatus('Signed in with a recovery code; it won’t work again. ' + r.codesLeft + ' left.');
         becomeSignedIn(r.user);
+        el('accountSettingsHeading').focus();
         return true;
       });
     }
@@ -415,6 +457,8 @@
       el('accountSignInBtn').addEventListener('click', signInWithPasskey);
       el('accountRegisterBtn').addEventListener('click', registerFromInvitation);
       el('accountRecoverBtn').addEventListener('click', recoverWithCode);
+      el('accountName').addEventListener('keydown', onEnter(registerFromInvitation));
+      el('accountRecoveryCode').addEventListener('keydown', onEnter(recoverWithCode));
       el('accountSignOutBtn').addEventListener('click', signOutOfAccount);
       el('accountCopyCodesBtn').addEventListener('click', function () {
         writeClipboard(Account.codesText(account.codes)).then(function () { showToast('Recovery codes copied'); });
@@ -602,7 +646,7 @@
     function deleteTheAccount(name) {
       return Account.deleteAccount(account.api, name).then(function (r) {
         if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
-        signedOutHere('Your account is deleted, with its drafts on the server. The drafts on this device are still here.');
+        signedOutHere(Account.DELETED);
         el('accountSignInBtn').focus();
         return true;
       });
@@ -611,8 +655,16 @@
     var ACCOUNT_CONFIRMS = {
       passkey: { text: function (id) { return Account.removePasskeyQuestion(passkeyRowOf(id)); }, action: 'Remove it', run: removeAccountPasskey },
       codes: { text: 'Make ten new recovery codes? The ones you have now stop working.', action: 'Make new codes', run: makeNewRecoveryCodes },
-      remove: { text: 'Delete your account and everything of it on the server? This can’t be undone. Type your name to confirm.', action: 'Delete the account', run: deleteTheAccount, name: true }
+      // Deleting says all that goes, the published pages among it (HO-11): without a count until sayPagesGoing has read them.
+      remove: { text: function () { return Account.deleteQuestion(null); }, action: 'Delete the account', run: deleteTheAccount, name: true }
     };
+
+    /** The deletion's question counts the pages and names the @name (HO-11): read as it is asked, and said if the question is still the one open. */
+    function sayPagesGoing(asked) {
+      return Pages.load(account.api).then(function (res) {
+        if (res.ok && account.confirm === asked) el('accountConfirmText').textContent = Account.deleteQuestion(res);
+      });
+    }
 
     function askAccountConfirm(kind, id) {
       var ask = ACCOUNT_CONFIRMS[kind];
@@ -621,10 +673,15 @@
       el('accountConfirmText').textContent = typeof ask.text === 'function' ? ask.text(id) : ask.text;
       el('accountConfirmBtn').textContent = ask.action;
       el('accountConfirmNameRow').classList.toggle('wo-hidden', !ask.name);
+      el('accountConfirmExportRow').classList.toggle('wo-hidden', !ask.name);
+      el('accountConfirmExport').setAttribute('href', Account.EXPORT_ROUTE);
+      el('accountConfirmNameLabel').textContent = Account.confirmLabel(account.user);
       el('accountConfirmName').value = '';
+      el('accountConfirmHint').textContent = '';
       el('accountConfirmBtn').disabled = Boolean(ask.name);
       el('accountConfirm').classList.remove('wo-hidden');
       el(ask.name ? 'accountConfirmName' : 'accountConfirmCancelBtn').focus();
+      if (ask.name) sayPagesGoing(account.confirm);
     }
 
     function hideAccountConfirm() {
@@ -661,16 +718,50 @@
       el('accountNewCodesBtn').addEventListener('click', function () { askAccountConfirm('codes'); });
       el('accountSignOutEverywhereBtn').addEventListener('click', signOutEverywhere);
       el('accountDeleteBtn').addEventListener('click', function () { askAccountConfirm('remove'); });
+      // The button waits for the name; the line under the box says why while what is typed isn't it (HO-10).
       el('accountConfirmName').addEventListener('input', function () {
         el('accountConfirmBtn').disabled = !Account.namesAccount(el('accountConfirmName').value, account.user);
+        el('accountConfirmHint').textContent = Account.confirmHint(el('accountConfirmName').value, account.user);
       });
       el('accountConfirmBtn').addEventListener('click', confirmAccountAction);
       el('accountConfirmCancelBtn').addEventListener('click', cancelAccountConfirm);
     }
 
+    /*
+     * The first run's tour and an invitation (HO-06 A, stream #259): an invitation link is nearly always a first
+     * visit, so the tour would open over the join form. With an invitation in the address the tour waits until it
+     * is dealt with: joined and the codes kept, put aside, or found dead; whichever, Settings closing is the
+     * moment, since the tour never shows over Settings. Where the page isn't Write_On's server nothing holds it.
+     */
+    var tourHold = { waiting: false, run: null };
+
+    /** app.js hands the tour's start here: run now, or once the invitation in the address has been dealt with. */
+    function afterInvitation(run) {
+      if (tourHold.waiting) tourHold.run = run;
+      else run();
+    }
+
+    function letTourStart() {
+      var run = tourHold.run;
+      tourHold.waiting = false;
+      tourHold.run = null;
+      if (run) run();
+    }
+
+    /** Settings was opened for the invitation: the tour is let go when it closes. */
+    function holdTourWhileSettingsOpen() {
+      var seen = new MutationObserver(function () {
+        if (!el('settingsModal').classList.contains('wo-hidden')) return;
+        seen.disconnect();
+        letTourStart();
+      });
+      seen.observe(el('settingsModal'), { attributes: true, attributeFilter: ['class'] });
+    }
+
     /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
     function startAccount() {
       if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
+      tourHold.waiting = Account.invitationLink(location.hash) !== 'none';
       bindAccount();
       bindAccountSettings();
       bindSaveTip();
@@ -682,7 +773,9 @@
         account.user = found.user;
         renderAccountButton();
         if (found.user) startSync();
-        return found.hosted ? arriveAtAccount(found) : found;
+        if (found.hosted) return arriveAtAccount(found);
+        letTourStart();
+        return found;
       });
     }
 
@@ -698,6 +791,7 @@
         account.invitation = arrived.invitation;
         openAccount();
         setAccountStatus(arrived.message);
+        holdTourWhileSettingsOpen();
         return found;
       });
     }
@@ -932,6 +1026,7 @@
       account: account,
       startAccount: startAccount,
       openAccount: openAccount,
+      afterInvitation: afterInvitation,
       refreshAccountTab: refreshAccountTab,
       renderAccountButton: renderAccountButton,
       renderSaveTip: renderSaveTip,
