@@ -301,3 +301,65 @@ test('suggested takes keep the word\'s emphasis, and a refused call says why', a
     assert.equal(byId(ctx, 'altAiSuggestBtn').disabled, false);
   });
 });
+
+test('a list left on the page does nothing once its take has gone', async function () {
+  await using([block('b0', [WORD]), block('b1', ['One.', 'Two.'])], async function (ctx) {
+    var App = ctx.App;
+    var opens = [function () { openWord(ctx); }, function () { App.openBlockAltPopover('b1'); }];
+    opens.forEach(function (open, i) {
+      open();
+      var remove = ctx.doc.querySelector('#altOptionsList [title="Remove option"]');
+      App.getState().altTarget = i ? { mode: 'block', blockId: 'gone' } : { mode: 'inline', blockId: 'gone', altId: 'x' };
+      remove.click();
+      App.getState().altTarget = null;
+      remove.click();
+    });
+    App.getState().altTarget = { mode: 'block', blockId: 'gone' };
+    App.switchAltGranularityTab('word');
+    assert.equal(raw(ctx, 0), WORD);
+    assert.equal(draft(ctx).blocks[1].variants.length, 2);
+  });
+});
+
+test('a sentence beside ghosted words, with no full stop, becomes the take without them', async function () {
+  await using([block('b0', ['A {~~very ~~}{old || new} boat'])], async function (ctx) {
+    openWord(ctx);
+    ctx.App.switchAltGranularityTab('sentence');
+    byId(ctx, 'altAnotherBtn').click();
+    assert.match(raw(ctx), /^\{A old boat \|\| A old boat\}$/);
+  });
+});
+
+test('blind A/B keeps the other takes where its stash box is missing', async function () {
+  await using([block('b0', ['One.', 'Two.'])], async function (ctx) {
+    ctx.App.openBlockAltPopover('b0');
+    byId(ctx, 'blindStashLosersCheck').remove();
+    ctx.App.startBlindSettle();
+    ctx.App.chooseBlindCandidate('left');
+    assert.equal(draft(ctx).blocks[0].variants.length, 2);
+    assert.deepEqual(stashed(ctx), []);
+  });
+});
+
+test('a stored take past the last one reads as the first, and keeping it leaves it empty', async function () {
+  await using([block('b0', ['One.', 'Two.'], 9)], async function (ctx) {
+    ctx.App.getState().altTarget = { mode: 'block', blockId: 'b0' };
+    assert.deepEqual(Array.from(ctx.App.appendAltOptions(['one.'], false)), []);
+    assert.equal(ctx.App.settleActiveAlt(false), true);
+  });
+});
+
+test('an AI answer keeps its own marks, leaves a part-marked word alone, and may hold no list', async function () {
+  await using([block('b0', ['The {**happy** || glad} boat.']), block('b1', ['The {**very** happy || glad} boat.'])], async function (ctx) {
+    var App = ctx.App;
+    var answer = { alternatives: ['*merry*'], source: 'openai' };
+    ctx.win.WriteOnAiProviders.requestAiAlternatives = async function () { return answer; };
+    openWord(ctx);
+    assert.deepEqual(Array.from(await App.triggerSuggestForCurrentAlt('')), ['*merry*']);
+    ctx.doc.querySelectorAll('.wo-alt')[1].click();
+    answer = { alternatives: ['cheerful'], source: 'openai' };
+    assert.deepEqual(Array.from(await App.triggerSuggestForCurrentAlt('')), ['cheerful']);
+    answer = { source: 'openai' };
+    assert.deepEqual(Array.from(await App.triggerSuggestForCurrentAlt('')), []);
+  });
+});
