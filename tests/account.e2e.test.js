@@ -112,7 +112,7 @@ test('an invitation link opens registration, clears the link, and shows the reco
 
   byId(ctx, 'accountRegisterBtn').click();
   await settle();
-  assert.match(byId(ctx, 'accountStatus').textContent, /name/i, 'a name is asked for before any passkey');
+  assert.match(byId(ctx, 'accountNameError').textContent, /name/i, 'a name is asked for before any passkey, under its box (HO-07)');
 
   byId(ctx, 'accountName').value = 'Owner';
   byId(ctx, 'accountRegisterBtn').click();
@@ -147,7 +147,7 @@ test('a cancelled passkey is said in the dialog and nothing changes', async func
   byId(ctx, 'accountName').value = 'Owner';
   byId(ctx, 'accountRegisterBtn').click();
   await settle();
-  assert.match(byId(ctx, 'accountStatus').textContent, /cancelled/);
+  assert.match(byId(ctx, 'accountRegisterError').textContent, /cancelled/);
   assert.deepEqual(view(ctx), ['register']);
   assert.equal(who(ctx), 'No one is signed in on this device.');
   await appDom.closeApp(ctx.dom);
@@ -185,7 +185,7 @@ test('signed out, the person signs in with a passkey; signs out; and back in wit
   byId(ctx, 'accountRecoveryCode').value = 'BAD';
   byId(ctx, 'accountRecoverBtn').click();
   await settle();
-  assert.match(byId(ctx, 'accountStatus').textContent, /recovery code doesn’t work/);
+  assert.match(byId(ctx, 'accountRecoveryCodeError').textContent, /recovery code doesn’t work/);
   byId(ctx, 'accountRecoveryCode').value = 'GOOD-CODE';
   byId(ctx, 'accountRecoverBtn').click();
   await settle();
@@ -331,7 +331,8 @@ test('a failed passkey sign-in is said, and the person stays signed out', async 
   await openTab(ctx);
   byId(ctx, 'accountSignInBtn').click();
   await settle();
-  assert.match(byId(ctx, 'accountStatus').textContent, /Too many tries/);
+  assert.match(byId(ctx, 'accountSignInError').textContent, /Too many tries/);
+  assert.equal(byId(ctx, 'accountRecover').open, false, 'a passkey was not what failed: the recovery code stays folded');
   assert.deepEqual(view(ctx), ['signedOut']);
   await appDom.closeApp(ctx.dom);
 });

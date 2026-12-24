@@ -4205,6 +4205,22 @@ input[aria-invalid="true"] {
   overflow-y: auto;
 }
 
+/* A short window (HO-16: 1280 px at 200% is 640 by 450): the heading, the section list and the Close row
+   stop being fixed and scroll with the section, which then has the whole window instead of a band of it. */
+@media (max-height: 500px) {
+  .wo-settings-modal {
+    overflow-y: auto;
+  }
+
+  .wo-settings-layout {
+    flex: 0 0 auto;
+  }
+
+  .wo-settings-panels {
+    overflow-y: visible;
+  }
+}
+
 /* The text size slider's live sample, in the page's type at the chosen size. */
 .wo-settings-modal input[type="range"] {
   accent-color: var(--wo-accent);
@@ -9364,6 +9380,47 @@ html[data-theme="jason-midnight"] .wo-tour-title {
   cursor: pointer;
 }
 
+/* A sign-in or join failure (HO-07): under the field or button it concerns, as the form pattern has it:
+   ink for contrast in every theme, the bar and the mark say error. Empty, it takes no room. */
+.wo-account-error {
+  margin: 0;
+  padding: 2px 0 2px 8px;
+  border-left: 3px solid var(--wo-danger);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--wo-ink);
+}
+
+.wo-account-error::before {
+  content: 'Error: ';
+  font-weight: 600;
+  color: var(--wo-danger);
+}
+
+.wo-account-error:empty,
+.wo-account-hint:empty {
+  display: none;
+}
+
+/* Why the confirmation's button is still off, under the box (HO-10). */
+.wo-account-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--wo-ink);
+}
+
+/* A button that can't be pressed yet looks it (HO-10: the last Delete kept its full colour and a pointer). */
+.wo-account-body .wo-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* A link in the account's own words (HO-11: the export, inside the confirmation). */
+.wo-account-link {
+  color: var(--wo-accent-ink, var(--wo-accent));
+  text-decoration: underline;
+}
+
 /* The server's versions of a draft (W5): a list beside the chosen version's text or comparison. */
 .wo-history-modal {
   width: 860px;
@@ -13622,12 +13679,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
             <section data-account-view="signedOut" class="wo-account-view wo-hidden" aria-label="Sign in">
               <p>Sign in with the passkey you made when you joined.</p>
-              <button id="accountSignInBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Sign in with a passkey</button>
-              <details class="wo-account-recover">
+              <button id="accountSignInBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" aria-describedby="accountSignInError">Sign in with a passkey</button>
+              <!-- HO-07: what went wrong is said at the control it concerns, as an error, with what to do next -->
+              <p id="accountSignInError" class="wo-account-error" role="alert"></p>
+              <details id="accountRecover" class="wo-account-recover">
                 <summary>Lost your passkey? Use a recovery code</summary>
                 <div class="wo-setting-stack">
                   <label for="accountRecoveryCode">Recovery code</label>
-                  <input id="accountRecoveryCode" class="wo-setting-textarea" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                  <input id="accountRecoveryCode" class="wo-setting-textarea" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="accountRecoveryCodeError" />
+                  <p id="accountRecoveryCodeError" class="wo-account-error" role="alert"></p>
                 </div>
                 <button id="accountRecoverBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign in with the code</button>
               </details>
@@ -13637,13 +13697,15 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <p>You’ve been invited to Write_On. Give your name, then make a passkey on this device: it’s how you’ll sign in.</p>
               <div class="wo-setting-stack">
                 <label for="accountName">Your name</label>
-                <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" />
+                <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" aria-describedby="accountNameError" />
+                <p id="accountNameError" class="wo-account-error" role="alert"></p>
               </div>
-              <button id="accountRegisterBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make a passkey and join</button>
+              <button id="accountRegisterBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" aria-describedby="accountRegisterError">Make a passkey and join</button>
+              <p id="accountRegisterError" class="wo-account-error" role="alert"></p>
             </section>
 
             <section data-account-view="codes" class="wo-account-view wo-hidden" aria-labelledby="accountCodesHeading">
-              <h3 id="accountCodesHeading">Your recovery codes</h3>
+              <h3 id="accountCodesHeading" tabindex="-1">Your recovery codes</h3>
               <p>Each code signs you in once if you lose your passkey. They’re shown only now: keep them somewhere safe, such as a password manager, a file or a printed sheet.</p>
               <ol id="accountCodesList" class="wo-account-codes"></ol>
               <div class="wo-account-actions">
@@ -13695,13 +13757,16 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <button id="accountSignOutEverywhereBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out everywhere</button>
               <p id="accountSignOutEverywhereStatus" class="wo-account-status" role="status"></p>
               <h4>Deleting the account</h4>
-              <p>Deletes your account, your passkeys and every draft and version on the server. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
+              <p>Deletes your account, your passkeys and every draft and version on the server, and your published pages with their index, feed and @name: their addresses stop working at once. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
               <button id="accountDeleteBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Delete the account…</button>
               <div id="accountConfirm" class="wo-account-confirm wo-hidden" role="group" aria-labelledby="accountConfirmText">
                 <p id="accountConfirmText"></p>
+                <!-- HO-11: the export offered where the deletion is confirmed; HO-10: the name to type in the label, the mismatch under the box -->
+                <p id="accountConfirmExportRow" class="wo-hidden"><a id="accountConfirmExport" class="wo-account-link" download>Export everything first</a>: one file with every draft and version, and your pages with their images.</p>
                 <div id="accountConfirmNameRow" class="wo-setting-stack wo-hidden">
-                  <label for="accountConfirmName">Your name, as it shows here</label>
-                  <input id="accountConfirmName" class="wo-setting-textarea" type="text" autocomplete="off" spellcheck="false" />
+                  <label id="accountConfirmNameLabel" for="accountConfirmName">Type your name to confirm</label>
+                  <input id="accountConfirmName" class="wo-setting-textarea" type="text" autocomplete="off" spellcheck="false" aria-describedby="accountConfirmHint" />
+                  <p id="accountConfirmHint" class="wo-account-hint" role="status"></p>
                 </div>
                 <p id="accountConfirmStatus" class="wo-account-status" role="alert"></p>
                 <div class="wo-account-actions">
@@ -26534,6 +26599,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * `needs` names the setting that must be on for the palette to list it; `moreKeys` gives a
  * command a second shortcut. `labels` names controls that show its shortcut without being
  * clicked by it (the right-click and paragraph menus' items).
+ *
+ * `menu` is a command's name in a menu, where the palette's label says more than a menu item
+ * should: the page's menus and the desktop app's menu bar (src/menu-bar.js, ADR 0060) both show
+ * it. `desktopKeys` are shortcuts only the desktop window answers (a browser keeps Ctrl+N, Ctrl+P
+ * and the zoom keys for itself); `tick` names the state that ticks a command in the menu bar;
+ * `menuKeys` is the shortcut a menu shows for the one command whose key is answered ahead of the
+ * registry (the palette's own Ctrl+K, `isPaletteKey`).
  */
 (function (root) {
   'use strict';
@@ -26549,61 +26621,68 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var COMMANDS = [
     command('edit.find', 'Actions', 'Find…', ['menuFind'], { words: 'search', keys: 'Mod+F' }),
     command('edit.replace', 'Actions', 'Replace…', ['menuReplace'], { words: 'find search', keys: 'Mod+H' }),
-    command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L' }),
-    command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D' }),
+    command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L', menu: 'Lab', tick: 'lab' }),
+    command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D', menu: 'Overflow', tick: 'overflow' }),
     command('overflow.extras', 'Actions', 'Overflow: new card and scratch notes', [], { run: 'overflowExtras', words: 'stash card scratchpad outline notes margin' }),
-    command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U' }),
-    command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X' }),
+    command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U', menu: 'Source', tick: 'source' }),
+    command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X', tick: 'outline' }),
     command('tools.readersReport', 'Actions', 'Reader’s report from your AI', [], { run: 'readersReport', words: 'ai comments' }),
-    command('tools.outlinePanel', 'Actions', 'Paragraph notes: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'outline spine flags' }),
-    command('tools.board', 'Actions', 'Board: plan the piece on cards', ['boardBtn'], { words: 'plan cards canvas columns arrange reorder arrows notes sketch' }),
-    command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { words: 'spoken ear listen speak', keys: 'Mod+Shift+P' }),
+    command('tools.outlinePanel', 'Actions', 'Paragraph notes: each paragraph’s job and notes', ['outlinePanelBtn'], { words: 'outline spine flags', menu: 'Paragraph notes', tick: 'notes' }),
+    command('tools.board', 'Actions', 'Board: plan the piece on cards', ['boardBtn'], { words: 'plan cards canvas columns arrange reorder arrows notes sketch', menu: 'Board…' }),
+    command('tools.readAloud', 'Actions', 'Read aloud', ['earPassBtn'], { words: 'spoken ear listen speak', keys: 'Mod+Shift+P', tick: 'readAloud' }),
     command('tools.readFromHere', 'Actions', 'Read from here', ['readFromHereBtn'], { words: 'read aloud listen speak caret spoken ear' }),
-    command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions' }),
+    command('tools.timelapse', 'Actions', 'Time-Lapse: replay the draft\'s history', ['menuTimelapse'], { words: 'history snapshots rewind restore versions', menu: 'Time-Lapse' }),
     command('tools.revisionPass', 'Actions', 'Start a revision pass: name a snapshot', [], { run: 'revisionPass', words: 'time-lapse history snapshot compare before after milestone' }),
     command('tools.ideas', 'Actions', 'Idea tools: prompt cards, scaffolds, headlines', [], { run: 'ideaTools', words: 'stuck prompt card headline takes framework pas aida bab shrink ladder marketing', needs: 'clearWriting' }),
     command('tools.starter', 'Actions', 'Give me a starter…', ['menuStarter'], { words: 'prompt idea topic blank stuck deal', needs: 'starter' }),
-    command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn']),
-    command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas' }),
-    command('insert.table', 'Actions', 'Insert table', ['insertTableBtn'], { words: 'grid rows columns cells pipe' }),
-    command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography' }),
+    command('insert.image', 'Actions', 'Insert image…', ['insertImageBtn'], { menu: 'Image…' }),
+    command('insert.drawing', 'Actions', 'Insert drawing…', ['insertDrawingBtn'], { words: 'figure diagram sketch draw canvas', menu: 'Drawing…' }),
+    command('insert.table', 'Actions', 'Insert table', ['insertTableBtn'], { words: 'grid rows columns cells pipe', menu: 'Table' }),
+    command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography', menu: 'Citation…' }),
     command('tools.references', 'Actions', 'References…', ['menuReferences'], { words: 'bibliography bibtex bib sources citations cite' }),
-    command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math' }),
+    command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math', menu: 'Equation' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
-    command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M' }),
-    command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide' }),
+    command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M', tick: 'focus' }),
+    command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide', desktopKeys: ['F11'] }),
     command('view.mode', 'Actions', 'View: next mode', [], { run: 'viewModeNext', words: 'write edits review marks plain cycle', keys: 'Mod+.' }),
-    command('view.modeWrite', 'Actions', 'View: Write (text only)', [], { run: 'viewModeWrite', words: 'plain clean reading hide marks' }),
-    command('view.modeEdits', 'Actions', 'View: Edits (your changes)', [], { run: 'viewModeEdits', words: 'alternatives ghosts takes' }),
-    command('view.modeReview', 'Actions', 'View: Review (everything)', [], { run: 'viewModeReview', words: 'findings checks spelling lab' }),
+    command('view.modeWrite', 'Actions', 'View: Write (text only)', [], { run: 'viewModeWrite', words: 'plain clean reading hide marks', menu: 'Write', tick: 'modeWrite' }),
+    command('view.modeEdits', 'Actions', 'View: Edits (your changes)', [], { run: 'viewModeEdits', words: 'alternatives ghosts takes', menu: 'Edits', tick: 'modeEdits' }),
+    command('view.modeReview', 'Actions', 'View: Review (everything)', [], { run: 'viewModeReview', words: 'findings checks spelling lab', menu: 'Review', tick: 'modeReview' }),
+    command('view.zoomIn', 'Actions', 'Zoom in', [], { run: 'zoomIn', words: 'bigger larger text size magnify', desktopKeys: ['Mod+=', 'Mod+Shift+='], needs: 'desktop' }),
+    command('view.zoomOut', 'Actions', 'Zoom out', [], { run: 'zoomOut', words: 'smaller text size', desktopKeys: ['Mod+-'], needs: 'desktop' }),
+    command('view.zoomReset', 'Actions', 'Actual size', [], { run: 'zoomReset', words: 'zoom reset 100 normal text size', desktopKeys: ['Mod+0'], needs: 'desktop' }),
+    command('tools.palette', 'Actions', 'Command palette', ['minPaletteBtn'], { menuKeys: 'Mod+K', palette: false, menu: 'Command palette…' }),
     command('view.labGuide', 'Actions', 'Lab guide: lenses and word budget', [], { run: 'labGuide', words: 'target cap trim' }),
     command('file.open', 'Actions', 'Open .md…', ['menuOpenMd'], { words: 'file', keys: 'Mod+O' }),
     command('file.save', 'Actions', 'Save', ['menuSaveMd'], { words: 'file', keys: 'Mod+S' }),
     command('file.saveAs', 'Actions', 'Save as…', ['menuSaveMdAs'], { words: 'file', keys: 'Mod+Shift+S' }),
-    command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E' }),
+    command('file.print', 'Actions', 'Print…', [], { run: 'print', words: 'paper printer pdf', desktopKeys: ['Mod+P'] }),
+    command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E', menu: 'Markdown (.md)' }),
     command('export.copy', 'Actions', 'Copy as Markdown', ['menuCopyCleanMd'], { words: 'clipboard' }),
-    command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx']),
-    command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex']),
-    command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin' }),
-    command('export.tufteHandout', 'Actions', 'Export LaTeX, Tufte handout (.tex)', ['menuExportTufteHandout'], { words: 'side notes margin' }),
-    command('export.html', 'Actions', 'Export HTML (.html)', ['menuExportHtml'], { words: 'web page margin notes' }),
-    command('export.critic', 'Actions', 'Export CriticMarkup (.md)', ['menuExportCritic'], { words: 'review alternatives ghosts notes changes' }),
+    command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx'], { menu: 'Word (.docx)' }),
+    command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex'], { menu: 'LaTeX (.tex)' }),
+    command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin', menu: 'LaTeX, Tufte book (.tex)' }),
+    command('export.tufteHandout', 'Actions', 'Export LaTeX, Tufte handout (.tex)', ['menuExportTufteHandout'], { words: 'side notes margin', menu: 'LaTeX, Tufte handout (.tex)' }),
+    command('export.html', 'Actions', 'Export HTML (.html)', ['menuExportHtml'], { words: 'web page margin notes', menu: 'HTML with margin notes (.html)' }),
+    command('export.critic', 'Actions', 'Export CriticMarkup (.md)', ['menuExportCritic'], { words: 'review alternatives ghosts notes changes', menu: 'CriticMarkup for review (.md)' }),
     command('notes.side', 'Actions', 'Add a side note', [], { run: 'sideNote', words: 'footnote tufte numbered' }),
     command('notes.margin', 'Actions', 'Add a margin note', [], { run: 'marginNote', words: 'tufte unnumbered' }),
     command('notes.fullwidth', 'Actions', 'Full width on or off (Tufte layout)', [], { run: 'fullWidth', words: 'wide block' }),
-    command('drafts.show', 'Library', 'Show the Library', ['draftsMenuBtn'], { words: 'drafts sidebar search switch list' }),
-    command('drafts.new', 'Library', 'New draft', ['newDraftBtn']),
+    command('drafts.show', 'Library', 'Show the Library', ['draftsMenuBtn'], { words: 'drafts sidebar search switch list', menu: 'Library' }),
+    command('drafts.new', 'Library', 'New draft', ['newDraftBtn'], { desktopKeys: ['Mod+N'] }),
     command('drafts.backup', 'Library', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
     command('drafts.tags', 'Library', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
-    command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences' }),
+    command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences', menu: 'Settings…', desktopKeys: ['Mod+,'] }),
     command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
     command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
     command('settings.sound', 'Settings', 'Typing sounds on or off', ['settingAudio'], { words: 'audio ticks' }),
     command('settings.contrast', 'Settings', 'High contrast on or off', ['settingHighContrast']),
-    command('help.tour', 'Settings', 'Help: tour of the controls', [], { run: 'tour', words: 'tutorial guide tips learn walkthrough' }),
-    command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice' }),
-    command('publish.ghost', 'Publish', 'Publish to your blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B' }),
+    command('help.tour', 'Settings', 'Help: tour of the controls', [], { run: 'tour', words: 'tutorial guide tips learn walkthrough', menu: 'Tour of the controls' }),
+    command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice', menu: 'Tutorial draft' }),
+    command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list', menu: 'Shortcuts' }),
+    command('help.about', 'Settings', 'About Write_On', [], { run: 'about', words: 'version licence license fonts release' }),
+    command('publish.ghost', 'Publish', 'Publish to your blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B', menu: 'Publish…' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z', labels: ['ctxUndoBtn'] }),
     command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'], labels: ['ctxRedoBtn'] }),
@@ -26659,6 +26738,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return (c.keys ? [c.keys] : []).concat(c.moreKeys || []);
   }
 
+  /** A command's name in a menu: the page's menus and the desktop app's menu bar show the same one. */
+  function menuLabel(c) {
+    return c.menu || c.label;
+  }
+
+  /** The shortcut a menu shows beside a command: its own, else the one named for menus, else the desktop window's first. */
+  function shownKeys(c) {
+    return c.keys || c.menuKeys || (c.desktopKeys || [])[0] || '';
+  }
+
   /**
    * The key as the registry writes it: brackets by their place on the keyboard (Option+[ types
    * a quote on a Mac), Shift+/ as /, other characters in capitals, named keys as they are.
@@ -26667,16 +26756,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var bracket = { BracketLeft: '[', BracketRight: ']' }[ev.code];
     if (bracket) return bracket;
     if (ev.key === '?') return '/';
+    if (ev.key === '+') return '='; // the same key, with or without Shift, and the number pad's
     return ev.key.length === 1 ? ev.key.toUpperCase() : ev.key;
   }
 
-  /** A key press as the registry writes it ('Mod+Shift+S', 'Alt+]'), or '' when it is no chord. */
+  /** A function key pressed alone ('F11'), or ''. */
+  function functionKey(ev) {
+    return /^F\d+$/.test(ev.key) && !ev.shiftKey ? ev.key : '';
+  }
+
+  /** A key press as the registry writes it ('Mod+Shift+S', 'Alt+]', 'F11'), or '' when it is no chord. */
   function chord(ev) {
     if (!ev.key) return '';
     var mod = ev.ctrlKey || ev.metaKey;
+    if (!mod && !ev.altKey) return functionKey(ev);
     if (mod && !ev.altKey) return 'Mod+' + (ev.shiftKey ? 'Shift+' : '') + keyName(ev);
-    if (ev.altKey && !mod) return 'Alt+' + keyName(ev);
-    return '';
+    return mod ? '' : 'Alt+' + keyName(ev);
   }
 
   /**
@@ -26690,6 +26785,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return list.filter(function (c) {
       return allKeys(c).indexOf(pressed) !== -1 && (!c.when || holds(c.when));
     })[0] || null;
+  }
+
+  /** The command a key press runs in the desktop window alone (`desktopKeys`), or null. */
+  function forDesktopKey(list, ev) {
+    var pressed = chord(ev);
+    if (!pressed) return null;
+    return list.filter(function (c) { return (c.desktopKeys || []).indexOf(pressed) !== -1; })[0] || null;
   }
 
   /** Whether the palette lists a command: all but the keyboard-only ones. */
@@ -26802,7 +26904,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     isMac: isMac,
     keyLabel: keyLabel,
     allKeys: allKeys,
+    menuLabel: menuLabel,
+    shownKeys: shownKeys,
     forKey: forKey,
+    forDesktopKey: forDesktopKey,
     inPalette: inPalette,
     paletteCommands: paletteCommands,
     shortcuts: shortcuts,
@@ -26817,6 +26922,126 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   root.WriteOnCommands = WriteOnCommands;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnCommands;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Menu Bar
+ * The desktop app's menu bar, described from the command registry (stream #259, slice D6: EL-11;
+ * docs/adr/0060): which command sits in which menu, each under the one name and the one shortcut
+ * the registry gives it, with a tick where it is a toggle that is on. The page sends the
+ * description to the desktop app (src/desktop-ui.js), which draws it (electron/app-menu.js). It
+ * is data only: labels, shortcuts as the registry writes them, command ids, ticks, and the names
+ * of the items the desktop app itself owns (`main`: Open Recent, Quit, the clipboard's, and the
+ * developer's items it adds only when it is not the packaged app).
+ */
+(function (root) {
+  'use strict';
+
+  var SEPARATOR = '-';
+
+  /** A view mode: one of three, so its tick is a radio's. */
+  function radio(id) {
+    return { id: id, radio: true };
+  }
+
+  /** An item the desktop app owns; `named` is the browser key whose name it carries. */
+  function own(main, named) {
+    return { main: main, named: named };
+  }
+
+  // File, Edit, View, then the app's own, then Help: the platform's order.
+  var MENUS = [
+    { label: 'File', items: [
+      'drafts.new', 'file.open', own('recent'), 'file.save', 'file.saveAs', SEPARATOR,
+      { label: 'Export', items: ['export.md', 'export.copy', 'export.docx', 'export.latex', 'export.tufteBook', 'export.tufteHandout', 'export.html', SEPARATOR, 'export.critic'] },
+      'publish.ghost', SEPARATOR,
+      'file.print', SEPARATOR,
+      'settings.open', SEPARATOR,
+      own('quit')
+    ] },
+    { label: 'Edit', items: [
+      'edit.undo', 'edit.redo', SEPARATOR,
+      own('cut', 'Cut'), own('copy', 'Copy'), own('paste', 'Paste'), own('pastePlain', 'Paste as plain text'), own('selectAll', 'Select all'), SEPARATOR,
+      'edit.find', 'edit.replace', SEPARATOR,
+      'format.bold', 'format.italic', 'format.quote', 'format.link', SEPARATOR,
+      'alt.inline', 'alt.paragraph', 'edit.ghost', 'edit.sweep', SEPARATOR,
+      'block.menu'
+    ] },
+    { label: 'View', items: [
+      radio('view.modeWrite'), radio('view.modeEdits'), radio('view.modeReview'), SEPARATOR,
+      'drafts.show', 'view.lab', 'view.overflow', 'view.source', 'tools.outline', 'tools.outlinePanel', SEPARATOR,
+      'view.focus', 'view.fullScreen', SEPARATOR,
+      'view.zoomIn', 'view.zoomOut', 'view.zoomReset',
+      own('developer')
+    ] },
+    { label: 'Tools', items: [
+      'tools.palette', SEPARATOR,
+      'tools.board', 'tools.readAloud', 'tools.readFromHere', 'tools.timelapse', SEPARATOR,
+      { label: 'Insert', items: ['insert.image', 'insert.equation', 'insert.drawing', 'insert.table', 'insert.citation'] },
+      'tools.references', 'tools.typography'
+    ] },
+    { label: 'Help', items: ['help.tour', 'help.tutorial', 'help.shortcuts', SEPARATOR, 'help.about'] }
+  ];
+
+  function byId(list, id) {
+    return list.filter(function (c) { return c.id === id; })[0];
+  }
+
+  function ownItem(spec, browserKeys) {
+    var named = browserKeys.filter(function (k) { return k.label === spec.named; })[0];
+    return named ? { main: spec.main, label: named.label, keys: named.keys } : { main: spec.main };
+  }
+
+  function commandItem(spec, c, registry, ticks) {
+    var item = { id: c.id, label: registry.menuLabel(c) };
+    var keys = registry.shownKeys(c);
+    if (keys) item.keys = keys;
+    if (c.tick) item.checked = Boolean(ticks[c.tick]);
+    if (spec.radio) item.radio = true;
+    return item;
+  }
+
+  function describeItem(spec, registry, ticks) {
+    if (spec === SEPARATOR) return { separator: true };
+    if (spec.main) return ownItem(spec, registry.BROWSER_KEYS);
+    if (spec.items) return describeMenu(spec, registry, ticks);
+    var plain = typeof spec === 'string' ? { id: spec } : spec;
+    return commandItem(plain, byId(registry.COMMANDS, plain.id), registry, ticks);
+  }
+
+  function describeMenu(menu, registry, ticks) {
+    return { label: menu.label, items: menu.items.map(function (spec) { return describeItem(spec, registry, ticks); }) };
+  }
+
+  /**
+   * The menu bar as data, from the registry (`WriteOnCommands`) and which ticks are on
+   * (`{ lab: true, … }`, named by each command's `tick`).
+   */
+  function describe(registry, ticks) {
+    return MENUS.map(function (menu) { return describeMenu(menu, registry, ticks || {}); });
+  }
+
+  /** Every command id the menu bar holds, in order. */
+  function commandIds() {
+    var ids = [];
+    function walk(items) {
+      items.forEach(function (spec) {
+        if (spec.items) walk(spec.items);
+        else if (typeof spec === 'string' && spec !== SEPARATOR) ids.push(spec);
+        else if (spec.id) ids.push(spec.id);
+      });
+    }
+    MENUS.forEach(function (menu) { walk(menu.items); });
+    return ids;
+  }
+
+  var WriteOnMenuBar = { MENUS: MENUS, describe: describe, commandIds: commandIds };
+
+  root.WriteOnMenuBar = WriteOnMenuBar;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnMenuBar;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -36348,11 +36573,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     offline: 'Can’t reach Write_On’s server. Check the connection and try again.',
     too_many_requests: 'Too many tries. Wait a minute, then try again.',
     ceremony_expired: 'That took too long. Try again.',
-    name_required: 'Give your name first.',
+    name_required: 'Type your name, then press “Make a passkey and join”.',
     invitation_invalid: 'This invitation has been used, revoked or has expired. Ask for a new one.',
     registration_failed: 'The passkey couldn’t be made. Try again.',
     sign_in_failed: 'That passkey isn’t known here. Try another, or use a recovery code.',
-    recovery_failed: 'That recovery code doesn’t work. Check it, or try another.',
+    recovery_failed: 'That recovery code doesn’t work. Check it against your list, or try the next one: each works once.',
     code_required: 'Type one of your recovery codes first.',
     admin_only: 'Only an admin can do that.',
     not_signed_in: 'You’ve been signed out. Sign in again.',
@@ -36365,8 +36590,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     NotAllowedError: 'The passkey was cancelled or timed out.',
     InvalidStateError: 'This device already has a passkey for this account.',
     NotSupportedError: 'This browser can’t use passkeys here.',
-    passkey: 'The browser couldn’t use a passkey here. Try again, or use a recovery code.'
+    passkey: 'The browser couldn’t use a passkey here. Try again, or use a recovery code.',
+    // What to do next when the browser's passkey sheet ends with none used (HO-07): it gives one answer for cancelled, timed out and no passkey here.
+    no_passkey: 'No passkey was used. If this device has none for this site, use a recovery code, or sign in on the device that has it and add a passkey for this one.',
+    passkey_not_made: 'The passkey wasn’t made: it was cancelled or timed out. Press “Make a passkey and join” to try again.'
   };
+
+  // The field a failure is about (HO-07): the page says it under that field and puts the focus there.
+  var FIELDS = { name_required: 'name', code_required: 'code', recovery_failed: 'code' };
+  var DELETED = 'Your account is deleted, with its drafts and published pages on the server. The drafts on this device are still here.';
 
   /** Only a page served over http or https can be the hosted app; a file, the iPad's and Electron's builds never are. */
   function mayBeHosted(protocol) {
@@ -36489,8 +36721,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return FAILURES[code] || 'Something went wrong (' + result.status + '). Try again.';
   }
 
-  function failed(message) {
-    return { ok: false, message: message };
+  /** A failure in words; `code` (the server's, or the page's own) says which field it is about, if any. */
+  function failed(message, code) {
+    var r = { ok: false, message: message };
+    if (FIELDS[code]) r.field = FIELDS[code];
+    return r;
   }
 
   /**
@@ -36551,7 +36786,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   /** { ok: true, ...json } when the call answered `want`, else { ok: false, message }, `offline` when unreachable. */
   function outcome(result, want) {
     if (result.status === want && result.json) return Object.assign({ ok: true }, result.json);
-    var r = failed(failure(result));
+    var r = failed(failure(result), result.json && result.json.error);
     if (result.status === 0) r.offline = true;
     return r;
   }
@@ -36564,39 +36799,49 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return r.offline && knownOffline ? '' : r.message;
   }
 
-  /** What a passkey failure from the browser says. */
-  function passkeyFailure(err) {
+  /** What a passkey failure from the browser says; `notAllowed` are a ceremony's own words for a sheet that ended with no passkey. */
+  function passkeyFailure(err, notAllowed) {
     var name = err && err.name;
-    return failed(FAILURES[name] || FAILURES.passkey);
+    return failed((name === 'NotAllowedError' && notAllowed) || FAILURES[name] || FAILURES.passkey);
   }
 
-  /** A ceremony: begin, use the passkey with the options, finish with the credential. */
-  function ceremony(api, route, beginBody, useKey, want) {
+  /** Joining: a cancelled sheet says how to try again. */
+  function joinKeyFailure(err) {
+    return passkeyFailure(err, FAILURES.passkey_not_made);
+  }
+
+  /** Signing in: any failure of the passkey leads to the recovery code (`noPasskey`), and says what else to do. */
+  function signInKeyFailure(err) {
+    return Object.assign(passkeyFailure(err, FAILURES.no_passkey), { noPasskey: true });
+  }
+
+  /** A ceremony: begin, use the passkey with the options, finish with the credential; `keyFailed` reads the browser's failure. */
+  function ceremony(api, route, beginBody, useKey, want, keyFailed) {
     return api.post(route + '/begin', beginBody).then(function (begun) {
-      if (begun.status !== 200 || !begun.json) return failed(failure(begun));
+      if (begun.status !== 200 || !begun.json) return outcome(begun, -1);
       return useKey(begun.json.options).then(function (credential) {
         return api.post(route + '/finish', { ceremony: begun.json.ceremony, response: credential })
           .then(function (finished) { return outcome(finished, want); });
-      }, passkeyFailure);
+      }, keyFailed);
     });
   }
 
   /** Registration from an invitation: { ok, user, recoveryCodes } (the codes shown once, never kept). */
   function register(api, keys, invitation, name) {
     var trimmed = String(name || '').trim();
-    if (!trimmed) return Promise.resolve(failed(FAILURES.name_required));
-    return ceremony(api, '/api/auth/register', { invitation: invitation, name: trimmed }, keys.create, 201);
+    if (!trimmed) return Promise.resolve(failed(FAILURES.name_required, 'name_required'));
+    return ceremony(api, '/api/auth/register', { invitation: invitation, name: trimmed }, keys.create, 201, joinKeyFailure);
   }
 
   /** Sign-in with a passkey: { ok, user }. */
   function signIn(api, keys) {
-    return ceremony(api, '/api/auth/signin', {}, keys.get, 200);
+    return ceremony(api, '/api/auth/signin', {}, keys.get, 200, signInKeyFailure);
   }
 
   /** Sign-in with a recovery code, which is spent: { ok, user, codesLeft }. */
   function recover(api, code) {
     var trimmed = String(code || '').trim();
-    if (!trimmed) return Promise.resolve(failed(FAILURES.code_required));
+    if (!trimmed) return Promise.resolve(failed(FAILURES.code_required, 'code_required'));
     return api.post('/api/auth/recover', { code: trimmed }).then(function (r) { return outcome(r, 200); });
   }
 
@@ -36763,6 +37008,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return Boolean(user) && String(typed || '').trim() === user.name;
   }
 
+  /** The label of the box that confirms deleting the account: it shows the name to type (HO-10). */
+  function confirmLabel(user) {
+    return 'Type ' + user.name + ' to confirm';
+  }
+
+  /** Under that box as it is typed in: why the button is still off, once something is typed that isn't the name (HO-10). */
+  function confirmHint(typed, user) {
+    return String(typed || '').trim() && !namesAccount(typed, user) ? 'Doesn’t match yet' : '';
+  }
+
+  /** The writer's published pages as deleting the account takes them (HO-11); `kept` is { handle, pages } as the page last read them, null when it hasn't. */
+  function pagesGoing(kept) {
+    if (!kept) return ', and any published pages with their index, feed and @name: their addresses stop working at once';
+    if (!kept.handle) return '';
+    var n = kept.pages.length;
+    var pages = n > 1 ? 'your ' + n + ' published pages, ' : 'your published page, ';
+    return ', and ' + (n ? pages : '') + 'your index, its feed and your @name, @' + kept.handle + ': their addresses stop working at once';
+  }
+
+  /** What deleting the account asks, saying all that goes (HO-11). */
+  function deleteQuestion(kept) {
+    return 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version' + pagesGoing(kept) + '. This can’t be undone.';
+  }
+
   function passkeyDetail(item) {
     return 'made ' + day(item.createdAt) + '; ' + (item.usedAt ? 'last used ' + day(item.usedAt) : 'not used yet');
   }
@@ -36898,6 +37167,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     signOutEverywhere: signOutEverywhere,
     deleteAccount: deleteAccount,
     namesAccount: namesAccount,
+    confirmLabel: confirmLabel,
+    confirmHint: confirmHint,
+    deleteQuestion: deleteQuestion,
+    DELETED: DELETED,
     passkeyRows: passkeyRows,
     codesLeftText: codesLeftText,
     creationOptions: creationOptions,
@@ -42553,6 +42826,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * the first ?? without a key leads to. The desktop app's side is electron/spelling.js and about.js.
  * Slice D5 (EL-09, ADR 0058) adds what Esc does in the desktop window: the page uses it first, and
  * only an Esc nothing used asks the window to leave full screen.
+ * Slice D6 (ADR 0060) adds the menu bar, described from the command registry (src/menu-bar.js) and
+ * sent to the desktop app with its ticks (EL-11), a command chosen there run here, Undo and Redo
+ * among them (EL-10); the keys only the desktop window answers and zoom said in a toast (EL-16);
+ * the day's goal as a fraction for the taskbar icon (EE-05); and Reload and Inspect left out of the
+ * right-click menu in the packaged app (EL-13).
  */
 (function (root) {
   'use strict';
@@ -42779,12 +43057,162 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       }, 0);
     }
 
+    /* ---- The menu bar (EL-10, EL-11): described from the registry, sent as data ---- */
+
+    var Commands = root.WriteOnCommands;
+    var sentMenu = '';
+
+    function viewMode() {
+      var on = document.querySelector('#viewModeSwitch [aria-checked="true"]');
+      return on ? on.getAttribute('data-mode') : '';
+    }
+
+    /** Which toggles are on, by the name each command's `tick` gives (src/commands.js). */
+    function ticks() {
+      var s = app.state;
+      var mode = viewMode();
+      return {
+        lab: s.labOpen,
+        overflow: s.overflowOpen,
+        source: s.sourceMode,
+        outline: s.spineView,
+        notes: s.outlineOpen,
+        focus: s.settings.chrome === 'minimal',
+        readAloud: s.earState.active,
+        modeWrite: mode === 'write',
+        modeEdits: mode === 'edits',
+        modeReview: mode === 'review'
+      };
+    }
+
+    /** Send the menu bar when it is not the one last sent: at the start, and when a tick changes. */
+    function sendMenu() {
+      var menu = root.WriteOnMenuBar.describe(Commands, ticks());
+      var text = JSON.stringify(menu);
+      if (text === sentMenu) return;
+      sentMenu = text;
+      bridge().setMenu(menu);
+    }
+
+    /** After whatever is happening now (a click, a key, a command) has changed what it changes. */
+    function menuSoon() {
+      setTimeout(sendMenu, 0);
+    }
+
+    function inField() {
+      return /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+    }
+
+    /**
+     * A command chosen in the menu bar or the native right-click menu, by its id. One whose
+     * condition does not hold does nothing, as its key does nothing; but Undo and Redo chosen in a
+     * text box are that box's own, as Ctrl+Z is there.
+     */
+    function chosen(id) {
+      var cmd = Commands.COMMANDS.filter(function (c) { return c.id === id; })[0];
+      if (!cmd) return; // main's own actions (a file handed over) are app.js's to hear
+      if (!cmd.when || app.commandHolds(cmd.when)) app.runCommand(cmd);
+      else if ((cmd.run === 'undo' || cmd.run === 'redo') && inField()) document.execCommand(cmd.run);
+      menuSoon();
+    }
+
+    function wireMenu() {
+      if (!offers('setMenu')) return;
+      bridge().onMenuAction(chosen);
+      // A tick changes by a click, a key or a command; the view mode and focus mode also when the
+      // stored settings are read, which shows in the root's and the body's classes.
+      window.addEventListener('click', menuSoon, true);
+      window.addEventListener('keydown', menuSoon, true);
+      var watcher = new MutationObserver(menuSoon);
+      watcher.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+      watcher.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      menuSoon();
+    }
+
+    /* ---- The desktop window's keys, zoom and Print (EL-16) ---- */
+
+    /** Zoom a step; the desktop app answers the level reached, which is said. */
+    function zoom(action) {
+      if (!offers('windowAction')) return;
+      Promise.resolve(bridge().windowAction(action)).then(function (reached) {
+        if (reached && reached.zoom) app.showToast('Zoom ' + reached.zoom + ' %');
+      });
+    }
+
+    function print() {
+      if (offers('windowAction')) bridge().windowAction('print');
+      else window.print();
+    }
+
+    /** Ctrl+N, Ctrl+comma, Ctrl+P, F11 and the zoom keys: a browser keeps these, the desktop window has none of its own. */
+    function onDesktopKey(ev) {
+      var cmd = Commands.forDesktopKey(Commands.COMMANDS, ev);
+      if (!cmd || ev.defaultPrevented) return;
+      ev.preventDefault();
+      app.runCommand(cmd);
+    }
+
+    /* ---- The day's goal on the taskbar icon (EE-05) ---- */
+
+    var saidGoal = -1;
+
+    /** The goal bar's fraction, to a hundredth; -1 when it is not shown or the goal is met. */
+    function goalFraction() {
+      var bar = el('goalBar');
+      var goal = Number(bar.getAttribute('aria-valuemax'));
+      var words = Number(bar.getAttribute('aria-valuenow'));
+      if (bar.classList.contains('wo-hidden') || !(goal > 0) || words >= goal) return -1;
+      return Math.round(words / goal * 100) / 100;
+    }
+
+    /** Tell the window the fraction when it is not the one last told. The fraction is all that is said. */
+    function syncGoal() {
+      var fraction = goalFraction();
+      if (fraction === saidGoal) return;
+      saidGoal = fraction;
+      bridge().windowAction('goalProgress', { fraction: fraction });
+    }
+
+    function wireGoal() {
+      // Whatever draws the goal bar (src/keep-writing-ui.js), the icon follows what it shows.
+      new MutationObserver(syncGoal).observe(el('goalBar'), { attributes: true, attributeFilter: ['class', 'aria-valuenow', 'aria-valuemax'] });
+    }
+
+    /* ---- Reload and Inspect, out of the packaged app (EL-13) ---- */
+
+    function hideDeveloperItems(windowState) {
+      if (!windowState || windowState.developer !== false) return;
+      ['ctxReloadBtn', 'ctxInspectBtn'].forEach(function (id) { el(id).style.display = 'none'; });
+    }
+
+    function wireWindow() {
+      if (!offers('windowAction')) return;
+      window.addEventListener('keydown', watchEscape, true);
+      window.addEventListener('keydown', onDesktopKey);
+      wireGoal();
+      Promise.resolve(bridge().windowAction('getWindowState')).then(hideDeveloperItems);
+    }
+
     wireAbout();
     wireLanguages();
     wireKeyLine();
-    if (offers('windowAction')) window.addEventListener('keydown', watchEscape, true);
+    wireMenu();
+    wireWindow();
 
-    return { openAbout: openAbout, askedAi: askedAi };
+    return {
+      openAbout: openAbout,
+      askedAi: askedAi,
+      /** Whether this is the desktop window: the palette lists zoom only there. */
+      isDesktop: function () { return offers('windowAction'); },
+      /** The command actions this part answers (src/commands.js `run`); app.js adds them to its own. */
+      actions: {
+        about: function () { openAbout(); },
+        print: print,
+        zoomIn: function () { zoom('zoomIn'); },
+        zoomOut: function () { zoom('zoomOut'); },
+        zoomReset: function () { zoom('resetZoom'); }
+      }
+    };
   }
 
   root.WriteOnDesktopUi = { install: install };
@@ -44495,6 +44923,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var Welcome = root.WriteOnWelcome;
   var Account = root.WriteOnAccount;
+  var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
   var ShelfSync = root.WriteOnShelfSync;
   var Shelves = root.WriteOnShelves;
@@ -44548,11 +44977,39 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      * typeface, Sign out everywhere and the invitations, and one inside the confirmation, which stays open on a
      * refusal. The line at the top of the tab keeps signing in and out. One result shows at a time.
      */
-    var ACCOUNT_LINES = ['accountStatus', 'accountPasskeysStatus', 'accountPagesStatus', 'accountSignOutEverywhereStatus', 'accountConfirmStatus', 'accountInviteStatus'];
+    var ACCOUNT_LINES = ['accountStatus', 'accountPasskeysStatus', 'accountPagesStatus', 'accountSignOutEverywhereStatus', 'accountConfirmStatus', 'accountInviteStatus',
+      'accountSignInError', 'accountRecoveryCodeError', 'accountNameError', 'accountRegisterError'];
+    // The fields a sign-in or join failure can be about (HO-07; Account's `field`): each with the line under it.
+    var ACCOUNT_FIELDS = { name: { input: 'accountName', line: 'accountNameError' }, code: { input: 'accountRecoveryCode', line: 'accountRecoveryCodeError' } };
 
     function sayBeside(id, message) {
       ACCOUNT_LINES.forEach(function (line) { el(line).textContent = ''; });
+      Object.keys(ACCOUNT_FIELDS).forEach(function (name) { el(ACCOUNT_FIELDS[name].input).removeAttribute('aria-invalid'); });
       el(id).textContent = message || '';
+    }
+
+    /**
+     * A sign-in or join failure (HO-07 C, stream #259): an error under the field it is about, which is marked
+     * and takes the focus; one about no field goes on `line`, the form's own. Said once while the page already
+     * says it is offline (DR12).
+     */
+    function formFailed(line) {
+      return function (result) {
+        var field = ACCOUNT_FIELDS[result.field];
+        sayBeside(field ? field.line : line, Account.statusFor(result, pageKnowsOffline()));
+        if (!field) return;
+        el(field.input).setAttribute('aria-invalid', 'true');
+        el(field.input).focus();
+      };
+    }
+
+    /** Enter in a box of a form that isn't one submits it (HO-07). */
+    function onEnter(run) {
+      return function (ev) {
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        run();
+      };
     }
 
     function setAccountStatus(message) {
@@ -44601,10 +45058,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       btn.textContent = line.action;
       btn.addEventListener('focus', function () { saveTip.focused = true; });
       // Leaving the button forgets it and lets the popout go; being redrawn away from under the focus does not.
+      // Chromium blurs a button as it is taken out, while it still reads as connected: so look a moment later.
       btn.addEventListener('blur', function () {
-        if (!btn.isConnected) return;
-        saveTip.focused = false;
-        tip.parentNode.classList.remove('is-open');
+        setTimeout(function () {
+          if (!btn.isConnected) return;
+          saveTip.focused = false;
+          tip.parentNode.classList.remove('is-open');
+        }, 0);
       });
       btn.addEventListener('click', openAccountFromSaveTip);
       row.append(line.text + ' · ', btn);
@@ -44697,6 +45157,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       setAccountStatus(Account.statusFor(result, pageKnowsOffline()));
     }
 
+    /** No passkey used (HO-07): the recovery code is opened beside the words that name it; the button to try again keeps the focus. */
+    function signInFailed(r) {
+      if (r.noPasskey) el('accountRecover').open = true;
+      el('accountSignInBtn').focus();
+      return serverFailed(r, formFailed('accountSignInError'));
+    }
+
     /** The sync line already says the page is offline, or the browser does (DR12: the tab says it once). */
     function pageKnowsOffline() {
       var browserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -44706,9 +45173,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function signInWithPasskey() {
       setAccountStatus('Waiting for your passkey…');
       return Account.signIn(account.api, accountKeys()).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return signInFailed(r);
         setAccountStatus('');
         becomeSignedIn(r.user);
+        el('accountSettingsHeading').focus();
         showToast('Signed in as ' + r.user.name);
         return true;
       });
@@ -44717,11 +45185,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function registerFromInvitation() {
       setAccountStatus('Waiting for your passkey…');
       return Account.register(account.api, accountKeys(), account.invitation, el('accountName').value).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return serverFailed(r, formFailed('accountRegisterError'));
         account.invitation = null;
         showRecoveryCodes(r.recoveryCodes);
         setAccountStatus('Welcome, ' + r.user.name + '. Your passkey is made.');
         becomeSignedIn(r.user, 'codes');
+        el('accountCodesHeading').focus();
         return true;
       });
     }
@@ -44794,10 +45263,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     function recoverWithCode() {
       return Account.recover(account.api, el('accountRecoveryCode').value).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
+        if (!r.ok) return serverFailed(r, formFailed('accountRecoveryCodeError'));
         el('accountRecoveryCode').value = '';
         setAccountStatus('Signed in with a recovery code; it won’t work again. ' + r.codesLeft + ' left.');
         becomeSignedIn(r.user);
+        el('accountSettingsHeading').focus();
         return true;
       });
     }
@@ -44898,6 +45368,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('accountSignInBtn').addEventListener('click', signInWithPasskey);
       el('accountRegisterBtn').addEventListener('click', registerFromInvitation);
       el('accountRecoverBtn').addEventListener('click', recoverWithCode);
+      el('accountName').addEventListener('keydown', onEnter(registerFromInvitation));
+      el('accountRecoveryCode').addEventListener('keydown', onEnter(recoverWithCode));
       el('accountSignOutBtn').addEventListener('click', signOutOfAccount);
       el('accountCopyCodesBtn').addEventListener('click', function () {
         writeClipboard(Account.codesText(account.codes)).then(function () { showToast('Recovery codes copied'); });
@@ -45085,7 +45557,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function deleteTheAccount(name) {
       return Account.deleteAccount(account.api, name).then(function (r) {
         if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
-        signedOutHere('Your account is deleted, with its drafts on the server. The drafts on this device are still here.');
+        signedOutHere(Account.DELETED);
         el('accountSignInBtn').focus();
         return true;
       });
@@ -45094,8 +45566,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var ACCOUNT_CONFIRMS = {
       passkey: { text: function (id) { return Account.removePasskeyQuestion(passkeyRowOf(id)); }, action: 'Remove it', run: removeAccountPasskey },
       codes: { text: 'Make ten new recovery codes? The ones you have now stop working.', action: 'Make new codes', run: makeNewRecoveryCodes },
-      remove: { text: 'Delete your account and everything of it on the server? This can’t be undone. Type your name to confirm.', action: 'Delete the account', run: deleteTheAccount, name: true }
+      // Deleting says all that goes, the published pages among it (HO-11): without a count until sayPagesGoing has read them.
+      remove: { text: function () { return Account.deleteQuestion(null); }, action: 'Delete the account', run: deleteTheAccount, name: true }
     };
+
+    /** The deletion's question counts the pages and names the @name (HO-11): read as it is asked, and said if the question is still the one open. */
+    function sayPagesGoing(asked) {
+      return Pages.load(account.api).then(function (res) {
+        if (res.ok && account.confirm === asked) el('accountConfirmText').textContent = Account.deleteQuestion(res);
+      });
+    }
 
     function askAccountConfirm(kind, id) {
       var ask = ACCOUNT_CONFIRMS[kind];
@@ -45104,10 +45584,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('accountConfirmText').textContent = typeof ask.text === 'function' ? ask.text(id) : ask.text;
       el('accountConfirmBtn').textContent = ask.action;
       el('accountConfirmNameRow').classList.toggle('wo-hidden', !ask.name);
+      el('accountConfirmExportRow').classList.toggle('wo-hidden', !ask.name);
+      el('accountConfirmExport').setAttribute('href', Account.EXPORT_ROUTE);
+      el('accountConfirmNameLabel').textContent = Account.confirmLabel(account.user);
       el('accountConfirmName').value = '';
+      el('accountConfirmHint').textContent = '';
       el('accountConfirmBtn').disabled = Boolean(ask.name);
       el('accountConfirm').classList.remove('wo-hidden');
       el(ask.name ? 'accountConfirmName' : 'accountConfirmCancelBtn').focus();
+      if (ask.name) sayPagesGoing(account.confirm);
     }
 
     function hideAccountConfirm() {
@@ -45144,16 +45629,50 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('accountNewCodesBtn').addEventListener('click', function () { askAccountConfirm('codes'); });
       el('accountSignOutEverywhereBtn').addEventListener('click', signOutEverywhere);
       el('accountDeleteBtn').addEventListener('click', function () { askAccountConfirm('remove'); });
+      // The button waits for the name; the line under the box says why while what is typed isn't it (HO-10).
       el('accountConfirmName').addEventListener('input', function () {
         el('accountConfirmBtn').disabled = !Account.namesAccount(el('accountConfirmName').value, account.user);
+        el('accountConfirmHint').textContent = Account.confirmHint(el('accountConfirmName').value, account.user);
       });
       el('accountConfirmBtn').addEventListener('click', confirmAccountAction);
       el('accountConfirmCancelBtn').addEventListener('click', cancelAccountConfirm);
     }
 
+    /*
+     * The first run's tour and an invitation (HO-06 A, stream #259): an invitation link is nearly always a first
+     * visit, so the tour would open over the join form. With an invitation in the address the tour waits until it
+     * is dealt with: joined and the codes kept, put aside, or found dead; whichever, Settings closing is the
+     * moment, since the tour never shows over Settings. Where the page isn't Write_On's server nothing holds it.
+     */
+    var tourHold = { waiting: false, run: null };
+
+    /** app.js hands the tour's start here: run now, or once the invitation in the address has been dealt with. */
+    function afterInvitation(run) {
+      if (tourHold.waiting) tourHold.run = run;
+      else run();
+    }
+
+    function letTourStart() {
+      var run = tourHold.run;
+      tourHold.waiting = false;
+      tourHold.run = null;
+      if (run) run();
+    }
+
+    /** Settings was opened for the invitation: the tour is let go when it closes. */
+    function holdTourWhileSettingsOpen() {
+      var seen = new MutationObserver(function () {
+        if (!el('settingsModal').classList.contains('wo-hidden')) return;
+        seen.disconnect();
+        letTourStart();
+      });
+      seen.observe(el('settingsModal'), { attributes: true, attributeFilter: ['class'] });
+    }
+
     /** Is this Write_On's own server? Only then the account shows; an invitation link opens it. */
     function startAccount() {
       if (typeof fetch !== 'function' || typeof location === 'undefined') return null;
+      tourHold.waiting = Account.invitationLink(location.hash) !== 'none';
       bindAccount();
       bindAccountSettings();
       bindSaveTip();
@@ -45165,7 +45684,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         account.user = found.user;
         renderAccountButton();
         if (found.user) startSync();
-        return found.hosted ? arriveAtAccount(found) : found;
+        if (found.hosted) return arriveAtAccount(found);
+        letTourStart();
+        return found;
       });
     }
 
@@ -45181,6 +45702,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         account.invitation = arrived.invitation;
         openAccount();
         setAccountStatus(arrived.message);
+        holdTourWhileSettingsOpen();
         return found;
       });
     }
@@ -45415,6 +45937,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       account: account,
       startAccount: startAccount,
       openAccount: openAccount,
+      afterInvitation: afterInvitation,
       refreshAccountTab: refreshAccountTab,
       renderAccountButton: renderAccountButton,
       renderSaveTip: renderSaveTip,
@@ -53068,6 +53591,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
     parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
     settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
+    runCommand: runCommand, // a command chosen in the desktop app's menu bar (ADR 0060, src/desktop-ui.js)
+    commandHolds: commandHolds,
     download: triggerBrowserDownload, // the recovery codes as a file (src/account-ui.js, HE-05)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
@@ -62345,6 +62870,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     tour: replayTour,
     tutorial: openTutorialDraft
   };
+  // About, Print and the desktop window's zoom (src/desktop-ui.js, ADR 0060).
+  Object.assign(commandActions, desktopUi.actions);
 
   /**
    * Esc leaves focus mode when there is nothing else for it to close: no dialog, menu, popover,
@@ -62524,7 +63051,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -65159,6 +65686,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     el('closeSettingsBtn').addEventListener('click', function () {
       closeAccessibleModal('settingsModal');
     });
+    window.addEventListener('resize', showSelectedSettingsTab); // zoomed or turned, the chosen tab stays in sight in the strip (HO-16)
     el('saveSettingsBtn').addEventListener('click', function () {
       closeAccessibleModal('settingsModal');
     });
@@ -66320,7 +66848,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   /** The boot that made the Welcome draft is a first run: the tour opens (not over a recovered copy). */
   function maybeStartFirstRunTour(source) {
     if (source === 'recovery' || !bootMadeWelcome || window.__WRITE_ON_NO_FIRST_RUN_TOUR__ || state.undoStack.length) return;
-    startTour();
+    accountUi.afterInvitation(startTour); // at once, unless an invitation in the address is still to be dealt with (HO-06)
   }
 
   function bindTour() {

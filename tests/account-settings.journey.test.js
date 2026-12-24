@@ -130,7 +130,7 @@ test('the owner and a writer manage their accounts from Settings\' Account tab',
   await owner.page.click('#accountSignOutBtn');
   await owner.page.waitForSelector('[data-account-view="signedOut"]:not(.wo-hidden)');
   await recoverWith(owner.page, oldCodes[0]);
-  await statusMatches(owner.page, /doesn’t work/);
+  await statusMatches(owner.page, /doesn’t work/, 'accountRecoveryCodeError'); // under its box (HO-07)
   await owner.page.fill('#accountRecoveryCode', newCodes[0]);
   await owner.page.click('#accountRecoverBtn');
   await owner.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
@@ -185,7 +185,7 @@ test('the owner and a writer manage their accounts from Settings\' Account tab',
   assert.match(await writer.page.textContent('#accountStatus'), /account is deleted/);
   assert.notEqual(await writer.page.evaluate(function () { return JSON.stringify(localStorage).indexOf('Kept on this device.'); }), -1, 'the drafts on this device stay');
   await writer.page.click('#accountSignInBtn');
-  await statusMatches(writer.page, /isn’t known here/);
+  await statusMatches(writer.page, /isn’t known here/, 'accountSignInError'); // under the button (HO-07)
 
   assert.deepEqual(owner.seen.elsewhere, []);
   assert.deepEqual(writer.seen.elsewhere, []);
