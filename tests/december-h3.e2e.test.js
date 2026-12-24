@@ -403,6 +403,13 @@ test('a drawing goes to LinkedIn as a PNG', async function () {
 // Found behind tests/publish-page.journey.test.js failing under load: the page must still be the draft's once the draft has synced.
 test('a page published before its draft\'s first sync is still that draft\'s page afterwards: shown, published again at its address, and taken down', async function () {
   var server = fakeServer(WRITER);
+  // Since H5 (ADR 0061) a draft is synced before its first publish; such a page is still made where that sync can't be: here it fails once.
+  var real = server.fetch;
+  var failing = true;
+  server.fetch = function (route, init) {
+    if (failing && init.method === 'POST' && route === '/api/drafts') return Promise.resolve({ status: 500, text: function () { return Promise.resolve('{"error":"server_error"}'); } });
+    return real(route, init);
+  };
   var ctx = open(server);
   try {
     await ctx.App.getState().accountReady;
@@ -416,6 +423,7 @@ test('a page published before its draft\'s first sync is still that draft\'s pag
     await press(ctx, 'pagePublishBtn');
     var first = sent(server, 'POST /api/pages')[0].body.draftId;
     assert.equal(first, local, 'published before its first sync: under this device\'s id');
+    failing = false;
     await ctx.App.syncNow();
     await settle();
     await closeDialog(ctx);

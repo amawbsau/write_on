@@ -591,9 +591,39 @@ input[aria-invalid="true"] {
   font-weight: 600;
 }
 
-.wo-page-list a {
+/* HO-17: one link style for the panel: the page's address, the index and its feed as the list's addresses are. */
+.wo-page-list a,
+#pageAddressLink,
+#pageIndexLink,
+#pageFeedLink {
   color: var(--wo-accent);
   overflow-wrap: anywhere;
+}
+
+/* HO-13: where a new page will be: the address so far, then its last part in a field, wrapping under it when narrow. */
+.wo-page-new-address {
+  align-items: flex-start;
+}
+
+.wo-page-new-address-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 2px;
+  font-size: 13px;
+}
+
+#pageNewAddressPrefix {
+  color: var(--wo-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.wo-page-new-address-field input[type="text"] {
+  flex: 1 1 14em;
+  min-width: 0;
+  width: auto;
 }
 
 .wo-page-list-state {

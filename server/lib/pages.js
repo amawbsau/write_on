@@ -5,7 +5,8 @@
 // as ready-to-serve HTML, not sealed; the HTML is rebuilt from the allowlist (page-html.js) before it is
 // kept, with the images it shows (page-images.js). One page per draft: publishing again replaces it and
 // its images at the same address; unpublishing empties it, deletes its images and leaves the address
-// answering 410 Gone. Changing a page's address or the @name keeps the old ones leading to it, and no
+// answering 410 Gone. A first publish goes out at the address it asks for, or is refused (stream #259 H5,
+// docs/adr/0061). Changing a page's address or the @name keeps the old ones leading to it, and no
 // one else can take them. A writer may turn on an index of their published pages at /@name (PP3); it is
 // off until they do. Their pages and index are set in the typeface they choose (PP5), the reader's own
 // serif until then, and carry the name they give for them (stream #259 H3, docs/adr/0054), their @name until
@@ -89,6 +90,7 @@ var SQL = {
   // The account export (PP4): the writer's old @names, each page's old addresses and its images.
   oldHandles: 'SELECT handle FROM handle_redirects WHERE user_id = ? ORDER BY created_at, handle',
   oldSlugs: 'SELECT slug FROM slug_redirects WHERE user_id = ? AND draft_id = ? ORDER BY created_at, slug',
+  allOldSlugs: 'SELECT slug FROM slug_redirects WHERE user_id = ? ORDER BY slug',
   imagesOf: 'SELECT hash, type, data FROM page_images WHERE user_id = ? AND draft_id = ? ORDER BY hash',
   // Writers' subdomains (issue #175): a writer is in use, and so has a subdomain, with any page (published or
   // gone) or the index on; their old names too, so the old names' redirects have certificates.
@@ -143,7 +145,8 @@ function isOptionalFlag(value) {
 /** A publish's fields, checked: { draftId, title, slug, html, images?, hideFromSearch? }, nothing else. */
 function publishOf(body) {
   http.fields(body, BODIES.publish, 'bad_page');
-  var ok = isText(body.draftId, 100) && DRAFT_ID.test(body.draftId) && isSlug(body.slug) &&
+  if (!isSlug(body.slug)) throw bad('bad_slug');
+  var ok = isText(body.draftId, 100) && DRAFT_ID.test(body.draftId) &&
     isText(body.title, TITLE_MAX) && typeof body.html === 'string' && isOptionalFlag(body.hideFromSearch);
   if (!ok) throw bad('bad_page');
   if (body.html.length > HTML_MAX) throw new HttpError(413, 'too_large');
@@ -153,7 +156,8 @@ function publishOf(body) {
 /** A change to a page's settings, checked: { slug, hideFromSearch }, both, nothing else. */
 function changeOf(body) {
   http.fields(body, BODIES.change, 'bad_page');
-  if (!isSlug(body.slug) || typeof body.hideFromSearch !== 'boolean') throw bad('bad_page');
+  if (!isSlug(body.slug)) throw bad('bad_slug');
+  if (typeof body.hideFromSearch !== 'boolean') throw bad('bad_page');
   return body;
 }
 
@@ -170,6 +174,12 @@ function toPiece(row) {
     slug: row.slug, title: row.title, publishedAt: row.published_at, updatedAt: row.updated_at,
     hideFromSearch: row.hide_from_search === 1, opening: pageIndex.openingLine(row.start)
   };
+}
+
+/** A writer as a reader with no page to read is sent on to them (HO-14): only while their index is on, else null. */
+function toListed(row) {
+  if (!row || row.index_on !== 1) return null;
+  return { handle: row.handle, name: row.display_name, typeface: pageFonts.faceOf(row.typeface) };
 }
 
 /** The images a page shows: its fragment rebuilt with their addresses, and each one once. */
@@ -204,11 +214,10 @@ function createPages(options) {
     return row ? row.handle : null;
   }
 
-  /** The slug wanted, or the first of wanted-2, wanted-3… neither a page's nor an old address. */
+  /** A new page's address, as asked (HO-13): refused if a page of theirs has it, or one had it and its readers are still sent on. */
   function freeSlug(userId, wanted) {
-    var slug = wanted;
-    for (var n = 2; q.slugTaken.get({ user: userId, slug: slug }); n += 1) slug = wanted.slice(0, SLUG_MAX - 6) + '-' + n;
-    return slug;
+    if (q.slugTaken.get({ user: userId, slug: wanted })) throw new HttpError(409, 'slug_taken');
+    return wanted;
   }
 
   /** An @name no one else holds, now or as an old name. */
@@ -273,20 +282,25 @@ function createPages(options) {
     });
   }
 
-  /** The public read, all a reader can reach: the page, { gone: true }, { moved: path }, or null. */
+  /** The public read, all a reader can reach: the page, { gone: true, writer } (listed(), below), { moved: path }, or null. */
   function published(name, slug) {
     var row = q.public.get(name, slug);
     if (!row) {
       var moved = q.moved.get({ name: name, slug: slug });
       return moved ? { moved: '/@' + moved.handle + '/' + moved.slug } : null;
     }
-    if (row.state !== 'published') return { gone: true };
+    if (row.state !== 'published') return { gone: true, writer: toListed(row) };
     return {
       handle: row.handle, title: row.title, html: row.html, hideFromSearch: row.hide_from_search === 1, publishedAt: row.published_at,
       updatedAt: row.updated_at, index: row.index_on === 1, typeface: pageFonts.faceOf(row.typeface), name: row.display_name,
       // What a link preview is made from (HE-03): the opening line the index gives, and the first image.
       opening: pageIndex.openingLine(row.html.slice(0, OPENING_READ)), image: firstImage(row.html)
     };
+  }
+
+  /** The writer of an @name, or of an old one, for a reader to be sent on to: { handle, name, typeface } while their index is on, else null. */
+  function listed(name) {
+    return toListed(q.writer.get({ name: name }));
   }
 
   /** Turns the person's index on or off: whether it is now on. */
@@ -401,7 +415,10 @@ function createPages(options) {
       var row = q.publishedAt.get(userId, String(draftId));
       return row ? row.published_at : null;
     },
+    /** The person's old addresses, each still leading to one of their pages: a new page can't take one (HO-13). */
+    oldSlugs: function (userId) { return q.allOldSlugs.all(userId).map(function (row) { return row.slug; }); },
     published: published,
+    listed: listed,
     index: index,
     image: image,
     /** A writer's site by a name in use, theirs now or an old one: { handle } (their @name now), or null. */

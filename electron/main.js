@@ -229,7 +229,12 @@ function createWindow(explicitBounds) {
     mainWindow.setMenuBarVisibility(false);
   }
   watchWindowKeys(win, winOpts.autoHideMenuBar);
-  if (!explicitBounds && prefs.maximized) win.maximize();
+  // Made hidden (window-options.js) and shown once the page has drawn (EL-19), so a light theme
+  // does not open on the window's own dark colour. Maximising shows a window, so it waits too.
+  win.once('ready-to-show', function () {
+    if (!explicitBounds && prefs.maximized) win.maximize();
+    win.show();
+  });
   // The window's place is kept as it closes (EL-15, ADR 0043): its bounds when not maximised.
   win.on('close', function () {
     writeWindowPrefs(windowOptions.storedWindowState(win.getNormalBounds(), win.isMaximized()));
@@ -319,13 +324,13 @@ function openHandedFile(filePath) {
   sendMenuAction('open-md');
 }
 
-// Esc leaves full screen (the page still sees the key, to close what it has open). In a window
-// without its frame, Alt on its own pops the app menu up where the menu bar would be.
+// In a window without its frame, Alt on its own pops the app menu up where the menu bar would be.
+// Esc is the page's (EL-09, ADR 0058): it closes what is open there, and asks to leave full screen
+// (windowAction 'leaveFullScreen') only when it had no other use for the key.
 function watchWindowKeys(win, noMenuBar) {
+  if (!noMenuBar) return;
   var altArmed = false;
   win.webContents.on('before-input-event', function (_ev, input) {
-    if (windowOptions.leavesFullScreen(input, win.isFullScreen())) win.setFullScreen(false);
-    if (!noMenuBar) return;
     var step = windowOptions.altMenuStep(altArmed, input);
     altArmed = step.armed;
     if (step.show) Menu.getApplicationMenu().popup({ window: win, x: 0, y: 0 });
@@ -673,6 +678,9 @@ function registerIpcHandlers() {
       mainWindow.webContents.reload();
     } else if (action === 'toggleFullScreen') {
       mainWindow.setFullScreen(!mainWindow.isFullScreen());
+    } else if (action === 'leaveFullScreen') {
+      // Esc that the page had no use for (EL-09): out of full screen, and nothing otherwise.
+      if (mainWindow.isFullScreen()) mainWindow.setFullScreen(false);
     } else if (action === 'setFramelessWindow') {
       var nextFrameless = Boolean(p.frameless);
       var prevFrameless = Boolean(readWindowPrefs().frameless);

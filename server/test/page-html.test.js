@@ -309,3 +309,19 @@ test('HE-04: before an @name the frame\'s byline is the date alone', function ()
   var at = Date.UTC(2026, 11, 23);
   assert.match(pageHtml.frame({ handle: null, publishedAt: at, updatedAt: at }).before, /<span>23 December 2026<\/span>/);
 });
+
+test('HO-14: the small page where there is none: a title, a heading, the sentence, and a way on only when given a writer', function () {
+  var gone = pageHtml.missing({ gone: true, writer: null });
+  assert.match(gone, /^<!DOCTYPE html>\n<html lang="en">/);
+  assert.match(gone, /<title>Page taken down<\/title>/);
+  assert.match(gone, /<main class="wo-index">\n<h1>Page taken down<\/h1>\n<p>This page has been taken down by its writer\.<\/p>\n<\/main>/);
+  assert.match(gone, /<meta name="robots" content="noindex" \/>/);
+  assert.ok(gone.indexOf('<style>' + pageHtml.STYLE + '</style>') !== -1, 'the pages\' own stylesheet, so their policy allows it');
+  assert.doesNotMatch(gone, /<a |<script/);
+  var none = pageHtml.missing({ gone: false, writer: { handle: 'ada', name: '', typeface: 'ibm-plex-mono' } });
+  assert.match(none, /<title>Page not found<\/title>/);
+  assert.match(none, /<p>There’s no page at this address\.<\/p>\n<p><a href="\/@ada">More from @ada<\/a><\/p>/);
+  assert.ok(none.indexOf('<style>' + pageHtml.styleFor('ibm-plex-mono') + '</style>') !== -1, 'in the writer\'s typeface');
+  var home = pageHtml.missing({ gone: false, writer: { handle: 'ada', name: 'A & <b>', typeface: 'serif' }, home: '' });
+  assert.match(home, /<a href="\/">More from A &amp; &lt;b&gt;<\/a>/, 'on their subdomain the index is its root; the name is text');
+});

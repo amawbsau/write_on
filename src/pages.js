@@ -10,7 +10,9 @@
  * with an RSS feed, off until they turn it on. PP5 (docs/adr/0028): the typeface of every page and the index,
  * the writer's setting kept with their account. Stream #259, H3 (docs/adr/0054): the name on the writer's pages; a mark
  * in the draft's meta of what its page was published from (meta.pageMark), so the tab can say when the page is behind
- * the draft; and a preview made here, in the server's own page, before anything is sent. Pure: the page passes in the API client (WriteOnAccount.client).
+ * the draft; and a preview made here, in the server's own page, before anything is sent. Stream #259, H5 (docs/adr/0061):
+ * where Publish opens, and the address a new page will have, shown before its first publish with its last part the
+ * writer's to change. Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
   'use strict';
@@ -47,6 +49,7 @@
     reserved_handle: 'That @name is kept for the site. Try another.',
     handle_taken: 'That @name is taken. Try another.',
     slug_taken: 'Another of your pages has that address. Try another.',
+    bad_slug: SLUG_FORM,
     bad_image: 'An image in this draft isn’t a PNG, JPEG, GIF or WebP, so it can’t go on a page.',
     image_too_large: 'An image in this draft is over 5 MB. Make it smaller and publish again.',
     images_too_large: 'This draft’s images are too many or too large for one page: at most 40 images, 15 MB in all.',
@@ -61,6 +64,13 @@
   var OFFLINE = 'Can’t reach Write_On’s server just now. Nothing was changed.';
   var SIGNED_OUT = 'You’ve been signed out. Sign in again to publish.';
   var FAILED = 'The page couldn’t be changed just now. Try again.';
+  // A new page can't take an address one of the writer's pages has or had (the server's rule, docs/adr/0061).
+  var SLUG_USED = 'One of your pages has that address, or had it before. Try another.';
+  // What a refused publish says of the address, which the tab says under its field.
+  var ABOUT_ADDRESS = ['slug_taken', 'bad_slug'];
+  var ADDRESS_NOTE = 'The last part is yours to change before you publish. Afterwards it can still be changed: the old address then sends readers to the new one.';
+  var UNTITLED_NOTE = 'This draft has no title yet, so its page would be headed “Untitled”. Give the draft a title, or choose the address here. ';
+  var PUBLISH_TITLE = 'Publish to your blog or LinkedIn';
 
   /** Only on the hosted app, signed in: the offline page and the desktop app never publish. */
   function available(account) {
@@ -95,6 +105,50 @@
     return slug.length <= SLUG_MAX && SLUG.test(slug) ? '' : SLUG_FORM;
   }
 
+  /**
+   * The address a new page is offered (HO-13): the one wanted, or the first of wanted-2, wanted-3… that no page of
+   * the writer's has or had (`oldSlugs`, which still lead to their pages).
+   */
+  function freeSlug(wanted, pages, oldSlugs) {
+    var taken = (pages || []).map(function (p) { return p.slug; }).concat(oldSlugs || []);
+    var slug = wanted;
+    for (var n = 2; taken.indexOf(slug) !== -1; n += 1) slug = wanted.slice(0, SLUG_MAX - 6) + '-' + n;
+    return slug;
+  }
+
+  /**
+   * Before a draft's first publish (HO-13): where its page will be. `kept` is what the server says of my pages
+   * ({ handle, site, pages, oldSlugs }); `o.typed` the @name being typed before one is claimed, `o.chosen` the last
+   * part as the writer has typed it (null until they do). Gives { prefix, slug, problem, note }.
+   */
+  function newAddress(kept, doc, o) {
+    var title = String((doc && doc.title) || '').trim();
+    var chosen = typeof o.chosen === 'string';
+    var name = kept.handle || handleOf(o.typed) || 'yourname';
+    return {
+      prefix: (kept.site || o.origin + '/@' + name) + '/',
+      slug: chosen ? o.chosen : freeSlug(slugFor(title), kept.pages, kept.oldSlugs),
+      problem: chosen ? slugProblem(o.chosen) : '',
+      note: (title ? '' : UNTITLED_NOTE) + ADDRESS_NOTE
+    };
+  }
+
+  /**
+   * Whether Publish opens on the Write_On page tab (HO-12): where the tab shows, for a draft that has a page (`page`,
+   * or before the list has come the mark its publish left, `marked`), or a writer with an @name and no blog connected.
+   */
+  function startsOnPage(o) {
+    if (!o.available) return false;
+    return Boolean(o.page || o.marked || (o.handle && !o.blog));
+  }
+
+  /** What the Publish… button says it does: the page too, where one can be published; the shortcut at the end of `was` is kept. */
+  function publishTitle(canPublishPage, was) {
+    var keys = / \([^)]*\)$/.exec(String(was || ''));
+    var words = canPublishPage ? PUBLISH_TITLE.replace(' or LinkedIn', ', LinkedIn or a Write_On page') : PUBLISH_TITLE;
+    return words + (keys ? keys[0] : '');
+  }
+
   /** The images an article shows, as the draft keeps them: { id: data URI }. */
   function imagesOf(doc, html) {
     var kept = (doc && doc.meta && doc.meta.images) || {};
@@ -108,19 +162,22 @@
 
   /**
    * What a publish sends: the draft's id (the server's, once synced, so every device publishes it at
-   * the same address; else this device's), its title, the address its title gives, the article (its
+   * the same address; else this device's), its title, the address chosen for it (`options.slug`, HO-13; the one
+   * its title gives when none was; a page already published stays where it is), the article (its
    * images as the draft's wo-img://id: WriteOnNotes.article with keepImageRefs), the images it shows,
    * and whether search engines may list it.
    */
   function body(doc, article, draftId, options) {
     var title = String((doc && doc.title) || '').trim() || 'Untitled';
+    var chosen = options && typeof options.slug === 'string';
     return {
-      draftId: String(draftId || doc.id), title: title, slug: slugFor(title), html: article.html,
+      draftId: String(draftId || doc.id), title: title, slug: chosen ? slugOf(options.slug) : slugFor(title), html: article.html,
       images: imagesOf(doc, article.html), hideFromSearch: Boolean(options && options.hideFromSearch)
     };
   }
 
   var failure = Account.failureWith({ offline: OFFLINE, signedOut: SIGNED_OUT, codes: MESSAGES, other: FAILED });
+  var publishFailure = Account.failureWith({ offline: OFFLINE, signedOut: SIGNED_OUT, codes: Object.assign({}, MESSAGES, { slug_taken: SLUG_USED }), other: FAILED });
 
   /** The answer as { ok: true, …picked } when it carries `key`, else a failure. */
   function answer(key, pick) {
@@ -141,9 +198,14 @@
     return out;
   }
 
+  /** The writer's old addresses as the server lists them: [] from one that doesn't. */
+  function slugsOf(list) {
+    return Array.isArray(list) ? list.filter(function (slug) { return typeof slug === 'string'; }) : [];
+  }
+
   function load(api) {
     return api.get(ROUTE).then(answer('pages', function (r) {
-      return withSite({ handle: r.json.handle, name: typeof r.json.name === 'string' ? r.json.name : '', index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages }, r.json);
+      return withSite({ handle: r.json.handle, name: typeof r.json.name === 'string' ? r.json.name : '', index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages, oldSlugs: slugsOf(r.json.oldSlugs) }, r.json);
     }));
   }
 
@@ -228,8 +290,20 @@
     return api.put(ROUTE + '/handle', { handle: handleOf(text) }).then(answer('handle', function (r) { return withSite({ handle: r.json.handle }, r.json); }));
   }
 
+  /** A publish's failure in words; `about: 'address'` when it is the address the server refused (HO-13). */
+  function publishFailed(result) {
+    var failed = publishFailure(result);
+    if (ABOUT_ADDRESS.indexOf(Account.answer(result, -1).code) !== -1) failed.about = 'address';
+    return failed;
+  }
+
+  /** Publishes: { ok, page, created }, or why not. An address that can't be one isn't sent. */
   function publish(api, sent) {
-    return api.post(ROUTE, sent).then(answer('page', function (r) { return { page: r.json.page, created: r.status === 201 }; }));
+    if (slugProblem(sent.slug)) return Promise.resolve({ ok: false, signedOut: false, about: 'address', message: SLUG_FORM });
+    return api.post(ROUTE, sent).then(function (result) {
+      var a = Account.answer(result, [200, 201]);
+      return a.ok && 'page' in a.json ? { ok: true, page: a.json.page, created: result.status === 201 } : publishFailed(result);
+    });
   }
 
   function unpublish(api, draftId) {
@@ -325,6 +399,10 @@
     handleOf: handleOf,
     handleProblem: handleProblem,
     slugProblem: slugProblem,
+    freeSlug: freeSlug,
+    newAddress: newAddress,
+    startsOnPage: startsOnPage,
+    publishTitle: publishTitle,
     body: body,
     load: load,
     setIndex: setIndex,

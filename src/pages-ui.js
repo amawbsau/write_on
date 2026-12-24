@@ -9,7 +9,10 @@
  * line that says when a published page is behind its draft (HE-01), the name on the writer's pages
  * (HE-02), and a preview of the draft as its page, made here in a frame that can run nothing, before
  * anything is sent, as on a desk or a phone (HE-04). Nothing is sent until a control is used, and only
- * to this app's own server. Opened as a file, as the desktop app or signed out, the tab doesn't show
+ * to this app's own server. Slice H5 (docs/adr/0061): Publish opens on this tab for a draft that has a page,
+ * or a writer with an @name and no blog (HO-12); before a draft's first publish the tab says where its
+ * page will be, its last part the writer's to change (HO-13); and a draft is synced once before its first
+ * publish, so its page is kept under the id every device knows it by. Opened as a file, as the desktop app or signed out, the tab doesn't show
  * and nothing is asked. A UI part (docs/adr/0037): app.js calls install(app) once, then bind().
  */
 (function (root) {
@@ -28,8 +31,10 @@
   function install(app) {
     var el = app.el;
     // My pages as the server has them, and the name as the field last showed it from the server.
-    var pagesKept = { handle: null, name: '', index: false, typeface: 'serif', pages: [] };
+    var pagesKept = { handle: null, name: '', index: false, typeface: 'serif', pages: [], oldSlugs: [] };
     var shownName = null;
+    // The last part of a new page's address as the writer typed it, and the draft it was typed for (HO-13).
+    var chosen = { docId: null, slug: null };
 
     function account() {
       return app.accountUi.account;
@@ -132,7 +137,7 @@
 
     /** What the server says of my pages, kept for the tab and the account's settings. */
     function keepPagesLoaded(res) {
-      pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
+      pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, oldSlugs: res.oldSlugs, site: res.site };
     }
 
     /** A radio per typeface, named and previewed in its own face (the app embeds each), built once (PP5). */
@@ -226,6 +231,56 @@
       return doc ? Pages.pageOf(pagesKept.pages, pageDraftId(doc)) : null;
     }
 
+    /** Where the open draft's page will be, before its first publish: Pages.newAddress, from what is kept and typed. */
+    function addressShown() {
+      var doc = app.activeDoc();
+      return Pages.newAddress(pagesKept, doc, { origin: location.origin, typed: el('pageHandleInput').value, chosen: chosen.docId === doc.id ? chosen.slug : null });
+    }
+
+    /** What is wrong with the new page's address, under its field; '' takes it away. */
+    function showAddressProblem(message) {
+      el('pageNewSlugProblem').textContent = message;
+      el('pageNewSlugProblem').classList.toggle('wo-hidden', !message);
+      el('pageNewSlugInput').setAttribute('aria-invalid', String(Boolean(message)));
+    }
+
+    /** The address a new page will have (HO-13): shown until the draft has a page, its last part as typed or as its title gives. */
+    function renderNewAddress(page) {
+      ['pageNewAddressRow', 'pageNewSlugNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(page)); });
+      if (page) return showAddressProblem('');
+      var v = addressShown();
+      el('pageNewAddressPrefix').textContent = v.prefix;
+      if (el('pageNewSlugInput').value !== v.slug) el('pageNewSlugInput').value = v.slug;
+      el('pageNewSlugNote').textContent = v.note;
+      return showAddressProblem(v.problem);
+    }
+
+    /** The last part, typed: kept for this draft, and checked as it is typed. */
+    function onNewSlugTyped() {
+      chosen = { docId: app.activeDoc().id, slug: el('pageNewSlugInput').value };
+      renderNewAddress(null);
+    }
+
+    /** The address refused, by its form here or by the server: said under its field, which takes the focus. */
+    function addressRefused(message) {
+      showAddressProblem(message);
+      el('pageNewSlugInput').focus();
+      return false;
+    }
+
+    /** Whether Publish opens on this tab (HO-12): Pages.startsOnPage, of the open draft and what is kept. */
+    function opensFirst() {
+      if (!Pages.available(account())) return false;
+      var doc = app.activeDoc();
+      return Pages.startsOnPage({ available: true, page: activePage(), marked: Boolean(Pages.metaFields(doc.meta).pageMark),
+        handle: pagesKept.handle, blog: Boolean(app.state.settings.ghost.siteUrl) });
+    }
+
+    /** The Publish… button says the page too, where one can be published (HO-12). */
+    function renderPublishButton() {
+      el('publishModalBtn').setAttribute('title', Pages.publishTitle(Pages.available(account()), el('publishModalBtn').getAttribute('title')));
+    }
+
     /** Hide from search engines, the address and the @name: what the page now has. */
     function renderPageSettings(page) {
       if (page) el('pageHideCheck').checked = page.hideFromSearch;
@@ -261,6 +316,7 @@
       el('pageAddressRow').classList.toggle('wo-hidden', !v.address);
       el('pageAddressLink').textContent = v.address;
       if (v.address) el('pageAddressLink').setAttribute('href', v.address);
+      renderNewAddress(page);
       el('pagePublishBtn').textContent = v.publish;
       el('pageUnpublishBtn').classList.toggle('wo-hidden', !v.canUnpublish);
       renderPageSettings(page);
@@ -309,18 +365,43 @@
       return true;
     }
 
-    async function publishPage(doc, hide) {
-      if (!doc || !(await claimHandleFirst())) return;
+    /**
+     * The draft once the account has it: a draft never synced is synced first, so its page is kept under the id
+     * every device knows it by and no other device publishes a second page. A sync may replace the draft's object:
+     * the one now among the drafts is given. Where the sync couldn't be made, the draft as it is (Pages.idFor).
+     */
+    async function syncedFirst(doc) {
+      if (Sync.book(app.accountUi.syncBooks(), account().user.id).map[doc.id]) return doc;
+      await app.accountUi.syncNow();
+      return app.state.docs.filter(function (d) { return d.id === doc.id; })[0] || doc;
+    }
+
+    /** A publish that failed: what the server refused of the address goes under its field, anything else where the tab says its results. */
+    function publishFailed(res) {
+      if (res.about !== 'address') return app.accountUi.serverFailed(res, onPagePanel);
+      renderPagePanel();
+      return addressRefused(res.message);
+    }
+
+    /** Publishes `draft`, hidden from search engines or not, at `slug` if it is its first publish (a page stays where it is). */
+    async function publishPage(draft, hide, slug) {
+      if (!draft || !(await claimHandleFirst())) return;
+      var doc = await syncedFirst(draft);
       var sent = await app.exportDoc('page', doc);
       var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide }));
-      if (!res.ok) return app.accountUi.serverFailed(res, onPagePanel);
+      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide, slug: slug }));
+      if (!res.ok) return publishFailed(res);
+      chosen = { docId: null, slug: null };
       await published(doc);
       keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
     }
 
+    /** The open draft: at the address shown for a first publish, which is checked before anything is sent, the @name included. */
     function publishOpenDraft() {
-      return publishPage(app.activeDoc(), el('pageHideCheck').checked);
+      var page = activePage();
+      var shown = page ? { slug: page.slug, problem: '' } : addressShown();
+      if (shown.problem) return addressRefused(shown.problem);
+      return publishPage(app.activeDoc(), el('pageHideCheck').checked, shown.slug);
     }
 
     async function unpublishPage(draftId) {
@@ -337,7 +418,8 @@
     function pageRowAction(kind, draftId) {
       return pageAction(function () {
         if (kind === 'unpublish') return unpublishPage(draftId);
-        return publishPage(draftOfPage(draftId), Pages.pageOf(pagesKept.pages, draftId).hideFromSearch);
+        var page = Pages.pageOf(pagesKept.pages, draftId);
+        return publishPage(draftOfPage(draftId), page.hideFromSearch, page.slug);
       })();
     }
 
@@ -423,11 +505,15 @@
       el('pagePreviewCloseBtn').addEventListener('click', closePreview);
       el('pagePreviewDeskBtn').addEventListener('click', function () { previewAs(false); });
       el('pagePreviewPhoneBtn').addEventListener('click', function () { previewAs(true); });
+      el('pageNewSlugInput').addEventListener('input', onNewSlugTyped);
+      el('pageHandleInput').addEventListener('input', function () { renderNewAddress(activePage()); });
     }
 
     return {
       bind: bind,
       open: openPagePanel,
+      opensFirst: opensFirst,
+      renderPublishButton: renderPublishButton,
       loadAccount: loadAccountPages
     };
   }

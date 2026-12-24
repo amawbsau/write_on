@@ -5,6 +5,8 @@
  * the foot of Settings, the spelling languages beside the Spellcheck switch (the desktop app's
  * shipped dictionaries), and, where keys are session-only, the line under an empty key box that
  * the first ?? without a key leads to. The desktop app's side is electron/spelling.js and about.js.
+ * Slice D5 (EL-09, ADR 0058) adds what Esc does in the desktop window: the page uses it first, and
+ * only an Esc nothing used asks the window to leave full screen.
  */
 (function (root) {
   'use strict';
@@ -183,9 +185,58 @@
       el('forgetCredentialsBtn').addEventListener('click', function () { setTimeout(syncKeyLine, 0); });
     }
 
+    /* ---- Esc in full screen (EL-09) ---- */
+
+    var ESC_ATTRIBUTES = ['class', 'hidden', 'open', 'style', 'aria-expanded'];
+
+    function isElement(node) {
+      return node.nodeType === 1;
+    }
+
+    /**
+     * A change Esc made to the page: an element put in or taken out, or one of the attributes that
+     * show and hide things given another value. Words drawn again, a class set to what it was and
+     * a control first said to be shut (aria-expanded from nothing to false) are not changes.
+     */
+    function changed(record) {
+      if (record.type === 'childList') {
+        return Array.prototype.some.call(record.addedNodes, isElement) || Array.prototype.some.call(record.removedNodes, isElement);
+      }
+      var now = record.target.getAttribute(record.attributeName);
+      if (record.attributeName === 'aria-expanded') return record.oldValue === 'true' && now !== 'true';
+      return now !== record.oldValue;
+    }
+
+    /** A dialog, drawing place or Board on screen: Esc is its key while it is. */
+    function dialogOpen() {
+      return Array.prototype.some.call(document.querySelectorAll('[role="dialog"]'), function (node) {
+        return !node.closest('.wo-hidden') && !node.hidden;
+      });
+    }
+
+    /**
+     * Watch one Esc from before the page hears it until its handlers have run. The page used it if
+     * something on it changed, the focus moved, or a dialog is still open. Unused, the window is
+     * asked to leave full screen: a window not in full screen is left as it is (electron/main.js).
+     */
+    function watchEscape(ev) {
+      if (ev.key !== 'Escape') return;
+      app.settleTyping(); // the counts that were waiting are drawn now, so they are not taken for Esc's doing
+      var used = false;
+      var focused = document.activeElement;
+      var watcher = new MutationObserver(function (records) { used = used || records.some(changed); });
+      watcher.observe(document.documentElement, { subtree: true, childList: true, attributeFilter: ESC_ATTRIBUTES, attributeOldValue: true });
+      setTimeout(function () {
+        watcher.disconnect();
+        if (used || document.activeElement !== focused || dialogOpen()) return;
+        bridge().windowAction('leaveFullScreen');
+      }, 0);
+    }
+
     wireAbout();
     wireLanguages();
     wireKeyLine();
+    if (offers('windowAction')) window.addEventListener('keydown', watchEscape, true);
 
     return { openAbout: openAbout, askedAi: askedAi };
   }
