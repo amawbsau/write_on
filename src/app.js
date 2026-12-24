@@ -13122,7 +13122,7 @@
   });
   var finishUi = globalThis.WriteOnFinishUi.install(appContext);
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
-  Object.assign(appContext, { startTour: startTour });
+  Object.assign(appContext, { startTour: startTour, skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {

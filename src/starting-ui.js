@@ -21,10 +21,6 @@
     var sampleId = null; // the sample this launch made, for "Open the sample draft"
     var kept = null; // where the caret was when the focus last left the page
 
-    function within(node, selector) {
-      return node && node.closest ? node.closest(selector) : null;
-    }
-
     /* The first launch's line (FW-01) ------------------------------------------------------------ */
 
     function hideOffer() {
@@ -60,17 +56,16 @@
     }
 
     function onInput(ev) {
-      if (within(ev.target, TYPED_IN)) hideOffer();
+      if (ev.target.closest(TYPED_IN)) hideOffer();
     }
 
     /* The caret, kept and put back (FW-03) ------------------------------------------------------- */
 
     /** The focus leaving a paragraph: where its caret was. */
     function keepCaret(ev) {
-      var editable = within(ev.target, EDITABLE);
+      var editable = ev.target.closest(EDITABLE);
       if (!editable) return;
-      var block = editable.closest('.wo-block');
-      kept = Starting.caretPlace(state.activeDocId, block && block.getAttribute('data-block-id'), app.caretOffsetIn(editable));
+      kept = Starting.caretPlace(state.activeDocId, editable.closest('.wo-block').getAttribute('data-block-id'), app.caretOffsetIn(editable));
     }
 
     function pageBlockIds() {
@@ -81,8 +76,8 @@
 
     /** The caret back where it was in the open draft. False when that place is not known, or has gone. */
     function backToCaret() {
-      if (!Starting.placeHolds(kept, state.activeDocId, pageBlockIds())) return false;
-      var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + kept.blockId + '"] .wo-editable');
+      var holds = Starting.placeHolds(kept, state.activeDocId, pageBlockIds());
+      var editable = holds ? el('editorContainer').querySelector('.wo-block[data-block-id="' + kept.blockId + '"] .wo-editable') : null;
       if (!editable) return false;
       app.placeCaretAt(editable, kept.offset);
       return true;
@@ -91,7 +86,7 @@
     /** Whether the focus is nowhere: on the body, or on something that has just been hidden. */
     function focusLost() {
       var at = document.activeElement;
-      return !at || at === document.body || Boolean(within(at, '.wo-hidden'));
+      return at === document.body || Boolean(at.closest('.wo-hidden'));
     }
 
     /** After something closed: the caret back where it was, only if the focus was left nowhere. */

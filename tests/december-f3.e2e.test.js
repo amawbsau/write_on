@@ -172,6 +172,16 @@ test('the line\'s × puts it away and the caret back in the title (FW-01)', asyn
   assert.equal(shown(ctx, 'startOffer'), false);
   assert.deepEqual(caret(ctx), [0, 0]);
   await appDom.closeApp(ctx.dom);
+
+  // With no caret kept anywhere (the focus was never in the page), × puts it at the start of the text.
+  var cold = await firstLaunch();
+  cold.doc.activeElement.blur();
+  state(cold).docs.push(draft(LETTERS, 'Letters'));
+  cold.App.switchDraft(state(cold).docs[2].id);
+  click(cold, 'startOfferCloseBtn');
+  assert.equal(shown(cold, 'startOffer'), false);
+  assert.deepEqual(caret(cold), [1, 0]);
+  await appDom.closeApp(cold.dom);
 });
 
 test('"Take the tour" starts the tour from the line, and Done ends it back in the title (FW-01)', async function () {
