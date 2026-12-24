@@ -1181,7 +1181,7 @@ test('with spellcheck on nothing is asked of the network, and the shipped dictio
   var proxy = await refusingProxy();
   var s = await launch(null, null, [proxy.arg]);
   try {
-    await onTheSample(s.win); // spelling is checked in Review; a first launch starts in Write
+    assert.equal(await s.win.evaluate(function () { return document.documentElement.classList.contains('wo-mode-write'); }), true, 'a first launch is in Write, where spelling is checked too (F6)');
     var manifest = require('../dictionaries/manifest.json');
     assert.equal(await s.app.evaluate(function (electron) { return electron.session.defaultSession.isSpellCheckerEnabled(); }), true);
     assert.deepEqual(await sessionLanguages(s.app), ['en-US']);

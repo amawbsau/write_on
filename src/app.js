@@ -1419,7 +1419,7 @@
     }
     var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
     var mode = currentViewMode();
-    // Spelling underlines are a check's findings: they show only in Review (slice 16).
+    // Spelling is checked in every view the text is typed in (F6); only Skim, which is read, has none.
     var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
 
     html.setAttribute('data-theme', theme);

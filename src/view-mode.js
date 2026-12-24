@@ -17,9 +17,12 @@
   var MEANS = { write: 'text only', edits: 'your changes', review: 'everything', skim: 'what a skimmer sees' };
 
   // What each mode shows. Edits is the author's own changes; Review adds what the app found.
+  // Spelling is the browser's own check of what is being typed, so every view the text is typed
+  // in has it (F6, the owner's answer of 24 December); Settings' switch turns it off.
+  var TYPED = ['spelling'];
   var OWN = ['alternatives', 'ghosts', 'takes'];
-  var FOUND = ['findings', 'spelling', 'lab'];
-  var SHOWN = { write: [], edits: OWN, review: OWN.concat(FOUND), skim: [] };
+  var FOUND = ['findings', 'lab'];
+  var SHOWN = { write: TYPED, edits: TYPED.concat(OWN), review: TYPED.concat(OWN, FOUND), skim: [] };
 
   // Write is where every theme starts (FW-04, ADR 0067): nothing is counted or marked while a first
   // draft is being written. A view the writer chose is stored, and kept.

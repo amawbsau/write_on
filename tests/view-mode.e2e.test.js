@@ -86,18 +86,32 @@ test('the stored mode comes back on the next start', function () {
   assert.deepEqual(checked(ctx), ['edits']);
 });
 
-test('spelling underlines show only in Review', function () {
+// F6: spelling is checked in every view the text is typed in, in every theme; the Settings switch
+// turns it off.
+test('spelling is checked in Write, Edits and Review, in every theme, until the switch is off', function () {
   var ctx = open();
   var page = function () { return ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable').getAttribute('spellcheck'); };
-  assert.equal(page(), 'true');
-  ctx.App.setViewMode('edits');
-  assert.equal(page(), 'false');
-  assert.equal(ctx.doc.getElementById('docTitleInput').getAttribute('spellcheck'), 'false');
-  ctx.App.setViewMode('write');
-  assert.equal(page(), 'false');
+  var title = function () { return ctx.doc.getElementById('docTitleInput').getAttribute('spellcheck'); };
+  ['review', 'edits', 'write'].forEach(function (mode) {
+    ctx.App.setViewMode(mode);
+    assert.equal(page(), 'true', mode);
+    assert.equal(title(), 'true', mode + ', the title');
+    assert.equal(ctx.doc.documentElement.getAttribute('data-spellcheck'), 'on', mode);
+  });
+  ctx.doc.getElementById('settingSpellcheck').click();
+  assert.equal(ctx.App.getState().settings.spellcheck, false);
+  assert.equal(page(), 'false', 'the switch turns it off');
+  assert.equal(title(), 'false');
   ctx.App.setViewMode('review');
-  assert.equal(page(), 'true');
-  assert.equal(ctx.App.getState().settings.spellcheck, true, 'the spelling setting itself is untouched');
+  assert.equal(page(), 'false', 'and Review does not turn it back on');
+});
+
+test('a first launch in Midnight blue checks the spelling of what is typed (F6)', function () {
+  var ctx = open({ theme: 'jason-midnight' }, true);
+  assert.deepEqual(rootModes(ctx), ['wo-mode-write']);
+  assert.equal(ctx.doc.documentElement.getAttribute('data-theme'), 'jason-midnight');
+  assert.equal(ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable').getAttribute('spellcheck'), 'true');
+  assert.equal(ctx.doc.getElementById('docTitleInput').getAttribute('spellcheck'), 'true');
 });
 
 test('Write and Edits close the Lab; opening the Lab moves to Review', function () {
