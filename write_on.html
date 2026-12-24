@@ -12215,6 +12215,14 @@ html[data-chrome="minimal"] #minOverflowCount {
   gap: 2px 6px;
 }
 
+/* Review and what it found stay on one line together. */
+.wo-page-foot-way {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
 .wo-page-foot-link {
   min-height: 28px;
   padding: 0 4px;
@@ -12246,10 +12254,26 @@ html[data-pointer="touch"] .wo-page-foot-link {
   padding: 0 8px;
 }
 
-/* On a phone every control is a 44 px target, by mouse too. */
+/* On a phone every control is a 44 px target, by mouse too, and the ways are rows under their lead. */
 @media (max-width: 640px) {
   .wo-page-foot-link {
     min-height: var(--wo-touch);
+  }
+
+  .wo-page-foot-lead {
+    flex: 1 0 100%;
+  }
+
+  .wo-page-foot-dot {
+    display: none;
+  }
+
+  .wo-page-foot-ways {
+    gap: 0 14px;
+  }
+
+  .wo-page-foot-ways .wo-page-foot-link {
+    padding-left: 0;
   }
 }
 
@@ -12705,8 +12729,10 @@ html[data-theme="jason-midnight"] .wo-lab-back {
               <span id="pageFootCount" class="wo-page-foot-count"></span>
               <span class="wo-page-foot-ways">
                 <span id="pageFootLead" class="wo-page-foot-lead"></span>
-                <button id="pageFootReviewBtn" class="wo-page-foot-link wo-page-foot-review" type="button" aria-describedby="pageFootFindings"></button>
-                <span id="pageFootFindings" class="wo-page-foot-findings"></span>
+                <span class="wo-page-foot-way">
+                  <button id="pageFootReviewBtn" class="wo-page-foot-link wo-page-foot-review" type="button" aria-describedby="pageFootFindings"></button>
+                  <span id="pageFootFindings" class="wo-page-foot-findings"></span>
+                </span>
                 <span class="wo-page-foot-dot" aria-hidden="true">·</span>
                 <button id="pageFootAloudBtn" class="wo-page-foot-link" type="button"></button>
                 <span class="wo-page-foot-dot" aria-hidden="true">·</span>
