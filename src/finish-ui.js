@@ -18,9 +18,10 @@
 
   function install(app) {
     var el = app.el;
-    // The message that stays, and where the keyboard was when it was said.
+    // The message that stays, where the keyboard was when it was said, and one waiting for Publish to close.
     var message = null;
     var before = null;
+    var waiting = null;
 
     function wordsOf(doc) {
       return Core.computeDocumentStats(doc).activeWords;
@@ -49,6 +50,11 @@
     function dismiss() {
       if (message && message.parentNode) message.parentNode.removeChild(message);
       message = null;
+      waiting = null;
+    }
+
+    function publishOpen() {
+      return !el('publishModal').classList.contains('wo-hidden');
     }
 
     /** Back to where the keyboard was, if that is still on the page. */
@@ -75,12 +81,17 @@
       if (docId === app.state.activeDocId) el('finishedNote').focus();
     }
 
-    /** The message that stays until it is answered: what went out, then the step that ends the piece. */
+    /**
+     * The message that stays until it is answered: what went out, then the step that ends the piece.
+     * A post or a publish leaves Publish open over the page, with its own line of what was sent: the
+     * message waits for the dialog to close, so nothing outside a dialog asks to be answered.
+     */
     function say(text, doc) {
       dismiss();
-      var box = el('toastContainer');
-      // Publish may still be open over the page (a post, a publish): the message answers all the same.
-      box.removeAttribute('inert');
+      if (publishOpen()) {
+        waiting = { text: text, doc: doc };
+        return;
+      }
       before = document.activeElement;
       message = document.createElement('div');
       message.id = 'wayOutMessage';
@@ -94,7 +105,13 @@
       } else {
         message.appendChild(act('Close', handBack));
       }
-      box.appendChild(message);
+      el('toastContainer').appendChild(message);
+    }
+
+    /** Publish has closed: say what was waiting. */
+    function sayWaiting() {
+      var held = waiting;
+      if (held && !publishOpen()) say(held.text, held.doc);
     }
 
     /** The open draft went out ({ kind, name }): keep the way with it, and offer the end. */
@@ -134,6 +151,7 @@
     function bind() {
       el('finishedCopyBtn').addEventListener('click', copyText);
       el('finishedSaveBtn').addEventListener('click', function () { app.openPublish('file'); });
+      new MutationObserver(sayWaiting).observe(el('publishModal'), { attributes: true, attributeFilter: ['class'] });
     }
 
     return {

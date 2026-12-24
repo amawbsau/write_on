@@ -58,7 +58,7 @@ function listed(page) {
 
 function shownTab(page) {
   return page.evaluate(function () {
-    return ['Blog', 'Linkedin', 'Page'].filter(function (name) { return !document.getElementById('pubPanel' + name).classList.contains('wo-hidden'); }).join('+');
+    return ['File', 'Blog', 'Linkedin', 'Page'].filter(function (name) { return !document.getElementById('pubPanel' + name).classList.contains('wo-hidden'); }).join('+');
   });
 }
 
@@ -106,7 +106,7 @@ test('a writer sees and changes a new page\'s address before publishing; Publish
   });
   await page.click('#publishModalBtn');
   await listed(page);
-  assert.equal(await shownTab(page), 'Blog', 'HO-12: no @name and no page yet, so as before');
+  assert.equal(await shownTab(page), 'File', 'HO-12: no @name and no page yet, so the first tab (FW-13)');
   assert.match(await page.getAttribute('#publishModalBtn', 'title'), /^Publish to your blog, LinkedIn or a Write_On page/);
   await page.click('#pubTabPage');
 

@@ -240,7 +240,7 @@ test('going from a finished draft to one being written brings the tools back, an
   await appDom.closeApp(ctx.dom);
 });
 
-test('publishing to Ghost offers the end in the message, which answers though Publish is still open; a Ghost draft is only a toast', async function () {
+test('publishing to Ghost offers the end once Publish is closed: until then its own line and toast say it; a Ghost draft is only a toast', async function () {
   var ctx = open();
   var status = 'published';
   ctx.win.WriteOnPublish.publishToBlog = function () {
@@ -248,30 +248,56 @@ test('publishing to Ghost offers the end in the message, which answers though Pu
   };
   ctx.App.openPublishModal('blog');
   byId(ctx, 'pubTabBlog').click();
-  byId(ctx, 'toastContainer').setAttribute('inert', ''); // as a browser has it under an open dialog
   byId(ctx, 'sendBlogBtn').click();
   await settle();
+  assert.equal(message(ctx), null, 'nothing outside the open dialog asks to be answered');
+  assert.match(byId(ctx, 'toastContainer').textContent, /Published to your blog/);
+  assert.equal(ctx.draft.meta.wayOut, 'ghost', 'the way out is kept at once');
+  byId(ctx, 'closePublishModalBtn').click();
+  await settle();
   assert.equal(said(ctx), 'Published to your blog · ' + WORDS);
-  assert.equal(byId(ctx, 'toastContainer').hasAttribute('inert'), false, 'the message can be answered over the dialog');
   answer(ctx, 'Mark as finished');
   assert.equal(ctx.draft.meta.finished, true);
-  assert.equal(ctx.draft.meta.wayOut, 'ghost');
 
   ctx.App.moveDraftBack(ctx.draft.id);
+  ctx.App.openPublishModal('blog');
   status = 'draft';
   byId(ctx, 'sendBlogBtn').click();
+  await settle();
+  byId(ctx, 'closePublishModalBtn').click();
   await settle();
   assert.equal(message(ctx), null, 'a draft on the blog is not out yet');
   assert.match(byId(ctx, 'toastContainer').textContent, /Saved Ghost draft/);
   await appDom.closeApp(ctx.dom);
 });
 
-test('the blog is named once its address is known; a way out for no draft says nothing', async function () {
+test('a message waiting for Publish to close gives way to a later way out, and is not said twice', async function () {
+  var ctx = open();
+  ctx.win.open = function () {};
+  ctx.App.openPublishModal('linkedin');
+  byId(ctx, 'liCopyAndOpenBtn').click();
+  await settle();
+  assert.equal(message(ctx), null);
+  byId(ctx, 'pubTabFile').click();
+  byId(ctx, 'fileSaveHtmlBtn').click();
+  await settle();
+  assert.equal(said(ctx), 'Saved the-slow-walk.html · ' + WORDS, 'the file, not the copy before it');
+  answer(ctx, 'Keep writing');
+  ctx.App.openPublishModal('blog');
+  byId(ctx, 'closePublishModalBtn').click();
+  await settle();
+  assert.equal(message(ctx), null, 'nothing was waiting');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the blog is named once its address is known', async function () {
   var ctx = open();
   ctx.App.getState().settings.ghost.siteUrl = 'https://notes.example.org';
   ctx.win.WriteOnPublish.publishToBlog = function () { return Promise.resolve({ status: 'published', url: 'u', editorUrl: 'e' }); };
   ctx.App.openPublishModal('blog');
   byId(ctx, 'sendBlogBtn').click();
+  await settle();
+  byId(ctx, 'closePublishModalBtn').click();
   await settle();
   assert.equal(said(ctx), 'Published to notes.example.org · ' + WORDS);
   answer(ctx, 'Keep writing');

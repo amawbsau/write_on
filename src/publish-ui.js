@@ -321,6 +321,7 @@
       var clip = Publish.stripLinkedinMentionsForClipboard(raw);
       await app.writeClipboard(clip);
       app.openExternalUrl('https://www.linkedin.com/feed/?shareActive=true');
+      app.showToast('Copied clean LinkedIn post — paste into LinkedIn composer');
       app.wentOut({ kind: 'linkedin-copy' });
       return clip;
     }
@@ -431,6 +432,7 @@
         var postedId = state.activeDocId;
         var res = await publishToLinkedin();
         renderResultLink(el('liPublishResult'), 'Posted to LinkedIn!', res.postUrl, 'View Post on LinkedIn');
+        app.showToast('Published to LinkedIn');
         if (postedId === state.activeDocId) app.wentOut({ kind: 'linkedin' });
       } catch (err) {
         sayFailed('liPublishResult', why(err, 'LinkedIn publish failed'));
@@ -660,7 +662,7 @@
         live ? res.url : '',
         live ? 'View Live Post' : ''
       );
-      if (!live) app.showToast('Saved Ghost draft');
+      app.showToast(live ? 'Published to ' + name : 'Saved Ghost draft');
     }
 
     async function send() {

@@ -229,7 +229,7 @@ test('FW-13 after HO-12: a draft with a Write_On page opens on that tab before t
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
-test('FW-15: publishing as a Write_On page offers the end, with Publish still open', async function () {
+test('FW-15: publishing as a Write_On page offers the end, once Publish is closed', async function () {
   var server = fakeServer(WRITER);
   server.pages.handle = 'hazel';
   var ctx = open({ server: server });
@@ -243,8 +243,10 @@ test('FW-15: publishing as a Write_On page offers the end, with Publish still op
     assert.equal(tab(ctx), 'Page');
     await press(ctx, 'pagePublishBtn');
     await settle(60);
-    assert.equal(message(ctx), 'Published as a Write_On page · 6 words');
     assert.equal(publishOpen(ctx), true);
+    assert.equal(message(ctx), null, 'the tab says it was published; the message waits for the dialog to close');
+    await press(ctx, 'closePublishModalBtn');
+    assert.equal(message(ctx), 'Published as a Write_On page · 6 words');
     byId(ctx, 'wayOutMessage').querySelector('button').click();
     assert.equal(ctx.App.getDoc().meta.finished, true);
     assert.equal(ctx.App.getDoc().meta.wayOut, 'page');
@@ -287,6 +289,8 @@ test('FW-14: Copy & open LinkedIn composer copies, opens LinkedIn and offers the
     await press(ctx, 'liCopyAndOpenBtn');
     assert.deepEqual(ctx.copied, ['Boats\n\nA boat is a plan.']);
     assert.deepEqual(ctx.opened, ['https://www.linkedin.com/feed/?shareActive=true']);
+    assert.match(byId(ctx, 'toastContainer').textContent, /paste into LinkedIn composer/);
+    await press(ctx, 'closePublishModalBtn');
     assert.equal(message(ctx), 'Copied for LinkedIn · 6 words');
   } finally { await appDom.closeApp(ctx.dom); }
 });
@@ -310,6 +314,7 @@ test('FW-14: "Post directly" with no token sends nothing: it unfolds the set-up 
     assert.equal(byId(ctx, 'liPublishDirectBtn').textContent, 'Post directly to LinkedIn');
     await press(ctx, 'liPublishDirectBtn');
     assert.equal(calls, 1);
+    await press(ctx, 'closePublishModalBtn');
     assert.equal(message(ctx), 'Posted to LinkedIn · 6 words');
     assert.doesNotMatch(ctx.win.localStorage.getItem(appDom.KEYS.settings), /token-for-a-test/, 'the token is for this session only, as before');
 
