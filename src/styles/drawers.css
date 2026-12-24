@@ -24,13 +24,13 @@
 
 .wo-drawer-header h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: calc(16px + var(--wo-chrome-step));
   font-weight: 700;
 }
 
 .wo-drawer-sub {
   margin: 3px 0 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
   line-height: 1.4;
 }

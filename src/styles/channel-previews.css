@@ -9,12 +9,12 @@
 .wo-preview-panel summary {
   cursor: pointer;
   font-weight: 600;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-preview-panel p {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-preview-list {
@@ -25,7 +25,7 @@
 
 .wo-preview-channel h4 {
   margin: 0 0 4px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-preview-part {
@@ -34,7 +34,7 @@
   padding: 6px 8px;
   border: 1px solid var(--wo-border);
   border-radius: var(--wo-radius);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   overflow-wrap: anywhere;
 }
 
@@ -51,7 +51,7 @@
 }
 
 .wo-preview-count {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-preview-part[data-over="true"] .wo-preview-count {

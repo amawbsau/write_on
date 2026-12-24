@@ -29,7 +29,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 700;
   color: var(--wo-ink-muted);
   margin-bottom: 8px;
@@ -84,7 +84,7 @@
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--wo-chrome-step));
   min-width: 0;
 }
 
@@ -125,7 +125,7 @@
   min-height: 22px;
   line-height: 1.45;
   padding: 1px 0;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
 }
 
 .wo-alt-option-textarea::-webkit-scrollbar {
@@ -144,7 +144,7 @@
   border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   padding: 5px 8px;
   min-width: 0;
 }
@@ -161,7 +161,7 @@
 .wo-ghost-preview {
   margin: 0 0 6px;
   font-family: var(--wo-editor-font);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
   background: var(--wo-bg);
   padding: 8px;
@@ -194,7 +194,7 @@
   flex: 1;
   min-width: 0;
   font-family: var(--wo-editor-font);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--wo-chrome-step));
   line-height: 1.5;
   color: var(--wo-ink-soft);
 }
@@ -235,13 +235,13 @@
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 8px;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
 .wo-alt-keys kbd {
   font-family: var(--wo-font-sans);
-  font-size: 10.5px;
+  font-size: calc(10.5px + var(--wo-chrome-step));
   padding: 0 4px;
   margin-right: 2px;
   border: 1px solid var(--wo-border-strong);
@@ -262,7 +262,7 @@
   background: transparent;
   color: var(--wo-ink-soft);
   font-family: var(--wo-meta-font, var(--wo-font-sans));
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 2px 6px;
   border-radius: var(--wo-radius-sm);
@@ -275,7 +275,7 @@
 }
 
 .wo-alt-prov {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   white-space: nowrap;
   flex-shrink: 0;
   color: var(--wo-ink-muted);
@@ -286,7 +286,7 @@
 }
 
 .wo-alt-chord-tag {
-  font-size: 9.5px;
+  font-size: calc(9.5px + var(--wo-chrome-step));
   font-family: var(--wo-font-mono);
   color: var(--wo-accent);
   margin-left: 2px;
@@ -311,7 +311,7 @@
   border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-math-popover-body textarea {
@@ -339,13 +339,13 @@
   border-radius: var(--wo-radius);
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 16px; /* 16 px or more: a phone doesn't zoom in when it takes focus */
+  font-size: calc(16px + var(--wo-chrome-step)); /* 16 px or more: a phone doesn't zoom in when it takes focus */
 }
 
 .wo-link-status {
   margin: 4px 0 0;
   min-height: 1em;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -390,7 +390,7 @@
 /* A paragraph's take reads as it will print. */
 .wo-alt-read-key {
   margin: 0 0 8px;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-soft);
 }
@@ -404,7 +404,7 @@
   flex: 1;
   min-width: 0;
   font-family: var(--wo-editor-font);
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--wo-chrome-step));
   line-height: 1.5;
   color: var(--wo-ink);
   overflow-wrap: anywhere;
@@ -432,7 +432,7 @@ del.wo-alt-cut {
   background: transparent;
   padding: 0 4px;
   font: inherit;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-accent-ink, var(--wo-accent));
   cursor: pointer;
 }
@@ -447,14 +447,14 @@ del.wo-alt-cut {
 
 .wo-alt-one-take p {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-soft);
 }
 
 .wo-alt-para-hint {
   margin: 6px 0 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-soft);
 }
@@ -490,7 +490,7 @@ del.wo-alt-cut {
 }
 
 .wo-menu-note {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   line-height: 1.35;
   color: var(--wo-ink-soft);
 }
@@ -533,7 +533,7 @@ del.wo-alt-cut {
  * words is four lines at 430 px. */
 .wo-alt-shorter-note {
   margin: 0 0 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-muted);
 }
@@ -545,7 +545,7 @@ del.wo-alt-cut {
 
 /* A sentence's copy, in the row itself; a paragraph's copy keeps the size of the text it lies over. */
 .wo-alt-popover.is-shorter .wo-alt-option-row > .wo-alt-option-textarea {
-  font-size: 14.5px;
+  font-size: calc(14.5px + var(--wo-chrome-step));
 }
 
 .wo-alt-popover.is-shorter .wo-alt-option-row:focus-within {

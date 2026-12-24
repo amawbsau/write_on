@@ -28,7 +28,7 @@
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.5;
   padding: 8px 10px;
   resize: vertical;

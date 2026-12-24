@@ -35,7 +35,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 /* On a phone the writing box keeps 16 px too; on the iPad and wider it is in the cards' size. */
 @media (max-width: 640px) {
   :where(html[data-pointer="touch"]) .wo-overflow-form textarea {
-    font-size: 16px;
+    font-size: calc(16px + var(--wo-chrome-step));
   }
 }
 
@@ -69,7 +69,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   padding: 12px 2px 2px;
   border-top: 1px solid var(--wo-border);
   color: var(--wo-ink-soft);
-  font: 700 10.5px var(--wo-font-sans);
+  font: 700 calc(10.5px + var(--wo-chrome-step)) var(--wo-font-sans);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -88,7 +88,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 }
 /* The sheet's entries in full ink, a little larger than the titles above them. In a sheet narrower
  * than a phone's (Slide Over, the 310 px popover) a long entry wraps to two lines. */
-#mobileActions .wo-btn-plain { color: var(--wo-ink); font-weight: 500; font-size: 16px; line-height: 1.2; white-space: normal; text-align: left; }
+#mobileActions .wo-btn-plain { color: var(--wo-ink); font-weight: 500; font-size: calc(16px + var(--wo-chrome-step)); line-height: 1.2; white-space: normal; text-align: left; }
 
 /* Tablet widths (641–1099 px): the bar keeps what the app is built round, the Lab and Overflow
  * with their counts (ED-11, the owner's choice of 24 December); the view switch, Source, Tools,

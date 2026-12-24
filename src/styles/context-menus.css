@@ -16,7 +16,7 @@
   border: 1px solid var(--wo-border);
   background: var(--wo-bg);
   color: var(--wo-ink-muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 3px 7px;
   border-radius: 5px;
@@ -39,7 +39,7 @@
 /* Custom Context Menu */
 .wo-context-menu {
   position: fixed;
-  width: 288px;
+  width: calc(288px + 20 * var(--wo-chrome-step)); /* its longest row stays one line at the largest text (F6) */
   max-width: calc(100vw - 16px);
   max-height: calc(100vh - 16px);
   overflow-y: auto;

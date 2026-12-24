@@ -14,7 +14,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-setting-stack {
@@ -25,7 +25,7 @@
 }
 
 .wo-setting-stack label {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
 }
 
 .wo-setting-textarea {
@@ -33,7 +33,7 @@
   box-sizing: border-box;
   resize: vertical;
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   padding: 6px 8px;
   border: 1px solid var(--wo-border-strong);
   border-radius: var(--wo-radius);
@@ -73,7 +73,7 @@
   padding: 8px 10px;
   border: 1px solid var(--wo-border);
   border-radius: var(--wo-radius-lg);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
 }
 
 .wo-brief-summary dt {
@@ -89,7 +89,7 @@
 /* Claims that need proof (issue #42, CM2): a green claim's one-line note, and the claims ticked as backed. */
 .wo-card-note {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-style: italic;
   line-height: 1.4;
   color: var(--wo-ink);
@@ -100,7 +100,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 4px 8px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-backed-claims-label {
@@ -124,7 +124,7 @@
 .wo-verify-intro,
 .wo-verify-summary {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -141,7 +141,7 @@
   display: flex;
   align-items: flex-start;
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -177,7 +177,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -234,7 +234,7 @@
 }
 
 .wo-brief-switch {
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   padding-bottom: 6px;
 }
 
@@ -287,7 +287,7 @@
 
 .wo-preflight-panel h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-preflight-panel p {

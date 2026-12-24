@@ -25,12 +25,12 @@
 }
 
 .wo-account-status {
-  font-size: 0.85rem;
+  font-size: calc(0.85rem + var(--wo-chrome-step));
 }
 
 /* What syncing last did (W4b), under who is signed in. */
 .wo-account-sync {
-  font-size: 0.85rem;
+  font-size: calc(0.85rem + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -109,7 +109,7 @@
 /* Account settings (W8p): headings for each part, and the confirmation row. */
 .wo-account-view h4 {
   margin: 6px 0 0;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem + var(--wo-chrome-step));
 }
 
 .wo-account-confirm {
@@ -173,7 +173,7 @@
   margin: 0;
   padding: 2px 0 2px 8px;
   border-left: 3px solid var(--wo-danger);
-  font-size: 0.85rem;
+  font-size: calc(0.85rem + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
 }
@@ -192,7 +192,7 @@
 /* Why the confirmation's button is still off, under the box (HO-10). */
 .wo-account-hint {
   margin: 0;
-  font-size: 0.85rem;
+  font-size: calc(0.85rem + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 

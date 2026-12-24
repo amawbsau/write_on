@@ -68,7 +68,7 @@
 
 .wo-setting-fieldset legend {
   padding: 0;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   font-weight: 500;
 }
 
@@ -83,7 +83,7 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-setting-row select.wo-select-short {
