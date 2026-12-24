@@ -12015,8 +12015,9 @@
       if (opening) {
         // From 1100 to 1279 px More sits mid-bar, and the stylesheet opens the sheet under it (slice 15g).
         panel.style.setProperty('--wo-more-left', Math.round(el('mobileMoreBtn').getBoundingClientRect().left) + 'px');
+        // The first control Tab would stop on: in the view switch that is the chosen view (ED-08).
         var shownItems = Array.prototype.filter.call(panel.querySelectorAll('button'), function (b) {
-          return b.getClientRects().length > 0;
+          return b.getClientRects().length > 0 && b.tabIndex !== -1;
         });
         var first = shownItems[0] || panel.querySelector('button');
         if (first) first.focus();
