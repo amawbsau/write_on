@@ -147,3 +147,15 @@ test('only Midnight blue opens the Lab as a menu, previews a take as typed and s
   });
   assert.equal(View.themeHas('jason-midnight', 'name'), false, 'only a flag set true counts');
 });
+
+// ED-12 A (stream #259): on a phone Settings is a list of its sections first; a tap opens one and
+// Back returns. Wider, the list sits beside the section, so the section is always the face.
+test('face: a phone opens Settings on the list, a choice shows the section, Back the list again', function () {
+  assert.equal(View.face('open', true), 'list', 'a phone opens on the list');
+  assert.equal(View.face('open', false), 'section', 'wider, the section shows beside the list');
+  assert.equal(View.face('choose', true), 'section');
+  assert.equal(View.face('choose', false), 'section');
+  assert.equal(View.face('back', true), 'list');
+  assert.equal(View.face('back', false), 'section', 'wider there is nowhere to go back to');
+  assert.equal(View.face('anything else', true), 'section');
+});

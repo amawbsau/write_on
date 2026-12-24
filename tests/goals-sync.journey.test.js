@@ -64,6 +64,7 @@ test('a goal set on one device shows on another signed in to the same account', 
   await phone.page.click('#accountRecoverBtn');
   await phone.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
   await phone.page.waitForFunction(function () { return window.WriteOnApp.getState().settings.dailyGoal === 300; });
+  await phone.page.click('#settingsBackBtn'); // on a phone Settings is its list, then one section (ED-12)
   await phone.page.click('#settingsTab-goals');
   assert.equal(await phone.page.inputValue('#settingDailyGoal'), '300');
   assert.equal(await phone.page.isChecked('#settingGoalBar'), true);

@@ -97,14 +97,19 @@ function cardButtons(page, selector) {
   }, selector);
 }
 
-function checkQuiet(buttons, where) {
+/**
+ * `phone`: at a phone's width by touch a quiet button is 44 px tall as drawn (ED-10 B, stream #259, the
+ * owner's choice of 24 December 2026); wider it is drawn small over a 44 px hit area, as U11c left it.
+ */
+function checkQuiet(buttons, where, phone) {
   assert.ok(buttons.length > 0, where + ': buttons found');
   buttons.forEach(function (b) {
     var name = where + ' “' + b.label + '”';
     assert.ok(b.quiet, name + ': a quiet button');
     assert.equal(b.background, 'rgba(0, 0, 0, 0)', name + ': no fill');
     assert.equal(b.border, 'rgba(0, 0, 0, 0)', name + ': no box');
-    assert.ok(b.drawnHeight < 44, name + ': drawn smaller than 44 px: ' + b.drawnHeight);
+    if (phone) assert.ok(b.drawnHeight >= 44 && b.drawnHeight < 48, name + ': drawn 44 px tall on a phone: ' + b.drawnHeight);
+    else assert.ok(b.drawnHeight < 44, name + ': drawn smaller than 44 px: ' + b.drawnHeight);
     assert.ok(b.width >= 44, name + ': 44 px wide to a finger: ' + b.width);
     assert.ok(b.ratio >= 4.5, name + ': readable: ' + b.ratio.toFixed(2));
   });
@@ -140,7 +145,8 @@ test('by touch, on an iPad and a phone, every Lab card\'s buttons are quiet with
       await frames(app.page);
       var where = setups[s][0] + ' at ' + setups[s][1].width + ', the Lab';
       var buttons = await cardButtons(app.page, '#labDrawer');
-      checkQuiet(buttons, where);
+      var phone = setups[s][1] === PHONE;
+      checkQuiet(buttons, where, phone);
       assert.ok(buttons.some(function (b) { return b.label === 'Show me'; }), where + ': Show me is among them');
       var hitArea = await app.page.evaluate(function () {
         return Array.prototype.map.call(document.querySelectorAll('#labDrawer .wo-card-actions .wo-btn-quiet'), function (b) {
@@ -149,7 +155,9 @@ test('by touch, on an iPad and a phone, every Lab card\'s buttons are quiet with
       });
       assert.ok(hitArea.every(function (h) { return h === '44px'; }), where + ': each keeps a 44 px hit area: ' + hitArea.join(', '));
       buttons.filter(function (b) { return b.rowButtons <= 2; }).forEach(function (b) {
-        assert.ok(b.rowHeight <= 2 * b.textLine + 0.5, where + ': a row of ' + b.rowButtons + ' is ' + b.rowHeight + ' px, two lines are ' + 2 * b.textLine);
+        // On a phone the row is as tall as its 44 px buttons, and no taller.
+        var most = phone ? 44.5 : 2 * b.textLine + 0.5;
+        assert.ok(b.rowHeight <= most, where + ': a row of ' + b.rowButtons + ' is ' + b.rowHeight + ' px, at most ' + most);
       });
       assert.deepEqual(app.errors, []);
     } finally {

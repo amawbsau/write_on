@@ -4077,6 +4077,24 @@ input[aria-invalid="true"] {
   overflow-y: auto;
 }
 
+/* Back to the list of sections, and the open section's name: a phone only (ED-12, below). */
+.wo-settings-back-row {
+  display: none;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--wo-border);
+}
+
+.wo-settings-back-row .wo-btn {
+  min-height: var(--wo-touch);
+}
+
+.wo-settings-back-row strong {
+  font-size: 14px;
+}
+
 /* A short window (HO-16: 1280 px at 200% is 640 by 450): the heading, the section list and the Close row
    stop being fixed and scroll with the section, which then has the whole window instead of a band of it. */
 @media (max-height: 500px) {
@@ -4607,33 +4625,51 @@ input[aria-invalid="true"] {
     flex-direction: column;
   }
 
-  /* The sections are one row that scrolls sideways, as the Drafts chips do:
-     wrapped, nine took three rows of a 650 px dialog. The selected tab is scrolled into
-     view on opening and on change (showSelectedSettingsTab in app.js). */
+  /* Settings on a phone (ED-12): its sections as a list of rows first, every one in sight; a tap
+     opens one, which takes the whole dialog with Back above it (data-face, showSettingsFace in
+     app.js). The sideways strip this replaces (DR12) showed three and a half of eight. */
   .wo-settings-nav {
-    flex: 0 0 auto;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    padding: 0 8px;
+    flex: 1 1 auto;
+    gap: 0;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 12px 12px;
     border-right: 0;
-    border-bottom: 1px solid var(--wo-border);
-  }
-
-  .wo-settings-nav::-webkit-scrollbar {
-    display: none;
+    background: transparent;
   }
 
   .wo-settings-tab {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     flex: 0 0 auto;
-    min-height: var(--wo-touch);
-    white-space: nowrap;
+    min-height: 48px;
+    padding: 6px 4px;
+    border-bottom: 1px solid var(--wo-border);
+    border-radius: 0;
+    color: var(--wo-ink);
+    font-size: 16px;
+  }
+
+  .wo-settings-tab::after {
+    content: "›";
+    color: var(--wo-ink-soft);
+    font-size: 20px;
+    line-height: 1;
   }
 
   .wo-settings-tab[aria-selected="true"] {
-    box-shadow: inset 0 -3px 0 var(--wo-accent);
+    background: transparent;
+    box-shadow: none;
+  }
+
+  #settingsModal[data-face="list"] .wo-settings-panels,
+  #settingsModal[data-face="section"] .wo-settings-nav {
+    display: none;
+  }
+
+  #settingsModal[data-face="section"] .wo-settings-back-row {
+    display: flex;
   }
 
   /* Publish Studio: each label above its input, the input full width. */
@@ -10708,20 +10744,25 @@ html[data-pointer="touch"] .wo-gutter-btn {
  * than a phone's (Slide Over, the 310 px popover) a long entry wraps to two lines. */
 #mobileActions .wo-btn-plain { color: var(--wo-ink); font-weight: 500; font-size: 16px; line-height: 1.2; white-space: normal; text-align: left; }
 
-/* Tablet widths (641–1099 px): the places, Tools and Publish don't fit beside the title, so they
- * move into More, as on a phone. File, Settings and the icon buttons stay in the toolbar, so More
- * leaves out its own copies of File and Settings here. */
+/* Tablet widths (641–1099 px): the bar keeps what the app is built round, the Lab and Overflow
+ * with their counts (ED-11, the owner's choice of 24 December); the view switch, Source, Tools,
+ * Publish, Focus mode, Settings and File are in More, which leaves out its own Lab and Overflow. */
 @media (min-width: 641px) and (max-width: 1099px) {
-  .wo-places-group,
   .wo-mode-switch,
   .wo-tools-wrap,
+  #sourceToggleBtn,
+  #chromeToggleBtn,
+  #settingsBtn,
+  #fileMenuBtn,
   #publishModalBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
   .wo-mobile-actions { top: calc(52px + env(safe-area-inset-top, 0px)); }
   .wo-mobile-group-label { display: block; }
-  #mobileFileBtn,
-  #mobileSettingsBtn,
+  #mobileOverflowBtn,
+  #mobileLabBtn,
   #mobileStatsBtn { display: none; }
+  /* Nothing follows the places here, so their closing rule would end the bar. */
+  .wo-places-group { border-right: 0; }
 }
 
 /* From 1100 to 1279 px the top bar keeps everything but the view switch, which would squeeze the
@@ -10936,6 +10977,40 @@ html[data-pointer="touch"] .wo-draft-row > .wo-draft-more {
   right: 2px;
 }
 html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-title { margin-right: 40px; }
+
+/* ED-10 (the owner's choice of 24 December 2026). On a phone, by touch, the rows a thumb works
+ * along are 44 px tall as drawn, by padding and in the type they had: the Lab's and Overflow's card
+ * actions and the other quiet buttons, the Library's three lists, the takes' Word / Sentence /
+ * Paragraph and a paragraph's handle with its badge. (Wider, they stay drawn small over a 44 px
+ * target, as U11c and DR9 left them.) */
+@media (max-width: 640px) {
+  html[data-pointer="touch"] .wo-btn.wo-btn-quiet,
+  html[data-pointer="touch"] .wo-drafts-list-tab,
+  html[data-pointer="touch"] .wo-alt-scope-tabs .wo-alt-tab,
+  html[data-pointer="touch"] .wo-gutter-btn.has-badge { min-height: var(--wo-touch); }
+  html[data-pointer="touch"] .wo-alt-scope-tabs .wo-alt-tab { min-width: var(--wo-touch); }
+  /* The lists' row no longer needs room round a small drawing of itself. */
+  html[data-pointer="touch"] .wo-drafts-shelves { margin-block: 0; }
+}
+
+/* And by touch at every width nothing pressed is under 24 px either way (WCAG 2.2, 2.5.8;
+ * tests/december-p6.journey.test.js walks each place at 390 px): a switch or checkbox is pressed
+ * through its label, which is a 44 px row; a slider, a take's text, a paragraph's type and the
+ * one folded note in Settings get the height. */
+:where(html[data-pointer="touch"]) .wo-setting-switch > label,
+:where(html[data-pointer="touch"]) .wo-craft-check,
+:where(html[data-pointer="touch"]) .wo-chain-rest-day,
+:where(html[data-pointer="touch"]) .wo-phrase-list-checks label {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--wo-touch);
+}
+:where(html[data-pointer="touch"]) .wo-modal input[type="range"],
+:where(html[data-pointer="touch"]) .wo-alt-option-input,
+:where(html[data-pointer="touch"]) .wo-alt-add-form input,
+:where(html[data-pointer="touch"]) .wo-type-chip { min-height: var(--wo-touch); }
+:where(html[data-pointer="touch"]) .wo-type-chip { min-width: var(--wo-touch); }
+:where(html[data-pointer="touch"]) .wo-lab-sources > summary { padding-block: 13px; }
 
 @media print {
   .wo-topbar,
@@ -11642,6 +11717,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
       <button id="mobileSpineBtn" class="wo-btn wo-btn-plain" type="button">Outline &amp; reorder</button>
       <button id="mobileEarBtn" class="wo-btn wo-btn-plain" type="button">Read aloud</button>
       <button id="mobileTimelapseBtn" class="wo-btn wo-btn-plain" type="button">Time-Lapse</button>
+      <button id="mobileFocusBtn" class="wo-btn wo-btn-plain" type="button">Focus mode</button>
       <div class="wo-mobile-group-label">Insert</div>
       <button id="mobileImageBtn" class="wo-btn wo-btn-plain" type="button">Image…</button>
       <button id="mobileMathBtn" class="wo-btn wo-btn-plain" type="button">Equation</button>
@@ -13356,6 +13432,11 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         </div>
 
         <div class="wo-settings-layout">
+          <!-- On a phone (ED-12) Settings is its list of sections first; a section opened from it has this row above it. -->
+          <div class="wo-settings-back-row">
+            <button id="settingsBackBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" aria-label="Back to the sections of Settings"><span aria-hidden="true">‹</span> Sections</button>
+            <strong id="settingsSectionName"></strong>
+          </div>
           <div id="settingsSections" class="wo-settings-nav" role="tablist" aria-label="Settings sections" aria-orientation="vertical">
             <button id="settingsTab-appearance" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-appearance" aria-selected="true">Appearance</button>
             <button id="settingsTab-writing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-writing" aria-selected="false" tabindex="-1">Writing</button>
@@ -27855,7 +27936,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * How the arrow keys move along Settings' section list (docs/reviews/2026-12-11-ui-slices.md,
  * slice 8): the section list is a set of tabs, and the arrows, Home and End move between them.
  * And what Appearance offers (slice 8b): the themes as swatches and the alternative markers as
- * examples, each named by how it looks.
+ * examples, each named by how it looks. And which face Settings shows on a phone (ED-12, stream
+ * #259): the list of sections, or one of them.
  */
 (function (root) {
   'use strict';
@@ -27886,6 +27968,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (itemLeft < scrollLeft) return Math.max(0, itemLeft - SCROLL_ROOM);
     if (itemLeft + itemWidth > scrollLeft + viewWidth) return itemLeft + itemWidth - viewWidth + SCROLL_ROOM;
     return scrollLeft;
+  }
+
+  /**
+   * Which face of Settings a phone shows (ED-12): 'list', its sections as rows, or 'section', the
+   * one chosen with Back above it. It opens on the list, a choice shows the section and Back the
+   * list again. Wider than a phone the list sits beside the section, so the face is always 'section'.
+   */
+  function face(event, onPhone) {
+    if (!onPhone) return 'section';
+    return event === 'open' || event === 'back' ? 'list' : 'section';
   }
 
   // The font, size and marker a theme brings when it is chosen (see pairsOnChange).
@@ -27997,6 +28089,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var WriteOnSettingsView = {
     tabAfter: tabAfter,
     scrollToShow: scrollToShow,
+    face: face,
     THEMES: THEMES,
     THEME_IDS: THEME_IDS,
     themeFor: themeFor,
@@ -54633,6 +54726,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   /** The phone layout (640 px and below) and the narrow one (960 px and below): CSS says the same widths. */
+  var POINTER_MODE_WAIT_MS = 350; // longer than a tap takes to become its click (ED-17)
   var PHONE_QUERY = '(max-width: 640px)';
   var NARROW_QUERY = '(max-width: 960px)';
 
@@ -57350,7 +57444,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   /** By touch the page shows no key hints (DR4): data-pointer is "touch" or "fine", for the stylesheets in src/styles/ (ADR 0033). */
   function syncPointerMode() {
-    document.documentElement.setAttribute('data-pointer', touchMode() ? 'touch' : 'fine');
+    var mode = touchMode() ? 'touch' : 'fine';
+    // Asked on every click (ED-17): written only when it changes, so nothing watching the attribute is woken for nothing.
+    if (document.documentElement.getAttribute('data-pointer') !== mode) document.documentElement.setAttribute('data-pointer', mode);
   }
 
   /**
@@ -61423,7 +61519,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var menu = el(menuId);
     if (!menu) return;
     var vw = window.innerWidth || 1024;
-    if (state.settings.chrome === 'minimal' || vw <= 960) {
+    // Opened from More (ED-11), the menu's own button is not in the bar to hang it from.
+    var fromMore = Boolean(anchorEl) && anchorEl.id === 'mobileMoreBtn';
+    if (state.settings.chrome === 'minimal' || vw <= 960 || fromMore) {
       if (!reparentedMenus[menuId]) {
         reparentedMenus[menuId] = { parent: menu.parentNode, nextSibling: menu.nextSibling };
       }
@@ -62692,7 +62790,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
     activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
-    if (modalId === 'settingsModal') showSelectedSettingsTab();
+    if (modalId === 'settingsModal') showSettingsFace('open');
     var heading = modal.querySelector('h2');
     if (heading) {
       heading.setAttribute('tabindex', '-1');
@@ -62950,7 +63048,24 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
     }
     if (tab.id === 'settingsTab-account') accountUi.refreshAccountTab();
+    showSettingsFace('choose');
+  }
+
+  /**
+   * Settings on a phone (ED-12): the list of sections when it opens, the section once one is chosen
+   * (or asked for by what opened it), the list again after Back. The stylesheet shows one or the
+   * other from data-face below 641 px; wider, the list sits beside the section whatever it says.
+   */
+  function showSettingsFace(event) {
+    var chosen = el('settingsSections').querySelector('[aria-selected="true"]');
+    el('settingsModal').setAttribute('data-face', SettingsView.face(event, phoneWidth()));
+    el('settingsSectionName').textContent = chosen ? chosen.textContent : '';
     showSelectedSettingsTab();
+  }
+
+  /** Is Settings showing only its list of sections (a phone, before one is chosen)? */
+  function settingsListAlone() {
+    return phoneWidth() && el('settingsModal').getAttribute('data-face') === 'list';
   }
 
   /** On a phone the tabs are one row that scrolls sideways (DR12): the selected one is kept in view. */
@@ -62978,14 +63093,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var list = el('settingsSections');
     list.addEventListener('click', function (ev) {
       var tab = ev.target.closest('[role="tab"]');
-      if (tab) showSettingsSection(tab);
+      if (!tab) return;
+      showSettingsSection(tab);
+      if (phoneWidth()) el('settingsBackBtn').focus(); // the list has gone: the way back takes the focus
+    });
+    el('settingsBackBtn').addEventListener('click', function () {
+      showSettingsFace('back');
+      list.querySelector('[aria-selected="true"]').focus();
     });
     list.addEventListener('keydown', function (ev) {
       var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
       var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
       if (next === -1) return;
       ev.preventDefault();
-      showSettingsSection(tabs[next]);
+      if (!settingsListAlone()) showSettingsSection(tabs[next]); // in a phone's list the arrows only move along it
       tabs[next].focus();
     });
     el('settingsPublishBtn').addEventListener('click', function () {
@@ -65379,11 +65500,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
     if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
     el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
+    el('mobileFocusBtn').addEventListener('click', function () { closeMobileActions(); toggleMinimalChrome(true); }); // ED-11: its button left the tablet's bar
     if (el('mobileDrawingBtn')) el('mobileDrawingBtn').addEventListener('click', function () { closeMobileActions(); drawingUi.insert(); });
     if (el('mobileBoardBtn')) el('mobileBoardBtn').addEventListener('click', function () { closeMobileActions(); boardUi.open(); });
     if (el('mobileImageBtn')) el('mobileImageBtn').addEventListener('click', function () { closeMobileActions(); state.pendingImageBlockId = state.activeBlockId; el('imageFileInput').click(); });
     if (el('mobileMathBtn')) el('mobileMathBtn').addEventListener('click', function () { closeMobileActions(); insertOrWrapMathSelection(); });
-    if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', el('mobileFileBtn')); });
+    if (el('mobileFileBtn')) el('mobileFileBtn').addEventListener('click', function () { closeMobileActions(); closeAllPopoversExcept('fileMenu'); openMenuInActiveChrome('fileMenu', phoneWidth() ? el('mobileFileBtn') : el('mobileMoreBtn')); }); // on a tablet it opens under More (ED-11)
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
     // On the hosted app, the account (slice U10: the top bar's account button left for Settings).
     el('mobileAccountBtn').addEventListener('click', function () { closeMobileActions(); accountUi.openAccount(); });
@@ -66377,10 +66499,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     document.addEventListener('pointerdown', draftsUi.closePageTagsOutside);
 
     // Touch or mouse: the last pointer decides which selection toolbar shows (slice M1).
+    // The stylesheets follow it (data-pointer) only once the press is over (ED-17): changed on
+    // pointerdown, the bar was laid out again under the pointer, so a mouse's click on More on a
+    // touch device landed on what had moved there. The click comes first; a press that ends in
+    // none (a drag, a scroll) is followed a moment after it ends.
+    var pointerModeTimer = 0;
+    function syncPointerModeSoon() {
+      clearTimeout(pointerModeTimer);
+      pointerModeTimer = setTimeout(syncPointerMode, POINTER_MODE_WAIT_MS);
+    }
     document.addEventListener('pointerdown', function (ev) {
       if (ev.pointerType) state.lastPointerType = ev.pointerType;
-      syncPointerMode();
+      clearTimeout(pointerModeTimer);
     }, true);
+    document.addEventListener('click', syncPointerMode, true);
+    document.addEventListener('pointerup', syncPointerModeSoon, true);
+    document.addEventListener('pointercancel', syncPointerModeSoon, true);
 
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
@@ -67013,6 +67147,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     setTargetWordBudget: setTargetWordBudget,
     runBudgetTrim: runBudgetTrim,
     toggleMinimalChrome: toggleMinimalChrome,
+    openGlossarySetting: openGlossarySetting,
     toggleFramelessWindow: toggleFramelessWindow,
     toggleSpineView: toggleSpineView,
     toggleOutlineDrawer: toggleOutlineDrawer,

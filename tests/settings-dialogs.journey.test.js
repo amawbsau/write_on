@@ -153,9 +153,10 @@ test('"Skip to the page" is the first tab stop, shown only when focused, and put
   }
 });
 
-// Slice DR12 (issue #21, design review 2, finding 12): on a phone Settings' tabs are one row that
-// scrolls sideways, as the Drafts chips do, rather than three rows of a 650 px dialog; the selected
-// tab is scrolled into view on opening and on change, and the arrow keys walk every tab as before.
+// On a phone Settings is a list of its sections first; a tap opens one and Back returns (ED-12 A,
+// stream #259, the owner's choice of 24 December 2026). It replaces DR12's one row that scrolled
+// sideways (issue #21, design review 2, finding 12), which showed three and a half of eight. The
+// arrow keys still walk every section, and Settings still opens where it was left.
 async function phoneSettings(theme) {
   var context = await app.browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   var page = await context.newPage();
@@ -171,52 +172,61 @@ async function phoneSettings(theme) {
   return { context: context, page: page, errors: errors };
 }
 
-function tabRow(page) {
+function sectionList(page) {
   return page.evaluate(function () {
     var nav = document.getElementById('settingsSections');
     var box = nav.getBoundingClientRect();
-    var tabs = Array.prototype.filter.call(nav.querySelectorAll('[role="tab"]'), function (t) { return !t.classList.contains('wo-hidden'); });
-    var selected = nav.querySelector('[aria-selected="true"]').getBoundingClientRect();
+    var tabs = Array.prototype.filter.call(nav.querySelectorAll('[role="tab"]'), function (t) { return t.getClientRects().length > 0; });
+    var panel = Array.prototype.filter.call(document.querySelectorAll('#settingsModal [role="tabpanel"]'), function (p) { return p.getClientRects().length > 0; })[0];
     return {
-      height: box.height,
-      tops: tabs.map(function (t) { return Math.round(t.getBoundingClientRect().top); }).filter(function (v, i, all) { return all.indexOf(v) === i; }),
+      face: document.getElementById('settingsModal').getAttribute('data-face'),
       count: tabs.length,
-      scrolls: nav.scrollWidth > nav.clientWidth,
+      lefts: tabs.map(function (t) { return Math.round(t.getBoundingClientRect().left); }).filter(function (v, i, all) { return all.indexOf(v) === i; }),
+      allInSight: tabs.every(function (t) { var r = t.getBoundingClientRect(); return r.top >= box.top - 1 && r.bottom <= box.bottom + 1 && r.right <= window.innerWidth; }),
+      scrollsSideways: nav.scrollWidth > nav.clientWidth,
       pageScrolls: document.documentElement.scrollWidth > window.innerWidth,
-      selectedShown: selected.left >= box.left - 1 && selected.right <= box.right + 1,
-      selectedId: nav.querySelector('[aria-selected="true"]').id
+      selectedId: nav.querySelector('[aria-selected="true"]').id,
+      focusId: document.activeElement.id,
+      panel: panel ? panel.id : ''
     };
   });
 }
 
 ['light', 'jason-midnight'].forEach(function (theme) {
-  test('at 390 by touch in ' + theme + ', Settings\' tabs are one row that scrolls sideways, every tab reachable', async function () {
+  test('at 390 by touch in ' + theme + ', Settings\' sections are a list, every one in sight and reachable', async function () {
     var s = await phoneSettings(theme);
     try {
-      var row = await tabRow(s.page);
-      assert.ok(row.height < 50, 'one row, ' + row.height + ' px tall');
-      assert.equal(row.tops.length, 1, 'every tab on one line');
-      assert.ok(row.scrolls, 'the row scrolls sideways');
-      assert.equal(row.pageScrolls, false, 'the page itself doesn\'t');
+      var list = await sectionList(s.page);
+      assert.equal(list.face, 'list', 'Settings opens on its list of sections');
+      assert.equal(list.count, 8, 'all eight');
+      assert.equal(list.lefts.length, 1, 'one under another');
+      assert.equal(list.allInSight, true, 'every section is in sight');
+      assert.equal(list.scrollsSideways, false, 'nothing scrolls sideways');
+      assert.equal(list.pageScrolls, false, 'the page itself doesn\'t');
+      assert.equal(list.panel, '', 'no section shown under the list');
       await s.page.focus('#settingsSections [aria-selected="true"]');
-      var seen = [row.selectedId];
-      for (var i = 1; i < row.count; i += 1) {
-        await s.page.keyboard.press('ArrowRight');
-        var now = await tabRow(s.page);
-        assert.equal(now.selectedShown, true, now.selectedId + ' is scrolled into view');
-        seen.push(now.selectedId);
+      var seen = [list.focusId || list.selectedId];
+      for (var i = 1; i < list.count; i += 1) {
+        await s.page.keyboard.press('ArrowDown');
+        var now = await sectionList(s.page);
+        assert.equal(now.face, 'list', 'an arrow moves along the list and opens nothing');
+        seen.push(now.focusId);
       }
-      assert.equal(seen.filter(function (v, k, all) { return all.indexOf(v) === k; }).length, row.count, 'the arrows reach every tab');
+      assert.equal(seen.filter(function (v, k, all) { return all.indexOf(v) === k; }).length, list.count, 'the arrows reach every section');
       var last = seen[seen.length - 1];
-      await s.page.evaluate(function () { document.getElementById('settingsSections').scrollLeft = 0; });
+      await s.page.keyboard.press('Enter');
+      var opened = await sectionList(s.page);
+      assert.equal(opened.face, 'section', 'Enter opens the section');
+      assert.equal(opened.selectedId, last);
+      assert.equal(opened.panel, last.replace('settingsTab-', 'settingsPanel-'));
       await s.page.tap('#saveSettingsBtn');
       await s.page.evaluate(function () { document.getElementById('settingsBtn').click(); });
       await s.page.waitForSelector('#settingsModal:not(.wo-hidden)');
-      var reopened = await tabRow(s.page);
-      assert.equal(reopened.selectedId, last, 'Settings opens where it was left');
-      assert.equal(reopened.selectedShown, true, 'on opening, the selected tab is in view');
+      var reopened = await sectionList(s.page);
+      assert.equal(reopened.face, 'list', 'Settings opens on the list again');
+      assert.equal(reopened.selectedId, last, 'with the section it was left on still the chosen one');
       await s.page.tap('#settingsSections [role="tab"]:not(.wo-hidden) >> nth=1');
-      assert.equal((await tabRow(s.page)).selectedShown, true, 'a tapped tab is in view');
+      assert.equal((await sectionList(s.page)).panel, 'settingsPanel-writing', 'a tapped section opens');
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();
