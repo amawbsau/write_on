@@ -571,6 +571,15 @@ test('opened by its own button the Lab still shows Review, and "Back to writing"
   await appDom.closeApp(ctx.dom);
 });
 
+test('in focus mode choosing Review shows the marks and opens nothing: the page alone (FW-09, FW-07)', async function () {
+  var ctx = await open(LONG, { chrome: 'minimal' });
+  $(ctx, 'minMarksBtn').click();
+  $(ctx, 'minMarksBtn').click();
+  assert.equal(ctx.App.getViewMode(), 'review');
+  assert.equal(shown(ctx, 'labDrawer'), false);
+  await appDom.closeApp(ctx.dom);
+});
+
 test('Read aloud and Outline at the foot are the Tools menu\'s own (FW-09)', async function () {
   var ctx = await open();
   var pressed = [];

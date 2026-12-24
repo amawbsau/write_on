@@ -1773,6 +1773,88 @@ test('where the toolbar is the title bar, the title is only as wide as its words
   }
 });
 
+// Slice F4 (stream #259, ADR 0068; FW-06, FW-07): the bar rests while the text is typed in. Where
+// the bar is also the window's (the frame hidden), it is still what the window is dragged by, and
+// the window's own minimise, maximise and close stay lit and take a press, in focus mode too.
+function restingBarFacts(win) {
+  return win.evaluate(function () {
+    function seen(node) {
+      var o = 1;
+      for (var n = node; n && n.nodeType === 1; n = n.parentNode) o *= Number(getComputedStyle(n).opacity);
+      return Math.round(o * 100) / 100;
+    }
+    function region(node) {
+      var style = getComputedStyle(node);
+      return style.getPropertyValue('-webkit-app-region') || style.webkitAppRegion;
+    }
+    var close = document.getElementById('minWinCloseBtn');
+    var box = close.getBoundingClientRect();
+    var focus = document.documentElement.getAttribute('data-chrome') === 'minimal';
+    return {
+      resting: document.documentElement.classList.contains('wo-bar-resting'),
+      dragBy: region(focus ? document.querySelector('.wo-frameless-drag') : document.querySelector('.wo-topbar')),
+      controls: ['minWinMinBtn', 'minWinMaxBtn', 'minWinCloseBtn'].map(function (id) {
+        var b = document.getElementById(id);
+        return [seen(b), region(b) === 'drag' ? 'drags' : 'presses', b.checkVisibility()].join(' ');
+      }),
+      closeTakesAPress: document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === close,
+      others: focus ? seen(document.getElementById('minExpandChromeBtn')) : seen(document.getElementById('publishModalBtn'))
+    };
+  });
+}
+
+var WINDOW_CONTROL = '1 presses true'; // at full strength, not part of what drags, on screen
+
+test('with the frame hidden, the resting bar still drags the window and its own controls stay lit and close it, in focus mode too (FW-06, FW-07)', { skip: needsDisplay && 'no display' }, async function () {
+  var userData = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-electron-'));
+  fs.writeFileSync(path.join(userData, 'window-prefs.json'), JSON.stringify({ frameless: true }));
+  var s = await launch(userData);
+  var open = true;
+  try {
+    await s.win.waitForFunction(function () {
+      var c = document.getElementById('minWinControls');
+      return document.documentElement.classList.contains('wo-frameless') && c && !c.closest('.wo-hidden');
+    });
+    // A first launch: the caret is in the page's title line. Two seconds and more of typing, as a writer types.
+    await s.win.keyboard.type('The case for the slow walk', { delay: 100 });
+    await s.win.waitForFunction(function () {
+      return document.documentElement.classList.contains('wo-bar-resting') && getComputedStyle(document.querySelector('.wo-topbar-right > .wo-dropdown-wrap')).opacity === '0';
+    });
+    var bar = await restingBarFacts(s.win);
+    assert.equal(bar.resting, true);
+    assert.equal(bar.others, 0, 'the bar\'s own controls have faded');
+    assert.equal(bar.dragBy, 'drag', 'the resting bar is still what the window is dragged by');
+    assert.deepEqual(bar.controls, [WINDOW_CONTROL, WINDOW_CONTROL, WINDOW_CONTROL], 'the window\'s controls stay lit, and are not drag');
+    assert.equal(bar.closeTakesAPress, true);
+
+    // Focus mode: the first key leaves the page alone, the window's controls and its drag strip beside them.
+    await s.win.keyboard.press('Control+Shift+M');
+    await s.win.waitForSelector('#minimalHud:not(.wo-hidden)');
+    assert.equal(await s.win.locator('#toastContainer .wo-toast').count(), 0, 'no notice over the text');
+    await s.win.keyboard.type('s');
+    await s.win.waitForFunction(function () {
+      return document.documentElement.classList.contains('wo-bar-resting') && getComputedStyle(document.getElementById('minExpandChromeBtn')).opacity === '0';
+    });
+    var focus = await restingBarFacts(s.win);
+    assert.equal(focus.others, 0, '"Leave focus" has faded');
+    assert.equal(focus.dragBy, 'drag');
+    assert.deepEqual(focus.controls, [WINDOW_CONTROL, WINDOW_CONTROL, WINDOW_CONTROL]);
+    assert.equal(focus.closeTakesAPress, true);
+    assert.deepEqual(s.errors, []);
+
+    // And the control is used while everything else rests: Close closes the window.
+    var closed = s.app.waitForEvent('close');
+    await s.win.evaluate(function () {
+      if (!document.documentElement.classList.contains('wo-bar-resting')) throw new Error('the bar woke before the press');
+      document.getElementById('minWinCloseBtn').click();
+    }).catch(function (err) { if (/woke before/.test(err.message)) throw err; }); // the window may go before the call answers
+    await closed;
+    open = false;
+  } finally {
+    if (open) await s.app.close();
+  }
+});
+
 // Slice D6 (stream #259, ADR 0060): one set of menus, from the command registry (EL-11), with the
 // app's own Undo (EL-10) and no Reload or Developer Tools in the packaged app (EL-13); zoom that
 // answers Ctrl+= and says its level (EL-16); the day's goal on the taskbar icon (EE-05).

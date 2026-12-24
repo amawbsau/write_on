@@ -37,14 +37,18 @@ async function open(theme, place) {
   return { context: context, page: page, errors: errors };
 }
 
+var START = { x: 6, y: 10 };
+
 /** Every save from now on fails, then a keystroke asks for one (a tap by touch, as a finger would). */
 async function failSaves(page, touch) {
   await page.evaluate(function () {
     Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
     IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
   });
-  if (touch) await page.tap('.wo-block[data-type="p"] .wo-editable');
-  else await page.click('.wo-block[data-type="p"] .wo-editable');
+  // At the paragraph's first words: its middle may be a take's token, which takes no typing (and
+  // moved when the line became about 70 characters, FW-08).
+  if (touch) await page.tap('.wo-block[data-type="p"] .wo-editable', { position: START });
+  else await page.click('.wo-block[data-type="p"] .wo-editable', { position: START });
   await page.keyboard.type('!');
   await page.waitForFunction(function () { return document.getElementById('saveNib').getAttribute('data-look') === 'needs'; });
 }

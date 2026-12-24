@@ -8414,11 +8414,12 @@
 
   /**
    * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
-   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it.
+   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it. Not
+   * in focus mode, which shows the page alone: there the Lab is opened from the dock.
    */
   function chooseViewMode(mode) {
     var next = setViewMode(mode);
-    if (next === 'review' && !state.labOpen) toggleLabDrawer(true);
+    if (next === 'review' && !state.labOpen && state.settings.chrome !== 'minimal') toggleLabDrawer(true);
     return next;
   }
 

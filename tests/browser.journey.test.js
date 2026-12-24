@@ -3061,7 +3061,8 @@ test('on a desktop the save status is the nib, its popout says where the draft i
       Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); };
       IDBObjectStore.prototype.put = function () { throw new DOMException('full', 'QuotaExceededError'); };
     });
-    await s.page.click('.wo-block[data-type="p"] .wo-editable');
+    // At the paragraph's first words: its middle may be a take's token, which takes no typing.
+    await s.page.click('.wo-block[data-type="p"] .wo-editable', { position: { x: 6, y: 10 } });
     await s.page.keyboard.type('!');
     await s.page.waitForFunction(function () { return /Save failed/.test(document.getElementById('saveStatus').textContent); });
     var words = await s.page.$eval('#saveStatus', function (n) { return { w: n.getBoundingClientRect().width, size: getComputedStyle(n).fontSize }; });

@@ -154,7 +154,8 @@ test('Alt+Enter opens the paragraph\'s menu beside its handle; Esc returns to th
 });
 
 test('Tab in a list item indents it and Tab in a table moves between its cells, as before (ED-07)', async function () {
-  var t = await openPage('# Mixed\n\n- one\n- two\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nAfter.\n');
+  var t = await openPage('# Mixed\n\n- one\n- two\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nAfter the table comes a closing paragraph that is long enough for the foot of the draft to speak, which it does from forty words on, so that Tab has somewhere to land once it has left the page behind it.\n');
+  // (The closing paragraph is long enough for the foot of the draft to speak: what follows the page, FW-09.)
   var page = t.page;
   await page.click('#editorContainer .wo-block:nth-child(3) .wo-editable');
   await page.keyboard.press('Tab');

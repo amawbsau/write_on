@@ -12080,16 +12080,18 @@ html.wo-mode-write #minOverflowCount {
 /* The bar rests (FW-06): its controls fade out and the title stays, dimmed. Nothing leaves the Tab
    order, and the focus moving into the bar brings it back. The desktop window's own controls stay,
    and the bar is still where a frameless window drags from. */
-.wo-topbar,
-.wo-topbar-left > *,
-.wo-topbar-right > *,
-#minimalHud .wo-min-line,
-#minimalHud .wo-mid-views,
-#minimalHud .wo-min-leave,
-#minimalHud .wo-min-dock,
-#minimalHud .wo-mid-foot,
-#minimalHud .wo-min-target,
-#pageFoot {
+/* It fades out and is back at once: the fade is the resting state's own, so nothing else that
+   changes these (a theme, a view) is slowed by it. */
+html.wo-bar-resting .wo-topbar,
+html.wo-bar-resting .wo-topbar-left > *,
+html.wo-bar-resting .wo-topbar-right > *,
+html.wo-bar-resting #minimalHud .wo-min-line,
+html.wo-bar-resting #minimalHud .wo-mid-views,
+html.wo-bar-resting #minimalHud .wo-min-leave,
+html.wo-bar-resting #minimalHud .wo-min-dock,
+html.wo-bar-resting #minimalHud .wo-mid-foot,
+html.wo-bar-resting #minimalHud .wo-min-target,
+html.wo-bar-resting #pageFoot {
   transition: opacity 320ms ease, background-color 320ms ease, border-color 320ms ease;
 }
 
@@ -12138,16 +12140,16 @@ html[data-pointer="touch"].wo-bar-resting #pageFoot {
 
 /* Less motion: no fade, the hiding still happens. */
 @media (prefers-reduced-motion: reduce) {
-  .wo-topbar,
-  .wo-topbar-left > *,
-  .wo-topbar-right > *,
-  #minimalHud .wo-min-line,
-  #minimalHud .wo-mid-views,
-  #minimalHud .wo-min-leave,
-  #minimalHud .wo-min-dock,
-  #minimalHud .wo-mid-foot,
-  #minimalHud .wo-min-target,
-  #pageFoot {
+  html.wo-bar-resting .wo-topbar,
+  html.wo-bar-resting .wo-topbar-left > *,
+  html.wo-bar-resting .wo-topbar-right > *,
+  html.wo-bar-resting #minimalHud .wo-min-line,
+  html.wo-bar-resting #minimalHud .wo-mid-views,
+  html.wo-bar-resting #minimalHud .wo-min-leave,
+  html.wo-bar-resting #minimalHud .wo-min-dock,
+  html.wo-bar-resting #minimalHud .wo-mid-foot,
+  html.wo-bar-resting #minimalHud .wo-min-target,
+  html.wo-bar-resting #pageFoot {
     transition: none;
   }
 }
@@ -12244,6 +12246,13 @@ html[data-pointer="touch"] .wo-page-foot-link {
   padding: 0 8px;
 }
 
+/* On a phone every control is a 44 px target, by mouse too. */
+@media (max-width: 640px) {
+  .wo-page-foot-link {
+    min-height: var(--wo-touch);
+  }
+}
+
 /* A finished page has its own line (FW-15); its foot says nothing more. */
 .wo-finished-page #pageFoot {
   display: none;
@@ -12254,6 +12263,11 @@ html[data-pointer="touch"] .wo-page-foot-link {
   flex: 0 0 auto;
   margin-left: auto;
   white-space: nowrap;
+}
+
+/* Midnight blue pins the Lab's × to the corner: the way back stops short of it. */
+html[data-theme="jason-midnight"] .wo-lab-back {
+  margin-right: 48px;
 }
 
 @media print {
@@ -63681,11 +63695,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   /**
    * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
-   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it.
+   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it. Not
+   * in focus mode, which shows the page alone: there the Lab is opened from the dock.
    */
   function chooseViewMode(mode) {
     var next = setViewMode(mode);
-    if (next === 'review' && !state.labOpen) toggleLabDrawer(true);
+    if (next === 'review' && !state.labOpen && state.settings.chrome !== 'minimal') toggleLabDrawer(true);
     return next;
   }
 

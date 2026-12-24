@@ -22,7 +22,7 @@ async function openAt(viewport, touch) {
   return { context: context, page: page, errors: errors };
 }
 
-/** The kbd hints with a box in each menu, opened in turn, and whether the hint line and Ctrl+K show. */
+/** The kbd hints with a box in each menu, opened in turn, and whether focus mode's Ctrl+K shows. (The hint line under the page went with FW-05, stream #259.) */
 async function hints(page) {
   return page.evaluate(function () {
     function seen(node) {
@@ -38,7 +38,7 @@ async function hints(page) {
       }).map(function (k) { return k.textContent; });
       document.getElementById(id + 'Btn').click();
     });
-    out.hintLine = seen(document.querySelector('.wo-page-footer-actions .wo-hint-inline'));
+    out.hintLine = Boolean(document.querySelector('.wo-hint-inline'));
     window.WriteOnApp.toggleMinimalChrome(true);
     out.paletteKey = seen(document.getElementById('minPaletteKey'));
     out.paletteButton = seen(document.getElementById('minPaletteBtn'));
@@ -48,13 +48,13 @@ async function hints(page) {
 }
 
 [{ name: 'a phone', viewport: { width: 390, height: 844 } }, { name: 'an iPad', viewport: { width: 820, height: 1180 } }].forEach(function (where) {
-  test('by touch on ' + where.name + ', no key hint shows in File or Tools, in focus mode or under the page', async function () {
+  test('by touch on ' + where.name + ', no key hint shows in File or Tools or in focus mode, and no hint line is under the page', async function () {
     var app = await openAt(where.viewport, true);
     try {
       var h = await hints(app.page);
       assert.deepEqual(h.fileMenu, [], 'File shows no keys');
       assert.deepEqual(h.toolsMenu, [], 'Tools shows no keys');
-      assert.equal(h.hintLine, false, 'the hint line under the page is hidden');
+      assert.equal(h.hintLine, false, 'no hint line under the page');
       assert.equal(h.paletteKey, false, 'focus mode shows no Ctrl+K');
       assert.deepEqual(app.errors, []);
     } finally {
@@ -63,13 +63,13 @@ async function hints(page) {
   });
 });
 
-test('with a mouse, File, Tools, focus mode and the hint line keep their keys', async function () {
+test('with a mouse, File, Tools and focus mode keep their keys; the page has no hint line (FW-05)', async function () {
   var app = await openAt({ width: 1366, height: 900 }, false);
   try {
     var h = await hints(app.page);
     assert.ok(h.fileMenu.length > 0, 'File shows its keys');
     assert.ok(h.toolsMenu.length > 0, 'Tools shows its keys');
-    assert.equal(h.hintLine, true, 'the hint line shows');
+    assert.equal(h.hintLine, false, 'no hint line under the line being written');
     assert.equal(h.paletteKey, true, 'focus mode shows Ctrl+K');
     assert.deepEqual(app.errors, []);
   } finally {
@@ -85,7 +85,7 @@ test('a mouse after a finger brings the hints back, and a finger after a mouse h
     assert.equal(await page.evaluate(function () { return document.documentElement.getAttribute('data-pointer'); }), 'fine');
     await page.touchscreen.tap(5, 5);
     assert.equal(await page.evaluate(function () { return document.documentElement.getAttribute('data-pointer'); }), 'touch');
-    assert.equal((await hints(page)).hintLine, false);
+    assert.equal((await hints(page)).paletteKey, false);
   } finally {
     await app.context.close();
   }
