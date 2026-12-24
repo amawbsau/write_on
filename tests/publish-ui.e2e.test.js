@@ -302,3 +302,69 @@ test('a post that is live on Ghost is linked twice: in the editor and as readers
     assert.deepEqual(links, [['Open in Ghost Editor', 'https://blog.example/ghost/#/editor/post/g1'], ['View Live Post', 'https://blog.example/p/']]);
   });
 });
+
+// The Ghost tab and the Studio's opening. Ghost is stood in for at publishing.js, as LinkedIn is above.
+var GHOST_ANSWER = { id: 'g1', status: 'draft', url: '', editorUrl: 'https://blog.example/ghost/#/editor/post/g1', updatedAt: 'then' };
+
+function ghost(ctx, answers) {
+  var calls = [];
+  Object.keys(answers).forEach(function (name) {
+    ctx.win.WriteOnPublish[name] = async function (params) {
+      calls.push(JSON.parse(JSON.stringify(Object.assign({}, params, { doc: undefined }))));
+      var answer = answers[name];
+      if (answer && answer.thrown !== undefined) throw answer.thrown;
+      return answer;
+    };
+  });
+  return calls;
+}
+
+test('what a caller gives Ghost, even an empty value, is what is sent; a sent post is updated only when asked', async function () {
+  await using(open(), async function (ctx) {
+    var calls = ghost(ctx, { publishToBlog: GHOST_ANSWER });
+    await ctx.App.publishCurrentDraftToBlog({ siteUrl: 'https://blog.example', adminApiKey: 'k', proxyUrl: '', tagsCsv: '', slug: 'mine', excerpt: '', featureImageRef: '' });
+    assert.deepEqual([calls[0].proxyUrl, calls[0].tagsCsv, calls[0].slug, calls[0].featureImageRef, calls[0].existingPostId], ['', '', 'mine', '', '']);
+    assert.equal(ctx.App.getDoc().meta.ghostPost.slug, 'mine');
+    await ctx.App.publishCurrentDraftToBlog({ updateExisting: true });
+    assert.deepEqual([calls[1].existingPostId, calls[1].updatedAt], ['g1', 'then']);
+    ctx.App.openPublishModal('blog');
+    assert.equal(byId(ctx, 'blogUpdateExistingCheck').checked, true);
+    await ctx.App.publishCurrentDraftToBlog();
+    assert.equal(calls[2].existingPostId, 'g1');
+    await ctx.App.publishCurrentDraftToBlog({ updateExisting: false });
+    assert.equal(calls[3].existingPostId, '');
+  });
+});
+
+test('Test connection names the site, or its address, or says what went wrong', async function () {
+  await using(open(), async function (ctx) {
+    type(ctx, 'blogSiteUrlInput', 'https://blog.example');
+    type(ctx, 'blogApiKeyInput', 'a'.repeat(24) + ':' + 'b'.repeat(64)); // a stand-in
+    var status = async function (answer) {
+      ghost(ctx, { testBlogConnection: answer });
+      await press(ctx, 'testBlogBtn');
+      return byId(ctx, 'blogConnStatus').textContent;
+    };
+    assert.equal(await status({ siteTitle: 'Harbour', url: 'https://blog.example' }), 'Connected to Harbour');
+    assert.equal(await status({ url: 'https://blog.example' }), 'Connected to https://blog.example');
+    assert.equal(await status({ thrown: new Error('401 from Ghost') }), '401 from Ghost');
+    assert.equal(await status({ thrown: null }), 'Ghost test failed');
+  });
+});
+
+test('the Ghost tab works without the fields it looks for first, and with no draft Publish does not open', async function () {
+  await using(open(), async function (ctx) {
+    ['blogTitleInput', 'blogSiteUrlInput', 'blogUpdateExistingCheck', 'blogCorsSnippetCode', 'sendBlogBtn'].forEach(function (id) {
+      byId(ctx, id).remove();
+    });
+    var calls = ghost(ctx, { publishToBlog: GHOST_ANSWER });
+    await ctx.App.publishCurrentDraftToBlog({});
+    assert.equal(calls[0].title, 'Boats');
+    var copied = [];
+    ctx.win.navigator.clipboard = { writeText: async function (text) { copied.push(text); } };
+    await press(ctx, 'copyBlogHtmlBtn');
+    await press(ctx, 'copyBlogCorsBtn');
+    assert.doesNotThrow(function () { ctx.App.getState().docs.length = 0; ctx.App.openPublishModal('blog'); });
+    await assert.rejects(ctx.App.publishCurrentDraftToBlog(), /No active draft/);
+  });
+});
