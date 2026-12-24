@@ -324,14 +324,12 @@ test('the day\'s goal goes to the taskbar icon as a fraction while the goal bar 
   await appDom.closeApp(ctx.dom);
 });
 
-test('the packaged app\'s right-click menu has no Reload or Inspect; a checkout has both (EL-13)', async function () {
-  var packaged = await desktop({ windowState: { developer: false } });
-  assert.equal(packaged.doc.getElementById('ctxReloadBtn').style.display, 'none');
-  assert.equal(packaged.doc.getElementById('ctxInspectBtn').style.display, 'none');
-  await appDom.closeApp(packaged.dom);
-
-  var checkout = await desktop({ windowState: { developer: true } });
-  assert.equal(checkout.doc.getElementById('ctxReloadBtn').style.display, '');
-  assert.equal(checkout.doc.getElementById('ctxInspectBtn').style.display, '');
-  await appDom.closeApp(checkout.dom);
+test('the page\'s right-click menu has no Reload or Inspect, packaged or from a checkout (EL-13, ED-16)', async function () {
+  for (var developer of [false, true]) {
+    var ctx = await desktop({ windowState: { developer: developer } });
+    assert.equal(ctx.doc.getElementById('ctxReloadBtn'), null);
+    assert.equal(ctx.doc.getElementById('ctxInspectBtn'), null);
+    assert.doesNotMatch(ctx.doc.getElementById('contextMenu').textContent, /Reload|Inspect/);
+    await appDom.closeApp(ctx.dom);
+  }
 });

@@ -77,7 +77,7 @@ test('in the desktop app, Full screen asks the window, and focus mode leaves the
   var doc = dom.window.document;
   await tick();
   doc.getElementById('menuFullScreen').click();
-  doc.getElementById('ctxFullScreenBtn').click();
+  doc.getElementById('settingFullScreenBtn').click();
   dom.window.WriteOnApp.toggleMinimalChrome(true);
   dom.window.WriteOnApp.toggleMinimalChrome(false);
   var actions = calls.map(function (c) { return c[0]; }).filter(function (a) { return a !== 'getWindowState'; });

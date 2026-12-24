@@ -229,12 +229,12 @@ test('Cancel on a new drawing, and Done on an empty one, leave the draft as it w
   await appDom.closeApp(ctx.dom);
 });
 
-test('the figure goes after the paragraph the right-click menu or the phone\'s menu was opened on, and Source is left first', async function () {
+test('the figure goes after the paragraph the caret was in, from the bar or the phone\'s menu, and Source is left first', async function () {
   var ctx = await open();
   var state = ctx.App.getState();
   var first = draft(ctx).blocks[1];
-  state.contextTarget = { blockId: first.id };
-  byId(ctx, 'ctxInsertDrawingBtn').click();
+  state.activeBlockId = first.id;
+  byId(ctx, 'insertDrawingBtn').click();
   await tick();
   await bundleLoads(ctx);
   await done(ctx, { svg: svg('menu') });

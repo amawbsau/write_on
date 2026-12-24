@@ -153,6 +153,15 @@
     return Object.prototype.hasOwnProperty.call(RETIRED_MARKERS, id) ? RETIRED_MARKERS[id] : '';
   }
 
+  /**
+   * How many px the chrome's words grow for a page text of `fontSize` px (ED-13): none up to the
+   * usual 19, then a step for every 2 px, so someone who raises one raises both. Never smaller.
+   */
+  function chromeStep(fontSize) {
+    var size = Number(fontSize) || 19;
+    return Math.max(0, Math.min(2, Math.floor((size - 18) / 2)));
+  }
+
   var WriteOnSettingsView = {
     tabAfter: tabAfter,
     scrollToShow: scrollToShow,
@@ -169,7 +178,8 @@
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
     MARKERS: MARKERS,
-    markerDrawn: markerDrawn
+    markerDrawn: markerDrawn,
+    chromeStep: chromeStep
   };
 
   root.WriteOnSettingsView = WriteOnSettingsView;

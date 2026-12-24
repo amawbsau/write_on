@@ -359,19 +359,11 @@
       new MutationObserver(syncGoal).observe(el('goalBar'), { attributes: true, attributeFilter: ['class', 'aria-valuenow', 'aria-valuemax'] });
     }
 
-    /* ---- Reload and Inspect, out of the packaged app (EL-13) ---- */
-
-    function hideDeveloperItems(windowState) {
-      if (!windowState || windowState.developer !== false) return;
-      ['ctxReloadBtn', 'ctxInspectBtn'].forEach(function (id) { el(id).style.display = 'none'; });
-    }
-
     function wireWindow() {
       if (!offers('windowAction')) return;
       window.addEventListener('keydown', watchEscape, true);
       window.addEventListener('keydown', onDesktopKey);
       wireGoal();
-      Promise.resolve(bridge().windowAction('getWindowState')).then(hideDeveloperItems);
     }
 
     wireAbout();

@@ -310,14 +310,10 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     var ctxCheck = await page.evaluate(function () {
       var sug = document.querySelector('#ctxSpellSuggestionsList .wo-ctx-spell-suggestion');
       return {
-        suggestion: sug ? sug.textContent : '',
-        toggleLabel: document.getElementById('ctxSpellcheckToggleLabel').textContent,
-        toggleKbd: document.getElementById('ctxSpellcheckStateKbd').textContent
+        suggestion: sug ? sug.textContent : ''
       };
     });
     assert.equal(ctxCheck.suggestion, 'antidisestablishmentarianism');
-    assert.equal(ctxCheck.toggleLabel, '✓ Spellcheck');
-    assert.equal(ctxCheck.toggleKbd, 'On');
 
     await page.screenshot({ path: outShot('visual_check_2_right_click_spellcheck.png') });
 

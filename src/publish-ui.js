@@ -506,15 +506,16 @@
       var places = blogHelpPlaces();
       el('blogCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
       el('blogCorsDetails').open = false;
-      el('blogProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
+      ['blogAdvanced', 'blogProxyUrlRow'].forEach(function (id) { el(id).classList.toggle('wo-hidden', !places.proxyUrl); });
     }
 
-    /** The connection as kept: the blog, its key (this session's) and the proxy. */
+    /** The connection as kept: the blog, its key (this session's) and the proxy, Advanced open on one in use (ED-15). */
     function fillConnection(cfg) {
       fill('blogSiteUrlInput', cfg.siteUrl || '');
       refreshBlogLabels();
       fill('blogApiKeyInput', cfg.adminApiKey || '');
       fill('blogProxyUrlInput', cfg.proxyUrl || '');
+      el('blogAdvanced').open = Boolean(cfg.proxyUrl);
     }
 
     /** The post's fields, from what was last sent of this draft. */

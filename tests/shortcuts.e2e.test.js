@@ -294,43 +294,35 @@ test('the right-click and paragraph menus write no key by hand: each comes from 
   assert.equal(d.querySelector('#blkFlipAltBtn kbd').textContent, '⌥]');
   assert.equal(d.querySelector('#ctxSettleAltBtn kbd').textContent, '⌘↩\uFE0E');
   assert.equal(d.querySelector('#ctxAddAltBtn kbd').textContent, '⌘/');
-  assert.equal(d.querySelector('#ctxParaAltBtn kbd').textContent, '⇧⌘/');
   assert.equal(d.querySelector('#blkAddAltBtn kbd').textContent, '⇧⌘/');
   assert.equal(d.querySelector('#ctxGhostBtn kbd').textContent, '⇧⌘G');
   assert.equal(d.querySelector('#ctxOverflowBtn kbd').textContent, '⇧⌘O');
-  assert.equal(d.querySelector('#ctxUndoBtn kbd').textContent, '⌘Z');
-  assert.equal(d.querySelector('#ctxRedoBtn kbd').textContent, '⌘Y');
+  assert.equal(d.querySelector('#ctxCutBtn kbd').textContent, '⌘X');
   assert.equal(d.querySelector('#ctxCopyBtn kbd').textContent, '⌘C');
-  assert.equal(d.querySelector('#ctxPastePlainBtn kbd').textContent, '⇧⌘V');
-  assert.equal(d.querySelector('#ctxFullScreenBtn kbd').textContent, 'F11');
+  assert.equal(d.querySelector('#ctxPasteBtn kbd').textContent, '⌘V');
   var empty = Array.prototype.filter.call(d.querySelectorAll('[id^="ctx"] kbd, [id^="blk"] kbd'), function (k) {
     return !k.textContent;
   });
   assert.deepEqual(empty.map(function (k) { return k.parentNode.id; }), [], 'every menu <kbd> is filled in');
-  assert.equal(d.getElementById('ctxBoldBtn').title, 'Bold (⌘B)');
-  assert.equal(d.getElementById('ctxItalicBtn').title, 'Italic (⌘I)');
   assert.equal(d.getElementById('selBoldBtn').title, 'Bold (⌘B)', 'the selection toolbar too');
   assert.equal(d.getElementById('selItalicBtn').title, 'Italic (⌘I)');
-  assert.equal(d.getElementById('ctxQuoteBtn').title, 'Quote (⌘\')', 'Quote beside Bold and Italic (U5)');
-  assert.equal(d.getElementById('selQuoteBtn').title, 'Quote (⌘\')');
+  assert.equal(d.getElementById('selQuoteBtn').title, 'Quote (⌘\')', 'Quote beside Bold and Italic (U5)');
   assert.equal(d.getElementById('selQuoteBtn').previousElementSibling.id, 'selItalicBtn');
-  assert.equal(d.getElementById('ctxQuoteBtn').previousElementSibling.id, 'ctxItalicBtn');
   await appDom.closeApp(mac.dom);
 
   var pc = open('Win32');
   assert.equal(pc.doc.querySelector('#ctxSettleAltBtn kbd').textContent, 'Ctrl+Enter');
   assert.equal(pc.doc.querySelector('#ctxCutBtn kbd').textContent, 'Ctrl+X');
-  assert.equal(pc.doc.getElementById('ctxBoldBtn').title, 'Bold (Ctrl+B)');
   assert.equal(pc.doc.getElementById('selBoldBtn').title, 'Bold (Ctrl+B)');
   assert.equal(pc.doc.getElementById('selItalicBtn').title, 'Italic (Ctrl+I)');
-  assert.equal(pc.doc.getElementById('ctxQuoteBtn').title, 'Quote (Ctrl+\')');
+  assert.equal(pc.doc.getElementById('selQuoteBtn').title, 'Quote (Ctrl+\')');
   assert.equal(pc.doc.getElementById('selQuoteBtn').title, 'Quote (Ctrl+\')');
   await appDom.closeApp(pc.dom);
 });
 
 // Slice U5: Quote turns the paragraphs under the caret or selection into quotes and back, by key,
 // from the selection toolbar and from the right-click menu, each one undo step.
-test('Quote toggles quote and paragraph by Ctrl+\', the selection toolbar and the right-click menu, with undo', async function () {
+test('Quote toggles quote and paragraph by Ctrl+\' and the selection toolbar, with undo', async function () {
   var ctx = open();
   openDraft(ctx);
   var gulls = function () { return blockOf(ctx, 'Gulls').type; };
@@ -361,9 +353,7 @@ test('Quote toggles quote and paragraph by Ctrl+\', the selection toolbar and th
   var nets = place(ctx, 'Nets');
   nets.dispatchEvent(new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
   assert.equal(appDom.shown(ctx, 'contextMenu'), true);
-  ctx.doc.getElementById('ctxQuoteBtn').click();
-  assert.equal(blockOf(ctx, 'Nets').type, 'quote', 'the right-click menu\'s Quote');
-  assert.equal(appDom.shown(ctx, 'contextMenu'), false, 'and the menu closes');
+  assert.equal(ctx.doc.getElementById('ctxQuoteBtn'), null, 'the right-click menu holds no formats (ED-16)');
 
   ctx.doc.getElementById('docTitleInput').focus();
   ev = press(ctx, { key: "'", ctrlKey: true });

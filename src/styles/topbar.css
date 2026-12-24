@@ -103,14 +103,27 @@ html.wo-mica .wo-topbar {
   .wo-topbar-right { gap: 5px; }
 }
 
+/* The bar's words (ED-13 B): none under 12 px, and each a step larger for every 2 px the page's
+   text is raised over the usual (--wo-chrome-step, set from SettingsView.chromeStep). The bar keeps
+   its height; the title gives the room. Anything that rests or hides the bar can do so freely:
+   only the words' size is set here. */
+.wo-topbar .wo-btn-sm,
+.wo-topbar .wo-mobile-more-btn {
+  font-size: calc(12.5px + var(--wo-chrome-step));
+}
+
+.wo-topbar .wo-mode-btn,
+.wo-topbar .wo-badge {
+  font-size: calc(12px + var(--wo-chrome-step));
+}
+
 .wo-topbar-right .wo-btn-sm {
   padding: 4px 6.5px;
-  font-size: 11.5px;
 }
 
 .wo-topbar-right .wo-stats-pill {
   padding: 4px 8px;
-  font-size: 11px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 /* The app's logo (slice U4): the nib in the ink, the cap band, wave and dots in the accent. */
@@ -204,7 +217,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   padding: 4px 8px;
   border-radius: var(--wo-radius);
   /* The title takes the room the toolbar leaves, so a full title shows when it fits. */

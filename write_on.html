@@ -263,6 +263,8 @@
   --wo-editor-font: var(--wo-font-serif);
   --wo-editor-size: 19px;
   --wo-editor-lh: 1.72;
+  /* What the bar's words add to their size as the page's text grows (ED-13): 0, 1 or 2 px. */
+  --wo-chrome-step: 0px;
 
   /* Layers, lowest first: what sits over what. A new overlay takes the layer it belongs to, not a
      number of its own. (Numbers inside one component, like a card over its own rail, stay local.) */
@@ -677,14 +679,27 @@ html.wo-mica .wo-topbar {
   .wo-topbar-right { gap: 5px; }
 }
 
+/* The bar's words (ED-13 B): none under 12 px, and each a step larger for every 2 px the page's
+   text is raised over the usual (--wo-chrome-step, set from SettingsView.chromeStep). The bar keeps
+   its height; the title gives the room. Anything that rests or hides the bar can do so freely:
+   only the words' size is set here. */
+.wo-topbar .wo-btn-sm,
+.wo-topbar .wo-mobile-more-btn {
+  font-size: calc(12.5px + var(--wo-chrome-step));
+}
+
+.wo-topbar .wo-mode-btn,
+.wo-topbar .wo-badge {
+  font-size: calc(12px + var(--wo-chrome-step));
+}
+
 .wo-topbar-right .wo-btn-sm {
   padding: 4px 6.5px;
-  font-size: 11.5px;
 }
 
 .wo-topbar-right .wo-stats-pill {
   padding: 4px 8px;
-  font-size: 11px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 /* The app's logo (slice U4): the nib in the ink, the cap band, wave and dots in the accent. */
@@ -778,7 +793,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
   font-weight: 600;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   padding: 4px 8px;
   border-radius: var(--wo-radius);
   /* The title takes the room the toolbar leaves, so a full title shows when it fits. */
@@ -2191,7 +2206,7 @@ html .wo-editable .wo-ghost::spelling-error {
 
 /* The selection toolbar by touch (slice M1, the owner's phone, 13 December): formats first (B, I,
    Quote, lists, Link, headings), then + Alt and the rest, then •••. Σ is left off by touch (owner,
-   13 December): typed $…$ still works, and ∑ stays in the full menu ••• opens. Headings show only here. */
+   13 December): typed $…$ still works, and ∑ stays in the menu ••• opens, with strikethrough (ED-16). Headings show only here. */
 .wo-float-toolbar .wo-touch-only {
   display: none;
 }
@@ -3712,49 +3727,16 @@ del.wo-alt-cut {
   flex-direction: column;
 }
 
+/* Shown only when the menu is opened by touch (ED-16): with a mouse the selection toolbar has them. */
+.wo-context-menu:not(.is-touch) .wo-ctx-touch-only {
+  display: none;
+}
+
 .wo-ctx-spell-suggestion strong {
   color: var(--wo-accent);
   font-weight: 700;
 }
 
-.wo-ctx-format-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 8px 3px;
-}
-
-.wo-ctx-chip-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--wo-border);
-  margin: 0 2px;
-}
-
-.wo-ctx-expand-btn {
-  font-weight: 600;
-  color: var(--wo-ink-muted);
-}
-
-.wo-ctx-chevron {
-  font-size: 11px;
-  color: var(--wo-ink-soft);
-  transition: transform 0.12s ease;
-}
-
-.wo-ctx-expand-btn[aria-expanded="true"] .wo-ctx-chevron {
-  transform: rotate(90deg);
-  color: var(--wo-accent);
-}
-
-.wo-ctx-submenu {
-  margin: 3px 4px 2px;
-  padding: 4px;
-  background: var(--wo-bg);
-  border: 1px solid var(--wo-border);
-  border-radius: 7px;
-}
 
 /* Dialogs: the modal shell, the command palette, Settings, Publish Studio and Blind Settle. */
 .wo-modal-backdrop {
@@ -3964,6 +3946,37 @@ del.wo-alt-cut {
 .wo-setting-note.wo-glossary-note,
 .wo-setting-note.wo-skim-note {
   color: var(--wo-ink);
+}
+
+/* What a field is for, under its label (ED-15): there while typing, as a placeholder is not. Ink,
+   as muted ink falls short of 4.5:1 in jason-midnight. */
+.wo-field-label {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wo-field-help {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--wo-ink);
+  opacity: 0.86;
+  overflow-wrap: anywhere;
+}
+
+/* Publish's Advanced: what few need, folded until asked for. */
+.wo-publish-advanced {
+  margin-top: 4px;
+}
+
+.wo-publish-advanced summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--wo-ink-muted);
+  padding: 6px 0;
 }
 
 /* What is wrong with a field, under it (ED-06): ink for contrast in every theme, the bar says error. */
@@ -4964,7 +4977,7 @@ html[data-chrome="minimal"] .wo-min-hud {
   margin: 0;
   pointer-events: auto;
   font-family: var(--wo-meta-font, var(--wo-font-mono));
-  font-size: 11px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
   white-space: nowrap;
   overflow: hidden;
@@ -5042,7 +5055,7 @@ html[data-chrome="minimal"] .wo-min-hud {
   background: transparent;
   color: var(--wo-ink-soft);
   font-family: var(--wo-meta-font, var(--wo-font-mono));
-  font-size: 11px;
+  font-size: calc(12px + var(--wo-chrome-step));
   padding: 3px 8px;
   border-radius: var(--wo-radius);
   cursor: pointer;
@@ -12512,74 +12525,25 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
         <div class="wo-menu-divider"></div>
       </div>
 
-      <div class="wo-ctx-section">
+      <div id="ctxTextSection" class="wo-ctx-section">
         <div class="wo-menu-section-label">Write_On</div>
         <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Take</span><kbd></kbd></button>
         <button id="ctxSuggestBtn" class="wo-menu-item" type="button"><span>?? Suggest phrasings</span></button>
-        <button id="ctxParaAltBtn" class="wo-menu-item" type="button"><span id="ctxParaAltLabel">+ Paragraph take</span><kbd></kbd></button>
         <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost paragraph</span><kbd></kbd></button>
         <button id="ctxOverflowBtn" class="wo-menu-item" type="button"><span id="ctxOverflowLabel">Sweep paragraph to Overflow</span><kbd></kbd></button>
         <button id="ctxSideNoteBtn" class="wo-menu-item" type="button"><span>+ Side note</span></button>
         <button id="ctxMarginNoteBtn" class="wo-menu-item" type="button"><span>+ Margin note</span></button>
-        <div class="wo-ctx-format-bar" aria-label="Quick formatting">
-          <button id="ctxBoldBtn" class="wo-type-chip" type="button" title="Bold"><strong>B</strong></button>
-          <button id="ctxItalicBtn" class="wo-type-chip" type="button" title="Italic"><em>I</em></button>
-          <button id="ctxQuoteBtn" class="wo-type-chip wo-quote-glyph" type="button" title="Quote" aria-label="Quote">“</button>
-          <button id="ctxLinkBtn" class="wo-type-chip" type="button" title="Link" aria-label="Link"><svg class="wo-btn-icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1.2 1.2M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1.2-1.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-          <button id="ctxStrikeBtn" class="wo-type-chip" type="button" title="Strikethrough" aria-label="Strikethrough"><s>S</s></button>
-          <button id="ctxInsertImageBtn" class="wo-type-chip" type="button" title="Insert image">Img</button>
-          <button id="ctxInsertMathBtn" class="wo-type-chip" type="button" title="Insert LaTeX equation">∑</button>
-          <button id="ctxInsertDrawingBtn" class="wo-type-chip" type="button" title="Insert drawing">Draw</button>
-          <span class="wo-ctx-chip-sep"></span>
-          <button class="wo-type-chip js-ctx-blk-type" data-type="p" type="button">Text</button>
-          <button class="wo-type-chip js-ctx-blk-type" data-type="h1" type="button">H1</button>
-          <button class="wo-type-chip js-ctx-blk-type" data-type="h2" type="button">H2</button>
-          <button class="wo-type-chip js-ctx-blk-type" data-type="h3" type="button">H3</button>
-          <button class="wo-type-chip js-ctx-blk-type" data-type="h4" type="button">H4</button>
-          <button class="wo-type-chip js-ctx-blk-type" data-type="h5" type="button">H5</button>
-          <button class="wo-type-chip js-ctx-blk-type" data-type="h6" type="button">H6</button>
-          <button class="wo-type-chip js-ctx-blk-type" data-type="quote" type="button">Quote</button>
-          <button class="wo-type-chip js-ctx-blk-type" data-type="ul" type="button">•</button>
-          <button class="wo-type-chip js-ctx-blk-type" data-type="ol" type="button">1.</button>
-          <button class="wo-type-chip js-ctx-blk-type" data-type="code" type="button">Code</button>
-        </div>
+        <!-- By touch only: the two formats the touch selection toolbar leaves off (the owner, 13 December) -->
+        <button id="ctxStrikeBtn" class="wo-menu-item wo-ctx-touch-only" type="button"><span>Strikethrough</span></button>
+        <button id="ctxInsertMathBtn" class="wo-menu-item wo-ctx-touch-only" type="button"><span>∑ Equation</span></button>
+        <div class="wo-menu-divider"></div>
       </div>
 
-      <div class="wo-menu-divider"></div>
-
+      <!-- ED-16: only what fits where you clicked. Formats are on the selection toolbar; the rest is in the palette. -->
       <div class="wo-ctx-section">
-        <button id="ctxUndoBtn" class="wo-menu-item" type="button"><span>Undo</span><kbd></kbd></button>
-        <button id="ctxRedoBtn" class="wo-menu-item" type="button"><span>Redo</span><kbd></kbd></button>
-        <div class="wo-menu-divider"></div>
         <button id="ctxCutBtn" class="wo-menu-item" type="button"><span>Cut</span><kbd></kbd></button>
         <button id="ctxCopyBtn" class="wo-menu-item" type="button"><span>Copy</span><kbd></kbd></button>
         <button id="ctxPasteBtn" class="wo-menu-item" type="button"><span>Paste</span><kbd></kbd></button>
-        <button id="ctxPastePlainBtn" class="wo-menu-item" type="button"><span>Paste as plain text</span><kbd></kbd></button>
-        <button id="ctxSelectAllBtn" class="wo-menu-item" type="button"><span>Select all</span><kbd></kbd></button>
-        <div class="wo-menu-divider"></div>
-        <button id="ctxSpellcheckToggleBtn" class="wo-menu-item" type="button">
-          <span id="ctxSpellcheckToggleLabel">✓ Spellcheck</span>
-          <kbd id="ctxSpellcheckStateKbd">On</kbd>
-        </button>
-      </div>
-
-      <div class="wo-menu-divider"></div>
-
-      <div class="wo-ctx-browser-wrap">
-        <button id="ctxBrowserToggleBtn" class="wo-menu-item wo-ctx-expand-btn" type="button" aria-expanded="false">
-          <span>Browser &amp; system menu</span>
-          <span id="ctxBrowserChevron" class="wo-ctx-chevron">▸</span>
-        </button>
-        <div id="ctxBrowserSubmenu" class="wo-ctx-submenu wo-hidden" role="group" aria-label="Browser and system options">
-          <button id="ctxNativeMenuBtn" class="wo-menu-item wo-hidden" type="button"><span>Open native system menu…</span></button>
-          <button id="ctxNativePassBtn" class="wo-menu-item js-native-ctx-passthrough" type="button">
-            <span>Use the browser’s own right-click</span><kbd>Shift+Right-Click</kbd>
-          </button>
-          <button id="ctxPrintBtn" class="wo-menu-item" type="button"><span>Print / Save PDF…</span><kbd></kbd></button>
-          <button id="ctxFullScreenBtn" class="wo-menu-item" type="button"><span>Full screen</span><kbd></kbd></button>
-          <button id="ctxReloadBtn" class="wo-menu-item" type="button"><span>Reload</span><kbd></kbd></button>
-          <button id="ctxInspectBtn" class="wo-menu-item wo-hidden" type="button"><span>Inspect element</span></button>
-        </div>
       </div>
     </div>
 
@@ -13140,7 +13104,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
             <h3>Post details</h3>
             <div class="wo-setting-row">
               <label for="blogTitleInput">Post title</label>
-              <input id="blogTitleInput" type="text" placeholder="Post title" />
+              <input id="blogTitleInput" type="text" />
             </div>
             <div class="wo-setting-row">
               <label for="blogStatusSelect">Publish as</label>
@@ -13149,17 +13113,27 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
                 <option value="published">Publish now</option>
               </select>
             </div>
+            <!-- ED-15: what a field is for is said under its label, where it stays while typing -->
             <div class="wo-setting-row">
-              <label for="blogTagsInput">Tags</label>
-              <input id="blogTagsInput" type="text" placeholder="writing, notes (commas between)" />
+              <span class="wo-field-label">
+                <label for="blogTagsInput">Tags</label>
+                <span id="blogTagsHelp" class="wo-field-help">Commas between them (optional).</span>
+              </span>
+              <input id="blogTagsInput" type="text" aria-describedby="blogTagsHelp" />
             </div>
             <div class="wo-setting-row">
-              <label for="blogSlugInput">Web address (slug)</label>
-              <input id="blogSlugInput" type="text" placeholder="optional-url-slug" />
+              <span class="wo-field-label">
+                <label for="blogSlugInput">Web address</label>
+                <span id="blogSlugHelp" class="wo-field-help">The end of the post’s link (optional).</span>
+              </span>
+              <input id="blogSlugInput" type="text" aria-describedby="blogSlugHelp" />
             </div>
             <div class="wo-setting-row">
-              <label for="blogExcerptInput">Excerpt</label>
-              <input id="blogExcerptInput" type="text" placeholder="Short summary…" />
+              <span class="wo-field-label">
+                <label for="blogExcerptInput">Excerpt</label>
+                <span id="blogExcerptHelp" class="wo-field-help">A sentence or two for lists and previews (optional).</span>
+              </span>
+              <input id="blogExcerptInput" type="text" aria-describedby="blogExcerptHelp" />
             </div>
             <div class="wo-setting-row">
               <label for="blogFeatureImageSelect">Feature image</label>
@@ -13176,25 +13150,38 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
           <section class="wo-settings-group">
             <h3>Ghost admin connection</h3>
             <div class="wo-setting-row">
-              <label for="blogSiteUrlInput">Blog URL</label>
-              <input id="blogSiteUrlInput" type="text" placeholder="https://your-blog.example" aria-describedby="blogSiteUrlError" />
+              <span class="wo-field-label">
+                <label for="blogSiteUrlInput">Blog address</label>
+                <span id="blogSiteUrlHelp" class="wo-field-help">Where your Ghost blog lives, such as https://your-blog.example</span>
+              </span>
+              <input id="blogSiteUrlInput" type="text" aria-describedby="blogSiteUrlHelp blogSiteUrlError" />
             </div>
             <!-- ED-06: what is wrong with the connection is said under the field it concerns, the address first -->
             <p id="blogSiteUrlError" class="wo-field-error wo-hidden" role="alert"></p>
             <div class="wo-setting-row">
-              <label for="blogApiKeyInput">Admin API key</label>
-              <input id="blogApiKeyInput" type="password" placeholder="id:secret (Integrations)" autocomplete="off" aria-describedby="blogApiKeyError" />
+              <span class="wo-field-label">
+                <label for="blogApiKeyInput">Admin API key</label>
+                <span id="blogApiKeyHelp" class="wo-field-help">From Ghost › Settings › Integrations. Kept for this session only.</span>
+              </span>
+              <input id="blogApiKeyInput" type="password" autocomplete="off" aria-describedby="blogApiKeyHelp blogApiKeyError" />
             </div>
             <p id="blogApiKeyError" class="wo-field-error wo-hidden" role="alert"></p>
             <div class="wo-setting-row">
-            <!-- Only where the page fetches Ghost itself: hidden in the desktop app, Scriptable and the hosted app (DR5b) -->
-            <div id="blogProxyUrlRow" class="wo-setting-row">
-              <label for="blogProxyUrlInput">CORS proxy URL (optional)</label>
-              <input id="blogProxyUrlInput" type="text" placeholder="Optional prefix or ?url= relay" />
-            </div>
               <button id="testBlogBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test connection</button>
               <span id="blogConnStatus" class="wo-setting-status"></span>
             </div>
+            <!-- ED-15: the proxy is folded under Advanced, open only while one is in use. Only where the
+                 page fetches Ghost itself: hidden in the desktop app, Scriptable and the hosted app (DR5b) -->
+            <details id="blogAdvanced" class="wo-publish-advanced">
+              <summary>Advanced</summary>
+              <div id="blogProxyUrlRow" class="wo-setting-row">
+                <span class="wo-field-label">
+                  <label for="blogProxyUrlInput">Proxy address</label>
+                  <span id="blogProxyUrlHelp" class="wo-field-help">Only needed if your browser blocks the connection.</span>
+                </span>
+                <input id="blogProxyUrlInput" type="text" aria-describedby="blogProxyUrlHelp" />
+              </div>
+            </details>
           </section>
 
           <!-- Only when the page runs from file:// (DR5b, the owner's yes of 14 December) -->
@@ -26915,16 +26902,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     command('help.about', 'Settings', 'About Write_On', [], { run: 'about', words: 'version licence license fonts release' }),
     command('publish.ghost', 'Publish', 'Publish to your blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B', menu: 'Publish…' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
-    command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z', labels: ['ctxUndoBtn'] }),
-    command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'], labels: ['ctxRedoBtn'] }),
+    command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
+    command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'] }),
     command('alt.inline', 'Actions', 'Add a take', [], { run: 'inlineAlt', words: 'alternative option phrasing', keys: 'Mod+/', labels: ['ctxAddAltBtn'] }),
-    command('alt.paragraph', 'Actions', 'Add a paragraph take', [], { run: 'paragraphAlt', keys: 'Mod+Shift+/', palette: false, labels: ['ctxParaAltBtn', 'blkAddAltBtn'] }),
+    command('alt.paragraph', 'Actions', 'Add a paragraph take', [], { run: 'paragraphAlt', keys: 'Mod+Shift+/', palette: false, labels: ['blkAddAltBtn'] }),
     command('edit.ghost', 'Actions', 'Ghost the selection or paragraph', [], { run: 'ghost', words: 'hide', keys: 'Mod+Shift+G', labels: ['ctxGhostBtn'] }),
     command('edit.sweep', 'Actions', 'Sweep to Overflow', [], { run: 'sweep', words: 'set aside', keys: 'Mod+Shift+O', labels: ['ctxOverflowBtn'] }),
-    command('format.bold', 'Actions', 'Bold', [], { run: 'bold', when: 'canFormat', keys: 'Mod+B', palette: false, labels: ['ctxBoldBtn', 'selBoldBtn'] }),
-    command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false, labels: ['ctxItalicBtn', 'selItalicBtn'] }),
-    command('format.quote', 'Actions', 'Quote', [], { run: 'quote', when: 'canQuote', keys: "Mod+'", palette: false, labels: ['ctxQuoteBtn', 'selQuoteBtn'] }),
-    command('format.link', 'Actions', 'Link', [], { run: 'link', when: 'canQuote', keys: 'Mod+Shift+K', palette: false, labels: ['ctxLinkBtn', 'selLinkBtn'] }),
+    command('format.bold', 'Actions', 'Bold', [], { run: 'bold', when: 'canFormat', keys: 'Mod+B', palette: false, labels: ['selBoldBtn'] }),
+    command('format.italic', 'Actions', 'Italic', [], { run: 'italic', when: 'canFormat', keys: 'Mod+I', palette: false, labels: ['selItalicBtn'] }),
+    command('format.quote', 'Actions', 'Quote', [], { run: 'quote', when: 'canQuote', keys: "Mod+'", palette: false, labels: ['selQuoteBtn'] }),
+    command('format.link', 'Actions', 'Link', [], { run: 'link', when: 'canQuote', keys: 'Mod+Shift+K', palette: false, labels: ['selLinkBtn'] }),
     command('block.menu', 'Actions', 'Paragraph actions…', [], { run: 'blockMenu', words: 'handle block menu ghost sweep delete type heading list', keys: 'Alt+Enter' }),
     command('alt.settle', 'Actions', 'Keep the take showing', [], { run: 'settle', when: 'altOpen', keys: 'Mod+Enter', palette: false, labels: ['ctxSettleAltBtn'] }),
     command('alt.previous', 'Actions', 'Flip to the previous take', [], { run: 'flipPrevious', keys: 'Alt+[', palette: false }),
@@ -26939,11 +26926,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     { label: 'Cut', keys: 'Mod+X', labels: ['ctxCutBtn'] },
     { label: 'Copy', keys: 'Mod+C', labels: ['ctxCopyBtn'] },
     { label: 'Paste', keys: 'Mod+V', labels: ['ctxPasteBtn'] },
-    { label: 'Paste as plain text', keys: 'Mod+Shift+V', labels: ['ctxPastePlainBtn'] },
-    { label: 'Select all', keys: 'Mod+A', labels: ['ctxSelectAllBtn'] },
-    { label: 'Print', keys: 'Mod+P', labels: ['ctxPrintBtn'] },
-    { label: 'Full screen', keys: 'F11', labels: ['ctxFullScreenBtn'] },
-    { label: 'Reload', keys: 'Mod+R', labels: ['ctxReloadBtn'] }
+    { label: 'Paste as plain text', keys: 'Mod+Shift+V' },
+    { label: 'Select all', keys: 'Mod+A' },
+    { label: 'Print', keys: 'Mod+P' },
+    { label: 'Full screen', keys: 'F11' },
+    { label: 'Reload', keys: 'Mod+R' }
   ];
 
   var MAC_SYMBOLS = { Alt: '⌥', Shift: '⇧', Mod: '⌘' };
@@ -28086,6 +28073,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return Object.prototype.hasOwnProperty.call(RETIRED_MARKERS, id) ? RETIRED_MARKERS[id] : '';
   }
 
+  /**
+   * How many px the chrome's words grow for a page text of `fontSize` px (ED-13): none up to the
+   * usual 19, then a step for every 2 px, so someone who raises one raises both. Never smaller.
+   */
+  function chromeStep(fontSize) {
+    var size = Number(fontSize) || 19;
+    return Math.max(0, Math.min(2, Math.floor((size - 18) / 2)));
+  }
+
   var WriteOnSettingsView = {
     tabAfter: tabAfter,
     scrollToShow: scrollToShow,
@@ -28102,7 +28098,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
     MARKERS: MARKERS,
-    markerDrawn: markerDrawn
+    markerDrawn: markerDrawn,
+    chromeStep: chromeStep
   };
 
   root.WriteOnSettingsView = WriteOnSettingsView;
@@ -43328,19 +43325,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       new MutationObserver(syncGoal).observe(el('goalBar'), { attributes: true, attributeFilter: ['class', 'aria-valuenow', 'aria-valuemax'] });
     }
 
-    /* ---- Reload and Inspect, out of the packaged app (EL-13) ---- */
-
-    function hideDeveloperItems(windowState) {
-      if (!windowState || windowState.developer !== false) return;
-      ['ctxReloadBtn', 'ctxInspectBtn'].forEach(function (id) { el(id).style.display = 'none'; });
-    }
-
     function wireWindow() {
       if (!offers('windowAction')) return;
       window.addEventListener('keydown', watchEscape, true);
       window.addEventListener('keydown', onDesktopKey);
       wireGoal();
-      Promise.resolve(bridge().windowAction('getWindowState')).then(hideDeveloperItems);
     }
 
     wireAbout();
@@ -50240,11 +50229,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return begin({ blockId: blockId || state.activeBlockId });
     }
 
-    function insertFromMenu() {
-      var target = state.contextTarget;
-      return insert(target && target.blockId);
-    }
-
     /** "Edit drawing" on the selected figure. */
     function editSelected() {
       var target = state.imageTarget;
@@ -50328,7 +50312,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     function bind() {
       el('insertDrawingBtn').addEventListener('click', function () { insert(); });
-      el('ctxInsertDrawingBtn').addEventListener('click', insertFromMenu);
       el('imgEditDrawingBtn').addEventListener('click', editSelected);
       el('drawingView').addEventListener('keydown', onKeydown);
     }
@@ -52985,15 +52968,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       var places = blogHelpPlaces();
       el('blogCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
       el('blogCorsDetails').open = false;
-      el('blogProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
+      ['blogAdvanced', 'blogProxyUrlRow'].forEach(function (id) { el(id).classList.toggle('wo-hidden', !places.proxyUrl); });
     }
 
-    /** The connection as kept: the blog, its key (this session's) and the proxy. */
+    /** The connection as kept: the blog, its key (this session's) and the proxy, Advanced open on one in use (ED-15). */
     function fillConnection(cfg) {
       fill('blogSiteUrlInput', cfg.siteUrl || '');
       refreshBlogLabels();
       fill('blogApiKeyInput', cfg.adminApiKey || '');
       fill('blogProxyUrlInput', cfg.proxyUrl || '');
+      el('blogAdvanced').open = Boolean(cfg.proxyUrl);
     }
 
     /** The post's fields, from what was last sent of this draft. */
@@ -53584,7 +53568,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     blockMenuId: null,
     selectionState: null, // { blockId, text, range }
     contextTarget: null,
-    bypassNextContextMenu: false,
     undoStack: [],
     redoStack: [],
     seenDrafts: {}, // { [docId]: { text, at } }: each draft's text as last seen, for "last edited" (slice 16b)
@@ -54819,6 +54802,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
+    // The bar's words follow the page's, a step at a time (ED-13).
+    html.style.setProperty('--wo-chrome-step', SettingsView.chromeStep(state.settings.fontSize) + 'px');
     html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || Settings.DEFAULT_GHOST_OPACITY) / 100))));
     html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
     keepWriting.renderGoalBar();
@@ -63826,10 +63811,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       }
       return;
     }
-    if (ev.target && ev.target.closest && ev.target.closest('.js-native-ctx-passthrough')) {
-      closeAllPopoversExcept(null);
-      return;
-    }
     if (touchMode() && !ev.fromMore) {
       // A long-press (slice M1): the compact selection toolbar, not the full menu over the words.
       ev.preventDefault();
@@ -63839,15 +63820,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return;
     }
     el('contextMenu').classList.toggle('is-touch', touchMode());
-    if (state.bypassNextContextMenu) {
-      state.bypassNextContextMenu = false;
-      if (hasNativeMenuApi) {
-        ev.preventDefault();
-        window.electronAPI.showNativeContextMenu({ x: ev.clientX, y: ev.clientY });
-      }
-      return;
-    }
-
     var pageView = el('pageView');
     if (state.sourceMode || !pageView || pageView.classList.contains('wo-hidden')) return;
 
@@ -63983,9 +63955,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     el('ctxSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(contextSuggestText(altSpan, selInfo, wordInfo, blk)));
 
     // Contextual token section (.wo-alt or .wo-ghost)
+    // Only what fits where you clicked (ED-16): on a take or ghosted words their own actions, on
+    // plain text Write_On's; Cut, Copy and Paste after either.
     var tokenSec = el('ctxTokenSection');
     var showTokenSec = Boolean(altSpan || ghostSpan);
     tokenSec.classList.toggle('wo-hidden', !showTokenSec);
+    el('ctxTextSection').classList.toggle('wo-hidden', showTokenSec);
     el('ctxEditAltBtn').classList.toggle('wo-hidden', !altSpan);
     el('ctxFlipAltBtn').classList.toggle('wo-hidden', !altSpan);
     el('ctxSettleAltBtn').classList.toggle('wo-hidden', !altSpan);
@@ -64001,9 +63976,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     el('ctxAddAltLabel').textContent = selInfo && !selInfo.multiBlock
       ? '+ Take'
       : (wordInfo ? '+ Take on "' + truncateLabel(wordInfo.text, 16) + '"' : '+ Paragraph take');
-    el('ctxParaAltLabel').textContent = blk.variants.length > 1
-      ? 'Paragraph takes (' + (blk.activeVariant + 1) + '/' + blk.variants.length + ')…'
-      : '+ Paragraph take';
     el('ctxGhostLabel').textContent = selInfo
       ? (selInfo.multiBlock ? 'Ghost Selected Blocks' : 'Ghost Selection')
       : (blk.ghosted ? 'Restore paragraph' : 'Ghost paragraph');
@@ -64012,52 +63984,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       : 'Sweep paragraph to Overflow';
 
     var hasSelection = Boolean(selInfo && selInfo.text.trim());
-    var hasWordOrSel = Boolean((selInfo && !selInfo.multiBlock) || wordInfo);
-    el('ctxBoldBtn').disabled = !hasWordOrSel;
-    el('ctxItalicBtn').disabled = !hasWordOrSel;
-    el('ctxStrikeBtn').disabled = !hasWordOrSel;
-    el('ctxUndoBtn').disabled = state.undoStack.length === 0;
-    el('ctxRedoBtn').disabled = state.redoStack.length === 0;
     el('ctxCutBtn').disabled = !hasSelection;
     el('ctxCopyBtn').disabled = !hasSelection;
-
-    var ctxChips = el('contextMenu').querySelectorAll('.js-ctx-blk-type');
-    for (var i = 0; i < ctxChips.length; i += 1) {
-      ctxChips[i].classList.toggle('is-current', ctxChips[i].getAttribute('data-type') === blk.type);
-    }
-
-    // Reset expandable Browser & System section to collapsed
-    el('ctxBrowserSubmenu').classList.add('wo-hidden');
-    el('ctxBrowserToggleBtn').setAttribute('aria-expanded', 'false');
-
-    var spellOnMenu = state.settings.spellcheck !== false;
-    if (el('ctxSpellcheckToggleLabel')) {
-      el('ctxSpellcheckToggleLabel').textContent = (spellOnMenu ? '✓ ' : '') + 'Spellcheck';
-    }
-    if (el('ctxSpellcheckStateKbd')) {
-      el('ctxSpellcheckStateKbd').textContent = spellOnMenu ? 'On' : 'Off';
-    }
-
-    var hasElectron = Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
-    el('ctxNativeMenuBtn').classList.toggle('wo-hidden', !hasElectron);
-    el('ctxInspectBtn').classList.toggle('wo-hidden', !hasElectron);
-    el('ctxNativePassBtn').classList.toggle('wo-hidden', hasElectron);
 
     var menu = el('contextMenu');
     menu.classList.remove('wo-hidden');
     clampContextMenuPosition(x, y);
   }
 
-  function insertTextIntoContextTarget(target, text, asPlainText) {
+  function insertTextIntoContextTarget(target, text) {
     var doc = activeDoc();
     var blk = findBlock(doc, target.blockId);
     if (!blk) return;
     pushUndoSnapshot();
 
     var normalized = String(text == null ? '' : text).replace(/\r\n/g, '\n');
-    var payloadText = asPlainText
-      ? Core.stripMarkdownFormatting(normalized).replace(/\n+/g, ' ').trim()
-      : normalized.replace(/\n+/g, ' ');
+    var payloadText = normalized.replace(/\n+/g, ' ');
 
     if (target.selectionInfo && target.selectionInfo.range) {
       var r = target.selectionInfo.range;
@@ -64173,11 +64115,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       else openBlockAltPopover(t.blockId);
       triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: createdFresh });
     });
-    el('ctxParaAltBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.blockId) openBlockAltPopover(t.blockId);
-    });
     el('ctxGhostBtn').addEventListener('click', function () {
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
@@ -64202,90 +64139,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       }
     });
 
-    el('ctxBoldBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t) toggleFormatOnSelection('**', t.selectionInfo || t.wordInfo);
-    });
-    el('ctxItalicBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t) toggleFormatOnSelection('*', t.selectionInfo || t.wordInfo);
-    });
     el('ctxStrikeBtn').addEventListener('click', function () {
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
       if (t) toggleStrike(t.selectionInfo || t.wordInfo);
     });
-    el('ctxQuoteBtn').addEventListener('click', function () {
+    el('ctxInsertMathBtn').addEventListener('click', function () {
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
-      if (t) toggleQuote(t.selectionInfo || { blockId: t.blockId });
+      insertOrWrapMathSelection(t ? t.blockId : state.activeBlockId, t ? (t.selectionInfo || t.wordInfo) : null);
     });
-    el('ctxLinkBtn').addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      var caret = t.caretRange ? { blockId: t.blockId, range: t.caretRange, editable: blockEditable(t.blockId) } : null;
-      startLink(t.selectionInfo && !t.selectionInfo.multiBlock ? t.selectionInfo : t.wordInfo || caret);
-    });
-    if (el('ctxInsertImageBtn')) {
-      el('ctxInsertImageBtn').addEventListener('click', function () {
-        var t = state.contextTarget;
-        closeAllPopoversExcept(null);
-        state.pendingImageBlockId = t ? t.blockId : state.activeBlockId;
-        if (el('imageFileInput')) el('imageFileInput').click();
-      });
-    }
-    if (el('ctxInsertMathBtn')) {
-      el('ctxInsertMathBtn').addEventListener('click', function () {
-        var t = state.contextTarget;
-        closeAllPopoversExcept(null);
-        insertOrWrapMathSelection(t ? t.blockId : state.activeBlockId, t ? (t.selectionInfo || t.wordInfo) : null);
-      });
-    }
 
-    var ctxTypeChips = ctxMenu.querySelectorAll('.js-ctx-blk-type');
-    for (var c = 0; c < ctxTypeChips.length; c += 1) {
-      ctxTypeChips[c].addEventListener('click', function () {
-        var t = state.contextTarget;
-        var nextType = this.getAttribute('data-type');
-        closeAllPopoversExcept(null);
-        if (!t || !nextType) return;
-        var doc = activeDoc();
-        var mb = getMultiSelectedBlockRange();
-        if (mb && mb.blocks.length >= 2) {
-          pushUndoSnapshot();
-          for (var b = 0; b < mb.blocks.length; b += 1) {
-            if (mb.blocks[b].type !== 'hr') Formats.retype(mb.blocks[b], nextType);
-          }
-          clearMultiBlockSelection();
-          renderPageBlocks();
-          saveToStorage();
-          return;
-        }
-        var blk = findBlock(doc, t.blockId);
-        if (blk) {
-          pushUndoSnapshot();
-          Formats.retype(blk, nextType);
-          Formats.settleStarts(doc.blocks);
-          renderPageBlocks();
-          focusBlock(blk.id, true);
-          saveToStorage();
-        }
-      });
-    }
-
-    // Standard Text Options
-    el('ctxUndoBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      performUndo();
-    });
-    el('ctxRedoBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      performRedo();
-    });
     el('ctxCopyBtn').addEventListener('click', function () {
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
@@ -64326,98 +64190,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         showToast('Clipboard empty or unavailable — press Ctrl+V');
         return;
       }
-      insertTextIntoContextTarget(t, clip, false);
+      insertTextIntoContextTarget(t, clip);
       showToast('Pasted');
     });
-    el('ctxPastePlainBtn').addEventListener('click', async function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      var clip = await readClipboard();
-      if (!clip) {
-        showToast('Clipboard empty or unavailable — press Ctrl+Shift+V');
-        return;
-      }
-      insertTextIntoContextTarget(t, clip, true);
-      showToast('Pasted as plain text');
-    });
-    el('ctxSelectAllBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      var editableEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + t.blockId + '"] .wo-editable');
-      if (!editableEl) return;
-      editableEl.focus();
-      try {
-        var r = document.createRange();
-        r.selectNodeContents(editableEl);
-        var s = window.getSelection();
-        s.removeAllRanges();
-        s.addRange(r);
-        updateSelectionToolbar();
-      } catch (_) {
-        // ignore
-      }
-    });
-
-    // Expandable Browser & System Menu Toggle
-    el('ctxBrowserToggleBtn').addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      var sub = el('ctxBrowserSubmenu');
-      var expanded = sub.classList.contains('wo-hidden');
-      sub.classList.toggle('wo-hidden', !expanded);
-      el('ctxBrowserToggleBtn').setAttribute('aria-expanded', String(expanded));
-      if (state.contextTarget) {
-        clampContextMenuPosition(state.contextTarget.x, state.contextTarget.y);
-      }
-    });
-
-    el('ctxNativeMenuBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function') {
-        window.electronAPI.showNativeContextMenu({ x: t ? t.x : 120, y: t ? t.y : 120 });
-      }
-    });
-
-    el('ctxNativePassBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      state.bypassNextContextMenu = true;
-      showToast('Next right-click opens native browser menu (or Shift+Right-Click anytime)');
-    });
-
-    el('ctxPrintBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-        window.electronAPI.windowAction('print');
-      } else if (typeof window.print === 'function') {
-        window.print();
-      }
-    });
-
-    ['ctxFullScreenBtn', 'menuFullScreen', 'settingFullScreenBtn'].forEach(function (id) {
+    ['menuFullScreen', 'settingFullScreenBtn'].forEach(function (id) {
       el(id).addEventListener('click', function () {
         closeAllPopoversExcept(null);
         toggleFullScreen();
       });
-    });
-
-    el('ctxReloadBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      saveToStorage();
-      if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-        window.electronAPI.windowAction('reload');
-      } else if (window.location && typeof window.location.reload === 'function') {
-        window.location.reload();
-      }
-    });
-
-    el('ctxInspectBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-        window.electronAPI.windowAction('inspect', { x: t ? t.x : 0, y: t ? t.y : 0 });
-      }
     });
 
     if (el('ctxSpellAddDictBtn')) {
@@ -64448,18 +64228,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         var norm = w.replace(/\u2019/g, "'").toLowerCase();
         state.ignoredSpellWords[norm] = true;
         showToast('Ignored "' + w + '" for this session');
-      });
-    }
-
-    if (el('ctxSpellcheckToggleBtn')) {
-      el('ctxSpellcheckToggleBtn').addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-        state.settings.spellcheck = state.settings.spellcheck === false;
-        saveSettings();
-        if (el('settingSpellcheck')) {
-          el('settingSpellcheck').checked = state.settings.spellcheck !== false;
-        }
-        showToast(state.settings.spellcheck !== false ? 'Spellcheck enabled' : 'Spellcheck turned off');
       });
     }
 
