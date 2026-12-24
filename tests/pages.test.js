@@ -86,7 +86,7 @@ test('the server keeps the article as the notes export renders it: the typograph
 
 test('load: the @name and pages, or a failure in words', async function () {
   var api = fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'ada', index: true, typeface: 'ibm-plex-mono', pages: [{ draftId: 'd1' }] } } });
-  assert.deepEqual(await Pages.load(api), { ok: true, handle: 'ada', name: '', index: true, typeface: 'ibm-plex-mono', pages: [{ draftId: 'd1' }] });
+  assert.deepEqual(await Pages.load(api), { ok: true, handle: 'ada', name: '', index: true, typeface: 'ibm-plex-mono', pages: [{ draftId: 'd1' }], oldSlugs: [] });
   var older = fakeApi({ 'GET /api/pages': { status: 200, json: { handle: 'ada', pages: [] } } });
   assert.equal((await Pages.load(older)).index, false, 'an answer without the setting: off');
   assert.equal((await Pages.load(older)).typeface, 'serif', 'an answer without the typeface: the default');
@@ -115,19 +115,19 @@ test('claim: the @name as kept, or why not', async function () {
 test('publish and unpublish: the page, or why not', async function () {
   var page = { draftId: 'd1', path: '/@ada/t', state: 'published', publishedAt: 1, updatedAt: 1 };
   var api = fakeApi({ 'POST /api/pages': { status: 201, json: { page: page } }, 'DELETE /api/pages/page': { status: 200, json: { page: Object.assign({}, page, { state: 'gone' }) } } });
-  assert.deepEqual(await Pages.publish(api, { draftId: 'd1' }), { ok: true, page: page, created: true });
+  assert.deepEqual(await Pages.publish(api, { draftId: 'd1', slug: 't' }), { ok: true, page: page, created: true });
   var gone = await Pages.unpublish(api, 'doc 1/2');
   assert.equal(gone.page.state, 'gone');
   assert.equal(api.calls[1].route, '/api/pages/page?draftId=doc%201%2F2');
-  var again = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 200, json: { page: page } } }), {});
+  var again = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 200, json: { page: page } } }), { slug: 't' });
   assert.equal(again.created, false);
   var codes = { too_large: /too long/, too_many_requests: /minute/, no_handle: /@name/, bad_page: /couldn’t be published/, not_found: /isn’t published/, server_error: /couldn’t/ };
   for (var code in codes) {
-    var res = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 400, json: { error: code } } }), {});
+    var res = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 400, json: { error: code } } }), { slug: 't' });
     assert.equal(res.ok, false);
     assert.match(res.message, codes[code], code);
   }
-  var odd = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 200, json: {} } }), {});
+  var odd = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 200, json: {} } }), { slug: 't' });
   assert.equal(odd.ok, false);
 });
 
@@ -205,7 +205,7 @@ test('change: a page\'s new address or search setting, or why not', async functi
 test('the server\'s answers on images and @names in words', async function () {
   var codes = { bad_image: /PNG, JPEG, GIF or WebP/, image_too_large: /5 MB/, images_too_large: /40 images/ };
   for (var code in codes) {
-    var res = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 413, json: { error: code } } }), {});
+    var res = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 413, json: { error: code } } }), { slug: 't' });
     assert.match(res.message, codes[code], code);
   }
   var renamed = await Pages.claim(fakeApi({ 'PUT /api/pages/handle': { status: 200, json: { handle: 'ada-two' } } }), 'ada-two');
@@ -421,4 +421,88 @@ test('a draft\'s page is found under the id it was published with: the server\'s
   assert.equal(Pages.idFor([{ draftId: 'srv_1' }, { draftId: 'doc_local' }], 'srv_1', 'doc_local'), 'srv_1', 'the server\'s id wins where both have a page');
   assert.equal(Pages.idFor([], 'srv_1', 'doc_local'), 'srv_1', 'no page yet: published under the server\'s id, the same on every device');
   assert.equal(Pages.idFor(undefined, 'doc_local', 'doc_local'), 'doc_local', 'not yet synced');
+});
+
+// Stream #259, slice H5 (docs/adr/0061): where Publish opens, and the address shown before the first publish.
+
+test('HO-12: Publish opens on the Write_On page tab for a draft that has a page, or a writer with an @name and no blog', function () {
+  var page = { draftId: 'd', slug: 's', state: 'gone' };
+  assert.equal(Pages.startsOnPage({ available: true, page: page, marked: false, handle: 'hazel', blog: true }), true, 'this draft has a page, taken down or not');
+  assert.equal(Pages.startsOnPage({ available: true, page: null, marked: true, handle: null, blog: true }), true, 'before the list has come: the draft keeps a mark of its publish');
+  assert.equal(Pages.startsOnPage({ available: true, page: null, marked: false, handle: 'hazel', blog: false }), true, 'an @name and no blog');
+  assert.equal(Pages.startsOnPage({ available: true, page: null, marked: false, handle: 'hazel', blog: true }), false, 'a blog is connected: as before');
+  assert.equal(Pages.startsOnPage({ available: true, page: null, marked: false, handle: null, blog: false }), false, 'no @name yet: as before');
+  assert.equal(Pages.startsOnPage({ available: false, page: page, marked: true, handle: 'hazel', blog: false }), false, 'never where the tab doesn\'t show');
+});
+
+test('HO-12: the button says where Publish can send a draft', function () {
+  assert.equal(Pages.publishTitle(true), 'Publish to your blog, LinkedIn or a Write_On page');
+  assert.equal(Pages.publishTitle(false), 'Publish to your blog or LinkedIn');
+  assert.equal(Pages.publishTitle(true, 'Publish to your blog or LinkedIn (Ctrl+Shift+B)'), 'Publish to your blog, LinkedIn or a Write_On page (Ctrl+Shift+B)', 'its shortcut stays at the end');
+  assert.equal(Pages.publishTitle(false, 'Publish to your blog, LinkedIn or a Write_On page (⇧⌘B)'), 'Publish to your blog or LinkedIn (⇧⌘B)', 'signed out again');
+});
+
+test('HO-13: load gives the writer\'s old addresses, [] from a server that sends none', async function () {
+  var json = { handle: 'ada', index: false, pages: [], oldSlugs: ['was-here', 7] };
+  assert.deepEqual((await Pages.load(fakeApi({ 'GET /api/pages': { status: 200, json: json } }))).oldSlugs, ['was-here']);
+  delete json.oldSlugs;
+  assert.deepEqual((await Pages.load(fakeApi({ 'GET /api/pages': { status: 200, json: json } }))).oldSlugs, []);
+});
+
+test('HO-13: the address suggested for a new page is the title\'s, or the first numbered one no page has or had', function () {
+  var pages = [{ draftId: 'a', slug: 'on-walking' }, { draftId: 'b', slug: 'on-walking-3' }];
+  assert.equal(Pages.freeSlug('on-running', pages, []), 'on-running');
+  assert.equal(Pages.freeSlug('on-walking', pages, []), 'on-walking-2');
+  assert.equal(Pages.freeSlug('on-walking', pages, ['on-walking-2']), 'on-walking-4', 'an old address still leads to its page');
+  assert.equal(Pages.freeSlug('a'.repeat(80), [{ slug: 'a'.repeat(80) }], []), 'a'.repeat(74) + '-2', 'within the length');
+  assert.equal(Pages.freeSlug('x', null, null), 'x');
+});
+
+test('HO-13: before the first publish the tab says where the page will be, its last part the writer\'s to change', function () {
+  var kept = { handle: 'hazel', pages: [{ draftId: 'other', slug: 'damp-walls' }], oldSlugs: [] };
+  var doc = { id: 'd1', title: 'What a damp wall is telling you' };
+  var shown = Pages.newAddress(kept, doc, { origin: 'https://w.example', typed: '', chosen: null });
+  assert.deepEqual(shown, { prefix: 'https://w.example/@hazel/', slug: 'what-a-damp-wall-is-telling-you', problem: '',
+    note: 'The last part is yours to change before you publish. Afterwards it can still be changed: the old address then sends readers to the new one.' });
+  assert.equal(Pages.newAddress(kept, { id: 'd2', title: 'Damp walls' }, { origin: 'https://w.example' }).slug, 'damp-walls-2', 'one no page of theirs has');
+
+  var site = Pages.newAddress(Object.assign({ site: 'https://hazel.pages.example' }, kept), doc, { origin: 'https://w.example' });
+  assert.equal(site.prefix, 'https://hazel.pages.example/', 'on their subdomain, where the server gives one');
+
+  var fresh = { handle: null, pages: [], oldSlugs: [] };
+  assert.equal(Pages.newAddress(fresh, doc, { origin: 'https://w.example', typed: ' @Hazel ' }).prefix, 'https://w.example/@hazel/', 'the @name as it is being typed');
+  assert.equal(Pages.newAddress(fresh, doc, { origin: 'https://w.example', typed: '' }).prefix, 'https://w.example/@yourname/');
+
+  var untitled = Pages.newAddress(kept, { id: 'd3', title: '  ' }, { origin: 'https://w.example' });
+  assert.equal(untitled.slug, 'untitled');
+  assert.match(untitled.note, /^This draft has no title yet, so its page would be headed “Untitled”\. Give the draft a title, or choose the address here\./);
+
+  var chosen = Pages.newAddress(kept, doc, { origin: 'https://w.example', chosen: 'Damp Walls!' });
+  assert.equal(chosen.slug, 'Damp Walls!', 'what the writer typed stays as typed');
+  assert.match(chosen.problem, /^An address is up to 80 letters/);
+  assert.equal(Pages.newAddress(kept, doc, { origin: 'https://w.example', chosen: 'damp' }).problem, '');
+});
+
+test('HO-13: a publish sends the address the writer chose, as the server keeps one; the title\'s when none was', function () {
+  var article = { html: '<p>x</p>' };
+  assert.equal(Pages.body({ id: 'd', title: 'On walking' }, article, 'S1', { slug: '  My-Walk ' }).slug, 'my-walk');
+  assert.equal(Pages.body({ id: 'd', title: 'On walking' }, article, 'S1', {}).slug, 'on-walking');
+  assert.equal(Pages.body({ id: 'd', title: 'On walking' }, article, 'S1').slug, 'on-walking');
+});
+
+test('HO-13: an address that can\'t be one is not sent; what the server refuses is said of the address', async function () {
+  var api = fakeApi({});
+  var bad = await Pages.publish(api, { draftId: 'd', slug: 'not a slug' });
+  assert.deepEqual(bad, { ok: false, signedOut: false, about: 'address', message: 'An address is up to 80 letters (a to z) and digits, with single hyphens between words.' });
+  assert.equal(api.calls.length, 0);
+  var taken = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 409, json: { error: 'slug_taken' } } }), { slug: 'ok' });
+  assert.equal(taken.about, 'address');
+  assert.equal(taken.message, 'One of your pages has that address, or had it before. Try another.');
+  var refused = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 400, json: { error: 'bad_slug' } } }), { slug: 'ok' });
+  assert.equal(refused.about, 'address');
+  assert.match(refused.message, /^An address is up to 80/);
+  var other = await Pages.publish(fakeApi({ 'POST /api/pages': { status: 413, json: { error: 'too_large' } } }), { slug: 'ok' });
+  assert.equal(other.about, undefined, 'anything else is said where the tab says its results');
+  var change = await Pages.change(fakeApi({ 'PUT /api/pages/page': { status: 409, json: { error: 'slug_taken' } } }), 'd', { slug: 'ok', hideFromSearch: false });
+  assert.equal(change.message, 'Another of your pages has that address. Try another.', 'a change may take an old address, so only a page in the way is named');
 });

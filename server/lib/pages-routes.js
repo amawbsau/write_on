@@ -3,15 +3,17 @@
 // Publishing pages over HTTP (issue #158, PP1 to PP5; docs/adr/0023, 0024, 0025, 0028). The API needs a session
 // and acts only on the signed-in person's own @name and pages (pages.js); changes have passed app.js's
 // CSRF check and are limited per person. The public pages, images and indexes are a prefix route given
-// only the pages store's three public reads and the faces' files: they read no session, set no cookie and
+// only the pages store's public reads and the faces' files: they read no session, set no cookie and
 // answer under their own policies (no script).
 //
-//   GET    /api/pages                               -> { handle, name, index, typeface, pages, site? }   handle null until claimed;
-//                                                      site and each page's address with writers' subdomains on
+//   GET    /api/pages                               -> { handle, name, index, typeface, pages, oldSlugs, site? }   handle null until claimed;
+//                                                      site and each page's address with writers' subdomains on; oldSlugs the addresses
+//                                                      their pages had before, which a new page can't take (ADR 0061)
 //   PUT    /api/pages/handle  { handle }            -> { handle, site? }   claims it, or changes it (old one redirects)
 //   POST   /api/pages  { draftId, title, slug, html, images?, hideFromSearch? }
-//                                                   -> 201 { page } new, 200 { page } published again
-//   PUT    /api/pages/page?draftId=  { slug, hideFromSearch } -> { page }   409 slug_taken
+//                                                   -> 201 { page } new, at the slug asked for (400 bad_slug, 409 slug_taken: one a page of
+//                                                      theirs has or had); 200 { page } published again, where it is
+//   PUT    /api/pages/page?draftId=  { slug, hideFromSearch } -> { page }   400 bad_slug, 409 slug_taken
 //   DELETE /api/pages/page?draftId=                 -> { page }   state 'gone': the address answers 410
 //   PUT    /api/pages/index  { on }                 -> { index }   the writer's index on or off; 409 no_handle
 //   PUT    /api/pages/typeface  { typeface }        -> { typeface }   every page's and the index's; 409 no_handle
@@ -20,6 +22,8 @@
 //   GET    /@handle                                 -> the index while on; 301 from an old @name; 404 while off
 //   GET    /@handle/feed.xml, /@handle/sitemap.xml  -> its RSS feed and sitemap, likewise
 //   GET    /@handle/slug                            -> the page; 301 from an old address; 410 once unpublished; 404
+//                                                      410 and 404 for a page or an index are a small page of the pages' own (HO-14,
+//                                                      ADR 0061), linking the writer's index while it is on; a file's 404 stays plain
 //   GET    /@/images/<sha256>.<ext>                 -> an image a published page shows; 404 otherwise
 //   GET    /@/fonts/<name>.woff2                    -> a face's file, by its fixed name (page-fonts.js); 404 otherwise
 //
@@ -49,6 +53,7 @@ var PUBLIC_PATH = /^\/@([a-z0-9-]+)\/([a-z0-9-]+)$/;
 // A slug is only [a-z0-9-], so a name with a dot can never be a page's.
 var INDEX_PATH = /^\/@([a-z0-9-]+)(\/feed\.xml|\/sitemap\.xml)?$/;
 // An image, a feed or a sitemap answers only as itself, and never as a page of its own.
+var FILES = '/@/';
 var FILE_CSP = "default-src 'none'; sandbox";
 // Where it is served (`at`): on the main host, { origin } alone; on a writer's subdomain, its home (''), site and canonical address too.
 var INDEX_FILES = {
@@ -76,11 +81,22 @@ function send(req, res, headers, body) {
   res.end(req.method === 'HEAD' ? undefined : body);
 }
 
+/**
+ * A reader's answer where there is no page to read (HO-14): 410 for one taken down, else 404, as a small page of the
+ * pages' own, under their policy, never listed; `writer` (pages.listed) is who it sends the reader on to, if anyone.
+ */
+function missing(req, res, status, writer, at) {
+  var body = pageHtml.missing({ gone: status === 410, writer: writer, home: at.home });
+  res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(body), 'Cache-Control': 'no-cache',
+    'Content-Security-Policy': pageHtml.cspFor(writer ? writer.typeface : undefined), 'X-Robots-Tag': 'noindex' });
+  res.end(req.method === 'HEAD' ? undefined : body);
+}
+
 /** A writer's page by @name and slug, answered in full: the page, 301 to where it moved, 410 Gone, or 404. */
 function pageOf(req, res, name, slug, at) {
   var found = at.reads.published(name, slug);
-  if (!found) throw new HttpError(404, 'not_found');
-  if (found.gone) throw new HttpError(410, 'gone');
+  if (!found) return missing(req, res, 404, at.reads.listed(name), at);
+  if (found.gone) return missing(req, res, 410, found.writer, at);
   if (found.moved) {
     moved(res, at.movedTo(found.moved));
     return;
@@ -96,7 +112,9 @@ function pageOf(req, res, name, slug, at) {
 /** The public page at a path on the main host. */
 function pageAt(req, res, path, at) {
   var m = PUBLIC_PATH.exec(path);
-  if (!m) throw new HttpError(404, 'not_found');
+  // Under /@/ are the images and the faces: what isn't there is a file that isn't, not a page.
+  if (!m && path.startsWith(FILES)) throw new HttpError(404, 'not_found');
+  if (!m) return missing(req, res, 404, null, at);
   pageOf(req, res, m[1], m[2], at);
 }
 
@@ -132,6 +150,7 @@ function fontAt(req, res, name, fonts) {
 /** A writer's index, its feed or its sitemap ('', '/feed.xml', '/sitemap.xml'), answered in full: 301 from an old @name, 404 while off. */
 function indexAt(req, res, name, file, at) {
   var found = at.reads.index(name);
+  if (!found && !file) return missing(req, res, 404, null, at);
   if (!found) throw new HttpError(404, 'not_found');
   if (found.moved) {
     moved(res, found.moved + file);
@@ -190,7 +209,7 @@ function publicRoute(reads) {
 function siteAt(req, res, label, reads) {
   var path = new URL(req.url, 'http://x').pathname;
   var site = pagesHost.hasSubdomain(label) ? reads.site(label) : null;
-  if (!site) throw new HttpError(404, 'not_found');
+  if (!site) return missing(req, res, 404, null, {});
   var address = function (p) { return pagesHost.addressOf(p, reads.pages, reads.origin); };
   if (site.handle !== label) {
     moved(res, address('/@' + site.handle + (path === '/' ? '' : path)));
@@ -203,7 +222,7 @@ function siteAt(req, res, label, reads) {
   var page = SITE_PAGE.exec(path);
   if (index) indexAt(req, res, label, index[1] ? '/' + index[1] : '', at);
   else if (page) pageOf(req, res, label, page[1], at);
-  else throw new HttpError(404, 'not_found');
+  else missing(req, res, 404, reads.listed(label), at);
 }
 
 /** The route for a request's Host: a writer's subdomain's, or null for the main host's routes. */
@@ -234,7 +253,7 @@ function pagesRoutes(options) {
   var clock = options.clock || Date.now;
   // Only the public reads go in: nothing here can reach a session or another store.
   var reads = {
-    published: pages.published, image: pages.image, index: pages.index, site: pages.site, namesInUse: pages.namesInUse,
+    published: pages.published, listed: pages.listed, image: pages.image, index: pages.index, site: pages.site, namesInUse: pages.namesInUse,
     origin: options.origin, pages: on, fonts: options.fonts || pageFonts.createFonts('')
   };
 
@@ -255,7 +274,7 @@ function pagesRoutes(options) {
   /** The person's pages, @name, the name on them, index and typeface; with their site's address, when writers' subdomains are on. */
   function mine(userId) {
     var handle = pages.handle(userId);
-    var json = { handle: handle, name: pages.name(userId), index: pages.indexOn(userId), typeface: pages.typeface(userId), pages: pages.list(userId).map(shown) };
+    var json = { handle: handle, name: pages.name(userId), index: pages.indexOn(userId), typeface: pages.typeface(userId), pages: pages.list(userId).map(shown), oldSlugs: pages.oldSlugs(userId) };
     if (on) json.site = handle ? pagesHost.siteOf(handle, on, options.origin) : null;
     return json;
   }

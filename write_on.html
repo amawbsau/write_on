@@ -4336,9 +4336,39 @@ input[aria-invalid="true"] {
   font-weight: 600;
 }
 
-.wo-page-list a {
+/* HO-17: one link style for the panel: the page's address, the index and its feed as the list's addresses are. */
+.wo-page-list a,
+#pageAddressLink,
+#pageIndexLink,
+#pageFeedLink {
   color: var(--wo-accent);
   overflow-wrap: anywhere;
+}
+
+/* HO-13: where a new page will be: the address so far, then its last part in a field, wrapping under it when narrow. */
+.wo-page-new-address {
+  align-items: flex-start;
+}
+
+.wo-page-new-address-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 2px;
+  font-size: 13px;
+}
+
+#pageNewAddressPrefix {
+  color: var(--wo-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.wo-page-new-address-field input[type="text"] {
+  flex: 1 1 14em;
+  min-width: 0;
+  width: auto;
 }
 
 .wo-page-list-state {
@@ -12997,6 +13027,16 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
               <input id="pageHandleInput" type="text" placeholder="yourname" autocomplete="off" spellcheck="false" maxlength="31" aria-describedby="pageHandleNote" />
             </div>
             <p id="pageHandleNote" class="wo-setting-note wo-hidden">Chosen at your first page: every page’s address starts with it.</p>
+            <!-- HO-13 (docs/adr/0061; src/pages-ui.js): where the page will be, before the first publish; its last part can be changed -->
+            <div id="pageNewAddressRow" class="wo-setting-row wo-page-new-address wo-hidden">
+              <label for="pageNewSlugInput">Will be published at</label>
+              <span class="wo-page-new-address-field">
+                <span id="pageNewAddressPrefix"></span>
+                <input id="pageNewSlugInput" type="text" autocomplete="off" spellcheck="false" maxlength="80" aria-describedby="pageNewAddressPrefix pageNewSlugNote pageNewSlugProblem" />
+              </span>
+            </div>
+            <p id="pageNewSlugNote" class="wo-setting-note wo-hidden"></p>
+            <p id="pageNewSlugProblem" class="wo-field-error wo-hidden" role="alert"></p>
             <p id="pageStatusLine" class="wo-setting-status"></p>
             <div id="pageAddressRow" class="wo-setting-row wo-hidden">
               <a id="pageAddressLink" target="_blank" rel="noopener"></a>
@@ -39547,7 +39587,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * with an RSS feed, off until they turn it on. PP5 (docs/adr/0028): the typeface of every page and the index,
  * the writer's setting kept with their account. Stream #259, H3 (docs/adr/0054): the name on the writer's pages; a mark
  * in the draft's meta of what its page was published from (meta.pageMark), so the tab can say when the page is behind
- * the draft; and a preview made here, in the server's own page, before anything is sent. Pure: the page passes in the API client (WriteOnAccount.client).
+ * the draft; and a preview made here, in the server's own page, before anything is sent. Stream #259, H5 (docs/adr/0061):
+ * where Publish opens, and the address a new page will have, shown before its first publish with its last part the
+ * writer's to change. Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
   'use strict';
@@ -39584,6 +39626,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     reserved_handle: 'That @name is kept for the site. Try another.',
     handle_taken: 'That @name is taken. Try another.',
     slug_taken: 'Another of your pages has that address. Try another.',
+    bad_slug: SLUG_FORM,
     bad_image: 'An image in this draft isn’t a PNG, JPEG, GIF or WebP, so it can’t go on a page.',
     image_too_large: 'An image in this draft is over 5 MB. Make it smaller and publish again.',
     images_too_large: 'This draft’s images are too many or too large for one page: at most 40 images, 15 MB in all.',
@@ -39598,6 +39641,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var OFFLINE = 'Can’t reach Write_On’s server just now. Nothing was changed.';
   var SIGNED_OUT = 'You’ve been signed out. Sign in again to publish.';
   var FAILED = 'The page couldn’t be changed just now. Try again.';
+  // A new page can't take an address one of the writer's pages has or had (the server's rule, docs/adr/0061).
+  var SLUG_USED = 'One of your pages has that address, or had it before. Try another.';
+  // What a refused publish says of the address, which the tab says under its field.
+  var ABOUT_ADDRESS = ['slug_taken', 'bad_slug'];
+  var ADDRESS_NOTE = 'The last part is yours to change before you publish. Afterwards it can still be changed: the old address then sends readers to the new one.';
+  var UNTITLED_NOTE = 'This draft has no title yet, so its page would be headed “Untitled”. Give the draft a title, or choose the address here. ';
+  var PUBLISH_TITLE = 'Publish to your blog or LinkedIn';
 
   /** Only on the hosted app, signed in: the offline page and the desktop app never publish. */
   function available(account) {
@@ -39632,6 +39682,50 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return slug.length <= SLUG_MAX && SLUG.test(slug) ? '' : SLUG_FORM;
   }
 
+  /**
+   * The address a new page is offered (HO-13): the one wanted, or the first of wanted-2, wanted-3… that no page of
+   * the writer's has or had (`oldSlugs`, which still lead to their pages).
+   */
+  function freeSlug(wanted, pages, oldSlugs) {
+    var taken = (pages || []).map(function (p) { return p.slug; }).concat(oldSlugs || []);
+    var slug = wanted;
+    for (var n = 2; taken.indexOf(slug) !== -1; n += 1) slug = wanted.slice(0, SLUG_MAX - 6) + '-' + n;
+    return slug;
+  }
+
+  /**
+   * Before a draft's first publish (HO-13): where its page will be. `kept` is what the server says of my pages
+   * ({ handle, site, pages, oldSlugs }); `o.typed` the @name being typed before one is claimed, `o.chosen` the last
+   * part as the writer has typed it (null until they do). Gives { prefix, slug, problem, note }.
+   */
+  function newAddress(kept, doc, o) {
+    var title = String((doc && doc.title) || '').trim();
+    var chosen = typeof o.chosen === 'string';
+    var name = kept.handle || handleOf(o.typed) || 'yourname';
+    return {
+      prefix: (kept.site || o.origin + '/@' + name) + '/',
+      slug: chosen ? o.chosen : freeSlug(slugFor(title), kept.pages, kept.oldSlugs),
+      problem: chosen ? slugProblem(o.chosen) : '',
+      note: (title ? '' : UNTITLED_NOTE) + ADDRESS_NOTE
+    };
+  }
+
+  /**
+   * Whether Publish opens on the Write_On page tab (HO-12): where the tab shows, for a draft that has a page (`page`,
+   * or before the list has come the mark its publish left, `marked`), or a writer with an @name and no blog connected.
+   */
+  function startsOnPage(o) {
+    if (!o.available) return false;
+    return Boolean(o.page || o.marked || (o.handle && !o.blog));
+  }
+
+  /** What the Publish… button says it does: the page too, where one can be published; the shortcut at the end of `was` is kept. */
+  function publishTitle(canPublishPage, was) {
+    var keys = / \([^)]*\)$/.exec(String(was || ''));
+    var words = canPublishPage ? PUBLISH_TITLE.replace(' or LinkedIn', ', LinkedIn or a Write_On page') : PUBLISH_TITLE;
+    return words + (keys ? keys[0] : '');
+  }
+
   /** The images an article shows, as the draft keeps them: { id: data URI }. */
   function imagesOf(doc, html) {
     var kept = (doc && doc.meta && doc.meta.images) || {};
@@ -39645,19 +39739,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   /**
    * What a publish sends: the draft's id (the server's, once synced, so every device publishes it at
-   * the same address; else this device's), its title, the address its title gives, the article (its
+   * the same address; else this device's), its title, the address chosen for it (`options.slug`, HO-13; the one
+   * its title gives when none was; a page already published stays where it is), the article (its
    * images as the draft's wo-img://id: WriteOnNotes.article with keepImageRefs), the images it shows,
    * and whether search engines may list it.
    */
   function body(doc, article, draftId, options) {
     var title = String((doc && doc.title) || '').trim() || 'Untitled';
+    var chosen = options && typeof options.slug === 'string';
     return {
-      draftId: String(draftId || doc.id), title: title, slug: slugFor(title), html: article.html,
+      draftId: String(draftId || doc.id), title: title, slug: chosen ? slugOf(options.slug) : slugFor(title), html: article.html,
       images: imagesOf(doc, article.html), hideFromSearch: Boolean(options && options.hideFromSearch)
     };
   }
 
   var failure = Account.failureWith({ offline: OFFLINE, signedOut: SIGNED_OUT, codes: MESSAGES, other: FAILED });
+  var publishFailure = Account.failureWith({ offline: OFFLINE, signedOut: SIGNED_OUT, codes: Object.assign({}, MESSAGES, { slug_taken: SLUG_USED }), other: FAILED });
 
   /** The answer as { ok: true, …picked } when it carries `key`, else a failure. */
   function answer(key, pick) {
@@ -39678,9 +39775,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return out;
   }
 
+  /** The writer's old addresses as the server lists them: [] from one that doesn't. */
+  function slugsOf(list) {
+    return Array.isArray(list) ? list.filter(function (slug) { return typeof slug === 'string'; }) : [];
+  }
+
   function load(api) {
     return api.get(ROUTE).then(answer('pages', function (r) {
-      return withSite({ handle: r.json.handle, name: typeof r.json.name === 'string' ? r.json.name : '', index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages }, r.json);
+      return withSite({ handle: r.json.handle, name: typeof r.json.name === 'string' ? r.json.name : '', index: r.json.index === true, typeface: typefaceOf(r.json.typeface), pages: r.json.pages, oldSlugs: slugsOf(r.json.oldSlugs) }, r.json);
     }));
   }
 
@@ -39765,8 +39867,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return api.put(ROUTE + '/handle', { handle: handleOf(text) }).then(answer('handle', function (r) { return withSite({ handle: r.json.handle }, r.json); }));
   }
 
+  /** A publish's failure in words; `about: 'address'` when it is the address the server refused (HO-13). */
+  function publishFailed(result) {
+    var failed = publishFailure(result);
+    if (ABOUT_ADDRESS.indexOf(Account.answer(result, -1).code) !== -1) failed.about = 'address';
+    return failed;
+  }
+
+  /** Publishes: { ok, page, created }, or why not. An address that can't be one isn't sent. */
   function publish(api, sent) {
-    return api.post(ROUTE, sent).then(answer('page', function (r) { return { page: r.json.page, created: r.status === 201 }; }));
+    if (slugProblem(sent.slug)) return Promise.resolve({ ok: false, signedOut: false, about: 'address', message: SLUG_FORM });
+    return api.post(ROUTE, sent).then(function (result) {
+      var a = Account.answer(result, [200, 201]);
+      return a.ok && 'page' in a.json ? { ok: true, page: a.json.page, created: result.status === 201 } : publishFailed(result);
+    });
   }
 
   function unpublish(api, draftId) {
@@ -39862,6 +39976,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     handleOf: handleOf,
     handleProblem: handleProblem,
     slugProblem: slugProblem,
+    freeSlug: freeSlug,
+    newAddress: newAddress,
+    startsOnPage: startsOnPage,
+    publishTitle: publishTitle,
     body: body,
     load: load,
     setIndex: setIndex,
@@ -50356,7 +50474,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * line that says when a published page is behind its draft (HE-01), the name on the writer's pages
  * (HE-02), and a preview of the draft as its page, made here in a frame that can run nothing, before
  * anything is sent, as on a desk or a phone (HE-04). Nothing is sent until a control is used, and only
- * to this app's own server. Opened as a file, as the desktop app or signed out, the tab doesn't show
+ * to this app's own server. Slice H5 (docs/adr/0061): Publish opens on this tab for a draft that has a page,
+ * or a writer with an @name and no blog (HO-12); before a draft's first publish the tab says where its
+ * page will be, its last part the writer's to change (HO-13); and a draft is synced once before its first
+ * publish, so its page is kept under the id every device knows it by. Opened as a file, as the desktop app or signed out, the tab doesn't show
  * and nothing is asked. A UI part (docs/adr/0037): app.js calls install(app) once, then bind().
  */
 (function (root) {
@@ -50375,8 +50496,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   function install(app) {
     var el = app.el;
     // My pages as the server has them, and the name as the field last showed it from the server.
-    var pagesKept = { handle: null, name: '', index: false, typeface: 'serif', pages: [] };
+    var pagesKept = { handle: null, name: '', index: false, typeface: 'serif', pages: [], oldSlugs: [] };
     var shownName = null;
+    // The last part of a new page's address as the writer typed it, and the draft it was typed for (HO-13).
+    var chosen = { docId: null, slug: null };
 
     function account() {
       return app.accountUi.account;
@@ -50479,7 +50602,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     /** What the server says of my pages, kept for the tab and the account's settings. */
     function keepPagesLoaded(res) {
-      pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
+      pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, oldSlugs: res.oldSlugs, site: res.site };
     }
 
     /** A radio per typeface, named and previewed in its own face (the app embeds each), built once (PP5). */
@@ -50573,6 +50696,56 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return doc ? Pages.pageOf(pagesKept.pages, pageDraftId(doc)) : null;
     }
 
+    /** Where the open draft's page will be, before its first publish: Pages.newAddress, from what is kept and typed. */
+    function addressShown() {
+      var doc = app.activeDoc();
+      return Pages.newAddress(pagesKept, doc, { origin: location.origin, typed: el('pageHandleInput').value, chosen: chosen.docId === doc.id ? chosen.slug : null });
+    }
+
+    /** What is wrong with the new page's address, under its field; '' takes it away. */
+    function showAddressProblem(message) {
+      el('pageNewSlugProblem').textContent = message;
+      el('pageNewSlugProblem').classList.toggle('wo-hidden', !message);
+      el('pageNewSlugInput').setAttribute('aria-invalid', String(Boolean(message)));
+    }
+
+    /** The address a new page will have (HO-13): shown until the draft has a page, its last part as typed or as its title gives. */
+    function renderNewAddress(page) {
+      ['pageNewAddressRow', 'pageNewSlugNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(page)); });
+      if (page) return showAddressProblem('');
+      var v = addressShown();
+      el('pageNewAddressPrefix').textContent = v.prefix;
+      if (el('pageNewSlugInput').value !== v.slug) el('pageNewSlugInput').value = v.slug;
+      el('pageNewSlugNote').textContent = v.note;
+      return showAddressProblem(v.problem);
+    }
+
+    /** The last part, typed: kept for this draft, and checked as it is typed. */
+    function onNewSlugTyped() {
+      chosen = { docId: app.activeDoc().id, slug: el('pageNewSlugInput').value };
+      renderNewAddress(null);
+    }
+
+    /** The address refused, by its form here or by the server: said under its field, which takes the focus. */
+    function addressRefused(message) {
+      showAddressProblem(message);
+      el('pageNewSlugInput').focus();
+      return false;
+    }
+
+    /** Whether Publish opens on this tab (HO-12): Pages.startsOnPage, of the open draft and what is kept. */
+    function opensFirst() {
+      if (!Pages.available(account())) return false;
+      var doc = app.activeDoc();
+      return Pages.startsOnPage({ available: true, page: activePage(), marked: Boolean(Pages.metaFields(doc.meta).pageMark),
+        handle: pagesKept.handle, blog: Boolean(app.state.settings.ghost.siteUrl) });
+    }
+
+    /** The Publish… button says the page too, where one can be published (HO-12). */
+    function renderPublishButton() {
+      el('publishModalBtn').setAttribute('title', Pages.publishTitle(Pages.available(account()), el('publishModalBtn').getAttribute('title')));
+    }
+
     /** Hide from search engines, the address and the @name: what the page now has. */
     function renderPageSettings(page) {
       if (page) el('pageHideCheck').checked = page.hideFromSearch;
@@ -50608,6 +50781,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('pageAddressRow').classList.toggle('wo-hidden', !v.address);
       el('pageAddressLink').textContent = v.address;
       if (v.address) el('pageAddressLink').setAttribute('href', v.address);
+      renderNewAddress(page);
       el('pagePublishBtn').textContent = v.publish;
       el('pageUnpublishBtn').classList.toggle('wo-hidden', !v.canUnpublish);
       renderPageSettings(page);
@@ -50656,18 +50830,43 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return true;
     }
 
-    async function publishPage(doc, hide) {
-      if (!doc || !(await claimHandleFirst())) return;
+    /**
+     * The draft once the account has it: a draft never synced is synced first, so its page is kept under the id
+     * every device knows it by and no other device publishes a second page. A sync may replace the draft's object:
+     * the one now among the drafts is given. Where the sync couldn't be made, the draft as it is (Pages.idFor).
+     */
+    async function syncedFirst(doc) {
+      if (Sync.book(app.accountUi.syncBooks(), account().user.id).map[doc.id]) return doc;
+      await app.accountUi.syncNow();
+      return app.state.docs.filter(function (d) { return d.id === doc.id; })[0] || doc;
+    }
+
+    /** A publish that failed: what the server refused of the address goes under its field, anything else where the tab says its results. */
+    function publishFailed(res) {
+      if (res.about !== 'address') return app.accountUi.serverFailed(res, onPagePanel);
+      renderPagePanel();
+      return addressRefused(res.message);
+    }
+
+    /** Publishes `draft`, hidden from search engines or not, at `slug` if it is its first publish (a page stays where it is). */
+    async function publishPage(draft, hide, slug) {
+      if (!draft || !(await claimHandleFirst())) return;
+      var doc = await syncedFirst(draft);
       var sent = await app.exportDoc('page', doc);
       var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide }));
-      if (!res.ok) return app.accountUi.serverFailed(res, onPagePanel);
+      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide, slug: slug }));
+      if (!res.ok) return publishFailed(res);
+      chosen = { docId: null, slug: null };
       await published(doc);
       keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
     }
 
+    /** The open draft: at the address shown for a first publish, which is checked before anything is sent, the @name included. */
     function publishOpenDraft() {
-      return publishPage(app.activeDoc(), el('pageHideCheck').checked);
+      var page = activePage();
+      var shown = page ? { slug: page.slug, problem: '' } : addressShown();
+      if (shown.problem) return addressRefused(shown.problem);
+      return publishPage(app.activeDoc(), el('pageHideCheck').checked, shown.slug);
     }
 
     async function unpublishPage(draftId) {
@@ -50684,7 +50883,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function pageRowAction(kind, draftId) {
       return pageAction(function () {
         if (kind === 'unpublish') return unpublishPage(draftId);
-        return publishPage(draftOfPage(draftId), Pages.pageOf(pagesKept.pages, draftId).hideFromSearch);
+        var page = Pages.pageOf(pagesKept.pages, draftId);
+        return publishPage(draftOfPage(draftId), page.hideFromSearch, page.slug);
       })();
     }
 
@@ -50770,11 +50970,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('pagePreviewCloseBtn').addEventListener('click', closePreview);
       el('pagePreviewDeskBtn').addEventListener('click', function () { previewAs(false); });
       el('pagePreviewPhoneBtn').addEventListener('click', function () { previewAs(true); });
+      el('pageNewSlugInput').addEventListener('input', onNewSlugTyped);
+      el('pageHandleInput').addEventListener('input', function () { renderNewAddress(activePage()); });
     }
 
     return {
       bind: bind,
       open: openPagePanel,
+      opensFirst: opensFirst,
+      renderPublishButton: renderPublishButton,
       loadAccount: loadAccountPages
     };
   }
@@ -51527,9 +51731,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (dock && el('publishPreflight')) dock.insertBefore(el('publishPreflight'), dock.firstChild);
     }
 
-    /** The page tab only where it can publish; else Ghost's. */
+    /**
+     * The page tab only where it can publish; else Ghost's. And Publish… itself, which asks for Ghost's, opens where
+     * this draft is published (HO-12, docs/adr/0061): on the page tab when pages-ui.js says so (app.pageFirst).
+     */
     function tabToShow(wanted) {
-      return wanted === 'page' && !Pages.available(app.accountUi.account) ? 'blog' : wanted;
+      if (!Pages.available(app.accountUi.account)) return wanted === 'page' ? 'blog' : wanted;
+      return wanted === 'blog' && app.pageFirst() ? 'page' : wanted;
+    }
+
+    // Whether the writer has chosen a tab since Publish opened: the dialog then stays where they put it.
+    var tabChosen = false;
+
+    /** Still as the dialog opened: no tab chosen, and nothing in Ghost's form being used. */
+    function asOpened() {
+      return !tabChosen && !el('pubPanelBlog').contains(document.activeElement);
     }
 
     function openPublishModal(defaultTab) {
@@ -51540,8 +51756,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       showGhost(doc);
       showLinkedin(doc);
       renderPublishPreflight(doc);
-      app.openPagePanel();
+      var listed = app.openPagePanel();
+      tabChosen = false;
       switchPublishTab(tabToShow(defaultTab));
+      // The list of my pages may say this draft has a page, or the writer an @name: the tab follows it once (HO-12).
+      if (listed) listed.then(function () { if (asOpened()) switchPublishTab(tabToShow(defaultTab)); });
       if (el('publishModal')) app.modal.open('publishModal', document.activeElement);
     }
 
@@ -51551,7 +51770,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function bindStudio() {
       on('closePublishModalBtn', 'click', function () { app.modal.close('publishModal'); });
       Object.keys(PUBLISH_TABS).forEach(function (name) {
-        on(PUBLISH_TABS[name][0], 'click', function () { switchPublishTab(name); });
+        on(PUBLISH_TABS[name][0], 'click', function () {
+          tabChosen = true;
+          switchPublishTab(name);
+        });
       });
       on('publishPreflightReviewBtn', 'click', function () {
         foldPublishPreflight(el('publishPreflightReviewBtn').getAttribute('aria-expanded') === 'true');
@@ -51951,7 +52173,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     renderLawWeek: function () { starterUi.renderLawWeek(); },
     // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
     hosted: {
-      renderPdf: renderPdfForAccount,
+      // With the account's PDF, what the Publish… button says it can do (pages-ui.js, HO-12).
+      renderPdf: function () { renderPdfForAccount(); pagesUi.renderPublishButton(); },
       loadPages: function () { return pagesUi.loadAccount(); }
     },
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
@@ -64806,7 +65029,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     preflightItems: preflightItems,
     renderPreflightList: renderPreflightList,
     copyToClipboard: copyToClipboard,
-    openPagePanel: function () { return pagesUi.open(); }
+    openPagePanel: function () { return pagesUi.open(); },
+    pageFirst: function () { return pagesUi.opensFirst(); }
   });
   var publishUi = globalThis.WriteOnPublishUi.install(appContext);
   var openPublishModal = publishUi.open;

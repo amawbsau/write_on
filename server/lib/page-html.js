@@ -398,6 +398,25 @@ function page(p) {
     byline: (p.handle ? bylineOf(p) + ' · ' : '') + when(p), body: '<article>\n' + namedNotes(p.html) + '\n</article>' });
 }
 
+var MISSING = {
+  gone: ['Page taken down', 'This page has been taken down by its writer.'],
+  none: ['Page not found', 'There’s no page at this address.']
+};
+
+/**
+ * The small page a reader gets where there is no page to read (HO-14, docs/adr/0061): taken down (`gone`) or never
+ * there, in the pages' own typography and under their policy, with a way on to the writer's index when given one
+ * ({ handle, name, typeface }: only a writer whose index is on, pages.js); `home` is '' on their subdomain.
+ */
+function missing(o) {
+  var words = MISSING[o.gone ? 'gone' : 'none'];
+  var writer = o.writer;
+  var href = writer && (o.home === undefined ? '/@' + writer.handle : o.home || '/');
+  var more = writer ? '\n<p><a href="' + escapeAttr(href) + '">More from ' + escapeText(writerOf(writer)) + '</a></p>' : '';
+  return shell({ typeface: writer ? writer.typeface : undefined, title: words[0], noindex: true, byline: '',
+    body: '<main class="wo-index">\n<h1>' + words[0] + '</h1>\n<p>' + words[1] + '</p>' + more + '\n</main>' });
+}
+
 // Where the article goes in a frame: nothing page() writes holds it (every `<` there is a tag's, and no comment).
 var ARTICLE_HERE = '<!--article-->';
 
@@ -411,4 +430,4 @@ function frame(o) {
   return { before: parts[0], after: parts[1] };
 }
 
-module.exports = { sanitise: sanitise, canonicalOf: canonicalOf, writerOf: writerOf, page: page, frame: frame, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: dateOf, CSP: CSP, STYLE: STYLE, cspFor: cspFor, styleFor: styleFor };
+module.exports = { sanitise: sanitise, canonicalOf: canonicalOf, writerOf: writerOf, page: page, frame: frame, missing: missing, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: dateOf, CSP: CSP, STYLE: STYLE, cspFor: cspFor, styleFor: styleFor };

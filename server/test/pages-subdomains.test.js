@@ -138,8 +138,21 @@ test('an old name sends on to the current subdomain, same path; an old slug on i
     assert.equal(old.headers['cache-control'], 'no-cache');
     assert.equal((await visit(w.url, '/', 'bo.localhost:8080')).headers.location, 'http://bo-new.localhost:8080/');
     await call(w.s, 'DELETE', '/api/pages/page?draftId=d-1', undefined, { cookie: w.people.bo });
-    assert.equal((await visit(w.url, '/walking', 'bo-new.localhost:8080')).status, 410);
-    assert.equal((await visit(w.url, '/nothing-here', 'bo-new.localhost:8080')).status, 404);
+    var gone = await visit(w.url, '/walking', 'bo-new.localhost:8080');
+    assert.equal(gone.status, 410);
+    assert.match(gone.body, /<p>This page has been taken down by its writer\.<\/p>\n<p><a href="\/">More from @bo-new<\/a><\/p>/, 'HO-14: the way on is the root of their subdomain');
+    var none = await visit(w.url, '/nothing-here', 'bo-new.localhost:8080');
+    assert.equal(none.status, 404);
+    assert.match(none.body, /<p>There’s no page at this address\.<\/p>\n<p><a href="\/">More from @bo-new<\/a><\/p>/);
+    assert.match(none.headers['content-security-policy'], /; sandbox$/);
+    assert.match((await visit(w.url, '/api/health', 'bo-new.localhost:8080')).body, /There’s no page at this address/, 'anything else there is no page either');
+    await call(w.s, 'PUT', '/api/pages/index', { on: false }, { cookie: w.people.bo });
+    var off = await visit(w.url, '/nothing-here', 'bo-new.localhost:8080');
+    assert.doesNotMatch(off.body, /<a /);
+    assert.equal((await visit(w.url, '/', 'bo-new.localhost:8080')).body, off.body, 'the index off: its address has no page');
+    var feed = await visit(w.url, '/feed.xml', 'bo-new.localhost:8080');
+    assert.deepEqual([feed.status, feed.body], [404, 'Not found'], 'a feed is a file');
+    assert.match((await visit(w.url, '/', 'nobody.localhost:8080')).body, /There’s no page at this address/, 'a subdomain no one has');
   } finally { await w.s.running.close(); }
 });
 

@@ -23,14 +23,39 @@ test('an @name is trimmed, loses its @ and its capitals; anything but text is re
   });
 });
 
-test('a long address that is taken stays within its length with its number', function () {
+test('HO-13: a first publish takes the address asked for, at its full length, or is refused: never another', function () {
   var s = store();
   s.pages.claim('u1', 'ada');
   var slug = 'a'.repeat(80);
-  var first = s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: slug, html: '' }).page;
-  var second = s.pages.publish('u1', { draftId: 'd2', title: 'T', slug: slug, html: '' }).page;
-  assert.equal(first.slug, slug);
-  assert.equal(second.slug, 'a'.repeat(74) + '-2');
+  assert.equal(s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: slug, html: '' }).page.slug, slug);
+  assert.throws(function () { s.pages.publish('u1', { draftId: 'd2', title: 'T', slug: slug, html: '' }); }, { status: 409, code: 'slug_taken' });
+  assert.throws(function () { s.pages.publish('u1', { draftId: 'd2', title: 'T', slug: 'a'.repeat(81), html: '' }); }, { status: 400, code: 'bad_slug' });
+  assert.equal(s.pages.list('u1').length, 1);
+  assert.equal(s.pages.publish('u1', { draftId: 'd1', title: 'T2', slug: 'ignored-once-published', html: '' }).page.slug, slug, 'published again, a page stays where it is');
+  assert.deepEqual(s.pages.oldSlugs('u1'), []);
+  s.pages.change('u1', 'd1', { slug: 'b', hideFromSearch: false });
+  s.pages.change('u1', 'd1', { slug: 'c', hideFromSearch: false });
+  assert.deepEqual(s.pages.oldSlugs('u1'), [slug, 'b'].sort());
+  s.db.close();
+});
+
+test('HO-14: the writer a reader may be sent on to: only one whose index is on, by their @name or an old one', function () {
+  var s = store();
+  assert.equal(s.pages.listed('ada'), null);
+  s.pages.claim('u1', 'ada');
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p>Hi</p>' });
+  s.pages.unpublish('u1', 'd1');
+  assert.equal(s.pages.listed('ada'), null, 'off: nothing is said of them');
+  assert.deepEqual(s.pages.published('ada', 't'), { gone: true, writer: null });
+  s.pages.setIndex('u1', true);
+  s.pages.setName('u1', 'Ada L');
+  s.pages.setTypeface('u1', 'ibm-plex-mono');
+  var ada = { handle: 'ada', name: 'Ada L', typeface: 'ibm-plex-mono' };
+  assert.deepEqual(s.pages.listed('ada'), ada);
+  assert.deepEqual(s.pages.published('ada', 't'), { gone: true, writer: ada });
+  s.pages.claim('u1', 'ada-l');
+  assert.deepEqual(s.pages.listed('ada'), Object.assign({}, ada, { handle: 'ada-l' }), 'an old @name leads to them as they are now');
+  assert.equal(s.pages.listed('nobody'), null);
   s.db.close();
 });
 
@@ -43,7 +68,7 @@ test('the public read: a page, gone, or nothing; what it gives is only what the 
   assert.equal(found.html, '<p>Hi</p>', 'kept already rebuilt');
   assert.equal(s.pages.published('ada', 'nope'), null);
   s.pages.unpublish('u1', 'd1');
-  assert.deepEqual(s.pages.published('ada', 't'), { gone: true });
+  assert.deepEqual(s.pages.published('ada', 't'), { gone: true, writer: null });
   assert.throws(function () { s.pages.unpublish('u1', null); }, { status: 404 });
   s.db.close();
 });
@@ -138,17 +163,17 @@ test('changing a page\'s address: the old one sends readers to the new, which no
   assert.deepEqual(s.pages.published('ada', 'first'), { moved: '/@ada/third' }, 'every old address, in one step');
   assert.deepEqual(s.pages.published('ada', 'second'), { moved: '/@ada/third' });
   assert.throws(function () { s.pages.change('u1', 'd1', { slug: 'other', hideFromSearch: false }); }, { status: 409, code: 'slug_taken' });
-  assert.throws(function () { s.pages.change('u1', 'd1', { slug: 'Bad slug', hideFromSearch: false }); }, { status: 400, code: 'bad_page' });
+  assert.throws(function () { s.pages.change('u1', 'd1', { slug: 'Bad slug', hideFromSearch: false }); }, { status: 400, code: 'bad_slug' });
   assert.throws(function () { s.pages.change('u1', 'nope', { slug: 'x', hideFromSearch: false }); }, { status: 404 });
   assert.throws(function () { s.pages.change('u1', 'd1', { slug: 'x' }); }, { code: 'bad_page' });
-  assert.equal(s.pages.publish('u1', { draftId: 'd3', title: 'F', slug: 'first', html: '' }).page.slug, 'first-2', 'a new page doesn\'t take an old address');
+  assert.throws(function () { s.pages.publish('u1', { draftId: 'd3', title: 'F', slug: 'first', html: '' }); }, { status: 409, code: 'slug_taken' }, 'a new page doesn\'t take an old address');
   assert.equal(s.pages.change('u1', 'd2', { slug: 'first', hideFromSearch: false }).slug, 'first', 'the writer may give it to another page');
   assert.equal(s.pages.published('ada', 'first').html, '<p>two</p>');
   assert.equal(s.pages.change('u1', 'd1', { slug: 'second', hideFromSearch: false }).slug, 'second', 'or take it back');
   assert.deepEqual(s.pages.published('ada', 'third'), { moved: '/@ada/second' });
   s.pages.unpublish('u1', 'd1');
   assert.deepEqual(s.pages.published('ada', 'third'), { moved: '/@ada/second' }, 'an old address of a gone page leads to its 410');
-  assert.deepEqual(s.pages.published('ada', 'second'), { gone: true });
+  assert.deepEqual(s.pages.published('ada', 'second'), { gone: true, writer: null });
   s.db.close();
 });
 
