@@ -177,9 +177,9 @@ async function visitPlaces(page, look) {
   await page.tap('#publishModalBtn');
   await page.waitForSelector('#publishModal:not(.wo-hidden)');
   var tabs = await page.evaluate(function () {
-    return Array.prototype.filter.call(document.querySelectorAll('#publishModal [role="tab"]'), function (t) { return t.getClientRects().length > 0 && t.id; }).map(function (t) { return t.id; });
+    return Array.prototype.filter.call(document.querySelectorAll('#publishModal .wo-pub-tabs button'), function (t) { return t.getClientRects().length > 0; }).map(function (t) { return t.id; });
   });
-  await look('Publish');
+  if (tabs.length < 2) throw new Error('Publish shows its destinations as tabs: ' + tabs.join(' '));
   for (var k = 0; k < tabs.length; k += 1) {
     await page.tap('#' + tabs[k]);
     await settle(page);
@@ -208,7 +208,7 @@ async function visitPlaces(page, look) {
         places.push(name);
         (await s.page.evaluate(SMALL_TARGETS)).forEach(function (t) { small.push(name + ': ' + t); });
       });
-      assert.ok(places.length >= 20, 'every place was visited (' + places.length + ')');
+      assert.ok(places.length >= 22, 'every place was visited (' + places.length + '): ' + places.join(', '));
       assert.deepEqual(small, [], 'targets under 24 px');
       assert.deepEqual(s.errors, []);
     } finally {
