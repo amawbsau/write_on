@@ -166,3 +166,44 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* A sign-in or join failure (HO-07): under the field or button it concerns, as the form pattern has it:
+   ink for contrast in every theme, the bar and the mark say error. Empty, it takes no room. */
+.wo-account-error {
+  margin: 0;
+  padding: 2px 0 2px 8px;
+  border-left: 3px solid var(--wo-danger);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--wo-ink);
+}
+
+.wo-account-error::before {
+  content: 'Error: ';
+  font-weight: 600;
+  color: var(--wo-danger);
+}
+
+.wo-account-error:empty,
+.wo-account-hint:empty {
+  display: none;
+}
+
+/* Why the confirmation's button is still off, under the box (HO-10). */
+.wo-account-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--wo-ink);
+}
+
+/* A button that can't be pressed yet looks it (HO-10: the last Delete kept its full colour and a pointer). */
+.wo-account-body .wo-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* A link in the account's own words (HO-11: the export, inside the confirmation). */
+.wo-account-link {
+  color: var(--wo-accent-ink, var(--wo-accent));
+  text-decoration: underline;
+}

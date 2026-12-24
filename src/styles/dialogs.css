@@ -319,6 +319,22 @@ input[aria-invalid="true"] {
   overflow-y: auto;
 }
 
+/* A short window (HO-16: 1280 px at 200% is 640 by 450): the heading, the section list and the Close row
+   stop being fixed and scroll with the section, which then has the whole window instead of a band of it. */
+@media (max-height: 500px) {
+  .wo-settings-modal {
+    overflow-y: auto;
+  }
+
+  .wo-settings-layout {
+    flex: 0 0 auto;
+  }
+
+  .wo-settings-panels {
+    overflow-y: visible;
+  }
+}
+
 /* The text size slider's live sample, in the page's type at the chosen size. */
 .wo-settings-modal input[type="range"] {
   accent-color: var(--wo-accent);

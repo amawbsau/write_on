@@ -23,11 +23,11 @@
     offline: 'Can’t reach Write_On’s server. Check the connection and try again.',
     too_many_requests: 'Too many tries. Wait a minute, then try again.',
     ceremony_expired: 'That took too long. Try again.',
-    name_required: 'Give your name first.',
+    name_required: 'Type your name, then press “Make a passkey and join”.',
     invitation_invalid: 'This invitation has been used, revoked or has expired. Ask for a new one.',
     registration_failed: 'The passkey couldn’t be made. Try again.',
     sign_in_failed: 'That passkey isn’t known here. Try another, or use a recovery code.',
-    recovery_failed: 'That recovery code doesn’t work. Check it, or try another.',
+    recovery_failed: 'That recovery code doesn’t work. Check it against your list, or try the next one: each works once.',
     code_required: 'Type one of your recovery codes first.',
     admin_only: 'Only an admin can do that.',
     not_signed_in: 'You’ve been signed out. Sign in again.',
@@ -40,8 +40,15 @@
     NotAllowedError: 'The passkey was cancelled or timed out.',
     InvalidStateError: 'This device already has a passkey for this account.',
     NotSupportedError: 'This browser can’t use passkeys here.',
-    passkey: 'The browser couldn’t use a passkey here. Try again, or use a recovery code.'
+    passkey: 'The browser couldn’t use a passkey here. Try again, or use a recovery code.',
+    // What to do next when the browser's passkey sheet ends with none used (HO-07): it gives one answer for cancelled, timed out and no passkey here.
+    no_passkey: 'No passkey was used. If this device has none for this site, use a recovery code, or sign in on the device that has it and add a passkey for this one.',
+    passkey_not_made: 'The passkey wasn’t made: it was cancelled or timed out. Press “Make a passkey and join” to try again.'
   };
+
+  // The field a failure is about (HO-07): the page says it under that field and puts the focus there.
+  var FIELDS = { name_required: 'name', code_required: 'code', recovery_failed: 'code' };
+  var DELETED = 'Your account is deleted, with its drafts and published pages on the server. The drafts on this device are still here.';
 
   /** Only a page served over http or https can be the hosted app; a file, the iPad's and Electron's builds never are. */
   function mayBeHosted(protocol) {
@@ -164,8 +171,11 @@
     return FAILURES[code] || 'Something went wrong (' + result.status + '). Try again.';
   }
 
-  function failed(message) {
-    return { ok: false, message: message };
+  /** A failure in words; `code` (the server's, or the page's own) says which field it is about, if any. */
+  function failed(message, code) {
+    var r = { ok: false, message: message };
+    if (FIELDS[code]) r.field = FIELDS[code];
+    return r;
   }
 
   /**
@@ -226,7 +236,7 @@
   /** { ok: true, ...json } when the call answered `want`, else { ok: false, message }, `offline` when unreachable. */
   function outcome(result, want) {
     if (result.status === want && result.json) return Object.assign({ ok: true }, result.json);
-    var r = failed(failure(result));
+    var r = failed(failure(result), result.json && result.json.error);
     if (result.status === 0) r.offline = true;
     return r;
   }
@@ -239,39 +249,49 @@
     return r.offline && knownOffline ? '' : r.message;
   }
 
-  /** What a passkey failure from the browser says. */
-  function passkeyFailure(err) {
+  /** What a passkey failure from the browser says; `notAllowed` are a ceremony's own words for a sheet that ended with no passkey. */
+  function passkeyFailure(err, notAllowed) {
     var name = err && err.name;
-    return failed(FAILURES[name] || FAILURES.passkey);
+    return failed((name === 'NotAllowedError' && notAllowed) || FAILURES[name] || FAILURES.passkey);
   }
 
-  /** A ceremony: begin, use the passkey with the options, finish with the credential. */
-  function ceremony(api, route, beginBody, useKey, want) {
+  /** Joining: a cancelled sheet says how to try again. */
+  function joinKeyFailure(err) {
+    return passkeyFailure(err, FAILURES.passkey_not_made);
+  }
+
+  /** Signing in: any failure of the passkey leads to the recovery code (`noPasskey`), and says what else to do. */
+  function signInKeyFailure(err) {
+    return Object.assign(passkeyFailure(err, FAILURES.no_passkey), { noPasskey: true });
+  }
+
+  /** A ceremony: begin, use the passkey with the options, finish with the credential; `keyFailed` reads the browser's failure. */
+  function ceremony(api, route, beginBody, useKey, want, keyFailed) {
     return api.post(route + '/begin', beginBody).then(function (begun) {
-      if (begun.status !== 200 || !begun.json) return failed(failure(begun));
+      if (begun.status !== 200 || !begun.json) return outcome(begun, -1);
       return useKey(begun.json.options).then(function (credential) {
         return api.post(route + '/finish', { ceremony: begun.json.ceremony, response: credential })
           .then(function (finished) { return outcome(finished, want); });
-      }, passkeyFailure);
+      }, keyFailed);
     });
   }
 
   /** Registration from an invitation: { ok, user, recoveryCodes } (the codes shown once, never kept). */
   function register(api, keys, invitation, name) {
     var trimmed = String(name || '').trim();
-    if (!trimmed) return Promise.resolve(failed(FAILURES.name_required));
-    return ceremony(api, '/api/auth/register', { invitation: invitation, name: trimmed }, keys.create, 201);
+    if (!trimmed) return Promise.resolve(failed(FAILURES.name_required, 'name_required'));
+    return ceremony(api, '/api/auth/register', { invitation: invitation, name: trimmed }, keys.create, 201, joinKeyFailure);
   }
 
   /** Sign-in with a passkey: { ok, user }. */
   function signIn(api, keys) {
-    return ceremony(api, '/api/auth/signin', {}, keys.get, 200);
+    return ceremony(api, '/api/auth/signin', {}, keys.get, 200, signInKeyFailure);
   }
 
   /** Sign-in with a recovery code, which is spent: { ok, user, codesLeft }. */
   function recover(api, code) {
     var trimmed = String(code || '').trim();
-    if (!trimmed) return Promise.resolve(failed(FAILURES.code_required));
+    if (!trimmed) return Promise.resolve(failed(FAILURES.code_required, 'code_required'));
     return api.post('/api/auth/recover', { code: trimmed }).then(function (r) { return outcome(r, 200); });
   }
 
@@ -438,6 +458,30 @@
     return Boolean(user) && String(typed || '').trim() === user.name;
   }
 
+  /** The label of the box that confirms deleting the account: it shows the name to type (HO-10). */
+  function confirmLabel(user) {
+    return 'Type ' + user.name + ' to confirm';
+  }
+
+  /** Under that box as it is typed in: why the button is still off, once something is typed that isn't the name (HO-10). */
+  function confirmHint(typed, user) {
+    return String(typed || '').trim() && !namesAccount(typed, user) ? 'Doesn’t match yet' : '';
+  }
+
+  /** The writer's published pages as deleting the account takes them (HO-11); `kept` is { handle, pages } as the page last read them, null when it hasn't. */
+  function pagesGoing(kept) {
+    if (!kept) return ', and any published pages with their index, feed and @name: their addresses stop working at once';
+    if (!kept.handle) return '';
+    var n = kept.pages.length;
+    var pages = n > 1 ? 'your ' + n + ' published pages, ' : 'your published page, ';
+    return ', and ' + (n ? pages : '') + 'your index, its feed and your @name, @' + kept.handle + ': their addresses stop working at once';
+  }
+
+  /** What deleting the account asks, saying all that goes (HO-11). */
+  function deleteQuestion(kept) {
+    return 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version' + pagesGoing(kept) + '. This can’t be undone.';
+  }
+
   function passkeyDetail(item) {
     return 'made ' + day(item.createdAt) + '; ' + (item.usedAt ? 'last used ' + day(item.usedAt) : 'not used yet');
   }
@@ -573,6 +617,10 @@
     signOutEverywhere: signOutEverywhere,
     deleteAccount: deleteAccount,
     namesAccount: namesAccount,
+    confirmLabel: confirmLabel,
+    confirmHint: confirmHint,
+    deleteQuestion: deleteQuestion,
+    DELETED: DELETED,
     passkeyRows: passkeyRows,
     codesLeftText: codesLeftText,
     creationOptions: creationOptions,

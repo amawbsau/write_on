@@ -2273,12 +2273,15 @@
 
             <section data-account-view="signedOut" class="wo-account-view wo-hidden" aria-label="Sign in">
               <p>Sign in with the passkey you made when you joined.</p>
-              <button id="accountSignInBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Sign in with a passkey</button>
-              <details class="wo-account-recover">
+              <button id="accountSignInBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" aria-describedby="accountSignInError">Sign in with a passkey</button>
+              <!-- HO-07: what went wrong is said at the control it concerns, as an error, with what to do next -->
+              <p id="accountSignInError" class="wo-account-error" role="alert"></p>
+              <details id="accountRecover" class="wo-account-recover">
                 <summary>Lost your passkey? Use a recovery code</summary>
                 <div class="wo-setting-stack">
                   <label for="accountRecoveryCode">Recovery code</label>
-                  <input id="accountRecoveryCode" class="wo-setting-textarea" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+                  <input id="accountRecoveryCode" class="wo-setting-textarea" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="accountRecoveryCodeError" />
+                  <p id="accountRecoveryCodeError" class="wo-account-error" role="alert"></p>
                 </div>
                 <button id="accountRecoverBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign in with the code</button>
               </details>
@@ -2288,13 +2291,15 @@
               <p>You’ve been invited to Write_On. Give your name, then make a passkey on this device: it’s how you’ll sign in.</p>
               <div class="wo-setting-stack">
                 <label for="accountName">Your name</label>
-                <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" />
+                <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" aria-describedby="accountNameError" />
+                <p id="accountNameError" class="wo-account-error" role="alert"></p>
               </div>
-              <button id="accountRegisterBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Make a passkey and join</button>
+              <button id="accountRegisterBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" aria-describedby="accountRegisterError">Make a passkey and join</button>
+              <p id="accountRegisterError" class="wo-account-error" role="alert"></p>
             </section>
 
             <section data-account-view="codes" class="wo-account-view wo-hidden" aria-labelledby="accountCodesHeading">
-              <h3 id="accountCodesHeading">Your recovery codes</h3>
+              <h3 id="accountCodesHeading" tabindex="-1">Your recovery codes</h3>
               <p>Each code signs you in once if you lose your passkey. They’re shown only now: keep them somewhere safe, such as a password manager, a file or a printed sheet.</p>
               <ol id="accountCodesList" class="wo-account-codes"></ol>
               <div class="wo-account-actions">
@@ -2346,13 +2351,16 @@
               <button id="accountSignOutEverywhereBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out everywhere</button>
               <p id="accountSignOutEverywhereStatus" class="wo-account-status" role="status"></p>
               <h4>Deleting the account</h4>
-              <p>Deletes your account, your passkeys and every draft and version on the server. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
+              <p>Deletes your account, your passkeys and every draft and version on the server, and your published pages with their index, feed and @name: their addresses stop working at once. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
               <button id="accountDeleteBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Delete the account…</button>
               <div id="accountConfirm" class="wo-account-confirm wo-hidden" role="group" aria-labelledby="accountConfirmText">
                 <p id="accountConfirmText"></p>
+                <!-- HO-11: the export offered where the deletion is confirmed; HO-10: the name to type in the label, the mismatch under the box -->
+                <p id="accountConfirmExportRow" class="wo-hidden"><a id="accountConfirmExport" class="wo-account-link" download>Export everything first</a>: one file with every draft and version, and your pages with their images.</p>
                 <div id="accountConfirmNameRow" class="wo-setting-stack wo-hidden">
-                  <label for="accountConfirmName">Your name, as it shows here</label>
-                  <input id="accountConfirmName" class="wo-setting-textarea" type="text" autocomplete="off" spellcheck="false" />
+                  <label id="accountConfirmNameLabel" for="accountConfirmName">Type your name to confirm</label>
+                  <input id="accountConfirmName" class="wo-setting-textarea" type="text" autocomplete="off" spellcheck="false" aria-describedby="accountConfirmHint" />
+                  <p id="accountConfirmHint" class="wo-account-hint" role="status"></p>
                 </div>
                 <p id="accountConfirmStatus" class="wo-account-status" role="alert"></p>
                 <div class="wo-account-actions">
