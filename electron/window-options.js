@@ -160,7 +160,32 @@ function altMenuStep(armed, input) {
   return { armed: armed, show: false };
 }
 
+// The zoom levels a step moves between, as browsers have them (EL-16): each is said as it is reached.
+var ZOOM_STEPS = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300];
+
+/**
+ * The zoom, as a percentage, one step in (`direction` above 0) or out (below 0) from `factor`
+ * (1 is 100 %), never past the ends; with no direction, 100.
+ */
+function zoomStep(factor, direction) {
+  var now = Math.round((Number(factor) || 1) * 100);
+  if (!direction) return 100;
+  var beyond = ZOOM_STEPS.filter(function (step) { return direction > 0 ? step > now : step < now; });
+  if (!beyond.length) return direction > 0 ? ZOOM_STEPS[ZOOM_STEPS.length - 1] : ZOOM_STEPS[0];
+  return direction > 0 ? beyond[0] : beyond[beyond.length - 1];
+}
+
+/**
+ * What the page's goal fraction means for the window's progress bar (EE-05): the fraction while
+ * the day's goal is under way, -1 (no bar) for anything else: the goal met, off, or not a number.
+ */
+function progressValue(fraction) {
+  return typeof fraction === 'number' && fraction >= 0 && fraction < 1 ? fraction : -1;
+}
+
 module.exports = {
+  zoomStep: zoomStep,
+  progressValue: progressValue,
   windowLook: windowLook,
   windowOptions: windowOptions,
   windowBounds: windowBounds,

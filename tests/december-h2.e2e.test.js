@@ -360,6 +360,7 @@ test('Tab from the nib holds the popout open for its button; leaving the button 
   var button = ctx.doc.querySelector('#saveStatusTip button');
   button.focus();
   button.blur();
+  await settle(); // the blur is read a moment later, as Chromium blurs a button on its way out too (H4)
   assert.equal(wrap.classList.contains('is-open'), false, 'the focus left: the popout goes');
   await appDom.closeApp(ctx.dom);
 });
@@ -385,6 +386,7 @@ test('a redraw of the popout keeps the focus on its button, and the popout open;
   assert.match(tipLines(ctx)[0], /^Saved on this device only · Sign in to sync$/);
 
   second.blur();
+  await settle();
   $(ctx, 'docTitleInput').value = 'Another title';
   $(ctx, 'docTitleInput').dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
   await new Promise(function (resolve) { setTimeout(resolve, 500); });

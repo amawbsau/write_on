@@ -13,6 +13,7 @@ var spelling = require('./spelling.js');
 var about = require('./about.js');
 var recentFiles = require('./recent-files.js');
 var diskCheck = require('./disk-check.js');
+var appMenu = require('./app-menu.js');
 var dictionaries = require('../dictionaries/manifest.json');
 
 // The paths the open and save dialogs returned this session, and the ones a launch handed over
@@ -51,6 +52,10 @@ var pendingOAuthServer = null;
 var lastContextMenuParams = null;
 // A file a launch handed over, read and waiting for the page to take it through openFile (ADR 0043).
 var handedFile = null;
+// The page's menu bar, as it last described it and as app-menu.js kept it (EL-11, ADR 0060).
+var pageMenu = null;
+// Reload, Developer Tools and Inspect: outside the packaged app, or with --dev (EL-13).
+var DEVELOPER_TOOLS = appMenu.developerTools(app.isPackaged, process.argv);
 
 function getPrefsPath() {
   return path.join(app.getPath('userData'), 'window-prefs.json');
@@ -122,78 +127,18 @@ function sendMenuAction(action) {
   }
 }
 
+/**
+ * The menu bar (EL-11, ADR 0060): the page's description of it, from the command registry, drawn
+ * by app-menu.js; a command chosen is sent back to the page by its id. Open Recent, Quit, the
+ * clipboard's items and the developer's are main's own.
+ */
 function buildAppMenu() {
-  var template = [
-    {
-      label: 'File',
-      submenu: [
-        { label: 'New Draft', accelerator: 'CmdOrCtrl+N', click: function () { sendMenuAction('new-draft'); } },
-        { label: 'Open Working .md…', accelerator: 'CmdOrCtrl+O', click: function () { sendMenuAction('open-md'); } },
-        { label: 'Open Recent', submenu: recentMenu() },
-        { label: 'Save Working .md', accelerator: 'CmdOrCtrl+S', click: function () { sendMenuAction('save-md'); } },
-        { label: 'Save Working .md As…', accelerator: 'CmdOrCtrl+Shift+S', click: function () { sendMenuAction('save-md-as'); } },
-        { type: 'separator' },
-        { label: 'Export Clean Markdown (.md)', accelerator: 'CmdOrCtrl+Shift+E', click: function () { sendMenuAction('export-clean-md'); } },
-        { label: 'Export Microsoft Word (.docx)', click: function () { sendMenuAction('export-docx'); } },
-        { label: 'Export LaTeX (.tex)', click: function () { sendMenuAction('export-tex'); } },
-        { label: 'Export LaTeX, Tufte Book (.tex)', click: function () { sendMenuAction('export-tufte-book'); } },
-        { label: 'Export LaTeX, Tufte Handout (.tex)', click: function () { sendMenuAction('export-tufte-handout'); } },
-        { label: 'Export HTML with Margin Notes (.html)', click: function () { sendMenuAction('export-html'); } },
-        { label: 'Export CriticMarkup for Review (.md)', click: function () { sendMenuAction('export-critic-md'); } },
-        { type: 'separator' },
-        { label: 'Publish to your blog / LinkedIn…', accelerator: 'CmdOrCtrl+Shift+B', click: function () { sendMenuAction('publish-modal'); } },
-        { type: 'separator' },
-        { role: 'quit' }
-      ]
-    },
-    {
-      label: 'Edit',
-      submenu: [
-        { role: 'undo' },
-        { role: 'redo' },
-        { type: 'separator' },
-        { role: 'cut' },
-        { role: 'copy' },
-        { role: 'paste' },
-        { role: 'selectAll' },
-        { type: 'separator' },
-        { label: 'Bold', accelerator: 'CmdOrCtrl+B', click: function () { sendMenuAction('format-bold'); } },
-        { label: 'Italic', accelerator: 'CmdOrCtrl+I', click: function () { sendMenuAction('format-italic'); } }
-      ]
-    },
-    {
-      label: 'Places',
-      submenu: [
-        { label: 'Toggle Raw Markdown Source', accelerator: 'CmdOrCtrl+U', click: function () { sendMenuAction('toggle-source'); } },
-        { label: 'Toggle Overflow Stash', accelerator: 'CmdOrCtrl+Shift+D', click: function () { sendMenuAction('toggle-overflow'); } },
-        { label: 'Toggle The Lab', accelerator: 'CmdOrCtrl+Shift+L', click: function () { sendMenuAction('toggle-lab'); } }
-      ]
-    },
-    {
-      label: 'View',
-      submenu: [
-        { label: 'Toggle Minimal Chrome', accelerator: 'CmdOrCtrl+Shift+M', click: function () { sendMenuAction('toggle-minimal-chrome'); } },
-        { label: 'Toggle Spine View', accelerator: 'CmdOrCtrl+Shift+X', click: function () { sendMenuAction('toggle-spine'); } },
-        { type: 'separator' },
-        // F11, or Ctrl+Cmd+F on macOS: the role's own accelerators.
-        { label: 'Full Screen', role: 'togglefullscreen' },
-        { type: 'separator' },
-        { role: 'reload' },
-        { role: 'toggleDevTools' },
-        { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' }
-      ]
-    },
-    {
-      label: 'Help',
-      submenu: [
-        { label: 'About Write_On', click: function () { sendMenuAction('about'); } }
-      ]
-    }
-  ];
-
+  var template = appMenu.template(pageMenu, {
+    send: sendMenuAction,
+    recent: recentMenu(),
+    developer: DEVELOPER_TOOLS,
+    quitLabel: process.platform === 'win32' ? 'Exit' : 'Quit'
+  });
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
@@ -352,58 +297,28 @@ function limitNavigation(win) {
   });
 }
 
+/** The native right-click menu (app-menu.js): Undo and Redo are the app's own (EL-10). */
 function buildNativeContextMenuTemplate(params) {
-  var p = params || {};
-  var template = [];
-
-  if (Array.isArray(p.dictionarySuggestions) && p.dictionarySuggestions.length > 0) {
-    p.dictionarySuggestions.slice(0, 5).forEach(function (suggestion) {
-      template.push({
-        label: suggestion,
-        click: function () {
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.replaceMisspelling(suggestion);
-          }
-        }
-      });
-    });
-    if (p.misspelledWord) {
-      template.push({
-        label: 'Add "' + p.misspelledWord + '" to Dictionary',
-        click: function () {
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.session.addWordToSpellCheckerDictionary(p.misspelledWord);
-          }
-        }
-      });
+  return appMenu.contextTemplate(params, {
+    send: sendMenuAction,
+    developer: DEVELOPER_TOOLS,
+    replaceMisspelling: function (suggestion) {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.replaceMisspelling(suggestion);
+    },
+    addWord: function (word) {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.session.addWordToSpellCheckerDictionary(word);
+    },
+    inspect: function (x, y) {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.inspectElement(x, y);
     }
-    template.push({ type: 'separator' });
-  }
+  });
+}
 
-  template.push(
-    { role: 'undo' },
-    { role: 'redo' },
-    { type: 'separator' },
-    { role: 'cut' },
-    { role: 'copy' },
-    { role: 'paste' },
-    { role: 'pasteAndMatchStyle' },
-    { role: 'delete' },
-    { role: 'selectAll' },
-    { type: 'separator' },
-    { role: 'reload' },
-    { role: 'togglefullscreen' },
-    { type: 'separator' },
-    {
-      label: 'Inspect Element',
-      click: function () {
-        if (mainWindow && !mainWindow.isDestroyed()) {
-          mainWindow.webContents.inspectElement(Math.round(p.x || 0), Math.round(p.y || 0));
-        }
-      }
-    }
-  );
-  return template;
+/** Zoom a step (EL-16): the level reached, as a percentage the page says. */
+function zoomBy(direction) {
+  var percent = windowOptions.zoomStep(mainWindow.webContents.getZoomFactor(), direction);
+  mainWindow.webContents.setZoomFactor(percent / 100);
+  return { zoom: percent };
 }
 
 function registerIpcHandlers() {
@@ -666,16 +581,25 @@ function registerIpcHandlers() {
     });
   });
 
+  // The page's menu bar (EL-11, ADR 0060): labels, shortcuts, command ids and ticks, kept only as
+  // far as they are that (app-menu.js). Nothing in it is run: a command chosen goes back by its id.
+  ipcMain.handle('writeon:setMenu', function (_ev, menu) {
+    pageMenu = appMenu.clean(menu);
+    buildAppMenu();
+    return Boolean(pageMenu);
+  });
+
   ipcMain.handle('writeon:windowAction', function (_ev, req) {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     var action = req && req.action;
     var p = (req && req.payload) || {};
-    if (action === 'inspect') {
-      mainWindow.webContents.inspectElement(Math.round(p.x || 0), Math.round(p.y || 0));
+    if (action === 'inspect' || action === 'reload') {
+      // The developer's two (EL-13): the packaged app has neither.
+      if (!DEVELOPER_TOOLS) return false;
+      if (action === 'reload') mainWindow.webContents.reload();
+      else mainWindow.webContents.inspectElement(Math.round(p.x || 0), Math.round(p.y || 0));
     } else if (action === 'print') {
       mainWindow.webContents.print();
-    } else if (action === 'reload') {
-      mainWindow.webContents.reload();
     } else if (action === 'toggleFullScreen') {
       mainWindow.setFullScreen(!mainWindow.isFullScreen());
     } else if (action === 'leaveFullScreen') {
@@ -701,7 +625,8 @@ function registerIpcHandlers() {
         isFullScreen: mainWindow.isFullScreen(),
         look: windowOptions.pageLook(mainWindowOptions, windowLook),
         accent: windowLook.windows ? systemAccent() : null,
-        systemDark: nativeTheme.shouldUseDarkColors
+        systemDark: nativeTheme.shouldUseDarkColors,
+        developer: DEVELOPER_TOOLS
       };
     } else if (action === 'setTitleBarColors') {
       var colors = windowOptions.overlayColors(p);
@@ -715,11 +640,15 @@ function registerIpcHandlers() {
     } else if (action === 'close') {
       mainWindow.close();
     } else if (action === 'zoomIn') {
-      mainWindow.webContents.setZoomLevel(mainWindow.webContents.getZoomLevel() + 0.5);
+      return zoomBy(1);
     } else if (action === 'zoomOut') {
-      mainWindow.webContents.setZoomLevel(mainWindow.webContents.getZoomLevel() - 0.5);
+      return zoomBy(-1);
     } else if (action === 'resetZoom') {
-      mainWindow.webContents.setZoomLevel(0);
+      return zoomBy(0);
+    } else if (action === 'goalProgress') {
+      // The day's goal on the taskbar icon (EE-05): a fraction is all the page says; anything
+      // else (the goal met, the goal bar off) clears the bar.
+      mainWindow.setProgressBar(windowOptions.progressValue(p.fraction));
     }
     return true;
   });
