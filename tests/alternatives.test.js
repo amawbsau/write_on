@@ -236,8 +236,8 @@ test('the add box mentions ?? only when ?? has something to offer (#21, U11b)', 
 });
 
 test('a new take not yet written is two takes the same; anything else has been written (ED-05)', function () {
-  assert.equal(Alternatives.isUntouched(['nice', 'nice']), true);
-  assert.equal(Alternatives.isUntouched(['nice', 'fine']), false);
-  assert.equal(Alternatives.isUntouched(['nice']), false);
-  assert.equal(Alternatives.isUntouched(['nice', 'nice', 'nice']), false);
+  assert.equal(Alt.isUntouched(['nice', 'nice']), true);
+  assert.equal(Alt.isUntouched(['nice', 'fine']), false);
+  assert.equal(Alt.isUntouched(['nice']), false);
+  assert.equal(Alt.isUntouched(['nice', 'nice', 'nice']), false);
 });
