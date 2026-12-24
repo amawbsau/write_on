@@ -16,7 +16,8 @@
 // The writing log (W12b): `writingLogs` holds each device's { device, log, updatedAt } by device id;
 // a save replaces that device's alone (server/README.md, "The writing log").
 // Published pages (PP1): `pages` is { handle, index, typeface, list } (the @name, null until claimed, whether the
-// index is on (PP3; `indexFails` makes setting it fail), the pages' typeface (PP5; `typefaceFails` likewise), and each page as the server answers it); 'taken' is an @name someone else has, and an address another page has
+// index is on (PP3; `indexFails` makes setting it fail), the pages' typeface (PP5; `typefaceFails` likewise), and each page as the server answers it); 'taken' is an @name someone else has, and an address another page has;
+// `oldSlugs` the addresses the writer's pages had before (H5, ADR 0061): a first publish at one, or at another page's, is 409 slug_taken
 // (server/README.md, "Published pages"). Every body is read with the server's own field lists (`FIELDS`
 // below, stream #186): one with a field the server doesn't read is refused with the route's code, as there.
 // Registration, sign-in and recovery (server/README.md, "Signing in") answer signed out, as there: a
@@ -96,7 +97,7 @@ function fakeServer(user) {
   s.goals = { goals: null, updatedAt: null };
   s.writingLogs = {};
   // H3 (ADR 0054): `name` is the name on the writer's pages (`nameFails` makes setting it fail; `previewFails` the preview's frame).
-  s.pages = { handle: null, name: '', index: false, typeface: 'serif', list: [] };
+  s.pages = { handle: null, name: '', index: false, typeface: 'serif', list: [], oldSlugs: [] };
   function pageOf(draftId) {
     return s.pages.list.filter(function (p) { return p.draftId === draftId; })[0];
   }
@@ -256,7 +257,7 @@ function fakeServer(user) {
       return [201, { id: 'inv-' + s.next, url: 'https://write-on.example/#invite=FAKE-' + s.next++, admin: body.admin === true, expiresAt: '2026-12-27T00:00:00.000Z' }];
     },
     'GET /api/pages': function () {
-      return [200, { handle: s.pages.handle, name: s.pages.name, index: s.pages.index, typeface: s.pages.typeface, pages: s.pages.list.slice() }];
+      return [200, { handle: s.pages.handle, name: s.pages.name, index: s.pages.index, typeface: s.pages.typeface, pages: s.pages.list.slice(), oldSlugs: s.pages.oldSlugs.slice() }];
     },
     'PUT /api/pages/name': function (body) {
       if (!s.pages.handle) return [409, { error: 'no_handle' }];
@@ -299,6 +300,8 @@ function fakeServer(user) {
     'POST /api/pages': function (body) {
       if (!s.pages.handle) return [409, { error: 'no_handle' }];
       var had = pageOf(body.draftId);
+      var used = s.pages.list.map(function (p) { return p.slug; }).concat(s.pages.oldSlugs, 'taken');
+      if (!had && used.indexOf(body.slug) !== -1) return [409, { error: 'slug_taken' }];
       var page = had || { draftId: body.draftId, slug: body.slug, path: '/@' + s.pages.handle + '/' + body.slug, publishedAt: s.clock };
       Object.assign(page, { title: body.title, state: 'published', updatedAt: s.clock, html: body.html, hideFromSearch: Boolean(body.hideFromSearch) });
       if (!had) s.pages.list.push(page);

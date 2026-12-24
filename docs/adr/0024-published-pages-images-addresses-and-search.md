@@ -4,6 +4,8 @@
 
 **Amended 23 December 2026 (slice H3, stream #259; [ADR 0054](0054-pages-for-readers-and-writers.md)):** a page's first image is named in its head as `og:image`, by its whole address at `/@/images/…`, so a shared link previews with it; and every page names its canonical address, under `/@name/` on the main host too. A page hidden from search engines carries both: hiding is about search engines' lists, not a link the writer shares.
 
+**Amended 24 December 2026 (slice H5, stream #259; [ADR 0061](0061-a-new-pages-address-shown-and-chosen-and-a-page-where-there-is-none.md)):** a new page's address is shown to the writer before the first publish and its last part is theirs to change; the server takes the address asked for or refuses it (400 `bad_slug`, 409 `slug_taken` for one a page of theirs has or had) and no longer adds `-2` itself (decision 6: the suggestion is the page's, from `oldSlugs` in `GET /api/pages`); and a reader's 410 and 404 are a small page of the pages' own (decision 5's "leads to its 410").
+
 ## Context
 
 PP1 kept no `<img>`: a draft's images live in the draft as data URIs (`doc.meta.images`, referenced as `wo-img://id`), and the public page may load nothing from anywhere but its own server. Images are made by a signed-in writer and served to anyone, so they must be what they claim to be, bounded in size, and unable to act as a page. The public page is `sandbox`ed, so its origin is opaque.
