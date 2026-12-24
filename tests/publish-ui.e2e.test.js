@@ -1,0 +1,304 @@
+'use strict';
+
+// Publish Studio's LinkedIn tab (src/publish-ui.js, ADR 0037), in jsdom: signing in by each road, the
+// words each failure says, saved mentions, the post's count, what Post and Copy send and say, and the
+// guards for what is missing. LinkedIn itself is stood in for at publishing.js; the tokens are stand-ins.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var appDom = require('./helpers/app-dom.js');
+var byId = appDom.byId;
+var shown = appDom.shown;
+
+var PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+
+function draft(images) {
+  return {
+    id: 'doc-a', title: 'Boats', updatedAt: 2, overflow: [], meta: images ? { images: images } : {},
+    blocks: [{ id: 'b0', type: 'p', variants: ['A boat is a plan.'], activeVariant: 0 }]
+  };
+}
+
+function open(settings, images) {
+  var ctx = appDom.open({ drafts: [draft(images)], settings: settings });
+  ctx.opened = [];
+  ctx.win.open = function (url) { ctx.opened.push(url); };
+  return ctx;
+}
+
+async function using(ctx, run) {
+  try {
+    ctx.App.openPublishModal('linkedin');
+    await run(ctx);
+  } finally {
+    await appDom.closeApp(ctx.dom);
+  }
+}
+
+/** A listener's own promises, done. */
+function tick() {
+  return new Promise(function (resolve) { setTimeout(resolve, 20); });
+}
+
+async function press(ctx, id) {
+  byId(ctx, id).click();
+  await tick();
+}
+
+function type(ctx, id, value) {
+  byId(ctx, id).value = value;
+}
+
+function status(ctx) {
+  return byId(ctx, 'liConnStatus').textContent;
+}
+
+function toasts(ctx) {
+  return byId(ctx, 'toastContainer').textContent;
+}
+
+/** LinkedIn stood in for: each call kept, each answer the test's own. */
+function linkedin(ctx, answers) {
+  var calls = [];
+  Object.keys(answers).forEach(function (name) {
+    ctx.win.WriteOnPublish[name] = async function (params) {
+      calls.push([name, JSON.parse(JSON.stringify(Object.assign({}, params, { doc: undefined })))]);
+      var answer = answers[name];
+      if (answer instanceof Error) throw answer;
+      return answer;
+    };
+  });
+  return calls;
+}
+
+var PROFILE = { name: 'Hazel', authorUrn: 'urn:li:person:hazel' };
+
+test('a pasted code is exchanged for a token, kept with whose it is; without a code it says so', async function () {
+  await using(open(), async function (ctx) {
+    var calls = linkedin(ctx, { exchangeLinkedinAuthCode: { accessToken: 'token-for-a-test' }, fetchLinkedinMemberProfile: PROFILE });
+    await press(ctx, 'liExchangeCodeBtn');
+    assert.equal(status(ctx), 'Paste the ?code= value first.');
+    assert.equal(calls.length, 0);
+
+    type(ctx, 'liAuthCodeInput', ' code-1 ');
+    await press(ctx, 'liExchangeCodeBtn');
+    assert.equal(status(ctx), 'Connected as Hazel');
+    assert.equal(calls[0][1].code, 'code-1');
+    assert.equal(byId(ctx, 'liAccessTokenInput').value, 'token-for-a-test');
+    assert.equal(byId(ctx, 'liAuthorUrnInput').value, PROFILE.authorUrn);
+    assert.doesNotMatch(ctx.win.localStorage.getItem(appDom.KEYS.settings), /token-for-a-test/, 'the token is for this session only');
+  });
+});
+
+test('a failed exchange or check says what LinkedIn said, or its own words when nothing was said', async function () {
+  await using(open(), async function (ctx) {
+    linkedin(ctx, { exchangeLinkedinAuthCode: new Error('bad code'), fetchLinkedinMemberProfile: new Error('') });
+    type(ctx, 'liAuthCodeInput', 'code-1');
+    await press(ctx, 'liExchangeCodeBtn');
+    assert.equal(status(ctx), 'bad code');
+    await press(ctx, 'liVerifyTokenBtn');
+    assert.equal(status(ctx), 'Verification failed');
+
+    linkedin(ctx, { exchangeLinkedinAuthCode: new Error('') });
+    await press(ctx, 'liExchangeCodeBtn');
+    assert.equal(status(ctx), 'Exchange failed');
+  });
+});
+
+test('a pasted token is checked: whose it is is shown and kept', async function () {
+  await using(open(), async function (ctx) {
+    var calls = linkedin(ctx, { fetchLinkedinMemberProfile: PROFILE });
+    type(ctx, 'liAccessTokenInput', 'token-for-a-test');
+    await press(ctx, 'liVerifyTokenBtn');
+    assert.equal(status(ctx), 'Verified: Hazel (urn:li:person:hazel)');
+    assert.equal(calls[0][1].accessToken, 'token-for-a-test');
+    assert.equal(byId(ctx, 'liAuthorUrnInput').value, PROFILE.authorUrn);
+  });
+});
+
+test('in a browser, Connect opens LinkedIn’s page and waits for the code; a setup that is missing is said', async function () {
+  await using(open(), async function (ctx) {
+    type(ctx, 'liClientIdInput', 'client-1');
+    await press(ctx, 'liOAuthConnectBtn');
+    assert.match(ctx.opened[0], /linkedin\.com.*client-1/);
+    assert.match(status(ctx), /copy \?code=/);
+    assert.equal(ctx.doc.activeElement, byId(ctx, 'liAuthCodeInput'));
+
+    ctx.win.WriteOnPublish.buildLinkedinOAuthUrl = function () { throw new Error('Enter your Client ID first.'); };
+    await press(ctx, 'liOAuthConnectBtn');
+    assert.equal(status(ctx), 'Enter your Client ID first.');
+    ctx.win.WriteOnPublish.buildLinkedinOAuthUrl = function () { throw null; };
+    await press(ctx, 'liOAuthConnectBtn');
+    assert.equal(status(ctx), 'OAuth setup needed');
+  });
+});
+
+test('in the desktop app, Connect takes the code from the browser and exchanges it; with no secret it waits', async function () {
+  await using(open(), async function (ctx) {
+    ctx.win.electronAPI = { startLinkedinOAuth: async function () { return { code: 'code-9', redirectUri: 'http://127.0.0.1/cb' }; } };
+    var calls = linkedin(ctx, { exchangeLinkedinAuthCode: { accessToken: 'token-for-a-test' }, fetchLinkedinMemberProfile: PROFILE });
+    type(ctx, 'liClientIdInput', 'client-1');
+    await press(ctx, 'liOAuthConnectBtn');
+    assert.match(status(ctx), /enter the client secret/);
+    assert.equal(byId(ctx, 'liAuthCodeInput').value, 'code-9');
+
+    ctx.win.electronAPI.startLinkedinOAuth = async function () { return { redirectUri: 'http://127.0.0.1/cb' }; };
+    await press(ctx, 'liOAuthConnectBtn');
+    assert.equal(byId(ctx, 'liAuthCodeInput').value, '');
+
+    type(ctx, 'liClientSecretInput', 'secret-for-a-test');
+    ctx.win.electronAPI.startLinkedinOAuth = async function () { return { code: 'code-9', redirectUri: 'http://127.0.0.1/cb' }; };
+    await press(ctx, 'liOAuthConnectBtn');
+    assert.equal(status(ctx), 'Connected as Hazel');
+    assert.equal(calls[0][1].redirectUri, 'http://127.0.0.1/cb');
+    assert.match(toasts(ctx), /Connected LinkedIn: Hazel/);
+  });
+});
+
+test('a mention is saved, put into the post, and removed; a name or URN that is wrong is refused', async function () {
+  await using(open(), async function (ctx) {
+    var area = byId(ctx, 'liCommentaryTextarea');
+    var chips = byId(ctx, 'liMentionChips');
+    assert.match(chips.textContent, /No saved mention contacts/);
+    type(ctx, 'liContactNameInput', 'Alice');
+    type(ctx, 'liContactUrnInput', 'alice');
+    await press(ctx, 'liAddContactBtn');
+    assert.match(toasts(ctx), /Enter exact name/);
+    type(ctx, 'liContactNameInput', '');
+    type(ctx, 'liContactUrnInput', 'urn:li:person:alice_1');
+    await press(ctx, 'liAddContactBtn');
+    assert.equal(chips.querySelectorAll('button').length, 0);
+
+    area.value = 'Thanks';
+    area.setSelectionRange(6, 6);
+    type(ctx, 'liContactNameInput', 'Alice');
+    await press(ctx, 'liAddContactBtn');
+    assert.equal(area.value, 'Thanks @[Alice](urn:li:person:alice_1)');
+    assert.equal(byId(ctx, 'liContactNameInput').value, '');
+
+    area.value = 'Thanks ';
+    area.setSelectionRange(7, 7);
+    chips.querySelector('button').click();
+    assert.equal(area.value, 'Thanks @[Alice](urn:li:person:alice_1)', 'no second space');
+
+    chips.querySelector('button span').click();
+    assert.match(chips.textContent, /No saved mention contacts/);
+  });
+});
+
+test('a mention goes at the end where the post says nothing of a selection, and keeps quiet with no contacts list', async function () {
+  await using(open(), async function (ctx) {
+    var area = byId(ctx, 'liCommentaryTextarea');
+    ctx.App.getState().settings.linkedinContacts = 'not a list';
+    ctx.App.openPublishModal('linkedin');
+    assert.match(byId(ctx, 'liMentionChips').textContent, /No saved mention contacts/);
+    ctx.App.getState().settings.linkedinContacts = [{ id: 'li1', name: 'Bo', urn: 'urn:li:person:bo' }];
+    ctx.App.openPublishModal('linkedin');
+    area.value = '';
+    Object.defineProperty(area, 'selectionStart', { value: null, configurable: true });
+    Object.defineProperty(area, 'selectionEnd', { value: null, configurable: true });
+    area.setSelectionRange = undefined;
+    byId(ctx, 'liMentionChips').querySelector('button').click();
+    assert.equal(area.value, '@[Bo](urn:li:person:bo)');
+  });
+});
+
+test('the count goes red past 3,000, and Refresh from draft makes the post again', async function () {
+  await using(open(), async function (ctx) {
+    var area = byId(ctx, 'liCommentaryTextarea');
+    var made = area.value;
+    area.value = new Array(3002).join('a');
+    area.dispatchEvent(new ctx.win.Event('input'));
+    assert.match(byId(ctx, 'liCharCount').textContent, /3,001 \/ 3,000 chars/);
+    assert.notEqual(byId(ctx, 'liCharCount').style.color, '');
+    await press(ctx, 'liRefreshFromDraftBtn');
+    assert.equal(area.value, made);
+    assert.equal(byId(ctx, 'liCharCount').style.color, '');
+  });
+});
+
+test('the image picker lists the draft’s images by what they are called', async function () {
+  var images = {
+    a: { dataUri: PNG, alt: 'A boat' },
+    b: { dataUri: PNG, filename: 'plan.png' },
+    c: { dataUri: PNG },
+    d: { alt: 'no data' },
+    e: null
+  };
+  await using(open(undefined, images), async function (ctx) {
+    var labels = Array.from(byId(ctx, 'liImageSelect').options).map(function (o) { return o.textContent; });
+    assert.deepEqual(labels, ['None (text only)', 'A boat', 'plan.png', 'c']);
+    assert.equal(byId(ctx, 'blogFeatureImageSelect').options[0].textContent, 'None');
+  });
+});
+
+test('Post sends the tab’s words and says where it went; a failure is said under Send', async function () {
+  await using(open(), async function (ctx) {
+    var calls = linkedin(ctx, { publishToLinkedin: { postUrl: 'https://www.linkedin.com/feed/update/1/', authorUrn: PROFILE.authorUrn } });
+    type(ctx, 'liAccessTokenInput', 'token-for-a-test');
+    type(ctx, 'liCommentaryTextarea', 'A plan.');
+    await press(ctx, 'liPublishDirectBtn');
+    assert.equal(calls[0][1].commentary, 'A plan.');
+    assert.equal(calls[0][1].visibility, 'PUBLIC');
+    assert.equal(byId(ctx, 'liPublishResult').querySelector('a').href, 'https://www.linkedin.com/feed/update/1/');
+    assert.equal(shown(ctx, 'liPublishResult'), true);
+    assert.equal(byId(ctx, 'liAuthorUrnInput').value, PROFILE.authorUrn, 'whose it is is kept');
+    assert.equal(byId(ctx, 'liPublishDirectBtn').disabled, false);
+
+    linkedin(ctx, { publishToLinkedin: new Error('token expired') });
+    await press(ctx, 'liPublishDirectBtn');
+    assert.equal(byId(ctx, 'liPublishResult').textContent, 'token expired');
+    linkedin(ctx, { publishToLinkedin: new Error('') });
+    await press(ctx, 'liPublishDirectBtn');
+    assert.equal(byId(ctx, 'liPublishResult').textContent, 'LinkedIn publish failed');
+    assert.equal(byId(ctx, 'liPublishDirectBtn').textContent, 'Publish directly to LinkedIn');
+  });
+});
+
+test('what a caller gives, even an empty value, is what is sent', async function () {
+  await using(open(), async function (ctx) {
+    var calls = linkedin(ctx, { publishToLinkedin: {} });
+    await ctx.App.publishCurrentDraftToLinkedin({ accessToken: 't', authorUrn: '', visibility: 'CONNECTIONS', commentary: '', imageRef: '', proxyUrl: '' });
+    assert.deepEqual(
+      [calls[0][1].authorUrn, calls[0][1].visibility, calls[0][1].commentary, calls[0][1].imageRef, calls[0][1].proxyUrl],
+      ['', 'CONNECTIONS', '', '', '']
+    );
+    ctx.App.getState().docs.length = 0;
+    await assert.rejects(ctx.App.publishCurrentDraftToLinkedin(), /No active draft/);
+  });
+});
+
+test('Copy and open puts the post on the clipboard without mention markup', async function () {
+  await using(open(), async function (ctx) {
+    type(ctx, 'liCommentaryTextarea', 'Thanks @[Alice](urn:li:person:alice_1)');
+    var clip = await ctx.App.copyAndOpenLinkedinComposer();
+    assert.equal(clip, 'Thanks @Alice');
+    assert.equal(ctx.opened[0], 'https://www.linkedin.com/feed/?shareActive=true');
+    byId(ctx, 'liCommentaryTextarea').remove();
+    assert.equal(await ctx.App.copyAndOpenLinkedinComposer(), ctx.win.WriteOnPublish.stripLinkedinMentionsForClipboard(ctx.win.WriteOnPublish.formatDraftForLinkedin(ctx.App.getDoc()).text));
+  });
+});
+
+// The page's own markup always has these; the part still looks before it writes.
+test('Publish opens without the LinkedIn tab’s fields', async function () {
+  await using(open(), async function (ctx) {
+    ['liAccessTokenInput', 'liClientIdInput', 'liVisibilitySelect', 'liConnStatus', 'linkedinGuideDetails', 'liCharCount', 'liMentionChips',
+      'liPublishResult', 'liImageSelect', 'blogStatusSelect'].forEach(function (id) {
+      byId(ctx, id).remove();
+    });
+    assert.doesNotThrow(function () { ctx.App.openPublishModal('linkedin'); });
+    var calls = linkedin(ctx, { publishToLinkedin: {} });
+    await ctx.App.publishCurrentDraftToLinkedin({});
+    assert.equal(calls[0][1].visibility, 'PUBLIC');
+  });
+});
+
+test('a post that is live on Ghost is linked twice: in the editor and as readers see it', async function () {
+  await using(open(), async function (ctx) {
+    ctx.win.WriteOnPublish.publishToBlog = async function () {
+      return { id: 'g1', status: 'published', url: 'https://blog.example/p/', editorUrl: 'https://blog.example/ghost/#/editor/post/g1', updatedAt: 'now' };
+    };
+    await press(ctx, 'sendBlogBtn');
+    var links = Array.from(byId(ctx, 'blogPublishResult').querySelectorAll('a'), function (a) { return [a.textContent, a.getAttribute('href')]; });
+    assert.deepEqual(links, [['Open in Ghost Editor', 'https://blog.example/ghost/#/editor/post/g1'], ['View Live Post', 'https://blog.example/p/']]);
+  });
+});
