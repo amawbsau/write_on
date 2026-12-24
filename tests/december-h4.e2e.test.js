@@ -266,9 +266,18 @@ test('deleting the account says the pages, index, feed and @name go too, and off
   assert.ok($(ctx, 'accountConfirm').contains(link), 'inside the confirmation');
   assert.match(text(ctx, 'accountConfirmExportRow'), /your pages with their images/);
 
-  ctx.App.getState().accountPagesLoaded = false;
+  // The pages are read as the question is asked: until they come, or if they can't be, it is said without a count.
+  $(ctx, 'accountDeleteBtn').click();
+  assert.match(text(ctx, 'accountConfirmText'), /and any published pages with their index, feed and @name/);
+  $(ctx, 'accountConfirmCancelBtn').click();
+  $(ctx, 'accountNewCodesBtn').click();
+  await settle();
+  assert.match(text(ctx, 'accountConfirmText'), /^Make ten new recovery codes\?/, 'an answer that comes after another question was asked changes nothing');
+  await click(ctx, 'accountConfirmCancelBtn');
+  server.down = true;
   await click(ctx, 'accountDeleteBtn');
   assert.match(text(ctx, 'accountConfirmText'), /and any published pages with their index, feed and @name/, 'the pages not read: said without a count');
+  server.down = false;
 
   await click(ctx, 'accountConfirmCancelBtn');
   await click(ctx, 'accountNewCodesBtn');

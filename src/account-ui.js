@@ -12,6 +12,7 @@
   var Core = root.WriteOnCore;
   var Welcome = root.WriteOnWelcome;
   var Account = root.WriteOnAccount;
+  var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
   var ShelfSync = root.WriteOnShelfSync;
   var Shelves = root.WriteOnShelves;
@@ -654,9 +655,16 @@
     var ACCOUNT_CONFIRMS = {
       passkey: { text: function (id) { return Account.removePasskeyQuestion(passkeyRowOf(id)); }, action: 'Remove it', run: removeAccountPasskey },
       codes: { text: 'Make ten new recovery codes? The ones you have now stop working.', action: 'Make new codes', run: makeNewRecoveryCodes },
-      // Deleting says all that goes, the published pages among it (HO-11), counted from the pages as last read.
-      remove: { text: function () { return Account.deleteQuestion(hosted.pages()); }, action: 'Delete the account', run: deleteTheAccount, name: true }
+      // Deleting says all that goes, the published pages among it (HO-11): without a count until sayPagesGoing has read them.
+      remove: { text: function () { return Account.deleteQuestion(null); }, action: 'Delete the account', run: deleteTheAccount, name: true }
     };
+
+    /** The deletion's question counts the pages and names the @name (HO-11): read as it is asked, and said if the question is still the one open. */
+    function sayPagesGoing(asked) {
+      return Pages.load(account.api).then(function (res) {
+        if (res.ok && account.confirm === asked) el('accountConfirmText').textContent = Account.deleteQuestion(res);
+      });
+    }
 
     function askAccountConfirm(kind, id) {
       var ask = ACCOUNT_CONFIRMS[kind];
@@ -673,6 +681,7 @@
       el('accountConfirmBtn').disabled = Boolean(ask.name);
       el('accountConfirm').classList.remove('wo-hidden');
       el(ask.name ? 'accountConfirmName' : 'accountConfirmCancelBtn').focus();
+      if (ask.name) sayPagesGoing(account.confirm);
     }
 
     function hideAccountConfirm() {

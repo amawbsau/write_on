@@ -43963,6 +43963,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var Welcome = root.WriteOnWelcome;
   var Account = root.WriteOnAccount;
+  var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
   var ShelfSync = root.WriteOnShelfSync;
   var Shelves = root.WriteOnShelves;
@@ -44605,9 +44606,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var ACCOUNT_CONFIRMS = {
       passkey: { text: function (id) { return Account.removePasskeyQuestion(passkeyRowOf(id)); }, action: 'Remove it', run: removeAccountPasskey },
       codes: { text: 'Make ten new recovery codes? The ones you have now stop working.', action: 'Make new codes', run: makeNewRecoveryCodes },
-      // Deleting says all that goes, the published pages among it (HO-11), counted from the pages as last read.
-      remove: { text: function () { return Account.deleteQuestion(hosted.pages()); }, action: 'Delete the account', run: deleteTheAccount, name: true }
+      // Deleting says all that goes, the published pages among it (HO-11): without a count until sayPagesGoing has read them.
+      remove: { text: function () { return Account.deleteQuestion(null); }, action: 'Delete the account', run: deleteTheAccount, name: true }
     };
+
+    /** The deletion's question counts the pages and names the @name (HO-11): read as it is asked, and said if the question is still the one open. */
+    function sayPagesGoing(asked) {
+      return Pages.load(account.api).then(function (res) {
+        if (res.ok && account.confirm === asked) el('accountConfirmText').textContent = Account.deleteQuestion(res);
+      });
+    }
 
     function askAccountConfirm(kind, id) {
       var ask = ACCOUNT_CONFIRMS[kind];
@@ -44624,6 +44632,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('accountConfirmBtn').disabled = Boolean(ask.name);
       el('accountConfirm').classList.remove('wo-hidden');
       el(ask.name ? 'accountConfirmName' : 'accountConfirmCancelBtn').focus();
+      if (ask.name) sayPagesGoing(account.confirm);
     }
 
     function hideAccountConfirm() {
@@ -50428,13 +50437,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
 ;
 /*
- * Write_On page, the parts added for readers and writers (stream #259, slice H3; docs/adr/0054): in
- * Publish's third tab, the line that says when a published page is behind its draft (HE-01), the name
- * on the writer's pages, beside the typeface (HE-02), and a preview of the draft as its page, made
- * here in a frame that can run nothing, before anything is sent, as on a desk or a phone (HE-04). A UI part (docs/adr/0037):
- * app.js calls install(app) once, then bind(ties) with what it still owns of the tab: the pages as
- * the server has them, a draft's id for its page, where a result is said, and its one-change-at-a-time
- * wrapper. The rules are in pages.js.
+ * Write_On page (issue #158, PP1 and PP2; docs/adr/0023, 0024; logic in src/pages.js): Publish's
+ * third tab, on the hosted app with someone signed in. The @name is claimed at the first publish; the
+ * page's address shows with a copy button; Publish again and Unpublish; its images go with it. PP2:
+ * "Hide from search engines", changing the page's address or the @name (old ones lead on), and the
+ * list of my pages. PP3 (docs/adr/0025): the index of my pages at /@name, with its feed, off until
+ * turned on. PP5 (docs/adr/0028): the typeface of every page and the index, kept with the account, here
+ * and in the account's settings. Stream #259, slice H3 (docs/adr/0054), for readers and writers: the
+ * line that says when a published page is behind its draft (HE-01), the name on the writer's pages
+ * (HE-02), and a preview of the draft as its page, made here in a frame that can run nothing, before
+ * anything is sent, as on a desk or a phone (HE-04). Nothing is sent until a control is used, and only
+ * to this app's own server. Opened as a file, as the desktop app or signed out, the tab doesn't show
+ * and nothing is asked. A UI part (docs/adr/0037): app.js calls install(app) once, then bind().
  */
 (function (root) {
   'use strict';
@@ -50443,15 +50457,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Notes = root.WriteOnNotes;
   var Core = root.WriteOnCore;
   var Publish = root.WriteOnPublish;
+  var DraftLists = root.WriteOnDraftLists;
+  var Sync = root.WriteOnSync;
+
+  var TYPEFACE_SAMPLE = 'Words on the page, and a note in the margin.';
+  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck', 'pageTypefaceRow', 'pageNameBtn', 'pagePreviewBtn'];
 
   function install(app) {
     var el = app.el;
-    // What app.js owns of the tab (bind), and the name as the field last showed it from the server.
-    var ties = null;
+    // My pages as the server has them, and the name as the field last showed it from the server.
+    var pagesKept = { handle: null, name: '', index: false, typeface: 'serif', pages: [] };
     var shownName = null;
 
-    function api() {
-      return app.accountUi.account.api;
+    function account() {
+      return app.accountUi.account;
     }
 
     /** The draft's article as a publish sends it: its images by their ids in the draft. */
@@ -50478,24 +50497,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('pageNameInput').value = kept.name;
     }
 
-    /** As the tab is drawn: `kept` is the pages as the server has them, `view` what Pages.view says of the draft's page. */
-    function render(kept, view) {
+    /** As the tab is drawn: what its parts for readers show of `view`, which Pages.view says of the draft's page. */
+    function renderReaderParts(view) {
       el('pageStatusLine').classList.toggle('is-behind', view.behind);
-      renderName(kept);
+      renderName(pagesKept);
     }
 
     /** The name on every page and the index, at once; the result is said where the tab says its others. */
     async function saveName() {
-      var kept = ties.kept();
-      var res = await Pages.setName(api(), el('pageNameInput').value);
+      var res = await Pages.setName(account().api, el('pageNameInput').value);
       if (!res.ok) {
         el('pageNameInput').focus();
-        return app.accountUi.serverFailed(res, ties.failed);
+        return app.accountUi.serverFailed(res, onPagePanel);
       }
-      kept.name = res.name;
+      pagesKept.name = res.name;
       shownName = res.name;
       el('pageNameInput').value = res.name;
-      return ties.say(Pages.nameSetLine(res.name, kept.handle));
+      return pageResult(Pages.nameSetLine(res.name, pagesKept.handle));
     }
 
     /** The frame a preview is shown in: no script, no forms, an origin of its own; made for each preview. */
@@ -50525,9 +50543,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      */
     async function openPreview() {
       var doc = app.activeDoc();
-      var frame = await Pages.frame(api(), ties.draftId(doc));
-      if (!frame.ok) return app.accountUi.serverFailed(frame, ties.failed);
-      var shown = await ties.exportDoc(doc);
+      var frame = await Pages.frame(account().api, pageDraftId(doc));
+      if (!frame.ok) return app.accountUi.serverFailed(frame, onPagePanel);
+      var shown = await app.exportDoc('page', doc);
       showPreview(Pages.previewDoc(frame, Notes.article(shown, Core, Publish.renderHtmlRuns)));
       return el('pagePreviewHeading').focus();
     }
@@ -50550,11 +50568,296 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('pageNameBtn').click();
     }
 
-    function bind(given) {
-      ties = given;
-      el('pageNameBtn').addEventListener('click', ties.action(saveName));
+    /** What the server says of my pages, kept for the tab and the account's settings. */
+    function keepPagesLoaded(res) {
+      pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
+    }
+
+    /** A radio per typeface, named and previewed in its own face (the app embeds each), built once (PP5). */
+    function buildTypefaceChoices(boxId, name) {
+      var box = el(boxId);
+      if (box.childElementCount) return;
+      Pages.TYPEFACES.forEach(function (face) {
+        var label = document.createElement('label');
+        label.className = 'wo-typeface-choice';
+        var input = document.createElement('input');
+        input.type = 'radio';
+        input.name = name;
+        input.value = face.id;
+        var text = app.draftSpan('wo-typeface-text', '');
+        var sample = app.draftSpan('wo-typeface-sample', TYPEFACE_SAMPLE);
+        sample.style.fontFamily = face.family;
+        text.append(app.draftSpan('wo-typeface-name', face.label), sample, app.draftSpan('wo-typeface-note', face.note));
+        label.append(input, text);
+        box.append(label);
+      });
+    }
+
+    function renderTypefaceChoices(boxId) {
+      Array.prototype.forEach.call(el(boxId).querySelectorAll('input'), function (input) { input.checked = input.value === pagesKept.typeface; });
+    }
+
+    /** The typeface's line once it is set: the face's name, as the setting shows it. */
+    function typefaceSetLine(id) {
+      var face = Pages.TYPEFACES.filter(function (f) { return f.id === id; })[0];
+      var name = id === 'serif' ? 'the reader’s own serif' : face.label;
+      return 'Your pages and index are now set in ' + name + '.';
+    }
+
+    /** Sets my pages' typeface; either place shows what the server now has, and the line goes where it was asked. */
+    async function changeTypeface(id, say) {
+      var res = await Pages.setTypeface(account().api, id);
+      if (res.ok) pagesKept.typeface = res.typeface;
+      renderTypefaceChoices('pageTypefaceChoices');
+      renderAccountTypeface();
+      if (!res.ok && res.signedOut) app.accountUi.serverSignedOut();
+      say(res.ok ? typefaceSetLine(res.typeface) : res.message);
+    }
+
+    /** In the account's settings, on the hosted app: the typeface once there is an @name, else where it starts. */
+    function renderAccountTypeface() {
+      var loaded = Boolean(app.state.accountPagesLoaded);
+      el('accountPagesHeading').classList.toggle('wo-hidden', !loaded);
+      el('accountTypefaceRow').classList.toggle('wo-hidden', !(loaded && pagesKept.handle));
+      el('accountTypefaceNone').classList.toggle('wo-hidden', !loaded || Boolean(pagesKept.handle));
+      renderTypefaceChoices('accountTypefaceChoices');
+    }
+
+    /** As the account's settings show: my pages' typeface, from the server, where pages can be published. */
+    function loadAccountPages() {
+      app.state.accountPagesLoaded = false;
+      renderAccountTypeface();
+      if (!Pages.available(account())) return null;
+      buildTypefaceChoices('accountTypefaceChoices', 'accountTypeface');
+      app.state.accountPagesReady = Pages.load(account().api).then(function (res) {
+        if (res.ok) keepPagesLoaded(res);
+        app.state.accountPagesLoaded = res.ok;
+        renderAccountTypeface();
+      });
+      return app.state.accountPagesReady;
+    }
+
+    /** The id a draft's page is kept under: the server's once synced, so every device keeps one address (Pages.idFor). */
+    function pageDraftId(doc) {
+      var entry = Sync.book(app.accountUi.syncBooks(), account().user.id).map[doc.id];
+      return Pages.idFor(pagesKept.pages, entry ? entry.id : doc.id, doc.id);
+    }
+
+    function pageResult(message) {
+      el('pagePublishResult').textContent = message || '';
+      el('pagePublishResult').classList.toggle('wo-hidden', !message);
+    }
+
+    /** The draft among this device's (not deleted) whose page is kept under `draftId`, if it is here (HO-01). */
+    function draftOfPage(draftId) {
+      if (!account().user) return null;
+      return DraftLists.live(app.state.docs).filter(function (d) { return pageDraftId(d) === draftId; })[0] || null;
+    }
+
+    function renderPageList() {
+      app.hostedUi.pageList.render(Pages.listView(pagesKept.pages, location.origin, draftOfPage));
+    }
+
+    /** The draft's page as kept, or null before its first publish. */
+    function activePage() {
+      var doc = app.activeDoc();
+      return doc ? Pages.pageOf(pagesKept.pages, pageDraftId(doc)) : null;
+    }
+
+    /** Hide from search engines, the address and the @name: what the page now has. */
+    function renderPageSettings(page) {
+      if (page) el('pageHideCheck').checked = page.hideFromSearch;
+      if (page) el('pageSlugInput').value = page.slug;
+      el('pageSlugDetails').classList.toggle('wo-hidden', !page);
+      el('pageRenameDetails').classList.toggle('wo-hidden', !pagesKept.handle);
+      el('pageRenameInput').placeholder = pagesKept.handle || '';
+    }
+
+    /** The typeface of my pages: shown once there is an @name, as the index is. */
+    function renderPageTypeface() {
+      el('pageTypefaceRow').classList.toggle('wo-hidden', !pagesKept.handle);
+      renderTypefaceChoices('pageTypefaceChoices');
+    }
+
+    /** The index of my pages: shown once there is an @name; its address and feed while on. */
+    function renderPageIndex() {
+      var v = Pages.indexView(pagesKept.handle, pagesKept.index, location.origin, pagesKept.site);
+      ['pageIndexRow', 'pageIndexNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', !v.show); });
+      el('pageIndexCheck').checked = v.on;
+      el('pageIndexLinks').classList.toggle('wo-hidden', !v.on);
+      el('pageIndexLink').textContent = v.address;
+      el('pageIndexLink').setAttribute('href', v.address || '#');
+      el('pageFeedLink').setAttribute('href', v.feed || '#');
+    }
+
+    function renderPagePanel() {
+      var page = activePage();
+      var v = Pages.view(page, location.origin, behind(app.activeDoc()));
+      renderReaderParts(v);
+      ['pageHandleRow', 'pageHandleNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(pagesKept.handle)); });
+      el('pageStatusLine').textContent = v.line;
+      el('pageAddressRow').classList.toggle('wo-hidden', !v.address);
+      el('pageAddressLink').textContent = v.address;
+      if (v.address) el('pageAddressLink').setAttribute('href', v.address);
+      el('pagePublishBtn').textContent = v.publish;
+      el('pageUnpublishBtn').classList.toggle('wo-hidden', !v.canUnpublish);
+      renderPageSettings(page);
+      renderPageTypeface();
+      renderPageIndex();
+      renderPageList();
+    }
+
+    function onPagePanel(res) {
+      pageResult(res.message);
+    }
+
+    /** As Publish opens: the tab only where it can publish, then the @name and pages from the server. */
+    function openPagePanel() {
+      var on = Pages.available(account());
+      el('pubTabPage').classList.toggle('wo-hidden', !on);
+      pageResult('');
+      if (!on) return null;
+      showPreview(null);
+      el('pageHideCheck').checked = false;
+      buildTypefaceChoices('pageTypefaceChoices', 'pageTypeface');
+      renderPagePanel();
+      app.state.pagesReady = Pages.load(account().api).then(function (res) {
+        if (!res.ok) return app.accountUi.serverFailed(res, onPagePanel);
+        keepPagesLoaded(res);
+        return renderPagePanel();
+      });
+      return app.state.pagesReady;
+    }
+
+    function keepPage(page, message) {
+      pagesKept.pages = [page].concat(pagesKept.pages.filter(function (p) { return p.draftId !== page.draftId; }));
+      renderPagePanel();
+      pageResult(message);
+    }
+
+    async function claimHandleFirst() {
+      if (pagesKept.handle) return true;
+      var res = await Pages.claim(account().api, el('pageHandleInput').value);
+      if (!res.ok) {
+        el('pageHandleInput').focus();
+        return app.accountUi.serverFailed(res, onPagePanel);
+      }
+      pagesKept.handle = res.handle;
+      pagesKept.site = res.site;
+      return true;
+    }
+
+    async function publishPage(doc, hide) {
+      if (!doc || !(await claimHandleFirst())) return;
+      var sent = await app.exportDoc('page', doc);
+      var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
+      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide }));
+      if (!res.ok) return app.accountUi.serverFailed(res, onPagePanel);
+      await published(doc);
+      keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
+    }
+
+    function publishOpenDraft() {
+      return publishPage(app.activeDoc(), el('pageHideCheck').checked);
+    }
+
+    async function unpublishPage(draftId) {
+      var res = await Pages.unpublish(account().api, draftId);
+      if (!res.ok) return app.accountUi.serverFailed(res, onPagePanel);
+      keepPage(res.page, Pages.unpublishedLine(Boolean(draftOfPage(draftId))));
+    }
+
+    function unpublishOpenDraft() {
+      return unpublishPage(pageDraftId(app.activeDoc()));
+    }
+
+    /** A row of Your pages (HO-01): its page taken down, or published again from its draft with the search setting it has. */
+    function pageRowAction(kind, draftId) {
+      return pageAction(function () {
+        if (kind === 'unpublish') return unpublishPage(draftId);
+        return publishPage(draftOfPage(draftId), Pages.pageOf(pagesKept.pages, draftId).hideFromSearch);
+      })();
+    }
+
+    /** A published page's address or search setting changed at once; before its first publish, the setting goes with it. */
+    async function changePage(wanted, message) {
+      var page = activePage();
+      if (!page) return;
+      var res = await Pages.change(account().api, page.draftId, Object.assign({ slug: page.slug, hideFromSearch: page.hideFromSearch }, wanted));
+      if (!res.ok) {
+        renderPagePanel();
+        return app.accountUi.serverFailed(res, onPagePanel);
+      }
+      keepPage(res.page, message);
+    }
+
+    function changeHidden() {
+      var hide = el('pageHideCheck').checked;
+      return changePage({ hideFromSearch: hide }, hide ? 'Hidden from search engines.' : 'Search engines may list it.');
+    }
+
+    function changeAddress() {
+      return changePage({ slug: el('pageSlugInput').value }, 'Address changed. The old one sends readers to the new.');
+    }
+
+    /** A new @name: every page moves to it, so the list is read again. */
+    async function renameHandle() {
+      var res = await Pages.claim(account().api, el('pageRenameInput').value);
+      if (!res.ok) {
+        el('pageRenameInput').focus();
+        return app.accountUi.serverFailed(res, onPagePanel);
+      }
+      var loaded = await Pages.load(account().api);
+      if (!loaded.ok) return app.accountUi.serverFailed(loaded, onPagePanel);
+      keepPagesLoaded(loaded);
+      el('pageRenameInput').value = '';
+      renderPagePanel();
+      pageResult('Your @name is now @' + res.handle + '. Old addresses send readers on.');
+    }
+
+    /** The index of my pages on or off, at once. */
+    async function changeIndex() {
+      var res = await Pages.setIndex(account().api, el('pageIndexCheck').checked);
+      if (!res.ok) {
+        renderPageIndex();
+        return app.accountUi.serverFailed(res, onPagePanel);
+      }
+      pagesKept.index = res.index;
+      renderPageIndex();
+      pageResult(res.index ? 'Your index is on: anyone can see your published pages listed at its address.' : 'Your index is off: your pages are reached only by their links.');
+    }
+
+    /** One change at a time: the controls wait while it is sent. */
+    function pageAction(fn) {
+      return function () {
+        PAGE_CONTROLS.forEach(function (id) { el(id).disabled = true; });
+        pageResult('');
+        app.state.pageSent = Promise.resolve(fn()).finally(function () {
+          PAGE_CONTROLS.forEach(function (id) { el(id).disabled = false; });
+        });
+        return app.state.pageSent;
+      };
+    }
+
+    function bind() {
+      el('pagePublishBtn').addEventListener('click', pageAction(publishOpenDraft));
+      el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishOpenDraft));
+      app.hostedUi.pageList.bind(pageRowAction);
+      el('pageHideCheck').addEventListener('change', pageAction(changeHidden));
+      el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
+      el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
+      el('pageIndexCheck').addEventListener('change', pageAction(changeIndex));
+      el('pageTypefaceChoices').addEventListener('change', function (e) {
+        return pageAction(function () { return changeTypeface(e.target.value, pageResult); })();
+      });
+      el('accountTypefaceChoices').addEventListener('change', function (e) {
+        el('accountTypefaceRow').disabled = true;
+        app.state.accountTypefaceSent = changeTypeface(e.target.value, app.accountUi.sayPagesTypeface).finally(function () { el('accountTypefaceRow').disabled = false; });
+      });
+      el('pageCopyBtn').addEventListener('click', function () { app.copyToClipboard(el('pageAddressLink').textContent, 'Address copied'); });
+      el('pageNameBtn').addEventListener('click', pageAction(saveName));
       el('pageNameInput').addEventListener('keydown', onNameKey);
-      el('pagePreviewBtn').addEventListener('click', ties.action(openPreview));
+      el('pagePreviewBtn').addEventListener('click', pageAction(openPreview));
       el('pagePreviewCloseBtn').addEventListener('click', closePreview);
       el('pagePreviewDeskBtn').addEventListener('click', function () { previewAs(false); });
       el('pagePreviewPhoneBtn').addEventListener('click', function () { previewAs(true); });
@@ -50562,11 +50865,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     return {
       bind: bind,
-      render: render,
-      behind: behind,
-      published: published,
-      /** As Publish opens: on its settings, with no preview left from before. */
-      opened: function () { showPreview(null); }
+      open: openPagePanel,
+      loadAccount: loadAccountPages
     };
   }
 
@@ -50575,22 +50875,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
 ;
 /*
- * Write_On Publish Studio UI part (docs/adr/0037-a-ui-part-per-place.md): the LinkedIn tab, and what
- * the Studio's tabs share. The LinkedIn tab: the post made from the draft, its count against
- * LinkedIn's 3,000, saved mentions, signing in (OAuth, a pasted code or a pasted token), Post, and
- * Copy and open LinkedIn. Shared with the Ghost tab: the connection fields read into the settings,
- * the image picker and the line that links to what was sent. A UI part: app.js calls install(app)
- * once, then bind() with the rest of the Studio's listeners. What is sent is made in publishing.js.
- * The LinkedIn tokens stay session-only, as the Ghost admin key does (storage-policy.js).
+ * Write_On Publish Studio UI part (docs/adr/0037-a-ui-part-per-place.md): opening the Studio, its
+ * tabs, the channel previews and the "still open" line; the Ghost tab (the connection and its
+ * problems, the post's fields, Send); and the LinkedIn tab (the post made from the draft, its count
+ * against LinkedIn's 3,000, saved mentions, signing in by OAuth, a pasted code or a pasted token,
+ * Post, and Copy and open LinkedIn). The Write_On page tab is pages-ui.js. A UI part: app.js calls
+ * install(app) once, then bind(). What is sent is made in publishing.js. The Ghost admin key and the
+ * LinkedIn tokens stay session-only (storage-policy.js).
  */
 (function (root) {
   'use strict';
 
   var Core = root.WriteOnCore;
   var Publish = root.WriteOnPublish;
+  var Pages = root.WriteOnPages;
+  var Brief = root.WriteOnBrief;
+  var ChannelPreview = root.WriteOnChannelPreview;
+  var Preflight = root.WriteOnPreflight;
 
   var LINKEDIN_LIMIT = 3000;
   var MENTION_URN = /^urn:li:(person|organization):[A-Za-z0-9_-]+$/;
+  // Publish's destinations: each tab and its panel (the Write_On page only where it can publish).
+  var PUBLISH_TABS = { blog: ['pubTabBlog', 'pubPanelBlog'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
+  var BLOG_FIELDS = { siteUrl: ['blogSiteUrlInput', 'blogSiteUrlError'], adminApiKey: ['blogApiKeyInput', 'blogApiKeyError'] };
 
   function install(app) {
     var state = app.state;
@@ -50709,7 +51016,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       var len = String(ta.value || '').length;
       lbl.textContent = len.toLocaleString() + ' / 3,000 chars';
       lbl.style.color = len > LINKEDIN_LIMIT ? 'var(--wo-accent)' : '';
-      app.renderChannelPreviews();
+      renderChannelPreviews();
     }
 
     /** Where the post's selection starts and ends; its end when it says neither. */
@@ -50992,10 +51299,374 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       updateCharCounter();
     }
 
+    /** A field's words, trimmed; `missing` as it is where the page has no such field. */
+    function wordsOf(id, missing) {
+      return el(id) ? trimmed(id) : missing;
+    }
+
+    function reveal(id, shown) {
+      var node = el(id);
+      if (node) node.classList.toggle('wo-hidden', !shown);
+    }
+
+    function isChecked(id) {
+      var node = el(id);
+      return Boolean(node) && node.checked;
+    }
+
+    /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
+    function blogName() {
+      return Publish.ghostBlogName(valueOf('blogSiteUrlInput', ''));
+    }
+
+    /** Name the blog in the Ghost tab, its Send button and the draft option (slice L2). */
+    function refreshBlogLabels() {
+      var name = blogName();
+      say('pubTabBlog', (name === 'your blog' ? 'Your blog' : name) + ' (Ghost)');
+      var send = el('sendBlogBtn');
+      if (send && !send.disabled) send.textContent = 'Send to ' + name;
+      var status = el('blogStatusSelect');
+      var draft = status ? status.querySelector('option[value="draft"]') : null;
+      if (draft) draft.textContent = 'Draft on ' + name;
+    }
+
+    /** Say what is wrong with the Ghost connection under the field it concerns, and go there (ED-06 A); null clears both. */
+    function showBlogFieldProblem(problem) {
+      Object.keys(BLOG_FIELDS).forEach(function (field) {
+        var wrong = Boolean(problem) && problem.field === field;
+        var input = el(BLOG_FIELDS[field][0]);
+        var note = el(BLOG_FIELDS[field][1]);
+        note.textContent = wrong ? problem.message : '';
+        note.classList.toggle('wo-hidden', !wrong);
+        if (wrong) input.setAttribute('aria-invalid', 'true');
+        else input.removeAttribute('aria-invalid');
+        if (wrong) input.focus();
+      });
+    }
+
+    /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
+    function blogHelpPlaces() {
+      return Publish.blogHelpPlaces({
+        protocol: location.protocol,
+        electron: Boolean(window.electronAPI),
+        scriptable: Boolean(window.scriptableAPI),
+        hosted: app.accountUi.account.hosted
+      });
+    }
+
+    function showBlogHelp() {
+      var places = blogHelpPlaces();
+      el('blogCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
+      el('blogCorsDetails').open = false;
+      el('blogProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
+    }
+
+    /** The connection as kept: the blog, its key (this session's) and the proxy. */
+    function fillConnection(cfg) {
+      fill('blogSiteUrlInput', cfg.siteUrl || '');
+      refreshBlogLabels();
+      fill('blogApiKeyInput', cfg.adminApiKey || '');
+      fill('blogProxyUrlInput', cfg.proxyUrl || '');
+    }
+
+    /** The post's fields, from what was last sent of this draft. */
+    function fillPost(doc, gp, cfg) {
+      fill('blogTitleInput', doc.title || 'Untitled');
+      fill('blogStatusSelect', gp.status || cfg.defaultStatus || 'draft');
+      fill('blogTagsInput', gp.tagsCsv || '');
+      fill('blogSlugInput', gp.slug || '');
+      fill('blogExcerptInput', gp.excerpt || '');
+      fillImageSelect(el('blogFeatureImageSelect'), doc, doc.meta.featureImageRef || '');
+    }
+
+    /** "Update the post sent before", ticked, once there is one. */
+    function showUpdateExisting(gp) {
+      var hasExisting = Boolean(gp.id);
+      reveal('blogUpdateExistingRow', hasExisting);
+      var check = el('blogUpdateExistingCheck');
+      if (check && el('blogUpdateExistingRow')) check.checked = hasExisting;
+    }
+
+    function showCorsSnippet() {
+      var origin = location.origin && location.origin !== 'null' ? location.origin : '*';
+      say('blogCorsSnippetCode', Publish.getGhostCorsConfigSnippet(origin));
+    }
+
+    /** The Ghost tab as Publish opens. */
+    function showGhost(doc) {
+      var cfg = state.settings.ghost || {};
+      var gp = doc.meta.ghostPost || {};
+      fillConnection(cfg);
+      fillPost(doc, gp, cfg);
+      showUpdateExisting(gp);
+      showCorsSnippet();
+      showBlogHelp();
+      say('blogConnStatus', '');
+      reveal('blogPublishResult', false);
+    }
+
+    /** The post sent before, where it is to be updated rather than a new one made. */
+    function existingPost(o, gp) {
+      var update = o.updateExisting !== undefined
+        ? Boolean(o.updateExisting)
+        : Boolean(gp.id && gp.updatedAt && isChecked('blogUpdateExistingCheck'));
+      return update ? { id: gp.id, updatedAt: gp.updatedAt } : { id: '', updatedAt: '' };
+    }
+
+    /** The post's own fields as they are sent and then kept: each the caller's, else the tab's. */
+    function postFields(o) {
+      return {
+        tagsCsv: o.tagsCsv !== undefined ? o.tagsCsv : trimmed('blogTagsInput'),
+        slug: o.slug !== undefined ? o.slug : trimmed('blogSlugInput'),
+        excerpt: o.excerpt !== undefined ? o.excerpt : trimmed('blogExcerptInput')
+      };
+    }
+
+    /** Where the post goes: each the caller's, else the settings'. */
+    function connection(o) {
+      var kept = state.settings.ghost;
+      return {
+        siteUrl: o.siteUrl || kept.siteUrl,
+        adminApiKey: o.adminApiKey || kept.adminApiKey,
+        proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : kept.proxyUrl
+      };
+    }
+
+    /** What publishing.js is asked to send: `sent` is the draft as Ghost takes it. */
+    function blogRequest(o, doc, sent, fields, existing) {
+      return Object.assign({ doc: sent }, connection(o), {
+        title: o.title || wordsOf('blogTitleInput', doc.title),
+        status: o.status || valueOf('blogStatusSelect', 'draft'),
+        tagsCsv: fields.tagsCsv,
+        slug: fields.slug,
+        excerpt: fields.excerpt,
+        featureImageRef: given(o.featureImageRef, 'blogFeatureImageSelect', doc.meta.featureImageRef),
+        existingPostId: existing.id,
+        updatedAt: existing.updatedAt
+      });
+    }
+
+    /** What Ghost answered, kept with the draft for the next send. */
+    function keepGhostPost(doc, res, fields) {
+      doc.meta.ghostPost = {
+        id: res.id,
+        updatedAt: res.updatedAt,
+        url: res.url,
+        editorUrl: res.editorUrl,
+        status: res.status,
+        slug: (res.post && res.post.slug) || fields.slug,
+        tagsCsv: fields.tagsCsv,
+        excerpt: fields.excerpt
+      };
+      app.saveToStorage();
+    }
+
+    async function publishToBlog(overrides, transportFn) {
+      app.settleTyping();
+      var doc = app.activeDoc();
+      if (!doc) throw new Error('No active draft');
+      readFields();
+      var o = overrides || {};
+      var urlField = el('blogSiteUrlInput');
+      if (!(o.siteUrl || state.settings.ghost.siteUrl) && urlField) urlField.focus();
+      var existing = existingPost(o, doc.meta.ghostPost || {});
+      var fields = postFields(o);
+      var sent = await app.exportDoc('ghost', doc); // a drawing as its PNG; the draft keeps its SVG (ADR 0048)
+      var res = await Publish.publishToBlog(blogRequest(o, doc, sent, fields, existing), transportFn);
+      keepGhostPost(doc, res, fields);
+      return res;
+    }
+
+    async function testConnection() {
+      readFields();
+      var problem = Publish.ghostConnectionProblem(state.settings.ghost);
+      showBlogFieldProblem(problem);
+      say('blogConnStatus', '');
+      if (problem) return;
+      say('blogConnStatus', 'Connecting…');
+      try {
+        var res = await Publish.testBlogConnection(state.settings.ghost);
+        say('blogConnStatus', 'Connected to ' + (res.siteTitle || res.url));
+      } catch (err) {
+        say('blogConnStatus', why(err, 'Ghost test failed'));
+      }
+    }
+
+    function copyCorsSnippet() {
+      var code = el('blogCorsSnippetCode');
+      app.copyToClipboard(code ? code.textContent : '', 'Copied Nginx CORS config');
+    }
+
+    function copyGhostHtml() {
+      var doc = app.activeDoc();
+      var html = Publish.buildGhostPostHtml(doc, { title: wordsOf('blogTitleInput', doc.title) });
+      app.copyToClipboard(html, 'Copied clean Ghost HTML');
+    }
+
+    /** What was sent, linked: the editor, and the live post once published. */
+    function sayPosted(res, name) {
+      var live = res.status === 'published';
+      renderResultLink(
+        el('blogPublishResult'),
+        live ? 'Published to ' + name + '!' : 'Saved Draft on ' + name + '!',
+        res.editorUrl,
+        'Open in Ghost Editor',
+        live ? res.url : '',
+        live ? 'View Live Post' : ''
+      );
+      app.showToast(live ? 'Published to ' + name : 'Saved Ghost draft');
+    }
+
+    async function send() {
+      var btn = el('sendBlogBtn');
+      var name = blogName();
+      btn.disabled = true;
+      btn.textContent = 'Sending…';
+      try {
+        var postedId = state.activeDocId;
+        var res = await publishToBlog();
+        sayPosted(res, name);
+        if (res.status === 'published') app.offerFinished(postedId);
+      } catch (err) {
+        sayFailed('blogPublishResult', why(err, 'Ghost publish failed'));
+      } finally {
+        btn.disabled = false;
+        refreshBlogLabels();
+      }
+    }
+
+    /**
+     * Publish Studio's channel previews (issue #42, CM8; src/channel-preview.js): where the title,
+     * excerpt, post and opening get cut off, with counts, while the draft has the checks on.
+     */
+    function renderChannelPreviews() {
+      var doc = app.activeDoc();
+      var on = Brief.checksOn(doc.meta);
+      el('publishPreviews').classList.toggle('wo-hidden', !on);
+      var list = el('publishPreviewsList');
+      list.innerHTML = '';
+      if (!on) return;
+      var result = ChannelPreview.previews({
+        title: el('blogTitleInput').value.trim() || doc.title,
+        excerpt: el('blogExcerptInput').value,
+        linkedin: el('liCommentaryTextarea').value,
+        opening: ChannelPreview.opening(app.bodyParagraphs(doc)),
+        brief: Brief.forChecks(doc.meta)
+      });
+      var oneThing = el('publishPreviewsOneThing');
+      oneThing.textContent = result.oneThing ? 'Your one thing: ' + result.oneThing : '';
+      oneThing.classList.toggle('wo-hidden', !result.oneThing);
+      result.channels.forEach(function (channel) { list.appendChild(channelPreviewNode(channel)); });
+    }
+
+    function previewRow(p) {
+      var row = document.createElement('div');
+      row.className = 'wo-preview-part';
+      row.setAttribute('data-part', p.id);
+      row.setAttribute('data-cut', String(p.cut));
+      row.setAttribute('data-over', String(Boolean(p.over)));
+      [['wo-preview-label', p.label], ['wo-preview-text', p.shown], ['wo-preview-count', ChannelPreview.note(p)]]
+        .forEach(function (bit) {
+          var span = document.createElement('span');
+          span.className = bit[0];
+          span.textContent = bit[1];
+          row.appendChild(span);
+        });
+      return row;
+    }
+
+    /** One channel's places, as the Studio and a linked copy's card show them. */
+    function channelPreviewNode(channel) {
+      var section = document.createElement('section');
+      section.className = 'wo-preview-channel';
+      section.setAttribute('data-channel', channel.id);
+      var heading = document.createElement('h4');
+      heading.textContent = channel.label;
+      section.appendChild(heading);
+      channel.parts.forEach(function (p) { section.appendChild(previewRow(p)); });
+      return section;
+    }
+
+    /** The previews again after the brief changes, while Publish Studio is open beneath it. */
+    function refreshChannelPreviewsIfOpen() {
+      if (!el('publishModal').classList.contains('wo-hidden')) renderChannelPreviews();
+    }
+
+    /** Fold or unfold the list under the line above Send. */
+    function foldPublishPreflight(folded) {
+      el('publishPreflightMore').classList.toggle('wo-hidden', folded);
+      el('publishPreflightReviewBtn').setAttribute('aria-expanded', String(!folded));
+    }
+
+    /** Publish Studio's line of what is still open, above Send, while anything is (DR5); Review unfolds the list. */
+    function renderPublishPreflight(doc) {
+      var items = app.preflightItems(doc);
+      el('publishPreflight').classList.toggle('wo-hidden', !items.length);
+      el('publishPreflightSummary').textContent = Preflight.line(items);
+      app.renderPreflightList('publishPreflightList', items, 'publishModal');
+      foldPublishPreflight(true);
+    }
+
+    function switchPublishTab(tab) {
+      var name = Object.prototype.hasOwnProperty.call(PUBLISH_TABS, tab) ? tab : 'blog';
+      Object.keys(PUBLISH_TABS).forEach(function (each) {
+        var ids = PUBLISH_TABS[each];
+        if (el(ids[0])) el(ids[0]).classList.toggle('is-active', each === name);
+        reveal(ids[1], each === name);
+      });
+      var dock = document.querySelector('#' + PUBLISH_TABS[name][1] + ' .wo-publish-dock');
+      if (dock && el('publishPreflight')) dock.insertBefore(el('publishPreflight'), dock.firstChild);
+    }
+
+    /** The page tab only where it can publish; else Ghost's. */
+    function tabToShow(wanted) {
+      return wanted === 'page' && !Pages.available(app.accountUi.account) ? 'blog' : wanted;
+    }
+
+    function openPublishModal(defaultTab) {
+      app.settleTyping();
+      var doc = app.activeDoc();
+      if (!doc) return;
+      app.modal.closePopovers();
+      showGhost(doc);
+      showLinkedin(doc);
+      renderPublishPreflight(doc);
+      app.openPagePanel();
+      switchPublishTab(tabToShow(defaultTab));
+      if (el('publishModal')) app.modal.open('publishModal', document.activeElement);
+    }
+
     var CONNECTION_FIELDS = ['blogSiteUrlInput', 'blogApiKeyInput', 'blogProxyUrlInput', 'blogStatusSelect',
       'liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liVisibilitySelect'];
 
+    function bindStudio() {
+      on('closePublishModalBtn', 'click', function () { app.modal.close('publishModal'); });
+      Object.keys(PUBLISH_TABS).forEach(function (name) {
+        on(PUBLISH_TABS[name][0], 'click', function () { switchPublishTab(name); });
+      });
+      on('publishPreflightReviewBtn', 'click', function () {
+        foldPublishPreflight(el('publishPreflightReviewBtn').getAttribute('aria-expanded') === 'true');
+      });
+      on('publishPreflightGoBtn', 'click', function () {
+        el('publishPreflight').classList.add('wo-hidden');
+        el('publishHeading').focus();
+      });
+    }
+
+    function bindGhost() {
+      on('blogSiteUrlInput', 'input', refreshBlogLabels);
+      Object.keys(BLOG_FIELDS).forEach(function (field) {
+        on(BLOG_FIELDS[field][0], 'input', function () { showBlogFieldProblem(null); });
+      });
+      on('testBlogBtn', 'click', testConnection);
+      on('copyBlogCorsBtn', 'click', copyCorsSnippet);
+      on('copyBlogHtmlBtn', 'click', copyGhostHtml);
+      on('sendBlogBtn', 'click', send);
+    }
+
     function bind() {
+      bindStudio();
+      bindGhost();
       CONNECTION_FIELDS.forEach(function (id) { on(id, 'change', readFields); });
       on('liOAuthConnectBtn', 'click', connect);
       on('liExchangeCodeBtn', 'click', exchangeCode);
@@ -51009,12 +51680,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     return {
       bind: bind,
-      readFields: readFields,
-      renderResultLink: renderResultLink,
-      fillImageSelect: fillImageSelect,
-      showLinkedin: showLinkedin,
+      open: openPublishModal,
+      blogHelpPlaces: blogHelpPlaces,
+      publishToBlog: publishToBlog,
       publishToLinkedin: publishToLinkedin,
-      copyAndOpenComposer: copyAndOpenComposer
+      copyAndOpenComposer: copyAndOpenComposer,
+      renderChannelPreviews: renderChannelPreviews,
+      refreshChannelPreviewsIfOpen: refreshChannelPreviewsIfOpen,
+      channelPreviewNode: channelPreviewNode
     };
   }
 
@@ -51365,11 +52038,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     splitEditable: splitEditableSelectionMarkdown,
     positionFloatingElement: positionFloatingElement,
     renderLawWeek: function () { starterUi.renderLawWeek(); },
-    // What account-ui.js calls on the hosted places: PDF and pages stay here; app.js adds the rest from hosted-ui.js.
+    // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
     hosted: {
       renderPdf: renderPdfForAccount,
-      loadPages: loadAccountPages,
-      pages: function () { return state.accountPagesLoaded ? pagesKept : null; } // what deleting the account takes (HO-11)
+      loadPages: function () { return pagesUi.loadAccount(); }
     },
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
     applySettingsToDom: applySettingsToDom,
@@ -51397,8 +52069,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     renderViewMode: renderViewMode,
     setViewMode: setViewMode,
     viewModeForLab: viewModeForLab,
-    renderChannelPreviews: renderChannelPreviews,
-    refreshChannelPreviewsIfOpen: refreshChannelPreviewsIfOpen,
+    renderChannelPreviews: function () { publishUi.renderChannelPreviews(); },
+    refreshChannelPreviewsIfOpen: function () { publishUi.refreshChannelPreviewsIfOpen(); },
     renderBriefReaders: renderBriefReaders,
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
     renderLabLawWeek: function (on) { return starterUi.renderLabLawWeek(on); },
@@ -60023,75 +60695,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   /**
-   * Publish Studio's channel previews (issue #42, CM8; src/channel-preview.js): where the title,
-   * excerpt, post and opening get cut off, with counts, while the draft has the checks on.
-   */
-  function renderChannelPreviews() {
-    var doc = activeDoc();
-    var on = Brief.checksOn(doc.meta);
-    el('publishPreviews').classList.toggle('wo-hidden', !on);
-    var list = el('publishPreviewsList');
-    list.innerHTML = '';
-    if (!on) return;
-    var result = ChannelPreview.previews({
-      title: el('blogTitleInput').value.trim() || doc.title,
-      excerpt: el('blogExcerptInput').value,
-      linkedin: el('liCommentaryTextarea').value,
-      opening: ChannelPreview.opening(bodyParagraphs(doc)),
-      brief: Brief.forChecks(doc.meta)
-    });
-    var oneThing = el('publishPreviewsOneThing');
-    oneThing.textContent = result.oneThing ? 'Your one thing: ' + result.oneThing : '';
-    oneThing.classList.toggle('wo-hidden', !result.oneThing);
-    result.channels.forEach(function (channel) { list.appendChild(channelPreviewNode(channel)); });
-  }
-
-  function channelPreviewNode(channel) {
-    var section = document.createElement('section');
-    section.className = 'wo-preview-channel';
-    section.setAttribute('data-channel', channel.id);
-    var heading = document.createElement('h4');
-    heading.textContent = channel.label;
-    section.appendChild(heading);
-    channel.parts.forEach(function (p) {
-      var row = document.createElement('div');
-      row.className = 'wo-preview-part';
-      row.setAttribute('data-part', p.id);
-      row.setAttribute('data-cut', String(p.cut));
-      row.setAttribute('data-over', String(Boolean(p.over)));
-      [['wo-preview-label', p.label], ['wo-preview-text', p.shown], ['wo-preview-count', ChannelPreview.note(p)]]
-        .forEach(function (bit) {
-          var span = document.createElement('span');
-          span.className = bit[0];
-          span.textContent = bit[1];
-          row.appendChild(span);
-        });
-      section.appendChild(row);
-    });
-    return section;
-  }
-
-  /** The previews again after the brief changes, while Publish Studio is open beneath it. */
-  function refreshChannelPreviewsIfOpen() {
-    if (!el('publishModal').classList.contains('wo-hidden')) renderChannelPreviews();
-  }
-
-  /** Publish Studio's line of what is still open, above Send, while anything is (DR5); Review unfolds the list. */
-  function renderPublishPreflight(doc) {
-    var items = preflightItems(doc);
-    el('publishPreflight').classList.toggle('wo-hidden', !items.length);
-    el('publishPreflightSummary').textContent = Preflight.line(items);
-    renderPreflightList('publishPreflightList', items, 'publishModal');
-    foldPublishPreflight(true);
-  }
-
-  /** Fold or unfold the list under the line above Send. */
-  function foldPublishPreflight(folded) {
-    el('publishPreflightMore').classList.toggle('wo-hidden', folded);
-    el('publishPreflightReviewBtn').setAttribute('aria-expanded', String(!folded));
-  }
-
-  /**
    * One LaTeX target (article, book or handout) with the draft's images (writing help 14d):
    * { tex, texName, zip, holds }, where zip is there only when the draft shows images (in images/) or
    * cites its references (references.bib, ADR 0055). For the server's PDF (`forPdf`), which takes
@@ -62443,7 +63046,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       opening: ChannelPreview.opening(body),
       brief: Brief.forChecks(doc.meta)
     }).channels.filter(function (c) { return ids.indexOf(c.id) !== -1; })
-      .forEach(function (c) { list.appendChild(channelPreviewNode(c)); });
+      .forEach(function (c) { list.appendChild(publishUi.channelPreviewNode(c)); });
   }
 
   function renderChannelGroup(doc, group) {
@@ -62806,469 +63409,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
   }
 
-  // Publish's destinations: each tab and its panel (the Write_On page only where it can publish).
-  var PUBLISH_TABS = { blog: ['pubTabBlog', 'pubPanelBlog'], linkedin: ['pubTabLinkedin', 'pubPanelLinkedin'], page: ['pubTabPage', 'pubPanelPage'] };
-
-  function switchPublishTab(tab) {
-    var name = Object.prototype.hasOwnProperty.call(PUBLISH_TABS, tab) ? tab : 'blog';
-    Object.keys(PUBLISH_TABS).forEach(function (each) {
-      var ids = PUBLISH_TABS[each];
-      if (el(ids[0])) el(ids[0]).classList.toggle('is-active', each === name);
-      if (el(ids[1])) el(ids[1]).classList.toggle('wo-hidden', each !== name);
-    });
-    var dock = document.querySelector('#' + PUBLISH_TABS[name][1] + ' .wo-publish-dock');
-    if (dock && el('publishPreflight')) dock.insertBefore(el('publishPreflight'), dock.firstChild);
-  }
-
-  /*
-   * Write_On page (issue #158, PP1 and PP2; docs/adr/0023, 0024; logic in src/pages.js): Publish's
-   * third tab, on the hosted app with someone signed in. The @name is claimed at the first publish; the
-   * page's address shows with a copy button; Publish again and Unpublish; its images go with it. PP2:
-   * "Hide from search engines", changing the page's address or the @name (old ones lead on), and the
-   * list of my pages. PP3 (docs/adr/0025): the index of my pages at /@name, with its feed, off until
-   * turned on. PP5 (docs/adr/0028): the typeface of every page and the index, kept with the account, here
-   * and in the account's settings. Nothing is sent until a control is used, and only to this app's own server.
-   * Opened as a file, as the desktop app or signed out, the tab doesn't show and nothing is asked.
-   */
-  var Pages = globalThis.WriteOnPages;
-  var pagesKept = { handle: null, name: '', index: false, typeface: 'serif', pages: [] };
-
-  /** What the server says of my pages, kept for the tab and the account's settings. */
-  function keepPagesLoaded(res) {
-    pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, site: res.site };
-  }
-
-  var TYPEFACE_SAMPLE = 'Words on the page, and a note in the margin.';
-
-  /** A radio per typeface, named and previewed in its own face (the app embeds each), built once (PP5). */
-  function buildTypefaceChoices(boxId, name) {
-    var box = el(boxId);
-    if (box.childElementCount) return;
-    Pages.TYPEFACES.forEach(function (face) {
-      var label = document.createElement('label');
-      label.className = 'wo-typeface-choice';
-      var input = document.createElement('input');
-      input.type = 'radio';
-      input.name = name;
-      input.value = face.id;
-      var text = draftSpan('wo-typeface-text', '');
-      var sample = draftSpan('wo-typeface-sample', TYPEFACE_SAMPLE);
-      sample.style.fontFamily = face.family;
-      text.append(draftSpan('wo-typeface-name', face.label), sample, draftSpan('wo-typeface-note', face.note));
-      label.append(input, text);
-      box.append(label);
-    });
-  }
-
-  function renderTypefaceChoices(boxId) {
-    Array.prototype.forEach.call(el(boxId).querySelectorAll('input'), function (input) { input.checked = input.value === pagesKept.typeface; });
-  }
-
-  /** The typeface's line once it is set: the face's name, as the setting shows it. */
-  function typefaceSetLine(id) {
-    var face = Pages.TYPEFACES.filter(function (f) { return f.id === id; })[0];
-    var name = id === 'serif' ? 'the reader’s own serif' : face.label;
-    return 'Your pages and index are now set in ' + name + '.';
-  }
-
-  /** Sets my pages' typeface; either place shows what the server now has, and the line goes where it was asked. */
-  async function changeTypeface(id, say) {
-    var res = await Pages.setTypeface(account.api, id);
-    if (res.ok) pagesKept.typeface = res.typeface;
-    renderTypefaceChoices('pageTypefaceChoices');
-    renderAccountTypeface();
-    if (!res.ok && res.signedOut) accountUi.serverSignedOut();
-    say(res.ok ? typefaceSetLine(res.typeface) : res.message);
-  }
-
-  /** In the account's settings, on the hosted app: the typeface once there is an @name, else where it starts. */
-  function renderAccountTypeface() {
-    var loaded = Boolean(state.accountPagesLoaded);
-    el('accountPagesHeading').classList.toggle('wo-hidden', !loaded);
-    el('accountTypefaceRow').classList.toggle('wo-hidden', !(loaded && pagesKept.handle));
-    el('accountTypefaceNone').classList.toggle('wo-hidden', !loaded || Boolean(pagesKept.handle));
-    renderTypefaceChoices('accountTypefaceChoices');
-  }
-
-  /** As the account's settings show: my pages' typeface, from the server, where pages can be published. */
-  function loadAccountPages() {
-    state.accountPagesLoaded = false;
-    renderAccountTypeface();
-    if (!Pages.available(account)) return null;
-    buildTypefaceChoices('accountTypefaceChoices', 'accountTypeface');
-    state.accountPagesReady = Pages.load(account.api).then(function (res) {
-      if (res.ok) keepPagesLoaded(res);
-      state.accountPagesLoaded = res.ok;
-      renderAccountTypeface();
-    });
-    return state.accountPagesReady;
-  }
-
-  /** The id a draft's page is kept under: the server's once synced, so every device keeps one address (Pages.idFor). */
-  function pageDraftId(doc) {
-    var entry = Sync.book(accountUi.syncBooks(), account.user.id).map[doc.id];
-    return Pages.idFor(pagesKept.pages, entry ? entry.id : doc.id, doc.id);
-  }
-
-  function pageResult(message) {
-    el('pagePublishResult').textContent = message || '';
-    el('pagePublishResult').classList.toggle('wo-hidden', !message);
-  }
-
-  /** The draft among this device's (not deleted) whose page is kept under `draftId`, if it is here (HO-01). */
-  function draftOfPage(draftId) {
-    if (!account.user) return null;
-    return DraftLists.live(state.docs).filter(function (d) { return pageDraftId(d) === draftId; })[0] || null;
-  }
-
-  function renderPageList() {
-    hostedUi.pageList.render(Pages.listView(pagesKept.pages, location.origin, draftOfPage));
-  }
-
-  /** The draft's page as kept, or null before its first publish. */
-  function activePage() {
-    var doc = activeDoc();
-    return doc ? Pages.pageOf(pagesKept.pages, pageDraftId(doc)) : null;
-  }
-
-  /** Hide from search engines, the address and the @name: what the page now has. */
-  function renderPageSettings(page) {
-    if (page) el('pageHideCheck').checked = page.hideFromSearch;
-    if (page) el('pageSlugInput').value = page.slug;
-    el('pageSlugDetails').classList.toggle('wo-hidden', !page);
-    el('pageRenameDetails').classList.toggle('wo-hidden', !pagesKept.handle);
-    el('pageRenameInput').placeholder = pagesKept.handle || '';
-  }
-
-  /** The typeface of my pages: shown once there is an @name, as the index is. */
-  function renderPageTypeface() {
-    el('pageTypefaceRow').classList.toggle('wo-hidden', !pagesKept.handle);
-    renderTypefaceChoices('pageTypefaceChoices');
-  }
-
-  /** The index of my pages: shown once there is an @name; its address and feed while on. */
-  function renderPageIndex() {
-    var v = Pages.indexView(pagesKept.handle, pagesKept.index, location.origin, pagesKept.site);
-    ['pageIndexRow', 'pageIndexNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', !v.show); });
-    el('pageIndexCheck').checked = v.on;
-    el('pageIndexLinks').classList.toggle('wo-hidden', !v.on);
-    el('pageIndexLink').textContent = v.address;
-    el('pageIndexLink').setAttribute('href', v.address || '#');
-    el('pageFeedLink').setAttribute('href', v.feed || '#');
-  }
-
-  function renderPagePanel() {
-    var page = activePage();
-    var v = Pages.view(page, location.origin, pagesUi.behind(activeDoc()));
-    pagesUi.render(pagesKept, v);
-    ['pageHandleRow', 'pageHandleNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(pagesKept.handle)); });
-    el('pageStatusLine').textContent = v.line;
-    el('pageAddressRow').classList.toggle('wo-hidden', !v.address);
-    el('pageAddressLink').textContent = v.address;
-    if (v.address) el('pageAddressLink').setAttribute('href', v.address);
-    el('pagePublishBtn').textContent = v.publish;
-    el('pageUnpublishBtn').classList.toggle('wo-hidden', !v.canUnpublish);
-    renderPageSettings(page);
-    renderPageTypeface();
-    renderPageIndex();
-    renderPageList();
-  }
-
-  function onPagePanel(res) {
-    pageResult(res.message);
-  }
-
-  /** As Publish opens: the tab only where it can publish, then the @name and pages from the server. */
-  function openPagePanel() {
-    var on = Pages.available(account);
-    el('pubTabPage').classList.toggle('wo-hidden', !on);
-    pageResult('');
-    if (!on) return null;
-    pagesUi.opened();
-    el('pageHideCheck').checked = false;
-    buildTypefaceChoices('pageTypefaceChoices', 'pageTypeface');
-    renderPagePanel();
-    state.pagesReady = Pages.load(account.api).then(function (res) {
-      if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
-      keepPagesLoaded(res);
-      return renderPagePanel();
-    });
-    return state.pagesReady;
-  }
-
-  function keepPage(page, message) {
-    pagesKept.pages = [page].concat(pagesKept.pages.filter(function (p) { return p.draftId !== page.draftId; }));
-    renderPagePanel();
-    pageResult(message);
-  }
-
-  async function claimHandleFirst() {
-    if (pagesKept.handle) return true;
-    var res = await Pages.claim(account.api, el('pageHandleInput').value);
-    if (!res.ok) {
-      el('pageHandleInput').focus();
-      return accountUi.serverFailed(res, onPagePanel);
-    }
-    pagesKept.handle = res.handle;
-    pagesKept.site = res.site;
-    return true;
-  }
-
-  async function publishPage(doc, hide) {
-    if (!doc || !(await claimHandleFirst())) return;
-    var sent = await drawingUi.exportDoc('page', doc);
-    var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-    var res = await Pages.publish(account.api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide }));
-    if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
-    await pagesUi.published(doc);
-    keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
-  }
-
-  function publishOpenDraft() {
-    return publishPage(activeDoc(), el('pageHideCheck').checked);
-  }
-
-  async function unpublishPage(draftId) {
-    var res = await Pages.unpublish(account.api, draftId);
-    if (!res.ok) return accountUi.serverFailed(res, onPagePanel);
-    keepPage(res.page, Pages.unpublishedLine(Boolean(draftOfPage(draftId))));
-  }
-
-  function unpublishOpenDraft() {
-    return unpublishPage(pageDraftId(activeDoc()));
-  }
-
-  /** A row of Your pages (HO-01): its page taken down, or published again from its draft with the search setting it has. */
-  function pageRowAction(kind, draftId) {
-    return pageAction(function () {
-      if (kind === 'unpublish') return unpublishPage(draftId);
-      return publishPage(draftOfPage(draftId), Pages.pageOf(pagesKept.pages, draftId).hideFromSearch);
-    })();
-  }
-
-  /** A published page's address or search setting changed at once; before its first publish, the setting goes with it. */
-  async function changePage(wanted, message) {
-    var page = activePage();
-    if (!page) return;
-    var res = await Pages.change(account.api, page.draftId, Object.assign({ slug: page.slug, hideFromSearch: page.hideFromSearch }, wanted));
-    if (!res.ok) {
-      renderPagePanel();
-      return accountUi.serverFailed(res, onPagePanel);
-    }
-    keepPage(res.page, message);
-  }
-
-  function changeHidden() {
-    var hide = el('pageHideCheck').checked;
-    return changePage({ hideFromSearch: hide }, hide ? 'Hidden from search engines.' : 'Search engines may list it.');
-  }
-
-  function changeAddress() {
-    return changePage({ slug: el('pageSlugInput').value }, 'Address changed. The old one sends readers to the new.');
-  }
-
-  /** A new @name: every page moves to it, so the list is read again. */
-  async function renameHandle() {
-    var res = await Pages.claim(account.api, el('pageRenameInput').value);
-    if (!res.ok) {
-      el('pageRenameInput').focus();
-      return accountUi.serverFailed(res, onPagePanel);
-    }
-    var loaded = await Pages.load(account.api);
-    if (!loaded.ok) return accountUi.serverFailed(loaded, onPagePanel);
-    keepPagesLoaded(loaded);
-    el('pageRenameInput').value = '';
-    renderPagePanel();
-    pageResult('Your @name is now @' + res.handle + '. Old addresses send readers on.');
-  }
-
-  /** The index of my pages on or off, at once. */
-  async function changeIndex() {
-    var res = await Pages.setIndex(account.api, el('pageIndexCheck').checked);
-    if (!res.ok) {
-      renderPageIndex();
-      return accountUi.serverFailed(res, onPagePanel);
-    }
-    pagesKept.index = res.index;
-    renderPageIndex();
-    pageResult(res.index ? 'Your index is on: anyone can see your published pages listed at its address.' : 'Your index is off: your pages are reached only by their links.');
-  }
-
-  var PAGE_CONTROLS = ['pagePublishBtn', 'pageUnpublishBtn', 'pageHideCheck', 'pageSlugBtn', 'pageRenameBtn', 'pageIndexCheck', 'pageTypefaceRow', 'pageNameBtn', 'pagePreviewBtn'];
-
-  /** One change at a time: the controls wait while it is sent. */
-  function pageAction(fn) {
-    return function () {
-      PAGE_CONTROLS.forEach(function (id) { el(id).disabled = true; });
-      pageResult('');
-      state.pageSent = Promise.resolve(fn()).finally(function () {
-        PAGE_CONTROLS.forEach(function (id) { el(id).disabled = false; });
-      });
-      return state.pageSent;
-    };
-  }
-
-  function wirePagePanel() {
-    el('pubTabPage').addEventListener('click', function () { switchPublishTab('page'); });
-    el('pagePublishBtn').addEventListener('click', pageAction(publishOpenDraft));
-    el('pageUnpublishBtn').addEventListener('click', pageAction(unpublishOpenDraft));
-    hostedUi.pageList.bind(pageRowAction);
-    pagesUi.bind({ kept: function () { return pagesKept; }, draftId: pageDraftId, say: pageResult, failed: onPagePanel, action: pageAction,
-      exportDoc: function (doc) { return drawingUi.exportDoc('page', doc); } });
-    el('pageHideCheck').addEventListener('change', pageAction(changeHidden));
-    el('pageSlugBtn').addEventListener('click', pageAction(changeAddress));
-    el('pageRenameBtn').addEventListener('click', pageAction(renameHandle));
-    el('pageIndexCheck').addEventListener('change', pageAction(changeIndex));
-    el('pageTypefaceChoices').addEventListener('change', function (e) {
-      return pageAction(function () { return changeTypeface(e.target.value, pageResult); })();
-    });
-    el('accountTypefaceChoices').addEventListener('change', function (e) {
-      el('accountTypefaceRow').disabled = true;
-      state.accountTypefaceSent = changeTypeface(e.target.value, accountUi.sayPagesTypeface).finally(function () { el('accountTypefaceRow').disabled = false; });
-    });
-    el('pageCopyBtn').addEventListener('click', function () { copyToClipboard(el('pageAddressLink').textContent, 'Address copied'); });
-  }
-
-  /** The blog the Ghost tab sends to, as the publishing text names it: its host, or "your blog". */
-  function blogName() {
-    return Publish.ghostBlogName(el('blogSiteUrlInput') ? el('blogSiteUrlInput').value : '');
-  }
-
-  /** Name the blog in the Ghost tab, its Send button and the draft option (slice L2). */
-  function refreshBlogLabels() {
-    var name = blogName();
-    var tab = el('pubTabBlog');
-    if (tab) tab.textContent = (name === 'your blog' ? 'Your blog' : name) + ' (Ghost)';
-    var send = el('sendBlogBtn');
-    if (send && !send.disabled) send.textContent = 'Send to ' + name;
-    var draft = el('blogStatusSelect') ? el('blogStatusSelect').querySelector('option[value="draft"]') : null;
-    if (draft) draft.textContent = 'Draft on ' + name;
-  }
-
-  var BLOG_FIELDS = { siteUrl: ['blogSiteUrlInput', 'blogSiteUrlError'], adminApiKey: ['blogApiKeyInput', 'blogApiKeyError'] };
-
-  /** Say what is wrong with the Ghost connection under the field it concerns, and go there (ED-06 A); null clears both. */
-  function showBlogFieldProblem(problem) {
-    Object.keys(BLOG_FIELDS).forEach(function (field) {
-      var wrong = Boolean(problem) && problem.field === field;
-      var input = el(BLOG_FIELDS[field][0]);
-      var note = el(BLOG_FIELDS[field][1]);
-      note.textContent = wrong ? problem.message : '';
-      note.classList.toggle('wo-hidden', !wrong);
-      if (wrong) input.setAttribute('aria-invalid', 'true');
-      else input.removeAttribute('aria-invalid');
-      if (wrong) input.focus();
-    });
-  }
-
-  /** The CORS help only on file://, the proxy URL only where the page fetches Ghost itself (DR5b). */
-  function blogHelpPlaces() {
-    return Publish.blogHelpPlaces({
-      protocol: location.protocol,
-      electron: Boolean(window.electronAPI),
-      scriptable: Boolean(window.scriptableAPI),
-      hosted: account.hosted
-    });
-  }
-
-  function showBlogHelp() {
-    var places = blogHelpPlaces();
-    el('blogCorsDetails').classList.toggle('wo-hidden', !places.corsHelp);
-    el('blogCorsDetails').open = false;
-    el('blogProxyUrlRow').classList.toggle('wo-hidden', !places.proxyUrl);
-  }
-
-  function openPublishModal(defaultTab) {
-    settleTyping();
-    var doc = activeDoc();
-    if (!doc) return;
-    closeAllPopoversExcept(null);
-
-    var gCfg = state.settings.ghost || {};
-    var gp = doc.meta.ghostPost || {};
-    if (el('blogSiteUrlInput')) el('blogSiteUrlInput').value = gCfg.siteUrl || '';
-    refreshBlogLabels();
-    if (el('blogApiKeyInput')) el('blogApiKeyInput').value = gCfg.adminApiKey || '';
-    if (el('blogProxyUrlInput')) el('blogProxyUrlInput').value = gCfg.proxyUrl || '';
-    if (el('blogTitleInput')) el('blogTitleInput').value = doc.title || 'Untitled';
-    if (el('blogStatusSelect')) el('blogStatusSelect').value = gp.status || gCfg.defaultStatus || 'draft';
-    if (el('blogTagsInput')) el('blogTagsInput').value = gp.tagsCsv || '';
-    if (el('blogSlugInput')) el('blogSlugInput').value = gp.slug || '';
-    if (el('blogExcerptInput')) el('blogExcerptInput').value = gp.excerpt || '';
-    publishUi.fillImageSelect(el('blogFeatureImageSelect'), doc, doc.meta.featureImageRef || '');
-    if (el('blogUpdateExistingRow')) {
-      var hasExisting = Boolean(gp && gp.id);
-      el('blogUpdateExistingRow').classList.toggle('wo-hidden', !hasExisting);
-      if (el('blogUpdateExistingCheck')) el('blogUpdateExistingCheck').checked = hasExisting;
-    }
-    if (el('blogCorsSnippetCode') && Publish.getGhostCorsConfigSnippet) {
-      var origin = typeof location !== 'undefined' && location.origin && location.origin !== 'null' ? location.origin : '*';
-      el('blogCorsSnippetCode').textContent = Publish.getGhostCorsConfigSnippet(origin);
-    }
-    showBlogHelp();
-    if (el('blogConnStatus')) el('blogConnStatus').textContent = '';
-    if (el('blogPublishResult')) el('blogPublishResult').classList.add('wo-hidden');
-
-    publishUi.showLinkedin(doc);
-
-    renderPublishPreflight(doc);
-    openPagePanel();
-    switchPublishTab(defaultTab === 'page' && !Pages.available(account) ? 'blog' : defaultTab);
-    if (el('publishModal')) openAccessibleModal('publishModal', document.activeElement);
-  }
-
-  async function publishCurrentDraftToBlog(overrides, transportFn) {
-    settleTyping();
-    var doc = activeDoc();
-    if (!doc) throw new Error('No active draft');
-    publishUi.readFields();
-    var o = overrides || {};
-    if (!(o.siteUrl || state.settings.ghost.siteUrl) && el('blogSiteUrlInput')) el('blogSiteUrlInput').focus();
-    var gp = doc.meta.ghostPost || {};
-    var useExisting =
-      o.updateExisting !== undefined
-        ? Boolean(o.updateExisting)
-        : Boolean(gp.id && gp.updatedAt && el('blogUpdateExistingCheck') && el('blogUpdateExistingCheck').checked);
-
-    var tagsCsv = o.tagsCsv !== undefined ? o.tagsCsv : (el('blogTagsInput') ? el('blogTagsInput').value.trim() : '');
-    var slug = o.slug !== undefined ? o.slug : (el('blogSlugInput') ? el('blogSlugInput').value.trim() : '');
-    var excerpt = o.excerpt !== undefined ? o.excerpt : (el('blogExcerptInput') ? el('blogExcerptInput').value.trim() : '');
-
-    var res = await Publish.publishToBlog(
-      {
-        doc: await drawingUi.exportDoc('ghost', doc), // a drawing as its PNG; the draft keeps its SVG (ADR 0048)
-        siteUrl: o.siteUrl || state.settings.ghost.siteUrl,
-        adminApiKey: o.adminApiKey || state.settings.ghost.adminApiKey,
-        proxyUrl: o.proxyUrl !== undefined ? o.proxyUrl : state.settings.ghost.proxyUrl,
-        title: o.title || (el('blogTitleInput') ? el('blogTitleInput').value.trim() : doc.title),
-        status: o.status || (el('blogStatusSelect') ? el('blogStatusSelect').value : 'draft'),
-        tagsCsv: tagsCsv,
-        slug: slug,
-        excerpt: excerpt,
-        featureImageRef:
-          o.featureImageRef !== undefined
-            ? o.featureImageRef
-            : (el('blogFeatureImageSelect') ? el('blogFeatureImageSelect').value : doc.meta.featureImageRef),
-        existingPostId: useExisting ? gp.id : '',
-        updatedAt: useExisting ? gp.updatedAt : ''
-      },
-      transportFn
-    );
-
-    doc.meta.ghostPost = {
-      id: res.id,
-      updatedAt: res.updatedAt,
-      url: res.url,
-      editorUrl: res.editorUrl,
-      status: res.status,
-      slug: (res.post && res.post.slug) || slug,
-      tagsCsv: tagsCsv,
-      excerpt: excerpt
-    };
-    saveToStorage();
-    return res;
-  }
-
   function findBlockIdAtPointer(ev) {
     var direct = ev && ev.target && ev.target.closest ? ev.target.closest('.wo-block[data-block-id]') : null;
     if (direct) return direct.getAttribute('data-block-id');
@@ -63456,88 +63596,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       });
     }
 
-    // Publish Studio Modal
-    if (el('closePublishModalBtn')) {
-      el('closePublishModalBtn').addEventListener('click', function () {
-        closeAccessibleModal('publishModal');
-      });
-    }
-    if (el('pubTabBlog')) {
-      el('pubTabBlog').addEventListener('click', function () { switchPublishTab('blog'); });
-    }
-    if (el('pubTabLinkedin')) {
-      el('pubTabLinkedin').addEventListener('click', function () { switchPublishTab('linkedin'); });
-    }
-    wirePagePanel();
-    if (el('blogSiteUrlInput')) el('blogSiteUrlInput').addEventListener('input', refreshBlogLabels);
-    ['blogSiteUrlInput', 'blogApiKeyInput'].forEach(function (id) {
-      el(id).addEventListener('input', function () { showBlogFieldProblem(null); });
-    });
-    if (el('testBlogBtn')) {
-      el('testBlogBtn').addEventListener('click', async function () {
-        publishUi.readFields();
-        var st = el('blogConnStatus');
-        var problem = Publish.ghostConnectionProblem(state.settings.ghost);
-        showBlogFieldProblem(problem);
-        st.textContent = '';
-        if (problem) return;
-        st.textContent = 'Connecting…';
-        try {
-          var res = await Publish.testBlogConnection(state.settings.ghost);
-          st.textContent = 'Connected to ' + (res.siteTitle || res.url);
-        } catch (err) {
-          st.textContent = err && err.message ? err.message : 'Ghost test failed';
-        }
-      });
-    }
-    if (el('copyBlogCorsBtn')) {
-      el('copyBlogCorsBtn').addEventListener('click', function () {
-        var code = el('blogCorsSnippetCode') ? el('blogCorsSnippetCode').textContent : '';
-        copyToClipboard(code, 'Copied Nginx CORS config');
-      });
-    }
-    if (el('copyBlogHtmlBtn')) {
-      el('copyBlogHtmlBtn').addEventListener('click', function () {
-        var html = Publish.buildGhostPostHtml(activeDoc(), {
-          title: el('blogTitleInput') ? el('blogTitleInput').value.trim() : activeDoc().title
-        });
-        copyToClipboard(html, 'Copied clean Ghost HTML');
-      });
-    }
-    if (el('sendBlogBtn')) {
-      el('sendBlogBtn').addEventListener('click', async function () {
-        var btn = el('sendBlogBtn');
-        var name = blogName();
-        btn.disabled = true;
-        btn.textContent = 'Sending…';
-        try {
-          var postedId = state.activeDocId;
-          var res = await publishCurrentDraftToBlog();
-          var resBox = el('blogPublishResult');
-          publishUi.renderResultLink(
-            resBox,
-            res.status === 'published' ? 'Published to ' + name + '!' : 'Saved Draft on ' + name + '!',
-            res.editorUrl,
-            'Open in Ghost Editor',
-            res.status === 'published' ? res.url : '',
-            res.status === 'published' ? 'View Live Post' : ''
-          );
-          showToast(res.status === 'published' ? 'Published to ' + name : 'Saved Ghost draft');
-          if (res.status === 'published') offerFinished(postedId);
-        } catch (err) {
-          var errBox = el('blogPublishResult');
-          if (errBox) {
-            errBox.textContent = err && err.message ? err.message : 'Ghost publish failed';
-            errBox.classList.remove('wo-hidden');
-          }
-          showToast(err && err.message ? err.message : 'Ghost publish failed');
-        } finally {
-          btn.disabled = false;
-          refreshBlogLabels();
-        }
-      });
-    }
-
+    // Publish Studio
+    pagesUi.bind();
     publishUi.bind();
   }
 
@@ -63883,13 +63943,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     el('ctxMarginNoteBtn').addEventListener('click', function () { addNoteFromContext('margin'); });
     el('preflightGoBtn').addEventListener('click', exportAnyway);
     el('closePreflightBtn').addEventListener('click', function () { closeAccessibleModal('preflightModal'); });
-    el('publishPreflightReviewBtn').addEventListener('click', function () {
-      foldPublishPreflight(el('publishPreflightReviewBtn').getAttribute('aria-expanded') === 'true');
-    });
-    el('publishPreflightGoBtn').addEventListener('click', function () {
-      el('publishPreflight').classList.add('wo-hidden');
-      el('publishHeading').focus();
-    });
     if (el('menuFormatTypography')) {
       el('menuFormatTypography').addEventListener('click', function () {
         closeAllPopoversExcept(null);
@@ -64791,7 +64844,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   // sync of drafts, shelves and the writing log. `account` is its shared state.
   var accountUi = globalThis.WriteOnAccountUi.install(appContext);
   var account = accountUi.account;
-  var Sync = globalThis.WriteOnSync;
 
   // The hosted app's server places (src/hosted-ui.js): the server's versions of a draft, AI keys kept on
   // the server, the AI choice and goals that follow the account, and the writing log across devices.
@@ -64801,20 +64853,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   Object.assign(appContext.hosted, hostedUi.forAccount);
   // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
   var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
-  // Publish Studio (src/publish-ui.js): the LinkedIn tab, and what its tabs share.
+  // Publish Studio (src/publish-ui.js): the Studio and its Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
     openExternalUrl: openExternalUrl,
     offerFinished: offerFinished,
-    exportDoc: drawingUi.exportDoc
+    exportDoc: drawingUi.exportDoc,
+    preflightItems: preflightItems,
+    renderPreflightList: renderPreflightList,
+    copyToClipboard: copyToClipboard,
+    openPagePanel: function () { return pagesUi.open(); }
   });
   var publishUi = globalThis.WriteOnPublishUi.install(appContext);
+  var openPublishModal = publishUi.open;
+  var publishCurrentDraftToBlog = publishUi.publishToBlog;
   var publishCurrentDraftToLinkedin = publishUi.publishToLinkedin;
   var copyAndOpenLinkedinComposer = publishUi.copyAndOpenComposer;
   // The Board (src/board-ui.js, ADR 0052): planning a piece on cards, on the drawing place's canvas.
   appContext.loadCanvas = drawingUi.loadBundle;
   var boardUi = globalThis.WriteOnBoardUi.install(appContext);
-  // The Write_On page tab's status line, name and preview (src/pages-ui.js, ADR 0054).
+  // Publish's Write_On page tab, and the account's typeface (src/pages-ui.js, ADR 0054).
+  appContext.hostedUi = hostedUi;
+  appContext.draftSpan = draftSpan;
   var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
@@ -65037,7 +65097,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return {
       touch: touchMode(),
       mac: Commands.isMac(navigator.platform),
-      file: blogHelpPlaces().corsHelp, // the CORS line only where Publish… shows its help: file://, not the desktop app (slice T3)
+      file: publishUi.blogHelpPlaces().corsHelp, // the CORS line only where Publish… shows its help: file://, not the desktop app (slice T3)
       canShare: Toolbar.canShare(navigator)
     };
   }
