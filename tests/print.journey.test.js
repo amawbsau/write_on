@@ -291,6 +291,31 @@ test('Write, Edits, Review, Skim and Source, a finished draft, and open panels a
   await s.context.close();
 });
 
+test('on a phone, with More open and Settings on a section, paper still has only the piece (P6\'s Back row and Focus mode entry)', async function () {
+  var s = await open({ width: 390, height: 780 });
+  var page = s.page;
+  await page.evaluate(function () {
+    document.getElementById('mobileActions').classList.remove('wo-hidden');
+    document.getElementById('settingsModal').classList.remove('wo-hidden');
+  });
+  var onScreen = await page.evaluate(function () {
+    return ['#mobileFocusBtn', '#settingsModal'].filter(function (sel) { return document.querySelector(sel).getClientRects().length > 0; });
+  });
+  assert.deepEqual(onScreen, ['#mobileFocusBtn', '#settingsModal'], 'both are on the screen');
+  await page.emulateMedia({ media: 'print' });
+  var paper = await onPaper(page);
+  assert.deepEqual(paper.around.concat(paper.inPiece), []);
+  var left = await page.evaluate(function () {
+    return ['#mobileFocusBtn', '#settingsBackBtn', '.wo-settings-back-row', '#finishedNote'].filter(function (sel) {
+      var node = document.querySelector(sel);
+      return node && node.getClientRects().length > 0;
+    });
+  });
+  assert.deepEqual(left, []);
+  assert.deepEqual(s.problems, []);
+  await s.context.close();
+});
+
 test('the PDF has every page of the piece, on A4 and on US Letter, in a dark theme as in a light one', async function () {
   var s = await open({ width: 1440, height: 900 });
   var page = s.page;
