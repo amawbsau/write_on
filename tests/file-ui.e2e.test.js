@@ -490,7 +490,7 @@ test('a file changed outside Write_On is said, with Load and Keep mine; Keep min
   assert.equal(alertBox(ctx).getAttribute('role'), 'alert');
   assert.equal(alertBox(ctx).classList.contains('is-notice'), true, 'a notice, not a failure');
   assert.equal(alertBox(ctx).querySelector('.wo-file-alert-words').textContent,
-    'report.md changed outside Write_On. Load opens what it holds now as a new draft; this draft stays in your library.');
+    'report.md changed outside Write_On. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
   assert.deepEqual(alertButtons(ctx), ['Load', 'Keep mine']);
   assert.equal(status(ctx), 'Saved on this device · report.md not updated', 'the file no longer holds this draft\'s words');
   assert.equal(ctx.doc.title, '● Quarterly report — Write_On');
@@ -558,5 +558,181 @@ test('a Load that can\'t read the file says so; a change to a file no draft is k
   assert.equal(alertBox(ctx).querySelector('.wo-file-alert-words').textContent, 'Couldn\'t open report.md: it is no longer there.');
   assert.equal(alertBox(ctx).classList.contains('is-notice'), false);
   assert.equal(ctx.App.getState().docs.length, before);
+  await appDom.closeApp(ctx.dom);
+});
+
+// D5 (ADR 0058): Load replaces the draft in place when it had no changes of its own, which settles
+// D4's open question; and a file opened again goes to the draft that has it (EL-05).
+function paragraph(ctx) { return ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable').textContent; }
+function draftsOf(ctx, file) { return ctx.App.getState().docs.filter(function (d) { return d.filePath === file; }); }
+function alertWords(ctx) { return alertBox(ctx).querySelector('.wo-file-alert-words').textContent; }
+
+test('Load, when the draft had no changes of its own, brings that draft up to date in place: one draft of the file, and what the file does not hold is kept (EE-03, D4\'s question)', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  await wait(260);
+  var mine = ctx.App.getDoc().id;
+  ctx.App.getDoc().meta.wordBudget = 900; // kept with the draft, not in the file
+  var before = ctx.App.getState().docs.length;
+
+  changeOutside(disk, '# Quarterly report\n\nRewritten in another editor.\n');
+  await wait(60);
+  pressAlert(ctx, 'Load');
+  await wait(260);
+  assert.equal(disk.loads, 1);
+  assert.equal(ctx.App.getState().docs.length, before, 'no second draft of the same file');
+  assert.equal(ctx.App.getDoc().id, mine, 'the same draft');
+  assert.equal(ctx.App.getState().docs.indexOf(ctx.App.getDoc()), 0, 'where it was in the library');
+  assert.match(paragraph(ctx), /Rewritten in another editor\./);
+  assert.equal(ctx.App.getDoc().meta.wordBudget, 900);
+  assert.match(status(ctx), /^Saved to report\.md/);
+  assert.equal(ctx.doc.title, 'Quarterly report — Write_On');
+  assert.equal(alertShown(ctx), false);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('words typed after the notice are changes of the draft\'s own: Load then opens a new draft and loses none of them', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  await wait(260);
+  var mine = ctx.App.getDoc().id;
+  var before = ctx.App.getState().docs.length;
+  changeOutside(disk, '# Quarterly report\n\nRewritten in another editor.\n');
+  await wait(60);
+  assert.match(alertWords(ctx), /Load brings this draft up to date/);
+  typeMore(ctx, ' Typed while the notice was up.');
+  await wait(260);
+  pressAlert(ctx, 'Load');
+  await wait(260);
+  assert.equal(ctx.App.getState().docs.length, before + 1);
+  assert.notEqual(ctx.App.getDoc().id, mine);
+  var kept = ctx.App.getState().docs.filter(function (d) { return d.id === mine; })[0];
+  assert.match(JSON.stringify(kept.blocks), /Typed while the notice was up\./);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('opening a file that is already a draft goes to that draft: no second draft, and it says so (EL-05)', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  await wait(260);
+  var mine = ctx.App.getDoc().id;
+  ctx.doc.getElementById('newDraftBtn').click();
+  await wait(260);
+  assert.notEqual(ctx.App.getDoc().id, mine);
+  var before = ctx.App.getState().docs.length;
+
+  disk.menu('open-md');
+  await wait(260);
+  assert.equal(ctx.App.getState().docs.length, before, 'no second draft');
+  assert.equal(draftsOf(ctx, REPORT).length, 1);
+  assert.equal(ctx.App.getDoc().id, mine, 'the draft that has the file is shown');
+  assert.match(paragraph(ctx), /As it is on disk\./);
+  assert.equal(alertShown(ctx), false, 'the same words: nothing to ask');
+  assert.match(toasts(ctx), /report\.md is already open/);
+  assert.match(status(ctx), /^Saved to report\.md/);
+
+  // Opened again while it is the draft shown: still one.
+  disk.menu('open-md');
+  await wait(260);
+  assert.equal(draftsOf(ctx, REPORT).length, 1);
+  assert.equal(ctx.App.getDoc().id, mine);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('opened again after the file changed on disk, the draft is shown and asked about; Load brings it up to date in place (EL-05)', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  await wait(260);
+  var mine = ctx.App.getDoc().id;
+  disk.files[REPORT] = '# Quarterly report\n\nRewritten in another editor.\n';
+
+  disk.menu('open-md');
+  await wait(260);
+  assert.equal(draftsOf(ctx, REPORT).length, 1);
+  assert.match(paragraph(ctx), /As it is on disk\./, 'the draft is as it was until the writer chooses');
+  assert.equal(alertShown(ctx), true);
+  assert.equal(alertBox(ctx).classList.contains('is-notice'), true);
+  assert.equal(alertWords(ctx), 'report.md is already this draft, and it has changed on disk since. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
+  assert.deepEqual(alertButtons(ctx), ['Load', 'Keep mine']);
+  assert.equal(status(ctx), 'Saved on this device · report.md not updated');
+
+  pressAlert(ctx, 'Load');
+  await wait(260);
+  assert.equal(disk.loads, 0, 'the words came with the open: nothing is read again');
+  assert.equal(draftsOf(ctx, REPORT).length, 1);
+  assert.equal(ctx.App.getDoc().id, mine);
+  assert.match(paragraph(ctx), /Rewritten in another editor\./);
+  assert.match(status(ctx), /^Saved to report\.md/);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('opened again with changes of the draft\'s own, Keep mine leaves one draft and Load opens the file beside it (EL-05)', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  typeMore(ctx, ' Mine, not yet in the file.');
+  await wait(260);
+  var mine = ctx.App.getDoc().id;
+  var before = ctx.App.getState().docs.length;
+
+  disk.menu('open-md');
+  await wait(260);
+  assert.equal(ctx.App.getState().docs.length, before);
+  assert.equal(alertWords(ctx), 'report.md is already this draft, and the draft has changes the file doesn\'t hold. Load opens the file as a new draft; this draft stays in your library.');
+  pressAlert(ctx, 'Keep mine');
+  await wait(60);
+  assert.equal(alertShown(ctx), false);
+  assert.equal(ctx.App.getState().docs.length, before);
+  assert.match(paragraph(ctx), /Mine, not yet in the file\./);
+
+  disk.menu('open-md');
+  await wait(260);
+  pressAlert(ctx, 'Load');
+  await wait(260);
+  assert.equal(ctx.App.getState().docs.length, before + 1);
+  assert.notEqual(ctx.App.getDoc().id, mine);
+  assert.match(paragraph(ctx), /^As it is on disk\.$/);
+  var kept = ctx.App.getState().docs.filter(function (d) { return d.id === mine; })[0];
+  assert.match(JSON.stringify(kept.blocks), /Mine, not yet in the file\./);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a file whose only draft is in Recently deleted opens as a new draft (EL-05)', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  await wait(260);
+  var mine = ctx.App.getDoc();
+  ctx.win.WriteOnDraftLists.markDeleted(mine, Date.now());
+  var before = ctx.App.getState().docs.length;
+  disk.menu('open-md');
+  await wait(260);
+  assert.equal(ctx.App.getState().docs.length, before + 1);
+  assert.notEqual(ctx.App.getDoc().id, mine.id);
+  assert.equal(alertShown(ctx), false);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('after a restart, opening the draft\'s file again goes to the draft, and main then knows the file: Show in folder is offered (EL-05, EE-02)', async function () {
+  var disk = {};
+  var first = await openReport(disk);
+  await wait(260);
+  var stored = first.win.localStorage.getItem(appDom.KEYS.docs);
+  await appDom.closeApp(first.dom);
+
+  var storage = {};
+  storage[appDom.KEYS.docs] = stored;
+  var next = { files: {} };
+  var ctx = open(next, { storage: storage });
+  next.files[REPORT] = ON_DISK;
+  next.opens = REPORT;
+  await appDom.settle(ctx);
+  saveAgain(ctx);
+  await wait(260);
+  assert.equal(tipButton(ctx), null);
+  var before = ctx.App.getState().docs.length;
+
+  next.menu('open-md');
+  await wait(260);
+  assert.equal(ctx.App.getState().docs.length, before, 'no second draft');
+  assert.equal(tipButton(ctx).textContent, 'Show in folder', 'main read the file for the open');
   await appDom.closeApp(ctx.dom);
 });

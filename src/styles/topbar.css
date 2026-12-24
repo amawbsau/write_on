@@ -48,6 +48,14 @@ html.wo-titlebar-overlay .wo-topbar .wo-menu {
   -webkit-app-region: no-drag;
 }
 
+/* Where the toolbar is the title bar, the title is only as wide as its words (EL-08), so the bar
+   beside it is bare: it drags the window, and a double-click there maximises it. */
+html.wo-frameless .wo-title-input,
+html.wo-titlebar-overlay .wo-title-input {
+  field-sizing: content;
+  flex: 0 1 auto;
+}
+
 /* Mica behind the window: the chrome is translucent over it. */
 html.wo-mica .wo-topbar {
   background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
