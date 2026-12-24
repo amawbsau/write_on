@@ -20667,8 +20667,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
    * of weather"): the focused-writing review's FW-12. They are the noun after a determiner (the
    * review's eight, and these, those, some, no, another, an, each, one, either, neither, such,
    * whatever, whichever), after a possessive (my, the writer's) and after the few adjectives that
-   * come between ("the same kind of", "a different sort of"). "kind of you" is kindness. A noun
-   * between ("the plan kind of worked") leaves it a hedge. "all kinds of" was never on the list.
+   * come between ("the same kind of", "a different sort of"). After a, an, another, some, any, no,
+   * every, what or which, one word more may come between ("a strange kind of quiet"): a noun there
+   * is rare. After the, this or that it is not ("the plan kind of worked"), so there only the
+   * listed adjectives count. "kind of you" is kindness. "all kinds of" was never on the list.
    */
   var KIND_OF_RE = /^(?:kind|sort) of$/i;
   var BEFORE_A_KIND = {};
@@ -20676,6 +20678,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     'my your his her its our their ' +
     'same different other right wrong new special particular certain similar best worst only first last').split(' ')
     .forEach(function (w) { BEFORE_A_KIND[w] = true; });
+
+  var A_WORD_THEN_A_KIND = /(?:^|[^\p{L}\p{N}])(?:a|an|another|some|any|no|every|what|which)\s+[\p{L}\p{N}'\u2019-]+\s+$/iu;
 
   /** The word that ends text, lower case, with a possessive read as one ("writer's" is "'s"). */
   function lastWord(text) {
@@ -20687,8 +20691,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   /** Whether phrase at text[index] is filler there: all but "kind of" and "sort of" always are. */
   function fillerUse(text, index, phrase) {
     if (!KIND_OF_RE.test(phrase)) return true;
-    var before = lastWord(text.slice(0, index).replace(/[*_~`]+/g, ''));
-    if (before === '\'s' || BEFORE_A_KIND[before]) return false;
+    var lead = text.slice(0, index).replace(/[*_~`]+/g, '');
+    var before = lastWord(lead);
+    if (before === '\'s' || BEFORE_A_KIND[before] || A_WORD_THEN_A_KIND.test(lead)) return false;
     return !(/^kind/i.test(phrase) && /^\s+(?:you|him|her|them|us|me)\b/i.test(text.slice(index + phrase.length)));
   }
 

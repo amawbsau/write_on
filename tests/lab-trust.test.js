@@ -200,6 +200,13 @@ test('"kind of" and "sort of" after a determiner are not filler; where they hedg
   assert.deepEqual(fillerIn('The boat was sort of green.'), ['filler:sort of']);
 });
 
+test('after a, an, another, some, any, no, every, what or which and one more word, it is still the noun (FW-12)', function () {
+  ['A strange kind of quiet fell.', 'It was an odd sort of day.', 'What other kind of bird is there?', 'Every possible kind of weather came.',
+    'No real kind of answer came.', 'Some new sort of engine, they said.'].forEach(function (s) { assert.deepEqual(fillerIn(s), [], s); });
+  assert.deepEqual(fillerIn('The plan kind of worked.'), ['filler:kind of'], 'after "the" and a word it may be either: only the listed adjectives make it the noun');
+  assert.deepEqual(fillerIn('This boat sort of leaks.'), ['filler:sort of']);
+});
+
 test('"kind of you" is kindness, not a hedge (FW-12)', function () {
   assert.deepEqual(fillerIn('It was kind of you to come.'), []);
   assert.deepEqual(fillerIn('How kind of them.'), []);
