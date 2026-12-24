@@ -24,6 +24,7 @@
     var state = app.state;
     var html = document.documentElement;
     var mouse = null; // where the mouse last was: a move that goes nowhere is the page shifting under it
+    var keepCaret = false; // the press that brought the resting bar back: its mousedown moves no focus
 
     /* The bar rests (FW-06, FW-07) --------------------------------------------------------------- */
 
@@ -55,9 +56,18 @@
       if (ev.key === 'Escape' || Commands.isPaletteKey(ev)) bar.wake();
     }
 
-    /** A press outside the text: by touch, the tap on the page's edge or the dimmed title. */
+    /**
+     * A press outside the text: by touch, the tap on the page's edge or the dimmed title. A tap on
+     * the resting bar only brings it back, so it must not take the caret (and the keyboard) away.
+     */
     function onPointerDown(ev) {
+      keepCaret = bar.resting() && Boolean(ev.target.closest(CHROME));
       if (!inText(ev.target)) bar.wake();
+    }
+
+    function onMouseDown(ev) {
+      if (keepCaret) ev.preventDefault();
+      keepCaret = false;
     }
 
     function onFocusIn(ev) {
@@ -87,7 +97,7 @@
         scrollTop: scroller.scrollTop,
         maxScroll: scroller.scrollHeight - scroller.clientHeight
       });
-      if (top !== null) app.scrollPageTo(top);
+      if (top !== null) app.scrollPageTo(top, app.typingOnTouch()); // by touch at once: the keyboard's own scroll would cut a smooth one short
     }
 
     /* The foot of a draft, and the way back (FW-05, FW-09) --------------------------------------- */
@@ -173,6 +183,7 @@
       document.addEventListener('wheel', bar.wake, { passive: true });
       document.addEventListener('keydown', onKeydown, true);
       document.addEventListener('pointerdown', onPointerDown, true);
+      document.addEventListener('mousedown', onMouseDown, true);
       document.addEventListener('focusin', onFocusIn);
     }
 

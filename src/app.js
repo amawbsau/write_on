@@ -3009,10 +3009,13 @@
     if (top !== null) scrollPageTo(top);
   }
 
-  /** The page scrolled to `top`, smoothly unless the system asks for less motion. */
-  function scrollPageTo(top) {
+  /**
+   * The page scrolled to `top`, smoothly unless the system asks for less motion; at once (`atOnce`)
+   * where the keyboard's own scroll (keepCaretInView) would cut a smooth one short.
+   */
+  function scrollPageTo(top, atOnce) {
     var scroller = el('pageContainer');
-    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: top, behavior: Typewriter.behavior(prefersReducedMotion()) });
+    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: top, behavior: Typewriter.behavior(atOnce || prefersReducedMotion()) });
     else scroller.scrollTop = top;
   }
 
@@ -13168,6 +13171,7 @@
     caretRect: caretRect,
     visibleWritingArea: visibleWritingArea,
     scrollPageTo: scrollPageTo,
+    typingOnTouch: typingOnTouch,
     typewriterOn: function () { return focusHelp().typewriter; },
     chooseView: chooseViewMode,
     backToCaret: startingUi.backToCaret,

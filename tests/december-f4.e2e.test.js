@@ -256,6 +256,13 @@ test('a tap outside the text brings it back; a tap in the text leaves it resting
   assert.equal(resting(ctx), true, 'moving the caret is writing');
   press(ctx, $(ctx, 'docTitleInput'));
   assert.equal(resting(ctx), false, 'the dimmed title');
+  var down = new ctx.win.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+  $(ctx, 'docTitleInput').dispatchEvent(down);
+  assert.equal(down.defaultPrevented, true, 'the tap that brought the bar back takes no focus: the caret and the keyboard stay');
+  press(ctx, $(ctx, 'docTitleInput'));
+  var next = new ctx.win.MouseEvent('mousedown', { bubbles: true, cancelable: true });
+  $(ctx, 'docTitleInput').dispatchEvent(next);
+  assert.equal(next.defaultPrevented, false, 'on the lit bar a tap is a tap');
   typeFor(ctx, 2400);
   press(ctx, $(ctx, 'pageContainer'));
   assert.equal(resting(ctx), false, 'the page\'s edge');
@@ -427,7 +434,7 @@ function scrollable(ctx) {
   Object.defineProperty(scroller, 'scrollHeight', { value: 6000 });
   Object.defineProperty(scroller, 'clientHeight', { value: 800 });
   scroller.scrollTop = 1000;
-  scroller.scrollTo = function (to) { scrolls.push(to.top); };
+  scroller.scrollTo = function (to) { scrolls.push(to.top); scrolls.how = to.behavior; };
   return scrolls;
 }
 
@@ -436,9 +443,13 @@ test('typing at the end, a line in the bottom two-fifths of the window is lifted
   var scrolls = scrollable(ctx);
   type(ctx, 'a');
   // The band starts at 480 of 800: the line ending at 760 is lifted by 280.
-  assert.deepEqual(scrolls, [1280]);
+  assert.deepEqual(Array.from(scrolls), [1280]);
+  assert.equal(scrolls.how, 'smooth');
   editables(ctx)[editables(ctx).length - 1].dispatchEvent(new ctx.win.KeyboardEvent('keyup', { key: 'Enter', bubbles: true }));
-  assert.deepEqual(scrolls, [1280, 1280], 'Enter\'s new line too');
+  assert.deepEqual(Array.from(scrolls), [1280, 1280], 'Enter\'s new line too');
+  state(ctx).lastPointerType = 'touch';
+  type(ctx, 'b');
+  assert.equal(scrolls.how, 'auto', 'by touch at once: the keyboard\'s own scroll would cut a smooth one short');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -446,13 +457,13 @@ test('a line above the band is left alone, and so is typing in the middle of a d
   var above = await open(LONG, null, { beforeParse: caretLineAt(400) });
   var none = scrollable(above);
   type(above, 'a');
-  assert.deepEqual(none, []);
+  assert.deepEqual(Array.from(none), []);
   await appDom.closeApp(above.dom);
 
   var middle = await open(LONG, null, { beforeParse: caretLineAt(760) });
   var scrolls = scrollable(middle);
   type(middle, 'a', 1);
-  assert.deepEqual(scrolls, [], 'the last block is paragraph 2');
+  assert.deepEqual(Array.from(scrolls), [], 'the last block is paragraph 2');
   await appDom.closeApp(middle.dom);
 });
 
@@ -461,10 +472,10 @@ test('typewriter scrolling holds the line its own way: the room does not fight i
   var scrolls = scrollable(ctx);
   type(ctx, 'a');
   // Typewriter: the line's middle (750) to two-fifths of 800 (320): one scroll, to 1430.
-  assert.deepEqual(scrolls, [1430]);
+  assert.deepEqual(Array.from(scrolls), [1430]);
   choose(ctx, 'settingTypewriter', false);
   type(ctx, 'a');
-  assert.deepEqual(scrolls, [1430, 1280], 'with it off, focus mode keeps the room as the page does');
+  assert.deepEqual(Array.from(scrolls), [1430, 1280], 'with it off, focus mode keeps the room as the page does');
   await appDom.closeApp(ctx.dom);
 });
 

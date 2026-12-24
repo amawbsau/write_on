@@ -13,8 +13,14 @@
 #minimalHud .wo-min-leave,
 #minimalHud .wo-min-dock,
 #minimalHud .wo-mid-foot,
-#minimalHud .wo-min-target {
+#minimalHud .wo-min-target,
+#pageFoot {
   transition: opacity 320ms ease, background-color 320ms ease, border-color 320ms ease;
+}
+
+/* The foot of the draft rests with the bar: nothing under the line while it is being written. */
+html.wo-bar-resting #pageFoot {
+  opacity: 0;
 }
 
 html.wo-bar-resting .wo-topbar {
@@ -50,7 +56,8 @@ html[data-pointer="touch"].wo-bar-resting .wo-topbar > *,
 html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-top > :not(.wo-min-top-right),
 html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-leave,
 html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-dock,
-html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-mid-foot {
+html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-mid-foot,
+html[data-pointer="touch"].wo-bar-resting #pageFoot {
   pointer-events: none;
 }
 
@@ -64,7 +71,8 @@ html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-mid-foot {
   #minimalHud .wo-min-leave,
   #minimalHud .wo-min-dock,
   #minimalHud .wo-mid-foot,
-  #minimalHud .wo-min-target {
+  #minimalHud .wo-min-target,
+  #pageFoot {
     transition: none;
   }
 }
