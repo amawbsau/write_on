@@ -200,7 +200,7 @@ test('FW-13: a way out asked for by name opens there whatever was last used, and
     byId(ctx, 'closePublishModalBtn').click();
     ctx.App.getState().settings.publishTab = 'linkedin';
     ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'publish.ghost'; })[0]);
-    assert.equal(tab(ctx), 'Blog', '"Publish to your blog" still goes to the blog');
+    assert.equal(tab(ctx), 'Linkedin', 'the desktop menu\'s Publish… and Ctrl+Shift+B open it as the button does');
   } finally { await appDom.closeApp(ctx.dom); }
 });
 

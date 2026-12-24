@@ -6,7 +6,7 @@
 
 "Publish…" is the one accent-coloured control in the bar, so it is where a writer who is done goes. It opened on a form for a Ghost blog's Admin API key; copying the text or saving a file was in another menu (FW-13). Its LinkedIn tab led with a developer-app set-up and kept the post below the fold (FW-14). After an export the app said one line for 2.4 seconds; ending the piece was an unlabelled ✓ in the Library, and a finished draft's page said one grey word while the bar still counted the Lab's findings (FW-15).
 
-A draft is on Drafts, Finished or Recently deleted by two fields of its meta, `meta.finished` and `meta.deletedAt` ([ADR 0012](0012-finished-and-deleted-drafts-in-their-meta.md)). A draft is stored whole in `writeon_docs_v1`; the hosted app's sync sends its title, its working Markdown and its `meta`, less `LOCAL_ONLY` (`src/sync.js`), and the server keeps `meta` as it is given and refuses any field beside `id`, `base`, `title`, `text` and `meta` ([ADR 0006](0006-a-hosted-write-on.md)). `meta.fileMark`, `meta.pageMark`, `meta.deletedCards` and `meta.board` already travel this way.
+A draft is on Drafts, Finished or Recently deleted by two fields of its meta, `meta.finished` and `meta.deletedAt` ([ADR 0012](0012-finished-and-deleted-drafts-in-their-meta.md)). A draft is stored whole in `writeon_docs_v1`; the hosted app's sync sends its title, its working Markdown and its `meta`, less `LOCAL_ONLY` (`src/sync.js`), and the server keeps `meta` as it is given and refuses any field beside `id`, `base`, `title`, `text` and `meta` ([ADR 0006](0006-a-hosted-multi-user-write-on.md)). `meta.fileMark`, `meta.pageMark`, `meta.deletedCards` and `meta.board` already travel this way.
 
 Slice H5 (the same day, [ADR 0061](0061-a-new-pages-address-shown-and-chosen-and-a-page-where-there-is-none.md), HO-12) made Publish… open on the Write_On page tab where the open draft has a page, or a signed-in writer has an @name and no blog. FW-13 puts a new tab first and asks the dialog to reopen on the tab last used; the two have to be put in one order.
 
@@ -33,7 +33,7 @@ Slice H5 (the same day, [ADR 0061](0061-a-new-pages-address-shown-and-chosen-and
 
 9. **"Copy or save a file" is the first tab** (`pubTabFile`): Copy the text, Copy as Markdown, Word, Markdown, HTML, and "More formats…" (LaTeX, the two Tufte layouts, CriticMarkup), each with a line saying what it is for. Each is File's own export or copy (`exportDraft`, one road out); File keeps them all. Choosing one closes the dialog. The line of what is still open sits at the foot of this tab as of the others; the exports from here do not ask again in a second dialog.
 10. **The tab Publish… opens on** is the first of these that applies:
-    1. **the way out asked for by name**: "Post to LinkedIn" and "Publish to your blog" in the palette, Save a file… on a finished page (the Write_On page only where it can publish);
+    1. **the way out asked for by name**: "Post to LinkedIn" in the palette, Save a file… on a finished page (the Write_On page only where it can publish);
     2. **where this draft is published** (HO-12, ADR 0061): the Write_On page tab when the open draft has a page, or a signed-in writer has an @name and no blog;
     3. **the tab last used**, while it can still be shown;
     4. **"Copy or save a file"**, for a writer who has used none.
@@ -48,5 +48,5 @@ Slice H5 (the same day, [ADR 0061](0061-a-new-pages-address-shown-and-chosen-and
 - An older copy of the app on another device shows "Finished" alone and keeps both fields when it saves, except through Source there, which drops them as it would any field it does not know.
 - The message does not go by itself: a writer who ignores it sees it until the next way out, or until they press one of its buttons. It takes no focus when it appears, so it does not interrupt typing.
 - A writer in Review who opens a finished draft sees it as Write shows it, and has no switch there to change that; moving it back to Drafts brings the switch and their view back. The Lab and Overflow can still be opened from the palette and by their shortcuts on a finished page.
-- The Ghost tab is now the second tab; "Publish to your blog" in the palette goes straight to it.
+- The Ghost tab is now the second tab. The command `publish.ghost` is the desktop menu's "Publish…" and Ctrl+Shift+B ([ADR 0060](0060-one-menu-bar-from-the-command-registry.md)), so it opens the dialog as the button does, by these rules; the palette still words it "Publish to your blog".
 - Tested by `tests/finish.test.js` (the rules and the words), `tests/finish.e2e.test.js` (the message after each way out, the finished page, an older finished draft, Find and the Library), `tests/december-f1.e2e.test.js` (the first tab, the order of the tab rules against the stand-in server, the synced meta, LinkedIn) and `tests/december-f1.journey.test.js` (Chromium at 1440 and 390 px: focus, layout, a reload).

@@ -138,7 +138,9 @@ var LOGIC_MODULES = {
   'electron/spelling.js': [], // the file system and the folders are passed in (ADR 0051)
   'electron/about.js': [], // the version and a reader of the shipped files are passed in (ADR 0051)
   'electron/recent-files.js': [], // the stored list is passed in (ADR 0057)
-  'electron/disk-check.js': [] // the file system is passed in (ADR 0057)
+  'electron/disk-check.js': [], // the file system is passed in (ADR 0057)
+  'electron/app-menu.js': [], // the page's menu, as data, and main's own items are passed in (ADR 0060)
+  'src/menu-bar.js': [] // the desktop app's menu bar, described from the registry (ADR 0060)
 };
 
 /** The browser globals a module refers to (real references, not words in strings). */
@@ -255,6 +257,13 @@ test('the Electron window keeps the renderer isolated and its navigation limited
   assert.equal(main.split('shell.showItemInFolder(').length, 2, 'one place shows a file in its folder');
   assert.match(main, /shell\.showItemInFolder\(filePath\)/);
   assert.doesNotMatch(main, /ipcMain\.handle\('writeon:[^']*[Rr]ecent/, 'no channel reads or changes Open Recent');
+  // ADR 0060: the page's menu bar reaches main as data, checked before it is drawn; main runs nothing of the page's.
+  assert.doesNotMatch(main, /require\(['"]\.\.\/src\//, 'main requires nothing from src/');
+  assert.match(main, /ipcMain\.handle\('writeon:setMenu', function \(_ev, menu\) \{\s*pageMenu = appMenu\.clean\(menu\);/, 'the page\'s menu is cleaned as it arrives');
+  assert.equal(main.split('appMenu.template(').length, 2, 'one place draws the menu bar, from the cleaned menu');
+  assert.match(main, /appMenu\.template\(pageMenu, \{/);
+  assert.doesNotMatch(main, /role:\s*'(undo|redo|reload|toggleDevTools)'/, 'Undo and Redo are the app\'s (EL-10); Reload and Developer Tools are app-menu.js\'s to offer or not (EL-13)');
+  assert.doesNotMatch(read('electron/app-menu.js'), /role:\s*'(undo|redo)'/);
   var preload = read('electron/preload.js');
   assert.match(preload, /contextBridge\.exposeInMainWorld\('electronAPI'/);
   assert.doesNotMatch(preload, /window\.\w+\s*=|globalThis\.\w+\s*=/, 'the preload exposes only through contextBridge');

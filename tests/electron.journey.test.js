@@ -28,7 +28,52 @@ async function launch(existingUserData, extraEnv, extraArgs) {
   win.on('pageerror', function (err) { errors.push(err.message); });
   await win.waitForSelector('.wo-editable');
   await windowShown(app);
+  await pageMenuDrawn(app);
   return { app: app, win: win, errors: errors, userData: userData };
+}
+
+/** The menu bar is the page's once the page has sent it (ADR 0060), a moment after it loads: wait for its Help. */
+function pageMenuDrawn(app) {
+  return app.evaluate(function (electron) {
+    return new Promise(function (resolve) {
+      (function look() {
+        var menu = electron.Menu.getApplicationMenu();
+        if (menu && menu.items.some(function (i) { return i.label === '&Help'; })) resolve();
+        else setTimeout(look, 20);
+      })();
+    });
+  });
+}
+
+/**
+ * The menu bar as a person reads it: each top menu's rows without their access keys' ampersands,
+ * `{ label, accelerator, type, checked, role }`, a separator as '-'.
+ */
+function menuBar(app) {
+  return app.evaluate(function (electron) {
+    function plain(label) { return String(label || '').replace(/&(.)/g, '$1'); }
+    function rows(menu) {
+      return menu.items.map(function (i) {
+        if (i.type === 'separator') return '-';
+        return { label: plain(i.label), raw: i.label, accelerator: i.accelerator || '', type: i.type, checked: i.checked, role: i.role || '', rows: i.submenu && i.type === 'submenu' ? rows(i.submenu) : undefined };
+      });
+    }
+    var bar = {};
+    electron.Menu.getApplicationMenu().items.forEach(function (top) { bar[plain(top.label)] = rows(top.submenu); });
+    return { bar: bar, tops: electron.Menu.getApplicationMenu().items.map(function (t) { return t.label; }), packaged: electron.app.isPackaged };
+  });
+}
+
+/** Choose a row of the menu bar by its path of plain labels, as a click on it does. */
+function chooseMenu(app, path) {
+  return app.evaluate(function (electron, labels) {
+    function plain(label) { return String(label || '').replace(/&(.)/g, '$1'); }
+    var item = { submenu: electron.Menu.getApplicationMenu() };
+    labels.forEach(function (label) {
+      item = item.submenu.items.filter(function (i) { return plain(i.label) === label; })[0];
+    });
+    item.click();
+  }, path);
 }
 
 /** The window is made hidden and shown once its page has drawn (EL-19): wait for that, as a person does. */
@@ -185,13 +230,13 @@ test('the bridge\'s clipboard, spelling and zoom calls answer (the APIs an Elect
       spellOff: false,
       spellOn: true,
       added: true,
-      zoomed: true,
-      reset: true
+      zoomed: { zoom: 110 },
+      reset: { zoom: 100 }
     });
     var zoom = await s.app.evaluate(function (electron) {
-      return electron.BrowserWindow.getAllWindows()[0].webContents.getZoomLevel();
+      return electron.BrowserWindow.getAllWindows()[0].webContents.getZoomFactor();
     });
-    assert.equal(zoom, 0);
+    assert.equal(zoom, 1);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
@@ -201,12 +246,8 @@ test('the bridge\'s clipboard, spelling and zoom calls answer (the APIs an Elect
 test('F11 and View > Full Screen enter full screen as a browser does; F11 leaves it, and Esc only when nothing was open (EL-09)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
-    var item = await s.app.evaluate(function (electron) {
-      var view = electron.Menu.getApplicationMenu().items.filter(function (i) { return i.label === 'View'; })[0];
-      var fs = view.submenu.items.filter(function (i) { return i.role === 'togglefullscreen'; })[0];
-      return fs ? { label: fs.label } : null;
-    });
-    assert.deepEqual(item, { label: 'Full Screen' });
+    var item = (await menuBar(s.app)).bar.View.filter(function (i) { return i.label === 'Full screen'; })[0];
+    assert.equal(item && item.accelerator, 'F11', 'View › Full screen, under the page\'s name for it');
 
     // Keys sent as the window receives them, so the menu's accelerators see them (CDP input does not).
     await pressKey(s.app, 'F11');
@@ -335,10 +376,7 @@ test('hiding the window frame and menu bar leaves only the page, every menu acti
     assert.equal(await s.app.evaluate(function () { return globalThis.__menuPopups; }), 1, 'Alt shows the menu');
 
     var before = await win.evaluate(function () { return window.WriteOnApp.getState().docs.length; });
-    await s.app.evaluate(function (electron) {
-      var file = electron.Menu.getApplicationMenu().items.filter(function (i) { return i.label === 'File'; })[0];
-      file.submenu.items.filter(function (i) { return i.label === 'New Draft'; })[0].click();
-    });
+    await chooseMenu(s.app, ['File', 'New draft']);
     await win.waitForFunction(function (n) { return window.WriteOnApp.getState().docs.length === n + 1; }, before);
   } finally {
     await s.app.close();
@@ -1183,13 +1221,9 @@ test('Help › About Write_On shows the version, where new versions are and the 
   try {
     var version = require('../package.json').version;
     await endFirstRunTour(s.win);
-    var help = await s.app.evaluate(function (electron) {
-      var menu = electron.Menu.getApplicationMenu().items.filter(function (item) { return item.label === 'Help'; })[0];
-      var labels = menu.submenu.items.map(function (item) { return item.label; });
-      menu.submenu.items[0].click();
-      return labels;
-    });
-    assert.deepEqual(help, ['About Write_On']);
+    var help = (await menuBar(s.app)).bar.Help.map(function (item) { return item.label || item; });
+    assert.deepEqual(help, ['Tour of the controls', 'Tutorial draft', 'Shortcuts', '-', 'About Write_On']);
+    await chooseMenu(s.app, ['Help', 'About Write_On']);
     await s.win.waitForSelector('#aboutModal:not(.wo-hidden)');
     assert.equal(await s.win.textContent('#aboutVersion'), 'Version ' + version);
     assert.match(await s.win.textContent('#aboutReleases'), /New versions are published at github\.com\/amawbsau\/write_on\/releases/);
@@ -1262,7 +1296,7 @@ test('the desktop app says "Closing Write_On forgets…", and after a restart th
 function recentRows(app) {
   return app.evaluate(function (electron) {
     var file = electron.Menu.getApplicationMenu().items[0];
-    var recent = file.submenu.items.filter(function (i) { return i.label === 'Open Recent'; })[0];
+    var recent = file.submenu.items.filter(function (i) { return i.label === 'Open &Recent'; })[0];
     return recent.submenu.items.filter(function (i) { return i.type !== 'separator'; }).map(function (i) {
       return i.label + (i.enabled ? '' : ' (off)');
     });
@@ -1272,7 +1306,7 @@ function recentRows(app) {
 function chooseRecent(app, label) {
   return app.evaluate(function (electron, wanted) {
     var file = electron.Menu.getApplicationMenu().items[0];
-    var recent = file.submenu.items.filter(function (i) { return i.label === 'Open Recent'; })[0];
+    var recent = file.submenu.items.filter(function (i) { return i.label === 'Open &Recent'; })[0];
     recent.submenu.items.filter(function (i) { return i.label === wanted; })[0].click();
   }, label);
 }
@@ -1693,6 +1727,215 @@ test('where the toolbar is the title bar, the title is only as wide as its words
     await widenWindow(s);
     assert.equal(await s.win.inputValue('#docTitleInput'), 'Quarterly report');
     assertTitleAsWideAsItsWords(await titleBarFacts(s.win));
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+// Slice D6 (stream #259, ADR 0060): one set of menus, from the command registry (EL-11), with the
+// app's own Undo (EL-10) and no Reload or Developer Tools in the packaged app (EL-13); zoom that
+// answers Ctrl+= and says its level (EL-16); the day's goal on the taskbar icon (EE-05).
+function ghosted(win) {
+  return win.evaluate(function () {
+    return window.WriteOnApp.getDoc().blocks.filter(function (b) { return b.ghosted; }).length;
+  });
+}
+
+test('the menu bar is the command registry\'s: File, Edit, View, Tools, Help, with the page\'s names, keys and ticks; no Reload in the packaged app (EL-11, EL-13)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    await endFirstRunTour(s.win);
+    var menus = await menuBar(s.app);
+    assert.deepEqual(menus.tops, ['&File', '&Edit', '&View', '&Tools', '&Help'], 'each with an access key');
+    var bar = menus.bar;
+    function row(top, label) {
+      var found = bar[top].filter(function (i) { return i.label === label; })[0];
+      assert.ok(found, top + ' › ' + label);
+      return found;
+    }
+    // The names and keys the page's own File menu shows, not a second set.
+    var pageFile = await s.win.evaluate(function () {
+      return ['menuOpenMd', 'menuSaveMd', 'menuSaveMdAs'].map(function (id) {
+        var b = document.getElementById(id);
+        return [b.querySelector('span').textContent, b.querySelector('kbd').textContent];
+      });
+    });
+    assert.deepEqual(pageFile, [['Open .md…', 'Ctrl+O'], ['Save', 'Ctrl+S'], ['Save as…', 'Ctrl+Shift+S']]);
+    assert.equal(row('File', 'Open .md…').accelerator, 'CmdOrCtrl+O');
+    assert.equal(row('File', 'Save').accelerator, 'CmdOrCtrl+S');
+    assert.equal(row('File', 'Save as…').accelerator, 'CmdOrCtrl+Shift+S');
+    assert.equal(row('File', 'New draft').accelerator, 'CmdOrCtrl+N');
+    assert.equal(row('File', 'Settings…').accelerator, 'CmdOrCtrl+,');
+    assert.equal(row('File', 'Print…').accelerator, 'CmdOrCtrl+P');
+    assert.deepEqual(row('File', 'Export').rows.map(function (i) { return i.label || i; }), [
+      'Markdown (.md)', 'Copy as Markdown', 'Word (.docx)', 'LaTeX (.tex)', 'LaTeX, Tufte book (.tex)', 'LaTeX, Tufte handout (.tex)', 'HTML with margin notes (.html)', '-', 'CriticMarkup for review (.md)'
+    ]);
+    assert.ok(row('File', 'Open Recent').rows, 'Open Recent is still main\'s own');
+    assert.equal(row('Edit', 'Redo').accelerator, 'CmdOrCtrl+Y', 'Redo is Ctrl+Y, as the page says');
+    assert.equal(row('Edit', 'Undo').role, '', 'Undo is the app\'s, not the browser\'s role');
+    assert.equal(row('Edit', 'Find…').accelerator, 'CmdOrCtrl+F');
+    assert.equal(row('Edit', 'Replace…').accelerator, 'CmdOrCtrl+H');
+    assert.equal(row('Edit', 'Cut').role, 'cut');
+    ['Focus mode', 'Outline & reorder', 'Overflow', 'Source', 'Lab', 'Library'].forEach(function (label) { row('View', label); });
+    assert.equal(row('View', 'Outline & reorder').raw.indexOf('&&') !== -1, true, 'an ampersand in a name is shown');
+    assert.equal(row('Tools', 'Command palette…').accelerator, 'CmdOrCtrl+K');
+    assert.deepEqual(bar.Help.map(function (i) { return i.label || i; }), ['Tour of the controls', 'Tutorial draft', 'Shortcuts', '-', 'About Write_On']);
+    Object.keys(bar).forEach(function (top) {
+      bar[top].forEach(function (i) {
+        if (i !== '-' && i.label) assert.match(i.raw.replace(/&&/g, ''), /&\S/, top + ' › ' + i.label + ' has an access key');
+      });
+    });
+
+    // Reload and Developer Tools: there when run from the checkout, never in the packaged app.
+    var dev = bar.View.filter(function (i) { return /^(reload|toggledevtools)$/i.test(i.role || ''); }).length;
+    assert.equal(dev, menus.packaged ? 0 : 2);
+    var state = await s.win.evaluate(function () { return window.electronAPI.windowAction('getWindowState'); });
+    assert.equal(state.developer, !menus.packaged);
+    assert.equal(await s.win.locator('#ctxReloadBtn').evaluate(function (b) { return b.style.display; }), menus.packaged ? 'none' : '');
+
+    // Ticks: a toggle that is on is ticked, by the toolbar or by the menu.
+    assert.deepEqual([row('View', 'Lab').type, row('View', 'Lab').checked], ['checkbox', false]);
+    assert.deepEqual([row('View', 'Review').type, row('View', 'Review').checked], ['radio', true]);
+    await s.win.click('#labToggleBtn');
+    await s.win.waitForSelector('#labDrawer:not(.wo-hidden)');
+    await pause(200);
+    bar = (await menuBar(s.app)).bar;
+    assert.equal(row('View', 'Lab').checked, true, 'the Lab open is ticked');
+    await chooseMenu(s.app, ['View', 'Lab']);
+    await s.win.waitForSelector('#labDrawer.wo-hidden', { state: 'attached' });
+    await chooseMenu(s.app, ['View', 'Write']);
+    await s.win.waitForFunction(function () { return window.WriteOnApp.getViewMode() === 'write'; });
+    await pause(200);
+    bar = (await menuBar(s.app)).bar;
+    assert.equal(row('View', 'Lab').checked, false);
+    assert.equal(row('View', 'Write').checked, true);
+    assert.equal(row('View', 'Review').checked, false);
+
+    // What was missing: Find, Settings, Shortcuts.
+    await chooseMenu(s.app, ['Edit', 'Find…']);
+    await s.win.waitForSelector('#findBar:not(.wo-hidden)');
+    await s.win.keyboard.press('Escape');
+    await chooseMenu(s.app, ['Help', 'Shortcuts']);
+    await s.win.waitForSelector('#settingsPanel-shortcuts:not(.wo-hidden)');
+    await s.win.keyboard.press('Escape');
+    await s.win.keyboard.press('Control+,');
+    await s.win.waitForSelector('#settingsModal:not(.wo-hidden)');
+    await s.win.keyboard.press('Escape');
+
+    // The page cannot put anything but its commands in the bar: what is not data of that kind is dropped.
+    var kept = await s.win.evaluate(function () {
+      return window.electronAPI.setMenu([{ label: 'Evil', role: 'help', items: [{ role: 'toggleDevTools' }, { main: 'shell' }, { id: 'file.open', label: 'Open', click: 'x', keys: 'Mod+O' }] }]);
+    });
+    assert.equal(kept, true);
+    var evil = (await menuBar(s.app)).bar.Evil;
+    assert.deepEqual(evil.map(function (i) { return [i.label, i.role, i.accelerator]; }), [['Open', '', 'CmdOrCtrl+O']]);
+    assert.equal(await s.win.evaluate(function () { return window.electronAPI.setMenu('nothing'); }), false);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('Edit › Undo and Redo in the menu bar, and in the native right-click menu, run the app\'s own undo (EL-10)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    await endFirstRunTour(s.win);
+    await s.win.locator('.wo-block .wo-editable').nth(2).click();
+    await s.win.keyboard.press('Control+Shift+G');
+    await s.win.waitForFunction(function () { return window.WriteOnApp.getDoc().blocks.some(function (b) { return b.ghosted; }); });
+
+    await chooseMenu(s.app, ['Edit', 'Undo']);
+    await s.win.waitForFunction(function () { return !window.WriteOnApp.getDoc().blocks.some(function (b) { return b.ghosted; }); });
+    await chooseMenu(s.app, ['Edit', 'Redo']);
+    await s.win.waitForFunction(function () { return window.WriteOnApp.getDoc().blocks.some(function (b) { return b.ghosted; }); });
+    assert.equal(await ghosted(s.win), 1, 'Redo ghosts it again');
+
+    // The native right-click menu: its template is caught as it is built, and its Undo chosen.
+    var native = await s.app.evaluate(async function (electron) {
+      var built = null;
+      var real = electron.Menu.buildFromTemplate;
+      electron.Menu.buildFromTemplate = function (template) {
+        built = template;
+        return { popup: function () {} };
+      };
+      await electron.BrowserWindow.getAllWindows()[0].webContents.executeJavaScript('window.electronAPI.showNativeContextMenu({ x: 200, y: 200 })');
+      electron.Menu.buildFromTemplate = real;
+      built.filter(function (i) { return i.label === 'Undo'; })[0].click();
+      return { rows: built.map(function (i) { return i.label || i.role || '-'; }), packaged: electron.app.isPackaged };
+    });
+    await s.win.waitForFunction(function () { return !window.WriteOnApp.getDoc().blocks.some(function (b) { return b.ghosted; }); });
+    assert.deepEqual(native.rows.slice(0, 2), ['Undo', 'Redo']);
+    assert.equal(native.rows.indexOf('undo'), -1, 'no browser undo role');
+    assert.equal(native.rows.indexOf('reload') !== -1, !native.packaged, 'Reload only outside the packaged app');
+    assert.equal(native.rows.indexOf('Inspect Element') !== -1, !native.packaged);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('Ctrl+= zooms in, each change says its level, and the palette has zoom (EL-16); the goal\'s fraction reaches the window\'s progress bar (EE-05)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    await endFirstRunTour(s.win);
+    function factor() {
+      return s.app.evaluate(function (electron) {
+        return Math.round(electron.BrowserWindow.getAllWindows()[0].webContents.getZoomFactor() * 100);
+      });
+    }
+    await s.win.locator('.wo-block .wo-editable').nth(1).click();
+    await s.win.keyboard.press('Control+=');
+    await s.win.waitForFunction(function () { return /Zoom 110 %/.test(document.getElementById('toastContainer').textContent); });
+    assert.equal(await factor(), 110, 'Ctrl+= zooms in');
+    await s.win.keyboard.press('Control+Shift+=');
+    await s.win.waitForFunction(function () { return /Zoom 125 %/.test(document.getElementById('toastContainer').textContent); });
+    assert.equal(await factor(), 125, 'and Ctrl+Shift+= as before');
+    await s.win.keyboard.press('Control+-');
+    await s.win.waitForFunction(function () { return (document.getElementById('toastContainer').textContent.match(/Zoom 110 %/g) || []).length === 2; });
+    assert.equal(await factor(), 110);
+    await chooseMenu(s.app, ['View', 'Actual size']);
+    await s.win.waitForFunction(function () { return /Zoom 100 %/.test(document.getElementById('toastContainer').textContent); });
+    assert.equal(await factor(), 100);
+    var zoomRows = (await menuBar(s.app)).bar.View.filter(function (i) { return /^(Zoom|Actual)/.test(i.label || ''); });
+    assert.deepEqual(zoomRows.map(function (i) { return [i.label, i.accelerator]; }), [['Zoom in', 'CmdOrCtrl+='], ['Zoom out', 'CmdOrCtrl+-'], ['Actual size', 'CmdOrCtrl+0']]);
+
+    await s.win.keyboard.press('Control+k');
+    await s.win.fill('#paletteInput', 'zoom');
+    var listed = await s.win.locator('#paletteList [role="option"]').allTextContents();
+    ['Zoom in', 'Zoom out', 'Actual size'].forEach(function (label) {
+      assert.ok(listed.some(function (t) { return t.indexOf(label) !== -1; }), label + ' is in the palette');
+    });
+    await s.win.keyboard.press('Escape');
+
+    // The goal: what the window's progress bar is set to is recorded in main (Electron has no way to read it back).
+    await s.app.evaluate(function (electron) {
+      globalThis.woProgress = [];
+      electron.BrowserWindow.getAllWindows()[0].setProgressBar = function (value) { globalThis.woProgress.push(value); };
+    });
+    function progress() { return s.app.evaluate(function () { return globalThis.woProgress.slice(); }); }
+    async function progressEnds(value) {
+      for (var n = 0; n < 60; n += 1) {
+        var all = await progress();
+        if (all.length && all[all.length - 1] === value) return all;
+        await pause(50);
+      }
+      assert.fail('the progress bar never reached ' + value + ': ' + JSON.stringify(await progress()));
+    }
+    await s.win.click('#settingsBtn');
+    await s.win.click('#settingsTab-goals');
+    await s.win.fill('#settingDailyGoal', '8');
+    await s.win.locator('#settingDailyGoal').blur();
+    await s.win.locator('#settingGoalBar').check({ force: true });
+    await progressEnds(0);
+    await s.win.keyboard.press('Escape');
+    await typeAtEndOfDraft(s.win, ' Two more');
+    await progressEnds(0.25);
+    await typeAtEndOfDraft(s.win, ' and then six further words came after');
+    var all = await progressEnds(-1);
+    all.forEach(function (v) { assert.equal(typeof v, 'number'); });
+    assert.equal(await s.win.evaluate(function () { return window.electronAPI.windowAction('goalProgress', { fraction: 'half' }); }), true);
+    assert.equal((await progress()).slice(-1)[0], -1, 'what is not a fraction clears the bar');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
