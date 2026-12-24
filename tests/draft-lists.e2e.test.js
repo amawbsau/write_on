@@ -138,6 +138,8 @@ test('Mark as finished moves a draft to Finished, where it opens, says so and mo
   assert.deepEqual(rowTitles(ctx), ['Harbour']);
   rows(ctx)[0].querySelector('.wo-draft-select').click();
   assert.equal(ctx.App.getDoc().title, 'Harbour', 'a finished draft opens to be read, copied or exported');
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), false, 'choosing a draft closes the Library (FW-03)');
+  ctx.doc.getElementById('draftsMenuBtn').click();
   var note = ctx.doc.getElementById('finishedNote');
   assert.equal(note.classList.contains('wo-hidden'), false, 'the page says it is finished');
   assert.ok(button(ctx, 'Delete draft Harbour'), 'and it can still be deleted');
@@ -155,6 +157,7 @@ test('the last draft that is not deleted keeps no ×', async function () {
   assert.equal(rows(ctx).length, 1);
   assert.equal(rows(ctx)[0].querySelector('[aria-label^="Delete draft"]'), null);
   ctx.App.createNewDraft();
+  ctx.doc.getElementById('draftsMenuBtn').click(); // a new draft closes the Library (FW-03)
   assert.equal(ctx.doc.querySelectorAll('#draftsList [aria-label^="Delete draft"]').length, 2);
   ctx.doc.querySelectorAll('#draftsList [aria-label^="Delete draft"]')[0].click();
   assert.equal(ctx.doc.querySelectorAll('#draftsList [aria-label^="Delete draft"]').length, 0, 'one left: no ×');
@@ -179,8 +182,8 @@ test('publishing to Ghost offers "Mark as finished?" and never does it by itself
 
 test('a new draft\'s title is empty with "Untitled draft" as its placeholder, and is called that until named', async function () {
   var ctx = open();
-  ctx.doc.getElementById('draftsMenuBtn').click();
   ctx.App.createNewDraft();
+  ctx.doc.getElementById('draftsMenuBtn').click();
   var doc = ctx.App.getDoc();
   assert.equal(doc.title, '', 'nothing is stored as the title');
   assert.equal(doc.blocks[0].variants[0], '');

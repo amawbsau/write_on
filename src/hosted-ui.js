@@ -503,6 +503,7 @@
      * ------------------------------------------------------------------------*/
 
     var GoalsSync = globalThis.WriteOnGoalsSync;
+    var Starting = globalThis.WriteOnStarting;
     var goalsSync = followAccount({ module: GoalsSync, field: 'goals', apply: applyGoals, note: renderGoalsAccountNote, wait: 'goalsSent' });
 
     function renderGoalsAccountNote() {
@@ -525,7 +526,7 @@
 
     /** The account's goals put into this device's settings, saved here too so the page still works offline. */
     function applyGoals(goals) {
-      Object.assign(state.settings, GoalsSync.of(goals));
+      Object.assign(state.settings, GoalsSync.of(Starting.goalsRead(goals)));
       normalizeGoalSettings();
       if (!state.settings.nudge) keepWriting.liftNudge();
       keepWriting.forgetLeftOffWhenOff();

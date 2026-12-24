@@ -13,6 +13,7 @@
   var Sprints = root.WriteOnSprints;
   var Milestones = root.WriteOnMilestones;
   var LeftOff = root.WriteOnLeftOff;
+  var Starting = root.WriteOnStarting;
   var DraftLists = root.WriteOnDraftLists;
 
   /**
@@ -488,12 +489,14 @@
       }).join('\n');
     }
 
-    /** With the switch on, the open draft's caret goes to its last edit, and its last line shows. */
+    /** With the switch on, the open draft's caret goes to its last edit, and its last line shows. True when the caret went there. */
     function openWhereLeftOff() {
       hideLeftOffNote();
-      if (!state.settings.leftOff) return;
+      if (!state.settings.leftOff) return false;
       var place = LeftOff.placeIn(loadPlaces(), state.activeDocId, pageBlocks());
-      if (place && caretToPlace(place)) showLeftOffNote(place);
+      if (!place || !caretToPlace(place)) return false;
+      showLeftOffNote(place);
+      return true;
     }
 
     function bindLeftOff() {
@@ -507,7 +510,7 @@
         if (e.key === 'Escape') hideLeftOffNote();
       });
       el('settingLeftOff').addEventListener('change', function (e) {
-        state.settings.leftOff = Boolean(e.target.checked);
+        Object.assign(state.settings, Starting.chooseLeftOff(Boolean(e.target.checked))); // used: a choice from now on (FW-02)
         forgetLeftOffWhenOff();
         app.saveSettings();
       });

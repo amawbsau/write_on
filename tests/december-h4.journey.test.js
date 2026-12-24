@@ -12,7 +12,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var kit = require('./helpers/chromium.js');
-var contextWithoutTour = require('./helpers/no-tour.js').contextWithoutTour;
+var contextSampleFirst = require('./helpers/sample-first.js').contextSampleFirst;
 var runInvite = require('../server/invite.js').run;
 
 // A server per test (sign-ins are limited per client), and the first-run tour left on: HO-06 is about it.
@@ -21,7 +21,7 @@ var app = kit.hostedApp({ perTest: true, tour: true });
 async function person(options) {
   var o = options || {};
   var p = await kit.watched(app.browser, app.origin, { passkeys: true, context: { viewport: o.viewport || { width: 1100, height: 800 } } });
-  if (!o.tour) await contextWithoutTour(p.context);
+  if (!o.tour) await contextSampleFirst(p.context);
   return p;
 }
 

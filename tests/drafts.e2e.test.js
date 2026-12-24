@@ -116,21 +116,31 @@ test('search narrows the list by title and by text, and a row opens its draft', 
 
   rowFor(ctx.doc, 'Harbour').querySelector('.wo-draft-select').click();
   assert.equal(ctx.App.getDoc().title, 'Harbour', 'the row opens its draft');
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), false, 'and the Library closes (FW-03)');
+  ctx.doc.getElementById('draftsMenuBtn').click();
   assert.ok(rowFor(ctx.doc, 'Harbour').classList.contains('is-current'), 'and it becomes the highlighted one');
   await appDom.closeApp(ctx.dom);
 });
 
-test('+ New starts a draft, and Escape in the sidebar closes it and returns to the toggle', async function () {
+test('+ New starts a draft and closes the sidebar; Escape in the sidebar closes it and returns to the caret, or to the toggle', async function () {
   var ctx = appDom.open();
+  ctx.doc.getElementById('draftsMenuBtn').click();
+  ctx.doc.getElementById('draftsSearchInput').focus();
+  ctx.doc.getElementById('draftsSearchInput').dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), false);
+  assert.equal(ctx.doc.activeElement.id, 'draftsMenuBtn', 'no caret was in the page: back to the toggle');
+
   ctx.doc.getElementById('draftsMenuBtn').click();
   ctx.doc.getElementById('newDraftBtn').click();
   assert.equal(ctx.App.getState().docs.length, 2);
+  assert.equal(appDom.shown(ctx, 'draftsSidebar'), false, '+ New closes it (FW-03)');
+  ctx.doc.getElementById('draftsMenuBtn').click();
   assert.equal(rows(ctx.doc).length, 2, 'the list shows the new draft');
 
   ctx.doc.getElementById('draftsSearchInput').focus();
   ctx.doc.getElementById('draftsSearchInput').dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   assert.equal(appDom.shown(ctx, 'draftsSidebar'), false);
-  assert.equal(ctx.doc.activeElement.id, 'draftsMenuBtn');
+  assert.ok(ctx.doc.activeElement.closest('#editorContainer .wo-block[data-type="h1"]'), 'back to the caret, in the new draft\'s title');
 
   ctx.doc.getElementById('draftsMenuBtn').click();
   ctx.doc.getElementById('closeDraftsBtn').click();

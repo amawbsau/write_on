@@ -12,7 +12,7 @@ var path = require('node:path');
 var url = require('node:url');
 var nodeCrypto = require('node:crypto');
 var chromiumKit = require('./helpers/chromium.js');
-var withoutTour = require('./helpers/no-tour.js').withoutTour;
+var sampleFirst = require('./helpers/sample-first.js').sampleFirst;
 
 var KEY_ID = '65abcdef0123456789abcdef';
 var SECRET = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
@@ -23,7 +23,7 @@ var TOKEN = INPUT + '.' + nodeCrypto.createHmac('sha256', Buffer.from(SECRET, 'h
 var LAN = 'http://192.168.1.50:8765/';
 
 var browser = null;
-test.before(async function () { browser = withoutTour(await chromiumKit.launch()); });
+test.before(async function () { browser = sampleFirst(await chromiumKit.launch()); });
 test.after(async function () { if (browser) await browser.close(); });
 
 /** The page at an address, and what it signs: whether it had crypto.subtle, and the token. */

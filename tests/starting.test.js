@@ -1,0 +1,114 @@
+'use strict';
+
+// Starting (src/starting.js, ADR 0067; focused writing review FW-01, FW-02, FW-03): what a first
+// launch opens and offers, "Where you left off" on until the writer says otherwise, and the place
+// the caret was in.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var Starting = require('../src/starting.js');
+var Core = require('../src/core.js');
+var DraftLists = require('../src/draft-lists.js');
+var Welcome = require('../src/welcome.js');
+var Settings = require('../src/settings.js');
+var GoalsSync = require('../src/goals-sync.js');
+
+test('a blank draft is an empty title line and one empty paragraph, with no title of its own', function () {
+  var blank = Starting.blankDraft();
+  assert.equal(blank.title, '');
+  assert.deepEqual(blank.blocks.map(function (b) { return b.type; }), ['h1', 'p']);
+  assert.equal(Core.computeDocumentStats(blank).activeWords, 0);
+  assert.notEqual(Starting.blankDraft().id, blank.id, 'each its own draft');
+});
+
+test('a first launch opens the blank draft and keeps the sample in the Library behind it (FW-01)', function () {
+  var blank = Starting.blankDraft();
+  var sample = Welcome.createWelcomeDocument();
+  var first = Starting.firstDrafts(blank, sample, false);
+  assert.deepEqual(first.docs, [blank, sample]);
+  assert.equal(first.activeDocId, blank.id);
+  assert.equal(first.sampleId, sample.id);
+});
+
+test('the journeys\' kit opens on the sample alone, as every first launch did before', function () {
+  var sample = Welcome.createWelcomeDocument();
+  var first = Starting.firstDrafts(Starting.blankDraft(), sample, true);
+  assert.deepEqual(first.docs, [sample]);
+  assert.equal(first.activeDocId, sample.id);
+});
+
+test('the line is offered on a first launch only: not over a recovered copy, once written in, or in the kit', function () {
+  assert.equal(Starting.offers({ firstRun: true }), true);
+  assert.equal(Starting.offers({ firstRun: true, source: 'local' }), true);
+  assert.equal(Starting.offers({ firstRun: false }), false);
+  assert.equal(Starting.offers({ firstRun: true, source: 'recovery' }), false);
+  assert.equal(Starting.offers({ firstRun: true, edited: true }), false);
+  assert.equal(Starting.offers({ firstRun: true, sampleFirst: true }), false);
+  assert.equal(Starting.offers(null), false);
+});
+
+test('the line\'s words are the owner\'s', function () {
+  assert.equal([Starting.OFFER.lead, Starting.OFFER.tour, '·', Starting.OFFER.sample].join(' '), 'New here? Take the tour · Open the sample draft');
+  assert.equal(Starting.OFFER.sampleShort, 'Sample draft', 'on a phone, as its mock-up drew');
+});
+
+test('"Open the sample draft" opens the sample while it is still a draft here', function () {
+  var sample = Welcome.createWelcomeDocument();
+  var other = Starting.blankDraft();
+  assert.equal(Starting.sampleIn([other, sample], sample.id), sample);
+  assert.equal(Starting.sampleIn([other], sample.id), null);
+  assert.equal(Starting.sampleIn([other, sample], null), null);
+  assert.equal(Starting.sampleIn(null, sample.id), null);
+  DraftLists.markDeleted(sample, Date.now());
+  assert.equal(Starting.sampleIn([other, sample], sample.id), null, 'not from Recently deleted');
+});
+
+test('"Where you left off" is on for a new writer, and for one who never used the switch (FW-02)', function () {
+  assert.equal(Settings.defaults().leftOff, true);
+  assert.equal(Settings.defaults().leftOffChosen, false);
+  assert.equal(Starting.leftOff(Settings.defaults()), true);
+  assert.equal(Starting.leftOff({ leftOff: false }), true, 'the default every copy stored before ADR 0067');
+  assert.equal(Starting.leftOff({ leftOff: false, leftOffChosen: false }), true);
+  assert.equal(Starting.leftOff({}), true);
+  assert.equal(Starting.leftOff(null), true);
+});
+
+test('a writer who used the switch keeps what they chose', function () {
+  assert.deepEqual(Starting.chooseLeftOff(false), { leftOff: false, leftOffChosen: true });
+  assert.deepEqual(Starting.chooseLeftOff(true), { leftOff: true, leftOffChosen: true });
+  assert.equal(Starting.leftOff(Starting.chooseLeftOff(false)), false);
+  assert.equal(Starting.leftOff(Starting.chooseLeftOff(true)), true);
+  assert.equal(Starting.leftOff({ leftOff: 'yes', leftOffChosen: true }), false, 'only true is on');
+  assert.equal(Starting.leftOff({ leftOff: false, leftOffChosen: 'yes' }), true, 'only true is chosen');
+});
+
+test('the choice goes with the account\'s Goals & habits, so every device reads it alike', function () {
+  assert.ok(GoalsSync.FIELDS.indexOf('leftOffChosen') !== -1);
+});
+
+test('an account\'s goals kept before the choice was marked: on was chosen, off was the default', function () {
+  assert.deepEqual(Starting.goalsRead({ dailyGoal: 300, leftOff: false }), { dailyGoal: 300, leftOff: false, leftOffChosen: false });
+  assert.deepEqual(Starting.goalsRead({ leftOff: true }), { leftOff: true, leftOffChosen: true });
+  var marked = { leftOff: false, leftOffChosen: true };
+  assert.equal(Starting.goalsRead(marked), marked, 'a marked copy is read as it is');
+  assert.equal(Starting.goalsRead(null), null);
+  var old = { leftOff: false };
+  Starting.goalsRead(old);
+  assert.deepEqual(old, { leftOff: false }, 'the account\'s copy is not changed');
+});
+
+test('the caret\'s place is a draft, a paragraph and how far into it', function () {
+  assert.deepEqual(Starting.caretPlace('doc-a', 'blk-2', 14), { docId: 'doc-a', blockId: 'blk-2', offset: 14 });
+  assert.deepEqual(Starting.caretPlace('doc-a', 'blk-2', -1), { docId: 'doc-a', blockId: 'blk-2', offset: 0 }, 'a paragraph with the focus and no caret: its start');
+  assert.deepEqual(Starting.caretPlace('doc-a', 'blk-2', 3.7), { docId: 'doc-a', blockId: 'blk-2', offset: 3 });
+  assert.equal(Starting.caretPlace('doc-a', '', 3), null);
+  assert.equal(Starting.caretPlace('', 'blk-2', 3), null);
+});
+
+test('a kept place holds only in its own draft, while its paragraph is there', function () {
+  var place = Starting.caretPlace('doc-a', 'blk-2', 14);
+  assert.equal(Starting.placeHolds(place, 'doc-a', ['blk-1', 'blk-2']), true);
+  assert.equal(Starting.placeHolds(place, 'doc-b', ['blk-1', 'blk-2']), false);
+  assert.equal(Starting.placeHolds(place, 'doc-a', ['blk-1']), false);
+  assert.equal(Starting.placeHolds(place, 'doc-a', null), false);
+  assert.equal(Starting.placeHolds(null, 'doc-a', ['blk-2']), false);
+});

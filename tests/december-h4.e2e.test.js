@@ -21,7 +21,7 @@ function open(server, url, options) {
   var o = options || {};
   return appDom.open({
     url: url || 'http://localhost/',
-    firstRunTour: o.tour,
+    firstRun: o.firstRun,
     beforeParse: function (win) {
       win.fetch = server.fetch;
       win.PublicKeyCredential = { parseCreationOptionsFromJSON: function (j) { return j; }, parseRequestOptionsFromJSON: function (j) { return j; } };
@@ -71,59 +71,64 @@ async function openAccountTab(ctx) {
 }
 function calls(server, key) { return server.calls.filter(function (c) { return c.key === key; }); }
 
-// HO-06
+// HO-06 (and FW-01, ADR 0067: the tour no longer opens by itself; the first launch's line is what waits)
 
-test('with an invitation in the address the first-run tour waits: it starts when Settings closes, after the codes are kept (HO-06)', async function () {
-  var ctx = open(fakeServer(null), INVITE, { tour: true });
+test('with an invitation in the address the first launch\'s line waits: it is offered when Settings closes, after the codes are kept (HO-06)', async function () {
+  var ctx = open(fakeServer(null), INVITE, { firstRun: true });
   await ready(ctx);
   assert.deepEqual(view(ctx), ['register']);
-  assert.equal(shown(ctx, 'tourCard'), false, 'no tour over the join form');
+  assert.equal(shown(ctx, 'startOffer'), false, 'nothing offered under the join form');
+  assert.equal(shown(ctx, 'tourCard'), false, 'and no tour over it');
   type(ctx, 'accountName', 'Hazel Marsh');
   await click(ctx, 'accountRegisterBtn');
   assert.deepEqual(view(ctx), ['codes']);
-  assert.equal(shown(ctx, 'tourCard'), false, 'nor over the recovery codes');
+  assert.equal(shown(ctx, 'startOffer'), false, 'nor under the recovery codes');
   await click(ctx, 'accountCodesDoneBtn');
-  assert.equal(shown(ctx, 'tourCard'), false, 'Settings is still open');
+  assert.equal(shown(ctx, 'startOffer'), false, 'Settings is still open');
   await click(ctx, 'closeSettingsBtn');
-  assert.equal(shown(ctx, 'tourCard'), true, 'the invitation dealt with and Settings closed: the tour starts');
+  assert.equal(shown(ctx, 'startOffer'), true, 'the invitation dealt with and Settings closed: the tour and the sample are offered');
+  assert.equal(shown(ctx, 'tourCard'), false, 'offered, not started');
+  await click(ctx, 'startOfferTourBtn');
   assert.equal(text(ctx, 'tourCount'), '1 of 8');
   assert.equal(focused(ctx), 'tourTitle');
   await click(ctx, 'tourSkipBtn');
   await click(ctx, 'settingsBtn');
   await click(ctx, 'saveSettingsBtn');
-  assert.equal(shown(ctx, 'tourCard'), false, 'once only: closing Settings later starts nothing');
+  assert.equal(shown(ctx, 'startOffer'), false, 'once only: closing Settings later offers nothing');
+  assert.equal(shown(ctx, 'tourCard'), false);
   await appDom.closeApp(ctx.dom);
 });
 
-test('an invitation put aside, or a dead one, holds the tour only until Settings is closed (HO-06)', async function () {
-  var aside = open(fakeServer(null), INVITE, { tour: true });
+test('an invitation put aside, or a dead one, holds the line only until Settings is closed (HO-06)', async function () {
+  var aside = open(fakeServer(null), INVITE, { firstRun: true });
   await ready(aside);
-  assert.equal(shown(aside, 'tourCard'), false);
+  assert.equal(shown(aside, 'startOffer'), false);
   await click(aside, 'saveSettingsBtn');
-  assert.equal(shown(aside, 'tourCard'), true);
+  assert.equal(shown(aside, 'startOffer'), true);
   await appDom.closeApp(aside.dom);
 
   var server = fakeServer(null);
   server.deadInvitations = [TOKEN];
-  var dead = open(server, INVITE, { tour: true });
+  var dead = open(server, INVITE, { firstRun: true });
   await ready(dead);
   assert.match(text(dead, 'accountStatus'), /used, revoked or has expired/);
-  assert.equal(shown(dead, 'tourCard'), false, 'the dead link\'s words are not covered either');
+  assert.equal(shown(dead, 'startOffer'), false, 'the dead link\'s words have nothing under them either');
   await click(dead, 'closeSettingsBtn');
-  assert.equal(shown(dead, 'tourCard'), true);
+  assert.equal(shown(dead, 'startOffer'), true);
   await appDom.closeApp(dead.dom);
 });
 
-test('without an invitation, or where the page is not Write_On\'s server, the first run\'s tour starts as it always did (HO-06)', async function () {
-  var plain = open(fakeServer(null), 'http://localhost/', { tour: true });
+test('without an invitation, or where the page is not Write_On\'s server, the first launch offers its line at once (HO-06)', async function () {
+  var plain = open(fakeServer(null), 'http://localhost/', { firstRun: true });
   await ready(plain);
-  assert.equal(shown(plain, 'tourCard'), true);
+  assert.equal(shown(plain, 'startOffer'), true);
+  assert.equal(shown(plain, 'tourCard'), false);
   await appDom.closeApp(plain.dom);
 
-  var elsewhere = open({ fetch: function () { return Promise.resolve({ status: 404, text: function () { return Promise.resolve('Not found'); } }); } }, INVITE, { tour: true });
+  var elsewhere = open({ fetch: function () { return Promise.resolve({ status: 404, text: function () { return Promise.resolve('Not found'); } }); } }, INVITE, { firstRun: true });
   await ready(elsewhere);
   assert.equal(shown(elsewhere, 'settingsModal'), false, 'no account here: nothing opened');
-  assert.equal(shown(elsewhere, 'tourCard'), true, 'so nothing holds the tour');
+  assert.equal(shown(elsewhere, 'startOffer'), true, 'so nothing holds the line');
   await appDom.closeApp(elsewhere.dom);
 });
 

@@ -11972,6 +11972,123 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 }
 
+/* The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample,
+   offered at the foot of the window. It goes at the first word typed. */
+.wo-start-offer {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  z-index: var(--wo-z-nudge);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2px 6px 2px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink-muted);
+  font: 500 calc(13px + var(--wo-chrome-step, 0px)) var(--wo-font-sans);
+  white-space: nowrap;
+}
+
+.wo-start-offer.wo-hidden {
+  display: none;
+}
+
+.wo-start-offer-lead {
+  margin-right: 4px;
+}
+
+.wo-start-offer-link,
+.wo-start-offer-close {
+  min-height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--wo-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wo-start-offer-link {
+  padding: 0 8px;
+  font-weight: 600;
+}
+
+.wo-start-offer-close {
+  min-width: 36px;
+  padding: 0;
+  color: var(--wo-ink-muted);
+  font-size: 1.25em;
+  line-height: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-start-offer-link:hover {
+    text-decoration: underline;
+  }
+
+  .wo-start-offer-close:hover {
+    color: var(--wo-ink);
+  }
+}
+
+.wo-start-offer-narrow {
+  display: none;
+}
+
+/* On a phone the line sits above the bar, and the sample's button is two words. */
+@media (max-width: 640px) {
+  .wo-start-offer {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+    gap: 0;
+    padding-left: 14px;
+  }
+
+  .wo-start-offer-wide {
+    display: none;
+  }
+
+  .wo-start-offer-narrow {
+    display: inline;
+  }
+}
+
+/* By touch each is a full target (ED-10). */
+html[data-pointer="touch"] .wo-start-offer-link,
+html[data-pointer="touch"] .wo-start-offer-close {
+  min-height: var(--wo-touch);
+}
+
+html[data-pointer="touch"] .wo-start-offer-close {
+  min-width: var(--wo-touch);
+}
+
+/* Focus mode shows the page alone. */
+html[data-chrome="minimal"] .wo-start-offer {
+  display: none;
+}
+
+/* In Write nothing is counted (FW-04): the Lab's and Overflow's buttons carry no number, in the bar
+   or in focus mode's dock. The counts are back in Edits and Review. */
+html.wo-mode-write #labBadge,
+html.wo-mode-write #overflowBadge,
+html.wo-mode-write #minLabCount,
+html.wo-mode-write #minOverflowCount {
+  display: none;
+}
+
+@media print {
+  .wo-start-offer {
+    display: none;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -14541,6 +14658,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       </div>
     </div>
 
+    <!-- The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample, offered. -->
+    <div id="startOffer" class="wo-start-offer wo-hidden" role="group">
+      <span id="startOfferLead" class="wo-start-offer-lead"></span>
+      <button id="startOfferTourBtn" class="wo-start-offer-link" type="button"></button>
+      <span id="startOfferDot" aria-hidden="true">·</span>
+      <button id="startOfferSampleBtn" class="wo-start-offer-link" type="button"><span id="startOfferSampleWide" class="wo-start-offer-wide"></span><span id="startOfferSampleNarrow" class="wo-start-offer-narrow"></span></button>
+      <button id="startOfferCloseBtn" class="wo-start-offer-close" type="button">×</button>
+    </div>
     <div id="toastContainer" class="wo-toasts" aria-live="polite"></div>
     <!-- A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said at once, and it stays. -->
     <div id="fileAlert" class="wo-file-alert wo-hidden" role="alert"></div>
@@ -28531,21 +28656,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
    * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
    * says light or dark, then the paper and accent (slice L2); the ids stay, as people have them stored.
    * What each theme brings is said here once (stream #189): whether it is dark (the page's
-   * data-scheme, which the stylesheet's dark rules key on), its font pairing, the view it starts
-   * in, and Midnight blue's own behaviour: the Lab as a menu (slice 15e), a take previewed as it's
+   * data-scheme, which the stylesheet's dark rules key on), its font pairing, and Midnight blue's own behaviour: the Lab as a menu (slice 15e), a take previewed as it's
    * typed (slice 15f) and the short count and leave button on a phone (U18, U19).
    */
   var THEMES = [
     { id: 'light', name: 'Light, warm paper', paper: '#faf8f5', ink: '#1c1b18', accent: '#c86d1f',
-      dark: false, pairs: PLAIN, firstView: 'review' },
+      dark: false, pairs: PLAIN },
     { id: 'dark', name: 'Dark, warm paper', paper: '#161513', ink: '#ece8e1', accent: '#e58e3c',
-      dark: true, pairs: PLAIN, firstView: 'review' },
+      dark: true, pairs: PLAIN },
     { id: 'jason-midnight', name: 'Dark, midnight blue', paper: '#070a1e', ink: '#ecc8b7', accent: '#7f79cf',
-      dark: true, pairs: MIDNIGHT, firstView: 'write', labAsMenu: true, previewWhileTyping: true, compactOnPhone: true },
+      dark: true, pairs: MIDNIGHT, labAsMenu: true, previewWhileTyping: true, compactOnPhone: true },
     { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a',
-      dark: false, pairs: GWILYM, firstView: 'review' },
+      dark: false, pairs: GWILYM },
     { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d',
-      dark: true, pairs: GWILYM, firstView: 'review' }
+      dark: true, pairs: GWILYM }
   ];
 
   /** The theme with this id, or null (System and anything unknown). */
@@ -28571,12 +28695,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var next = pairsFor(nextId);
     var same = Object.keys(next).every(function (k) { return was[k] === next[k]; });
     return same ? null : next;
-  }
-
-  /** The view a theme starts in before one is chosen (slice 16), or null for none of the five. */
-  function firstView(id) {
-    var theme = themeFor(id);
-    return theme ? theme.firstView : null;
   }
 
   /** The browser's colour (the theme-color meta) for a theme: its paper, Warm paper's for any other. */
@@ -28647,7 +28765,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     scheme: scheme,
     pairsFor: pairsFor,
     pairsOnChange: pairsOnChange,
-    firstView: firstView,
     browserColour: browserColour,
     themeHas: themeHas,
     SYSTEM_THEME: SYSTEM_THEME,
@@ -28732,8 +28849,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     // Milestones in the chain calendar and the weekly recap (slice K4): off until turned on.
     milestones: false,
     weeklyRecap: false,
-    // Where you left off (slice K5): off until turned on.
-    leftOff: false,
+    // Where you left off (slice K5): on until turned off (FW-02, ADR 0067); `leftOffChosen` once the
+    // switch has been used, so a stored `off` without it reads as the old default (src/starting.js).
+    leftOff: true,
+    leftOffChosen: false,
     // The starter (slice K6): off until turned on; even then it deals only when asked.
     starter: false,
     // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
@@ -35621,9 +35740,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var FOUND = ['findings', 'spelling', 'lab'];
   var SHOWN = { write: [], edits: OWN, review: OWN.concat(FOUND), skim: [] };
 
-  // The view each theme starts in comes from its row in SettingsView.THEMES (stream #189): Midnight
-  // blue starts plain, as its reference does; the others show everything, as the page did before the modes.
-  var SettingsView = root.WriteOnSettingsView || require('./settings-view.js');
+  // Write is where every theme starts (FW-04, ADR 0067): nothing is counted or marked while a first
+  // draft is being written. A view the writer chose is stored, and kept.
+  var FIRST = 'write';
 
   /** The modes offered: Skim joins the three while Skim view is on in Settings. */
   function modes(skimOn) {
@@ -35635,9 +35754,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return modes(skimOn).indexOf(mode) === -1 ? null : mode;
   }
 
-  /** The mode in use: the stored one, else the theme's first-run mode, else Review. */
-  function resolve(stored, theme, skimOn) {
-    return normalize(stored, skimOn) || SettingsView.firstView(theme) || 'review';
+  /** The mode in use: the one the writer chose (the stored one), else `first`, else Write. */
+  function resolve(stored, skimOn, first) {
+    return normalize(stored, skimOn) || normalize(first, false) || FIRST;
   }
 
   /** The mode after this one, for the shortcut and the switch: Write, Edits, Review, (Skim,) Write. */
@@ -35691,6 +35810,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   var WriteOnViewMode = {
     MODES: MODES,
+    FIRST: FIRST,
     SKIM: SKIM,
     ROOT_CLASSES: WITH_SKIM.map(rootClass),
     modes: modes,
@@ -36678,6 +36798,114 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   root.WriteOnLeftOff = WriteOnLeftOff;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnLeftOff;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On: starting (focused writing review FW-01 to FW-04; docs/adr/0067). The rules of the first
+ * launch and of coming back: a first launch opens an empty draft with the sample kept in the
+ * Library, and offers the tour and the sample in one line; "Where you left off" is on until the
+ * writer says otherwise; and the place the caret was in, so that a place that closes can put it
+ * back. Pure: the page draws and keeps focus (src/starting-ui.js).
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore || require('./core.js');
+  var DraftLists = root.WriteOnDraftLists || require('./draft-lists.js');
+
+  /** The first launch's one line, at the foot of the window. */
+  var OFFER = {
+    name: 'New to Write_On',
+    lead: 'New here?',
+    tour: 'Take the tour',
+    sample: 'Open the sample draft',
+    sampleShort: 'Sample draft',
+    close: 'Close'
+  };
+
+  /** A draft with nothing in it: an empty title line and one empty paragraph. */
+  function blankDraft() {
+    var doc = Core.createDocument({ title: '', blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', [''])] });
+    doc.title = ''; // "Untitled draft" is the title line's placeholder, not its text
+    return doc;
+  }
+
+  /**
+   * The drafts a first launch starts with: an empty one, open, and the sample kept in the Library
+   * behind it. `sampleFirst` is the journeys' kit (tests/helpers/sample-first.js): the sample alone.
+   */
+  function firstDrafts(blank, sample, sampleFirst) {
+    if (sampleFirst) return { docs: [sample], activeDocId: sample.id, sampleId: sample.id };
+    return { docs: [blank, sample], activeDocId: blank.id, sampleId: sample.id };
+  }
+
+  /**
+   * Whether the line is offered: on a first launch (`boot.firstRun`), not over a recovered copy,
+   * not once anything has been written, and not in the journeys' kit.
+   */
+  function offers(boot) {
+    return Boolean(boot && boot.firstRun) && boot.source !== 'recovery' && !boot.edited && !boot.sampleFirst;
+  }
+
+  /** The sample, while it is still among the drafts and not deleted: what "Open the sample draft" opens. */
+  function sampleIn(docs, sampleId) {
+    var found = (docs || []).filter(function (doc) { return doc.id === sampleId && DraftLists.listOf(doc) !== 'deleted'; });
+    return sampleId && found.length ? found[0] : null;
+  }
+
+  /**
+   * "Where you left off" as the stored settings have it: on, unless the writer turned it off.
+   * `leftOffChosen` is set the first time the switch is used, so an `off` without it is the
+   * default every copy stored before ADR 0067, never a choice.
+   */
+  function leftOff(settings) {
+    var s = settings || {};
+    return s.leftOffChosen === true ? s.leftOff === true : true;
+  }
+
+  /** The switch, used: its value, and that it was chosen. */
+  function chooseLeftOff(on) {
+    return { leftOff: on === true, leftOffChosen: true };
+  }
+
+  /**
+   * An account's Goals & habits as this device reads them: a copy kept before ADR 0067 has no
+   * `leftOffChosen`, so its "on" was chosen and its "off" was only the default.
+   */
+  function goalsRead(goals) {
+    if (!goals || typeof goals.leftOffChosen === 'boolean') return goals;
+    return Object.assign({}, goals, { leftOffChosen: goals.leftOff === true });
+  }
+
+  /** Where the caret is: the draft, the paragraph and how far into its text. Null when it is nowhere on the page. */
+  function caretPlace(docId, blockId, offset) {
+    if (!docId || !blockId) return null;
+    return { docId: docId, blockId: blockId, offset: offset > 0 ? Math.floor(offset) : 0 };
+  }
+
+  /** Whether a kept place is in the draft now open, in a paragraph it still has. */
+  function placeHolds(place, docId, blockIds) {
+    return Boolean(place) && place.docId === docId && (blockIds || []).indexOf(place.blockId) !== -1;
+  }
+
+  var WriteOnStarting = {
+    OFFER: OFFER,
+    blankDraft: blankDraft,
+    firstDrafts: firstDrafts,
+    offers: offers,
+    sampleIn: sampleIn,
+    leftOff: leftOff,
+    chooseLeftOff: chooseLeftOff,
+    goalsRead: goalsRead,
+    caretPlace: caretPlace,
+    placeHolds: placeHolds
+  };
+
+  root.WriteOnStarting = WriteOnStarting;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnStarting;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -40792,7 +41020,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
   var FIELDS = ['dailyGoal', 'goalBar', 'goalConfetti', 'chainCalendar', 'chainRestDays', 'chainFreezes', 'chainBy',
-    'chainWeekDays', 'sprints', 'nudge', 'nudgeAfter', 'milestones', 'weeklyRecap', 'leftOff', 'starter'];
+    'chainWeekDays', 'sprints', 'nudge', 'nudgeAfter', 'milestones', 'weeklyRecap', 'leftOff', 'leftOffChosen', 'starter'];
   var ROUTE = '/api/settings/goals';
 
   var FOLLOWING = 'Signed in, your Goals & habits follow your account on every device you sign in on.';
@@ -44007,6 +44235,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Sprints = root.WriteOnSprints;
   var Milestones = root.WriteOnMilestones;
   var LeftOff = root.WriteOnLeftOff;
+  var Starting = root.WriteOnStarting;
   var DraftLists = root.WriteOnDraftLists;
 
   /**
@@ -44482,12 +44711,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       }).join('\n');
     }
 
-    /** With the switch on, the open draft's caret goes to its last edit, and its last line shows. */
+    /** With the switch on, the open draft's caret goes to its last edit, and its last line shows. True when the caret went there. */
     function openWhereLeftOff() {
       hideLeftOffNote();
-      if (!state.settings.leftOff) return;
+      if (!state.settings.leftOff) return false;
       var place = LeftOff.placeIn(loadPlaces(), state.activeDocId, pageBlocks());
-      if (place && caretToPlace(place)) showLeftOffNote(place);
+      if (!place || !caretToPlace(place)) return false;
+      showLeftOffNote(place);
+      return true;
     }
 
     function bindLeftOff() {
@@ -44501,7 +44732,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         if (e.key === 'Escape') hideLeftOffNote();
       });
       el('settingLeftOff').addEventListener('change', function (e) {
-        state.settings.leftOff = Boolean(e.target.checked);
+        Object.assign(state.settings, Starting.chooseLeftOff(Boolean(e.target.checked))); // used: a choice from now on (FW-02)
         forgetLeftOffWhenOff();
         app.saveSettings();
       });
@@ -45630,8 +45861,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       btn.appendChild(draftRowLine(r));
       if (r.firstLine) btn.appendChild(draftSpan('wo-draft-first-line', r.firstLine));
       btn.addEventListener('click', function () {
-        app.switchDraft(r.id);
-        if (app.narrowWidth()) app.toggleDraftsSidebar(false);
+        app.chooseDraft(r.id); // the Library closes on every width (FW-03)
       });
       return btn;
     }
@@ -45695,6 +45925,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   var Core = root.WriteOnCore;
   var Welcome = root.WriteOnWelcome;
+  var Starting = root.WriteOnStarting;
   var Account = root.WriteOnAccount;
   var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
@@ -46489,7 +46720,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     var SYNC_AFTER_SAVE_MS = 3000;
     var SYNC_EVERY_MS = 60000;
-    var sync = { books: null, running: null, again: false, soon: null, every: null, welcome: null };
+    var sync = { books: null, running: null, again: false, soon: null, every: null, welcome: null, blank: null };
 
     function syncBooks() {
       if (!sync.books) {
@@ -46523,10 +46754,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return text === sync.welcome;
     }
 
+    /** An empty draft nobody has written in, as a first launch opens (FW-01): nothing to send yet. */
+    function nothingWritten(text) {
+      if (sync.blank === null) sync.blank = Core.serializeWorkingMarkdown(Starting.blankDraft(), { omitImagePayloads: true });
+      return text === sync.blank;
+    }
+
     function syncItems() {
       return state.docs.map(function (doc) {
         var sent = syncBody(doc);
-        return { id: doc.id, body: sent, sum: Sync.sum(sent), skip: untouchedWelcome(sent.text) };
+        return { id: doc.id, body: sent, sum: Sync.sum(sent), skip: untouchedWelcome(sent.text) || nothingWritten(sent.text) };
       });
     }
 
@@ -47237,6 +47474,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      * ------------------------------------------------------------------------*/
 
     var GoalsSync = globalThis.WriteOnGoalsSync;
+    var Starting = globalThis.WriteOnStarting;
     var goalsSync = followAccount({ module: GoalsSync, field: 'goals', apply: applyGoals, note: renderGoalsAccountNote, wait: 'goalsSent' });
 
     function renderGoalsAccountNote() {
@@ -47259,7 +47497,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     /** The account's goals put into this device's settings, saved here too so the page still works offline. */
     function applyGoals(goals) {
-      Object.assign(state.settings, GoalsSync.of(goals));
+      Object.assign(state.settings, GoalsSync.of(Starting.goalsRead(goals)));
       normalizeGoalSettings();
       if (!state.settings.nudge) keepWriting.liftNudge();
       keepWriting.forgetLeftOffWhenOff();
@@ -53401,6 +53639,135 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On: starting, on the page (focused writing review FW-01, FW-03; docs/adr/0067). A UI part
+ * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once, then bind(). It shows the
+ * first launch's one quiet line at the foot of the window ("New here? Take the tour · Open the
+ * sample draft"), which goes at the first word typed, by its × or when either is taken; and it
+ * keeps the place the caret was in when the focus left the page, so that a place that closes (the
+ * Library, a popover) can put it back. The rules and the words are starting.js.
+ */
+(function (root) {
+  'use strict';
+
+  var Starting = root.WriteOnStarting;
+
+  /** A paragraph's text on the page, and what typing in counts as the first keystroke. */
+  var EDITABLE = '#editorContainer .wo-editable';
+  var TYPED_IN = EDITABLE + ', #docTitleInput';
+
+  function install(app) {
+    var el = app.el;
+    var state = app.state;
+    var sampleId = null; // the sample this launch made, for "Open the sample draft"
+    var kept = null; // where the caret was when the focus last left the page
+
+    function within(node, selector) {
+      return node && node.closest ? node.closest(selector) : null;
+    }
+
+    /* The first launch's line (FW-01) ------------------------------------------------------------ */
+
+    function hideOffer() {
+      el('startOffer').classList.add('wo-hidden');
+    }
+
+    /** The line, when this launch is one to offer it on; the sample only while it is still a draft here. */
+    function offer(boot) {
+      if (!Starting.offers(boot)) return false;
+      sampleId = boot.sampleId;
+      var noSample = !Starting.sampleIn(state.docs, sampleId);
+      el('startOfferSampleBtn').classList.toggle('wo-hidden', noSample);
+      el('startOfferDot').classList.toggle('wo-hidden', noSample);
+      el('startOffer').classList.remove('wo-hidden');
+      return true;
+    }
+
+    function takeTour() {
+      hideOffer();
+      backToCaret(); // the tour ends where the caret was
+      app.startTour();
+    }
+
+    function openSample() {
+      hideOffer();
+      var sample = Starting.sampleIn(state.docs, sampleId);
+      if (sample) app.chooseDraft(sample.id);
+    }
+
+    function closeOffer() {
+      hideOffer();
+      if (!backToCaret()) app.skipToPage();
+    }
+
+    function onInput(ev) {
+      if (within(ev.target, TYPED_IN)) hideOffer();
+    }
+
+    /* The caret, kept and put back (FW-03) ------------------------------------------------------- */
+
+    /** The focus leaving a paragraph: where its caret was. */
+    function keepCaret(ev) {
+      var editable = within(ev.target, EDITABLE);
+      if (!editable) return;
+      var block = editable.closest('.wo-block');
+      kept = Starting.caretPlace(state.activeDocId, block && block.getAttribute('data-block-id'), app.caretOffsetIn(editable));
+    }
+
+    function pageBlockIds() {
+      return Array.prototype.map.call(el('editorContainer').querySelectorAll('.wo-block'), function (b) {
+        return b.getAttribute('data-block-id');
+      });
+    }
+
+    /** The caret back where it was in the open draft. False when that place is not known, or has gone. */
+    function backToCaret() {
+      if (!Starting.placeHolds(kept, state.activeDocId, pageBlockIds())) return false;
+      var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + kept.blockId + '"] .wo-editable');
+      if (!editable) return false;
+      app.placeCaretAt(editable, kept.offset);
+      return true;
+    }
+
+    /** Whether the focus is nowhere: on the body, or on something that has just been hidden. */
+    function focusLost() {
+      var at = document.activeElement;
+      return !at || at === document.body || Boolean(within(at, '.wo-hidden'));
+    }
+
+    /** After something closed: the caret back where it was, only if the focus was left nowhere. */
+    function backIfLost() {
+      return focusLost() && backToCaret();
+    }
+
+    function bind() {
+      el('startOffer').setAttribute('aria-label', Starting.OFFER.name);
+      el('startOfferLead').textContent = Starting.OFFER.lead;
+      el('startOfferTourBtn').textContent = Starting.OFFER.tour;
+      el('startOfferSampleBtn').setAttribute('aria-label', Starting.OFFER.sample);
+      el('startOfferSampleWide').textContent = Starting.OFFER.sample;
+      el('startOfferSampleNarrow').textContent = Starting.OFFER.sampleShort; // on a phone, where the line is one row
+      el('startOfferCloseBtn').setAttribute('aria-label', Starting.OFFER.close);
+      el('startOfferCloseBtn').title = Starting.OFFER.close;
+      el('startOfferTourBtn').addEventListener('click', takeTour);
+      el('startOfferSampleBtn').addEventListener('click', openSample);
+      el('startOfferCloseBtn').addEventListener('click', closeOffer);
+      document.addEventListener('input', onInput);
+      document.addEventListener('focusout', keepCaret);
+    }
+
+    return {
+      bind: bind,
+      offer: offer,
+      backToCaret: backToCaret,
+      backIfLost: backIfLost
+    };
+  }
+
+  root.WriteOnStartingUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Publish Studio UI part (docs/adr/0037-a-ui-part-per-place.md): opening the Studio, its
  * tabs (which one it opens on: docs/adr/0065), the channel previews and the "still open" line; the
  * "Copy or save a file" tab (the copies and File's exports, FW-13); the Ghost tab (the connection and its
@@ -54404,6 +54771,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
+  var Starting = globalThis.WriteOnStarting;
   var FullScreen = globalThis.WriteOnFullScreen;
   var TypingPause = globalThis.WriteOnTypingPause;
   var Days = globalThis.WriteOnDays;
@@ -54613,6 +54981,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     aiTransport: aiTransport,
     focusBlock: focusBlock,
     switchDraft: switchDraft,
+    chooseDraft: chooseDraft,
     createNewDraft: createNewDraft,
     renderPageBlocks: renderPageBlocks,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
@@ -54733,7 +55102,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var bootLocalDocsRaw = null;
   var bootNeedsFirstSave = false;
   var bootFromScriptable = false; // Scriptable's own store is authoritative on the iPad
-  var bootMadeWelcome = false; // this boot made the Welcome draft: a first run, so the tour opens (slice T1)
+  // A first run (FW-01, ADR 0067): this boot made the drafts, so the tour and the sample are offered.
+  var firstRun = { made: false, sampleId: null };
+  // The journeys written on the sample draft open on it, in Review, with nothing offered (tests/helpers/sample-first.js).
+  var sampleFirst = typeof window !== 'undefined' && window.__WRITE_ON_SAMPLE_FIRST__ === true;
   var idbConnection = null;
 
   // One connection, opened on first use and reused; dropped if the browser closes it.
@@ -55101,6 +55473,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     ['goalBar', 'goalConfetti', 'chainCalendar', 'sprints', 'nudge', 'milestones', 'weeklyRecap', 'leftOff', 'starter'].forEach(function (name) {
       state.settings[name] = state.settings[name] === true;
     });
+    // Where you left off is on until the writer turns it off (FW-02): an `off` nobody chose is the old default.
+    state.settings.leftOffChosen = state.settings.leftOffChosen === true;
+    state.settings.leftOff = Starting.leftOff(state.settings);
     setChainOptions(WritingChain.options(state.settings));
     state.settings.nudgeAfter = Sprints.normalizePause(state.settings.nudgeAfter);
   }
@@ -55160,11 +55535,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
 
     // Not saved yet: the recovery store may still hold the drafts (reconcileWithRecoveryStore).
-    var welcome = Welcome.createWelcomeDocument();
-    state.docs = [welcome];
-    state.activeDocId = welcome.id;
+    // A first launch: an empty draft to write in, the sample kept in the Library (FW-01).
+    var first = Starting.firstDrafts(blankDraft(), Welcome.createWelcomeDocument(), sampleFirst);
+    state.docs = first.docs;
+    state.activeDocId = first.activeDocId;
     bootNeedsFirstSave = true;
-    bootMadeWelcome = true;
+    firstRun = { made: true, sampleId: first.sampleId };
   }
 
   // Once booted, read the recovery copy; switch to it if it holds newer edits than the copy the
@@ -56838,6 +57214,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (state.draftsOpen) renderBackupLine();
     if (el('minDraftsBtn')) el('minDraftsBtn').classList.toggle('is-active', state.draftsOpen);
     draftsUi.renderDraftsList();
+  }
+
+  /** The Library closed by its ×, Esc or its own button: the caret back where it was (FW-03), else the focus on its button. */
+  function closeLibrary() {
+    toggleDraftsSidebar(false);
+    if (!startingUi.backToCaret()) el('draftsMenuBtn').focus();
+  }
+
+  /** The Library's button: open it, or close it as its × does. */
+  function pressLibraryButton() {
+    closeAllPopoversExcept(null);
+    if (state.draftsOpen) closeLibrary();
+    else toggleDraftsSidebar(true);
   }
 
   /** "Back up all drafts (.zip)": every draft as its working .md, in one .zip. An export; nothing stored changes. */
@@ -62598,10 +62987,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return state.settings.frameless;
   }
 
-  /** The view mode in use (slice 16): the stored one, else the theme's first-run mode. */
+  /** The view mode in use (slice 16): the one the writer chose, else Write in every theme (FW-04). */
   function currentViewMode() {
     if (finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
-    return ViewMode.resolve(state.settings.viewMode, state.settings.theme, state.settings.skimView);
+    return ViewMode.resolve(state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
   }
 
   /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
@@ -63097,16 +63486,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
   }
 
+  /** An empty draft, made now. No title yet: "Untitled draft" is the title line's placeholder (WH17). */
+  function blankDraft() {
+    var doc = Starting.blankDraft();
+    doc.createdAt = Date.now(); // Today's Ink: a draft created today is all today's ink
+    return doc;
+  }
+
   function createNewDraft() {
     if (state.sourceMode) toggleSourceMode();
-    // No title yet: "Untitled draft" is the title line's placeholder (WH17).
-    var newDoc = Core.createDocument({
-      title: '',
-      blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', [''])]
-    });
-    newDoc.title = '';
+    if (state.draftsOpen) toggleDraftsSidebar(false); // the page, whole and in sight, on every width (FW-03)
+    var newDoc = blankDraft();
     state.draftsList = 'drafts';
-    newDoc.createdAt = Date.now(); // Today's Ink: a draft created today is all today's ink
     state.docs.unshift(newDoc);
     state.activeDocId = newDoc.id;
     state.trimProposals = [];
@@ -63126,7 +63517,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     closeAllPopoversExcept(null);
     renderPageBlocks();
     saveToStorage();
-    keepWriting.openWhereLeftOff();
+    return keepWriting.openWhereLeftOff();
+  }
+
+  /**
+   * A draft the writer chose, in the Library or from the first launch's line: the Library closes on
+   * every width, and the caret is where they left off in it, else at the start of its text (FW-03).
+   */
+  function chooseDraft(docId) {
+    if (state.draftsOpen) toggleDraftsSidebar(false);
+    if (!switchDraft(docId)) skipToPage();
   }
 
   function draftById(docId) {
@@ -64428,6 +64828,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   var POPOVER_IDS = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay'];
+
+  function anyPopoverOpen() {
+    return POPOVER_IDS.some(function (id) { return el(id) && !el(id).classList.contains('wo-hidden'); });
+  }
 
   function closeAllPopoversExcept(keepId) {
     POPOVER_IDS.forEach(
@@ -66250,10 +66654,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
     el('draftsMenuBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
-      closeAllPopoversExcept(null);
-      toggleDraftsSidebar();
+      pressLibraryButton();
     });
-    el('closeDraftsBtn').addEventListener('click', function () { toggleDraftsSidebar(false); });
+    el('closeDraftsBtn').addEventListener('click', closeLibrary);
     el('draftsSearchInput').addEventListener('input', draftsUi.renderDraftsList);
     el('draftsLists').addEventListener('click', function (ev) {
       var btn = ev.target.closest('[data-list]');
@@ -66271,8 +66674,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (ev.key !== 'Escape') return;
       ev.preventDefault();
       ev.stopPropagation();
-      toggleDraftsSidebar(false);
-      el('draftsMenuBtn').focus();
+      closeLibrary();
     });
 
     el('paletteInput').addEventListener('input', renderPalette);
@@ -66393,8 +66795,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (el('minDraftsBtn')) {
       el('minDraftsBtn').addEventListener('click', function (ev) {
         ev.stopPropagation();
-        closeAllPopoversExcept(null);
-        toggleDraftsSidebar();
+        pressLibraryButton();
       });
     }
     if (el('insertImageBtn')) {
@@ -67322,7 +67723,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         }
         if (!activeModalContext && escapeHandInk()) return;
         dropUntouchedTake();
+        var popoverWasOpen = anyPopoverOpen();
         closeAllPopoversExcept(null);
+        // A popover that closed under the focus leaves it nowhere: back to the caret (FW-03; P5's takes list).
+        if (popoverWasOpen && !activeModalContext) startingUi.backIfLost();
         clearMultiBlockSelection();
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
         if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
@@ -67414,6 +67818,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     openPublish: function (tab) { publishUi.open(tab); }
   });
   var finishUi = globalThis.WriteOnFinishUi.install(appContext);
+  // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
+  Object.assign(appContext, { startTour: startTour });
+  var startingUi = globalThis.WriteOnStartingUi.install(appContext);
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -67573,7 +67980,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   /** The page again, the caret where it was (or at the start of the first paragraph). */
   function returnToPage(saved) {
-    var editable = saved && document.contains(saved.startContainer) ? saved.startContainer.parentElement.closest('.wo-editable') : null;
+    var at = saved && document.contains(saved.startContainer) ? saved.startContainer : null;
+    // An empty line's caret is in the line itself, not in a text node of it (a new draft's title, FW-01).
+    var editable = at ? (at.nodeType === 1 ? at : at.parentElement).closest('.wo-editable') : null;
     if (!editable) {
       skipToPage();
       return;
@@ -67703,10 +68112,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     else focusBlock(doc.blocks[1].id, false);
   }
 
-  /** The boot that made the Welcome draft is a first run: the tour opens (not over a recovered copy). */
-  function maybeStartFirstRunTour(source) {
-    if (source === 'recovery' || !bootMadeWelcome || window.__WRITE_ON_NO_FIRST_RUN_TOUR__ || state.undoStack.length) return;
-    accountUi.afterInvitation(startTour); // at once, unless an invitation in the address is still to be dealt with (HO-06)
+  /**
+   * A first run offers the tour and the sample in one line; nothing opens by itself (FW-01). Not over
+   * a recovered copy. An invitation in the address is dealt with first (HO-06): the line comes after.
+   */
+  function offerOnFirstRun(source) {
+    var boot = { firstRun: firstRun.made, sampleId: firstRun.sampleId, source: source, edited: state.undoStack.length > 0, sampleFirst: sampleFirst };
+    accountUi.afterInvitation(function () { startingUi.offer(boot); });
   }
 
   function bindTour() {
@@ -67771,15 +68183,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
     bindUi();
     bindTour();
+    startingUi.bind();
     renderPageBlocks();
-    keepWriting.openWhereLeftOff();
+    // A first launch starts with the caret in the empty draft's title (FW-01); a return, where the writer left off (FW-02).
+    if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
+    else keepWriting.openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 
     if (!bootFromScriptable) {
       state.recoveryReady = reconcileWithRecoveryStore();
-      state.recoveryReady.then(maybeStartFirstRunTour, function () {});
+      state.recoveryReady.then(offerOnFirstRun, function () {});
     }
     state.snapshotsReady = Promise.resolve(state.recoveryReady).then(applySnapshotLimit, applySnapshotLimit);
     state.accountReady = accountUi.startAccount();

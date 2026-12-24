@@ -99,6 +99,7 @@ var LOGIC_MODULES = {
   'src/sprints.js': [],
   'src/milestones.js': [],
   'src/left-off.js': [],
+  'src/starting.js': [],
   'src/todays-ink.js': [],
   'src/starter.js': [],
   'src/account.js': [], // fetch and the browser's passkeys are passed in (the hosted app's sign-in, ADR 0006)

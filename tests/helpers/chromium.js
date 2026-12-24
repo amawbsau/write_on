@@ -8,8 +8,8 @@
 //
 // staticPage() serves the committed write_on.html on a free local port (extra routes by
 // options.routes: { '/elsewhere': html }). hostedApp() runs the real server (server/main.js)
-// on a free port with a data directory of its own. Both leave the first-run tour off
-// (tests/helpers/no-tour.js).
+// on a free port with a data directory of its own. Both open on the sample draft, in Review
+// (tests/helpers/sample-first.js), unless asked for a real first launch.
 
 var test = require('node:test');
 var fs = require('node:fs');
@@ -18,7 +18,7 @@ var net = require('node:net');
 var os = require('node:os');
 var path = require('node:path');
 var chromium = require('playwright').chromium;
-var withoutTour = require('./no-tour.js').withoutTour;
+var sampleFirst = require('./sample-first.js').sampleFirst;
 
 var HTML = path.resolve(__dirname, '..', '..', 'write_on.html');
 
@@ -47,16 +47,17 @@ function serve(routes) {
 
 /**
  * The built page on a local server, in a Chromium. Returns a handle filled in before the tests
- * run: { browser, baseUrl }.
+ * run: { browser, baseUrl }. options.firstRun leaves every page a real first launch (ADR 0067).
  */
 function staticPage(options) {
-  var routes = (options && options.routes) || {};
+  var opts = options || {};
+  var routes = opts.routes || {};
   var app = { browser: null, baseUrl: '', server: null };
   test.before(async function () {
     app.server = serve(routes);
     await new Promise(function (resolve) { app.server.listen(0, '127.0.0.1', resolve); });
     app.baseUrl = 'http://127.0.0.1:' + app.server.address().port + '/';
-    app.browser = withoutTour(await launch());
+    app.browser = opts.firstRun ? await launch() : sampleFirst(await launch());
   });
   test.after(async function () {
     if (app.browser) await app.browser.close();
@@ -69,8 +70,8 @@ function staticPage(options) {
  * The hosted app (server/main.js) on a free port, in a Chromium. Returns { browser, origin, env,
  * running }, filled in before the tests run. options.env adds to the server's environment;
  * options.start passes its own options to start(); options.perTest starts a server of its own
- * for every test (for journeys that would hit the sign-in rate limit on one); options.tour
- * leaves the first-run tour on (the tour's own journeys).
+ * for every test (for journeys that would hit the sign-in rate limit on one); options.firstRun
+ * leaves every page a real first launch (the journeys of the first launch and the tour).
  */
 function hostedApp(options) {
   var opts = options || {};
@@ -91,7 +92,7 @@ function hostedApp(options) {
     app.running = null;
   }
   async function openBrowser() {
-    app.browser = opts.tour ? await launch() : withoutTour(await launch());
+    app.browser = opts.firstRun ? await launch() : sampleFirst(await launch());
   }
   if (opts.perTest) {
     test.before(openBrowser);

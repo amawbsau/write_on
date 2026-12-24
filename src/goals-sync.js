@@ -16,7 +16,7 @@
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
   var FIELDS = ['dailyGoal', 'goalBar', 'goalConfetti', 'chainCalendar', 'chainRestDays', 'chainFreezes', 'chainBy',
-    'chainWeekDays', 'sprints', 'nudge', 'nudgeAfter', 'milestones', 'weeklyRecap', 'leftOff', 'starter'];
+    'chainWeekDays', 'sprints', 'nudge', 'nudgeAfter', 'milestones', 'weeklyRecap', 'leftOff', 'leftOffChosen', 'starter'];
   var ROUTE = '/api/settings/goals';
 
   var FOLLOWING = 'Signed in, your Goals & habits follow your account on every device you sign in on.';

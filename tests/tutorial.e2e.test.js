@@ -155,8 +155,9 @@ test('Tools › Help, More › Help and Settings open it and close what they cam
 });
 
 test('the tour\'s last step offers it; renamed, a new one is made; from Write it shows Edits and says so', async function () {
-  var ctx = await booted(open({ firstRunTour: true }));
+  var ctx = await booted(open({ firstRun: true }));
   try {
+    click(ctx, 'startOfferTourBtn'); // a first launch offers the tour; it no longer starts by itself (FW-01)
     assert.equal(shown(ctx, 'tourCard'), true);
     assert.equal(shown(ctx, 'tourTutorialBtn'), false, 'not before the last step');
     for (var i = 0; i < 7; i += 1) click(ctx, 'tourNextBtn');
@@ -176,12 +177,12 @@ test('the tour\'s last step offers it; renamed, a new one is made; from Write it
     ctx.App.getDoc().title = 'My practice';
     click(ctx, 'menuTutorial');
     assert.equal(tutorials(ctx).length, 1);
-    assert.equal(ctx.App.getState().docs.length, 3, 'the Welcome draft, the renamed one and a new one');
+    assert.equal(ctx.App.getState().docs.length, 4, 'the first launch\'s empty draft and sample, the renamed one and a new one');
 
     // Finished: a new one too (only the Drafts shelf is looked at).
     ctx.App.markDraftFinished(ctx.App.getDoc().id);
     click(ctx, 'menuTutorial');
-    assert.equal(ctx.App.getState().docs.length, 4);
+    assert.equal(ctx.App.getState().docs.length, 5);
     assert.equal(ctx.App.getViewMode(), 'edits', 'Edits stays Edits');
   } finally {
     await appDom.closeApp(ctx.dom);

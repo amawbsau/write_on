@@ -1,0 +1,116 @@
+/* The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample,
+   offered at the foot of the window. It goes at the first word typed. */
+.wo-start-offer {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  z-index: var(--wo-z-nudge);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2px 6px 2px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink-muted);
+  font: 500 calc(13px + var(--wo-chrome-step, 0px)) var(--wo-font-sans);
+  white-space: nowrap;
+}
+
+.wo-start-offer.wo-hidden {
+  display: none;
+}
+
+.wo-start-offer-lead {
+  margin-right: 4px;
+}
+
+.wo-start-offer-link,
+.wo-start-offer-close {
+  min-height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--wo-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.wo-start-offer-link {
+  padding: 0 8px;
+  font-weight: 600;
+}
+
+.wo-start-offer-close {
+  min-width: 36px;
+  padding: 0;
+  color: var(--wo-ink-muted);
+  font-size: 1.25em;
+  line-height: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-start-offer-link:hover {
+    text-decoration: underline;
+  }
+
+  .wo-start-offer-close:hover {
+    color: var(--wo-ink);
+  }
+}
+
+.wo-start-offer-narrow {
+  display: none;
+}
+
+/* On a phone the line sits above the bar, and the sample's button is two words. */
+@media (max-width: 640px) {
+  .wo-start-offer {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+    gap: 0;
+    padding-left: 14px;
+  }
+
+  .wo-start-offer-wide {
+    display: none;
+  }
+
+  .wo-start-offer-narrow {
+    display: inline;
+  }
+}
+
+/* By touch each is a full target (ED-10). */
+html[data-pointer="touch"] .wo-start-offer-link,
+html[data-pointer="touch"] .wo-start-offer-close {
+  min-height: var(--wo-touch);
+}
+
+html[data-pointer="touch"] .wo-start-offer-close {
+  min-width: var(--wo-touch);
+}
+
+/* Focus mode shows the page alone. */
+html[data-chrome="minimal"] .wo-start-offer {
+  display: none;
+}
+
+/* In Write nothing is counted (FW-04): the Lab's and Overflow's buttons carry no number, in the bar
+   or in focus mode's dock. The counts are back in Edits and Review. */
+html.wo-mode-write #labBadge,
+html.wo-mode-write #overflowBadge,
+html.wo-mode-write #minLabCount,
+html.wo-mode-write #minOverflowCount {
+  display: none;
+}
+
+@media print {
+  .wo-start-offer {
+    display: none;
+  }
+}

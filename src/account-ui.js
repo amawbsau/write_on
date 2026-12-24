@@ -11,6 +11,7 @@
 
   var Core = root.WriteOnCore;
   var Welcome = root.WriteOnWelcome;
+  var Starting = root.WriteOnStarting;
   var Account = root.WriteOnAccount;
   var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
@@ -805,7 +806,7 @@
 
     var SYNC_AFTER_SAVE_MS = 3000;
     var SYNC_EVERY_MS = 60000;
-    var sync = { books: null, running: null, again: false, soon: null, every: null, welcome: null };
+    var sync = { books: null, running: null, again: false, soon: null, every: null, welcome: null, blank: null };
 
     function syncBooks() {
       if (!sync.books) {
@@ -839,10 +840,16 @@
       return text === sync.welcome;
     }
 
+    /** An empty draft nobody has written in, as a first launch opens (FW-01): nothing to send yet. */
+    function nothingWritten(text) {
+      if (sync.blank === null) sync.blank = Core.serializeWorkingMarkdown(Starting.blankDraft(), { omitImagePayloads: true });
+      return text === sync.blank;
+    }
+
     function syncItems() {
       return state.docs.map(function (doc) {
         var sent = syncBody(doc);
-        return { id: doc.id, body: sent, sum: Sync.sum(sent), skip: untouchedWelcome(sent.text) };
+        return { id: doc.id, body: sent, sum: Sync.sum(sent), skip: untouchedWelcome(sent.text) || nothingWritten(sent.text) };
       });
     }
 

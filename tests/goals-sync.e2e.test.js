@@ -16,7 +16,7 @@ var GOALS = {
   dailyGoal: 600, goalBar: true, goalConfetti: false,
   chainCalendar: true, chainRestDays: [0], chainFreezes: 2, chainBy: 'week', chainWeekDays: 4,
   sprints: true, nudge: false, nudgeAfter: 120,
-  milestones: true, weeklyRecap: false, leftOff: false, starter: true
+  milestones: true, weeklyRecap: false, leftOff: false, leftOffChosen: true, starter: true
 };
 
 function open(server, url, settings) {

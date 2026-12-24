@@ -66,8 +66,10 @@
     // Milestones in the chain calendar and the weekly recap (slice K4): off until turned on.
     milestones: false,
     weeklyRecap: false,
-    // Where you left off (slice K5): off until turned on.
-    leftOff: false,
+    // Where you left off (slice K5): on until turned off (FW-02, ADR 0067); `leftOffChosen` once the
+    // switch has been used, so a stored `off` without it reads as the old default (src/starting.js).
+    leftOff: true,
+    leftOffChosen: false,
     // The starter (slice K6): off until turned on; even then it deals only when asked.
     starter: false,
     // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.

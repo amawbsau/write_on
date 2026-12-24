@@ -25,7 +25,7 @@ var GOALS = {
   dailyGoal: 500, goalBar: true, goalConfetti: false,
   chainCalendar: true, chainRestDays: [0, 6], chainFreezes: 1, chainBy: 'day', chainWeekDays: 5,
   sprints: false, nudge: true, nudgeAfter: 60,
-  milestones: false, weeklyRecap: true, leftOff: false, starter: true
+  milestones: false, weeklyRecap: true, leftOff: false, leftOffChosen: true, starter: true
 };
 
 test('the goals are Settings › Goals & habits only: never the look and feel, a key or another setting', function () {

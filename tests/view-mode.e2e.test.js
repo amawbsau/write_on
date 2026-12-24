@@ -15,8 +15,9 @@ test.afterEach(function () {
   opened.splice(0).forEach(function (app) { app.toggleMinimalChrome(false); });
 });
 
-function open(settings) {
-  var ctx = appDom.open({ settings: settings });
+/** The app on the Harbour draft. Most tests here start in Review (the journeys' kit); `firstRun` is the app's own start. */
+function open(settings, firstRun) {
+  var ctx = appDom.open({ settings: settings, firstRun: firstRun });
   opened.push(ctx.App);
   var draft = ctx.Core.parseWorkingMarkdown(DRAFT, { title: 'Harbour' });
   ctx.App.getState().docs.unshift(draft);
@@ -42,7 +43,16 @@ function checked(ctx) {
   }).map(function (b) { return b.getAttribute('data-mode'); });
 }
 
-test('the page starts in Review, with one mode class on its root', function () {
+test('the page starts in Write in every theme, with one mode class on its root (FW-04)', function () {
+  [undefined, { theme: 'dark' }, { theme: 'gwilym-light' }].forEach(function (settings) {
+    var ctx = open(settings, true);
+    assert.deepEqual(rootModes(ctx), ['wo-mode-write']);
+    assert.deepEqual(checked(ctx), ['write']);
+    assert.equal(stored(ctx), undefined, 'nothing is stored until a mode is chosen');
+  });
+});
+
+test('the journeys\' kit starts in Review, with one mode class on its root', function () {
   var ctx = open();
   assert.deepEqual(rootModes(ctx), ['wo-mode-review']);
   assert.deepEqual(checked(ctx), ['review']);
@@ -161,14 +171,14 @@ test('the command palette has each mode', function () {
 });
 
 test('Midnight blue starts plain, in Write, until a mode is chosen; the stored mode wins after', function () {
-  var ctx = open({ theme: 'jason-midnight' });
+  var ctx = open({ theme: 'jason-midnight' }, true);
   assert.deepEqual(rootModes(ctx), ['wo-mode-write']);
   var again = open({ theme: 'jason-midnight', viewMode: 'review' });
   assert.deepEqual(rootModes(again), ['wo-mode-review']);
 });
 
 test('Midnight\'s three dots and the count line cycle the modes, the dot of the mode filled', function () {
-  var ctx = open({ theme: 'jason-midnight' });
+  var ctx = open({ theme: 'jason-midnight' }, true);
   ctx.doc.getElementById('chromeToggleBtn').click();
   var dots = ctx.doc.getElementById('minMarksBtn');
   var count = ctx.doc.getElementById('minCountText');
@@ -218,7 +228,7 @@ test('the More sheet has the view modes\' switch as a row, kept in step with the
 });
 
 test('the More sheet\'s switch is there in Midnight blue, starting on Write', function () {
-  var ctx = open({ theme: 'jason-midnight' });
+  var ctx = open({ theme: 'jason-midnight' }, true);
   assert.deepEqual(moreChecked(ctx), ['write']);
   ctx.doc.querySelector('#mobileViewModeSwitch [data-mode="review"]').click();
   assert.equal(stored(ctx), 'review');
