@@ -126,10 +126,36 @@ test('a file that changed outside Write_On: the draft\'s mark goes, so the statu
   assert.equal(FileStatus.stale(null), null);
 });
 
-test('the change is said in plain words, and whether the draft had moved on too (EE-03)', function () {
+test('the change is said in plain words, and what Load will do: bring the draft up to date, or open a new one beside changes of its own (EE-03, EL-05)', function () {
   assert.equal(FileStatus.changedWords('/home/ann/report.md', false),
-    'report.md changed outside Write_On. Load opens what it holds now as a new draft; this draft stays in your library.');
+    'report.md changed outside Write_On. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
   assert.equal(FileStatus.changedWords('C:\\Users\\ann\\report.md', true),
     'report.md changed outside Write_On, and this draft has changes it doesn\'t hold. Load opens what it holds now as a new draft; this draft stays in your library.');
   assert.match(FileStatus.changedWords('', false), /^The file changed outside Write_On\./);
+});
+
+test('a file opened again that differs from its draft is said so, in the same two ways (EL-05)', function () {
+  assert.equal(FileStatus.openedWords('/home/ann/report.md', false),
+    'report.md is already this draft, and it has changed on disk since. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
+  assert.equal(FileStatus.openedWords('/home/ann/report.md', true),
+    'report.md is already this draft, and the draft has changes the file doesn\'t hold. Load opens the file as a new draft; this draft stays in your library.');
+  assert.match(FileStatus.openedWords('', false), /^The file is already this draft/);
+});
+
+test('the draft a file is kept in: the first with that path that is not deleted (EL-05)', function () {
+  var gone = { id: 'a', filePath: '/home/ann/report.md', meta: { deletedAt: 5 } };
+  var kept = { id: 'b', filePath: '/home/ann/report.md', meta: {} };
+  var other = { id: 'c', filePath: '/home/ann/notes.md' };
+  assert.equal(FileStatus.draftOf([gone, other, kept], '/home/ann/report.md'), kept);
+  assert.equal(FileStatus.draftOf([gone, other], '/home/ann/report.md'), null);
+  assert.equal(FileStatus.draftOf([other, { id: 'd', filePath: null }], ''), null, 'no path is no file');
+  assert.equal(FileStatus.draftOf(null, '/home/ann/report.md'), null);
+});
+
+test('a draft holds its file\'s words while its mark is theirs (EL-05)', function () {
+  var doc = FileStatus.written({ filePath: '/home/ann/report.md' }, 'as written');
+  assert.equal(FileStatus.holds(doc, 'as written'), true);
+  assert.equal(FileStatus.holds(doc, 'moved on'), false);
+  assert.equal(FileStatus.holds({ filePath: '/home/ann/report.md' }, 'as written'), false, 'no mark is never guessed');
+  assert.equal(FileStatus.holds(null, ''), false);
 });

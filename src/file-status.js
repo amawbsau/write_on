@@ -4,7 +4,8 @@
  * save, and the file, only when the writer saves it. This module says which the words are in:
  * a fingerprint of the draft as its file last had it (meta.fileMark), what the save status says
  * for it (EL-02), the window title's mark, a failed open, save or export in plain words (EL-03),
- * and a file that changed outside Write_On (EE-03, ADR 0057). Pure: src/file-ui.js does the page's side.
+ * a file that changed outside Write_On (EE-03, ADR 0057), and a file opened again when a draft
+ * already has it (EL-05, ADR 0058). Pure: src/file-ui.js does the page's side.
  */
 (function (root) {
   'use strict';
@@ -56,8 +57,17 @@
     return doc;
   }
 
-  function inStep(doc, text) {
-    return Boolean(doc.meta) && doc.meta.fileMark === fingerprint(text);
+  /** True while the draft's file holds `text`, the draft's words: it has no changes of its own. Never guessed without a mark. */
+  function holds(doc, text) {
+    return Boolean(doc && doc.meta) && doc.meta.fileMark === fingerprint(text);
+  }
+
+  /** The draft kept in the file at `filePath`: the first with that path that is not deleted, or null (EL-05). */
+  function draftOf(docs, filePath) {
+    if (!filePath) return null;
+    return (docs || []).filter(function (doc) {
+      return doc.filePath === filePath && !(doc.meta && doc.meta.deletedAt);
+    })[0] || null;
   }
 
   /**
@@ -69,7 +79,7 @@
   function status(doc, text, failedName) {
     if (failedName) return { file: failedName, fileBehind: 'not written' };
     if (!doc || !doc.filePath) return { file: '', fileBehind: '' };
-    return { file: baseName(doc.filePath), fileBehind: inStep(doc, text) ? '' : 'not updated' };
+    return { file: baseName(doc.filePath), fileBehind: holds(doc, text) ? '' : 'not updated' };
   }
 
   /** The field this module keeps in a draft's meta (kept through Source view, src/drafts.js). */
@@ -107,14 +117,25 @@
     return doc || null;
   }
 
+  var IN_PLACE = 'Load brings this draft up to date with it; Keep mine leaves the draft as it is.';
+  var BESIDE = '; this draft stays in your library.';
+
   /**
-   * A file that changed outside Write_On, in plain words (EE-03, ADR 0057). `behind` says the draft
-   * had moved on from its file before the change, so neither holds the other's words.
+   * A file that changed outside Write_On, in plain words (EE-03, ADR 0057). `own` says the draft
+   * had moved on from its file before the change, so neither holds the other's words: Load then
+   * opens a new draft. Without changes of its own, Load brings the draft up to date (ADR 0058).
    */
-  function changedWords(filePath, behind) {
+  function changedWords(filePath, own) {
     var name = baseName(filePath) || 'The file';
-    return name + ' changed outside Write_On' + (behind ? ', and this draft has changes it doesn\'t hold' : '') +
-      '. Load opens what it holds now as a new draft; this draft stays in your library.';
+    if (!own) return name + ' changed outside Write_On. ' + IN_PLACE;
+    return name + ' changed outside Write_On, and this draft has changes it doesn\'t hold. Load opens what it holds now as a new draft' + BESIDE;
+  }
+
+  /** A file opened again whose words are not its draft's (EL-05, ADR 0058); `own` as for changedWords. */
+  function openedWords(filePath, own) {
+    var name = baseName(filePath) || 'The file';
+    if (!own) return name + ' is already this draft, and it has changed on disk since. ' + IN_PLACE;
+    return name + ' is already this draft, and the draft has changes the file doesn\'t hold. Load opens the file as a new draft' + BESIDE;
   }
 
   var WriteOnFileStatus = {
@@ -125,7 +146,10 @@
     metaFields: metaFields,
     windowTitle: windowTitle,
     stale: stale,
+    holds: holds,
+    draftOf: draftOf,
     changedWords: changedWords,
+    openedWords: openedWords,
     failureWords: failureWords
   };
 

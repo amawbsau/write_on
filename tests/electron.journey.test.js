@@ -27,7 +27,19 @@ async function launch(existingUserData, extraEnv, extraArgs) {
   var errors = [];
   win.on('pageerror', function (err) { errors.push(err.message); });
   await win.waitForSelector('.wo-editable');
+  await windowShown(app);
   return { app: app, win: win, errors: errors, userData: userData };
+}
+
+/** The window is made hidden and shown once its page has drawn (EL-19): wait for that, as a person does. */
+function windowShown(app) {
+  return app.evaluate(function (electron) {
+    return new Promise(function (resolve) {
+      var w = electron.BrowserWindow.getAllWindows()[0];
+      if (w.isVisible()) resolve();
+      else w.once('show', resolve);
+    });
+  });
 }
 
 /** Start Write_On again on the same profile, as a second double-click would; resolves with its exit code. */
@@ -186,7 +198,7 @@ test('the bridge\'s clipboard, spelling and zoom calls answer (the APIs an Elect
   }
 });
 
-test('F11 and View > Full Screen enter full screen as a browser does; F11 or Esc leaves it', { skip: needsDisplay && 'no display' }, async function () {
+test('F11 and View > Full Screen enter full screen as a browser does; F11 leaves it, and Esc only when nothing was open (EL-09)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
     var item = await s.app.evaluate(function (electron) {
@@ -204,9 +216,65 @@ test('F11 and View > Full Screen enter full screen as a browser does; F11 or Esc
 
     await s.win.evaluate(function () { return window.electronAPI.windowAction('toggleFullScreen'); });
     assert.ok(await waitForFullScreen(s.app, true), 'the page\'s command enters full screen');
+
+    // Esc closes what is open and the window stays in full screen: the first run's tour, the
+    // palette, a menu, Settings, a word's takes.
+    var stays = async function (what, shut) {
+      await pressKey(s.app, 'Escape');
+      await s.win.waitForSelector(shut, { state: 'attached' });
+      await pause(300);
+      assert.equal((await windowFacts(s.app)).fullScreen, true, 'Esc closed ' + what + ': still in full screen');
+    };
+    await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
+    await stays('the tour', '#tourCard.wo-hidden');
+    await s.win.keyboard.press('Control+k');
+    await s.win.waitForSelector('#commandPalette:not(.wo-hidden)');
+    await stays('the palette', '#commandPalette.wo-hidden');
+    await s.win.click('#toolsMenuBtn');
+    await s.win.waitForSelector('#toolsMenu:not(.wo-hidden)');
+    await stays('a menu', '#toolsMenu.wo-hidden');
+    await s.win.click('#settingsBtn');
+    await s.win.waitForSelector('#settingsModal:not(.wo-hidden)');
+    await stays('Settings', '#settingsModal.wo-hidden');
+    await s.win.click('.wo-alt-chip, .wo-alt');
+    await s.win.waitForSelector('#altPopover:not(.wo-hidden)');
+    await stays('a word\'s takes', '#altPopover.wo-hidden');
+
+    // With nothing open, Esc leaves full screen, from the page and from its title box alike.
     await pressKey(s.app, 'Escape');
-    assert.ok(await waitForFullScreen(s.app, false), 'Esc leaves full screen');
+    assert.ok(await waitForFullScreen(s.app, false), 'Esc with nothing open leaves full screen');
+    await pressKey(s.app, 'Escape');
+    await pause(300);
+    assert.equal((await windowFacts(s.app)).fullScreen, false, 'and never enters it');
     assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+// EL-19: the window is made hidden and shown when its page has drawn, so a light theme does not
+// open with a flash of the window's own navy. Seen on a window made while the journey watches:
+// the one the frameless setting builds, by the same createWindow.
+test('a window is made hidden and shown only once its page is ready to show (EL-19)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    assert.equal(await s.app.evaluate(function (electron) { return electron.BrowserWindow.getAllWindows()[0].isVisible(); }), true, 'the first window is shown');
+    await s.app.evaluate(function (electron) {
+      globalThis.woMade = [];
+      electron.app.on('browser-window-created', function (_ev, w) {
+        var made = { visibleWhenMade: w.isVisible(), order: [] };
+        globalThis.woMade.push(made);
+        w.once('ready-to-show', function () { made.order.push('ready-to-show'); });
+        w.once('show', function () { made.order.push('show'); });
+      });
+    });
+    await s.win.evaluate(function () { return window.electronAPI.windowAction('setFramelessWindow', { frameless: true }); });
+    for (var i = 0; i < 50; i += 1) {
+      var made = await s.app.evaluate(function () { return globalThis.woMade; });
+      if (made.length && made[0].order.length === 2) break;
+      await pause(100);
+    }
+    assert.deepEqual(made, [{ visibleWhenMade: false, order: ['ready-to-show', 'show'] }]);
   } finally {
     await s.app.close();
   }
@@ -471,8 +539,7 @@ test('as Windows 11, a fresh profile opens the tour in the title-bar toolbar, cl
 test('with Match the system in dark, the tour\'s card is drawn in the dark theme and every word on it is at 4.5:1', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
-    await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
-    await s.win.keyboard.press('Escape');
+    await endFirstRunTour(s.win);
     await s.app.evaluate(function (electron) { electron.nativeTheme.themeSource = 'dark'; });
     await s.win.evaluate(function () {
       document.getElementById('settingsBtn').click();
@@ -809,7 +876,7 @@ test('the desktop app loads the drawing bundle from its own files and a drawing 
   try {
     var asked = [];
     s.win.on('request', function (req) { if (!/^(data|blob|about):/.test(req.url())) asked.push(req.url()); });
-    await s.win.keyboard.press('Escape');
+    await endFirstRunTour(s.win);
     await s.win.evaluate(function () {
       return new Promise(function (resolve, reject) {
         var script = document.createElement('script');
@@ -859,7 +926,7 @@ test('Tools › Insert › Drawing… draws a figure into the draft, and "Edit d
     var elsewhere = [];
     win.on('request', function (req) { if (!/^(file|data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
     // A fresh profile opens the tour of the controls: put it away first.
-    await win.keyboard.press('Escape');
+    await endFirstRunTour(win);
     await win.evaluate(function () { document.getElementById('insertDrawingBtn').click(); });
     await win.waitForSelector('#drawingHost canvas.interactive');
     var box = await win.evaluate(function () { var r = document.querySelector('#drawingHost canvas.interactive').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
@@ -904,7 +971,7 @@ test('Tools › Board… shows the draft as cards; a moved card is applied to th
     var elsewhere = [];
     win.on('request', function (req) { if (!/^(file|data|blob|about):/.test(req.url())) elsewhere.push(req.url()); });
     // A fresh profile opens the tour of the controls: put it away first.
-    await win.keyboard.press('Escape');
+    await endFirstRunTour(win);
     await moves.seedPiece(win);
     var written = await moves.lines(win);
     await moves.openBoard(win);
@@ -959,7 +1026,6 @@ function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
  * right-click, so Chromium's (which says what is misspelt) is asked for here.
  */
 async function writeForSpelling(s, text) {
-  await s.win.keyboard.press('Escape');
   await s.win.evaluate(function () {
     var old = document.getElementById('woSpellingProbe');
     if (old) old.remove();
@@ -1022,6 +1088,7 @@ test('with spellcheck on nothing is asked of the network, and the shipped dictio
     assert.equal(await s.app.evaluate(function (electron) { return electron.session.defaultSession.isSpellCheckerEnabled(); }), true);
     assert.deepEqual(await sessionLanguages(s.app), ['en-US']);
     assert.deepEqual(fs.readdirSync(path.join(s.userData, 'Dictionaries')).sort(), manifest.languages.map(function (l) { return l.file; }).sort());
+    await endFirstRunTour(s.win);
     await writeForSpelling(s, 'A speling mistake in colour. ');
     var said = await waitForMisspelt(s, 'speling');
     assert.equal(said.word, 'speling');
@@ -1042,6 +1109,7 @@ test('on a system in a language that is not shipped, an offered one is checked a
   try {
     assert.equal(await s.app.evaluate(function (electron) { return electron.app.getLocale(); }), 'fr');
     assert.deepEqual(await sessionLanguages(s.app), ['en-US']);
+    await endFirstRunTour(s.win);
     await writeForSpelling(s, 'Some wordz. ');
     await pause(3000);
     assert.deepEqual(proxy.asked, []);
@@ -1058,7 +1126,7 @@ test('the spelling languages are chosen in Settings, kept for the next start, an
   var s = await launch(null, null, [proxy.arg]);
   var userData = s.userData;
   try {
-    await s.win.keyboard.press('Escape');
+    await endFirstRunTour(s.win);
     await s.win.click('#settingsBtn');
     await s.win.click('#settingsTab-writing');
     var rows = s.win.locator('#spellLanguageList label');
@@ -1158,7 +1226,7 @@ test('the desktop app says "Closing Write_On forgets…", and after a restart th
   var s = await launch();
   var userData = s.userData;
   try {
-    await s.win.keyboard.press('Escape');
+    await endFirstRunTour(s.win);
     await s.win.click('#settingsBtn');
     await s.win.click('#settingsTab-ai');
     assert.equal(await s.win.textContent('#aiCredentialsNote'), 'Credentials are session-only. Closing Write_On forgets API, Ghost and LinkedIn secrets.');
@@ -1263,10 +1331,11 @@ test('File › Open Recent lists the files opened and saved, opens one without a
       electron.dialog.showOpenDialog = function () { global.woDialogs += 1; return Promise.resolve({ canceled: true }); };
       electron.dialog.showSaveDialog = function () { global.woDialogs += 1; return Promise.resolve({ canceled: true }); };
     });
+    // a.md is a draft from yesterday: Open Recent goes to it, and adds no second draft of it (EL-05).
     var before = await s.win.evaluate(function () { return window.WriteOnApp.getState().docs.length; });
     await chooseRecent(s.app, 'a.md — ' + dir);
-    await s.win.waitForFunction(function (n) { return window.WriteOnApp.getState().docs.length === n + 1; }, before);
-    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getDoc().filePath; }), a);
+    await waitForDraftFrom(s.win, a);
+    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getState().docs.length; }), before);
     await waitForStatus(s.win, /^Saved to a\.md/);
     assert.deepEqual((await recentRows(s.app)).slice(0, 3), ['a.md — ' + dir, 'c.md — ' + dir, 'b.md — ' + dir], 'and it moves to the top');
 
@@ -1382,7 +1451,7 @@ test('back at the window, a file changed outside Write_On is said once, with Loa
     await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
     var said = await fileAlert(s.win);
     assert.equal(said.role, 'alert');
-    assert.equal(said.words, 'report.md changed outside Write_On. Load opens what it holds now as a new draft; this draft stays in your library.');
+    assert.equal(said.words, 'report.md changed outside Write_On. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
     assert.deepEqual(said.buttons, ['Load', 'Keep mine']);
     assert.equal(said.onScreen, true);
     said.buttonHeights.forEach(function (h) { assert.ok(h >= 24, 'a button of ' + h + ' px'); });
@@ -1428,6 +1497,180 @@ test('back at the window, a file changed outside Write_On is said once, with Loa
     await regainFocus(s.app);
     await pause(300);
     assert.equal(await hidden(), true);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+// D5 (stream #259; ADR 0058).
+
+function draftsIn(win, file) {
+  return win.evaluate(function (wanted) {
+    return window.WriteOnApp.getState().docs.filter(function (d) { return d.filePath === wanted; }).map(function (d) { return d.id; });
+  }, file);
+}
+
+// EL-05: a file that is already a draft is not opened a second time. The draft that has it is
+// shown; if the file's words are not the draft's, the writer is asked, and Load brings a draft with
+// no changes of its own up to date where it is (D4's open question, the same answer on focus).
+test('opening a file that is already a draft goes to that draft; changed on disk, it asks, and Load brings the draft up to date in place (EL-05)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-twice-'));
+  var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
+  var s = await launch();
+  try {
+    await endFirstRunTour(s.win);
+    await standInDialogs(s.app, file);
+    await menuAction(s.app, 'open-md');
+    await waitForDraftFrom(s.win, file);
+    await waitForStatus(s.win, /^Saved to report\.md/);
+    var mine = (await draftsIn(s.win, file))[0];
+
+    // From another draft, File › Open on the same file: the draft that has it is shown, and there is one.
+    await menuAction(s.app, 'new-draft');
+    await s.win.waitForFunction(function (id) { return window.WriteOnApp.getDoc().id !== id; }, mine);
+    await menuAction(s.app, 'open-md');
+    await s.win.waitForFunction(function (id) { return window.WriteOnApp.getDoc().id === id; }, mine);
+    await s.win.waitForSelector('.wo-toast:has-text("report.md is already open")');
+    assert.deepEqual(await draftsIn(s.win, file), [mine], 'no second draft of the file');
+    assert.equal(await s.win.evaluate(function () { return document.getElementById('fileAlert').classList.contains('wo-hidden'); }), true);
+
+    // The file changes while Write_On has the focus, and is opened again: the draft, and a question.
+    changeOutside(file, '# Quarterly report\n\nRewritten in another editor.\n');
+    await menuAction(s.app, 'open-md');
+    await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
+    var said = await fileAlert(s.win);
+    assert.equal(said.words, 'report.md is already this draft, and it has changed on disk since. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
+    assert.deepEqual(said.buttons, ['Load', 'Keep mine']);
+    assert.equal(said.onScreen, true);
+    assert.match(await s.win.textContent('.wo-block[data-type="p"] .wo-editable'), /As it is on disk\./);
+    await pressAlertButton(s.win, 'Load');
+    await s.win.waitForFunction(function () { return /Rewritten in another editor\./.test(document.querySelector('.wo-block[data-type="p"] .wo-editable').textContent); });
+    assert.deepEqual(await draftsIn(s.win, file), [mine], 'the same draft, brought up to date');
+    await waitForStatus(s.win, /^Saved to report\.md/);
+    // Main read it for the open: coming back to the window says nothing more about that change.
+    await regainFocus(s.app);
+    await pause(300);
+    assert.equal(await s.win.evaluate(function () { return document.getElementById('fileAlert').classList.contains('wo-hidden'); }), true);
+
+    // Noticed on coming back to the window, with no changes of mine: Load is in place there too.
+    changeOutside(file, '# Quarterly report\n\nPulled from the repository.\n');
+    await regainFocus(s.app);
+    await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
+    await pressAlertButton(s.win, 'Load');
+    await s.win.waitForFunction(function () { return /Pulled from the repository\./.test(document.querySelector('.wo-block[data-type="p"] .wo-editable').textContent); });
+    assert.deepEqual(await draftsIn(s.win, file), [mine]);
+
+    // With words of mine the file doesn't hold, opening it again asks, and Keep mine leaves one draft.
+    await typeAtEndOfDraft(s.win, ' Mine, not yet in the file.');
+    await waitForStatus(s.win, /report\.md not updated$/);
+    await menuAction(s.app, 'open-md');
+    await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
+    assert.match((await fileAlert(s.win)).words, /^report\.md is already this draft, and the draft has changes the file doesn't hold\. Load opens the file as a new draft/);
+    await pressAlertButton(s.win, 'Keep mine');
+    assert.deepEqual(await draftsIn(s.win, file), [mine]);
+    assert.match(await s.win.textContent('.wo-block[data-type="p"] .wo-editable'), /Mine, not yet in the file\./);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+// EL-07: the page saves 180 ms after the last key. Closed sooner than that, the words used to be
+// gone at the next start; now the page writes them as it goes.
+test('words typed and the window closed at once are there at the next start (EL-07)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  var userData = s.userData;
+  var closed = new Promise(function (resolve) { s.app.on('close', resolve); });
+  try {
+    await endFirstRunTour(s.win);
+    await pause(400); // whatever the start had to save is saved
+    await s.win.click('.wo-block[data-type="p"] .wo-editable');
+    await s.win.keyboard.press('Control+End');
+    // The last keys and the close go to the app together, as Alt+F4 straight after typing does.
+    await s.app.evaluate(function (electron) {
+      var w = electron.BrowserWindow.getAllWindows()[0];
+      ' Lastwords'.split('').forEach(function (ch) { w.webContents.sendInputEvent({ type: 'char', keyCode: ch }); });
+      setTimeout(function () { w.close(); }, 60);
+    }).catch(function () { /* the app went as it answered */ });
+    await closed;
+  } finally {
+    await s.app.close().catch(function () {});
+  }
+  s = await launch(userData);
+  try {
+    assert.match(await s.win.textContent('#editorContainer'), /Lastwords/, 'the last words were saved on the way out');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+/** The title box against its words, and how much bare bar there is beside it to drag the window by. */
+function titleBarFacts(win) {
+  return win.evaluate(function () {
+    var input = document.getElementById('docTitleInput');
+    var box = input.getBoundingClientRect();
+    var style = getComputedStyle(input);
+    var pen = document.createElement('canvas').getContext('2d');
+    pen.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+    var words = pen.measureText(input.value || input.placeholder).width;
+    var right = document.querySelector('.wo-topbar-right').getBoundingClientRect();
+    var bare = 0; // px along the bar's middle, from the title to the controls on the right, that are the bar itself
+    for (var x = Math.ceil(box.right); x < right.left; x += 1) {
+      var hit = document.elementFromPoint(x, box.top + box.height / 2);
+      if (hit && !hit.closest('button, input, .wo-menu, .wo-save-wrap')) bare += 1;
+    }
+    return { width: box.width, words: words, bare: bare, region: style.getPropertyValue('-webkit-app-region') || style.webkitAppRegion };
+  });
+}
+
+/** A window with room to spare in its toolbar: at 1280 px the controls fill it whatever the title's width. */
+async function widenWindow(s) {
+  await s.app.evaluate(function (electron) { electron.BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1600, height: 800 }); });
+  // The bar has taken the new width too: under Windows' caption buttons its end follows a moment later.
+  await s.win.waitForFunction(function () { return document.querySelector('.wo-topbar-right').getBoundingClientRect().right >= 1400; });
+}
+
+// EL-08: where the toolbar is the title bar (Windows' look, and the hidden frame), the title box
+// was as wide as the free space and, being a text box, did not drag: 70 to 119 px of the bar did.
+test('where the toolbar is the title bar, the title is only as wide as its words and the bar beside it is bare to drag by (EL-08)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch(null, AS_WINDOWS_11);
+  var userData = s.userData;
+  try {
+    await endFirstRunTour(s.win);
+    await s.win.waitForFunction(function () { return document.documentElement.classList.contains('wo-titlebar-overlay'); });
+    await widenWindow(s);
+    var facts = await titleBarFacts(s.win);
+    assert.equal(facts.region, 'no-drag', 'the title is still a box to type in');
+    assert.ok(facts.width <= facts.words + 32, 'the title box is ' + Math.round(facts.width) + ' px for ' + Math.round(facts.words) + ' px of words');
+    assert.ok(facts.bare >= 250, facts.bare + ' px of bare bar beside the title');
+
+    // It grows as the title is typed, to its limit, and shrinks again.
+    await s.win.fill('#docTitleInput', 'A much longer title than the one the welcome draft came with, to be typed in full');
+    var longer = await titleBarFacts(s.win);
+    assert.ok(longer.width > facts.width, 'the box grew with its words');
+    assert.ok(longer.width <= 560, 'never past its limit: ' + longer.width);
+    await s.win.fill('#docTitleInput', 'Short');
+    var shorter = await titleBarFacts(s.win);
+    assert.ok(shorter.width < facts.width && shorter.width >= 72, 'short, and still a box to click: ' + shorter.width);
+    await s.win.fill('#docTitleInput', '');
+    var empty = await titleBarFacts(s.win);
+    assert.ok(empty.width >= empty.words, '"Untitled draft" shows whole: ' + empty.width);
+
+    // The hidden frame is the same bar.
+    await s.win.evaluate(function () { return window.electronAPI.windowAction('setFramelessWindow', { frameless: true }); });
+    await pause(300);
+  } finally {
+    await s.app.close();
+  }
+  s = await launch(userData, AS_WINDOWS_11);
+  try {
+    await s.win.waitForFunction(function () { return document.documentElement.classList.contains('wo-frameless'); });
+    await widenWindow(s);
+    var frameless = await titleBarFacts(s.win);
+    assert.ok(frameless.width <= frameless.words + 32, 'the title box is ' + Math.round(frameless.width) + ' px for ' + Math.round(frameless.words) + ' px of words');
+    assert.ok(frameless.bare >= 250, frameless.bare + ' px of bare bar beside the title');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
