@@ -114,7 +114,7 @@ html[data-chrome="minimal"] .wo-min-hud {
   margin: 0;
   pointer-events: auto;
   font-family: var(--wo-meta-font, var(--wo-font-mono));
-  font-size: 11px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
   white-space: nowrap;
   overflow: hidden;
@@ -192,7 +192,7 @@ html[data-chrome="minimal"] .wo-min-hud {
   background: transparent;
   color: var(--wo-ink-soft);
   font-family: var(--wo-meta-font, var(--wo-font-mono));
-  font-size: 11px;
+  font-size: calc(12px + var(--wo-chrome-step));
   padding: 3px 8px;
   border-radius: var(--wo-radius);
   cursor: pointer;

@@ -159,3 +159,11 @@ test('face: a phone opens Settings on the list, a choice shows the section, Back
   assert.equal(View.face('back', false), 'section', 'wider there is nowhere to go back to');
   assert.equal(View.face('anything else', true), 'section');
 });
+
+test('ED-13: the chrome grows a step for every 2 px of page text over the usual, and never shrinks', function () {
+  var steps = [15, 16, 17, 18, 19, 20, 21, 22, 23].map(View.chromeStep);
+  assert.deepEqual(steps, [0, 0, 0, 0, 0, 1, 1, 2, 2]);
+  assert.equal(View.chromeStep(undefined), 0, 'no stored size is the usual one');
+  assert.equal(View.chromeStep('21'), 1, 'a stored string counts');
+  assert.equal(View.chromeStep(40), 2, 'no further than two steps');
+});

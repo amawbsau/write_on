@@ -49,6 +49,8 @@
   --wo-editor-font: var(--wo-font-serif);
   --wo-editor-size: 19px;
   --wo-editor-lh: 1.72;
+  /* What the bar's words add to their size as the page's text grows (ED-13): 0, 1 or 2 px. */
+  --wo-chrome-step: 0px;
 
   /* Layers, lowest first: what sits over what. A new overlay takes the layer it belongs to, not a
      number of its own. (Numbers inside one component, like a card over its own rail, stay local.) */

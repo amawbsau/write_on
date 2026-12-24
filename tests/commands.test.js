@@ -202,10 +202,10 @@ test('the right-click and paragraph menus take their key labels from the registr
   assert.deepEqual(keysFor('blkFlipAltBtn'), ['Alt+]']);
   assert.deepEqual(keysFor('blkAddAltBtn'), ['Mod+Shift+/']);
   assert.deepEqual(keysFor('ctxSettleAltBtn'), ['Mod+Enter']);
-  assert.deepEqual(keysFor('ctxUndoBtn'), ['Mod+Z'], 'its main key only');
+  assert.deepEqual(keysFor('ctxGhostBtn'), ['Mod+Shift+G'], 'its main key only');
+  assert.deepEqual(keysFor('ctxUndoBtn'), [], 'Undo has left the right-click menu (ED-16)');
   assert.deepEqual(keysFor('menuSaveMdAs'), ['Mod+Shift+S'], 'a control it clicks');
   assert.deepEqual(keysFor('ctxCopyBtn'), ['Mod+C'], "a key the browser answers itself");
-  assert.deepEqual(keysFor('ctxFullScreenBtn'), ['F11']);
   assert.deepEqual(keysFor('settingsBtn'), [], 'a command with no key labels nothing');
   var controls = labels.map(function (l) { return l.control; });
   assert.equal(new Set(controls).size, controls.length, 'each control is labelled once');
@@ -213,8 +213,11 @@ test('the right-click and paragraph menus take their key labels from the registr
 
 test("the browser's own keys are labelled but run nothing and are not in Settings' list", function () {
   Commands.BROWSER_KEYS.forEach(function (b) {
-    assert.ok(b.keys && b.label && b.labels.length > 0, b.label + ' has a key and controls');
+    assert.ok(b.keys && b.label, b.label + ' has a key');
   });
+  // ED-16: the right-click menu keeps Cut, Copy and Paste; the others are only the desktop menu bar's.
+  var labelled = Commands.BROWSER_KEYS.filter(function (b) { return b.labels; }).map(function (b) { return b.label; });
+  assert.deepEqual(labelled, ['Cut', 'Copy', 'Paste']);
   var shortcuts = Commands.shortcuts(Commands.COMMANDS).map(function (s) { return s.label; });
   assert.equal(shortcuts.indexOf('Copy'), -1);
   assert.equal(Commands.forKey(Commands.COMMANDS, key('c', { ctrl: true })), null, 'Ctrl+C is left to the browser');
@@ -225,7 +228,7 @@ test('Quote has its own shortcut, Mod+\', free of the browser\'s keys, and label
   assert.equal(quote.run, 'quote');
   assert.equal(quote.when, 'canQuote', 'in the page, not the source view or a form field');
   assert.equal(quote.keys, "Mod+'");
-  assert.deepEqual(quote.labels, ['ctxQuoteBtn', 'selQuoteBtn']);
+  assert.deepEqual(quote.labels, ['selQuoteBtn']);
   assert.equal(Commands.BROWSER_KEYS.filter(function (k) { return k.keys === quote.keys; }).length, 0);
   var open = function () { return true; };
   assert.equal(Commands.forKey(Commands.COMMANDS, key("'", { ctrl: true }), open).id, 'format.quote');
@@ -235,7 +238,7 @@ test('Quote has its own shortcut, Mod+\', free of the browser\'s keys, and label
   var listed = Commands.shortcuts(Commands.COMMANDS).filter(function (s) { return s.id === 'format.quote'; });
   assert.deepEqual(listed, [{ id: 'format.quote', label: 'Quote', keys: ["Mod+'"] }], 'shown in Settings\' Shortcuts');
   var labels = Commands.keyLabels(Commands.COMMANDS).filter(function (l) { return /QuoteBtn$/.test(l.control); });
-  assert.deepEqual(labels, [{ control: 'ctxQuoteBtn', keys: "Mod+'" }, { control: 'selQuoteBtn', keys: "Mod+'" }]);
+  assert.deepEqual(labels, [{ control: 'selQuoteBtn', keys: "Mod+'" }]);
 });
 
 // Slice D6 (stream #259, ADR 0060): one name for a command in every menu, and the keys only the

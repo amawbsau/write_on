@@ -387,7 +387,7 @@
   }
 
   /** Asked for when no Ghost URL has been entered: nothing is sent without one (slice L2). */
-  var NO_GHOST_URL = "Enter your blog's Ghost URL first (Blog URL, above).";
+  var NO_GHOST_URL = "Enter your blog's Ghost URL first (Blog address, above).";
 
   function normalizeGhostSiteUrl(siteUrl) {
     var u = String(siteUrl || '').trim().replace(/\/+$/, '');

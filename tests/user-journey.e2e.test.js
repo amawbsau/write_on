@@ -671,8 +671,11 @@ test('E2E Workflow 4: Minimal Chrome + Lab layout, Right-Click Spellcheck, Adapt
   user.rightClick(ed);
   assert.ok(!user.isVisible('#ctxSpellSection'), 'Ignored word should hide spelling section');
 
-  // Toggle Spellcheck Off & On from right-click menu
-  user.click('#ctxSpellcheckToggleBtn');
+  // Spellcheck off and on, by the palette's command: the right-click menu no longer holds the switch (ED-16)
+  assert.equal(doc.getElementById('ctxSpellcheckToggleBtn'), null);
+  dom.window.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  doc.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  App.runCommand(dom.window.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'settings.spellcheck'; })[0]);
   assert.equal(App.getState().settings.spellcheck, false);
   assert.equal(doc.documentElement.getAttribute('data-spellcheck'), 'off');
   assert.equal(doc.querySelectorAll('.wo-block .wo-editable')[1].getAttribute('spellcheck'), 'false');
@@ -681,9 +684,7 @@ test('E2E Workflow 4: Minimal Chrome + Lab layout, Right-Click Spellcheck, Adapt
   assert.equal(doc.getElementById('settingSpellcheck').checked, false);
   user.click('#closeSettingsBtn');
 
-  user.rightClick(doc.querySelectorAll('.wo-block .wo-editable')[1]);
-  assert.equal(doc.getElementById('ctxSpellcheckStateKbd').textContent, 'Off');
-  user.click('#ctxSpellcheckToggleBtn');
+  App.runCommand(dom.window.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'settings.spellcheck'; })[0]);
   assert.equal(App.getState().settings.spellcheck, true);
   assert.equal(doc.getElementById('docTitleInput').getAttribute('spellcheck'), 'true');
   assert.equal(doc.querySelectorAll('.wo-block .wo-editable')[1].getAttribute('spellcheck'), 'true');

@@ -232,7 +232,7 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   domMigrated.window.close();
 });
 
-test('Right-click context menu provides Write_On actions, standard text editing, and expandable browser menu', async function () {
+test('Right-click context menu provides Write_On actions and Cut, Copy and Paste; Shift+Right-Click is the browser\'s own', async function () {
   var dom = createDom();
   var win = dom.window;
   var doc = win.document;
@@ -242,7 +242,7 @@ test('Right-click context menu provides Write_On actions, standard text editing,
   assert.ok(blocks.length >= 3);
   var secondEditable = blocks[1].querySelector('.wo-editable');
 
-  // 1. Right-click opens custom context menu with Browser submenu collapsed initially
+  // 1. Right-click opens the custom context menu: no browser sub-menu, no formats (ED-16)
   var ctxEv = new win.MouseEvent('contextmenu', {
     bubbles: true,
     cancelable: true,
@@ -253,38 +253,12 @@ test('Right-click context menu provides Write_On actions, standard text editing,
   assert.equal(ctxEv.defaultPrevented, true, 'Custom context menu should intercept normal right-click');
 
   var ctxMenu = doc.getElementById('contextMenu');
-  var subMenu = doc.getElementById('ctxBrowserSubmenu');
   assert.ok(!ctxMenu.classList.contains('wo-hidden'), 'Context menu should be visible');
-  assert.ok(subMenu.classList.contains('wo-hidden'), 'Browser submenu should start collapsed');
-
-  // 2. Clicking Browser & System Menu toggle expands submenu without closing menu
-  var toggleBtn = doc.getElementById('ctxBrowserToggleBtn');
-  toggleBtn.click();
-  assert.ok(!ctxMenu.classList.contains('wo-hidden'), 'Context menu stays open when expanding Browser section');
-  assert.ok(!subMenu.classList.contains('wo-hidden'), 'Browser submenu expands on click');
-  assert.equal(toggleBtn.getAttribute('aria-expanded'), 'true');
-
-  // 3. Arming native pass-through lets next right-click reach the browser directly, then re-arms Write_On menu
-  doc.getElementById('ctxNativePassBtn').click();
-  assert.ok(ctxMenu.classList.contains('wo-hidden'));
-
-  var passEv = new win.MouseEvent('contextmenu', {
-    bubbles: true,
-    cancelable: true,
-    clientX: 180,
-    clientY: 220
-  });
-  secondEditable.dispatchEvent(passEv);
-  assert.equal(passEv.defaultPrevented, false, 'Armed native pass-through must not call preventDefault');
-
-  var rearmedEv = new win.MouseEvent('contextmenu', {
-    bubbles: true,
-    cancelable: true,
-    clientX: 180,
-    clientY: 220
-  });
-  secondEditable.dispatchEvent(rearmedEv);
-  assert.equal(rearmedEv.defaultPrevented, true, 'Subsequent right-click restores Write_On context menu');
+  assert.equal(doc.getElementById('ctxBrowserSubmenu'), null);
+  assert.deepEqual(Array.prototype.map.call(ctxMenu.querySelectorAll('#ctxTextSection ~ .wo-ctx-section button'), function (b) { return b.textContent; }),
+    ['Cut', 'Copy', 'Paste'].map(function (w, i) { return w + ['Ctrl+X', 'Ctrl+C', 'Ctrl+V'][i]; }));
+  assert.equal(doc.getElementById('ctxTextSection').classList.contains('wo-hidden'), false, 'plain text: Write_On\'s actions');
+  assert.equal(doc.getElementById('ctxTokenSection').classList.contains('wo-hidden'), true);
 
   // 4. Shift + Right-Click always passes through to native browser menu
   var shiftEv = new win.MouseEvent('contextmenu', {
@@ -297,15 +271,13 @@ test('Right-click context menu provides Write_On actions, standard text editing,
   secondEditable.dispatchEvent(shiftEv);
   assert.equal(shiftEv.defaultPrevented, false, 'Shift+Right-Click should bypass custom menu');
 
-  // 5. Right-click Ghost + Undo via context menu
+  // 5. Right-click Ghost, then Undo
   secondEditable.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
   doc.getElementById('ctxGhostBtn').click();
   assert.equal(App.getDoc().blocks[1].ghosted, true, 'Block should be ghosted via context menu');
 
-  secondEditable.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
-  assert.equal(doc.getElementById('ctxUndoBtn').disabled, false);
-  doc.getElementById('ctxUndoBtn').click();
-  assert.equal(App.getDoc().blocks[1].ghosted, false, 'Undo via context menu restores unghosted block');
+  App.performUndo();
+  assert.equal(App.getDoc().blocks[1].ghosted, false, 'Undo restores the unghosted block');
 
   // 6. Select text inside a block, right-click -> + Inline Alternative creates .wo-alt on selected phrase
   var targetEditable = doc.querySelectorAll('.wo-block')[2].querySelector('.wo-editable');
@@ -325,7 +297,7 @@ test('Right-click context menu provides Write_On actions, standard text editing,
   assert.equal(doc.querySelectorAll('.wo-block')[2].querySelector('.wo-alt .wo-alt-label').textContent, 'Usually');
   doc.getElementById('altCloseBtn').click();
 
-  // 7. Select word, right-click -> Cut, then right-click -> Paste as Plain Text
+  // 7. Select word, right-click -> Cut, then right-click -> Paste
   var cutEditable = doc.querySelectorAll('.wo-block')[0].querySelector('.wo-editable');
   var h1Node = cutEditable.firstChild;
   var cutRange = doc.createRange();
@@ -344,7 +316,7 @@ test('Right-click context menu provides Write_On actions, standard text editing,
   sel.removeAllRanges();
   sel.addRange(caretRange);
   cutEditable.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 150, clientY: 120 }));
-  doc.getElementById('ctxPastePlainBtn').click();
+  doc.getElementById('ctxPasteBtn').click();
   await new Promise(function (r) { setTimeout(r, 25); });
   assert.ok(App.getDoc().blocks[0].variants[0].startsWith('Settling'));
 

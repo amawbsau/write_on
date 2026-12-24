@@ -208,6 +208,37 @@
   color: var(--wo-ink);
 }
 
+/* What a field is for, under its label (ED-15): there while typing, as a placeholder is not. Ink,
+   as muted ink falls short of 4.5:1 in jason-midnight. */
+.wo-field-label {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wo-field-help {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--wo-ink);
+  opacity: 0.86;
+  overflow-wrap: anywhere;
+}
+
+/* Publish's Advanced: what few need, folded until asked for. */
+.wo-publish-advanced {
+  margin-top: 4px;
+}
+
+.wo-publish-advanced summary {
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--wo-ink-muted);
+  padding: 6px 0;
+}
+
 /* What is wrong with a field, under it (ED-06): ink for contrast in every theme, the bar says error. */
 .wo-field-error {
   margin: -4px 0 10px;

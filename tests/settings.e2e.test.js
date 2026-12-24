@@ -326,7 +326,8 @@ test('a new person\'s Blog URL is empty and its example neutral; Send asks for a
   dom.window.WriteOnApp.openPublishModal('blog');
   var url = doc.getElementById('blogSiteUrlInput');
   assert.equal(url.value, '');
-  assert.equal(url.placeholder, 'https://your-blog.example');
+  assert.equal(url.placeholder, '', 'no placeholder standing in for help (ED-15)');
+  assert.equal(doc.getElementById('blogSiteUrlHelp').textContent, 'Where your Ghost blog lives, such as https://your-blog.example');
   assert.equal(doc.getElementById('pubTabBlog').textContent, 'Your blog (Ghost)');
   assert.equal(doc.getElementById('sendBlogBtn').textContent, 'Send to your blog');
   assert.equal(doc.querySelector('#blogStatusSelect option[value="draft"]').textContent, 'Draft on your blog');

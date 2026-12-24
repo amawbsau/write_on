@@ -320,7 +320,7 @@ html .wo-editable .wo-ghost::spelling-error {
 
 /* The selection toolbar by touch (slice M1, the owner's phone, 13 December): formats first (B, I,
    Quote, lists, Link, headings), then + Alt and the rest, then •••. Σ is left off by touch (owner,
-   13 December): typed $…$ still works, and ∑ stays in the full menu ••• opens. Headings show only here. */
+   13 December): typed $…$ still works, and ∑ stays in the menu ••• opens, with strikethrough (ED-16). Headings show only here. */
 .wo-float-toolbar .wo-touch-only {
   display: none;
 }

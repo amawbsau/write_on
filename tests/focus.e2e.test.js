@@ -492,8 +492,8 @@ test('Overflow: Use puts the card after the paragraph that last held the caret, 
   assert.equal(docModel.blocks[2].variants[0], 'Used from the phone.');
   assert.equal(docModel.meta.sessionStats.drafted, drafted + 2);
 
-  ctx.doc.getElementById('ctxUndoBtn').click();
-  ctx.doc.getElementById('ctxUndoBtn').click();
+  ctx.App.performUndo();
+  ctx.App.performUndo();
   assert.equal(ctx.App.getDoc().overflow.length, 2, 'Undo puts both cards back in Overflow');
   assert.equal(ctx.App.getDoc().blocks.length, blocksBefore);
 });

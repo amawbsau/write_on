@@ -114,7 +114,7 @@ test('Publish Studio\'s words are in sentence case and its draft option comes fi
     assert.equal(labelOf(ctx, 'blogTitleInput'), 'Post title');
     assert.equal(labelOf(ctx, 'blogStatusSelect'), 'Publish as');
     assert.equal(labelOf(ctx, 'blogTagsInput'), 'Tags');
-    assert.equal(labelOf(ctx, 'blogSlugInput'), 'Web address (slug)');
+    assert.equal(labelOf(ctx, 'blogSlugInput'), 'Web address');
     assert.equal(labelOf(ctx, 'blogExcerptInput'), 'Excerpt');
     assert.equal(labelOf(ctx, 'blogApiKeyInput'), 'Admin API key');
     assert.equal(labelOf(ctx, 'blogFeatureImageSelect'), 'Feature image');
@@ -152,7 +152,9 @@ test('opened as a file, the CORS help waits behind a link; the proxy URL sits wi
     assert.match(byId(ctx, 'blogCorsSnippetCode').textContent, /header Origin null/);
     assert.equal(shown(ctx, 'blogProxyUrlRow'), true);
     assert.equal(help.contains(byId(ctx, 'blogProxyUrlInput')), false, 'the proxy URL is a setting, not help');
-    assert.equal(labelOf(ctx, 'blogProxyUrlInput'), 'CORS proxy URL (optional)');
+    assert.equal(labelOf(ctx, 'blogProxyUrlInput'), 'Proxy address');
+    assert.equal(byId(ctx, 'blogAdvanced').contains(byId(ctx, 'blogProxyUrlInput')), true, 'under Advanced (ED-15)');
+    assert.equal(byId(ctx, 'blogAdvanced').open, false, 'folded while no proxy is in use');
   } finally {
     await appDom.closeApp(ctx.dom);
   }
@@ -181,6 +183,7 @@ test('in the desktop app and the iPad Scriptable build, where the proxy URL does
       ctx.App.openPublishModal('blog');
       assert.equal(shown(ctx, 'blogCorsDetails'), false);
       assert.equal(shown(ctx, 'blogProxyUrlRow'), false);
+      assert.equal(shown(ctx, 'blogAdvanced'), false, 'nor an Advanced with nothing in it');
     } finally {
       await appDom.closeApp(ctx.dom);
     }

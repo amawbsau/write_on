@@ -1792,7 +1792,7 @@ test('the menu bar is the command registry\'s: File, Edit, View, Tools, Help, wi
     assert.equal(dev, menus.packaged ? 0 : 2);
     var state = await s.win.evaluate(function () { return window.electronAPI.windowAction('getWindowState'); });
     assert.equal(state.developer, !menus.packaged);
-    assert.equal(await s.win.locator('#ctxReloadBtn').evaluate(function (b) { return b.style.display; }), menus.packaged ? 'none' : '');
+    assert.equal(await s.win.locator('#ctxReloadBtn, #ctxInspectBtn').count(), 0, 'neither is in the page\'s right-click menu (ED-16)');
 
     // Ticks: a toggle that is on is ticked, by the toolbar or by the menu.
     assert.deepEqual([row('View', 'Lab').type, row('View', 'Lab').checked], ['checkbox', false]);

@@ -178,7 +178,6 @@
     blockMenuId: null,
     selectionState: null, // { blockId, text, range }
     contextTarget: null,
-    bypassNextContextMenu: false,
     undoStack: [],
     redoStack: [],
     seenDrafts: {}, // { [docId]: { text, at } }: each draft's text as last seen, for "last edited" (slice 16b)
@@ -1426,6 +1425,8 @@
     html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
     html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
     html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
+    // The bar's words follow the page's, a step at a time (ED-13).
+    html.style.setProperty('--wo-chrome-step', SettingsView.chromeStep(state.settings.fontSize) + 'px');
     html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || Settings.DEFAULT_GHOST_OPACITY) / 100))));
     html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
     keepWriting.renderGoalBar();
@@ -10435,10 +10436,6 @@
       }
       return;
     }
-    if (ev.target && ev.target.closest && ev.target.closest('.js-native-ctx-passthrough')) {
-      closeAllPopoversExcept(null);
-      return;
-    }
     if (touchMode() && !ev.fromMore) {
       // A long-press (slice M1): the compact selection toolbar, not the full menu over the words.
       ev.preventDefault();
@@ -10448,15 +10445,6 @@
       return;
     }
     el('contextMenu').classList.toggle('is-touch', touchMode());
-    if (state.bypassNextContextMenu) {
-      state.bypassNextContextMenu = false;
-      if (hasNativeMenuApi) {
-        ev.preventDefault();
-        window.electronAPI.showNativeContextMenu({ x: ev.clientX, y: ev.clientY });
-      }
-      return;
-    }
-
     var pageView = el('pageView');
     if (state.sourceMode || !pageView || pageView.classList.contains('wo-hidden')) return;
 
@@ -10592,9 +10580,12 @@
     el('ctxSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(contextSuggestText(altSpan, selInfo, wordInfo, blk)));
 
     // Contextual token section (.wo-alt or .wo-ghost)
+    // Only what fits where you clicked (ED-16): on a take or ghosted words their own actions, on
+    // plain text Write_On's; Cut, Copy and Paste after either.
     var tokenSec = el('ctxTokenSection');
     var showTokenSec = Boolean(altSpan || ghostSpan);
     tokenSec.classList.toggle('wo-hidden', !showTokenSec);
+    el('ctxTextSection').classList.toggle('wo-hidden', showTokenSec);
     el('ctxEditAltBtn').classList.toggle('wo-hidden', !altSpan);
     el('ctxFlipAltBtn').classList.toggle('wo-hidden', !altSpan);
     el('ctxSettleAltBtn').classList.toggle('wo-hidden', !altSpan);
@@ -10610,9 +10601,6 @@
     el('ctxAddAltLabel').textContent = selInfo && !selInfo.multiBlock
       ? '+ Take'
       : (wordInfo ? '+ Take on "' + truncateLabel(wordInfo.text, 16) + '"' : '+ Paragraph take');
-    el('ctxParaAltLabel').textContent = blk.variants.length > 1
-      ? 'Paragraph takes (' + (blk.activeVariant + 1) + '/' + blk.variants.length + ')…'
-      : '+ Paragraph take';
     el('ctxGhostLabel').textContent = selInfo
       ? (selInfo.multiBlock ? 'Ghost Selected Blocks' : 'Ghost Selection')
       : (blk.ghosted ? 'Restore paragraph' : 'Ghost paragraph');
@@ -10621,52 +10609,22 @@
       : 'Sweep paragraph to Overflow';
 
     var hasSelection = Boolean(selInfo && selInfo.text.trim());
-    var hasWordOrSel = Boolean((selInfo && !selInfo.multiBlock) || wordInfo);
-    el('ctxBoldBtn').disabled = !hasWordOrSel;
-    el('ctxItalicBtn').disabled = !hasWordOrSel;
-    el('ctxStrikeBtn').disabled = !hasWordOrSel;
-    el('ctxUndoBtn').disabled = state.undoStack.length === 0;
-    el('ctxRedoBtn').disabled = state.redoStack.length === 0;
     el('ctxCutBtn').disabled = !hasSelection;
     el('ctxCopyBtn').disabled = !hasSelection;
-
-    var ctxChips = el('contextMenu').querySelectorAll('.js-ctx-blk-type');
-    for (var i = 0; i < ctxChips.length; i += 1) {
-      ctxChips[i].classList.toggle('is-current', ctxChips[i].getAttribute('data-type') === blk.type);
-    }
-
-    // Reset expandable Browser & System section to collapsed
-    el('ctxBrowserSubmenu').classList.add('wo-hidden');
-    el('ctxBrowserToggleBtn').setAttribute('aria-expanded', 'false');
-
-    var spellOnMenu = state.settings.spellcheck !== false;
-    if (el('ctxSpellcheckToggleLabel')) {
-      el('ctxSpellcheckToggleLabel').textContent = (spellOnMenu ? '✓ ' : '') + 'Spellcheck';
-    }
-    if (el('ctxSpellcheckStateKbd')) {
-      el('ctxSpellcheckStateKbd').textContent = spellOnMenu ? 'On' : 'Off';
-    }
-
-    var hasElectron = Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
-    el('ctxNativeMenuBtn').classList.toggle('wo-hidden', !hasElectron);
-    el('ctxInspectBtn').classList.toggle('wo-hidden', !hasElectron);
-    el('ctxNativePassBtn').classList.toggle('wo-hidden', hasElectron);
 
     var menu = el('contextMenu');
     menu.classList.remove('wo-hidden');
     clampContextMenuPosition(x, y);
   }
 
-  function insertTextIntoContextTarget(target, text, asPlainText) {
+  function insertTextIntoContextTarget(target, text) {
     var doc = activeDoc();
     var blk = findBlock(doc, target.blockId);
     if (!blk) return;
     pushUndoSnapshot();
 
     var normalized = String(text == null ? '' : text).replace(/\r\n/g, '\n');
-    var payloadText = asPlainText
-      ? Core.stripMarkdownFormatting(normalized).replace(/\n+/g, ' ').trim()
-      : normalized.replace(/\n+/g, ' ');
+    var payloadText = normalized.replace(/\n+/g, ' ');
 
     if (target.selectionInfo && target.selectionInfo.range) {
       var r = target.selectionInfo.range;
@@ -10782,11 +10740,6 @@
       else openBlockAltPopover(t.blockId);
       triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: createdFresh });
     });
-    el('ctxParaAltBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.blockId) openBlockAltPopover(t.blockId);
-    });
     el('ctxGhostBtn').addEventListener('click', function () {
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
@@ -10811,90 +10764,17 @@
       }
     });
 
-    el('ctxBoldBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t) toggleFormatOnSelection('**', t.selectionInfo || t.wordInfo);
-    });
-    el('ctxItalicBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t) toggleFormatOnSelection('*', t.selectionInfo || t.wordInfo);
-    });
     el('ctxStrikeBtn').addEventListener('click', function () {
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
       if (t) toggleStrike(t.selectionInfo || t.wordInfo);
     });
-    el('ctxQuoteBtn').addEventListener('click', function () {
+    el('ctxInsertMathBtn').addEventListener('click', function () {
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
-      if (t) toggleQuote(t.selectionInfo || { blockId: t.blockId });
+      insertOrWrapMathSelection(t ? t.blockId : state.activeBlockId, t ? (t.selectionInfo || t.wordInfo) : null);
     });
-    el('ctxLinkBtn').addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      var caret = t.caretRange ? { blockId: t.blockId, range: t.caretRange, editable: blockEditable(t.blockId) } : null;
-      startLink(t.selectionInfo && !t.selectionInfo.multiBlock ? t.selectionInfo : t.wordInfo || caret);
-    });
-    if (el('ctxInsertImageBtn')) {
-      el('ctxInsertImageBtn').addEventListener('click', function () {
-        var t = state.contextTarget;
-        closeAllPopoversExcept(null);
-        state.pendingImageBlockId = t ? t.blockId : state.activeBlockId;
-        if (el('imageFileInput')) el('imageFileInput').click();
-      });
-    }
-    if (el('ctxInsertMathBtn')) {
-      el('ctxInsertMathBtn').addEventListener('click', function () {
-        var t = state.contextTarget;
-        closeAllPopoversExcept(null);
-        insertOrWrapMathSelection(t ? t.blockId : state.activeBlockId, t ? (t.selectionInfo || t.wordInfo) : null);
-      });
-    }
 
-    var ctxTypeChips = ctxMenu.querySelectorAll('.js-ctx-blk-type');
-    for (var c = 0; c < ctxTypeChips.length; c += 1) {
-      ctxTypeChips[c].addEventListener('click', function () {
-        var t = state.contextTarget;
-        var nextType = this.getAttribute('data-type');
-        closeAllPopoversExcept(null);
-        if (!t || !nextType) return;
-        var doc = activeDoc();
-        var mb = getMultiSelectedBlockRange();
-        if (mb && mb.blocks.length >= 2) {
-          pushUndoSnapshot();
-          for (var b = 0; b < mb.blocks.length; b += 1) {
-            if (mb.blocks[b].type !== 'hr') Formats.retype(mb.blocks[b], nextType);
-          }
-          clearMultiBlockSelection();
-          renderPageBlocks();
-          saveToStorage();
-          return;
-        }
-        var blk = findBlock(doc, t.blockId);
-        if (blk) {
-          pushUndoSnapshot();
-          Formats.retype(blk, nextType);
-          Formats.settleStarts(doc.blocks);
-          renderPageBlocks();
-          focusBlock(blk.id, true);
-          saveToStorage();
-        }
-      });
-    }
-
-    // Standard Text Options
-    el('ctxUndoBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      performUndo();
-    });
-    el('ctxRedoBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      performRedo();
-    });
     el('ctxCopyBtn').addEventListener('click', function () {
       var t = state.contextTarget;
       closeAllPopoversExcept(null);
@@ -10935,98 +10815,14 @@
         showToast('Clipboard empty or unavailable — press Ctrl+V');
         return;
       }
-      insertTextIntoContextTarget(t, clip, false);
+      insertTextIntoContextTarget(t, clip);
       showToast('Pasted');
     });
-    el('ctxPastePlainBtn').addEventListener('click', async function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      var clip = await readClipboard();
-      if (!clip) {
-        showToast('Clipboard empty or unavailable — press Ctrl+Shift+V');
-        return;
-      }
-      insertTextIntoContextTarget(t, clip, true);
-      showToast('Pasted as plain text');
-    });
-    el('ctxSelectAllBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      var editableEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + t.blockId + '"] .wo-editable');
-      if (!editableEl) return;
-      editableEl.focus();
-      try {
-        var r = document.createRange();
-        r.selectNodeContents(editableEl);
-        var s = window.getSelection();
-        s.removeAllRanges();
-        s.addRange(r);
-        updateSelectionToolbar();
-      } catch (_) {
-        // ignore
-      }
-    });
-
-    // Expandable Browser & System Menu Toggle
-    el('ctxBrowserToggleBtn').addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      var sub = el('ctxBrowserSubmenu');
-      var expanded = sub.classList.contains('wo-hidden');
-      sub.classList.toggle('wo-hidden', !expanded);
-      el('ctxBrowserToggleBtn').setAttribute('aria-expanded', String(expanded));
-      if (state.contextTarget) {
-        clampContextMenuPosition(state.contextTarget.x, state.contextTarget.y);
-      }
-    });
-
-    el('ctxNativeMenuBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function') {
-        window.electronAPI.showNativeContextMenu({ x: t ? t.x : 120, y: t ? t.y : 120 });
-      }
-    });
-
-    el('ctxNativePassBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      state.bypassNextContextMenu = true;
-      showToast('Next right-click opens native browser menu (or Shift+Right-Click anytime)');
-    });
-
-    el('ctxPrintBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-        window.electronAPI.windowAction('print');
-      } else if (typeof window.print === 'function') {
-        window.print();
-      }
-    });
-
-    ['ctxFullScreenBtn', 'menuFullScreen', 'settingFullScreenBtn'].forEach(function (id) {
+    ['menuFullScreen', 'settingFullScreenBtn'].forEach(function (id) {
       el(id).addEventListener('click', function () {
         closeAllPopoversExcept(null);
         toggleFullScreen();
       });
-    });
-
-    el('ctxReloadBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      saveToStorage();
-      if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-        window.electronAPI.windowAction('reload');
-      } else if (window.location && typeof window.location.reload === 'function') {
-        window.location.reload();
-      }
-    });
-
-    el('ctxInspectBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-        window.electronAPI.windowAction('inspect', { x: t ? t.x : 0, y: t ? t.y : 0 });
-      }
     });
 
     if (el('ctxSpellAddDictBtn')) {
@@ -11057,18 +10853,6 @@
         var norm = w.replace(/\u2019/g, "'").toLowerCase();
         state.ignoredSpellWords[norm] = true;
         showToast('Ignored "' + w + '" for this session');
-      });
-    }
-
-    if (el('ctxSpellcheckToggleBtn')) {
-      el('ctxSpellcheckToggleBtn').addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-        state.settings.spellcheck = state.settings.spellcheck === false;
-        saveSettings();
-        if (el('settingSpellcheck')) {
-          el('settingSpellcheck').checked = state.settings.spellcheck !== false;
-        }
-        showToast(state.settings.spellcheck !== false ? 'Spellcheck enabled' : 'Spellcheck turned off');
       });
     }
 

@@ -435,7 +435,8 @@ test('slice M4: typing "#### " makes heading 4, the menu makes heading 5, and bo
   ctx.App.getState().blockMenuId = ctx.App.getDoc().blocks[2].id;
   var chip = ctx.doc.querySelector('.js-blk-type[data-type="h5"]');
   assert.ok(chip, 'the paragraph menu offers H5');
-  assert.ok(ctx.doc.querySelector('.js-ctx-blk-type[data-type="h6"]'), 'and the right-click menu H6');
+  assert.ok(ctx.doc.querySelector('.js-blk-type[data-type="h6"]'), 'and H6');
+  assert.equal(ctx.doc.querySelector('#contextMenu .wo-type-chip'), null, 'the right-click menu holds no types (ED-16)');
   chip.dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true }));
   assert.equal(ctx.App.getDoc().blocks[2].type, 'h5');
   var md = await ctx.App.exportCleanMarkdown();
@@ -628,13 +629,17 @@ test('pasting an address over a selection links it; pasted elsewhere it is plain
   await appDom.closeApp(ctx.dom);
 });
 
-test('the right-click menu has Link beside the other formats', async function () {
+test('the right-click menu holds no formats (ED-16): Link is on the selection toolbar, beside Quote', async function () {
   var ctx = open();
   openDraft(ctx);
   var ed = place(ctx, 'gulls', true);
   ed.dispatchEvent(new ctx.win.MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
-  var btn = ctx.doc.getElementById('ctxLinkBtn');
-  assert.equal(btn.previousElementSibling.id, 'ctxQuoteBtn');
+  assert.equal(appDom.shown(ctx, 'contextMenu'), true);
+  assert.equal(ctx.doc.getElementById('ctxLinkBtn'), null);
+  ctx.doc.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  place(ctx, 'gulls', true);
+  var btn = ctx.doc.getElementById('selLinkBtn');
+  assert.equal(btn.previousElementSibling.id, 'selQuoteBtn');
   btn.click();
   assert.equal(appDom.shown(ctx, 'contextMenu'), false);
   ctx.doc.getElementById('linkUrlInput').value = 'https://example.com/g';
@@ -782,18 +787,17 @@ test('M2: in a code block, Markdown and typography stay as typed and no format a
   await appDom.closeApp(ctx.dom);
 });
 
-test('M2: the block menus make a paragraph code and back, its lines joined', async function () {
+test('M2: the paragraph menu makes a paragraph code and back, its lines joined', async function () {
   var ctx = open();
   openDraft(ctx, '```\none\ntwo\n```\n\nAfter.');
-  var chip = ctx.doc.querySelector('.js-ctx-blk-type[data-type="code"]');
-  assert.ok(chip, 'the right-click menu has Code');
-  assert.ok(ctx.doc.querySelector('.js-blk-type[data-type="code"]'), 'and so does the paragraph menu');
+  var chip = ctx.doc.querySelector('.js-blk-type[data-type="code"]');
+  assert.ok(chip, 'the paragraph menu has Code');
   place(ctx, 'After');
-  ctx.App.getState().contextTarget = { blockId: ctx.App.getDoc().blocks[1].id };
-  chip.click();
+  ctx.App.getState().blockMenuId = ctx.App.getDoc().blocks[1].id;
+  chip.dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true }));
   assert.deepEqual(types(ctx), ['code', 'code']);
-  ctx.App.getState().contextTarget = { blockId: ctx.App.getDoc().blocks[0].id };
-  ctx.doc.querySelector('.js-ctx-blk-type[data-type="p"]').click();
+  ctx.App.getState().blockMenuId = ctx.App.getDoc().blocks[0].id;
+  ctx.doc.querySelector('.js-blk-type[data-type="p"]').dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true }));
   assert.deepEqual(types(ctx), ['p', 'code']);
   assert.equal(variants(ctx)[0], 'one two');
   await appDom.closeApp(ctx.dom);
@@ -861,7 +865,7 @@ test('M2: a numbered list typed from "3. " starts at 3, on the page, in the .md 
   await appDom.closeApp(ctx.dom);
 });
 
-test('M2: Strikethrough on the selection toolbar and the right-click menu strikes the words and takes it off again, with undo', async function () {
+test('M2: Strikethrough on the selection toolbar strikes the words and takes it off again, with undo', async function () {
   var ctx = open();
   openDraft(ctx);
   place(ctx, 'gulls', true);
@@ -878,8 +882,7 @@ test('M2: Strikethrough on the selection toolbar and the right-click menu strike
   assert.equal(variants(ctx)[1], 'The boats came in late and the ~~gulls~~ waited.');
 
   place(ctx, 'boats', true);
-  ctx.App.getState().contextTarget = { blockId: ctx.App.getDoc().blocks[1].id, selectionInfo: ctx.App.getState().selectionState };
-  ctx.doc.getElementById('ctxStrikeBtn').click();
+  btn.click();
   assert.equal(variants(ctx)[1], 'The ~~boats~~ came in late and the ~~gulls~~ waited.');
 
   var ed = editableWith(ctx, 'boats');

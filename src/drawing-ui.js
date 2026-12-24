@@ -166,11 +166,6 @@
       return begin({ blockId: blockId || state.activeBlockId });
     }
 
-    function insertFromMenu() {
-      var target = state.contextTarget;
-      return insert(target && target.blockId);
-    }
-
     /** "Edit drawing" on the selected figure. */
     function editSelected() {
       var target = state.imageTarget;
@@ -254,7 +249,6 @@
 
     function bind() {
       el('insertDrawingBtn').addEventListener('click', function () { insert(); });
-      el('ctxInsertDrawingBtn').addEventListener('click', insertFromMenu);
       el('imgEditDrawingBtn').addEventListener('click', editSelected);
       el('drawingView').addEventListener('keydown', onKeydown);
     }

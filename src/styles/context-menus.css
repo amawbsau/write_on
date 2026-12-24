@@ -57,46 +57,12 @@
   flex-direction: column;
 }
 
+/* Shown only when the menu is opened by touch (ED-16): with a mouse the selection toolbar has them. */
+.wo-context-menu:not(.is-touch) .wo-ctx-touch-only {
+  display: none;
+}
+
 .wo-ctx-spell-suggestion strong {
   color: var(--wo-accent);
   font-weight: 700;
-}
-
-.wo-ctx-format-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  padding: 5px 8px 3px;
-}
-
-.wo-ctx-chip-sep {
-  width: 1px;
-  height: 14px;
-  background: var(--wo-border);
-  margin: 0 2px;
-}
-
-.wo-ctx-expand-btn {
-  font-weight: 600;
-  color: var(--wo-ink-muted);
-}
-
-.wo-ctx-chevron {
-  font-size: 11px;
-  color: var(--wo-ink-soft);
-  transition: transform 0.12s ease;
-}
-
-.wo-ctx-expand-btn[aria-expanded="true"] .wo-ctx-chevron {
-  transform: rotate(90deg);
-  color: var(--wo-accent);
-}
-
-.wo-ctx-submenu {
-  margin: 3px 4px 2px;
-  padding: 4px;
-  background: var(--wo-bg);
-  border: 1px solid var(--wo-border);
-  border-radius: 7px;
 }
