@@ -72,7 +72,7 @@ function type(ctx, id, value) {
 
 /** Which of Publish's tabs shows. */
 function tab(ctx) {
-  return ['Blog', 'Linkedin', 'Page'].filter(function (name) { return !hidden(ctx, 'pubPanel' + name); }).join('+');
+  return ['File', 'Blog', 'Linkedin', 'Page'].filter(function (name) { return !hidden(ctx, 'pubPanel' + name); }).join('+');
 }
 
 /** A page as the stand-in server keeps one. */
@@ -80,14 +80,14 @@ function kept(draftId, slug, state) {
   return { draftId: draftId, slug: slug, path: '/@hazel/' + slug, title: 'Kept', state: state || 'published', publishedAt: 1700000000000, updatedAt: 1700000000000, hideFromSearch: false };
 }
 
-test('HO-12: Publish opens on Ghost for a writer with no @name, and on the Write_On page once this draft has one', async function () {
+test('HO-12: Publish opens on its first tab for a writer with no @name, and on the Write_On page once this draft has one', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);
   try {
     await ready(ctx);
     assert.match($(ctx, 'publishModalBtn').getAttribute('title'), /^Publish to your blog, LinkedIn or a Write_On page \((Ctrl\+Shift\+B|⇧⌘B)\)$/, 'the button names the third place, its shortcut still at the end');
     await openPublish(ctx);
-    assert.equal(tab(ctx), 'Blog', 'no @name, no page: as before');
+    assert.equal(tab(ctx), 'File', 'no @name, no page: the tab that needs no set-up (FW-13)');
     $(ctx, 'pubTabPage').click();
     type(ctx, 'pageHandleInput', 'hazel');
     await press(ctx, 'pagePublishBtn');
@@ -114,7 +114,7 @@ test('HO-12: on another device the tab follows the list once it comes: this draf
   try {
     await ready(ctx);
     $(ctx, 'publishModalBtn').click();
-    assert.equal(tab(ctx), 'Blog', 'nothing known yet');
+    assert.equal(tab(ctx), 'File', 'nothing known yet');
     await ctx.App.getState().pagesReady;
     await settle();
     assert.equal(tab(ctx), 'Page', 'an @name and no blog connected');
@@ -122,7 +122,7 @@ test('HO-12: on another device the tab follows the list once it comes: this draf
 
     ctx.App.getState().settings.ghost.siteUrl = 'https://blog.example';
     await openPublish(ctx);
-    assert.equal(tab(ctx), 'Blog', 'a blog is connected, and this draft has no page: as before');
+    assert.equal(tab(ctx), 'File', 'a blog is connected, and this draft has no page: no tab used yet, so the first');
     await closeDialog(ctx);
 
     server.pages.list.push(kept('S1', 'what-a-damp-wall-is-telling-you'));
@@ -155,8 +155,9 @@ test('HO-12: a draft that keeps the mark of its publish opens on its page before
 
     ctx.App.getState().settings.ghost.siteUrl = 'https://blog.example';
     server.pages.list.push(kept('S1', 'what-a-damp-wall-is-telling-you'));
+    ctx.App.getState().settings.publishTab = 'blog';
     $(ctx, 'publishModalBtn').click();
-    assert.equal(tab(ctx), 'Blog');
+    assert.equal(tab(ctx), 'Blog', 'no page known for this draft yet: the tab last used (FW-13)');
     $(ctx, 'blogTitleInput').focus();
     await ctx.App.getState().pagesReady;
     await settle();
@@ -164,13 +165,13 @@ test('HO-12: a draft that keeps the mark of its publish opens on its page before
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
-test('HO-12: opened as a file or signed out, Publish opens on Ghost and its button says only what it can do', async function () {
+test('HO-12: opened as a file or signed out, Publish opens on its first tab and its button says only what it can do', async function () {
   var file = open(null);
   try {
     await settle();
     assert.match($(file, 'publishModalBtn').getAttribute('title'), /^Publish to your blog or LinkedIn \(/);
     $(file, 'publishModalBtn').click();
-    assert.equal(tab(file), 'Blog');
+    assert.equal(tab(file), 'File');
     assert.equal(hidden(file, 'pubTabPage'), true);
   } finally { await appDom.closeApp(file.dom); }
   var server = fakeServer(null);
@@ -180,7 +181,7 @@ test('HO-12: opened as a file or signed out, Publish opens on Ghost and its butt
     await settle();
     assert.match($(out, 'publishModalBtn').getAttribute('title'), /^Publish to your blog or LinkedIn \(/);
     $(out, 'publishModalBtn').click();
-    assert.equal(tab(out), 'Blog');
+    assert.equal(tab(out), 'File');
     assert.equal(sent(server, 'GET /api/pages').length, 0, 'nothing is asked');
   } finally { await appDom.closeApp(out.dom); }
 });

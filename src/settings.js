@@ -47,6 +47,8 @@
       proxyUrl: ''
     },
     linkedinContacts: [],
+    // The tab Publish… was last used on, '' until one is chosen (FW-13, ADR 0065): this device's.
+    publishTab: '',
     // Keep writing (issue #26): all off until the author turns them on.
     dailyGoal: 0,
     goalBar: false,

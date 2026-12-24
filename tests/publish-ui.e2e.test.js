@@ -250,7 +250,7 @@ test('Post sends the tab’s words and says where it went; a failure is said und
     linkedin(ctx, { publishToLinkedin: new Error('') });
     await press(ctx, 'liPublishDirectBtn');
     assert.equal(byId(ctx, 'liPublishResult').textContent, 'LinkedIn publish failed');
-    assert.equal(byId(ctx, 'liPublishDirectBtn').textContent, 'Publish directly to LinkedIn');
+    assert.equal(byId(ctx, 'liPublishDirectBtn').textContent, 'Post directly to LinkedIn');
   });
 });
 
@@ -281,7 +281,7 @@ test('Copy and open puts the post on the clipboard without mention markup', asyn
 // The page's own markup always has these; the part still looks before it writes.
 test('Publish opens without the LinkedIn tab’s fields', async function () {
   await using(open(), async function (ctx) {
-    ['liAccessTokenInput', 'liClientIdInput', 'liVisibilitySelect', 'liConnStatus', 'linkedinGuideDetails', 'liCharCount', 'liMentionChips',
+    ['liAccessTokenInput', 'liClientIdInput', 'liVisibilitySelect', 'liConnStatus', 'liCharCount', 'liMentionChips', 'linkedinGuideDetails',
       'liPublishResult', 'liImageSelect', 'blogStatusSelect'].forEach(function (id) {
       byId(ctx, id).remove();
     });

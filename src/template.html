@@ -378,7 +378,15 @@
           <!-- "Show me" marks the repeated words (slice U8): an overlay drawn over the page, never in the text -->
           <div id="shownWords" class="wo-shown-words" aria-hidden="true"></div>
           <!-- WH17: a finished draft opens to be read, copied or exported, and says so -->
-          <p id="finishedNote" class="wo-finished-note wo-hidden" role="status">Finished <button id="finishedMoveBackBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Move back to Drafts</button></p>
+          <!-- FW-15 (docs/adr/0065; src/finish-ui.js): when, how long and where it went; copied or saved again from here -->
+          <p id="finishedNote" class="wo-finished-note wo-hidden" role="status" tabindex="-1">
+            <span class="wo-finished-said"><span class="wo-finished-tick" aria-hidden="true">✓</span> <strong>Finished</strong> <span id="finishedLine"></span></span>
+            <span class="wo-finished-acts">
+              <button id="finishedCopyBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="Copy the text, plain, with its headings">Copy</button>
+              <button id="finishedSaveBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="publishModal">Save a file…</button>
+              <button id="finishedMoveBackBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Move back to Drafts</button>
+            </span>
+          </p>
           <!-- WH19: the draft's tags, shown while it has any (the palette's "Tags for this draft" opens it) -->
           <div id="draftTags" class="wo-draft-tags-bar wo-hidden"></div>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
@@ -1590,7 +1598,7 @@
         <div class="wo-modal-head">
           <div>
             <h2 id="publishHeading">Publish</h2>
-            <span class="wo-setting-status">Sends the text as it will print, with its images. Ghosted words and Overflow stay here.</span>
+            <span class="wo-setting-status">Take the finished text out: copy it, save a file, or send it to your blog or LinkedIn.</span>
           </div>
           <span class="wo-modal-head-actions">
             <button id="publishBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
@@ -1607,12 +1615,67 @@
         </details>
 
         <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
-          <button id="pubTabBlog" class="wo-alt-tab is-active" type="button">Your blog (Ghost)</button>
+          <!-- FW-13 (docs/adr/0065): the ways out that need no set-up come first -->
+          <button id="pubTabFile" class="wo-alt-tab is-active" type="button">Copy or save a file</button>
+          <button id="pubTabBlog" class="wo-alt-tab" type="button">Your blog (Ghost)</button>
           <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn post</button>
           <button id="pubTabPage" class="wo-alt-tab wo-hidden" type="button">Write_On page</button>
         </div>
 
-        <div id="pubPanelBlog" class="wo-modal-body">
+        <div id="pubPanelFile" class="wo-modal-body">
+          <section class="wo-settings-group wo-out-group" aria-labelledby="fileCopyHeading">
+            <h3 id="fileCopyHeading">Copy</h3>
+            <div class="wo-out-row">
+              <button id="fileCopyTextBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" aria-describedby="fileCopyTextBtnFor">Copy the text</button>
+              <span id="fileCopyTextBtnFor" class="wo-out-for">Plain text with its headings, to paste into an email, a form or a document.</span>
+            </div>
+            <div class="wo-out-row">
+              <button id="fileCopyMdBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-describedby="fileCopyMdBtnFor">Copy as Markdown</button>
+              <span id="fileCopyMdBtnFor" class="wo-out-for">For a blog editor, a note app or a repository.</span>
+            </div>
+          </section>
+          <section class="wo-settings-group wo-out-group" aria-labelledby="fileSaveHeading">
+            <h3 id="fileSaveHeading">Save a file</h3>
+            <div class="wo-out-row">
+              <button id="fileSaveDocxBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-docx" aria-describedby="fileSaveDocxBtnFor">Word (.docx)</button>
+              <span id="fileSaveDocxBtnFor" class="wo-out-for">Headings, bold, italic, lists, links and notes as footnotes.</span>
+            </div>
+            <div class="wo-out-row">
+              <button id="fileSaveMdBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-clean-md" aria-describedby="fileSaveMdBtnFor">Markdown (.md)</button>
+              <span id="fileSaveMdBtnFor" class="wo-out-for">The settled text only.</span>
+            </div>
+            <div class="wo-out-row">
+              <button id="fileSaveHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-html" aria-describedby="fileSaveHtmlBtnFor">HTML page (.html)</button>
+              <span id="fileSaveHtmlBtnFor" class="wo-out-for">One page, notes in the margin.</span>
+            </div>
+            <div class="wo-out-row">
+              <button id="fileMoreBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" aria-expanded="false" aria-controls="fileMoreFormats" aria-describedby="fileMoreBtnFor">More formats…</button>
+              <span id="fileMoreBtnFor" class="wo-out-for">LaTeX, the two Tufte layouts, CriticMarkup for a reviewer.</span>
+            </div>
+            <div id="fileMoreFormats" class="wo-out-more wo-hidden">
+            <div class="wo-out-row">
+              <button id="fileSaveTexBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-tex" aria-describedby="fileSaveTexBtnFor">LaTeX (.tex)</button>
+              <span id="fileSaveTexBtnFor" class="wo-out-for">An article, with its images and references beside it.</span>
+            </div>
+            <div class="wo-out-row">
+              <button id="fileSaveTufteBookBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-tufte-book" aria-describedby="fileSaveTufteBookBtnFor">LaTeX, Tufte book</button>
+              <span id="fileSaveTufteBookBtnFor" class="wo-out-for">Chapters, with the notes in a wide margin.</span>
+            </div>
+            <div class="wo-out-row">
+              <button id="fileSaveTufteHandoutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-tufte-handout" aria-describedby="fileSaveTufteHandoutBtnFor">LaTeX, Tufte handout</button>
+              <span id="fileSaveTufteHandoutBtnFor" class="wo-out-for">A few pages, with the notes in a wide margin.</span>
+            </div>
+            <div class="wo-out-row">
+              <button id="fileSaveCriticBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-critic-md" aria-describedby="fileSaveCriticBtnFor">CriticMarkup (.md)</button>
+              <span id="fileSaveCriticBtnFor" class="wo-out-for">Takes, ghosted words and notes, for a reviewer.</span>
+            </div>
+            </div>
+          </section>
+          <p id="fileSendsLine" class="wo-setting-note"></p>
+          <div class="wo-publish-dock"></div>
+        </div>
+
+        <div id="pubPanelBlog" class="wo-modal-body wo-hidden">
           <!-- DR5: the post's details first, then the connection; Send in the foot that stays in view -->
           <section class="wo-settings-group">
             <h3>Post details</h3>
@@ -1711,8 +1774,32 @@
         </div>
 
         <div id="pubPanelLinkedin" class="wo-modal-body wo-hidden">
-          <details id="linkedinGuideDetails" class="wo-cors-details" open>
-            <summary>Guided LinkedIn setup (developer app, OAuth &amp; token)</summary>
+          <section class="wo-settings-group">
+            <h3>Your post</h3>
+            <p id="liNoSetupLine" class="wo-setting-note">No set-up needed: <strong>Copy &amp; open LinkedIn composer</strong> puts this text on the clipboard and opens LinkedIn’s own box.</p>
+            <div class="wo-setting-row">
+              <label for="liVisibilitySelect">Visibility</label>
+              <select id="liVisibilitySelect">
+                <option value="PUBLIC" selected>Anyone (public feed)</option>
+                <option value="CONNECTIONS">Connections only</option>
+              </select>
+            </div>
+            <div class="wo-setting-row">
+              <label for="liImageSelect">Attach inline image</label>
+              <select id="liImageSelect">
+                <option value="">None (text only)</option>
+              </select>
+            </div>
+            <div class="wo-li-preview-head">
+              <span id="liCharCount" class="wo-setting-status">0 / 3,000 chars</span>
+              <button id="liRefreshFromDraftBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Reset from draft</button>
+            </div>
+            <textarea id="liCommentaryTextarea" class="wo-li-textarea" aria-label="LinkedIn post text" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
+          </section>
+
+          <!-- FW-14 (docs/adr/0065): what needs a developer app is folded, under the post -->
+          <details id="linkedinGuideDetails" class="wo-cors-details">
+            <summary>Post straight from Write_On (needs a LinkedIn developer app; set up once)</summary>
             <ol class="wo-guide-steps">
               <li>Create a free app at <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a> and add products <strong>Share on LinkedIn</strong> + <strong>Sign In with LinkedIn using OpenID Connect</strong>.</li>
               <li>In the app’s <em>Auth</em> tab, add Redirect URL <code>http://127.0.0.1:43821/linkedin/callback</code> and copy your Client ID &amp; Secret below.</li>
@@ -1746,49 +1833,27 @@
               <button id="liVerifyTokenBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Verify token &amp; fetch my URN</button>
               <span id="liConnStatus" class="wo-setting-status"></span>
             </div>
+
+            <section class="wo-settings-group">
+              <h3>People &amp; org mentions</h3>
+              <p class="wo-setting-note">
+                LinkedIn’s API cannot search arbitrary users globally and requires exact registered names + <code>urn:li:person:…</code> (or <code>urn:li:organization:…</code>).
+                Save frequent contacts below, or use <strong>Copy &amp; open LinkedIn composer</strong> for live <code>@</code> autocomplete.
+              </p>
+              <div id="liMentionChips" class="wo-guide-chips"></div>
+              <div class="wo-li-inline-row">
+                <input id="liContactNameInput" type="text" aria-label="LinkedIn contact name" placeholder="Exact profile/org name" />
+                <input id="liContactUrnInput" type="text" aria-label="LinkedIn contact or organization URN" placeholder="urn:li:person:… or urn:li:organization:…" />
+                <button id="liAddContactBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Save tag</button>
+              </div>
+            </section>
           </details>
-
-          <section class="wo-settings-group">
-            <h3>People &amp; org mentions</h3>
-            <p class="wo-setting-note">
-              LinkedIn’s API cannot search arbitrary users globally and requires exact registered names + <code>urn:li:person:…</code> (or <code>urn:li:organization:…</code>).
-              Save frequent contacts below, or use <strong>Copy &amp; open LinkedIn composer</strong> for live <code>@</code> autocomplete.
-            </p>
-            <div id="liMentionChips" class="wo-guide-chips"></div>
-            <div class="wo-li-inline-row">
-              <input id="liContactNameInput" type="text" aria-label="LinkedIn contact name" placeholder="Exact profile/org name" />
-              <input id="liContactUrnInput" type="text" aria-label="LinkedIn contact or organization URN" placeholder="urn:li:person:… or urn:li:organization:…" />
-              <button id="liAddContactBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Save tag</button>
-            </div>
-          </section>
-
-          <section class="wo-settings-group">
-            <h3>Post preview</h3>
-            <div class="wo-setting-row">
-              <label for="liVisibilitySelect">Visibility</label>
-              <select id="liVisibilitySelect">
-                <option value="PUBLIC" selected>Anyone (public feed)</option>
-                <option value="CONNECTIONS">Connections only</option>
-              </select>
-            </div>
-            <div class="wo-setting-row">
-              <label for="liImageSelect">Attach inline image</label>
-              <select id="liImageSelect">
-                <option value="">None (text only)</option>
-              </select>
-            </div>
-            <div class="wo-li-preview-head">
-              <span id="liCharCount" class="wo-setting-status">0 / 3,000 chars</span>
-              <button id="liRefreshFromDraftBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Reset from draft</button>
-            </div>
-            <textarea id="liCommentaryTextarea" class="wo-li-textarea" aria-label="LinkedIn post text" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
-          </section>
 
           <div class="wo-publish-dock">
             <div id="liPublishResult" class="wo-pub-result wo-hidden"></div>
             <div class="wo-modal-foot">
-              <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy &amp; open LinkedIn composer</button>
-              <button id="liPublishDirectBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Publish directly to LinkedIn</button>
+              <button id="liPublishDirectBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-controls="linkedinGuideDetails">Post directly (set up first)</button>
+              <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Copy &amp; open LinkedIn composer</button>
             </div>
           </div>
         </div>
