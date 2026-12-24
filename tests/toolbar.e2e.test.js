@@ -202,7 +202,8 @@ test('"Write something…" shows only in the empty paragraph that holds the care
   assert.ok(!first.classList.contains('is-caret'), 'a new draft\'s caret starts in its title (stream #259, ED-04), so its first line is blank');
   first.querySelector('.wo-editable').focus();
   assert.ok(first.classList.contains('is-caret'), 'with the caret, the first line holds its placeholder');
-  ctx.doc.getElementById('addParagraphBtn').click();
+  // Enter makes the next paragraph ("+ Add paragraph" left the page with FW-05, stream #259).
+  first.querySelector('.wo-editable').dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   var paras = ctx.doc.querySelectorAll('.wo-block[data-type="p"]');
   assert.equal(paras.length, 2);
   assert.equal(ctx.doc.querySelectorAll('.wo-block.is-caret').length, 1, 'one paragraph at a time');

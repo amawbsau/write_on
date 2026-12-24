@@ -65,7 +65,7 @@ function scrollable(ctx, scrolls) {
   return scroller;
 }
 
-test('Settings › Writing has the typewriter switch, on, and the dimming choice, off', async function () {
+test('Settings › Writing has the typewriter switch, on, and the dimming choice, on the paragraph (FW-07 B)', async function () {
   var ctx = open();
   var panel = ctx.doc.getElementById('settingsPanel-writing');
   var sw = ctx.doc.getElementById('settingTypewriter');
@@ -75,7 +75,8 @@ test('Settings › Writing has the typewriter switch, on, and the dimming choice
   assert.equal(ctx.doc.querySelector('label[for="settingTypewriter"]').textContent, 'Typewriter scrolling in focus mode');
   var dim = ctx.doc.getElementById('settingFocusDim');
   assert.ok(panel.contains(dim));
-  assert.equal(dim.value, 'off');
+  ctx.doc.getElementById('settingsBtn').click();
+  assert.equal(dim.value, 'paragraph');
   assert.deepEqual(Array.prototype.map.call(dim.options, function (o) { return [o.value, o.textContent]; }),
     [['off', 'Nothing'], ['paragraph', 'All but the current paragraph'], ['sentence', 'All but the current sentence']]);
   await appDom.closeApp(ctx.dom);
@@ -94,12 +95,12 @@ test('neither does anything outside focus mode; in it the page\'s root says what
 test('the switch and the choice are kept, and take effect at once', async function () {
   var ctx = open();
   ctx.App.toggleMinimalChrome(true);
-  assert.deepEqual(root(ctx), { typewriter: 'on', dim: null });
+  assert.deepEqual(root(ctx), { typewriter: 'on', dim: 'paragraph' });
   choose(ctx, 'settingTypewriter', false);
-  choose(ctx, 'settingFocusDim', 'paragraph');
-  assert.deepEqual(root(ctx), { typewriter: null, dim: 'paragraph' });
+  choose(ctx, 'settingFocusDim', 'sentence');
+  assert.deepEqual(root(ctx), { typewriter: null, dim: ctx.win.CSS && ctx.win.CSS.highlights ? 'sentence' : 'paragraph' });
   assert.equal(stored(ctx).typewriter, false);
-  assert.equal(stored(ctx).focusDim, 'paragraph');
+  assert.equal(stored(ctx).focusDim, 'sentence');
   await appDom.closeApp(ctx.dom);
 
   var again = open({ settings: { typewriter: false, focusDim: 'paragraph', chrome: 'minimal' } });
@@ -112,7 +113,7 @@ test('the switch and the choice are kept, and take effect at once', async functi
 
 test('a stored choice of another kind reads as the defaults', async function () {
   var ctx = open({ settings: { typewriter: 'sometimes', focusDim: 'everything', chrome: 'minimal' } });
-  assert.deepEqual(root(ctx), { typewriter: 'on', dim: null });
+  assert.deepEqual(root(ctx), { typewriter: 'on', dim: 'paragraph' });
   await appDom.closeApp(ctx.dom);
 });
 

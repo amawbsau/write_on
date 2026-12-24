@@ -1,6 +1,7 @@
 /*
  * Write_On Typewriter
- * Focus mode's typewriter scrolling and dimming (review of 23 December 2026, EN-06 B; ADR 0049):
+ * Focus mode's typewriter scrolling and dimming (review of 23 December 2026, EN-06 B; ADR 0049;
+ * the dimming's default, FW-07 B, ADR 0068):
  * where to scroll so the line being written stays about two-fifths down the writing area, how to
  * scroll there (at once when the system asks for reduced motion), the two settings, and which
  * sentence holds the caret. Pure: the page measures and scrolls, and paints the sentence.
@@ -15,13 +16,32 @@
   /** A sentence's end: its stop, any closing quotes or brackets, then space; or a line break. */
   var SENTENCE_END = /[.!?…]+["'”’)\]]*\s+|\n+/g;
 
-  /** The two settings, put right: typewriter scrolling is on unless turned off; dimming is off unless chosen. */
+  /** What "Dim all but" starts on (FW-07 B, ADR 0068): the paragraph. */
+  var DIM = 'paragraph';
+
+  /**
+   * "Dim all but" as the stored settings have it. `focusDimChosen` is set the first time the
+   * choice is used, so an `off` without it is the default every copy stored before ADR 0068,
+   * never a choice, and reads as the paragraph; a paragraph or a sentence was always chosen.
+   */
+  function dim(s) {
+    if (DIMS.indexOf(s.focusDim) === -1) return DIM;
+    return s.focusDim === 'off' && s.focusDimChosen !== true ? DIM : s.focusDim;
+  }
+
+  /** The settings, put right: typewriter scrolling is on unless turned off; all but the paragraph dims unless chosen otherwise. */
   function options(settings) {
     var s = settings || {};
     return {
       typewriter: s.typewriter !== false,
-      focusDim: DIMS.indexOf(s.focusDim) === -1 ? 'off' : s.focusDim
+      focusDim: dim(s),
+      focusDimChosen: s.focusDimChosen === true
     };
+  }
+
+  /** The choice, used: its value, and that it was chosen. */
+  function chooseDim(value) {
+    return { focusDim: DIMS.indexOf(value) === -1 ? DIM : value, focusDimChosen: true };
   }
 
   /** What the page does now: both only in focus mode. */
@@ -81,6 +101,7 @@
     DIMS: DIMS,
     DIM_LABELS: DIM_LABELS,
     options: options,
+    chooseDim: chooseDim,
     active: active,
     scrollTo: scrollTo,
     behavior: behavior,

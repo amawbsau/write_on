@@ -1,4 +1,4 @@
-/* Footer Hints */
+/* The foot of the page: the Starter's button and the draft's foot line (quiet-page.css) */
 .wo-page-footer-actions {
   margin-top: 28px;
   padding-top: 18px;
@@ -8,17 +8,4 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-}
-
-.wo-hint-inline {
-  font-size: 12px;
-  color: var(--wo-ink-soft);
-}
-
-.wo-hint-inline code {
-  font-family: var(--wo-font-mono);
-  font-size: 11px;
-  background: var(--wo-chrome);
-  padding: 1px 4px;
-  border-radius: var(--wo-radius-sm);
 }

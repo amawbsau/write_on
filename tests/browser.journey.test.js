@@ -2105,7 +2105,7 @@ test('on a phone, the bottom bar holds Drafts, Overflow, Lab, Format and More as
     assert.ok(boxes[0].bottom >= boxes[0].vh - 12, 'the bar sits at the foot of the screen');
     await addParagraph(s.page, 'The last paragraph of the draft');
     await s.page.evaluate(function () { var sc = document.querySelector('.wo-page-scroll'); sc.scrollTop = sc.scrollHeight; });
-    assert.equal(await paintedAtCentre(s.page, 'addParagraphBtn'), true, 'the page foot clears the bar');
+    assert.equal(await paintedAtCentre(s.page, 'pageFootReviewBtn'), true, 'the page foot clears the bar');
     var opens = [['mobileBarOverflowBtn', 'overflowDrawer'], ['mobileBarLabBtn', 'labDrawer']];
     for (var j = 0; j < opens.length; j += 1) {
       await s.page.keyboard.press('Escape');

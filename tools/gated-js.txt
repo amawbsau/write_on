@@ -154,6 +154,8 @@ src/preflight.js
 src/problem-log.js
 src/prompt-cards.js
 src/publish-ui.js
+src/quiet-page-ui.js
+src/quiet-page.js
 src/quotes.js
 src/read-aloud.js
 src/readability.js

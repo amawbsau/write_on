@@ -384,7 +384,7 @@ test('in Midnight blue at 1180 the takes sidebar lies beside the page: no line s
   }
 });
 
-test('focus mode on a phone in Midnight blue: the keyboard icon beside Leave focus, the foot clear of the text, a touch toast', async function () {
+test('focus mode on a phone in Midnight blue: the keyboard icon beside Leave focus, the foot clear of the text, no notice over the text', async function () {
   var s = await open('jason-midnight', PHONE, { touch: true, mobile: true });
   try {
     await s.page.evaluate(function () { document.getElementById('chromeToggleBtn').click(); });
@@ -413,9 +413,8 @@ test('focus mode on a phone in Midnight blue: the keyboard icon beside Leave foc
     var toast = await s.page.evaluate(function () {
       return Array.prototype.map.call(document.querySelectorAll('.wo-toast'), function (t) { return t.textContent; }).join('|');
     });
-    // Since U19 (the owner's wording, 15 December 2026) the hint names the phone's "Leave ×".
-    assert.match(toast, /tap Leave × to leave focus/);
-    assert.doesNotMatch(toast, /Esc/);
+    // FW-07 B (stream #259, ADR 0068): focus mode opens with no notice; "Leave ×" is in its corner.
+    assert.equal(toast, '');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();

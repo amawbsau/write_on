@@ -1,0 +1,180 @@
+/* The quiet page (focused writing review FW-05 to FW-09 and FW-16, ADR 0068; src/quiet-page.js and
+   src/quiet-page-ui.js): the bar rests while typing, a line is as long as Settings says, there is
+   room under the line being written, and the foot of a draft offers the ways to read it back. */
+
+/* The bar rests (FW-06): its controls fade out and the title stays, dimmed. Nothing leaves the Tab
+   order, and the focus moving into the bar brings it back. The desktop window's own controls stay,
+   and the bar is still where a frameless window drags from. */
+.wo-topbar,
+.wo-topbar-left > *,
+.wo-topbar-right > *,
+#minimalHud .wo-min-line,
+#minimalHud .wo-mid-views,
+#minimalHud .wo-min-leave,
+#minimalHud .wo-min-dock,
+#minimalHud .wo-mid-foot,
+#minimalHud .wo-min-target {
+  transition: opacity 320ms ease, background-color 320ms ease, border-color 320ms ease;
+}
+
+html.wo-bar-resting .wo-topbar {
+  background-color: transparent;
+  border-bottom-color: transparent;
+}
+
+html.wo-bar-resting .wo-topbar-left > :not(#docTitleInput):not(.wo-brand):not(.wo-save-wrap:has(.is-needs)),
+html.wo-bar-resting .wo-topbar-right > :not(#minWinControls) {
+  opacity: 0;
+}
+
+/* The title and the nib stay, dimmed; a save that needs the writer is said at full strength. */
+html.wo-bar-resting .wo-topbar-left > #docTitleInput,
+html.wo-bar-resting .wo-topbar-left > .wo-brand:not(:has(.wo-nib:not([data-look="calm"]))) {
+  opacity: 0.5;
+}
+
+/* Focus mode (FW-07): while typing only the page shows; the corners and the dock return as the bar
+   does. The window's own controls stay. */
+html.wo-bar-resting #minimalHud .wo-min-line,
+html.wo-bar-resting #minimalHud .wo-mid-views,
+html.wo-bar-resting #minimalHud .wo-min-leave,
+html.wo-bar-resting #minimalHud .wo-min-dock,
+html.wo-bar-resting #minimalHud .wo-mid-foot,
+html.wo-bar-resting #minimalHud .wo-min-target {
+  opacity: 0;
+}
+
+/* By touch there is no mouse to move: a tap outside the text brings the bar back, and that tap
+   presses nothing it could not see. */
+html[data-pointer="touch"].wo-bar-resting .wo-topbar > *,
+html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-top > :not(.wo-min-top-right),
+html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-leave,
+html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-min-dock,
+html[data-pointer="touch"].wo-bar-resting #minimalHud .wo-mid-foot {
+  pointer-events: none;
+}
+
+/* Less motion: no fade, the hiding still happens. */
+@media (prefers-reduced-motion: reduce) {
+  .wo-topbar,
+  .wo-topbar-left > *,
+  .wo-topbar-right > *,
+  #minimalHud .wo-min-line,
+  #minimalHud .wo-mid-views,
+  #minimalHud .wo-min-leave,
+  #minimalHud .wo-min-dock,
+  #minimalHud .wo-mid-foot,
+  #minimalHud .wo-min-target {
+    transition: none;
+  }
+}
+
+/* Focus mode keeps no counts (FW-07): the dock's Lab and Overflow carry no number in any view. */
+html[data-chrome="minimal"] #minLabCount,
+html[data-chrome="minimal"] #minOverflowCount {
+  display: none;
+}
+
+@media screen {
+  /* Line length (FW-08): the text column in ems of the page's text, so the measure follows the
+     text size. Medium is about 70 characters a line, narrow about 62; wide is the sheet as it was.
+     The sheet's own padding and border (130 px) are added. */
+  html[data-measure="medium"]:not([data-theme="jason-midnight"]) .wo-page-sheet {
+    max-width: calc(28.2 * var(--wo-editor-size) + 130px);
+  }
+
+  html[data-measure="narrow"]:not([data-theme="jason-midnight"]) .wo-page-sheet {
+    max-width: calc(25.2 * var(--wo-editor-size) + 130px);
+  }
+
+  /* Midnight blue counts its column in characters: 65 is its own measure and stays its medium. */
+  html[data-theme="jason-midnight"][data-measure="narrow"] .wo-page-sheet {
+    max-width: calc(62ch + 2px);
+  }
+
+  html[data-theme="jason-midnight"][data-measure="wide"] .wo-page-sheet {
+    max-width: calc(80ch + 2px);
+  }
+
+  /* Room under the line being written (FW-16): two-fifths of the window below the last block.
+     Typewriter scrolling keeps its own three-fifths (EN-06). */
+  html:not([data-typewriter="on"]) .wo-page-scroll {
+    padding-bottom: calc(40vh + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+}
+
+/* The foot of a draft (FW-05, FW-09): nothing at all until there is something to read back. */
+.wo-page-footer-actions:not(:has(> :not(.wo-hidden))) {
+  display: none;
+}
+
+.wo-page-foot {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  font: 500 13px var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+}
+
+.wo-page-foot.wo-hidden {
+  display: none;
+}
+
+.wo-page-foot-ways {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+}
+
+.wo-page-foot-link {
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--wo-radius-sm);
+  background: transparent;
+  color: var(--wo-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wo-page-foot-review {
+  color: var(--wo-accent-ink, var(--wo-accent));
+}
+
+.wo-page-foot-findings:empty {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-page-foot-link:hover {
+    text-decoration: underline;
+  }
+}
+
+html[data-pointer="touch"] .wo-page-foot-link {
+  min-height: var(--wo-touch);
+  padding: 0 8px;
+}
+
+/* A finished page has its own line (FW-15); its foot says nothing more. */
+.wo-finished-page #pageFoot {
+  display: none;
+}
+
+/* The Lab's way back to writing (FW-09), between its name and its ×. */
+.wo-lab-back {
+  flex: 0 0 auto;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+@media print {
+  .wo-page-footer-actions {
+    display: none;
+  }
+}

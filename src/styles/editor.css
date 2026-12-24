@@ -355,10 +355,9 @@ html .wo-editable .wo-ghost::spelling-error {
   display: none;
 }
 
-/* Nor File's and Tools' keys, focus mode's Ctrl+K or the hint line under the page, by touch (DR4). */
+/* Nor File's and Tools' keys or focus mode's Ctrl+K, by touch (DR4). */
 html[data-pointer="touch"] :is(#fileMenu, #toolsMenu) kbd,
-html[data-pointer="touch"] #minPaletteKey,
-html[data-pointer="touch"] .wo-page-footer-actions .wo-hint-inline {
+html[data-pointer="touch"] #minPaletteKey {
   display: none;
 }
 

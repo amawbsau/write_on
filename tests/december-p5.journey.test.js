@@ -1,7 +1,8 @@
 'use strict';
 
 // The December review's page for the keyboard and a screen reader (stream #259, P5; ADR 0062), in
-// real Chromium: Tab from the top of the page to "+ Add paragraph" stops once in the draft, however
+// real Chromium: Tab from the top of the page to what follows it (the foot's Review, since FW-05 took
+// "+ Add paragraph" off the page) stops once in the draft, however
 // many paragraphs it has, and Alt+Enter opens a paragraph's menu (ED-07); the view switch is one
 // stop the arrows move, with Board its own stop beside it (ED-08); headings are headings of their
 // level in the accessibility tree, each round its text box, and still typed in (ED-09); a new take
@@ -79,15 +80,15 @@ function inPage(stops) {
   return stops.filter(function (s) { return s.indexOf('page:') === 0; });
 }
 
-test('Tab from the top to "+ Add paragraph" stops once in a ten-paragraph draft, in the paragraph the caret was last in (ED-07)', async function () {
+test('Tab from the top to what follows the page stops once in a ten-paragraph draft, in the paragraph the caret was last in (ED-07)', async function () {
   var t = await openPage(TEN);
   var page = t.page;
-  var stops = await tabStopsTo(page, 'addParagraphBtn');
+  var stops = await tabStopsTo(page, 'pageFootReviewBtn');
   assert.deepEqual(inPage(stops), ['page:1:text'], 'one stop for the page, on its first block: ' + stops.join(', '));
 
   // With the caret left in the sixth paragraph, that is where Tab lands, and Tab again leaves the page.
   await page.click('#editorContainer .wo-block:nth-child(7) .wo-editable');
-  stops = await tabStopsTo(page, 'addParagraphBtn');
+  stops = await tabStopsTo(page, 'pageFootReviewBtn');
   assert.deepEqual(inPage(stops), ['page:7:text']);
   await page.keyboard.press('Shift+Tab');
   assert.equal(await focused(page), 'page:7:text', 'and Shift+Tab from what follows comes back to it');
@@ -97,7 +98,7 @@ test('Tab from the top to "+ Add paragraph" stops once in a ten-paragraph draft,
   await page.keyboard.press('ArrowDown');
   assert.equal(await focused(page), 'page:8:text');
   await page.keyboard.press('Tab');
-  assert.equal(await focused(page), 'addParagraphBtn');
+  assert.equal(await focused(page), 'pageFootReviewBtn');
 
   // The handles are still there for the pointer, each with its paragraph's name.
   await page.hover('#editorContainer .wo-block:nth-child(4) .wo-editable');
@@ -171,7 +172,7 @@ test('Tab in a list item indents it and Tab in a table moves between its cells, 
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   assert.equal(await focused(page), 'page:5:text');
-  var stops = await tabStopsTo(page, 'addParagraphBtn');
+  var stops = await tabStopsTo(page, 'pageFootReviewBtn');
   assert.deepEqual(inPage(stops), ['page:5:text'], 'the page is one stop with a table and a list in it');
   assert.deepEqual(t.errors, []);
   await t.context.close();
@@ -181,7 +182,7 @@ test('the view switch is one Tab stop; the arrows move and choose; Board beside 
   var t = await openPage(TEN);
   var page = t.page;
   await page.click('#viewModeSwitch [data-mode="review"]');
-  var stops = await tabStopsTo(page, 'addParagraphBtn');
+  var stops = await tabStopsTo(page, 'pageFootReviewBtn');
   var names = await page.evaluate(function () {
     return Array.prototype.map.call(document.querySelectorAll('#viewModeSwitch button'), function (b) { return b.className + '|' + b.tabIndex; });
   });

@@ -146,7 +146,6 @@ html[data-pointer="touch"] .wo-gutter-btn {
   .wo-nib { min-width: var(--wo-touch); min-height: var(--wo-touch); }
   #draftsMenuBtn,
   #statsPillBtn,
-  #addParagraphBtn,
   #newDraftBtn,
   #closeDraftsBtn,
   #backupDraftsBtn,
@@ -175,7 +174,6 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #chromeToggleBtn,
   #settingsBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: var(--wo-touch); }
-  .wo-page-footer-actions .wo-hint-inline { display: none; }
   #publishModalBtn { min-height: var(--wo-touch); flex-shrink: 0; }
   #mobileAccountBtn { min-height: var(--wo-touch); }
 

@@ -69,19 +69,11 @@ test('the short count reads the words alone, the draft\'s or the selection\'s', 
   assert.equal(Focus.shortCount({}), '0 w');
 });
 
-// Slice U11a (the owner's decision of 13 December 2026): a touch screen has no Esc, so the toast
-// says how to leave by touch.
-test('the toast on entering focus mode names Esc with a keyboard, and Leave focus by touch', function () {
-  assert.equal(Focus.enterToast(false), 'Focus mode: Esc leaves');
-  assert.equal(Focus.enterToast(true), 'Focus mode: tap Leave focus × to leave');
-});
-
-// Slice U19 (the owner's decision of 15 December 2026): on a phone in Midnight blue, where the
-// leave button reads "Leave ×", the hint says so in the owner's words; other screens unchanged.
-test('on a phone in Midnight blue, the hint names "Leave ×"', function () {
-  assert.equal(Focus.enterToast(true, true), 'Focus mode: tap Leave × to leave focus');
-  assert.equal(Focus.enterToast(true, false), 'Focus mode: tap Leave focus × to leave');
-  assert.equal(Focus.enterToast(false, true), 'Focus mode: Esc leaves', 'with a keyboard, Esc as before');
+// FW-07 B (the owner's decision of 24 December 2026, ADR 0068): focus mode opens without a notice
+// over the text, so the toast's words of slices U11a and U19 are gone; "Leave focus ×" in the corner
+// says the way out, and is on screen until the first key (tests/december-f4.e2e.test.js).
+test('there is no toast for entering focus mode', function () {
+  assert.equal(Focus.enterToast, undefined);
 });
 
 // Slice U19: a tap on the phone's short count shows the full count, in words.
