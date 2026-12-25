@@ -86,6 +86,13 @@
   white-space: pre-wrap;
 }
 
+/* Under a card that holds more than the words it shows: other takes, ghosted text (ADR 0075). */
+.wo-card-more {
+  font-size: calc(12px + var(--wo-chrome-step));
+  color: var(--wo-ink-soft);
+  margin: -4px 0 6px;
+}
+
 .wo-card-actions {
   display: flex;
   flex-wrap: wrap;

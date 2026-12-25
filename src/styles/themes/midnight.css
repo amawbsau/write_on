@@ -532,6 +532,10 @@ html[data-theme="jason-midnight"] #overflowList .wo-card-text {
   color: var(--wo-ink);
 }
 
+html[data-theme="jason-midnight"] #overflowList .wo-card-more {
+  margin: 2px 0 0;
+}
+
 html[data-theme="jason-midnight"] #overflowList .wo-card-actions {
   position: absolute;
   top: calc(100% + 8px);

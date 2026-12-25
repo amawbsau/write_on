@@ -2655,6 +2655,13 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
   white-space: pre-wrap;
 }
 
+/* Under a card that holds more than the words it shows: other takes, ghosted text (ADR 0075). */
+.wo-card-more {
+  font-size: calc(12px + var(--wo-chrome-step));
+  color: var(--wo-ink-soft);
+  margin: -4px 0 6px;
+}
+
 .wo-card-actions {
   display: flex;
   flex-wrap: wrap;
@@ -7994,6 +8001,10 @@ html[data-theme="jason-midnight"] #overflowList .wo-card-text {
   font-size: 15px;
   line-height: 22.5px;
   color: var(--wo-ink);
+}
+
+html[data-theme="jason-midnight"] #overflowList .wo-card-more {
+  margin: 2px 0 0;
 }
 
 html[data-theme="jason-midnight"] #overflowList .wo-card-actions {
@@ -22482,6 +22493,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return { blocks: blocks, explicitTitle: explicitTitle };
   }
 
+  /**
+   * Blocks read from a piece of a working .md that is no whole file (an Overflow card's): no title
+   * comment, and a nested item first in it keeps its level, as if its list were above it.
+   */
+  function readBlocks(text) {
+    return Formats.settleStarts(parseBodyBlocks(text, { stack: [0, 4], titled: true }).blocks);
+  }
+
   /** Consecutive > lines from i: a quote block for each paragraph, split at blank > lines. */
   function readQuotes(lines, i) {
     var paras = [[]];
@@ -22644,6 +22663,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return Boolean(b.ghosted);
   }
 
+  function blockChunks(blocks) {
+    var nums = Formats.numbers(blocks, isGhosted);
+    return blocks.map(function (b, i) { return { text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) }; });
+  }
+
+  /** Blocks as the working .md writes them, for a piece of one (an Overflow card's). */
+  function writeBlocks(blocks) {
+    return Notes.joinFenced(blockChunks(blocks));
+  }
+
   function collectReferencedImageIds(doc) {
     var used = {};
     var re = /wo-img:\/\/([A-Za-z0-9_-]+)/g;
@@ -22731,13 +22760,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       chunks.push({ text: '<!-- title: ' + docTitle + ' -->' });
     }
 
-    var nums = Formats.numbers(doc.blocks, isGhosted);
-    doc.blocks.forEach(function (b, i) {
-      chunks.push({ text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) });
-    });
-
     var images = o.omitImagePayloads ? '' : imageSection(doc);
-    return Notes.joinFenced(chunks) + overflowSection(doc, o.forComparing) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
+    return Notes.joinFenced(chunks.concat(blockChunks(doc.blocks))) + overflowSection(doc, o.forComparing) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
   }
 
   /* --------------------------------------------------------------------------
@@ -22950,6 +22974,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     stripMarkdownFormatting: stripMarkdownFormatting,
     stripBlockPrefix: stripBlockPrefix,
     formatBlockWithPrefix: formatBlockWithPrefix,
+    readBlocks: readBlocks,
+    writeBlocks: writeBlocks,
     parseWorkingMarkdown: parseWorkingMarkdown,
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,
@@ -28815,6 +28841,176 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   root.WriteOnOverflowBin = WriteOnOverflowBin;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnOverflowBin;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Overflow cards that hold whole paragraphs (stream #188, sweep-whole; docs/adr/0075)
+ * A paragraph sent to Overflow takes its other takes and its ghosted text with it, and Use gives
+ * back the paragraph it was. A card is still one text. When the words showing are the whole of the
+ * paragraph, the card is those words, as it always was. When they aren't, its first line is a mark,
+ *   <!-- kept whole -->
+ * and under it the paragraphs stand as the working .md writes them. The few that way of writing
+ * can't give back exactly are in the mark itself, as JSON. A card without the mark, or whose text
+ * isn't just what this module writes, is plain words and is used as it always was.
+ * Pure: text and blocks in, text and blocks out.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore || require('./core.js');
+
+  var MARK = /^<!-- kept whole(?: (\[.*\]))? -->(?:\n|$)/;
+  // The comments that cut a working .md into sections and cards: never written as they are in a card this module marks.
+  var CUTS = /<!--\s*(?:card|overflow|overflow-notes|references|writeon-images)\s*-->/;
+  var TYPES = /^(?:p|h[1-6]|quote|ul|ol|code|table|hr)$/;
+
+  /** What a block is, apart from its id: what a card must give back. Spaces round a take go, as in a saved file. */
+  function facts(b) {
+    return {
+      type: b.type,
+      variants: b.variants.map(function (v) { return b.type === 'code' ? String(v) : String(v).trim(); }),
+      activeVariant: b.activeVariant || undefined,
+      ghosted: b.ghosted || undefined,
+      fullwidth: b.fullwidth || undefined,
+      indent: b.indent || undefined,
+      start: b.start === 1 ? undefined : b.start,
+      lang: b.lang || undefined
+    };
+  }
+
+  function factsJson(blocks) {
+    return JSON.stringify(blocks.map(facts));
+  }
+
+  function isFacts(f) {
+    return Boolean(f) && TYPES.test(f.type) && Array.isArray(f.variants) && f.variants.length > 0;
+  }
+
+  /** The blocks a mark's JSON holds, or none when it was changed by hand into something else. */
+  function fromJson(json) {
+    var list;
+    try {
+      list = JSON.parse(json);
+    } catch (_) {
+      return [];
+    }
+    if (!list.every(isFacts)) return [];
+    return list.map(function (f) {
+      return Object.assign(Core.createBlock(f.type), JSON.parse(factsJson([f]))[0]);
+    });
+  }
+
+  /** The blocks as a marked card: under the mark as the working .md has them, or, where that wouldn't read back the same, in it. */
+  function marked(blocks) {
+    var md = Core.writeBlocks(blocks);
+    var json = factsJson(blocks);
+    if (!CUTS.test(md) && factsJson(Core.readBlocks(md)) === json) return '<!-- kept whole -->\n' + md;
+    // Escaped, nothing in it ends the comment or the line.
+    return '<!-- kept whole ' + json.replace(/[>\u2028\u2029]/g, function (ch) { return '\\u' + ('000' + ch.charCodeAt(0).toString(16)).slice(-4); }) + ' -->';
+  }
+
+  /** The paragraphs a marked card holds, or null for a card that is plain words. */
+  function wholeOf(text) {
+    var mark = MARK.exec(text);
+    if (!mark) return null;
+    var blocks = mark[1] ? fromJson(mark[1]) : Core.readBlocks(text.slice(mark[0].length));
+    return blocks.length && blocks.every(faceOf) && marked(blocks) === text ? blocks : null;
+  }
+
+  function cleanOf(block) {
+    return Core.resolveCleanBlocks({ blocks: [block] }, { keepNotes: true, citations: 'keep' })[0];
+  }
+
+  /** The words a block shows, as clean text; where it shows none, its first take that has some, or else its ghosted words. */
+  function faceOf(block) {
+    var takes = [Core.shownVariant(block)].concat(block.variants);
+    takes = takes.concat(takes.map(function (take) { return String(take).replace(/\{~~([\s\S]*?)~~\}/g, '$1'); }));
+    for (var i = 0; i < takes.length; i += 1) {
+      var clean = cleanOf(Object.assign({}, block, { variants: [takes[i]], activeVariant: 0, ghosted: false, fullwidth: false }));
+      if (clean && clean.text.trim()) return clean;
+    }
+    return null;
+  }
+
+  function wordsOf(blocks) {
+    return Core.cleanMarkdownOf(blocks.map(faceOf)).trim();
+  }
+
+  /** The card's text for these blocks, or '' when they hold no words: plain when that is all there is to them, else marked. */
+  function write(blocks) {
+    var held = blocks.filter(faceOf);
+    if (!held.length) return '';
+    var plain = wordsOf(held);
+    return !CUTS.test(plain) && factsJson(read(plain)) === factsJson(held) ? plain : marked(held);
+  }
+
+  /** The blocks Use puts in the page: the paragraphs the card holds, or its plain words as one paragraph. */
+  function read(text) {
+    var whole = wholeOf(text);
+    if (whole) return whole;
+    var words = Core.stripBlockPrefix(text);
+    return [Core.createBlock(words.type, [words.text])];
+  }
+
+  /** The words a card shows, and gives when it is copied or dragged to another app: a plain card's are its text. */
+  function shown(text) {
+    var whole = wholeOf(text);
+    return whole ? wordsOf(whole) : text;
+  }
+
+  /** What a block holds beside the words it shows: how many other takes, and whether it has ghosted text. */
+  function besides(block) {
+    var tokens = block.type === 'code' ? [] : Core.parseInlineTokens(Core.shownVariant(block));
+    return tokens.reduce(function (sum, tok) {
+      if (tok.kind === 'alt') sum.takes += tok.options.length - 1;
+      if (tok.kind === 'ghost') sum.ghosted = true;
+      return sum;
+    }, { takes: block.variants.length - 1, ghosted: Boolean(block.ghosted) });
+  }
+
+  /** The quiet line under a card that holds more than it shows ("With 2 other takes and ghosted text"), or ''. */
+  function more(text) {
+    var held = (wholeOf(text) || []).map(besides);
+    var takes = held.reduce(function (n, h) { return n + h.takes; }, 0);
+    var parts = [];
+    if (takes) parts.push(takes + (takes === 1 ? ' other take' : ' other takes'));
+    if (held.some(function (h) { return h.ghosted; })) parts.push('ghosted text');
+    return parts.length ? 'With ' + parts.join(' and ') : '';
+  }
+
+  /** What Edit shows: a plain card's text, or a whole paragraph as the working .md writes it, so nothing the card holds is out of sight. */
+  function editable(text) {
+    var whole = wholeOf(text);
+    return whole ? Core.writeBlocks(whole) : text;
+  }
+
+  /** The card's text once Edit's box holds `value`. Left as it was, or emptied of words, the card doesn't change. */
+  function edited(text, value) {
+    if (value === editable(text).trim()) return text;
+    return (wholeOf(text) ? write(Core.readBlocks(value)) : value) || text;
+  }
+
+  /** Part of a block's words, cut out of it: a paragraph with the takes and ghosted text in it, or a piece of code. */
+  function part(block, md) {
+    if (block.type !== 'code') return Core.createBlock('p', [md.trim()]);
+    return Object.assign(Core.createBlock('code', [md.replace(/\n$/, '')]), block.lang ? { lang: block.lang } : {});
+  }
+
+  var WriteOnOverflowCards = {
+    write: write,
+    read: read,
+    shown: shown,
+    more: more,
+    editable: editable,
+    edited: edited,
+    part: part
+  };
+
+  root.WriteOnOverflowCards = WriteOnOverflowCards;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnOverflowCards;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -47957,6 +48153,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   'use strict';
 
   var Core = root.WriteOnCore;
+  var OverflowCards = root.WriteOnOverflowCards;
   var AiProviders = root.WriteOnAiProviders;
   var Starter = root.WriteOnStarter;
   var LawWeek = root.WriteOnLawWeek;
@@ -48007,7 +48204,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function draftsForStarter() {
       return state.docs.map(function (d) {
         var overflow = (d.overflow || []).map(function (c) {
-          return { id: c.id, text: Core.stripMarkdownFormatting(c.text || '') };
+          return { id: c.id, text: Core.stripMarkdownFormatting(OverflowCards.shown(c.text || '')) };
         });
         return { id: d.id, title: d.title, words: Core.computeDocumentStats(d).activeWords, updatedAt: d.updatedAt, overflow: overflow };
       });
@@ -63392,6 +63589,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var DraftLists = globalThis.WriteOnDraftLists;
   var Finish = globalThis.WriteOnFinish;
   var OverflowBin = globalThis.WriteOnOverflowBin;
+  var OverflowCards = globalThis.WriteOnOverflowCards;
   var Folders = globalThis.WriteOnFolders;
   var Tags = globalThis.WriteOnTags;
   var Commands = globalThis.WriteOnCommands;
@@ -68295,124 +68493,73 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return false;
   }
 
-  function extractMultiBlockSelectionMarkdown(doc, selInfo, lo, hi) {
-    var chunks = [];
-    var olCount = 0;
-    for (var i = lo; i <= hi; i += 1) {
-      var blkItem = doc.blocks[i];
-      if (!blkItem) continue;
-      if (blkItem.type === 'ol') olCount += 1;
-      else olCount = 0;
-      var edEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blkItem.id + '"] .wo-editable');
-      if (selInfo.range && i === lo && edEl && edEl.contains(selInfo.range.startContainer)) {
-        try {
-          var startSlice = document.createRange();
-          startSlice.setStart(selInfo.range.startContainer, selInfo.range.startOffset);
-          startSlice.setEnd(edEl, edEl.childNodes.length);
-          var startMd = splitEditableSelectionMarkdown(edEl, startSlice).selectedMd.trim();
-          if (startMd) chunks.push(startMd);
-          continue;
-        } catch (_) {
-          // fall through to clean variant
-        }
-      } else if (selInfo.range && i === hi && edEl && edEl.contains(selInfo.range.endContainer)) {
-        try {
-          var endSlice = document.createRange();
-          endSlice.setStart(edEl, 0);
-          endSlice.setEnd(selInfo.range.endContainer, selInfo.range.endOffset);
-          var endMd = splitEditableSelectionMarkdown(edEl, endSlice).selectedMd.trim();
-          if (endMd) chunks.push(endMd);
-          continue;
-        } catch (_) {
-          // fall through to clean variant
-        }
-      }
-      var clean = Core.resolveInlineClean(blkItem.variants[blkItem.activeVariant], { keepNotes: true }).trim();
-      if (clean) {
-        if (blkItem.type === 'ul') chunks.push('- ' + clean);
-        else if (blkItem.type === 'ol') chunks.push(olCount + '. ' + clean);
-        else chunks.push(clean);
-      }
-    }
-    return chunks.join('\n\n') || selInfo.text.trim();
+  /**
+   * What the selection covers of one paragraph: `kept`, for its card, and `left`, the words that stay
+   * on the page (null: none, so the paragraph goes whole, its other takes with it). In Write, ghosted
+   * text is out of sight, so a paragraph with nothing else left goes whole too.
+   */
+  function cutFromBlock(blk, editable, range, fallback) {
+    var parts = splitEditableSelectionMarkdown(editable, range);
+    var before = parts.beforeMd === hiddenQuoteMark(editable) ? '' : parts.beforeMd;
+    var after = parts.afterMd === withQuoteClosing(editable, '') ? '' : parts.afterMd;
+    var stays = currentViewMode() === 'write' ? Core.resolveInlineClean(before + after, { keepNotes: true }) : before + after;
+    if (!stays.trim()) return { kept: blk, left: null };
+    var kept = OverflowCards.part(blk, parts.selectedMd.trim() ? parts.selectedMd : fallback);
+    if (blk.type === 'code') return { kept: kept, left: (parts.beforeMd + parts.afterMd).replace(/\n$/, '') };
+    return { kept: kept, left: Core.joinMarkdownSegments(parts.beforeMd, parts.afterMd).replace(/[ \t]{2,}/g, ' ').trim() };
+  }
+
+  /** What a selection covers of each paragraph it reaches, first to last. A range's ends may be inside a paragraph. */
+  function cutsOfSelection(doc, selInfo) {
+    var ends = [selInfo.startBlockId || selInfo.blockId, selInfo.endBlockId || selInfo.blockId].map(function (id) { return findBlockIndex(doc, id); });
+    var lo = ends[0] === -1 ? 0 : Math.min(ends[0], ends[1]);
+    var hi = ends[1] === -1 ? doc.blocks.length - 1 : Math.max(ends[0], ends[1]);
+    return doc.blocks.slice(lo, hi + 1).map(function (blk) {
+      var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + blk.id + '"] .wo-editable');
+      var range = editable && selInfo.range ? withinEditable(selInfo.range, editable) : null;
+      return Object.assign({ blk: blk }, range ? cutFromBlock(blk, editable, range, selInfo.multiBlock ? '' : selInfo.text) : { kept: blk, left: null });
+    });
+  }
+
+  /** The part of `range` inside this editable, or null when neither of its ends is. */
+  function withinEditable(range, editable) {
+    var startsIn = editable.contains(range.startContainer);
+    var endsIn = editable.contains(range.endContainer);
+    if (!startsIn && !endsIn) return null;
+    var part = document.createRange();
+    part.selectNodeContents(editable);
+    if (startsIn) part.setStart(range.startContainer, range.startOffset);
+    if (endsIn) part.setEnd(range.endContainer, range.endOffset);
+    return part;
+  }
+
+  /** Paragraphs, or the part of them each cut covers, to one new card at the top of Overflow; the page keeps what is left. */
+  function sweepCuts(doc, cuts) {
+    var text = OverflowCards.write(cuts.map(function (cut) { return cut.kept; }));
+    if (text) doc.overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
+    cuts.forEach(function (cut) {
+      if (cut.left === null) doc.blocks.splice(doc.blocks.indexOf(cut.blk), 1);
+      else cut.blk.variants[cut.blk.activeVariant] = cut.left;
+    });
+    if (!doc.blocks.length) doc.blocks.push(Core.createBlock('p', ['']));
   }
 
   function sweepSelectionOrBlockToOverflow(explicitSelInfo) {
+    var asked = explicitSelInfo && typeof explicitSelInfo.text === 'string' && (explicitSelInfo.range || explicitSelInfo.multiBlock);
+    var selInfo = asked ? explicitSelInfo : state.selectionState;
+    if (!selInfo || !selInfo.text.trim()) return state.activeBlockId ? sweepBlockToOverflow(state.activeBlockId) : false;
     var doc = activeDoc();
-    var validExplicit =
-      explicitSelInfo &&
-      typeof explicitSelInfo.text === 'string' &&
-      (explicitSelInfo.range || explicitSelInfo.multiBlock)
-        ? explicitSelInfo
-        : null;
-    var selInfo = validExplicit || state.selectionState;
-
-    if (selInfo && selInfo.text.trim()) {
-      pushUndoSnapshot();
-      var text = '';
-
-      if (selInfo.multiBlock) {
-        var startIdx = findBlockIndex(doc, selInfo.startBlockId);
-        var endIdx = findBlockIndex(doc, selInfo.endBlockId);
-        var lo = startIdx === -1 ? 0 : Math.min(startIdx, endIdx);
-        var hi = endIdx === -1 ? doc.blocks.length - 1 : Math.max(startIdx, endIdx);
-        var affectedIds = doc.blocks.slice(lo, hi + 1).map(function (b) { return b.id; });
-        text = extractMultiBlockSelectionMarkdown(doc, selInfo, lo, hi);
-
-        if (selInfo.range) {
-          selInfo.range.deleteContents();
-          for (var a = 0; a < affectedIds.length; a += 1) {
-            var bid = affectedIds[a];
-            var bIdx = findBlockIndex(doc, bid);
-            if (bIdx === -1) continue;
-            var blkItem = doc.blocks[bIdx];
-            var edEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + bid + '"] .wo-editable');
-            if (edEl) {
-              blkItem.variants[blkItem.activeVariant] = serializeEditableDom(edEl).replace(/[ \t]{2,}/g, ' ').trim();
-            }
-            if (blkItem.variants.length === 1 && blkItem.variants[0] === '' && doc.blocks.length > 1) {
-              doc.blocks.splice(bIdx, 1);
-            }
-          }
-        } else {
-          doc.blocks.splice(lo, hi - lo + 1);
-          if (doc.blocks.length === 0) {
-            doc.blocks.push(Core.createBlock('p', ['']));
-          }
-        }
-        if (typeof clearMultiBlockSelection === 'function') clearMultiBlockSelection();
-        doc.overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
-        renderPageBlocks();
-      } else {
-        var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-        text = parts.selectedMd.trim() || selInfo.text.trim();
-        var blk = findBlock(doc, selInfo.blockId);
-        if (blk) {
-          blk.variants[blk.activeVariant] = Core.joinMarkdownSegments(parts.beforeMd, parts.afterMd)
-            .replace(/[ \t]{2,}/g, ' ')
-            .trim();
-        }
-        doc.overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
-        if (blk && blk.variants.length === 1 && blk.variants[0] === '' && doc.blocks.length > 1) {
-          doc.blocks.splice(findBlockIndex(doc, selInfo.blockId), 1);
-          renderPageBlocks();
-        } else {
-          renderSingleBlock(selInfo.blockId);
-        }
-      }
-
-      clearBrowserSelection();
-      el('selectionToolbar').classList.add('wo-hidden');
-      state.selectionState = null;
-      if (Audio) Audio.playSweep();
-      saveToStorage();
-      showToast('Swept selection to Overflow');
-      return true;
-    }
-    if (state.activeBlockId) {
-      return sweepBlockToOverflow(state.activeBlockId);
-    }
-    return false;
+    pushUndoSnapshot();
+    sweepCuts(doc, cutsOfSelection(doc, selInfo));
+    clearMultiBlockSelection();
+    renderPageBlocks();
+    clearBrowserSelection();
+    el('selectionToolbar').classList.add('wo-hidden');
+    state.selectionState = null;
+    if (Audio) Audio.playSweep();
+    saveToStorage();
+    showToast('Swept selection to Overflow');
+    return true;
   }
 
   function isIgnoredEditableChrome(node) {
@@ -69003,20 +69150,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var idx = findBlockIndex(doc, blockId);
     if (idx === -1) return false;
     pushUndoSnapshot();
-    var blk = doc.blocks[idx];
-    var cleanText = Core.resolveInlineClean(blk.variants[blk.activeVariant], { keepNotes: true });
-    if (cleanText) {
-      doc.overflow.unshift({
-        id: Core.nextId('ov'),
-        text: Core.formatBlockWithPrefix(blk.type, cleanText, 1),
-        createdAt: Date.now()
-      });
-    }
-    if (doc.blocks.length === 1) {
-      doc.blocks[0] = Core.createBlock('p', ['']);
-    } else {
-      doc.blocks.splice(idx, 1);
-    }
+    sweepCuts(doc, [{ blk: doc.blocks[idx], kept: doc.blocks[idx], left: null }]);
     recordHistorySnapshot('Swept paragraph to Overflow');
     renderPageBlocks();
     if (Audio) Audio.playSweep();
@@ -69079,7 +69213,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   /** One card waiting in Recently deleted: its words, when it goes for good, Restore and Delete now. */
   function buildDeletedCard(doc, card, now) {
-    var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(card.text));
+    var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(OverflowCards.shown(card.text)));
     var name = OverflowBin.name(plain);
     var row = document.createElement('li');
     row.className = 'wo-deleted-card';
@@ -69151,7 +69285,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         ev.dataTransfer.effectAllowed = 'move';
         try {
           ev.dataTransfer.setData('text/wo-overflow-id', card.id);
-          ev.dataTransfer.setData('text/plain', card.text);
+          ev.dataTransfer.setData('text/plain', OverflowCards.shown(card.text));
         } catch (_) {
           // ignore
         }
@@ -69166,14 +69300,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   /**
    * A card's text edited in place (U2): a tap, click or Edit turns it into a box with the caret at
    * the end; Enter or leaving keeps it (Shift+Enter a new line, Ctrl+Enter as before), Escape
-   * leaves it as it was. The card doesn't drag while its text is being edited.
+   * leaves it as it was. The card doesn't drag while its text is being edited. A card that holds a
+   * whole paragraph is edited as the working .md writes it, its takes and ghosted text in sight (ADR 0075).
    */
   function beginOverflowCardEdit(cardEl, textEl, card) {
     if (cardEl.querySelector('.wo-card-editor')) return;
     var ta = document.createElement('textarea');
     ta.className = 'wo-card-editor';
     ta.rows = 3;
-    ta.value = card.text;
+    ta.value = OverflowCards.editable(card.text);
     ta.setAttribute('aria-label', 'Edit this Overflow card');
     cardEl.setAttribute('draggable', 'false');
     cardEl.replaceChild(ta, textEl);
@@ -69185,7 +69320,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (done) return;
       done = true;
       var nextVal = ta.value.trim();
-      if (keep && nextVal) card.text = nextVal;
+      if (keep && nextVal) card.text = OverflowCards.edited(card.text, nextVal);
       renderOverflowDrawer();
       refreshStatsAndLabIndicators();
       saveToStorage();
@@ -69209,7 +69344,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var textEl = document.createElement('p');
     textEl.className = 'wo-card-text';
     textEl.title = 'Tap or click to edit · Use, or drag into the page';
-    appendGhostDisplayRuns(textEl, card.text);
+    appendGhostDisplayRuns(textEl, OverflowCards.shown(card.text));
     function edit() {
       beginOverflowCardEdit(cardEl, textEl, card);
     }
@@ -69225,7 +69360,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     actions.appendChild(useBtn);
     actions.appendChild(overflowCardButton('Edit', edit));
     actions.appendChild(overflowCardButton('Copy', function () {
-      copyToClipboard(card.text, 'Copied Overflow card');
+      copyToClipboard(OverflowCards.shown(card.text), 'Copied Overflow card');
     }));
     // Delete at the right end of the row, apart from Copy (ED-02 B).
     var deleteBtn = deletedCardButton('Delete', 'Delete this card', function () {
@@ -69235,6 +69370,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     actions.appendChild(deleteBtn);
 
     cardEl.appendChild(textEl);
+    var more = OverflowCards.more(card.text);
+    if (more) {
+      var moreEl = document.createElement('p');
+      moreEl.className = 'wo-card-more';
+      moreEl.textContent = more;
+      cardEl.appendChild(moreEl);
+    }
     cardEl.appendChild(actions);
     return cardEl;
   }
@@ -69279,19 +69421,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (idx === -1) return false;
     pushUndoSnapshot();
     var card = doc.overflow[idx];
-    var parsed = Core.stripBlockPrefix(card.text);
-    var newBlk = Core.createBlock(parsed.type, [parsed.text]);
+    var blocks = OverflowCards.read(card.text);
     var insertPos = doc.blocks.length;
     if (state.activeBlockId) {
       var activeIdx = findBlockIndex(doc, state.activeBlockId);
       if (activeIdx !== -1) insertPos = activeIdx + 1;
     }
-    doc.blocks.splice(insertPos, 0, newBlk);
+    doc.blocks.splice.apply(doc.blocks, [insertPos, 0].concat(blocks));
     doc.overflow.splice(idx, 1);
-    markSessionActivity(newBlk.id, 'drafted');
+    blocks.forEach(function (blk) { markSessionActivity(blk.id, 'drafted'); });
     recordHistorySnapshot('Inserted Overflow card');
     renderPageBlocks();
-    focusBlock(newBlk.id, true);
+    focusBlock(blocks[blocks.length - 1].id, true);
     if (Audio) Audio.playSettle();
     saveToStorage();
     showToast('Inserted card back into draft');

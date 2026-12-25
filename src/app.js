@@ -21,6 +21,7 @@
   var DraftLists = globalThis.WriteOnDraftLists;
   var Finish = globalThis.WriteOnFinish;
   var OverflowBin = globalThis.WriteOnOverflowBin;
+  var OverflowCards = globalThis.WriteOnOverflowCards;
   var Folders = globalThis.WriteOnFolders;
   var Tags = globalThis.WriteOnTags;
   var Commands = globalThis.WriteOnCommands;
@@ -4924,124 +4925,73 @@
     return false;
   }
 
-  function extractMultiBlockSelectionMarkdown(doc, selInfo, lo, hi) {
-    var chunks = [];
-    var olCount = 0;
-    for (var i = lo; i <= hi; i += 1) {
-      var blkItem = doc.blocks[i];
-      if (!blkItem) continue;
-      if (blkItem.type === 'ol') olCount += 1;
-      else olCount = 0;
-      var edEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blkItem.id + '"] .wo-editable');
-      if (selInfo.range && i === lo && edEl && edEl.contains(selInfo.range.startContainer)) {
-        try {
-          var startSlice = document.createRange();
-          startSlice.setStart(selInfo.range.startContainer, selInfo.range.startOffset);
-          startSlice.setEnd(edEl, edEl.childNodes.length);
-          var startMd = splitEditableSelectionMarkdown(edEl, startSlice).selectedMd.trim();
-          if (startMd) chunks.push(startMd);
-          continue;
-        } catch (_) {
-          // fall through to clean variant
-        }
-      } else if (selInfo.range && i === hi && edEl && edEl.contains(selInfo.range.endContainer)) {
-        try {
-          var endSlice = document.createRange();
-          endSlice.setStart(edEl, 0);
-          endSlice.setEnd(selInfo.range.endContainer, selInfo.range.endOffset);
-          var endMd = splitEditableSelectionMarkdown(edEl, endSlice).selectedMd.trim();
-          if (endMd) chunks.push(endMd);
-          continue;
-        } catch (_) {
-          // fall through to clean variant
-        }
-      }
-      var clean = Core.resolveInlineClean(blkItem.variants[blkItem.activeVariant], { keepNotes: true }).trim();
-      if (clean) {
-        if (blkItem.type === 'ul') chunks.push('- ' + clean);
-        else if (blkItem.type === 'ol') chunks.push(olCount + '. ' + clean);
-        else chunks.push(clean);
-      }
-    }
-    return chunks.join('\n\n') || selInfo.text.trim();
+  /**
+   * What the selection covers of one paragraph: `kept`, for its card, and `left`, the words that stay
+   * on the page (null: none, so the paragraph goes whole, its other takes with it). In Write, ghosted
+   * text is out of sight, so a paragraph with nothing else left goes whole too.
+   */
+  function cutFromBlock(blk, editable, range, fallback) {
+    var parts = splitEditableSelectionMarkdown(editable, range);
+    var before = parts.beforeMd === hiddenQuoteMark(editable) ? '' : parts.beforeMd;
+    var after = parts.afterMd === withQuoteClosing(editable, '') ? '' : parts.afterMd;
+    var stays = currentViewMode() === 'write' ? Core.resolveInlineClean(before + after, { keepNotes: true }) : before + after;
+    if (!stays.trim()) return { kept: blk, left: null };
+    var kept = OverflowCards.part(blk, parts.selectedMd.trim() ? parts.selectedMd : fallback);
+    if (blk.type === 'code') return { kept: kept, left: (parts.beforeMd + parts.afterMd).replace(/\n$/, '') };
+    return { kept: kept, left: Core.joinMarkdownSegments(parts.beforeMd, parts.afterMd).replace(/[ \t]{2,}/g, ' ').trim() };
+  }
+
+  /** What a selection covers of each paragraph it reaches, first to last. A range's ends may be inside a paragraph. */
+  function cutsOfSelection(doc, selInfo) {
+    var ends = [selInfo.startBlockId || selInfo.blockId, selInfo.endBlockId || selInfo.blockId].map(function (id) { return findBlockIndex(doc, id); });
+    var lo = ends[0] === -1 ? 0 : Math.min(ends[0], ends[1]);
+    var hi = ends[1] === -1 ? doc.blocks.length - 1 : Math.max(ends[0], ends[1]);
+    return doc.blocks.slice(lo, hi + 1).map(function (blk) {
+      var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + blk.id + '"] .wo-editable');
+      var range = editable && selInfo.range ? withinEditable(selInfo.range, editable) : null;
+      return Object.assign({ blk: blk }, range ? cutFromBlock(blk, editable, range, selInfo.multiBlock ? '' : selInfo.text) : { kept: blk, left: null });
+    });
+  }
+
+  /** The part of `range` inside this editable, or null when neither of its ends is. */
+  function withinEditable(range, editable) {
+    var startsIn = editable.contains(range.startContainer);
+    var endsIn = editable.contains(range.endContainer);
+    if (!startsIn && !endsIn) return null;
+    var part = document.createRange();
+    part.selectNodeContents(editable);
+    if (startsIn) part.setStart(range.startContainer, range.startOffset);
+    if (endsIn) part.setEnd(range.endContainer, range.endOffset);
+    return part;
+  }
+
+  /** Paragraphs, or the part of them each cut covers, to one new card at the top of Overflow; the page keeps what is left. */
+  function sweepCuts(doc, cuts) {
+    var text = OverflowCards.write(cuts.map(function (cut) { return cut.kept; }));
+    if (text) doc.overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
+    cuts.forEach(function (cut) {
+      if (cut.left === null) doc.blocks.splice(doc.blocks.indexOf(cut.blk), 1);
+      else cut.blk.variants[cut.blk.activeVariant] = cut.left;
+    });
+    if (!doc.blocks.length) doc.blocks.push(Core.createBlock('p', ['']));
   }
 
   function sweepSelectionOrBlockToOverflow(explicitSelInfo) {
+    var asked = explicitSelInfo && typeof explicitSelInfo.text === 'string' && (explicitSelInfo.range || explicitSelInfo.multiBlock);
+    var selInfo = asked ? explicitSelInfo : state.selectionState;
+    if (!selInfo || !selInfo.text.trim()) return state.activeBlockId ? sweepBlockToOverflow(state.activeBlockId) : false;
     var doc = activeDoc();
-    var validExplicit =
-      explicitSelInfo &&
-      typeof explicitSelInfo.text === 'string' &&
-      (explicitSelInfo.range || explicitSelInfo.multiBlock)
-        ? explicitSelInfo
-        : null;
-    var selInfo = validExplicit || state.selectionState;
-
-    if (selInfo && selInfo.text.trim()) {
-      pushUndoSnapshot();
-      var text = '';
-
-      if (selInfo.multiBlock) {
-        var startIdx = findBlockIndex(doc, selInfo.startBlockId);
-        var endIdx = findBlockIndex(doc, selInfo.endBlockId);
-        var lo = startIdx === -1 ? 0 : Math.min(startIdx, endIdx);
-        var hi = endIdx === -1 ? doc.blocks.length - 1 : Math.max(startIdx, endIdx);
-        var affectedIds = doc.blocks.slice(lo, hi + 1).map(function (b) { return b.id; });
-        text = extractMultiBlockSelectionMarkdown(doc, selInfo, lo, hi);
-
-        if (selInfo.range) {
-          selInfo.range.deleteContents();
-          for (var a = 0; a < affectedIds.length; a += 1) {
-            var bid = affectedIds[a];
-            var bIdx = findBlockIndex(doc, bid);
-            if (bIdx === -1) continue;
-            var blkItem = doc.blocks[bIdx];
-            var edEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + bid + '"] .wo-editable');
-            if (edEl) {
-              blkItem.variants[blkItem.activeVariant] = serializeEditableDom(edEl).replace(/[ \t]{2,}/g, ' ').trim();
-            }
-            if (blkItem.variants.length === 1 && blkItem.variants[0] === '' && doc.blocks.length > 1) {
-              doc.blocks.splice(bIdx, 1);
-            }
-          }
-        } else {
-          doc.blocks.splice(lo, hi - lo + 1);
-          if (doc.blocks.length === 0) {
-            doc.blocks.push(Core.createBlock('p', ['']));
-          }
-        }
-        if (typeof clearMultiBlockSelection === 'function') clearMultiBlockSelection();
-        doc.overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
-        renderPageBlocks();
-      } else {
-        var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-        text = parts.selectedMd.trim() || selInfo.text.trim();
-        var blk = findBlock(doc, selInfo.blockId);
-        if (blk) {
-          blk.variants[blk.activeVariant] = Core.joinMarkdownSegments(parts.beforeMd, parts.afterMd)
-            .replace(/[ \t]{2,}/g, ' ')
-            .trim();
-        }
-        doc.overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
-        if (blk && blk.variants.length === 1 && blk.variants[0] === '' && doc.blocks.length > 1) {
-          doc.blocks.splice(findBlockIndex(doc, selInfo.blockId), 1);
-          renderPageBlocks();
-        } else {
-          renderSingleBlock(selInfo.blockId);
-        }
-      }
-
-      clearBrowserSelection();
-      el('selectionToolbar').classList.add('wo-hidden');
-      state.selectionState = null;
-      if (Audio) Audio.playSweep();
-      saveToStorage();
-      showToast('Swept selection to Overflow');
-      return true;
-    }
-    if (state.activeBlockId) {
-      return sweepBlockToOverflow(state.activeBlockId);
-    }
-    return false;
+    pushUndoSnapshot();
+    sweepCuts(doc, cutsOfSelection(doc, selInfo));
+    clearMultiBlockSelection();
+    renderPageBlocks();
+    clearBrowserSelection();
+    el('selectionToolbar').classList.add('wo-hidden');
+    state.selectionState = null;
+    if (Audio) Audio.playSweep();
+    saveToStorage();
+    showToast('Swept selection to Overflow');
+    return true;
   }
 
   function isIgnoredEditableChrome(node) {
@@ -5632,20 +5582,7 @@
     var idx = findBlockIndex(doc, blockId);
     if (idx === -1) return false;
     pushUndoSnapshot();
-    var blk = doc.blocks[idx];
-    var cleanText = Core.resolveInlineClean(blk.variants[blk.activeVariant], { keepNotes: true });
-    if (cleanText) {
-      doc.overflow.unshift({
-        id: Core.nextId('ov'),
-        text: Core.formatBlockWithPrefix(blk.type, cleanText, 1),
-        createdAt: Date.now()
-      });
-    }
-    if (doc.blocks.length === 1) {
-      doc.blocks[0] = Core.createBlock('p', ['']);
-    } else {
-      doc.blocks.splice(idx, 1);
-    }
+    sweepCuts(doc, [{ blk: doc.blocks[idx], kept: doc.blocks[idx], left: null }]);
     recordHistorySnapshot('Swept paragraph to Overflow');
     renderPageBlocks();
     if (Audio) Audio.playSweep();
@@ -5708,7 +5645,7 @@
 
   /** One card waiting in Recently deleted: its words, when it goes for good, Restore and Delete now. */
   function buildDeletedCard(doc, card, now) {
-    var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(card.text));
+    var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(OverflowCards.shown(card.text)));
     var name = OverflowBin.name(plain);
     var row = document.createElement('li');
     row.className = 'wo-deleted-card';
@@ -5780,7 +5717,7 @@
         ev.dataTransfer.effectAllowed = 'move';
         try {
           ev.dataTransfer.setData('text/wo-overflow-id', card.id);
-          ev.dataTransfer.setData('text/plain', card.text);
+          ev.dataTransfer.setData('text/plain', OverflowCards.shown(card.text));
         } catch (_) {
           // ignore
         }
@@ -5795,14 +5732,15 @@
   /**
    * A card's text edited in place (U2): a tap, click or Edit turns it into a box with the caret at
    * the end; Enter or leaving keeps it (Shift+Enter a new line, Ctrl+Enter as before), Escape
-   * leaves it as it was. The card doesn't drag while its text is being edited.
+   * leaves it as it was. The card doesn't drag while its text is being edited. A card that holds a
+   * whole paragraph is edited as the working .md writes it, its takes and ghosted text in sight (ADR 0075).
    */
   function beginOverflowCardEdit(cardEl, textEl, card) {
     if (cardEl.querySelector('.wo-card-editor')) return;
     var ta = document.createElement('textarea');
     ta.className = 'wo-card-editor';
     ta.rows = 3;
-    ta.value = card.text;
+    ta.value = OverflowCards.editable(card.text);
     ta.setAttribute('aria-label', 'Edit this Overflow card');
     cardEl.setAttribute('draggable', 'false');
     cardEl.replaceChild(ta, textEl);
@@ -5814,7 +5752,7 @@
       if (done) return;
       done = true;
       var nextVal = ta.value.trim();
-      if (keep && nextVal) card.text = nextVal;
+      if (keep && nextVal) card.text = OverflowCards.edited(card.text, nextVal);
       renderOverflowDrawer();
       refreshStatsAndLabIndicators();
       saveToStorage();
@@ -5838,7 +5776,7 @@
     var textEl = document.createElement('p');
     textEl.className = 'wo-card-text';
     textEl.title = 'Tap or click to edit · Use, or drag into the page';
-    appendGhostDisplayRuns(textEl, card.text);
+    appendGhostDisplayRuns(textEl, OverflowCards.shown(card.text));
     function edit() {
       beginOverflowCardEdit(cardEl, textEl, card);
     }
@@ -5854,7 +5792,7 @@
     actions.appendChild(useBtn);
     actions.appendChild(overflowCardButton('Edit', edit));
     actions.appendChild(overflowCardButton('Copy', function () {
-      copyToClipboard(card.text, 'Copied Overflow card');
+      copyToClipboard(OverflowCards.shown(card.text), 'Copied Overflow card');
     }));
     // Delete at the right end of the row, apart from Copy (ED-02 B).
     var deleteBtn = deletedCardButton('Delete', 'Delete this card', function () {
@@ -5864,6 +5802,13 @@
     actions.appendChild(deleteBtn);
 
     cardEl.appendChild(textEl);
+    var more = OverflowCards.more(card.text);
+    if (more) {
+      var moreEl = document.createElement('p');
+      moreEl.className = 'wo-card-more';
+      moreEl.textContent = more;
+      cardEl.appendChild(moreEl);
+    }
     cardEl.appendChild(actions);
     return cardEl;
   }
@@ -5908,19 +5853,18 @@
     if (idx === -1) return false;
     pushUndoSnapshot();
     var card = doc.overflow[idx];
-    var parsed = Core.stripBlockPrefix(card.text);
-    var newBlk = Core.createBlock(parsed.type, [parsed.text]);
+    var blocks = OverflowCards.read(card.text);
     var insertPos = doc.blocks.length;
     if (state.activeBlockId) {
       var activeIdx = findBlockIndex(doc, state.activeBlockId);
       if (activeIdx !== -1) insertPos = activeIdx + 1;
     }
-    doc.blocks.splice(insertPos, 0, newBlk);
+    doc.blocks.splice.apply(doc.blocks, [insertPos, 0].concat(blocks));
     doc.overflow.splice(idx, 1);
-    markSessionActivity(newBlk.id, 'drafted');
+    blocks.forEach(function (blk) { markSessionActivity(blk.id, 'drafted'); });
     recordHistorySnapshot('Inserted Overflow card');
     renderPageBlocks();
-    focusBlock(newBlk.id, true);
+    focusBlock(blocks[blocks.length - 1].id, true);
     if (Audio) Audio.playSettle();
     saveToStorage();
     showToast('Inserted card back into draft');
