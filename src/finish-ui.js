@@ -5,6 +5,12 @@
  * Save a file… and Move back to Drafts), puts the class on the page's root that makes the Lab,
  * Overflow and the view switch step aside, and says the message that stays after a save, a copy or
  * a publish, with "Mark as finished" beside "Keep writing". The rules and the words are finish.js.
+ *
+ * A finished page is read-only until it is moved back to Drafts (OQ-09 B; ADR 0065, amended
+ * 25 December 2026). `locked()` is the gate: the page's text refuses keys, input, paste, cut and
+ * drop here; the commands that change the text and Undo ask `refuses()`; an undo step is not taken
+ * (`holds()`); and `guard()`, at every save, puts the draft back as it was kept if anything changed
+ * the piece all the same. A refusal says why once, with "Move back to Drafts".
  */
 (function (root) {
   'use strict';
@@ -13,6 +19,7 @@
   var DraftLists = root.WriteOnDraftLists;
   var Finish = root.WriteOnFinish;
   var Publish = root.WriteOnPublish;
+  var Commands = root.WriteOnCommands;
 
   var FINISHED_PAGE = 'wo-finished-page';
 
@@ -22,6 +29,9 @@
     var message = null;
     var before = null;
     var waiting = null;
+    // The finished draft shown, as it was when it last stood unchanged (Finish.kept): what guard() holds it to.
+    var held = null;
+    var checking = false;
 
     function wordsOf(doc) {
       return Core.computeDocumentStats(doc).activeWords;
@@ -36,9 +46,134 @@
       return isFinished(app.activeDoc());
     }
 
+    /** The gate: whether the draft shown cannot be changed. */
+    function locked() {
+      return Finish.locked(app.activeDoc());
+    }
+
+    function noticeShown() {
+      return Array.prototype.some.call(el('toastContainer').children, function (toast) {
+        return toast.firstChild.textContent === Finish.READ_ONLY.text;
+      });
+    }
+
+    /** Why nothing changed, once while it shows, with the way to change the piece. */
+    function sayReadOnly() {
+      if (noticeShown()) return;
+      var id = app.state.activeDocId;
+      app.showToast(Finish.READ_ONLY.text, { label: Finish.READ_ONLY.back, run: function () { app.moveDraftBack(id); } });
+    }
+
+    /** Asked by what is about to change the text: true, and said, when the draft shown is finished. */
+    function refuses() {
+      if (!locked()) return false;
+      sayReadOnly();
+      return true;
+    }
+
+    /** The draft that was held, if another is now shown: put back as it was kept if it was changed and not yet saved. */
+    function leave(doc) {
+      var left = held && held.id !== doc.id && app.state.docs.filter(function (d) { return d.id === held.id; })[0];
+      if (Finish.locked(left) && Finish.changed(held, left)) Finish.putBack(held, left);
+    }
+
+    /** The finished draft shown, kept as it is now; nothing kept for a draft that can be changed. */
+    function keep() {
+      var doc = app.activeDoc();
+      leave(doc);
+      if (!Finish.locked(doc)) held = null;
+      else if (!held || held.id !== doc.id) held = Finish.kept(doc);
+    }
+
+    /**
+     * The guard where changes are committed (every save): a finished draft whose piece is not as it
+     * was kept is put back whole, drawn again and the reason said. What is not the piece (where it
+     * went, its tags, its cards) is kept as it now is.
+     */
+    function guard() {
+      var doc = app.activeDoc();
+      checking = false;
+      keep();
+      if (!held) return;
+      if (!Finish.changed(held, doc)) {
+        held = Finish.kept(doc);
+        return;
+      }
+      Finish.putBack(held, doc);
+      app.modal.closePopovers();
+      app.renderPageBlocks();
+      sayReadOnly();
+    }
+
+    /** An undo step is about to be taken for a change: none is on a finished draft, and the guard looks once the change is made. */
+    function holds() {
+      if (!locked()) return false;
+      if (!checking) Promise.resolve().then(guard);
+      checking = true;
+      return true;
+    }
+
+    /** A finished draft has arrived from another device (the later save wins, as for any draft): it is kept as it comes. */
+    function arrived() {
+      held = null;
+    }
+
+    /** A paragraph or a cell on the page: said to be read-only while the draft is finished, and no keyboard raised for it. */
+    function mark(editable) {
+      if (!locked()) return;
+      editable.setAttribute('aria-readonly', 'true');
+      editable.setAttribute('inputmode', 'none');
+    }
+
+    function stop(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      sayReadOnly();
+    }
+
+    /** A key in the finished page's text: one that types or deletes is refused; Tab moves on, as anywhere; the rest read. */
+    function onKey(ev) {
+      if (app.state.earState.active && ev.key === ' ') return; // Read aloud's pause, answered with the page's other keys
+      var kind = locked() ? Finish.keyIn(ev) : '';
+      if (kind === 'refused') stop(ev);
+      if (kind === 'tab') ev.stopPropagation();
+    }
+
+    function refuseEvent(ev) {
+      if (locked()) stop(ev);
+    }
+
+    /** Words the browser put in all the same (an input method's): the page is drawn again as the draft is kept. */
+    function onInput(ev) {
+      if (!locked()) return;
+      ev.stopPropagation();
+      app.renderPageBlocks();
+      sayReadOnly();
+    }
+
+    /** A click on the control of a command that changes the text (Insert's items, Replace…). */
+    function onClick(ev) {
+      if (!locked() || !ev.target.closest(changingControls)) return;
+      stop(ev);
+    }
+
+    var changingControls = Commands.changingControls().map(function (id) { return '#' + id; }).join(', ');
+
+    /** The page's text and its title refuse changes ahead of every other listener while the draft is finished. */
+    function bindReadOnly() {
+      var page = el('editorContainer');
+      page.addEventListener('keydown', onKey, true);
+      ['beforeinput', 'paste', 'cut', 'drop'].forEach(function (type) { page.addEventListener(type, refuseEvent, true); });
+      page.addEventListener('input', onInput, true);
+      document.addEventListener('click', onClick, true);
+    }
+
     /** The page of `doc`: its finished line, and the reviewing tools aside while it is finished. */
     function render(doc) {
       var finished = isFinished(doc);
+      keep();
+      el('docTitleInput').readOnly = finished;
+      el('sourceTextarea').readOnly = finished;
       var html = document.documentElement;
       var was = html.classList.contains(FINISHED_PAGE);
       el('finishedNote').classList.toggle('wo-hidden', !finished);
@@ -153,6 +288,7 @@
     }
 
     function bind() {
+      bindReadOnly();
       el('finishedCopyBtn').addEventListener('click', copyText);
       el('finishedSaveBtn').addEventListener('click', function () { app.openPublish('file'); });
       new MutationObserver(sayWaiting).observe(el('publishModal'), { attributes: true, attributeFilter: ['class'] });
@@ -162,6 +298,12 @@
       bind: bind,
       render: render,
       reading: reading,
+      locked: locked,
+      refuses: refuses,
+      holds: holds,
+      guard: guard,
+      arrived: arrived,
+      mark: mark,
       wentOut: wentOut,
       saved: saved,
       copyText: copyText,

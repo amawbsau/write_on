@@ -402,8 +402,8 @@ THEMES.forEach(function (theme) {
         return { text: t.firstChild.nodeValue, button: b.textContent, inWindow: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, oneLine: Math.abs(br.top + br.height / 2 - (r.top + r.height / 2)) < 3 && r.height < 44, centred: Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 2, pressable: hit === b, over: others.filter(function (o) { return o.over; }).map(function (o) { return o.is; }), mode: document.documentElement.className.match(/wo-mode-\w+/)[0] };
       });
       assert.deepEqual(seen, { text: 'Showing Write', button: 'Review', inWindow: true, oneLine: true, centred: true, pressable: true, over: [], mode: 'wo-mode-write' });
-      if (v.touch) await toast.locator('.wo-toast-act').tap(); else await toast.locator('.wo-toast-act').click();
-      assert.equal(await page.evaluate(function () { return document.documentElement.classList.contains('wo-mode-review') && document.getElementById('labDrawer').classList.contains('wo-hidden'); }), true, 'Review, with no panel opened');
+      if (v.touch) await toast.locator('.wo-toast-act').first().tap(); else await toast.locator('.wo-toast-act').first().click();
+      assert.equal(await page.evaluate(function () { return document.documentElement.classList.contains('wo-mode-review') && !document.getElementById('labDrawer').classList.contains('wo-hidden'); }), true, 'Review, with the Lab opened as choosing it does (OQ-04 B)');
       await page.reload();
       await page.waitForSelector('html[data-booted="true"] .wo-editable');
       assert.equal(await page.locator('#toastContainer .wo-toast').count(), 0, 'said once');

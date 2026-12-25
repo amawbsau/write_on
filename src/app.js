@@ -612,6 +612,7 @@
   }
 
   async function saveToStorage() {
+    finishUi.guard(); // nothing writes a change to a finished draft's text (OQ-09, ADR 0065)
     var doc = activeDoc();
     if (doc) {
       noteDraftEdit(doc);
@@ -1708,6 +1709,7 @@
     var blockPosition = findBlockIndex(activeDoc(), block.id) + 1;
     var blockKind = BLOCK_KINDS[block.type] || 'Paragraph';
     editable.setAttribute('aria-label', blockKind + ' ' + Math.max(1, blockPosition));
+    finishUi.mark(editable);
     if (block.type === 'code') {
       makeCodeEditable(editable, block);
       return editable;
@@ -4627,6 +4629,7 @@
   function pushUndoSnapshot() {
     var doc = activeDoc();
     if (!doc) return;
+    if (finishUi.holds()) return; // a finished draft is read-only: no step, and its guard looks once the change is made (OQ-09, ADR 0065)
     finishTakeEdit();
     ensureStartOfDay();
     var snap = JSON.stringify(doc);
@@ -4720,6 +4723,7 @@
   }
 
   function performUndo() {
+    if (finishUi.refuses()) return false;
     finishTakeEdit();
     if (state.undoStack.length === 0) return false;
     var snap = state.undoStack.pop();
@@ -4731,6 +4735,7 @@
   }
 
   function performRedo() {
+    if (finishUi.refuses()) return false;
     finishTakeEdit();
     if (state.redoStack.length === 0) return false;
     var snap = state.redoStack.pop();
@@ -5505,6 +5510,7 @@
   }
 
   function openBlockMenu(blockId, anchorEl) {
+    if (finishUi.refuses()) return; // every item of it changes the paragraph (OQ-09, ADR 0065)
     closeAllPopoversExcept('blockMenu');
     state.blockMenuId = blockId;
     var blk = findBlock(activeDoc(), blockId);
@@ -6263,18 +6269,29 @@
     }
     if (prev !== next && !quiet) showToast('View: ' + ViewMode.label(next));
     renderViewMode(next);
+    if (prev !== currentViewMode()) openLabOnReview(false);
     return next;
+  }
+
+  /**
+   * Review has been entered: the Lab opens beside the page (FW-09; OQ-03 B), by ViewMode.opensLab.
+   * `launch` is the app opening into a stored Review.
+   */
+  function openLabOnReview(launch) {
+    var where = { focus: state.settings.chrome === 'minimal', launch: launch, phone: phoneWidth() };
+    if (!state.labOpen && ViewMode.opensLab(currentViewMode(), where)) toggleLabDrawer(true);
   }
 
 
   /**
    * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
-   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it. Not
-   * in focus mode, which shows the page alone: there the Lab is opened from the dock.
+   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it, and
+   * choosing it again opens a Lab that was closed. Not in focus mode, which shows the page alone:
+   * there the Lab is opened from the dock.
    */
   function chooseViewMode(mode) {
     var next = setViewMode(mode);
-    if (next === 'review' && !state.labOpen && state.settings.chrome !== 'minimal') toggleLabDrawer(true);
+    openLabOnReview(false);
     return next;
   }
 
@@ -6643,7 +6660,7 @@
   /** The snapshot on show becomes the draft (a fresh copy of it); with none on show, nothing changes. */
   function restoreTimelapseState() {
     var doc = activeDoc();
-    if (!doc) return false;
+    if (!doc || finishUi.refuses()) return false;
     if (timelapseOn(doc) && state.timelapse.shown) doc.blocks = Snapshots.blocksOf(state.timelapseSnapshots[state.timelapse.index]);
     state.timelapse = null;
     hideTimelapseBar();
@@ -6800,6 +6817,7 @@
   function markDraftFinished(docId) {
     var doc = draftById(docId);
     if (!doc) return;
+    if (state.sourceMode && docId === state.activeDocId) takeSource(); // what was typed in Source is in the piece that is finished
     Finish.mark(doc, Date.now());
     afterShelfChange();
   }
@@ -7147,6 +7165,7 @@
     draftTags: draftsUi.openPageTags,
     undo: performUndo,
     redo: performRedo,
+    publishBlog: function () { openPublishModal('ghost'); },
     inlineAlt: function () {
       var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
       if (selInfo) makeInlineAltFromSelection(selInfo);
@@ -7202,6 +7221,7 @@
       switchDraft(cmd.draftId);
       return;
     }
+    if (Commands.changesText(cmd) && finishUi.refuses()) return;
     if (cmd.run) {
       commandActions[cmd.run]();
       return;
@@ -7288,6 +7308,19 @@
     return phoneWidth() && el('settingsModal').getAttribute('data-face') === 'list';
   }
 
+  /** Back from a section to the list of sections, the focus on the row it came from. */
+  function backToSettingsList() {
+    showSettingsFace('back');
+    el('settingsSections').querySelector('[aria-selected="true"]').focus();
+  }
+
+  /** Esc in a section of Settings on a phone goes back to the list first (OQ-20 B). Whether it did. */
+  function escapeSettingsSection() {
+    var inSection = activeModalContext && activeModalContext.id === 'settingsModal' && phoneWidth() && el('settingsModal').getAttribute('data-face') === 'section';
+    if (inSection) backToSettingsList();
+    return Boolean(inSection);
+  }
+
   /** On a phone the tabs are one row that scrolls sideways (DR12): the selected one is kept in view. */
   function showSelectedSettingsTab() {
     var list = el('settingsSections');
@@ -7317,10 +7350,7 @@
       showSettingsSection(tab);
       if (phoneWidth()) el('settingsBackBtn').focus(); // the list has gone: the way back takes the focus
     });
-    el('settingsBackBtn').addEventListener('click', function () {
-      showSettingsFace('back');
-      list.querySelector('[aria-selected="true"]').focus();
-    });
+    el('settingsBackBtn').addEventListener('click', backToSettingsList);
     list.addEventListener('keydown', function (ev) {
       var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
       var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
@@ -8611,6 +8641,10 @@
     el('docTitleInput').addEventListener('input', function () {
       var doc = activeDoc();
       if (!doc) return;
+      if (finishUi.refuses()) {
+        el('docTitleInput').value = doc.title;
+        return;
+      }
       doc.title = el('docTitleInput').value;
       document.title = DraftLists.windowTitle(doc.title);
       draftsUi.renderDraftsList();
@@ -9363,6 +9397,7 @@
         // A popover that closed under the focus leaves it nowhere: back to the caret (FW-03; P5's takes list).
         if (popoverWasOpen && !activeModalContext) startingUi.backIfLost();
         clearMultiBlockSelection();
+        if (escapeSettingsSection()) return;
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
         if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
         if (el('blindSettleModal') && !activeModalContext) el('blindSettleModal').classList.add('wo-hidden');
@@ -9864,7 +9899,8 @@
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
     else keepWriting.openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
-    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review as it was: no panel opens
+    if (state.settings.viewMode === 'review') openLabOnReview(true); // a launch into a stored Review opens the Lab, as choosing it does (OQ-03 B)
+    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review, as choosing it: the Lab opens too (OQ-04 B)
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 
@@ -9907,6 +9943,7 @@
       return state;
     },
     getDoc: activeDoc,
+    saveNow: saveToStorage,
     runCommand: runCommand,
     showLabFinding: showLabFinding,
     askReadersReport: askReadersReport,

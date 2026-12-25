@@ -247,6 +247,7 @@
       box.setAttribute('role', 'textbox');
       box.setAttribute('spellcheck', state.settings.spellcheck !== false ? 'true' : 'false');
       box.setAttribute('aria-label', cellLabel(model, r, c));
+      app.finishUi.mark(box);
       box.setAttribute('data-r', String(r));
       box.setAttribute('data-c', String(c));
       box.innerHTML = shownHtml(model.rows[r][c]);
@@ -281,6 +282,7 @@
       var table = document.createElement('table');
       table.className = 'wo-table';
       table.setAttribute('aria-label', Tables.label(model));
+      table.setAttribute('aria-describedby', 'blkTableKeys'); // how its keys work, the Down arrow that leaves it included (OQ-01 A)
       table.appendChild(section('thead', block, model, 0, 1));
       if (model.rows.length > 1) table.appendChild(section('tbody', block, model, 1, model.rows.length));
       wrap.appendChild(table);

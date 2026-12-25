@@ -42,6 +42,7 @@ async function onTheSample(win) {
     var sample = app.getState().docs.filter(function (d) { return d.title === 'Settling Into the Right Words'; })[0];
     app.switchDraft(sample.id);
     app.setViewMode('review', true);
+    if (app.getState().labOpen) app.toggleLabDrawer(false); // entering Review opens the Lab (OQ-03 B): these journeys start with it closed
   });
   await win.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Settling Into the Right Words'; });
 }

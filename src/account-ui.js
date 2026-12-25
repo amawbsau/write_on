@@ -930,6 +930,7 @@
           forgetSnapshotArchive(id);
         });
         keepADraftShown();
+        app.finishUi.arrived(); // a finished draft changed on another device is taken as it comes (OQ-09, ADR 0065)
         renderPageBlocks();
         saveToStorage();
       }

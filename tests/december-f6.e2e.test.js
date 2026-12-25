@@ -51,7 +51,7 @@ async function again(ctx) {
 test('after updating, a writer who never chose a view is told once that it is Write, and Review is one press back', async function () {
   var ctx = await launch({ settings: { theme: 'paper' } });
   assert.equal(mode(ctx), 'wo-mode-write');
-  assert.deepEqual(toasts(ctx), ['Showing WriteReview'], 'the note and its button');
+  assert.deepEqual(toasts(ctx), ['Showing WriteReview×'], 'the note and its button');
   assert.equal(storedSettings(ctx).writeFirstTold, true, 'the one flag, stored at this launch');
   assert.equal(storedSettings(ctx).viewMode, undefined, 'being told is not choosing');
 
@@ -59,7 +59,7 @@ test('after updating, a writer who never chose a view is told once that it is Wr
   assert.equal(mode(ctx), 'wo-mode-review');
   assert.equal(storedSettings(ctx).viewMode, 'review', 'Review is now the view they chose');
   assert.deepEqual(toasts(ctx), [], 'the note goes with the press, and nothing else is said');
-  assert.equal(ctx.App.getState().labOpen, false, 'Review as it was before: no panel opens');
+  assert.equal(ctx.App.getState().labOpen, true, 'Review as choosing it: the Lab opens too (OQ-04 B, OQ-03 B)');
 
   var next = await again(ctx);
   assert.equal(mode(next), 'wo-mode-review');
@@ -68,7 +68,7 @@ test('after updating, a writer who never chose a view is told once that it is Wr
 
 test('the note is left alone: the view stays Write and the next launch says nothing', async function () {
   var ctx = await launch({});
-  assert.deepEqual(toasts(ctx), ['Showing WriteReview'], 'drafts stored, no settings stored');
+  assert.deepEqual(toasts(ctx), ['Showing WriteReview×'], 'drafts stored, no settings stored');
   var next = await again(ctx);
   assert.equal(mode(next), 'wo-mode-write');
   assert.deepEqual(toasts(next), [], 'told once');
