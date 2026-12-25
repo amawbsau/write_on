@@ -1719,6 +1719,7 @@
         imgEl.alt = rawAlt;
         imgEl.draggable = false;
         iSpan.appendChild(imgEl);
+        drawingUi.show(iSpan, imgEl, imgMeta); // a drawing is shown on the theme's paper (ADR 0071)
       } else {
         var miss = document.createElement('span');
         miss.className = 'wo-inline-image-missing';

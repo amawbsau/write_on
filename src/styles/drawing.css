@@ -68,6 +68,12 @@ body.wo-drawing-open #appRoot {
   color: var(--wo-ink);
 }
 
+/* The canvas is on the sheet the figure will be shown on (ADR 0071): the bridge opens a drawing
+   with no colour of its own on a canvas that lets this through. */
+#drawingView .wo-drawing__canvas {
+  background: var(--wo-sheet);
+}
+
 #drawingView .wo-drawing__bar {
   height: 52px;
   align-items: center;

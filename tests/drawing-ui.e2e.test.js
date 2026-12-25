@@ -90,11 +90,11 @@ async function done(ctx, result) {
 }
 
 /** A figure drawn and kept, from Tools › Insert › Drawing…; hands back its image id. */
-async function drawFigure(ctx, words) {
+async function drawFigure(ctx, words, whole) {
   byId(ctx, 'insertDrawingBtn').click();
   await tick();
   if (!ctx.win.WriteOnDrawing) await bundleLoads(ctx);
-  await done(ctx, { svg: svg(words) });
+  await done(ctx, { svg: whole || svg(words) });
   return Object.keys(draft(ctx).meta.images).pop();
 }
 
@@ -432,4 +432,76 @@ test('Tab stays in the drawing place: from its last control to its first, and Sh
   assert.equal(ctx.doc.activeElement, stops[stops.length - 1], 'Shift+Tab from the title goes to the last, not to the page behind');
   assert.equal(shown(ctx, 'drawingView'), true);
   await appDom.closeApp(ctx.dom);
+});
+
+/* On the theme's paper (docs/adr/0071, slice G5) ------------------------------------------------ */
+
+// A drawing as Excalidraw writes it: the picture's symbol, the canvas's background, the shapes.
+function drawnSvg(fill) {
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200" width="300" height="200"><metadata>' + MARK + '</metadata>' +
+    '<defs><symbol id="image-f1"><image href="data:image/png;base64,' + PNG_1PX + '" width="100%" height="100%"/></symbol></defs>' +
+    '<rect x="0" y="0" width="300" height="200" fill="' + fill + '"/><g><path d="M0 0 L10 10" stroke="#1e1e1e"/></g><g><use href="#image-f1" width="60" height="60"/></g></svg>';
+}
+
+function figureOf(ctx, imgId) {
+  var span = ctx.doc.querySelector('#editorContainer .wo-inline-image[data-img-id="' + imgId + '"]');
+  return { ground: span.getAttribute('data-drawing'), svg: Drawings.svgOf(span.querySelector('img').src) };
+}
+
+function pickTheme(ctx, theme) {
+  ctx.doc.querySelector('#settingTheme input[value="' + theme + '"]').click();
+  return tick();
+}
+
+test('on the page a drawing has no background of its own, in the theme chosen and the next one; what is stored is as the canvas gave it', async function () {
+  var ctx = await open();
+  var stored = drawnSvg('#ffffff');
+  var id = await drawFigure(ctx, '', stored);
+  var light = figureOf(ctx, id);
+  assert.equal(light.ground, 'paper');
+  assert.doesNotMatch(light.svg, /<rect x="0" y="0" width="300"/, 'the white rectangle is not shown');
+  assert.doesNotMatch(light.svg, /filter=/);
+
+  await pickTheme(ctx, 'jason-midnight');
+  var dark = figureOf(ctx, id);
+  assert.equal(dark.ground, 'paper');
+  assert.match(dark.svg, /<use href="#image-f1" filter="invert\(100%\)/, 'at once, with no render asked for: its picture is turned back for the dark page');
+
+  ctx.win.dispatchEvent(new ctx.win.Event('beforeprint'));
+  assert.doesNotMatch(figureOf(ctx, id).svg, /filter=/, 'printed, it is dark ink on white whatever the theme');
+  ctx.win.dispatchEvent(new ctx.win.Event('afterprint'));
+  assert.match(figureOf(ctx, id).svg, /filter=/);
+
+  await pickTheme(ctx, 'gwilym-light');
+  assert.doesNotMatch(figureOf(ctx, id).svg, /filter=/);
+  assert.equal(Drawings.svgOf(draft(ctx).meta.images[id].dataUri), stored, 'the draft keeps the SVG whole');
+});
+
+test('a drawing whose canvas was given a colour keeps it on the page; a photo is not dressed at all', async function () {
+  var ctx = await open();
+  var piece = ctx.Core.parseWorkingMarkdown('# Two figures\n\nA drawing ![d](wo-img://d1) and a photo ![p](wo-img://p1).\n', { title: 'Two figures' });
+  piece.meta.images = {
+    d1: { dataUri: Drawings.dataUri(drawnSvg('#ffec99')), filename: 'drawing-1.svg' },
+    p1: { dataUri: 'data:image/png;base64,' + PNG_1PX, filename: 'photo.png' }
+  };
+  ctx.App.getState().docs.unshift(piece);
+  ctx.App.switchDraft(piece.id);
+  await tick();
+  assert.equal(figureOf(ctx, 'd1').ground, 'own');
+  assert.match(figureOf(ctx, 'd1').svg, /fill="#ffec99"/);
+  var photo = ctx.doc.querySelector('.wo-inline-image[data-img-id="p1"]');
+  assert.equal(photo.hasAttribute('data-drawing'), false);
+  await pickTheme(ctx, 'dark');
+  assert.match(figureOf(ctx, 'd1').svg, /fill="#ffec99"/, 'still its own colour, for the page to show as the dark canvas does');
+  assert.equal(photo.querySelector('img').src, piece.meta.images.p1.dataUri);
+});
+
+test('the canvas is told nothing new: it opens in the page\'s scheme and on the stored drawing', async function () {
+  var ctx = await open();
+  await pickTheme(ctx, 'dark');
+  await drawFigure(ctx, '', drawnSvg('#ffffff'));
+  assert.equal(ctx.canvas.opens[0].theme, 'dark');
+  byId(ctx, 'imgEditDrawingBtn').click();
+  await tick();
+  assert.equal(ctx.canvas.opens[1].svg, drawnSvg('#ffffff'), 'the stored SVG, not the one shown');
 });

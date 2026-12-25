@@ -102,3 +102,62 @@ test('a PNG drawn from an SVG is twice its size, and never wider or taller than 
   assert.deepEqual(Drawings.rasterSize(1000, 4000), { width: 1024, height: 4096 });
   assert.deepEqual(Drawings.rasterSize(0, 0), { width: 2, height: 2 });
 });
+
+/* On the theme's paper (docs/adr/0071, slice G5) ------------------------------------------------ */
+
+// As Excalidraw 0.18.1 writes a drawing: the picture's symbol in defs, then the canvas's
+// background as one rectangle, then the shapes.
+function drawn(ground, extra) {
+  return '<svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 170" width="260" height="170"><!-- svg-source:excalidraw -->' +
+    '<metadata>' + SCENE + '</metadata><defs><symbol id="image-f1"><image href="data:image/png;base64,iVBORw0KGgo=" width="100%" height="100%"/></symbol>' +
+    '<symbol id="image-f2"><image href="data:image/svg+xml;base64,PHN2Zy8+" width="100%" height="100%"/></symbol><style class="style-fonts"></style></defs>' +
+    ground + '<g><rect x="0" y="0" width="10" height="10" fill="#ffffff"/></g>' +
+    '<g><use href="#image-f1" width="60" height="60" opacity="1"/></g><g><use href="#image-f2" width="60" height="60" opacity="1"/></g>' + (extra || '') + '</svg>';
+}
+
+function ground(fill) {
+  return '<rect x="0" y="0" width="260" height="170" fill="' + fill + '"/>';
+}
+
+test('a drawing is on the paper unless its canvas was given a colour: white, none and transparent are the canvas as it comes', function () {
+  ['#ffffff', '#FFF', 'white', 'transparent'].forEach(function (fill) {
+    assert.equal(Drawings.ground(drawn(ground(fill))), 'paper', fill);
+  });
+  assert.equal(Drawings.ground(drawn('')), 'paper', 'no background at all');
+  assert.equal(Drawings.ground(drawn(ground('#ffec99'))), 'own');
+  assert.equal(Drawings.ground(drawn(ground('#ffffffaa'))), 'own', 'a white that lets the page through was chosen');
+});
+
+test('shown on a light page, a drawing on the paper loses its background and nothing else; one with a colour is as stored', function () {
+  var shown = Drawings.shownSvg(drawn(ground('#ffffff')), false);
+  assert.equal(shown, drawn(''), 'only the canvas\'s rectangle goes: a white shape of the writer\'s stays');
+  assert.equal(Drawings.isDrawingSvg(shown), true);
+  var own = drawn(ground('#ffec99'));
+  assert.equal(Drawings.shownSvg(own, false), own);
+  assert.equal(Drawings.shownSvg(PLAIN, false), PLAIN, 'an SVG from elsewhere is left alone');
+});
+
+test('shown on a dark page, a picture inside a drawing is turned back as Excalidraw\'s dark mode does, but not a picture that is an SVG', function () {
+  var shown = Drawings.shownSvg(drawn(ground('#ffffff')), true);
+  assert.match(shown, /<use href="#image-f1" filter="invert\(100%\) hue-rotate\(180deg\) saturate\(1\.25\)" width="60"/);
+  assert.match(shown, /<use href="#image-f2" width="60"/, 'Excalidraw leaves an SVG picture to be inverted with the ink');
+  assert.doesNotMatch(shown, /width="260" height="170" fill/, 'and the background is gone');
+  var own = Drawings.shownSvg(drawn(ground('#ffec99')), true);
+  assert.match(own, /fill="#ffec99"/, 'a chosen colour stays in the picture, to be shown as the dark canvas shows it');
+  assert.match(own, /<use href="#image-f1" filter=/);
+});
+
+test('the look of a stored image: null for a photo or an SVG from elsewhere; for a drawing its ground and the image to show', function () {
+  assert.equal(Drawings.look({ dataUri: PNG }, false), null);
+  assert.equal(Drawings.look({ dataUri: Drawings.dataUri(PLAIN) }, true), null);
+  assert.equal(Drawings.look(null, false), null);
+  var stored = { dataUri: Drawings.dataUri(drawn(ground('#ffffff'))) };
+  var light = Drawings.look(stored, false);
+  assert.equal(light.ground, 'paper');
+  assert.equal(Drawings.svgOf(light.uri), drawn(''));
+  assert.equal(stored.dataUri, Drawings.dataUri(drawn(ground('#ffffff'))), 'what is stored is untouched');
+  var own = { dataUri: Drawings.dataUri(drawn(ground('#ffec99'))) };
+  assert.deepEqual(Drawings.look(own, false), { ground: 'own', uri: own.dataUri });
+  assert.equal(Drawings.look(own, true).ground, 'own');
+  assert.notEqual(Drawings.look(own, true).uri, own.dataUri);
+});

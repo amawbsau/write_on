@@ -6051,6 +6051,18 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   object-fit: contain;
 }
 
+/* A drawing (ADR 0071) is shown without its canvas's own background, on the sheet: no card
+   colour behind it. On a dark page the figure is inverted exactly as Excalidraw's dark canvas
+   inverts it (its --theme-filter), so the ink reads and hues stay; pictures inside are turned
+   back in the SVG itself (src/drawings.js). */
+.wo-inline-image[data-drawing="paper"] {
+  background: transparent;
+}
+
+html[data-scheme="dark"] .wo-inline-image[data-drawing] img {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
 .wo-inline-image-caption {
   width: 100%;
   padding: 6px 10px;
@@ -6136,6 +6148,12 @@ body.wo-drawing-open #appRoot {
 #drawingView .wo-drawing {
   background: var(--wo-chrome);
   color: var(--wo-ink);
+}
+
+/* The canvas is on the sheet the figure will be shown on (ADR 0071): the bridge opens a drawing
+   with no colour of its own on a canvas that lets this through. */
+#drawingView .wo-drawing__canvas {
+  background: var(--wo-sheet);
 }
 
 #drawingView .wo-drawing__bar {
@@ -11396,6 +11414,7 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 
   #editorContainer .wo-inline-image img {
     display: block;
+    filter: none !important;
     max-width: 100% !important;
     max-height: 200mm;
     height: auto !important;
@@ -42057,7 +42076,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * the page can tell one without the canvas, by the mark Excalidraw leaves in the SVG. Here: which
  * image is a drawing, how large one may be, what it is called and captioned, where the canvas is
  * asked for, and the copy of a draft given to an export that takes no SVG (Word, LaTeX and
- * published pages take the PNG). Pure: text and drafts in, text and drafts out.
+ * published pages take the PNG), and how a drawing is shown on the page: on the theme's paper,
+ * the stored SVG untouched (docs/adr/0071). Pure: text and drafts in, text and drafts out.
  */
 (function (root) {
   'use strict';
@@ -42076,6 +42096,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page', 'ghost', 'linkedin'];
   var PNG_SCALE = 2;
   var PNG_SIDE = 4096;
+  // The canvas's background as Excalidraw writes it: one rectangle straight after the defs. White
+  // (the canvas as it comes), transparent or none is the paper; any other colour was chosen.
+  var GROUND = /(<\/defs>)<rect x="0" y="0" width="[^"]*" height="[^"]*" fill="([^"]*)"\s*\/>/;
+  var PAPER = ['#fff', '#ffffff', 'white', 'transparent'];
+  // What Excalidraw's dark mode puts on a picture, so the page's inversion of the ink leaves it
+  // as it was (its IMAGE_INVERT_FILTER); it leaves a picture that is itself an SVG to be inverted.
+  var PICTURE_FILTER = 'invert(100%) hue-rotate(180deg) saturate(1.25)';
+  var SVG_PICTURE = /<symbol id="(image-[^"]+)"><image href="data:image\/svg\+xml/g;
+  var PICTURE_USE = /<use href="#(image-[^"]+)"/g;
 
   /** Whether an SVG carries a scene the canvas can open again. */
   function isDrawingSvg(svg) {
@@ -42142,6 +42171,40 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return new URL(BUNDLE, base).href;
   }
 
+  /** 'paper' for a drawing on the canvas as it comes (the page's paper shows through), 'own' for one given a colour. */
+  function ground(svg) {
+    var rect = GROUND.exec(svg);
+    return !rect || PAPER.indexOf(rect[2].toLowerCase()) !== -1 ? 'paper' : 'own';
+  }
+
+  function picturesTurnedBack(svg) {
+    var left = {};
+    svg.replace(SVG_PICTURE, function (all, id) { left[id] = true; });
+    return svg.replace(PICTURE_USE, function (all, id) {
+      return left[id] ? all : all + ' filter="' + PICTURE_FILTER + '"';
+    });
+  }
+
+  /**
+   * A drawing as the page shows it (the stored SVG is not changed): without the canvas's own
+   * background unless one was chosen, and on a dark page with its pictures turned back, since the
+   * page inverts the whole figure there as Excalidraw's dark mode does (src/styles/figures.css).
+   */
+  function shownSvg(svg, dark) {
+    if (!isDrawingSvg(svg)) return svg;
+    var shown = ground(svg) === 'paper' ? svg.replace(GROUND, '$1') : svg;
+    return dark ? picturesTurnedBack(shown) : shown;
+  }
+
+  /** How a stored image is shown if it is a drawing ({ ground, uri }); null for any other image. */
+  function look(image, dark) {
+    if (!image || String(image.dataUri).indexOf('data:' + SVG_TYPE) !== 0) return null;
+    var svg = svgOf(image.dataUri);
+    if (!isDrawingSvg(svg)) return null;
+    var shown = shownSvg(svg, dark);
+    return { ground: ground(svg), uri: shown === svg ? image.dataUri : dataUri(shown) };
+  }
+
   function theme(scheme) {
     return scheme === 'dark' ? 'dark' : 'light';
   }
@@ -42194,6 +42257,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     tooLarge: tooLarge,
     sizeWords: sizeWords,
     bundleUrl: bundleUrl,
+    ground: ground,
+    shownSvg: shownSvg,
+    look: look,
     theme: theme,
     placeTitle: placeTitle,
     labels: labels,
@@ -52600,6 +52666,53 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return begin({ blockId: target.blockId, imgId: target.imgId, svg: Drawings.svgOf(image.dataUri) });
     }
 
+    /* On the page (docs/adr/0071) -------------------------------------------------------------- */
+
+    // What each stored drawing was last shown as, so a paragraph drawn again does not read its SVG again.
+    var looks = new WeakMap();
+
+    function darkPage() {
+      return Drawings.theme(document.documentElement.dataset.scheme) === 'dark';
+    }
+
+    function lookOf(image, dark) {
+      var had = image && looks.get(image);
+      if (had && had.from === image.dataUri && had.dark === dark) return had.look;
+      var look = Drawings.look(image, dark);
+      if (look) looks.set(image, { from: image.dataUri, dark: dark, look: look });
+      return look;
+    }
+
+    function dress(span, img, image, dark) {
+      var look = img && lookOf(image, dark);
+      if (!look) return;
+      span.setAttribute('data-drawing', look.ground);
+      if (img.getAttribute('src') !== look.uri) img.src = look.uri;
+    }
+
+    /**
+     * A figure of the text as the page shows it: a drawing on the theme's paper (its own canvas
+     * background not shown, unless the writer gave it a colour), any other image as it is.
+     */
+    function show(span, img, image) {
+      dress(span, img, image, darkPage());
+    }
+
+    /** Every drawing on the page shown for this page: dark or light. */
+    function showAll(dark) {
+      Array.prototype.forEach.call(el('editorContainer').querySelectorAll('.wo-inline-image[data-drawing]'), function (span) {
+        dress(span, span.querySelector('img'), storedImage(span.getAttribute('data-img-id')), dark);
+      });
+    }
+
+    /** The theme changed with figures on the page; and print is dark ink on white whatever the theme. */
+    function followPage() {
+      new root.MutationObserver(function () { showAll(darkPage()); })
+        .observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
+      root.addEventListener('beforeprint', function () { showAll(false); });
+      root.addEventListener('afterprint', function () { showAll(darkPage()); });
+    }
+
     /** The image popover's drawing controls, for the image it has opened on. */
     function syncFigureControls(image) {
       el('imgEditDrawingBtn').classList.toggle('wo-hidden', !Drawings.isDrawing(image));
@@ -52677,6 +52790,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('insertDrawingBtn').addEventListener('click', function () { insert(); });
       el('imgEditDrawingBtn').addEventListener('click', editSelected);
       el('drawingView').addEventListener('keydown', onKeydown);
+      followPage();
     }
 
     return {
@@ -52685,6 +52799,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       loadBundle: loadBundle,
       isOpen: function () { return Boolean(drawing); },
       syncFigureControls: syncFigureControls,
+      show: show,
       exportDoc: exportDoc
     };
   }
@@ -57821,6 +57936,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         imgEl.alt = rawAlt;
         imgEl.draggable = false;
         iSpan.appendChild(imgEl);
+        drawingUi.show(iSpan, imgEl, imgMeta); // a drawing is shown on the theme's paper (ADR 0071)
       } else {
         var miss = document.createElement('span');
         miss.className = 'wo-inline-image-missing';
