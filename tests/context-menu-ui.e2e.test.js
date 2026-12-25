@@ -461,3 +461,85 @@ test('with no target left, each button only closes the menu', async function () 
     press(ctx, 'settingFullScreenBtn');
   });
 });
+
+test('the menu holds up with a keyboard\'s event, an empty draft and missing settings', async function () {
+  await withApp({}, async function (ctx) {
+    var state = ctx.App.getState();
+    // A keyboard's context-menu event has no pointer.
+    select(ctx, 0, TEH + 1);
+    editableOf(ctx, 0).firstChild.dispatchEvent(new ctx.win.Event('contextmenu', { bubbles: true, cancelable: true }));
+    assert.equal(state.contextTarget.x, 120);
+    assert.equal(state.contextTarget.y, 120);
+    assert.equal(label(ctx, 'ctxAddAltLabel'), '+ Take on "teh"');
+    press(ctx, 'ctxStrikeBtn');
+    assert.match(blockText(ctx, 0), /~~teh~~/);
+    ctx.App.performUndo();
+    select(ctx, 0, TEH + 1);
+    rightClick(ctx, editableOf(ctx, 0), { clientX: 0, clientY: 0 });
+    press(ctx, 'ctxInsertMathBtn');
+    assert.match(blockText(ctx, 0), /\$teh\$/);
+    ctx.App.performUndo();
+    state.contextTarget = null;
+    press(ctx, 'ctxInsertMathBtn'); // nothing to act on: the active paragraph's caret
+    ctx.doc.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    // Settings and the ignored list not there yet.
+    state.settings.customDictionary = undefined;
+    state.ignoredSpellWords = null;
+    menuOn(ctx, 1, 2, 8); // "second"
+    assert.equal(hidden(ctx, 'ctxSpellSection'), true);
+    menuOn(ctx, 1, 2, 8);
+    state.contextTarget.spellTarget = { text: 'Second' };
+    press(ctx, 'ctxSpellAddDictBtn');
+    assert.deepEqual(Array.from(state.settings.customDictionary), ['second']);
+    // A report that names the word as `word`, and a target that kept no paragraph of its own.
+    state.ignoredSpellWords = {};
+    ctx.App.getState().pendingElectronSpell = { word: 'second', suggestions: ['third'], at: Date.now() };
+    menuOn(ctx, 1, 2, 8);
+    state.contextTarget.spellTarget.blockId = '';
+    ctx.doc.querySelector('.wo-ctx-spell-suggestion').click();
+    assert.equal(blockText(ctx, 1), 'A third paragraph of words.');
+    ctx.App.getDoc().blocks = [];
+    var ev = rightClick(ctx, byId(ctx, 'pageView'));
+    assert.equal(ev.defaultPrevented, true);
+    assert.equal(hidden(ctx, 'contextMenu'), true);
+  });
+});
+
+test('paste into an empty paragraph, a browser with no checker, and a page whose selection will not move', async function () {
+  var box = bridge();
+  box.clip = 'new';
+  await withApp({ beforeParse: desktop(box), texts: ['', PLAIN] }, async function (ctx) {
+    var state = ctx.App.getState();
+    async function pasteWith(spoil) {
+      rightClick(ctx, ctx.doc.querySelector('.wo-block[data-block-id="b0"]'), { clientX: 0, clientY: 0 });
+      spoil(state.contextTarget);
+      press(ctx, 'ctxPasteBtn');
+      await tick();
+    }
+    ctx.win.getSelection().removeAllRanges();
+    await pasteWith(function (t) { t.caretRange = ctx.doc.createRange(); });
+    assert.equal(blockText(ctx, 0), 'new');
+    ctx.App.getDoc().blocks[0].variants[0] = '';
+    await pasteWith(function (t) { t.caretRange = null; });
+    assert.equal(blockText(ctx, 0), 'new');
+    delete ctx.win.WriteOnSpellcheck;
+    menuOn(ctx, 1, TEH, TEH + 3);
+    assert.equal(hidden(ctx, 'ctxSpellSection'), true);
+    var sel = ctx.win.getSelection();
+    sel.removeAllRanges();
+    var addRange = sel.addRange;
+    sel.addRange = function () { throw new Error('refused'); };
+    ctx.doc.caretRangeFromPoint = function () {
+      var r = ctx.doc.createRange();
+      r.setStart(editableOf(ctx, 1).firstChild, TEH);
+      r.collapse(true);
+      return r;
+    };
+    rightClick(ctx, editableOf(ctx, 1));
+    assert.equal(state.contextTarget.wordInfo, null);
+    sel.addRange = addRange;
+    byId(ctx, 'ctxSpellSuggestionsList').remove();
+    rightClick(ctx, editableOf(ctx, 1));
+    assert.equal(hidden(ctx, 'contextMenu'), false);
+  });
+});
