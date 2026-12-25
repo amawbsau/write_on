@@ -30,7 +30,6 @@
     var getAltTokenContext = app.getAltTokenContext;
     var makeSentenceTakes = app.makeSentenceTakes;
     var positionAltPopover = app.positionAltPopover;
-    var normalizeOptionKey = app.normalizeOptionKey;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var removeAltOption = app.removeAltOption;
     var renderSingleBlock = app.renderSingleBlock;
@@ -740,7 +739,7 @@
       var word = target.mode === 'inline' && !target.shorter;
       view.around = word ? Alternatives.sentenceAround(view.ctx.tokens, view.ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
       // A word's new take shows the word once, over the box for the take to come (ED-05).
-      var fresh = word && Alternatives.isUntouched(view.options.map(normalizeOptionKey));
+      var fresh = word && Alternatives.isUntouched(view.options, view.ctx.token.chordGroup);
 
       var hasBot = drawTakeRows(view, list, fresh);
       markShowingTake(fresh ? 0 : view.active);

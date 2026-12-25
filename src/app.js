@@ -1045,14 +1045,14 @@
   Object.assign(appContext, {
     closeAllPopoversExcept: closeAllPopoversExcept,
     commitInlineTokens: commitInlineTokens,
-    dropIdleUndoStep: dropIdleUndoStep,
     finishTakeEdit: finishTakeEdit,
     getAltTokenContext: getAltTokenContext,
     holdAltWidth: function () { takesListUi.holdAltWidth(); },
     openTakeEditor: function (row, input) { takesListUi.openTakeEditor(row, input); },
     placeCaretAt: placeCaretAt,
     pushUndoSnapshot: pushUndoSnapshot,
-    renderAltPopoverContent: function () { takesListUi.renderAltPopoverContent(); }
+    renderAltPopoverContent: function () { takesListUi.renderAltPopoverContent(); },
+    takeCopyAway: takeCopyAway
   });
   var takesPopoverUi = globalThis.WriteOnTakesPopoverUi.install(appContext);
   var altAnchorEl = takesPopoverUi.altAnchorEl;
@@ -4575,7 +4575,11 @@
     var snap = JSON.stringify(doc);
     var last = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
     if (last && last.docId === doc.id && last.json === snap) return;
-    state.undoStack.push({ docId: doc.id, json: snap });
+    pushUndoStep(doc.id, snap);
+  }
+
+  function pushUndoStep(docId, json) {
+    state.undoStack.push({ docId: docId, json: json });
     if (state.undoStack.length > 40) state.undoStack.shift();
     clearedRedo = { step: state.undoStack[state.undoStack.length - 1], redo: state.redoStack };
     state.redoStack = [];
@@ -4587,12 +4591,26 @@
     return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
   }
 
-  /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. */
+  /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
   function dropIdleUndoStep() {
     var step = state.undoStack[state.undoStack.length - 1];
-    if (!step || undoableJson(JSON.parse(step.json)) !== undoableJson(activeDoc())) return;
+    if (!step || undoableJson(JSON.parse(step.json)) !== undoableJson(activeDoc())) return false;
     state.undoStack.pop();
     if (clearedRedo && clearedRedo.step === step && !state.redoStack.length) state.redoStack = clearedRedo.redo;
+    return true;
+  }
+
+  /**
+   * Take away an untouched copy (Alternatives.isUntouched) by running `takeAway`. One just made
+   * leaves no undo step, as if it had never been made; any other comes back with one Undo.
+   */
+  function takeCopyAway(takeAway) {
+    finishTakeEdit();
+    ensureStartOfDay();
+    var doc = activeDoc();
+    var before = JSON.stringify(doc);
+    takeAway();
+    if (!dropIdleUndoStep()) pushUndoStep(doc.id, before);
   }
 
   /** The first change to a take's words since the writer came to them: one undo step until they leave. */
@@ -11387,9 +11405,8 @@
         return;
       }
       var normVal = val.replace(/\s+/g, ' ').trim().toLowerCase();
-      var hasPlaceholderDup = curOpts.length === 2 && normalizeOptionKey(curOpts[0]) === normalizeOptionKey(curOpts[1]);
       var dupIdx = -1;
-      for (var oi = 0; oi < (hasPlaceholderDup ? 1 : curOpts.length); oi += 1) {
+      for (var oi = 0; oi < curOpts.length; oi += 1) {
         if (String(curOpts[oi] == null ? '' : curOpts[oi]).replace(/\s+/g, ' ').trim().toLowerCase() === normVal) {
           dupIdx = oi;
           break;

@@ -23,11 +23,6 @@
     var showToast = app.showToast;
     var key = app.normalizeOptionKey;
 
-    /** A take added by "+ Take" and never changed: two that read the same. */
-    function isUntouchedPair(takes) {
-      return takes.length === 2 && key(takes[0]) === key(takes[1]);
-    }
-
     function closeTakes() {
       el('altPopover').classList.add('wo-hidden');
       state.altTarget = null;
@@ -60,9 +55,8 @@
 
     /** The typed takes not already there, each once. */
     function newTypedTakes(items, existing) {
-      var there = isUntouchedPair(existing) ? [existing[0]] : existing;
       var seen = {};
-      there.forEach(function (take) {
+      existing.forEach(function (take) {
         if (spaced(take)) seen[spaced(take)] = true;
       });
       var fresh = [];
@@ -86,7 +80,8 @@
 
     /** Those of `takes` that a word's list can hold. */
     function thoseHeld(ctx, takes) {
-      var there = isUntouchedPair(ctx.token.options) ? [ctx.token.options[0]] : ctx.token.options;
+      var options = ctx.token.options;
+      var there = Alternatives.isUntouched(options, ctx.token.chordGroup) ? [options[0]] : options;
       return takes.reduce(function (list, take) {
         var next = list.concat(take);
         return holds(ctx, next, next.length - 1) ? next : list;
@@ -124,7 +119,7 @@
 
     function addToWord(target, ctx, takes, activateFirstNew) {
       var token = ctx.token;
-      if (isUntouchedPair(token.options)) {
+      if (Alternatives.isUntouched(token.options, token.chordGroup)) {
         token.options.pop();
         token.active = 0;
       }
@@ -136,7 +131,7 @@
     }
 
     function addToParagraph(target, blk, takes, activateFirstNew) {
-      if (isUntouchedPair(blk.variants)) {
+      if (Alternatives.isUntouched(blk.variants)) {
         blk.variants.pop();
         blk.activeVariant = 0;
       }
@@ -366,8 +361,8 @@
     /** What a token holds that a sentence's take can't: its takes but those in `kept`, a ghost's text, a note's. */
     function notHeld(t, kept) {
       if (t.kind !== 'alt') return SET_ASIDE[t.kind] ? [t.text] : [];
-      var keys = kept.map(cardKey);
-      return t.options.filter(function (take) { return keys.indexOf(cardKey(take)) === -1; });
+      var keys = kept.map(cardText);
+      return t.options.filter(function (take) { return keys.indexOf(cardText(take)) === -1; });
     }
 
     /** That goes to Overflow as cards, each wording once; what kinds went, in words. */
@@ -635,28 +630,28 @@
       else removeFromParagraph(target, idx);
     }
 
-    /** What tells one card's wording from another's: its words, or its Markdown where it has none (a picture). */
-    function cardKey(wording) {
-      return key(wording) || wording.trim();
+    /** What a wording's card holds, which tells one from another: its Markdown, formatting, links and all. */
+    function cardText(wording) {
+      return wording.trim();
     }
 
     /** Wordings go to Overflow as cards, each not in `seen` once. Whether any went. */
     function stash(wordings, seen) {
       var fresh = wordings.filter(function (wording) {
-        var k = cardKey(wording);
+        var k = cardText(wording);
         var isNew = k && !seen.has(k);
         seen.add(k);
         return isNew;
       });
       fresh.forEach(function (wording) {
-        app.activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: wording.trim(), createdAt: Date.now() });
+        app.activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: cardText(wording), createdAt: Date.now() });
       });
       return fresh.length > 0;
     }
 
     /** The takes not kept go to Overflow as cards, each wording once. */
     function stashOthers(takes, chosen) {
-      stash(takes, new Set([cardKey(chosen)]));
+      stash(takes, new Set([cardText(chosen)]));
     }
 
     function keepWordTake(target, stashUnused) {
@@ -740,17 +735,19 @@
 
     function collapseWordPair(target) {
       var ctx = wordContext(target);
-      if (!ctx || !isUntouchedPair(ctx.token.options)) return;
+      if (!ctx || !Alternatives.isUntouched(ctx.token.options, ctx.token.chordGroup)) return;
       ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[0] };
-      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      app.takeCopyAway(function () { app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder); });
       closeTakes();
     }
 
     function collapseParagraphPair(target) {
       var blk = paragraph(target);
-      if (!blk || !isUntouchedPair(blk.variants)) return;
-      blk.variants.pop();
-      blk.activeVariant = 0;
+      if (!blk || !Alternatives.isUntouched(blk.variants)) return;
+      app.takeCopyAway(function () {
+        blk.variants.pop();
+        blk.activeVariant = 0;
+      });
       app.renderSingleBlock(target.blockId);
       app.scheduleSave();
       closeTakes();
