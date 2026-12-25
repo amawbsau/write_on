@@ -2720,13 +2720,14 @@
       }
       return bytes;
     }
+    var went = true;
     if (isStandaloneWebApp()) {
-      await shareAndSay(filename, bytes, 'application/zip', 'Backed up ' + state.docs.length + ' drafts (' + filename + ')');
+      went = await shareAndSay(filename, bytes, 'application/zip', 'Backed up ' + state.docs.length + ' drafts (' + filename + ')');
     } else {
       triggerBrowserDownload(filename, bytes, 'application/zip');
       showToast('Backed up ' + state.docs.length + ' drafts (' + filename + ')');
     }
-    noteBackedUp();
+    if (went) noteBackedUp();
     return bytes;
   }
 

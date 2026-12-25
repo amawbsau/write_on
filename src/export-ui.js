@@ -100,10 +100,11 @@
       return 'downloaded';
     }
 
-    /** The installed app's way out for a file with no finished line: says which way it went. */
+    /** The installed app's way out for a file with no finished line: says which way it went, and hands that back. */
     async function shareAndSay(filename, data, mimeType, downloadedWords) {
       var how = await shareFileOrDownload(filename, data, mimeType, false);
       if (how) showToast(how === 'shared' ? 'Shared ' + filename : downloadedWords);
+      return how;
     }
 
     async function openWorkingMarkdown() {
