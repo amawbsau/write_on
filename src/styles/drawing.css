@@ -28,7 +28,7 @@ body.wo-drawing-open #appRoot {
   height: 52px;
   line-height: 52px;
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -50,7 +50,7 @@ body.wo-drawing-open #appRoot {
   border-radius: var(--wo-radius);
   background: var(--wo-popover-bg);
   box-shadow: var(--wo-shadow-lg);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -82,7 +82,7 @@ body.wo-drawing-open #appRoot {
 
 #drawingView .wo-drawing__bar button {
   font-family: var(--wo-font-sans);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   font-weight: 600;
   border-radius: var(--wo-radius);
   border-color: var(--wo-border-strong);

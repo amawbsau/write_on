@@ -14,7 +14,7 @@
 }
 
 .wo-ideas-tabs .wo-alt-tab {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   padding: 6px 10px;
   color: var(--wo-ink);
   border-radius: var(--wo-radius-sm) var(--wo-radius-sm) 0 0;
@@ -29,7 +29,7 @@
 .wo-ideas-panel {
   display: grid;
   gap: 12px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-ideas-panel p {
@@ -61,11 +61,11 @@
 .wo-ideas-card blockquote {
   margin: 0 0 14px;
   font-family: var(--wo-font-serif);
-  font-size: 21px;
+  font-size: calc(21px + var(--wo-chrome-step));
   line-height: 1.35;
   min-height: 3.5em;
 }
 
 .wo-ideas-card figcaption {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }

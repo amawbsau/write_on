@@ -21,6 +21,12 @@ button {
   white-space: nowrap;
 }
 
+/* A .wo-btn with no size of its own had the browser's 13.33 px, which no text size moved (References,
+ * the Readwise picker). It keeps that size and takes the step; :where() so that any rule with a size wins. */
+:where(.wo-btn) {
+  font-size: calc(13.3333px + var(--wo-chrome-step));
+}
+
 .wo-btn-sm {
   font-size: calc(12.5px + var(--wo-chrome-step));
   padding: 5px 10px;
@@ -137,7 +143,7 @@ button {
   background: transparent;
   border: 1px solid var(--wo-border);
   color: var(--wo-ink-muted);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 500;
   padding: 4px 10px;
   border-radius: var(--wo-radius-pill);
@@ -166,7 +172,7 @@ button {
   border-radius: var(--wo-radius-pill);
   color: var(--wo-ink-muted);
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 500;
   padding: 3px 9px;
   cursor: pointer;

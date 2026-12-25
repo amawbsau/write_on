@@ -14,7 +14,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 }
 :where(html[data-pointer="touch"]) .wo-float-btn {
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 :where(html[data-pointer="touch"]) .wo-menu-item {
   padding: 10px 12px;
@@ -47,7 +47,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   height: auto;
   max-width: 220px;
   border-radius: 0;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   background: none;
   color: var(--wo-danger);
   font-weight: 700;
@@ -79,7 +79,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   border-radius: var(--wo-radius-card);
   background: transparent;
   color: var(--wo-ink-soft);
-  font: 600 12px var(--wo-font-sans);
+  font: 600 calc(12px + var(--wo-chrome-step)) var(--wo-font-sans);
   cursor: pointer;
 }
 .wo-mobile-bar-btn[aria-expanded="true"] { background: var(--wo-accent-wash); color: var(--wo-ink); }
@@ -101,7 +101,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #settingsBtn,
   #fileMenuBtn,
   #publishModalBtn { display: none !important; }
-  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
   .wo-mobile-actions { top: calc(52px + env(safe-area-inset-top, 0px)); }
   .wo-mobile-group-label { display: block; }
   #mobileOverflowBtn,
@@ -115,7 +115,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
  * title. More shows there, and its sheet is the View row alone, opened under More (app.js records
  * the button's left edge as --wo-more-left when it opens). */
 @media (min-width: 1100px) and (max-width: 1279px) {
-  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
   .wo-mobile-actions {
     top: calc(52px + env(safe-area-inset-top, 0px));
     left: var(--wo-more-left, auto);
@@ -218,7 +218,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
     min-height: var(--wo-touch);
     max-width: 96px;
     padding: 0 4px;
-    font: 600 12px var(--wo-font-sans);
+    font: 600 calc(12px + var(--wo-chrome-step)) var(--wo-font-sans);
   }
   .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
 

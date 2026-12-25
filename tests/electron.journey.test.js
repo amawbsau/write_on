@@ -2126,15 +2126,29 @@ test('the desktop app prints every page of the piece, black on white, whatever t
   var s = await launch();
   try {
     await printDraft.seed(s.win);
-    function pages(size) {
+    var pdfText = require('./helpers/pdf-text.js');
+    function pdf(size) {
       return s.app.evaluate(function (electron, pageSize) {
-        return electron.BrowserWindow.getAllWindows()[0].webContents.printToPDF({ pageSize: pageSize, preferCSSPageSize: false }).then(function (pdf) {
-          return (pdf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
+        return electron.BrowserWindow.getAllWindows()[0].webContents.printToPDF({ pageSize: pageSize, preferCSSPageSize: false }).then(function (made) {
+          return made.toString('base64');
         });
-      }, size);
+      }, size).then(function (made) { return Buffer.from(made, 'base64'); });
     }
-    var light = await pages('A4');
+    function pages(size) {
+      return pdf(size).then(pdfText.pageCount);
+    }
+    var a4 = await pdf('A4');
+    var light = pdfText.pageCount(a4);
     assert.ok(light >= 4 && light <= 7, 'A4: ' + light + ' pages (1 means the page was cut at the window)');
+    // Q3 (OQ-17, OQ-18): printing drew the reference list the piece ends with, and each page has
+    // its number: one piece of text more than the same page printed without the number's element.
+    assert.deepEqual(await s.win.evaluate(function () {
+      return Array.prototype.map.call(document.getElementById('printReferences').children, function (node) { return node.textContent; });
+    }), ['References', 'Doe, J. (2019). A Book of Paths. Press.', 'Smith, J., & Jones, B. (2020). Walking and the wandering mind. Journal of Things.']);
+    await s.win.evaluate(function () { document.getElementById('pageNumberStyle').media = 'not all'; });
+    var unnumbered = pdfText.textsPerPage(await pdf('A4'));
+    await s.win.evaluate(function () { document.getElementById('pageNumberStyle').media = 'print'; });
+    assert.deepEqual(pdfText.textsPerPage(a4).map(function (count, i) { return count - unnumbered[i]; }), unnumbered.map(function () { return 1; }), 'a number on every page');
     var letter = await pages('Letter');
     assert.ok(letter >= 4 && letter <= 7, 'US Letter: ' + letter + ' pages');
     await s.win.evaluate(function () {
@@ -2151,7 +2165,7 @@ test('the desktop app prints every page of the piece, black on white, whatever t
     var paper = await s.win.evaluate(function () {
       var editor = document.getElementById('editorContainer');
       var around = Array.prototype.filter.call(document.body.querySelectorAll('*'), function (node) {
-        return node.getClientRects().length > 0 && !editor.contains(node) && !node.contains(editor);
+        return node.getClientRects().length > 0 && !editor.contains(node) && !node.contains(editor) && !node.closest('#printReferences');
       }).map(function (node) { return node.id || String(node.className); });
       var text = getComputedStyle(editor.querySelector('.wo-block[data-type="p"] .wo-editable'));
       return { around: around, ink: text.color, size: text.fontSize, paper: getComputedStyle(document.body).backgroundColor };

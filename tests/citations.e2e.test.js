@@ -596,3 +596,82 @@ test('the hosted app\'s PDF is sent the .tex alone, its bibliography written int
   assert.match(sent.body.tex, /\\begin\{thebibliography\}\{99\}\n\\bibitem\[Doe\(2019\)\]\{doe2019\}/);
   assert.doesNotMatch(sent.body.tex, /\\bibliography\{references\}/);
 });
+
+// OQ-17 (stream #259, the owner, 25 December 2026): a printed piece ends with its reference list,
+// as the Word and HTML exports do. The list is drawn into the page when the page turns to paper
+// (beforeprint, or the print media query where a browser has no such event), from the function the
+// exports use. What paper makes of it is in tests/print.journey.test.js.
+function printed(ctx) {
+  return Array.from(byId(ctx, 'printReferences').children, function (node) { return node.tagName + ': ' + node.innerHTML; });
+}
+
+function print(ctx) {
+  ctx.win.dispatchEvent(new ctx.win.Event('beforeprint'));
+}
+
+test('going to paper draws the reference list the exports end with: only the works cited, in their order, none for a missing key', async function () {
+  var ctx = await open();
+  assert.deepEqual(printed(ctx), [], 'nothing is drawn until the page is printed');
+  print(ctx);
+  assert.deepEqual(printed(ctx), [
+    'H2: References',
+    'P: Doe, J. (2019). <em>A Book</em>. Press.',
+    'P: Smith, J., &amp; Jones, B. (2020). The Big Question. <em>Journal of Things</em>.'
+  ]);
+  var exported = ctx.Core.resolveCleanBlocks(ctx.App.getDoc(), { keepNotes: true, citations: 'text' }).filter(function (b) { return /^reference/.test(b.id); });
+  assert.deepEqual(Array.from(byId(ctx, 'printReferences').children, function (node) { return node.textContent; }),
+    Array.from(exported, function (b) { return ctx.Core.stripMarkdownFormatting(b.text); }), 'the same lines as the exports\' blocks');
+  assert.equal(byId(ctx, 'printReferences').closest('[contenteditable="true"]'), null, 'it is not part of what is typed');
+  assert.equal(byId(ctx, 'editorContainer').contains(byId(ctx, 'printReferences')), false);
+  assert.doesNotMatch(byId(ctx, 'printReferences').textContent, /nobody/, 'a key with no reference has no line, as in the exports');
+});
+
+test('the printed list is of the draft as it is at each printing: a citation removed, the references changed, another draft', async function () {
+  var ctx = await open('# Study\n\nOne [@smith2020].\n\nTwo [@doe2019].' + SECTION);
+  print(ctx);
+  assert.equal(printed(ctx).length, 3);
+
+  // A citation goes: its work leaves the list, though the draft still has its reference.
+  var box = editable(ctx, 2);
+  box.textContent = 'Two.';
+  box.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  print(ctx);
+  assert.deepEqual(printed(ctx), ['H2: References', 'P: Smith, J., &amp; Jones, B. (2020). The Big Question. <em>Journal of Things</em>.']);
+
+  // The references change in References…: the line follows.
+  click(ctx, byId(ctx, 'menuReferences'));
+  setValue(ctx, 'referencesInput', '@book{smith2020, author = {Smith, Jane}, title = {Another Title}, year = 2021, url = {https://example.org/a_b}}');
+  click(ctx, byId(ctx, 'referencesSaveBtn'));
+  print(ctx);
+  assert.deepEqual(printed(ctx), ['H2: References', 'P: Smith, J. (2021). <em>Another Title</em>. <a href="https://example.org/a_b">https://example.org/a_b</a>']);
+
+  // A draft that cites nothing prints no list, not even its heading.
+  var plain = ctx.Core.parseWorkingMarkdown('# Plain\n\nNo sources here.', { title: 'Plain' });
+  ctx.App.getState().docs.unshift(plain);
+  ctx.App.switchDraft(plain.id);
+  print(ctx);
+  assert.deepEqual(printed(ctx), []);
+});
+
+test('where a browser says only that its media is now print, the list is drawn then too', async function () {
+  var listeners = [];
+  var paper = { matches: false, media: 'print', addEventListener: function (type, run) { listeners.push(run); } };
+  var ctx = appDom.open({
+    beforeParse: function (win) {
+      win.matchMedia = function (query) {
+        if (query === 'print') return paper;
+        return { matches: false, media: query, addEventListener: function () {}, removeEventListener: function () {}, addListener: function () {}, removeListener: function () {} };
+      };
+    }
+  });
+  await ctx.App.getState().recoveryReady;
+  var piece = ctx.Core.parseWorkingMarkdown(BODY + SECTION, { title: 'Study' });
+  ctx.App.getState().docs.unshift(piece);
+  ctx.App.switchDraft(piece.id);
+  assert.equal(listeners.length, 1, 'one listener on the print query');
+  listeners[0]();
+  assert.deepEqual(printed(ctx), [], 'a change that is not to paper draws nothing');
+  paper.matches = true;
+  listeners[0]();
+  assert.equal(printed(ctx).length, 3);
+});

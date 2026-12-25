@@ -11,6 +11,7 @@ var fs = require('node:fs');
 var path = require('node:path');
 var vm = require('node:vm');
 var JSDOM = require('jsdom').JSDOM;
+var VirtualConsole = require('jsdom').VirtualConsole;
 var build = require('../../scripts/build-single-html.js');
 
 var ROOT = path.resolve(__dirname, '..', '..');
@@ -44,6 +45,21 @@ function pageHtml() {
   return cachedSourcePage;
 }
 
+/**
+ * The page's console, sent to Node's as jsdom does by default, less the one thing jsdom is known
+ * not to read: the page number's style element, a margin box in @page (ADR 0076). Any other
+ * stylesheet jsdom refuses is still said, and tests/print-styles.test.js holds that it is only this one.
+ */
+function pageConsole() {
+  var virtualConsole = new VirtualConsole();
+  virtualConsole.sendTo(console, { omitJSDOMErrors: true });
+  virtualConsole.on('jsdomError', function (err) {
+    if (err.message === 'Could not parse CSS stylesheet' && /^\s*(\/\*[^]*?\*\/\s*)*@page \{ @bottom-center /.test(String(err.detail))) return;
+    console.error(err.stack, err.detail);
+  });
+  return virtualConsole;
+}
+
 function seedStorage(win, storage) {
   Object.keys(storage || {}).forEach(function (key) {
     win.localStorage.setItem(key, storage[key]);
@@ -61,6 +77,7 @@ function openApp(options) {
   var opts = options || {};
   var dom = new JSDOM(pageHtml(), {
     url: opts.url || 'http://localhost/',
+    virtualConsole: pageConsole(),
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     beforeParse: function (win) {

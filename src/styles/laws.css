@@ -2,7 +2,7 @@
 .wo-ideas-card-title {
   display: block;
   margin-bottom: 6px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--wo-ink-soft, inherit);
@@ -11,7 +11,7 @@
 .wo-ideas-card-questions {
   margin: -6px 0 12px;
   padding-left: 18px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -24,7 +24,7 @@
   border: 0;
   background: none;
   color: var(--wo-ink-soft, inherit);
-  font: italic 12.5px var(--wo-font-sans);
+  font: italic calc(12.5px + var(--wo-chrome-step)) var(--wo-font-sans);
   text-align: left;
   cursor: pointer;
 }
@@ -38,7 +38,7 @@
 
 .wo-lab-law-week {
   margin: 8px 0 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -55,13 +55,13 @@
 .wo-law-week-title {
   margin: 0;
   font-family: var(--wo-font-serif);
-  font-size: 22px;
+  font-size: calc(22px + var(--wo-chrome-step));
 }
 
 .wo-law-week-text {
   margin: 4px 0 8px;
   font-family: var(--wo-font-serif);
-  font-size: 17px;
+  font-size: calc(17px + var(--wo-chrome-step));
   line-height: 1.4;
 }
 
@@ -76,7 +76,7 @@
 
 .wo-law-week-credit {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   opacity: 0.8;
 }
 
@@ -93,13 +93,13 @@
 
 .wo-ideas-framework h3 {
   margin: 0 0 6px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-ideas-framework ul {
   margin: 0 0 8px;
   padding-left: 18px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.5;
 }
 
@@ -110,12 +110,12 @@
 .wo-ideas-takes {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-ideas-takes th {
   text-align: left;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 4px 6px;
 }
@@ -128,7 +128,7 @@
 
 .wo-ideas-takes td:first-child {
   font-family: var(--wo-font-serif);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   overflow-wrap: anywhere;
 }
 
@@ -180,11 +180,11 @@
   width: 100%;
   box-sizing: border-box;
   font-family: var(--wo-font-serif);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
 }
 
 .wo-ideas-rung-count {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-ideas-rung[data-over="true"] .wo-ideas-rung-count {
@@ -192,5 +192,5 @@
 }
 
 .wo-ideas-small {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
