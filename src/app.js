@@ -1064,7 +1064,7 @@
     svgPath: svgPath,
     textNodesOf: textNodesOf,
     usedOftenFound: usedOftenFound,
-    writeAnotherVersion: writeAnotherVersion
+    writeAnotherVersion: function () { takesListUi.writeAnotherVersion(); }
   });
   // The Lab folded to one card on a phone (src/lab-fold-ui.js) and the Lab's shorter take (src/shorter-take-ui.js): FW-10, FW-11.
   Object.assign(appContext, {
@@ -1082,7 +1082,7 @@
   var shorterTakeUi = globalThis.WriteOnShorterTakeUi.install(appContext);
   // What a writer does with the open take (src/takes-ui.js): add, ask, clear, link, blind A/B, remove, keep.
   Object.assign(appContext, {
-    activateAltIndex: activateAltIndex,
+    activateAltIndex: function (idx) { takesListUi.activateAltIndex(idx); },
     appendFormattedRuns: appendFormattedRuns,
     desktopUi: desktopUi,
     normalizeOptionKey: normalizeOptionKey,
@@ -1105,6 +1105,35 @@
   var suggestOffered = takesUi.suggestOffered;
   var switchAltGranularityTab = takesUi.switchAltGranularityTab;
   var triggerSuggestForCurrentAlt = takesUi.triggerSuggestForCurrentAlt;
+  // The takes list (src/takes-list-ui.js): choosing and editing a take, Return, the keys, the preview.
+  Object.assign(appContext, {
+    altAnchorEl: altAnchorEl,
+    autoSizeAltTextarea: autoSizeAltTextarea,
+    beginTakeEdit: beginTakeEdit,
+    countDistinctCleanOptions: countDistinctCleanOptions,
+    makeSentenceTakes: makeSentenceTakes,
+    shorterTakeUi: shorterTakeUi,
+    shownSentence: shownSentence
+  });
+  var takesListUi = globalThis.WriteOnTakesListUi.install(appContext);
+  var activateAltIndex = takesListUi.activateAltIndex;
+  var activateAltOptionInPlace = takesListUi.activateAltOptionInPlace;
+  var altContext = takesListUi.altContext;
+  var bindTakeReturn = takesListUi.bindTakeReturn;
+  var blockTakeBody = takesListUi.blockTakeBody;
+  var clearTakePreview = takesListUi.clearTakePreview;
+  var describeMoreItems = takesListUi.describeMoreItems;
+  var editTakeButton = takesListUi.editTakeButton;
+  var holdAltWidth = takesListUi.holdAltWidth;
+  var markShowingTake = takesListUi.markShowingTake;
+  var openTakeEditor = takesListUi.openTakeEditor;
+  var releaseAltWidth = takesListUi.releaseAltWidth;
+  var renderAltKeys = takesListUi.renderAltKeys;
+  var returnAddsTake = takesListUi.returnAddsTake;
+  var showOneTake = takesListUi.showOneTake;
+  var showTakePreview = takesListUi.showTakePreview;
+  var updateAltOptionText = takesListUi.updateAltOptionText;
+  var writeAnotherVersion = takesListUi.writeAnotherVersion;
   var escapeShownWords = labFindingsUi.escapeShownWords;
   var bindShownWords = labFindingsUi.bindShownWords;
   var bodyParagraphs = labFindingsUi.bodyParagraphs;
@@ -6046,52 +6075,6 @@
     scheduleSave();
   }
 
-  function activateAltOptionInPlace(idx) {
-    var target = state.altTarget;
-    if (!target) return;
-    var activeIdx = idx;
-    var total;
-
-    if (target.mode === 'inline') {
-      var ctx = getAltTokenContext(target.blockId, target.altId);
-      if (!ctx) return;
-      total = ctx.token.options.length;
-      activeIdx = Math.max(0, Math.min(idx, total - 1));
-      if (ctx.token.active === activeIdx) return;
-      ctx.token.active = activeIdx;
-      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
-    } else {
-      var blk = findBlock(activeDoc(), target.blockId);
-      if (!blk) return;
-      total = blk.variants.length;
-      activeIdx = Math.max(0, Math.min(idx, total - 1));
-      if (blk.activeVariant === activeIdx) return;
-      blk.activeVariant = activeIdx;
-      renderSingleBlock(target.blockId);
-      scheduleSave();
-    }
-
-    if (Audio) Audio.playTick(activeIdx);
-    if (target.mode === 'block' && !el('altOptionsList').contains(document.activeElement)) renderAltPopoverContent();
-    else markShowingTake(activeIdx);
-    holdAltWidth();
-    positionAltPopover();
-  }
-
-  /** Mark the take on the page as showing, and name it on the Keep button. */
-  function markShowingTake(activeIdx) {
-    var rows = el('altOptionsList').querySelectorAll('.wo-alt-option-row');
-    for (var r = 0; r < rows.length; r += 1) {
-      var showing = r === activeIdx;
-      rows[r].classList.toggle('is-active', showing);
-      rows[r].querySelector('.wo-alt-radio').setAttribute('aria-checked', showing ? 'true' : 'false');
-      var prov = rows[r].querySelector('.wo-alt-prov');
-      prov.textContent = Alternatives.takeLabel(rows[r].getAttribute('data-source'), showing);
-      if (showing) el('altSettleBtn').textContent = Alternatives.keepLabel(rows[r].querySelector('.wo-alt-option-input').value);
-    }
-    shorterTakeUi.dress();
-  }
-
   function renderAltPopoverContent() {
     var target = state.altTarget;
     if (!target) return;
@@ -6257,385 +6240,6 @@
     }
     holdAltWidth();
     positionAltPopover();
-  }
-
-  /**
-   * More's two items in plain words, each with its note (slice U11a, 5B1): linking applies to a
-   * word or a sentence; setting aside names the take kept and the takes it moves to Overflow.
-   */
-  function describeMoreItems(target, ctx, takes, active) {
-    var inline = target.mode === 'inline' && Boolean(ctx && ctx.token);
-    el('altChordBtn').classList.toggle('wo-hidden', !inline);
-    if (inline) {
-      el('altChordLabel').textContent = Alternatives.chordLabel(ctx.token.chordGroup);
-      el('altChordNote').textContent = Alternatives.CHORD_NOTE;
-      el('altChordBtn').classList.toggle('is-active', Boolean(ctx.token.chordGroup));
-    }
-    var others = takes.filter(function (t, i) { return i !== active; });
-    el('altStashNote').textContent = Alternatives.asideNote(takes[active], others);
-  }
-
-  /**
-   * One take so far (slice U11a, 1A): a paragraph with one take, or the Sentence tab opened on a
-   * word, shows the text once and offers "Write another take"; nothing is added until then.
-   */
-  function showOneTake(target, ctx, options) {
-    var offer = Boolean(state.altSentenceOffer);
-    var single = offer || (target.mode === 'block' && options.length < 2);
-    var pop = el('altPopover');
-    pop.classList.toggle('is-one-take', single);
-    pop.classList.toggle('is-offer', offer);
-    el('altOneTake').classList.toggle('wo-hidden', !single);
-    el('altReadKey').classList.toggle('wo-hidden', target.mode !== 'block' || single);
-    el('altParaHint').classList.add('wo-hidden');
-    if (!offer) return;
-    var row = document.createElement('div');
-    row.className = 'wo-alt-option-row is-active is-multiline';
-    var read = document.createElement('div');
-    read.className = 'wo-alt-read';
-    read.textContent = Core.stripMarkdownFormatting(shownSentence(ctx));
-    row.appendChild(read);
-    el('altOptionsList').appendChild(row);
-    positionAltPopover();
-  }
-
-  /** A paragraph's take as it will print, or, for the showing take, with its inline choices dotted. */
-  function blockTakeBody(raw, showingRaw, isShowing, input) {
-    var body = document.createElement('div');
-    body.className = 'wo-alt-take';
-    var read = document.createElement('div');
-    read.className = 'wo-alt-read';
-    if (isShowing) readShowingTake(read, raw);
-    else readOtherTake(read, raw, showingRaw);
-    input.classList.add('wo-hidden');
-    read.addEventListener('click', function () { openTakeEditor(body.closest('.wo-alt-option-row'), input); });
-    body.appendChild(read);
-    body.appendChild(input);
-    return body;
-  }
-
-  function plainTake(raw) {
-    return Core.stripMarkdownFormatting(Core.resolveInlineClean(raw));
-  }
-
-  function readShowingTake(read, raw) {
-    Core.parseInlineTokens(raw).forEach(function (tok) {
-      if (tok.kind === 'text') read.appendChild(document.createTextNode(Core.stripMarkdownFormatting(tok.value)));
-      if (tok.kind !== 'alt') return;
-      var choice = document.createElement('span');
-      choice.className = 'wo-alt-read-choice';
-      choice.textContent = Core.stripMarkdownFormatting(tok.options[tok.active] || tok.options[0] || '');
-      read.appendChild(choice);
-    });
-  }
-
-  var DIFF_TAGS = { added: 'mark', cut: 'del' };
-
-  function readOtherTake(read, raw, showingRaw) {
-    Alternatives.wordDiff(plainTake(showingRaw), plainTake(raw)).forEach(function (seg, i) {
-      if (i > 0) read.appendChild(document.createTextNode(' '));
-      if (seg.change === 'same') {
-        read.appendChild(document.createTextNode(seg.text));
-        return;
-      }
-      var mark = document.createElement(DIFF_TAGS[seg.change]);
-      mark.className = seg.change === 'added' ? 'wo-alt-diff' : 'wo-alt-cut';
-      mark.textContent = seg.text;
-      read.appendChild(mark);
-    });
-  }
-
-  /** Edit opens a paragraph take's raw text, the markup included (slice U11a, 1A). */
-  function editTakeButton(row, input) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'wo-alt-edit-btn';
-    btn.textContent = 'Edit';
-    btn.addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      openTakeEditor(row, input);
-    });
-    return btn;
-  }
-
-  function openTakeEditor(row, input) {
-    row.classList.add('is-editing');
-    row.querySelector('.wo-alt-read').classList.add('wo-hidden');
-    input.classList.remove('wo-hidden');
-    el('altParaHint').classList.remove('wo-hidden');
-    autoSizeAltTextarea(input);
-    try { input.focus(); } catch (_) {}
-    positionAltPopover();
-  }
-
-  /** "Write another take": a copy of the paragraph to change, or the sentence made a take. */
-  function writeAnotherVersion() {
-    var target = state.altTarget;
-    if (!target) return;
-    if (state.altSentenceOffer) {
-      state.altSentenceOffer = false;
-      makeSentenceTakes();
-    } else {
-      var blk = findBlock(activeDoc(), target.blockId);
-      if (!blk) return;
-      pushUndoSnapshot();
-      blk.variants.push(blk.variants[blk.activeVariant] || blk.variants[0] || '');
-      renderSingleBlock(target.blockId);
-      scheduleSave();
-      renderAltPopoverContent();
-    }
-    var rows = el('altOptionsList').querySelectorAll('.wo-alt-option-row');
-    var last = rows[rows.length - 1];
-    var input = last.querySelector('.wo-alt-option-input');
-    if (target.mode === 'block') openTakeEditor(last, input);
-    else input.focus();
-  }
-
-  /**
-   * While the popover is open, a word's alternative keeps the width of its longest take, so the
-   * text after it doesn't move as ↑/↓ try each take (slice U11a, 5C1). Released on close.
-   */
-  function holdAltWidth() {
-    releaseAltWidth();
-    var target = state.altTarget;
-    if (!target || target.mode !== 'inline' || el('altPopover').classList.contains('wo-hidden')) return;
-    var span = altAnchorEl();
-    var ctx = getAltTokenContext(target.blockId, target.altId);
-    var editable = span && span.closest('.wo-editable');
-    if (!ctx || !editable || !span.getBoundingClientRect().width) return;
-    var widest = widestTake(span, ctx.token.options);
-    if (widest > editable.clientWidth * 0.6) return;
-    span.classList.add('is-held');
-    span.style.minWidth = widest + 'px';
-  }
-
-  function releaseAltWidth() {
-    var held = el('editorContainer').querySelectorAll('.wo-alt.is-held');
-    for (var i = 0; i < held.length; i += 1) {
-      held[i].classList.remove('is-held');
-      held[i].style.minWidth = '';
-    }
-  }
-
-  /** The widest the alternative's span would be with each take showing, measured off screen. */
-  function widestTake(span, options) {
-    var probe = span.cloneNode(true);
-    probe.classList.add('is-held', 'wo-alt-probe');
-    probe.style.position = 'absolute';
-    probe.style.visibility = 'hidden';
-    span.parentNode.insertBefore(probe, span);
-    var label = probe.querySelector('.wo-alt-label') || probe;
-    var widest = 0;
-    options.forEach(function (opt) {
-      label.textContent = Core.stripMarkdownFormatting(opt);
-      widest = Math.max(widest, probe.getBoundingClientRect().width);
-    });
-    probe.remove();
-    return Math.ceil(widest);
-  }
-
-  /**
-   * Whether `ev`, in a take, is a Return (slice U10, Alternatives.isReturn). A held Enter's keydown
-   * is noted until its line break's beforeinput, which follows in the same task, has passed.
-   */
-  function takeReturn(ev) {
-    if (ev.type === 'keydown' && Alternatives.heldEnter(ev)) {
-      state.heldEnter = true;
-      setTimeout(function () { state.heldEnter = false; }, 0);
-    }
-    return Alternatives.isReturn(ev, state.heldEnter);
-  }
-
-  /**
-   * Return in a take opens the new take line (slice U10); in a paragraph's take too, where
-   * Shift+Return makes a line break (slice U11a, the owner's decision of 13 December 2026).
-   */
-  function bindTakeReturn(input) {
-    input.addEventListener('keydown', returnToNewTake);
-    input.addEventListener('beforeinput', returnToNewTake);
-  }
-
-  /** Return in a word's or a sentence's take: the caret goes to the new take line under the takes. */
-  function returnToNewTake(ev) {
-    if (!takeReturn(ev)) return;
-    ev.preventDefault();
-    el('altNewInput').focus();
-  }
-
-  /**
-   * Return on the new take line adds it (slice U10). Done here, not left to the form: Safari's
-   * on-screen keyboard may send only a beforeinput, and in Midnight blue the form's buttons are
-   * hidden, so the browser's own submit on Return can't be counted on.
-   */
-  function returnAddsTake(ev) {
-    if (!takeReturn(ev)) return;
-    ev.preventDefault();
-    el('altAddForm').dispatchEvent(new Event('submit', { cancelable: true }));
-  }
-
-  /** The words of the sentence either side of a take, read but not edited. */
-  function altContext(text) {
-    var span = document.createElement('span');
-    span.className = 'wo-alt-context';
-    span.textContent = text;
-    return span;
-  }
-
-  /** The keys, listed at the popover's foot from the registry. */
-  function renderAltKeys() {
-    var settle = Commands.COMMANDS.filter(function (c) { return c.id === 'alt.settle'; })[0];
-    var parts = [[['↑', '↓'], 'try in place'], [[shortcutLabel(settle.keys)], 'keep'], [['Esc'], 'close']];
-    var foot = el('altKeys');
-    foot.textContent = '';
-    parts.forEach(function (part) {
-      var item = document.createElement('span');
-      part[0].forEach(function (key) { item.appendChild(keyCap(key)); });
-      item.appendChild(document.createTextNode(' ' + part[1]));
-      foot.appendChild(item);
-    });
-  }
-
-  var RETURN_KEY = '\u21A9\uFE0E';
-
-  /**
-   * A key as a <kbd>; Return's arrow is drawn as a small line in the key's ink, so no browser can
-   * draw it as an emoji keycap (slice U11a, 4A). The text stays for reading aloud.
-   */
-  function keyCap(key) {
-    var kbd = document.createElement('kbd');
-    var at = key.indexOf(RETURN_KEY);
-    if (at === -1) {
-      kbd.textContent = key;
-      return kbd;
-    }
-    kbd.appendChild(document.createTextNode(key.slice(0, at)));
-    var said = document.createElement('span');
-    said.className = 'wo-sr-only';
-    said.textContent = RETURN_KEY;
-    kbd.appendChild(said);
-    kbd.insertAdjacentHTML('beforeend', '<svg class="wo-key-return" viewBox="0 0 12 12" aria-hidden="true"><path d="M10 2.5v4H2.5M5 4L2.5 6.5 5 9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>');
-    kbd.appendChild(document.createTextNode(key.slice(at + RETURN_KEY.length)));
-    return kbd;
-  }
-
-  function activateAltIndex(idx) {
-    var target = state.altTarget;
-    if (!target) return;
-    if (target.mode === 'inline') {
-      var ctx = getAltTokenContext(target.blockId, target.altId);
-      if (!ctx) return;
-      ctx.token.active = Math.max(0, Math.min(idx, ctx.token.options.length - 1));
-      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
-    } else {
-      var blk = findBlock(activeDoc(), target.blockId);
-      if (!blk) return;
-      blk.activeVariant = Math.max(0, Math.min(idx, blk.variants.length - 1));
-      renderSingleBlock(target.blockId);
-      scheduleSave();
-    }
-    if (Audio) Audio.playTick(idx);
-    renderAltPopoverContent();
-  }
-
-  function updateAltOptionText(idx, input) {
-    var text = input.value;
-    var target = state.altTarget;
-    if (!target) return;
-    var optionsRef = null;
-    if (target.mode === 'inline') {
-      var ctx = getAltTokenContext(target.blockId, target.altId);
-      if (!ctx) return;
-      beginTakeEdit(input);
-      ctx.token.options[idx] = text;
-      optionsRef = ctx.token.options;
-      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
-    } else {
-      var blk = findBlock(activeDoc(), target.blockId);
-      if (!blk) return;
-      beginTakeEdit(input);
-      blk.variants[idx] = text;
-      optionsRef = blk.variants;
-      renderSingleBlock(target.blockId);
-      scheduleSave();
-    }
-    if (el('altBlindSettleBtn') && optionsRef) {
-      var distinctCount = countDistinctCleanOptions(optionsRef);
-      el('altBlindSettleBtn').disabled = distinctCount < 2;
-      el('altBlindSettleBtn').title =
-        distinctCount < 2
-          ? 'Add or edit a second distinct option to compare'
-          : 'Compare shuffled variations without bias';
-    }
-  }
-
-  /*
-   * A take typed in the takes list's last row (slice 15f). In Midnight blue the page shows it as
-   * it's typed, as the reference does; only the page's look changes, and the take is added on
-   * Return as before. A word's take fills the word's label; a paragraph's take shows in a copy
-   * of the paragraph laid over it, so nothing the editor reads from the page is touched.
-   */
-  var takePreview = null; // { span, label, html } or { editable, node }
-
-  function previewShowsWhileTyping() {
-    return shownThemeHas('previewWhileTyping');
-  }
-
-  function clearTakePreview() {
-    var p = takePreview;
-    takePreview = null;
-    if (!p) return;
-    if (p.span) {
-      p.span.classList.remove('is-previewing');
-      p.label.innerHTML = p.html;
-      return;
-    }
-    p.editable.classList.remove('is-previewed');
-    if (p.node.parentNode) p.node.parentNode.removeChild(p.node);
-  }
-
-  function startWordPreview(blockEl, altId) {
-    var span = blockEl.querySelector('.wo-alt[data-alt-id="' + altId + '"]');
-    var label = span ? span.querySelector('.wo-alt-label') : null;
-    if (!label) return null;
-    span.classList.add('is-previewing');
-    return { span: span, label: label, html: label.innerHTML };
-  }
-
-  function startParagraphPreview(blockEl) {
-    var editable = blockEl.querySelector('.wo-editable');
-    if (!editable) return null;
-    var node = editable.cloneNode(false);
-    ['contenteditable', 'id', 'data-block-id', 'spellcheck', 'role', 'tabindex', 'aria-label', 'aria-multiline'].forEach(function (name) {
-      node.removeAttribute(name);
-    });
-    node.classList.add('wo-take-preview');
-    node.setAttribute('aria-hidden', 'true');
-    editable.classList.add('is-previewed');
-    editable.parentNode.insertBefore(node, editable.nextSibling);
-    return { editable: editable, node: node };
-  }
-
-  function startTakePreview(target) {
-    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"]');
-    if (!blockEl) return null;
-    return target.mode === 'inline' ? startWordPreview(blockEl, target.altId) : startParagraphPreview(blockEl);
-  }
-
-  /** The preview on the page, started afresh if a render has replaced the one there was. */
-  function livePreview() {
-    if (takePreview && !(takePreview.span || takePreview.editable).isConnected) clearTakePreview();
-    if (!takePreview) takePreview = startTakePreview(state.altTarget);
-    return takePreview;
-  }
-
-  function showTakePreview(typed) {
-    var text = previewShowsWhileTyping() && state.altTarget ? Alternatives.typedPreview(typed) : '';
-    if (!text) {
-      clearTakePreview();
-      return;
-    }
-    var preview = livePreview();
-    if (preview) (preview.label || preview.node).textContent = text;
   }
 
   /* --------------------------------------------------------------------------
