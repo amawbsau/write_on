@@ -5,7 +5,8 @@
  * the page can tell one without the canvas, by the mark Excalidraw leaves in the SVG. Here: which
  * image is a drawing, how large one may be, what it is called and captioned, where the canvas is
  * asked for, and the copy of a draft given to an export that takes no SVG (Word, LaTeX and
- * published pages take the PNG). Pure: text and drafts in, text and drafts out.
+ * published pages take the PNG), and how a drawing is shown on the page: on the theme's paper,
+ * the stored SVG untouched (docs/adr/0071). Pure: text and drafts in, text and drafts out.
  */
 (function (root) {
   'use strict';
@@ -24,6 +25,15 @@
   var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page', 'ghost', 'linkedin'];
   var PNG_SCALE = 2;
   var PNG_SIDE = 4096;
+  // The canvas's background as Excalidraw writes it: one rectangle straight after the defs. White
+  // (the canvas as it comes), transparent or none is the paper; any other colour was chosen.
+  var GROUND = /(<\/defs>)<rect x="0" y="0" width="[^"]*" height="[^"]*" fill="([^"]*)"\s*\/>/;
+  var PAPER = ['#fff', '#ffffff', 'white', 'transparent'];
+  // What Excalidraw's dark mode puts on a picture, so the page's inversion of the ink leaves it
+  // as it was (its IMAGE_INVERT_FILTER); it leaves a picture that is itself an SVG to be inverted.
+  var PICTURE_FILTER = 'invert(100%) hue-rotate(180deg) saturate(1.25)';
+  var SVG_PICTURE = /<symbol id="(image-[^"]+)"><image href="data:image\/svg\+xml/g;
+  var PICTURE_USE = /<use href="#(image-[^"]+)"/g;
 
   /** Whether an SVG carries a scene the canvas can open again. */
   function isDrawingSvg(svg) {
@@ -90,6 +100,40 @@
     return new URL(BUNDLE, base).href;
   }
 
+  /** 'paper' for a drawing on the canvas as it comes (the page's paper shows through), 'own' for one given a colour. */
+  function ground(svg) {
+    var rect = GROUND.exec(svg);
+    return !rect || PAPER.indexOf(rect[2].toLowerCase()) !== -1 ? 'paper' : 'own';
+  }
+
+  function picturesTurnedBack(svg) {
+    var left = {};
+    svg.replace(SVG_PICTURE, function (all, id) { left[id] = true; });
+    return svg.replace(PICTURE_USE, function (all, id) {
+      return left[id] ? all : all + ' filter="' + PICTURE_FILTER + '"';
+    });
+  }
+
+  /**
+   * A drawing as the page shows it (the stored SVG is not changed): without the canvas's own
+   * background unless one was chosen, and on a dark page with its pictures turned back, since the
+   * page inverts the whole figure there as Excalidraw's dark mode does (src/styles/figures.css).
+   */
+  function shownSvg(svg, dark) {
+    if (!isDrawingSvg(svg)) return svg;
+    var shown = ground(svg) === 'paper' ? svg.replace(GROUND, '$1') : svg;
+    return dark ? picturesTurnedBack(shown) : shown;
+  }
+
+  /** How a stored image is shown if it is a drawing ({ ground, uri }); null for any other image. */
+  function look(image, dark) {
+    if (!image || String(image.dataUri).indexOf('data:' + SVG_TYPE) !== 0) return null;
+    var svg = svgOf(image.dataUri);
+    if (!isDrawingSvg(svg)) return null;
+    var shown = shownSvg(svg, dark);
+    return { ground: ground(svg), uri: shown === svg ? image.dataUri : dataUri(shown) };
+  }
+
   function theme(scheme) {
     return scheme === 'dark' ? 'dark' : 'light';
   }
@@ -142,6 +186,9 @@
     tooLarge: tooLarge,
     sizeWords: sizeWords,
     bundleUrl: bundleUrl,
+    ground: ground,
+    shownSvg: shownSvg,
+    look: look,
     theme: theme,
     placeTitle: placeTitle,
     labels: labels,
