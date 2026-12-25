@@ -239,6 +239,7 @@
 
   #editorContainer .wo-inline-image img {
     display: block;
+    filter: none !important;
     max-width: 100% !important;
     max-height: 200mm;
     height: auto !important;

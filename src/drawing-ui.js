@@ -174,6 +174,53 @@
       return begin({ blockId: target.blockId, imgId: target.imgId, svg: Drawings.svgOf(image.dataUri) });
     }
 
+    /* On the page (docs/adr/0071) -------------------------------------------------------------- */
+
+    // What each stored drawing was last shown as, so a paragraph drawn again does not read its SVG again.
+    var looks = new WeakMap();
+
+    function darkPage() {
+      return Drawings.theme(document.documentElement.dataset.scheme) === 'dark';
+    }
+
+    function lookOf(image, dark) {
+      var had = image && looks.get(image);
+      if (had && had.from === image.dataUri && had.dark === dark) return had.look;
+      var look = Drawings.look(image, dark);
+      if (look) looks.set(image, { from: image.dataUri, dark: dark, look: look });
+      return look;
+    }
+
+    function dress(span, img, image, dark) {
+      var look = img && lookOf(image, dark);
+      if (!look) return;
+      span.setAttribute('data-drawing', look.ground);
+      if (img.getAttribute('src') !== look.uri) img.src = look.uri;
+    }
+
+    /**
+     * A figure of the text as the page shows it: a drawing on the theme's paper (its own canvas
+     * background not shown, unless the writer gave it a colour), any other image as it is.
+     */
+    function show(span, img, image) {
+      dress(span, img, image, darkPage());
+    }
+
+    /** Every drawing on the page shown for this page: dark or light. */
+    function showAll(dark) {
+      Array.prototype.forEach.call(el('editorContainer').querySelectorAll('.wo-inline-image[data-drawing]'), function (span) {
+        dress(span, span.querySelector('img'), storedImage(span.getAttribute('data-img-id')), dark);
+      });
+    }
+
+    /** The theme changed with figures on the page; and print is dark ink on white whatever the theme. */
+    function followPage() {
+      new root.MutationObserver(function () { showAll(darkPage()); })
+        .observe(document.documentElement, { attributes: true, attributeFilter: ['data-scheme'] });
+      root.addEventListener('beforeprint', function () { showAll(false); });
+      root.addEventListener('afterprint', function () { showAll(darkPage()); });
+    }
+
     /** The image popover's drawing controls, for the image it has opened on. */
     function syncFigureControls(image) {
       el('imgEditDrawingBtn').classList.toggle('wo-hidden', !Drawings.isDrawing(image));
@@ -251,6 +298,7 @@
       el('insertDrawingBtn').addEventListener('click', function () { insert(); });
       el('imgEditDrawingBtn').addEventListener('click', editSelected);
       el('drawingView').addEventListener('keydown', onKeydown);
+      followPage();
     }
 
     return {
@@ -259,6 +307,7 @@
       loadBundle: loadBundle,
       isOpen: function () { return Boolean(drawing); },
       syncFigureControls: syncFigureControls,
+      show: show,
       exportDoc: exportDoc
     };
   }

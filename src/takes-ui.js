@@ -129,6 +129,7 @@
         ? OfflineTakes.filterDistinctAlternatives(newItems, read.current, read.takes, newItems.length)
         : newTypedTakes(newItems, read.takes);
       if (!accepted.length) return [];
+      app.pushUndoSnapshot();
       if (source) noteSources(accepted, source);
       if (read.ctx) addToWord(target, read.ctx, accepted, activateFirstNew);
       else addToParagraph(target, read.blk, accepted, activateFirstNew);
@@ -248,35 +249,105 @@
       else if (tab === 'sentence') openSentenceTab(target);
     }
 
+    /** The words a token shows on the page: ghosted text and notes show none. */
     function shownTokenText(t) {
-      if (t.kind === 'text') return t.value;
-      return t.kind === 'ghost' ? '' : t.options[t.active] || '';
+      if (t.kind === 'alt') return t.options[t.active] || '';
+      return { text: t.value, newthought: t.text }[t.kind] || '';
     }
 
     function shownText(tokens) {
       return tokens.map(shownTokenText).join('');
     }
 
-    /** Where the last sentence in `before` starts. */
-    function sentenceStart(before) {
-      var last = Math.max(before.lastIndexOf('. '), before.lastIndexOf('! '), before.lastIndexOf('? '));
-      return last === -1 ? 0 : last + 2;
+    /** The words the tokens show as one text: touching bold runs joined, one space where a ghost leaves two. */
+    function joinShown(tokens) {
+      return tokens.reduce(function (out, t) {
+        var words = shownTokenText(t);
+        return Core.joinMarkdownSegments(out, / $/.test(out) ? words.replace(/^ /, '') : words);
+      }, '');
     }
 
-    /** The sentence around a word's take: the text before and after it, and either side. */
+    function runWords(md) {
+      return Core.parseInlineRuns(md).map(function (run) { return run.text; }).join('');
+    }
+
+    /** Whether a token can be cut at an offset: only text, and not inside bold, a link or other marks. */
+    function canCut(t, at) {
+      return t.kind === 'text' && runWords(t.value.slice(0, at)) + runWords(t.value.slice(at)) === runWords(t.value);
+    }
+
+    /**
+     * The tokens either side of `at`, an offset in the words they show, or null where that would
+     * break one. A token showing no words just there goes left or right as `emptyLeft` says.
+     */
+    function cutTokens(tokens, at, emptyLeft) {
+      var cut = { left: [], right: [] };
+      var from = 0;
+      var whole = tokens.every(function (t) {
+        var words = shownTokenText(t);
+        var start = from;
+        from += words.length;
+        if (start >= at && (words || start > at || !emptyLeft)) cut.right.push(t);
+        else if (from <= at) cut.left.push(t);
+        else if (canCut(t, at - start)) {
+          cut.left.push({ kind: 'text', value: words.slice(0, at - start) });
+          cut.right.push({ kind: 'text', value: words.slice(at - start) });
+        } else return false;
+        return true;
+      });
+      return whole ? cut : null;
+    }
+
+    /** The cut at the first of `places` that breaks no token. */
+    function firstCut(tokens, places, emptyLeft) {
+      return places.map(function (at) { return cutTokens(tokens, at, emptyLeft); }).find(Boolean);
+    }
+
+    /** Where each match of `pattern` ends in `text`. */
+    function endsOf(text, pattern) {
+      return Array.from(text.matchAll(pattern), function (m) { return m.index + m[0].length; });
+    }
+
+    /**
+     * The sentence around a word's take, as tokens: those before and after the word in it, and those
+     * outside it either side (`head`, `tail`). What shows no words at its edges stays outside.
+     */
     function sentenceParts(ctx) {
-      var before = shownText(ctx.tokens.slice(0, ctx.tokenIndex));
-      var after = shownText(ctx.tokens.slice(ctx.tokenIndex + 1));
-      var start = sentenceStart(before);
-      var stop = after.match(/[.!?](?=\s|$)/);
-      var end = stop ? stop.index + 1 : after.length;
-      return {
-        head: before.slice(0, start),
-        prefix: before.slice(start),
-        suffix: after.slice(0, end),
-        tail: after.slice(end),
-        showing: ctx.token.options[ctx.token.active] || ctx.token.options[1] || ctx.token.options[0] || ''
-      };
+      var before = ctx.tokens.slice(0, ctx.tokenIndex);
+      var after = ctx.tokens.slice(ctx.tokenIndex + 1);
+      var rest = shownText(after);
+      var start = firstCut(before, endsOf(shownText(before), /(?:^|[.!?] )\s*/g).reverse().concat(0), true);
+      var end = firstCut(after, endsOf(rest, /[.!?](?=\s|$)/g).concat(rest.trimEnd().length, rest.length), false);
+      return { head: start.left, before: start.right, after: end.left, tail: end.right };
+    }
+
+    function sentenceWith(parts, word) {
+      return joinShown(parts.before.concat({ kind: 'text', value: word }, parts.after));
+    }
+
+    /** The sentence around a word's take as it shows, which the Sentence tab offers. */
+    function shownSentence(ctx) {
+      return sentenceWith(sentenceParts(ctx), shownTokenText(ctx.token));
+    }
+
+    var SET_ASIDE = { alt: 'other takes', ghost: 'ghosted text', note: 'notes' };
+
+    /** What a token holds that a sentence's take can't: its takes but those in `kept`, a ghost's text, a note's. */
+    function notHeld(t, kept) {
+      if (t.kind !== 'alt') return SET_ASIDE[t.kind] ? [t.text] : [];
+      var keys = kept.map(cardKey);
+      return t.options.filter(function (take) { return keys.indexOf(cardKey(take)) === -1; });
+    }
+
+    /** That goes to Overflow as cards, each wording once; what kinds went, in words. */
+    function setAsideFromSentence(parts, token) {
+      var seen = new Set();
+      var went = {};
+      parts.before.concat(token, parts.after).forEach(function (t) {
+        var kept = t === token ? [token.options[0], shownTokenText(token)] : [shownTokenText(t)];
+        if (stash(notHeld(t, kept), seen)) went[t.kind] = true;
+      });
+      return Object.keys(SET_ASIDE).filter(function (kind) { return went[kind]; }).map(function (kind) { return SET_ASIDE[kind]; });
     }
 
     /** The word's take becomes the sentence's: its first take and the showing one (slice 7). */
@@ -284,16 +355,17 @@
       var target = state.altTarget;
       var ctx = wordContext(target);
       if (!ctx) return;
+      app.pushUndoSnapshot();
       var parts = sentenceParts(ctx);
-      var first = parts.prefix + (ctx.token.options[0] || '') + parts.suffix;
-      var second = parts.prefix + parts.showing + parts.suffix;
-      var tokens = [];
-      if (parts.head) tokens.push({ kind: 'text', value: parts.head });
-      tokens.push({ kind: 'alt', options: [first, second], active: first === second ? 0 : 1 });
-      if (parts.tail) tokens.push({ kind: 'text', value: parts.tail });
-      var headTakes = Core.parseInlineTokens(parts.head).filter(function (t) { return t.kind === 'alt'; }).length;
-      app.commitInlineTokens(target.blockId, tokens, headTakes);
+      var first = sentenceWith(parts, ctx.token.options[0]);
+      var second = shownSentence(ctx);
+      var went = setAsideFromSentence(parts, ctx.token);
+      var take = { kind: 'alt', options: [first, second], active: first === second ? 0 : 1 };
+      var headTakes = parts.head.filter(function (t) { return t.kind === 'alt'; }).length;
+      app.commitInlineTokens(target.blockId, parts.head.concat(take, parts.tail), headTakes);
+      app.refreshStatsAndLabIndicators();
       app.renderAltPopoverContent();
+      if (went.length) showToast('This sentence’s ' + went.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' moved to Overflow');
     }
 
     function copyTokens(tokens) {
@@ -483,6 +555,7 @@
     function removeFromWord(target, idx) {
       var ctx = wordContext(target);
       if (!ctx || ctx.token.options.length <= 1) return;
+      app.pushUndoSnapshot();
       var token = ctx.token;
       token.options.splice(idx, 1);
       token.active = Math.max(0, Math.min(token.active, token.options.length - 1));
@@ -499,6 +572,7 @@
     function removeFromParagraph(target, idx) {
       var blk = paragraph(target);
       if (!blk || blk.variants.length <= 1) return;
+      app.pushUndoSnapshot();
       blk.variants.splice(idx, 1);
       blk.activeVariant = Math.max(0, Math.min(blk.activeVariant, blk.variants.length - 1));
       app.renderSingleBlock(target.blockId);
@@ -514,23 +588,35 @@
       else removeFromParagraph(target, idx);
     }
 
-    /** The takes not kept go to Overflow as cards, each wording once. */
-    function stashOthers(takes, kept, chosen) {
-      var seen = new Set([key(chosen)]);
-      var doc = app.activeDoc();
-      takes.forEach(function (take, idx) {
-        var k = key(take);
-        if (idx === kept || !k || seen.has(k)) return;
+    /** What tells one card's wording from another's: its words, or its Markdown where it has none (a picture). */
+    function cardKey(wording) {
+      return key(wording) || wording.trim();
+    }
+
+    /** Wordings go to Overflow as cards, each not in `seen` once. Whether any went. */
+    function stash(wordings, seen) {
+      var fresh = wordings.filter(function (wording) {
+        var k = cardKey(wording);
+        var isNew = k && !seen.has(k);
         seen.add(k);
-        doc.overflow.unshift({ id: Core.nextId('ov'), text: take.trim(), createdAt: Date.now() });
+        return isNew;
       });
+      fresh.forEach(function (wording) {
+        app.activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: wording.trim(), createdAt: Date.now() });
+      });
+      return fresh.length > 0;
+    }
+
+    /** The takes not kept go to Overflow as cards, each wording once. */
+    function stashOthers(takes, chosen) {
+      stash(takes, new Set([cardKey(chosen)]));
     }
 
     function keepWordTake(target, stashUnused) {
       var ctx = wordContext(target);
       if (!ctx) return false;
       var chosen = ctx.token.options[ctx.token.active] || '';
-      if (stashUnused) stashOthers(ctx.token.options, ctx.token.active, chosen);
+      if (stashUnused) stashOthers(ctx.token.options, chosen);
       ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: chosen };
       app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
       return true;
@@ -540,7 +626,7 @@
       var blk = paragraph(target);
       if (!blk) return false;
       var chosen = blk.variants[blk.activeVariant] || '';
-      if (stashUnused) stashOthers(blk.variants, blk.activeVariant, chosen);
+      if (stashUnused) stashOthers(blk.variants, chosen);
       blk.variants = [chosen];
       blk.activeVariant = 0;
       app.renderSingleBlock(target.blockId);
@@ -718,8 +804,8 @@
       makeSentenceTakes: makeSentenceTakes,
       removeAltOption: removeAltOption,
       runOnTakes: runOnTakes,
-      sentenceParts: sentenceParts,
       settleActiveAlt: settleActiveAlt,
+      shownSentence: shownSentence,
       startBlindSettle: startBlindSettle,
       suggestOffered: suggestOffered,
       switchAltGranularityTab: switchAltGranularityTab,

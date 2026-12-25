@@ -176,8 +176,109 @@ test('another take on the Sentence tab makes the sentence the take, with the wor
     ctx.App.switchAltGranularityTab('sentence');
     byId(ctx, 'altAnotherBtn').click();
     assert.match(raw(ctx), /^No\. \{The old boat sails! \|\| >The new boat sails!\}/);
-    // As the code stands, a take elsewhere in the paragraph is left as the words showing.
-    assert.match(raw(ctx), / Then a\.$/);
+    assert.match(raw(ctx), / Then \{a \|\| b\}\.$/, 'a take in another sentence is left as it was');
+    assert.deepEqual(stashed(ctx), []);
+    assert.doesNotMatch(toasts(ctx), /Overflow/);
+  });
+});
+
+/** Open the nth word's takes, choose the Sentence tab and press "Write another take". */
+function makeSentence(ctx, n) {
+  ctx.doc.querySelectorAll('.wo-alt')[n || 0].click();
+  ctx.App.switchAltGranularityTab('sentence');
+  byId(ctx, 'altAnotherBtn').click();
+}
+
+async function sentenceMade(paragraph, n, check) {
+  await using([block('b0', [paragraph])], async function (ctx) {
+    makeSentence(ctx, n);
+    await check(ctx);
+  });
+}
+
+test('a sentence made a take leaves the takes, links, ghosted text, notes and bold around it as they were', async function () {
+  var before = 'First {one || >two} here, {#1:red || >blue}.^[Aside.] {~~Out.~~} **Loud** {p || q}. ';
+  var after = ' Then {#1:a || >b}, {~~a secret note~~}and {third || fourth || >fifth}. *Soft* [end]{.marginnote}.';
+  await sentenceMade(before + 'The {old || >new} boat sails!' + after, 3, function (ctx) {
+    assert.equal(raw(ctx), before + '{The old boat sails! || >The new boat sails!}' + after);
+    assert.deepEqual(stashed(ctx), []);
+    var open = Array.from(ctx.doc.querySelectorAll('#altOptionsList .wo-alt-option-input'), function (i) { return i.value; });
+    assert.deepEqual(open, ['The old boat sails!', 'The new boat sails!'], 'the list is the sentence\'s own');
+  });
+});
+
+test('what a sentence\'s take can\'t hold goes to Overflow once each, and one Undo brings it all back', async function () {
+  var paragraph = 'No. A {red || >blue || green} boat {~~quite slowly~~}and the {#1:old || >new || grey || green} {tug || >ship}^[A side note.] sail. Then {#1:a || >b}.';
+  await using([block('b0', [paragraph])], async function (ctx) {
+    ctx.doc.querySelectorAll('.wo-alt')[1].click();
+    ctx.App.switchAltGranularityTab('sentence');
+    assert.equal(raw(ctx), paragraph, 'opening the tab changes nothing');
+    assert.deepEqual(stashed(ctx), []);
+    assert.equal(byId(ctx, 'altOptionsList').textContent, 'A blue boat and the new ship sail.');
+    byId(ctx, 'altAnotherBtn').click();
+    assert.equal(raw(ctx), 'No. {A blue boat and the old ship sail. || >A blue boat and the new ship sail.} Then {#1:a || >b}.');
+    assert.deepEqual(stashed(ctx).sort(), ['A side note.', 'green', 'grey', 'quite slowly', 'red', 'tug']);
+    assert.match(toasts(ctx), /This sentence’s other takes, ghosted text and notes moved to Overflow/);
+    assert.equal(ctx.App.performUndo(), true);
+    assert.equal(raw(ctx), paragraph);
+    assert.deepEqual(stashed(ctx), []);
+  });
+});
+
+test('only what went to Overflow is named', async function () {
+  await sentenceMade('The {old || new} boat {~~x~~}sails.', 0, function (ctx) {
+    assert.match(toasts(ctx), /This sentence’s other takes and ghosted text moved to Overflow/);
+  });
+  await sentenceMade('The {old || >new} {~~very ~~}boat sails.', 0, function (ctx) {
+    assert.match(toasts(ctx), /This sentence’s ghosted text moved to Overflow/);
+  });
+});
+
+test('ghosted text and a picture with no words of its own still go to Overflow, and leave one space', async function () {
+  await sentenceMade('The {old || >new} {~~very~~} {~~![](wo-img://p)~~}boat sails.', 0, function (ctx) {
+    assert.equal(raw(ctx), '{The old boat sails. || >The new boat sails.}');
+    assert.deepEqual(stashed(ctx).sort(), ['![](wo-img://p)', 'very']);
+  });
+});
+
+test('a take that is only a picture is set aside when the take showing is blank', async function () {
+  await sentenceMade('The {old || >new} {![](wo-img://p) || >} boat.', 0, function (ctx) {
+    assert.deepEqual(stashed(ctx), ['![](wo-img://p)']);
+  });
+});
+
+test('a sentence\'s end inside bold words or inside another take is passed over, so neither is broken', async function () {
+  await sentenceMade('**One. Two** {old || >new} boats, **go. Now** go. Then.', 0, function (ctx) {
+    assert.equal(raw(ctx), '{**One. Two** old boats, **go. Now** go. || >**One. Two** new boats, **go. Now** go.} Then.');
+  });
+  await sentenceMade('Hm. {Yes. We || No} saw {old || >new} boats.', 1, function (ctx) {
+    assert.equal(raw(ctx), 'Hm. {Yes. We saw old boats. || >Yes. We saw new boats.}');
+    assert.deepEqual(stashed(ctx), ['No']);
+  });
+});
+
+test('bold on each side of a word and on the word stays one run of bold in its sentence', async function () {
+  await sentenceMade('**The **{**old** || >**new**} boat.', 0, function (ctx) {
+    assert.equal(raw(ctx), '{**The old** boat. || >**The new** boat.}');
+  });
+});
+
+test('a paragraph\'s opening words set as a new thought stay in the sentence', async function () {
+  await sentenceMade('[The day]{.newthought} was {old || >new}.', 0, function (ctx) {
+    assert.equal(raw(ctx), '{The day was old. || >The day was new.}');
+  });
+});
+
+test('ghosted text at a sentence\'s edge stays where it was', async function () {
+  await sentenceMade('{~~Ah.~~} The {old || >new} boat {~~sank~~}', 0, function (ctx) {
+    assert.equal(raw(ctx), '{~~Ah.~~} {The old boat || >The new boat} {~~sank~~}');
+    assert.deepEqual(stashed(ctx), []);
+  });
+});
+
+test('the words showing stay when the word\'s showing take is blank', async function () {
+  await sentenceMade('The {very || >} old boat.', 0, function (ctx) {
+    assert.equal(raw(ctx), '{The very old boat. || >The old boat.}');
   });
 });
 
@@ -361,5 +462,135 @@ test('an AI answer keeps its own marks, leaves a part-marked word alone, and may
     assert.deepEqual(Array.from(await App.triggerSuggestForCurrentAlt('')), ['cheerful']);
     answer = { source: 'openai' };
     assert.deepEqual(Array.from(await App.triggerSuggestForCurrentAlt('')), []);
+  });
+});
+
+/** The takes the open list shows, as "text" or ">text" for the one showing. */
+function listed(ctx) {
+  return Array.from(ctx.doc.querySelectorAll('#altOptionsList .wo-alt-option-row'), function (row) {
+    return (row.classList.contains('is-active') ? '>' : '') + row.querySelector('.wo-alt-option-input').value;
+  });
+}
+
+function removeTake(ctx, i) {
+  ctx.doc.querySelectorAll('#altOptionsList [title="Remove option"]')[i].click();
+}
+
+function steps(ctx) {
+  return ctx.App.getState().undoStack.length;
+}
+
+test('one Undo brings back a removed word take, in its place, with the same take showing', async function () {
+  await using([block('b0', ['The {old || >new || grey} boat.'])], async function (ctx) {
+    openWord(ctx);
+    removeTake(ctx, 2);
+    assert.equal(raw(ctx), 'The {old || >new} boat.');
+    assert.equal(steps(ctx), 1);
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), 'The {old || >new || grey} boat.');
+    openWord(ctx);
+    removeTake(ctx, 0);
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), 'The {old || >new || grey} boat.');
+  });
+});
+
+test('removing the second-last take, which leaves plain words, undoes too', async function () {
+  await using([block('b0', ['The {old || >new} boat.']), block('b1', ['One.', 'Two.'], 1)], async function (ctx) {
+    openWord(ctx);
+    removeTake(ctx, 1);
+    assert.equal(raw(ctx), 'The old boat.');
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), 'The {old || >new} boat.');
+    ctx.App.openBlockAltPopover('b1');
+    removeTake(ctx, 0);
+    ctx.App.performUndo();
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['One.', 'Two.']);
+    assert.equal(draft(ctx).blocks[1].activeVariant, 1);
+  });
+});
+
+test('× adds no undo step when nothing can be removed', async function () {
+  await using([block('b0', [WORD]), block('b1', ['One.', 'Two.'])], async function (ctx) {
+    openWord(ctx);
+    ctx.App.getState().altTarget = { mode: 'inline', blockId: 'gone', altId: 'x' };
+    removeTake(ctx, 0);
+    ctx.App.openBlockAltPopover('b1');
+    draft(ctx).blocks[1].variants = ['One.'];
+    removeTake(ctx, 0);
+    assert.equal(steps(ctx), 0);
+  });
+});
+
+test('opening the Paragraph tab on a paragraph that is one linked choice changes nothing', async function () {
+  var linked = '{#1:Old. || >New.}';
+  await using([block('b0', [linked]), block('b1', ['{#2: a || b}', 'Plain.'], 1)], async function (ctx) {
+    openWord(ctx);
+    ctx.App.switchAltGranularityTab('paragraph');
+    assert.deepEqual(Array.from(draft(ctx).blocks[0].variants), [linked]);
+    assert.ok(shown(ctx, 'altOneTake'));
+    assert.equal(ctx.doc.querySelector('#altOptionsList .wo-alt-read').textContent, 'New.');
+    ctx.App.switchAltGranularityTab('word');
+    assert.equal(ctx.App.getState().altTarget.mode, 'inline');
+    ctx.App.openBlockAltPopover('b1');
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['{#2: a || b}', 'Plain.']);
+    assert.equal(steps(ctx), 0);
+  });
+});
+
+test('a paragraph that is one unlinked choice opens as its takes, and one Undo puts the choice back', async function () {
+  await using([block('b0', ['{Old. || >New.}'])], async function (ctx) {
+    ctx.App.openBlockAltPopover('b0');
+    assert.deepEqual(listed(ctx), ['Old.', '>New.']);
+    ctx.App.openBlockAltPopover('b0');
+    assert.equal(steps(ctx), 1);
+    ctx.App.performUndo();
+    assert.deepEqual(Array.from(draft(ctx).blocks[0].variants), ['{Old. || >New.}']);
+  });
+});
+
+/** Type a take on the new-take line and add it. */
+function addByHand(ctx, text) {
+  byId(ctx, 'altNewInput').value = text;
+  byId(ctx, 'altAddForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
+}
+
+test('one Undo takes back a take added by hand, and a refused one adds no undo step', async function () {
+  await using([block('b0', [WORD]), block('b1', ['One.', 'Two.'])], async function (ctx) {
+    openWord(ctx);
+    addByHand(ctx, 'grey');
+    assert.equal(steps(ctx), 1);
+    ctx.App.appendAltOptions(['grey'], true);
+    assert.equal(steps(ctx), 1);
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), WORD);
+    ctx.App.openBlockAltPopover('b1');
+    addByHand(ctx, 'Three.');
+    ctx.App.performUndo();
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['One.', 'Two.']);
+  });
+});
+
+test('one Undo takes back a paragraph\'s "Write another take"', async function () {
+  await using([block('b0', ['One.'])], async function (ctx) {
+    ctx.App.openBlockAltPopover('b0');
+    byId(ctx, 'altAnotherBtn').click();
+    assert.equal(draft(ctx).blocks[0].variants.length, 2);
+    ctx.App.performUndo();
+    assert.deepEqual(Array.from(draft(ctx).blocks[0].variants), ['One.']);
+  });
+});
+
+test('one Undo takes back suggested takes and their source', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    ctx.win.WriteOnAiProviders.requestAiAlternatives = async function () {
+      return { alternatives: ['ancient'], source: 'openai' };
+    };
+    openWord(ctx);
+    await ctx.App.triggerSuggestForCurrentAlt('');
+    assert.equal(steps(ctx), 1);
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), WORD);
+    assert.equal((draft(ctx).meta.botOptions || {}).ancient, undefined);
   });
 });
