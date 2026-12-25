@@ -88,6 +88,7 @@ src/citations.js
 src/claims.js
 src/commands.js
 src/consistency.js
+src/context-menu-ui.js
 src/core.js
 src/critic-markup.js
 src/days.js
