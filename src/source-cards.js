@@ -3,16 +3,21 @@
  * Stream #293, slice C1 (docs/adr/0069). Passages from a writer's reading, collected for one essay.
  * They are one field of the draft's meta, stored with the draft and synced as meta:
  *   meta.sourceCards: {
- *     sources: [{ id, title, author, year, url }]   author as BibTeX writes it ("Solnit, Rebecca and …")
+ *     sources: [{ id, title, author, year, url, key? }]   author as BibTeX writes it ("Solnit, Rebecca and …");
+ *                                                   key: its reference's citation key, once a card of it is in the essay (C2)
  *     cards:   [{ id, sourceId, excerpt, page, note, createdAt, from? }]
  *   }                                               from: { kind: 'readwise', id, url } when imported
  * absent when the draft has no cards. They are not in the working .md, so no export or count holds
- * them. Pure: src/source-cards-ui.js draws the panel and does the storing.
+ * them. A card reaches the essay as a quotation with its citation (slice C2): quote() gives the words
+ * and makes the source a reference entry (ADR 0055); whether a card is in the essay is found in the
+ * text, not stored (inEssay). Pure: src/source-cards-ui.js draws the panel and does the storing.
  */
 (function (root) {
   'use strict';
 
   var Bibtex = root.WriteOnBibtex || require('./bibtex.js');
+  var Citations = root.WriteOnCitations || require('./citations.js');
+  var References = root.WriteOnReferences || require('./references.js');
 
   var LIMITS = { excerpt: 5000, note: 1000, field: 300 };
   var SOURCE_FIELDS = ['title', 'author', 'year', 'url'];
@@ -184,6 +189,147 @@
     return out.filter(function (group) { return group.cards.length; });
   }
 
+  /* Into the essay (slice C2) ------------------------------------------------------------------ */
+
+  var OPENING = 60; // how much of an excerpt is looked for in the essay's quotations
+  var ARTICLES = { the: true, a: true, an: true };
+
+  function digits(text) {
+    return (/\d{4}/.exec(text || '') || [''])[0];
+  }
+
+  /** Text as a key may hold it: its letters and digits, accents taken off, in lower case. */
+  function fold(text) {
+    return String(text || '').normalize('NFD').replace(/[^A-Za-z0-9]/g, '').toLowerCase();
+  }
+
+  function firstWord(title) {
+    return String(title || '').split(/\s+/).filter(function (word) { return fold(word) && !ARTICLES[word.toLowerCase()]; })[0];
+  }
+
+  /** "solnit2000": the first author's family name, or the title's first word, and the year. */
+  function keyStem(source) {
+    var first = Bibtex.names(source.author || '').filter(function (p) { return !p.others; })[0];
+    return (fold(first ? first.family : firstWord(source.title)) || 'source') + digits(source.year);
+  }
+
+  /** A key no entry has: the one kept on the source, or the stem, then the stem with b, c, … after it. */
+  function freeKey(source, idx) {
+    var stem = Citations.cleanKey(source.key) || keyStem(source);
+    var key = stem;
+    for (var n = 98; idx.has(key); n += 1) key = stem + String.fromCharCode(n);
+    return key;
+  }
+
+  function sameWork(entry, source) {
+    var title = fold(source.title);
+    return Boolean(title) && fold(entry.fields.title) === title && digits(entry.year) === digits(source.year);
+  }
+
+  /** The reference the writer already has for a source: the one with its kept key, or the same title and year. */
+  function entryOf(source, idx) {
+    return idx.entry(source.key || '') || idx.entries.filter(function (entry) { return sameWork(entry, source); })[0] || null;
+  }
+
+  function balanced(text) {
+    var depth = 0;
+    for (var i = 0; i < text.length && depth >= 0; i += 1) depth += text[i] === '{' ? 1 : text[i] === '}' ? -1 : 0;
+    return depth === 0;
+  }
+
+  /** A field's words as a BibTeX value: no backslash, and braces only while they pair. */
+  function bibValue(text) {
+    var plain = text.replace(/\\/g, '');
+    return balanced(plain) ? plain : plain.replace(/[{}]/g, '');
+  }
+
+  /** An address BibTeX reads back as it was written: its ~ and -- are marks there. */
+  function bibUrl(url) {
+    return bibValue(url).replace(/~/g, '%7E').replace(/--/g, '-%2D');
+  }
+
+  function bibtex(source, key) {
+    var fields = SOURCE_FIELDS.filter(function (name) { return source[name]; }).map(function (name) {
+      return '  ' + name + ' = {' + (name === 'url' ? bibUrl(source.url) : bibValue(source[name])) + '}';
+    });
+    return '@misc{' + key + ',\n' + fields.join(',\n') + '\n}';
+  }
+
+  function named(source) {
+    return isRecord(source) && SOURCE_FIELDS.some(function (name) { return clean(source[name], LIMITS.field); });
+  }
+
+  /** The source's reference, made when the draft has none: { key, made, before, after } (the draft's BibTeX). */
+  function cite(doc, source) {
+    var before = doc.meta.references;
+    var entry = entryOf(source, References.of(doc));
+    source.key = entry ? entry.key : freeKey(source, References.of(doc));
+    if (!entry) doc.meta.references = (clean(before, Infinity) ? clean(before, Infinity) + '\n\n' : '') + bibtex(source, source.key);
+    return { key: source.key, made: !entry, before: before, after: doc.meta.references };
+  }
+
+  /** Words as Markdown that shows them as they are. */
+  function plainMarkdown(text) {
+    return text.replace(/\s+/g, ' ').replace(/([\\*_[\]<>$`~|])/g, '\\$1');
+  }
+
+  /**
+   * A card for the essay: { quote, citation, key, made }, the quotation's words and its citation as
+   * Markdown ('' for a card with no named source). The source becomes a reference entry of the draft
+   * when it is not one already (made), and keeps its key. Null when the card is not here.
+   */
+  function quote(doc, cardId) {
+    var held = read(doc);
+    var card = byId(held.cards, cardId);
+    if (!card) return null;
+    var source = byId(held.sources, card.sourceId);
+    var ref = named(source) ? cite(doc, source) : { key: '', made: false };
+    var citation = ref.key ? Citations.write(Citations.make(ref.key, card.page || '')) : '';
+    return Object.assign(ref, { quote: plainMarkdown(card.excerpt), citation: citation });
+  }
+
+  /** Undo of quote(): the reference it made goes, while the draft's references are as it left them. */
+  function unquote(doc, made) {
+    if (!made.made || doc.meta.references !== made.after) return;
+    if (made.before === undefined) delete doc.meta.references;
+    else doc.meta.references = made.before;
+  }
+
+  /** Words as they are compared: no Markdown marks, one space between them, in lower case. */
+  function compared(text) {
+    return String(text || '').replace(/[\\*_]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  /** The cards in the essay, { id: true }: those whose opening words one of its quotations (their Markdown) holds. */
+  function inEssay(doc, quotes) {
+    var texts = quotes.map(compared);
+    return read(doc).cards.reduce(function (out, card) {
+      var opening = compared(card.excerpt).slice(0, OPENING);
+      if (texts.some(function (text) { return text.indexOf(opening) !== -1; })) out[card.id] = true;
+      return out;
+    }, {});
+  }
+
+  function isItem(block) {
+    return block.type === 'ul' || block.type === 'ol';
+  }
+
+  /** Where a quotation goes in the draft's blocks: after the block the caret was in (after its whole list), else at the end. */
+  function placeAfter(blocks, blockId) {
+    var at = blocks.map(function (block) { return block.id; }).indexOf(blockId);
+    if (at === -1) return blocks.length;
+    while (isItem(blocks[at]) && blocks[at + 1] && isItem(blocks[at + 1])) at += 1;
+    return at + 1;
+  }
+
+  /** A draft put back by the page's undo (`restored`) with the cards the draft has now: undo is for the words, as with the Board. */
+  function keepThroughUndo(restored, current) {
+    if (!current || !current.meta || !restored.meta) return restored;
+    if (current.meta.sourceCards) restored.meta.sourceCards = current.meta.sourceCards;
+    else delete restored.meta.sourceCards;
+    return restored;
+  }
+
   /** The field, as the draft keeps it (kept whole through Source, ADR 0035). */
   function metaFields(meta) {
     return isRecord(meta.sourceCards) ? { sourceCards: meta.sourceCards } : {};
@@ -201,6 +347,11 @@
     heading: heading,
     line: line,
     groups: groups,
+    quote: quote,
+    unquote: unquote,
+    inEssay: inEssay,
+    placeAfter: placeAfter,
+    keepThroughUndo: keepThroughUndo,
     metaFields: metaFields
   };
 

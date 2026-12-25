@@ -4,7 +4,9 @@
  * once, then bind(). The right-hand panel has two tabs, a real tablist the arrows move; the bar's
  * Overflow and Sources buttons each open it at their tab, and the tab last used is remembered on
  * this device (settings.panelTab). Here too: the list of cards grouped by source, the form a card
- * is made and edited in, and Remove with its Undo. The cards' rules are source-cards.js.
+ * is made and edited in, and Remove with its Undo. A card goes into the essay (slice C2) as a
+ * quotation after the caret's block with its citation on the line below, its source a reference of
+ * the draft; a card whose quotation is there says so. The cards' rules are source-cards.js.
  */
 (function (root) {
   'use strict';
@@ -36,6 +38,7 @@
     var el = app.el;
     var state = app.state;
     var editing = null; // the id of the card in the form, or null for a new one
+    var drawn = ''; // what the list was last drawn from
 
     function tab() {
       return state.settings.panelTab === 'sources' ? 'sources' : 'overflow';
@@ -152,7 +155,8 @@
       el('newSourceCardBtn').focus();
     }
 
-    function removeCard(doc, card) {
+    function removeCard(card) {
+      var doc = app.activeDoc(); // the draft as it is now: the list is not drawn again while it shows the same
       var taken = Cards.remove(doc, card.id);
       if (!taken) return;
       if (editing === card.id) closeForm();
@@ -182,39 +186,123 @@
       return p;
     }
 
-    function buildCard(doc, source, card) {
-      var item = node('li', 'wo-source-card');
+    /* Into the essay ------------------------------------------------------------------------ */
+
+    function redraw() {
+      app.renderPageBlocks();
+      changed();
+    }
+
+    /** Undo of an add: its blocks out if they are still here, and the reference it made; the caret back in `was`. */
+    function takeOut(made, ids, was) {
+      var doc = app.activeDoc();
+      var left = doc.blocks.filter(function (block) { return ids.indexOf(block.id) === -1; });
+      if (left.length === doc.blocks.length) return;
+      app.pushUndoSnapshot();
+      doc.blocks = left;
+      Cards.unquote(doc, made);
+      redraw();
+      app.focusBlock(was, true);
+    }
+
+    /**
+     * The card's excerpt as a quotation after the block the caret is or was last in (after its whole
+     * list; at the draft's end when it was nowhere), its citation a paragraph below, the caret after
+     * that. On a phone the panel, which covers the page, closes.
+     */
+    function addToEssay(card) {
+      if (state.sourceMode) app.toggleSourceMode(); // the page's blocks are read again from Source
+      var doc = app.activeDoc();
+      app.pushUndoSnapshot();
+      var was = state.activeBlockId;
+      var made = Cards.quote(doc, card.id);
+      var added = [Core.createBlock('quote', [made.quote])];
+      if (made.citation) added.push(Core.createBlock('p', [made.citation]));
+      Array.prototype.splice.apply(doc.blocks, [Cards.placeAfter(doc.blocks, was), 0].concat(added));
+      if (app.phoneWidth()) toggle(null, false);
+      redraw();
+      var ids = added.map(function (block) { return block.id; });
+      app.focusBlock(ids[ids.length - 1], true);
+      app.showToast('Added', { label: 'Undo', run: function () { takeOut(made, ids, was); } });
+    }
+
+    /** The cards whose quotation is in the essay: found in its quotations, not stored (ADR 0069). */
+    function usedCards(doc) {
+      var quotes = (doc.blocks || []).filter(function (block) { return block.type === 'quote' && !block.ghosted; });
+      return Cards.inEssay(doc, quotes.map(Core.shownVariant));
+    }
+
+    function setMenu(more, open) {
+      more.firstChild.setAttribute('aria-expanded', open ? 'true' : 'false');
+      more.lastChild.classList.toggle('wo-hidden', !open);
+    }
+
+    /** "•••": Edit and Remove, shown under it; Escape or the keyboard leaving closes them. */
+    function moreMenu(card) {
+      var more = node('div', 'wo-source-card-more');
+      var menu = node('div', 'wo-source-card-menu wo-hidden');
+      more.appendChild(button('\u2022\u2022\u2022', 'More for this card', function () {
+        var open = menu.classList.contains('wo-hidden');
+        setMenu(more, open);
+        if (open) menu.firstChild.focus();
+      }));
+      menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
+      menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
+      more.appendChild(menu);
+      setMenu(more, false);
+      more.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Escape' || menu.classList.contains('wo-hidden')) return;
+        ev.stopPropagation();
+        setMenu(more, false);
+        more.firstChild.focus();
+      });
+      more.addEventListener('focusout', function (ev) {
+        if (!more.contains(ev.relatedTarget)) setMenu(more, false);
+      });
+      return more;
+    }
+
+    function buildCard(source, card, used) {
+      var item = node('li', 'wo-source-card' + (used ? ' is-used' : ''));
       item.dataset.cardId = card.id;
       item.appendChild(node('blockquote', 'wo-source-card-text', card.excerpt));
       item.appendChild(sourceLine(source, card));
       if (card.note) item.appendChild(noteLine(card));
       var actions = node('div', 'wo-source-card-actions');
+      if (used) actions.appendChild(node('span', 'wo-source-card-used', '\u2713 In the essay'));
+      else actions.appendChild(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); }));
       actions.appendChild(button(card.note ? 'Edit note' : 'Note', (card.note ? 'Edit the note on this card' : 'Add a note to this card'), function () { openForm(card, 'sourceCardNote'); }));
-      actions.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
-      actions.appendChild(button('Remove', 'Remove this card', function () { removeCard(doc, card); }));
-      actions.lastChild.classList.add('wo-source-card-remove');
+      actions.appendChild(moreMenu(card));
       item.appendChild(actions);
       return item;
     }
 
-    function buildGroup(doc, group) {
+    function buildGroup(group, used) {
       var section = node('section', 'wo-source-group');
       var head = node('h3', 'wo-source-group-head');
       head.appendChild(node('span', '', group.heading));
       head.appendChild(node('span', 'wo-source-group-count', String(group.cards.length)));
       var list = node('ul', 'wo-source-cards');
-      group.cards.forEach(function (card) { list.appendChild(buildCard(doc, group.source, card)); });
+      group.cards.forEach(function (card) { list.appendChild(buildCard(group.source, card, Boolean(used[card.id]))); });
       section.appendChild(head);
       section.appendChild(list);
       return section;
     }
 
+    /**
+     * The list, drawn only when what it shows has changed: leaving a paragraph draws the panels
+     * again, and a button replaced between its press and its release would lose the click.
+     */
     function renderList(doc) {
       var list = el('sourceCardsList');
       var groups = Cards.groups(doc);
+      var used = usedCards(doc);
+      var shows = JSON.stringify([doc.id, groups, used]);
+      if (shows === drawn && list.firstChild) return;
+      drawn = shows;
       list.innerHTML = '';
       if (!groups.length) list.appendChild(node('div', 'wo-empty-state', 'No cards yet. Paste a passage you mean to use, and name where it is from.'));
-      groups.forEach(function (group) { list.appendChild(buildGroup(doc, group)); });
+      groups.forEach(function (group) { list.appendChild(buildGroup(group, used)); });
     }
 
     /** The counts on the bar and the tabs, and the list while the panel shows it. */

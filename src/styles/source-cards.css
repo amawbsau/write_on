@@ -213,8 +213,42 @@ html.wo-mode-write .wo-panel-tab-count {
   align-items: center;
 }
 
-.wo-source-card-remove {
+.wo-source-card-more {
+  position: relative;
   margin-left: auto;
+}
+
+/* Edit and Remove, under "•••". */
+.wo-source-card-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 110px;
+  padding: 4px;
+  background: var(--wo-sheet);
+  border: 1px solid var(--wo-border);
+  border-radius: var(--wo-radius-lg);
+  box-shadow: var(--wo-shadow-lg);
+}
+
+.wo-source-card-menu .wo-btn {
+  justify-content: flex-start;
+}
+
+/* A card whose quotation is in the essay: it says so, and its excerpt is muted (never by opacity: owner, #293). */
+.wo-source-card-used {
+  padding: 0 8px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
+  font-weight: 600;
+  color: var(--wo-success);
+}
+
+.wo-source-card.is-used .wo-source-card-text {
+  color: var(--wo-ink-muted);
 }
 
 /* By touch: 44 px targets, and 16 px in the fields so the page is not zoomed. */
@@ -267,17 +301,23 @@ html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
   }
 }
 
-html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-actions {
+/* A card's actions wait for the pointer or the keyboard; "In the essay" is always there, on a line of its own under the source. */
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-actions > :not(.wo-source-card-used) {
   opacity: 0;
 }
 
-html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card:focus-within .wo-source-card-actions,
-html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList .wo-source-card-actions {
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-used {
+  flex-basis: 100%;
+  padding: 0;
+}
+
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card:focus-within .wo-source-card-actions > *,
+html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList .wo-source-card-actions > * {
   opacity: 1;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card:hover .wo-source-card-actions {
+  html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card:hover .wo-source-card-actions > * {
     opacity: 1;
   }
 }

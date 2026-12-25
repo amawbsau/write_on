@@ -164,6 +164,9 @@ test('"Back up all drafts" writes one working .md per draft into a .zip, and sto
   var content = function () {
     return JSON.stringify(ctx.App.getState().docs.map(function (d) { return [d.id, d.title, d.blocks, d.overflow]; }));
   };
+  // One draft has source cards (ADR 0069): they go beside its .md, as stored.
+  var cards = { sources: [{ id: 's1', title: 'Wanderlust', author: 'Solnit, Rebecca', year: '2000', url: '' }], cards: [{ id: 'c1', sourceId: 's1', excerpt: 'Walking keeps the body busy.', page: 'p. 14', note: '', createdAt: 1 }] };
+  ctx.App.getState().docs[1].meta.sourceCards = cards;
   var stored = content();
   ctx.doc.getElementById('draftsMenuBtn').click();
   assert.match(ctx.doc.getElementById('backupDraftsBtn').textContent, /Back up all drafts \(\.zip\)/);
@@ -173,9 +176,15 @@ test('"Back up all drafts" writes one working .md per draft into a .zip, and sto
   var out = ctx.App.getState().lastExport;
   assert.equal(out.kind, 'drafts-zip');
   assert.match(out.filename, /^write-on-drafts-\d{4}-\d{2}-\d{2}\.zip$/);
-  var files = unzip(out.data);
+  var all = unzip(out.data);
+  var files = all.filter(function (f) { return /\.md$/.test(f.name); });
   var docs = ctx.App.getState().docs;
   assert.equal(files.length, docs.length, 'one file per draft');
+  var beside = all.filter(function (f) { return files.indexOf(f) === -1; });
+  assert.deepEqual(beside.map(function (f) { return f.name; }), [files[1].name.replace(/\.md$/, '.sources.json')], 'and the cards of the draft that has some');
+  assert.deepEqual(JSON.parse(beside[0].text), cards);
+  assert.doesNotMatch(files[1].text, /Walking keeps/, 'never in the .md');
+  assert.match(ctx.doc.querySelector('.wo-toast').textContent, new RegExp('^Backed up ' + docs.length + ' drafts'));
   docs.forEach(function (d, i) {
     assert.match(files[i].name, /\.md$/);
     assert.equal(files[i].text, ctx.Core.serializeWorkingMarkdown(d), files[i].name + ' is the working .md');

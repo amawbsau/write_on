@@ -88,17 +88,21 @@
 
   /**
    * One .md file per draft, named after its title, in its folder's directory when it has one (WH18:
-   * `item.folder`, already safe as a directory name), numbered where two would share a name.
+   * `item.folder`, already safe as a directory name), numbered where two would share a name. A draft
+   * with source cards (`item.sources`, their JSON) has them beside it as <name>.sources.json (ADR 0069).
    */
   function backupFiles(items) {
     var taken = {};
-    return items.map(function (item) {
+    var files = [];
+    items.forEach(function (item) {
       var base = (item.folder ? item.folder + '/' : '') + slug(item.title);
-      var name = base + '.md';
-      for (var n = 2; taken[name]; n += 1) name = base + '-' + n + '.md';
+      var name = base;
+      for (var n = 2; taken[name]; n += 1) name = base + '-' + n;
       taken[name] = true;
-      return { name: name, data: item.content };
+      files.push({ name: name + '.md', data: item.content });
+      if (item.sources) files.push({ name: name + '.sources.json', data: item.sources });
     });
+    return files;
   }
 
   /** The backup's file name, for the day it was made. */
