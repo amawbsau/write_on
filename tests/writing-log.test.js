@@ -255,8 +255,8 @@ test('sprints survive a reload; a broken sprint is dropped and the rest kept', f
       '2026-12-13': {
         words: 7,
         drafts: {},
-        sprints: [good, null, 'x', { minutes: 0, words: 1, endedAt: 1 }, { minutes: 25, words: -1, endedAt: 1 },
-          { minutes: 25, words: 2 }, { minutes: 90, words: 2, endedAt: 1 }, { minutes: 15.5, words: 2.5, endedAt: 1 }]
+        sprints: [good, null, 'x', { minutes: 0, words: 1, endedAt: 1 }, { minutes: 91, words: 1, endedAt: 1 }, { minutes: 25, words: -1, endedAt: 1 },
+          { minutes: 25, words: 2 }, { minutes: 120, words: 2, endedAt: 1 }, { minutes: 15.5, words: 2.5, endedAt: 1 }]
       },
       '2026-12-12': { words: 7, drafts: {}, sprints: 'lots' }
     }

@@ -13196,6 +13196,139 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
   }
 }
 
+/* Arriving by a link (T1 of stream #309, ADR 0072; src/arrival-ui.js): one quiet line at the foot of
+   the window, where the first launch's line sits: the sprint offered, and the way back. It goes at
+   the first key typed. */
+.wo-arrival {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  z-index: var(--wo-z-nudge);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2px 6px 2px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--wo-border);
+  border-radius: 999px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink-muted);
+  font: 500 calc(13px + var(--wo-chrome-step, 0px)) var(--wo-font-sans);
+  white-space: nowrap;
+}
+
+.wo-arrival.wo-hidden,
+.wo-arrival .wo-hidden,
+.wo-sprint-back.wo-hidden {
+  display: none;
+}
+
+.wo-arrival-lead {
+  margin-right: 4px;
+  color: var(--wo-ink);
+}
+
+.wo-arrival-link,
+.wo-arrival-close {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--wo-ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wo-arrival-link {
+  padding: 0 8px;
+  font-weight: 600;
+}
+
+/* A long host gives way before the line leaves the window. */
+.wo-arrival-back {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 36px;
+  text-overflow: ellipsis;
+}
+
+.wo-arrival-close {
+  flex: none;
+  justify-content: center;
+  min-width: 36px;
+  padding: 0;
+  color: var(--wo-ink-muted);
+  font-size: 1.25em;
+  line-height: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-arrival-link:hover,
+  .wo-sprint-back:hover {
+    text-decoration: underline;
+  }
+
+  .wo-arrival-close:hover {
+    color: var(--wo-ink);
+  }
+}
+
+/* The way back in the sprint's dialog, under its result. */
+.wo-sprint-back {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 12px;
+  overflow: hidden;
+  color: var(--wo-ink);
+  font: 600 calc(13px + var(--wo-chrome-step, 0px)) var(--wo-font-sans);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "You left off at" shares the foot of the window (ADR 0067): while the line is there it sits above it. */
+html.wo-arrival-foot .wo-left-off-note {
+  transform: translate(-50%, -52px);
+}
+
+/* On a phone the line sits above the bar. */
+@media (max-width: 640px) {
+  .wo-arrival {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+    gap: 0;
+    padding-left: 14px;
+  }
+}
+
+/* By touch each is a full target (ED-10). */
+html[data-pointer="touch"] .wo-arrival-link,
+html[data-pointer="touch"] .wo-arrival-close {
+  min-height: var(--wo-touch);
+}
+
+html[data-pointer="touch"] .wo-arrival-back {
+  line-height: var(--wo-touch);
+}
+
+html[data-pointer="touch"] .wo-arrival-close {
+  min-width: var(--wo-touch);
+}
+
+@media print {
+  .wo-arrival {
+    display: none;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -13347,7 +13480,7 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
             <button id="readFromHereBtn" class="wo-menu-item" type="button" title="Read from here: hear the draft from the paragraph the caret is in"><span>Read from here</span><kbd></kbd></button>
             <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: replay this draft's history and restore an earlier state"><span>Time-Lapse</span></button>
             <button id="menuChainCalendar" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal" title="Chain calendar: the days you wrote, and the chain they make"><span>Chain calendar…</span></button>
-            <button id="menuSprint" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal" title="Sprint: write for 15, 25 or 45 minutes"><span>Sprint…</span></button>
+            <button id="menuSprint" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal" title="Sprint: write for 15, 25, 45 or 90 minutes"><span>Sprint…</span></button>
             <button id="menuStarter" class="wo-menu-item wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page"><span>Give me a starter…</span></button>
             <div class="wo-menu-divider"></div>
             <div class="wo-menu-section-label">Insert</div>
@@ -14400,8 +14533,10 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
             <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="15">15 minutes</button>
             <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="25">25 minutes</button>
             <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="45">45 minutes</button>
+            <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="90">90 minutes</button>
           </div>
           <button id="sprintStopBtn" class="wo-btn wo-btn-outline wo-hidden" type="button">Stop sprint</button>
+          <a id="sprintBackLink" class="wo-sprint-back wo-hidden" rel="noopener noreferrer"></a>
         </div>
       </div>
     </div>
@@ -15268,8 +15403,9 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
           <section id="settingsPanel-appearance" class="wo-settings-group" role="tabpanel" aria-labelledby="settingsTab-appearance">
             <div class="wo-setting-row wo-setting-choices">
               <span id="settingThemeLabel" class="wo-setting-choices-label">Theme</span>
-              <div id="settingTheme" class="wo-choice-group" role="radiogroup" aria-labelledby="settingThemeLabel"></div>
+              <div id="settingTheme" class="wo-choice-group" role="radiogroup" aria-labelledby="settingThemeLabel" aria-describedby="visitThemeNote"></div>
             </div>
+            <p id="visitThemeNote" class="wo-setting-note wo-hidden"></p>
             <div class="wo-setting-row">
               <label for="settingFont">Typography</label>
               <select id="settingFont">
@@ -15466,7 +15602,7 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
               <input id="settingSprints" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSprintsNote" />
               <label for="settingSprints">Sprint timer, from the word count and the Tools menu</label>
             </div>
-            <p id="settingSprintsNote" class="wo-setting-note">Write for 15, 25 or 45 minutes with a slim bar along the bottom; each sprint's words are kept with the day.</p>
+            <p id="settingSprintsNote" class="wo-setting-note">Write for 15, 25, 45 or 90 minutes with a slim bar along the bottom; each sprint's words are kept with the day.</p>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingNudge" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingNudge">Keep-going nudge: the page's edges dim after a pause, and typing brings them back (nothing is deleted)</label>
@@ -15918,6 +16054,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       <span id="startOfferDot" aria-hidden="true">·</span>
       <button id="startOfferSampleBtn" class="wo-start-offer-link" type="button"><span id="startOfferSampleWide" class="wo-start-offer-wide"></span><span id="startOfferSampleNarrow" class="wo-start-offer-narrow"></span></button>
       <button id="startOfferCloseBtn" class="wo-start-offer-close" type="button">×</button>
+    </div>
+    <!-- Arriving by a link (T1 of stream #309, ADR 0072; src/arrival-ui.js): a sprint offered, never started by the page, and the way back. -->
+    <div id="arrivalOffer" class="wo-arrival wo-hidden" role="group">
+      <span id="arrivalLength" class="wo-arrival-lead"></span>
+      <span id="arrivalDot" aria-hidden="true">·</span>
+      <button id="arrivalStartBtn" class="wo-arrival-link" type="button"></button>
+      <span id="arrivalBackDot" aria-hidden="true">·</span>
+      <a id="arrivalBackLink" class="wo-arrival-link wo-arrival-back wo-hidden" rel="noopener noreferrer"></a>
+      <button id="arrivalCloseBtn" class="wo-arrival-close" type="button">×</button>
     </div>
     <div id="toastContainer" class="wo-toasts" aria-live="polite"></div>
     <!-- A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said at once, and it stays. -->
@@ -29337,6 +29482,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     command('drafts.backup', 'Library', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
     command('drafts.tags', 'Library', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
     command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences', menu: 'Settings…', desktopKeys: ['Mod+,'] }),
+    command('draft.copyLink', 'Actions', 'Copy link to this draft', [], { run: 'copyDraftLink', words: 'address url share open check-in', needs: 'linkable' }),
     command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
     command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
@@ -37736,7 +37882,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var MAX_GOAL = 100000;
   var CONFETTI_MS = 2400;
   var CONFETTI_TONES = 4;
-  var MAX_SPRINT_MINUTES = 45;
+  var MAX_SPRINT_MINUTES = 90; // the longest of Sprints.LENGTHS (ADR 0072)
 
   /** How many times each word appears in a text, case aside. */
   function tally(text) {
@@ -37872,7 +38018,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return Number.isInteger(value) && value >= min && value <= max;
   }
 
-  /** A stored sprint is sound with whole minutes (1 to 45), whole words and when it ended. */
+  /** A stored sprint is sound with whole minutes (1 to 90), whole words and when it ended. */
   function soundSprint(raw) {
     return isObject(raw) && wholeNumber(raw.minutes, 1, MAX_SPRINT_MINUTES) &&
       wholeNumber(raw.words, 0, Number.MAX_SAFE_INTEGER) && wholeNumber(raw.endedAt, 1, Number.MAX_SAFE_INTEGER);
@@ -38218,7 +38364,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 ;
 /*
  * Write_On Sprints
- * A 15, 25 or 45-minute writing sprint that ends in a one-line result, logged to the day in the
+ * A 15, 25, 45 or 90-minute writing sprint (90 since T1 of stream #309, ADR 0072) that ends in a one-line result, logged to the day in the
  * writing log (src/writing-log.js), and the pause after which the keep-going nudge dims the page's
  * edges (slice K3 of the Keep writing stream, issue #26). Pure: times are given in milliseconds.
  */
@@ -38226,7 +38372,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   'use strict';
 
   var MINUTE = 60 * 1000;
-  var LENGTHS = [15, 25, 45];
+  var LENGTHS = [15, 25, 45, 90];
   var DEFAULT_LENGTH = 25;
   var NUDGE_PAUSES = [30, 60, 120];
   var DEFAULT_PAUSE = 60;
@@ -38236,7 +38382,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return list.indexOf(n) === -1 ? fallback : n;
   }
 
-  /** A sprint's length in minutes: 15, 25 or 45, anything else 25. */
+  /** A sprint's length in minutes: one of LENGTHS, anything else 25. */
   function normalizeLength(value) {
     return oneOf(LENGTHS, value, DEFAULT_LENGTH);
   }
@@ -45738,7 +45884,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (at - began >= after) become(true);
     }
 
-    return { typed: typed, wake: wake, resting: function () { return resting; } };
+    /** Rests at once, with nothing typed: a visit that came to write (ADR 0072). It stays until woken. */
+    function down() {
+      become(true);
+    }
+
+    return { typed: typed, wake: wake, down: down, resting: function () { return resting; } };
   }
 
   /**
@@ -45804,6 +45955,225 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   root.WriteOnQuietPage = WriteOnQuietPage;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnQuietPage;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On: arriving by a link (slice T1 of stream #309; docs/adr/0072). Another page may open
+ * Write_On at `?session=90&theme=tock&back=<its https address>` and may add `draft=<id>`: a sprint
+ * of that length offered, that draft opened, a theme for this visit only and one link back. The
+ * address is data from outside, so everything read from it is checked here: parse() gives back
+ * only members that passed, and strip() takes ours out of the address once read. Nothing is stored
+ * and nothing is sent because of a link. Pure: the address and the place are passed in.
+ */
+(function (root) {
+  'use strict';
+
+  var Sprints = root.WriteOnSprints || (typeof require === 'function' ? require('./sprints.js') : null);
+
+  var KEYS = ['session', 'draft', 'theme', 'back'];
+  /**
+   * The theme ids a link may ask for, for the visit only. A theme not named here is never shown by a link.
+   * `tock` is the check-in's look (ADR 0073): light or dark by the device, never stored.
+   */
+  var THEMES = ['tock'];
+  var MAX_SEARCH = 4096;
+  var MAX_BACK = 2048;
+  var WHOLE = /^[1-9]\d{0,2}$/;
+  var DRAFT_ID = /^[A-Za-z0-9_-]{1,64}$/; // this device's ids (src/core.js) and the server's (server/lib/drafts.js)
+  var HTTPS = /^https:\/\/[^\s\\]+$/i;
+
+  var OFFER = { name: 'A sprint, ready to start', start: 'Start', close: 'Not now', back: 'Where you came from' };
+  var LINK = {
+    label: 'Copy link',
+    account: 'Link copied: it opens this draft wherever you are signed in.',
+    here: 'Link copied: it opens this draft in this browser only.',
+    file: 'Link copied: it opens this draft from this file, in this browser only.'
+  };
+
+  function decoded(text) {
+    try {
+      return decodeURIComponent(text.replace(/\+/g, ' '));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** The address's parameters as written: [{ raw, key, value }], key and value decoded once (null when they cannot be). */
+  function pairs(search) {
+    var text = typeof search === 'string' ? search.replace(/^\?/, '') : '';
+    return text.split('&').filter(Boolean).map(function (raw) {
+      var cut = raw.indexOf('=');
+      return { raw: raw, key: decoded(cut === -1 ? raw : raw.slice(0, cut)), value: cut === -1 ? null : decoded(raw.slice(cut + 1)) };
+    });
+  }
+
+  function ours(pair) {
+    return KEYS.indexOf(pair.key) !== -1;
+  }
+
+  /** Each of our keys given exactly once, with its value; a key given twice is not believed. */
+  function given(search) {
+    var out = {};
+    var seen = {};
+    pairs(search).filter(ours).forEach(function (pair) {
+      if (seen[pair.key]) delete out[pair.key];
+      else if (typeof pair.value === 'string') out[pair.key] = pair.value;
+      seen[pair.key] = true;
+    });
+    return out;
+  }
+
+  function sessionOf(value) {
+    var n = WHOLE.test(value) ? Number(value) : 0;
+    return Sprints.LENGTHS.indexOf(n) === -1 ? undefined : n;
+  }
+
+  function draftOf(value) {
+    return DRAFT_ID.test(value) ? value : undefined;
+  }
+
+  function themeOf(value, themes) {
+    return themes.indexOf(value) === -1 ? undefined : value;
+  }
+
+  function urlOf(text) {
+    try {
+      return new URL(text);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /** An https address elsewhere, with no name or password in it: { href, host }, the host as it is sent. */
+  function backOf(value, origin) {
+    var url = value.length <= MAX_BACK && HTTPS.test(value) ? urlOf(value) : null;
+    if (!url || url.protocol !== 'https:' || url.username || url.password) return undefined;
+    return url.origin === origin ? undefined : { href: url.href, host: url.host };
+  }
+
+  /**
+   * What a link asked for: { session, draft, theme, back }, each checked, or absent. `here` is
+   * { origin, themes }: this page's origin (a way back to itself is none) and the themes a link
+   * may ask for (THEMES unless given).
+   */
+  function parse(search, here) {
+    var place = here || {};
+    var out = {};
+    if (typeof search !== 'string' || search.length > MAX_SEARCH) return out;
+    var asked = given(search);
+    var checks = {
+      session: sessionOf,
+      draft: draftOf,
+      theme: function (value) { return themeOf(value, place.themes || THEMES); },
+      back: function (value) { return backOf(value, place.origin); }
+    };
+    Object.keys(asked).forEach(function (key) {
+      var value = checks[key](asked[key]);
+      if (value !== undefined) out[key] = value;
+    });
+    return out;
+  }
+
+  /** The address's parameters without ours, the rest as they were written: '' or '?a=1&b=2'. */
+  function strip(search) {
+    var kept = pairs(search).filter(function (pair) { return !ours(pair); }).map(function (pair) { return pair.raw; });
+    return kept.length ? '?' + kept.join('&') : '';
+  }
+
+  /** The address to show once a link is read (path, the other parameters, the hash), or null when none of ours was in it. */
+  function address(loc) {
+    if (!pairs(loc.search).some(ours)) return null;
+    return loc.pathname + strip(loc.search) + loc.hash;
+  }
+
+  function isObject(value) {
+    return Boolean(value) && typeof value === 'object';
+  }
+
+  /** In one person's sync book ({ map: { localId: { id } } }, src/sync.js): this device's id for the account's. */
+  function localIdIn(book, id) {
+    var map = isObject(book) && isObject(book.map) ? book.map : {};
+    return Object.keys(map).filter(function (localId) { return isObject(map[localId]) && map[localId].id === id; })[0] || null;
+  }
+
+  /**
+   * The draft among `docs` a link's id names: by this device's id, or by the id the account knows
+   * it by (every sync book kept here). Its id here, or null.
+   */
+  function draftIn(docs, id, books) {
+    var here = docs.map(function (d) { return d.id; });
+    if (here.indexOf(id) !== -1) return id;
+    var shelves = isObject(books) ? books : {};
+    var found = Object.keys(shelves).map(function (user) { return localIdIn(shelves[user], id); })
+      .filter(function (localId) { return localId !== null && here.indexOf(localId) !== -1; });
+    return found[0] || null;
+  }
+
+  /** The id the account knows this device's draft by, from any sync book kept here; null before its first sync. */
+  function syncedId(books, localId) {
+    var shelves = isObject(books) ? books : {};
+    var ids = Object.keys(shelves).map(function (user) {
+      var map = isObject(shelves[user]) && isObject(shelves[user].map) ? shelves[user].map : {};
+      return Object.prototype.hasOwnProperty.call(map, localId) && isObject(map[localId]) ? map[localId].id : null;
+    }).filter(function (id) { return typeof id === 'string'; });
+    return ids[0] || null;
+  }
+
+  var LINKS = {
+    'https:': function (loc) { return loc.origin + loc.pathname; },
+    'http:': function (loc) { return loc.origin + loc.pathname; },
+    'file:': function (loc) { return 'file://' + loc.pathname; }
+  };
+
+  /**
+   * A draft's link from this page ({ protocol, origin, pathname }) and what it is worth: { href,
+   * note }. `draft` is { id, synced, desktop }: the id the account knows it by once synced, which
+   * every device signed in can open; else this device's. null where a link would open nothing:
+   * the desktop app, which has no address.
+   */
+  function linkTo(loc, draft) {
+    var page = LINKS[loc.protocol];
+    var id = draft.synced || draft.id;
+    if (!page || draft.desktop || !DRAFT_ID.test(id)) return null;
+    var note = loc.protocol === 'file:' ? LINK.file : draft.synced ? LINK.account : LINK.here;
+    return { href: page(loc) + '?draft=' + id, note: note };
+  }
+
+  function offerLine(minutes) {
+    return minutes + ' minutes';
+  }
+
+  function backLabel(back) {
+    return 'Back to ' + back.host;
+  }
+
+  function themeNote(name) {
+    return 'This visit is shown in “' + name + '”, as the link that opened it asked. Your own theme is the one chosen here; choosing a theme ends the visit’s.';
+  }
+
+  var WriteOnArrival = {
+    KEYS: KEYS,
+    THEMES: THEMES,
+    MAX_SEARCH: MAX_SEARCH,
+    MAX_BACK: MAX_BACK,
+    OFFER: OFFER,
+    LINK: LINK,
+    parse: parse,
+    strip: strip,
+    address: address,
+    draftIn: draftIn,
+    syncedId: syncedId,
+    linkTo: linkTo,
+    offerLine: offerLine,
+    backLabel: backLabel,
+    themeNote: themeNote
+  };
+
+  root.WriteOnArrival = WriteOnArrival;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnArrival;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -46857,7 +47227,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('closeChainBtn').addEventListener('click', function () { app.modal.close('chainModal'); });
     }
 
-    // Sprints (slice K3): a 15, 25 or 45-minute timer with a slim bar, ending in a one-line result logged to the day.
+    // Sprints (slice K3): a 15, 25, 45 or 90-minute timer with a slim bar, ending in a one-line result logged to the day.
     var sprintTimer = null;
 
     /** Count what has been typed but not yet saved, so it lands on the right side of a sprint's start or end. */
@@ -46873,6 +47243,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       sprintTimer = setInterval(tickSprint, 1000);
       app.modal.close('sprintModal');
       renderSprintBar();
+      renderEntryPoints();
     }
 
     function tickSprint() {
@@ -46896,6 +47267,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       state.sprintResult = Sprints.result(entry, sprint.minutes);
       app.showToast(state.sprintResult);
       renderSprint();
+      renderEntryPoints();
+      app.afterSprint();
     }
 
     function renderSprint() {
@@ -47197,12 +47570,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       });
     }
 
+    /**
+     * The calendar's and the sprint's ways in (the count popover and the Tools menu), shown only when each is on;
+     * the sprint's also while one runs, so a sprint started from a link (ADR 0072) can be seen and stopped.
+     */
+    function renderEntryPoints() {
+      showWaysIn(['chainCalendarBtn', 'menuChainCalendar'], state.settings.chainCalendar);
+      showWaysIn(['sprintBtn', 'menuSprint'], state.settings.sprints || Boolean(state.sprint));
+    }
+
     return {
-      /** The calendar's and the sprint's ways in (the count popover and the Tools menu), shown only when each is on. */
-      renderEntryPoints: function () {
-        showWaysIn(['chainCalendarBtn', 'menuChainCalendar'], state.settings.chainCalendar);
-        showWaysIn(['sprintBtn', 'menuSprint'], state.settings.sprints);
-      },
+      renderEntryPoints: renderEntryPoints,
+      startSprint: startSprint,
       /** Settings › Goals & habits: the chain's, the sprints' and the nudge's fields, as the settings hold them. */
       syncSettingsFields: function () {
         syncChainSettingsFields();
@@ -48220,11 +48599,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       }, true);
     }
 
-    /** The `…` menu's items (DR2b): Folder ▸ (when folders exist), Tags…, Mark as finished or Move back, Delete. */
+    /** The `…` menu's items (DR2b): Folder ▸ (when folders exist), Tags…, Copy link, Mark as finished or Move back, Delete. */
     function rowMenuItems(r, listName, folders) {
       var items = [];
       if (folders.length) items.push({ label: 'Folder ▸', items: function () { return folderMenuItems(r, folders); } });
       items.push({ label: 'Tags…', run: function () { toggleRowTags(r.id); } });
+      if (app.draftLinkOffered()) items.push({ label: 'Copy link', run: function () { app.copyDraftLink(r.id); } }); // not in the desktop app (ADR 0072)
       items.push(listName === 'finished'
         ? { label: 'Move back', run: function () { app.moveDraftBack(r.id); } }
         : { label: 'Mark as finished', run: function () { app.markDraftFinished(r.id); } });
@@ -59679,11 +60059,229 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       syncSettingsFields: syncSettingsFields,
       renderFoot: renderFoot,
       wake: bar.wake,
+      /** The bar stepped back before a key is typed (arriving by a link, ADR 0072), where it may rest at all. */
+      rest: function () {
+        if (Quiet.restAfter(state.settings, state.settings.chrome === 'minimal') !== null) bar.down();
+      },
       resting: bar.resting
     };
   }
 
   root.WriteOnQuietPageUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On: arriving by a link, on the page (slice T1 of stream #309; docs/adr/0072). A UI part
+ * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once, read() before the first
+ * draw and bind() with the other parts. From `?session=90&theme=tock&back=<address>&draft=<id>`
+ * it opens the draft named, shows Write with the bar resting, offers a sprint of that length in one
+ * line at the foot of the window (started by its button or the first key in the page, never by the
+ * page loading), shows a theme for this visit and one link back. It takes its parameters out of the
+ * address once read. What it read is kept here for this visit only: never in the settings, never
+ * stored, never sent. It also copies a draft's own link. What may be asked for, and the words, are
+ * arrival.js.
+ */
+(function (root) {
+  'use strict';
+
+  var Arrival = root.WriteOnArrival;
+  var Sync = root.WriteOnSync;
+  var DraftLists = root.WriteOnDraftLists;
+  var SettingsView = root.WriteOnSettingsView;
+
+  /** What typing in counts as the first key in the page, as the first launch's line has it. */
+  var TYPED_IN = '#editorContainer .wo-editable, #docTitleInput';
+  /** On the page's root while the line is at the foot of the window, for whatever shares the foot. */
+  var AT_FOOT = 'wo-arrival-foot';
+
+  function install(app) {
+    var el = app.el;
+    var state = app.state;
+    var visit = {}; // what the link asked for: { session, draft, theme, back, view }
+    var line = { sprint: false, back: false }; // what the foot's line offers now
+
+    /** Every sync book kept in this browser: a draft may be named by the id the account knows it by. */
+    function books() {
+      try {
+        return Sync.readBooks(localStorage.getItem(Sync.STORAGE_KEY));
+      } catch (_) {
+        return {};
+      }
+    }
+
+    /* The link, read once ------------------------------------------------------------------------ */
+
+    /** Ours leave the address, so a reload opens Write_On as usual; the hash and other parameters stay. */
+    function clean() {
+      var next = Arrival.address(location);
+      if (next === null) return;
+      try {
+        history.replaceState(history.state, '', next);
+      } catch (_) {
+        // an address that cannot be rewritten stays as it is: nothing starts by itself anyway
+      }
+    }
+
+    /** A theme the page can draw: a link's word for one may be a pair that follows the device. */
+    function themeDrawn(id, dark) {
+      return SettingsView.themeFor(SettingsView.resolveTheme(id, dark));
+    }
+
+    /** The draft the link named, when it is a draft here that is not deleted. */
+    function draftAsked() {
+      return visit.draft ? Arrival.draftIn(DraftLists.live(state.docs), visit.draft, books()) : null;
+    }
+
+    /** Before the first draw: what the link asked for, its draft made the one shown. */
+    function read() {
+      visit = Arrival.parse(location.search, { origin: location.origin });
+      clean();
+      if (visit.theme && !themeDrawn(visit.theme, false)) delete visit.theme;
+      visit.view = visit.session ? 'write' : null;
+      line = { sprint: Boolean(visit.session), back: Boolean(visit.back) };
+      var id = draftAsked();
+      if (!id) return;
+      state.activeDocId = id;
+      state.draftsList = DraftLists.listOf(app.draftById(id));
+    }
+
+    /** The recovery copy replaced the drafts after the first draw (ADR 0002): the draft named is looked for again. */
+    function settled(source) {
+      var id = source === 'recovery' ? draftAsked() : null;
+      if (id && id !== state.activeDocId) app.chooseDraft(id);
+    }
+
+    /* The line at the foot: the sprint offered, the way back ------------------------------------- */
+
+    function hide(id, hidden) {
+      el(id).classList.toggle('wo-hidden', hidden);
+    }
+
+    function renderLine() {
+      var back = line.back && Boolean(visit.back);
+      var shown = line.sprint || back;
+      hide('arrivalOffer', !shown);
+      document.documentElement.classList.toggle(AT_FOOT, shown);
+      ['arrivalLength', 'arrivalDot', 'arrivalStartBtn'].forEach(function (id) { hide(id, !line.sprint); });
+      hide('arrivalBackDot', !(line.sprint && back));
+      hide('arrivalBackLink', !back);
+      el('arrivalOffer').setAttribute('aria-label', line.sprint ? Arrival.OFFER.name : Arrival.OFFER.back);
+      if (line.sprint) el('arrivalLength').textContent = Arrival.offerLine(visit.session);
+    }
+
+    function clearLine() {
+      line = { sprint: false, back: false };
+      renderLine();
+    }
+
+    function backToThePage() {
+      if (!app.backToCaret()) app.skipToPage();
+    }
+
+    function startSprint() {
+      var minutes = visit.session;
+      clearLine();
+      app.startSprint(minutes);
+    }
+
+    /** The first key in the page starts the sprint offered; either way the line goes. */
+    function onInput(ev) {
+      if (!ev.target.closest(TYPED_IN) || el('arrivalOffer').classList.contains('wo-hidden')) return;
+      if (line.sprint) startSprint();
+      else clearLine();
+    }
+
+    /** A sprint has ended: its result is said as ever, and the way back is at the foot again. */
+    function afterSprint() {
+      line = { sprint: false, back: true };
+      renderLine();
+    }
+
+    /** The two links back: the foot's and the sprint dialog's. Followed only by the writer's click, in this tab. */
+    function bindBack() {
+      ['arrivalBackLink', 'sprintBackLink'].forEach(function (id) {
+        if (!visit.back) return;
+        el(id).href = visit.back.href;
+        el(id).textContent = Arrival.backLabel(visit.back);
+      });
+      hide('sprintBackLink', !visit.back);
+    }
+
+    /* The visit's theme and view ----------------------------------------------------------------- */
+
+    function renderThemeNote() {
+      hide('visitThemeNote', !visit.theme);
+      var shown = SettingsView.themeFor(document.documentElement.getAttribute('data-theme'));
+      if (visit.theme) el('visitThemeNote').textContent = Arrival.themeNote((shown || themeDrawn(visit.theme, false)).name);
+    }
+
+    /** A theme chosen in Settings, the one already chosen included, ends the visit's. */
+    function onThemeClick(ev) {
+      if (!visit.theme || !ev.target.closest('input')) return;
+      delete visit.theme;
+      renderThemeNote();
+      app.applySettingsToDom();
+    }
+
+    /* A draft's own link ------------------------------------------------------------------------- */
+
+    function linkTo(docId) {
+      return Arrival.linkTo(location, { id: docId, synced: Arrival.syncedId(books(), docId), desktop: app.isDesktop() });
+    }
+
+    function copyLink(docId) {
+      var link = linkTo(docId);
+      if (!link) return Promise.resolve(false);
+      return app.writeClipboard(link.href).then(function () {
+        app.showToast(link.note);
+        return true;
+      });
+    }
+
+    function bind() {
+      el('arrivalStartBtn').textContent = Arrival.OFFER.start;
+      el('arrivalCloseBtn').setAttribute('aria-label', Arrival.OFFER.close);
+      el('arrivalCloseBtn').title = Arrival.OFFER.close;
+      el('arrivalStartBtn').addEventListener('click', function () {
+        startSprint();
+        backToThePage();
+      });
+      el('arrivalCloseBtn').addEventListener('click', function () {
+        clearLine();
+        backToThePage();
+      });
+      document.addEventListener('input', onInput);
+      el('settingTheme').addEventListener('click', onThemeClick);
+      bindBack();
+      renderLine();
+      renderThemeNote();
+      if (visit.session) app.restBar();
+    }
+
+    return {
+      read: read,
+      bind: bind,
+      settled: settled,
+      afterSprint: afterSprint,
+      /** Write, for a visit that came to write, until the writer chooses a view: never stored. */
+      view: function () { return visit.view || null; },
+      viewChosen: function () { visit.view = null; },
+      /** The theme this visit is shown in, or null: the settings keep the writer's own. */
+      theme: function () { return visit.theme || null; },
+      /**
+       * The face and the marker the visit's theme brings (`shown` is the row drawn), or null: for the visit, unsaved.
+       * The text's size stays the writer's own: it is what they can read.
+       */
+      look: function (shown) { return visit.theme ? SettingsView.pairsFor(shown) : null; },
+      /** Whether the sprint's offer has the foot of the window: the first launch's line gives way to it. */
+      offering: function () { return line.sprint; },
+      copyLink: copyLink,
+      linkOffered: function () { return Boolean(linkTo('x')); }
+    };
+  }
+
+  root.WriteOnArrivalUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -63032,7 +63630,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   function applySettingsToDom() {
     var html = document.documentElement;
     var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
-    var theme = SettingsView.resolveTheme(chosenTheme, systemPrefersDark());
+    var theme = SettingsView.resolveTheme(arrivalUi.theme() || chosenTheme, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
     var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
     // DR7: a marker no longer offered draws as its nearest; its stored value is left as it is.
     var hl = SettingsView.markerDrawn(state.settings.highlight);
@@ -63040,6 +63638,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       hl = SettingsView.pairsFor(theme).highlight;
       state.settings.highlight = hl;
     }
+    var visitLook = arrivalUi.look(theme); // a visit's theme comes in its own face and marker, unsaved (ADR 0072)
     var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
     var mode = currentViewMode();
     // Spelling is checked in every view the text is typed in (F6); only Skim, which is read, has none.
@@ -63047,8 +63646,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     html.setAttribute('data-theme', theme);
     html.setAttribute('data-scheme', SettingsView.scheme(theme));
-    html.setAttribute('data-font', font);
-    html.setAttribute('data-hl', hl);
+    html.setAttribute('data-font', visitLook ? visitLook.font : font);
+    html.setAttribute('data-hl', visitLook ? visitLook.highlight : hl);
     checkChoice('settingTheme', chosenTheme);
     checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
@@ -68342,7 +68941,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   /** The view mode in use (slice 16): the one the writer chose, else Write in every theme (FW-04). */
   function currentViewMode() {
     if (finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
-    return ViewMode.resolve(state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
+    return ViewMode.resolve(arrivalUi.view() || state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
   }
 
   /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
@@ -68400,6 +68999,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (!next) return currentViewMode();
     var prev = currentViewMode();
     if (next === ViewMode.SKIM && prev !== ViewMode.SKIM) state.skimFrom = prev;
+    arrivalUi.viewChosen(); // a visit's Write gives way to a view that is chosen (ADR 0072)
     state.settings.viewMode = next;
     if (!ViewMode.shows(next, 'lab')) {
       openLabGuideOverlay(false);
@@ -69637,6 +70237,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   // The action each registered editing command runs (`run` in src/commands.js).
   var commandActions = {
     account: function () { accountUi.openAccount(); },
+    copyDraftLink: function () { arrivalUi.copyLink(state.activeDocId); },
     draftTags: draftsUi.openPageTags,
     undo: performUndo,
     redo: performRedo,
@@ -69878,7 +70479,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop() });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop(), linkable: arrivalUi.linkOffered() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -72425,6 +73026,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     typeAfterTheDraft: typeAfterTheDraft
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
+  // Arriving by a link (src/arrival-ui.js, ADR 0072): a sprint offered, a draft opened, a theme and a way back for the visit.
+  Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest, isDesktop: desktopUi.isDesktop });
+  var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
+  Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -72722,7 +73327,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
    */
   function offerOnFirstRun(source) {
     var boot = { firstRun: firstRun.made, sampleId: firstRun.sampleId, source: source, edited: state.undoStack.length > 0, sampleFirst: sampleFirst };
-    accountUi.afterInvitation(function () { startingUi.offer(boot); });
+    arrivalUi.settled(source);
+    accountUi.afterInvitation(function () { if (!arrivalUi.offering()) startingUi.offer(boot); }); // a sprint offered has the foot (ADR 0072)
   }
 
   function bindTour() {
@@ -72748,6 +73354,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
+    arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
     // is stored with the settings below, at every launch, so a new writer is never taken for one.
     var writeNews = Starting.tellsOfWrite(state.settings, { firstRun: firstRun.made, sampleFirst: sampleFirst });
@@ -72778,7 +73385,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
         var onSchemeChange = function (e) {
           syncFaviconForColorScheme(Boolean(e && e.matches));
-          if (state.settings.theme === 'system') applySettingsToDom();
+          if (SettingsView.followsDevice(arrivalUi.theme() || state.settings.theme)) applySettingsToDom();
         };
         if (typeof darkMq.addEventListener === 'function') {
           darkMq.addEventListener('change', onSchemeChange);
@@ -72793,6 +73400,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     bindTour();
     startingUi.bind();
     quietUi.bind();
+    arrivalUi.bind();
     renderPageBlocks();
     // A first launch starts with the caret in the empty draft's title (FW-01); a return, where the writer left off (FW-02).
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
@@ -72850,6 +73458,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
+    copyDraftLink: arrivalUi.copyLink,
+    arrivalSettled: arrivalUi.settled,
     getWritingLog: function () { return state.writingLog; },
     getShownLog: function () { return shownLog(); },
     syncNow: accountUi.syncNow,

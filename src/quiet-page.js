@@ -82,7 +82,12 @@
       if (at - began >= after) become(true);
     }
 
-    return { typed: typed, wake: wake, resting: function () { return resting; } };
+    /** Rests at once, with nothing typed: a visit that came to write (ADR 0072). It stays until woken. */
+    function down() {
+      become(true);
+    }
+
+    return { typed: typed, wake: wake, down: down, resting: function () { return resting; } };
   }
 
   /**

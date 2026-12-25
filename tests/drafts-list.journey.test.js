@@ -147,7 +147,7 @@ test('titles show whole on a line of their own, at four sizes in light and Midni
         var more = m.rows[0].acts.filter(function (a) { return a.shown; })[0];
         assert.ok(more.box.width >= 44 && more.box.height >= 44, where + ': `…` is 44 × 44');
         var menu = await openRowMenu(page, m.rows[0].title);
-        assert.deepEqual(menu.labels, ['Folder ▸', 'Tags…', 'Mark as finished', 'Delete'], where + ': every row action is still there, through `…`');
+        assert.deepEqual(menu.labels, ['Folder ▸', 'Tags…', 'Copy link', 'Mark as finished', 'Delete'], where + ': every row action is still there, through `…`');
         menu.items.forEach(function (b) {
           assert.ok(b.height >= 44, where + ': ' + b.label + ' is 44 px tall (' + b.height + ')');
           assert.ok(b.left >= 0 && b.right <= SIZES[s].width && b.bottom <= SIZES[s].height, where + ': ' + b.label + ' inside the window');

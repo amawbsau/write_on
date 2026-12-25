@@ -159,7 +159,7 @@ test('every row action through `…`: folder, tags, finished, move back, delete 
   more(ctx, 'Harbour').click();
   assert.equal(more(ctx, 'Harbour').getAttribute('aria-expanded'), 'true');
   assert.equal(menu(ctx).getAttribute('role'), 'menu');
-  assert.deepEqual(menuLabels(ctx), ['Folder ▸', 'Tags…', 'Mark as finished', 'Delete']);
+  assert.deepEqual(menuLabels(ctx), ['Folder ▸', 'Tags…', 'Copy link', 'Mark as finished', 'Delete']);
   assert.equal(ctx.doc.activeElement, menu(ctx).querySelector('.wo-menu-item'), 'focus goes to the first item');
   key(ctx, ctx.doc.activeElement, 'ArrowDown');
   assert.equal(ctx.doc.activeElement.textContent, 'Tags…', 'arrows move through the items');
@@ -189,7 +189,7 @@ test('every row action through `…`: folder, tags, finished, move back, delete 
   assert.equal(d.harbour.meta.finished, true);
   $(ctx, '#draftsLists [data-list="finished"]').click();
   more(ctx, 'Harbour').click();
-  assert.deepEqual(menuLabels(ctx), ['Folder ▸', 'Tags…', 'Move back', 'Delete'], 'Finished: Move back in place of Mark as finished');
+  assert.deepEqual(menuLabels(ctx), ['Folder ▸', 'Tags…', 'Copy link', 'Move back', 'Delete'], 'Finished: Move back in place of Mark as finished');
   menuItem(ctx, 'Move back').click();
   assert.ok(!d.harbour.meta.finished, 'moved back to Drafts');
 
@@ -206,7 +206,7 @@ test('with no folders the `…` menu has no Folder item; a tap outside closes it
   var ctx = appDom.open();
   seed(ctx);
   more(ctx, 'Harbour').click();
-  assert.deepEqual(menuLabels(ctx), ['Tags…', 'Mark as finished', 'Delete']);
+  assert.deepEqual(menuLabels(ctx), ['Tags…', 'Copy link', 'Mark as finished', 'Delete']);
   more(ctx, 'Recipes').click();
   assert.equal(ctx.doc.querySelectorAll('.wo-popup-menu').length, 1, 'one menu at a time');
   assert.equal(menu(ctx).getAttribute('aria-label'), 'Actions for Recipes');
