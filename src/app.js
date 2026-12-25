@@ -5747,7 +5747,8 @@
         }
       }
 
-      if (!hasOtherContent && altTokens.length === 1 && altTokens[0].options.length >= 2) {
+      // A linked choice stays as it is: paragraph takes can't hold its link.
+      if (!hasOtherContent && altTokens.length === 1 && altTokens[0].options.length >= 2 && !altTokens[0].chordGroup) {
         changed = true;
         var opts = altTokens[0].options;
         var activeOptIdx = Math.max(0, Math.min(altTokens[0].active || 0, opts.length - 1));
@@ -5767,6 +5768,7 @@
     }
 
     if (changed && unpacked.length > 0) {
+      pushUndoSnapshot();
       blk.variants = unpacked;
       blk.activeVariant = Math.max(0, Math.min(nextActive, unpacked.length - 1));
       return true;
@@ -6335,6 +6337,7 @@
     } else {
       var blk = findBlock(activeDoc(), target.blockId);
       if (!blk) return;
+      pushUndoSnapshot();
       blk.variants.push(blk.variants[blk.activeVariant] || blk.variants[0] || '');
       renderSingleBlock(target.blockId);
       scheduleSave();
