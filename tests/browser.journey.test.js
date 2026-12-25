@@ -1749,14 +1749,14 @@ function appearanceLooks(page) {
   });
 }
 
-test('Appearance shows five swatches in five colours and three markers that each look different', async function () {
+test('Appearance shows seven swatches in seven colours and three markers that each look different', async function () {
   var s = await openApp();
   try {
     await clickById(s.page, 'settingsBtn');
     var looks = await appearanceLooks(s.page);
-    assert.equal(looks.swatches.length, 5);
+    assert.equal(looks.swatches.length, 7);
     looks.swatches.forEach(function (w) { assert.ok(w.width >= 16 && w.height >= 16, 'a swatch is shown: ' + JSON.stringify(w)); });
-    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 5, JSON.stringify(looks.swatches));
+    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 7, JSON.stringify(looks.swatches));
     assert.equal(looks.markers.length, 3);
     assert.equal(new Set(looks.markers).size, 3, JSON.stringify(looks.markers, null, 1));
 
