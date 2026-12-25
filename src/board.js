@@ -507,14 +507,6 @@
     return 'This board is ' + mb + ' MB, and a board can be up to 2 MB. It is not being stored: take a picture off it or clear some of it.';
   }
 
-  /** A draft put back by the page's undo (`restored`) with the board the draft has now: undo is for the words. */
-  function keepThroughUndo(restored, current) {
-    if (!current || !current.meta || !restored.meta) return restored;
-    if (current.meta.board) restored.meta.board = current.meta.board;
-    else delete restored.meta.board;
-    return restored;
-  }
-
   function placeTitle(docTitle) {
     return 'Board · “' + (docTitle || 'Untitled') + '”';
   }
@@ -545,7 +537,6 @@
     metaFields: metaFields,
     tooLarge: tooLarge,
     sizeWords: sizeWords,
-    keepThroughUndo: keepThroughUndo,
     placeTitle: placeTitle
   };
 

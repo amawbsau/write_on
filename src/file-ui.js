@@ -32,8 +32,12 @@
     }
 
     /** The draft's working Markdown, as its fingerprint is taken: without image payloads, for comparing only (ADR 0074). */
+    function wordsOf(doc) {
+      return Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true });
+    }
+
     function textOf(doc) {
-      return doc.filePath ? Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true }) : '';
+      return doc.filePath ? wordsOf(doc) : '';
     }
 
     function statusOf(doc) {
@@ -62,11 +66,11 @@
       return said;
     }
 
-    /** The draft's file now holds its words: opened from it, or written to it. */
-    function written(doc) {
+    /** The draft's file now holds `text`, its words when not given: opened from it, or written to it. */
+    function written(doc, text) {
       if (!keepsFiles() || !doc.filePath) return;
       delete failed[doc.id];
-      FileStatus.written(doc, textOf(doc));
+      FileStatus.written(doc, text === undefined ? textOf(doc) : text);
     }
 
     function dismiss() {
@@ -144,6 +148,7 @@
      * the file could not be written, which is said, and the save status says it was not written.
      */
     function save(doc, payload) {
+      var text = wordsOf(doc); // what is written; the draft may move on, or an Undo replace it, before the answer
       return attempt(function () { return bridge().saveFile(payload); }).then(function (res) {
         if (refused('save', res, payload.filePath)) {
           failed[doc.id] = FileStatus.baseName(res.filePath || payload.filePath) || 'the file';
@@ -151,8 +156,9 @@
           return null;
         }
         if (res && !res.canceled && res.filePath) {
-          doc.filePath = res.filePath;
-          written(doc);
+          var now = app.draftById(doc.id) || doc;
+          now.filePath = res.filePath;
+          written(now, text);
           dismiss();
           told.path = null; // main knows the file now, whatever it said before: ask again
         }
@@ -250,8 +256,9 @@
         fetch().then(function (res) {
           if (refused('open', res, '') || !res || res.canceled) return;
           if (app.state.sourceMode) app.toggleSourceMode(); // what was typed there is a change of the draft's own
-          var untouched = !own && FileStatus.fingerprint(textOf(doc)) === asked;
-          app.loadOpenedMarkdown(res.content, res.filePath, untouched ? doc : null);
+          var now = app.draftById(doc.id); // an Undo since replaces it
+          var untouched = !own && now && FileStatus.fingerprint(textOf(now)) === asked;
+          app.loadOpenedMarkdown(res.content, res.filePath, untouched ? now : null);
         });
       }
       say(words(filePath, own), [alertButton('Load', load), alertButton('Keep mine', dismiss)], true);

@@ -218,7 +218,10 @@ test('a fresh profile opens an empty page with the caret in its title, in Write,
   var again = await launch(userData);
   try {
     await again.win.waitForSelector('#leftOffNote:not(.wo-hidden)');
-    assert.equal(await again.win.isVisible('#startOffer'), false, 'a return is offered nothing');
+    // Typed past and never answered, the line is owed (T6): offered again at this launch, from the profile's own storage.
+    await again.win.waitForSelector('#startOffer:not(.wo-hidden)');
+    assert.match(await again.win.textContent('#startOffer'), /New here\?\s*Take the tour\s*·\s*Open the sample draft/);
+    assert.equal(await again.win.evaluate(function () { return JSON.parse(localStorage.getItem('writeon_settings_v1')).startOwed.left; }), 1, 'the second of three openings');
     var caret = await again.win.evaluate(function () {
       var at = document.activeElement;
       var sel = window.getSelection();
@@ -227,6 +230,7 @@ test('a fresh profile opens an empty page with the caret in its title, in Write,
     assert.deepEqual(caret, { text: 'Most mornings I walk to work the long way.', offset: 42, inPage: true }, 'the caret is at the last word written');
     await again.win.keyboard.type(' It costs me eleven minutes.');
     assert.match(await again.win.evaluate(function () { return document.activeElement.textContent; }), /the long way\. It costs me eleven minutes\.$/);
+    assert.equal(await again.win.isVisible('#startOffer'), false, 'and goes at the first word, as at the first launch');
     assert.deepEqual(again.errors, []);
   } finally {
     await again.app.close();
