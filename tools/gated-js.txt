@@ -191,6 +191,7 @@ src/slips.js
 src/snapshots.js
 src/source-cards-ui.js
 src/source-cards.js
+src/source-text.js
 src/sprints.js
 src/starter-ui.js
 src/starter.js

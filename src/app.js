@@ -63,6 +63,7 @@
   var Outline = globalThis.WriteOnOutline;
   var Board = globalThis.WriteOnBoard;
   var SourceCards = globalThis.WriteOnSourceCards;
+  var SourceText = globalThis.WriteOnSourceText;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
@@ -350,6 +351,7 @@
     closeTimelapse: closeTimelapse,
     // What the drawing place (src/drawing-ui.js) uses of app.js: leaving Source, and a draft's images.
     toggleSourceMode: toggleSourceMode,
+    replaceDraftText: replaceDraftText,
     insertImageDataUri: insertImageDataUri,
     openImagePopover: openImagePopover,
     performUndo: performUndo, // the Board's Undo after Apply (src/board-ui.js)
@@ -726,7 +728,8 @@
    */
   function saveBeforeLeaving() {
     setAsideHeld(el('altPopover'));
-    if (!state.dirtySaveTimer) return;
+    var typed = state.sourceMode && takeSource(); // Source stays open: the page may come back
+    if (!state.dirtySaveTimer && !typed) return;
     clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = null;
     saveToStorage();
@@ -6654,32 +6657,51 @@
    * Raw Source View & Multi-Draft Management
    * ------------------------------------------------------------------------*/
 
+  var sourceShown = null; // what Source shows, and of which draft (SourceText.shown), while it is open
+
+  /** A draft's words replaced by a text's (Source, or its file loaded): one undo step, and Time-Lapse has the draft from before. */
+  function replaceDraftText(doc, before, parsed, label) {
+    state.activeDocId = doc.id;
+    pushUndoSnapshot();
+    recordHistorySnapshot(label);
+    SourceText.replace(doc, before, parsed);
+  }
+
+  /** What was typed in Source, into the draft it shows; into a new one if that has gone. False when nothing was. */
+  function takeSource() {
+    var text = el('sourceTextarea').value;
+    if (text === sourceShown.text) return false;
+    var parsed = Core.parseWorkingMarkdown(text);
+    var doc = draftById(sourceShown.docId);
+    if (doc) {
+      replaceDraftText(doc, sourceShown, parsed, 'Before an edit in Source');
+    } else {
+      doc = parsed;
+      state.docs.unshift(doc);
+      state.activeDocId = doc.id;
+    }
+    sourceShown = SourceText.shown(doc, text);
+    return true;
+  }
+
   function toggleSourceMode() {
     var doc = activeDoc();
     if (!doc) return;
-    state.sourceMode = !state.sourceMode;
+    var on = !state.sourceMode;
+    var changed = !on && takeSource();
+    state.sourceMode = on;
     closeAllPopoversExcept(null);
+    el('pageView').classList.toggle('wo-hidden', on);
+    el('sourceView').classList.toggle('wo-hidden', !on);
+    el('sourceToggleBtn').classList.toggle('is-active', on);
 
-    if (state.sourceMode) {
-      el('sourceTextarea').value = Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true });
-      el('pageView').classList.add('wo-hidden');
-      el('sourceView').classList.remove('wo-hidden');
-      el('sourceToggleBtn').classList.add('is-active');
+    if (on) {
+      el('sourceTextarea').value = SourceText.textOf(doc);
+      sourceShown = SourceText.shown(doc, el('sourceTextarea').value); // as the text area has it: its own line breaks
       el('sourceTextarea').focus();
     } else {
-      var rawMd = el('sourceTextarea').value;
-      var parsed = Core.parseWorkingMarkdown(rawMd, {
-        id: doc.id,
-        filePath: doc.filePath
-      });
-      if (doc.meta) parsed.meta = Drafts.keptThroughSource(doc.meta, parsed.meta);
-      var idx = state.docs.indexOf(doc);
-      if (idx !== -1) state.docs[idx] = parsed;
-      el('sourceView').classList.add('wo-hidden');
-      el('pageView').classList.remove('wo-hidden');
-      el('sourceToggleBtn').classList.remove('is-active');
       renderPageBlocks();
-      saveToStorage();
+      if (changed) saveToStorage();
     }
   }
 

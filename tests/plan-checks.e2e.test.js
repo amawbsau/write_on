@@ -231,9 +231,10 @@ test('the source view keeps the cards and the readers', async function () {
   var ctx = open(meta);
   try {
     byId(ctx, 'sourceToggleBtn').click();
+    byId(ctx, 'sourceTextarea').value += '\nA line more.\n';
     byId(ctx, 'sourceToggleBtn').click();
     var m = JSON.parse(JSON.stringify(ctx.App.getDoc().meta)); // out of the page's realm
-    assert.deepEqual(m.experiments, [{ id: 'x1', belief: 'B1', test: '', measure: '', decide: '', result: '' }]);
+    assert.deepEqual(m.experiments, [{ id: 'x1', belief: 'B1' }], 'as they were stored');
     assert.deepEqual(m.readers, [{ role: 'pays', who: 'Finance', cares: '' }]);
   } finally {
     await appDom.closeApp(ctx.dom);
