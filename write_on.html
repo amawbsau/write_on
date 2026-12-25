@@ -29712,10 +29712,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   /**
    * A new take, not yet written (review of 23 December 2026, ED-05): two takes the same, the second
-   * a place kept for the first one typed. `keys` are the takes as plain words.
+   * a place kept for the first one typed. The takes are compared exactly as stored, so two that only
+   * read the same are both the writer's (stream #188, takes-untouched). So are a linked choice's
+   * (`link`): the app links none itself, and they match the other choices' by place.
    */
-  function isUntouched(keys) {
-    return keys.length === 2 && keys[0] === keys[1];
+  function isUntouched(takes, link) {
+    return !link && takes.length === 2 && takes[0] === takes[1];
   }
 
   /*
@@ -52820,11 +52822,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var showToast = app.showToast;
     var key = app.normalizeOptionKey;
 
-    /** A take added by "+ Take" and never changed: two that read the same. */
-    function isUntouchedPair(takes) {
-      return takes.length === 2 && key(takes[0]) === key(takes[1]);
-    }
-
     function closeTakes() {
       el('altPopover').classList.add('wo-hidden');
       state.altTarget = null;
@@ -52857,9 +52854,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     /** The typed takes not already there, each once. */
     function newTypedTakes(items, existing) {
-      var there = isUntouchedPair(existing) ? [existing[0]] : existing;
       var seen = {};
-      there.forEach(function (take) {
+      existing.forEach(function (take) {
         if (spaced(take)) seen[spaced(take)] = true;
       });
       var fresh = [];
@@ -52883,7 +52879,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     /** Those of `takes` that a word's list can hold. */
     function thoseHeld(ctx, takes) {
-      var there = isUntouchedPair(ctx.token.options) ? [ctx.token.options[0]] : ctx.token.options;
+      var options = ctx.token.options;
+      var there = Alternatives.isUntouched(options, ctx.token.chordGroup) ? [options[0]] : options;
       return takes.reduce(function (list, take) {
         var next = list.concat(take);
         return holds(ctx, next, next.length - 1) ? next : list;
@@ -52921,7 +52918,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     function addToWord(target, ctx, takes, activateFirstNew) {
       var token = ctx.token;
-      if (isUntouchedPair(token.options)) {
+      if (Alternatives.isUntouched(token.options, token.chordGroup)) {
         token.options.pop();
         token.active = 0;
       }
@@ -52933,7 +52930,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
 
     function addToParagraph(target, blk, takes, activateFirstNew) {
-      if (isUntouchedPair(blk.variants)) {
+      if (Alternatives.isUntouched(blk.variants)) {
         blk.variants.pop();
         blk.activeVariant = 0;
       }
@@ -53163,8 +53160,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     /** What a token holds that a sentence's take can't: its takes but those in `kept`, a ghost's text, a note's. */
     function notHeld(t, kept) {
       if (t.kind !== 'alt') return SET_ASIDE[t.kind] ? [t.text] : [];
-      var keys = kept.map(cardKey);
-      return t.options.filter(function (take) { return keys.indexOf(cardKey(take)) === -1; });
+      var keys = kept.map(cardText);
+      return t.options.filter(function (take) { return keys.indexOf(cardText(take)) === -1; });
     }
 
     /** That goes to Overflow as cards, each wording once; what kinds went, in words. */
@@ -53432,28 +53429,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       else removeFromParagraph(target, idx);
     }
 
-    /** What tells one card's wording from another's: its words, or its Markdown where it has none (a picture). */
-    function cardKey(wording) {
-      return key(wording) || wording.trim();
+    /** What a wording's card holds, which tells one from another: its Markdown, formatting, links and all. */
+    function cardText(wording) {
+      return wording.trim();
     }
 
     /** Wordings go to Overflow as cards, each not in `seen` once. Whether any went. */
     function stash(wordings, seen) {
       var fresh = wordings.filter(function (wording) {
-        var k = cardKey(wording);
+        var k = cardText(wording);
         var isNew = k && !seen.has(k);
         seen.add(k);
         return isNew;
       });
       fresh.forEach(function (wording) {
-        app.activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: wording.trim(), createdAt: Date.now() });
+        app.activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: cardText(wording), createdAt: Date.now() });
       });
       return fresh.length > 0;
     }
 
     /** The takes not kept go to Overflow as cards, each wording once. */
     function stashOthers(takes, chosen) {
-      stash(takes, new Set([cardKey(chosen)]));
+      stash(takes, new Set([cardText(chosen)]));
     }
 
     function keepWordTake(target, stashUnused) {
@@ -53537,17 +53534,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     function collapseWordPair(target) {
       var ctx = wordContext(target);
-      if (!ctx || !isUntouchedPair(ctx.token.options)) return;
+      if (!ctx || !Alternatives.isUntouched(ctx.token.options, ctx.token.chordGroup)) return;
       ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[0] };
-      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      app.takeCopyAway(function () { app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder); });
       closeTakes();
     }
 
     function collapseParagraphPair(target) {
       var blk = paragraph(target);
-      if (!blk || !isUntouchedPair(blk.variants)) return;
-      blk.variants.pop();
-      blk.activeVariant = 0;
+      if (!blk || !Alternatives.isUntouched(blk.variants)) return;
+      app.takeCopyAway(function () {
+        blk.variants.pop();
+        blk.activeVariant = 0;
+      });
       app.renderSingleBlock(target.blockId);
       app.scheduleSave();
       closeTakes();
@@ -53693,7 +53692,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var getAltTokenContext = app.getAltTokenContext;
     var makeSentenceTakes = app.makeSentenceTakes;
     var positionAltPopover = app.positionAltPopover;
-    var normalizeOptionKey = app.normalizeOptionKey;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var removeAltOption = app.removeAltOption;
     var renderSingleBlock = app.renderSingleBlock;
@@ -54403,7 +54401,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       var word = target.mode === 'inline' && !target.shorter;
       view.around = word ? Alternatives.sentenceAround(view.ctx.tokens, view.ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
       // A word's new take shows the word once, over the box for the take to come (ED-05).
-      var fresh = word && Alternatives.isUntouched(view.options.map(normalizeOptionKey));
+      var fresh = word && Alternatives.isUntouched(view.options, view.ctx.token.chordGroup);
 
       var hasBot = drawTakeRows(view, list, fresh);
       markShowingTake(fresh ? 0 : view.active);
@@ -54463,7 +54461,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var activeDoc = app.activeDoc;
     var closeAllPopoversExcept = app.closeAllPopoversExcept;
     var commitInlineTokens = app.commitInlineTokens;
-    var dropIdleUndoStep = app.dropIdleUndoStep;
     var findBlock = app.findBlock;
     var finishTakeEdit = app.finishTakeEdit;
     var getAltTokenContext = app.getAltTokenContext;
@@ -54474,6 +54471,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var renderAltPopoverContent = app.renderAltPopoverContent;
     var renderSingleBlock = app.renderSingleBlock;
     var scheduleSave = app.scheduleSave;
+    var takeCopyAway = app.takeCopyAway;
 
     function cycleInlineAlt(blockId, altId, delta) {
       var ctx = getAltTokenContext(blockId, altId);
@@ -54489,6 +54487,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return true;
     }
 
+    /** A take as plain words: for what to offer or show, never for what to drop or leave out. */
     function normalizeOptionKey(rawMd) {
       return Core.stripMarkdownFormatting(Core.resolveInlineClean(String(rawMd == null ? '' : rawMd)))
         .replace(/\s+/g, ' ')
@@ -54517,11 +54516,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return choice && choice.options.length >= 2 && !choice.chordGroup ? choice : null;
     }
 
-    /** A choice's options as paragraph takes, and which shows; a pair that reads the same is one take. */
+    /** A choice's options as paragraph takes, and which shows; an untouched copy is not a second one. */
     function choiceAsTakes(choice) {
       var opts = choice.options;
-      var key = normalizeOptionKey(opts[0]);
-      if (opts.length === 2 && key && key === normalizeOptionKey(opts[1])) return { takes: [opts[0]], active: 0 };
+      if (Alternatives.isUntouched(opts)) return { takes: [opts[0]], active: 0 };
       return { takes: opts, active: Math.max(0, Math.min(choice.active || 0, opts.length - 1)) };
     }
 
@@ -54732,7 +54730,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     /** Two identical takes: the second is a copy to rewrite (the Lab's shorter take), so it opens for editing. */
     function openUntouchedCopy(blk) {
-      if (blk.variants.length !== 2 || normalizeOptionKey(blk.variants[0]) !== normalizeOptionKey(blk.variants[1])) return;
+      if (!Alternatives.isUntouched(blk.variants)) return;
       var row = el('altOptionsList').querySelectorAll('.wo-alt-option-row')[1];
       openTakeEditor(row, row.querySelector('.wo-alt-option-input'));
     }
@@ -54751,11 +54749,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     function dropUntouchedInlineTake(target) {
       var ctx = getAltTokenContext(target.blockId, target.altId);
-      if (!ctx || !Alternatives.isUntouched(ctx.token.options.map(normalizeOptionKey))) return;
+      if (!ctx || !Alternatives.isUntouched(ctx.token.options, ctx.token.chordGroup)) return;
       var after = caretAfterTake();
       ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[ctx.token.active] || ctx.token.options[0] };
-      commitInlineTokens(target.blockId, ctx.tokens);
-      dropIdleUndoStep();
+      takeCopyAway(function () { commitInlineTokens(target.blockId, ctx.tokens); });
       if (after) placeCaretAt(after.editable, after.offset);
     }
 
@@ -54773,10 +54770,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     function dropUntouchedCopy(blockId) {
       var blk = findBlock(activeDoc(), blockId);
-      if (!blk || !Alternatives.isUntouched(blk.variants.map(normalizeOptionKey))) return;
-      blk.variants = [blk.variants[blk.activeVariant]];
-      blk.activeVariant = 0;
-      dropIdleUndoStep();
+      if (!blk || !Alternatives.isUntouched(blk.variants)) return;
+      takeCopyAway(function () {
+        blk.variants = [blk.variants[blk.activeVariant]];
+        blk.activeVariant = 0;
+      });
       renderSingleBlock(blockId);
       scheduleSave();
     }
@@ -60039,14 +60037,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   Object.assign(appContext, {
     closeAllPopoversExcept: closeAllPopoversExcept,
     commitInlineTokens: commitInlineTokens,
-    dropIdleUndoStep: dropIdleUndoStep,
     finishTakeEdit: finishTakeEdit,
     getAltTokenContext: getAltTokenContext,
     holdAltWidth: function () { takesListUi.holdAltWidth(); },
     openTakeEditor: function (row, input) { takesListUi.openTakeEditor(row, input); },
     placeCaretAt: placeCaretAt,
     pushUndoSnapshot: pushUndoSnapshot,
-    renderAltPopoverContent: function () { takesListUi.renderAltPopoverContent(); }
+    renderAltPopoverContent: function () { takesListUi.renderAltPopoverContent(); },
+    takeCopyAway: takeCopyAway
   });
   var takesPopoverUi = globalThis.WriteOnTakesPopoverUi.install(appContext);
   var altAnchorEl = takesPopoverUi.altAnchorEl;
@@ -63569,7 +63567,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var snap = JSON.stringify(doc);
     var last = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
     if (last && last.docId === doc.id && last.json === snap) return;
-    state.undoStack.push({ docId: doc.id, json: snap });
+    pushUndoStep(doc.id, snap);
+  }
+
+  function pushUndoStep(docId, json) {
+    state.undoStack.push({ docId: docId, json: json });
     if (state.undoStack.length > 40) state.undoStack.shift();
     clearedRedo = { step: state.undoStack[state.undoStack.length - 1], redo: state.redoStack };
     state.redoStack = [];
@@ -63581,12 +63583,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
   }
 
-  /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. */
+  /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
   function dropIdleUndoStep() {
     var step = state.undoStack[state.undoStack.length - 1];
-    if (!step || undoableJson(JSON.parse(step.json)) !== undoableJson(activeDoc())) return;
+    if (!step || undoableJson(JSON.parse(step.json)) !== undoableJson(activeDoc())) return false;
     state.undoStack.pop();
     if (clearedRedo && clearedRedo.step === step && !state.redoStack.length) state.redoStack = clearedRedo.redo;
+    return true;
+  }
+
+  /**
+   * Take away an untouched copy (Alternatives.isUntouched) by running `takeAway`. One just made
+   * leaves no undo step, as if it had never been made; any other comes back with one Undo.
+   */
+  function takeCopyAway(takeAway) {
+    finishTakeEdit();
+    ensureStartOfDay();
+    var doc = activeDoc();
+    var before = JSON.stringify(doc);
+    takeAway();
+    if (!dropIdleUndoStep()) pushUndoStep(doc.id, before);
   }
 
   /** The first change to a take's words since the writer came to them: one undo step until they leave. */
@@ -70381,9 +70397,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         return;
       }
       var normVal = val.replace(/\s+/g, ' ').trim().toLowerCase();
-      var hasPlaceholderDup = curOpts.length === 2 && normalizeOptionKey(curOpts[0]) === normalizeOptionKey(curOpts[1]);
       var dupIdx = -1;
-      for (var oi = 0; oi < (hasPlaceholderDup ? 1 : curOpts.length); oi += 1) {
+      for (var oi = 0; oi < curOpts.length; oi += 1) {
         if (String(curOpts[oi] == null ? '' : curOpts[oi]).replace(/\s+/g, ' ').trim().toLowerCase() === normVal) {
           dupIdx = oi;
           break;
