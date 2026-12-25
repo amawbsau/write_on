@@ -329,6 +329,12 @@ test('"Copy link" in a draft\'s row copies its address, by the id the account kn
   await settle(30);
   assert.equal(await ctx.win.navigator.clipboard.readText(), 'http://localhost/?draft=SrvTowpath_1');
   assert.equal(toasts(ctx)[1], 'Link copied: it opens this draft wherever you are signed in.');
+  ctx.App.runCommand({ run: 'copyDraftLink' }); // the palette's "Copy link to this draft": the open draft's
+  await settle(30);
+  assert.equal(await ctx.win.navigator.clipboard.readText(), 'http://localhost/?draft=' + state(ctx).activeDocId);
+  var listed = ctx.win.WriteOnCommands.paletteCommands(ctx.win.WriteOnCommands.COMMANDS, { linkable: true }).some(function (c) { return c.id === 'draft.copyLink'; });
+  var unlisted = ctx.win.WriteOnCommands.paletteCommands(ctx.win.WriteOnCommands.COMMANDS, {}).some(function (c) { return c.id === 'draft.copyLink'; });
+  assert.deepEqual([listed, unlisted], [true, false], 'in the palette only where a page has an address');
   await appDom.closeApp(ctx.dom);
 
   var again = await arrive('?draft=SrvTowpath_1', { drafts: docs, storage: storage });

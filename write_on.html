@@ -29322,6 +29322,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     command('drafts.backup', 'Library', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
     command('drafts.tags', 'Library', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
     command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences', menu: 'Settings…', desktopKeys: ['Mod+,'] }),
+    command('draft.copyLink', 'Actions', 'Copy link to this draft', [], { run: 'copyDraftLink', words: 'address url share open check-in', needs: 'linkable' }),
     command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
     command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
@@ -48506,8 +48507,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (listName === 'finished') {
         acts.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { app.moveDraftBack(r.id); }));
       } else {
-        // A draft's own link (ADR 0072): where a page has an address. A finished row has no room for it by mouse; its `…` has it.
-        if (app.draftLinkOffered()) acts.appendChild(rowAction('⧉', 'Copy link to ' + r.title, function () { app.copyDraftLink(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
         acts.appendChild(rowAction('✓', 'Mark as finished: ' + r.title, function () { app.markDraftFinished(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
       }
       if (DraftLists.canDelete(state.docs, r.id)) {
@@ -69065,6 +69064,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   // The action each registered editing command runs (`run` in src/commands.js).
   var commandActions = {
     account: function () { accountUi.openAccount(); },
+    copyDraftLink: function () { arrivalUi.copyLink(state.activeDocId); },
     draftTags: draftsUi.openPageTags,
     undo: performUndo,
     redo: performRedo,
@@ -69306,7 +69306,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop() });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop(), linkable: arrivalUi.linkOffered() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));

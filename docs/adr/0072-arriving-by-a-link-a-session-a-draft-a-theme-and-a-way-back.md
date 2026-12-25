@@ -45,7 +45,7 @@ Until now the page read nothing from its address but an invitation in the hash (
 ### A draft's own address
 
 18. **`?draft=<id>` opens that draft**: the id this browser knows it by, or the id the account knows it by (looked up in every sync book kept in this browser, `Arrival.draftIn`), so one link opens the same draft on every device signed in once it has synced. A draft in Recently deleted is not opened. An id that names nothing here opens the usual draft and says nothing. If the recovery copy replaces the drafts after the first draw (ADR 0002), the id is looked for once more.
-19. **"Copy link"** is in a draft's row in the Library (an icon by mouse on Drafts; in the `…` menu by touch, on Finished too). It copies this page's address with `?draft=` and says what the link is worth: with the account's id, "it opens this draft wherever you are signed in"; before a first sync or on a page with no account, "in this browser only"; from the standalone file, "from this file, in this browser only". **The desktop app has no address and has no such action.**
+19. **"Copy link to this draft"** is a command in the palette for the open draft, and **"Copy link"** is in a row's `…` menu in the Library by touch. (A row has no room for another action by mouse: an icon there pushed the row's actions over its title in a narrow Library.) It copies this page's address with `?draft=` and says what the link is worth: with the account's id, "it opens this draft wherever you are signed in"; before a first sync or on a page with no account, "in this browser only"; from the standalone file, "from this file, in this browser only". **The desktop app has no address and has neither.**
 
 ### A theme for the visit
 

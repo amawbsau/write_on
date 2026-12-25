@@ -156,17 +156,19 @@ test('the way back is followed only by the writer\'s press, in the same tab, and
   await person.context.close();
 });
 
-test('a draft\'s own link, copied from its row in the Library, opens that draft', async function () {
+test('a draft\'s own link, copied from the palette, opens that draft', async function () {
   var person = await open(WIDTHS[0]);
   var page = person.page;
   await arrive(person, '');
-  await page.click('#draftsMenuBtn');
-  await page.hover('.wo-draft-row:has-text("Towpath")');
-  await page.click('[aria-label="Copy link to Towpath"]');
+  await page.evaluate(function (id) { window.WriteOnApp.switchDraft(id); }, DOCS[1].id);
+  await page.keyboard.press('Control+K');
+  await page.keyboard.type('copy link');
+  await page.keyboard.press('Enter');
   await page.waitForSelector('.wo-toast:has-text("Link copied")');
   var link = await page.evaluate(function () { return navigator.clipboard.readText(); });
   assert.equal(link, app.origin + '/?draft=' + DOCS[1].id);
-  assert.equal((await look(page)).title, 'Harbour');
+  await page.evaluate(function (id) { window.WriteOnApp.switchDraft(id); }, DOCS[0].id);
+  await page.clock.fastForward(1000);
   await page.goto(link + '&session=90');
   await page.waitForSelector('#arrivalOffer:not(.wo-hidden)');
   var at = await look(page);

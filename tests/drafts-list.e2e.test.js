@@ -143,7 +143,7 @@ test('a row\'s actions sit in one wrapper, with an `…` button for touch beside
   var row = rowFor(ctx, 'Harbour');
   var acts = row.querySelector('.wo-draft-acts');
   assert.deepEqual(Array.prototype.map.call(acts.children, function (c) { return c.getAttribute('aria-label'); }),
-    ['Folder for Harbour', 'Tags for Harbour', 'Copy link to Harbour', 'Mark as finished: Harbour', 'Delete draft Harbour'], 'every inline action is kept');
+    ['Folder for Harbour', 'Tags for Harbour', 'Mark as finished: Harbour', 'Delete draft Harbour'], 'every inline action is kept');
   var btn = more(ctx, 'Harbour');
   assert.equal(btn.parentNode, row);
   assert.equal(btn.getAttribute('aria-haspopup'), 'menu');

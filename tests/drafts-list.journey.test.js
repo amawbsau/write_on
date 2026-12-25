@@ -154,7 +154,7 @@ test('titles show whole on a line of their own, at four sizes in light and Midni
         });
         await page.keyboard.press('Escape');
       } else {
-        assert.deepEqual(shown, ['Folder', 'Tags', 'Copy', 'Mark', 'Delete'], where + ': every row action is still there');
+        assert.deepEqual(shown, ['Folder', 'Tags', 'Mark', 'Delete'], where + ': every row action is still there');
       }
       await page.evaluate(function () { document.querySelector('#draftsLists [data-list="finished"]').click(); });
       checkRows(await measure(page), where + ', Finished', SIZES[s].touch);
@@ -217,14 +217,13 @@ test('a row\'s actions are reached by Tab and pressed with Enter', async functio
   await page.evaluate(function () { document.querySelector('#draftsLists [data-list="drafts"]').click(); });
   await page.locator('#draftsList .wo-draft-row', { hasText: 'On writing the long middle' }).locator('.wo-draft-select').focus();
   var seen = [];
-  for (var i = 0; i < 6; i += 1) {
+  for (var i = 0; i < 5; i += 1) {
     await page.keyboard.press('Tab');
     seen.push(await page.evaluate(function () { return document.activeElement.getAttribute('aria-label'); }));
   }
-  assert.deepEqual(seen.slice(0, 5), [
+  assert.deepEqual(seen.slice(0, 4), [
     'Folder for On writing the long middle',
     'Tags for On writing the long middle',
-    'Copy link to On writing the long middle',
     'Mark as finished: On writing the long middle',
     'Delete draft On writing the long middle'
   ]);

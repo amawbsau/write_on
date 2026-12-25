@@ -589,8 +589,6 @@
       if (listName === 'finished') {
         acts.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { app.moveDraftBack(r.id); }));
       } else {
-        // A draft's own link (ADR 0072): where a page has an address. A finished row has no room for it by mouse; its `…` has it.
-        if (app.draftLinkOffered()) acts.appendChild(rowAction('⧉', 'Copy link to ' + r.title, function () { app.copyDraftLink(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
         acts.appendChild(rowAction('✓', 'Mark as finished: ' + r.title, function () { app.markDraftFinished(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
       }
       if (DraftLists.canDelete(state.docs, r.id)) {

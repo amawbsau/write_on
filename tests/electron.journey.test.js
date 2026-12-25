@@ -2098,10 +2098,12 @@ test('with a link\'s parameters in its own address the desktop app offers the sp
     assert.equal(s.win.url(), appUrl, 'the parameters are out of the address');
     assert.equal(await s.win.textContent('#arrivalBackLink'), 'Back to checkin.example');
     assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getState().sprint; }), null, 'nothing started');
-    await s.win.keyboard.press('Escape'); // the bar came stepped back: Esc brings it (ADR 0068)
-    await s.win.click('#draftsMenuBtn');
-    await s.win.waitForSelector('#draftsList .wo-draft-row');
-    assert.equal(await s.win.locator('[aria-label^="Copy link to"]').count(), 0, 'the desktop app has no address to copy');
+    var copied = await s.win.evaluate(function () { return window.WriteOnApp.copyDraftLink(window.WriteOnApp.getState().activeDocId); });
+    assert.equal(copied, false, 'the desktop app has no address to copy');
+    await s.win.keyboard.press('Control+K');
+    await s.win.keyboard.type('copy link to this');
+    assert.equal(await s.win.locator('#paletteList :text("Copy link to this draft")').count(), 0, 'and its palette offers no such command');
+    await s.win.keyboard.press('Escape');
     // Last: main refuses the navigation, and the driver then waits on it for good before any later press.
     await s.win.click('#arrivalBackLink', { noWaitAfter: true });
     await s.win.waitForTimeout(500);
