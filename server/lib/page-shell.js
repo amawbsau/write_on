@@ -115,11 +115,16 @@ function escapeAttr(text) {
 
 // Write_On's typography: the notes export's layout (src/notes.js) in the editor's serif, which the
 // reader's device has, so nothing is fetched. Colours follow the reader or the switch at the head.
+// A drawing (docs/adr/0077): on a dark page it is turned as the canvas's own dark mode turns it (the app's filter,
+// src/styles/figures.css, ADR 0071), ink and any colour the writer gave the canvas together; one that holds a picture
+// has a second SVG for a dark page, the picture turned back inside it, and the page shows the one that suits.
+var DRAW_LIGHT = '--draw:none;--draw-light:inline;--draw-dark:none';
+var DRAW_DARK = '--draw:invert(93%) hue-rotate(180deg);--draw-light:none;--draw-dark:inline';
 var CSS = [
-  ':root{--bg:#fffff8;--ink:#1d1d1b;--soft:#6b6658;--rule:#d9d4c3;--link:#7a3e12;color-scheme:light}',
-  '@media (prefers-color-scheme: dark){:root{--bg:#18191b;--ink:#e6e2d8;--soft:#a29d90;--rule:#3a3a3d;--link:#f0b07a;color-scheme:dark}}',
-  ':root:has(#wo-theme-light:checked){--bg:#fffff8;--ink:#1d1d1b;--soft:#6b6658;--rule:#d9d4c3;--link:#7a3e12;color-scheme:light}',
-  ':root:has(#wo-theme-dark:checked){--bg:#18191b;--ink:#e6e2d8;--soft:#a29d90;--rule:#3a3a3d;--link:#f0b07a;color-scheme:dark}',
+  ':root{--bg:#fffff8;--ink:#1d1d1b;--soft:#6b6658;--rule:#d9d4c3;--link:#7a3e12;' + DRAW_LIGHT + ';color-scheme:light}',
+  '@media (prefers-color-scheme: dark){:root{--bg:#18191b;--ink:#e6e2d8;--soft:#a29d90;--rule:#3a3a3d;--link:#f0b07a;' + DRAW_DARK + ';color-scheme:dark}}',
+  ':root:has(#wo-theme-light:checked){--bg:#fffff8;--ink:#1d1d1b;--soft:#6b6658;--rule:#d9d4c3;--link:#7a3e12;' + DRAW_LIGHT + ';color-scheme:light}',
+  ':root:has(#wo-theme-dark:checked){--bg:#18191b;--ink:#e6e2d8;--soft:#a29d90;--rule:#3a3a3d;--link:#f0b07a;' + DRAW_DARK + ';color-scheme:dark}',
   'body{margin:0;background:var(--bg);color:var(--ink);font:1.2rem/1.6 Charter,"Iowan Old Style","Sitka Text","Palatino Linotype",Georgia,serif;counter-reset:sidenote}',
   'a{color:var(--link)}',
   '.wo-page-head{width:87.5%;max-width:1400px;margin:0 auto;padding:1.25rem 0 0;display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.85rem;color:var(--soft)}',
@@ -137,6 +142,9 @@ var CSS = [
   'hr{border:0;border-top:1px solid var(--rule)}',
   'pre{overflow-x:auto;font-size:.85em}',
   'article img{max-width:100%;height:auto}',
+  '.wo-drawing img{filter:var(--draw)}',
+  '.wo-drawing-light{display:var(--draw-light)}',
+  '.wo-drawing-dark{display:var(--draw-dark)}',
   '.table-scroll{overflow-x:auto}',
   'table{border-collapse:collapse;font-size:1.05rem;line-height:1.35;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}',
   'th,td{padding:.35rem .9rem .35rem 0;text-align:left;vertical-align:top}',
@@ -260,6 +268,19 @@ function previewMeta(p) {
     meta('name', 'twitter:card', p.image ? 'summary_large_image' : 'summary');
 }
 
+function picture(img, svg, kind) {
+  return '<picture class="wo-drawing' + kind + '"><source type="image/svg+xml" srcset="' + escapeAttr(svg) + '"/>' + img + '</picture>';
+}
+
+/**
+ * A drawing on a page (docs/adr/0077): `img` is its PNG's tag, already safe, which a link preview, a feed reader and
+ * anything that shows no SVG take; around it the SVG a browser shows, at `svg`, and, for one that holds a picture,
+ * the SVG for a dark page at `dark`. The server writes this at its own addresses, the app's preview at the draft's own data.
+ */
+function drawing(img, svg, dark) {
+  return dark ? picture(img, svg, ' wo-drawing-light') + picture(img, dark, ' wo-drawing-dark') : picture(img, svg, '');
+}
+
 // A note's toggle as sanitise() keeps the renderer's (src/notes.js): a side note's id starts sn-, a margin note's mn-.
 var NOTE_TOGGLE = /<input type="checkbox" id="(sn|mn)-[A-Za-z0-9-]*" class="margin-toggle"\/>/g;
 
@@ -303,5 +324,5 @@ module.exports = {
   names: function () { return allFiles().map(function (f) { return f.name; }); },
   isFace: isFace, faceOf: faceOf, css: css, embedded: embedded,
   escapeText: escapeText, escapeAttr: escapeAttr, styleFor: styleFor, dateOf: dateOf, shell: shell,
-  canonicalOf: canonicalOf, writerOf: writerOf, page: page, frame: frame
+  canonicalOf: canonicalOf, writerOf: writerOf, drawing: drawing, page: page, frame: frame
 };

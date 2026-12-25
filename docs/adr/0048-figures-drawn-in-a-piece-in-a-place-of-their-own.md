@@ -1,6 +1,6 @@
 # Figures drawn in a piece, in a place of their own
 
-**Status: decided by the owner, 23 December 2026 (DR-02 A on the decisions page of the full review; stream #259, slice G2). What the owner's choice did not settle was decided by Claude in that slice, each marked "(G2)". Builds on ADR 0044 (the engine, the bundle, what is stored). Amended by ADR 0071 (G5): on the page a drawing is shown on the theme's paper, and the canvas opens on it; what is stored and exported is unchanged.**
+**Status: decided by the owner, 23 December 2026 (DR-02 A on the decisions page of the full review; stream #259, slice G2). What the owner's choice did not settle was decided by Claude in that slice, each marked "(G2)". Builds on ADR 0044 (the engine, the bundle, what is stored). Amended by ADR 0071 (G5): on the page a drawing is shown on the theme's paper, and the canvas opens on it; what is stored and exported is unchanged. Amended by [ADR 0077](0077-a-drawing-on-a-published-page-follows-the-readers-dark-mode.md) (Q6): a published Write_On page is sent the drawing's SVG beside its PNG, the picture without its scene, so the page can turn it for a dark page.**
 
 ADR 0044 gave the app a canvas (`drawing/write-on-drawing.js`, `window.WriteOnDrawing`) and said a drawing is one SVG that carries its scene, stored as an image. This ADR records how a writer reaches it and what happens to the draft.
 

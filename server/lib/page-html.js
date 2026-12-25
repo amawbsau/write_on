@@ -126,7 +126,14 @@ function openTag(element, kept, selfClosing) {
   return '<' + element + attrs + (selfClosing ? '/>' : '>');
 }
 
-function createWriter(srcs) {
+/** An image's tag as written: a drawing's (its PNG is one the server kept an SVG for, docs/adr/0077) inside its picture. */
+function imageTag(kept, pictures) {
+  var tag = openTag('img', kept, true);
+  var src = kept.filter(function (a) { return a[0] === 'src'; })[0][1];
+  return has(pictures, src) ? pageShell.drawing(tag, pictures[src].svg, pictures[src].dark) : tag;
+}
+
+function createWriter(srcs, pictures) {
   var out = [];
   var open = [];
 
@@ -142,6 +149,7 @@ function createWriter(srcs) {
   function start(element, attrText, selfClosing) {
     var kept = attributesOf(element, attrText, srcs);
     if (!complete(element, kept)) return;
+    if (element === 'img') return out.push(imageTag(kept, pictures));
     if (VOID[element]) return out.push(openTag(element, kept, true));
     out.push(openTag(element, kept, false));
     if (selfClosing) out.push('</' + element + '>');
@@ -186,11 +194,12 @@ function step(source, i, writer) {
 
 /**
  * The fragment rebuilt from the allowlist: safe to put in a page, whatever it was given. `srcs` maps
- * each image the server keeps ('wo-img://id') to its address; any other image is left out.
+ * each image the server keeps ('wo-img://id') to its address; any other image is left out. `pictures` maps the address
+ * of a drawing's PNG to its SVGs' ({ svg, dark }, docs/adr/0077): that image is written as a drawing, by the server alone.
  */
-function sanitise(html, srcs) {
+function sanitise(html, srcs, pictures) {
   var source = String(html == null ? '' : html);
-  var writer = createWriter(srcs || {});
+  var writer = createWriter(srcs || {}, pictures || {});
   var i = 0;
   while (i < source.length) i += step(source, i, writer);
   return writer.done();

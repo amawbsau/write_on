@@ -6,6 +6,8 @@
 
 **Amended 24 December 2026 (slice H5, stream #259; [ADR 0061](0061-a-new-pages-address-shown-and-chosen-and-a-page-where-there-is-none.md)):** a new page's address is shown to the writer before the first publish and its last part is theirs to change; the server takes the address asked for or refuses it (400 `bad_slug`, 409 `slug_taken` for one a page of theirs has or had) and no longer adds `-2` itself (decision 6: the suggestion is the page's, from `oldSlugs` in `GET /api/pages`); and a reader's 410 and 404 are a small page of the pages' own (decision 5's "leads to its 410").
 
+**Amended 25 December 2026 (slice Q6, stream #259; [ADR 0077](0077-a-drawing-on-a-published-page-follows-the-readers-dark-mode.md)):** a drawing's SVG is kept beside its PNG, as one more file of the page at `/@/images/<sha256>.svg`. Decision 2 stands: an image sent as an image is still one of the four kinds by its bytes. An SVG comes only in the publish's `drawings` field, only for an image the article shows, is kept only if it is wholly what Write_On's export of a drawing writes, and is served under a policy of its own.
+
 ## Context
 
 PP1 kept no `<img>`: a draft's images live in the draft as data URIs (`doc.meta.images`, referenced as `wo-img://id`), and the public page may load nothing from anywhere but its own server. Images are made by a signed-in writer and served to anyone, so they must be what they claim to be, bounded in size, and unable to act as a page. The public page is `sandbox`ed, so its origin is opaque.

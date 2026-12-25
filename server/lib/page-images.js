@@ -14,7 +14,7 @@ var COUNT_MAX = 40;
 var PREFIX = '/@/images/';
 var ID = /^[A-Za-z0-9_-]{1,100}$/;
 var DATA_URI = /^data:image\/[a-z0-9.+-]{1,30};base64,([A-Za-z0-9+/]*={0,2})$/;
-var PATH = /^\/@\/images\/([0-9a-f]{64})\.(png|jpg|gif|webp)$/;
+var PATH = /^\/@\/images\/([0-9a-f]{64})\.(png|jpg|gif|webp|svg)$/;
 
 function startsWith(bytes, at, text) {
   return bytes.length >= at + text.length && bytes.toString('latin1', at, at + text.length) === text;
@@ -27,6 +27,9 @@ var KINDS = [
   { type: 'image/gif', ext: 'gif', is: function (b) { return startsWith(b, 0, 'GIF87a') || startsWith(b, 0, 'GIF89a'); } },
   { type: 'image/webp', ext: 'webp', is: function (b) { return startsWith(b, 0, 'RIFF') && startsWith(b, 8, 'WEBP'); } }
 ];
+// A drawing's SVG (page-drawings.js, docs/adr/0077) is kept and served beside them, but never read as one of them:
+// an image sent as an image is still only one of the four.
+var SVG = { type: 'image/svg+xml', ext: 'svg' };
 
 function bad() {
   return new HttpError(400, 'bad_image');
@@ -41,6 +44,12 @@ function kindOf(bytes) {
   return KINDS.filter(function (k) { return k.is(bytes); })[0] || null;
 }
 
+/** Bytes as they are kept: named by their SHA-256, of a kind ({ type, ext }). */
+function kept(data, kind) {
+  var hash = crypto.createHash('sha256').update(data).digest('hex');
+  return { hash: hash, type: kind.type, ext: kind.ext, path: PREFIX + hash + '.' + kind.ext, data: data };
+}
+
 /** One image, read and checked: { ref, hash, type, ext, path, data }. */
 function imageOf(id, value) {
   var m = ID.test(id) && typeof value === 'string' ? DATA_URI.exec(value) : null;
@@ -50,8 +59,7 @@ function imageOf(id, value) {
   if (data.length > IMAGE_MAX) throw tooLarge('image_too_large');
   var kind = kindOf(data);
   if (!kind) throw bad();
-  var hash = crypto.createHash('sha256').update(data).digest('hex');
-  return { ref: 'wo-img://' + id, hash: hash, type: kind.type, ext: kind.ext, path: PREFIX + hash + '.' + kind.ext, data: data };
+  return Object.assign({ ref: 'wo-img://' + id }, kept(data, kind));
 }
 
 /** A publish's images ({ id: data URI }, or none), each read and checked, within the page's caps. */
@@ -77,7 +85,7 @@ function pathOf(path) {
 
 /** The extension a kept type is served under. */
 function extOf(type) {
-  return KINDS.filter(function (k) { return k.type === type; })[0].ext;
+  return KINDS.concat(SVG).filter(function (k) { return k.type === type; })[0].ext;
 }
 
-module.exports = { imagesOf: imagesOf, pathOf: pathOf, extOf: extOf, IMAGE_MAX: IMAGE_MAX, PAGE_MAX: PAGE_MAX, COUNT_MAX: COUNT_MAX };
+module.exports = { imagesOf: imagesOf, pathOf: pathOf, extOf: extOf, kept: kept, SVG: SVG, IMAGE_MAX: IMAGE_MAX, PAGE_MAX: PAGE_MAX, COUNT_MAX: COUNT_MAX };
