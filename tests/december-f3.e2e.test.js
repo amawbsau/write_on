@@ -230,7 +230,7 @@ test('the line is a first launch\'s only: not on a return, and not in the journe
   await appDom.closeApp(kit.dom);
 });
 
-test('the first launch is saved, so the next one is a return to the empty draft with nothing offered (FW-01)', async function () {
+test('the first launch is saved, so the next one is a return to the empty draft; with drafts and no mark of a line owed, nothing is offered (FW-01, T6)', async function () {
   var ctx = await firstLaunch();
   await settle(300);
   var stored = ctx.win.localStorage.getItem(appDom.KEYS.docs);

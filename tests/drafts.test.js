@@ -148,6 +148,35 @@ test('the text\'s pictures are added to the draft\'s, and one it has keeps what 
   assert.equal(old.images.a.dataUri, 'old');
 });
 
+test('an older draft put back brings its words, and keeps the file, the marks and all else the draft has now', function () {
+  var words = ['overflowNotes', 'references', 'images', 'botOptions', 'paragraphNotes', 'deletedCards', 'deletedAt'];
+  function draft(at) {
+    var meta = { fileMark: at, board: { at: at }, sourceCards: { at: at }, ghostPost: { id: at }, historySnapshots: [at], aFieldOfALaterVersion: at };
+    words.forEach(function (key) { meta[key] = at; });
+    return { id: 'd1', title: at, blocks: [at], overflow: [at], filePath: '/' + at + '.md', meta: meta };
+  }
+  var now = draft('now');
+  var was = JSON.stringify(now);
+  var got = Drafts.keptThroughUndo(draft('then'), now);
+  assert.deepEqual([got.id, got.title, got.blocks, got.overflow, got.filePath], ['d1', 'then', ['then'], ['then'], '/now.md']);
+  Object.keys(now.meta).forEach(function (key) {
+    assert.deepEqual(got.meta[key], words.indexOf(key) === -1 ? now.meta[key] : 'then', key);
+  });
+  assert.deepEqual(Object.keys(got.meta), Object.keys(now.meta), 'in the order they were, so a sync finds nothing changed');
+  assert.equal(JSON.stringify(now), was);
+});
+
+test('what only one of the two drafts has: the words\' fields as then, the rest as now', function () {
+  var then = { id: 'd1', filePath: null, meta: { board: {}, sourceCards: {}, tags: ['a'], references: '@misc{a}' } };
+  assert.deepEqual(Drafts.keptThroughUndo(then, { id: 'd1', filePath: '/a.md', meta: { fileMark: 'm', paragraphNotes: [1] } }),
+    { id: 'd1', filePath: '/a.md', meta: { fileMark: 'm', references: '@misc{a}' } });
+  assert.deepEqual(Drafts.keptThroughUndo({ id: 'd1', filePath: null }, { id: 'd1', filePath: null }), { id: 'd1', filePath: null, meta: {} });
+});
+
+test('a draft gone for good comes back whole, but nobody knows what its file holds now', function () {
+  assert.deepEqual(Drafts.keptThroughUndo({ id: 'd1', filePath: '/a.md', meta: { fileMark: 'm', tags: ['a'] } }, null), { id: 'd1', filePath: '/a.md', meta: { tags: ['a'] } });
+});
+
 test('a channel copy takes the brief, kind, folder and tags, and nothing else (ADR 0022)', function () {
   assert.deepEqual(Drafts.copiedToSibling({
     brief: { oneThing: 'Warm rooms' }, clearWriting: true, pieceKind: 'decision', folder: 'Poems', tags: ['sea'],

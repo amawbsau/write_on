@@ -31,7 +31,7 @@ A card belongs to the column whose heading is nearest across, and a column's car
 
 - **Apply** takes a snapshot for the page's undo (`pushUndoSnapshot`, as the Outline's move does), then puts the draft's blocks in the cards' order (`Board.reorder`). A block that is not a card (a list, a quotation, a figure, an empty line) travels with the paragraph or heading before it, so a list stays under the paragraph that introduces it. Nothing is rewritten: blocks are moved whole, with their takes and ghosts.
 - **Undo** before Apply puts the cards back in the draft's order. After Apply it is the page's own undo (and the cards follow the draft back). Ctrl+Z in the draft after leaving the Board does the same.
-- **The page's undo is for the words.** A snapshot restored by undo or redo keeps the board the draft has now (`Board.keepThroughUndo`, one line in `restoreSnapshot`): otherwise undoing a sentence typed an hour ago would also throw away every sketch made on the board since. The cards then follow the draft the next time the Board is opened.
+- **The page's undo is for the words.** A snapshot restored by undo or redo keeps the board the draft has now (`Drafts.keptThroughUndo`, [ADR 0035](0035-a-drafts-meta-fields-kept-by-one-list.md)): otherwise undoing a sentence typed an hour ago would also throw away every sketch made on the board since. The cards then follow the draft the next time the Board is opened.
 - While the Board is open the page's shortcuts are off, as in the drawing place: Ctrl+Z belongs to the canvas, whose own undo does not hold the page's changes to the cards (`CaptureUpdateAction.NEVER`).
 
 ### 3. What is stored: one field of the draft's meta (G3)

@@ -46,32 +46,54 @@ test('the line is offered on a first launch only: not over a recovered copy, onc
   assert.equal(Starting.offers(null), false);
 });
 
-test('a line still owed in this tab is offered as on a first launch, on the same terms (T5, ADR 0072)', function () {
+test('a line still owed on this device is offered as on a first launch, on the same terms (T6)', function () {
   assert.equal(Starting.offers({ firstRun: false, owed: true }), true);
-  assert.equal(Starting.offers({ firstRun: false, owed: 'doc_sample' }), true);
   assert.equal(Starting.offers({ firstRun: false, owed: true, source: 'recovery' }), false);
   assert.equal(Starting.offers({ firstRun: false, owed: true, edited: true }), false);
+  assert.equal(Starting.offers({ firstRun: false, owed: true, sampleFirst: true }), false);
   assert.equal(Starting.offers({ firstRun: false, owed: false }), false);
 });
 
-test('what is owed is read from the tab\'s history entry: true, or the sample to offer with it', function () {
-  assert.equal(Starting.owedIn(null), false);
-  assert.equal(Starting.owedIn(undefined), false);
-  assert.equal(Starting.owedIn('woStartOwed'), false);
-  assert.equal(Starting.owedIn({}), false);
-  assert.equal(Starting.owedIn({ woStartOwed: true }), true);
-  assert.equal(Starting.owedIn({ woStartOwed: 'doc_sample' }), 'doc_sample');
-  assert.equal(Starting.owedIn({ woStartOwed: 1 }), false, 'nothing else is believed');
-  assert.equal(Starting.owedIn({ woStartOwed: '' }), false);
+test('a first launch owes the line: not one whose drafts came back from the recovery copy, not the kit, not a return (T6)', function () {
+  assert.equal(Starting.owes({ firstRun: true }), true);
+  assert.equal(Starting.owes({ firstRun: true, source: 'local', edited: true }), true, 'written in before it could be offered: still unanswered');
+  assert.equal(Starting.owes({ firstRun: true, source: 'recovery' }), false, 'a writer whose drafts came back is no new writer');
+  assert.equal(Starting.owes({ firstRun: true, sampleFirst: true }), false);
+  assert.equal(Starting.owes({ firstRun: false }), false);
+  assert.equal(Starting.owes(null), false);
 });
 
-test('marking the entry keeps whatever else it holds, and unmarking takes only the mark', function () {
-  assert.deepEqual(Starting.withOwed(null, true), { woStartOwed: true });
-  assert.deepEqual(Starting.withOwed({ other: 1 }, 'doc_sample'), { other: 1, woStartOwed: 'doc_sample' });
-  var held = { other: 1, woStartOwed: true };
-  assert.deepEqual(Starting.withOwed(held, false), { other: 1 });
-  assert.deepEqual(held, { other: 1, woStartOwed: true }, 'the entry given is not changed');
-  assert.deepEqual(Starting.withOwed('text', false), {});
+test('what is owed is read from the settings: openings left and the sample; a copy without it owes nothing (T6)', function () {
+  var none = { left: 0, sample: '' };
+  assert.deepEqual(Starting.owed({}), none, 'stored before this version: answered, with nothing guessed');
+  assert.deepEqual(Starting.owed(null), none);
+  assert.deepEqual(Starting.owed(Settings.defaults()), none, 'and the default says the same');
+  assert.deepEqual(Starting.owed({ startOwed: { left: 2, sample: 'doc_sample' } }), { left: 2, sample: 'doc_sample' });
+  assert.deepEqual(Starting.owed({ startOwed: { left: 1 } }), { left: 1, sample: '' });
+  [true, 3, 'yes', [], { left: -1 }, { left: 1.5 }, { left: '2' }, { left: Starting.OPENINGS + 1 }, { left: NaN }].forEach(function (mark) {
+    assert.deepEqual(Starting.owed({ startOwed: mark }), none, JSON.stringify(mark) + ' is not believed');
+  });
+  assert.deepEqual(Starting.owed({ startOwed: { left: 1, sample: 7 } }), { left: 1, sample: '' });
+});
+
+test('owed at a first launch for three openings; each opening it is shown at takes one; an answer ends it (T6)', function () {
+  assert.equal(Starting.OPENINGS, 3);
+  var s = Starting.owing('doc_sample');
+  assert.deepEqual(s, { startOwed: { left: 3, sample: 'doc_sample' } });
+  assert.deepEqual(Starting.owing(null), { startOwed: { left: 3, sample: '' } });
+  s = Starting.shownOnce(s);
+  assert.deepEqual(s, { startOwed: { left: 2, sample: 'doc_sample' } });
+  s = Starting.shownOnce(Starting.shownOnce(s));
+  assert.deepEqual(s, { startOwed: { left: 0, sample: '' } }, 'the third was the last: nothing is kept');
+  assert.deepEqual(Starting.shownOnce(s), s);
+  assert.deepEqual(Starting.ANSWERED, { startOwed: { left: 0, sample: '' } });
+  assert.deepEqual(Starting.shownOnce({}), Starting.ANSWERED);
+});
+
+test('the mark is this device\'s: it is in the settings record and not among the account\'s goals (T6)', function () {
+  assert.deepEqual(Settings.DEFAULTS.startOwed, { left: 0, sample: '' });
+  assert.deepEqual(Settings.stored({ startOwed: { left: 2, sample: 'd' } }).startOwed, { left: 2, sample: 'd' });
+  assert.equal(GoalsSync.FIELDS.indexOf('startOwed'), -1);
 });
 
 test('the line\'s words are the owner\'s', function () {
