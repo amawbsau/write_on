@@ -16,7 +16,6 @@
   var Toolbar = globalThis.WriteOnToolbar;
   var Links = globalThis.WriteOnLinks;
   var Formats = globalThis.WriteOnFormats;
-  var Tables = globalThis.WriteOnTables;
   var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
   var DraftLists = globalThis.WriteOnDraftLists;
@@ -1201,12 +1200,28 @@
   var wireProblemsAndPositioning = labDrawerUi.wireProblemsAndPositioning;
   var renderLabDrawer = labDrawerUi.renderLabDrawer;
 
+  // Links and pasting (src/links-ui.js): the text paste, the link box and bare addresses. It and the right-click menu need each other.
+  Object.assign(appContext, {
+    blockEditable: blockEditable,
+    clearMultiBlockSelection: clearMultiBlockSelection,
+    expandCaretToWordIfCollapsed: expandCaretToWordIfCollapsed,
+    findAtomicTokenInEditable: findAtomicTokenInEditable,
+    getMultiSelectedBlockRange: getMultiSelectedBlockRange,
+    isWholeBlock: isWholeBlock,
+    linkElement: linkElement,
+    liveRange: liveRange,
+    openExternalUrl: openExternalUrl,
+    pasteInCode: function (blk, editable, range, clip) { return contextMenuUi.pasteInCode(blk, editable, range, clip); }, // the menu part is installed next
+    renderRawVariantIntoElement: renderRawVariantIntoElement,
+    serializeDomNodes: serializeDomNodes,
+    splitEditableSelectionMarkdown: splitEditableSelectionMarkdown
+  });
+  var linksUi = globalThis.WriteOnLinksUi.install(appContext);
+
   // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
   Object.assign(appContext, {
     touchMode: touchMode,
     updateSelectionToolbar: updateSelectionToolbar,
-    expandCaretToWordIfCollapsed: expandCaretToWordIfCollapsed,
-    getMultiSelectedBlockRange: getMultiSelectedBlockRange,
     getMultiSelectedText: getMultiSelectedText,
     // What the menu's buttons call: the takes, the ghost and Overflow actions, the clipboard and full screen.
     clearBotAlternatives: clearBotAlternatives,
@@ -1217,11 +1232,10 @@
     insertOrWrapMathSelection: insertOrWrapMathSelection,
     linkInlineChords: linkInlineChords,
     makeInlineAltFromSelection: makeInlineAltFromSelection,
-    blockEditable: blockEditable,
-    pasteAt: pasteAt,
+    pasteAt: linksUi.pasteAt,
     pasteInCell: function (blockId, text) { return tableUi.pasteInCell(blockId, text); }, // the table part is installed later
-    pasteOverBlocks: pasteOverBlocks,
-    pastedWords: pastedWords,
+    pasteOverBlocks: linksUi.pasteOverBlocks,
+    pastedWords: linksUi.pastedWords,
     setMultiBlockSelection: setMultiBlockSelection,
     readClipboard: readClipboard,
     resolveGhostAction: resolveGhostAction,
@@ -3506,46 +3520,6 @@
     return true;
   }
 
-  /** A caret given as an element and a child offset, as the text node just before it and that node's end. */
-  function textPointOf(container, offset) {
-    var before = container && container.nodeType === 1 ? container.childNodes[offset - 1] : null;
-    if (before && before.nodeType === 3) return { node: before, offset: before.nodeValue.length };
-    return { node: container, offset: offset };
-  }
-
-  /** Inside a link, code, or an alternative, ghost, note, equation or image: no address is linked there. */
-  function insideLinkOrAtom(node, editable) {
-    var parent = node.parentElement;
-    return Boolean(findAtomicTokenInEditable(node, editable) || (parent && parent.closest('a, code') && editable.contains(parent.closest('a, code'))));
-  }
-
-  /**
-   * A bare web address becomes a link once the space after it is typed. What was typed is kept
-   * as an undo step first, so Ctrl+Z straight after takes back only the link.
-   */
-  function linkBareAddressAtCaret(editable, block, ev) {
-    if (!ev || ev.inputType !== 'insertText' || !/\s$/.test(ev.data || '')) return false;
-    var sel = window.getSelection();
-    if (!sel || !sel.rangeCount || !sel.isCollapsed) return false;
-    var at = textPointOf(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
-    var node = at.node;
-    var offset = at.offset;
-    if (!node || node.nodeType !== 3 || insideLinkOrAtom(node, editable)) return false;
-    var hit = Links.bareBefore(node.nodeValue.slice(0, offset));
-    if (!hit) return false;
-    block.variants[block.activeVariant] = serializeEditableDom(editable);
-    pushUndoSnapshot();
-    var address = node.splitText(hit.start);
-    var rest = address.splitText(hit.end - hit.start);
-    address.parentNode.replaceChild(linkElement({ text: address.nodeValue, href: hit.href }), address);
-    var range = document.createRange();
-    range.setStart(rest, offset - hit.end);
-    range.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    return true;
-  }
-
   function wireEditableEvents(editable, blockId) {
     var dirtySinceFocus = false;
 
@@ -3636,7 +3610,7 @@
         scheduleSave();
         return;
       }
-      linkBareAddressAtCaret(editable, block, ev);
+      linksUi.linkBareAddressAtCaret(editable, block, ev);
       if (block.type === 'quote') followQuoteClosing(editable, ev);
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
@@ -3868,7 +3842,7 @@
         ev.preventDefault(); // the editor never follows a link itself
         if (!linkEl.closest('.wo-alt, .wo-ghost, .wo-note')) {
           ev.stopPropagation();
-          onLinkClick(linkEl, ev);
+          linksUi.onLinkClick(linkEl, ev);
           return;
         }
       }
@@ -3928,11 +3902,7 @@
       }
     });
 
-    // Text, when no image took the paste (slice M1).
-    editable.addEventListener('paste', function (ev) {
-      if (ev.defaultPrevented || !ev.clipboardData || typeof ev.clipboardData.getData !== 'function') return;
-      pasteText(ev, blockId, editable, ev.clipboardData.getData('text/plain'));
-    });
+    linksUi.bindPaste(editable, blockId);
 
     editable.addEventListener('drop', function (ev) {
       if (!ev.dataTransfer || !ev.dataTransfer.files || ev.dataTransfer.files.length === 0 || typeof insertImageFiles !== 'function') return;
@@ -4722,262 +4692,6 @@
       cur = cur.parentElement;
     }
     return null;
-  }
-
-  /* --------------------------------------------------------------------------
-   * Links and pasting (slice M1)
-   * ------------------------------------------------------------------------*/
-
-  /** The length of the text the Markdown shows on the page. */
-  function renderedLength(md) {
-    var probe = document.createElement('div');
-    renderRawVariantIntoElement(probe, md);
-    return probe.textContent.length;
-  }
-
-  /** Put the caret in the block just before the words `afterMd` shows at its end. */
-  function caretBeforeTail(blockId, afterMd) {
-    var editable = blockEditable(blockId);
-    if (editable) placeCaretAt(editable, editable.textContent.length - renderedLength(afterMd));
-  }
-
-  /** Ctrl+V: the clipboard's text over the selected paragraphs, or else at the live selection in this one; in code, as it was copied. */
-  function pasteText(ev, blockId, editable, clip) {
-    var sel = window.getSelection();
-    var range = sel && sel.rangeCount && editable.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0) : null;
-    var over = getMultiSelectedBlockRange();
-    var blk = findBlock(activeDoc(), blockId);
-    var done;
-    if (over) done = pasteOverBlocks(over, pastedWords(clip));
-    else if (blk && blk.type === 'code') done = contextMenuUi.pasteInCode(blk, editable, range, clip);
-    else done = pasteAt(blockId, editable, range, pastedWords(clip));
-    if (done) ev.preventDefault();
-  }
-
-  /** A caret inside a take, ghosted words, a note, a citation, maths or a picture, moved to just after it: a paste there must not take the piece's place. */
-  function caretOutsidePiece(editable, range) {
-    var piece = range.collapsed ? findAtomicTokenInEditable(range.startContainer, editable) : null;
-    if (!piece) return range;
-    var after = document.createRange();
-    after.setStartAfter(piece);
-    after.collapse(true);
-    return after;
-  }
-
-  /**
-   * A paste of text at a range (slice M1), from Ctrl+V or the right-click menu: an address over a
-   * selection links it; several lines become their own blocks, read as Markdown; one line goes in at
-   * the caret and shows its formats at once. Whether the words went in.
-   */
-  function pasteAt(blockId, editable, range, text) {
-    var kind = Links.pasteKind(text, Boolean(range && range.toString().trim()));
-    var blk = findBlock(activeDoc(), blockId);
-    if (kind === 'none' || !range || !blk) return false;
-    pushUndoSnapshot();
-    markSessionActivity(blockId, 'drafted');
-    var parts = splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range));
-    if (kind === 'blocks') {
-      pasteBlocks(blk, parts, text);
-      return true;
-    }
-    var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
-    blk.variants[blk.activeVariant] = parts.beforeMd + md + parts.afterMd;
-    renderSingleBlock(blockId);
-    caretBeforeTail(blockId, parts.afterMd);
-    saveToStorage();
-    return true;
-  }
-
-  /** Pasted text, read as Markdown, in place of whole selected paragraphs (`over`, from getMultiSelectedBlockRange). Whether the words went in. */
-  function pasteOverBlocks(over, text) {
-    if (!text.trim()) return false;
-    pushUndoSnapshot();
-    var doc = activeDoc();
-    var pasted = Core.parseWorkingMarkdown(text).blocks;
-    doc.blocks.splice.apply(doc.blocks, [over.lo, over.blocks.length].concat(pasted));
-    clearMultiBlockSelection();
-    pasted.forEach(function (b) { markSessionActivity(b.id); });
-    markSessionActivity(null, 'drafted');
-    renderPageBlocks();
-    focusBlock(pasted[pasted.length - 1].id, true);
-    saveToStorage();
-    return true;
-  }
-
-  /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053). */
-  function pastedWords(text) {
-    return Tables.fromTabbed(text) || text;
-  }
-
-  /** The pasted block that joins the words before the caret, taken off the list; a table can't join words, so an empty one stands in and the table follows. */
-  function pastedLead(pasted, beforeMd) {
-    return pasted[0].type === 'table' && beforeMd.trim() ? Core.createBlock('p', ['']) : pasted.shift();
-  }
-
-  /** The block the words after the caret close: the last one pasted, or a new paragraph after a table (always) or a rule (when there are words). */
-  function pastedTail(pasted, blk, afterMd) {
-    var last = pasted.length ? pasted[pasted.length - 1] : blk;
-    if (last.type !== 'table' && !(last.type === 'hr' && afterMd.trim())) return last;
-    pasted.push(Core.createBlock('p', ['']));
-    return pasted[pasted.length - 1];
-  }
-
-  /** Several pasted lines: the first joins the paragraph at the caret, the rest follow as blocks, and the words after the caret close the last. */
-  function pasteBlocks(blk, parts, text) {
-    var doc = activeDoc();
-    var pasted = Core.parseWorkingMarkdown(text).blocks;
-    var first = pastedLead(pasted, parts.beforeMd);
-    var lead = /^\s/.test(text) && /\S$/.test(parts.beforeMd) ? ' ' : '';
-    if (!parts.beforeMd.trim() && blk.type === 'p') blk.type = first.type;
-    blk.variants[blk.activeVariant] = parts.beforeMd + lead + first.variants[first.activeVariant];
-    var last = pastedTail(pasted, blk, parts.afterMd);
-    if (!isWholeBlock(last)) last.variants[last.activeVariant] += parts.afterMd;
-    doc.blocks.splice.apply(doc.blocks, [findBlockIndex(doc, blk.id) + 1, 0].concat(pasted));
-    renderPageBlocks();
-    if (isWholeBlock(last)) focusBlock(blk.id, true);
-    else caretBeforeTail(last.id, parts.afterMd);
-    saveToStorage();
-  }
-
-  /** Which of its block's links (an index into Links.find of the raw text) the link on the page is. */
-  function linkIndexOf(a) {
-    var editable = a.closest('.wo-editable');
-    var blk = findBlock(activeDoc(), editable.getAttribute('data-block-id'));
-    var label = serializeDomNodes(a);
-    var href = a.getAttribute('data-href');
-    var same = Array.prototype.filter.call(editable.querySelectorAll('a.wo-link'), function (x) {
-      return !x.closest('.wo-alt, .wo-ghost, .wo-note') && x.getAttribute('data-href') === href && serializeDomNodes(x) === label;
-    });
-    return Links.nth(blk.variants[blk.activeVariant] || '', label, href, same.indexOf(a));
-  }
-
-  /** The link the range sits in, or null. */
-  function linkAround(range) {
-    var node = range.commonAncestorContainer;
-    var elNode = node.nodeType === 1 ? node : node.parentElement;
-    var a = elNode && elNode.closest ? elNode.closest('a.wo-link') : null;
-    return a && !a.closest('.wo-alt, .wo-ghost, .wo-note') ? a : null;
-  }
-
-  /** The link box for an existing link, under it. */
-  function editLink(a, focusInput) {
-    var blockId = a.closest('.wo-editable').getAttribute('data-block-id');
-    var target = { blockId: blockId, index: linkIndexOf(a), href: a.getAttribute('data-href') };
-    openLinkPopover(target, a.getBoundingClientRect(), focusInput);
-  }
-
-  /** A click on a link in the page: Ctrl or Cmd opens it; a plain click shows its box (the caret stays where it was put). */
-  function onLinkClick(a, ev) {
-    if (ev.ctrlKey || ev.metaKey) {
-      closeAllPopoversExcept(null);
-      openExternalUrl(Links.safeHref(a.getAttribute('data-href')));
-      return;
-    }
-    editLink(a, false);
-  }
-
-  function openLinkPopover(target, rect, focusInput) {
-    closeAllPopoversExcept('linkPopover');
-    state.linkTarget = target;
-    el('linkUrlInput').value = target.href || '';
-    el('linkStatus').textContent = '';
-    el('linkRemoveBtn').classList.toggle('wo-hidden', target.index == null);
-    el('linkOpenBtn').classList.toggle('wo-hidden', !Links.safeHref(target.href));
-    el('selectionToolbar').classList.add('wo-hidden');
-    el('linkPopover').classList.remove('wo-hidden');
-    positionFloatingElement(el('linkPopover'), rect, false);
-    if (focusInput) el('linkUrlInput').focus();
-  }
-
-  /** The caret's place, when it is in a paragraph: { blockId, range, editable }. */
-  function caretInfo() {
-    var range = liveRange();
-    var node = range ? range.startContainer : null;
-    var elNode = node && (node.nodeType === 1 ? node : node.parentElement);
-    var editable = elNode && elNode.closest ? elNode.closest('#editorContainer .wo-editable') : null;
-    return editable ? { blockId: editable.getAttribute('data-block-id'), range: range.cloneRange(), editable: editable } : null;
-  }
-
-  /**
-   * Link (slice M1): the selected words, else the word at the caret, else the caret's place, get
-   * an address from the link box; on a link's words the box edits that link.
-   */
-  /** What Link acts on: the selection given, else the toolbar's, else the word at the caret, else the caret. */
-  function linkPlace(explicit) {
-    var picked = state.selectionState && !state.selectionState.multiBlock ? state.selectionState : null;
-    var info = explicit || picked || expandCaretToWordIfCollapsed() || caretInfo();
-    return info && info.range && info.editable ? info : null;
-  }
-
-  function startLink(explicit) {
-    var info = linkPlace(explicit);
-    if (!info) {
-      showToast('Put the caret in a paragraph to add a link');
-      return;
-    }
-    var a = linkAround(info.range);
-    if (a) {
-      editLink(a, true);
-      return;
-    }
-    var rect = info.range.getBoundingClientRect ? info.range.getBoundingClientRect() : null;
-    var target = { blockId: info.blockId || info.editable.getAttribute('data-block-id'), parts: splitEditableSelectionMarkdown(info.editable, info.range) };
-    openLinkPopover(target, rect && rect.width ? rect : info.editable.getBoundingClientRect(), true);
-  }
-
-  /** The block's text with the new link in it: the selected words linked, or the address itself at the caret. */
-  function textWithNewLink(parts, url) {
-    var spacer = !parts.selectedMd && /\S$/.test(parts.beforeMd) ? ' ' : '';
-    return parts.beforeMd + spacer + Links.markdown(parts.selectedMd, url) + parts.afterMd;
-  }
-
-  /** Put the caret just after the block's nth link on the page. */
-  function caretAfterLink(blockId, n) {
-    var editable = blockEditable(blockId);
-    var a = editable ? editable.querySelectorAll('a.wo-link')[n] : null;
-    if (!a) return;
-    var outer = a;
-    while (outer.parentNode !== editable) outer = outer.parentNode;
-    var range = document.createRange();
-    range.setStartAfter(outer);
-    range.collapse(true);
-    editable.focus();
-    var sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-  }
-
-  /** Apply the link box: a new link, or the link's new address. False when the address isn't one. */
-  function applyLink() {
-    var t = state.linkTarget;
-    var blk = t ? findBlock(activeDoc(), t.blockId) : null;
-    if (!blk) return false;
-    var url = Links.normalizeUrl(el('linkUrlInput').value);
-    if (!url) {
-      el('linkStatus').textContent = 'Enter a web address, such as https://example.com';
-      return false;
-    }
-    pushUndoSnapshot();
-    var raw = blk.variants[blk.activeVariant] || '';
-    blk.variants[blk.activeVariant] = t.parts ? textWithNewLink(t.parts, url) : Links.replace(raw, t.index, url);
-    var n = t.parts ? Links.find(t.parts.beforeMd).length : t.index;
-    closeAllPopoversExcept(null);
-    renderSingleBlock(t.blockId);
-    caretAfterLink(t.blockId, n);
-    saveToStorage();
-    return true;
-  }
-
-  /** Remove the link the box shows, keeping its words. */
-  function removeLink() {
-    var t = state.linkTarget;
-    var blk = t ? findBlock(activeDoc(), t.blockId) : null;
-    if (!blk || t.index == null) return;
-    pushUndoSnapshot();
-    blk.variants[blk.activeVariant] = Links.unlink(blk.variants[blk.activeVariant] || '', t.index);
-    closeAllPopoversExcept(null);
-    renderSingleBlock(t.blockId);
-    saveToStorage();
   }
 
   function splitEditableSelectionMarkdown(editable, range) {
@@ -8144,7 +7858,7 @@
     bold: function () { toggleFormatOnSelection('**'); },
     italic: function () { toggleFormatOnSelection('*'); },
     quote: function () { toggleQuote(); },
-    link: function () { startLink(); },
+    link: function () { linksUi.startLink(); },
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
@@ -9700,18 +9414,7 @@
       });
     }
 
-    // Link box (slice M1)
-    el('linkForm').addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      applyLink();
-    });
-    el('linkCloseBtn').addEventListener('click', function () { closeAllPopoversExcept(null); });
-    el('linkRemoveBtn').addEventListener('click', removeLink);
-    el('linkOpenBtn').addEventListener('click', function () {
-      var t = state.linkTarget;
-      closeAllPopoversExcept(null);
-      if (t) openExternalUrl(Links.safeHref(t.href));
-    });
+    linksUi.bindLinkBox();
 
     // LaTeX Math Popover
     if (el('mathCloseBtn')) {
@@ -10566,7 +10269,7 @@
     preventSelectionBlur(el('selLinkBtn'));
     el('selLinkBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
-      startLink();
+      linksUi.startLink();
     });
     ['h1', 'h2', 'h3'].forEach(function (kind) {
       var btn = el('sel' + kind.toUpperCase() + 'Btn');

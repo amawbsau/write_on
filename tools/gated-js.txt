@@ -134,6 +134,7 @@ src/latex.js
 src/law-week.js
 src/left-off.js
 src/line-nav.js
+src/links-ui.js
 src/links.js
 src/log-sync.js
 src/marketing-checks.js
