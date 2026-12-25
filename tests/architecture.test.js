@@ -41,6 +41,7 @@ var LOGIC_MODULES = {
   'src/draft-lists.js': [],
   'src/finish.js': [],
   'src/overflow-bin.js': [],
+  'src/source-cards.js': [],
   'src/folders.js': [],
   'src/tags.js': [],
   'src/commands.js': [],

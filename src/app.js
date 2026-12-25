@@ -2487,6 +2487,7 @@
     if (state.overflowOpen) {
       renderOverflowDrawer();
     }
+    sourceCardsUi.render();
     applyLabMarkersToBlocks();
     renderHandInk();
   }
@@ -10306,13 +10307,17 @@
     }
   }
 
+  /** Overflow's tab of the panel it shares with Sources (src/source-cards-ui.js, ADR 0069). */
   function toggleOverflowDrawer(force) {
-    state.overflowOpen = typeof force === 'boolean' ? force : !state.overflowOpen;
+    sourceCardsUi.toggle('overflow', force);
+  }
+
+  /** The panel itself, open or closed; which tab it shows is the part's. */
+  function setSidePanel(open) {
+    state.overflowOpen = open;
     if (state.overflowOpen) onlyPanelWhenNarrow('overflow');
     el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
     if (!state.overflowOpen) setOverflowExtras(false);
-    el('overflowToggleBtn').classList.toggle('is-active', state.overflowOpen);
-    el('overflowToggleBtn').setAttribute('aria-pressed', state.overflowOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.overflowOpen) renderOverflowDrawer();
     renderHandInk();
@@ -11247,6 +11252,7 @@
     pagesUi.bind();
     publishUi.bind();
     finishUi.bind();
+    sourceCardsUi.bind();
   }
 
   /*
@@ -11346,7 +11352,7 @@
       closeAllPopoversExcept('statsPopover');
       openMenuInActiveChrome('statsPopover', el('docTitleInput'));
     });
-    el('mobileBarOverflowBtn').addEventListener('click', function () { closeAllPopoversExcept(null); toggleOverflowDrawer(); });
+    el('mobileBarOverflowBtn').addEventListener('click', function () { closeAllPopoversExcept(null); sourceCardsUi.toggle(null, !state.overflowOpen); });
     el('mobileBarLabBtn').addEventListener('click', function () { closeAllPopoversExcept(null); toggleLabDrawer(); });
     el('mobileFormatBtn').addEventListener('mousedown', function (ev) { ev.preventDefault(); });
     el('mobileFormatBtn').addEventListener('click', openFormatAtCaret);
@@ -12507,6 +12513,9 @@
     openPublish: function (tab) { publishUi.open(tab); }
   });
   var finishUi = globalThis.WriteOnFinishUi.install(appContext);
+  // The panel Overflow and Sources share, and the source cards (src/source-cards-ui.js, ADR 0069).
+  appContext.setSidePanel = setSidePanel;
+  var sourceCardsUi = globalThis.WriteOnSourceCardsUi.install(appContext);
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
   Object.assign(appContext, { startTour: startTour, skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);

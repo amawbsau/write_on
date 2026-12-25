@@ -12335,6 +12335,290 @@ html[data-theme="jason-midnight"] .wo-lab-back {
   }
 }
 
+/* The panel Overflow and Sources share, and the source cards (stream #293, docs/adr/0069;
+ * src/source-cards-ui.js). Colours are the themes' tokens, so every theme follows. */
+
+/* The two tabs, where Overflow's title was: the open one in ink with the squiggle under it. */
+.wo-panel-tabs {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  font-style: italic;
+}
+
+.wo-panel-tab {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--wo-ink-muted);
+  cursor: pointer;
+}
+
+.wo-panel-tab[aria-selected="true"] {
+  color: inherit;
+}
+
+.wo-panel-tab[aria-selected="false"] .wo-overflow-squiggle {
+  visibility: hidden;
+}
+
+.wo-panel-tab:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+.wo-panel-tab-count {
+  font: 500 calc(12px + var(--wo-chrome-step)) var(--wo-font-sans);
+  color: var(--wo-ink-muted);
+}
+
+/* In Write nothing is counted (FW-04): the bar's Sources button and the tabs carry no number. */
+html.wo-mode-write #sourcesBadge,
+html.wo-mode-write .wo-panel-tab-count {
+  display: none;
+}
+
+/* From 641 to 740 px the bar has no room for a sixth place beside the title: Sources is reached
+ * through Overflow's button and the tab, as on a phone (whose bar hides this group whole). */
+@media (min-width: 641px) and (max-width: 740px) {
+  #sourcesToggleBtn {
+    display: none;
+  }
+}
+
+/* Midnight blue's face is the widest: with a sixth place its title was within 5 px of its least
+ * room at 741, 1100 and 1280 px, where the bar changes. With the panel open at 1340 px it had 137. There the button waits until 1400 px. */
+@media (max-width: 1399px) {
+  html[data-theme="jason-midnight"] #sourcesToggleBtn {
+    display: none;
+  }
+}
+
+/* Overflow's own parts stay the panel's children for the layout (Midnight blue orders them). */
+.wo-panel-contents {
+  display: contents;
+}
+
+.wo-sources-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* The form a card is made and edited in. */
+.wo-source-form {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  background: var(--wo-sheet);
+  border: 1px solid var(--wo-border);
+  border-radius: var(--wo-radius-lg);
+}
+
+.wo-source-form h3 {
+  margin: 0;
+  font-size: calc(13.5px + var(--wo-chrome-step));
+}
+
+.wo-source-field {
+  display: grid;
+  gap: 3px;
+  flex: 1;
+  min-width: 0;
+  font-size: calc(12px + var(--wo-chrome-step));
+  color: var(--wo-ink-muted);
+}
+
+.wo-source-field i {
+  font-style: normal;
+  color: var(--wo-ink-soft);
+}
+
+.wo-source-field-short {
+  flex: 0 0 34%;
+}
+
+.wo-source-field :is(input, select, textarea) {
+  width: 100%;
+  min-height: 32px;
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border: 1px solid var(--wo-border-strong);
+  border-radius: 7px;
+  background: var(--wo-sheet);
+  color: var(--wo-ink);
+  font: calc(13.5px + var(--wo-chrome-step)) var(--wo-font-sans);
+}
+
+.wo-source-field textarea {
+  font-family: var(--wo-editor-font);
+  font-size: calc(14.5px + var(--wo-chrome-step));
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.wo-source-new {
+  display: grid;
+  gap: 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--wo-border);
+}
+
+.wo-source-row,
+.wo-source-form-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.wo-source-form-actions {
+  justify-content: flex-end;
+}
+
+/* The cards, grouped by source. */
+.wo-source-group-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 8px;
+  font: 700 calc(11.5px + var(--wo-chrome-step)) var(--wo-font-sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--wo-ink-muted);
+}
+
+.wo-source-group-head span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wo-source-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-source-card {
+  padding: 10px 12px;
+  background: var(--wo-sheet);
+  border: 1px solid var(--wo-border);
+  border-radius: var(--wo-radius-lg);
+  box-shadow: var(--wo-shadow-sm);
+}
+
+.wo-source-card-text {
+  margin: 0 0 8px;
+  padding-left: 10px;
+  border-left: 2px solid var(--wo-accent-dotted);
+  font-family: var(--wo-editor-font);
+  font-size: calc(14.5px + var(--wo-chrome-step));
+  line-height: 1.5;
+  color: var(--wo-ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.wo-source-card-line,
+.wo-source-card-note {
+  margin: 0 0 6px;
+  font-size: calc(12px + var(--wo-chrome-step));
+  line-height: 1.4;
+  color: var(--wo-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.wo-source-card-note {
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: var(--wo-accent-wash);
+  color: var(--wo-ink);
+}
+
+.wo-source-card-note strong {
+  color: var(--wo-accent-label);
+}
+
+.wo-source-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.wo-source-card-remove {
+  margin-left: auto;
+}
+
+/* By touch: 44 px targets, and 16 px in the fields so the page is not zoomed. */
+html[data-pointer="touch"] .wo-source-card-actions .wo-btn,
+html[data-pointer="touch"] .wo-sources-panel > div > .wo-btn,
+html[data-pointer="touch"] .wo-source-form-actions .wo-btn,
+html[data-pointer="touch"] .wo-panel-tab {
+  min-width: var(--wo-touch);
+  min-height: var(--wo-touch);
+}
+
+html[data-pointer="touch"] .wo-source-field :is(input, select, textarea) {
+  min-height: var(--wo-touch);
+  font-size: 16px;
+}
+
+/* Midnight blue: the tabs in its script, the open one in the accent; a card's actions show while
+ * the pointer or the keyboard is on it, as Overflow's do. */
+html[data-theme="jason-midnight"] .wo-panel-tab[aria-selected="false"] {
+  color: var(--wo-ink-muted);
+}
+
+/* The theme hides the title's squiggle, so the open tab has a thin line under it (owner, #293). */
+html[data-theme="jason-midnight"] .wo-panel-tab[aria-selected="true"] {
+  box-shadow: 0 5px 0 -4px var(--wo-accent-dotted);
+}
+
+/* Its cards are plain text in the panel's own face, as its Overflow cards are: no box. */
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card {
+  padding: 0 0 14px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-group-head,
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
+  font-family: inherit;
+}
+
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
+  font-size: 15px;
+  line-height: 22.5px;
+}
+
+/* Its × sits over the panel's top right when the panel is over or under the bar: the form leaves it room. */
+@media (max-width: 960px) {
+  html[data-theme="jason-midnight"] .wo-source-form {
+    margin-top: 30px;
+  }
+}
+
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-actions {
+  opacity: 0;
+}
+
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card:focus-within .wo-source-card-actions,
+html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList .wo-source-card-actions {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card:hover .wo-source-card-actions {
+    opacity: 1;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -12464,6 +12748,9 @@ html[data-theme="jason-midnight"] .wo-lab-back {
           </button>
           <button id="overflowToggleBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Overflow: passages set aside">
             Overflow <span id="overflowBadge" class="wo-badge">0</span>
+          </button>
+          <button id="sourcesToggleBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Sources: passages from your reading, for this essay">
+            Sources <span id="sourcesBadge" class="wo-badge">0</span>
           </button>
           <button id="sourceToggleBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Source: the Markdown underneath">
             Source
@@ -12885,18 +13172,27 @@ html[data-theme="jason-midnight"] .wo-lab-back {
       </main>
 
       <!-- Place 2: Overflow Stash Drawer -->
-      <aside id="overflowDrawer" class="wo-drawer wo-hidden" aria-label="Overflow stash panel">
+      <aside id="overflowDrawer" class="wo-drawer wo-hidden" aria-label="Overflow and Sources panel">
         <div class="wo-drawer-header">
           <div>
-            <h2 class="wo-overflow-title">
-              Overflow
-              <svg class="wo-overflow-squiggle" viewBox="0 0 74 7" aria-hidden="true"><path d="M1 3.5 Q 7 1.4 13 3.5 T 25 3.5 T 37 3.5 T 49 3.5 T 61 3.5 T 73 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            <!-- One panel, two tabs (stream #293, ADR 0069; src/source-cards-ui.js): the arrows move between them -->
+            <h2 class="wo-panel-tabs" role="tablist" aria-label="Overflow and Sources">
+              <button id="overflowTab" class="wo-panel-tab wo-overflow-title" type="button" role="tab" aria-selected="true" aria-controls="overflowPanel">
+                <span>Overflow <span id="overflowTabCount" class="wo-panel-tab-count">0</span></span>
+                <svg class="wo-overflow-squiggle" viewBox="0 0 74 7" aria-hidden="true"><path d="M1 3.5 Q 7 1.4 13 3.5 T 25 3.5 T 37 3.5 T 49 3.5 T 61 3.5 T 73 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              </button>
+              <button id="sourcesTab" class="wo-panel-tab wo-overflow-title" type="button" role="tab" aria-selected="false" aria-controls="sourcesPanel" tabindex="-1">
+                <span>Sources <span id="sourcesTabCount" class="wo-panel-tab-count">0</span></span>
+                <svg class="wo-overflow-squiggle" viewBox="0 0 74 7" aria-hidden="true"><path d="M1 3.5 Q 7 1.4 13 3.5 T 25 3.5 T 37 3.5 T 49 3.5 T 61 3.5 T 73 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              </button>
             </h2>
-            <p class="wo-drawer-sub">Write a note or sweep cuts here. Tap a card to edit it; Use it, or drag it into your draft.</p>
+            <p id="overflowSub" class="wo-drawer-sub">Write a note or sweep cuts here. Tap a card to edit it; Use it, or drag it into your draft.</p>
+            <p id="sourcesSub" class="wo-drawer-sub wo-hidden">Passages from your reading, for this essay.</p>
           </div>
-          <button id="closeOverflowBtn" class="wo-icon-btn" type="button" title="Close Overflow" aria-label="Close Overflow">×</button>
+          <button id="closeOverflowBtn" class="wo-icon-btn" type="button" title="Close this panel" aria-label="Close Overflow and Sources">×</button>
         </div>
 
+        <div id="overflowPanel" class="wo-panel-contents" role="tabpanel" aria-labelledby="overflowTab">
         <form id="overflowAddForm" class="wo-overflow-form">
           <textarea id="overflowInput" rows="2" aria-label="New Overflow card" placeholder="Write a note…" title="Enter adds the note; Shift+Enter starts a new line"></textarea>
           <div class="wo-overflow-form-actions">
@@ -12911,6 +13207,38 @@ html[data-theme="jason-midnight"] .wo-lab-back {
           <textarea id="overflowScratchpad" class="wo-overflow-scratchpad" rows="4" placeholder="Notes, word ideas, a rough outline: saved with this draft"></textarea>
         </div>
         <p class="wo-mid-hint">drag into the page to use <button id="overflowExtrasBtn" class="wo-mid-hint-btn" type="button" aria-expanded="false" aria-controls="overflowAddForm overflowScratchpad" title="A new card and the scratch notes">· notes</button></p>
+        </div>
+
+        <!-- Source cards (stream #293, ADR 0069; src/source-cards-ui.js): passages collected for this essay -->
+        <div id="sourcesPanel" class="wo-sources-panel wo-hidden" role="tabpanel" aria-labelledby="sourcesTab">
+          <div><button id="newSourceCardBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-controls="sourceCardForm" aria-expanded="false">+ New card</button></div>
+          <form id="sourceCardForm" class="wo-source-form wo-hidden" aria-labelledby="sourceCardFormTitle">
+            <h3 id="sourceCardFormTitle">New card</h3>
+            <label class="wo-source-field"><span>Excerpt</span>
+              <textarea id="sourceCardExcerpt" rows="4" required placeholder="Paste the passage"></textarea>
+            </label>
+            <label class="wo-source-field"><span>Source</span>
+              <select id="sourceCardSource"></select>
+            </label>
+            <div id="sourceCardNew" class="wo-source-new">
+              <label class="wo-source-field"><span>Title</span><input id="sourceCardTitle" type="text" autocomplete="off" /></label>
+              <div class="wo-source-row">
+                <label class="wo-source-field"><span>Author</span><input id="sourceCardAuthor" type="text" autocomplete="off" placeholder="Family, Given" /></label>
+                <label class="wo-source-field wo-source-field-short"><span>Year</span><input id="sourceCardYear" type="text" inputmode="numeric" autocomplete="off" /></label>
+              </div>
+              <label class="wo-source-field"><span>Address</span><input id="sourceCardUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+            </div>
+            <div class="wo-source-row">
+              <label class="wo-source-field wo-source-field-short"><span>Page <i>(optional)</i></span><input id="sourceCardPage" type="text" autocomplete="off" placeholder="p. 12" /></label>
+              <label class="wo-source-field"><span>Note <i>(optional)</i></span><input id="sourceCardNote" type="text" autocomplete="off" /></label>
+            </div>
+            <div class="wo-source-form-actions">
+              <button id="sourceCardCancel" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Cancel</button>
+              <button id="sourceCardSave" class="wo-btn wo-btn-accent wo-btn-sm" type="submit">Add card</button>
+            </div>
+          </form>
+          <div id="sourceCardsList" class="wo-drawer-list"></div>
+        </div>
       </aside>
 
       <!-- Place 3: The Lab & Editorial Desk Drawer -->
@@ -26829,7 +27157,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   };
 
   /**
-   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045, 0052, 0054, 0065), in the
+   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045, 0052, 0054, 0065, 0069), in the
    * order a round trip has always written them. Each exports metaFields(meta): what of it the draft
    * keeps. The modules load after this one in the page, so each is found when first needed.
    */
@@ -26847,7 +27175,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     ['WriteOnOverflowBin', './overflow-bin.js'],
     ['WriteOnBoard', './board.js'],
     ['WriteOnPages', './pages.js'],
-    ['WriteOnFinish', './finish.js']
+    ['WriteOnFinish', './finish.js'],
+    ['WriteOnSourceCards', './source-cards.js']
   ];
 
   /** What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. */
@@ -27363,6 +27692,219 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   root.WriteOnOverflowBin = WriteOnOverflowBin;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnOverflowBin;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On source cards
+ * Stream #293, slice C1 (docs/adr/0069). Passages from a writer's reading, collected for one essay.
+ * They are one field of the draft's meta, stored with the draft and synced as meta:
+ *   meta.sourceCards: {
+ *     sources: [{ id, title, author, year, url }]   author as BibTeX writes it ("Solnit, Rebecca and …")
+ *     cards:   [{ id, sourceId, excerpt, page, note, createdAt, from? }]
+ *   }                                               from: { kind: 'readwise', id, url } when imported
+ * absent when the draft has no cards. They are not in the working .md, so no export or count holds
+ * them. Pure: src/source-cards-ui.js draws the panel and does the storing.
+ */
+(function (root) {
+  'use strict';
+
+  var Bibtex = root.WriteOnBibtex || require('./bibtex.js');
+
+  var LIMITS = { excerpt: 5000, note: 1000, field: 300 };
+  var SOURCE_FIELDS = ['title', 'author', 'year', 'url'];
+
+  function isRecord(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function clean(text, max) {
+    return (typeof text === 'string' ? text : '').trim().slice(0, max);
+  }
+
+  function isCard(card) {
+    return isRecord(card) && typeof card.id === 'string' && typeof card.excerpt === 'string' && card.excerpt !== '';
+  }
+
+  function isSource(source) {
+    return isRecord(source) && typeof source.id === 'string';
+  }
+
+  function listOf(held, name, test) {
+    return isRecord(held) && Array.isArray(held[name]) ? held[name].filter(test) : [];
+  }
+
+  /** The draft's sources and cards, in the order kept; only what reads as one. */
+  function read(doc) {
+    var held = doc && doc.meta && doc.meta.sourceCards;
+    return { sources: listOf(held, 'sources', isSource), cards: listOf(held, 'cards', isCard) };
+  }
+
+  function count(doc) {
+    return read(doc).cards.length;
+  }
+
+  /** Keep the cards, and the sources a card names; a draft with no cards keeps no field. */
+  function keep(doc, sources, cards) {
+    if (!cards.length) return void delete doc.meta.sourceCards;
+    var held = isRecord(doc.meta.sourceCards) ? doc.meta.sourceCards : {};
+    held.sources = sources.filter(function (source) {
+      return cards.some(function (card) { return card.sourceId === source.id; });
+    });
+    held.cards = cards;
+    doc.meta.sourceCards = held;
+  }
+
+  function byId(list, id) {
+    return list.filter(function (item) { return item.id === id; })[0] || null;
+  }
+
+  function find(doc, cardId) {
+    return byId(read(doc).cards, cardId);
+  }
+
+  function typed(input) {
+    var given = isRecord(input) ? input : {};
+    return SOURCE_FIELDS.reduce(function (out, name) {
+      out[name] = clean(given[name], LIMITS.field);
+      return out;
+    }, {});
+  }
+
+  function same(a, b) {
+    return ['title', 'author', 'year'].every(function (name) {
+      return clean(a[name], LIMITS.field).toLowerCase() === b[name].toLowerCase();
+    });
+  }
+
+  /** The source a card names: the one with `sourceId`, one the same as what was typed, or a new one. */
+  function sourceFor(sources, input, newId) {
+    var known = byId(sources, input.sourceId);
+    if (known) return known;
+    var want = typed(input.source);
+    var match = sources.filter(function (source) { return same(source, want); })[0];
+    if (match) return match;
+    sources.push(Object.assign({ id: newId('src') }, want));
+    return sources[sources.length - 1];
+  }
+
+  /** Where a card came from, when it was not made by hand (C3: Readwise's highlight and link back). */
+  function origin(from) {
+    if (!isRecord(from) || !clean(from.kind, 40)) return null;
+    return { kind: clean(from.kind, 40), id: clean(String(from.id || ''), LIMITS.field), url: clean(from.url, LIMITS.field) };
+  }
+
+  function write(card, input, source) {
+    card.sourceId = source.id;
+    card.excerpt = clean(input.excerpt, LIMITS.excerpt);
+    card.page = clean(input.page, LIMITS.field);
+    card.note = clean(input.note, LIMITS.note);
+    return card;
+  }
+
+  function hasExcerpt(input) {
+    return isRecord(input) && clean(input.excerpt, LIMITS.excerpt) !== '';
+  }
+
+  /** A new card, last in the draft: null when there is no excerpt. `newId(prefix)` makes the ids. */
+  function add(doc, input, now, newId) {
+    if (!hasExcerpt(input)) return null;
+    var held = read(doc);
+    var source = sourceFor(held.sources, input, newId);
+    var card = write({ id: newId('sc') }, input, source);
+    card.createdAt = now;
+    var from = origin(input.from);
+    if (from) card.from = from;
+    keep(doc, held.sources, held.cards.concat(card));
+    return card;
+  }
+
+  /** Edit a card; the card, or null when it is not here or would have no excerpt. */
+  function update(doc, cardId, input, newId) {
+    var held = read(doc);
+    var card = byId(held.cards, cardId);
+    if (!card || !hasExcerpt(input)) return null;
+    write(card, input, sourceFor(held.sources, input, newId));
+    keep(doc, held.sources, held.cards);
+    return card;
+  }
+
+  /** Take a card out; what restore() needs to put it back, or null. */
+  function remove(doc, cardId) {
+    var held = read(doc);
+    var card = byId(held.cards, cardId);
+    if (!card) return null;
+    var at = held.cards.indexOf(card);
+    held.cards.splice(at, 1);
+    var taken = { card: card, source: byId(held.sources, card.sourceId), at: at };
+    keep(doc, held.sources, held.cards);
+    return taken;
+  }
+
+  function restore(doc, taken) {
+    var held = read(doc);
+    if (taken.source && !byId(held.sources, taken.source.id)) held.sources.push(taken.source);
+    held.cards.splice(taken.at, 0, taken.card);
+    keep(doc, held.sources, held.cards);
+  }
+
+  /** Who a source is by, short: one family name, two joined by &, or the first and "et al.". */
+  function who(source) {
+    var people = Bibtex.names(source.author || '').filter(function (p) { return !p.others; });
+    if (!people.length) return '';
+    if (people.length === 2) return people[0].family + ' & ' + people[1].family;
+    return people[0].family + (people.length > 1 ? ' et al.' : '');
+  }
+
+  /** A group's heading: "Solnit, Wanderlust". */
+  function heading(source) {
+    if (!isRecord(source)) return 'No source';
+    return [who(source), source.title].filter(Boolean).join(', ') || 'No source';
+  }
+
+  /** The line under a card's excerpt, in three parts so the title can be set in italics. */
+  function line(source, card) {
+    var s = isRecord(source) ? source : {};
+    var year = s.year ? '(' + s.year + ')' : '';
+    var after = [year, card.page].filter(Boolean).join(', ');
+    return { who: who(s), title: s.title || '', rest: (after && (who(s) || s.title) ? ' ' : '') + after };
+  }
+
+  /** The cards grouped by source, sources in the order kept; cards whose source is gone come last. */
+  function groups(doc) {
+    var held = read(doc);
+    var stray = held.cards.filter(function (card) { return !byId(held.sources, card.sourceId); });
+    var out = held.sources.map(function (source) {
+      return { source: source, heading: heading(source), cards: held.cards.filter(function (card) { return card.sourceId === source.id; }) };
+    });
+    if (stray.length) out.push({ source: null, heading: heading(null), cards: stray });
+    return out.filter(function (group) { return group.cards.length; });
+  }
+
+  /** The field, as the draft keeps it (kept whole through Source, ADR 0035). */
+  function metaFields(meta) {
+    return isRecord(meta.sourceCards) ? { sourceCards: meta.sourceCards } : {};
+  }
+
+  var WriteOnSourceCards = {
+    LIMITS: LIMITS,
+    read: read,
+    count: count,
+    find: find,
+    add: add,
+    update: update,
+    remove: remove,
+    restore: restore,
+    heading: heading,
+    line: line,
+    groups: groups,
+    metaFields: metaFields
+  };
+
+  root.WriteOnSourceCards = WriteOnSourceCards;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnSourceCards;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -55025,6 +55567,260 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On: the panel Overflow and Sources share, and the source cards in it (stream #293, slice
+ * C1; docs/adr/0069). A UI part (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app)
+ * once, then bind(). The right-hand panel has two tabs, a real tablist the arrows move; the bar's
+ * Overflow and Sources buttons each open it at their tab, and the tab last used is remembered on
+ * this device (settings.panelTab). Here too: the list of cards grouped by source, the form a card
+ * is made and edited in, and Remove with its Undo. The cards' rules are source-cards.js.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var Cards = root.WriteOnSourceCards;
+
+  var TABS = ['overflow', 'sources'];
+  var TAB_KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+  var NEW_SOURCE = '';
+  var FIELDS = { title: 'sourceCardTitle', author: 'sourceCardAuthor', year: 'sourceCardYear', url: 'sourceCardUrl' };
+
+  function node(tag, className, text) {
+    var n = document.createElement(tag);
+    if (className) n.className = className;
+    if (text) n.textContent = text;
+    return n;
+  }
+
+  function button(text, label, run) {
+    var btn = node('button', 'wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs', text);
+    btn.type = 'button';
+    btn.setAttribute('aria-label', label);
+    btn.addEventListener('click', run);
+    return btn;
+  }
+
+  function install(app) {
+    var el = app.el;
+    var state = app.state;
+    var editing = null; // the id of the card in the form, or null for a new one
+
+    function tab() {
+      return state.settings.panelTab === 'sources' ? 'sources' : 'overflow';
+    }
+
+    /** The bar's two buttons: pressed while the panel shows their tab. */
+    function pressed() {
+      [['overflow', 'overflowToggleBtn'], ['sources', 'sourcesToggleBtn']].forEach(function (pair) {
+        var on = Boolean(state.overflowOpen) && tab() === pair[0];
+        el(pair[1]).classList.toggle('is-active', on);
+        el(pair[1]).setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    function showTab(name) {
+      if (state.settings.panelTab !== name) {
+        state.settings.panelTab = name;
+        app.saveSettings();
+      }
+      TABS.forEach(function (t) {
+        var on = t === name;
+        var btn = el(t + 'Tab');
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        btn.tabIndex = on ? 0 : -1;
+        el(t + 'Panel').classList.toggle('wo-hidden', !on);
+        el(t + 'Sub').classList.toggle('wo-hidden', !on);
+      });
+      pressed();
+      render();
+    }
+
+    /** Open the panel at a tab (the one last used when none is named), or close it. A second press on the open tab's button closes. */
+    function toggle(name, force) {
+      var to = name || tab();
+      var open = typeof force === 'boolean' ? force : !(state.overflowOpen && to === tab());
+      if (open) showTab(to);
+      app.setSidePanel(open);
+      pressed();
+      render();
+    }
+
+    function onTabKey(ev) {
+      var at = TABS.indexOf(tab());
+      var to = ev.key === 'Home' ? 0 : ev.key === 'End' ? TABS.length - 1 : (at + (TAB_KEYS[ev.key] || 0) + TABS.length) % TABS.length;
+      if (to === at) return;
+      ev.preventDefault();
+      showTab(TABS[to]);
+      el(TABS[to] + 'Tab').focus();
+    }
+
+    /* The form ----------------------------------------------------------------------------- */
+
+    function sourceOptions(doc, chosen) {
+      var select = el('sourceCardSource');
+      select.innerHTML = '';
+      Cards.read(doc).sources.concat({ id: NEW_SOURCE }).forEach(function (source) {
+        var option = node('option', '', source.id === NEW_SOURCE ? 'New source\u2026' : Cards.heading(source));
+        option.value = source.id;
+        select.appendChild(option);
+      });
+      select.value = chosen;
+      showNewSource();
+    }
+
+    function showNewSource() {
+      el('sourceCardNew').classList.toggle('wo-hidden', el('sourceCardSource').value !== NEW_SOURCE);
+    }
+
+    function setForm(open) {
+      el('sourceCardForm').classList.toggle('wo-hidden', !open);
+      el('newSourceCardBtn').classList.toggle('wo-hidden', open);
+      el('newSourceCardBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    /** The form, for a new card or for `card`; the keyboard goes to the excerpt, or to `focusId`. */
+    function openForm(card, focusId) {
+      var doc = app.activeDoc();
+      var c = card || { sourceId: NEW_SOURCE };
+      editing = card ? card.id : null;
+      el('sourceCardForm').reset();
+      el('sourceCardFormTitle').textContent = card ? 'Edit card' : 'New card';
+      el('sourceCardSave').textContent = card ? 'Save card' : 'Add card';
+      el('sourceCardExcerpt').value = c.excerpt || '';
+      el('sourceCardPage').value = c.page || '';
+      el('sourceCardNote').value = c.note || '';
+      sourceOptions(doc, c.sourceId);
+      setForm(true);
+      el(focusId || 'sourceCardExcerpt').focus();
+    }
+
+    function closeForm() {
+      editing = null;
+      setForm(false);
+    }
+
+    function typed() {
+      var source = {};
+      Object.keys(FIELDS).forEach(function (name) { source[name] = el(FIELDS[name]).value; });
+      return { excerpt: el('sourceCardExcerpt').value, sourceId: el('sourceCardSource').value, source: source, page: el('sourceCardPage').value, note: el('sourceCardNote').value };
+    }
+
+    function changed() {
+      app.saveToStorage();
+      render();
+    }
+
+    function submit(ev) {
+      ev.preventDefault();
+      var doc = app.activeDoc();
+      var card = editing ? Cards.update(doc, editing, typed(), Core.nextId) : Cards.add(doc, typed(), Date.now(), Core.nextId);
+      if (!card) return el('sourceCardExcerpt').focus();
+      closeForm();
+      changed();
+      el('newSourceCardBtn').focus();
+    }
+
+    function removeCard(doc, card) {
+      var taken = Cards.remove(doc, card.id);
+      if (!taken) return;
+      if (editing === card.id) closeForm();
+      changed();
+      el('newSourceCardBtn').focus();
+      app.showToast('Card removed', { label: 'Undo', run: function () {
+        Cards.restore(doc, taken);
+        changed();
+      } });
+    }
+
+    /* The list ----------------------------------------------------------------------------- */
+
+    function sourceLine(source, card) {
+      var parts = Cards.line(source, card);
+      var p = node('p', 'wo-source-card-line');
+      if (parts.who) p.appendChild(document.createTextNode(parts.who + (parts.title ? ', ' : '')));
+      if (parts.title) p.appendChild(node('cite', '', parts.title));
+      p.appendChild(document.createTextNode(parts.rest));
+      return p;
+    }
+
+    function noteLine(card) {
+      var p = node('p', 'wo-source-card-note');
+      p.appendChild(node('strong', '', 'Note'));
+      p.appendChild(document.createTextNode(' ' + card.note));
+      return p;
+    }
+
+    function buildCard(doc, source, card) {
+      var item = node('li', 'wo-source-card');
+      item.dataset.cardId = card.id;
+      item.appendChild(node('blockquote', 'wo-source-card-text', card.excerpt));
+      item.appendChild(sourceLine(source, card));
+      if (card.note) item.appendChild(noteLine(card));
+      var actions = node('div', 'wo-source-card-actions');
+      actions.appendChild(button(card.note ? 'Edit note' : 'Note', (card.note ? 'Edit the note on this card' : 'Add a note to this card'), function () { openForm(card, 'sourceCardNote'); }));
+      actions.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
+      actions.appendChild(button('Remove', 'Remove this card', function () { removeCard(doc, card); }));
+      actions.lastChild.classList.add('wo-source-card-remove');
+      item.appendChild(actions);
+      return item;
+    }
+
+    function buildGroup(doc, group) {
+      var section = node('section', 'wo-source-group');
+      var head = node('h3', 'wo-source-group-head');
+      head.appendChild(node('span', '', group.heading));
+      head.appendChild(node('span', 'wo-source-group-count', String(group.cards.length)));
+      var list = node('ul', 'wo-source-cards');
+      group.cards.forEach(function (card) { list.appendChild(buildCard(doc, group.source, card)); });
+      section.appendChild(head);
+      section.appendChild(list);
+      return section;
+    }
+
+    function renderList(doc) {
+      var list = el('sourceCardsList');
+      var groups = Cards.groups(doc);
+      list.innerHTML = '';
+      if (!groups.length) list.appendChild(node('div', 'wo-empty-state', 'No cards yet. Paste a passage you mean to use, and name where it is from.'));
+      groups.forEach(function (group) { list.appendChild(buildGroup(doc, group)); });
+    }
+
+    /** The counts on the bar and the tabs, and the list while the panel shows it. */
+    function render() {
+      var doc = app.activeDoc();
+      if (!doc) return;
+      var count = String(Cards.count(doc));
+      el('sourcesBadge').textContent = count;
+      el('sourcesTabCount').textContent = count;
+      el('overflowTabCount').textContent = String((doc.overflow || []).length); // a stored draft is put right after the first draw
+      if (editing && !Cards.find(doc, editing)) closeForm(); // another draft is on the page
+      if (state.overflowOpen && tab() === 'sources') renderList(doc);
+    }
+
+    function bind() {
+      el('sourcesToggleBtn').addEventListener('click', function () { toggle('sources'); });
+      TABS.forEach(function (name) {
+        el(name + 'Tab').addEventListener('click', function () { showTab(name); });
+        el(name + 'Tab').addEventListener('keydown', onTabKey);
+      });
+      el('newSourceCardBtn').addEventListener('click', function () { openForm(null); });
+      el('sourceCardCancel').addEventListener('click', function () {
+        closeForm();
+        el('newSourceCardBtn').focus();
+      });
+      el('sourceCardSource').addEventListener('change', showNewSource);
+      el('sourceCardForm').addEventListener('submit', submit);
+      showTab(tab());
+    }
+
+    return { bind: bind, toggle: toggle, render: render };
+  }
+
+  root.WriteOnSourceCardsUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On: starting, on the page (focused writing review FW-01, FW-03; docs/adr/0067). A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once, then bind(). It shows the
  * first launch's one quiet line at the foot of the window ("New here? Take the tour · Open the
@@ -58790,6 +59586,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (state.overflowOpen) {
       renderOverflowDrawer();
     }
+    sourceCardsUi.render();
     applyLabMarkersToBlocks();
     renderHandInk();
   }
@@ -66609,13 +67406,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
   }
 
+  /** Overflow's tab of the panel it shares with Sources (src/source-cards-ui.js, ADR 0069). */
   function toggleOverflowDrawer(force) {
-    state.overflowOpen = typeof force === 'boolean' ? force : !state.overflowOpen;
+    sourceCardsUi.toggle('overflow', force);
+  }
+
+  /** The panel itself, open or closed; which tab it shows is the part's. */
+  function setSidePanel(open) {
+    state.overflowOpen = open;
     if (state.overflowOpen) onlyPanelWhenNarrow('overflow');
     el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
     if (!state.overflowOpen) setOverflowExtras(false);
-    el('overflowToggleBtn').classList.toggle('is-active', state.overflowOpen);
-    el('overflowToggleBtn').setAttribute('aria-pressed', state.overflowOpen ? 'true' : 'false');
     syncOpenDrawersLayout();
     if (state.overflowOpen) renderOverflowDrawer();
     renderHandInk();
@@ -67550,6 +68351,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     pagesUi.bind();
     publishUi.bind();
     finishUi.bind();
+    sourceCardsUi.bind();
   }
 
   /*
@@ -67649,7 +68451,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       closeAllPopoversExcept('statsPopover');
       openMenuInActiveChrome('statsPopover', el('docTitleInput'));
     });
-    el('mobileBarOverflowBtn').addEventListener('click', function () { closeAllPopoversExcept(null); toggleOverflowDrawer(); });
+    el('mobileBarOverflowBtn').addEventListener('click', function () { closeAllPopoversExcept(null); sourceCardsUi.toggle(null, !state.overflowOpen); });
     el('mobileBarLabBtn').addEventListener('click', function () { closeAllPopoversExcept(null); toggleLabDrawer(); });
     el('mobileFormatBtn').addEventListener('mousedown', function (ev) { ev.preventDefault(); });
     el('mobileFormatBtn').addEventListener('click', openFormatAtCaret);
@@ -68810,6 +69612,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     openPublish: function (tab) { publishUi.open(tab); }
   });
   var finishUi = globalThis.WriteOnFinishUi.install(appContext);
+  // The panel Overflow and Sources share, and the source cards (src/source-cards-ui.js, ADR 0069).
+  appContext.setSidePanel = setSidePanel;
+  var sourceCardsUi = globalThis.WriteOnSourceCardsUi.install(appContext);
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
   Object.assign(appContext, { startTour: startTour, skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);

@@ -1,0 +1,252 @@
+/*
+ * Write_On: the panel Overflow and Sources share, and the source cards in it (stream #293, slice
+ * C1; docs/adr/0069). A UI part (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app)
+ * once, then bind(). The right-hand panel has two tabs, a real tablist the arrows move; the bar's
+ * Overflow and Sources buttons each open it at their tab, and the tab last used is remembered on
+ * this device (settings.panelTab). Here too: the list of cards grouped by source, the form a card
+ * is made and edited in, and Remove with its Undo. The cards' rules are source-cards.js.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var Cards = root.WriteOnSourceCards;
+
+  var TABS = ['overflow', 'sources'];
+  var TAB_KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
+  var NEW_SOURCE = '';
+  var FIELDS = { title: 'sourceCardTitle', author: 'sourceCardAuthor', year: 'sourceCardYear', url: 'sourceCardUrl' };
+
+  function node(tag, className, text) {
+    var n = document.createElement(tag);
+    if (className) n.className = className;
+    if (text) n.textContent = text;
+    return n;
+  }
+
+  function button(text, label, run) {
+    var btn = node('button', 'wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs', text);
+    btn.type = 'button';
+    btn.setAttribute('aria-label', label);
+    btn.addEventListener('click', run);
+    return btn;
+  }
+
+  function install(app) {
+    var el = app.el;
+    var state = app.state;
+    var editing = null; // the id of the card in the form, or null for a new one
+
+    function tab() {
+      return state.settings.panelTab === 'sources' ? 'sources' : 'overflow';
+    }
+
+    /** The bar's two buttons: pressed while the panel shows their tab. */
+    function pressed() {
+      [['overflow', 'overflowToggleBtn'], ['sources', 'sourcesToggleBtn']].forEach(function (pair) {
+        var on = Boolean(state.overflowOpen) && tab() === pair[0];
+        el(pair[1]).classList.toggle('is-active', on);
+        el(pair[1]).setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+
+    function showTab(name) {
+      if (state.settings.panelTab !== name) {
+        state.settings.panelTab = name;
+        app.saveSettings();
+      }
+      TABS.forEach(function (t) {
+        var on = t === name;
+        var btn = el(t + 'Tab');
+        btn.setAttribute('aria-selected', on ? 'true' : 'false');
+        btn.tabIndex = on ? 0 : -1;
+        el(t + 'Panel').classList.toggle('wo-hidden', !on);
+        el(t + 'Sub').classList.toggle('wo-hidden', !on);
+      });
+      pressed();
+      render();
+    }
+
+    /** Open the panel at a tab (the one last used when none is named), or close it. A second press on the open tab's button closes. */
+    function toggle(name, force) {
+      var to = name || tab();
+      var open = typeof force === 'boolean' ? force : !(state.overflowOpen && to === tab());
+      if (open) showTab(to);
+      app.setSidePanel(open);
+      pressed();
+      render();
+    }
+
+    function onTabKey(ev) {
+      var at = TABS.indexOf(tab());
+      var to = ev.key === 'Home' ? 0 : ev.key === 'End' ? TABS.length - 1 : (at + (TAB_KEYS[ev.key] || 0) + TABS.length) % TABS.length;
+      if (to === at) return;
+      ev.preventDefault();
+      showTab(TABS[to]);
+      el(TABS[to] + 'Tab').focus();
+    }
+
+    /* The form ----------------------------------------------------------------------------- */
+
+    function sourceOptions(doc, chosen) {
+      var select = el('sourceCardSource');
+      select.innerHTML = '';
+      Cards.read(doc).sources.concat({ id: NEW_SOURCE }).forEach(function (source) {
+        var option = node('option', '', source.id === NEW_SOURCE ? 'New source\u2026' : Cards.heading(source));
+        option.value = source.id;
+        select.appendChild(option);
+      });
+      select.value = chosen;
+      showNewSource();
+    }
+
+    function showNewSource() {
+      el('sourceCardNew').classList.toggle('wo-hidden', el('sourceCardSource').value !== NEW_SOURCE);
+    }
+
+    function setForm(open) {
+      el('sourceCardForm').classList.toggle('wo-hidden', !open);
+      el('newSourceCardBtn').classList.toggle('wo-hidden', open);
+      el('newSourceCardBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    /** The form, for a new card or for `card`; the keyboard goes to the excerpt, or to `focusId`. */
+    function openForm(card, focusId) {
+      var doc = app.activeDoc();
+      var c = card || { sourceId: NEW_SOURCE };
+      editing = card ? card.id : null;
+      el('sourceCardForm').reset();
+      el('sourceCardFormTitle').textContent = card ? 'Edit card' : 'New card';
+      el('sourceCardSave').textContent = card ? 'Save card' : 'Add card';
+      el('sourceCardExcerpt').value = c.excerpt || '';
+      el('sourceCardPage').value = c.page || '';
+      el('sourceCardNote').value = c.note || '';
+      sourceOptions(doc, c.sourceId);
+      setForm(true);
+      el(focusId || 'sourceCardExcerpt').focus();
+    }
+
+    function closeForm() {
+      editing = null;
+      setForm(false);
+    }
+
+    function typed() {
+      var source = {};
+      Object.keys(FIELDS).forEach(function (name) { source[name] = el(FIELDS[name]).value; });
+      return { excerpt: el('sourceCardExcerpt').value, sourceId: el('sourceCardSource').value, source: source, page: el('sourceCardPage').value, note: el('sourceCardNote').value };
+    }
+
+    function changed() {
+      app.saveToStorage();
+      render();
+    }
+
+    function submit(ev) {
+      ev.preventDefault();
+      var doc = app.activeDoc();
+      var card = editing ? Cards.update(doc, editing, typed(), Core.nextId) : Cards.add(doc, typed(), Date.now(), Core.nextId);
+      if (!card) return el('sourceCardExcerpt').focus();
+      closeForm();
+      changed();
+      el('newSourceCardBtn').focus();
+    }
+
+    function removeCard(doc, card) {
+      var taken = Cards.remove(doc, card.id);
+      if (!taken) return;
+      if (editing === card.id) closeForm();
+      changed();
+      el('newSourceCardBtn').focus();
+      app.showToast('Card removed', { label: 'Undo', run: function () {
+        Cards.restore(doc, taken);
+        changed();
+      } });
+    }
+
+    /* The list ----------------------------------------------------------------------------- */
+
+    function sourceLine(source, card) {
+      var parts = Cards.line(source, card);
+      var p = node('p', 'wo-source-card-line');
+      if (parts.who) p.appendChild(document.createTextNode(parts.who + (parts.title ? ', ' : '')));
+      if (parts.title) p.appendChild(node('cite', '', parts.title));
+      p.appendChild(document.createTextNode(parts.rest));
+      return p;
+    }
+
+    function noteLine(card) {
+      var p = node('p', 'wo-source-card-note');
+      p.appendChild(node('strong', '', 'Note'));
+      p.appendChild(document.createTextNode(' ' + card.note));
+      return p;
+    }
+
+    function buildCard(doc, source, card) {
+      var item = node('li', 'wo-source-card');
+      item.dataset.cardId = card.id;
+      item.appendChild(node('blockquote', 'wo-source-card-text', card.excerpt));
+      item.appendChild(sourceLine(source, card));
+      if (card.note) item.appendChild(noteLine(card));
+      var actions = node('div', 'wo-source-card-actions');
+      actions.appendChild(button(card.note ? 'Edit note' : 'Note', (card.note ? 'Edit the note on this card' : 'Add a note to this card'), function () { openForm(card, 'sourceCardNote'); }));
+      actions.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
+      actions.appendChild(button('Remove', 'Remove this card', function () { removeCard(doc, card); }));
+      actions.lastChild.classList.add('wo-source-card-remove');
+      item.appendChild(actions);
+      return item;
+    }
+
+    function buildGroup(doc, group) {
+      var section = node('section', 'wo-source-group');
+      var head = node('h3', 'wo-source-group-head');
+      head.appendChild(node('span', '', group.heading));
+      head.appendChild(node('span', 'wo-source-group-count', String(group.cards.length)));
+      var list = node('ul', 'wo-source-cards');
+      group.cards.forEach(function (card) { list.appendChild(buildCard(doc, group.source, card)); });
+      section.appendChild(head);
+      section.appendChild(list);
+      return section;
+    }
+
+    function renderList(doc) {
+      var list = el('sourceCardsList');
+      var groups = Cards.groups(doc);
+      list.innerHTML = '';
+      if (!groups.length) list.appendChild(node('div', 'wo-empty-state', 'No cards yet. Paste a passage you mean to use, and name where it is from.'));
+      groups.forEach(function (group) { list.appendChild(buildGroup(doc, group)); });
+    }
+
+    /** The counts on the bar and the tabs, and the list while the panel shows it. */
+    function render() {
+      var doc = app.activeDoc();
+      if (!doc) return;
+      var count = String(Cards.count(doc));
+      el('sourcesBadge').textContent = count;
+      el('sourcesTabCount').textContent = count;
+      el('overflowTabCount').textContent = String((doc.overflow || []).length); // a stored draft is put right after the first draw
+      if (editing && !Cards.find(doc, editing)) closeForm(); // another draft is on the page
+      if (state.overflowOpen && tab() === 'sources') renderList(doc);
+    }
+
+    function bind() {
+      el('sourcesToggleBtn').addEventListener('click', function () { toggle('sources'); });
+      TABS.forEach(function (name) {
+        el(name + 'Tab').addEventListener('click', function () { showTab(name); });
+        el(name + 'Tab').addEventListener('keydown', onTabKey);
+      });
+      el('newSourceCardBtn').addEventListener('click', function () { openForm(null); });
+      el('sourceCardCancel').addEventListener('click', function () {
+        closeForm();
+        el('newSourceCardBtn').focus();
+      });
+      el('sourceCardSource').addEventListener('change', showNewSource);
+      el('sourceCardForm').addEventListener('submit', submit);
+      showTab(tab());
+    }
+
+    return { bind: bind, toggle: toggle, render: render };
+  }
+
+  root.WriteOnSourceCardsUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

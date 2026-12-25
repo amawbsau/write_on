@@ -142,6 +142,9 @@
           <button id="overflowToggleBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Overflow: passages set aside">
             Overflow <span id="overflowBadge" class="wo-badge">0</span>
           </button>
+          <button id="sourcesToggleBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Sources: passages from your reading, for this essay">
+            Sources <span id="sourcesBadge" class="wo-badge">0</span>
+          </button>
           <button id="sourceToggleBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Source: the Markdown underneath">
             Source
           </button>
@@ -562,18 +565,27 @@
       </main>
 
       <!-- Place 2: Overflow Stash Drawer -->
-      <aside id="overflowDrawer" class="wo-drawer wo-hidden" aria-label="Overflow stash panel">
+      <aside id="overflowDrawer" class="wo-drawer wo-hidden" aria-label="Overflow and Sources panel">
         <div class="wo-drawer-header">
           <div>
-            <h2 class="wo-overflow-title">
-              Overflow
-              <svg class="wo-overflow-squiggle" viewBox="0 0 74 7" aria-hidden="true"><path d="M1 3.5 Q 7 1.4 13 3.5 T 25 3.5 T 37 3.5 T 49 3.5 T 61 3.5 T 73 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+            <!-- One panel, two tabs (stream #293, ADR 0069; src/source-cards-ui.js): the arrows move between them -->
+            <h2 class="wo-panel-tabs" role="tablist" aria-label="Overflow and Sources">
+              <button id="overflowTab" class="wo-panel-tab wo-overflow-title" type="button" role="tab" aria-selected="true" aria-controls="overflowPanel">
+                <span>Overflow <span id="overflowTabCount" class="wo-panel-tab-count">0</span></span>
+                <svg class="wo-overflow-squiggle" viewBox="0 0 74 7" aria-hidden="true"><path d="M1 3.5 Q 7 1.4 13 3.5 T 25 3.5 T 37 3.5 T 49 3.5 T 61 3.5 T 73 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              </button>
+              <button id="sourcesTab" class="wo-panel-tab wo-overflow-title" type="button" role="tab" aria-selected="false" aria-controls="sourcesPanel" tabindex="-1">
+                <span>Sources <span id="sourcesTabCount" class="wo-panel-tab-count">0</span></span>
+                <svg class="wo-overflow-squiggle" viewBox="0 0 74 7" aria-hidden="true"><path d="M1 3.5 Q 7 1.4 13 3.5 T 25 3.5 T 37 3.5 T 49 3.5 T 61 3.5 T 73 3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+              </button>
             </h2>
-            <p class="wo-drawer-sub">Write a note or sweep cuts here. Tap a card to edit it; Use it, or drag it into your draft.</p>
+            <p id="overflowSub" class="wo-drawer-sub">Write a note or sweep cuts here. Tap a card to edit it; Use it, or drag it into your draft.</p>
+            <p id="sourcesSub" class="wo-drawer-sub wo-hidden">Passages from your reading, for this essay.</p>
           </div>
-          <button id="closeOverflowBtn" class="wo-icon-btn" type="button" title="Close Overflow" aria-label="Close Overflow">×</button>
+          <button id="closeOverflowBtn" class="wo-icon-btn" type="button" title="Close this panel" aria-label="Close Overflow and Sources">×</button>
         </div>
 
+        <div id="overflowPanel" class="wo-panel-contents" role="tabpanel" aria-labelledby="overflowTab">
         <form id="overflowAddForm" class="wo-overflow-form">
           <textarea id="overflowInput" rows="2" aria-label="New Overflow card" placeholder="Write a note…" title="Enter adds the note; Shift+Enter starts a new line"></textarea>
           <div class="wo-overflow-form-actions">
@@ -588,6 +600,38 @@
           <textarea id="overflowScratchpad" class="wo-overflow-scratchpad" rows="4" placeholder="Notes, word ideas, a rough outline: saved with this draft"></textarea>
         </div>
         <p class="wo-mid-hint">drag into the page to use <button id="overflowExtrasBtn" class="wo-mid-hint-btn" type="button" aria-expanded="false" aria-controls="overflowAddForm overflowScratchpad" title="A new card and the scratch notes">· notes</button></p>
+        </div>
+
+        <!-- Source cards (stream #293, ADR 0069; src/source-cards-ui.js): passages collected for this essay -->
+        <div id="sourcesPanel" class="wo-sources-panel wo-hidden" role="tabpanel" aria-labelledby="sourcesTab">
+          <div><button id="newSourceCardBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-controls="sourceCardForm" aria-expanded="false">+ New card</button></div>
+          <form id="sourceCardForm" class="wo-source-form wo-hidden" aria-labelledby="sourceCardFormTitle">
+            <h3 id="sourceCardFormTitle">New card</h3>
+            <label class="wo-source-field"><span>Excerpt</span>
+              <textarea id="sourceCardExcerpt" rows="4" required placeholder="Paste the passage"></textarea>
+            </label>
+            <label class="wo-source-field"><span>Source</span>
+              <select id="sourceCardSource"></select>
+            </label>
+            <div id="sourceCardNew" class="wo-source-new">
+              <label class="wo-source-field"><span>Title</span><input id="sourceCardTitle" type="text" autocomplete="off" /></label>
+              <div class="wo-source-row">
+                <label class="wo-source-field"><span>Author</span><input id="sourceCardAuthor" type="text" autocomplete="off" placeholder="Family, Given" /></label>
+                <label class="wo-source-field wo-source-field-short"><span>Year</span><input id="sourceCardYear" type="text" inputmode="numeric" autocomplete="off" /></label>
+              </div>
+              <label class="wo-source-field"><span>Address</span><input id="sourceCardUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+            </div>
+            <div class="wo-source-row">
+              <label class="wo-source-field wo-source-field-short"><span>Page <i>(optional)</i></span><input id="sourceCardPage" type="text" autocomplete="off" placeholder="p. 12" /></label>
+              <label class="wo-source-field"><span>Note <i>(optional)</i></span><input id="sourceCardNote" type="text" autocomplete="off" /></label>
+            </div>
+            <div class="wo-source-form-actions">
+              <button id="sourceCardCancel" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Cancel</button>
+              <button id="sourceCardSave" class="wo-btn wo-btn-accent wo-btn-sm" type="submit">Add card</button>
+            </div>
+          </form>
+          <div id="sourceCardsList" class="wo-drawer-list"></div>
+        </div>
       </aside>
 
       <!-- Place 3: The Lab & Editorial Desk Drawer -->

@@ -165,8 +165,12 @@ test('deleted Overflow cards travel with the account as meta, out of the text: d
   doc.overflow = [{ id: 'ov_sync_1', text: 'Gulls on the wall.', createdAt: 1 }, { id: 'ov_sync_2', text: 'Nets drying.', createdAt: 2 }];
   ctx.App.toggleOverflowDrawer(true);
   ctx.doc.querySelector('#overflowList .wo-card .wo-card-delete').click();
+  // A source card goes the same way (ADR 0069): in the meta, out of the text.
+  ctx.win.WriteOnSourceCards.add(doc, { excerpt: 'Herring were the town.', source: { title: 'The Silver Darlings', author: 'Gunn, Neil M.', year: '1941' } }, 3, ctx.Core.nextId);
   await ctx.App.syncNow();
   var sent = server.drafts.S1;
+  assert.equal(sent.meta.sourceCards.cards[0].excerpt, 'Herring were the town.');
+  assert.equal(sent.text.indexOf('Herring'), -1, 'the working text sent leaves the source cards out');
   assert.equal(sent.meta.deletedCards.length, 1);
   assert.equal(sent.meta.deletedCards[0].text, 'Gulls on the wall.');
   assert.equal(sent.text.indexOf('Gulls'), -1, 'the working text sent leaves the deleted card out');
@@ -178,6 +182,8 @@ test('deleted Overflow cards travel with the account as meta, out of the text: d
   var pulled = other.App.getState().docs.filter(function (d) { return d.overflow.length === 1; })[0];
   other.App.switchDraft(pulled.id);
   other.App.toggleOverflowDrawer(true);
+  assert.equal(other.doc.getElementById('sourcesBadge').textContent, '1', 'the source card is on the other device');
+  assert.equal(other.win.WriteOnSourceCards.groups(pulled)[0].heading, 'Gunn, The Silver Darlings');
   assert.equal(other.doc.querySelector('#overflowDeleted .wo-deleted-card-text').textContent, 'Gulls on the wall.');
   other.doc.querySelector('#overflowDeleted [aria-label="Restore card: Gulls on the wall."]').click();
   await other.App.syncNow();
