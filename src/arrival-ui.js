@@ -78,11 +78,11 @@
     /**
      * A link followed to this page while it is already open changes only the fragment, and the
      * browser loads nothing: the page is loaded again (what is unsaved is saved on the way out,
-     * as at any leaving), and arrives by the link as a new tab would.
+     * as at any leaving), and arrives by the link as a new tab would. A first launch's line not yet
+     * answered is owed after it as at any later opening (`settings.startOwed`, starting-ui.js).
      */
     function onHashChange() {
       if (!Arrival.carries(location.hash)) return;
-      app.carryStart(); // a first launch's line still unanswered is owed after the reload
       location.reload();
     }
 

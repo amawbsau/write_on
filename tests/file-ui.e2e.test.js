@@ -760,3 +760,150 @@ test('after a restart, opening the draft\'s file again goes to the draft, and ma
   assert.equal(tipButton(ctx).textContent, 'Show in folder', 'main read the file for the open');
   await appDom.closeApp(ctx.dom);
 });
+
+/* An older draft put back (stream #188, `undo-saved`): the status is about the file, not the draft then ------ */
+
+var IN_STEP = /^Saved to report\.md/;
+var BEHIND = 'Saved on this device · report.md not updated';
+
+/** The report with its paragraph ghosted, in one undo step. */
+async function ghosted(disk) {
+  var ctx = await openReport(disk);
+  ctx.App.toggleGhostBlock(ctx.App.getDoc().blocks[1].id);
+  await wait(260);
+  return ctx;
+}
+
+async function saveFile(ctx, disk) {
+  disk.menu('save-md');
+  await wait(80);
+  assert.match(status(ctx), IN_STEP);
+}
+
+async function step(ctx, name) {
+  assert.equal(ctx.App[name](), true);
+  await wait(60);
+}
+
+function says(ctx, words, why) {
+  if (words === IN_STEP) assert.match(status(ctx), IN_STEP, why);
+  else assert.equal(status(ctx), words, why);
+  assert.equal(ctx.doc.title.indexOf('● ') === 0, words !== IN_STEP, 'the title\'s mark: ' + why);
+}
+
+test('changed, saved and undone, the status and the title say the file is behind; Redo is in step again', async function () {
+  var disk = {};
+  var ctx = await ghosted(disk);
+  await saveFile(ctx, disk);
+  await step(ctx, 'performUndo');
+  says(ctx, BEHIND, 'the file has the ghosted text');
+  assert.notEqual(ctx.Core.serializeWorkingMarkdown(ctx.App.getDoc()), disk.files[REPORT]);
+  await step(ctx, 'performRedo');
+  says(ctx, IN_STEP, 'back to what the file holds');
+  await step(ctx, 'performUndo');
+  await saveFile(ctx, disk);
+  await step(ctx, 'performRedo');
+  says(ctx, BEHIND, 'the file has the text from before');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('undone without a save, back to what the file holds, the draft is in its file', async function () {
+  var ctx = await ghosted({});
+  says(ctx, BEHIND, 'ghosted, not saved');
+  await step(ctx, 'performUndo');
+  says(ctx, IN_STEP, 'undone');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a Time-Lapse restore is behind the file saved since, and in step once it is the file\'s text', async function () {
+  var disk = {};
+  var ctx = await ghosted(disk);
+  await saveFile(ctx, disk);
+  ctx.App.openTimelapse();
+  await wait(60);
+  var range = ctx.doc.getElementById('timelapseRange');
+  range.value = '0';
+  range.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  ctx.doc.getElementById('timelapseRestoreBtn').click();
+  await wait(60);
+  assert.equal(ctx.App.getDoc().blocks[1].ghosted, false, 'the text from before');
+  says(ctx, BEHIND, 'restored');
+  ctx.App.toggleGhostBlock(ctx.App.getDoc().blocks[1].id);
+  await wait(260);
+  says(ctx, IN_STEP, 'ghosted again');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('after Save as…, Undo keeps the draft in its new file: the next Save doesn\'t write the old one', async function () {
+  var disk = {};
+  var ctx = await ghosted(disk);
+  disk.chosen = '/home/ann/second.md';
+  await ctx.App.saveWorkingMarkdown(true);
+  await step(ctx, 'performUndo');
+  assert.equal(ctx.App.getDoc().filePath, '/home/ann/second.md');
+  assert.equal(status(ctx), 'Saved on this device · second.md not updated');
+  disk.menu('save-md');
+  await wait(80);
+  assert.equal(disk.saves[disk.saves.length - 1].filePath, '/home/ann/second.md');
+  assert.equal(disk.files[REPORT], ON_DISK);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a file changed outside stays changed through Undo and Redo, and Load reaches the draft put back', async function () {
+  var disk = {};
+  var ctx = await ghosted(disk);
+  await saveFile(ctx, disk);
+  await step(ctx, 'performUndo');
+  await step(ctx, 'performRedo');
+  var id = ctx.App.getDoc().id;
+  var count = ctx.App.getState().docs.length;
+  changeOutside(disk, '# Quarterly report\n\nRewritten in another editor.\n');
+  await wait(60);
+  await step(ctx, 'performUndo');
+  says(ctx, BEHIND, 'the file holds neither');
+  await step(ctx, 'performRedo');
+  says(ctx, BEHIND, 'nor these, which it held before it changed');
+  pressAlert(ctx, 'Load');
+  await wait(260);
+  assert.equal(ctx.App.getState().docs.length, count, 'no changes of its own: brought up to date where it is');
+  assert.equal(ctx.App.getDoc().id, id);
+  assert.match(JSON.stringify(ctx.App.getDoc().blocks), /Rewritten in another editor\./);
+  says(ctx, IN_STEP, 'loaded');
+  await step(ctx, 'performUndo');
+  says(ctx, BEHIND, 'the load undone');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('undone while the file is being written, the draft is marked with what was written, not with what it is now', async function () {
+  var disk = {};
+  var ctx = await ghosted(disk);
+  var write = ctx.win.electronAPI.saveFile;
+  var letGo;
+  ctx.win.electronAPI.saveFile = function (payload) {
+    return new Promise(function (resolve) { letGo = resolve; }).then(function () { return write(payload); });
+  };
+  disk.menu('save-md');
+  await wait(20);
+  await step(ctx, 'performUndo');
+  letGo();
+  await wait(80);
+  says(ctx, BEHIND, 'the file has the ghosted text');
+  await step(ctx, 'performRedo');
+  says(ctx, IN_STEP, 'and so has the draft again');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Undo is for the words: what was sent, chosen or recorded since stays', async function () {
+  var ctx = await ghosted({});
+  var doc = ctx.App.getDoc();
+  var since = { ghostPost: { id: 'p1' }, pageMark: 'm1', wayOut: 'ghost', finished: true, finishedAt: 5, tags: ['sea'], folder: 'Clients', targetWords: 900 };
+  Object.assign(doc.meta, JSON.parse(JSON.stringify(since)));
+  ctx.App.recordHistorySnapshot('Kept', true);
+  var snaps = doc.meta.historySnapshots.length;
+  await step(ctx, 'performUndo');
+  var now = JSON.parse(JSON.stringify(ctx.App.getDoc()));
+  assert.equal(now.blocks[1].ghosted, false);
+  Object.keys(since).forEach(function (key) { assert.deepEqual(now.meta[key], since[key], key); });
+  assert.equal(now.meta.historySnapshots.length, snaps);
+  await appDom.closeApp(ctx.dom);
+});

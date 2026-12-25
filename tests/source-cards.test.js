@@ -239,10 +239,8 @@ test('the page\'s Undo is for the words: a draft put back keeps the cards it has
   var s = seeded();
   var before = JSON.parse(JSON.stringify(s.doc));
   Cards.add(s.doc, { excerpt: 'Made since.', sourceId: 'src1' }, 300, s.id);
-  assert.equal(Cards.count(Cards.keepThroughUndo(before, s.doc)), 3);
-  assert.equal('sourceCards' in Cards.keepThroughUndo(JSON.parse(JSON.stringify(s.doc)), draft()).meta, false, 'and has none when they have all been removed since');
-  assert.equal(Cards.keepThroughUndo(before, null), before);
-  assert.deepEqual(Cards.keepThroughUndo({ id: 'old' }, s.doc), { id: 'old' });
+  assert.equal(Cards.count(Drafts.keptThroughUndo(before, s.doc)), 3);
+  assert.equal('sourceCards' in Drafts.keptThroughUndo(JSON.parse(JSON.stringify(s.doc)), draft()).meta, false, 'and has none when they have all been removed since');
 });
 
 /* Sources from Readwise (slice C3b) -------------------------------------------------------------- */

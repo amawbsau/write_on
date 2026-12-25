@@ -226,6 +226,30 @@
     return out;
   }
 
+  /**
+   * The meta an Undo or Redo brings back with the words: what the .md says, who wrote a take, the paragraphs' notes,
+   * the cards deleted from the Overflow that comes back, and whether the draft is deleted (it is shown).
+   */
+  var UNDONE_META = SAID_META.concat('images', 'botOptions', 'paragraphNotes', 'deletedCards', 'deletedAt');
+
+  /**
+   * An older draft put back (`restored`, by Undo or Redo) over the draft as it is now: its words, and
+   * all else as it is now: the file it is kept in and what that holds, what was sent, Time-Lapse,
+   * the Board, source cards. A field nobody lists is kept (ADR 0035's amendments). With no draft
+   * now, nobody knows what the file holds. Neither is changed.
+   */
+  function keptThroughUndo(restored, current) {
+    var then = restored.meta || {};
+    var now = current || restored;
+    var meta = Object.assign({}, now.meta);
+    if (!current) delete meta.fileMark;
+    UNDONE_META.forEach(function (key) {
+      if (key in then) meta[key] = then[key];
+      else delete meta[key];
+    });
+    return Object.assign({}, restored, { filePath: now.filePath, meta: meta });
+  }
+
   /** The meta a channel copy copies from its draft (ADR 0022). */
   function copiedToSibling(meta) {
     var m = meta || {};
@@ -246,6 +270,7 @@
     restorePlan: restorePlan,
     restoredWords: restoredWords,
     keptThroughSource: keptThroughSource,
+    keptThroughUndo: keptThroughUndo,
     copiedToSibling: copiedToSibling
   };
 

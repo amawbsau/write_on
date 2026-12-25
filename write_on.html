@@ -11461,11 +11461,18 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 /* The draft on paper (F5 of stream #259; the owner, 24 December 2026). Print prints the piece as
    Write shows it, whatever view, theme or panel is on the screen: every page of it, black on white,
    at 11 pt on a column a reader can follow, side notes in the margin, and nothing of the app. All
-   of it is CSS: nothing is drawn by script, and nothing is fetched. No page numbers yet: a margin
-   box in @page (@bottom-center) makes jsdom's parser drop the page's whole stylesheet, so it needs
-   a style element of its own (tests/print-styles.test.js holds this). */
+   of it is CSS and nothing is fetched. One thing is drawn by script, because CSS cannot make it: the
+   reference list the piece ends with (#printReferences, src/citation-ui.js), drawn when the page
+   is printed and never shown on the screen. The page's number is a margin box in @page
+   (@bottom-center), which makes jsdom's parser drop the whole sheet it is in, so it has a style
+   element of its own in src/template.html (ADR 0076; tests/print-styles.test.js holds this). */
 @page {
   margin: 20mm 20mm 22mm;
+}
+
+/* The reference list is paper's alone: off the screen, and so out of what a screen reader reads. */
+.wo-print-references {
+  display: none;
 }
 
 @media print {
@@ -11500,7 +11507,7 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
   html:not(.wo-print-codes) #appRoot > :not(.wo-main-shell),
   html:not(.wo-print-codes) .wo-main-shell > :not(#pageContainer),
   html:not(.wo-print-codes) #pageContainer > :not(#pageView),
-  html:not(.wo-print-codes) #pageView > :not(#editorContainer) {
+  html:not(.wo-print-codes) #pageView > :not(#editorContainer, #printReferences) {
     display: none !important;
   }
 
@@ -11512,7 +11519,8 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
   html:not(.wo-print-codes) .wo-main-shell,
   html:not(.wo-print-codes) #pageContainer,
   html:not(.wo-print-codes) #pageView,
-  html:not(.wo-print-codes) #editorContainer {
+  html:not(.wo-print-codes) #editorContainer,
+  html:not(.wo-print-codes) #printReferences {
     display: block !important;
     position: static !important;
     width: auto !important;
@@ -11535,7 +11543,8 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 
   /* The column: about 65 characters of 11 pt on A4 and on US Letter. A piece with notes keeps the
      right of the paper for them (the notes' column and its gutter); one without sits in the middle. */
-  html:not(.wo-print-codes) #editorContainer {
+  html:not(.wo-print-codes) #editorContainer,
+  html:not(.wo-print-codes) #printReferences {
     --wo-print-notes: 46mm;
     --wo-print-gutter: 7mm;
     max-width: 122mm !important;
@@ -11547,9 +11556,45 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
     counter-reset: wo-sidenote;
   }
 
-  html:not(.wo-print-codes) #editorContainer:has(.wo-note) {
+  html:not(.wo-print-codes) #editorContainer:has(.wo-note),
+  html:not(.wo-print-codes) #editorContainer:has(.wo-note) ~ #printReferences {
     max-width: none !important;
     margin: 0 calc(var(--wo-print-notes) + var(--wo-print-gutter)) 0 0 !important;
+  }
+
+  /* The reference list (OQ-17): the piece's last lines, in its column and its typeface, as the Word
+     and HTML exports end. A heading as the piece's own Heading 2, then a line a work, each kept
+     whole, its second line hung. Nothing cited, nothing drawn. */
+  html:not(.wo-print-codes) #printReferences {
+    font-family: var(--wo-editor-font);
+  }
+
+  html:not(.wo-print-codes) #printReferences:empty {
+    display: none !important;
+  }
+
+  #printReferences h2 {
+    margin: 18pt 0 7pt;
+    color: #000;
+    font-size: 1.32em;
+    font-weight: 700;
+    line-height: 1.3;
+    break-after: avoid;
+    break-inside: avoid;
+  }
+
+  #printReferences p {
+    margin: 0 0 5pt;
+    padding-left: 1.5em;
+    text-indent: -1.5em;
+    color: #000;
+    overflow-wrap: anywhere;
+    break-inside: avoid;
+  }
+
+  #printReferences a {
+    color: #000;
+    text-decoration: none;
   }
 
   /* Blocks: no handles, no marks of the Lab or of the caret, a little less air than the screen's. */
@@ -13483,6 +13528,11 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
 }
 
   </style>
+  <style id="pageNumberStyle" media="print">
+/* The page's number on paper, at the foot in the middle (OQ-18, ADR 0076). In an element of its own
+   because jsdom's parser refuses a margin box and drops the sheet that holds one. */
+@page { @bottom-center { content: counter(page); font: 9pt Georgia, 'Times New Roman', serif; color: #000; } }
+  </style>
 </head>
 <body>
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
@@ -13866,6 +13916,8 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           <!-- WH19: the draft's tags, shown while it has any (the palette's "Tags for this draft" opens it) -->
           <div id="draftTags" class="wo-draft-tags-bar wo-hidden"></div>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
+          <!-- OQ-17: the reference list a printed piece ends with, drawn when the page is printed (src/citation-ui.js); never on the screen -->
+          <section id="printReferences" class="wo-print-references"></section>
 
           <!-- Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings drawn by hand on the page, in Review -->
           <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="The Lab’s ink, by hand"></section>
@@ -28477,6 +28529,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return out;
   }
 
+  /**
+   * The meta an Undo or Redo brings back with the words: what the .md says, who wrote a take, the paragraphs' notes,
+   * the cards deleted from the Overflow that comes back, and whether the draft is deleted (it is shown).
+   */
+  var UNDONE_META = SAID_META.concat('images', 'botOptions', 'paragraphNotes', 'deletedCards', 'deletedAt');
+
+  /**
+   * An older draft put back (`restored`, by Undo or Redo) over the draft as it is now: its words, and
+   * all else as it is now: the file it is kept in and what that holds, what was sent, Time-Lapse,
+   * the Board, source cards. A field nobody lists is kept (ADR 0035's amendments). With no draft
+   * now, nobody knows what the file holds. Neither is changed.
+   */
+  function keptThroughUndo(restored, current) {
+    var then = restored.meta || {};
+    var now = current || restored;
+    var meta = Object.assign({}, now.meta);
+    if (!current) delete meta.fileMark;
+    UNDONE_META.forEach(function (key) {
+      if (key in then) meta[key] = then[key];
+      else delete meta[key];
+    });
+    return Object.assign({}, restored, { filePath: now.filePath, meta: meta });
+  }
+
   /** The meta a channel copy copies from its draft (ADR 0022). */
   function copiedToSibling(meta) {
     var m = meta || {};
@@ -28497,6 +28573,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     restorePlan: restorePlan,
     restoredWords: restoredWords,
     keptThroughSource: keptThroughSource,
+    keptThroughUndo: keptThroughUndo,
     copiedToSibling: copiedToSibling
   };
 
@@ -29509,14 +29586,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return at + 1;
   }
 
-  /** A draft put back by the page's undo (`restored`) with the cards the draft has now: undo is for the words, as with the Board. */
-  function keepThroughUndo(restored, current) {
-    if (!current || !current.meta || !restored.meta) return restored;
-    if (current.meta.sourceCards) restored.meta.sourceCards = current.meta.sourceCards;
-    else delete restored.meta.sourceCards;
-    return restored;
-  }
-
   /* Back in from a backup (slice C1b) ----------------------------------------------------------- */
 
   var MOST = { text: 2000000, items: 2000 }; // a file from outside: its characters, and its cards or sources
@@ -29599,7 +29668,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     unquote: unquote,
     inEssay: inEssay,
     placeAfter: placeAfter,
-    keepThroughUndo: keepThroughUndo,
     metaFields: metaFields
   };
 
@@ -31470,6 +31538,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     // Set at the first launch of a version that starts in Write (F6, ADR 0067): a copy without it
     // that has drafts and no chosen view is a writer who is told once (src/starting.js).
     writeFirstTold: false,
+    // The first launch's line, owed until it is answered (T6, ADR 0067 as amended): the openings it
+    // may still be offered at and the sample to offer with it; nothing owed until a first launch
+    // says so, so a copy stored before this owes nothing (src/starting.js). This device only.
+    startOwed: { left: 0, sample: '' },
     // The starter (slice K6): off until turned on; even then it deals only when asked.
     starter: false,
     // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
@@ -39422,7 +39494,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 /*
  * Write_On: starting (focused writing review FW-01 to FW-04; docs/adr/0067). The rules of the first
  * launch and of coming back: a first launch opens an empty draft with the sample kept in the
- * Library, and offers the tour and the sample in one line; "Where you left off" is on until the
+ * Library, and offers the tour and the sample in one line, owed until it is answered; "Where you left off" is on until the
  * writer says otherwise; and the place the caret was in, so that a place that closes can put it
  * back. Pure: the page draws and keeps focus (src/starting-ui.js).
  */
@@ -39459,8 +39531,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   /**
-   * Whether the line is offered: on a first launch (`boot.firstRun`) or while this tab still owes it
-   * (`boot.owed`), not over a recovered copy, not once anything has been written, and not in the
+   * Whether the line is offered: on a first launch (`boot.firstRun`) or while this device still owes
+   * it (`boot.owed`), not over a recovered copy, not once anything has been written, and not in the
    * journeys' kit.
    */
   function offers(boot) {
@@ -39468,24 +39540,37 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   /**
-   * The line held back for a session that came by a link (ADR 0072), or still showing when a link
-   * reloads the page, is owed. That is kept in the tab's history entry, which a reload keeps and a
-   * new tab does not have: `true`, or the id of the sample to offer with it. Never in storage.
+   * The line is owed from a first launch until it is answered: the tour started, the sample opened
+   * from it, or × pressed (T6, ADR 0067 as amended). That is kept in the settings record, on this
+   * device only, as `startOwed`: the openings it may still be offered at, and the sample to offer
+   * with it. A copy stored before this has none and owes nothing: a writer already at work is never
+   * offered it. Typing past it is no answer, so it is offered at no more than OPENINGS openings.
    */
-  var OWED = 'woStartOwed';
+  var OPENINGS = 3;
+  var ANSWERED = Object.freeze({ startOwed: Object.freeze({ left: 0, sample: '' }) });
 
-  /** What the entry says is owed: the sample's id, true, or false. Anything else is not believed. */
-  function owedIn(entry) {
-    var mark = entry && typeof entry === 'object' ? entry[OWED] : false;
-    return mark === true || (typeof mark === 'string' && mark !== '') ? mark : false;
+  /** Whether this launch is one that owes the line: a first launch, not one whose drafts the recovery copy brought back. */
+  function owes(boot) {
+    return Boolean(boot && boot.firstRun) && boot.source !== 'recovery' && !boot.sampleFirst;
   }
 
-  /** The entry with the mark set (`true` or a sample's id) or taken away; whatever else it holds is kept. */
-  function withOwed(entry, mark) {
-    var next = Object.assign({}, entry && typeof entry === 'object' ? entry : null);
-    if (mark) next[OWED] = mark;
-    else delete next[OWED];
-    return next;
+  /** What the settings say is owed: `{ left, sample }`. Anything but a count from 1 to OPENINGS owes nothing. */
+  function owed(settings) {
+    var mark = settings && settings.startOwed;
+    var left = mark && !Array.isArray(mark) ? mark.left : 0;
+    if (!Number.isInteger(left) || left < 1 || left > OPENINGS) return { left: 0, sample: '' };
+    return { left: left, sample: typeof mark.sample === 'string' ? mark.sample : '' };
+  }
+
+  /** The setting at a first launch: owed, with the sample that launch made. */
+  function owing(sampleId) {
+    return { startOwed: { left: OPENINGS, sample: sampleId || '' } };
+  }
+
+  /** The setting once the line has been shown at one more opening; after the last, nothing is kept. */
+  function shownOnce(settings) {
+    var mark = owed(settings);
+    return mark.left > 1 ? { startOwed: { left: mark.left - 1, sample: mark.sample } } : { startOwed: { left: 0, sample: '' } };
   }
 
   /** The sample, while it is still among the drafts and not deleted: what "Open the sample draft" opens. */
@@ -39551,8 +39636,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     blankDraft: blankDraft,
     firstDrafts: firstDrafts,
     offers: offers,
-    owedIn: owedIn,
-    withOwed: withOwed,
+    OPENINGS: OPENINGS,
+    ANSWERED: ANSWERED,
+    owes: owes,
+    owed: owed,
+    owing: owing,
+    shownOnce: shownOnce,
     sampleIn: sampleIn,
     leftOff: leftOff,
     chooseLeftOff: chooseLeftOff,
@@ -45655,14 +45744,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return 'This board is ' + mb + ' MB, and a board can be up to 2 MB. It is not being stored: take a picture off it or clear some of it.';
   }
 
-  /** A draft put back by the page's undo (`restored`) with the board the draft has now: undo is for the words. */
-  function keepThroughUndo(restored, current) {
-    if (!current || !current.meta || !restored.meta) return restored;
-    if (current.meta.board) restored.meta.board = current.meta.board;
-    else delete restored.meta.board;
-    return restored;
-  }
-
   function placeTitle(docTitle) {
     return 'Board · “' + (docTitle || 'Untitled') + '”';
   }
@@ -45693,7 +45774,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     metaFields: metaFields,
     tooLarge: tooLarge,
     sizeWords: sizeWords,
-    keepThroughUndo: keepThroughUndo,
     placeTitle: placeTitle
   };
 
@@ -47177,8 +47257,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
 
     /** The draft's working Markdown, as its fingerprint is taken: without image payloads, for comparing only (ADR 0074). */
+    function wordsOf(doc) {
+      return Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true });
+    }
+
     function textOf(doc) {
-      return doc.filePath ? Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true }) : '';
+      return doc.filePath ? wordsOf(doc) : '';
     }
 
     function statusOf(doc) {
@@ -47207,11 +47291,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return said;
     }
 
-    /** The draft's file now holds its words: opened from it, or written to it. */
-    function written(doc) {
+    /** The draft's file now holds `text`, its words when not given: opened from it, or written to it. */
+    function written(doc, text) {
       if (!keepsFiles() || !doc.filePath) return;
       delete failed[doc.id];
-      FileStatus.written(doc, textOf(doc));
+      FileStatus.written(doc, text === undefined ? textOf(doc) : text);
     }
 
     function dismiss() {
@@ -47289,6 +47373,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      * the file could not be written, which is said, and the save status says it was not written.
      */
     function save(doc, payload) {
+      var text = wordsOf(doc); // what is written; the draft may move on, or an Undo replace it, before the answer
       return attempt(function () { return bridge().saveFile(payload); }).then(function (res) {
         if (refused('save', res, payload.filePath)) {
           failed[doc.id] = FileStatus.baseName(res.filePath || payload.filePath) || 'the file';
@@ -47296,8 +47381,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
           return null;
         }
         if (res && !res.canceled && res.filePath) {
-          doc.filePath = res.filePath;
-          written(doc);
+          var now = app.draftById(doc.id) || doc;
+          now.filePath = res.filePath;
+          written(now, text);
           dismiss();
           told.path = null; // main knows the file now, whatever it said before: ask again
         }
@@ -47394,8 +47480,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         fetch().then(function (res) {
           if (refused('open', res, '') || !res || res.canceled) return;
           if (app.state.sourceMode) app.toggleSourceMode(); // what was typed there is a change of the draft's own
-          var untouched = !own && FileStatus.fingerprint(textOf(doc)) === asked;
-          app.loadOpenedMarkdown(res.content, res.filePath, untouched ? doc : null);
+          var now = app.draftById(doc.id); // an Undo since replaces it
+          var untouched = !own && now && FileStatus.fingerprint(textOf(now)) === asked;
+          app.loadOpenedMarkdown(res.content, res.filePath, untouched ? now : null);
         });
       }
       say(words(filePath, own), [alertButton('Load', load), alertButton('Keep mine', dismiss)], true);
@@ -58963,7 +59050,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * steps over, in the manner of a side note; a key with no reference is marked. Clicking one opens
  * the citation popover: its reference, its key and locator to change, Remove. The same popover,
  * with a search over the draft's references, puts a new one at the caret (Tools › Insert ›
- * Citation…, the palette). References… is the dialog that holds the draft's BibTeX. The rules are
+ * Citation…, the palette). References… is the dialog that holds the draft's BibTeX. On paper the
+ * piece ends with its reference list, drawn here when the page is printed. The rules are
  * in src/citations.js, src/bibtex.js and src/references.js; app.js draws a paragraph's words
  * through `words` and gives this part what it needs of the page.
  */
@@ -58973,6 +59061,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Citations = root.WriteOnCitations;
   var References = root.WriteOnReferences;
   var Core = root.WriteOnCore;
+  var Publish = root.WriteOnPublish;
 
   var MAX_RESULTS = 8;
   // What a paragraph keeps whole: a citation inside one of these is part of it, not a piece of its own.
@@ -59318,6 +59407,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       reader.readAsText(file);
     }
 
+    /* On paper ------------------------------------------------------------------------------- */
+
+    /**
+     * The reference list a printed piece ends with (OQ-17 of stream #259): the blocks the Word and
+     * HTML exports end with (References.listBlocks: a heading and a line for each work the shown
+     * words cite), set as an export sets them. Drawn when the page turns to paper, so it is the
+     * draft as it is then; the stylesheet keeps it off the screen (src/styles/print.css).
+     */
+    function drawPrinted() {
+      var box = el('printReferences');
+      box.textContent = '';
+      References.listBlocks(Core.citedKeys(app.activeDoc()).found, index()).forEach(function (b) {
+        var line = document.createElement(b.type);
+        line.innerHTML = Publish.renderHtmlRuns(b.text, { parseInlineRuns: Core.parseInlineRuns }).html;
+        box.appendChild(line);
+      });
+    }
+
+    /** Print says so before it lays the page out; a browser that doesn't still says its media is now print. */
+    function bindPrint() {
+      root.addEventListener('beforeprint', drawPrinted);
+      if (!root.matchMedia) return;
+      var paper = root.matchMedia('print');
+      paper.addEventListener('change', function () {
+        if (paper.matches) drawPrinted();
+      });
+    }
+
     function onEnter(id, run) {
       el(id).addEventListener('keydown', function (ev) {
         if (ev.key !== 'Enter') return;
@@ -59327,6 +59444,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
 
     function bind() {
+      bindPrint();
       el('editorContainer').addEventListener('click', onPageClick);
       el('editorContainer').addEventListener('focusout', onLeave);
       document.addEventListener('selectionchange', onSelection);
@@ -61198,8 +61316,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * Write_On: starting, on the page (focused writing review FW-01, FW-03; docs/adr/0067). A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once, then bind(). It shows the
  * first launch's one quiet line at the foot of the window ("New here? Take the tour · Open the
- * sample draft"), which goes at the first word typed, by its × or when either is taken; held back
- * for a session that came by a link, it is offered again when that session is over (ADR 0072); and it
+ * sample draft"), which goes at the first word typed, by its × or when either is taken; typed past
+ * and never answered, it is offered at a later opening too, three in all (`settings.startOwed`, on
+ * this device); held back for a session that came by a link, it is offered when that session is over (ADR 0072); and it
  * keeps the place the caret was in when the focus left the page, so that a place that closes (the
  * Library, a popover) can put it back. It also tells a writer who never chose a view, once, that the
  * view is now Write (F6). The rules and the words are starting.js.
@@ -61220,7 +61339,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var state = app.state;
     var sampleId = null; // the sample this launch made, for "Open the sample draft"
     var kept = null; // where the caret was when the focus last left the page
-    var owed = false; // the line held back for a session, or carried over a reload: still to be answered
+    var owed = false; // the line is still to be answered, and may be shown in this opening
+    var counted = false; // this opening is one of those the line was shown at
     var waits = false; // offered again after a sprint: a key typed does not take it away
 
     /* The first launch's line (FW-01) ------------------------------------------------------------ */
@@ -61234,23 +61354,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       document.documentElement.classList.remove(AT_FOOT);
     }
 
-    /** What this tab's history entry says is owed: nothing, where there is no entry to read. */
-    function carried() {
-      try {
-        return Starting.owedIn(history.state);
-      } catch (_) {
-        return false;
-      }
+    /** What is owed, kept in the settings on this device (`Starting.owed`); stored only when it changes. */
+    function keep(next) {
+      var was = Starting.owed(state.settings);
+      Object.assign(state.settings, next);
+      var now = Starting.owed(state.settings);
+      if (was.left !== now.left || was.sample !== now.sample) app.saveSettings();
     }
 
-    /** Whether the line is owed, kept in this tab's history entry: a reload keeps it, nothing stores it. */
-    function mark(on) {
-      owed = on;
-      try {
-        if (Boolean(carried()) !== on) history.replaceState(Starting.withOwed(history.state, on && (sampleId || true)), '');
-      } catch (_) {
-        // an entry that cannot be written: the line is still owed for as long as this page lives
-      }
+    /** A first launch owes the line from now until it is answered, whatever comes before it can be shown. */
+    function owe(boot) {
+      if (Starting.owes(boot)) keep(Starting.owing(boot.sampleId));
     }
 
     /** The line shown; the sample only while it is still a draft here. `staying`: a key typed leaves it. */
@@ -61261,18 +61375,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('startOffer').classList.remove('wo-hidden');
       document.documentElement.classList.add(AT_FOOT);
       waits = staying;
+      if (!counted) keep(Starting.shownOnce(state.settings)); // one opening of the few it is offered at
+      counted = true;
     }
 
     /**
-     * The line, when this launch is one to offer it on: a first launch, or a tab that still owes it.
+     * The line, when this launch is one to offer it on: a first launch, or a device that still owes it.
      * `held`: a session that came by a link has the foot (ADR 0072), and the line is owed until it is over,
      * whatever was typed in that session before this was asked.
      */
     function offer(boot, held) {
-      var was = carried();
-      if (!Starting.offers(Object.assign({}, boot, { owed: was, edited: boot.edited && !held }))) return false;
-      sampleId = boot.sampleId || (was === true ? null : was);
-      mark(Boolean(held || was));
+      var mark = Starting.owed(state.settings);
+      if (!Starting.offers(Object.assign({}, boot, { owed: mark.left > 0, edited: boot.edited && !held }))) return false;
+      sampleId = boot.sampleId || mark.sample || null;
+      owed = true;
       if (held) return false;
       show(false);
       return true;
@@ -61283,15 +61399,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (owed) show(afterSprint);
     }
 
-    /** The line used, closed or typed past, or the tour taken from anywhere: it is not owed again. */
+    /** The line used or closed, or the tour taken from anywhere: it is not owed again, at this opening or a later one. */
     function answered() {
       hideOffer();
-      mark(false);
-    }
-
-    /** The page is about to load again for a link (ADR 0072): a line still showing is owed after it. */
-    function carry() {
-      if (lineShown()) mark(true);
+      owed = false;
+      keep(Starting.ANSWERED);
     }
 
     /** The note to a writer who never chose a view (F6): once, with the way back to Review. */
@@ -61316,9 +61428,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (!backToCaret()) app.skipToPage();
     }
 
-    /** The first word typed takes the line away, unless it came back after a sprint (the sprint ends mid-sentence). */
+    /**
+     * The first word typed takes the line away for this opening, unless it came back after a sprint
+     * (the sprint ends mid-sentence). It is no answer: the line is still owed at a later opening.
+     */
     function onInput(ev) {
-      if (ev.target.closest(TYPED_IN) && lineShown() && !waits) answered();
+      if (!ev.target.closest(TYPED_IN) || !lineShown() || waits) return;
+      hideOffer();
+      owed = false;
     }
 
     /* The caret, kept and put back (FW-03) ------------------------------------------------------- */
@@ -61375,10 +61492,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     return {
       bind: bind,
+      owe: owe,
       offer: offer,
       again: again,
       answered: answered,
-      carry: carry,
       tellOfWrite: tellOfWrite,
       backToCaret: backToCaret,
       backIfLost: backIfLost
@@ -61690,11 +61807,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     /**
      * A link followed to this page while it is already open changes only the fragment, and the
      * browser loads nothing: the page is loaded again (what is unsaved is saved on the way out,
-     * as at any leaving), and arrives by the link as a new tab would.
+     * as at any leaving), and arrives by the link as a new tab would. A first launch's line not yet
+     * answered is owed after it as at any later opening (`settings.startOwed`, starting-ui.js).
      */
     function onHashChange() {
       if (!Arrival.carries(location.hash)) return;
-      app.carryStart(); // a first launch's line still unanswered is owed after the reload
       location.reload();
     }
 
@@ -65047,8 +65164,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var LawWeek = globalThis.WriteOnLawWeek;
   var Notes = globalThis.WriteOnNotes;
   var Outline = globalThis.WriteOnOutline;
-  var Board = globalThis.WriteOnBoard;
-  var SourceCards = globalThis.WriteOnSourceCards;
   var SourceText = globalThis.WriteOnSourceText;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
@@ -69629,16 +69744,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     state.redoStack = [];
   }
 
-  /** A draft's JSON without what saving and Time-Lapse note in it by themselves. */
+  /** A draft's JSON without what saving notes in it by itself. */
   function undoableJson(doc) {
-    var noted = ['updatedAt', 'editedAt', 'historySnapshots'];
+    var noted = ['updatedAt', 'editedAt'];
     return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
   }
 
   /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
   function dropIdleUndoStep() {
     var step = state.undoStack[state.undoStack.length - 1];
-    if (!step || undoableJson(JSON.parse(step.json)) !== undoableJson(activeDoc())) return false;
+    if (!step || undoableJson(Drafts.keptThroughUndo(JSON.parse(step.json), activeDoc())) !== undoableJson(activeDoc())) return false;
     state.undoStack.pop();
     if (clearedRedo && clearedRedo.step === step && !state.redoStack.length) state.redoStack = clearedRedo.redo;
     return true;
@@ -69677,16 +69792,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (current && targetPushStack) {
       targetPushStack.push({ docId: current.id, json: JSON.stringify(current) });
     }
-    var restored = JSON.parse(snap.json);
-    var replaced = false;
-    for (var i = 0; i < state.docs.length; i += 1) {
-      if (state.docs[i].id === restored.id) {
-        state.docs[i] = SourceCards.keepThroughUndo(Board.keepThroughUndo(restored, state.docs[i]), state.docs[i]); // undo is for the words (ADRs 0052, 0069)
-        replaced = true;
-        break;
-      }
-    }
-    if (!replaced) state.docs.unshift(restored);
+    var then = JSON.parse(snap.json);
+    var now = draftById(then.id);
+    var restored = Drafts.keptThroughUndo(then, now); // undo is for the words (ADRs 0035, 0052, 0069)
+    if (now) state.docs[state.docs.indexOf(now)] = restored;
+    else state.docs.unshift(restored);
     state.activeDocId = restored.id;
     closeAllPopoversExcept(null);
     renderPageBlocks();
@@ -74456,7 +74566,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
-  Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again, carryStart: startingUi.carry });
+  Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -74756,6 +74866,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   function offerOnFirstRun(source) {
     var boot = { firstRun: firstRun.made, sampleId: firstRun.sampleId, source: source, edited: state.undoStack.length > 0, sampleFirst: sampleFirst };
     arrivalUi.settled(source);
+    startingUi.owe(boot); // a first launch's line is owed until it is answered, on this device (ADR 0067, amended)
     accountUi.afterInvitation(function () { startingUi.offer(boot, arrivalUi.offering()); }); // a sprint offered has the foot: the line is held for after it (ADR 0072)
   }
 

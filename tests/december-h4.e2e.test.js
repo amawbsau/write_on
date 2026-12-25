@@ -45,6 +45,7 @@ async function ready(ctx) {
 }
 function $(ctx, id) { return ctx.doc.getElementById(id); }
 function shown(ctx, id) { return appDom.shown(ctx, id); }
+function owedLeft(ctx) { return JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.settings)).startOwed.left; }
 function text(ctx, id) { return $(ctx, id).textContent; }
 function focused(ctx) { return ctx.doc.activeElement.id; }
 function view(ctx) {
@@ -78,6 +79,7 @@ test('with an invitation in the address the first launch\'s line waits: it is of
   await ready(ctx);
   assert.deepEqual(view(ctx), ['register']);
   assert.equal(shown(ctx, 'startOffer'), false, 'nothing offered under the join form');
+  assert.equal(owedLeft(ctx), 3, 'but owed from now, on this device: an invitation left half-way does not lose it (T6)');
   assert.equal(shown(ctx, 'tourCard'), false, 'and no tour over it');
   type(ctx, 'accountName', 'Hazel Marsh');
   await click(ctx, 'accountRegisterBtn');
@@ -87,11 +89,13 @@ test('with an invitation in the address the first launch\'s line waits: it is of
   assert.equal(shown(ctx, 'startOffer'), false, 'Settings is still open');
   await click(ctx, 'closeSettingsBtn');
   assert.equal(shown(ctx, 'startOffer'), true, 'the invitation dealt with and Settings closed: the tour and the sample are offered');
+  assert.equal(owedLeft(ctx), 2);
   assert.equal(shown(ctx, 'tourCard'), false, 'offered, not started');
   await click(ctx, 'startOfferTourBtn');
   assert.equal(text(ctx, 'tourCount'), '1 of 8');
   assert.equal(focused(ctx), 'tourTitle');
   await click(ctx, 'tourSkipBtn');
+  assert.equal(owedLeft(ctx), 0, 'the tour taken: answered');
   await click(ctx, 'settingsBtn');
   await click(ctx, 'saveSettingsBtn');
   assert.equal(shown(ctx, 'startOffer'), false, 'once only: closing Settings later offers nothing');
