@@ -53,6 +53,8 @@ server/lib/provider-oidc.js
 server/lib/provider-passkey.js
 server/lib/providers.js
 server/lib/rate-limit.js
+server/lib/readwise-routes.js
+server/lib/readwise.js
 server/lib/sessions.js
 server/lib/shelves-routes.js
 server/lib/shelves.js
@@ -161,6 +163,8 @@ src/read-aloud.js
 src/readability.js
 src/readers-report.js
 src/readers.js
+src/readwise-ui.js
+src/readwise.js
 src/references.js
 src/repeats.js
 src/review-ink.js

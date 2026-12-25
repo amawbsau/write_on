@@ -12189,6 +12189,8 @@
   // The panel Overflow and Sources share, and the source cards (src/source-cards-ui.js, ADR 0069).
   appContext.setSidePanel = setSidePanel;
   var sourceCardsUi = globalThis.WriteOnSourceCardsUi.install(appContext);
+  // Settings' Connections: Readwise on the hosted app (src/readwise-ui.js, ADR 0070).
+  Object.assign(appContext.hosted, globalThis.WriteOnReadwiseUi.install(appContext).forAccount);
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
   Object.assign(appContext, { startTour: startTour, skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);

@@ -12671,6 +12671,37 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
   }
 }
 
+/* Settings > Connections: Readwise on the hosted app (src/readwise-ui.js, ADR 0070). */
+.wo-readwise-find {
+  font-size: calc(13px + var(--wo-chrome-step));
+  color: var(--wo-accent-ink, var(--wo-accent));
+}
+
+/* By touch the link is a target of its own: 44 px tall (the app's one touch signal, as phone.css). */
+:where(html[data-pointer="touch"]) .wo-readwise-find {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.wo-readwise-line {
+  margin: 0;
+  color: var(--wo-ink);
+}
+
+#readwiseStatus:empty {
+  display: none;
+}
+
+#readwiseStatus {
+  margin: 4px 0 8px;
+  color: var(--wo-ink);
+}
+
+#readwiseKept {
+  margin-top: 10px;
+}
+
   </style>
 </head>
 <body>
@@ -14680,6 +14711,8 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
             <button id="settingsTab-checks" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-checks" aria-selected="false" tabindex="-1">Checks</button>
             <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
             <button id="settingsTab-publishing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-publishing" aria-selected="false" tabindex="-1">Publishing</button>
+            <!-- The hosted app, signed in (src/readwise-ui.js, ADR 0070): what the account is connected to. -->
+            <button id="settingsTab-connections" class="wo-settings-tab wo-hidden" type="button" role="tab" aria-controls="settingsPanel-connections" aria-selected="false" tabindex="-1">Connections</button>
             <button id="settingsTab-shortcuts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-shortcuts" aria-selected="false" tabindex="-1">Shortcuts</button>
             <button id="settingsTab-drafts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-drafts" aria-selected="false" tabindex="-1">Library &amp; backup</button>
             <!-- The hosted app only (src/account.js), as the top bar's account button was until slice U10. -->
@@ -15041,6 +15074,27 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
             <div class="wo-setting-row">
               <button id="settingsPublishBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open Publish</button>
             </div>
+          </section>
+
+          <section id="settingsPanel-connections" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-connections">
+            <h3>Readwise</h3>
+            <p class="wo-setting-note">Bring highlights from your Readwise library into an essay as source cards. Write_On only reads your highlights: it changes nothing in Readwise.</p>
+            <div id="readwiseConnect">
+              <div class="wo-setting-row">
+                <label for="readwiseToken">Access token</label>
+                <input id="readwiseToken" type="password" autocomplete="off" spellcheck="false" aria-describedby="readwiseKept" />
+              </div>
+              <div class="wo-setting-row">
+                <a id="readwiseTokenLink" class="wo-readwise-find" target="_blank" rel="noopener noreferrer">Where to find your token</a>
+                <button id="readwiseConnectBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Connect</button>
+              </div>
+            </div>
+            <div id="readwiseConnected" class="wo-setting-row wo-hidden">
+              <p class="wo-setting-status wo-readwise-line"><span class="wo-ai-stored-tick" aria-hidden="true">✓</span> <span id="readwiseLine"></span></p>
+              <button id="readwiseDisconnectBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Disconnect</button>
+            </div>
+            <p id="readwiseStatus" class="wo-setting-status" role="status"></p>
+            <p id="readwiseKept" class="wo-setting-note"></p>
           </section>
 
           <section id="settingsPanel-shortcuts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-shortcuts">
@@ -42069,6 +42123,120 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On Readwise
+ * The Readwise connection as the page uses it on the hosted app (docs/adr/0070, amending 0006;
+ * stream #293, slice C3). Signed in there, a writer gives their Readwise access token once; the
+ * server checks it with Readwise, keeps it encrypted, and makes every call to Readwise itself.
+ * The page talks only to its own origin and learns only whether the account is connected and two
+ * counts: the token never comes back. The offline page and the desktop app show none of it.
+ * Pure: the page passes in the API client (WriteOnAccount.client).
+ */
+(function (root) {
+  'use strict';
+
+  var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+
+  // Where a writer copies their token from: shown as a link that opens in a new tab. The page itself never asks Readwise anything.
+  var TOKEN_PAGE = 'https://readwise.io/access_token';
+
+  // What the server takes for a token (server/lib/readwise.js): 8 to 200 printable characters, no spaces.
+  var TOKEN_RULE = /^[\x21-\x7e]{8,200}$/;
+
+  var FAILURES = {
+    not_signed_in: 'You’ve been signed out, so Readwise can’t be reached from here. Sign in again.',
+    bad_token: 'That doesn’t look like a Readwise access token: it is one line of letters and digits, with no spaces. Copy it again and try once more.',
+    readwise_refused: 'Readwise refused this token. Copy it again from readwise.io/access_token and try once more.',
+    readwise_busy: 'Readwise is asking for a pause. Wait a minute, then try again.',
+    readwise_unreachable: 'Write_On’s server couldn’t reach Readwise. Try again in a moment.',
+    readwise_timeout: 'Readwise didn’t answer in time. Try again in a moment.',
+    readwise_failed: 'Readwise answered with something Write_On couldn’t read. Try again in a moment.',
+    not_connected: 'Readwise isn’t connected. Connect it in Settings, Connections.',
+    too_many_requests: 'Too many tries. Wait a minute, then try again.'
+  };
+
+  var EMPTY = 'Paste your Readwise access token first.';
+  var OFFLINE = 'Can’t reach Write_On’s server.'; // no "try again": the app retries (DR12)
+
+  var KEPT = 'Kept on the server, encrypted. Never sent back to this page. Disconnect removes it';
+
+  var failure = Account.failureWith({
+    offline: OFFLINE,
+    signedOut: FAILURES.not_signed_in,
+    rateLimited: FAILURES.too_many_requests,
+    codes: FAILURES,
+    other: function (status) { return 'Something went wrong (' + status + '). Try again.'; }
+  });
+
+  var read = Account.expect('readwise', failure);
+
+  function refused(text) {
+    return Promise.resolve({ ok: false, signedOut: false, message: text });
+  }
+
+  /** Whether the account is connected, and its counts: { ok, readwise: { connected, sources?, highlights? } }. */
+  function status(api) {
+    return api.get('/api/readwise').then(read);
+  }
+
+  /** Gives the server `token` to check with Readwise and keep; one it would refuse unread isn't sent. */
+  function connect(api, token) {
+    var clean = String(token || '').trim();
+    if (!clean) return refused(EMPTY);
+    if (!TOKEN_RULE.test(clean)) return refused(FAILURES.bad_token);
+    return api.put('/api/readwise', { token: clean }).then(read);
+  }
+
+  /** Removes the token from the server. */
+  function disconnect(api) {
+    return api.del('/api/readwise').then(read);
+  }
+
+  /** 1284 as "1,284". */
+  function grouped(n) {
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  function counted(n, one, many) {
+    return grouped(n) + ' ' + (n === 1 ? one : many);
+  }
+
+  function isCount(n) {
+    return typeof n === 'number' && n >= 0;
+  }
+
+  /** "Connected · 1,284 highlights in 212 sources"; "Connected" alone until the library has been counted. */
+  function line(readwise) {
+    if (!isCount(readwise.sources) || !isCount(readwise.highlights)) return 'Connected';
+    return 'Connected · ' + counted(readwise.highlights, 'highlight', 'highlights') + ' in ' + counted(readwise.sources, 'source', 'sources');
+  }
+
+  /**
+   * What Settings, Connections shows of Readwise: `connected` (the line and Disconnect in place of
+   * the token's box), its `line`, and what is said of where the token is kept.
+   */
+  function view(readwise) {
+    var connected = Boolean(readwise && readwise.connected);
+    return { connected: connected, line: connected ? line(readwise) : '', kept: connected ? KEPT + '; the cards in your essays stay.' : KEPT + '.' };
+  }
+
+  var WriteOnReadwise = {
+    TOKEN_PAGE: TOKEN_PAGE,
+    FAILURES: FAILURES,
+    status: status,
+    connect: connect,
+    disconnect: disconnect,
+    line: line,
+    view: view
+  };
+
+  root.WriteOnReadwise = WriteOnReadwise;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnReadwise;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On AI choice
  * The AI choice follows the account (issue #23, W11; docs/adr/0016). Signed in on the hosted app,
  * the provider and model chosen in Settings, AI are kept with the account (GET and PUT
@@ -47424,6 +47592,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       hosted.renderAiKeys();
       hosted.renderGoals();
       hosted.renderPdf();
+      hosted.renderReadwise();
     }
 
     /**
@@ -56870,6 +57039,127 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   root.WriteOnSourceCardsUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's Readwise place (docs/adr/0070; stream #293, slice C3): Settings' Connections section,
+ * where a signed-in writer on the hosted app gives their Readwise access token, sees that the
+ * account is connected and how much is there, and disconnects. A UI part
+ * (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app)
+ * once; the rules and every word are src/readwise.js. Opened as a file, as the desktop app or the
+ * iPad's build, or signed out, the section is not there and nothing is fetched. The token goes to
+ * Write_On's own server and nowhere else: this page never talks to Readwise.
+ */
+(function (root) {
+  'use strict';
+
+  var Readwise = root.WriteOnReadwise;
+
+  /** The part, wired to the app context. Returns what app.js still calls (see the end of install). */
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    var accountUi = app.accountUi;
+    var account = accountUi.account;
+    // Whose connection is shown (null signed out), and what the server last said of it (null until it has).
+    var shown = { userId: null, readwise: null };
+
+    /** Each call to the server leaves its promise here, for the journeys to wait on. */
+    function work(promise) {
+      state.readwiseReady = promise;
+      return promise;
+    }
+
+    function say(message) {
+      el('readwiseStatus').textContent = message || '';
+    }
+
+    function draw() {
+      var view = Readwise.view(shown.readwise);
+      el('readwiseConnect').classList.toggle('wo-hidden', view.connected);
+      el('readwiseConnected').classList.toggle('wo-hidden', !view.connected);
+      el('readwiseLine').textContent = view.line;
+      el('readwiseKept').textContent = view.kept;
+    }
+
+    /** The server's answer to a call: the connection it describes is drawn, or its failure said under the row. */
+    function settled(result) {
+      if (!result.ok) return accountUi.serverFailed(result, function (r) { say(r.message); });
+      shown.readwise = result.readwise;
+      draw();
+      return true;
+    }
+
+    function busy(on) {
+      el('readwiseConnectBtn').disabled = on;
+      el('readwiseDisconnectBtn').disabled = on;
+    }
+
+    function connect() {
+      say('Checking with Readwise…');
+      busy(true);
+      return work(Readwise.connect(account.api, el('readwiseToken').value).then(function (result) {
+        busy(false);
+        if (!settled(result)) return el('readwiseToken').focus();
+        el('readwiseToken').value = ''; // the token is the server's now: nothing of it stays on the page
+        say('');
+        app.showToast('Readwise connected');
+        el('readwiseDisconnectBtn').focus();
+      }));
+    }
+
+    function disconnect() {
+      busy(true);
+      return work(Readwise.disconnect(account.api).then(function (result) {
+        busy(false);
+        if (!settled(result)) return;
+        say('Disconnected. The token is no longer on the server.');
+        el('readwiseToken').focus();
+      }));
+    }
+
+    /** Leaves Connections for Account when the section goes while it is the one showing. */
+    function leaveSection(tab) {
+      if (tab.getAttribute('aria-selected') === 'true') app.showSettingsSection(el('settingsTab-account'));
+    }
+
+    /** Follows sign-in and sign-out (from the account's own render): the section is there only for a signed-in writer on the hosted app. */
+    function render() {
+      var userId = account.hosted && account.user ? account.user.id : null;
+      var tab = el('settingsTab-connections');
+      tab.classList.toggle('wo-hidden', !userId);
+      if (!userId) leaveSection(tab);
+      if (userId === shown.userId) return;
+      shown.userId = userId;
+      shown.readwise = null;
+      el('readwiseToken').value = '';
+      say('');
+      draw();
+      if (userId) work(Readwise.status(account.api).then(settled));
+    }
+
+    function bind() {
+      el('readwiseTokenLink').href = Readwise.TOKEN_PAGE;
+      el('readwiseConnectBtn').addEventListener('click', connect);
+      el('readwiseDisconnectBtn').addEventListener('click', disconnect);
+      el('readwiseToken').addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        connect();
+      });
+    }
+
+    bind();
+    return {
+      // What account-ui.js calls as the account changes (app.js adds it to the context's `hosted`).
+      forAccount: { renderReadwise: render },
+      /** Is this account connected, as far as the page has been told? (The picker, the next slice, asks.) */
+      connected: function () { return Boolean(shown.readwise && shown.readwise.connected); }
+    };
+  }
+
+  root.WriteOnReadwiseUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -70341,6 +70631,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   // The panel Overflow and Sources share, and the source cards (src/source-cards-ui.js, ADR 0069).
   appContext.setSidePanel = setSidePanel;
   var sourceCardsUi = globalThis.WriteOnSourceCardsUi.install(appContext);
+  // Settings' Connections: Readwise on the hosted app (src/readwise-ui.js, ADR 0070).
+  Object.assign(appContext.hosted, globalThis.WriteOnReadwiseUi.install(appContext).forAccount);
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
   Object.assign(appContext, { startTour: startTour, skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);

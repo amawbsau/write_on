@@ -32,7 +32,8 @@ test('run as a program it reports what it resealed, or says what is wrong and ex
     'Resealed 0 sets of shelves under key "k1"; none is left under an older key.\n' +
     'Resealed 0 sets of goals under key "k1"; none is left under an older key.\n' +
     'Resealed 0 writing logs under key "k1"; none is left under an older key.\n' +
-    'Resealed 0 AI keys under key "local-ai"; none is left under an older key.\n');
+    'Resealed 0 AI keys under key "local-ai"; none is left under an older key.\n' +
+    'Resealed 0 Readwise tokens under key "local-ai"; none is left under an older key.\n');
   assert.equal(ok.out.indexOf(key.split(':')[1]), -1);
   var bad = await exec({ WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: 'k1:short' });
   assert.equal(bad.code, 1);
@@ -43,7 +44,7 @@ test('without WRITE_ON_DRAFT_KEYS, locally, it uses the keys kept beside the dat
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-rekey-'));
   var out = [];
   var done = run({ WRITE_ON_DATA_DIR: dir }, function (t) { out.push(t); });
-  assert.deepEqual(done, { resealed: 0, keyId: 'local', shelves: 0, goals: 0, writingLogs: 0, aiKeys: { resealed: 0, keyId: 'local-ai' } });
+  assert.deepEqual(done, { resealed: 0, keyId: 'local', shelves: 0, goals: 0, writingLogs: 0, aiKeys: { resealed: 0, keyId: 'local-ai' }, readwise: { resealed: 0, keyId: 'local-ai' } });
   assert.ok(fs.existsSync(path.join(dir, encryption.LOCAL_KEYS_FILE)));
   assert.ok(fs.existsSync(path.join(dir, encryption.LOCAL_AI_KEYS_FILE)));
 });
@@ -66,7 +67,8 @@ test('after a rotation of WRITE_ON_AI_KEYS it reseals every stored AI key, and p
     'Resealed 0 sets of shelves under key "k1"; none is left under an older key.\n' +
     'Resealed 0 sets of goals under key "k1"; none is left under an older key.\n' +
     'Resealed 0 writing logs under key "k1"; none is left under an older key.\n' +
-    'Resealed 1 AI key under key "a2"; none is left under an older key.\n');
+    'Resealed 1 AI key under key "a2"; none is left under an older key.\n' +
+    'Resealed 0 Readwise tokens under key "a2"; none is left under an older key.\n');
   assert.equal(out.join('').indexOf(secret), -1);
   var again = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
   try {

@@ -16,6 +16,7 @@ var GoalsSync = require('../src/goals-sync.js');
 var LogSync = require('../src/log-sync.js');
 var AiChoice = require('../src/ai-choice.js');
 var AiKeys = require('../src/ai-keys.js');
+var Readwise = require('../src/readwise.js');
 var Pages = require('../src/pages.js');
 var Azure = require('../src/azure-openai.js');
 var LatexBundle = require('../src/latex-bundle.js');
@@ -43,6 +44,7 @@ var ROUTES = {
   'PUT /api/writing-log': logsRoutes.BODIES.log,
   'PUT /api/settings/ai': serverChoice.BODIES.choice,
   'PUT /api/ai-keys': serverKeys.BODIES.key,
+  'PUT /api/readwise': require('../server/lib/readwise.js').BODIES.connect,
   'POST /api/invitations': authRoutes.BODIES.invitation,
   'POST /api/pages': serverPages.BODIES.publish,
   'PUT /api/pages/page': serverPages.BODIES.change,
@@ -102,6 +104,7 @@ async function everySender(api, fetchImpl) {
   await AiChoice.save(api, { provider: 'anthropic', model: '' });
   await AiChoice.save(api, { provider: 'azure', model: 'gpt', endpoint: 'https://ada.openai.azure.com', apiVersion: '2024-10-21' });
   await AiKeys.save(api, 'anthropic', 'sk-ant-0123456789');
+  await Readwise.connect(api, 'DUMMY-NOT-A-TOKEN-0123456789');
   await Account.invite(api, false);
   await Account.invite(api, true);
   await Pages.claim(api, 'ada');
