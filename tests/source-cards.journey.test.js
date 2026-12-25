@@ -290,12 +290,12 @@ test('at 390 by touch: the panel from the phone\'s bar, 44 px targets, a card by
     assert.equal(await page.locator('#editorContainer .wo-cite').innerText(), '(Solnit, n.d.)');
     await page.tap('#mobileBarOverflowBtn');
     var smallNew = await page.evaluate(function () {
-      return Array.prototype.filter.call(document.querySelectorAll('.wo-source-group-top > button, #sourceCardsBackBtn'), function (n) {
+      return Array.prototype.filter.call(document.querySelectorAll('.wo-source-group-top > button'), function (n) {
         var r = n.getBoundingClientRect();
         return r.width < 44 || r.height < 44 || r.right > window.innerWidth;
       }).length;
     });
-    assert.equal(smallNew, 0, 'the heading\'s Edit and "Cards from a backup…" are 44 px targets, on the screen');
+    assert.equal(smallNew, 0, 'the heading\'s Edit is a 44 px target, on the screen');
     await page.locator('.wo-source-group-top > button').tap();
     assert.equal(await activeId(page), 'sourceCardYear', 'a source with no year opens at the year');
     await page.fill('#sourceCardYear', '2000');

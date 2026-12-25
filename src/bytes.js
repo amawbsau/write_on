@@ -167,6 +167,64 @@
     return out;
   }
 
+  /* The stored zip read back ------------------------------------------------------------------ */
+
+  /** Bytes as the text they spell in UTF-8. */
+  function text(bytes) {
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  /** Where the end-of-directory record starts (a comment may follow it), or -1. */
+  function endOfZip(view) {
+    var from = view.byteLength - 22;
+    for (var pos = from; pos >= 0 && pos >= from - 0xffff; pos -= 1) {
+      if (view.getUint32(pos, true) === 0x06054b50) return pos;
+    }
+    return -1;
+  }
+
+  /** Where an entry's bytes start, from its local header, or -1 when that header is not in the file. */
+  function dataStart(view, local) {
+    if (local + 30 > view.byteLength || view.getUint32(local, true) !== 0x04034b50) return -1;
+    return local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+  }
+
+  /**
+   * The entry whose central header is at `cd`: { name, data, next }, data null when it is compressed
+   * or encrypted; null when the header or what it points at is not inside the file.
+   */
+  function readEntry(bytes, view, cd) {
+    if (cd + 46 > bytes.length || view.getUint32(cd, true) !== 0x02014b50) return null;
+    var nameEnd = cd + 46 + view.getUint16(cd + 28, true);
+    var next = nameEnd + view.getUint16(cd + 30, true) + view.getUint16(cd + 32, true);
+    var start = dataStart(view, view.getUint32(cd + 42, true));
+    var end = start + view.getUint32(cd + 20, true);
+    if (next > bytes.length || start === -1 || end > bytes.length) return null;
+    var plain = view.getUint16(cd + 10, true) === 0 && !(view.getUint16(cd + 8, true) & 1);
+    return { name: text(bytes.subarray(cd + 46, nameEnd)), data: plain ? bytes.subarray(start, end) : null, next: next };
+  }
+
+  /**
+   * The files of a zip, [{ name, data }], as buildStoredZip wrote them: a file from outside, so
+   * every place read is checked to be inside it, and null is what is not a zip. Nothing is
+   * inflated: an entry another program compressed (or locked) has data null. Directories are left out.
+   */
+  function readStoredZip(data) {
+    var bytes = bytesOf(data);
+    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var end = endOfZip(view);
+    if (end === -1) return null;
+    var files = [];
+    var at = view.getUint32(end + 16, true);
+    for (var left = view.getUint16(end + 10, true); left > 0; left -= 1) {
+      var entry = readEntry(bytes, view, at);
+      if (!entry) return null;
+      at = entry.next;
+      if (!/\/$/.test(entry.name)) files.push({ name: entry.name, data: entry.data });
+    }
+    return files;
+  }
+
   /* SHA-256 and HMAC-SHA-256 ------------------------------------------------------------------ */
 
   var K = [
@@ -275,6 +333,8 @@
     parseDataUrl: parseDataUrl,
     crc32: crc32,
     buildStoredZip: buildStoredZip,
+    readStoredZip: readStoredZip,
+    text: text,
     sha256: sha256,
     hmacSha256: hmacSha256
   };

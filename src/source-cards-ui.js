@@ -9,8 +9,9 @@
  * the draft; a card whose quotation is there says so. A card imported from Readwise (slice C3b,
  * src/readwise-picker-ui.js) says "Readwise" and opens there. A source's details are edited in the
  * same form (slice C1b): with a card of it, or alone from its group's heading or a card's "•••";
- * the reference the app made from it follows while the writer has not changed it. The cards' rules
- * are source-cards.js.
+ * the reference the app made from it follows while the writer has not changed it. A backup's cards
+ * come back at the Library's foot, with their draft (src/restore-ui.js). The cards' rules are
+ * source-cards.js.
  */
 (function (root) {
   'use strict';
@@ -20,11 +21,12 @@
   var Readwise = root.WriteOnReadwise;
 
   var TABS = ['overflow', 'sources'];
+  var TAB_NAMES = { overflow: 'Overflow', sources: 'Sources' };
+  var PHONE_BUTTONS = ['mobileBarOverflowBtn', 'mobileOverflowBtn']; // the phone's bar, and More's sheet
   var TAB_KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
   var NEW_SOURCE = '';
   var FIELDS = { title: 'sourceCardTitle', author: 'sourceCardAuthor', year: 'sourceCardYear', url: 'sourceCardUrl' };
   var CARD_ONLY = ['sourceCardExcerptField', 'sourceCardSourceField', 'sourceCardCardRow']; // not shown for a source alone
-  var BACKUP_BYTES = 8000000; // more than the model reads of a .sources.json, whatever its letters: not read at all
   var WORDS = { card: ['Edit card', 'Save card'], source: ['Edit source', 'Save source'], fresh: ['New card', 'Add card'] };
 
   function node(tag, className, text) {
@@ -54,8 +56,13 @@
       return state.settings.panelTab === 'sources' ? 'sources' : 'overflow';
     }
 
-    /** The bar's two buttons: pressed while the panel shows their tab. */
+    /**
+     * The bar's two buttons: pressed while the panel shows their tab. The phone's one button, and
+     * More's entry where it has one, are named for the tab last open, which is the tab they open
+     * (the owner's OQ-22): their words are their accessible names.
+     */
     function pressed() {
+      PHONE_BUTTONS.forEach(function (id) { el(id).textContent = TAB_NAMES[tab()]; });
       [['overflow', 'overflowToggleBtn'], ['sources', 'sourcesToggleBtn']].forEach(function (pair) {
         var on = Boolean(state.overflowOpen) && tab() === pair[0];
         el(pair[1]).classList.toggle('is-active', on);
@@ -226,29 +233,6 @@
       } });
     }
 
-    /* Back in from a backup ---------------------------------------------------------------- */
-
-    function plural(n) {
-      return n + (n === 1 ? ' card' : ' cards');
-    }
-
-    /** The words of a backup's .sources.json, read as data: its cards join the draft on the page, or a line says why not. */
-    function restoreText(text) {
-      var backup = Cards.fromBackup(text);
-      if (!backup) return app.showToast('That file is not the cards of a Write_On backup (.sources.json)');
-      var added = Cards.restoreFrom(app.activeDoc(), backup, Date.now(), Core.nextId);
-      changed();
-      app.showToast(added ? 'Added ' + plural(added) + ' from the backup' : 'Those cards are already here');
-    }
-
-    function restoreFile(file) {
-      if (!file) return;
-      if (file.size > BACKUP_BYTES) return restoreText(null);
-      var reader = new FileReader();
-      reader.onload = function () { restoreText(String(reader.result)); };
-      reader.readAsText(file);
-    }
-
     /* The list ----------------------------------------------------------------------------- */
 
     /** A card's source, and for a card imported from Readwise the one word that says so, at the line's end (owner, #293). */
@@ -330,8 +314,12 @@
       return a;
     }
 
-    /** "•••": Edit and Remove (and Open in Readwise for an imported card), shown under it; Escape or the keyboard leaving closes them. */
-    function moreMenu(card) {
+    /**
+     * "•••": Edit and Remove (and Open in Readwise for an imported card), shown under it; Escape or
+     * the keyboard leaving closes them. A card already in the essay can go in again from here (the
+     * owner's OQ-23): the same add, at the caret's place, with the same Undo.
+     */
+    function moreMenu(card, used) {
       var more = node('div', 'wo-source-card-more');
       var menu = node('div', 'wo-source-card-menu wo-hidden');
       more.appendChild(button('\u2022\u2022\u2022', 'More for this card', function () {
@@ -339,6 +327,7 @@
         setMenu(more, open);
         if (open) menu.firstChild.focus();
       }));
+      if (used) menu.appendChild(button('Add to essay again', 'Add this card to the essay again as a quotation', function () { addToEssay(card); }));
       menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
       menu.appendChild(button('Edit source\u2026', 'Edit the details of this card\u2019s source', function () { openSource(card.sourceId); }));
       menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
@@ -367,7 +356,7 @@
       if (used) actions.appendChild(node('span', 'wo-source-card-used', '\u2713 In the essay'));
       else actions.appendChild(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); }));
       actions.appendChild(button(card.note ? 'Edit note' : 'Note', (card.note ? 'Edit the note on this card' : 'Add a note to this card'), function () { openForm(card, 'sourceCardNote'); }));
-      actions.appendChild(moreMenu(card));
+      actions.appendChild(moreMenu(card, used));
       item.appendChild(actions);
       return item;
     }
@@ -429,11 +418,6 @@
       });
       el('sourceCardSource').addEventListener('change', showSource);
       el('sourceCardForm').addEventListener('submit', submit);
-      el('sourceCardsBackBtn').addEventListener('click', function () { el('sourceCardsBackInput').click(); });
-      el('sourceCardsBackInput').addEventListener('change', function () {
-        restoreFile(el('sourceCardsBackInput').files[0]);
-        el('sourceCardsBackInput').value = '';
-      });
       showTab(tab());
     }
 

@@ -349,6 +349,9 @@
         <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
         <div class="wo-drafts-backup">
           <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Every draft as its working .md, in one .zip" aria-describedby="backupLastLine">Back up all drafts (.zip)</button>
+          <!-- OQ-25: the way back in, beside the way out (src/restore-ui.js): drafts and their source cards, as new drafts -->
+          <button id="restoreBackupBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Bring back drafts with their source cards: choose a backup's .zip, or a draft's .md and its .sources.json together. Nothing here is replaced: a restored draft is a new draft.">Restore from a backup…</button>
+          <input id="restoreBackupInput" type="file" multiple accept=".zip,.md,.json,application/zip,text/markdown,application/json" class="wo-hidden" aria-label="A backup's .zip, or a draft's .md and its .sources.json" />
           <span id="backupLastLine" class="wo-backup-when" role="status"></span>
         </div>
       </aside>
@@ -634,9 +637,6 @@
             </div>
           </form>
           <div id="sourceCardsList" class="wo-drawer-list"></div>
-          <!-- A backup's <name>.sources.json read back into this draft (slice C1b, ADR 0069). -->
-          <p class="wo-sources-back"><button id="sourceCardsBackBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Add the cards of a backup's .sources.json file to this draft">Cards from a backup…</button>
-            <input id="sourceCardsBackInput" type="file" accept=".json,application/json" class="wo-hidden" aria-label="A backup's .sources.json file" /></p>
         </div>
       </aside>
 

@@ -1349,7 +1349,17 @@ button {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px;
+}
+
+/* OQ-25: "Restore from a backup…" beside the button where the Library is wide enough, under it
+ * where it is not; the line about the last backup has the row below to itself. */
+.wo-drafts-backup .wo-backup-when {
+  flex-basis: 100%;
+}
+
+#restoreBackupBtn {
+  padding-inline: 2px;
 }
 
 /* EN-01: "Last backed up 12 days ago" beside the button; ink once a backup is due, so it is read. */
@@ -12758,12 +12768,6 @@ html.wo-mode-write .wo-panel-tab-count {
   justify-content: flex-end;
 }
 
-/* Under the list: a backup's cards back into this draft. */
-.wo-sources-back {
-  margin: 4px 0 0;
-  text-align: right;
-}
-
 /* The cards, grouped by source. */
 .wo-source-group-head {
   display: flex;
@@ -12893,7 +12897,6 @@ html.wo-mode-write .wo-panel-tab-count {
 /* By touch: 44 px targets, and 16 px in the fields so the page is not zoomed. */
 html[data-pointer="touch"] .wo-source-card-actions .wo-btn,
 html[data-pointer="touch"] .wo-source-group-top .wo-btn,
-html[data-pointer="touch"] .wo-sources-back .wo-btn,
 html[data-pointer="touch"] .wo-sources-panel > div > .wo-btn,
 html[data-pointer="touch"] .wo-source-form-actions .wo-btn,
 html[data-pointer="touch"] .wo-panel-tab {
@@ -13815,6 +13818,9 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
         <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
         <div class="wo-drafts-backup">
           <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Every draft as its working .md, in one .zip" aria-describedby="backupLastLine">Back up all drafts (.zip)</button>
+          <!-- OQ-25: the way back in, beside the way out (src/restore-ui.js): drafts and their source cards, as new drafts -->
+          <button id="restoreBackupBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Bring back drafts with their source cards: choose a backup's .zip, or a draft's .md and its .sources.json together. Nothing here is replaced: a restored draft is a new draft.">Restore from a backup…</button>
+          <input id="restoreBackupInput" type="file" multiple accept=".zip,.md,.json,application/zip,text/markdown,application/json" class="wo-hidden" aria-label="A backup's .zip, or a draft's .md and its .sources.json" />
           <span id="backupLastLine" class="wo-backup-when" role="status"></span>
         </div>
       </aside>
@@ -14100,9 +14106,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
             </div>
           </form>
           <div id="sourceCardsList" class="wo-drawer-list"></div>
-          <!-- A backup's <name>.sources.json read back into this draft (slice C1b, ADR 0069). -->
-          <p class="wo-sources-back"><button id="sourceCardsBackBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Add the cards of a backup's .sources.json file to this draft">Cards from a backup…</button>
-            <input id="sourceCardsBackInput" type="file" accept=".json,application/json" class="wo-hidden" aria-label="A backup's .sources.json file" /></p>
         </div>
       </aside>
 
@@ -16453,6 +16456,64 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return out;
   }
 
+  /* The stored zip read back ------------------------------------------------------------------ */
+
+  /** Bytes as the text they spell in UTF-8. */
+  function text(bytes) {
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  /** Where the end-of-directory record starts (a comment may follow it), or -1. */
+  function endOfZip(view) {
+    var from = view.byteLength - 22;
+    for (var pos = from; pos >= 0 && pos >= from - 0xffff; pos -= 1) {
+      if (view.getUint32(pos, true) === 0x06054b50) return pos;
+    }
+    return -1;
+  }
+
+  /** Where an entry's bytes start, from its local header, or -1 when that header is not in the file. */
+  function dataStart(view, local) {
+    if (local + 30 > view.byteLength || view.getUint32(local, true) !== 0x04034b50) return -1;
+    return local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+  }
+
+  /**
+   * The entry whose central header is at `cd`: { name, data, next }, data null when it is compressed
+   * or encrypted; null when the header or what it points at is not inside the file.
+   */
+  function readEntry(bytes, view, cd) {
+    if (cd + 46 > bytes.length || view.getUint32(cd, true) !== 0x02014b50) return null;
+    var nameEnd = cd + 46 + view.getUint16(cd + 28, true);
+    var next = nameEnd + view.getUint16(cd + 30, true) + view.getUint16(cd + 32, true);
+    var start = dataStart(view, view.getUint32(cd + 42, true));
+    var end = start + view.getUint32(cd + 20, true);
+    if (next > bytes.length || start === -1 || end > bytes.length) return null;
+    var plain = view.getUint16(cd + 10, true) === 0 && !(view.getUint16(cd + 8, true) & 1);
+    return { name: text(bytes.subarray(cd + 46, nameEnd)), data: plain ? bytes.subarray(start, end) : null, next: next };
+  }
+
+  /**
+   * The files of a zip, [{ name, data }], as buildStoredZip wrote them: a file from outside, so
+   * every place read is checked to be inside it, and null is what is not a zip. Nothing is
+   * inflated: an entry another program compressed (or locked) has data null. Directories are left out.
+   */
+  function readStoredZip(data) {
+    var bytes = bytesOf(data);
+    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var end = endOfZip(view);
+    if (end === -1) return null;
+    var files = [];
+    var at = view.getUint32(end + 16, true);
+    for (var left = view.getUint16(end + 10, true); left > 0; left -= 1) {
+      var entry = readEntry(bytes, view, at);
+      if (!entry) return null;
+      at = entry.next;
+      if (!/\/$/.test(entry.name)) files.push({ name: entry.name, data: entry.data });
+    }
+    return files;
+  }
+
   /* SHA-256 and HMAC-SHA-256 ------------------------------------------------------------------ */
 
   var K = [
@@ -16561,6 +16622,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     parseDataUrl: parseDataUrl,
     crc32: crc32,
     buildStoredZip: buildStoredZip,
+    readStoredZip: readStoredZip,
+    text: text,
     sha256: sha256,
     hmacSha256: hmacSha256
   };
@@ -28297,6 +28360,78 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return 'write-on-drafts-' + Days.dayKey(new Date(now)) + '.zip';
   }
 
+  /* Back in from a backup (stream #259, slice Q4) --------------------------------------------- */
+
+  var MD_FILE = /\.md$/i;
+  var SOURCES_FILE = /\.sources\.json$/i;
+  /** What a computer puts in a folder or a zip for itself: not the writer's, and not counted. */
+  var HIDDEN_FILE = /(^|\/)(\.|__MACOSX\/)/;
+
+  function folderIn(name) {
+    var at = name.lastIndexOf('/');
+    return at === -1 ? '' : name.slice(0, at).split('/').pop();
+  }
+
+  /**
+   * What a backup's files ({ name, text }, a zip's entries or files chosen together) hold:
+   * `drafts`, each .md with the folder it was in and the text of the .sources.json beside it under
+   * the same name ('' for none); `cards`, each .sources.json with no draft beside it; and how many
+   * `other` files there were. Nothing is read here: the texts are checked where they are used.
+   */
+  function restorePlan(files) {
+    var plan = { drafts: [], cards: [], other: 0 };
+    var byName = {};
+    var seen = files.filter(function (file) { return !HIDDEN_FILE.test(file.name); });
+    seen.filter(function (file) { return MD_FILE.test(file.name); }).forEach(function (file) {
+      var draft = { name: file.name, folder: folderIn(file.name), text: file.text, sources: '' };
+      byName[file.name.replace(MD_FILE, '').toLowerCase()] = draft;
+      plan.drafts.push(draft);
+    });
+    seen.filter(function (file) { return !MD_FILE.test(file.name); }).forEach(function (file) {
+      var draft = byName[file.name.replace(SOURCES_FILE, '').toLowerCase()];
+      if (!SOURCES_FILE.test(file.name)) plan.other += 1;
+      else if (draft) draft.sources = file.text;
+      else plan.cards.push({ name: file.name, text: file.text });
+    });
+    return plan;
+  }
+
+  function counted(n, one) {
+    return n + ' ' + one + (n === 1 ? '' : 's');
+  }
+
+  function restoredDrafts(made) {
+    var titles = made.drafts;
+    if (!titles.length) return [];
+    var cards = made.cards ? counted(made.cards, 'card') : '';
+    if (titles.length === 1) return ['Restored \u201c' + titles[0] + '\u201d' + (cards && ' with ' + cards)];
+    return ['Restored ' + titles.length + ' drafts' + (cards && ' and ' + cards)];
+  }
+
+  function nothingRestored(made) {
+    if (made.unread) return 'Nothing was restored';
+    return made.already ? 'Everything in that backup is already here' : 'Nothing to restore there: choose a backup\u2019s .zip, or a draft\u2019s .md with its .sources.json';
+  }
+
+  function notRead(made) {
+    if (made.compressed) return ['That .zip was compressed by another program: unzip it and choose the files inside'];
+    return made.unread ? [counted(made.unread, 'file') + ' could not be read'] : [];
+  }
+
+  /**
+   * What a restore says it made: `drafts` (the titles of the new drafts) with their `cards`, the
+   * cards `joined` to drafts already here ([{ title, cards }]), how many drafts were `already`
+   * here as they are in the backup, and the files left `unread` (a `compressed` zip among them).
+   */
+  function restoredWords(made) {
+    var said = restoredDrafts(made).concat(made.joined.map(function (j) {
+      return 'Added ' + counted(j.cards, 'card') + ' to \u201c' + j.title + '\u201d';
+    }));
+    if (!said.length) return [nothingRestored(made)].concat(notRead(made)).join(' \u00b7 ');
+    if (made.already) said.push(made.already + (made.already === 1 ? ' was' : ' were') + ' already here');
+    return said.concat(notRead(made)).join(' \u00b7 ');
+  }
+
   /**
    * What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. Each owner's
    * metaFields(meta) says what of its field a draft holds (ADR 0035). The modules load after this
@@ -28358,6 +28493,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     filter: filter,
     backupFiles: backupFiles,
     backupName: backupName,
+    restorePlan: restorePlan,
+    restoredWords: restoredWords,
     keptThroughSource: keptThroughSource,
     copiedToSibling: copiedToSibling
   };
@@ -49424,6 +49561,172 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On: "Restore from a backup…" at the Library's foot, beside "Back up all drafts" (stream
+ * #259, slice Q4; the owner's OQ-25: "the most likely use is someone recovering the whole draft and
+ * associated notes in one go"; docs/adr/0069, decision 16). A UI part
+ * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once. The writer chooses a
+ * backup's .zip, or a draft's .md with its .sources.json, or several of them: each .md comes back
+ * as a new draft, in its folder, with its tags and with the cards of the .sources.json beside it;
+ * a .sources.json chosen with no draft beside it adds its cards to the draft on the page. Nothing
+ * here is replaced: a draft already here word for word is not made twice (its cards join it), and
+ * the message's Undo takes back all the restore made. Every file is data from outside: the zip is
+ * read by Bytes.readStoredZip, the cards by Cards.fromBackup, and what cannot be read is said.
+ * What a backup's files are and the words said: src/drafts.js.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var Bytes = root.WriteOnBytes;
+  var Drafts = root.WriteOnDrafts;
+  var DraftLists = root.WriteOnDraftLists;
+  var Folders = root.WriteOnFolders;
+  var Tags = root.WriteOnTags;
+
+  var MOST_BYTES = 200000000; // a file larger than any backup of drafts: not read at all
+  var ZIP_FILE = /\.zip$/i;
+  var TEXT_FILE = /\.(md|json)$/i;
+
+  /** A chosen file's contents, as text or as bytes; null when it is too large or cannot be read. */
+  function contents(file, how) {
+    return new Promise(function (resolve) {
+      if (file.size > MOST_BYTES) return resolve(null);
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { resolve(null); };
+      reader[how](file);
+    });
+  }
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    var Cards = root.WriteOnSourceCards; // loads after this part's own modules
+
+    /** A zip's entries as { name, text }: text null for one another program compressed. Not a zip: nothing, and it is counted. */
+    async function zipFiles(file, made) {
+      var bytes = await contents(file, 'readAsArrayBuffer');
+      var entries = bytes && Bytes.readStoredZip(bytes);
+      if (!entries) {
+        made.unread += 1;
+        return [];
+      }
+      return entries.filter(function (entry) { return TEXT_FILE.test(entry.name); }).map(function (entry) {
+        if (!entry.data) made.compressed = true;
+        return { name: entry.name, text: entry.data ? Bytes.text(entry.data) : null };
+      });
+    }
+
+    /** The chosen files, each zip among them opened. */
+    async function filesOf(chosen, made) {
+      var files = [];
+      for (var i = 0; i < chosen.length; i += 1) {
+        if (ZIP_FILE.test(chosen[i].name)) files = files.concat(await zipFiles(chosen[i], made));
+        else files.push({ name: chosen[i].name, text: await contents(chosen[i], 'readAsText') });
+      }
+      return files;
+    }
+
+    /** A backup's .md as a draft of its own, as Open .md… reads one: its tags, and the folder it was in. */
+    function draftFrom(item) {
+      var front = Tags.readFrontMatter(item.text);
+      var doc = Core.parseWorkingMarkdown(front.text);
+      Tags.addTo(doc, front.tags.join(','));
+      Folders.moveTo(doc, item.folder);
+      return doc;
+    }
+
+    /** The drafts here (not the deleted ones), by their working text. */
+    function textsHere() {
+      var here = {};
+      DraftLists.live(state.docs).forEach(function (doc) { here[Core.serializeWorkingMarkdown(doc)] = doc; });
+      return here;
+    }
+
+    /** A .sources.json's cards into a draft: how many were added, or -1 (and counted) when it is not one. */
+    function cardsInto(doc, text, made, undo) {
+      var backup = Cards.fromBackup(text);
+      if (!backup) {
+        made.unread += 1;
+        return -1;
+      }
+      undo.cards.push({ doc: doc, was: JSON.stringify(doc.meta.sourceCards) });
+      return Cards.restoreFrom(doc, backup, Date.now(), Core.nextId);
+    }
+
+    /** Cards added to a draft that was here already: said with its name; none new is "already here". */
+    function joined(doc, added, made) {
+      if (added > 0) made.joined.push({ title: DraftLists.title(doc.title), cards: added });
+      if (added === 0) made.already += 1;
+    }
+
+    function restoreDraft(item, made, undo, here) {
+      if (typeof item.text !== 'string') {
+        made.unread += 1;
+        return;
+      }
+      var doc = draftFrom(item);
+      var text = Core.serializeWorkingMarkdown(doc);
+      var same = here[text];
+      if (!same) {
+        here[text] = doc;
+        state.docs.unshift(doc);
+        undo.docs.push(doc.id);
+        made.drafts.push(DraftLists.title(doc.title));
+      }
+      var added = item.sources ? cardsInto(same || doc, item.sources, made, undo) : 0;
+      if (!same) made.cards += Math.max(added, 0);
+      else if (added > 0) joined(same, added, made);
+      else made.already += 1;
+    }
+
+    function redraw() {
+      app.renderPageBlocks();
+      app.renderDraftsList();
+      app.saveToStorage();
+    }
+
+    /** Undo: the cards as they were, the restored drafts gone, the page on the draft it showed. */
+    function takeBack(undo) {
+      undo.cards.forEach(function (kept) {
+        if (kept.was === undefined) delete kept.doc.meta.sourceCards;
+        else kept.doc.meta.sourceCards = JSON.parse(kept.was);
+      });
+      undo.docs.forEach(app.deleteDraft);
+      if (state.activeDocId !== undo.shown && app.draftById(undo.shown)) app.switchDraft(undo.shown);
+      redraw();
+    }
+
+    /** The files chosen, read and brought back; one message says what was taken and made. */
+    async function restore(chosen) {
+      var made = { drafts: [], cards: 0, joined: [], already: 0, unread: 0, compressed: false };
+      var plan = Drafts.restorePlan(await filesOf(chosen, made));
+      app.settleTyping();
+      var undo = { docs: [], cards: [], shown: state.activeDocId };
+      var here = textsHere();
+      plan.drafts.forEach(function (item) { restoreDraft(item, made, undo, here); });
+      plan.cards.forEach(function (item) { joined(app.activeDoc(), cardsInto(app.activeDoc(), item.text, made, undo), made); });
+      var changed = undo.docs.length + made.joined.length > 0;
+      if (undo.docs.length === 1) app.switchDraft(undo.docs[0]); // one draft recovered: it is on the page
+      if (changed) redraw();
+      app.showToast(Drafts.restoredWords(made), changed ? { label: 'Undo', run: function () { takeBack(undo); } } : null);
+    }
+
+    el('restoreBackupBtn').addEventListener('click', function () { el('restoreBackupInput').click(); });
+    el('restoreBackupInput').addEventListener('change', function () {
+      var chosen = Array.prototype.slice.call(el('restoreBackupInput').files || []);
+      el('restoreBackupInput').value = '';
+      if (chosen.length) restore(chosen);
+    });
+
+    return { restore: restore };
+  }
+
+  root.WriteOnRestoreUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On's hosted-app account and sync places (docs/adr/0006, W4a and W4b; slice 7d of the app split,
  * stream #188): signing in, registering from an invitation, recovery codes, the account's settings, and the
  * sync of drafts, shelves and the writing log that runs while someone is signed in. A UI part
@@ -59994,8 +60297,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * the draft; a card whose quotation is there says so. A card imported from Readwise (slice C3b,
  * src/readwise-picker-ui.js) says "Readwise" and opens there. A source's details are edited in the
  * same form (slice C1b): with a card of it, or alone from its group's heading or a card's "•••";
- * the reference the app made from it follows while the writer has not changed it. The cards' rules
- * are source-cards.js.
+ * the reference the app made from it follows while the writer has not changed it. A backup's cards
+ * come back at the Library's foot, with their draft (src/restore-ui.js). The cards' rules are
+ * source-cards.js.
  */
 (function (root) {
   'use strict';
@@ -60005,11 +60309,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Readwise = root.WriteOnReadwise;
 
   var TABS = ['overflow', 'sources'];
+  var TAB_NAMES = { overflow: 'Overflow', sources: 'Sources' };
+  var PHONE_BUTTONS = ['mobileBarOverflowBtn', 'mobileOverflowBtn']; // the phone's bar, and More's sheet
   var TAB_KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
   var NEW_SOURCE = '';
   var FIELDS = { title: 'sourceCardTitle', author: 'sourceCardAuthor', year: 'sourceCardYear', url: 'sourceCardUrl' };
   var CARD_ONLY = ['sourceCardExcerptField', 'sourceCardSourceField', 'sourceCardCardRow']; // not shown for a source alone
-  var BACKUP_BYTES = 8000000; // more than the model reads of a .sources.json, whatever its letters: not read at all
   var WORDS = { card: ['Edit card', 'Save card'], source: ['Edit source', 'Save source'], fresh: ['New card', 'Add card'] };
 
   function node(tag, className, text) {
@@ -60039,8 +60344,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return state.settings.panelTab === 'sources' ? 'sources' : 'overflow';
     }
 
-    /** The bar's two buttons: pressed while the panel shows their tab. */
+    /**
+     * The bar's two buttons: pressed while the panel shows their tab. The phone's one button, and
+     * More's entry where it has one, are named for the tab last open, which is the tab they open
+     * (the owner's OQ-22): their words are their accessible names.
+     */
     function pressed() {
+      PHONE_BUTTONS.forEach(function (id) { el(id).textContent = TAB_NAMES[tab()]; });
       [['overflow', 'overflowToggleBtn'], ['sources', 'sourcesToggleBtn']].forEach(function (pair) {
         var on = Boolean(state.overflowOpen) && tab() === pair[0];
         el(pair[1]).classList.toggle('is-active', on);
@@ -60211,29 +60521,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       } });
     }
 
-    /* Back in from a backup ---------------------------------------------------------------- */
-
-    function plural(n) {
-      return n + (n === 1 ? ' card' : ' cards');
-    }
-
-    /** The words of a backup's .sources.json, read as data: its cards join the draft on the page, or a line says why not. */
-    function restoreText(text) {
-      var backup = Cards.fromBackup(text);
-      if (!backup) return app.showToast('That file is not the cards of a Write_On backup (.sources.json)');
-      var added = Cards.restoreFrom(app.activeDoc(), backup, Date.now(), Core.nextId);
-      changed();
-      app.showToast(added ? 'Added ' + plural(added) + ' from the backup' : 'Those cards are already here');
-    }
-
-    function restoreFile(file) {
-      if (!file) return;
-      if (file.size > BACKUP_BYTES) return restoreText(null);
-      var reader = new FileReader();
-      reader.onload = function () { restoreText(String(reader.result)); };
-      reader.readAsText(file);
-    }
-
     /* The list ----------------------------------------------------------------------------- */
 
     /** A card's source, and for a card imported from Readwise the one word that says so, at the line's end (owner, #293). */
@@ -60315,8 +60602,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return a;
     }
 
-    /** "•••": Edit and Remove (and Open in Readwise for an imported card), shown under it; Escape or the keyboard leaving closes them. */
-    function moreMenu(card) {
+    /**
+     * "•••": Edit and Remove (and Open in Readwise for an imported card), shown under it; Escape or
+     * the keyboard leaving closes them. A card already in the essay can go in again from here (the
+     * owner's OQ-23): the same add, at the caret's place, with the same Undo.
+     */
+    function moreMenu(card, used) {
       var more = node('div', 'wo-source-card-more');
       var menu = node('div', 'wo-source-card-menu wo-hidden');
       more.appendChild(button('\u2022\u2022\u2022', 'More for this card', function () {
@@ -60324,6 +60615,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         setMenu(more, open);
         if (open) menu.firstChild.focus();
       }));
+      if (used) menu.appendChild(button('Add to essay again', 'Add this card to the essay again as a quotation', function () { addToEssay(card); }));
       menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
       menu.appendChild(button('Edit source\u2026', 'Edit the details of this card\u2019s source', function () { openSource(card.sourceId); }));
       menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
@@ -60352,7 +60644,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (used) actions.appendChild(node('span', 'wo-source-card-used', '\u2713 In the essay'));
       else actions.appendChild(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); }));
       actions.appendChild(button(card.note ? 'Edit note' : 'Note', (card.note ? 'Edit the note on this card' : 'Add a note to this card'), function () { openForm(card, 'sourceCardNote'); }));
-      actions.appendChild(moreMenu(card));
+      actions.appendChild(moreMenu(card, used));
       item.appendChild(actions);
       return item;
     }
@@ -60414,11 +60706,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       });
       el('sourceCardSource').addEventListener('change', showSource);
       el('sourceCardForm').addEventListener('submit', submit);
-      el('sourceCardsBackBtn').addEventListener('click', function () { el('sourceCardsBackInput').click(); });
-      el('sourceCardsBackInput').addEventListener('change', function () {
-        restoreFile(el('sourceCardsBackInput').files[0]);
-        el('sourceCardsBackInput').value = '';
-      });
       showTab(tab());
     }
 
@@ -65683,6 +65970,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   // The Drafts list (src/drafts-ui.js): shelves, folders, tags, a row and its menu, the page's tags line.
   var draftsUi = globalThis.WriteOnDraftsUi.install(appContext);
   var draftSpan = draftsUi.draftSpan;
+  // "Restore from a backup…" at the Library's foot (src/restore-ui.js, stream #259 slice Q4).
+  globalThis.WriteOnRestoreUi.install(appContext);
 
   // The Lab's places that read the draft (src/lab-ui.js): style guides, Echo Radar, the checks, Show me, the reader's report.
   var labUi = globalThis.WriteOnLabUi.install(appContext);
@@ -73090,7 +73379,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         if (first) first.focus();
       }
     });
-    if (el('mobileOverflowBtn')) el('mobileOverflowBtn').addEventListener('click', function () { closeMobileActions(); toggleOverflowDrawer(true); });
+    if (el('mobileOverflowBtn')) el('mobileOverflowBtn').addEventListener('click', function () { closeMobileActions(); sourceCardsUi.toggle(null, true); });
     if (el('mobileLabBtn')) el('mobileLabBtn').addEventListener('click', function () { closeMobileActions(); toggleLabDrawer(true); });
     if (el('mobileSourceBtn')) el('mobileSourceBtn').addEventListener('click', function () { closeMobileActions(); toggleSourceMode(); });
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });

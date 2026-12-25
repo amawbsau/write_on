@@ -185,7 +185,17 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px;
+}
+
+/* OQ-25: "Restore from a backup…" beside the button where the Library is wide enough, under it
+ * where it is not; the line about the last backup has the row below to itself. */
+.wo-drafts-backup .wo-backup-when {
+  flex-basis: 100%;
+}
+
+#restoreBackupBtn {
+  padding-inline: 2px;
 }
 
 /* EN-01: "Last backed up 12 days ago" beside the button; ink once a backup is due, so it is read. */
