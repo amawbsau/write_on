@@ -156,9 +156,10 @@
 
   /** What a key pressed in a finished page's text is: 'refused' (it would change it), 'tab' (it moves on, as anywhere) or '' (reading). */
   function keyIn(ev) {
+    var key = String(ev.key || '');
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return '';
-    if (ev.key === 'Tab') return 'tab';
-    return ev.key.length === 1 || CHANGING_KEYS.indexOf(ev.key) !== -1 ? 'refused' : '';
+    if (key === 'Tab') return 'tab';
+    return key.length === 1 || CHANGING_KEYS.indexOf(key) !== -1 ? 'refused' : '';
   }
 
   /** The two fields, as the draft keeps them (kept through Source, ADR 0035). */

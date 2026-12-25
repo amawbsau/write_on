@@ -133,6 +133,7 @@
 
     /** A key in the finished page's text: one that types or deletes is refused; Tab moves on, as anywhere; the rest read. */
     function onKey(ev) {
+      if (app.state.earState.active && ev.key === ' ') return; // Read aloud's pause, answered with the page's other keys
       var kind = locked() ? Finish.keyIn(ev) : '';
       if (kind === 'refused') stop(ev);
       if (kind === 'tab') ev.stopPropagation();

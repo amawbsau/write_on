@@ -194,4 +194,5 @@ test('in a finished page a key that types or deletes is refused, Tab moves on, a
   assert.equal(Finish.keyIn(key('c', { ctrlKey: true })), '', 'copy');
   assert.equal(Finish.keyIn(key('f', { metaKey: true })), '', 'find');
   assert.equal(Finish.keyIn(key('Enter', { altKey: true })), '', 'a shortcut is answered where shortcuts are');
+  assert.equal(Finish.keyIn({}), '', 'a key with no name (an input method\'s) is left to the input that follows');
 });

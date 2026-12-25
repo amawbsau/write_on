@@ -184,6 +184,11 @@ test('reading still works on a finished page: Find, copy, a file, Read aloud\'s 
   await settle();
   assert.equal(ctx.downloads.length, 1, 'a file is still saved');
   assert.equal(notices(ctx).length, 0);
+  // Read aloud's Space is its pause, not a letter typed.
+  ctx.App.getState().earState.active = true;
+  key(ctx, editable(ctx, 1), ' ');
+  assert.equal(notices(ctx).length, 0, 'it is left to the page\'s own key handler: nothing is refused');
+  ctx.App.getState().earState.active = false;
 });
 
 test('a change the gate did not meet is put back at the save, whole, and said: nothing can write to a finished draft', async function () {
