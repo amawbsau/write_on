@@ -3,8 +3,9 @@
  * Stream #293, slice C1 (docs/adr/0069). Passages from a writer's reading, collected for one essay.
  * They are one field of the draft's meta, stored with the draft and synced as meta:
  *   meta.sourceCards: {
- *     sources: [{ id, title, author, year, url, key? }]   author as BibTeX writes it ("Solnit, Rebecca and …");
- *                                                   key: its reference's citation key, once a card of it is in the essay (C2)
+ *     sources: [{ id, title, author, year, url, key?, readwise? }]   author as BibTeX writes it ("Solnit, Rebecca and …");
+ *                                                   key: its reference's citation key, once a card of it is in the essay (C2);
+ *                                                   readwise: Readwise's id for it, once a card of it was imported (C3b)
  *     cards:   [{ id, sourceId, excerpt, page, note, createdAt, from? }]
  *   }                                               from: { kind: 'readwise', id, url } when imported
  * absent when the draft has no cards. They are not in the working .md, so no export or count holds
@@ -73,10 +74,13 @@
 
   function typed(input) {
     var given = isRecord(input) ? input : {};
-    return SOURCE_FIELDS.reduce(function (out, name) {
-      out[name] = clean(given[name], LIMITS.field);
-      return out;
+    var out = SOURCE_FIELDS.reduce(function (made, name) {
+      made[name] = clean(given[name], LIMITS.field);
+      return made;
     }, {});
+    var readwise = clean(given.readwise, 40);
+    if (readwise) out.readwise = readwise; // only an imported card's source says which of Readwise's it is
+    return out;
   }
 
   function same(a, b) {
@@ -85,12 +89,33 @@
     });
   }
 
+  /**
+   * The source an imported card belongs to (C3b): the one with Readwise's own id, whatever the writer
+   * has since made of its details; else one of the writer's own with the same title and authors
+   * (Readwise gives no year, and writes names its own way), which keeps the id from then on.
+   */
+  function imported(sources, want) {
+    var known = sources.filter(function (source) { return source.readwise === want.readwise; })[0];
+    if (known) return known;
+    var title = fold(want.title);
+    var match = sources.filter(function (source) {
+      return !source.readwise && Boolean(title) && fold(source.title) === title && fold(who(source)) === fold(who(want));
+    })[0];
+    if (match) match.readwise = want.readwise;
+    return match || null;
+  }
+
+  function matching(sources, want) {
+    if (want.readwise) return imported(sources, want);
+    return sources.filter(function (source) { return same(source, want); })[0] || null;
+  }
+
   /** The source a card names: the one with `sourceId`, one the same as what was typed, or a new one. */
   function sourceFor(sources, input, newId) {
     var known = byId(sources, input.sourceId);
     if (known) return known;
     var want = typed(input.source);
-    var match = sources.filter(function (source) { return same(source, want); })[0];
+    var match = matching(sources, want);
     if (match) return match;
     sources.push(Object.assign({ id: newId('src') }, want));
     return sources[sources.length - 1];
@@ -175,7 +200,8 @@
     var s = isRecord(source) ? source : {};
     var year = s.year ? '(' + s.year + ')' : '';
     var after = [year, card.page].filter(Boolean).join(', ');
-    return { who: who(s), title: s.title || '', rest: (after && (who(s) || s.title) ? ' ' : '') + after };
+    var joint = year ? ' ' : ', '; // "Wanderlust (2000), p. 14"; with no year, "Wanderlust, p. 14"
+    return { who: who(s), title: s.title || '', rest: (after && (who(s) || s.title) ? joint : '') + after };
   }
 
   /** The cards grouped by source, sources in the order kept; cards whose source is gone come last. */

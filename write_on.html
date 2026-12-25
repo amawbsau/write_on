@@ -12702,6 +12702,311 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
   margin-top: 10px;
 }
 
+/* "From Readwise…" beside "+ New card" in the Sources tab. */
+.wo-sources-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A card imported from Readwise: the one word, in the source line's own muted small text, at the
+ * line's end, no box (owner, #293). */
+.wo-source-card-line:has(.wo-source-card-from) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wo-source-card-ref {
+  min-width: 0;
+}
+
+.wo-source-card-from {
+  flex: none;
+}
+
+.wo-source-card-menu a.wo-btn {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* The picker (src/readwise-picker-ui.js): a search over two columns, the sources and the chosen
+ * source's highlights, with what is chosen at the foot. Its height is fixed, so a list arriving
+ * moves nothing. */
+.wo-rw-picker {
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 100%);
+  height: min(760px, 90vh);
+  overflow: hidden;
+}
+
+.wo-rw-picker .wo-modal-head {
+  align-items: flex-start;
+}
+
+.wo-rw-sub,
+.wo-rw-line,
+.wo-rw-copies,
+.wo-rw-chosen,
+.wo-rw-problem p {
+  margin: 0;
+  font-size: calc(13px + var(--wo-chrome-step));
+  line-height: 1.4;
+}
+
+.wo-rw-sub,
+.wo-rw-line,
+.wo-rw-copies {
+  color: var(--wo-ink-muted);
+}
+
+.wo-rw-search {
+  display: grid;
+  gap: 6px;
+  padding: 12px 18px 14px;
+  border-bottom: 1px solid var(--wo-border);
+  font-size: calc(13px + var(--wo-chrome-step));
+  color: var(--wo-ink-muted);
+}
+
+.wo-rw-search input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: calc(15px + var(--wo-chrome-step));
+  color: var(--wo-ink);
+  background: var(--wo-bg);
+  border: 1px solid var(--wo-border-strong);
+  border-radius: var(--wo-radius);
+}
+
+.wo-rw-cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 9fr);
+}
+
+.wo-rw-sources,
+.wo-rw-highlights {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px;
+}
+
+.wo-rw-sources {
+  padding-inline: 10px;
+  border-right: 1px solid var(--wo-border);
+}
+
+.wo-rw-sources > .wo-rw-line,
+.wo-rw-sources > .wo-rw-problem {
+  padding-inline: 8px;
+}
+
+.wo-rw-line {
+  min-height: 1.4em; /* the line keeps its room while it is empty or changing */
+  margin-bottom: 8px;
+}
+
+.wo-rw-problem {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--wo-ink);
+}
+
+.wo-rw-source-list[aria-busy="true"],
+.wo-rw-highlight-list[aria-busy="true"] {
+  cursor: progress;
+}
+
+.wo-rw-source {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border-left: 3px solid transparent;
+  border-radius: var(--wo-radius);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.wo-rw-source[aria-selected="true"] {
+  background: var(--wo-accent-wash);
+  border-left-color: var(--wo-accent);
+}
+
+.wo-rw-source:focus-visible,
+.wo-rw-highlights h3:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-rw-source:hover { background: var(--wo-chrome-hover, var(--wo-accent-wash)); }
+}
+
+.wo-rw-source-title {
+  font-size: calc(14px + var(--wo-chrome-step));
+  font-weight: 600;
+  color: var(--wo-ink);
+}
+
+.wo-rw-source-line {
+  font-size: calc(12.5px + var(--wo-chrome-step));
+  color: var(--wo-ink-muted);
+}
+
+.wo-rw-highlights h3 {
+  margin: 0 0 2px;
+  font-size: calc(15px + var(--wo-chrome-step));
+  color: var(--wo-ink);
+  overflow-wrap: anywhere;
+}
+
+.wo-rw-back {
+  display: none;
+  margin: -6px 0 6px -10px;
+}
+
+.wo-rw-highlight-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-rw-highlight {
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-rw-highlight label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.wo-rw-highlight input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: var(--wo-accent);
+}
+
+.wo-rw-highlight-says {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wo-rw-highlight-text {
+  font-family: var(--wo-editor-font);
+  font-size: calc(15px + var(--wo-chrome-step));
+  line-height: 1.5;
+  color: var(--wo-ink);
+  white-space: pre-wrap;
+}
+
+.wo-rw-highlight-note,
+.wo-rw-highlight-meta {
+  font-size: calc(12.5px + var(--wo-chrome-step));
+  color: var(--wo-ink-muted);
+}
+
+/* Already a card in this essay: its words muted (never by opacity), its box not to be ticked. */
+.wo-rw-highlight.is-card label {
+  cursor: default;
+}
+
+.wo-rw-highlight.is-card .wo-rw-highlight-text {
+  color: var(--wo-ink-muted);
+}
+
+.wo-rw-foot {
+  flex-wrap: nowrap;
+}
+
+.wo-rw-foot-says {
+  flex: 1;
+  min-width: 0;
+}
+
+.wo-rw-chosen {
+  font-weight: 600;
+  color: var(--wo-ink);
+}
+
+.wo-rw-foot .wo-btn {
+  flex: none;
+}
+
+:where(html[data-pointer="touch"]) .wo-rw-picker .wo-btn,
+:where(html[data-pointer="touch"]) .wo-rw-picker .wo-icon-btn,
+:where(html[data-pointer="touch"]) .wo-rw-source {
+  min-width: var(--wo-touch);
+  min-height: var(--wo-touch);
+}
+
+:where(html[data-pointer="touch"]) .wo-rw-search input {
+  min-height: var(--wo-touch);
+  font-size: 16px; /* the page is not zoomed */
+}
+
+:where(html[data-pointer="touch"]) .wo-rw-highlight label {
+  min-height: var(--wo-touch);
+  box-sizing: border-box;
+}
+
+/* A phone: the dialog fills the window and the two columns are two steps, the sources and then
+ * one source's highlights with a way back. */
+@media (max-width: 640px) {
+  #readwisePickerModal {
+    padding: 0;
+  }
+
+  .wo-rw-picker {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .wo-rw-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wo-rw-sources {
+    border-right: 0;
+  }
+
+  #readwisePickerModal[data-step="sources"] .wo-rw-highlights,
+  #readwisePickerModal[data-step="highlights"] .wo-rw-sources,
+  #readwisePickerModal[data-step="highlights"] .wo-rw-search {
+    display: none;
+  }
+
+  .wo-rw-back {
+    display: inline-flex;
+  }
+
+  .wo-rw-foot {
+    flex-wrap: wrap;
+  }
+
+  .wo-rw-foot-says {
+    flex-basis: 100%;
+  }
+}
+
   </style>
 </head>
 <body>
@@ -13294,7 +13599,9 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
 
         <!-- Source cards (stream #293, ADR 0069; src/source-cards-ui.js): passages collected for this essay -->
         <div id="sourcesPanel" class="wo-sources-panel wo-hidden" role="tabpanel" aria-labelledby="sourcesTab">
-          <div><button id="newSourceCardBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-controls="sourceCardForm" aria-expanded="false">+ New card</button></div>
+          <div class="wo-sources-new"><button id="newSourceCardBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-controls="sourceCardForm" aria-expanded="false">+ New card</button>
+            <!-- The hosted app, signed in (src/readwise-picker-ui.js, ADR 0070): highlights from Readwise as cards. -->
+            <button id="fromReadwiseBtn" class="wo-btn wo-btn-outline wo-btn-sm wo-hidden" type="button" aria-haspopup="dialog">From Readwise…</button></div>
           <form id="sourceCardForm" class="wo-source-form wo-hidden" aria-labelledby="sourceCardFormTitle">
             <h3 id="sourceCardFormTitle">New card</h3>
             <label class="wo-source-field"><span>Excerpt</span>
@@ -13925,6 +14232,51 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
             <button id="referencesSaveBtn" class="wo-btn wo-btn-accent" type="button">Save</button>
           </div>
           <input id="referencesFileInput" type="file" accept=".bib,.bibtex,.txt" class="wo-hidden" aria-label="A .bib file" />
+        </div>
+      </div>
+    </div>
+
+    <!-- From Readwise (stream #293, slice C3b; src/readwise-picker-ui.js, ADR 0070): search the library, open a source, tick highlights, add them as cards -->
+    <div id="readwisePickerModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="readwisePickerHeading" aria-describedby="readwisePickerSub" data-step="sources">
+      <div class="wo-modal wo-rw-picker">
+        <div class="wo-modal-head">
+          <div>
+            <h2 id="readwisePickerHeading">From Readwise</h2>
+            <p id="readwisePickerSub" class="wo-rw-sub">Choose highlights to keep with this essay as source cards.</p>
+          </div>
+          <button id="readwisePickerClose" class="wo-icon-btn" type="button" aria-label="Close without adding cards">×</button>
+        </div>
+        <div class="wo-rw-search">
+          <label for="readwiseSearch">Search your Readwise library</label>
+          <input id="readwiseSearch" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" />
+        </div>
+        <div class="wo-rw-cols">
+          <section class="wo-rw-sources" aria-label="Sources">
+            <p id="readwiseMatchLine" class="wo-rw-line" role="status"></p>
+            <div id="readwiseSourcesProblem" class="wo-rw-problem wo-hidden">
+              <p id="readwiseSourcesSaid" role="alert"></p>
+              <button id="readwiseSourcesAct" class="wo-btn wo-btn-outline wo-btn-sm" type="button"></button>
+            </div>
+            <div id="readwiseSourceList" class="wo-rw-source-list" role="listbox" aria-label="Sources in your Readwise library"></div>
+          </section>
+          <section class="wo-rw-highlights" aria-labelledby="readwiseSourceTitle">
+            <button id="readwiseBackBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-rw-back" type="button">‹ Sources</button>
+            <h3 id="readwiseSourceTitle" tabindex="-1"></h3>
+            <p id="readwiseSourceLine" class="wo-rw-line" role="status"></p>
+            <div id="readwiseHighlightsProblem" class="wo-rw-problem wo-hidden">
+              <p id="readwiseHighlightsSaid" role="alert"></p>
+              <button id="readwiseHighlightsAct" class="wo-btn wo-btn-outline wo-btn-sm" type="button"></button>
+            </div>
+            <ul id="readwiseHighlightList" class="wo-rw-highlight-list"></ul>
+          </section>
+        </div>
+        <div class="wo-modal-foot wo-rw-foot">
+          <div class="wo-rw-foot-says">
+            <p id="readwiseChosen" class="wo-rw-chosen" role="status"></p>
+            <p class="wo-rw-copies">Cards are copies: they stay if you disconnect Readwise.</p>
+          </div>
+          <button id="readwisePickerCancel" class="wo-btn wo-btn-plain" type="button">Cancel</button>
+          <button id="readwiseAddBtn" class="wo-btn wo-btn-accent" type="button" disabled>Add cards</button>
         </div>
       </div>
     </div>
@@ -27851,8 +28203,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * Stream #293, slice C1 (docs/adr/0069). Passages from a writer's reading, collected for one essay.
  * They are one field of the draft's meta, stored with the draft and synced as meta:
  *   meta.sourceCards: {
- *     sources: [{ id, title, author, year, url, key? }]   author as BibTeX writes it ("Solnit, Rebecca and …");
- *                                                   key: its reference's citation key, once a card of it is in the essay (C2)
+ *     sources: [{ id, title, author, year, url, key?, readwise? }]   author as BibTeX writes it ("Solnit, Rebecca and …");
+ *                                                   key: its reference's citation key, once a card of it is in the essay (C2);
+ *                                                   readwise: Readwise's id for it, once a card of it was imported (C3b)
  *     cards:   [{ id, sourceId, excerpt, page, note, createdAt, from? }]
  *   }                                               from: { kind: 'readwise', id, url } when imported
  * absent when the draft has no cards. They are not in the working .md, so no export or count holds
@@ -27921,10 +28274,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   function typed(input) {
     var given = isRecord(input) ? input : {};
-    return SOURCE_FIELDS.reduce(function (out, name) {
-      out[name] = clean(given[name], LIMITS.field);
-      return out;
+    var out = SOURCE_FIELDS.reduce(function (made, name) {
+      made[name] = clean(given[name], LIMITS.field);
+      return made;
     }, {});
+    var readwise = clean(given.readwise, 40);
+    if (readwise) out.readwise = readwise; // only an imported card's source says which of Readwise's it is
+    return out;
   }
 
   function same(a, b) {
@@ -27933,12 +28289,33 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     });
   }
 
+  /**
+   * The source an imported card belongs to (C3b): the one with Readwise's own id, whatever the writer
+   * has since made of its details; else one of the writer's own with the same title and authors
+   * (Readwise gives no year, and writes names its own way), which keeps the id from then on.
+   */
+  function imported(sources, want) {
+    var known = sources.filter(function (source) { return source.readwise === want.readwise; })[0];
+    if (known) return known;
+    var title = fold(want.title);
+    var match = sources.filter(function (source) {
+      return !source.readwise && Boolean(title) && fold(source.title) === title && fold(who(source)) === fold(who(want));
+    })[0];
+    if (match) match.readwise = want.readwise;
+    return match || null;
+  }
+
+  function matching(sources, want) {
+    if (want.readwise) return imported(sources, want);
+    return sources.filter(function (source) { return same(source, want); })[0] || null;
+  }
+
   /** The source a card names: the one with `sourceId`, one the same as what was typed, or a new one. */
   function sourceFor(sources, input, newId) {
     var known = byId(sources, input.sourceId);
     if (known) return known;
     var want = typed(input.source);
-    var match = sources.filter(function (source) { return same(source, want); })[0];
+    var match = matching(sources, want);
     if (match) return match;
     sources.push(Object.assign({ id: newId('src') }, want));
     return sources[sources.length - 1];
@@ -28023,7 +28400,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var s = isRecord(source) ? source : {};
     var year = s.year ? '(' + s.year + ')' : '';
     var after = [year, card.page].filter(Boolean).join(', ');
-    return { who: who(s), title: s.title || '', rest: (after && (who(s) || s.title) ? ' ' : '') + after };
+    var joint = year ? ' ' : ', '; // "Wanderlust (2000), p. 14"; with no year, "Wanderlust, p. 14"
+    return { who: who(s), title: s.title || '', rest: (after && (who(s) || s.title) ? joint : '') + after };
   }
 
   /** The cards grouped by source, sources in the order kept; cards whose source is gone come last. */
@@ -38896,6 +39274,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return res.text().then(function (text) {
         var out = { status: res.status, json: parseJson(text) };
         if (binary) out.bytes = null;
+        var wait = res.headers ? res.headers.get('Retry-After') : null;
+        if (wait) out.retryAfter = wait; // how long a refusal asks the page to wait, when it says (Readwise's pause, ADR 0070)
         return out;
       });
     }
@@ -42129,12 +42509,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * server checks it with Readwise, keeps it encrypted, and makes every call to Readwise itself.
  * The page talks only to its own origin and learns only whether the account is connected and two
  * counts: the token never comes back. The offline page and the desktop app show none of it.
+ * Here too (slice C3b) the picker's rules: the two reads of the writer's library through the
+ * server, the words for each thing that can go wrong with one, what the picker says of a search, a
+ * source and a highlight, and what a chosen highlight becomes: a source card (src/source-cards.js,
+ * ADR 0069) that is a copy, knows where it is from (`card.from`) and is never imported twice.
  * Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
   'use strict';
 
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
+  var Cards = root.WriteOnSourceCards || (typeof require === 'function' ? require('./source-cards.js') : null);
 
   // Where a writer copies their token from: shown as a link that opens in a new tab. The page itself never asks Readwise anything.
   var TOKEN_PAGE = 'https://readwise.io/access_token';
@@ -42219,6 +42604,174 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return { connected: connected, line: connected ? line(readwise) : '', kept: connected ? KEPT + '; the cards in your essays stay.' : KEPT + '.' };
   }
 
+  /* The picker's reads (slice C3b) --------------------------------------------------------------- */
+
+  // A read's own words where Connect's would mislead: the token is kept already, and a source can have gone.
+  var GONE = 'Readwise no longer has this source. Search again.';
+  var READ_FAILURES = Object.assign({}, FAILURES, {
+    readwise_refused: 'Readwise no longer takes the token kept for you. Disconnect in Settings, Connections, then connect again.',
+    not_found: GONE,
+    bad_source: GONE
+  });
+  // The failures Settings, Connections puts right: the picker leads there.
+  var LEADS_TO_CONNECT = { not_connected: true, readwise_refused: true };
+
+  var readFailure = Account.failureWith({
+    offline: OFFLINE,
+    signedOut: FAILURES.not_signed_in,
+    rateLimited: FAILURES.too_many_requests,
+    codes: READ_FAILURES,
+    other: function (status) { return 'Something went wrong (' + status + '). Try again.'; }
+  });
+
+  /** How long Readwise asks for, in words: "30 seconds", "10 minutes"; "a minute" when it did not say. */
+  function waitWords(retryAfter) {
+    var seconds = /^\d{1,6}$/.test(String(retryAfter)) ? Number(retryAfter) : 0;
+    if (!seconds) return 'a minute';
+    return seconds < 120 ? counted(seconds, 'second', 'seconds') : counted(Math.ceil(seconds / 60), 'minute', 'minutes');
+  }
+
+  function errorCode(result) {
+    return (result.json && result.json.error) || '';
+  }
+
+  /** A failed read in words: { ok: false, signedOut, connect, message }; `connect` when Connections puts it right. */
+  function readFailed(result) {
+    var out = readFailure(result);
+    var code = result.status === 401 ? '' : errorCode(result);
+    out.connect = Boolean(LEADS_TO_CONNECT[code]);
+    if (code === 'readwise_busy') out.message = 'Readwise asks us to wait ' + waitWords(result.retryAfter) + '. Then try again.';
+    return out;
+  }
+
+  /** A read's answer: { ok: true } with the fields named, or its failure in words. */
+  function reading(fields) {
+    return function (result) {
+      var json = result.status === 200 && result.json ? result.json : null;
+      if (!json || !fields.every(function (name) { return name in json; })) return readFailed(result);
+      return fields.reduce(function (out, name) {
+        out[name] = json[name];
+        return out;
+      }, { ok: true });
+    };
+  }
+
+  /** The writer's sources whose title and author hold every word of `q` (the first 50; all of them for none): { ok, sources, matched, total }. */
+  function sources(api, q) {
+    return api.get('/api/readwise/sources?q=' + encodeURIComponent(String(q || '').trim())).then(reading(['sources', 'matched', 'total']));
+  }
+
+  /** One source and its highlights: { ok, source, highlights }. */
+  function highlights(api, sourceId) {
+    return api.get('/api/readwise/highlights?source=' + encodeURIComponent(String(sourceId))).then(reading(['source', 'highlights']));
+  }
+
+  /* What the picker says ------------------------------------------------------------------------- */
+
+  var KINDS = { books: 'book', articles: 'article', tweets: 'tweet', supplementals: 'supplement', podcasts: 'podcast' };
+  var NO_HIGHLIGHTS = 'This source has no highlights in Readwise now.';
+
+  function cutLine(shown, result, query) {
+    var of = 'Showing ' + grouped(shown) + ' of ' + grouped(result.matched) + ' sources';
+    return query ? of + ' that match \u201c' + query + '\u201d' : of + '. Search to find the others.';
+  }
+
+  /** The line over the list of sources, for a search's answer and the words searched. */
+  function matchLine(result, q) {
+    var query = String(q || '').trim();
+    var shown = result.sources.length;
+    if (!result.total) return 'Your Readwise library has no highlights yet.';
+    if (!result.matched) return 'Nothing in your Readwise library matches \u201c' + query + '\u201d.';
+    if (result.matched > shown) return cutLine(shown, result, query);
+    if (!query) return counted(shown, 'source', 'sources') + ' in your Readwise library';
+    return counted(shown, 'source matches', 'sources match') + ' \u201c' + query + '\u201d';
+  }
+
+  /** A source in the list: "Rebecca Solnit · book · 6 highlights". */
+  function sourceLine(source) {
+    return [source.author, KINDS[source.category], counted(source.highlights, 'highlight', 'highlights')].filter(Boolean).join(' \u00b7 ');
+  }
+
+  /** Over a source's highlights: who it is by and how many there are, or that there are none. */
+  function headLine(source, count) {
+    return [source.author, count ? counted(count, 'highlight', 'highlights') : NO_HIGHLIGHTS].filter(Boolean).join(' \u00b7 ');
+  }
+
+  /** "p. 14", only where Readwise says the highlight's location is a page: its other kinds are positions, not pages. */
+  function place(highlight) {
+    return highlight.locationType === 'page' && highlight.location !== null ? 'p. ' + highlight.location : '';
+  }
+
+  function chosenLine(n) {
+    return n ? counted(n, 'highlight chosen', 'highlights chosen') : 'No highlights chosen';
+  }
+
+  function addLabel(n) {
+    return n ? 'Add ' + counted(n, 'card', 'cards') : 'Add cards';
+  }
+
+  function addedLine(n) {
+    return counted(n, 'card added', 'cards added');
+  }
+
+  /* What a highlight becomes --------------------------------------------------------------------- */
+
+  /**
+   * Readwise's author as a reference writes names (BibTeX, as a source keeps it): several, which
+   * Readwise joins with commas, "&" or "and", are joined with " and ". One name written family first
+   * ("Solnit, Rebecca": one comma, a word each side) is left as it is.
+   */
+  function author(text) {
+    var given = String(text || '').trim();
+    if (/^[^\s,;&]+,\s*[^\s,;&]+$/.test(given)) return given;
+    return given.split(/\s*[;,&]\s*(?:and\s+)?|\s+and\s+/).filter(Boolean).join(' and ');
+  }
+
+  /** What Cards.add is given for a highlight of `source`: a copy, its source's details and where it is from. */
+  function cardInput(source, highlight) {
+    return {
+      excerpt: highlight.text,
+      page: place(highlight),
+      note: highlight.note || '',
+      source: { title: source.title, author: author(source.author), year: '', url: source.url || '', readwise: String(source.id) },
+      from: { kind: 'readwise', id: String(highlight.id), url: highlight.url || '' }
+    };
+  }
+
+  function isFrom(card) {
+    return Boolean(card.from) && card.from.kind === 'readwise';
+  }
+
+  /** The highlights already cards, { highlightId: true }: known from where each card is from. */
+  function taken(cards) {
+    return cards.filter(isFrom).reduce(function (out, card) {
+      out[card.from.id] = true;
+      return out;
+    }, {});
+  }
+
+  /** Where "Open in Readwise" goes: the card's link back, only when it is an https address. */
+  function openUrl(card) {
+    return isFrom(card) && /^https:\/\//i.test(card.from.url || '') ? card.from.url : '';
+  }
+
+  /** The picks ({ source, highlight, at }) a source at a time, sources in the order first chosen, highlights in the source's own (`at`). */
+  function ordered(picks) {
+    var firsts = [];
+    picks.forEach(function (pick) { if (firsts.indexOf(pick.source.id) === -1) firsts.push(pick.source.id); });
+    return picks.slice().sort(function (a, b) {
+      return firsts.indexOf(a.source.id) - firsts.indexOf(b.source.id) || a.at - b.at;
+    });
+  }
+
+  /** The chosen highlights as cards of `doc`, never one that is a card already: the cards made. */
+  function importInto(doc, picks, now, newId) {
+    return ordered(picks).map(function (pick) {
+      if (taken(Cards.read(doc).cards)[pick.highlight.id]) return null;
+      return Cards.add(doc, cardInput(pick.source, pick.highlight), now, newId);
+    }).filter(Boolean);
+  }
+
   var WriteOnReadwise = {
     TOKEN_PAGE: TOKEN_PAGE,
     FAILURES: FAILURES,
@@ -42226,7 +42779,22 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     connect: connect,
     disconnect: disconnect,
     line: line,
-    view: view
+    view: view,
+    sources: sources,
+    highlights: highlights,
+    matchLine: matchLine,
+    sourceLine: sourceLine,
+    headLine: headLine,
+    place: place,
+    chosenLine: chosenLine,
+    addLabel: addLabel,
+    addedLine: addedLine,
+    author: author,
+    cardInput: cardInput,
+    isFrom: isFrom,
+    taken: taken,
+    openUrl: openUrl,
+    importInto: importInto
   };
 
   root.WriteOnReadwise = WriteOnReadwise;
@@ -57260,13 +57828,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * this device (settings.panelTab). Here too: the list of cards grouped by source, the form a card
  * is made and edited in, and Remove with its Undo. A card goes into the essay (slice C2) as a
  * quotation after the caret's block with its citation on the line below, its source a reference of
- * the draft; a card whose quotation is there says so. The cards' rules are source-cards.js.
+ * the draft; a card whose quotation is there says so. A card imported from Readwise (slice C3b,
+ * src/readwise-picker-ui.js) says "Readwise" and opens there. The cards' rules are source-cards.js.
  */
 (function (root) {
   'use strict';
 
   var Core = root.WriteOnCore;
   var Cards = root.WriteOnSourceCards;
+  var Readwise = root.WriteOnReadwise;
 
   var TABS = ['overflow', 'sources'];
   var TAB_KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
@@ -57424,12 +57994,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     /* The list ----------------------------------------------------------------------------- */
 
+    /** A card's source, and for a card imported from Readwise the one word that says so, at the line's end (owner, #293). */
     function sourceLine(source, card) {
       var parts = Cards.line(source, card);
       var p = node('p', 'wo-source-card-line');
-      if (parts.who) p.appendChild(document.createTextNode(parts.who + (parts.title ? ', ' : '')));
-      if (parts.title) p.appendChild(node('cite', '', parts.title));
-      p.appendChild(document.createTextNode(parts.rest));
+      var ref = Readwise.isFrom(card) ? p.appendChild(node('span', 'wo-source-card-ref')) : p;
+      if (parts.who) ref.appendChild(document.createTextNode(parts.who + (parts.title ? ', ' : '')));
+      if (parts.title) ref.appendChild(node('cite', '', parts.title));
+      ref.appendChild(document.createTextNode(parts.rest));
+      if (ref !== p) p.appendChild(node('span', 'wo-source-card-from', 'Readwise'));
       return p;
     }
 
@@ -57491,7 +58064,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       more.lastChild.classList.toggle('wo-hidden', !open);
     }
 
-    /** "•••": Edit and Remove, shown under it; Escape or the keyboard leaving closes them. */
+    /** "Open in Readwise": the highlight's own page there, in a new tab; only for an https address the server sent. */
+    function readwiseLink(url) {
+      var a = node('a', 'wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs', 'Open in Readwise');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      return a;
+    }
+
+    /** "•••": Edit and Remove (and Open in Readwise for an imported card), shown under it; Escape or the keyboard leaving closes them. */
     function moreMenu(card) {
       var more = node('div', 'wo-source-card-more');
       var menu = node('div', 'wo-source-card-menu wo-hidden');
@@ -57502,6 +58084,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       }));
       menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
       menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
+      if (Readwise.openUrl(card)) menu.appendChild(readwiseLink(Readwise.openUrl(card)));
       more.appendChild(menu);
       setMenu(more, false);
       more.addEventListener('keydown', function (ev) {
@@ -57681,6 +58264,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       var userId = account.hosted && account.user ? account.user.id : null;
       var tab = el('settingsTab-connections');
       tab.classList.toggle('wo-hidden', !userId);
+      el('fromReadwiseBtn').classList.toggle('wo-hidden', !userId); // the Sources tab's way in (src/readwise-picker-ui.js)
       if (!userId) leaveSection(tab);
       if (userId === shown.userId) return;
       shown.userId = userId;
@@ -57706,12 +58290,367 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return {
       // What account-ui.js calls as the account changes (app.js adds it to the context's `hosted`).
       forAccount: { renderReadwise: render },
-      /** Is this account connected, as far as the page has been told? (The picker, the next slice, asks.) */
-      connected: function () { return Boolean(shown.readwise && shown.readwise.connected); }
+      /** Has the server said it is not? ("From Readwise…" then leads to Connections; until it has said, the picker asks.) */
+      disconnected: function () { return Boolean(shown.readwise) && !shown.readwise.connected; }
     };
   }
 
   root.WriteOnReadwiseUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's Readwise picker (stream #293, slice C3b; docs/adr/0070 and 0069): "From Readwise…" in
+ * the Sources tab, on the hosted app for a signed-in writer. A dialog: search the library, choose
+ * a source, tick its highlights, add them to this essay as source cards. A UI part
+ * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once; the rules and every word
+ * are src/readwise.js, the cards src/source-cards.js. Every read goes to Write_On's own server,
+ * which asks Readwise: this page never does. Ticks are kept as the writer moves between sources,
+ * and the foot counts them all. A highlight that is already a card in the essay can't be ticked.
+ * On a phone the two columns are two steps: the sources, then one source's highlights with Back.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var Cards = root.WriteOnSourceCards;
+  var Readwise = root.WriteOnReadwise;
+
+  var MODAL = 'readwisePickerModal';
+  // How long the box waits after a key before it searches: the server allows a writer sixty reads a minute.
+  var SEARCH_PAUSE_MS = 300;
+  var MOVES = { ArrowUp: -1, ArrowDown: 1 };
+
+  function node(tag, className, text) {
+    var n = document.createElement(tag);
+    if (className) n.className = className;
+    if (text) n.textContent = text;
+    return n;
+  }
+
+  /** What the picker holds while it is open; made again each time it opens. */
+  function fresh() {
+    return {
+      found: null, // the last search's answer: { sources, matched, total }
+      chosen: null, // the source whose highlights show
+      shown: null, // its highlights as read: { source, highlights }
+      read: {}, // what was read of each source while the picker is open, by its id
+      picks: {}, // the ticked highlights, of every source: { highlightId: { source, highlight, at } }
+      turn: { sources: 0, highlights: 0 }, // only the latest answer of each read is drawn
+      drawn: { sources: '', highlights: '' } // what each list was last drawn from
+    };
+  }
+
+  function install(app) {
+    var el = app.el;
+    var state = app.state;
+    var account = app.accountUi.account;
+    var view = fresh();
+    var pause = null;
+
+    /** Each read leaves its promise here, for the journeys to wait on. */
+    function work(promise) {
+      state.readwiseReady = promise;
+      return promise;
+    }
+
+    function isOpen() {
+      return !el(MODAL).classList.contains('wo-hidden');
+    }
+
+    /* What can go wrong, said where it happens ----------------------------------------------- */
+
+    function toConnections() {
+      close();
+      if (el('settingsModal').classList.contains('wo-hidden')) {
+        app.modal.closePopovers();
+        app.syncSettingsModalFields();
+        app.modal.open('settingsModal', el('fromReadwiseBtn'));
+      }
+      app.showSettingsSection(el('settingsTab-connections'));
+    }
+
+    /** A pane's failure in words with its one way on (Connections, or the same read again); none clears it. */
+    function problem(pane, failure, again) {
+      el('readwise' + pane + 'Problem').classList.toggle('wo-hidden', !failure);
+      el('readwise' + pane + 'Said').textContent = failure ? failure.message : '';
+      if (!failure) return;
+      var act = el('readwise' + pane + 'Act');
+      act.textContent = failure.connect ? 'Open Connections' : 'Try again';
+      act.onclick = failure.connect ? toConnections : again;
+    }
+
+    /** A failed read: a session the server ended signs the page out; the words go in the pane. */
+    function failed(pane, result, again) {
+      app.accountUi.serverFailed(result, function (r) { problem(pane, r, again); });
+    }
+
+    /* The foot --------------------------------------------------------------------------------- */
+
+    function picked() {
+      return Object.keys(view.picks).map(function (id) { return view.picks[id]; });
+    }
+
+    function drawFoot() {
+      var n = picked().length;
+      el('readwiseChosen').textContent = Readwise.chosenLine(n);
+      el('readwiseAddBtn').textContent = Readwise.addLabel(n);
+      el('readwiseAddBtn').disabled = n === 0;
+    }
+
+    /* A source's highlights ---------------------------------------------------------------------- */
+
+    function taken() {
+      return Readwise.taken(Cards.read(app.activeDoc()).cards);
+    }
+
+    function meta(highlight, isCard) {
+      return [Readwise.place(highlight), isCard ? 'Already a card in this essay' : ''].filter(Boolean).join(' \u00b7 ');
+    }
+
+    function tick(source, highlight, at, on) {
+      if (on) view.picks[highlight.id] = { source: source, highlight: highlight, at: at };
+      else delete view.picks[highlight.id];
+      drawFoot();
+    }
+
+    function buildHighlight(source, highlight, at, isCard) {
+      var item = node('li', 'wo-rw-highlight' + (isCard ? ' is-card' : ''));
+      var label = node('label');
+      var box = node('input');
+      box.type = 'checkbox';
+      box.disabled = isCard;
+      box.checked = !isCard && Boolean(view.picks[highlight.id]);
+      box.addEventListener('change', function () { tick(source, highlight, at, box.checked); });
+      var says = node('span', 'wo-rw-highlight-says');
+      says.appendChild(node('span', 'wo-rw-highlight-text', highlight.text));
+      if (highlight.note) says.appendChild(node('span', 'wo-rw-highlight-note', 'Note: ' + highlight.note));
+      var under = meta(highlight, isCard);
+      if (under) says.appendChild(node('span', 'wo-rw-highlight-meta', under));
+      label.appendChild(box);
+      label.appendChild(says);
+      item.appendChild(label);
+      return item;
+    }
+
+    /** The highlights' list, drawn only when what it shows has changed (a tick is the box's own). */
+    function drawHighlights() {
+      var list = el('readwiseHighlightList');
+      var shown = view.shown || { source: { id: null }, highlights: [] };
+      var cards = taken();
+      var shows = JSON.stringify([shown.source.id, shown.highlights.map(function (h) { return [h.id, Boolean(cards[h.id])]; })]);
+      if (shows === view.drawn.highlights) return;
+      view.drawn.highlights = shows;
+      list.innerHTML = '';
+      shown.highlights.forEach(function (highlight, at) {
+        list.appendChild(buildHighlight(shown.source, highlight, at, Boolean(cards[highlight.id])));
+      });
+    }
+
+    /** The right-hand pane's head: the chosen source and what is known of it; before one is chosen, what to do. */
+    function drawHead(line) {
+      el('readwiseSourceTitle').textContent = view.chosen ? view.chosen.title || 'Untitled' : '';
+      el('readwiseSourceLine').textContent = view.chosen ? line : 'Choose a source to see its highlights.';
+    }
+
+    function showHighlights(result) {
+      view.read[result.source.id] = result;
+      view.shown = result;
+      el('readwiseHighlightList').removeAttribute('aria-busy');
+      drawHead(Readwise.headLine(result.source, result.highlights.length));
+      drawHighlights();
+    }
+
+    function readHighlights() {
+      var source = view.chosen;
+      var turn = (view.turn.highlights += 1);
+      problem('Highlights', null);
+      if (view.read[source.id]) return showHighlights(view.read[source.id]);
+      view.shown = null;
+      drawHighlights();
+      el('readwiseHighlightList').setAttribute('aria-busy', 'true');
+      drawHead('Reading its highlights\u2026');
+      return work(Readwise.highlights(account.api, source.id).then(function (result) {
+        if (turn !== view.turn.highlights || !isOpen()) return;
+        if (result.ok) return showHighlights(result);
+        el('readwiseHighlightList').removeAttribute('aria-busy');
+        drawHead('');
+        failed('Highlights', result, readHighlights);
+      }));
+    }
+
+    /* The sources -------------------------------------------------------------------------------- */
+
+    function options() {
+      return Array.prototype.slice.call(el('readwiseSourceList').children);
+    }
+
+    /** The list's one Tab stop is the chosen source, or its first. */
+    function markChosen() {
+      var all = options();
+      var id = view.chosen ? String(view.chosen.id) : null;
+      var stop = all.filter(function (option) { return option.dataset.sourceId === id; })[0] || all[0];
+      all.forEach(function (option) {
+        option.setAttribute('aria-selected', option.dataset.sourceId === id ? 'true' : 'false');
+        option.tabIndex = option === stop ? 0 : -1;
+      });
+    }
+
+    function step(name) {
+      el(MODAL).setAttribute('data-step', name);
+    }
+
+    /** Choose a source: its highlights are read (once), and on a phone they become the step shown. */
+    function choose(source) {
+      view.chosen = source;
+      markChosen();
+      step('highlights');
+      if (app.phoneWidth()) el('readwiseSourceTitle').focus();
+      return readHighlights();
+    }
+
+    function back() {
+      step('sources');
+      var chosen = options().filter(function (option) { return option.tabIndex === 0; })[0];
+      (chosen || el('readwiseSearch')).focus();
+    }
+
+    function onOptionKey(ev, source) {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        return void choose(source);
+      }
+      var all = options();
+      var at = all.indexOf(ev.currentTarget);
+      var to = ev.key === 'Home' ? 0 : ev.key === 'End' ? all.length - 1 : at + (MOVES[ev.key] || 0);
+      if (to === at || !all[to]) return;
+      ev.preventDefault();
+      all[to].focus();
+    }
+
+    function buildSource(source) {
+      var option = node('div', 'wo-rw-source');
+      option.setAttribute('role', 'option');
+      option.dataset.sourceId = String(source.id);
+      option.appendChild(node('span', 'wo-rw-source-title', source.title || 'Untitled'));
+      option.appendChild(node('span', 'wo-rw-source-line', Readwise.sourceLine(source)));
+      option.addEventListener('click', function () { choose(source); });
+      option.addEventListener('keydown', function (ev) { onOptionKey(ev, source); });
+      return option;
+    }
+
+    /** The sources' list, drawn only when the sources in it have changed. */
+    function drawSources(sources) {
+      var list = el('readwiseSourceList');
+      var shows = JSON.stringify(sources);
+      if (shows !== view.drawn.sources) {
+        view.drawn.sources = shows;
+        list.innerHTML = '';
+        sources.forEach(function (source) { list.appendChild(buildSource(source)); });
+      }
+      markChosen();
+    }
+
+    function settledSearch(result, q) {
+      el('readwiseSourceList').removeAttribute('aria-busy');
+      if (!result.ok) {
+        el('readwiseMatchLine').textContent = '';
+        drawSources([]);
+        return failed('Sources', result, search);
+      }
+      view.found = result;
+      el('readwiseMatchLine').textContent = Readwise.matchLine(result, q);
+      drawSources(result.sources);
+    }
+
+    /** Ask for the sources that match the box now. The list stays as it is until the answer comes, so nothing jumps. */
+    function search() {
+      clearTimeout(pause);
+      if (!isOpen()) return null; // closed with Esc while the box was still waiting
+      var q = el('readwiseSearch').value;
+      var turn = (view.turn.sources += 1);
+      problem('Sources', null);
+      el('readwiseMatchLine').textContent = view.found ? 'Searching\u2026' : 'Reading your Readwise library\u2026';
+      el('readwiseSourceList').setAttribute('aria-busy', 'true');
+      return work(Readwise.sources(account.api, q).then(function (result) {
+        if (turn === view.turn.sources && isOpen()) settledSearch(result, q);
+      }));
+    }
+
+    function searchSoon() {
+      clearTimeout(pause);
+      pause = setTimeout(search, SEARCH_PAUSE_MS);
+    }
+
+    /* Opening, adding, closing ------------------------------------------------------------------- */
+
+    function close() {
+      clearTimeout(pause);
+      if (isOpen()) app.modal.close(MODAL);
+    }
+
+    function open() {
+      view = fresh();
+      el('readwiseSearch').value = '';
+      el('readwiseSourceList').innerHTML = '';
+      el('readwiseHighlightList').innerHTML = '';
+      problem('Highlights', null);
+      step('sources');
+      drawHead('');
+      drawFoot();
+      app.modal.closePopovers();
+      app.modal.open(MODAL, el('fromReadwiseBtn'));
+      el('readwiseSearch').focus();
+      return search();
+    }
+
+    function cardsChanged() {
+      app.saveToStorage();
+      app.sourceCardsUi.render();
+    }
+
+    /** The cards an add made, taken out again (the toast's Undo): those still in the draft that is on the page. */
+    function takeBack(made) {
+      var doc = app.activeDoc();
+      made.forEach(function (card) { Cards.remove(doc, card.id); });
+      cardsChanged();
+    }
+
+    /** The ticked highlights become cards of the draft that is on the page now; the Sources tab shows them. */
+    function add() {
+      var made = Readwise.importInto(app.activeDoc(), picked(), Date.now(), Core.nextId);
+      close();
+      if (!made.length) return;
+      app.saveToStorage();
+      app.sourceCardsUi.toggle('sources', true);
+      app.showToast(Readwise.addedLine(made.length), { label: 'Undo', run: function () { takeBack(made); } });
+    }
+
+    /** "From Readwise…": the picker, or Settings' Connections while the account is known not to be connected. */
+    function start() {
+      if (app.readwise.disconnected()) return toConnections();
+      return open();
+    }
+
+    function bind() {
+      el('fromReadwiseBtn').addEventListener('click', start);
+      el('readwisePickerClose').addEventListener('click', close);
+      el('readwisePickerCancel').addEventListener('click', close);
+      el('readwiseBackBtn').addEventListener('click', back);
+      el('readwiseAddBtn').addEventListener('click', add);
+      el('readwiseSearch').addEventListener('input', searchSoon);
+      el('readwiseSearch').addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        search();
+      });
+    }
+
+    bind();
+    return { open: open };
+  }
+
+  root.WriteOnReadwisePickerUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -70723,7 +71662,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   appContext.setSidePanel = setSidePanel;
   var sourceCardsUi = globalThis.WriteOnSourceCardsUi.install(appContext);
   // Settings' Connections: Readwise on the hosted app (src/readwise-ui.js, ADR 0070).
-  Object.assign(appContext.hosted, globalThis.WriteOnReadwiseUi.install(appContext).forAccount);
+  appContext.readwise = globalThis.WriteOnReadwiseUi.install(appContext);
+  Object.assign(appContext.hosted, appContext.readwise.forAccount);
+  // "From Readwise…" in the Sources tab: the picker and the import (src/readwise-picker-ui.js, slice C3b).
+  appContext.sourceCardsUi = sourceCardsUi;
+  globalThis.WriteOnReadwisePickerUi.install(appContext);
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
   Object.assign(appContext, { startTour: startTour, skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);

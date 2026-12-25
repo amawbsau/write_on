@@ -85,6 +85,7 @@
       var userId = account.hosted && account.user ? account.user.id : null;
       var tab = el('settingsTab-connections');
       tab.classList.toggle('wo-hidden', !userId);
+      el('fromReadwiseBtn').classList.toggle('wo-hidden', !userId); // the Sources tab's way in (src/readwise-picker-ui.js)
       if (!userId) leaveSection(tab);
       if (userId === shown.userId) return;
       shown.userId = userId;
@@ -110,8 +111,8 @@
     return {
       // What account-ui.js calls as the account changes (app.js adds it to the context's `hosted`).
       forAccount: { renderReadwise: render },
-      /** Is this account connected, as far as the page has been told? (The picker, the next slice, asks.) */
-      connected: function () { return Boolean(shown.readwise && shown.readwise.connected); }
+      /** Has the server said it is not? ("From Readwise…" then leads to Connections; until it has said, the picker asks.) */
+      disconnected: function () { return Boolean(shown.readwise) && !shown.readwise.connected; }
     };
   }
 

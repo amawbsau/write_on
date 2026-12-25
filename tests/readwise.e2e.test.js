@@ -62,6 +62,7 @@ test('opened as a file, Settings has no Connections and nothing is fetched', asy
   await ready(ctx);
   assert.equal(hidden(ctx, 'settingsTab-connections'), true);
   assert.equal(hidden(ctx, 'settingsPanel-connections'), true);
+  assert.equal(hidden(ctx, 'fromReadwiseBtn'), true, 'nor "From Readwise…" in the Sources tab');
   assert.deepEqual(asked, []);
   await appDom.closeApp(ctx.dom);
 });
@@ -71,6 +72,7 @@ test('on the hosted app signed out, there is no Connections and Readwise\'s stat
   var ctx = open(server);
   await ready(ctx);
   assert.equal(hidden(ctx, 'settingsTab-connections'), true);
+  assert.equal(hidden(ctx, 'fromReadwiseBtn'), true);
   assert.deepEqual(readwiseCalls(server), []);
   await appDom.closeApp(ctx.dom);
 });
