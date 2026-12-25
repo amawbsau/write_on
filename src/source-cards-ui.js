@@ -224,7 +224,7 @@
       var count = String(Cards.count(doc));
       el('sourcesBadge').textContent = count;
       el('sourcesTabCount').textContent = count;
-      el('overflowTabCount').textContent = String(doc.overflow.length);
+      el('overflowTabCount').textContent = String((doc.overflow || []).length); // a stored draft is put right after the first draw
       if (editing && !Cards.find(doc, editing)) closeForm(); // another draft is on the page
       if (state.overflowOpen && tab() === 'sources') renderList(doc);
     }
