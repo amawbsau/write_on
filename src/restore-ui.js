@@ -1,5 +1,6 @@
 /*
- * Write_On: "Restore from a backup…" at the Library's foot, beside "Back up all drafts" (stream
+ * Write_On: "Restore from a backup…" at the Library's foot, beside "Back up all drafts", and the
+ * same control in Settings › Library & backup (slice Q8: one behaviour, two ways in) (stream
  * #259, slice Q4; the owner's OQ-25: "the most likely use is someone recovering the whole draft and
  * associated notes in one go"; docs/adr/0069, decision 16). A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once. The writer chooses a
@@ -152,11 +153,21 @@
       app.showToast(Drafts.restoredWords(made), changed ? { label: 'Undo', run: function () { takeBack(undo); } } : null);
     }
 
-    el('restoreBackupBtn').addEventListener('click', function () { el('restoreBackupInput').click(); });
+    function ask() { el('restoreBackupInput').click(); }
+
+    /** Asked from Settings (slice Q8): once the restore is done Settings closes, so its message and the draft are seen. */
+    function leaveSettings() {
+      if (!el('settingsModal').classList.contains('wo-hidden')) app.modal.close('settingsModal');
+    }
+
+    // One control, two ways in: the Library's foot, and Settings › Library & backup. A picker
+    // closed with nothing chosen changes nothing, so Settings stays as it was.
+    el('restoreBackupBtn').addEventListener('click', ask);
+    el('settingsRestoreBtn').addEventListener('click', ask);
     el('restoreBackupInput').addEventListener('change', function () {
       var chosen = Array.prototype.slice.call(el('restoreBackupInput').files || []);
       el('restoreBackupInput').value = '';
-      if (chosen.length) restore(chosen);
+      if (chosen.length) restore(chosen).then(leaveSettings);
     });
 
     return { restore: restore };

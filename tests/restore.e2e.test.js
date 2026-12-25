@@ -185,3 +185,54 @@ test('a file too large to be a backup of drafts is not read', async function () 
   await choose([big]);
   assert.equal(said(), 'Nothing was restored \u00b7 1 file could not be read');
 });
+
+/* Settings › Library & backup: the same control, a second way in (slice Q8) ------------------ */
+
+function settingsOpen() { return !$('settingsModal').classList.contains('wo-hidden'); }
+
+test('Settings › Library & backup has the same "Restore from a backup…" beside its "Back up all drafts", asking through the same picker', function () {
+  var mine = $('settingsRestoreBtn');
+  assert.equal(mine.parentNode, $('settingsBackupBtn').parentNode);
+  assert.equal(mine.previousElementSibling, $('settingsBackupBtn'));
+  assert.equal(mine.closest('[role="tabpanel"]').id, 'settingsPanel-drafts');
+  assert.equal(mine.textContent, $('restoreBackupBtn').textContent, 'the same words');
+  assert.equal(mine.title, $('restoreBackupBtn').title);
+  assert.equal(mine.type, 'button');
+  assert.equal(ctx.doc.querySelectorAll('input[type="file"][accept*=".zip"]').length, 1, 'one picker for both');
+  var asked = 0;
+  $('restoreBackupInput').click = function () { asked += 1; };
+  mine.click();
+  assert.equal(asked, 1);
+});
+
+test('from Settings: a picker closed with nothing chosen leaves Settings open; a restore closes it, with the same message and Undo', async function () {
+  $('settingsBtn').focus(); // as a press does in a browser
+  $('settingsBtn').click();
+  assert.equal(settingsOpen(), true);
+  var before = titles().length;
+  $('settingsRestoreBtn').click();
+  await choose([]);
+  assert.equal(settingsOpen(), true, 'nothing chosen: Settings stays');
+  assert.equal(titles().length, before);
+
+  $('settingsRestoreBtn').click();
+  await choose([file('the-weir.md', '# The weir\n\nWhite water under the footbridge.\n')]);
+  assert.equal(settingsOpen(), false, 'restored: Settings is closed, so the draft and the message are seen');
+  assert.equal(said(), 'Restored \u201cThe weir\u201d');
+  assert.equal(activeDoc().title, 'The weir');
+  assert.equal(ctx.doc.activeElement, $('settingsBtn'), 'the focus is back where Settings was opened from');
+  undo().click();
+  assert.equal(titles().length, before);
+  assert.equal(titles().indexOf('The weir'), -1);
+});
+
+test('from Settings: a file that cannot be read says so and closes Settings too; the Library\'s own button closes nothing it did not open', async function () {
+  $('settingsBtn').click();
+  $('settingsRestoreBtn').click();
+  await choose([file('notes.txt', 'not a backup')]);
+  assert.equal(settingsOpen(), false);
+  assert.match(said(), /could not be read|backup/i);
+  await choose([file('the-pound.md', '# The pound\n\nStill water between two locks.\n')]);
+  assert.equal(said(), 'Restored \u201cThe pound\u201d');
+  assert.equal(settingsOpen(), false);
+});

@@ -6,7 +6,8 @@
 // stored, the draft back with its cards and kept through a reload. At 390 px by touch: the same
 // restore from a draft's .md and its .sources.json chosen together; the phone's bar button named
 // for the tab last open, opening on it, kept through a reload, its five slots holding their words
-// in every theme. Rules and wiring: source-cards.e2e.test.js, restore.e2e.test.js.
+// in every theme. Slice Q8: the same restore from Settings › Library & backup at both widths.
+// Rules and wiring: source-cards.e2e.test.js, restore.e2e.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -186,6 +187,83 @@ test('at 390 by touch: a draft\'s .md and its .sources.json chosen together come
   } finally {
     await s.context.close();
   }
+});
+
+/** Settings › Library & backup's two buttons: inside the dialog, on the screen, not on each other, large enough. */
+function settingsFaults(page, least) {
+  return page.evaluate(function (min) {
+    var panel = document.getElementById('settingsPanel-drafts').getBoundingClientRect();
+    var rects = ['settingsBackupBtn', 'settingsRestoreBtn'].map(function (id) { return document.getElementById(id).getBoundingClientRect(); });
+    var faults = [];
+    rects.forEach(function (r, i) {
+      if (r.left < panel.left - 0.5 || r.right > panel.right + 0.5 || r.left < 0 || r.right > window.innerWidth || r.bottom > window.innerHeight) faults.push('outside ' + i);
+      if (r.width < min || r.height < min) faults.push('small ' + i + ': ' + Math.round(r.width) + ' by ' + Math.round(r.height));
+    });
+    var a = rects[0];
+    var b = rects[1];
+    if (b.left < a.right && b.right > a.left && b.top < a.bottom && b.bottom > a.top) faults.push('overlap');
+    var size = function (id) { return getComputedStyle(document.getElementById(id)).fontSize; };
+    if (size('settingsRestoreBtn') !== size('settingsBackupBtn')) faults.push('another text size');
+    return faults;
+  }, least);
+}
+
+// Slice Q8: the same control in Settings › Library & backup, at a desk and on a phone.
+[
+  { name: 'at 1440', viewport: { width: 1440, height: 900 }, touch: false, least: 20 },
+  { name: 'at 390 by touch', viewport: { width: 390, height: 844 }, touch: true, least: 44 }
+].forEach(function (c) {
+  test(c.name + ': Settings \u203a Library & backup restores as the Library does; a closed picker leaves Settings open, a restore closes it', async function () {
+    var s = await open(c.viewport, c.touch);
+    var page = s.page;
+    var press = function (selector) { return c.touch ? page.tap(selector) : page.click(selector); };
+    try {
+      var count = await page.evaluate(function () { return window.WriteOnApp.getState().docs.length; });
+      if (c.touch) {
+        await press('#mobileMoreBtn');
+        await press('#mobileSettingsBtn');
+        assert.equal(await page.isVisible('#settingsRestoreBtn'), false, 'a phone opens Settings on its list of sections');
+      } else {
+        await press('#settingsBtn');
+      }
+      await press('#settingsTab-drafts');
+      assert.equal(await page.locator('#settingsRestoreBtn').innerText(), 'Restore from a backup\u2026');
+      assert.deepEqual(await settingsFaults(page, c.least), []);
+      for (var step = 1; step <= 2; step += 1) { // and at the largest text
+        await page.evaluate(function (px) { document.documentElement.style.setProperty('--wo-chrome-step', px + 'px'); }, step);
+        assert.deepEqual(await settingsFaults(page, c.least), [], 'text size step ' + step);
+      }
+      await page.evaluate(function () { document.documentElement.style.removeProperty('--wo-chrome-step'); });
+      assert.equal(await sideways(page), 0);
+
+      var choosing = page.waitForEvent('filechooser');
+      await press('#settingsRestoreBtn');
+      var chooser = await choosing;
+      assert.equal(chooser.isMultiple(), true);
+      await chooser.setFiles([]); // the picker closed with nothing chosen
+      await page.evaluate(function () { document.getElementById('restoreBackupInput').dispatchEvent(new Event('cancel')); });
+      assert.equal(await page.isVisible('#settingsRestoreBtn'), true, 'Settings stays');
+      assert.equal(await page.evaluate(function () { return window.WriteOnApp.getState().docs.length; }), count);
+
+      choosing = page.waitForEvent('filechooser');
+      await press('#settingsRestoreBtn');
+      await (await choosing).setFiles([
+        { name: 'the-weir.md', mimeType: 'text/markdown', buffer: Buffer.from('# The weir\n\nWhite water under the footbridge.\n') }
+      ]);
+      var toast = page.locator('.wo-toast', { hasText: 'Restored' });
+      await toast.waitFor();
+      assert.equal(await toast.evaluate(function (n) { return n.firstChild.textContent; }), 'Restored \u201cThe weir\u201d');
+      assert.equal(await page.isVisible('#settingsModal'), false, 'Settings has closed');
+      assert.equal(await page.locator('#editorContainer .wo-editable', { hasText: 'White water under the footbridge' }).isVisible(), true, 'the restored draft is seen');
+      var box = await toast.boundingBox();
+      assert.ok(box.x >= 0 && box.x + box.width <= c.viewport.width, 'the message is on the screen');
+      await press('.wo-toast button');
+      assert.equal(await page.evaluate(function () { return window.WriteOnApp.getState().docs.length; }), count, 'Undo takes it back');
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  });
 });
 
 test('at 390 by touch: the bar\'s button is named for the tab last open and opens on it, through a reload, in every theme', async function () {
