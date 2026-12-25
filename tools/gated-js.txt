@@ -104,6 +104,7 @@ src/drawings.js
 src/emphasis.js
 src/estimates.js
 src/experiments.js
+src/export-ui.js
 src/feedback-only.js
 src/file-status.js
 src/file-ui.js
