@@ -51822,6 +51822,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         ? OfflineTakes.filterDistinctAlternatives(newItems, read.current, read.takes, newItems.length)
         : newTypedTakes(newItems, read.takes);
       if (!accepted.length) return [];
+      app.pushUndoSnapshot();
       if (source) noteSources(accepted, source);
       if (read.ctx) addToWord(target, read.ctx, accepted, activateFirstNew);
       else addToParagraph(target, read.blk, accepted, activateFirstNew);
@@ -52247,6 +52248,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function removeFromWord(target, idx) {
       var ctx = wordContext(target);
       if (!ctx || ctx.token.options.length <= 1) return;
+      app.pushUndoSnapshot();
       var token = ctx.token;
       token.options.splice(idx, 1);
       token.active = Math.max(0, Math.min(token.active, token.options.length - 1));
@@ -52263,6 +52265,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function removeFromParagraph(target, idx) {
       var blk = paragraph(target);
       if (!blk || blk.variants.length <= 1) return;
+      app.pushUndoSnapshot();
       blk.variants.splice(idx, 1);
       blk.activeVariant = Math.max(0, Math.min(blk.activeVariant, blk.variants.length - 1));
       app.renderSingleBlock(target.blockId);
@@ -61932,7 +61935,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         }
       }
 
-      if (!hasOtherContent && altTokens.length === 1 && altTokens[0].options.length >= 2) {
+      // A linked choice stays as it is: paragraph takes can't hold its link.
+      if (!hasOtherContent && altTokens.length === 1 && altTokens[0].options.length >= 2 && !altTokens[0].chordGroup) {
         changed = true;
         var opts = altTokens[0].options;
         var activeOptIdx = Math.max(0, Math.min(altTokens[0].active || 0, opts.length - 1));
@@ -61952,6 +61956,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
 
     if (changed && unpacked.length > 0) {
+      pushUndoSnapshot();
       blk.variants = unpacked;
       blk.activeVariant = Math.max(0, Math.min(nextActive, unpacked.length - 1));
       return true;
@@ -62520,6 +62525,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     } else {
       var blk = findBlock(activeDoc(), target.blockId);
       if (!blk) return;
+      pushUndoSnapshot();
       blk.variants.push(blk.variants[blk.activeVariant] || blk.variants[0] || '');
       renderSingleBlock(target.blockId);
       scheduleSave();

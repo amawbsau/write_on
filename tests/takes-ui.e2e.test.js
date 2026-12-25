@@ -464,3 +464,133 @@ test('an AI answer keeps its own marks, leaves a part-marked word alone, and may
     assert.deepEqual(Array.from(await App.triggerSuggestForCurrentAlt('')), []);
   });
 });
+
+/** The takes the open list shows, as "text" or ">text" for the one showing. */
+function listed(ctx) {
+  return Array.from(ctx.doc.querySelectorAll('#altOptionsList .wo-alt-option-row'), function (row) {
+    return (row.classList.contains('is-active') ? '>' : '') + row.querySelector('.wo-alt-option-input').value;
+  });
+}
+
+function removeTake(ctx, i) {
+  ctx.doc.querySelectorAll('#altOptionsList [title="Remove option"]')[i].click();
+}
+
+function steps(ctx) {
+  return ctx.App.getState().undoStack.length;
+}
+
+test('one Undo brings back a removed word take, in its place, with the same take showing', async function () {
+  await using([block('b0', ['The {old || >new || grey} boat.'])], async function (ctx) {
+    openWord(ctx);
+    removeTake(ctx, 2);
+    assert.equal(raw(ctx), 'The {old || >new} boat.');
+    assert.equal(steps(ctx), 1);
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), 'The {old || >new || grey} boat.');
+    openWord(ctx);
+    removeTake(ctx, 0);
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), 'The {old || >new || grey} boat.');
+  });
+});
+
+test('removing the second-last take, which leaves plain words, undoes too', async function () {
+  await using([block('b0', ['The {old || >new} boat.']), block('b1', ['One.', 'Two.'], 1)], async function (ctx) {
+    openWord(ctx);
+    removeTake(ctx, 1);
+    assert.equal(raw(ctx), 'The old boat.');
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), 'The {old || >new} boat.');
+    ctx.App.openBlockAltPopover('b1');
+    removeTake(ctx, 0);
+    ctx.App.performUndo();
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['One.', 'Two.']);
+    assert.equal(draft(ctx).blocks[1].activeVariant, 1);
+  });
+});
+
+test('× adds no undo step when nothing can be removed', async function () {
+  await using([block('b0', [WORD]), block('b1', ['One.', 'Two.'])], async function (ctx) {
+    openWord(ctx);
+    ctx.App.getState().altTarget = { mode: 'inline', blockId: 'gone', altId: 'x' };
+    removeTake(ctx, 0);
+    ctx.App.openBlockAltPopover('b1');
+    draft(ctx).blocks[1].variants = ['One.'];
+    removeTake(ctx, 0);
+    assert.equal(steps(ctx), 0);
+  });
+});
+
+test('opening the Paragraph tab on a paragraph that is one linked choice changes nothing', async function () {
+  var linked = '{#1:Old. || >New.}';
+  await using([block('b0', [linked]), block('b1', ['{#2: a || b}', 'Plain.'], 1)], async function (ctx) {
+    openWord(ctx);
+    ctx.App.switchAltGranularityTab('paragraph');
+    assert.deepEqual(Array.from(draft(ctx).blocks[0].variants), [linked]);
+    assert.ok(shown(ctx, 'altOneTake'));
+    assert.equal(ctx.doc.querySelector('#altOptionsList .wo-alt-read').textContent, 'New.');
+    ctx.App.switchAltGranularityTab('word');
+    assert.equal(ctx.App.getState().altTarget.mode, 'inline');
+    ctx.App.openBlockAltPopover('b1');
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['{#2: a || b}', 'Plain.']);
+    assert.equal(steps(ctx), 0);
+  });
+});
+
+test('a paragraph that is one unlinked choice opens as its takes, and one Undo puts the choice back', async function () {
+  await using([block('b0', ['{Old. || >New.}'])], async function (ctx) {
+    ctx.App.openBlockAltPopover('b0');
+    assert.deepEqual(listed(ctx), ['Old.', '>New.']);
+    ctx.App.openBlockAltPopover('b0');
+    assert.equal(steps(ctx), 1);
+    ctx.App.performUndo();
+    assert.deepEqual(Array.from(draft(ctx).blocks[0].variants), ['{Old. || >New.}']);
+  });
+});
+
+/** Type a take on the new-take line and add it. */
+function addByHand(ctx, text) {
+  byId(ctx, 'altNewInput').value = text;
+  byId(ctx, 'altAddForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
+}
+
+test('one Undo takes back a take added by hand, and a refused one adds no undo step', async function () {
+  await using([block('b0', [WORD]), block('b1', ['One.', 'Two.'])], async function (ctx) {
+    openWord(ctx);
+    addByHand(ctx, 'grey');
+    assert.equal(steps(ctx), 1);
+    ctx.App.appendAltOptions(['grey'], true);
+    assert.equal(steps(ctx), 1);
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), WORD);
+    ctx.App.openBlockAltPopover('b1');
+    addByHand(ctx, 'Three.');
+    ctx.App.performUndo();
+    assert.deepEqual(Array.from(draft(ctx).blocks[1].variants), ['One.', 'Two.']);
+  });
+});
+
+test('one Undo takes back a paragraph\'s "Write another take"', async function () {
+  await using([block('b0', ['One.'])], async function (ctx) {
+    ctx.App.openBlockAltPopover('b0');
+    byId(ctx, 'altAnotherBtn').click();
+    assert.equal(draft(ctx).blocks[0].variants.length, 2);
+    ctx.App.performUndo();
+    assert.deepEqual(Array.from(draft(ctx).blocks[0].variants), ['One.']);
+  });
+});
+
+test('one Undo takes back suggested takes and their source', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    ctx.win.WriteOnAiProviders.requestAiAlternatives = async function () {
+      return { alternatives: ['ancient'], source: 'openai' };
+    };
+    openWord(ctx);
+    await ctx.App.triggerSuggestForCurrentAlt('');
+    assert.equal(steps(ctx), 1);
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), WORD);
+    assert.equal((draft(ctx).meta.botOptions || {}).ancient, undefined);
+  });
+});

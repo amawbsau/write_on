@@ -129,6 +129,7 @@
         ? OfflineTakes.filterDistinctAlternatives(newItems, read.current, read.takes, newItems.length)
         : newTypedTakes(newItems, read.takes);
       if (!accepted.length) return [];
+      app.pushUndoSnapshot();
       if (source) noteSources(accepted, source);
       if (read.ctx) addToWord(target, read.ctx, accepted, activateFirstNew);
       else addToParagraph(target, read.blk, accepted, activateFirstNew);
@@ -554,6 +555,7 @@
     function removeFromWord(target, idx) {
       var ctx = wordContext(target);
       if (!ctx || ctx.token.options.length <= 1) return;
+      app.pushUndoSnapshot();
       var token = ctx.token;
       token.options.splice(idx, 1);
       token.active = Math.max(0, Math.min(token.active, token.options.length - 1));
@@ -570,6 +572,7 @@
     function removeFromParagraph(target, idx) {
       var blk = paragraph(target);
       if (!blk || blk.variants.length <= 1) return;
+      app.pushUndoSnapshot();
       blk.variants.splice(idx, 1);
       blk.activeVariant = Math.max(0, Math.min(blk.activeVariant, blk.variants.length - 1));
       app.renderSingleBlock(target.blockId);
