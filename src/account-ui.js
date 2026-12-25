@@ -127,6 +127,7 @@
       hosted.renderAiKeys();
       hosted.renderGoals();
       hosted.renderPdf();
+      hosted.renderReadwise();
     }
 
     /**

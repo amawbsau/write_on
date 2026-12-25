@@ -100,6 +100,11 @@ wait_healthy
 https -fsk https://localhost/api/health | grep -q '"status":"ok"'
 echo "smoke: healthy over HTTPS"
 
+# Readwise's routes (ADR 0070) are in the build and closed to a signed-out visitor; no token is needed to see that.
+code=$(https -sk -o /dev/null -w '%{http_code}' https://localhost/api/readwise)
+[ "$code" = 401 ] || { echo "smoke: GET /api/readwise signed out answered $code, not 401" >&2; exit 1; }
+echo "smoke: Readwise's routes are there, and closed to a signed-out visitor"
+
 compose logs server | grep '"msg":"listening"' | grep '"drafts":"sealed"' | grep -q '"ai":"sealed"'
 echo "smoke: the listening line says sealed"
 

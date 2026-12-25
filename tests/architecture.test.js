@@ -112,6 +112,7 @@ var LOGIC_MODULES = {
   'src/feedback-only.js': [],
   'src/readers-report.js': [],
   'src/ai-options.js': [],
+  'src/readwise.js': [], // the API client is passed in (the hosted app's Readwise connection, ADR 0070)
   'src/ai-keys.js': [], // the API client is passed in (the hosted app's stored AI keys and relay, ADR 0006)
   'src/ai-choice.js': [], // the API client is passed in (the AI choice kept with the account, ADR 0016)
   'src/azure-openai.js': [], // Azure OpenAI's URLs and endpoint rule (W15); ai-providers.js and ai-keys.js call it

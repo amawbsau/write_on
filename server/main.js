@@ -20,6 +20,8 @@ var aiKeysRoutes = require('./lib/ai-keys-routes.js').aiKeysRoutes;
 var createAiKeys = require('./lib/ai-keys.js').createAiKeys;
 var aiRelay = require('./lib/ai-relay.js');
 var aiRelayRoutes = require('./lib/ai-relay-routes.js').aiRelayRoutes;
+var readwiseLib = require('./lib/readwise.js');
+var readwiseRoutes = require('./lib/readwise-routes.js').readwiseRoutes;
 var pdfRoutes = require('./lib/pdf-routes.js').pdfRoutes;
 var createAccount = require('./lib/account.js').createAccount;
 var createDrafts = require('./lib/drafts.js').createDrafts;
@@ -50,6 +52,10 @@ var LIMITS = {
   aiKeys: { max: 10, windowMs: 60000 },
   // The AI relay, per person: thirty calls a minute, several times what a writer asks for.
   aiRelay: { max: 30, windowMs: 60000 },
+  // Connecting and disconnecting Readwise (ADR 0070): limited like stored AI keys, ten a minute per client.
+  readwiseConnect: { max: 10, windowMs: 60000 },
+  // Reading through to Readwise (a search of the kept list, one source's highlights), per person: sixty a minute.
+  readwise: { max: 60, windowMs: 60000 },
   // The AI provider and model kept with the account, per person: thirty changes a minute.
   aiChoice: { max: 30, windowMs: 60000 },
   // Goals & habits kept with the account, per person: thirty changes a minute.
@@ -83,6 +89,7 @@ function routesFor(config, store, log, opts, page) {
   var aiKeys = createAiKeys({ db: store, keys: encryption.aiKeysFor(config) });
   var relay = aiRelay.createRelay({ aiKeys: aiKeys, send: aiRelay.createSender({ fetch: opts.aiFetch }),
     trySend: aiRelay.createSender({ fetch: opts.aiFetch, timeoutMs: aiRelay.TRY_TIMEOUT_MS }), log: log });
+  var readwise = readwiseLib.createReadwise({ db: store, keys: encryption.aiKeysFor(config), send: readwiseLib.createSender({ fetch: opts.readwiseFetch }), log: log });
   var pageStore = createPages({ db: store });
   var pages = pagesRoutes({ pages: pageStore, sessions: sessions, origin: config.origin, pagesDomain: config.pages, fonts: createFonts(page), limit: createRateLimiter(limits.pages) });
   var routes = combine([authRoutes({
@@ -92,12 +99,14 @@ function routesFor(config, store, log, opts, page) {
     trustProxy: config.trustProxy
   }), draftsRoutes({ drafts: drafts, sessions: sessions }),
   shelvesRoutes({ shelves: shelves, sessions: sessions }),
-  accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, aiChoice: aiChoice, goals: goals, writingLogs: writingLogs, pages: pageStore, log: log }), sessions: sessions }),
+  accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, aiChoice: aiChoice, goals: goals, writingLogs: writingLogs, pages: pageStore, log: log, forget: readwise.forget }), sessions: sessions }),
   aiChoiceRoutes({ aiChoice: aiChoice, sessions: sessions, limit: createRateLimiter(limits.aiChoice) }),
   goalsRoutes({ goals: goals, sessions: sessions, limit: createRateLimiter(limits.goals) }),
   writingLogsRoutes({ writingLogs: writingLogs, sessions: sessions, limit: createRateLimiter(limits.writingLog) }),
   aiKeysRoutes({ aiKeys: aiKeys, relay: relay, sessions: sessions, log: log,
     limit: createRateLimiter(limits.aiKeys), trustProxy: config.trustProxy }),
+  readwiseRoutes({ readwise: readwise, sessions: sessions, trustProxy: config.trustProxy,
+    limits: { connect: createRateLimiter(limits.readwiseConnect), read: createRateLimiter(limits.readwise) } }),
   aiRelayRoutes({ relay: relay, sessions: sessions, limit: createRateLimiter(limits.aiRelay) }),
   pdfRoutes({ socket: config.pdfSocket, sessions: sessions, limit: createRateLimiter(limits.pdf) }), pages.routes,
   drawingFiles.drawingRoutes(opts.drawing)]);

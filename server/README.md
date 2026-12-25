@@ -386,6 +386,51 @@ every change, with this origin and `X-Write-On: 1`.
   helper refuses every outbound request otherwise).
 - **The server needs outbound HTTPS** to those three hosts, and nothing else does.
 
+## Readwise
+
+A signed-in writer may connect their Readwise account ([ADR 0070](../docs/adr/0070-readwise-on-the-hosted-app-the-token-kept-on-the-server.md),
+amending ADR 0006): they give their Readwise access token once, and the server reads their library
+with it (`lib/readwise.js`). The page talks only to this origin; the server makes every call, to
+`https://readwise.io` alone (a constant: no request names a host or a path), with `GET` only:
+nothing is written to Readwise. All JSON, every route signed in (401 `not_signed_in` otherwise),
+and changes need this origin and `X-Write-On: 1` like every other.
+
+| Route | Body | Answer |
+|---|---|---|
+| `GET /api/readwise` | | `{ readwise: { connected: false } }`, or `{ readwise: { connected: true, connectedAt, sources, highlights } }`: the two counts are null until the list has been read. Never asks Readwise |
+| `PUT /api/readwise` | `{ token }` | the same, connected: the token is checked with Readwise (`GET /api/v2/auth/`) and kept only if Readwise takes it, replacing any; 400 `bad_token` unless 8 to 200 printable characters without spaces, or for any other field; 400 `readwise_refused` when Readwise refuses it |
+| `DELETE /api/readwise` | | `{ readwise: { connected: false } }`: the token and the kept list are gone; fine when there was none |
+| `GET /api/readwise/sources?q=` | | `{ sources: [{ id, title, author, category, highlights, url }], matched, total }`: the sources whose title and author hold every word of `q` (case and accents aside), 50 at most, in Readwise's order; all of them without `q`. Sources with no highlights are left out |
+| `GET /api/readwise/highlights?source=<id>` | | `{ source, highlights: [{ id, text, note, location, locationType, url }] }`: `locationType` is Readwise's (`page`, `location`, `order`, `offset`, `time_offset`, `none`), `location` a number or null, `url` the link back to the highlight; 400 `bad_source`, 404 when the writer has no such source |
+
+The reads also answer 409 `not_connected`, 409 `readwise_refused` (Readwise no longer takes the kept
+token), 503 `readwise_busy` with `Retry-After` (Readwise answered 429), 502 `readwise_unreachable` or
+`readwise_failed`, and 504 `readwise_timeout`.
+
+What they do, and why:
+
+- **No response ever carries the token**, not even to its owner: the page learns "connected" and
+  two counts.
+- **Sealed at rest** like a stored AI key, under `WRITE_ON_AI_KEYS`, bound to its owner; rotated and
+  resealed with them (`rekey.js`). There is no new setting.
+- **Deleted by Disconnect and with the account** (`ON DELETE CASCADE`, then overwritten by
+  `secure_delete`), and **left out of the export**.
+- **The list of sources is kept in memory only**, never in the database: titles of what someone
+  reads are theirs. Readwise has no search by words and allows its list 20 requests a minute, so the
+  list is read once (1,000 a page, 20 pages at most), kept for ten minutes for that writer alone,
+  searched here, and dropped on Disconnect, on a new Connect, when the account is deleted and when
+  the server stops. The database keeps two numbers beside the token (sources, highlights).
+- **Readwise's 429 is honoured**: until its `Retry-After` has passed (a minute when it names none,
+  an hour at most) no call is made for that writer. The server never retries by itself. A call
+  waits ten seconds (the token's check) or twenty (a read), follows no redirect, and its reply may be
+  8 MiB.
+- **Rate-limited**: connecting and disconnecting ten a minute per client, like stored AI keys; the
+  two reads sixty a minute per writer (429 with `Retry-After`). The status isn't.
+- **Never logged:** `readwise connected`, `readwise disconnected`, `readwise read` (the call's name
+  and Readwise's status) and `readwise failed` name the user's id, nothing more: no token, no
+  search words, no title. Tests named `security: ...` in `test/readwise-routes.test.js` hold these
+  rules, against a stand-in Readwise (`test/helpers/fake-readwise.js`); no test reaches readwise.io.
+
 ## PDF from LaTeX
 
 The hosted app turns the page's LaTeX exports (the article, the Tufte handout and the Tufte book)
@@ -555,7 +600,7 @@ Deploying, the nightly schedule and off-site copies are in
    Keep the old key with the backups made before the rotation, which still need it.
 
 `WRITE_ON_AI_KEYS` rotates the same way: new key first, restart, `node server/rekey.js` (it
-reseals the stored AI keys after the drafts, and says how many), then drop the old key.
+reseals the stored AI keys and the Readwise tokens after the drafts, and says how many), then drop the old key.
 
 A row whose key is missing can't be opened: the request fails with 500 and the log names the key
 id it needs (never a key).
@@ -570,7 +615,7 @@ id it needs (never a key).
 | `lib/headers.js` | The security headers on every response |
 | `lib/log.js` | JSON logging with secrets redacted |
 | `lib/http.js` | Errors with an HTTP status, the JSON body reader (64 KiB), the client's address |
-| `lib/db.js` | The SQLite database (`node:sqlite`) and its migrations (`PRAGMA user_version`): users, identities, passkeys, recovery codes, invitations, sessions; drafts, versions and history settings; stored AI keys |
+| `lib/db.js` | The SQLite database (`node:sqlite`) and its migrations (`PRAGMA user_version`): users, identities, passkeys, recovery codes, invitations, sessions; drafts, versions and history settings; stored AI keys; Readwise tokens |
 | `lib/tokens.js` | Random tokens, recovery codes, and their hashes |
 | `lib/sessions.js` | The session cookie |
 | `lib/rate-limit.js` | Per-client rate limits |
@@ -582,6 +627,7 @@ id it needs (never a key).
 | `lib/account.js`, `lib/account-routes.js` | Account settings, export and deletion; listing and revoking invitations; their API |
 | `lib/ai-keys.js`, `lib/ai-keys-routes.js` | Stored AI keys, sealed under their own key; their API |
 | `lib/ai-relay.js`, `lib/ai-relay-routes.js` | The AI relay: a person's call to their provider's fixed host with their stored key; its API |
+| `lib/readwise.js`, `lib/readwise-routes.js` | Readwise: a writer's token, sealed; the reads of their library from readwise.io with it, the list kept in memory and searched; its API |
 | `lib/pdf-routes.js` | `/api/pdf`: a signed-in person's LaTeX to the compile worker and the PDF back |
 | `pdf-worker.js`, `lib/pdf-worker.js` | The compile worker: HTTP on a Unix socket, one compile at a time |
 | `lib/latex-run.js`, `lib/latex.js` | One compile inside its walls; the job's checks, the walls' settings, the error lines, the queue |

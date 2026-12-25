@@ -1,7 +1,7 @@
 'use strict';
 
 // Reseals every draft version, every person's shelves, goals and writing logs under the current drafts key, and every
-// stored AI key under the current AI keys key, after a rotation (server/README.md, "Rotating the drafts key"):
+// stored AI key and Readwise token under the current AI keys key, after a rotation (server/README.md, "Rotating the drafts key"):
 //   WRITE_ON_DRAFT_KEYS="<new id>:<new key>,<old id>:<old key>" node server/rekey.js
 // It reads the same settings as the server, works in batches (each its own transaction, so it
 // can be stopped and run again), and prints how many versions it resealed; never a key or text.
@@ -12,6 +12,7 @@ var db = require('./lib/db.js');
 var encryption = require('./lib/encryption.js');
 var createDrafts = require('./lib/drafts.js').createDrafts;
 var createAiKeys = require('./lib/ai-keys.js').createAiKeys;
+var createReadwise = require('./lib/readwise.js').createReadwise;
 var createShelves = require('./lib/shelves.js').createShelves;
 var createGoals = require('./lib/goals.js').createGoals;
 var createWritingLogs = require('./lib/writing-logs.js').createWritingLogs;
@@ -38,7 +39,8 @@ var STORES = [
   { name: 'shelves', make: createShelves, one: 'set of shelves', many: 'sets of shelves', aiKeys: false },
   { name: 'goals', make: createGoals, one: 'set of goals', many: 'sets of goals', aiKeys: false },
   { name: 'writingLogs', make: createWritingLogs, one: 'writing log', many: 'writing logs', aiKeys: false },
-  { name: 'aiKeys', make: createAiKeys, one: 'AI key', many: 'AI keys', aiKeys: true }
+  { name: 'aiKeys', make: createAiKeys, one: 'AI key', many: 'AI keys', aiKeys: true },
+  { name: 'readwise', make: createReadwise, one: 'Readwise token', many: 'Readwise tokens', aiKeys: true }
 ];
 
 function run(env, write) {

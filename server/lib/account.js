@@ -87,6 +87,8 @@ function createAccount(options) {
   var pages = options.pages;
   var log = options.log;
   var clock = options.clock || Date.now;
+  // What is kept of the person in memory, outside the database (readwise.js: their list of sources), is dropped too.
+  var forget = options.forget || function () {};
   var q = {};
   Object.keys(SQL).forEach(function (name) { q[name] = db.prepare(SQL[name]); });
 
@@ -141,6 +143,7 @@ function createAccount(options) {
         q.deleteUser.run(user.id);
       });
       q.checkpoint.get();
+      forget(user.id);
       log.info('account deleted', { userId: user.id });
       return { deleted: true };
     },
