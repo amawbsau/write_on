@@ -71,6 +71,7 @@
   var LatexBundle = globalThis.WriteOnLatexBundle;
   var Outline = globalThis.WriteOnOutline;
   var Board = globalThis.WriteOnBoard;
+  var SourceCards = globalThis.WriteOnSourceCards;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
@@ -2606,7 +2607,8 @@
     settleTyping();
     var now = Date.now();
     var files = Drafts.backupFiles(state.docs.map(function (d) {
-      return { title: d.title, content: Tags.frontMatter(Tags.tagsOf(d)) + Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)) };
+      var cards = d.meta && d.meta.sourceCards; // beside the draft's .md, as stored (ADR 0069)
+      return { title: d.title, content: Tags.frontMatter(Tags.tagsOf(d)) + Core.serializeWorkingMarkdown(d), folder: Folders.zipDir(Folders.folderOf(d)), sources: cards ? JSON.stringify(cards, null, 2) : '' };
     }));
     var bytes = Bytes.buildStoredZip(files);
     var filename = Drafts.backupName(now);
@@ -2614,7 +2616,7 @@
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
       var res = await fileUi.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
       if (res && !res.canceled) {
-        showToast('Backed up ' + files.length + ' drafts');
+        showToast('Backed up ' + state.docs.length + ' drafts');
         noteBackedUp();
       }
       return bytes;
@@ -2623,7 +2625,7 @@
       await shareFileOrDownload(filename, bytes, 'application/zip', false);
     } else {
       triggerBrowserDownload(filename, bytes, 'application/zip');
-      showToast('Backed up ' + files.length + ' drafts (' + filename + ')');
+      showToast('Backed up ' + state.docs.length + ' drafts (' + filename + ')');
     }
     noteBackedUp();
     return bytes;
@@ -4593,7 +4595,7 @@
     var replaced = false;
     for (var i = 0; i < state.docs.length; i += 1) {
       if (state.docs[i].id === restored.id) {
-        state.docs[i] = Board.keepThroughUndo(restored, state.docs[i]); // undo is for the words (ADR 0052)
+        state.docs[i] = SourceCards.keepThroughUndo(Board.keepThroughUndo(restored, state.docs[i]), state.docs[i]); // undo is for the words (ADRs 0052, 0069)
         replaced = true;
         break;
       }

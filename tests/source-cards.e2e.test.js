@@ -174,3 +174,177 @@ test('a card is removed, and Undo puts it back; the form closes when its card go
   ctx.App.switchDraft(first.id);
   assert.equal(cards().length, 3);
 });
+
+/* Slice C2: a card into the essay (the quotation, its citation, the reference, "In the essay") --- */
+
+function blocks() { return activeDoc().blocks; }
+function texts() { return Array.from(blocks(), function (b) { return b.type + ': ' + ctx.Core.shownVariant(b); }); }
+function editable(id) { return ctx.doc.querySelector('.wo-block[data-block-id="' + id + '"] .wo-editable'); }
+function lastToast() { var all = ctx.doc.querySelectorAll('.wo-toast'); return all[all.length - 1]; }
+function used(card) { return card.querySelector('.wo-source-card-used'); }
+function references() { return Array.from(ctx.win.WriteOnReferences.of(activeDoc()).entries, function (e) { return e.key; }); }
+function caretIn(blockIndex) {
+  editable(blocks()[blockIndex].id).focus();
+  assert.equal(state().activeBlockId, blocks()[blockIndex].id);
+}
+
+test('"Add to essay" comes first on a card; Edit and Remove are under "•••"', function () {
+  var card = cards()[0];
+  assert.equal(card.querySelector('.wo-source-card-actions button').textContent, 'Add to essay');
+  // Leaving a paragraph draws the panel again between a button's press and its release: a list that
+  // has not changed keeps its buttons, so the press is not lost.
+  ctx.App.refreshStatsAndLabIndicators();
+  $('sourcesTab').click();
+  assert.equal(cards()[0], card);
+  var more = card.querySelector('.wo-source-card-more > button');
+  var menu = card.querySelector('.wo-source-card-menu');
+  assert.equal(more.getAttribute('aria-label'), 'More for this card');
+  assert.deepEqual([more.getAttribute('aria-expanded'), menu.classList.contains('wo-hidden')], ['false', true]);
+  more.click();
+  assert.deepEqual([more.getAttribute('aria-expanded'), menu.classList.contains('wo-hidden')], ['true', false]);
+  assert.equal(ctx.doc.activeElement, act(card, 'Edit'), 'the keyboard is on its first choice');
+  key(menu, 'a');
+  assert.equal(menu.classList.contains('wo-hidden'), false);
+  key(menu, 'Escape');
+  assert.deepEqual([more.getAttribute('aria-expanded'), menu.classList.contains('wo-hidden')], ['false', true]);
+  assert.equal(ctx.doc.activeElement, more);
+  more.click();
+  more.click();
+  assert.equal(menu.classList.contains('wo-hidden'), true, 'a second press closes it');
+  more.click();
+  act(card, 'Edit').dispatchEvent(new ctx.win.FocusEvent('focusout', { bubbles: true, relatedTarget: act(card, 'Remove') }));
+  assert.equal(menu.classList.contains('wo-hidden'), false, 'moving inside it keeps it open');
+  act(card, 'Remove').dispatchEvent(new ctx.win.FocusEvent('focusout', { bubbles: true, relatedTarget: $('newSourceCardBtn') }));
+  assert.equal(menu.classList.contains('wo-hidden'), true, 'the keyboard leaving it closes it');
+});
+
+test('Add to essay: the quotation after the caret\'s paragraph, its citation on the line below, the caret after it', async function () {
+  caretIn(1);
+  var had = texts();
+  act(cards()[0], 'Add to essay').click();
+  assert.deepEqual(texts().slice(0, 4), had.slice(0, 2).concat(['quote: Walking keeps the body busy enough that the mind is left free.', 'p: [@solnit2000, p. 14]']));
+  assert.deepEqual(texts().slice(4), had.slice(2), 'nothing else moved');
+  var cite = blocks()[3];
+  assert.equal(editable(cite.id).querySelector('.wo-cite').textContent, '(Solnit, 2000, p. 14)');
+  assert.equal(ctx.doc.activeElement, editable(cite.id), 'the caret is after the citation');
+  assert.equal(lastToast().firstChild.textContent, 'Added');
+  assert.equal(lastToast().querySelector('button').textContent, 'Undo');
+  assert.deepEqual(references(), ['solnit2000'], 'the source is a reference of the draft');
+  assert.equal(shown('sourcesPanel'), true, 'on a wide window the panel stays');
+
+  var card = cards()[0];
+  assert.equal(used(card).textContent, '\u2713 In the essay');
+  assert.equal(card.classList.contains('is-used'), true);
+  assert.equal(act(card, 'Add to essay'), undefined, 'a card in the essay is not offered again');
+  assert.ok(act(card, 'Note') && act(card, 'Edit') && act(card, 'Remove'));
+  assert.equal(used(cards()[1]), null);
+
+  await appDom.settle(ctx);
+  assert.equal(stored().meta.sourceCards.sources[0].key, 'solnit2000', 'the key is kept on the source');
+  assert.equal('inEssay' in stored().meta.sourceCards.cards[0], false, 'that it is in the essay is not stored');
+  assert.doesNotMatch(JSON.stringify(stored().meta.sourceCards.cards), /used|essay/i);
+});
+
+test('a second card from the source cites the same reference; Undo takes out both blocks, and the reference only if this made it', function () {
+  var had = texts();
+  act(cards()[1], 'Add to essay').click();
+  assert.deepEqual(texts().slice(4, 6), ['quote: A city walked through is a city read.', 'p: [@solnit2000]'], 'after the citation the caret was left in');
+  assert.deepEqual(references(), ['solnit2000'], 'one entry for the two');
+  assert.ok(used(cards()[1]));
+  lastToast().querySelector('button').click();
+  assert.deepEqual(texts(), had);
+  assert.deepEqual(references(), ['solnit2000'], 'the first card made it: it stays');
+  assert.equal(used(cards()[1]), null);
+  assert.ok(used(cards()[0]));
+  assert.equal(ctx.doc.activeElement, editable(blocks()[3].id), 'the caret is back where it was');
+
+  act(cards()[2], 'Add to essay').click();
+  assert.deepEqual(references(), ['oppezzo2014', 'solnit2000']);
+  assert.equal(ctx.Core.shownVariant(blocks()[5]), '[@oppezzo2014, p. 1142]');
+  lastToast().querySelector('button').click();
+  assert.deepEqual(texts(), had);
+  assert.deepEqual(references(), ['solnit2000'], 'this one made its reference, so Undo takes it back');
+  ctx.App.performUndo();
+  assert.equal(texts().length, had.length + 2, 'and the page\'s own Undo brings the quotation back');
+  ctx.App.performUndo();
+  assert.deepEqual(texts(), had);
+
+  // The page's Undo is for the words: a card made after the quotation went in is still here when it is undone.
+  act(cards()[1], 'Add to essay').click();
+  $('newSourceCardBtn').click();
+  $('sourceCardSource').selectedIndex = 0;
+  fill({ sourceCardExcerpt: 'Made after the quotation went in.' });
+  submit();
+  ctx.App.performUndo();
+  assert.deepEqual(texts(), had);
+  assert.equal(cards().length, 4);
+  act(cards()[2], 'Remove').click();
+  assert.equal(cards().length, 3);
+});
+
+test('the card stops saying "In the essay" when its quotation is rewritten or taken out', async function () {
+  var quote = editable(blocks()[2].id);
+  quote.textContent = 'Something of my own instead.';
+  quote.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  assert.ok(used(cards()[0]), 'the panel waits for a pause in typing');
+  await new Promise(function (resolve) { setTimeout(resolve, 400); });
+  assert.equal(used(cards()[0]), null);
+  assert.ok(act(cards()[0], 'Add to essay'));
+  assert.equal(cards()[0].classList.contains('is-used'), false);
+});
+
+test('the export has the quotation, its citation and the reference list, and no trace of the cards', function () {
+  editable(blocks()[3].id).focus();
+  act(cards()[0], 'Add to essay').click();
+  var html = ctx.win.WriteOnNotes.html(activeDoc(), ctx.Core, ctx.win.WriteOnPublish.renderHtmlRuns);
+  assert.match(html, /<blockquote>\s*(<p>)?Walking keeps the body busy enough that the mind is left free\.(<\/p>)?\s*<\/blockquote>\s*<p>\(Solnit, 2000, p\. 14\)<\/p>/);
+  assert.match(html, /<h2>References<\/h2>\n<p>Solnit, R\. \(2000\)\. <em>Wanderlust<\/em>\.<\/p>/);
+  assert.doesNotMatch(html, /A city walked through|People thought of more|For the ending|sourceCards|In the essay/, 'a card not added, a note, the panel: none of it');
+  var md = ctx.Core.serializeWorkingMarkdown(activeDoc());
+  assert.match(md, /> Walking keeps the body busy enough that the mind is left free\.\n\n\[@solnit2000, p\. 14\]/);
+  assert.doesNotMatch(md, /A city walked through|For the ending/);
+});
+
+test('in a list the quotation goes after the list; with no caret, at the end; from Source, on the page; on a phone the panel closes', function () {
+  var first = activeDoc();
+  var other = ctx.Core.parseWorkingMarkdown('# Lists\n\nOpening.\n\n- one\n- two\n\nAfter.\n', { title: 'Lists' });
+  other.meta.sourceCards = { sources: [{ id: 's1', title: 'Wanderlust', author: 'Solnit, Rebecca', year: '2000', url: '' }, { id: 's2', title: '', author: '', year: '', url: '' }], cards: [
+    { id: 'c1', sourceId: 's1', excerpt: 'First *starred* excerpt.', page: '', note: '', createdAt: 1 },
+    { id: 'c2', sourceId: 's2', excerpt: 'Said by nobody known.', page: '', note: '', createdAt: 2 },
+    { id: 'c3', sourceId: 's1', excerpt: 'Third excerpt.', page: 'p. 3', note: '', createdAt: 3 },
+    { id: 'c4', sourceId: 's1', excerpt: 'Fourth excerpt.', page: '', note: '', createdAt: 4 }
+  ] };
+  state().docs.unshift(other);
+  ctx.App.switchDraft(other.id);
+  var one = texts().indexOf('ul: one');
+  caretIn(one);
+  act(cards()[0], 'Add to essay').click();
+  assert.deepEqual(texts().slice(one), ['ul: one', 'ul: two', 'quote: First \\*starred\\* excerpt.', 'p: [@solnit2000]', 'p: After.']);
+  assert.equal(editable(blocks()[one + 2].id).textContent.trim(), 'First *starred* excerpt.', 'its marks are words, not Markdown');
+  assert.ok(used(cards()[0]));
+
+  // A card with no named source: the quotation alone, the caret at its end; and with no caret's block, at the draft's end.
+  state().activeBlockId = null;
+  act(cards()[3], 'Add to essay').click();
+  assert.deepEqual(texts().slice(-2), ['p: After.', 'quote: Said by nobody known.']);
+  assert.equal(ctx.doc.activeElement, editable(blocks()[blocks().length - 1].id));
+  assert.deepEqual(references(), ['solnit2000']);
+  lastToast().querySelector('button').click();
+  assert.equal(texts()[texts().length - 1], 'p: After.');
+
+  // From Source the page comes back first, so the quotation is not lost when Source is left.
+  ctx.App.toggleSourceMode();
+  assert.equal(state().sourceMode, true);
+  act(cards()[1], 'Add to essay').click();
+  assert.equal(state().sourceMode, false);
+  assert.deepEqual(texts().slice(-2), ['quote: Third excerpt.', 'p: [@solnit2000, p. 3]']);
+
+  // On a phone the panel covers the page: it closes, and the page shows the quotation with the toast.
+  Object.defineProperty(ctx.win, 'innerWidth', { value: 390, configurable: true });
+  act(cards()[2], 'Add to essay').click();
+  assert.equal(shown('overflowDrawer'), false);
+  assert.equal(lastToast().firstChild.textContent, 'Added');
+  assert.deepEqual(texts().slice(-2), ['quote: Fourth excerpt.', 'p: [@solnit2000]']);
+  Object.defineProperty(ctx.win, 'innerWidth', { value: 1024, configurable: true });
+  ctx.App.switchDraft(first.id);
+});

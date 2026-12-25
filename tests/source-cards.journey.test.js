@@ -1,11 +1,13 @@
 'use strict';
 
-// Source cards, slice C1 of stream #293 (docs/adr/0069), in real Chromium. At 1440 px with a mouse
+// Source cards, slices C1 and C2 of stream #293 (docs/adr/0069), in real Chromium. At 1440 px with a mouse
 // and the keyboard: the panel beside the page, the tabs by the arrows with one Tab stop, a card
 // made by hand from the keyboard, Overflow still working in its tab, the dark theme and Midnight
 // blue read at 4.5:1 (Midnight's card actions only under the pointer or the keyboard), and print
 // leaves the panel out. At 390 px by touch: the panel through the phone's Overflow button, 44 px
-// targets, a card by hand, the tab remembered. Rules and wiring: source-cards.e2e.test.js.
+// targets, a card by hand, the tab remembered. C2 in both: a card added to the essay as a
+// quotation with its citation, one reference for two cards, "In the essay" (Midnight blue's own
+// line), "•••", and on the phone the panel closing and Undo. Rules and wiring: source-cards.e2e.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
@@ -39,7 +41,7 @@ function theme(page, id) {
 }
 
 function actionsOpacity(page) {
-  return page.evaluate(function () { return getComputedStyle(document.querySelector('#sourceCardsList .wo-source-card-actions')).opacity; });
+  return page.evaluate(function () { return getComputedStyle(document.querySelector('#sourceCardsList .wo-source-card-actions .wo-btn')).opacity; });
 }
 
 test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow, the dark themes and print', async function () {
@@ -92,6 +94,57 @@ test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow,
     await page.click('#sourcesToggleBtn');
     assert.equal(await page.locator('#sourceCardsList .wo-source-card').count(), 1);
 
+    // Slice C2. "Add to essay": the quotation after the caret's paragraph, its citation below, the caret after it.
+    await page.locator('#editorContainer .wo-editable').last().click();
+    await page.keyboard.type('Most mornings I walk the long way.');
+    await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).click();
+    assert.equal(await page.locator('#editorContainer .wo-editable[aria-label^="Quotation"]').innerText(), 'Walking keeps the body busy enough that the mind is left free to wander.');
+    assert.equal(await page.locator('#editorContainer .wo-cite').innerText(), '(Solnit, 2000, p. 14)');
+    var caret = await page.evaluate(function () {
+      var sel = window.getSelection();
+      var box = document.activeElement;
+      var after = document.createRange();
+      after.selectNodeContents(box);
+      after.setStart(sel.focusNode, sel.focusOffset);
+      return { inCitation: Boolean(box.querySelector('.wo-cite')), wordsAfter: after.toString().trim() };
+    });
+    assert.deepEqual(caret, { inCitation: true, wordsAfter: '' }, 'the caret is after the citation');
+    assert.equal(await page.locator('.wo-toast').last().innerText(), 'AddedUndo');
+    assert.equal(await page.locator('.wo-source-card.is-used .wo-source-card-used').innerText(), '\u2713 In the essay');
+    assert.equal(await page.locator('#sourcesPanel').isVisible(), true, 'beside the page, the panel stays');
+
+    // A second card from the same source cites the same reference; rewritten on the page, its card is offered again.
+    await page.click('#newSourceCardBtn');
+    await page.fill('#sourceCardExcerpt', 'A city walked through is a city read.');
+    await page.selectOption('#sourceCardSource', { index: 0 });
+    await page.click('#sourceCardSave');
+    await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).click();
+    assert.equal(await page.locator('.wo-source-card.is-used').count(), 2);
+    assert.deepEqual(await page.evaluate(function () {
+      return window.WriteOnReferences.of(window.WriteOnApp.getDoc()).entries.map(function (e) { return e.key; });
+    }), ['solnit2000'], 'one reference for the two');
+    assert.deepEqual(await page.locator('#editorContainer .wo-cite').allInnerTexts(), ['(Solnit, 2000, p. 14)', '(Solnit, 2000)']);
+    await page.locator('#editorContainer .wo-editable', { hasText: 'A city walked through' }).click();
+    await page.keyboard.press('Control+A');
+    await page.keyboard.type('Words of my own.');
+    await page.waitForFunction(function () { return document.querySelectorAll('.wo-source-card.is-used').length === 1; });
+    assert.equal(await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).count(), 1);
+
+    // "•••" from the keyboard: Edit and Remove, inside the panel; Escape closes it; Remove takes the second card.
+    var more = page.locator('.wo-source-card-more > button').last();
+    await more.focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.evaluate(function () { return document.activeElement.textContent; }), 'Edit');
+    var menu = await page.locator('.wo-source-card-menu:not(.wo-hidden)').boundingBox();
+    assert.ok(menu.x >= box.x && menu.x + menu.width <= box.x + box.width, 'the choices are inside the panel');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('.wo-source-card-menu:not(.wo-hidden)').count(), 0);
+    assert.equal(await page.evaluate(function () { return document.activeElement.getAttribute('aria-label'); }), 'More for this card');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('#sourceCardsList .wo-source-card').count(), 1);
+
     // The dark theme and Midnight blue, with the form open over the list.
     await page.click('#newSourceCardBtn');
     await page.mouse.move(400, 500);
@@ -120,6 +173,21 @@ test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow,
       };
     });
     assert.deepEqual(mid, { open: true, other: false, box: '0px none', width: 280 }, 'Midnight blue: the open tab underlined, cards with no box, the panel 280 px');
+    // A card in the essay (C2): dimmed by its excerpt's colour, never by opacity; Midnight blue says so on a line of its own, always there.
+    await page.mouse.move(400, 500);
+    await page.evaluate(function () { document.activeElement.blur(); });
+    var usedCard = await page.evaluate(function () {
+      var card = document.querySelector('.wo-source-card.is-used');
+      var mark = card.querySelector('.wo-source-card-used');
+      var style = function (node) { return getComputedStyle(node); };
+      return {
+        muted: style(card.querySelector('.wo-source-card-text')).color === style(card.querySelector('.wo-source-card-line')).color,
+        opacity: [style(card).opacity, style(card.querySelector('.wo-source-card-text')).opacity, style(mark).opacity].join(' '),
+        ownLine: mark.getBoundingClientRect().top >= card.querySelector('.wo-source-card-line').getBoundingClientRect().bottom &&
+          mark.getBoundingClientRect().bottom <= card.querySelector('.wo-source-card-actions .wo-btn').getBoundingClientRect().top
+      };
+    });
+    assert.deepEqual(usedCard, { muted: true, opacity: '1 1 1', ownLine: true });
     assert.equal(await theme(page, 'dark'), 'dark');
     assert.equal(await actionsOpacity(page), '1', 'other themes always show them');
 
@@ -149,7 +217,7 @@ test('at 390 by touch: the panel from the phone\'s bar, 44 px targets, a card by
     assert.equal(await sideways(page), 0);
 
     var small = await page.evaluate(function () {
-      var nodes = document.querySelectorAll('.wo-panel-tab, #newSourceCardBtn, #closeOverflowBtn, .wo-source-card-actions button');
+      var nodes = document.querySelectorAll('.wo-panel-tab, #newSourceCardBtn, #closeOverflowBtn, .wo-source-card-actions > button, .wo-source-card-more > button');
       return Array.prototype.filter.call(nodes, function (n) {
         var r = n.getBoundingClientRect();
         return r.width < 44 || r.height < 44;
@@ -166,6 +234,30 @@ test('at 390 by touch: the panel from the phone\'s bar, 44 px targets, a card by
     await page.fill('#sourceCardNote', 'For the ending');
     await page.tap('#sourceCardSave');
     assert.equal(await page.locator('.wo-source-card-note').innerText(), 'Note For the ending');
+
+    // Slice C2: "•••" by touch, then "Add to essay": the panel covers the page, so it closes and the page shows the quotation.
+    await page.locator('.wo-source-card-more > button').tap();
+    var smallChoices = await page.evaluate(function () {
+      return Array.prototype.filter.call(document.querySelectorAll('.wo-source-card-menu button'), function (n) {
+        var r = n.getBoundingClientRect();
+        return r.width < 44 || r.height < 44 || r.right > window.innerWidth;
+      }).length;
+    });
+    assert.equal(smallChoices, 0, 'Edit and Remove are 44 px targets, on the screen');
+    await page.locator('.wo-source-card-more > button').tap();
+    await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).tap();
+    assert.equal(await page.locator('#overflowDrawer').isVisible(), false);
+    var quote = page.locator('#editorContainer .wo-editable', { hasText: 'A city walked through' });
+    var at = await quote.boundingBox();
+    assert.ok(at.y >= 0 && at.y + at.height <= 844, 'the quotation is on the screen');
+    assert.equal(await page.locator('#editorContainer .wo-cite').innerText(), '(Solnit, n.d.)');
+    assert.equal(await page.locator('.wo-toast').last().isVisible(), true);
+    await page.locator('.wo-toast button', { hasText: 'Undo' }).tap();
+    assert.equal(await quote.count(), 0, 'Undo takes the quotation and its citation out');
+    assert.equal(await page.locator('#editorContainer .wo-cite').count(), 0);
+    assert.equal(await page.evaluate(function () { return window.WriteOnApp.getDoc().meta.references || ''; }), '', 'and the reference it made');
+    await page.tap('#mobileBarOverflowBtn');
+    assert.equal(await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).count(), 1, 'the card is offered again');
 
     await page.tap('#closeOverflowBtn');
     assert.equal(await page.locator('#overflowDrawer').isVisible(), false);

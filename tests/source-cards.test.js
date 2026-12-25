@@ -123,3 +123,121 @@ test('the cards stay with the draft through Source view, whole, with what later 
   assert.deepEqual(Cards.metaFields({ sourceCards: [] }), {});
   assert.deepEqual(Cards.metaFields({}), {});
 });
+
+/* Slice C2: a card into the essay -------------------------------------------------------------- */
+
+var References = require('../src/references.js');
+
+test('adding a card to the essay gives its quotation and citation, and makes its source a reference', function () {
+  var s = seeded();
+  var made = Cards.quote(s.doc, 'sc2');
+  assert.deepEqual([made.quote, made.citation, made.key], ['Walking keeps the body busy.', '[@solnit2000, p. 14]', 'solnit2000']);
+  assert.equal(s.doc.meta.references, '@misc{solnit2000,\n  title = {Wanderlust},\n  author = {Solnit, Rebecca},\n  year = {2000}\n}');
+  assert.equal(Cards.read(s.doc).sources[0].key, 'solnit2000', 'the key is kept on the source');
+  var entry = References.of(s.doc).entry('solnit2000');
+  assert.deepEqual([entry.label, entry.year, entry.fields.title], ['Solnit', '2000', 'Wanderlust']);
+  assert.equal(Cards.quote(s.doc, 'nope'), null);
+});
+
+test('a second card from the source cites the same entry; a card with no page cites without one', function () {
+  var s = seeded();
+  Cards.add(s.doc, { excerpt: 'A city walked through\n\n  is a city read.', sourceId: 'src1' }, 300, s.id);
+  Cards.quote(s.doc, 'sc2');
+  var before = s.doc.meta.references;
+  var second = Cards.quote(s.doc, 'sc5');
+  assert.deepEqual([second.quote, second.citation], ['A city walked through is a city read.', '[@solnit2000]']);
+  assert.equal(s.doc.meta.references, before, 'one entry');
+  var other = Cards.quote(s.doc, 'sc4');
+  assert.equal(other.citation, '[@oppezzo2014]');
+  assert.equal(References.of(s.doc).entries.length, 2);
+  assert.match(s.doc.meta.references, /\n\n@misc\{oppezzo2014,/);
+});
+
+test('a source the writer already has a reference for is matched, by its key or by its title and year', function () {
+  var s = seeded();
+  s.doc.meta.references = '@book{solnit:wander,\n  title = {{Wanderlust}},\n  author = {Rebecca Solnit},\n  date = {2000-03}\n}';
+  var made = Cards.quote(s.doc, 'sc2');
+  assert.equal(made.citation, '[@solnit:wander, p. 14]');
+  assert.equal(made.made, false);
+  assert.equal(References.of(s.doc).entries.length, 1, 'no second entry');
+  assert.equal(Cards.read(s.doc).sources[0].key, 'solnit:wander');
+
+  // The kept key wins while the draft has it, even when the title has since been changed.
+  Cards.read(s.doc).sources[0].title = 'Wanderlust: A History of Walking';
+  assert.equal(Cards.quote(s.doc, 'sc2').key, 'solnit:wander');
+  // The entry gone (the writer cleared References…): it is made again under the kept key.
+  s.doc.meta.references = '';
+  assert.equal(Cards.quote(s.doc, 'sc2').key, 'solnit:wander');
+  assert.match(s.doc.meta.references, /^@misc\{solnit:wander,\n {2}title = \{Wanderlust: A History of Walking\}/);
+});
+
+test('a key is made from the first author and the year, or the title, and never one already used', function () {
+  var doc = draft();
+  var id = ids();
+  doc.meta.references = '@misc{nabokov1955, title = {Other}}\n\n@misc{nabokov1955b, title = {Another}}';
+  [
+    { title: 'Lolita', author: 'Nabokov, Vladimir', year: '1955' },
+    { title: 'The Über Walk', author: '', year: 'c. 1920', url: 'https://example.com/~a--b' },
+    { title: 'Éloge de la marche', author: 'Le Breton, David', year: '' },
+    { title: '', author: '', year: '', url: 'https://example.com/page' },
+    { title: 'Braces {and} back\\slashes', author: '', year: '' }
+  ].forEach(function (source, i) { Cards.add(doc, { excerpt: 'Excerpt ' + i, source: source }, i, id); });
+  var keys = Cards.read(doc).cards.map(function (card) { return Cards.quote(doc, card.id).key; });
+  assert.deepEqual(keys, ['nabokov1955c', 'uber1920', 'lebreton', 'source', 'braces']);
+  var idx = References.of(doc);
+  assert.equal(idx.unread.length, 0);
+  assert.equal(idx.entry('uber1920').fields.url, 'https://example.com/%7Ea-%2Db');
+  assert.equal(idx.entry('braces').fields.title, 'Braces and backslashes');
+});
+
+test('a card whose source is gone or has no name is quoted without a citation', function () {
+  var doc = draft();
+  var id = ids();
+  Cards.add(doc, { excerpt: 'Said by *someone* [once].', source: {} }, 1, id);
+  doc.meta.sourceCards.cards.push({ id: 'stray', sourceId: 'gone', excerpt: 'Lost.' });
+  var made = Cards.quote(doc, 'sc2');
+  assert.deepEqual([made.quote, made.citation, made.key, made.made], ['Said by \\*someone\\* \\[once\\].', '', '', false]);
+  assert.equal(Cards.quote(doc, 'stray').citation, '');
+  assert.equal('references' in doc.meta, false);
+});
+
+test('Undo takes back the reference this card made, unless the references have changed since', function () {
+  var s = seeded();
+  s.doc.meta.references = '@misc{a, title = {A}}';
+  var made = Cards.quote(s.doc, 'sc2');
+  Cards.unquote(s.doc, made);
+  assert.equal(s.doc.meta.references, '@misc{a, title = {A}}');
+  made = Cards.quote(s.doc, 'sc2');
+  s.doc.meta.references += '\n\n@misc{b, title = {B}}';
+  Cards.unquote(s.doc, made);
+  assert.match(s.doc.meta.references, /solnit2000[\s\S]*@misc\{b,/, 'changed since: left as it is');
+  var again = Cards.quote(s.doc, 'sc2');
+  assert.equal(again.made, false);
+  Cards.unquote(s.doc, again);
+  assert.match(s.doc.meta.references, /solnit2000/, 'an entry this add did not make stays');
+});
+
+test('a card is in the essay while a quotation there holds its opening words', function () {
+  var s = seeded();
+  Cards.add(s.doc, { excerpt: 'Said by *someone* [once], and then at much greater length than the opening words that are looked for.', sourceId: 'src1' }, 300, s.id);
+  var quotes = ['\u201cwalking  keeps the body busy.\u201d', Cards.quote(s.doc, 'sc5').quote + ' With more.'];
+  assert.deepEqual(Cards.inEssay(s.doc, quotes), { sc2: true, sc5: true });
+  assert.deepEqual(Cards.inEssay(s.doc, ['Walking keeps the body']), {}, 'a quotation cut short is not the card');
+  assert.deepEqual(Cards.inEssay(s.doc, []), {});
+});
+
+test('the quotation goes after the block the caret was in: after its whole list, or at the draft\'s end', function () {
+  var blocks = [{ id: 'h', type: 'h2' }, { id: 'a', type: 'ul' }, { id: 'b', type: 'ol', indent: 1 }, { id: 'c', type: 'ul' }, { id: 'p', type: 'p' }, { id: 't', type: 'table' }];
+  assert.deepEqual(['h', 'a', 'b', 'c', 'p', 't', 'gone', null].map(function (id) { return Cards.placeAfter(blocks, id); }), [1, 4, 4, 4, 5, 6, 6, 6]);
+  assert.equal(Cards.placeAfter([], 'x'), 0);
+});
+
+test('the page\'s Undo is for the words: a draft put back keeps the cards it has now', function () {
+  var s = seeded();
+  var before = JSON.parse(JSON.stringify(s.doc));
+  Cards.add(s.doc, { excerpt: 'Made since.', sourceId: 'src1' }, 300, s.id);
+  assert.equal(Cards.count(Cards.keepThroughUndo(before, s.doc)), 3);
+  assert.equal('sourceCards' in Cards.keepThroughUndo(JSON.parse(JSON.stringify(s.doc)), draft()).meta, false, 'and has none when they have all been removed since');
+  assert.equal(Cards.keepThroughUndo(before, null), before);
+  assert.deepEqual(Cards.keepThroughUndo({ id: 'old' }, s.doc), { id: 'old' });
+});

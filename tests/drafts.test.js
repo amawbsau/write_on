@@ -187,3 +187,14 @@ test('a channel copy takes the brief, kind, folder and tags, and nothing else (A
   });
   assert.deepEqual(Drafts.copiedToSibling(undefined), {});
 });
+
+test('a draft with source cards has them beside its .md in the backup, under the same name', function () {
+  var files = Drafts.backupFiles([
+    { title: 'Walk', content: 'a', sources: '{"cards":[1]}' },
+    { title: 'Walk', content: 'b', folder: 'Essays', sources: '{"cards":[2]}' },
+    { title: 'Walk', content: 'c', sources: '{"cards":[3]}' },
+    { title: 'Plain', content: 'd', sources: '' }
+  ]);
+  assert.deepEqual(files.map(function (f) { return f.name; }), ['walk.md', 'walk.sources.json', 'Essays/walk.md', 'Essays/walk.sources.json', 'walk-2.md', 'walk-2.sources.json', 'plain.md']);
+  assert.equal(files[5].data, '{"cards":[3]}');
+});
