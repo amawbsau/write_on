@@ -10,7 +10,7 @@
   min-width: 250px;
   background: var(--wo-popover-bg, var(--wo-sheet));
   border: 1px solid var(--wo-border-strong);
-  border-radius: 9px;
+  border-radius: var(--wo-radius-menu);
   box-shadow: var(--wo-shadow-lg);
   padding: 6px;
   z-index: var(--wo-z-menu);
@@ -75,7 +75,7 @@
   padding: 6px 8px;
   color: var(--wo-ink);
   cursor: pointer;
-  border-radius: 5px;
+  border-radius: var(--wo-radius-inner);
   min-width: 0;
 }
 
@@ -128,7 +128,7 @@
 .wo-drafts-search {
   width: 100%;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 7px;
+  border-radius: var(--wo-radius-field);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font: calc(13px + var(--wo-chrome-step)) var(--wo-font-sans);
@@ -207,7 +207,7 @@
   gap: 2px;
   padding: 2px;
   border: 1px solid var(--wo-border);
-  border-radius: 7px;
+  border-radius: var(--wo-radius-field);
   flex-shrink: 0;
 }
 
@@ -217,7 +217,7 @@
   text-align: center;
   background: transparent;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--wo-radius-inner);
   padding: 3px 4px;
   font: calc(11.5px + var(--wo-chrome-step))/1.2 var(--wo-font-sans);
   color: var(--wo-ink-muted);
@@ -338,7 +338,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   text-align: left;
   background: transparent;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--wo-radius-inner);
   padding: 5px 8px;
   font: 600 calc(12.5px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink-soft);
@@ -368,7 +368,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   color: var(--wo-ink-soft);
   background: transparent;
   border: 1px solid var(--wo-border);
-  border-radius: 5px;
+  border-radius: var(--wo-radius-inner);
   padding: 2px 4px;
 }
 
@@ -441,7 +441,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   align-items: center;
   gap: 2px;
   border: 1px solid var(--wo-border);
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   padding: 0 2px 0 8px;
   font: calc(11.5px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink-soft);
@@ -475,7 +475,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   color: var(--wo-ink);
   background: transparent;
   border: 1px solid var(--wo-border);
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   padding: 3px 8px;
 }
 
@@ -561,7 +561,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 .wo-stats-grid div {
   background: var(--wo-bg);
   border: 1px solid var(--wo-border);
-  border-radius: 7px;
+  border-radius: var(--wo-radius-field);
   padding: 8px 10px;
 }
 

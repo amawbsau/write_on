@@ -1,0 +1,178 @@
+/* Arriving by a link (T1 of stream #309, ADR 0072; src/arrival-ui.js): one quiet line at the foot of
+   the window, where the first launch's line sits: the sprint offered, and the way back. It goes at
+   the first key typed. */
+.wo-arrival {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  z-index: var(--wo-z-nudge);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  margin: 0;
+  padding: 2px 6px 2px 16px;
+  transform: translateX(-50%);
+  border: 1px solid var(--wo-border);
+  border-radius: var(--wo-radius-pill);
+  background: var(--wo-sheet);
+  color: var(--wo-ink-muted);
+  font: 500 calc(13px + var(--wo-chrome-step, 0px)) var(--wo-font-sans);
+  white-space: nowrap;
+}
+
+.wo-arrival.wo-hidden,
+.wo-arrival .wo-hidden,
+.wo-sprint-back.wo-hidden {
+  display: none;
+}
+
+.wo-arrival-lead {
+  margin-right: 4px;
+  color: var(--wo-ink);
+}
+
+.wo-arrival-link,
+.wo-arrival-close {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  border: 0;
+  border-radius: var(--wo-radius-pill);
+  background: transparent;
+  color: var(--wo-ink);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.wo-arrival-link {
+  padding: 0 8px;
+  font-weight: 600;
+}
+
+/* A long host gives way before the line leaves the window. */
+.wo-arrival-back {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  line-height: 36px;
+  text-overflow: ellipsis;
+}
+
+.wo-arrival-close {
+  flex: none;
+  justify-content: center;
+  min-width: 36px;
+  padding: 0;
+  color: var(--wo-ink-muted);
+  font-size: 1.25em;
+  line-height: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-arrival-link:hover,
+  .wo-sprint-back:hover {
+    text-decoration: underline;
+  }
+
+  .wo-arrival-close:hover {
+    color: var(--wo-ink);
+  }
+}
+
+/* The way back in the sprint's dialog, under its result. */
+.wo-sprint-back {
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 12px;
+  overflow: hidden;
+  color: var(--wo-ink);
+  font: 600 calc(13px + var(--wo-chrome-step, 0px)) var(--wo-font-sans);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "You left off at" shares the foot of the window (ADR 0067): while the line is there it sits above it. */
+html.wo-arrival-foot .wo-left-off-note {
+  transform: translate(-50%, -52px);
+}
+
+/* On a phone the line sits above the bar. */
+@media (max-width: 640px) {
+  .wo-arrival {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+    gap: 0;
+    padding-left: 14px;
+  }
+}
+
+/* By touch each is a full target (ED-10). */
+html[data-pointer="touch"] .wo-arrival-link,
+html[data-pointer="touch"] .wo-arrival-close {
+  min-height: var(--wo-touch);
+}
+
+html[data-pointer="touch"] .wo-arrival-back {
+  line-height: var(--wo-touch);
+}
+
+html[data-pointer="touch"] .wo-arrival-close {
+  min-width: var(--wo-touch);
+}
+
+@media print {
+  .wo-arrival {
+    display: none;
+  }
+}
+
+/* Sharing the foot (ADR 0072, amended; ADR 0067). The first launch's line, offered again when the
+   session is over, has the foot itself; the way back sits above it, read first, and goes at the next
+   key without moving it; the sprint's result, and any toast, sits above both and covers neither.
+   Focus mode shows no first-launch line, so there nothing moves for it. */
+html {
+  --wo-foot-line: 52px; /* a line at the foot and the gap over it */
+}
+
+html[data-pointer="touch"] {
+  --wo-foot-line: 58px;
+}
+
+html.wo-start-foot:not([data-chrome="minimal"]) .wo-arrival {
+  bottom: calc(20px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+html.wo-arrival-foot .wo-toasts,
+html.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+  bottom: calc(20px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+  bottom: calc(20px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+/* "You left off at" clears that line as it clears the visit's, and both when both are there. */
+html.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-note {
+  transform: translate(-50%, calc(-1 * var(--wo-foot-line)));
+}
+
+html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-note {
+  transform: translate(-50%, calc(-2 * var(--wo-foot-line)));
+}
+
+@media (max-width: 640px) {
+  html.wo-start-foot:not([data-chrome="minimal"]) .wo-arrival,
+  html.wo-arrival-foot .wo-toasts,
+  html.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+
+  html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+}

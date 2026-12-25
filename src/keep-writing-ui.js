@@ -204,7 +204,7 @@
       el('closeChainBtn').addEventListener('click', function () { app.modal.close('chainModal'); });
     }
 
-    // Sprints (slice K3): a 15, 25 or 45-minute timer with a slim bar, ending in a one-line result logged to the day.
+    // Sprints (slice K3): a 15, 25, 45 or 90-minute timer with a slim bar, ending in a one-line result logged to the day.
     var sprintTimer = null;
 
     /** Count what has been typed but not yet saved, so it lands on the right side of a sprint's start or end. */
@@ -219,7 +219,9 @@
       clearInterval(sprintTimer);
       sprintTimer = setInterval(tickSprint, 1000);
       app.modal.close('sprintModal');
+      app.sprintStarted();
       renderSprintBar();
+      renderEntryPoints();
     }
 
     function tickSprint() {
@@ -243,6 +245,8 @@
       state.sprintResult = Sprints.result(entry, sprint.minutes);
       app.showToast(state.sprintResult);
       renderSprint();
+      renderEntryPoints();
+      app.afterSprint();
     }
 
     function renderSprint() {
@@ -287,6 +291,7 @@
     function bindSprints() {
       el('settingSprints').addEventListener('change', function (e) {
         state.settings.sprints = Boolean(e.target.checked);
+        app.sprintsChosen(); // the switch used ends a visit's own (ADR 0072)
         app.saveSettings();
       });
       el('sprintBtn').addEventListener('click', function () { openSprintDialog(el('statsPillBtn')); });
@@ -544,12 +549,21 @@
       });
     }
 
+    /**
+     * The calendar's and the sprint's ways in (the count popover and the Tools menu), shown only when each is on;
+     * the sprint's also for a visit that came by a link to write for a session (ADR 0072), whatever the stored
+     * switch says, and while one runs. The switch itself is never touched by a visit.
+     */
+    function renderEntryPoints() {
+      showWaysIn(['chainCalendarBtn', 'menuChainCalendar'], state.settings.chainCalendar);
+      var visiting = app.sprintsForVisit() && !state.settings.sprints;
+      showWaysIn(['sprintBtn', 'menuSprint'], state.settings.sprints || visiting || Boolean(state.sprint));
+      el('visitSprintsNote').classList.toggle('wo-hidden', !visiting); // the switch shows the writer's own: Settings says why the timer is there
+    }
+
     return {
-      /** The calendar's and the sprint's ways in (the count popover and the Tools menu), shown only when each is on. */
-      renderEntryPoints: function () {
-        showWaysIn(['chainCalendarBtn', 'menuChainCalendar'], state.settings.chainCalendar);
-        showWaysIn(['sprintBtn', 'menuSprint'], state.settings.sprints);
-      },
+      renderEntryPoints: renderEntryPoints,
+      startSprint: startSprint,
       /** Settings › Goals & habits: the chain's, the sprints' and the nudge's fields, as the settings hold them. */
       syncSettingsFields: function () {
         syncChainSettingsFields();

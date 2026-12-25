@@ -15,6 +15,7 @@
   var Tables = sibling('WriteOnTables', './tables.js');
   var Citations = sibling('WriteOnCitations', './citations.js');
   var References = sibling('WriteOnReferences', './references.js');
+  var MdSections = sibling('WriteOnMdSections', './md-sections.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -518,6 +519,8 @@
   var GHOST_OPEN = /^:::ghost\s*$/;
   var ALT_OPEN = /^:::alt(?:\s+\[(\d+)\])?\s*$/;
 
+  var NO_NESTING = /(?!)/; // a take holds no ::: fence of its own
+
   /** What a reader found at line i: its blocks, where reading goes on, and a title comment's text. */
   function found(blocks, next, title) {
     return { blocks: blocks, next: next, title: title };
@@ -545,27 +548,10 @@
     return found(wide, fence.next);
   }
 
-  /** The lines of a full-block ghost after its :::ghost line, up to its closing ::: (alternatives nest). */
-  function collectGhostLines(lines, i) {
-    var ghostLines = [];
-    var altDepth = 0;
-    for (; i < lines.length; i += 1) {
-      var gTrim = lines[i].trim();
-      if (ALT_OPEN.test(gTrim)) {
-        altDepth += 1;
-      } else if (gTrim === ':::') {
-        if (altDepth === 0) return { lines: ghostLines, next: i + 1 };
-        altDepth -= 1;
-      }
-      ghostLines.push(lines[i]);
-    }
-    return { lines: ghostLines, next: i };
-  }
-
-  /** Full-block ghost :::ghost ... ::: */
+  /** Full-block ghost :::ghost ... ::: (alternatives nest) */
   function readGhostBlock(lines, i, ctx) {
-    var ghost = collectGhostLines(lines, i + 1);
-    var inner = parseBodyBlocks(ghost.lines.join('\n'), ctx).blocks;
+    var ghost = Notes.collectFence(lines, i, ALT_OPEN);
+    var inner = parseBodyBlocks(ghost.inner.join('\n'), ctx).blocks;
     if (inner.length === 0) return found([createBlock('p', [''], 0, true)], ghost.next);
     inner.forEach(function (b) { b.ghosted = true; });
     return found(inner, ghost.next);
@@ -574,10 +560,8 @@
   /** Paragraph alternatives :::alt [N] ... ::: */
   function readAltBlock(lines, i, ctx, altMatch) {
     var activeNum = altMatch[1] ? parseInt(altMatch[1], 10) : 1;
-    var altLines = [];
-    for (i += 1; i < lines.length && lines[i].trim() !== ':::'; i += 1) altLines.push(lines[i]);
-    if (i < lines.length) i += 1;
-    return found([parseAltInnerLines(altLines, activeNum, ctx)], i);
+    var fence = Notes.collectFence(lines, i, NO_NESTING);
+    return found([parseAltInnerLines(fence.inner, activeNum, ctx)], fence.next);
   }
 
   /** A list item, a heading, a rule, a quote or a paragraph: what a line starts when no fence does. */
@@ -608,8 +592,9 @@
     var line = lines[i];
     var trimmed = line.trim();
     if (trimmed === '') return found([], i + 1);
+    var titleMatch = ctx.titled ? null : TITLE_COMMENT.exec(trimmed);
+    ctx.titled = true;
     if (Formats.fenceOpen(line)) return readCodeFence(lines, i, ctx);
-    var titleMatch = TITLE_COMMENT.exec(trimmed);
     if (titleMatch) return found([], i + 1, titleMatch[1]);
     if (Notes.isFenceOpen(trimmed)) return readFullwidth(lines, i, ctx);
     if (GHOST_OPEN.test(trimmed)) return readGhostBlock(lines, i, ctx);
@@ -624,7 +609,7 @@
     var blocks = [];
     var i = 0;
     var explicitTitle = null;
-    var ctx = listCtx || { stack: [] };
+    var ctx = listCtx || { stack: [], titled: false }; // a title comment names the draft only above its first block
 
     while (i < lines.length) {
       var read = readBodyBlock(lines, i, ctx);
@@ -634,6 +619,14 @@
     }
 
     return { blocks: blocks, explicitTitle: explicitTitle };
+  }
+
+  /**
+   * Blocks read from a piece of a working .md that is no whole file (an Overflow card's): no title
+   * comment, and a nested item first in it keeps its level, as if its list were above it.
+   */
+  function readBlocks(text) {
+    return Formats.settleStarts(parseBodyBlocks(text, { stack: [0, 4], titled: true }).blocks);
   }
 
   /** Consecutive > lines from i: a quote block for each paragraph, split at blank > lines. */
@@ -705,10 +698,7 @@
   function parseOverflowSection(overflowText) {
     var trimmed = String(overflowText || '').trim();
     if (!trimmed) return [];
-    var hasCardMarker = /<!--\s*card\s*-->/.test(trimmed);
-    var rawCards = hasCardMarker
-      ? trimmed.split(/\n*<!--\s*card\s*-->\n*/)
-      : trimmed.split(/\n{2,}/);
+    var rawCards = MdSections.cards(trimmed);
     var cards = [];
     for (var i = 0; i < rawCards.length; i += 1) {
       var text = rawCards[i].trim();
@@ -752,45 +742,20 @@
     return out;
   }
 
-  /** Text split at a marker comment: what comes before it, and after it (both whole when it is absent). */
-  function splitAtMarker(text, marker) {
-    var hit = marker.exec(text);
-    if (!hit) return { before: text, after: '', found: false };
-    return { before: text.slice(0, hit.index), after: text.slice(hit.index + hit[0].length), found: true };
-  }
-
-  /**
-   * A working .md cut into its body, overflow cards, overflow notes, references (ADR 0055: null
-   * when the file has no such section) and images sections.
-   */
-  function splitWorkingSections(raw) {
-    var images = splitAtMarker(raw, /<!--\s*writeon-images\s*-->/);
-    var refs = splitAtMarker(images.before, /<!--\s*references\s*-->/);
-    var notes = splitAtMarker(refs.before, /<!--\s*overflow-notes\s*-->/);
-    var overflow = splitAtMarker(notes.before, /<!--\s*overflow\s*-->/);
-    return {
-      body: overflow.before,
-      overflow: overflow.after,
-      overflowNotes: notes.after.trim(),
-      references: refs.found ? References.fromSection(refs.after) : null,
-      images: images.after
-    };
-  }
-
   /** The references a file carries, as meta: the file's own win over a draft's; a file with no section changes nothing (ADR 0055). */
   function fileReferences(sections) {
-    return sections.references === null ? {} : { references: sections.references };
+    return sections.references === null ? {} : { references: References.fromSection(sections.references) };
   }
 
   function parseWorkingMarkdown(mdText, opts) {
     var o = opts || {};
-    var sections = splitWorkingSections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
+    var sections = MdSections.sections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
     var parsedBody = parseBodyBlocks(MdImport.resolveReferences(sections.body));
     var blocks = parsedBody.blocks.length > 0 ? Formats.settleStarts(parsedBody.blocks) : [createBlock('p', [''])];
     var inferredTitle = parsedBody.explicitTitle || o.title || inferTitleFromBlocks(blocks);
     var existingImages = o.meta && o.meta.images ? clone(o.meta.images) : {};
     var mergedImages = Object.assign(existingImages, parseWorkingImagesSection(sections.images));
-    var meta = Object.assign({ overflowNotes: sections.overflowNotes }, o.meta || {}, { images: mergedImages }, fileReferences(sections));
+    var meta = Object.assign({ overflowNotes: sections.overflowNotes.trim() }, o.meta || {}, { images: mergedImages }, fileReferences(sections));
 
     return createDocument({
       id: o.id,
@@ -826,6 +791,16 @@
     return Boolean(b.ghosted);
   }
 
+  function blockChunks(blocks) {
+    var nums = Formats.numbers(blocks, isGhosted);
+    return blocks.map(function (b, i) { return { text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) }; });
+  }
+
+  /** Blocks as the working .md writes them, for a piece of one (an Overflow card's). */
+  function writeBlocks(blocks) {
+    return Notes.joinFenced(blockChunks(blocks));
+  }
+
   function collectReferencedImageIds(doc) {
     var used = {};
     var re = /wo-img:\/\/([A-Za-z0-9_-]+)/g;
@@ -848,16 +823,21 @@
     return Object.keys(used);
   }
 
-  /** The overflow cards as the working .md holds them, or '' when there are none. */
-  function overflowSection(doc) {
-    if (!Array.isArray(doc.overflow) || doc.overflow.length === 0) return '';
-    var cardsText = doc.overflow
+  var CARD_MARKER = '<!-- card -->\n\n';
+
+  /**
+   * The overflow cards as the working .md holds them, or '' when there are none. A single card has
+   * a marker before it, so a blank line in it isn't read as the start of another (ADR 0074).
+   */
+  function overflowSection(doc, forComparing) {
+    if (!Array.isArray(doc.overflow)) return '';
+    var cards = doc.overflow
       .map(function (card) {
         return (card.text || '').trim();
       })
-      .filter(Boolean)
-      .join('\n\n<!-- card -->\n\n');
-    return cardsText ? '\n\n<!-- overflow -->\n\n' + cardsText : '';
+      .filter(Boolean);
+    if (cards.length === 0) return '';
+    return '\n\n<!-- overflow -->\n\n' + (cards.length === 1 && !forComparing ? CARD_MARKER : '') + cards.join('\n\n' + CARD_MARKER);
   }
 
   function overflowNotesSection(doc) {
@@ -894,7 +874,13 @@
     return '\n\n<!-- writeon-images -->\n\n' + imgChunks.join('\n\n');
   }
 
+  /**
+   * The draft as its working .md. opts.omitImagePayloads leaves the pictures' data out.
+   * opts.forComparing is for text that is only compared or fingerprinted, never kept: it leaves out
+   * a single card's marker, as older apps wrote it, so a draft they stored isn't taken for changed (ADR 0074).
+   */
   function serializeWorkingMarkdown(doc, opts) {
+    var o = opts || {};
     var chunks = [];
     var inferredTitle = inferTitleFromBlocks(doc.blocks);
     var docTitle = (doc.title || '').trim();
@@ -902,13 +888,8 @@
       chunks.push({ text: '<!-- title: ' + docTitle + ' -->' });
     }
 
-    var nums = Formats.numbers(doc.blocks, isGhosted);
-    doc.blocks.forEach(function (b, i) {
-      chunks.push({ text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) });
-    });
-
-    var images = opts && opts.omitImagePayloads ? '' : imageSection(doc);
-    return Notes.joinFenced(chunks) + overflowSection(doc) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
+    var images = o.omitImagePayloads ? '' : imageSection(doc);
+    return Notes.joinFenced(chunks.concat(blockChunks(doc.blocks))) + overflowSection(doc, o.forComparing) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
   }
 
   /* --------------------------------------------------------------------------
@@ -1121,6 +1102,8 @@
     stripMarkdownFormatting: stripMarkdownFormatting,
     stripBlockPrefix: stripBlockPrefix,
     formatBlockWithPrefix: formatBlockWithPrefix,
+    readBlocks: readBlocks,
+    writeBlocks: writeBlocks,
     parseWorkingMarkdown: parseWorkingMarkdown,
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,

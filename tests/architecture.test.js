@@ -41,6 +41,7 @@ var LOGIC_MODULES = {
   'src/draft-lists.js': [],
   'src/finish.js': [],
   'src/overflow-bin.js': [],
+  'src/overflow-cards.js': [],
   'src/source-cards.js': [],
   'src/folders.js': [],
   'src/tags.js': [],
@@ -94,6 +95,7 @@ var LOGIC_MODULES = {
   'src/md-formats.js': [],
   'src/emphasis.js': [],
   'src/md-import.js': [],
+  'src/md-sections.js': [],
   'src/view-mode.js': [],
   'src/writing-log.js': [],
   'src/writing-chain.js': [],
@@ -129,6 +131,7 @@ var LOGIC_MODULES = {
   'src/backups.js': [],
   'src/typewriter.js': [],
   'src/quiet-page.js': [], // the clock is passed in (ADR 0068)
+  'src/arrival.js': [], // the address and the place are passed in (ADR 0072)
   'src/tables.js': [], // a pipe table read, written and exported (ADR 0053)
   'src/citations.js': [], // Pandoc's citations read and written (ADR 0055)
   'src/bibtex.js': [], // a draft's references read from BibTeX (ADR 0055)

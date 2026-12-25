@@ -22,7 +22,7 @@
   font-size: calc(10.5px + var(--wo-chrome-step));
   font-weight: 700;
   padding: 2px 7px;
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   background: var(--wo-sheet);
   border: 1px solid var(--wo-border);
   color: var(--wo-ink-muted);
@@ -46,7 +46,7 @@
   background: var(--wo-sheet);
   border: 1px solid var(--wo-border);
   border-left: 3px solid var(--wo-accent);
-  border-radius: 7px;
+  border-radius: var(--wo-radius-field);
   padding: 9px 10px;
 }
 
@@ -182,7 +182,7 @@
   background: var(--wo-sheet);
   border: 1px solid var(--wo-border);
   padding: 3px 8px;
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   color: var(--wo-ink-muted);
 }
 
@@ -286,7 +286,7 @@
   }
   .wo-lab-folded .wo-lab-folded-next {
     border: 1px solid var(--wo-border-strong);
-    border-radius: 8px;
+    border-radius: var(--wo-radius-lg);
     padding-left: 12px;
     padding-right: 12px;
   }

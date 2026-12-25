@@ -116,10 +116,17 @@ test('a writer keeps their codes as a file and on paper, names their pages, prev
 
   // HE-05: the recovery codes, shown once, as a file and as a printed sheet.
   await page.fill('#accountName', 'Hazel Marsh');
+  // Joining signs the writer in, and signing in reads the account (the AI choice, the goals, the drafts, the
+  // shelves, the writing log) while the codes are already shown. The log is read last: once it has answered,
+  // what is sent from here on is sent by what the writer does next, which is what this journey counts.
+  var signedIn = page.waitForResponse(function (res) {
+    return res.url() === app.origin + '/api/writing-log' && res.request().method() === 'GET';
+  });
   await page.click('#accountRegisterBtn');
   await page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
   var codes = await page.locator('#accountCodesList li').allTextContents();
   assert.equal(codes.length, 10);
+  await signedIn;
   var asked = w.seen.requests.length;
   var downloading = page.waitForEvent('download');
   await page.click('#accountDownloadCodesBtn');

@@ -16,7 +16,6 @@
   var Toolbar = globalThis.WriteOnToolbar;
   var Links = globalThis.WriteOnLinks;
   var Formats = globalThis.WriteOnFormats;
-  var Tables = globalThis.WriteOnTables;
   var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
   var DraftLists = globalThis.WriteOnDraftLists;
@@ -30,15 +29,11 @@
   var SettingsView = globalThis.WriteOnSettingsView;
   var Settings = globalThis.WriteOnSettings;
   var LabView = globalThis.WriteOnLabView;
-  var Slips = globalThis.WriteOnSlips;
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
   var Brief = globalThis.WriteOnBrief;
-  var PieceKinds = globalThis.WriteOnPieceKinds;
   var Claims = globalThis.WriteOnClaims;
   var Jargon = globalThis.WriteOnJargon;
-  var ChannelPreview = globalThis.WriteOnChannelPreview;
-  var Channels = globalThis.WriteOnChannels;
   var PromptCards = globalThis.WriteOnPromptCards;
   var Shelves = globalThis.WriteOnShelves;
   var ProblemLog = globalThis.WriteOnProblemLog;
@@ -52,8 +47,6 @@
   var Quotes = globalThis.WriteOnQuotes;
   var Lab = globalThis.WriteOnLab;
   var Welcome = globalThis.WriteOnWelcome;
-  var Docx = globalThis.WriteOnDocx;
-  var Latex = globalThis.WriteOnLatex;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var FocusLoop = globalThis.WriteOnFocusLoop;
@@ -67,8 +60,6 @@
   var Snapshots = globalThis.WriteOnSnapshots;
   var LawWeek = globalThis.WriteOnLawWeek;
   var Notes = globalThis.WriteOnNotes;
-  var Critic = globalThis.WriteOnCritic;
-  var LatexBundle = globalThis.WriteOnLatexBundle;
   var Outline = globalThis.WriteOnOutline;
   var Board = globalThis.WriteOnBoard;
   var SourceCards = globalThis.WriteOnSourceCards;
@@ -83,9 +74,6 @@
   var Typewriter = globalThis.WriteOnTypewriter;
   var QuietPage = globalThis.WriteOnQuietPage;
   var Tutorial = globalThis.WriteOnTutorial;
-  var Experiments = globalThis.WriteOnExperiments;
-  var Estimates = globalThis.WriteOnEstimates;
-  var Readers = globalThis.WriteOnReaders;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
   var FULL_SCREEN_TIP_MS = 6000; // the iPad's full-screen tip is a sentence to read (U13)
@@ -277,6 +265,10 @@
     caretOffsetIn: caretOffsetIn,
     placeCaretAt: placeCaretAt,
     placeKey: STORAGE_PLACE_KEY,
+    // What opening, saving and exporting (src/export-ui.js) use of app.js: a file's names and the outline's notes.
+    baseName: baseName,
+    safeFilename: safeFilename,
+    draftOutline: draftOutline,
     // What the Starter and a law a week still use of app.js: the draft's meta, the AI settings and
     // transport, the draft and page actions, and where the kept starters are stored.
     activeMeta: activeMeta,
@@ -291,13 +283,9 @@
     renderPageBlocks: renderPageBlocks,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
-    saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
-    loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
-    parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
     settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
     runCommand: runCommand, // a command chosen in the desktop app's menu bar (ADR 0060, src/desktop-ui.js)
     commandHolds: commandHolds,
-    download: triggerBrowserDownload, // the recovery codes as a file (src/account-ui.js, HE-05)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
     // the layout test, and the law-a-week line the Starter draws above the list.
@@ -384,7 +372,7 @@
     viewModeForLab: viewModeForLab,
     renderChannelPreviews: function () { publishUi.renderChannelPreviews(); },
     refreshChannelPreviewsIfOpen: function () { publishUi.refreshChannelPreviewsIfOpen(); },
-    renderBriefReaders: renderBriefReaders,
+    renderBriefReaders: function () { labPlanUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
     renderLabLawWeek: function (on) { return starterUi.renderLabLawWeek(on); },
     // What the Lab's tools (src/lab-tools-ui.js: the idea tools, the shelves and Review ink) still use of app.js.
@@ -508,7 +496,7 @@
 
   /** "Last edited" moves only when the draft's text (its working Markdown) differs from the text last seen. */
   function noteDraftEdit(doc) {
-    var text = Core.serializeWorkingMarkdown(doc);
+    var text = Core.serializeWorkingMarkdown(doc, { forComparing: true });
     var seen = state.seenDrafts[doc.id];
     logWordsWritten(doc.id, WritingLog.wordsAdded(seen && seen.text, text));
     var editedBefore = doc.editedAt;
@@ -946,6 +934,37 @@
     sel.addRange(range);
   }
 
+  // Files in and out (src/export-ui.js): open and save the working .md, the check before an export, every
+  // export and share, and the hosted app's PDF. Installed first: the parts below are handed its functions.
+  var exportUi = globalThis.WriteOnExportUi.install(appContext);
+  var EXPORTS = exportUi.EXPORTS;
+  var exportAfterCheck = exportUi.exportAfterCheck;
+  var exportAnyway = exportUi.exportAnyway;
+  var exportCleanMarkdown = exportUi.exportCleanMarkdown;
+  var exportDocxFile = exportUi.exportDocxFile;
+  var exportDraft = exportUi.exportDraft;
+  var exportFor = exportUi.exportFor;
+  var exportLatexFile = exportUi.exportLatexFile;
+  var exportPdfFile = exportUi.exportPdfFile;
+  var isStandaloneWebApp = exportUi.isStandaloneWebApp;
+  var loadOpenedMarkdown = exportUi.loadOpenedMarkdown;
+  var openWorkingMarkdown = exportUi.openWorkingMarkdown;
+  var parseOpenedMarkdown = exportUi.parseOpenedMarkdown;
+  var preflightItems = exportUi.preflightItems;
+  var renderPdfForAccount = exportUi.renderPdfForAccount;
+  var renderPreflightList = exportUi.renderPreflightList;
+  var saveWorkingMarkdown = exportUi.saveWorkingMarkdown;
+  var shareCleanMarkdown = exportUi.shareCleanMarkdown;
+  var shareDocxFile = exportUi.shareDocxFile;
+  var shareAndSay = exportUi.shareAndSay;
+  var triggerBrowserDownload = exportUi.triggerBrowserDownload;
+  Object.assign(appContext, {
+    saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
+    loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
+    parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
+    download: triggerBrowserDownload // the recovery codes as a file (src/account-ui.js, HE-05)
+  });
+
   // The Keep-writing place (src/keep-writing-ui.js): the goal bar and confetti, the chain calendar,
   // sprints and the nudge, milestones and the weekly recap, and where you left off.
   var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
@@ -953,6 +972,7 @@
   // A draft's file in the desktop app (src/file-ui.js): open, save and export through the bridge, a
   // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
   var fileUi = globalThis.WriteOnFileUi.install(appContext);
+  appContext.fileUi = fileUi;
   // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
 
@@ -1158,17 +1178,24 @@
   var escapeShownWords = labFindingsUi.escapeShownWords;
   var bindShownWords = labFindingsUi.bindShownWords;
   var bodyParagraphs = labFindingsUi.bodyParagraphs;
-  var draftKind = labFindingsUi.draftKind;
   var rhythmReport = labFindingsUi.rhythmReport;
   var renderRhythmSummary = labFindingsUi.renderRhythmSummary;
   var showLongestSentence = labFindingsUi.showLongestSentence;
   var plainParagraphs = labFindingsUi.plainParagraphs;
   var labWorthALook = labFindingsUi.labWorthALook;
   var labButtonTitle = labFindingsUi.labButtonTitle;
-  var labButton = labFindingsUi.labButton;
   var cardButton = labFindingsUi.cardButton;
   var lensSwatch = labFindingsUi.lensSwatch;
   var renderThingsToVerify = labFindingsUi.renderThingsToVerify;
+
+  // Plan checks (src/lab-plan-ui.js) and channel copies (src/channels-ui.js). The drawer draws both, so they come first.
+  Object.assign(appContext, {
+    askAiReader: function (kind, row) { return askAiReader(kind, row); }, // the drawer's, installed next
+    channelPreviewNode: function (c) { return publishUi.channelPreviewNode(c); }, // Publish Studio is installed later
+    openBrief: openBrief
+  });
+  var labPlanUi = globalThis.WriteOnLabPlanUi.install(appContext);
+  var channelsUi = globalThis.WriteOnChannelsUi.install(appContext);
 
   // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI options fold, the problem log, the positioning card and the drawer itself.
   Object.assign(appContext, {
@@ -1177,12 +1204,12 @@
     handText: handText,
     ideaButton: ideaButton,
     readerItem: readerItem,
-    renderChannels: renderChannels,
+    renderChannels: channelsUi.renderChannels,
     renderEchoRadarList: renderEchoRadarList,
     renderLabClearWriting: renderLabClearWriting,
     renderLensLegend: renderLensLegend,
     renderPhraseSources: renderPhraseSources,
-    renderPlan: renderPlan,
+    renderPlan: labPlanUi.renderPlan,
     renderReadersReport: renderReadersReport,
     renderRhythmSummary: renderRhythmSummary,
     renderShelfList: renderShelfList,
@@ -1200,6 +1227,78 @@
   var wireAiOptions = labDrawerUi.wireAiOptions;
   var wireProblemsAndPositioning = labDrawerUi.wireProblemsAndPositioning;
   var renderLabDrawer = labDrawerUi.renderLabDrawer;
+
+  // Links and pasting (src/links-ui.js): the text paste, the link box and bare addresses. It and the right-click menu need each other.
+  Object.assign(appContext, {
+    blockEditable: blockEditable,
+    clearMultiBlockSelection: clearMultiBlockSelection,
+    expandCaretToWordIfCollapsed: expandCaretToWordIfCollapsed,
+    findAtomicTokenInEditable: findAtomicTokenInEditable,
+    getMultiSelectedBlockRange: getMultiSelectedBlockRange,
+    isWholeBlock: isWholeBlock,
+    linkElement: linkElement,
+    liveRange: liveRange,
+    openExternalUrl: openExternalUrl,
+    pasteInCode: function (blk, editable, range, clip) { return contextMenuUi.pasteInCode(blk, editable, range, clip); }, // the menu part is installed next
+    renderRawVariantIntoElement: renderRawVariantIntoElement,
+    serializeDomNodes: serializeDomNodes,
+    splitEditableSelectionMarkdown: splitEditableSelectionMarkdown
+  });
+  var linksUi = globalThis.WriteOnLinksUi.install(appContext);
+
+  // Overflow (src/overflow-ui.js): the drawer and the sweeps. It shares the Sources panel, installed later.
+  Object.assign(appContext, {
+    hiddenQuoteMark: hiddenQuoteMark,
+    withQuoteClosing: withQuoteClosing,
+    clearBrowserSelection: clearBrowserSelection,
+    appendGhostDisplayRuns: appendGhostDisplayRuns,
+    copyToClipboard: copyToClipboard,
+    onlyPanelWhenNarrow: onlyPanelWhenNarrow,
+    syncOpenDrawersLayout: syncOpenDrawersLayout,
+    renderHandInk: renderHandInk,
+    toggleSidePanel: function (tab, force) { sourceCardsUi.toggle(tab, force); }
+  });
+  var overflowUi = globalThis.WriteOnOverflowUi.install(appContext);
+  var insertOverflowCard = overflowUi.insertOverflowCard;
+  var openOverflowExtras = overflowUi.openOverflowExtras;
+  var renderOverflowDrawer = overflowUi.renderOverflowDrawer;
+  var setSidePanel = overflowUi.setSidePanel;
+  var sweepBlockToOverflow = overflowUi.sweepBlockToOverflow;
+  var sweepSelectionOrBlockToOverflow = overflowUi.sweepSelectionOrBlockToOverflow;
+  var toggleOverflowDrawer = overflowUi.toggleOverflowDrawer;
+
+  // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
+  Object.assign(appContext, {
+    touchMode: touchMode,
+    updateSelectionToolbar: updateSelectionToolbar,
+    getMultiSelectedText: getMultiSelectedText,
+    // What the menu's buttons call: the takes, the ghost and Overflow actions, the clipboard and full screen.
+    clearBotAlternatives: clearBotAlternatives,
+    cycleInlineAlt: cycleInlineAlt,
+    deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
+    ghostInlineSelection: ghostInlineSelection,
+    ghostSelectionOrActiveBlock: ghostSelectionOrActiveBlock,
+    insertOrWrapMathSelection: insertOrWrapMathSelection,
+    linkInlineChords: linkInlineChords,
+    makeInlineAltFromSelection: makeInlineAltFromSelection,
+    pasteAt: linksUi.pasteAt,
+    pasteInCell: function (blockId, text) { return tableUi.pasteInCell(blockId, text); }, // the table part is installed later
+    pasteOverBlocks: linksUi.pasteOverBlocks,
+    pastedWords: linksUi.pastedWords,
+    setMultiBlockSelection: setMultiBlockSelection,
+    readClipboard: readClipboard,
+    resolveGhostAction: resolveGhostAction,
+    runOnTakes: runOnTakes,
+    settleActiveAlt: settleActiveAlt,
+    startBlindSettle: startBlindSettle,
+    sweepBlockToOverflow: sweepBlockToOverflow,
+    sweepSelectionOrBlockToOverflow: sweepSelectionOrBlockToOverflow,
+    toggleFullScreen: toggleFullScreen,
+    toggleGhostBlock: toggleGhostBlock,
+    toggleStrike: toggleStrike,
+    triggerSuggestForCurrentAlt: triggerSuggestForCurrentAlt
+  });
+  var contextMenuUi = globalThis.WriteOnContextMenuUi.install(appContext);
 
   /** Whether an AI provider is set up to be asked: a provider with a key, or a local Ollama. */
   function aiReady() {
@@ -1484,7 +1583,7 @@
   function applySettingsToDom() {
     var html = document.documentElement;
     var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
-    var theme = SettingsView.resolveTheme(chosenTheme, systemPrefersDark());
+    var theme = SettingsView.resolveTheme(arrivalUi.theme() || chosenTheme, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
     var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
     // DR7: a marker no longer offered draws as its nearest; its stored value is left as it is.
     var hl = SettingsView.markerDrawn(state.settings.highlight);
@@ -1492,6 +1591,7 @@
       hl = SettingsView.pairsFor(theme).highlight;
       state.settings.highlight = hl;
     }
+    var visitLook = arrivalUi.look(theme); // a visit's theme comes in its own face and marker, unsaved (ADR 0072)
     var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
     var mode = currentViewMode();
     // Spelling is checked in every view the text is typed in (F6); only Skim, which is read, has none.
@@ -1499,8 +1599,8 @@
 
     html.setAttribute('data-theme', theme);
     html.setAttribute('data-scheme', SettingsView.scheme(theme));
-    html.setAttribute('data-font', font);
-    html.setAttribute('data-hl', hl);
+    html.setAttribute('data-font', visitLook ? visitLook.font : font);
+    html.setAttribute('data-hl', visitLook ? visitLook.highlight : hl);
     checkChoice('settingTheme', chosenTheme);
     checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
@@ -2641,13 +2741,14 @@
       }
       return bytes;
     }
+    var went = true;
     if (isStandaloneWebApp()) {
-      await shareFileOrDownload(filename, bytes, 'application/zip', false);
+      went = await shareAndSay(filename, bytes, 'application/zip', 'Backed up ' + state.docs.length + ' drafts (' + filename + ')');
     } else {
       triggerBrowserDownload(filename, bytes, 'application/zip');
       showToast('Backed up ' + state.docs.length + ' drafts (' + filename + ')');
     }
-    noteBackedUp();
+    if (went) noteBackedUp();
     return bytes;
   }
 
@@ -3469,46 +3570,6 @@
     return true;
   }
 
-  /** A caret given as an element and a child offset, as the text node just before it and that node's end. */
-  function textPointOf(container, offset) {
-    var before = container && container.nodeType === 1 ? container.childNodes[offset - 1] : null;
-    if (before && before.nodeType === 3) return { node: before, offset: before.nodeValue.length };
-    return { node: container, offset: offset };
-  }
-
-  /** Inside a link, code, or an alternative, ghost, note, equation or image: no address is linked there. */
-  function insideLinkOrAtom(node, editable) {
-    var parent = node.parentElement;
-    return Boolean(findAtomicTokenInEditable(node, editable) || (parent && parent.closest('a, code') && editable.contains(parent.closest('a, code'))));
-  }
-
-  /**
-   * A bare web address becomes a link once the space after it is typed. What was typed is kept
-   * as an undo step first, so Ctrl+Z straight after takes back only the link.
-   */
-  function linkBareAddressAtCaret(editable, block, ev) {
-    if (!ev || ev.inputType !== 'insertText' || !/\s$/.test(ev.data || '')) return false;
-    var sel = window.getSelection();
-    if (!sel || !sel.rangeCount || !sel.isCollapsed) return false;
-    var at = textPointOf(sel.getRangeAt(0).startContainer, sel.getRangeAt(0).startOffset);
-    var node = at.node;
-    var offset = at.offset;
-    if (!node || node.nodeType !== 3 || insideLinkOrAtom(node, editable)) return false;
-    var hit = Links.bareBefore(node.nodeValue.slice(0, offset));
-    if (!hit) return false;
-    block.variants[block.activeVariant] = serializeEditableDom(editable);
-    pushUndoSnapshot();
-    var address = node.splitText(hit.start);
-    var rest = address.splitText(hit.end - hit.start);
-    address.parentNode.replaceChild(linkElement({ text: address.nodeValue, href: hit.href }), address);
-    var range = document.createRange();
-    range.setStart(rest, offset - hit.end);
-    range.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(range);
-    return true;
-  }
-
   function wireEditableEvents(editable, blockId) {
     var dirtySinceFocus = false;
 
@@ -3599,7 +3660,7 @@
         scheduleSave();
         return;
       }
-      linkBareAddressAtCaret(editable, block, ev);
+      linksUi.linkBareAddressAtCaret(editable, block, ev);
       if (block.type === 'quote') followQuoteClosing(editable, ev);
       var serialized = serializeEditableDom(editable);
       block.variants[block.activeVariant] = serialized;
@@ -3831,7 +3892,7 @@
         ev.preventDefault(); // the editor never follows a link itself
         if (!linkEl.closest('.wo-alt, .wo-ghost, .wo-note')) {
           ev.stopPropagation();
-          onLinkClick(linkEl, ev);
+          linksUi.onLinkClick(linkEl, ev);
           return;
         }
       }
@@ -3891,11 +3952,7 @@
       }
     });
 
-    // Text, when no image took the paste (slice M1).
-    editable.addEventListener('paste', function (ev) {
-      if (ev.defaultPrevented || !ev.clipboardData || typeof ev.clipboardData.getData !== 'function') return;
-      pasteText(ev, blockId, editable, pastedWords(ev.clipboardData.getData('text/plain')));
-    });
+    linksUi.bindPaste(editable, blockId);
 
     editable.addEventListener('drop', function (ev) {
       if (!ev.dataTransfer || !ev.dataTransfer.files || ev.dataTransfer.files.length === 0 || typeof insertImageFiles !== 'function') return;
@@ -4677,6 +4734,7 @@
           cur.classList.contains('wo-ghost') ||
           cur.classList.contains('wo-note') ||
           cur.classList.contains('wo-math') ||
+          cur.classList.contains('wo-cite') ||
           cur.classList.contains('wo-inline-image'))
       ) {
         return cur;
@@ -4684,224 +4742,6 @@
       cur = cur.parentElement;
     }
     return null;
-  }
-
-  /* --------------------------------------------------------------------------
-   * Links and pasting (slice M1)
-   * ------------------------------------------------------------------------*/
-
-  /** The length of the text the Markdown shows on the page. */
-  function renderedLength(md) {
-    var probe = document.createElement('div');
-    renderRawVariantIntoElement(probe, md);
-    return probe.textContent.length;
-  }
-
-  /** Put the caret in the block just before the words `afterMd` shows at its end. */
-  function caretBeforeTail(blockId, afterMd) {
-    var editable = blockEditable(blockId);
-    if (editable) placeCaretAt(editable, editable.textContent.length - renderedLength(afterMd));
-  }
-
-  /**
-   * A paste of text (slice M1): an address over a selection links it; several lines become their
-   * own blocks, read as Markdown; one line goes in at the caret and shows its formats at once.
-   */
-  function pasteText(ev, blockId, editable, text) {
-    var sel = window.getSelection();
-    var range = sel && sel.rangeCount && editable.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0) : null;
-    var kind = Links.pasteKind(text, Boolean(range && range.toString().trim()));
-    var blk = findBlock(activeDoc(), blockId);
-    if (kind === 'none' || !range || !blk) return;
-    ev.preventDefault();
-    pushUndoSnapshot();
-    markSessionActivity(blockId, 'drafted');
-    var parts = splitEditableSelectionMarkdown(editable, range);
-    if (kind === 'blocks') {
-      pasteBlocks(blk, parts, text);
-      return;
-    }
-    var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
-    blk.variants[blk.activeVariant] = parts.beforeMd + md + parts.afterMd;
-    renderSingleBlock(blockId);
-    caretBeforeTail(blockId, parts.afterMd);
-    saveToStorage();
-  }
-
-  /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053). */
-  function pastedWords(text) {
-    return Tables.fromTabbed(text) || text;
-  }
-
-  /** The pasted block that joins the words before the caret, taken off the list; a table can't join words, so an empty one stands in and the table follows. */
-  function pastedLead(pasted, beforeMd) {
-    return pasted[0].type === 'table' && beforeMd.trim() ? Core.createBlock('p', ['']) : pasted.shift();
-  }
-
-  /** The block the words after the caret close: the last one pasted, or a new paragraph after a table (always) or a rule (when there are words). */
-  function pastedTail(pasted, blk, afterMd) {
-    var last = pasted.length ? pasted[pasted.length - 1] : blk;
-    if (last.type !== 'table' && !(last.type === 'hr' && afterMd.trim())) return last;
-    pasted.push(Core.createBlock('p', ['']));
-    return pasted[pasted.length - 1];
-  }
-
-  /** Several pasted lines: the first joins the paragraph at the caret, the rest follow as blocks, and the words after the caret close the last. */
-  function pasteBlocks(blk, parts, text) {
-    var doc = activeDoc();
-    var pasted = Core.parseWorkingMarkdown(text).blocks;
-    var first = pastedLead(pasted, parts.beforeMd);
-    var lead = /^\s/.test(text) && /\S$/.test(parts.beforeMd) ? ' ' : '';
-    if (!parts.beforeMd.trim() && blk.type === 'p') blk.type = first.type;
-    blk.variants[blk.activeVariant] = parts.beforeMd + lead + first.variants[first.activeVariant];
-    var last = pastedTail(pasted, blk, parts.afterMd);
-    if (!isWholeBlock(last)) last.variants[last.activeVariant] += parts.afterMd;
-    doc.blocks.splice.apply(doc.blocks, [findBlockIndex(doc, blk.id) + 1, 0].concat(pasted));
-    renderPageBlocks();
-    if (isWholeBlock(last)) focusBlock(blk.id, true);
-    else caretBeforeTail(last.id, parts.afterMd);
-    saveToStorage();
-  }
-
-  /** Which of its block's links (an index into Links.find of the raw text) the link on the page is. */
-  function linkIndexOf(a) {
-    var editable = a.closest('.wo-editable');
-    var blk = findBlock(activeDoc(), editable.getAttribute('data-block-id'));
-    var label = serializeDomNodes(a);
-    var href = a.getAttribute('data-href');
-    var same = Array.prototype.filter.call(editable.querySelectorAll('a.wo-link'), function (x) {
-      return !x.closest('.wo-alt, .wo-ghost, .wo-note') && x.getAttribute('data-href') === href && serializeDomNodes(x) === label;
-    });
-    return Links.nth(blk.variants[blk.activeVariant] || '', label, href, same.indexOf(a));
-  }
-
-  /** The link the range sits in, or null. */
-  function linkAround(range) {
-    var node = range.commonAncestorContainer;
-    var elNode = node.nodeType === 1 ? node : node.parentElement;
-    var a = elNode && elNode.closest ? elNode.closest('a.wo-link') : null;
-    return a && !a.closest('.wo-alt, .wo-ghost, .wo-note') ? a : null;
-  }
-
-  /** The link box for an existing link, under it. */
-  function editLink(a, focusInput) {
-    var blockId = a.closest('.wo-editable').getAttribute('data-block-id');
-    var target = { blockId: blockId, index: linkIndexOf(a), href: a.getAttribute('data-href') };
-    openLinkPopover(target, a.getBoundingClientRect(), focusInput);
-  }
-
-  /** A click on a link in the page: Ctrl or Cmd opens it; a plain click shows its box (the caret stays where it was put). */
-  function onLinkClick(a, ev) {
-    if (ev.ctrlKey || ev.metaKey) {
-      closeAllPopoversExcept(null);
-      openExternalUrl(Links.safeHref(a.getAttribute('data-href')));
-      return;
-    }
-    editLink(a, false);
-  }
-
-  function openLinkPopover(target, rect, focusInput) {
-    closeAllPopoversExcept('linkPopover');
-    state.linkTarget = target;
-    el('linkUrlInput').value = target.href || '';
-    el('linkStatus').textContent = '';
-    el('linkRemoveBtn').classList.toggle('wo-hidden', target.index == null);
-    el('linkOpenBtn').classList.toggle('wo-hidden', !Links.safeHref(target.href));
-    el('selectionToolbar').classList.add('wo-hidden');
-    el('linkPopover').classList.remove('wo-hidden');
-    positionFloatingElement(el('linkPopover'), rect, false);
-    if (focusInput) el('linkUrlInput').focus();
-  }
-
-  /** The caret's place, when it is in a paragraph: { blockId, range, editable }. */
-  function caretInfo() {
-    var range = liveRange();
-    var node = range ? range.startContainer : null;
-    var elNode = node && (node.nodeType === 1 ? node : node.parentElement);
-    var editable = elNode && elNode.closest ? elNode.closest('#editorContainer .wo-editable') : null;
-    return editable ? { blockId: editable.getAttribute('data-block-id'), range: range.cloneRange(), editable: editable } : null;
-  }
-
-  /**
-   * Link (slice M1): the selected words, else the word at the caret, else the caret's place, get
-   * an address from the link box; on a link's words the box edits that link.
-   */
-  /** What Link acts on: the selection given, else the toolbar's, else the word at the caret, else the caret. */
-  function linkPlace(explicit) {
-    var picked = state.selectionState && !state.selectionState.multiBlock ? state.selectionState : null;
-    var info = explicit || picked || expandCaretToWordIfCollapsed() || caretInfo();
-    return info && info.range && info.editable ? info : null;
-  }
-
-  function startLink(explicit) {
-    var info = linkPlace(explicit);
-    if (!info) {
-      showToast('Put the caret in a paragraph to add a link');
-      return;
-    }
-    var a = linkAround(info.range);
-    if (a) {
-      editLink(a, true);
-      return;
-    }
-    var rect = info.range.getBoundingClientRect ? info.range.getBoundingClientRect() : null;
-    var target = { blockId: info.blockId || info.editable.getAttribute('data-block-id'), parts: splitEditableSelectionMarkdown(info.editable, info.range) };
-    openLinkPopover(target, rect && rect.width ? rect : info.editable.getBoundingClientRect(), true);
-  }
-
-  /** The block's text with the new link in it: the selected words linked, or the address itself at the caret. */
-  function textWithNewLink(parts, url) {
-    var spacer = !parts.selectedMd && /\S$/.test(parts.beforeMd) ? ' ' : '';
-    return parts.beforeMd + spacer + Links.markdown(parts.selectedMd, url) + parts.afterMd;
-  }
-
-  /** Put the caret just after the block's nth link on the page. */
-  function caretAfterLink(blockId, n) {
-    var editable = blockEditable(blockId);
-    var a = editable ? editable.querySelectorAll('a.wo-link')[n] : null;
-    if (!a) return;
-    var outer = a;
-    while (outer.parentNode !== editable) outer = outer.parentNode;
-    var range = document.createRange();
-    range.setStartAfter(outer);
-    range.collapse(true);
-    editable.focus();
-    var sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-  }
-
-  /** Apply the link box: a new link, or the link's new address. False when the address isn't one. */
-  function applyLink() {
-    var t = state.linkTarget;
-    var blk = t ? findBlock(activeDoc(), t.blockId) : null;
-    if (!blk) return false;
-    var url = Links.normalizeUrl(el('linkUrlInput').value);
-    if (!url) {
-      el('linkStatus').textContent = 'Enter a web address, such as https://example.com';
-      return false;
-    }
-    pushUndoSnapshot();
-    var raw = blk.variants[blk.activeVariant] || '';
-    blk.variants[blk.activeVariant] = t.parts ? textWithNewLink(t.parts, url) : Links.replace(raw, t.index, url);
-    var n = t.parts ? Links.find(t.parts.beforeMd).length : t.index;
-    closeAllPopoversExcept(null);
-    renderSingleBlock(t.blockId);
-    caretAfterLink(t.blockId, n);
-    saveToStorage();
-    return true;
-  }
-
-  /** Remove the link the box shows, keeping its words. */
-  function removeLink() {
-    var t = state.linkTarget;
-    var blk = t ? findBlock(activeDoc(), t.blockId) : null;
-    if (!blk || t.index == null) return;
-    pushUndoSnapshot();
-    blk.variants[blk.activeVariant] = Links.unlink(blk.variants[blk.activeVariant] || '', t.index);
-    closeAllPopoversExcept(null);
-    renderSingleBlock(t.blockId);
-    saveToStorage();
   }
 
   function splitEditableSelectionMarkdown(editable, range) {
@@ -5103,126 +4943,6 @@
     }
     if (state.activeBlockId) {
       return toggleGhostBlock(state.activeBlockId);
-    }
-    return false;
-  }
-
-  function extractMultiBlockSelectionMarkdown(doc, selInfo, lo, hi) {
-    var chunks = [];
-    var olCount = 0;
-    for (var i = lo; i <= hi; i += 1) {
-      var blkItem = doc.blocks[i];
-      if (!blkItem) continue;
-      if (blkItem.type === 'ol') olCount += 1;
-      else olCount = 0;
-      var edEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blkItem.id + '"] .wo-editable');
-      if (selInfo.range && i === lo && edEl && edEl.contains(selInfo.range.startContainer)) {
-        try {
-          var startSlice = document.createRange();
-          startSlice.setStart(selInfo.range.startContainer, selInfo.range.startOffset);
-          startSlice.setEnd(edEl, edEl.childNodes.length);
-          var startMd = splitEditableSelectionMarkdown(edEl, startSlice).selectedMd.trim();
-          if (startMd) chunks.push(startMd);
-          continue;
-        } catch (_) {
-          // fall through to clean variant
-        }
-      } else if (selInfo.range && i === hi && edEl && edEl.contains(selInfo.range.endContainer)) {
-        try {
-          var endSlice = document.createRange();
-          endSlice.setStart(edEl, 0);
-          endSlice.setEnd(selInfo.range.endContainer, selInfo.range.endOffset);
-          var endMd = splitEditableSelectionMarkdown(edEl, endSlice).selectedMd.trim();
-          if (endMd) chunks.push(endMd);
-          continue;
-        } catch (_) {
-          // fall through to clean variant
-        }
-      }
-      var clean = Core.resolveInlineClean(blkItem.variants[blkItem.activeVariant], { keepNotes: true }).trim();
-      if (clean) {
-        if (blkItem.type === 'ul') chunks.push('- ' + clean);
-        else if (blkItem.type === 'ol') chunks.push(olCount + '. ' + clean);
-        else chunks.push(clean);
-      }
-    }
-    return chunks.join('\n\n') || selInfo.text.trim();
-  }
-
-  function sweepSelectionOrBlockToOverflow(explicitSelInfo) {
-    var doc = activeDoc();
-    var validExplicit =
-      explicitSelInfo &&
-      typeof explicitSelInfo.text === 'string' &&
-      (explicitSelInfo.range || explicitSelInfo.multiBlock)
-        ? explicitSelInfo
-        : null;
-    var selInfo = validExplicit || state.selectionState;
-
-    if (selInfo && selInfo.text.trim()) {
-      pushUndoSnapshot();
-      var text = '';
-
-      if (selInfo.multiBlock) {
-        var startIdx = findBlockIndex(doc, selInfo.startBlockId);
-        var endIdx = findBlockIndex(doc, selInfo.endBlockId);
-        var lo = startIdx === -1 ? 0 : Math.min(startIdx, endIdx);
-        var hi = endIdx === -1 ? doc.blocks.length - 1 : Math.max(startIdx, endIdx);
-        var affectedIds = doc.blocks.slice(lo, hi + 1).map(function (b) { return b.id; });
-        text = extractMultiBlockSelectionMarkdown(doc, selInfo, lo, hi);
-
-        if (selInfo.range) {
-          selInfo.range.deleteContents();
-          for (var a = 0; a < affectedIds.length; a += 1) {
-            var bid = affectedIds[a];
-            var bIdx = findBlockIndex(doc, bid);
-            if (bIdx === -1) continue;
-            var blkItem = doc.blocks[bIdx];
-            var edEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + bid + '"] .wo-editable');
-            if (edEl) {
-              blkItem.variants[blkItem.activeVariant] = serializeEditableDom(edEl).replace(/[ \t]{2,}/g, ' ').trim();
-            }
-            if (blkItem.variants.length === 1 && blkItem.variants[0] === '' && doc.blocks.length > 1) {
-              doc.blocks.splice(bIdx, 1);
-            }
-          }
-        } else {
-          doc.blocks.splice(lo, hi - lo + 1);
-          if (doc.blocks.length === 0) {
-            doc.blocks.push(Core.createBlock('p', ['']));
-          }
-        }
-        if (typeof clearMultiBlockSelection === 'function') clearMultiBlockSelection();
-        doc.overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
-        renderPageBlocks();
-      } else {
-        var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-        text = parts.selectedMd.trim() || selInfo.text.trim();
-        var blk = findBlock(doc, selInfo.blockId);
-        if (blk) {
-          blk.variants[blk.activeVariant] = Core.joinMarkdownSegments(parts.beforeMd, parts.afterMd)
-            .replace(/[ \t]{2,}/g, ' ')
-            .trim();
-        }
-        doc.overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
-        if (blk && blk.variants.length === 1 && blk.variants[0] === '' && doc.blocks.length > 1) {
-          doc.blocks.splice(findBlockIndex(doc, selInfo.blockId), 1);
-          renderPageBlocks();
-        } else {
-          renderSingleBlock(selInfo.blockId);
-        }
-      }
-
-      clearBrowserSelection();
-      el('selectionToolbar').classList.add('wo-hidden');
-      state.selectionState = null;
-      if (Audio) Audio.playSweep();
-      saveToStorage();
-      showToast('Swept selection to Overflow');
-      return true;
-    }
-    if (state.activeBlockId) {
-      return sweepBlockToOverflow(state.activeBlockId);
     }
     return false;
   }
@@ -5807,306 +5527,6 @@
     if (Audio) Audio.playSweep();
     saveToStorage();
     showToast(blk.ghosted ? 'Paragraph ghosted (excluded from exports)' : 'Paragraph restored');
-    return true;
-  }
-
-  function sweepBlockToOverflow(blockId) {
-    var doc = activeDoc();
-    var idx = findBlockIndex(doc, blockId);
-    if (idx === -1) return false;
-    pushUndoSnapshot();
-    var blk = doc.blocks[idx];
-    var cleanText = Core.resolveInlineClean(blk.variants[blk.activeVariant], { keepNotes: true });
-    if (cleanText) {
-      doc.overflow.unshift({
-        id: Core.nextId('ov'),
-        text: Core.formatBlockWithPrefix(blk.type, cleanText, 1),
-        createdAt: Date.now()
-      });
-    }
-    if (doc.blocks.length === 1) {
-      doc.blocks[0] = Core.createBlock('p', ['']);
-    } else {
-      doc.blocks.splice(idx, 1);
-    }
-    recordHistorySnapshot('Swept paragraph to Overflow');
-    renderPageBlocks();
-    if (Audio) Audio.playSweep();
-    saveToStorage();
-    showToast('Swept block to Overflow');
-    return true;
-  }
-
-  /* --------------------------------------------------------------------------
-   * Place 2: Overflow Drawer (Cards, Drag-Drop, Inline Edit & Scratchpad)
-   * ------------------------------------------------------------------------*/
-
-  function renderOverflowDrawer() {
-    var doc = activeDoc();
-    var list = el('overflowList');
-    if (!doc || !list) return;
-    var meta = doc.meta;
-
-    var scratch = el('overflowScratchpad');
-    if (scratch && document.activeElement !== scratch) {
-      scratch.value = meta.overflowNotes || '';
-    }
-
-    list.innerHTML = '';
-
-    if (doc.overflow.length === 0) {
-      var empty = document.createElement('div');
-      empty.className = 'wo-empty-state';
-      empty.textContent = 'Overflow is empty. Write a note to keep it here, or select lines or blocks and sweep them here to keep spare thoughts nearby.';
-      list.appendChild(empty);
-    }
-
-    doc.overflow.forEach(function (card) {
-      list.appendChild(buildOverflowCard(doc, card));
-    });
-    var deleted = buildDeletedCards(doc);
-    if (deleted) list.appendChild(deleted);
-  }
-
-  function afterOverflowChange() {
-    refreshStatsAndLabIndicators();
-    saveToStorage();
-  }
-
-  /** A card's Delete (ED-02): it waits in Recently deleted, and "Card deleted · Undo" puts it back where it was. */
-  function deleteOverflowCard(doc, cardId) {
-    var at = OverflowBin.remove(doc, cardId, Date.now());
-    if (at === -1) return;
-    afterOverflowChange();
-    showToast('Card deleted', { label: 'Undo', run: function () {
-      if (OverflowBin.restore(doc, cardId, at)) afterOverflowChange();
-    } });
-  }
-
-  function deletedCardButton(text, label, run) {
-    var btn = overflowCardButton(text, run);
-    btn.setAttribute('aria-label', label);
-    return btn;
-  }
-
-  /** One card waiting in Recently deleted: its words, when it goes for good, Restore and Delete now. */
-  function buildDeletedCard(doc, card, now) {
-    var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(card.text));
-    var name = OverflowBin.name(plain);
-    var row = document.createElement('li');
-    row.className = 'wo-deleted-card';
-    var text = document.createElement('p');
-    text.className = 'wo-deleted-card-text';
-    text.textContent = plain;
-    var gone = document.createElement('p');
-    gone.className = 'wo-deleted-card-gone';
-    gone.textContent = OverflowBin.goneIn(card, now);
-    var actions = document.createElement('div');
-    actions.className = 'wo-card-actions';
-    actions.appendChild(deletedCardButton('Restore', 'Restore card: ' + name, function () {
-      if (OverflowBin.restore(doc, card.id)) afterOverflowChange();
-    }));
-    var deleteNow = deletedCardButton('Delete now', 'Delete now, card: ' + name, function () {
-      if (OverflowBin.deleteNow(doc, card.id)) afterOverflowChange();
-    });
-    deleteNow.classList.add('wo-card-delete');
-    actions.appendChild(deleteNow);
-    row.appendChild(text);
-    row.appendChild(gone);
-    row.appendChild(actions);
-    return row;
-  }
-
-  /** Recently deleted, at the foot of Overflow (ED-02 C, ADR 0045): null while no card is waiting. */
-  function buildDeletedCards(doc) {
-    var cards = OverflowBin.list(doc);
-    if (!cards.length) return null;
-    var now = Date.now();
-    var section = document.createElement('section');
-    section.id = 'overflowDeleted';
-    section.className = 'wo-overflow-deleted';
-    section.setAttribute('aria-labelledby', 'overflowDeletedTitle');
-    var title = document.createElement('h3');
-    title.id = 'overflowDeletedTitle';
-    title.className = 'wo-lab-section-title';
-    title.textContent = 'Recently deleted (' + cards.length + ')';
-    var rows = document.createElement('ul');
-    rows.className = 'wo-deleted-cards';
-    cards.forEach(function (card) { rows.appendChild(buildDeletedCard(doc, card, now)); });
-    section.appendChild(title);
-    section.appendChild(rows);
-    return section;
-  }
-
-  /** A plain Enter adds or keeps (U2); Shift+Enter is a new line, and an IME's Enter ends its word. */
-  function isPlainEnter(ev) {
-    return ev.key === 'Enter' && !ev.shiftKey && !ev.altKey && !ev.isComposing;
-  }
-
-  function overflowCardButton(label, onClick) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    // Quiet words in the card's size, no box; by touch a 44 px target that isn't drawn (U11c).
-    btn.className = 'wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs';
-    btn.textContent = label;
-    btn.addEventListener('click', onClick);
-    return btn;
-  }
-
-  function wireOverflowCardDrag(cardEl, card) {
-    cardEl.setAttribute('draggable', 'true');
-    cardEl.addEventListener('dragstart', function (ev) {
-      state.draggedOverflowId = card.id;
-      cardEl.classList.add('is-dragging');
-      if (ev.dataTransfer) {
-        // A move, not a copy: iPadOS draws a green "+" on a copy (slice U10).
-        ev.dataTransfer.effectAllowed = 'move';
-        try {
-          ev.dataTransfer.setData('text/wo-overflow-id', card.id);
-          ev.dataTransfer.setData('text/plain', card.text);
-        } catch (_) {
-          // ignore
-        }
-      }
-    });
-    cardEl.addEventListener('dragend', function () {
-      state.draggedOverflowId = null;
-      cardEl.classList.remove('is-dragging');
-    });
-  }
-
-  /**
-   * A card's text edited in place (U2): a tap, click or Edit turns it into a box with the caret at
-   * the end; Enter or leaving keeps it (Shift+Enter a new line, Ctrl+Enter as before), Escape
-   * leaves it as it was. The card doesn't drag while its text is being edited.
-   */
-  function beginOverflowCardEdit(cardEl, textEl, card) {
-    if (cardEl.querySelector('.wo-card-editor')) return;
-    var ta = document.createElement('textarea');
-    ta.className = 'wo-card-editor';
-    ta.rows = 3;
-    ta.value = card.text;
-    ta.setAttribute('aria-label', 'Edit this Overflow card');
-    cardEl.setAttribute('draggable', 'false');
-    cardEl.replaceChild(ta, textEl);
-    ta.focus();
-    ta.selectionStart = ta.selectionEnd = ta.value.length;
-    var keep = true;
-    var done = false;
-    ta.addEventListener('blur', function () {
-      if (done) return;
-      done = true;
-      var nextVal = ta.value.trim();
-      if (keep && nextVal) card.text = nextVal;
-      renderOverflowDrawer();
-      refreshStatsAndLabIndicators();
-      saveToStorage();
-    });
-    ta.addEventListener('keydown', function (kev) {
-      if (kev.key === 'Escape') keep = false;
-      if (kev.key === 'Escape' || isPlainEnter(kev) || ((kev.ctrlKey || kev.metaKey) && kev.key === 'Enter')) {
-        kev.preventDefault();
-        kev.stopPropagation();
-        ta.blur();
-      }
-    });
-  }
-
-  function buildOverflowCard(doc, card) {
-    var cardEl = document.createElement('div');
-    cardEl.className = 'wo-card';
-    cardEl.setAttribute('data-overflow-id', card.id);
-    wireOverflowCardDrag(cardEl, card);
-
-    var textEl = document.createElement('p');
-    textEl.className = 'wo-card-text';
-    textEl.title = 'Tap or click to edit · Use, or drag into the page';
-    appendGhostDisplayRuns(textEl, card.text);
-    function edit() {
-      beginOverflowCardEdit(cardEl, textEl, card);
-    }
-    textEl.addEventListener('click', edit);
-
-    var actions = document.createElement('div');
-    actions.className = 'wo-card-actions';
-    var useBtn = overflowCardButton('Use', function () {
-      useOverflowCard(card.id);
-    });
-    useBtn.classList.add('wo-card-use');
-    useBtn.setAttribute('aria-label', 'Use: put this card into the page at the caret');
-    actions.appendChild(useBtn);
-    actions.appendChild(overflowCardButton('Edit', edit));
-    actions.appendChild(overflowCardButton('Copy', function () {
-      copyToClipboard(card.text, 'Copied Overflow card');
-    }));
-    // Delete at the right end of the row, apart from Copy (ED-02 B).
-    var deleteBtn = deletedCardButton('Delete', 'Delete this card', function () {
-      deleteOverflowCard(doc, card.id);
-    });
-    deleteBtn.classList.add('wo-card-delete');
-    actions.appendChild(deleteBtn);
-
-    cardEl.appendChild(textEl);
-    cardEl.appendChild(actions);
-    return cardEl;
-  }
-
-  /** Use (U2): the card goes in as a drop on the caret's paragraph would; on a phone Overflow then closes. */
-  function useOverflowCard(cardId) {
-    if (!insertOverflowCard(cardId)) return;
-    if (phoneWidth()) toggleOverflowDrawer(false);
-  }
-
-  /** The writing box as tall as its note, nothing scrolled inside; empty, its two rows again (U11c). */
-  function fitOverflowInput() {
-    var input = el('overflowInput');
-    input.style.height = '';
-    if (!input.value) return;
-    input.style.height = (input.scrollHeight + input.offsetHeight - input.clientHeight) + 'px';
-  }
-
-  /** Stash the "Write a note…" field's text as a new card at the top; false when it was empty. */
-  function addOverflowNoteFromInput() {
-    var input = el('overflowInput');
-    var txt = input.value.trim();
-    if (!txt) return false;
-    activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: txt, createdAt: Date.now() });
-    input.value = '';
-    fitOverflowInput();
-    if (Audio) Audio.playSweep();
-    refreshStatsAndLabIndicators();
-    saveToStorage();
-    return true;
-  }
-
-  function insertOverflowCard(cardId) {
-    var doc = activeDoc();
-    var idx = -1;
-    for (var i = 0; i < doc.overflow.length; i += 1) {
-      if (doc.overflow[i].id === cardId) {
-        idx = i;
-        break;
-      }
-    }
-    if (idx === -1) return false;
-    pushUndoSnapshot();
-    var card = doc.overflow[idx];
-    var parsed = Core.stripBlockPrefix(card.text);
-    var newBlk = Core.createBlock(parsed.type, [parsed.text]);
-    var insertPos = doc.blocks.length;
-    if (state.activeBlockId) {
-      var activeIdx = findBlockIndex(doc, state.activeBlockId);
-      if (activeIdx !== -1) insertPos = activeIdx + 1;
-    }
-    doc.blocks.splice(insertPos, 0, newBlk);
-    doc.overflow.splice(idx, 1);
-    markSessionActivity(newBlk.id, 'drafted');
-    recordHistorySnapshot('Inserted Overflow card');
-    renderPageBlocks();
-    focusBlock(newBlk.id, true);
-    if (Audio) Audio.playSettle();
-    saveToStorage();
-    showToast('Inserted card back into draft');
     return true;
   }
 
@@ -6755,7 +6175,7 @@
   /** The view mode in use (slice 16): the one the writer chose, else Write in every theme (FW-04). */
   function currentViewMode() {
     if (finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
-    return ViewMode.resolve(state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
+    return ViewMode.resolve(arrivalUi.view() || state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
   }
 
   /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
@@ -6813,6 +6233,7 @@
     if (!next) return currentViewMode();
     var prev = currentViewMode();
     if (next === ViewMode.SKIM && prev !== ViewMode.SKIM) state.skimFrom = prev;
+    arrivalUi.viewChosen(); // a visit's Write gives way to a view that is chosen (ADR 0072)
     state.settings.viewMode = next;
     if (!ViewMode.shows(next, 'lab')) {
       openLabGuideOverlay(false);
@@ -7410,369 +6831,6 @@
     saveToStorage();
   }
 
-  /* --------------------------------------------------------------------------
-   * File I/O & Exports (Working .md, Clean .md, Word .docx, LaTeX .tex)
-   * ------------------------------------------------------------------------*/
-
-  var MD_MIME = 'text/markdown;charset=utf-8';
-  var TEX_MIME = 'application/x-tex;charset=utf-8';
-  var DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-
-  function triggerBrowserDownload(filename, dataOrBlob, mimeType) {
-    var blob = dataOrBlob instanceof Blob ? dataOrBlob : new Blob([dataOrBlob], { type: mimeType });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () {
-      URL.revokeObjectURL(url);
-    }, 500);
-  }
-
-  function isStandaloneWebApp() {
-    return Boolean(typeof navigator !== 'undefined' && navigator.standalone === true);
-  }
-
-  async function shareFileOrDownload(filename, dataOrBlob, mimeType, forceShare) {
-    var blob = dataOrBlob instanceof Blob ? dataOrBlob : new Blob([dataOrBlob], { type: mimeType });
-    var shouldShare = Boolean(forceShare || isStandaloneWebApp());
-    if (
-      shouldShare &&
-      typeof File === 'function' &&
-      typeof navigator !== 'undefined' &&
-      typeof navigator.share === 'function'
-    ) {
-      try {
-        var file = new File([blob], filename, { type: mimeType });
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: filename });
-          showToast('Shared ' + filename);
-          return true;
-        }
-      } catch (err) {
-        if (err && err.name === 'AbortError') {
-          showToast('Share canceled');
-          return false;
-        }
-        if (forceShare) {
-          triggerBrowserDownload(filename, blob, mimeType);
-          showToast('Downloaded ' + filename);
-          return true;
-        }
-      }
-    }
-    triggerBrowserDownload(filename, blob, mimeType);
-    return true;
-  }
-
-  async function openWorkingMarkdown() {
-    closeAllPopoversExcept(null);
-    if (window.electronAPI && typeof window.electronAPI.openFile === 'function') {
-      var res = await fileUi.open();
-      if (!res || res.canceled) return;
-      fileUi.opened(res); // a new draft, or the draft that already has this file (EL-05)
-      return;
-    }
-    el('browserFileInput').click();
-  }
-
-  /** A working .md's text as a draft: its front matter's tags with it. `id` keeps a draft's own. */
-  function parseOpenedMarkdown(content, filePath, id) {
-    var front = Tags.readFrontMatter(content);
-    var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null, id: id });
-    Tags.addTo(doc, front.tags.join(','));
-    return doc;
-  }
-
-  /**
-   * Show a working .md's text as a draft: a new one, or, given `into` (a draft kept in that file
-   * with no changes of its own, ADR 0058), that draft brought up to date where it is, keeping what
-   * the file doesn't hold as Source view does.
-   */
-  function loadOpenedMarkdown(content, filePath, into) {
-    if (state.sourceMode) {
-      state.sourceMode = false;
-      el('sourceView').classList.add('wo-hidden');
-      el('pageView').classList.remove('wo-hidden');
-      el('sourceToggleBtn').classList.remove('is-active');
-    }
-    var at = state.docs.indexOf(into);
-    var doc = parseOpenedMarkdown(content, filePath, at === -1 ? undefined : into.id);
-    if (at === -1) {
-      state.docs.unshift(doc);
-    } else {
-      doc.meta = Drafts.keptThroughSource(into.meta, doc.meta);
-      state.docs[at] = doc;
-    }
-    state.activeDocId = doc.id;
-    state.trimProposals = [];
-    renderPageBlocks();
-    fileUi.written(doc);
-    saveToStorage();
-    showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
-  }
-
-  async function saveWorkingMarkdown(saveAs) {
-    settleTyping();
-    closeAllPopoversExcept(null);
-    if (state.sourceMode) toggleSourceMode();
-    var doc = activeDoc();
-    if (!doc) return null;
-    var content = Core.serializeWorkingMarkdown(doc);
-    var defaultName = safeFilename(doc.title, 'md');
-    state.lastExport = { kind: 'working-md', filename: defaultName, data: content };
-
-    if (window.electronAPI && typeof window.electronAPI.saveFile === 'function') {
-      var res = await fileUi.save(doc, {
-        filePath: saveAs ? null : doc.filePath,
-        defaultName: defaultName,
-        content: content
-      });
-      if (res && !res.canceled && res.filePath) {
-        doc.filePath = res.filePath;
-        saveToStorage();
-        showToast('Saved ' + baseName(res.filePath));
-      }
-      return content;
-    }
-
-    if (isStandaloneWebApp()) {
-      await shareFileOrDownload(defaultName, content, MD_MIME, false);
-    } else {
-      triggerBrowserDownload(defaultName, content, MD_MIME);
-      showToast('Downloaded working file ' + defaultName);
-    }
-    saveToStorage();
-    return content;
-  }
-
-  /**
-   * The check before export or publish (writing help, item 9): what is still open in the draft,
-   * each with its paragraph. It lists and asks; it never changes the draft or stops an export.
-   */
-  function preflightItems(doc) {
-    if (!doc) return [];
-    var clean = plainParagraphs(doc);
-    return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes) });
-  }
-
-  /** The items as lines, each with Show me: it closes the dialog the list is in and goes to the paragraph. */
-  function renderPreflightList(listId, items, modalId) {
-    var list = el(listId);
-    var ids = Preflight.numbered(activeDoc().blocks); // ¶ numbers as the Lab's (DR4)
-    list.innerHTML = '';
-    items.forEach(function (item) {
-      var li = document.createElement('li');
-      li.className = 'wo-preflight-item';
-      var text = document.createElement('span');
-      text.className = 'wo-preflight-text';
-      text.textContent = Preflight.describe(item, ids);
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-btn wo-btn-plain wo-btn-xs';
-      btn.textContent = 'Show me';
-      btn.addEventListener('click', function () {
-        closeAccessibleModal(modalId);
-        focusAndPulseBlock(item.blockId);
-      });
-      li.appendChild(text);
-      li.appendChild(btn);
-      list.appendChild(li);
-    });
-  }
-
-  var pendingExport = null;
-
-  /** An export that lists what is still open first, if anything is; "Export anyway" goes on. */
-  function exportAfterCheck(run) {
-    return function () {
-      if (state.sourceMode) toggleSourceMode();
-      var items = preflightItems(activeDoc());
-      if (!items.length) return run();
-      closeAllPopoversExcept(null);
-      pendingExport = run;
-      el('preflightSummary').textContent = Preflight.summary(items);
-      renderPreflightList('preflightList', items, 'preflightModal');
-      openAccessibleModal('preflightModal', document.activeElement);
-      return null;
-    };
-  }
-
-  function exportAnyway() {
-    var run = pendingExport;
-    pendingExport = null;
-    closeAccessibleModal('preflightModal');
-    if (run) run();
-  }
-
-  /**
-   * One LaTeX target (article, book or handout) with the draft's images (writing help 14d):
-   * { tex, texName, zip, holds }, where zip is there only when the draft shows images (in images/) or
-   * cites its references (references.bib, ADR 0055). For the server's PDF (`forPdf`), which takes
-   * the .tex and images alone, the bibliography is written into the .tex instead.
-   */
-  function latexMade(doc, kind, forPdf) {
-    var found = LatexBundle.collect(doc, Core);
-    var bib = forPdf ? null : LatexBundle.bibFile(doc, Core);
-    var opts = { images: found.paths, bibliography: forPdf ? 'inline' : 'file' };
-    var made = { tex: kind === 'article' ? Latex.exportLatex(doc, opts) : Notes.tufteLatex(doc, Core, kind, opts), texName: safeFilename(doc.title, 'tex') };
-    var files = found.files.concat(bib || []);
-    made.holds = LatexBundle.contents(found.files.length, bib);
-    if (files.length) made.zip = Bytes.buildStoredZip(LatexBundle.entries(made.texName, made.tex, files));
-    return made;
-  }
-
-  /** The pieces of a LaTeX export: the .tex alone, or the zip with images/ when the draft shows images. */
-  function latexFile(kind, label) {
-    return function (doc) {
-      var made = latexMade(doc, kind);
-      if (!made.zip) return { data: made.tex };
-      var zipLabel = label + ' with ' + made.holds;
-      return { filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: zipLabel, saved: zipLabel, data: made.zip };
-    };
-  }
-
-  /**
-   * Writes text or bytes out as a file: the share sheet when asked to share, else Electron's save
-   * dialog, the share sheet in the installed app, or a download. file.saved, when given, is what the
-   * toast names after the save dialog (it has no file name to add).
-   */
-  async function exportTextFile(file) {
-    state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
-    if (file.share) {
-      if (await shareFileOrDownload(file.filename, file.data, file.mime, true)) finishUi.saved(file);
-    } else if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var payload = { format: file.format, defaultName: file.filename };
-      if (typeof file.data === 'string') payload.content = file.data;
-      else payload.bytes = Array.from(file.data);
-      var res = await fileUi.exportFile(payload);
-      if (res && !res.canceled) finishUi.saved(file, res.filePath);
-    } else if (isStandaloneWebApp()) {
-      if (await shareFileOrDownload(file.filename, file.data, file.mime, false)) finishUi.saved(file);
-    } else {
-      triggerBrowserDownload(file.filename, file.data, file.mime);
-      finishUi.saved(file);
-    }
-    return file.data;
-  }
-
-  /**
-   * Every file export, keyed by the desktop menu's action id: its kind (recorded as the last
-   * export), file extension, the format Electron's dialog filters by, its type, what the toast calls
-   * it (saved: after the save dialog, when that differs), the File menu item (and Share item) that
-   * runs it, what it hands back with no draft open, and make(doc), the file's pieces ({ data } at
-   * least; LaTeX with images replaces the name, format, type and label with the zip's).
-   */
-  var EXPORTS = {
-    'export-clean-md': {
-      kind: 'clean-md', ext: 'clean.md', format: 'md', mime: MD_MIME, label: 'Clean Markdown', menu: 'menuExportCleanMd', shareMenu: 'menuShareCleanMd', none: '',
-      make: function (doc) { return { data: Tags.frontMatter(Tags.tagsOf(doc)) + Core.serializeCleanMarkdown(doc) }; }
-    },
-    'export-docx': {
-      kind: 'docx', ext: 'docx', format: 'docx', mime: DOCX_MIME, label: 'Microsoft Word', saved: 'Microsoft Word (.docx)', menu: 'menuExportDocx', shareMenu: 'menuShareDocx', none: null,
-      make: function (doc) { return { data: Docx.exportDocxBytes(doc) }; }
-    },
-    'export-tex': {
-      kind: 'tex', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX', saved: 'LaTeX (.tex)', menu: 'menuExportLatex', none: '',
-      make: latexFile('article', 'LaTeX')
-    },
-    'export-tufte-book': {
-      kind: 'tex-tufte-book', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX, Tufte book', menu: 'menuExportTufteBook', none: '',
-      make: latexFile('book', 'LaTeX, Tufte book')
-    },
-    'export-tufte-handout': {
-      kind: 'tex-tufte-handout', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX, Tufte handout', menu: 'menuExportTufteHandout', none: '',
-      make: latexFile('handout', 'LaTeX, Tufte handout')
-    },
-    // One HTML page with the notes in its margin (writing help 14).
-    'export-html': {
-      kind: 'html', ext: 'html', format: 'html', mime: 'text/html;charset=utf-8', label: 'HTML', menu: 'menuExportHtml', none: '',
-      make: function (doc) { return { data: Notes.html(doc, Core, Publish.renderHtmlRuns) }; }
-    },
-    // The draft with what is still open in it as CriticMarkup (writing help WH14c): alternatives,
-    // ghosted words, and side, margin and paragraph notes, for review in a tool that reads it.
-    'export-critic-md': {
-      kind: 'critic-md', ext: 'critic.md', format: 'md', mime: MD_MIME, label: 'CriticMarkup', menu: 'menuExportCritic', none: '',
-      make: function (doc) { return { data: Critic.markdown(doc, Core, { paragraphNotes: draftOutline(doc).notes }) }; }
-    }
-  };
-
-  /**
-   * The one road out for a draft (EXPORTS): leave Source view, build the file, record it and write
-   * it (exportTextFile). With share, it goes to the share sheet (kind "share-…") wherever it runs.
-   */
-  async function exportDraft(id, options) {
-    settleTyping();
-    var entry = EXPORTS[id];
-    var share = Boolean(options && options.share);
-    closeAllPopoversExcept(null);
-    if (state.sourceMode) toggleSourceMode();
-    var doc = activeDoc();
-    if (!doc) return entry.none;
-    // Word and LaTeX take a drawing as its PNG: only then is there anything to wait for.
-    var made = drawingUi.exportDoc(id, doc);
-    if (made !== doc) made = await made;
-    var file = Object.assign({}, entry, { filename: safeFilename(doc.title, entry.ext), share: share }, entry.make(made));
-    if (share) file.kind = 'share-' + entry.kind;
-    return exportTextFile(file);
-  }
-
-  function exportFor(id, options) {
-    return function () { return exportDraft(id, options); };
-  }
-
-  function exportCleanMarkdown() { return exportDraft('export-clean-md'); }
-  function exportDocxFile() { return exportDraft('export-docx'); }
-  function exportLatexFile() { return exportDraft('export-tex'); }
-  function shareCleanMarkdown() { return exportDraft('export-clean-md', { share: true }); }
-  function shareDocxFile() { return exportDraft('export-docx', { share: true }); }
-
-  /*
-   * PDF on the hosted app (writing help 14d; docs/adr/0006, "PDF from LaTeX"): signed in, and only
-   * while GET /api/pdf says a compile worker answers, File offers PDF beside the LaTeX exports. The
-   * page sends the same export (the .tex, or the zip with images/) and saves the PDF it gets back.
-   * Opened as a file, signed out, or as the desktop or iPad build, none of it shows or is asked.
-   */
-  var pdfOffer = { userId: null, available: false };
-
-  function showPdfOffer() {
-    el('filePdfSection').classList.toggle('wo-hidden', !(pdfOffer.available && account.user));
-  }
-
-  function renderPdfForAccount() {
-    var userId = account.user ? account.user.id : null;
-    if (userId === pdfOffer.userId) return showPdfOffer();
-    pdfOffer.userId = userId;
-    pdfOffer.available = false;
-    showPdfOffer();
-    if (!userId) return null;
-    state.pdfReady = LatexBundle.pdfAvailable(account.api).then(function (yes) {
-      pdfOffer.available = yes;
-      showPdfOffer();
-    });
-    return state.pdfReady;
-  }
-
-  async function exportPdfFile(kind) {
-    closeAllPopoversExcept(null);
-    var doc = activeDoc();
-    if (!doc) return null;
-    var made = latexMade(doc, kind, true);
-    showToast('Making the PDF…');
-    var got = await LatexBundle.requestPdf(fetch.bind(window), LatexBundle.pdfBody(made));
-    if (!got.ok) {
-      if (got.status === 401) accountUi.serverSignedOut();
-      showToast(got.message);
-      return null;
-    }
-    return exportTextFile({
-      kind: 'pdf', filename: LatexBundle.pdfName(made.texName, kind), format: 'pdf', mime: 'application/pdf', label: 'PDF', data: got.pdf
-    });
-  }
-
   /* Side and margin notes (writing help 14) ------------------------------------------------- */
 
   function isNoteToken(t) {
@@ -8050,6 +7108,7 @@
   // The action each registered editing command runs (`run` in src/commands.js).
   var commandActions = {
     account: function () { accountUi.openAccount(); },
+    copyDraftLink: function () { arrivalUi.copyLink(state.activeDocId); },
     draftTags: draftsUi.openPageTags,
     undo: performUndo,
     redo: performRedo,
@@ -8066,7 +7125,7 @@
     bold: function () { toggleFormatOnSelection('**'); },
     italic: function () { toggleFormatOnSelection('*'); },
     quote: function () { toggleQuote(); },
-    link: function () { startLink(); },
+    link: function () { linksUi.startLink(); },
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
     flipNext: function () { flipTake(1); },
@@ -8291,7 +7350,7 @@
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop() });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop(), linkable: arrivalUi.linkOffered() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -8723,708 +7782,6 @@
     return state.internalClipboard || '';
   }
 
-  function truncateLabel(str, maxLen) {
-    var clean = String(str || '').trim().replace(/\s+/g, ' ');
-    if (clean.length <= maxLen) return clean;
-    return clean.slice(0, maxLen - 1) + '…';
-  }
-
-  function clampContextMenuPosition(x, y) {
-    var menu = el('contextMenu');
-    if (!menu) return;
-    var vw = window.innerWidth || 1024;
-    var vh = window.innerHeight || 768;
-    var w = menu.offsetWidth || 288;
-    var h = menu.offsetHeight || 420;
-    var left = Math.max(8, Math.min(x, vw - w - 8));
-    var top = Math.max(8, Math.min(y, vh - h - 8));
-    menu.style.left = Math.round(left) + 'px';
-    menu.style.top = Math.round(top) + 'px';
-  }
-
-  function getCaretRangeFromPoint(x, y) {
-    try {
-      if (typeof document.caretRangeFromPoint === 'function') {
-        return document.caretRangeFromPoint(x, y);
-      }
-      if (typeof document.caretPositionFromPoint === 'function') {
-        var pos = document.caretPositionFromPoint(x, y);
-        if (pos && pos.offsetNode) {
-          var r = document.createRange();
-          r.setStart(pos.offsetNode, pos.offset);
-          r.collapse(true);
-          return r;
-        }
-      }
-    } catch (_) {
-      // ignore
-    }
-    return null;
-  }
-
-  function buildSpellcheckDocWords(doc) {
-    var counts = {};
-    if (!doc || !Array.isArray(doc.blocks)) return counts;
-    for (var i = 0; i < doc.blocks.length; i += 1) {
-      var b = doc.blocks[i];
-      if (!b || b.ghosted || b.type === 'hr') continue;
-      var raw = Core.shownVariant(b);
-      var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(raw));
-      var matches = plain.match(/[A-Za-z'\u2019-]{2,}/g) || [];
-      for (var m = 0; m < matches.length; m += 1) {
-        var key = matches[m].replace(/\u2019/g, "'").toLowerCase();
-        counts[key] = (counts[key] || 0) + 1;
-      }
-    }
-    return counts;
-  }
-
-  function isRangeAtSentenceStart(range, editableEl) {
-    if (!range || !editableEl) return false;
-    try {
-      var pre = document.createRange();
-      pre.selectNodeContents(editableEl);
-      pre.setEnd(range.startContainer, range.startOffset);
-      var before = pre.toString().replace(/[\s"'\u201C\u2018([]+$/, '');
-      if (!before) return true;
-      return /[.!?]$/.test(before);
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function getSingleWordSpellTarget(selInfo, wordInfo) {
-    var src = null;
-    if (selInfo && !selInfo.multiBlock && selInfo.range && selInfo.editable) {
-      var trimmed = String(selInfo.text || '').trim();
-      var cleaned = trimmed
-        .replace(/^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/, '')
-        .replace(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/, '');
-      if (cleaned && /^[A-Za-z][A-Za-z'\u2019-]{1,48}$/.test(cleaned) && !/\s/.test(trimmed)) {
-        src = {
-          blockId: selInfo.blockId,
-          text: cleaned,
-          range: selInfo.range.cloneRange(),
-          editable: selInfo.editable
-        };
-      }
-    } else if (wordInfo && wordInfo.range && wordInfo.editable) {
-      var wClean = String(wordInfo.text || '')
-        .replace(/^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/, '')
-        .replace(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/, '');
-      if (wClean && /^[A-Za-z][A-Za-z'\u2019-]{1,48}$/.test(wClean)) {
-        src = {
-          blockId: wordInfo.blockId,
-          text: wClean,
-          range: wordInfo.range.cloneRange(),
-          editable: wordInfo.editable
-        };
-      }
-    }
-    if (src) {
-      src.sentenceStart = isRangeAtSentenceStart(src.range, src.editable);
-    }
-    return src;
-  }
-
-  function replaceContextSpellWord(target, replacement) {
-    if (!target || !target.spellTarget || !replacement) return false;
-    var st = target.spellTarget;
-    var doc = activeDoc();
-    var blk = findBlock(doc, st.blockId || target.blockId);
-    if (!blk || !st.range || !st.editable) return false;
-    pushUndoSnapshot();
-    var range = st.range.cloneRange();
-    var origSlice = range.toString();
-    var leadPunct = (origSlice.match(/^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/) || [''])[0];
-    var trailPunct = (origSlice.match(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/) || [''])[0];
-    var finalText = leadPunct + replacement + trailPunct;
-    range.deleteContents();
-    var tn = document.createTextNode(finalText);
-    range.insertNode(tn);
-    try {
-      var sel = window.getSelection();
-      if (sel) {
-        var collapsed = document.createRange();
-        collapsed.setStart(tn, finalText.length);
-        collapsed.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(collapsed);
-      }
-    } catch (_) {
-      // ignore
-    }
-    blk.variants[blk.activeVariant] = serializeEditableDom(st.editable);
-    renderSingleBlock(blk.id);
-    refreshStatsAndLabIndicators();
-    saveToStorage();
-    showToast('Replaced with "' + replacement + '"');
-    return true;
-  }
-
-  function renderContextSpellSection(target) {
-    var sec = el('ctxSpellSection');
-    var listEl = el('ctxSpellSuggestionsList');
-    if (!sec || !listEl) return;
-    listEl.innerHTML = '';
-
-    var spellOn = state.settings.spellcheck !== false;
-    if (!spellOn || !target || !target.spellTarget || target.altSpan || target.ghostSpan) {
-      sec.classList.add('wo-hidden');
-      return;
-    }
-
-    var wordText = target.spellTarget.text;
-    var lowWord = wordText.replace(/\u2019/g, "'").toLowerCase();
-    var suggestions = [];
-    var seenSug = {};
-
-    function pushSug(s) {
-      var val = String(s || '').trim();
-      var k = val.toLowerCase();
-      if (!val || k === lowWord || seenSug[k]) return;
-      seenSug[k] = true;
-      suggestions.push(val);
-    }
-
-    var nativeSpell = state.pendingElectronSpell;
-    var hasNativeMatch = Boolean(
-      nativeSpell &&
-      nativeSpell.at &&
-      Date.now() - nativeSpell.at < 1500 &&
-      String(nativeSpell.misspelledWord || nativeSpell.word || '').replace(/\u2019/g, "'").toLowerCase() === lowWord
-    );
-    if (hasNativeMatch && Array.isArray(nativeSpell.suggestions)) {
-      nativeSpell.suggestions.forEach(pushSug);
-    }
-
-    var checker = globalThis.WriteOnSpellcheck;
-    var checkRes = checker && typeof checker.checkWord === 'function'
-      ? checker.checkWord(wordText, {
-          customWords: state.settings.customDictionary || [],
-          ignoredWords: state.ignoredSpellWords || {},
-          docWords: buildSpellcheckDocWords(activeDoc()),
-          sentenceStart: Boolean(target.spellTarget.sentenceStart),
-          maxSuggestions: 5
-        })
-      : { misspelled: false, suggestions: [] };
-
-    if (Array.isArray(checkRes.suggestions)) {
-      checkRes.suggestions.forEach(pushSug);
-    }
-
-    if (!suggestions.length && !checkRes.misspelled && !hasNativeMatch) {
-      sec.classList.add('wo-hidden');
-      return;
-    }
-
-    suggestions.slice(0, 5).forEach(function (sug) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-menu-item wo-ctx-spell-suggestion';
-      var strong = document.createElement('strong');
-      strong.textContent = sug;
-      btn.appendChild(strong);
-      btn.addEventListener('click', function () {
-        var t = state.contextTarget;
-        closeAllPopoversExcept(null);
-        replaceContextSpellWord(t, sug);
-      });
-      listEl.appendChild(btn);
-    });
-
-    if (el('ctxSpellAddDictLabel')) {
-      el('ctxSpellAddDictLabel').textContent = 'Add "' + truncateLabel(wordText, 20) + '" to Dictionary';
-    }
-    sec.classList.remove('wo-hidden');
-    if (typeof target.x === 'number' && typeof target.y === 'number') {
-      clampContextMenuPosition(target.x, target.y);
-    }
-  }
-
-  /** The words the right-click menu's ?? would ask about: the alternative's take, the selection, the word, or the paragraph. */
-  function contextSuggestText(altSpan, selInfo, wordInfo, blk) {
-    if (altSpan) return altSpan.querySelector('.wo-alt-label').textContent;
-    if (selInfo && !selInfo.multiBlock) return selInfo.text;
-    if (wordInfo) return wordInfo.text;
-    return Core.resolveInlineClean(blk.variants[blk.activeVariant]);
-  }
-
-  function openContextMenu(ev) {
-    var hasNativeMenuApi = Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
-    if (ev.shiftKey) {
-      if (hasNativeMenuApi) {
-        ev.preventDefault();
-        window.electronAPI.showNativeContextMenu({ x: ev.clientX, y: ev.clientY });
-      }
-      return;
-    }
-    if (touchMode() && !ev.fromMore) {
-      // A long-press (slice M1): the compact selection toolbar, not the full menu over the words.
-      ev.preventDefault();
-      closeAllPopoversExcept(null);
-      updateSelectionToolbar();
-      setTimeout(updateSelectionToolbar, 0);
-      return;
-    }
-    el('contextMenu').classList.toggle('is-touch', touchMode());
-    var pageView = el('pageView');
-    if (state.sourceMode || !pageView || pageView.classList.contains('wo-hidden')) return;
-
-    ev.preventDefault();
-    closeAllPopoversExcept('contextMenu');
-
-    var doc = activeDoc();
-    if (!doc) return;
-
-    var targetNode = ev.target && ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
-    var blockEl = targetNode && targetNode.closest ? targetNode.closest('.wo-block') : null;
-    if (!blockEl && state.activeBlockId) {
-      blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + state.activeBlockId + '"]');
-    }
-    if (!blockEl) {
-      blockEl = el('editorContainer').querySelector('.wo-block');
-    }
-    var blockId = blockEl ? blockEl.getAttribute('data-block-id') : (doc.blocks[0] && doc.blocks[0].id);
-    var blk = findBlock(doc, blockId);
-    if (!blk) return;
-
-    state.activeBlockId = blockId;
-
-    var altSpan = targetNode && targetNode.closest ? targetNode.closest('.wo-alt') : null;
-    var ghostSpan = targetNode && targetNode.closest ? targetNode.closest('.wo-ghost') : null;
-    var altId = altSpan ? altSpan.getAttribute('data-alt-id') : null;
-    var ghostId = ghostSpan ? ghostSpan.getAttribute('data-ghost-id') : null;
-
-    var selInfo = null;
-    var wordInfo = null;
-    var caretRange = null;
-    var mbRange = getMultiSelectedBlockRange();
-
-    if (mbRange && mbRange.blocks.length >= 2) {
-      var mbEditable = el('editorContainer').querySelector('.wo-block[data-block-id="' + mbRange.blocks[0].id + '"] .wo-editable');
-      selInfo = {
-        multiBlock: true,
-        blockId: mbRange.blocks[0].id,
-        startBlockId: mbRange.blocks[0].id,
-        endBlockId: mbRange.blocks[mbRange.blocks.length - 1].id,
-        text: getMultiSelectedText(true),
-        range: null,
-        editable: mbEditable
-      };
-      blockId = selInfo.blockId;
-      blk = mbRange.blocks[0];
-    }
-
-    var sel = !selInfo ? window.getSelection() : null;
-
-    if (sel && sel.rangeCount > 0) {
-      var preR = sel.getRangeAt(0);
-      var preAnchor = preR.commonAncestorContainer.nodeType === 1
-        ? preR.commonAncestorContainer
-        : preR.commonAncestorContainer.parentElement;
-      var preEditable = preAnchor && preAnchor.closest ? preAnchor.closest('.wo-editable') : null;
-      if (preEditable && !preR.collapsed && preR.toString().trim()) {
-        var preBlockId = preEditable.getAttribute('data-block-id');
-        selInfo = {
-          blockId: preBlockId,
-          text: preR.toString(),
-          range: preR.cloneRange(),
-          editable: preEditable
-        };
-        blockId = preBlockId;
-        blk = findBlock(doc, blockId) || blk;
-      }
-    }
-
-    var hasPointerCoords = typeof ev.clientX === 'number' && typeof ev.clientY === 'number' && (ev.clientX !== 0 || ev.clientY !== 0);
-    if (!selInfo && hasPointerCoords) {
-      var ptRange = getCaretRangeFromPoint(ev.clientX, ev.clientY);
-      if (ptRange) {
-        var ptEl = ptRange.startContainer.nodeType === 1 ? ptRange.startContainer : ptRange.startContainer.parentElement;
-        var ptEditable = ptEl && ptEl.closest ? ptEl.closest('.wo-editable') : null;
-        if (ptEditable) {
-          var ptBlockId = ptEditable.getAttribute('data-block-id');
-          if (ptBlockId) {
-            blockId = ptBlockId;
-            blk = findBlock(doc, blockId) || blk;
-            state.activeBlockId = blockId;
-          }
-          caretRange = ptRange.cloneRange();
-          if (ptRange.startContainer.nodeType === 3) {
-            try {
-              var sPt = window.getSelection();
-              sPt.removeAllRanges();
-              sPt.addRange(ptRange);
-              wordInfo = expandCaretToWordIfCollapsed();
-            } catch (_) {
-              // ignore
-            }
-          }
-        }
-      }
-    }
-
-    if (!selInfo && !caretRange && sel && sel.rangeCount > 0) {
-      var r = sel.getRangeAt(0);
-      var anchorNode = r.commonAncestorContainer.nodeType === 1
-        ? r.commonAncestorContainer
-        : r.commonAncestorContainer.parentElement;
-      var editable = anchorNode && anchorNode.closest ? anchorNode.closest('.wo-editable') : null;
-      if (editable) {
-        var selBlockId = editable.getAttribute('data-block-id');
-        if (selBlockId) {
-          blockId = selBlockId;
-          blk = findBlock(doc, blockId) || blk;
-        }
-        caretRange = r.cloneRange();
-        wordInfo = expandCaretToWordIfCollapsed();
-      }
-    }
-
-    var x = typeof ev.clientX === 'number' ? ev.clientX : 120;
-    var y = typeof ev.clientY === 'number' ? ev.clientY : 120;
-
-    state.contextTarget = {
-      x: x,
-      y: y,
-      blockId: blockId,
-      altId: altId,
-      altSpan: altSpan,
-      ghostId: ghostId,
-      ghostSpan: ghostSpan,
-      selectionInfo: selInfo,
-      wordInfo: wordInfo,
-      caretRange: caretRange,
-      spellTarget: !altSpan && !ghostSpan ? getSingleWordSpellTarget(selInfo, wordInfo) : null
-    };
-
-    renderContextSpellSection(state.contextTarget);
-    el('ctxSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(contextSuggestText(altSpan, selInfo, wordInfo, blk)));
-
-    // Contextual token section (.wo-alt or .wo-ghost)
-    // Only what fits where you clicked (ED-16): on a take or ghosted words their own actions, on
-    // plain text Write_On's; Cut, Copy and Paste after either.
-    var tokenSec = el('ctxTokenSection');
-    var showTokenSec = Boolean(altSpan || ghostSpan);
-    tokenSec.classList.toggle('wo-hidden', !showTokenSec);
-    el('ctxTextSection').classList.toggle('wo-hidden', showTokenSec);
-    el('ctxEditAltBtn').classList.toggle('wo-hidden', !altSpan);
-    el('ctxFlipAltBtn').classList.toggle('wo-hidden', !altSpan);
-    el('ctxSettleAltBtn').classList.toggle('wo-hidden', !altSpan);
-    ['ctxBlindAltBtn', 'ctxStashUnusedBtn', 'ctxChordAltBtn', 'ctxClearBotBtn'].forEach(function (id) {
-      el(id).classList.toggle('wo-hidden', !altSpan);
-    });
-    el('ctxRestoreGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
-    el('ctxGhostToOverflowBtn').classList.toggle('wo-hidden', !ghostSpan);
-    el('ctxDeleteGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
-    el('ctxTokenLabel').textContent = altSpan ? 'Take' : (ghostSpan ? 'Ghosted text' : 'Active token');
-
-    // Dynamic Write_On labels
-    el('ctxAddAltLabel').textContent = selInfo && !selInfo.multiBlock
-      ? '+ Take'
-      : (wordInfo ? '+ Take on "' + truncateLabel(wordInfo.text, 16) + '"' : '+ Paragraph take');
-    el('ctxGhostLabel').textContent = selInfo
-      ? (selInfo.multiBlock ? 'Ghost Selected Blocks' : 'Ghost Selection')
-      : (blk.ghosted ? 'Restore paragraph' : 'Ghost paragraph');
-    el('ctxOverflowLabel').textContent = selInfo
-      ? 'Sweep Selection to Overflow'
-      : 'Sweep paragraph to Overflow';
-
-    var hasSelection = Boolean(selInfo && selInfo.text.trim());
-    el('ctxCutBtn').disabled = !hasSelection;
-    el('ctxCopyBtn').disabled = !hasSelection;
-
-    var menu = el('contextMenu');
-    menu.classList.remove('wo-hidden');
-    clampContextMenuPosition(x, y);
-  }
-
-  function insertTextIntoContextTarget(target, text) {
-    var doc = activeDoc();
-    var blk = findBlock(doc, target.blockId);
-    if (!blk) return;
-    pushUndoSnapshot();
-
-    var normalized = String(text == null ? '' : text).replace(/\r\n/g, '\n');
-    var payloadText = normalized.replace(/\n+/g, ' ');
-
-    if (target.selectionInfo && target.selectionInfo.range) {
-      var r = target.selectionInfo.range;
-      r.deleteContents();
-      r.insertNode(document.createTextNode(payloadText));
-      blk.variants[blk.activeVariant] = serializeEditableDom(target.selectionInfo.editable);
-      renderSingleBlock(target.blockId);
-    } else if (target.caretRange) {
-      var cr = target.caretRange;
-      var editableEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"] .wo-editable');
-      if (editableEl && editableEl.contains(cr.startContainer)) {
-        cr.insertNode(document.createTextNode(payloadText));
-        blk.variants[blk.activeVariant] = serializeEditableDom(editableEl);
-        renderSingleBlock(target.blockId);
-      } else {
-        blk.variants[blk.activeVariant] = (blk.variants[blk.activeVariant] || '') + payloadText;
-        renderSingleBlock(target.blockId);
-      }
-    } else {
-      var cur = blk.variants[blk.activeVariant] || '';
-      var spacer = cur && !/\s$/.test(cur) && payloadText && !/^\s/.test(payloadText) ? ' ' : '';
-      blk.variants[blk.activeVariant] = cur + spacer + payloadText;
-      renderSingleBlock(target.blockId);
-    }
-
-    el('selectionToolbar').classList.add('wo-hidden');
-    state.selectionState = null;
-    saveToStorage();
-  }
-
-  function bindContextMenu() {
-    var pageView = el('pageView');
-    var ctxMenu = el('contextMenu');
-    if (!pageView || !ctxMenu) return;
-
-    pageView.addEventListener('contextmenu', openContextMenu);
-
-    // Keep text selection alive when clicking items inside custom context menu
-    ctxMenu.addEventListener('mousedown', function (ev) {
-      ev.preventDefault();
-    });
-
-    // Contextual token buttons
-    el('ctxEditAltBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.altId) openInlineAltPopover(t.blockId, t.altId, t.altSpan);
-    });
-    el('ctxFlipAltBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.altId) cycleInlineAlt(t.blockId, t.altId, 1);
-    });
-    el('ctxSettleAltBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.altId) {
-        state.altTarget = { mode: 'inline', blockId: t.blockId, altId: t.altId };
-        settleActiveAlt(false);
-      }
-    });
-    // A take's rarer actions (slice 15e: Midnight blue's takes list keeps only the takes).
-    [['ctxBlindAltBtn', startBlindSettle], ['ctxStashUnusedBtn', function () { settleActiveAlt(true); }],
-      ['ctxChordAltBtn', function () { linkInlineChords(); }], ['ctxClearBotBtn', clearBotAlternatives]].forEach(function (pair) {
-      el(pair[0]).addEventListener('click', function () {
-        var t = state.contextTarget;
-        runOnTakes(t && t.altId ? { mode: 'inline', blockId: t.blockId, altId: t.altId } : null, pair[1]);
-      });
-    });
-    el('ctxRestoreGhostBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.ghostId) {
-        state.ghostTarget = { blockId: t.blockId, ghostId: t.ghostId };
-        resolveGhostAction('restore');
-      }
-    });
-    el('ctxGhostToOverflowBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.ghostId) {
-        state.ghostTarget = { blockId: t.blockId, ghostId: t.ghostId };
-        resolveGhostAction('overflow');
-      }
-    });
-    el('ctxDeleteGhostBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.ghostId) {
-        state.ghostTarget = { blockId: t.blockId, ghostId: t.ghostId };
-        resolveGhostAction('delete');
-      }
-    });
-
-    // Write_On text editing actions
-    el('ctxAddAltBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      if (t.altSpan && t.altId) openInlineAltPopover(t.blockId, t.altId, t.altSpan);
-      else if (t.selectionInfo) makeInlineAltFromSelection(t.selectionInfo);
-      else if (t.wordInfo) makeInlineAltFromSelection(t.wordInfo);
-      else openBlockAltPopover(t.blockId);
-    });
-    el('ctxSuggestBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      var createdFresh = !(t.altSpan && t.altId) && Boolean(t.selectionInfo || t.wordInfo);
-      if (t.altSpan && t.altId) openInlineAltPopover(t.blockId, t.altId, t.altSpan);
-      else if (t.selectionInfo) makeInlineAltFromSelection(t.selectionInfo);
-      else if (t.wordInfo) makeInlineAltFromSelection(t.wordInfo);
-      else openBlockAltPopover(t.blockId);
-      triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: createdFresh });
-    });
-    el('ctxGhostBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      if (t.selectionInfo && t.selectionInfo.multiBlock) {
-        state.selectionState = t.selectionInfo;
-        ghostSelectionOrActiveBlock();
-      } else if (t.selectionInfo && t.selectionInfo.text.trim()) {
-        ghostInlineSelection(t.selectionInfo);
-      } else if (t.blockId) {
-        toggleGhostBlock(t.blockId);
-      }
-    });
-    el('ctxOverflowBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      if (t.selectionInfo && t.selectionInfo.text.trim()) {
-        sweepSelectionOrBlockToOverflow(t.selectionInfo);
-      } else if (t.blockId) {
-        sweepBlockToOverflow(t.blockId);
-      }
-    });
-
-    el('ctxStrikeBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t) toggleStrike(t.selectionInfo || t.wordInfo);
-    });
-    el('ctxInsertMathBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      insertOrWrapMathSelection(t ? t.blockId : state.activeBlockId, t ? (t.selectionInfo || t.wordInfo) : null);
-    });
-
-    el('ctxCopyBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.selectionInfo && t.selectionInfo.text) {
-        writeClipboard(t.selectionInfo.text);
-        showToast('Copied selection');
-      }
-    });
-    el('ctxCutBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t || !t.selectionInfo || !t.selectionInfo.text) return;
-      if (t.selectionInfo.multiBlock || !t.selectionInfo.range) {
-        writeClipboard(t.selectionInfo.text);
-        deleteMultiSelectedBlocks();
-        showToast('Cut selected blocks');
-        return;
-      }
-      pushUndoSnapshot();
-      writeClipboard(t.selectionInfo.text);
-      t.selectionInfo.range.deleteContents();
-      var blk = findBlock(activeDoc(), t.blockId);
-      if (blk) {
-        blk.variants[blk.activeVariant] = serializeEditableDom(t.selectionInfo.editable);
-        renderSingleBlock(t.blockId);
-      }
-      el('selectionToolbar').classList.add('wo-hidden');
-      state.selectionState = null;
-      saveToStorage();
-      showToast('Cut selection');
-    });
-    el('ctxPasteBtn').addEventListener('click', async function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      var clip = await readClipboard();
-      if (!clip) {
-        showToast('Clipboard empty or unavailable — press Ctrl+V');
-        return;
-      }
-      insertTextIntoContextTarget(t, clip);
-      showToast('Pasted');
-    });
-    ['menuFullScreen', 'settingFullScreenBtn'].forEach(function (id) {
-      el(id).addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-        toggleFullScreen();
-      });
-    });
-
-    if (el('ctxSpellAddDictBtn')) {
-      el('ctxSpellAddDictBtn').addEventListener('click', function () {
-        var t = state.contextTarget;
-        closeAllPopoversExcept(null);
-        var w = t && t.spellTarget ? t.spellTarget.text : '';
-        if (!w) return;
-        var norm = w.replace(/\u2019/g, "'").toLowerCase();
-        if (!Array.isArray(state.settings.customDictionary)) state.settings.customDictionary = [];
-        if (state.settings.customDictionary.indexOf(norm) === -1) {
-          state.settings.customDictionary.push(norm);
-        }
-        saveSettings();
-        if (window.electronAPI && typeof window.electronAPI.addSpellWord === 'function') {
-          window.electronAPI.addSpellWord(norm);
-        }
-        showToast('Added "' + w + '" to dictionary');
-      });
-    }
-
-    if (el('ctxSpellIgnoreBtn')) {
-      el('ctxSpellIgnoreBtn').addEventListener('click', function () {
-        var t = state.contextTarget;
-        closeAllPopoversExcept(null);
-        var w = t && t.spellTarget ? t.spellTarget.text : '';
-        if (!w) return;
-        var norm = w.replace(/\u2019/g, "'").toLowerCase();
-        state.ignoredSpellWords[norm] = true;
-        showToast('Ignored "' + w + '" for this session');
-      });
-    }
-
-    if (window.electronAPI && typeof window.electronAPI.onSpellcheckContext === 'function') {
-      window.electronAPI.onSpellcheckContext(function (data) {
-        state.pendingElectronSpell = {
-          misspelledWord: (data && data.misspelledWord) || '',
-          suggestions: Array.isArray(data && data.suggestions) ? data.suggestions : [],
-          at: Date.now()
-        };
-        if (state.contextTarget && !el('contextMenu').classList.contains('wo-hidden')) {
-          renderContextSpellSection(state.contextTarget);
-        }
-      });
-    }
-  }
-
-  /** Overflow's tab of the panel it shares with Sources (src/source-cards-ui.js, ADR 0069). */
-  function toggleOverflowDrawer(force) {
-    sourceCardsUi.toggle('overflow', force);
-  }
-
-  /** The panel itself, open or closed; which tab it shows is the part's. */
-  function setSidePanel(open) {
-    state.overflowOpen = open;
-    if (state.overflowOpen) onlyPanelWhenNarrow('overflow');
-    el('overflowDrawer').classList.toggle('wo-hidden', !state.overflowOpen);
-    if (!state.overflowOpen) setOverflowExtras(false);
-    syncOpenDrawersLayout();
-    if (state.overflowOpen) renderOverflowDrawer();
-    renderHandInk();
-  }
-
-  /*
-   * Overflow's stash box and scratch notes (slice 15f). Midnight blue's Overflow shows only the
-   * cards, as the reference's does; "notes" on its hint line and the palette bring the two up,
-   * until Overflow closes. Other themes always show them; the command takes you there.
-   */
-  function setOverflowExtras(open) {
-    el('overflowDrawer').classList.toggle('is-extras-open', open);
-    el('overflowExtrasBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-
-  function openOverflowExtras(open) {
-    if (!state.overflowOpen) toggleOverflowDrawer(true);
-    setOverflowExtras(open);
-    if (open) el('overflowInput').focus();
-  }
-
   function toggleLabDrawer(force) {
     settleTyping();
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
@@ -9442,399 +7799,6 @@
     applyLabMarkersToBlocks();
     // The notes measure the room up to the Lab's left edge: drawn again as it opens or closes (U9).
     renderHandInk();
-  }
-
-  /*
-   * Plan checks in the Lab (issue #147, slice TS2): experiment cards (src/experiments.js), who else
-   * reads this (src/readers.js) and estimate pads (src/estimates.js). Shown only while the draft has
-   * the checks on. The cards and the readers live in the draft's own record (doc.meta.experiments,
-   * doc.meta.readers: the owner's decision of 15 December 2026), only what says something; a pad
-   * is the draft's own text, a fenced ```estimate block. They ask questions and never rewrite.
-   * ------------------------------------------------------------------------*/
-
-  var plan = { drawn: '' };
-
-  function setPlanMeta(key, kept) {
-    var meta = activeMeta();
-    delete meta[key];
-    Object.assign(meta, kept);
-    scheduleSave();
-  }
-
-  /** The cards being written: those stored and any empty one just added (kept only while open). */
-  function planCards() {
-    var doc = activeDoc();
-    var stored = Experiments.list(doc.meta.experiments);
-    if (plan.cardsFor !== doc.id || JSON.stringify(Experiments.list(plan.cards)) !== JSON.stringify(stored)) plan.cards = stored;
-    plan.cardsFor = doc.id;
-    return plan.cards;
-  }
-
-  /** What the cards show: the draft and its cards; drawn again only when that changes elsewhere. */
-  function planKey(doc) {
-    return doc.id + JSON.stringify(plan.cards);
-  }
-
-  function setPlanCards(cards) {
-    plan.cards = cards;
-    setPlanMeta('experiments', Experiments.metaFields({ experiments: cards }));
-  }
-
-  function planField(label, hint, value, onInput) {
-    var wrap = document.createElement('label');
-    wrap.className = 'wo-plan-field';
-    var name = document.createElement('span');
-    name.textContent = label;
-    var input = document.createElement('input');
-    input.type = 'text';
-    input.className = 'wo-setting-textarea';
-    input.placeholder = hint;
-    input.value = value;
-    input.addEventListener('input', function () { onInput(input.value); });
-    wrap.appendChild(name);
-    wrap.appendChild(input);
-    return { wrap: wrap, input: input };
-  }
-
-  function questionList(questions) {
-    var list = document.createElement('ul');
-    list.className = 'wo-plan-questions';
-    questions.forEach(function (q) {
-      var li = document.createElement('li');
-      li.textContent = q;
-      list.appendChild(li);
-    });
-    return list;
-  }
-
-  function experimentCard(card) {
-    var item = document.createElement('li');
-    item.className = 'wo-plan-card';
-    item.setAttribute('data-card-id', card.id);
-    Experiments.FIELDS.forEach(function (f) {
-      var field = planField(f.label, f.hint, card[f.id], function (value) {
-        setPlanCards(Experiments.change(plan.cards, card.id, f.id, value));
-        plan.drawn = planKey(activeDoc());
-        renderPlanCounts();
-      });
-      field.input.setAttribute('data-field', f.id);
-      item.appendChild(field.wrap);
-    });
-    item.appendChild(questionList([]));
-    var remove = labButton('Remove', 'wo-btn-plain wo-plan-remove', function () {
-      setPlanCards(Experiments.remove(plan.cards, card.id));
-      renderPlan();
-    });
-    remove.setAttribute('aria-label', 'Remove this experiment card');
-    item.appendChild(remove);
-    return item;
-  }
-
-  function addExperimentCard() {
-    var cards = Experiments.add(planCards());
-    setPlanCards(cards);
-    renderPlan();
-    var input = el('planExperimentsList').querySelector('[data-card-id="' + cards[cards.length - 1].id + '"] [data-field="belief"]');
-    if (input) input.focus();
-  }
-
-  function readerRow(row) {
-    var role = Readers.ROLES.filter(function (r) { return r.id === row.role; })[0];
-    var box = document.createElement('div');
-    box.className = 'wo-plan-reader';
-    var name = document.createElement('span');
-    name.className = 'wo-plan-role';
-    name.textContent = role.label;
-    box.appendChild(name);
-    [['who', role.hint], ['cares', 'What they care about']].forEach(function (pair) {
-      var input = document.createElement('input');
-      input.type = 'text';
-      input.className = 'wo-setting-textarea';
-      input.placeholder = pair[1];
-      input.value = row[pair[0]];
-      input.setAttribute('data-field', pair[0]);
-      input.id = 'briefReader-' + row.role + '-' + pair[0];
-      input.setAttribute('aria-label', role.label + ': ' + (pair[0] === 'who' ? 'who' : 'what they care about'));
-      input.addEventListener('input', function () {
-        var rows = Readers.change(activeMeta().readers, row.role, pair[0], input.value);
-        setPlanMeta('readers', Readers.metaFields({ readers: rows }));
-      });
-      box.appendChild(input);
-    });
-    return box;
-  }
-
-  /** The brief's rows for who else reads this (TS2), drawn as the brief opens; shown by kind (syncBriefKind). */
-  function renderBriefReaders() {
-    var rows = el('briefReadersRows');
-    rows.innerHTML = '';
-    Readers.rows(activeMeta().readers).forEach(function (r) { rows.appendChild(readerRow(r)); });
-  }
-
-  /** The cards, drawn again only for another draft or another set of cards, so typing keeps its place. */
-  function renderPlanInputs() {
-    var doc = activeDoc();
-    var cards = planCards();
-    var key = planKey(doc);
-    if (plan.drawn === key) return;
-    plan.drawn = key;
-    var list = el('planExperimentsList');
-    list.innerHTML = '';
-    cards.forEach(function (c) { list.appendChild(experimentCard(c)); });
-  }
-
-  function missedItem(row) {
-    var li = document.createElement('li');
-    var said = document.createElement('span');
-    said.className = 'wo-plan-missed';
-    said.textContent = Readers.missedText(row);
-    li.appendChild(said);
-    var ask = labButton('Read as them', 'wo-btn-plain wo-plan-read-as', function () { askAiReaderAs(row); });
-    ask.title = 'Ask your AI provider (Settings, AI) to read this draft as ' + Readers.personaLabel(row) + '. Sent only now.';
-    li.appendChild(document.createTextNode(' '));
-    li.appendChild(ask);
-    return li;
-  }
-
-  /** Ask the persona reader to read the draft as one of its other readers; the report shows under Marketing. */
-  async function askAiReaderAs(row) {
-    var report = await askAiReader('persona', row);
-    el('planReadersStatus').textContent = report ? 'Read as ' + (row.who || row.cares) + ': the report is under Marketing, above.' : '';
-    return report;
-  }
-
-  function codeBlocks(doc) {
-    return doc.blocks.map(function (b) {
-      return { id: b.id, type: b.type, lang: b.lang, text: b.variants[b.activeVariant] };
-    });
-  }
-
-  function estimateItem(pad, n) {
-    var li = document.createElement('li');
-    li.className = 'wo-plan-estimate';
-    var range = document.createElement('span');
-    range.className = 'wo-plan-range';
-    var text = Estimates.rangeText(pad.estimate);
-    range.textContent = 'Pad ' + n + (text ? ' = ' + text : ': no parts yet');
-    li.appendChild(range);
-    li.appendChild(questionList(Estimates.questions(pad.estimate)));
-    li.appendChild(labButton('Show me', 'wo-btn-plain', function () {
-      focusBlock(pad.blockId);
-      focusAndPulseBlock(pad.blockId);
-    }));
-    return li;
-  }
-
-  /** A new pad after the caret's paragraph (else at the end), as one undo step. */
-  function insertEstimatePad() {
-    var doc = activeDoc();
-    var at = state.activeBlockId ? findBlockIndex(doc, state.activeBlockId) : -1;
-    var pos = at === -1 ? doc.blocks.length : at + 1;
-    var made = Core.createBlock('code', [Estimates.TEMPLATE]);
-    made.lang = Estimates.LANG;
-    pushUndoSnapshot();
-    doc.blocks.splice(pos, 0, made);
-    recordHistorySnapshot('Inserted an estimate pad');
-    renderPageBlocks();
-    focusBlock(made.id);
-    saveToStorage();
-    renderPlan();
-    showToast('Estimate pad inserted: one part a line, “label: low to high · source”');
-  }
-
-  /** What changes as the author types: the count, each card's questions, the readers missed and the pads. */
-  function renderPlanCounts() {
-    var doc = activeDoc();
-    var cards = Experiments.list(planCards());
-    var label = Experiments.untestedLabel(Experiments.untested(cards), cards.length);
-    el('labPlanCount').textContent = label;
-    el('labPlanCount').classList.toggle('wo-hidden', !label);
-    plan.cards.forEach(function (c) {
-      var item = el('planExperimentsList').querySelector('[data-card-id="' + c.id + '"] .wo-plan-questions');
-      if (item) item.replaceWith(questionList(Experiments.questions(c)));
-    });
-    var missed = el('planReadersMissed');
-    missed.innerHTML = '';
-    var named = Readers.named(doc.meta.readers).length;
-    el('planReadersNote').textContent = named
-      ? 'Who signs, pays, uses and can block, from the brief: those this draft says nothing to are below.'
-      : 'Name who signs, pays, uses and can block in the brief, and the Lab asks which of them this draft says nothing to.';
-    Readers.unaddressed(doc.meta.readers, plainParagraphs(doc)).forEach(function (r) { missed.appendChild(missedItem(r)); });
-    var pads = el('planEstimatesList');
-    pads.innerHTML = '';
-    Estimates.pads(codeBlocks(doc)).forEach(function (p, i) { pads.appendChild(estimateItem(p, i + 1)); });
-  }
-
-  /** The Plan section, only while the draft has the checks on; its parts follow the kind of piece (TS1). */
-  function renderPlan() {
-    var doc = activeDoc();
-    var on = Boolean(doc) && Brief.checksOn(doc.meta);
-    el('labPlan').classList.toggle('wo-hidden', !on);
-    if (!on) return;
-    var parts = PieceKinds.planParts(draftKind(doc));
-    el('planExperiments').classList.toggle('wo-hidden', parts.indexOf('experiments') === -1);
-    el('planReaders').classList.toggle('wo-hidden', parts.indexOf('readers') === -1);
-    el('planEstimates').classList.toggle('wo-hidden', parts.indexOf('estimates') === -1);
-    renderPlanInputs();
-    renderPlanCounts();
-    if (parts.indexOf('experiments') === -1) el('labPlanCount').classList.add('wo-hidden');
-  }
-
-  function wirePlan() {
-    el('planAddExperimentBtn').addEventListener('click', addExperimentCard);
-    el('planAddEstimateBtn').addEventListener('click', insertEstimatePad);
-    el('planReadersBriefBtn').addEventListener('click', function () { openBrief(el('planReadersBriefBtn')); });
-  }
-
-  /*
-   * One idea, many channels (issue #147, slice TS4, src/channels.js): channel copies of a draft
-   * for LinkedIn, an email, a web page and a case study. Each is a draft of its own; the link is a
-   * group and a channel in each one's own record (doc.meta.sibling, the owner's decision of
-   * 15 December 2026). Shown only while the draft has the checks on, for a marketing piece, a
-   * draft with no kind or one already linked. The check across the group asks where a figure, a
-   * claim or the call to action disagrees; each sibling shows its channel's previews (CM8).
-   * ------------------------------------------------------------------------*/
-
-  /** The draft's group, deleted drafts left out; [] while it has no link. */
-  function draftSiblings(doc) {
-    var link = Channels.linkOf(doc.meta);
-    return link ? Channels.members(DraftLists.live(state.docs), link.group) : [];
-  }
-
-  function channelOfDraft(doc) {
-    var link = Channels.linkOf(doc.meta);
-    return link ? link.channel : '';
-  }
-
-  function setDraftChannel(doc, channel) {
-    doc.meta.sibling = { group: Channels.groupFor(doc), channel: channel };
-    scheduleSave();
-  }
-
-  /** A linked copy of the draft for a channel, with its brief, kind, folder and tags; opened at once. */
-  function makeSibling(channel) {
-    if (state.sourceMode) toggleSourceMode();
-    var doc = activeDoc();
-    var meta = doc.meta;
-    if (!Channels.linkOf(meta)) setDraftChannel(doc, '');
-    var title = Channels.siblingTitle(doc.title, channel);
-    var copy = Core.parseWorkingMarkdown(Core.serializeWorkingMarkdown(doc), { meta: { images: meta.images } });
-    if (copy.blocks[0].type === 'h1') copy.blocks[0] = Core.createBlock('h1', [title]);
-    copy.title = title;
-    copy.createdAt = Date.now();
-    Object.assign(copy.meta, Drafts.copiedToSibling(meta));
-    copy.meta.sibling = { group: Channels.linkOf(meta).group, channel: channel };
-    state.docs.unshift(copy);
-    switchDraft(copy.id);
-    draftsUi.renderDraftsList();
-    showToast('Channel copy made: ' + title);
-    return copy;
-  }
-
-  function leaveSiblings() {
-    delete activeMeta().sibling;
-    scheduleSave();
-    renderChannels();
-    showToast('This draft is no longer linked to its channel copies');
-  }
-
-  /** Open a sibling (or stay) and show the words a question is about. */
-  function showSiblingPlace(pl) {
-    if (pl.docId !== state.activeDocId) switchDraft(pl.docId);
-    focusAndPulseBlock(pl.blockId);
-  }
-
-  function siblingItem(d) {
-    var li = document.createElement('li');
-    li.setAttribute('data-doc-id', d.id);
-    var name = document.createElement('span');
-    name.textContent = Channels.channelOf(channelOfDraft(d)).label + ': ' + DraftLists.title(d.title);
-    li.appendChild(name);
-    li.appendChild(document.createTextNode(' '));
-    li.appendChild(labButton('Open', 'wo-btn-plain', function () { switchDraft(d.id); }));
-    return li;
-  }
-
-  function channelQuestion(f) {
-    var li = document.createElement('li');
-    li.setAttribute('data-kind', f.kind);
-    var said = document.createElement('span');
-    said.textContent = f.question;
-    li.appendChild(said);
-    f.places.forEach(function (pl) {
-      li.appendChild(document.createTextNode(' '));
-      var btn = labButton(Channels.channelOf(pl.channel).label, 'wo-btn-plain wo-channels-place', function () { showSiblingPlace(pl); });
-      btn.title = 'Show “' + pl.words + '”';
-      li.appendChild(btn);
-    });
-    return li;
-  }
-
-  /** What this draft shows in its channel's places (CM8): a LinkedIn post its fold, an email its inbox row. */
-  function renderSiblingPreview(doc) {
-    var ids = Channels.channelOf(channelOfDraft(doc)).previews;
-    var list = el('channelsPreview');
-    list.innerHTML = '';
-    list.classList.toggle('wo-hidden', !ids.length);
-    var body = bodyParagraphs(doc);
-    ChannelPreview.previews({
-      title: doc.title,
-      linkedin: body.map(function (p) { return p.text; }).join('\n\n'),
-      opening: ChannelPreview.opening(body),
-      brief: Brief.forChecks(doc.meta)
-    }).channels.filter(function (c) { return ids.indexOf(c.id) !== -1; })
-      .forEach(function (c) { list.appendChild(publishUi.channelPreviewNode(c)); });
-  }
-
-  function renderChannelGroup(doc, group) {
-    var others = group.filter(function (d) { return d.id !== doc.id; });
-    var list = el('channelsSiblings');
-    list.innerHTML = '';
-    others.forEach(function (d) { list.appendChild(siblingItem(d)); });
-    var makers = el('channelsMake');
-    makers.innerHTML = '';
-    Channels.missing(group.length ? group : [doc]).forEach(function (c) {
-      makers.appendChild(labButton('+ ' + c.label, 'wo-btn-outline', function () { makeSibling(c.id); }));
-    });
-    var found = Channels.compare(group.map(function (d) {
-      return { id: d.id, channel: channelOfDraft(d), paragraphs: bodyParagraphs(d) };
-    }));
-    var questions = el('channelsQuestions');
-    questions.innerHTML = '';
-    found.forEach(function (f) { questions.appendChild(channelQuestion(f)); });
-    el('labChannelsCount').textContent = String(found.length);
-    el('labChannelsCount').classList.toggle('wo-hidden', !found.length);
-    el('channelsNote').textContent = others.length
-      ? 'Where these channel copies disagree on a figure, a claim or the call to action:' + (found.length ? '' : ' nowhere, so far.')
-      : 'Make a channel copy for another channel, and the Lab asks where they disagree.';
-  }
-
-  /** The Channels section, only while the draft has the checks on and its kind offers channels. */
-  function renderChannels() {
-    var doc = activeDoc();
-    var meta = doc ? doc.meta : {};
-    var on = Boolean(doc) && Brief.checksOn(meta) && Channels.offered(draftKind(doc), meta);
-    el('labChannels').classList.toggle('wo-hidden', !on);
-    if (!on) return;
-    el('channelsThisSelect').value = channelOfDraft(doc);
-    el('channelsLeaveBtn').classList.toggle('wo-hidden', !Channels.linkOf(meta));
-    renderChannelGroup(doc, draftSiblings(doc));
-    renderSiblingPreview(doc);
-  }
-
-  function wireChannels() {
-    var pick = el('channelsThisSelect');
-    [Channels.ORIGINAL].concat(Channels.CHANNELS).forEach(function (c) {
-      var option = document.createElement('option');
-      option.value = c.id;
-      option.textContent = c.label;
-      pick.appendChild(option);
-    });
-    pick.addEventListener('change', function () {
-      setDraftChannel(activeDoc(), pick.value);
-      renderChannels();
-    });
-    el('channelsLeaveBtn').addEventListener('click', leaveSiblings);
   }
 
   /*
@@ -10292,18 +8256,7 @@
       });
     }
 
-    // Link box (slice M1)
-    el('linkForm').addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      applyLink();
-    });
-    el('linkCloseBtn').addEventListener('click', function () { closeAllPopoversExcept(null); });
-    el('linkRemoveBtn').addEventListener('click', removeLink);
-    el('linkOpenBtn').addEventListener('click', function () {
-      var t = state.linkTarget;
-      closeAllPopoversExcept(null);
-      if (t) openExternalUrl(Links.safeHref(t.href));
-    });
+    linksUi.bindLinkBox();
 
     // LaTeX Math Popover
     if (el('mathCloseBtn')) {
@@ -10646,8 +8599,8 @@
       toggleLabDrawer(false);
     });
     wireBrief();
-    wirePlan();
-    wireChannels();
+    labPlanUi.bind();
+    channelsUi.bind();
 
     // File menu actions
     el('menuOpenMd').addEventListener('click', openWorkingMarkdown);
@@ -10936,29 +8889,7 @@
       }
     });
 
-    // Overflow form & scratchpad
-    el('overflowExtrasBtn').addEventListener('click', function () {
-      openOverflowExtras(!el('overflowDrawer').classList.contains('is-extras-open'));
-    });
-    el('overflowAddForm').addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      addOverflowNoteFromInput();
-    });
-    el('overflowInput').addEventListener('input', fitOverflowInput);
-    el('overflowInput').addEventListener('keydown', function (ev) {
-      if (!isPlainEnter(ev) || ev.ctrlKey || ev.metaKey) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      addOverflowNoteFromInput();
-    });
-
-    if (el('overflowScratchpad')) {
-      el('overflowScratchpad').addEventListener('input', function (e) {
-        var meta = activeMeta();
-        meta.overflowNotes = e.target.value;
-        scheduleSave();
-      });
-    }
+    overflowUi.bind();
 
     // Lab trim buttons, Walkthrough, Guide Overlay, Style Guides & Craft Lenses
     var trimBtns = document.querySelectorAll('.js-trim-btn');
@@ -11158,7 +9089,7 @@
     preventSelectionBlur(el('selLinkBtn'));
     el('selLinkBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
-      startLink();
+      linksUi.startLink();
     });
     ['h1', 'h2', 'h3'].forEach(function (kind) {
       var btn = el('sel' + kind.toUpperCase() + 'Btn');
@@ -11190,7 +9121,7 @@
         var targetNode = state.selectionState && state.selectionState.editable
           ? state.selectionState.editable
           : el('editorContainer');
-        openContextMenu({
+        contextMenuUi.open({
           fromMore: true,
           preventDefault: function () {},
           target: targetNode,
@@ -11282,7 +9213,7 @@
       });
     }
 
-    bindContextMenu();
+    contextMenuUi.bind();
     bindMultiBlockSelectionEvents();
     bindImageMathAndPublishUi();
 
@@ -11477,12 +9408,14 @@
   Object.assign(appContext.hosted, hostedUi.forAccount);
   // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
   var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
+  appContext.drawingUi = drawingUi;
   // The end of a piece (src/finish-ui.js, ADR 0065): the finished draft's line and the message after a way out.
   Object.assign(appContext, {
     showView: function () { renderViewMode(currentViewMode()); },
     openPublish: function (tab) { publishUi.open(tab); }
   });
   var finishUi = globalThis.WriteOnFinishUi.install(appContext);
+  appContext.finishUi = finishUi;
   // The panel Overflow and Sources share, and the source cards (src/source-cards-ui.js, ADR 0069).
   appContext.setSidePanel = setSidePanel;
   var sourceCardsUi = globalThis.WriteOnSourceCardsUi.install(appContext);
@@ -11508,6 +9441,12 @@
     typeAfterTheDraft: typeAfterTheDraft
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
+  // Arriving by a link (src/arrival-ui.js, ADR 0072): a sprint offered, a draft opened, a theme and a way back for the visit.
+  Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest, isDesktop: desktopUi.isDesktop });
+  var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
+  Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
+  // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
+  Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again, carryStart: startingUi.carry });
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -11653,6 +9592,7 @@
   }
 
   function startTour() {
+    startingUi.answered(); // the tour taken, from the line or from Help: the line is not owed again (ADR 0072)
     var started = Tour.start(Tour.steps(tourContext(), tourControlShown));
     if (started.done) return;
     if (!tour.state) {
@@ -11805,7 +9745,8 @@
    */
   function offerOnFirstRun(source) {
     var boot = { firstRun: firstRun.made, sampleId: firstRun.sampleId, source: source, edited: state.undoStack.length > 0, sampleFirst: sampleFirst };
-    accountUi.afterInvitation(function () { startingUi.offer(boot); });
+    arrivalUi.settled(source);
+    accountUi.afterInvitation(function () { startingUi.offer(boot, arrivalUi.offering()); }); // a sprint offered has the foot: the line is held for after it (ADR 0072)
   }
 
   function bindTour() {
@@ -11831,6 +9772,7 @@
     el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
+    arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
     // is stored with the settings below, at every launch, so a new writer is never taken for one.
     var writeNews = Starting.tellsOfWrite(state.settings, { firstRun: firstRun.made, sampleFirst: sampleFirst });
@@ -11861,7 +9803,7 @@
         var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
         var onSchemeChange = function (e) {
           syncFaviconForColorScheme(Boolean(e && e.matches));
-          if (state.settings.theme === 'system') applySettingsToDom();
+          if (SettingsView.followsDevice(arrivalUi.theme() || state.settings.theme)) applySettingsToDom();
         };
         if (typeof darkMq.addEventListener === 'function') {
           darkMq.addEventListener('change', onSchemeChange);
@@ -11876,6 +9818,7 @@
     bindTour();
     startingUi.bind();
     quietUi.bind();
+    arrivalUi.bind();
     renderPageBlocks();
     // A first launch starts with the caret in the empty draft's title (FW-01); a return, where the writer left off (FW-02).
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
@@ -11929,10 +9872,12 @@
     askReadersReport: askReadersReport,
     askAiTakes: askAiTakes,
     askAiReader: askAiReader,
-    askAiReaderAs: askAiReaderAs,
+    askAiReaderAs: labPlanUi.askAiReaderAs,
     renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
+    copyDraftLink: arrivalUi.copyLink,
+    arrivalSettled: arrivalUi.settled,
     getWritingLog: function () { return state.writingLog; },
     getShownLog: function () { return shownLog(); },
     syncNow: accountUi.syncNow,
@@ -12015,7 +9960,7 @@
     saveWorkingMarkdown: saveWorkingMarkdown,
     performUndo: performUndo,
     performRedo: performRedo,
-    openContextMenu: openContextMenu,
+    openContextMenu: contextMenuUi.open,
     setMultiBlockSelection: setMultiBlockSelection,
     clearMultiBlockSelection: clearMultiBlockSelection,
     getMultiSelectedText: getMultiSelectedText,

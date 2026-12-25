@@ -75,7 +75,7 @@
 .wo-toast-stay .wo-toast-act:focus-visible {
   outline: 2px solid var(--wo-sheet);
   outline-offset: 1px;
-  border-radius: 4px;
+  border-radius: var(--wo-radius-sm);
 }
 
 /* Publish…'s first tab: each copy and each file, with a line saying what it is for. */

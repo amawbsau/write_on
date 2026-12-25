@@ -14,6 +14,9 @@
   var SPAN = /^\{\.(marginnote|newthought)\}/;
   var FENCE_OPEN = /^:::\s*\{\.fullwidth\}\s*$/;
   var NESTED_OPEN = /^:::\s*\S/;
+  // What the writer puts under a code block: a fence's end or a take's ---, or a blank line between full-width blocks.
+  var UNDER_CODE = /^(:::|---)$/;
+  var UNDER_WIDE_CODE = /^(:::|---)?$/;
 
   /** The index of the ] that closes the [ at open, or -1; a backslash escapes the next character. */
   function closingBracket(str, open) {
@@ -90,20 +93,49 @@
   }
 
   /**
-   * The lines inside the ::: {.fullwidth} fence that opens at start, and the index after its
-   * closing :::. Fences inside it (:::ghost, :::alt) close with their own :::.
+   * The closing line of the code fence that opens at start, or -1 when it isn't surely whole: it
+   * never closes, a fence as long opens before it does, or what is under it isn't what `under` allows.
    */
-  function collectFence(lines, start) {
-    var inner = [];
+  function codeEnd(lines, start, under) {
+    var open = Formats.fenceOpen(lines[start]);
+    for (var i = start + 1; i < lines.length; i += 1) {
+      if (Formats.closesFence(open, lines[i])) return under.test((lines[i + 1] || '').trim()) ? i : -1;
+      var inner = Formats.fenceOpen(lines[i]);
+      if (inner && Formats.closesFence(open, inner.mark)) return -1;
+    }
+    return -1;
+  }
+
+  /** The closing ::: of the fence that opens at start, or -1. Given `under`, it passes over code, and gives -1 when any isn't whole. */
+  function fenceEnd(lines, start, nested, under) {
     var depth = 0;
     for (var i = start + 1; i < lines.length; i += 1) {
       var t = lines[i].trim();
-      if (t === ':::' && depth === 0) return { inner: inner, next: i + 1 };
-      if (t === ':::') depth -= 1;
-      else if (NESTED_OPEN.test(t)) depth += 1;
-      inner.push(lines[i]);
+      if (under && Formats.fenceOpen(lines[i])) {
+        i = codeEnd(lines, i, under);
+        if (i === -1) return -1;
+      } else if (t === ':::') {
+        if (depth === 0) return i;
+        depth -= 1;
+      } else if (nested.test(t)) {
+        depth += 1;
+      }
     }
-    return { inner: inner, next: lines.length };
+    return -1;
+  }
+
+  /**
+   * The lines inside the ::: fence (full width, :::ghost or :::alt) that opens at start, and the
+   * index after its closing :::. Fences inside it that `nested` matches close with their own :::.
+   * A ::: in a code block is code; but where the code or the fence round it isn't whole (a code
+   * fence left open by hand), the first ::: ends it, so it can't take in the rest of the draft.
+   */
+  function collectFence(lines, start, nested) {
+    var opens = nested || NESTED_OPEN;
+    var end = fenceEnd(lines, start, opens, nested ? UNDER_CODE : UNDER_WIDE_CODE);
+    if (end === -1 || !UNDER_WIDE_CODE.test((lines[end + 1] || '').trim())) end = fenceEnd(lines, start, opens, null);
+    if (end === -1) end = lines.length;
+    return { inner: lines.slice(start + 1, end), next: Math.min(end + 1, lines.length) };
   }
 
   /** Chunks ({ text, fullwidth }) joined by blank lines, each run of full-width ones in one fence. */
@@ -393,6 +425,8 @@
     split: split,
     isFenceOpen: isFenceOpen,
     collectFence: collectFence,
+    codeEnd: codeEnd,
+    UNDER_CODE_BLOCK: UNDER_WIDE_CODE,
     joinFenced: joinFenced,
     latex: latex,
     tufteLatex: tufteLatex,

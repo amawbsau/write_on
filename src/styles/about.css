@@ -34,7 +34,7 @@
   margin: 4px 0 8px;
   padding: 8px 10px;
   border: 1px solid var(--wo-border);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   font-size: calc(11px + var(--wo-chrome-step));
   line-height: 1.45;
   white-space: pre-wrap;

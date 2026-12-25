@@ -18,8 +18,8 @@ var kit = require('./helpers/chromium.js');
 var app = kit.staticPage();
 var FILE = pathToFileURL(path.resolve(__dirname, '..', 'write_on.html')).href;
 var OLD = fs.readFileSync(path.join(__dirname, 'fixtures', 'drawing-as-main.svg'), 'utf8');
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
-var DARK = { dark: true, 'jason-midnight': true, 'gwilym-dark': true };
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var DARK = { dark: true, 'jason-midnight': true, 'gwilym-dark': true, 'tock-dark': true };
 // Points of the fixture, in its own 260 by 170: nothing drawn, the dark box's edge, the blue
 // fill, the red edge, the picture.
 var AT = { ground: [125, 85], ink: [150, 40], fill: [60, 40], red: [10, 40], picture: [180, 130] };

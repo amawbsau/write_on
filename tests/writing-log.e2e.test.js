@@ -110,6 +110,17 @@ test('typing logs the words added today, by draft; cutting takes none back off',
   await appDom.closeApp(ctx.dom);
 });
 
+test('a paragraph sent to Overflow logs no word for its card\'s marker (ADR 0074)', async function () {
+  var ctx = await open();
+  await type(ctx, 'The boats came in late at dusk with gulls.');
+  ctx.App.sweepBlockToOverflow(ctx.App.getDoc().blocks[1].id);
+  await settle();
+  assert.equal(ctx.App.getDoc().overflow.length, 1);
+  // 4 typed, and 1 for the name of the overflow marker, as before the card had one of its own.
+  assert.equal(storedLog(ctx).days[today()].words, 5);
+  await appDom.closeApp(ctx.dom);
+});
+
 test('a new draft or an opened file adds no words: only what is written counts', async function () {
   var ctx = await open();
   ctx.App.createNewDraft();
@@ -468,7 +479,7 @@ test('a sprint from the word count: a slim bar runs, the words added count, and 
   sprintFromCount(ctx);
   assert.ok(!sprintModal(ctx).classList.contains('wo-hidden'), 'the sprint dialog is open');
   assert.equal(ctx.doc.activeElement.id, 'sprintHeading');
-  assert.deepEqual(Array.prototype.map.call(ctx.doc.querySelectorAll('[data-sprint-minutes]'), function (b) { return b.textContent.trim(); }), ['15 minutes', '25 minutes', '45 minutes']);
+  assert.deepEqual(Array.prototype.map.call(ctx.doc.querySelectorAll('[data-sprint-minutes]'), function (b) { return b.textContent.trim(); }), ['15 minutes', '25 minutes', '45 minutes', '90 minutes']);
   ctx.doc.querySelector('[data-sprint-minutes="15"]').click();
   assert.ok(sprintModal(ctx).classList.contains('wo-hidden'), 'starting closes the dialog, back to writing');
   assert.ok(!sprintBar(ctx).classList.contains('wo-hidden'), 'the bar shows');

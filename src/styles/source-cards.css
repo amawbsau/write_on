@@ -109,7 +109,7 @@ html.wo-mode-write .wo-panel-tab-count {
   box-sizing: border-box;
   padding: 5px 8px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 7px;
+  border-radius: var(--wo-radius-field);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font: calc(13.5px + var(--wo-chrome-step)) var(--wo-font-sans);
@@ -225,7 +225,7 @@ html.wo-mode-write .wo-panel-tab-count {
 
 .wo-source-card-note {
   padding: 5px 8px;
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: var(--wo-accent-wash);
   color: var(--wo-ink);
 }

@@ -110,17 +110,19 @@ test('the inline parser reads notes before alternatives, and the clean text leav
   );
 });
 
-test('an older file without notes reads and writes exactly as before', function () {
+test('an older file without notes reads as before, and is written as before but for its one card\'s marker (ADR 0074)', function () {
   var doc = Core.parseWorkingMarkdown(OLDER_FILE);
   doc.blocks.forEach(function (b) { assert.equal('fullwidth' in b, false); });
   var again = Core.serializeWorkingMarkdown(doc);
   assert.equal(Core.serializeWorkingMarkdown(Core.parseWorkingMarkdown(again)), again);
-  assert.equal(again, [
+  var before = [
     '<!-- title: A field guide -->', '', '# Field notes', '', 'The plan is {quick || >fast} and {~~very~~} cheap.', '',
     ':::alt [2]', 'First take.', '---', 'Second take.', ':::', '', ':::ghost', 'A ghosted paragraph.', ':::', '',
     '- one', '', '- two', '', '1. first', '', '> A quotation [with brackets] and {braces}.', '', '---', '',
     'A [link](https://example.com) and ![an image](wo-img://x1) and $x^2$.', '', '<!-- overflow -->', '', 'A spare card.', ''
-  ].join('\n'));
+  ].join('\n');
+  assert.equal(again, before.replace('A spare card.', '<!-- card -->\n\nA spare card.'));
+  assert.equal(Core.serializeWorkingMarkdown(doc, { forComparing: true }), before);
 });
 
 test('a file with notes and a full-width block round-trips through the page model', function () {

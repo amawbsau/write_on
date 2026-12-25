@@ -17,7 +17,7 @@
   overflow-y: auto;
   background: var(--wo-popover-bg, var(--wo-sheet));
   border: 1px solid var(--wo-border-strong);
-  border-radius: 12px;
+  border-radius: var(--wo-radius-dialog);
   box-shadow: var(--wo-shadow-lg);
 }
 
@@ -868,7 +868,7 @@ input[aria-invalid="true"] {
 .wo-blind-card {
   background: var(--wo-bg);
   border: 1px solid var(--wo-border-strong);
-  border-radius: 9px;
+  border-radius: var(--wo-radius-menu);
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -1018,7 +1018,7 @@ input[aria-invalid="true"] {
   height: min(58vh, 680px);
   overflow: hidden;
   border: 1px solid var(--wo-border);
-  border-radius: 6px;
+  border-radius: var(--wo-radius);
   background: #fffff8;
 }
 

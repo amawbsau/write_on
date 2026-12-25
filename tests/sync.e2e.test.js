@@ -9,14 +9,16 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var Sync = require('../src/sync.js');
 
 var WRITER = { id: 'u1', name: 'Writer', admin: false };
 
 var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
 
-function open(server, url) {
+function open(server, url, storage) {
   return appDom.open({
     url: url,
+    storage: storage,
     beforeParse: function (win) { if (server) win.fetch = server.fetch; }
   });
 }
@@ -190,6 +192,65 @@ test('deleted Overflow cards travel with the account as meta, out of the text: d
   assert.equal('deletedCards' in server.drafts.S1.meta, false, 'restored there, it is a card again on the server');
   assert.match(server.drafts.S1.text, /Gulls on the wall\./);
   await appDom.closeApp(other.dom);
+});
+
+/**
+ * A signed-in page and its server as an app before ADR 0074 left them: a draft whose one Overflow
+ * card holds a blank line, sent, and its sum kept, without the card's marker. Gives { server, storage }.
+ */
+async function leftByAnOlderApp() {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  var doc = write(ctx, 'Kept words.');
+  doc.overflow = [{ id: 'ov-one', text: 'Cut.\n\nStill the same card.', createdAt: 1 }];
+  await ctx.App.syncNow();
+  ctx.doc.getElementById('docTitleInput').dispatchEvent(new ctx.win.Event('input', { bubbles: true })); // saves the draft as it is
+  await new Promise(function (resolve) { setTimeout(resolve, 260); });
+  var sent = server.draftCalls().filter(function (c) { return c.key === 'POST /api/drafts'; })[0].body;
+  var unmarked = sent.text.replace('<!-- card -->\n\n', '');
+  assert.match(unmarked, /<!-- overflow -->\n\nCut\.\n\nStill the same card\.\n$/);
+  server.drafts.S1.text = unmarked;
+  var book = JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.sync));
+  book.u1.map[doc.id].sum = Sync.sum({ title: sent.title, text: unmarked, meta: sent.meta });
+  var storage = {};
+  storage[appDom.KEYS.docs] = ctx.win.localStorage.getItem(appDom.KEYS.docs);
+  storage[appDom.KEYS.sync] = JSON.stringify(book);
+  await appDom.closeApp(ctx.dom);
+  return { server: server, storage: storage, id: doc.id };
+}
+
+function cardTexts(doc) {
+  return Array.from(doc.overflow, function (c) { return c.text; });
+}
+
+test('a draft with one card, synced by an app before the card had its marker, is not sent again until it is edited (ADR 0074)', async function () {
+  var left = await leftByAnOlderApp();
+  var ctx = open(left.server, undefined, left.storage);
+  var before = left.server.calls.length;
+  await ready(ctx);
+  var posts = function () { return left.server.calls.slice(before).filter(function (c) { return c.key === 'POST /api/drafts'; }); };
+  assert.deepEqual(posts(), [], 'no new version of words nobody changed');
+
+  var doc = ctx.App.getState().docs.filter(function (d) { return d.id === left.id; })[0];
+  doc.blocks[1].variants[0] = 'Kept words, and more.';
+  await ctx.App.syncNow();
+  assert.equal(posts().length, 1);
+  assert.match(left.server.drafts.S1.text, /<!-- overflow -->\n\n<!-- card -->\n\nCut\.\n\nStill the same card\./);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('that draft, edited meanwhile on another device, takes the edit and is not kept twice (ADR 0074)', async function () {
+  var left = await leftByAnOlderApp();
+  left.server.save({ id: 'S1', base: left.server.drafts.S1.head, title: '', text: 'Edited on the phone.\n\n<!-- overflow -->\n\n<!-- card -->\n\nCut.\n\nStill the same card.\n', meta: {} });
+  var ctx = open(left.server, undefined, left.storage);
+  await ready(ctx);
+  var drafts = ctx.App.getState().docs.filter(function (d) { return d.overflow.length && cardTexts(d)[0].indexOf('Cut.') === 0; });
+  assert.equal(drafts.length, 1, 'one draft, not two');
+  assert.equal(drafts[0].blocks[0].variants[0], 'Edited on the phone.');
+  assert.deepEqual(cardTexts(drafts[0]), ['Cut.\n\nStill the same card.']);
+  assert.doesNotMatch(ctx.doc.getElementById('toastContainer').textContent, /both kept/);
+  await appDom.closeApp(ctx.dom);
 });
 
 test('a session that ended on the server leaves the drafts here and offers sign-in', async function () {

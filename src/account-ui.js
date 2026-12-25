@@ -832,8 +832,9 @@
       return Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true }));
     }
 
+    /** The sum of what a draft would send, to tell whether it changed: the same as an older app's (ADR 0074). */
     function syncSum(doc) {
-      return Sync.sum(syncBody(doc));
+      return Sync.sum(Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true })));
     }
 
     function untouchedWelcome(text) {
@@ -850,7 +851,7 @@
     function syncItems() {
       return state.docs.map(function (doc) {
         var sent = syncBody(doc);
-        return { id: doc.id, body: sent, sum: Sync.sum(sent), skip: untouchedWelcome(sent.text) || nothingWritten(sent.text) };
+        return { id: doc.id, body: sent, sum: syncSum(doc), skip: untouchedWelcome(sent.text) || nothingWritten(sent.text) };
       });
     }
 
@@ -866,7 +867,7 @@
       doc.updatedAt = draft.updatedAt || Date.now();
       doc.editedAt = doc.updatedAt;
       // Words written on another device aren't today's words here.
-      state.seenDrafts[doc.id] = { text: Core.serializeWorkingMarkdown(doc), at: doc.editedAt };
+      state.seenDrafts[doc.id] = { text: Core.serializeWorkingMarkdown(doc, { forComparing: true }), at: doc.editedAt };
       return doc;
     }
 

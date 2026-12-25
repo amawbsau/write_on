@@ -211,7 +211,7 @@ test('in the desktop app, the "System" theme follows the system\'s light and dar
 test('the standalone page does not offer "System": the web build is unchanged', async function () {
   var dom = appDom.open().dom;
   assert.equal(dom.window.document.querySelector('#settingTheme input[value="system"]'), null);
-  assert.equal(dom.window.document.querySelectorAll('#settingTheme input').length, 5);
+  assert.equal(dom.window.document.querySelectorAll('#settingTheme input').length, 7);
   await appDom.closeApp(dom);
 });
 

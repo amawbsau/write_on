@@ -76,7 +76,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 .wo-mobile-group-label:first-child { border-top: 0; margin-top: 0; padding-top: 0; }
 .wo-mobile-bar-btn {
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--wo-radius-card);
   background: transparent;
   color: var(--wo-ink-soft);
   font: 600 12px var(--wo-font-sans);

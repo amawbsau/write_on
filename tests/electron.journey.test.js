@@ -1272,7 +1272,7 @@ test('Help › About Write_On shows the version, where new versions are and the 
     await s.win.waitForSelector('#aboutModal:not(.wo-hidden)');
     assert.equal(await s.win.textContent('#aboutVersion'), 'Version ' + version);
     assert.match(await s.win.textContent('#aboutReleases'), /New versions are published at github\.com\/amawbsau\/write_on\/releases/);
-    assert.match(await s.win.textContent('#aboutFonts'), /Alegreya Sans[\s\S]*SIL OPEN FONT LICENSE/);
+    assert.match(await s.win.textContent('#aboutFonts'), /Alegreya Sans[\s\S]*Inter: Copyright 2020 The Inter Project Authors[\s\S]*SIL OPEN FONT LICENSE/);
     var folds = await s.win.locator('#aboutShipped details').evaluateAll(function (all) {
       return all.map(function (d) { return [d.querySelector('summary').textContent, d.querySelector('pre').textContent.length > 500]; });
     });
@@ -2080,6 +2080,43 @@ test('Ctrl+= zooms in, each change says its level, and the palette has zoom (EL-
 // F5 (stream #259): what Print… sends to paper from the desktop app is the print stylesheet's
 // page (src/styles/print.css), here as the PDF Chromium makes of it: every page of the piece, in
 // Midnight blue as in a light theme, with nothing of the window around it.
+// T1 of stream #309 (ADR 0072). The window loads the page with loadFile and no parameters, and an argument
+// on the command line is a file to open (electron/launch.js), so nothing outside can hand the desktop app a
+// link's parameters. They are in the fragment (T4): given to its own page, which then loads itself again as any
+// page already open does, is the one way they arrive, and they are read as anywhere.
+test('with a link\'s parameters in its own address the desktop app offers the sprint, sends the way back to the default browser and stays on the app page; no row has a link to copy (T1)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    var appUrl = s.win.url();
+    await s.app.evaluate(function (electron) {
+      globalThis.woWentTo = [];
+      electron.shell.openExternal = function (url) { globalThis.woWentTo.push(url); return Promise.resolve(); };
+    });
+    await s.win.evaluate(function () {
+      window.location.hash = '#session=90&back=' + encodeURIComponent('https://checkin.example/week');
+    });
+    await s.win.waitForSelector('#arrivalOffer:not(.wo-hidden)');
+    assert.equal(s.win.url(), appUrl, 'the parameters are out of the address');
+    assert.equal(await s.win.textContent('#arrivalBackLink'), 'Back to checkin.example');
+    assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getState().sprint; }), null, 'nothing started');
+    var copied = await s.win.evaluate(function () { return window.WriteOnApp.copyDraftLink(window.WriteOnApp.getState().activeDocId); });
+    assert.equal(copied, false, 'the desktop app has no address to copy');
+    await s.win.keyboard.press('Control+K');
+    await s.win.keyboard.type('copy link to this');
+    assert.equal(await s.win.locator('#paletteList :text("Copy link to this draft")').count(), 0, 'and its palette offers no such command');
+    await s.win.keyboard.press('Escape');
+    // Last: main refuses the navigation, and the driver then waits on it for good before any later press.
+    await s.win.click('#arrivalBackLink', { noWaitAfter: true });
+    await s.win.waitForTimeout(500);
+    assert.equal(s.win.url(), appUrl, 'the window did not go there');
+    assert.equal((await s.app.windows()).length, 1, 'no second window');
+    assert.deepEqual(await s.app.evaluate(function () { return globalThis.woWentTo; }), ['https://checkin.example/week'], 'the default browser did');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
 test('the desktop app prints every page of the piece, black on white, whatever theme and view (F5)', { skip: needsDisplay && 'no display' }, async function () {
   var printDraft = require('./helpers/print-draft.js');
   var s = await launch();

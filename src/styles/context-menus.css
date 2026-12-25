@@ -19,7 +19,7 @@
   font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 3px 7px;
-  border-radius: 5px;
+  border-radius: var(--wo-radius-inner);
   cursor: pointer;
 }
 

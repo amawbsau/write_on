@@ -8,7 +8,7 @@
   max-width: calc(100vw - 24px);
   background: var(--wo-popover-bg, var(--wo-sheet));
   border: 1px solid var(--wo-border-strong);
-  border-radius: 10px;
+  border-radius: var(--wo-radius-card);
   box-shadow: var(--wo-shadow-lg);
   padding: 14px 16px;
   z-index: var(--wo-z-guide);
@@ -101,7 +101,7 @@
   max-width: calc(100vw - 24px);
   background: var(--wo-popover-bg, var(--wo-sheet));
   border: 1px solid var(--wo-border-strong);
-  border-radius: 10px;
+  border-radius: var(--wo-radius-card);
   box-shadow: var(--wo-shadow-lg);
   padding: 9px 14px;
   z-index: var(--wo-z-walkthrough);
@@ -135,7 +135,7 @@
   background: var(--wo-bg);
   color: var(--wo-ink);
   font-size: 11.5px;
-  border-radius: 5px;
+  border-radius: var(--wo-radius-inner);
   padding: 2px 5px;
 }
 
@@ -499,7 +499,7 @@ html[data-scheme="dark"] {
 .wo-ear-stumble-badge {
   font-size: 10px;
   padding: 1px 6px;
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   background: var(--wo-accent-wash);
   color: var(--wo-accent);
   border: 1px solid var(--wo-accent);
@@ -566,7 +566,7 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   margin: 8px 0;
   padding: 10px 12px;
   background: var(--wo-chrome);
-  border-radius: 7px;
+  border-radius: var(--wo-radius-field);
 }
 
 .wo-math math {

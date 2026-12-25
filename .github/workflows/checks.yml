@@ -17,6 +17,9 @@ permissions:
   contents: read
 
 jobs:
+  # Two jobs run side by side, neither waiting on the other, and a merge needs both green
+  # (docs/WORKFLOW.md, "CI"): the checks on the source, and the journeys in real browsers.
+  # tests/test-lists.test.js holds that each step runs in exactly one of them.
   checks:
     runs-on: ubuntu-latest
     # 30 minutes since 23 December 2026: the suites grew with stream #259 and a slow runner took
@@ -41,6 +44,18 @@ jobs:
         run: npm run baseline
       - name: jsdom journeys on the built write_on.html
         run: npm run test:dom
+
+  journeys:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      # Installs the server's dependencies too (postinstall), which some browser journeys run.
+      - run: npm ci
       - name: Chromium for the browser journeys
         run: npx playwright install --with-deps chromium
       - name: Browser journeys (Chromium)

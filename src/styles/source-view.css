@@ -4,7 +4,7 @@
   margin: 0 auto;
   background: var(--wo-sheet);
   border: 1px solid var(--wo-border);
-  border-radius: 10px;
+  border-radius: var(--wo-radius-card);
   overflow: hidden;
   box-shadow: var(--wo-shadow-sm);
 }
@@ -52,7 +52,7 @@
 .wo-overflow-form textarea {
   width: 100%;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 7px;
+  border-radius: var(--wo-radius-field);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
@@ -84,6 +84,13 @@
   color: var(--wo-ink);
   margin: 0 0 8px;
   white-space: pre-wrap;
+}
+
+/* Under a card that holds more than the words it shows: other takes, ghosted text (ADR 0075). */
+.wo-card-more {
+  font-size: calc(12px + var(--wo-chrome-step));
+  color: var(--wo-ink-soft);
+  margin: -4px 0 6px;
 }
 
 .wo-card-actions {

@@ -249,7 +249,7 @@
   order: 9;
   margin-left: 3px;
   border-left: 1px solid var(--wo-border);
-  border-radius: 0 999px 999px 0;
+  border-radius: 0 var(--wo-radius-pill) var(--wo-radius-pill) 0;
 }
 
 /* A phone: the canvas has the width; the panel is a strip under it with what waits, New card and

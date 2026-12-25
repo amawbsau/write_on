@@ -18,7 +18,7 @@ var app = staticPage();
 // The paper's width inside the margins the stylesheet asks for (20 mm a side), in CSS pixels, so
 // the emulated layout is the printed one.
 var PAPER = { A4: { width: 643, height: 971 }, Letter: { width: 665, height: 905 } };
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
 
 async function open(viewport) {
   var context = await app.browser.newContext({ viewport: viewport || PAPER.A4 });
