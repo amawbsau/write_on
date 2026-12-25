@@ -4,8 +4,9 @@
 // (`#session=90&theme=tock&back=…&draft=…`) so that the server is never told them, in real Chromium on the hosted app, at
 // 1440 and 390 px: arrive, the offer at the foot, the first key starts the sprint, a reload opens
 // Write_On as usual, a bad length, the line beside "You left off at", a way back shown, pressed and
-// refused, a draft's own link, and nothing sent because of the link; and T5: the sprint timer on for the
-// visit and the first launch's line after the session. Branches: arrival.e2e.test.js.
+// refused, a draft's own link, and nothing sent because of the link; T5: the sprint timer on for the
+// visit and the first launch's line after the session; and T6: that line owed at later openings, in a
+// new window on the same storage, until it is answered. Branches: arrival.e2e.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var kit = require('./helpers/chromium.js');
@@ -232,7 +233,8 @@ function foot(page) {
       inWindow: [back, tour].every(function (b) { return !b || (b.left >= 0 && b.right <= window.innerWidth && b.bottom <= floor && b.height < 60); }),
       sideways: document.documentElement.scrollWidth > window.innerWidth,
       note: Boolean(note),
-      owed: Boolean(history.state && history.state.woStartOwed),
+      owed: kept.startOwed.left, // the openings the line may still be offered at, stored on this device (T6)
+      inHistory: history.state,
       sprint: window.WriteOnApp.getState().sprint && window.WriteOnApp.getState().sprint.minutes,
       ways: ['sprintBtn', 'menuSprint'].every(function (id) { return !document.getElementById(id).classList.contains('wo-hidden'); }),
       storedSwitch: kept.sprints,
@@ -250,7 +252,8 @@ WIDTHS.forEach(function (width) {
     var at = await foot(page);
     assert.equal(at.back, '90 minutes · Start · Back to checkin.example ×');
     assert.equal(at.tour, null, 'the tour\'s line waits for the session to be over');
-    assert.ok(at.owed, 'and the tab keeps that it is owed');
+    assert.equal(at.owed, 3, 'and this device keeps that it is owed: held back, it has used up no opening');
+    assert.equal(at.inHistory, null, 'nothing is kept in the tab\'s history entry');
     assert.deepEqual([at.ways, at.storedSwitch, at.visitNote], [true, false, true], 'the sprint\'s ways in are there before it starts; the switch stored is the writer\'s, off; Settings says why');
 
     await page.keyboard.type('S'); // the caret starts in the title on a first launch
@@ -271,7 +274,7 @@ WIDTHS.forEach(function (width) {
     assert.equal(at.back, null, 'the way back goes at the next key');
     assert.ok(at.tour && at.tourTop === top, 'the tour\'s line stays where it was, until it is answered');
 
-    // A reload: the parameters are long gone, so this is an ordinary opening, and the line is still owed in this tab.
+    // A reload: the parameters are long gone, so this is an ordinary opening, and the line is still owed (the stored mark, T6).
     await page.clock.fastForward(1000);
     await page.reload();
     await page.waitForSelector('html[data-booted="true"]');
@@ -284,7 +287,7 @@ WIDTHS.forEach(function (width) {
     await arrive(person, '#session=25');
     await page.waitForSelector('#arrivalOffer:not(.wo-hidden)');
     at = await foot(page);
-    assert.deepEqual([at.back, at.tour, at.owed, at.ways], ['25 minutes · Start ×', null, true, true]);
+    assert.deepEqual([at.back, at.tour, at.owed, at.ways], ['25 minutes · Start ×', null, 1, true]);
     await page.locator('#arrivalCloseBtn').click();
     at = await foot(page);
     assert.ok(at.back === null && at.tour && at.ways, 'declined: the line is back, and the timer stays on for the visit');
@@ -293,13 +296,92 @@ WIDTHS.forEach(function (width) {
     // Closed with ×: not asked again, in this page or after a reload.
     await page.locator('#startOfferCloseBtn').click();
     at = await foot(page);
-    assert.deepEqual([at.tour, at.owed], [null, false]);
+    assert.deepEqual([at.tour, at.owed], [null, 0]);
     await page.clock.fastForward(1000);
     await page.reload();
     await page.waitForSelector('html[data-booted="true"]');
     await page.clock.fastForward(500);
     at = await foot(page);
-    assert.deepEqual([at.tour, at.owed, at.back], [null, false, null]);
+    assert.deepEqual([at.tour, at.owed, at.back], [null, 0, null]);
+    assert.deepEqual(person.seen.problems, []);
+    await person.context.close();
+  });
+});
+
+/* T6: the line is owed until it is answered, at a later opening too. ------------------------------- */
+
+/** A later opening: a new window on what the last one stored (its localStorage), at `fragment` when one is given. */
+async function laterOpening(person, width, fragment) {
+  var kept = await person.context.storageState();
+  await person.context.close();
+  var next = await kit.watched(app.browser, app.origin, { context: Object.assign({}, width.context, { storageState: kept }) });
+  await next.page.goto(app.origin + '/' + (fragment || ''));
+  await next.page.waitForSelector('html[data-booted="true"]');
+  await next.page.waitForFunction(function () { return Boolean(window.WriteOnApp.getState().recoveryReady); });
+  await next.page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+  return next;
+}
+
+function savedWith(page, words) {
+  return page.waitForFunction(function (w) { return (localStorage.getItem('writeon_docs_v1') || '').indexOf(w) !== -1; }, words);
+}
+
+WIDTHS.forEach(function (width) {
+  test(width.name + ': T6, a first launch by a session link, the window closed mid-session: the tour\'s line is offered at later ordinary openings, three in all, and never after ×', async function () {
+    var person = await kit.watched(app.browser, app.origin, { context: width.context }); // nothing stored: a first launch
+    await arrive(person, '#session=90&back=' + encodeURIComponent(BACK));
+    await person.page.keyboard.type('Sprint words');
+    var at = await foot(person.page);
+    assert.deepEqual([at.sprint, at.tour, at.owed], [90, null, 3], 'the session runs; the line is owed and has not been shown');
+    await savedWith(person.page, 'Sprint words');
+
+    // The window closed mid-session; another day, an ordinary opening: the line, as a first launch offers it.
+    person = await laterOpening(person, width);
+    await person.page.waitForSelector('#startOffer:not(.wo-hidden)');
+    at = await foot(person.page);
+    assert.match(String(at.tour), /^New here\? Take the tour · .*[Ss]ample draft.* ×$/);
+    assert.deepEqual([at.back, at.sprint, at.ways, at.owed], [null, null, false, 2], 'no session, the writer\'s own switch, one opening used');
+    assert.ok(at.apart && at.inWindow && !at.sideways, JSON.stringify(at));
+    await person.page.locator('#editorContainer .wo-block .wo-editable').nth(1).click();
+    await person.page.keyboard.type('More.');
+    at = await foot(person.page);
+    assert.deepEqual([at.tour, at.owed], [null, 2], 'it goes at the first word, which is no answer');
+    await savedWith(person.page, 'More.');
+
+    // A third opening, by a link: held for the session, and there when it is declined. That was the last of three.
+    person = await laterOpening(person, width, '#session=25');
+    await person.page.waitForSelector('#arrivalOffer:not(.wo-hidden)');
+    at = await foot(person.page);
+    assert.deepEqual([at.back, at.tour, at.owed], ['25 minutes · Start ×', null, 2]);
+    await person.page.locator('#arrivalCloseBtn').click();
+    at = await foot(person.page);
+    assert.ok(at.tour && at.owed === 1 && at.apart && at.inWindow && !at.sideways, JSON.stringify(at));
+
+    person = await laterOpening(person, width);
+    await person.page.waitForSelector('#startOffer:not(.wo-hidden)');
+    at = await foot(person.page);
+    assert.ok(at.tour && at.owed === 0 && at.apart && at.inWindow, 'offered a third time, and nothing more is kept: ' + JSON.stringify(at));
+
+    person = await laterOpening(person, width);
+    at = await foot(person.page);
+    assert.deepEqual([at.tour, at.owed], [null, 0], 'three openings without an answer: it is not asked again');
+    assert.deepEqual(person.seen.problems, []);
+    await person.context.close();
+  });
+
+  test(width.name + ': T6, the line closed with × at a later opening is not offered at the next', async function () {
+    var person = await kit.watched(app.browser, app.origin, { context: width.context });
+    await person.page.goto(app.origin + '/');
+    await person.page.waitForSelector('#startOffer:not(.wo-hidden)');
+    await person.page.keyboard.type('A title');
+    await savedWith(person.page, 'A title');
+    person = await laterOpening(person, width);
+    await person.page.waitForSelector('#startOffer:not(.wo-hidden)');
+    await person.page.locator('#startOfferCloseBtn').click();
+    assert.deepEqual((await foot(person.page)).owed, 0);
+    person = await laterOpening(person, width);
+    assert.equal((await foot(person.page)).tour, null);
+    assert.equal(serverLog.filter(function (l) { return /startOwed/.test(l); }).length, 0, 'the server is told nothing of it');
     assert.deepEqual(person.seen.problems, []);
     await person.context.close();
   });
