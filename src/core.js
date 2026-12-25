@@ -621,6 +621,14 @@
     return { blocks: blocks, explicitTitle: explicitTitle };
   }
 
+  /**
+   * Blocks read from a piece of a working .md that is no whole file (an Overflow card's): no title
+   * comment, and a nested item first in it keeps its level, as if its list were above it.
+   */
+  function readBlocks(text) {
+    return Formats.settleStarts(parseBodyBlocks(text, { stack: [0, 4], titled: true }).blocks);
+  }
+
   /** Consecutive > lines from i: a quote block for each paragraph, split at blank > lines. */
   function readQuotes(lines, i) {
     var paras = [[]];
@@ -783,6 +791,16 @@
     return Boolean(b.ghosted);
   }
 
+  function blockChunks(blocks) {
+    var nums = Formats.numbers(blocks, isGhosted);
+    return blocks.map(function (b, i) { return { text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) }; });
+  }
+
+  /** Blocks as the working .md writes them, for a piece of one (an Overflow card's). */
+  function writeBlocks(blocks) {
+    return Notes.joinFenced(blockChunks(blocks));
+  }
+
   function collectReferencedImageIds(doc) {
     var used = {};
     var re = /wo-img:\/\/([A-Za-z0-9_-]+)/g;
@@ -870,13 +888,8 @@
       chunks.push({ text: '<!-- title: ' + docTitle + ' -->' });
     }
 
-    var nums = Formats.numbers(doc.blocks, isGhosted);
-    doc.blocks.forEach(function (b, i) {
-      chunks.push({ text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) });
-    });
-
     var images = o.omitImagePayloads ? '' : imageSection(doc);
-    return Notes.joinFenced(chunks) + overflowSection(doc, o.forComparing) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
+    return Notes.joinFenced(chunks.concat(blockChunks(doc.blocks))) + overflowSection(doc, o.forComparing) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
   }
 
   /* --------------------------------------------------------------------------
@@ -1089,6 +1102,8 @@
     stripMarkdownFormatting: stripMarkdownFormatting,
     stripBlockPrefix: stripBlockPrefix,
     formatBlockWithPrefix: formatBlockWithPrefix,
+    readBlocks: readBlocks,
+    writeBlocks: writeBlocks,
     parseWorkingMarkdown: parseWorkingMarkdown,
     serializeWorkingMarkdown: serializeWorkingMarkdown,
     resolveCleanBlocks: resolveCleanBlocks,

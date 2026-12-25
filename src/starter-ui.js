@@ -9,6 +9,7 @@
   'use strict';
 
   var Core = root.WriteOnCore;
+  var OverflowCards = root.WriteOnOverflowCards;
   var AiProviders = root.WriteOnAiProviders;
   var Starter = root.WriteOnStarter;
   var LawWeek = root.WriteOnLawWeek;
@@ -59,7 +60,7 @@
     function draftsForStarter() {
       return state.docs.map(function (d) {
         var overflow = (d.overflow || []).map(function (c) {
-          return { id: c.id, text: Core.stripMarkdownFormatting(c.text || '') };
+          return { id: c.id, text: Core.stripMarkdownFormatting(OverflowCards.shown(c.text || '')) };
         });
         return { id: d.id, title: d.title, words: Core.computeDocumentStats(d).activeWords, updatedAt: d.updatedAt, overflow: overflow };
       });
