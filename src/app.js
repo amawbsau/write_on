@@ -313,6 +313,7 @@
     plainParagraphs: function (doc) { return labFindingsUi.plainParagraphs(doc); },
     pushUndoSnapshot: pushUndoSnapshot,
     noteStepsLeft: noteStepsLeft,
+    stepsAfterSync: stepsAfterSync,
     renderLabDrawer: function () { return labDrawerUi.renderLabDrawer(); },
     renderSingleBlock: renderSingleBlock,
     showMeButton: function (label, show) { return labFindingsUi.showMeButton(label, show); },
@@ -4647,6 +4648,20 @@
       var step = stack.filter(function (s) { return s.docId === doc.id; }).pop();
       if (step && !step.left) step.left = json || JSON.stringify(doc);
     });
+  }
+
+  /**
+   * A draft brought up to date from another device, `was` its JSON from before. Where its words came, its
+   * Undo and Redo steps go: they would put this device's older words over them. Else they stay, and the
+   * notes and cards that came stay through them (ADR 0035).
+   */
+  function stepsAfterSync(doc, was) {
+    if (Drafts.sameToUndo(JSON.parse(was), doc)) return noteStepsLeft(doc, was);
+    function ofOthers(step) { return step.docId !== doc.id; }
+    state.undoStack = state.undoStack.filter(ofOthers);
+    state.redoStack = state.redoStack.filter(ofOthers);
+    clearedRedo = null;
+    editedTake = null;
   }
 
   function pushUndoStep(docId, json) {

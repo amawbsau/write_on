@@ -246,3 +246,39 @@ test('a draft the server doesn\'t have yet says so; a session that ended signs t
   assert.match($(ctx, 'settingsAccountWho').textContent, /No one is signed in/);
   await appDom.closeApp(ctx.dom);
 });
+
+test('a restored version keeps the draft\'s ids, creation date and file mark, and one Undo gives back the words from before it (stream #188, sync-keeps)', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  var doc = await twoVersions(ctx);
+  doc.createdAt = 1234;
+  doc.meta.fileMark = 'mark';
+  var ids = doc.blocks.map(function (b) { return b.id; }).join();
+  await openHistory(ctx);
+  await choose(ctx, 1);
+  $(ctx, 'historyRestoreBtn').click();
+  await ctx.App.getState().serverHistoryReady;
+  await settle();
+  var now = ctx.App.getDoc();
+  assert.match(openText(ctx), /First words\./);
+  assert.deepEqual([now.blocks.map(function (b) { return b.id; }).join(), now.createdAt, now.meta.fileMark], [ids, 1234, 'mark']);
+  assert.equal(ctx.App.performUndo(), true);
+  assert.match(openText(ctx), /Second words\./);
+  ctx.App.performRedo();
+  assert.match(openText(ctx), /First words\./);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Source left open when the server\'s versions open is taken first, so a restore isn\'t written over by it (stream #188, sync-keeps)', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  await twoVersions(ctx);
+  $(ctx, 'sourceToggleBtn').click();
+  $(ctx, 'sourceTextarea').value = $(ctx, 'sourceTextarea').value.replace('Second', 'Third');
+  await openHistory(ctx);
+  assert.equal(ctx.App.getState().sourceMode, false);
+  assert.equal(rows(ctx).length, 3, 'what was typed there is a version too');
+  await appDom.closeApp(ctx.dom);
+});

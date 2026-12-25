@@ -232,6 +232,19 @@
    */
   var UNDONE_META = SAID_META.concat('images', 'botOptions', 'paragraphNotes', 'deletedCards', 'deletedAt');
 
+  /** Of those, the writer's notes and cards, which Undo tells one by one (withNotesTyped). */
+  var TYPED_META = ['overflowNotes', 'paragraphNotes', 'deletedCards'];
+
+  /** Whether two states of a draft are the same in all that Undo puts back whole: all but the notes and cards. */
+  function sameToUndo(a, b) {
+    function whole(doc) {
+      return JSON.stringify([doc.title, doc.blocks].concat(UNDONE_META.map(function (key) {
+        return TYPED_META.indexOf(key) === -1 ? doc.meta[key] : null;
+      })));
+    }
+    return whole(a) === whole(b);
+  }
+
   /** What tells one Overflow card, and one paragraph's note, from another, and where its words are. */
   var CARD = { id: 'id', words: 'text' };
   var NOTE = { id: 'blockId', words: 'note' };
@@ -335,6 +348,7 @@
     restoredWords: restoredWords,
     keptThroughSource: keptThroughSource,
     keptThroughUndo: keptThroughUndo,
+    sameToUndo: sameToUndo,
     copiedToSibling: copiedToSibling
   };
 

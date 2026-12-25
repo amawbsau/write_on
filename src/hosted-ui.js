@@ -116,6 +116,7 @@
     }
 
     function openServerHistory() {
+      if (state.sourceMode) app.toggleSourceMode(); // what was typed there is synced, and not put over a version restored
       closeTimelapse();
       var doc = activeDoc();
       el('historyDraftTitle').textContent = doc ? doc.title : '';
@@ -178,9 +179,9 @@
       var v = serverHistory.version;
       var doc = activeDoc();
       if (!v || !doc || doc.id !== serverHistory.localId || app.finishUi.refuses()) return Promise.resolve(false); // a finished draft is read-only (OQ-09)
+      app.pushUndoSnapshot();
       recordHistorySnapshot('Before restoring a server version');
-      var restored = accountUi.draftFromServer({ title: v.title, text: v.text, meta: v.meta, updatedAt: Date.now() }, doc);
-      state.docs = state.docs.map(function (d) { return d.id === doc.id ? restored : d; });
+      accountUi.draftFromServer({ title: v.title, text: v.text, meta: v.meta, updatedAt: Date.now() }, doc);
       renderPageBlocks();
       saveToStorage();
       return historyWork(accountUi.syncNow().then(loadServerVersions).then(function (ok) {

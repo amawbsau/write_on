@@ -49,3 +49,15 @@ Scratch notes, paragraph notes and Overflow cards are typed, edited and deleted 
 6. **Redo gets the draft that was undone**, not the one on show: undoing a step of another draft had left nothing to redo there.
 
 Nothing stored changes shape.
+
+## Amended 25 December 2026: a draft from the server keeps what only this device holds (stream #188, `sync-keeps`)
+
+A draft changed on another device was rebuilt here from its text, so its creation date, its paragraphs' and cards' ids and its file's mark were lost. Restoring a server version did the same.
+
+1. **The draft is brought up to date in place** (`SourceText.takeIn`). Its title, words and meta are the server's, whole; a paragraph or card whose text is the same is the same one, as through Source. All the server doesn't say stays, listed nowhere, but for the three meta fields that are never sent (`LOCAL_ONLY` in `src/sync.js`, put back by `Sync.metaHere`).
+2. **Undo after a sync.** Where the title, a paragraph, a picture, a reference or the draft's deletion came changed (`Drafts.sameToUndo`), the draft's Undo and Redo steps go: each holds the whole draft from before, and would put this device's older words over those that came. What is typed next is undone as ever. The words from before are in the server's versions, since a draft is only brought up to date once its own words are there. Where only other things came (tags, a folder, notes, Overflow cards), the steps stay, and what came stays through them, as notes typed here do. Other drafts' steps are left alone. Considered: making what came an undo step, which one Ctrl+Z would send back over the other device's words; and undoing paragraph by paragraph, which is more than a rare case is worth.
+3. **A finished draft** (ADR 0065, points 18 and 19) takes what came whole, and once moved back its Undo reaches no further than any other's.
+4. **What comes while Source is open waits.** A pass that ends with Source open applies nothing it fetched; the next pass fetches it again, and if Source changed the draft, both are kept.
+5. **Restoring a server version is one undo step**, and Source is closed, its words taken, as the server's versions open.
+
+What is sent and stored doesn't change.

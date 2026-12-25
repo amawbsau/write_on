@@ -200,3 +200,75 @@ test('every field of a draft survives a change to its text, but the ones the tex
     assert.equal(edited(doc, swap('One.', 'Two.')).doc[name], 'held', name);
   });
 });
+
+/* A draft brought up to date from the server (stream #188, `sync-keeps`) */
+
+/** A draft as another device has it: read from its text, so with ids of its own. */
+function elsewhere(doc) {
+  return Core.parseWorkingMarkdown(SourceText.textOf(doc), { id: doc.id, title: doc.title, meta: JSON.parse(JSON.stringify(doc.meta)) });
+}
+
+test('a draft from the server: its title, words and meta are taken whole; ids, creation date, file and empty paragraphs stay', function () {
+  var doc = draft([para('a', 'One.'), para('gap', ''), para('b', 'Two.'), para('c', 'Three.')], {
+    createdAt: 5, filePath: '/work/a.md', later: 1, meta: { images: {}, folder: 'Here', tags: ['old'] },
+    overflow: [{ id: 'k', text: 'A gull.', createdAt: 4 }, { id: 'l', text: 'A rope.', createdAt: 4 }]
+  });
+  var a = doc.blocks[0];
+  var there = elsewhere(doc);
+  there.title = '';
+  there.blocks[1].variants[0] = 'Two, edited there.';
+  there.overflow.shift();
+  there.meta = { images: {}, folder: 'There' };
+  assert.equal(SourceText.takeIn(doc, there), doc, 'the same draft, changed in place');
+  assert.equal(doc.blocks[0], a);
+  assert.deepEqual(ids(doc.blocks), ['a', 'gap', 'b', 'c']);
+  assert.deepEqual(words(doc.blocks), ['One.', '', 'Two, edited there.', 'Three.']);
+  assert.deepEqual(doc.overflow, [{ id: 'l', text: 'A rope.', createdAt: 4 }]);
+  assert.deepEqual([doc.title, doc.meta, doc.createdAt, doc.filePath, doc.later], ['', { images: {}, folder: 'There' }, 5, '/work/a.md', 1]);
+});
+
+/** Numbers from 0 up to `n`, the same for the same seed. */
+function dice(seed) {
+  var x = seed;
+  return function (n) {
+    x = (Math.imul(x, 1103515245) + 12345) >>> 0;
+    return (x >>> 8) % n;
+  };
+}
+
+test('five hundred made-up edits elsewhere: the words are the server\'s, and each paragraph and card the edit left alone is the one it was', function () {
+  for (var seed = 1; seed <= 500; seed += 1) {
+    var roll = dice(seed);
+    var made = 0;
+    var fresh = function () { made += 1; return 'Line ' + seed + '-' + made + '.'; };
+    var types = ['p', 'p', 'h2', 'ul', 'ol', 'quote'];
+    var blocks = [];
+    for (var i = 0, n = 1 + roll(7); i < n; i += 1) blocks.push(block('b' + i, types[roll(types.length)], roll(5) ? fresh() : [fresh(), fresh()]));
+    var cards = [];
+    for (var c = 0, m = roll(4); c < m; c += 1) cards.push({ id: 'c' + c, text: fresh(), createdAt: c });
+    var doc = draft(blocks, { overflow: cards, createdAt: 9 });
+    var idOf = {};
+    doc.blocks.forEach(function (b) { idOf[b.variants[0]] = b.id; });
+    doc.overflow.forEach(function (k) { idOf[k.text] = k.id; });
+
+    var there = elsewhere(doc);
+    for (var e = 0, edits = 1 + roll(4); e < edits; e += 1) {
+      var at = roll(there.blocks.length);
+      var edit = roll(5);
+      if (edit === 0) there.blocks[at].variants[0] = fresh();
+      if (edit === 1) there.blocks.splice(at, 0, Core.createBlock('p', [fresh()]));
+      if (edit === 2 && there.blocks.length > 1) there.blocks.splice(at, 1);
+      if (edit === 3) there.blocks.push(there.blocks.splice(at, 1)[0]);
+      if (edit === 4) there.overflow.splice(roll(there.overflow.length + 1), roll(2), { id: 'x' + e, text: fresh(), createdAt: 1 });
+    }
+    // As it is fetched: what the text says, read anew.
+    var text = SourceText.textOf(there);
+    SourceText.takeIn(doc, Core.parseWorkingMarkdown(text, { title: there.title, meta: there.meta }));
+    assert.equal(SourceText.textOf(doc), text, 'seed ' + seed);
+    var all = ids(doc.blocks.concat(doc.overflow));
+    assert.equal(new Set(all).size, all.length, 'no id twice, seed ' + seed);
+    // An item's kind can change with its neighbours only where a list is; its words name it here.
+    doc.blocks.forEach(function (b) { if (idOf[b.variants[0]]) assert.equal(b.id, idOf[b.variants[0]], b.variants[0] + ' seed ' + seed); });
+    doc.overflow.forEach(function (k) { if (idOf[k.text]) assert.equal(k.id, idOf[k.text], k.text + ' seed ' + seed); });
+  }
+});
