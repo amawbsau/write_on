@@ -31,6 +31,18 @@
   object-fit: contain;
 }
 
+/* A drawing (ADR 0071) is shown without its canvas's own background, on the sheet: no card
+   colour behind it. On a dark page the figure is inverted exactly as Excalidraw's dark canvas
+   inverts it (its --theme-filter), so the ink reads and hues stay; pictures inside are turned
+   back in the SVG itself (src/drawings.js). */
+.wo-inline-image[data-drawing="paper"] {
+  background: transparent;
+}
+
+html[data-scheme="dark"] .wo-inline-image[data-drawing] img {
+  filter: invert(93%) hue-rotate(180deg);
+}
+
 .wo-inline-image-caption {
   width: 100%;
   padding: 6px 10px;

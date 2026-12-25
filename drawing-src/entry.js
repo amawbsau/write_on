@@ -5,6 +5,8 @@
 //   WriteOnDrawing.open({ host, svg, theme, labels, background, confirmCancel })
 //     -> Promise of { svg, width, height, shapes }, or null when the writer cancels
 //     (confirmCancel() is asked first when the drawing has changed; false keeps it open)
+//     (a drawing whose canvas has no colour of its own is drawn on what is behind the canvas, the
+//     page's paper, and stored on white: docs/adr/0071)
 //   WriteOnDrawing.toPng(svg, { scale }) -> Promise of a PNG Blob (for Word and LaTeX)
 //   WriteOnDrawing.sceneOf(svg) -> Promise of the scene the SVG carries ({ elements, files, appState })
 //   WriteOnDrawing.isDrawing(svg) -> whether the SVG carries a scene
@@ -58,6 +60,17 @@ function sceneOf(svg) {
   return loadFromBlob(svgBlob(svg), null, null);
 }
 
+// The canvas as it comes is white; white, transparent or nothing is "no colour of its own"
+// (docs/adr/0071): such a drawing is stored on white, as it always was, drawn on a canvas that
+// lets the page's paper through, and shown by the page on its paper. Any other colour was chosen.
+var NO_GROUND = ['#fff', '#ffffff', 'white', 'transparent'];
+
+/** The colour the writer gave the canvas, or null for the canvas as it comes. */
+function groundOf(scene) {
+  var colour = scene.appState && scene.appState.viewBackgroundColor;
+  return !colour || NO_GROUND.indexOf(String(colour).toLowerCase()) !== -1 ? null : colour;
+}
+
 function exportOptions(scene, background) {
   return {
     elements: scene.elements.filter(function (el) { return !el.isDeleted; }),
@@ -66,7 +79,7 @@ function exportOptions(scene, background) {
       exportEmbedScene: true,
       exportBackground: background !== false,
       exportWithDarkMode: false,
-      viewBackgroundColor: (scene.appState && scene.appState.viewBackgroundColor) || '#ffffff'
+      viewBackgroundColor: groundOf(scene) || '#ffffff'
     }
   };
 }
@@ -196,7 +209,7 @@ function open(options) {
           files: scene.files,
           // Virgil is the hand-drawn face the bundle ships (Excalifont's licence is not established).
           appState: {
-            viewBackgroundColor: (scene.appState && scene.appState.viewBackgroundColor) || '#ffffff',
+            viewBackgroundColor: groundOf(scene) || 'transparent',
             currentItemFontFamily: FONT_FAMILY.Virgil
           },
           scrollToContent: true
