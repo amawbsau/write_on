@@ -1,0 +1,49 @@
+# The cream theme, in two rows, and Inter shipped as one variable subset
+
+**Status: decided by Claude, 25 December 2026 (stream #309, slice T2). The owner's yes to the theme and to shipping Inter is in the stream's issue ("Owner decisions", 3).**
+
+The owner's weekly check-in opens Write_On for a ninety-minute session (ADR 0072) and wants it to look like the same family as the check-in and Tock: cream paper, white cards, near-black ink, a yellow highlighter, Inter for everything. The planner's brief, its two trial pictures and Tock's colours are in `docs/briefs/2026-12-25-tock-session/`. The trial was a direction: its author said which Write_On role each colour took was a guess, and that the dark theme was not built.
+
+## Decisions
+
+1. **Two rows in `SettingsView.THEMES`, as the other themes are arranged**: `tock-light` ("Light, cream with highlighter") and `tock-dark` ("Dark, umber with highlighter"). A theme row is either light or dark (ADR 0036: `dark`, and the page's `data-scheme`), and a writer may want the dark row on a light device, so the pair is two rows, as Warm and Dark paper and the ivory and charcoal pair are. The names say the look, not the source, as the others do.
+2. **`tock` names the pair and follows the device.** `resolveTheme('tock', prefersDark)` gives `tock-light` or `tock-dark`, by the same table that makes "System" Warm or Dark paper; `followsDevice(id)` says whether an id is one of these. `tock` is what a visit from the check-in asks for (`theme=tock`, ADR 0072) and is not a stored theme id: it is not in `THEME_IDS` and Settings offers no row for it. Offering "cream, matching the device" as a third row is a row and a test away if it is wanted.
+3. **The pairing is the sans face at 19 px with the squiggle.** In this theme `--wo-font-sans` is Inter, so the chrome is Inter whatever the page's font, and the page is Inter while the font is "sans", which choosing the theme brings (ADR 0036, `pairsOnChange`). The writer's own choice of page font still holds in this theme. A visit that applies the theme without going through Settings must bring the pairing too (`pairsFor('tock')`), or the page keeps the stored font.
+4. **Tock's colours, each given to a role.**
+
+   | Role | Light | Dark | From |
+   |---|---|---|---|
+   | `--wo-bg`, `--wo-chrome` | `#faf6ee` | `#171512` | Tock's paper: the bar is part of the paper, as the check-in's is |
+   | `--wo-sheet`, `--wo-popover-bg` | `#ffffff` | `#211e1a` | Tock's card |
+   | `--wo-ink` | `#1d1a16` | `#f3eee4` | Tock's ink |
+   | `--wo-ink-muted` | `#6f675c` | `#a39a8c` | Tock's muted |
+   | `--wo-ink-soft` | `#5f584e` | `#b5ac9e` | derived: a step from muted towards the ink |
+   | `--wo-border` | `#e6dfd2` | `#353028` | Tock's line |
+   | `--wo-border-strong`, `--wo-chrome-hover` | `#cfc6b5`, `#f1eadc` | `#4d463b`, `#2b2721` | derived: the line and the paper, a step deeper |
+   | `--wo-accent` and its fill, label and hover | the ink | the ink | Tock's primary is its ink; on a filled button the words are the paper |
+   | `--wo-hl`, with `--wo-on-hl` on it | `#ffd75e`, `#1d1a16` | the same | Tock's highlight and its own ink, the same in light and dark |
+   | `--wo-accent-wash`, `-strong` | the highlighter at 30 % and 48 % | at 10 % and 20 % | what is chosen or counted is washed with the highlighter; a tint of the ink would be grey |
+   | goal bar, sprint bar | `#f2a600` | `#d28e05` | Tock's fourth series colour: ink makes them thin black lines, the highlighter is too pale at 2 px |
+   | the take's squiggle | `#d28e05` | `#f2a600` | the same amber, the deeper one on white |
+   | `--wo-danger` | `#b82b2c` | `#eb6263` | Tock's red (`#ec4647`, `#eb6263`): the light one deepened to 5.7:1 on the paper, since Tock's own is 3.5:1 as words |
+   | `--wo-success` | `#007a14` | `#0aac23` | Tock's green (`#008a17`, `#0aac23`): the light one deepened to 5.1:1 |
+   | spelling's line and wash, the danger wash | Tock's red, faded | the same | |
+   | `--wo-shadow-sm` | none | none | cards are flat, with a border |
+   | `--wo-shadow-lg` | kept, in the ink's colour | kept | a menu or a dialog floats over the page and needs lifting from it |
+
+   The focus ring, a selected control, links and the active tab's line take the accent, so they are ink: the strongest ring the palette has (16:1 on the paper).
+5. **The app's meaning for colours stays.** The Lab's marks, the lens colours, Review's pens and a citation's state keep the colours they have in every theme (they follow `data-scheme`, and say what kind of finding it is). Tock's category colours mean a category of time there, not a kind of finding here, so they are not used for findings.
+6. **What tokens do not reach is in the theme's own stylesheet**, `src/styles/themes/tock.css`, with its tokens: headings on the page (h1 800 at −0.03em, h2 700 at −0.02em), section labels (12 px, 600, 0.8 px apart), the active view and the word read aloud on the highlighter, the two bars in amber, and the dark row's quiet logo. Rounder corners, pills and the highlighter mark on place names are slice T3.
+7. **Inter is shipped as one variable face, subset and embedded.** `scripts/build-inter-font.js` takes Inter 4.001's variable TrueType (876,576 bytes; it checks the file's SHA-256), keeps the weights 400 to 800 and the optical-size axis (14 to 32, so headings take the display cut as Tock's do), the letters the other embedded faces cover (Latin, Latin-1 and the Welsh letters) and nine layout features, and writes it into `src/fonts.css` as one `@font-face` in woff2: 49,700 bytes, 66,268 as base64. The page grows by 74,596 bytes in all (4,836,019 to 4,910,615). The source font is not committed; the script says where it is from and can be run again (it needs Python's fontTools and brotli; the same source gives the same bytes). Inter has no italic in this file: an italic is the browser's slant.
+8. **Inter's licence is carried as the other faces' is**: SIL OFL 1.1, the same licence text About already shows under "The fonts in the page", where Inter's copyright line now stands with the other three, so the standalone page, the desktop app, the hosted app and the iPad builds all carry it; and in the comment above its `@font-face`. Inter declares no Reserved Font Name, so the subset keeps the name.
+
+## Amends ADR 0036
+
+"A new theme is one row in `THEMES` and its tokens in `src/styles/tokens.css`" becomes: one row for each of its light and dark, and its tokens either in `tokens.css` or, when it has rules of its own, with them in `src/styles/themes/<name>.css` (added to `CSS_FILES`), as Midnight blue's rules and this theme are. An id that follows the device between two rows goes in `FOLLOWS` in `src/settings-view.js`. Nothing in `src/app.js` names a theme.
+
+## Consequences
+
+- Seven rows in Settings › Appearance (eight in the desktop app, with "Match the system").
+- The theme's bar is the same width on every machine, since its face is embedded: with the title's 130 px floor, it has 108 px to spare at 741 px, 133 at 1,100 and 69 at 1,280, in Review with counts.
+- The page listens for the device changing between light and dark only while the stored theme is "System" (`src/app.js`). A visit that shows `tock` gets the device's scheme as the page opens; following a change during the visit is for the slice that applies it (T1 or after), with `followsDevice`.
+- `src/fonts.css` is now written by two scripts: `build-inter-font.js` replaces only its own block.
