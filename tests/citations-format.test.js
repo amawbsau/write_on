@@ -48,7 +48,7 @@ test('the references are read from their section into the draft, and the citatio
 
 test('the working .md is written back byte for byte, the references after the overflow notes and before the images', function () {
   assert.equal(Core.serializeWorkingMarkdown(parse(PIECE)), PIECE);
-  var full = BODY + '\n\n<!-- overflow -->\n\nA card.\n\n<!-- overflow-notes -->\n\nSome notes.\n\n<!-- references -->\n\n```bibtex\n' + BIB + '\n```\n';
+  var full = BODY + '\n\n<!-- overflow -->\n\n<!-- card -->\n\nA card.\n\n<!-- overflow-notes -->\n\nSome notes.\n\n<!-- references -->\n\n```bibtex\n' + BIB + '\n```\n';
   var doc = parse(full);
   assert.equal(doc.meta.overflowNotes, 'Some notes.');
   assert.equal(doc.overflow.length, 1);
