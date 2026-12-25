@@ -13421,6 +13421,52 @@ html[data-pointer="touch"] .wo-arrival-close {
   }
 }
 
+/* Sharing the foot (ADR 0072, amended; ADR 0067). The first launch's line, offered again when the
+   session is over, has the foot itself; the way back sits above it, read first, and goes at the next
+   key without moving it; the sprint's result, and any toast, sits above both and covers neither.
+   Focus mode shows no first-launch line, so there nothing moves for it. */
+html {
+  --wo-foot-line: 52px; /* a line at the foot and the gap over it */
+}
+
+html[data-pointer="touch"] {
+  --wo-foot-line: 58px;
+}
+
+html.wo-start-foot:not([data-chrome="minimal"]) .wo-arrival {
+  bottom: calc(20px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+html.wo-arrival-foot .wo-toasts,
+html.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+  bottom: calc(20px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+  bottom: calc(20px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+/* "You left off at" clears that line as it clears the visit's, and both when both are there. */
+html.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-note {
+  transform: translate(-50%, calc(-1 * var(--wo-foot-line)));
+}
+
+html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-note {
+  transform: translate(-50%, calc(-2 * var(--wo-foot-line)));
+}
+
+@media (max-width: 640px) {
+  html.wo-start-foot:not([data-chrome="minimal"]) .wo-arrival,
+  html.wo-arrival-foot .wo-toasts,
+  html.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+
+  html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+}
+
   </style>
 </head>
 <body>
@@ -15691,10 +15737,11 @@ html[data-pointer="touch"] .wo-arrival-close {
               <input id="settingChainWeekDays" class="wo-input-goal" type="number" min="1" max="7" step="1" inputmode="numeric" />
             </div>
             <div class="wo-setting-row wo-setting-switch">
-              <input id="settingSprints" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSprintsNote" />
+              <input id="settingSprints" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSprintsNote visitSprintsNote" />
               <label for="settingSprints">Sprint timer, from the word count and the Tools menu</label>
             </div>
             <p id="settingSprintsNote" class="wo-setting-note">Write for 15, 25, 45 or 90 minutes with a slim bar along the bottom; each sprint's words are kept with the day.</p>
+            <p id="visitSprintsNote" class="wo-setting-note wo-hidden"></p>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingNudge" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingNudge">Keep-going nudge: the page's edges dim after a pause, and typing brings them back (nothing is deleted)</label>
@@ -16139,14 +16186,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       </div>
     </div>
 
-    <!-- The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample, offered. -->
-    <div id="startOffer" class="wo-start-offer wo-hidden" role="group">
-      <span id="startOfferLead" class="wo-start-offer-lead"></span>
-      <button id="startOfferTourBtn" class="wo-start-offer-link" type="button"></button>
-      <span id="startOfferDot" aria-hidden="true">·</span>
-      <button id="startOfferSampleBtn" class="wo-start-offer-link" type="button"><span id="startOfferSampleWide" class="wo-start-offer-wide"></span><span id="startOfferSampleNarrow" class="wo-start-offer-narrow"></span></button>
-      <button id="startOfferCloseBtn" class="wo-start-offer-close" type="button">×</button>
-    </div>
     <!-- Arriving by a link (T1 of stream #309, ADR 0072; src/arrival-ui.js): a sprint offered, never started by the page, and the way back. -->
     <div id="arrivalOffer" class="wo-arrival wo-hidden" role="group">
       <span id="arrivalLength" class="wo-arrival-lead"></span>
@@ -16155,6 +16194,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       <span id="arrivalBackDot" aria-hidden="true">·</span>
       <a id="arrivalBackLink" class="wo-arrival-link wo-arrival-back wo-hidden" rel="noopener noreferrer"></a>
       <button id="arrivalCloseBtn" class="wo-arrival-close" type="button">×</button>
+    </div>
+    <!-- The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample, offered. After the
+         visit's line: where both show, the way back is read first (ADR 0072, amended). -->
+    <div id="startOffer" class="wo-start-offer wo-hidden" role="group">
+      <span id="startOfferLead" class="wo-start-offer-lead"></span>
+      <button id="startOfferTourBtn" class="wo-start-offer-link" type="button"></button>
+      <span id="startOfferDot" aria-hidden="true">·</span>
+      <button id="startOfferSampleBtn" class="wo-start-offer-link" type="button"><span id="startOfferSampleWide" class="wo-start-offer-wide"></span><span id="startOfferSampleNarrow" class="wo-start-offer-narrow"></span></button>
+      <button id="startOfferCloseBtn" class="wo-start-offer-close" type="button">×</button>
     </div>
     <div id="toastContainer" class="wo-toasts" aria-live="polite"></div>
     <!-- A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said at once, and it stays. -->
@@ -39103,11 +39151,33 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   /**
-   * Whether the line is offered: on a first launch (`boot.firstRun`), not over a recovered copy,
-   * not once anything has been written, and not in the journeys' kit.
+   * Whether the line is offered: on a first launch (`boot.firstRun`) or while this tab still owes it
+   * (`boot.owed`), not over a recovered copy, not once anything has been written, and not in the
+   * journeys' kit.
    */
   function offers(boot) {
-    return Boolean(boot && boot.firstRun) && boot.source !== 'recovery' && !boot.edited && !boot.sampleFirst;
+    return Boolean(boot && (boot.firstRun || boot.owed)) && boot.source !== 'recovery' && !boot.edited && !boot.sampleFirst;
+  }
+
+  /**
+   * The line held back for a session that came by a link (ADR 0072), or still showing when a link
+   * reloads the page, is owed. That is kept in the tab's history entry, which a reload keeps and a
+   * new tab does not have: `true`, or the id of the sample to offer with it. Never in storage.
+   */
+  var OWED = 'woStartOwed';
+
+  /** What the entry says is owed: the sample's id, true, or false. Anything else is not believed. */
+  function owedIn(entry) {
+    var mark = entry && typeof entry === 'object' ? entry[OWED] : false;
+    return mark === true || (typeof mark === 'string' && mark !== '') ? mark : false;
+  }
+
+  /** The entry with the mark set (`true` or a sample's id) or taken away; whatever else it holds is kept. */
+  function withOwed(entry, mark) {
+    var next = Object.assign({}, entry && typeof entry === 'object' ? entry : null);
+    if (mark) next[OWED] = mark;
+    else delete next[OWED];
+    return next;
   }
 
   /** The sample, while it is still among the drafts and not deleted: what "Open the sample draft" opens. */
@@ -39173,6 +39243,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     blankDraft: blankDraft,
     firstDrafts: firstDrafts,
     offers: offers,
+    owedIn: owedIn,
+    withOwed: withOwed,
     sampleIn: sampleIn,
     leftOff: leftOff,
     chooseLeftOff: chooseLeftOff,
@@ -46399,6 +46471,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return 'This visit is shown in “' + name + '”, as the link that opened it asked. Your own theme is the one chosen here; choosing a theme ends the visit’s.';
   }
 
+  /** Under "Sprint timer" in Settings, while the visit has it on and the writer's own is off. */
+  var SPRINTS_NOTE = 'On for this visit, as the link that opened it asked. Your own choice is this switch; using it ends the visit’s.';
+
   var WriteOnArrival = {
     KEYS: KEYS,
     THEMES: THEMES,
@@ -46415,7 +46490,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     linkTo: linkTo,
     offerLine: offerLine,
     backLabel: backLabel,
-    themeNote: themeNote
+    themeNote: themeNote,
+    SPRINTS_NOTE: SPRINTS_NOTE
   };
 
   root.WriteOnArrival = WriteOnArrival;
@@ -47489,6 +47565,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       clearInterval(sprintTimer);
       sprintTimer = setInterval(tickSprint, 1000);
       app.modal.close('sprintModal');
+      app.sprintStarted();
       renderSprintBar();
       renderEntryPoints();
     }
@@ -47560,6 +47637,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function bindSprints() {
       el('settingSprints').addEventListener('change', function (e) {
         state.settings.sprints = Boolean(e.target.checked);
+        app.sprintsChosen(); // the switch used ends a visit's own (ADR 0072)
         app.saveSettings();
       });
       el('sprintBtn').addEventListener('click', function () { openSprintDialog(el('statsPillBtn')); });
@@ -47819,11 +47897,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     /**
      * The calendar's and the sprint's ways in (the count popover and the Tools menu), shown only when each is on;
-     * the sprint's also while one runs, so a sprint started from a link (ADR 0072) can be seen and stopped.
+     * the sprint's also for a visit that came by a link to write for a session (ADR 0072), whatever the stored
+     * switch says, and while one runs. The switch itself is never touched by a visit.
      */
     function renderEntryPoints() {
       showWaysIn(['chainCalendarBtn', 'menuChainCalendar'], state.settings.chainCalendar);
-      showWaysIn(['sprintBtn', 'menuSprint'], state.settings.sprints || Boolean(state.sprint));
+      var visiting = app.sprintsForVisit() && !state.settings.sprints;
+      showWaysIn(['sprintBtn', 'menuSprint'], state.settings.sprints || visiting || Boolean(state.sprint));
+      el('visitSprintsNote').classList.toggle('wo-hidden', !visiting); // the switch shows the writer's own: Settings says why the timer is there
     }
 
     return {
@@ -59970,7 +60051,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * Write_On: starting, on the page (focused writing review FW-01, FW-03; docs/adr/0067). A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once, then bind(). It shows the
  * first launch's one quiet line at the foot of the window ("New here? Take the tour · Open the
- * sample draft"), which goes at the first word typed, by its × or when either is taken; and it
+ * sample draft"), which goes at the first word typed, by its × or when either is taken; held back
+ * for a session that came by a link, it is offered again when that session is over (ADR 0072); and it
  * keeps the place the caret was in when the focus left the page, so that a place that closes (the
  * Library, a popover) can put it back. It also tells a writer who never chose a view, once, that the
  * view is now Write (F6). The rules and the words are starting.js.
@@ -59983,28 +60065,86 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   /** A paragraph's text on the page, and what typing in counts as the first keystroke. */
   var EDITABLE = '#editorContainer .wo-editable';
   var TYPED_IN = EDITABLE + ', #docTitleInput';
+  /** On the page's root while the line is at the foot of the window, for whatever shares the foot. */
+  var AT_FOOT = 'wo-start-foot';
 
   function install(app) {
     var el = app.el;
     var state = app.state;
     var sampleId = null; // the sample this launch made, for "Open the sample draft"
     var kept = null; // where the caret was when the focus last left the page
+    var owed = false; // the line held back for a session, or carried over a reload: still to be answered
+    var waits = false; // offered again after a sprint: a key typed does not take it away
 
     /* The first launch's line (FW-01) ------------------------------------------------------------ */
 
-    function hideOffer() {
-      el('startOffer').classList.add('wo-hidden');
+    function lineShown() {
+      return !el('startOffer').classList.contains('wo-hidden');
     }
 
-    /** The line, when this launch is one to offer it on; the sample only while it is still a draft here. */
-    function offer(boot) {
-      if (!Starting.offers(boot)) return false;
-      sampleId = boot.sampleId;
+    function hideOffer() {
+      el('startOffer').classList.add('wo-hidden');
+      document.documentElement.classList.remove(AT_FOOT);
+    }
+
+    /** What this tab's history entry says is owed: nothing, where there is no entry to read. */
+    function carried() {
+      try {
+        return Starting.owedIn(history.state);
+      } catch (_) {
+        return false;
+      }
+    }
+
+    /** Whether the line is owed, kept in this tab's history entry: a reload keeps it, nothing stores it. */
+    function mark(on) {
+      owed = on;
+      try {
+        if (Boolean(carried()) !== on) history.replaceState(Starting.withOwed(history.state, on && (sampleId || true)), '');
+      } catch (_) {
+        // an entry that cannot be written: the line is still owed for as long as this page lives
+      }
+    }
+
+    /** The line shown; the sample only while it is still a draft here. `staying`: a key typed leaves it. */
+    function show(staying) {
       var noSample = !Starting.sampleIn(state.docs, sampleId);
       el('startOfferSampleBtn').classList.toggle('wo-hidden', noSample);
       el('startOfferDot').classList.toggle('wo-hidden', noSample);
       el('startOffer').classList.remove('wo-hidden');
+      document.documentElement.classList.add(AT_FOOT);
+      waits = staying;
+    }
+
+    /**
+     * The line, when this launch is one to offer it on: a first launch, or a tab that still owes it.
+     * `held`: a session that came by a link has the foot (ADR 0072), and the line is owed until it is over,
+     * whatever was typed in that session before this was asked.
+     */
+    function offer(boot, held) {
+      var was = carried();
+      if (!Starting.offers(Object.assign({}, boot, { owed: was, edited: boot.edited && !held }))) return false;
+      sampleId = boot.sampleId || (was === true ? null : was);
+      mark(Boolean(held || was));
+      if (held) return false;
+      show(false);
       return true;
+    }
+
+    /** The session is over: the line that was held back is offered. After a sprint it waits for an answer. */
+    function again(afterSprint) {
+      if (owed) show(afterSprint);
+    }
+
+    /** The line used, closed or typed past, or the tour taken from anywhere: it is not owed again. */
+    function answered() {
+      hideOffer();
+      mark(false);
+    }
+
+    /** The page is about to load again for a link (ADR 0072): a line still showing is owed after it. */
+    function carry() {
+      if (lineShown()) mark(true);
     }
 
     /** The note to a writer who never chose a view (F6): once, with the way back to Review. */
@@ -60013,24 +60153,25 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
 
     function takeTour() {
-      hideOffer();
+      answered();
       backToCaret(); // the tour ends where the caret was
       app.startTour();
     }
 
     function openSample() {
-      hideOffer();
+      answered();
       var sample = Starting.sampleIn(state.docs, sampleId);
       if (sample) app.chooseDraft(sample.id);
     }
 
     function closeOffer() {
-      hideOffer();
+      answered();
       if (!backToCaret()) app.skipToPage();
     }
 
+    /** The first word typed takes the line away, unless it came back after a sprint (the sprint ends mid-sentence). */
     function onInput(ev) {
-      if (ev.target.closest(TYPED_IN)) hideOffer();
+      if (ev.target.closest(TYPED_IN) && lineShown() && !waits) answered();
     }
 
     /* The caret, kept and put back (FW-03) ------------------------------------------------------- */
@@ -60088,6 +60229,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return {
       bind: bind,
       offer: offer,
+      again: again,
+      answered: answered,
+      carry: carry,
       tellOfWrite: tellOfWrite,
       backToCaret: backToCaret,
       backIfLost: backIfLost
@@ -60325,7 +60469,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * draw and bind() with the other parts. From `#session=90&theme=tock&back=<address>&draft=<id>`
  * it opens the draft named, shows Write with the bar resting, offers a sprint of that length in one
  * line at the foot of the window (started by its button or the first key in the page, never by the
- * page loading), shows a theme for this visit and one link back. It takes its parameters out of the
+ * page loading), has the sprint timer on for the visit (T5), shows a theme for this visit and one link back. It takes its parameters out of the
  * address once read, and leaves the rest of the fragment (an invitation's, account-ui.js) as it was. What it read is kept here for this visit only: never in the settings, never
  * stored, never sent. It also copies a draft's own link. What may be asked for, and the words, are
  * arrival.js.
@@ -60346,8 +60490,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   function install(app) {
     var el = app.el;
     var state = app.state;
-    var visit = {}; // what the link asked for: { session, draft, theme, back, view }
+    var visit = {}; // what the link asked for: { session, draft, theme, back, view, sprints }
     var line = { sprint: false, back: false }; // what the foot's line offers now
+    var over = false; // the session asked for has ended, been stopped or been declined
 
     /** Every sync book kept in this browser: a draft may be named by the id the account knows it by. */
     function books() {
@@ -60387,6 +60532,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       clean();
       if (visit.theme && !themeDrawn(visit.theme, false)) delete visit.theme;
       visit.view = visit.session ? 'write' : null;
+      visit.sprints = Boolean(visit.session); // the sprint timer, on for a visit that came to write
       line = { sprint: Boolean(visit.session), back: Boolean(visit.back) };
       var id = draftAsked();
       if (!id) return;
@@ -60400,7 +60546,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      * as at any leaving), and arrives by the link as a new tab would.
      */
     function onHashChange() {
-      if (Arrival.carries(location.hash)) location.reload();
+      if (!Arrival.carries(location.hash)) return;
+      app.carryStart(); // a first launch's line still unanswered is owed after the reload
+      location.reload();
     }
 
     /** The recovery copy replaced the drafts after the first draw (ADR 0002): the draft named is looked for again. */
@@ -60437,9 +60585,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
 
     function startSprint() {
-      var minutes = visit.session;
+      app.startSprint(visit.session); // the line goes as any sprint starts (sprintStarted)
+    }
+
+    /** × on the line. A sprint declined is a session over: a first launch's line that was held back is offered. */
+    function decline() {
+      var declined = line.sprint;
       clearLine();
-      app.startSprint(minutes);
+      if (!declined) return;
+      over = true;
+      app.offerStartAgain(false);
     }
 
     /** The first key in the page starts the sprint offered; either way the line goes. */
@@ -60449,11 +60604,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       else clearLine();
     }
 
-    /** A sprint has ended: its result is said as ever, and the way back is at the foot again. */
+    /**
+     * A sprint has ended, by its clock or stopped: its result is said as ever, the way back is at the
+     * foot again, and after it a first launch's line that was held back for the session.
+     */
     function afterSprint() {
       line = { sprint: false, back: true };
+      over = true;
       renderLine();
+      app.offerStartAgain(true);
     }
+
 
     /** The two links back: the foot's and the sprint dialog's. Followed only by the writer's click, in this tab. */
     function bindBack() {
@@ -60505,9 +60666,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         backToThePage();
       });
       el('arrivalCloseBtn').addEventListener('click', function () {
-        clearLine();
+        decline();
         backToThePage();
       });
+      el('visitSprintsNote').textContent = Arrival.SPRINTS_NOTE; // shown by keep-writing-ui.js, with the ways in
       document.addEventListener('input', onInput);
       root.addEventListener('hashchange', onHashChange);
       el('settingTheme').addEventListener('click', onThemeClick);
@@ -60522,6 +60684,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       bind: bind,
       settled: settled,
       afterSprint: afterSprint,
+      /** Any sprint starting, the one offered or one from the dialog, takes the line with it. */
+      sprintStarted: clearLine,
+      /** Whether the sprint timer is on for this visit, whatever the stored switch says: never stored. */
+      sprints: function () { return Boolean(visit.sprints); },
+      /** The switch in Settings used, either way, ends the visit's: from then on the switch is believed. */
+      sprintsChosen: function () { visit.sprints = false; },
       /** Write, for a visit that came to write, until the writer chooses a view: never stored. */
       view: function () { return visit.view || null; },
       viewChosen: function () { visit.view = null; },
@@ -60532,8 +60700,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
        * The text's size stays the writer's own: it is what they can read.
        */
       look: function (shown) { return visit.theme ? SettingsView.pairsFor(shown) : null; },
-      /** Whether the sprint's offer has the foot of the window: the first launch's line gives way to it. */
-      offering: function () { return line.sprint; },
+      /** Whether the session asked for is still offered or running: the first launch's line waits until it is over. */
+      offering: function () { return Boolean(visit.session) && !over; },
       copyLink: copyLink,
       linkOffered: function () { return Boolean(linkTo('x')); }
     };
@@ -73379,6 +73547,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest, isDesktop: desktopUi.isDesktop });
   var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
+  // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
+  Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again, carryStart: startingUi.carry });
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -73524,6 +73694,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   function startTour() {
+    startingUi.answered(); // the tour taken, from the line or from Help: the line is not owed again (ADR 0072)
     var started = Tour.start(Tour.steps(tourContext(), tourControlShown));
     if (started.done) return;
     if (!tour.state) {
@@ -73677,7 +73848,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   function offerOnFirstRun(source) {
     var boot = { firstRun: firstRun.made, sampleId: firstRun.sampleId, source: source, edited: state.undoStack.length > 0, sampleFirst: sampleFirst };
     arrivalUi.settled(source);
-    accountUi.afterInvitation(function () { if (!arrivalUi.offering()) startingUi.offer(boot); }); // a sprint offered has the foot (ADR 0072)
+    accountUi.afterInvitation(function () { startingUi.offer(boot, arrivalUi.offering()); }); // a sprint offered has the foot: the line is held for after it (ADR 0072)
   }
 
   function bindTour() {

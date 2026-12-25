@@ -130,3 +130,49 @@ html[data-pointer="touch"] .wo-arrival-close {
     display: none;
   }
 }
+
+/* Sharing the foot (ADR 0072, amended; ADR 0067). The first launch's line, offered again when the
+   session is over, has the foot itself; the way back sits above it, read first, and goes at the next
+   key without moving it; the sprint's result, and any toast, sits above both and covers neither.
+   Focus mode shows no first-launch line, so there nothing moves for it. */
+html {
+  --wo-foot-line: 52px; /* a line at the foot and the gap over it */
+}
+
+html[data-pointer="touch"] {
+  --wo-foot-line: 58px;
+}
+
+html.wo-start-foot:not([data-chrome="minimal"]) .wo-arrival {
+  bottom: calc(20px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+html.wo-arrival-foot .wo-toasts,
+html.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+  bottom: calc(20px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+  bottom: calc(20px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+/* "You left off at" clears that line as it clears the visit's, and both when both are there. */
+html.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-note {
+  transform: translate(-50%, calc(-1 * var(--wo-foot-line)));
+}
+
+html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-note {
+  transform: translate(-50%, calc(-2 * var(--wo-foot-line)));
+}
+
+@media (max-width: 640px) {
+  html.wo-start-foot:not([data-chrome="minimal"]) .wo-arrival,
+  html.wo-arrival-foot .wo-toasts,
+  html.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+
+  html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+}

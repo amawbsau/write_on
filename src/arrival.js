@@ -205,6 +205,9 @@
     return 'This visit is shown in “' + name + '”, as the link that opened it asked. Your own theme is the one chosen here; choosing a theme ends the visit’s.';
   }
 
+  /** Under "Sprint timer" in Settings, while the visit has it on and the writer's own is off. */
+  var SPRINTS_NOTE = 'On for this visit, as the link that opened it asked. Your own choice is this switch; using it ends the visit’s.';
+
   var WriteOnArrival = {
     KEYS: KEYS,
     THEMES: THEMES,
@@ -221,7 +224,8 @@
     linkTo: linkTo,
     offerLine: offerLine,
     backLabel: backLabel,
-    themeNote: themeNote
+    themeNote: themeNote,
+    SPRINTS_NOTE: SPRINTS_NOTE
   };
 
   root.WriteOnArrival = WriteOnArrival;

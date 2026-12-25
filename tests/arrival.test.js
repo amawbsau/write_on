@@ -212,4 +212,5 @@ test('the words: the offer, the way back, the visit\'s theme', function () {
   assert.equal(Arrival.OFFER.start, 'Start');
   assert.equal(Arrival.backLabel({ host: 'checkin.example' }), 'Back to checkin.example');
   assert.match(Arrival.themeNote('Tock'), /^This visit is shown in “Tock”/);
+  assert.equal(Arrival.SPRINTS_NOTE, 'On for this visit, as the link that opened it asked. Your own choice is this switch; using it ends the visit’s.');
 });

@@ -2,6 +2,8 @@
 
 **Status: accepted, 24 December 2026.** The owner's decisions "FW-01: A", "FW-02: A", "FW-03: A" and "FW-04: A" on the decisions page of the focused writing review of 24 December 2026 (`docs/reviews/2026-12-24-focused-writing.md`) are recorded in stream #259. Slice F3 brings them. How a stored setting tells "never set" from "set off", what the hosted app does with an invitation, and what the journeys written on the sample draft boot into were left to the slice; they are decided here.
 
+**Amended 25 December 2026 (slice T5 of stream #309, [ADR 0072](0072-arriving-by-a-link-a-session-a-draft-a-theme-and-a-way-back.md), decisions 40 to 44):** when a first launch arrives by a link that offers a session, the line of decision 2 is held back and offered when the session is over; offered after a sprint it does not go at the first word typed but waits to be used or closed; and that it is still owed is kept in the tab's history entry across a reload. Decision 2's "nothing is stored" stands: the mark is not in storage, and an ordinary first launch is unchanged.
+
 ## Context
 
 A first launch opened the sample draft "Settling Into the Right Words" in Review (in four of the five themes) under an eight-step tour that started by itself; a page of the writer's own was three clicks away (FW-01). A draft reopened at its title with no caret; "Where you left off" (slice K5) puts the caret at the last edit and shows the last line, but was off until found (FW-02). After + New the Library stayed open, over the whole page on a phone; closing it by × left the focus on the body (FW-03). A new draft started in Review, so the Lab's count climbed while a first draft was being written (FW-04).

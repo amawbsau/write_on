@@ -219,6 +219,7 @@
       clearInterval(sprintTimer);
       sprintTimer = setInterval(tickSprint, 1000);
       app.modal.close('sprintModal');
+      app.sprintStarted();
       renderSprintBar();
       renderEntryPoints();
     }
@@ -290,6 +291,7 @@
     function bindSprints() {
       el('settingSprints').addEventListener('change', function (e) {
         state.settings.sprints = Boolean(e.target.checked);
+        app.sprintsChosen(); // the switch used ends a visit's own (ADR 0072)
         app.saveSettings();
       });
       el('sprintBtn').addEventListener('click', function () { openSprintDialog(el('statsPillBtn')); });
@@ -549,11 +551,14 @@
 
     /**
      * The calendar's and the sprint's ways in (the count popover and the Tools menu), shown only when each is on;
-     * the sprint's also while one runs, so a sprint started from a link (ADR 0072) can be seen and stopped.
+     * the sprint's also for a visit that came by a link to write for a session (ADR 0072), whatever the stored
+     * switch says, and while one runs. The switch itself is never touched by a visit.
      */
     function renderEntryPoints() {
       showWaysIn(['chainCalendarBtn', 'menuChainCalendar'], state.settings.chainCalendar);
-      showWaysIn(['sprintBtn', 'menuSprint'], state.settings.sprints || Boolean(state.sprint));
+      var visiting = app.sprintsForVisit() && !state.settings.sprints;
+      showWaysIn(['sprintBtn', 'menuSprint'], state.settings.sprints || visiting || Boolean(state.sprint));
+      el('visitSprintsNote').classList.toggle('wo-hidden', !visiting); // the switch shows the writer's own: Settings says why the timer is there
     }
 
     return {
