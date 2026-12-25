@@ -4,7 +4,7 @@
  * draw and bind() with the other parts. From `#session=90&theme=tock&back=<address>&draft=<id>`
  * it opens the draft named, shows Write with the bar resting, offers a sprint of that length in one
  * line at the foot of the window (started by its button or the first key in the page, never by the
- * page loading), shows a theme for this visit and one link back. It takes its parameters out of the
+ * page loading), has the sprint timer on for the visit (T5), shows a theme for this visit and one link back. It takes its parameters out of the
  * address once read, and leaves the rest of the fragment (an invitation's, account-ui.js) as it was. What it read is kept here for this visit only: never in the settings, never
  * stored, never sent. It also copies a draft's own link. What may be asked for, and the words, are
  * arrival.js.
@@ -25,8 +25,9 @@
   function install(app) {
     var el = app.el;
     var state = app.state;
-    var visit = {}; // what the link asked for: { session, draft, theme, back, view }
+    var visit = {}; // what the link asked for: { session, draft, theme, back, view, sprints }
     var line = { sprint: false, back: false }; // what the foot's line offers now
+    var over = false; // the session asked for has ended, been stopped or been declined
 
     /** Every sync book kept in this browser: a draft may be named by the id the account knows it by. */
     function books() {
@@ -66,6 +67,7 @@
       clean();
       if (visit.theme && !themeDrawn(visit.theme, false)) delete visit.theme;
       visit.view = visit.session ? 'write' : null;
+      visit.sprints = Boolean(visit.session); // the sprint timer, on for a visit that came to write
       line = { sprint: Boolean(visit.session), back: Boolean(visit.back) };
       var id = draftAsked();
       if (!id) return;
@@ -79,7 +81,9 @@
      * as at any leaving), and arrives by the link as a new tab would.
      */
     function onHashChange() {
-      if (Arrival.carries(location.hash)) location.reload();
+      if (!Arrival.carries(location.hash)) return;
+      app.carryStart(); // a first launch's line still unanswered is owed after the reload
+      location.reload();
     }
 
     /** The recovery copy replaced the drafts after the first draw (ADR 0002): the draft named is looked for again. */
@@ -116,9 +120,16 @@
     }
 
     function startSprint() {
-      var minutes = visit.session;
+      app.startSprint(visit.session); // the line goes as any sprint starts (sprintStarted)
+    }
+
+    /** × on the line. A sprint declined is a session over: a first launch's line that was held back is offered. */
+    function decline() {
+      var declined = line.sprint;
       clearLine();
-      app.startSprint(minutes);
+      if (!declined) return;
+      over = true;
+      app.offerStartAgain(false);
     }
 
     /** The first key in the page starts the sprint offered; either way the line goes. */
@@ -128,11 +139,17 @@
       else clearLine();
     }
 
-    /** A sprint has ended: its result is said as ever, and the way back is at the foot again. */
+    /**
+     * A sprint has ended, by its clock or stopped: its result is said as ever, the way back is at the
+     * foot again, and after it a first launch's line that was held back for the session.
+     */
     function afterSprint() {
       line = { sprint: false, back: true };
+      over = true;
       renderLine();
+      app.offerStartAgain(true);
     }
+
 
     /** The two links back: the foot's and the sprint dialog's. Followed only by the writer's click, in this tab. */
     function bindBack() {
@@ -184,9 +201,10 @@
         backToThePage();
       });
       el('arrivalCloseBtn').addEventListener('click', function () {
-        clearLine();
+        decline();
         backToThePage();
       });
+      el('visitSprintsNote').textContent = Arrival.SPRINTS_NOTE; // shown by keep-writing-ui.js, with the ways in
       document.addEventListener('input', onInput);
       root.addEventListener('hashchange', onHashChange);
       el('settingTheme').addEventListener('click', onThemeClick);
@@ -201,6 +219,12 @@
       bind: bind,
       settled: settled,
       afterSprint: afterSprint,
+      /** Any sprint starting, the one offered or one from the dialog, takes the line with it. */
+      sprintStarted: clearLine,
+      /** Whether the sprint timer is on for this visit, whatever the stored switch says: never stored. */
+      sprints: function () { return Boolean(visit.sprints); },
+      /** The switch in Settings used, either way, ends the visit's: from then on the switch is believed. */
+      sprintsChosen: function () { visit.sprints = false; },
       /** Write, for a visit that came to write, until the writer chooses a view: never stored. */
       view: function () { return visit.view || null; },
       viewChosen: function () { visit.view = null; },
@@ -211,8 +235,8 @@
        * The text's size stays the writer's own: it is what they can read.
        */
       look: function (shown) { return visit.theme ? SettingsView.pairsFor(shown) : null; },
-      /** Whether the sprint's offer has the foot of the window: the first launch's line gives way to it. */
-      offering: function () { return line.sprint; },
+      /** Whether the session asked for is still offered or running: the first launch's line waits until it is over. */
+      offering: function () { return Boolean(visit.session) && !over; },
       copyLink: copyLink,
       linkOffered: function () { return Boolean(linkTo('x')); }
     };

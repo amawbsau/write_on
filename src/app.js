@@ -10289,6 +10289,8 @@
   Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest, isDesktop: desktopUi.isDesktop });
   var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
+  // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
+  Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again, carryStart: startingUi.carry });
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -10434,6 +10436,7 @@
   }
 
   function startTour() {
+    startingUi.answered(); // the tour taken, from the line or from Help: the line is not owed again (ADR 0072)
     var started = Tour.start(Tour.steps(tourContext(), tourControlShown));
     if (started.done) return;
     if (!tour.state) {
@@ -10587,7 +10590,7 @@
   function offerOnFirstRun(source) {
     var boot = { firstRun: firstRun.made, sampleId: firstRun.sampleId, source: source, edited: state.undoStack.length > 0, sampleFirst: sampleFirst };
     arrivalUi.settled(source);
-    accountUi.afterInvitation(function () { if (!arrivalUi.offering()) startingUi.offer(boot); }); // a sprint offered has the foot (ADR 0072)
+    accountUi.afterInvitation(function () { startingUi.offer(boot, arrivalUi.offering()); }); // a sprint offered has the foot: the line is held for after it (ADR 0072)
   }
 
   function bindTour() {

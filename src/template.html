@@ -2282,10 +2282,11 @@
               <input id="settingChainWeekDays" class="wo-input-goal" type="number" min="1" max="7" step="1" inputmode="numeric" />
             </div>
             <div class="wo-setting-row wo-setting-switch">
-              <input id="settingSprints" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSprintsNote" />
+              <input id="settingSprints" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSprintsNote visitSprintsNote" />
               <label for="settingSprints">Sprint timer, from the word count and the Tools menu</label>
             </div>
             <p id="settingSprintsNote" class="wo-setting-note">Write for 15, 25, 45 or 90 minutes with a slim bar along the bottom; each sprint's words are kept with the day.</p>
+            <p id="visitSprintsNote" class="wo-setting-note wo-hidden"></p>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingNudge" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingNudge">Keep-going nudge: the page's edges dim after a pause, and typing brings them back (nothing is deleted)</label>
@@ -2730,14 +2731,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       </div>
     </div>
 
-    <!-- The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample, offered. -->
-    <div id="startOffer" class="wo-start-offer wo-hidden" role="group">
-      <span id="startOfferLead" class="wo-start-offer-lead"></span>
-      <button id="startOfferTourBtn" class="wo-start-offer-link" type="button"></button>
-      <span id="startOfferDot" aria-hidden="true">·</span>
-      <button id="startOfferSampleBtn" class="wo-start-offer-link" type="button"><span id="startOfferSampleWide" class="wo-start-offer-wide"></span><span id="startOfferSampleNarrow" class="wo-start-offer-narrow"></span></button>
-      <button id="startOfferCloseBtn" class="wo-start-offer-close" type="button">×</button>
-    </div>
     <!-- Arriving by a link (T1 of stream #309, ADR 0072; src/arrival-ui.js): a sprint offered, never started by the page, and the way back. -->
     <div id="arrivalOffer" class="wo-arrival wo-hidden" role="group">
       <span id="arrivalLength" class="wo-arrival-lead"></span>
@@ -2746,6 +2739,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       <span id="arrivalBackDot" aria-hidden="true">·</span>
       <a id="arrivalBackLink" class="wo-arrival-link wo-arrival-back wo-hidden" rel="noopener noreferrer"></a>
       <button id="arrivalCloseBtn" class="wo-arrival-close" type="button">×</button>
+    </div>
+    <!-- The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample, offered. After the
+         visit's line: where both show, the way back is read first (ADR 0072, amended). -->
+    <div id="startOffer" class="wo-start-offer wo-hidden" role="group">
+      <span id="startOfferLead" class="wo-start-offer-lead"></span>
+      <button id="startOfferTourBtn" class="wo-start-offer-link" type="button"></button>
+      <span id="startOfferDot" aria-hidden="true">·</span>
+      <button id="startOfferSampleBtn" class="wo-start-offer-link" type="button"><span id="startOfferSampleWide" class="wo-start-offer-wide"></span><span id="startOfferSampleNarrow" class="wo-start-offer-narrow"></span></button>
+      <button id="startOfferCloseBtn" class="wo-start-offer-close" type="button">×</button>
     </div>
     <div id="toastContainer" class="wo-toasts" aria-live="polite"></div>
     <!-- A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said at once, and it stays. -->
