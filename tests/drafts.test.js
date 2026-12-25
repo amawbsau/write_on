@@ -149,7 +149,7 @@ test('the text\'s pictures are added to the draft\'s, and one it has keeps what 
 });
 
 test('an older draft put back brings its words, and keeps the file, the marks and all else the draft has now', function () {
-  var words = ['overflowNotes', 'references', 'images', 'paragraphNotes', 'deletedCards', 'deletedAt'];
+  var words = ['overflowNotes', 'references', 'images', 'botOptions', 'paragraphNotes', 'deletedCards', 'deletedAt'];
   function draft(at) {
     var meta = { fileMark: at, board: { at: at }, sourceCards: { at: at }, ghostPost: { id: at }, historySnapshots: [at], aFieldOfALaterVersion: at };
     words.forEach(function (key) { meta[key] = at; });

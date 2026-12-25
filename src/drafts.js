@@ -155,10 +155,10 @@
   }
 
   /**
-   * The meta an Undo or Redo brings back with the words: what the .md says, the paragraphs' notes,
+   * The meta an Undo or Redo brings back with the words: what the .md says, who wrote a take, the paragraphs' notes,
    * the cards deleted from the Overflow that comes back, and whether the draft is deleted (it is shown).
    */
-  var UNDONE_META = SAID_META.concat('images', 'paragraphNotes', 'deletedCards', 'deletedAt');
+  var UNDONE_META = SAID_META.concat('images', 'botOptions', 'paragraphNotes', 'deletedCards', 'deletedAt');
 
   /**
    * An older draft put back (`restored`, by Undo or Redo) over the draft as it is now: its words, and
