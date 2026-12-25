@@ -29,7 +29,6 @@
   var SettingsView = globalThis.WriteOnSettingsView;
   var Settings = globalThis.WriteOnSettings;
   var LabView = globalThis.WriteOnLabView;
-  var Slips = globalThis.WriteOnSlips;
   var PhraseLists = globalThis.WriteOnPhraseLists;
   var WatchList = globalThis.WriteOnWatchList;
   var Brief = globalThis.WriteOnBrief;
@@ -51,8 +50,6 @@
   var Quotes = globalThis.WriteOnQuotes;
   var Lab = globalThis.WriteOnLab;
   var Welcome = globalThis.WriteOnWelcome;
-  var Docx = globalThis.WriteOnDocx;
-  var Latex = globalThis.WriteOnLatex;
   var FocusView = globalThis.WriteOnFocusView;
   var LineNav = globalThis.WriteOnLineNav;
   var FocusLoop = globalThis.WriteOnFocusLoop;
@@ -66,8 +63,6 @@
   var Snapshots = globalThis.WriteOnSnapshots;
   var LawWeek = globalThis.WriteOnLawWeek;
   var Notes = globalThis.WriteOnNotes;
-  var Critic = globalThis.WriteOnCritic;
-  var LatexBundle = globalThis.WriteOnLatexBundle;
   var Outline = globalThis.WriteOnOutline;
   var Board = globalThis.WriteOnBoard;
   var SourceCards = globalThis.WriteOnSourceCards;
@@ -276,6 +271,10 @@
     caretOffsetIn: caretOffsetIn,
     placeCaretAt: placeCaretAt,
     placeKey: STORAGE_PLACE_KEY,
+    // What opening, saving and exporting (src/export-ui.js) use of app.js: a file's names and the outline's notes.
+    baseName: baseName,
+    safeFilename: safeFilename,
+    draftOutline: draftOutline,
     // What the Starter and a law a week still use of app.js: the draft's meta, the AI settings and
     // transport, the draft and page actions, and where the kept starters are stored.
     activeMeta: activeMeta,
@@ -290,13 +289,9 @@
     renderPageBlocks: renderPageBlocks,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
-    saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
-    loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
-    parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
     settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
     runCommand: runCommand, // a command chosen in the desktop app's menu bar (ADR 0060, src/desktop-ui.js)
     commandHolds: commandHolds,
-    download: triggerBrowserDownload, // the recovery codes as a file (src/account-ui.js, HE-05)
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
     // the layout test, and the law-a-week line the Starter draws above the list.
@@ -945,6 +940,37 @@
     sel.addRange(range);
   }
 
+  // Files in and out (src/export-ui.js): open and save the working .md, the check before an export, every
+  // export and share, and the hosted app's PDF. Installed first: the parts below are handed its functions.
+  var exportUi = globalThis.WriteOnExportUi.install(appContext);
+  var EXPORTS = exportUi.EXPORTS;
+  var exportAfterCheck = exportUi.exportAfterCheck;
+  var exportAnyway = exportUi.exportAnyway;
+  var exportCleanMarkdown = exportUi.exportCleanMarkdown;
+  var exportDocxFile = exportUi.exportDocxFile;
+  var exportDraft = exportUi.exportDraft;
+  var exportFor = exportUi.exportFor;
+  var exportLatexFile = exportUi.exportLatexFile;
+  var exportPdfFile = exportUi.exportPdfFile;
+  var isStandaloneWebApp = exportUi.isStandaloneWebApp;
+  var loadOpenedMarkdown = exportUi.loadOpenedMarkdown;
+  var openWorkingMarkdown = exportUi.openWorkingMarkdown;
+  var parseOpenedMarkdown = exportUi.parseOpenedMarkdown;
+  var preflightItems = exportUi.preflightItems;
+  var renderPdfForAccount = exportUi.renderPdfForAccount;
+  var renderPreflightList = exportUi.renderPreflightList;
+  var saveWorkingMarkdown = exportUi.saveWorkingMarkdown;
+  var shareCleanMarkdown = exportUi.shareCleanMarkdown;
+  var shareDocxFile = exportUi.shareDocxFile;
+  var shareFileOrDownload = exportUi.shareFileOrDownload;
+  var triggerBrowserDownload = exportUi.triggerBrowserDownload;
+  Object.assign(appContext, {
+    saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
+    loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
+    parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
+    download: triggerBrowserDownload // the recovery codes as a file (src/account-ui.js, HE-05)
+  });
+
   // The Keep-writing place (src/keep-writing-ui.js): the goal bar and confetti, the chain calendar,
   // sprints and the nudge, milestones and the weekly recap, and where you left off.
   var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
@@ -952,6 +978,7 @@
   // A draft's file in the desktop app (src/file-ui.js): open, save and export through the bridge, a
   // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
   var fileUi = globalThis.WriteOnFileUi.install(appContext);
+  appContext.fileUi = fileUi;
   // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
 
@@ -7201,369 +7228,6 @@
     saveToStorage();
   }
 
-  /* --------------------------------------------------------------------------
-   * File I/O & Exports (Working .md, Clean .md, Word .docx, LaTeX .tex)
-   * ------------------------------------------------------------------------*/
-
-  var MD_MIME = 'text/markdown;charset=utf-8';
-  var TEX_MIME = 'application/x-tex;charset=utf-8';
-  var DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-
-  function triggerBrowserDownload(filename, dataOrBlob, mimeType) {
-    var blob = dataOrBlob instanceof Blob ? dataOrBlob : new Blob([dataOrBlob], { type: mimeType });
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(function () {
-      URL.revokeObjectURL(url);
-    }, 500);
-  }
-
-  function isStandaloneWebApp() {
-    return Boolean(typeof navigator !== 'undefined' && navigator.standalone === true);
-  }
-
-  async function shareFileOrDownload(filename, dataOrBlob, mimeType, forceShare) {
-    var blob = dataOrBlob instanceof Blob ? dataOrBlob : new Blob([dataOrBlob], { type: mimeType });
-    var shouldShare = Boolean(forceShare || isStandaloneWebApp());
-    if (
-      shouldShare &&
-      typeof File === 'function' &&
-      typeof navigator !== 'undefined' &&
-      typeof navigator.share === 'function'
-    ) {
-      try {
-        var file = new File([blob], filename, { type: mimeType });
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          await navigator.share({ files: [file], title: filename });
-          showToast('Shared ' + filename);
-          return true;
-        }
-      } catch (err) {
-        if (err && err.name === 'AbortError') {
-          showToast('Share canceled');
-          return false;
-        }
-        if (forceShare) {
-          triggerBrowserDownload(filename, blob, mimeType);
-          showToast('Downloaded ' + filename);
-          return true;
-        }
-      }
-    }
-    triggerBrowserDownload(filename, blob, mimeType);
-    return true;
-  }
-
-  async function openWorkingMarkdown() {
-    closeAllPopoversExcept(null);
-    if (window.electronAPI && typeof window.electronAPI.openFile === 'function') {
-      var res = await fileUi.open();
-      if (!res || res.canceled) return;
-      fileUi.opened(res); // a new draft, or the draft that already has this file (EL-05)
-      return;
-    }
-    el('browserFileInput').click();
-  }
-
-  /** A working .md's text as a draft: its front matter's tags with it. `id` keeps a draft's own. */
-  function parseOpenedMarkdown(content, filePath, id) {
-    var front = Tags.readFrontMatter(content);
-    var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null, id: id });
-    Tags.addTo(doc, front.tags.join(','));
-    return doc;
-  }
-
-  /**
-   * Show a working .md's text as a draft: a new one, or, given `into` (a draft kept in that file
-   * with no changes of its own, ADR 0058), that draft brought up to date where it is, keeping what
-   * the file doesn't hold as Source view does.
-   */
-  function loadOpenedMarkdown(content, filePath, into) {
-    if (state.sourceMode) {
-      state.sourceMode = false;
-      el('sourceView').classList.add('wo-hidden');
-      el('pageView').classList.remove('wo-hidden');
-      el('sourceToggleBtn').classList.remove('is-active');
-    }
-    var at = state.docs.indexOf(into);
-    var doc = parseOpenedMarkdown(content, filePath, at === -1 ? undefined : into.id);
-    if (at === -1) {
-      state.docs.unshift(doc);
-    } else {
-      doc.meta = Drafts.keptThroughSource(into.meta, doc.meta);
-      state.docs[at] = doc;
-    }
-    state.activeDocId = doc.id;
-    state.trimProposals = [];
-    renderPageBlocks();
-    fileUi.written(doc);
-    saveToStorage();
-    showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
-  }
-
-  async function saveWorkingMarkdown(saveAs) {
-    settleTyping();
-    closeAllPopoversExcept(null);
-    if (state.sourceMode) toggleSourceMode();
-    var doc = activeDoc();
-    if (!doc) return null;
-    var content = Core.serializeWorkingMarkdown(doc);
-    var defaultName = safeFilename(doc.title, 'md');
-    state.lastExport = { kind: 'working-md', filename: defaultName, data: content };
-
-    if (window.electronAPI && typeof window.electronAPI.saveFile === 'function') {
-      var res = await fileUi.save(doc, {
-        filePath: saveAs ? null : doc.filePath,
-        defaultName: defaultName,
-        content: content
-      });
-      if (res && !res.canceled && res.filePath) {
-        doc.filePath = res.filePath;
-        saveToStorage();
-        showToast('Saved ' + baseName(res.filePath));
-      }
-      return content;
-    }
-
-    if (isStandaloneWebApp()) {
-      await shareFileOrDownload(defaultName, content, MD_MIME, false);
-    } else {
-      triggerBrowserDownload(defaultName, content, MD_MIME);
-      showToast('Downloaded working file ' + defaultName);
-    }
-    saveToStorage();
-    return content;
-  }
-
-  /**
-   * The check before export or publish (writing help, item 9): what is still open in the draft,
-   * each with its paragraph. It lists and asks; it never changes the draft or stops an export.
-   */
-  function preflightItems(doc) {
-    if (!doc) return [];
-    var clean = plainParagraphs(doc);
-    return Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens, clean: clean, slips: Slips.slips(clean, Quotes.withoutQuotes) });
-  }
-
-  /** The items as lines, each with Show me: it closes the dialog the list is in and goes to the paragraph. */
-  function renderPreflightList(listId, items, modalId) {
-    var list = el(listId);
-    var ids = Preflight.numbered(activeDoc().blocks); // ¶ numbers as the Lab's (DR4)
-    list.innerHTML = '';
-    items.forEach(function (item) {
-      var li = document.createElement('li');
-      li.className = 'wo-preflight-item';
-      var text = document.createElement('span');
-      text.className = 'wo-preflight-text';
-      text.textContent = Preflight.describe(item, ids);
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-btn wo-btn-plain wo-btn-xs';
-      btn.textContent = 'Show me';
-      btn.addEventListener('click', function () {
-        closeAccessibleModal(modalId);
-        focusAndPulseBlock(item.blockId);
-      });
-      li.appendChild(text);
-      li.appendChild(btn);
-      list.appendChild(li);
-    });
-  }
-
-  var pendingExport = null;
-
-  /** An export that lists what is still open first, if anything is; "Export anyway" goes on. */
-  function exportAfterCheck(run) {
-    return function () {
-      if (state.sourceMode) toggleSourceMode();
-      var items = preflightItems(activeDoc());
-      if (!items.length) return run();
-      closeAllPopoversExcept(null);
-      pendingExport = run;
-      el('preflightSummary').textContent = Preflight.summary(items);
-      renderPreflightList('preflightList', items, 'preflightModal');
-      openAccessibleModal('preflightModal', document.activeElement);
-      return null;
-    };
-  }
-
-  function exportAnyway() {
-    var run = pendingExport;
-    pendingExport = null;
-    closeAccessibleModal('preflightModal');
-    if (run) run();
-  }
-
-  /**
-   * One LaTeX target (article, book or handout) with the draft's images (writing help 14d):
-   * { tex, texName, zip, holds }, where zip is there only when the draft shows images (in images/) or
-   * cites its references (references.bib, ADR 0055). For the server's PDF (`forPdf`), which takes
-   * the .tex and images alone, the bibliography is written into the .tex instead.
-   */
-  function latexMade(doc, kind, forPdf) {
-    var found = LatexBundle.collect(doc, Core);
-    var bib = forPdf ? null : LatexBundle.bibFile(doc, Core);
-    var opts = { images: found.paths, bibliography: forPdf ? 'inline' : 'file' };
-    var made = { tex: kind === 'article' ? Latex.exportLatex(doc, opts) : Notes.tufteLatex(doc, Core, kind, opts), texName: safeFilename(doc.title, 'tex') };
-    var files = found.files.concat(bib || []);
-    made.holds = LatexBundle.contents(found.files.length, bib);
-    if (files.length) made.zip = Bytes.buildStoredZip(LatexBundle.entries(made.texName, made.tex, files));
-    return made;
-  }
-
-  /** The pieces of a LaTeX export: the .tex alone, or the zip with images/ when the draft shows images. */
-  function latexFile(kind, label) {
-    return function (doc) {
-      var made = latexMade(doc, kind);
-      if (!made.zip) return { data: made.tex };
-      var zipLabel = label + ' with ' + made.holds;
-      return { filename: safeFilename(doc.title, 'zip'), format: 'zip', mime: 'application/zip', label: zipLabel, saved: zipLabel, data: made.zip };
-    };
-  }
-
-  /**
-   * Writes text or bytes out as a file: the share sheet when asked to share, else Electron's save
-   * dialog, the share sheet in the installed app, or a download. file.saved, when given, is what the
-   * toast names after the save dialog (it has no file name to add).
-   */
-  async function exportTextFile(file) {
-    state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
-    if (file.share) {
-      if (await shareFileOrDownload(file.filename, file.data, file.mime, true)) finishUi.saved(file);
-    } else if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var payload = { format: file.format, defaultName: file.filename };
-      if (typeof file.data === 'string') payload.content = file.data;
-      else payload.bytes = Array.from(file.data);
-      var res = await fileUi.exportFile(payload);
-      if (res && !res.canceled) finishUi.saved(file, res.filePath);
-    } else if (isStandaloneWebApp()) {
-      if (await shareFileOrDownload(file.filename, file.data, file.mime, false)) finishUi.saved(file);
-    } else {
-      triggerBrowserDownload(file.filename, file.data, file.mime);
-      finishUi.saved(file);
-    }
-    return file.data;
-  }
-
-  /**
-   * Every file export, keyed by the desktop menu's action id: its kind (recorded as the last
-   * export), file extension, the format Electron's dialog filters by, its type, what the toast calls
-   * it (saved: after the save dialog, when that differs), the File menu item (and Share item) that
-   * runs it, what it hands back with no draft open, and make(doc), the file's pieces ({ data } at
-   * least; LaTeX with images replaces the name, format, type and label with the zip's).
-   */
-  var EXPORTS = {
-    'export-clean-md': {
-      kind: 'clean-md', ext: 'clean.md', format: 'md', mime: MD_MIME, label: 'Clean Markdown', menu: 'menuExportCleanMd', shareMenu: 'menuShareCleanMd', none: '',
-      make: function (doc) { return { data: Tags.frontMatter(Tags.tagsOf(doc)) + Core.serializeCleanMarkdown(doc) }; }
-    },
-    'export-docx': {
-      kind: 'docx', ext: 'docx', format: 'docx', mime: DOCX_MIME, label: 'Microsoft Word', saved: 'Microsoft Word (.docx)', menu: 'menuExportDocx', shareMenu: 'menuShareDocx', none: null,
-      make: function (doc) { return { data: Docx.exportDocxBytes(doc) }; }
-    },
-    'export-tex': {
-      kind: 'tex', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX', saved: 'LaTeX (.tex)', menu: 'menuExportLatex', none: '',
-      make: latexFile('article', 'LaTeX')
-    },
-    'export-tufte-book': {
-      kind: 'tex-tufte-book', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX, Tufte book', menu: 'menuExportTufteBook', none: '',
-      make: latexFile('book', 'LaTeX, Tufte book')
-    },
-    'export-tufte-handout': {
-      kind: 'tex-tufte-handout', ext: 'tex', format: 'tex', mime: TEX_MIME, label: 'LaTeX, Tufte handout', menu: 'menuExportTufteHandout', none: '',
-      make: latexFile('handout', 'LaTeX, Tufte handout')
-    },
-    // One HTML page with the notes in its margin (writing help 14).
-    'export-html': {
-      kind: 'html', ext: 'html', format: 'html', mime: 'text/html;charset=utf-8', label: 'HTML', menu: 'menuExportHtml', none: '',
-      make: function (doc) { return { data: Notes.html(doc, Core, Publish.renderHtmlRuns) }; }
-    },
-    // The draft with what is still open in it as CriticMarkup (writing help WH14c): alternatives,
-    // ghosted words, and side, margin and paragraph notes, for review in a tool that reads it.
-    'export-critic-md': {
-      kind: 'critic-md', ext: 'critic.md', format: 'md', mime: MD_MIME, label: 'CriticMarkup', menu: 'menuExportCritic', none: '',
-      make: function (doc) { return { data: Critic.markdown(doc, Core, { paragraphNotes: draftOutline(doc).notes }) }; }
-    }
-  };
-
-  /**
-   * The one road out for a draft (EXPORTS): leave Source view, build the file, record it and write
-   * it (exportTextFile). With share, it goes to the share sheet (kind "share-…") wherever it runs.
-   */
-  async function exportDraft(id, options) {
-    settleTyping();
-    var entry = EXPORTS[id];
-    var share = Boolean(options && options.share);
-    closeAllPopoversExcept(null);
-    if (state.sourceMode) toggleSourceMode();
-    var doc = activeDoc();
-    if (!doc) return entry.none;
-    // Word and LaTeX take a drawing as its PNG: only then is there anything to wait for.
-    var made = drawingUi.exportDoc(id, doc);
-    if (made !== doc) made = await made;
-    var file = Object.assign({}, entry, { filename: safeFilename(doc.title, entry.ext), share: share }, entry.make(made));
-    if (share) file.kind = 'share-' + entry.kind;
-    return exportTextFile(file);
-  }
-
-  function exportFor(id, options) {
-    return function () { return exportDraft(id, options); };
-  }
-
-  function exportCleanMarkdown() { return exportDraft('export-clean-md'); }
-  function exportDocxFile() { return exportDraft('export-docx'); }
-  function exportLatexFile() { return exportDraft('export-tex'); }
-  function shareCleanMarkdown() { return exportDraft('export-clean-md', { share: true }); }
-  function shareDocxFile() { return exportDraft('export-docx', { share: true }); }
-
-  /*
-   * PDF on the hosted app (writing help 14d; docs/adr/0006, "PDF from LaTeX"): signed in, and only
-   * while GET /api/pdf says a compile worker answers, File offers PDF beside the LaTeX exports. The
-   * page sends the same export (the .tex, or the zip with images/) and saves the PDF it gets back.
-   * Opened as a file, signed out, or as the desktop or iPad build, none of it shows or is asked.
-   */
-  var pdfOffer = { userId: null, available: false };
-
-  function showPdfOffer() {
-    el('filePdfSection').classList.toggle('wo-hidden', !(pdfOffer.available && account.user));
-  }
-
-  function renderPdfForAccount() {
-    var userId = account.user ? account.user.id : null;
-    if (userId === pdfOffer.userId) return showPdfOffer();
-    pdfOffer.userId = userId;
-    pdfOffer.available = false;
-    showPdfOffer();
-    if (!userId) return null;
-    state.pdfReady = LatexBundle.pdfAvailable(account.api).then(function (yes) {
-      pdfOffer.available = yes;
-      showPdfOffer();
-    });
-    return state.pdfReady;
-  }
-
-  async function exportPdfFile(kind) {
-    closeAllPopoversExcept(null);
-    var doc = activeDoc();
-    if (!doc) return null;
-    var made = latexMade(doc, kind, true);
-    showToast('Making the PDF…');
-    var got = await LatexBundle.requestPdf(fetch.bind(window), LatexBundle.pdfBody(made));
-    if (!got.ok) {
-      if (got.status === 401) accountUi.serverSignedOut();
-      showToast(got.message);
-      return null;
-    }
-    return exportTextFile({
-      kind: 'pdf', filename: LatexBundle.pdfName(made.texName, kind), format: 'pdf', mime: 'application/pdf', label: 'PDF', data: got.pdf
-    });
-  }
-
   /* Side and margin notes (writing help 14) ------------------------------------------------- */
 
   function isNoteToken(t) {
@@ -10588,12 +10252,14 @@
   Object.assign(appContext.hosted, hostedUi.forAccount);
   // The drawing place (src/drawing-ui.js, ADR 0048): figures drawn in a piece.
   var drawingUi = globalThis.WriteOnDrawingUi.install(appContext);
+  appContext.drawingUi = drawingUi;
   // The end of a piece (src/finish-ui.js, ADR 0065): the finished draft's line and the message after a way out.
   Object.assign(appContext, {
     showView: function () { renderViewMode(currentViewMode()); },
     openPublish: function (tab) { publishUi.open(tab); }
   });
   var finishUi = globalThis.WriteOnFinishUi.install(appContext);
+  appContext.finishUi = finishUi;
   // The panel Overflow and Sources share, and the source cards (src/source-cards-ui.js, ADR 0069).
   appContext.setSidePanel = setSidePanel;
   var sourceCardsUi = globalThis.WriteOnSourceCardsUi.install(appContext);
