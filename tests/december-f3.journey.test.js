@@ -201,6 +201,7 @@ async function journey(width, height, opts) {
       assert.equal(await shown(next, '#startOffer'), false);
       await next.reload();
       await next.waitForSelector('#leftOffNote:not(.wo-hidden)');
+      await next.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; }); // the line is decided once the recovery copy is read
       assert.equal(await shown(next, '#startOffer'), false, 'answered: a return is offered nothing');
     } finally {
       await later.close();

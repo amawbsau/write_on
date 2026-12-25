@@ -55,6 +55,17 @@ async function arrive(person, fragment) {
   await person.page.waitForFunction(function () {
     return document.documentElement.getAttribute('data-booted') === 'true' && !/(session|draft|theme|back)=/.test(location.hash);
   });
+  await settled(person.page);
+}
+
+/**
+ * The opening has settled: `data-booted` says the page is drawn, but what a launch owes and offers (the tour's line,
+ * `startOwed` in the settings) is decided and stored only once the recovery copy has been read (ADR 0002), a moment
+ * later. Anything read before this may be read too soon, "nothing is offered" as much as "it is owed".
+ */
+async function settled(page) {
+  await page.waitForSelector('html[data-booted="true"]');
+  await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
 }
 
 /** The visit's look and what is stored: the theme and face drawn, the writer's own in storage and in Settings. */
@@ -162,7 +173,7 @@ WIDTHS.forEach(function (width) {
 
     await page.clock.fastForward(1000); // the save's pause
     await page.reload();
-    await page.waitForSelector('html[data-booted="true"]');
+    await settled(page);
     at = await look(page);
     assert.equal(at.address, '/');
     assert.equal(at.line, null, 'no offer');
@@ -277,7 +288,7 @@ WIDTHS.forEach(function (width) {
     // A reload: the parameters are long gone, so this is an ordinary opening, and the line is still owed (the stored mark, T6).
     await page.clock.fastForward(1000);
     await page.reload();
-    await page.waitForSelector('html[data-booted="true"]');
+    await settled(page);
     await page.waitForSelector('#startOffer:not(.wo-hidden)');
     at = await foot(page);
     assert.deepEqual([at.back, at.ways, at.storedSwitch, at.visitNote], [null, false, false, false], 'the writer\'s own switch, off: no sprint timer');
@@ -299,7 +310,7 @@ WIDTHS.forEach(function (width) {
     assert.deepEqual([at.tour, at.owed], [null, 0]);
     await page.clock.fastForward(1000);
     await page.reload();
-    await page.waitForSelector('html[data-booted="true"]');
+    await settled(page);
     await page.clock.fastForward(500);
     at = await foot(page);
     assert.deepEqual([at.tour, at.owed, at.back], [null, 0, null]);
@@ -316,9 +327,7 @@ async function laterOpening(person, width, fragment) {
   await person.context.close();
   var next = await kit.watched(app.browser, app.origin, { context: Object.assign({}, width.context, { storageState: kept }) });
   await next.page.goto(app.origin + '/' + (fragment || ''));
-  await next.page.waitForSelector('html[data-booted="true"]');
-  await next.page.waitForFunction(function () { return Boolean(window.WriteOnApp.getState().recoveryReady); });
-  await next.page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+  await settled(next.page);
   return next;
 }
 
