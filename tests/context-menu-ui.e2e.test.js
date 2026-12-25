@@ -227,42 +227,255 @@ test('Cut and Ghost on a selection across paragraphs', async function () {
   });
 });
 
-test('Paste goes over the selection, at the caret, or at the paragraph\'s end', async function () {
+/** What each block of the draft is and says. */
+function draftWords(ctx) {
+  return Array.from(ctx.App.getDoc().blocks, function (b) { return b.type + ':' + b.variants[b.activeVariant]; });
+}
+
+async function choosePaste(ctx) {
+  press(ctx, 'ctxPasteBtn');
+  await tick();
+}
+
+/** Ctrl+V: the browser's paste event at the live selection. */
+function keyPaste(ctx, target, words) {
+  var ev = new ctx.win.Event('paste', { bubbles: true, cancelable: true });
+  ev.clipboardData = { items: [], getData: function () { return words; } };
+  target.dispatchEvent(ev);
+  return ev;
+}
+
+/** The caret in the first text inside the piece, where a click or the pointer can put it. */
+function caretInside(ctx, piece) {
+  var node = ctx.doc.createTreeWalker(piece, ctx.win.NodeFilter.SHOW_TEXT).nextNode();
+  ctx.win.getSelection().setBaseAndExtent(node || piece, node ? 1 : 0, node || piece, node ? 1 : 0);
+}
+
+function blocksSelected(ctx, from, to) {
+  ctx.App.setMultiBlockSelection('b' + from, 'b' + to);
+}
+
+test('Paste goes over the selection, at the caret, or at the paragraph\'s end, and one Undo reverses it', async function () {
   var box = bridge();
   await withApp({ beforeParse: desktop(box), texts: ['Alpha beta.', 'Gamma'] }, async function (ctx) {
-    box.clip = 'two\r\nlines';
+    box.clip = 'two\r\n';
     menuOn(ctx, 0, 0, 5);
-    press(ctx, 'ctxPasteBtn');
-    await tick();
-    assert.equal(blockText(ctx, 0), 'two lines beta.');
+    await choosePaste(ctx);
+    assert.equal(blockText(ctx, 0), 'two  beta.', 'a copied line\'s break is a space');
     assert.match(toasts(ctx), /Pasted/);
+    ctx.App.performUndo();
+    assert.equal(blockText(ctx, 0), 'Alpha beta.');
     box.clip = 'X';
     menuOn(ctx, 0, 0);
-    press(ctx, 'ctxPasteBtn');
-    await tick();
-    assert.equal(blockText(ctx, 0), 'Xtwo lines beta.');
-    // The caret's place has left the page: the words go at the end, as typed.
+    await choosePaste(ctx);
+    assert.equal(blockText(ctx, 0), 'XAlpha beta.');
+    // The caret's place has left the page, or there was none: the end of the paragraph, a space between.
     menuOn(ctx, 1, 0);
     ctx.App.getState().contextTarget.caretRange = ctx.doc.createRange();
-    press(ctx, 'ctxPasteBtn');
-    await tick();
-    assert.equal(blockText(ctx, 1), 'GammaX');
-    // No caret at all: a space between.
+    await choosePaste(ctx);
+    assert.equal(blockText(ctx, 1), 'Gamma X');
     menuOn(ctx, 1, 0);
     ctx.App.getState().contextTarget.caretRange = null;
-    press(ctx, 'ctxPasteBtn');
-    await tick();
-    assert.equal(blockText(ctx, 1), 'GammaX X');
-    menuOn(ctx, 1, 0);
-    ctx.App.getState().contextTarget.blockId = 'gone';
-    press(ctx, 'ctxPasteBtn');
-    await tick();
-    assert.equal(blockText(ctx, 1), 'GammaX X');
+    await choosePaste(ctx);
+    assert.equal(blockText(ctx, 1), 'Gamma X X');
     box.clip = '';
     menuOn(ctx, 1, 0);
-    press(ctx, 'ctxPasteBtn');
-    await tick();
+    await choosePaste(ctx);
     assert.match(toasts(ctx), /Clipboard empty or unavailable/);
+  });
+});
+
+test('Paste and Ctrl+V on a take, ghosted words, a note, a citation, maths or a picture put the words after it', async function () {
+  var box = bridge();
+  box.clip = 'new';
+  var pieces = {
+    'Say {one || two} now.': '.wo-alt',
+    'Say {#a:one || two} and {#a:uno || dos}.': '.wo-alt',
+    'Keep {~~this one~~} word.': '.wo-ghost',
+    'A line^[side words] here.': '.wo-note',
+    'Said [@smith2020] so.': '.wo-cite',
+    'An $x^2$ sum.': '.wo-math',
+    'A ![gull](https://example.com/g.png) here.': '.wo-inline-image'
+  };
+  var texts = Object.keys(pieces);
+  await withApp({ beforeParse: desktop(box), texts: texts }, async function (ctx) {
+    for (var i = 0; i < texts.length; i += 1) {
+      var expected = texts[i].replace(/(\|\| two\}|~~\}|words\]|2020\]|\^2\$|png\))/, '$1new');
+      assert.notEqual(expected, texts[i]);
+      caretInside(ctx, editableOf(ctx, i).querySelector(pieces[texts[i]]));
+      rightClick(ctx, editableOf(ctx, i).querySelector(pieces[texts[i]]), { clientX: 0, clientY: 0 });
+      await choosePaste(ctx);
+      assert.equal(blockText(ctx, i), expected, 'the menu');
+      ctx.App.performUndo();
+      assert.equal(blockText(ctx, i), texts[i], 'one Undo');
+      caretInside(ctx, editableOf(ctx, i).querySelector(pieces[texts[i]]));
+      assert.equal(keyPaste(ctx, editableOf(ctx, i), 'new').defaultPrevented, true);
+      assert.equal(blockText(ctx, i), expected, 'Ctrl+V');
+      ctx.App.performUndo();
+    }
+  });
+});
+
+test('Paste over a selection takes whole any take or citation it reaches into, as Ctrl+V does', async function () {
+  var box = bridge();
+  box.clip = 'X';
+  await withApp({ beforeParse: desktop(box), texts: ['Say {one || two} now.', 'Said [@smith2020] so.'] }, async function (ctx) {
+    async function both(i, selectIt, expected) {
+      selectIt();
+      rightClick(ctx, editableOf(ctx, i));
+      await choosePaste(ctx);
+      assert.equal(blockText(ctx, i), expected, 'the menu');
+      ctx.App.performUndo();
+      selectIt();
+      keyPaste(ctx, editableOf(ctx, i), 'X');
+      assert.equal(blockText(ctx, i), expected, 'Ctrl+V');
+      ctx.App.performUndo();
+    }
+    function part() {
+      var label = editableOf(ctx, 0).querySelector('.wo-alt-label');
+      var words = ctx.doc.createTreeWalker(label, ctx.win.NodeFilter.SHOW_TEXT).nextNode();
+      ctx.win.getSelection().setBaseAndExtent(editableOf(ctx, 0).firstChild, 0, words, 2);
+    }
+    function cover() {
+      ctx.win.getSelection().setBaseAndExtent(editableOf(ctx, 0).firstChild, 2, editableOf(ctx, 0).lastChild, 2);
+    }
+    function inCitation() {
+      var words = editableOf(ctx, 1).querySelector('.wo-cite-item').firstChild;
+      ctx.win.getSelection().setBaseAndExtent(words, 1, words, 4);
+    }
+    await both(0, part, 'X now.');
+    await both(0, cover, 'SaXow.');
+    await both(1, inCitation, 'Said X so.');
+  });
+});
+
+test('Paste in a link stays a link on both sides; an address over a selection links it; lines become blocks', async function () {
+  var box = bridge();
+  await withApp({ beforeParse: desktop(box), texts: ['See [the harbour](https://example.com/h) today.', 'Alpha beta.'] }, async function (ctx) {
+    box.clip = 'X';
+    caretInside(ctx, editableOf(ctx, 0).querySelector('a.wo-link'));
+    rightClick(ctx, editableOf(ctx, 0).querySelector('a.wo-link'), { clientX: 0, clientY: 0 });
+    await choosePaste(ctx);
+    assert.equal(blockText(ctx, 0), 'See [t](https://example.com/h)X[he harbour](https://example.com/h) today.');
+    box.clip = 'https://example.com/a';
+    menuOn(ctx, 1, 0, 5);
+    await choosePaste(ctx);
+    assert.equal(blockText(ctx, 1), '[Alpha](https://example.com/a) beta.');
+    ctx.App.performUndo();
+    box.clip = 'one\r\n\r\n- two';
+    menuOn(ctx, 1, 0, 5);
+    await choosePaste(ctx);
+    assert.deepEqual(draftWords(ctx).slice(1), ['p:one', 'ul:two beta.']);
+    ctx.App.performUndo();
+    assert.deepEqual(draftWords(ctx).slice(1), ['p:Alpha beta.']);
+  });
+});
+
+test('Paste and Ctrl+V over a selection across paragraphs replace them, in one Undo', async function () {
+  var box = bridge();
+  var texts = ['First one.', 'Second {a || b}.', 'Third one.'];
+  await withApp({ beforeParse: desktop(box), texts: texts }, async function (ctx) {
+    var before = draftWords(ctx);
+    async function menuPaste(words) {
+      box.clip = words;
+      blocksSelected(ctx, 0, 1);
+      rightClick(ctx, editableOf(ctx, 0));
+      await choosePaste(ctx);
+    }
+    function undone() {
+      ctx.App.performUndo();
+      assert.deepEqual(draftWords(ctx), before);
+    }
+    await menuPaste('New.');
+    assert.deepEqual(draftWords(ctx), ['p:New.', 'p:Third one.']);
+    assert.equal(ctx.App.getState().multiBlockSelection, null);
+    assert.equal(ctx.App.getState().selectionState, null);
+    assert.equal(ctx.doc.querySelector('.is-multi-selected'), null);
+    undone();
+    await menuPaste('# Head\n\n```js\na\n```');
+    assert.deepEqual(draftWords(ctx), ['h1:Head', 'code:a', 'p:Third one.']);
+    assert.equal(ctx.App.getDoc().blocks[1].lang, 'js');
+    undone();
+    blocksSelected(ctx, 1, 0);
+    assert.equal(keyPaste(ctx, editableOf(ctx, 0), 'New.').defaultPrevented, true);
+    assert.deepEqual(draftWords(ctx), ['p:New.', 'p:Third one.']);
+    undone();
+    blocksSelected(ctx, 0, 1);
+    keyPaste(ctx, editableOf(ctx, 0), '');
+    assert.deepEqual(draftWords(ctx), before, 'nothing copied, nothing replaced');
+  });
+});
+
+test('Paste looks again after the clipboard is read: a selection that has gone, a paragraph that has gone', async function () {
+  var box = bridge();
+  box.clip = 'X';
+  await withApp({ beforeParse: desktop(box), texts: ['First one.', 'Second one.', 'Third one.'] }, async function (ctx) {
+    function said() { return (toasts(ctx).match(/Pasted/g) || []).length; }
+    // The paragraph is drawn again while the clipboard is read: its words all stay, the new ones at its end.
+    menuOn(ctx, 0, 0, 5);
+    press(ctx, 'ctxPasteBtn');
+    editableOf(ctx, 0).textContent = 'First one.';
+    await tick();
+    assert.equal(blockText(ctx, 0), 'First one. X');
+    // The selection across paragraphs is dropped, but both are still there.
+    blocksSelected(ctx, 0, 1);
+    rightClick(ctx, editableOf(ctx, 0));
+    press(ctx, 'ctxPasteBtn');
+    ctx.App.getState().multiBlockSelection = null;
+    await tick();
+    assert.deepEqual(draftWords(ctx), ['p:X', 'p:Third one.']);
+    ctx.App.performUndo();
+    var times = said();
+    var before = draftWords(ctx);
+    // One of the two has gone.
+    blocksSelected(ctx, 0, 1);
+    rightClick(ctx, editableOf(ctx, 0));
+    ctx.App.getState().contextTarget.selectionInfo.endBlockId = 'gone';
+    await choosePaste(ctx);
+    ctx.App.getState().multiBlockSelection = null;
+    // The paragraph itself has gone.
+    menuOn(ctx, 1, 0);
+    ctx.App.getState().contextTarget.blockId = 'gone';
+    await choosePaste(ctx);
+    assert.deepEqual(draftWords(ctx), before);
+    assert.equal(said(), times, 'never "Pasted" when nothing was');
+    assert.match(toasts(ctx), /Nothing pasted/);
+  });
+});
+
+test('Paste in a table goes in the cell with the caret; on a rule it says nothing was pasted; in code it stays code', async function () {
+  var box = bridge();
+  var table = '| a | b |\n|---|---|\n| one | two |';
+  var kinds = draft(['Lead.', table, '---', 'aa bb']);
+  ['p', 'table', 'hr', 'code'].forEach(function (type, i) { kinds.blocks[i].type = type; });
+  await withApp({ beforeParse: desktop(box), drafts: [kinds] }, async function (ctx) {
+    var before = draftWords(ctx);
+    function block(i) { return ctx.doc.querySelector('.wo-block[data-block-id="b' + i + '"]'); }
+    box.clip = 'X\nY';
+    ctx.win.getSelection().removeAllRanges();
+    rightClick(ctx, block(1), { clientX: 0, clientY: 0 });
+    await choosePaste(ctx);
+    assert.deepEqual(draftWords(ctx), before, 'no caret in a cell');
+    assert.match(toasts(ctx), /Nothing pasted/);
+    var cell = block(1).querySelector('.wo-cell[data-r="1"][data-c="0"]');
+    cell.focus();
+    caretInside(ctx, cell);
+    rightClick(ctx, cell, { clientX: 0, clientY: 0 });
+    await choosePaste(ctx);
+    assert.equal(blockText(ctx, 1), '| a | b |\n|---|---|\n| oX Yne | two |');
+    ctx.App.performUndo();
+    assert.deepEqual(draftWords(ctx), before);
+    ctx.win.getSelection().removeAllRanges();
+    rightClick(ctx, block(2), { clientX: 0, clientY: 0 });
+    await choosePaste(ctx);
+    assert.deepEqual(draftWords(ctx), before, 'a rule holds no words');
+    assert.match(toasts(ctx), /Nothing pasted/);
+    box.clip = '# one\n\ntwo';
+    menuOn(ctx, 3, 0, 2);
+    await choosePaste(ctx);
+    assert.equal(blockText(ctx, 3), '# one\n\ntwo bb');
+    ctx.App.performUndo();
+    assert.deepEqual(draftWords(ctx), before);
   });
 });
 
@@ -519,7 +732,7 @@ test('paste into an empty paragraph, a browser with no checker, and a page whose
     ctx.win.getSelection().removeAllRanges();
     await pasteWith(function (t) { t.caretRange = ctx.doc.createRange(); });
     assert.equal(blockText(ctx, 0), 'new');
-    ctx.App.getDoc().blocks[0].variants[0] = '';
+    ctx.App.performUndo();
     await pasteWith(function (t) { t.caretRange = null; });
     assert.equal(blockText(ctx, 0), 'new');
     delete ctx.win.WriteOnSpellcheck;

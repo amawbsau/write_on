@@ -56719,17 +56719,31 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       move(ev, blockId, r, c);
     }
 
-    /** Pasted words go in as plain text on one line, whatever was copied. */
-    function paste(ev, box, blockId, r, c) {
-      var text = ev.clipboardData ? String(ev.clipboardData.getData('text/plain') || '') : '';
-      ev.preventDefault();
+    /** The cell of this table that holds the caret or the selection, or null. */
+    function caretCell(blockId) {
       var sel = window.getSelection();
-      if (!text || !sel.rangeCount) return;
-      var range = sel.getRangeAt(0);
+      var node = sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
+      var element = node && node.nodeType === 3 ? node.parentElement : node;
+      var box = element && element.closest ? element.closest('.wo-cell') : null;
+      return box && blockNode(blockId) && blockNode(blockId).contains(box) ? box : null;
+    }
+
+    /** Pasted words go in the caret's cell as plain text on one line, whatever was copied, as one undo step. Whether they went in. */
+    function pasteInCell(blockId, text) {
+      var box = caretCell(blockId);
+      if (!text || !box) return false;
+      app.pushUndoSnapshot();
+      var range = window.getSelection().getRangeAt(0);
       range.deleteContents();
       range.insertNode(document.createTextNode(text.replace(/\s*\n\s*/g, ' ')));
       range.collapse(false);
-      typed(box, blockId, r, c);
+      typed(box, blockId, Number(box.getAttribute('data-r')), Number(box.getAttribute('data-c')));
+      return true;
+    }
+
+    function paste(ev, blockId) {
+      ev.preventDefault();
+      pasteInCell(blockId, ev.clipboardData ? String(ev.clipboardData.getData('text/plain') || '') : '');
     }
 
     /** Bold and italic (Ctrl+B, Ctrl+I) put their Markdown marks round the selected words; a cell takes no other formatting from the browser. */
@@ -56771,7 +56785,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       box.addEventListener('blur', function () { leave(box, id, r, c); });
       box.addEventListener('input', function () { typed(box, id, r, c); });
       box.addEventListener('keydown', function (ev) { key(ev, id, r, c); });
-      box.addEventListener('paste', function (ev) { paste(ev, box, id, r, c); });
+      box.addEventListener('paste', function (ev) { paste(ev, id); });
       box.addEventListener('beforeinput', function (ev) { format(ev, box, id, r, c); });
       // The editor never follows a link itself.
       box.addEventListener('click', function (ev) { if (ev.target.closest('a')) ev.preventDefault(); });
@@ -56889,7 +56903,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       });
     }
 
-    return { build: build, redraw: redraw, focus: focus, insert: insert, startFromTyped: startFromTyped, syncMenu: syncMenu, bind: bind };
+    return { build: build, redraw: redraw, focus: focus, insert: insert, pasteInCell: pasteInCell, startFromTyped: startFromTyped, syncMenu: syncMenu, bind: bind };
   }
 
   root.WriteOnTableUi = { install: install };
@@ -61156,55 +61170,69 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     /* ---- Cut, Copy and Paste ---- */
 
-    /** After words leave or join a paragraph from the menu: no selection left, and the draft saved. */
-    function dropSelectionAndSave() {
+    /** After words leave or join a paragraph from the menu: no selection left. */
+    function dropSelection() {
       el('selectionToolbar').classList.add('wo-hidden');
       state.selectionState = null;
-      saveToStorage();
     }
 
-    function pastedOverSelection(info, text) {
-      var r = info.range;
-      r.deleteContents();
-      r.insertNode(document.createTextNode(text));
-      return serializeEditableDom(info.editable);
+    /** The menu's selection or caret, while it is still the place on the page it was; else null. */
+    function placeLeft(target, editable) {
+      var info = target.selectionInfo;
+      var range = info ? info.range : target.caretRange;
+      if (!range || !editable.contains(range.startContainer)) return null;
+      return !info || range.toString() === info.text ? range : null;
     }
 
-    /** The words at the caret; at the paragraph's end, as typed, when the caret's place has left the page. */
-    function pastedAtCaret(blk, target, text) {
-      var cr = target.caretRange;
-      var editableEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"] .wo-editable');
-      if (editableEl && editableEl.contains(cr.startContainer)) {
-        cr.insertNode(document.createTextNode(text));
-        return serializeEditableDom(editableEl);
-      }
-      return (blk.variants[blk.activeVariant] || '') + text;
+    function endOf(editable) {
+      var range = document.createRange();
+      range.selectNodeContents(editable);
+      range.collapse(false);
+      return range;
     }
 
-    function pastedAtEnd(blk, text) {
-      var cur = blk.variants[blk.activeVariant] || '';
-      var spacer = cur && !/\s$/.test(cur) && text && !/^\s/.test(text) ? ' ' : '';
-      return cur + spacer + text;
-    }
-
-    function paragraphWithPasted(blk, target, text) {
-      if (target.selectionInfo && target.selectionInfo.range) return pastedOverSelection(target.selectionInfo, text);
-      if (target.caretRange) return pastedAtCaret(blk, target, text);
-      return pastedAtEnd(blk, text);
-    }
-
-    function insertTextIntoContextTarget(target, text) {
-      var doc = activeDoc();
-      var blk = findBlock(doc, target.blockId);
-      if (!blk) return;
+    /** Into code as it was copied: its lines are not Markdown. */
+    function pasteInCode(blk, editable, range, text) {
       pushUndoSnapshot();
+      range.deleteContents();
+      range.insertNode(document.createTextNode(text));
+      blk.variants[blk.activeVariant] = serializeEditableDom(editable);
+      renderSingleBlock(blk.id);
+      saveToStorage();
+      return true;
+    }
 
-      var normalized = String(text == null ? '' : text).replace(/\r\n/g, '\n');
-      var payloadText = normalized.replace(/\n+/g, ' ');
+    /** At the menu's place in the paragraph, as Ctrl+V does; at its end, a space between, when that place has gone. */
+    function pasteInParagraph(blk, target, text) {
+      var editable = app.blockEditable(blk.id);
+      if (!editable) return false;
+      var range = placeLeft(target, editable);
+      if (blk.type === 'code') return pasteInCode(blk, editable, range || endOf(editable), text);
+      var spacer = !range && /\S$/.test(Core.shownVariant(blk)) ? ' ' : '';
+      return app.pasteAt(blk.id, editable, range || endOf(editable), spacer + text);
+    }
 
-      blk.variants[blk.activeVariant] = paragraphWithPasted(blk, target, payloadText);
-      renderSingleBlock(target.blockId);
-      dropSelectionAndSave();
+    /** Over the paragraphs the menu was opened on, if they are all still there. */
+    function pasteOverSelected(info, text) {
+      var over = app.setMultiBlockSelection(info.startBlockId, info.endBlockId);
+      return Boolean(over) && app.pasteOverBlocks(over, text);
+    }
+
+    /** A line copied with its line break stays on its line. */
+    function clipWords(clip) {
+      var text = String(clip).replace(/\r\n?/g, '\n');
+      return /\n/.test(text.trim()) ? text : text.replace(/\n+/g, ' ');
+    }
+
+    /** The words put where the menu was opened, by the same code as Ctrl+V. Whether they are on the page. */
+    function pasteIntoTarget(target, clip) {
+      var text = clipWords(clip);
+      var info = target.selectionInfo;
+      if (info && info.multiBlock) return pasteOverSelected(info, app.pastedWords(text));
+      var blk = findBlock(activeDoc(), target.blockId);
+      if (!blk) return false;
+      if (blk.type === 'table') return app.pasteInCell(blk.id, text);
+      return pasteInParagraph(blk, target, blk.type === 'code' ? text : app.pastedWords(text));
     }
 
     function copySelection(t) {
@@ -61229,7 +61257,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         blk.variants[blk.activeVariant] = serializeEditableDom(t.selectionInfo.editable);
         renderSingleBlock(t.blockId);
       }
-      dropSelectionAndSave();
+      dropSelection();
+      saveToStorage();
       showToast('Cut selection');
     }
 
@@ -61246,8 +61275,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         showToast('Clipboard empty or unavailable — press Ctrl+V');
         return;
       }
-      insertTextIntoContextTarget(t, clip);
-      showToast('Pasted');
+      var pasted = pasteIntoTarget(t, clip);
+      if (pasted) dropSelection();
+      showToast(pasted ? 'Pasted' : 'Nothing pasted: put the caret in a paragraph first');
     }
 
     function bindClipboard() {
@@ -62499,6 +62529,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     insertOrWrapMathSelection: insertOrWrapMathSelection,
     linkInlineChords: linkInlineChords,
     makeInlineAltFromSelection: makeInlineAltFromSelection,
+    blockEditable: blockEditable,
+    pasteAt: pasteAt,
+    pasteInCell: function (blockId, text) { return tableUi.pasteInCell(blockId, text); }, // the table part is installed later
+    pasteOverBlocks: pasteOverBlocks,
+    pastedWords: pastedWords,
+    setMultiBlockSelection: setMultiBlockSelection,
     readClipboard: readClipboard,
     resolveGhostAction: resolveGhostAction,
     runOnTakes: runOnTakes,
@@ -65989,6 +66025,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
           cur.classList.contains('wo-ghost') ||
           cur.classList.contains('wo-note') ||
           cur.classList.contains('wo-math') ||
+          cur.classList.contains('wo-cite') ||
           cur.classList.contains('wo-inline-image'))
       ) {
         return cur;
@@ -66015,29 +66052,62 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (editable) placeCaretAt(editable, editable.textContent.length - renderedLength(afterMd));
   }
 
-  /**
-   * A paste of text (slice M1): an address over a selection links it; several lines become their
-   * own blocks, read as Markdown; one line goes in at the caret and shows its formats at once.
-   */
+  /** Ctrl+V: the text over the selected paragraphs, or else at the live selection in this one. */
   function pasteText(ev, blockId, editable, text) {
     var sel = window.getSelection();
     var range = sel && sel.rangeCount && editable.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0) : null;
+    var over = getMultiSelectedBlockRange();
+    if (over ? pasteOverBlocks(over, text) : pasteAt(blockId, editable, range, text)) ev.preventDefault();
+  }
+
+  /** A caret inside a take, ghosted words, a note, a citation, maths or a picture, moved to just after it: a paste there must not take the piece's place. */
+  function caretOutsidePiece(editable, range) {
+    var piece = range.collapsed ? findAtomicTokenInEditable(range.startContainer, editable) : null;
+    if (!piece) return range;
+    var after = document.createRange();
+    after.setStartAfter(piece);
+    after.collapse(true);
+    return after;
+  }
+
+  /**
+   * A paste of text at a range (slice M1), from Ctrl+V or the right-click menu: an address over a
+   * selection links it; several lines become their own blocks, read as Markdown; one line goes in at
+   * the caret and shows its formats at once. Whether the words went in.
+   */
+  function pasteAt(blockId, editable, range, text) {
     var kind = Links.pasteKind(text, Boolean(range && range.toString().trim()));
     var blk = findBlock(activeDoc(), blockId);
-    if (kind === 'none' || !range || !blk) return;
-    ev.preventDefault();
+    if (kind === 'none' || !range || !blk) return false;
     pushUndoSnapshot();
     markSessionActivity(blockId, 'drafted');
-    var parts = splitEditableSelectionMarkdown(editable, range);
+    var parts = splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range));
     if (kind === 'blocks') {
       pasteBlocks(blk, parts, text);
-      return;
+      return true;
     }
     var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
     blk.variants[blk.activeVariant] = parts.beforeMd + md + parts.afterMd;
     renderSingleBlock(blockId);
     caretBeforeTail(blockId, parts.afterMd);
     saveToStorage();
+    return true;
+  }
+
+  /** Pasted text, read as Markdown, in place of whole selected paragraphs (`over`, from getMultiSelectedBlockRange). Whether the words went in. */
+  function pasteOverBlocks(over, text) {
+    if (!text.trim()) return false;
+    pushUndoSnapshot();
+    var doc = activeDoc();
+    var pasted = Core.parseWorkingMarkdown(text).blocks;
+    doc.blocks.splice.apply(doc.blocks, [over.lo, over.blocks.length].concat(pasted));
+    clearMultiBlockSelection();
+    pasted.forEach(function (b) { markSessionActivity(b.id); });
+    markSessionActivity(null, 'drafted');
+    renderPageBlocks();
+    focusBlock(pasted[pasted.length - 1].id, true);
+    saveToStorage();
+    return true;
   }
 
   /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053). */
