@@ -131,25 +131,32 @@
       el('newSourceCardBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
+    /** The form's words and parts for what it edits: a card's, or a source's details alone. */
+    function dress(kind) {
+      el('sourceCardFormTitle').textContent = WORDS[kind][0];
+      el('sourceCardSave').textContent = WORDS[kind][1];
+      CARD_ONLY.forEach(function (id) { el(id).classList.toggle('wo-hidden', kind === 'source'); });
+      el('sourceCardExcerpt').required = kind !== 'source'; // a box that is not shown must not hold the form back
+    }
+
+    function kindOf(card, sourceId) {
+      return sourceId ? 'source' : card ? 'card' : 'fresh';
+    }
+
     /**
      * The form, for a new card, for `card`, or for the details alone of the source `sourceId`; the
      * keyboard goes to the excerpt, or to `focusId`.
      */
     function openForm(card, focusId, sourceId) {
-      var doc = app.activeDoc();
-      var c = card || { sourceId: sourceId || NEW_SOURCE };
-      var words = WORDS[sourceId ? 'source' : card ? 'card' : 'fresh'];
+      var c = Object.assign({ excerpt: '', page: '', note: '', sourceId: sourceId || NEW_SOURCE }, card);
       editing = card ? card.id : null;
       editingSource = sourceId || null;
       el('sourceCardForm').reset();
-      el('sourceCardFormTitle').textContent = words[0];
-      el('sourceCardSave').textContent = words[1];
-      CARD_ONLY.forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(sourceId)); });
-      el('sourceCardExcerpt').required = !sourceId; // a box that is not shown must not hold the form back
-      el('sourceCardExcerpt').value = c.excerpt || '';
+      dress(kindOf(card, sourceId));
+      el('sourceCardExcerpt').value = c.excerpt;
       el('sourceCardPage').value = c.page || '';
       el('sourceCardNote').value = c.note || '';
-      sourceOptions(doc, c.sourceId);
+      sourceOptions(app.activeDoc(), c.sourceId);
       setForm(true);
       el(focusId || 'sourceCardExcerpt').focus();
     }
