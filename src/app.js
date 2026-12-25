@@ -61,8 +61,6 @@
   var LawWeek = globalThis.WriteOnLawWeek;
   var Notes = globalThis.WriteOnNotes;
   var Outline = globalThis.WriteOnOutline;
-  var Board = globalThis.WriteOnBoard;
-  var SourceCards = globalThis.WriteOnSourceCards;
   var SourceText = globalThis.WriteOnSourceText;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
@@ -4644,16 +4642,16 @@
     state.redoStack = [];
   }
 
-  /** A draft's JSON without what saving and Time-Lapse note in it by themselves. */
+  /** A draft's JSON without what saving notes in it by itself. */
   function undoableJson(doc) {
-    var noted = ['updatedAt', 'editedAt', 'historySnapshots'];
+    var noted = ['updatedAt', 'editedAt'];
     return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
   }
 
   /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
   function dropIdleUndoStep() {
     var step = state.undoStack[state.undoStack.length - 1];
-    if (!step || undoableJson(JSON.parse(step.json)) !== undoableJson(activeDoc())) return false;
+    if (!step || undoableJson(Drafts.keptThroughUndo(JSON.parse(step.json), activeDoc())) !== undoableJson(activeDoc())) return false;
     state.undoStack.pop();
     if (clearedRedo && clearedRedo.step === step && !state.redoStack.length) state.redoStack = clearedRedo.redo;
     return true;
@@ -4692,16 +4690,11 @@
     if (current && targetPushStack) {
       targetPushStack.push({ docId: current.id, json: JSON.stringify(current) });
     }
-    var restored = JSON.parse(snap.json);
-    var replaced = false;
-    for (var i = 0; i < state.docs.length; i += 1) {
-      if (state.docs[i].id === restored.id) {
-        state.docs[i] = SourceCards.keepThroughUndo(Board.keepThroughUndo(restored, state.docs[i]), state.docs[i]); // undo is for the words (ADRs 0052, 0069)
-        replaced = true;
-        break;
-      }
-    }
-    if (!replaced) state.docs.unshift(restored);
+    var then = JSON.parse(snap.json);
+    var now = draftById(then.id);
+    var restored = Drafts.keptThroughUndo(then, now); // undo is for the words (ADRs 0035, 0052, 0069)
+    if (now) state.docs[state.docs.indexOf(now)] = restored;
+    else state.docs.unshift(restored);
     state.activeDocId = restored.id;
     closeAllPopoversExcept(null);
     renderPageBlocks();
@@ -9503,7 +9496,7 @@
   var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
-  Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again, carryStart: startingUi.carry });
+  Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -9803,6 +9796,7 @@
   function offerOnFirstRun(source) {
     var boot = { firstRun: firstRun.made, sampleId: firstRun.sampleId, source: source, edited: state.undoStack.length > 0, sampleFirst: sampleFirst };
     arrivalUi.settled(source);
+    startingUi.owe(boot); // a first launch's line is owed until it is answered, on this device (ADR 0067, amended)
     accountUi.afterInvitation(function () { startingUi.offer(boot, arrivalUi.offering()); }); // a sprint offered has the foot: the line is held for after it (ADR 0072)
   }
 
