@@ -207,6 +207,16 @@ test('a change the gate did not meet is put back at the save, whole, and said: n
   assert.equal(notices(ctx).length, 1);
 });
 
+test('a change made behind the page and not yet saved does not get out by opening another draft', async function () {
+  var ctx = open();
+  var before = words(ctx);
+  draft(ctx).blocks[1].variants[0] = 'Changed, then left.';
+  ctx.App.createNewDraft();
+  await ctx.App.saveNow();
+  assert.equal(words(ctx), before);
+  assert.equal(storedWords(ctx), before);
+});
+
 test('what is not the text can still change on a finished draft: where it went, its tags', async function () {
   var ctx = open();
   draft(ctx).meta.tags = ['walking'];

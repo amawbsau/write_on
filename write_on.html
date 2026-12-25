@@ -59988,9 +59988,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return true;
     }
 
+    /** The draft that was held, if another is now shown: put back as it was kept if it was changed and not yet saved. */
+    function leave(doc) {
+      var left = held && held.id !== doc.id && app.state.docs.filter(function (d) { return d.id === held.id; })[0];
+      if (Finish.locked(left) && Finish.changed(held, left)) Finish.putBack(held, left);
+    }
+
     /** The finished draft shown, kept as it is now; nothing kept for a draft that can be changed. */
     function keep() {
       var doc = app.activeDoc();
+      leave(doc);
       if (!Finish.locked(doc)) held = null;
       else if (!held || held.id !== doc.id) held = Finish.kept(doc);
     }
