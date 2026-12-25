@@ -2477,6 +2477,8 @@
             <p class="wo-setting-note"><span id="settingsDraftsWhere">Drafts are saved as you write, on this device only.</span> A backup is one working .md file per draft, takes and ghosts included, in a .zip.</p>
             <div class="wo-setting-row">
               <button id="settingsBackupBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-describedby="settingsBackupLast">Back up all drafts (.zip)</button>
+              <!-- The Library's "Restore from a backup…", a second way in (src/restore-ui.js; slice Q8): the same picker, message and Undo -->
+              <button id="settingsRestoreBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Bring back drafts with their source cards: choose a backup's .zip, or a draft's .md and its .sources.json together. Nothing here is replaced: a restored draft is a new draft.">Restore from a backup…</button>
               <span id="settingsBackupLast" class="wo-setting-status wo-backup-when"></span>
             </div>
           </section>
