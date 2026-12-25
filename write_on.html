@@ -20462,6 +20462,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     split: split,
     isFenceOpen: isFenceOpen,
     collectFence: collectFence,
+    codeEnd: codeEnd,
+    UNDER_CODE_BLOCK: UNDER_WIDE_CODE,
     joinFenced: joinFenced,
     latex: latex,
     tufteLatex: tufteLatex,
@@ -20475,6 +20477,145 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   root.WriteOnNotes = WriteOnNotes;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnNotes;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On Markdown sections (stream #188, code-markers)
+ * The working .md cut at its marker comments: the body, then the Overflow cards, the overflow notes,
+ * the references and the images. A marker is a line of its own. The same line in a code block, or
+ * as all of a ghosted, full-width or take paragraph, is the writer's words. Where the file can't
+ * tell the two apart, the marker is real, so a draft's Overflow and pictures never vanish into a
+ * code fence left open by hand. Pure: text in, text out.
+ */
+(function (root) {
+  'use strict';
+
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
+  var Notes = root.WriteOnNotes || require('./notes.js');
+
+  var SECTION = /^[^\S\n]*<!--\s*(overflow|overflow-notes|references|writeon-images)\s*-->[^\S\n]*$/gm;
+  var CARD = /^[^\S\n]*<!--\s*(card)\s*-->[^\S\n]*$/gm;
+  var WRAPPER_OPEN = /^:::\s*\S/;
+
+  function trimmed(lines, i) {
+    return (lines[i] || '').trim();
+  }
+
+  /** Every line (or lines) of `text` that is a marker: its name, where it starts and ends, its first and last line. */
+  function markersIn(text, marker) {
+    return Array.from(text.matchAll(marker), function (m) {
+      var line = text.slice(0, m.index).split('\n').length - 1;
+      return { name: m[1], start: m.index, end: m.index + m[0].length, line: line, last: line + m[0].split('\n').length - 1 };
+    });
+  }
+
+  /** Whether a blank line, or the file's edge, is on both sides of a marker, as the app writes a real one. */
+  function standsAlone(lines, mark) {
+    return trimmed(lines, mark.line - 1) === '' && trimmed(lines, mark.last + 1) === '';
+  }
+
+  /** Whether a marker outside code is a paragraph's words: after a hard break, or all of a wrapped paragraph or a take. */
+  function isWords(lines, mark) {
+    var above = trimmed(lines, mark.line - 1);
+    var below = trimmed(lines, mark.last + 1);
+    return /\\$/.test(above) || WRAPPER_OPEN.test(above) || below === ':::' || (above === '---' && below === '---');
+  }
+
+  /**
+   * Whether the fence from `open` to `close` is surely one code block, and not two left open with a
+   * real marker between them: the app writes "```" typed as a paragraph with a blank line under it,
+   * and a card that starts with a fence with one above it, and closes code with the mark that opened it.
+   */
+  function surelyCode(lines, open, close) {
+    if (Formats.fenceOpen(lines[open]).mark !== trimmed(lines, close)) return false;
+    return !Notes.UNDER_CODE_BLOCK.test(trimmed(lines, open + 1)) && trimmed(lines, close - 1) !== '';
+  }
+
+  /**
+   * The markers that cut the text. `inBody`: it starts with the draft's blocks, whose code the app
+   * always closes, as it does the references'; cards and overflow notes are kept as they were typed.
+   */
+  function realMarkers(text, marker, inBody) {
+    var lines = text.split('\n');
+    var marks = markersIn(text, marker);
+    if (!marks.length) return marks;
+    var real = [];
+    var held = []; // standing alone, taken to be code unless a fence further down never closes
+
+    function appCloses() {
+      return real.length ? real[real.length - 1].name === 'references' : inBody;
+    }
+
+    /** The markers from the next one to line `close`, when the fence from `open` holds them all as code; else null. */
+    function heldBy(open, close) {
+      var inside = marks.filter(function (m) { return m.line > open && m.line < close; });
+      var alone = inside.filter(function (m) { return standsAlone(lines, m); });
+      if (inside.length && !Notes.UNDER_CODE_BLOCK.test(trimmed(lines, close + 1))) return null;
+      if (alone.length && !(appCloses() && surelyCode(lines, open, close))) return null;
+      return { count: inside.length, alone: alone };
+    }
+
+    /** Past the code whose fence opens at line i; past a fence left open, to the next marker. */
+    function pastFence(i) {
+      var close = Notes.codeEnd(lines, i, /(?:)/);
+      var code = close === -1 ? null : heldBy(i, close);
+      if (code) {
+        marks.splice(0, code.count);
+        held = held.concat(code.alone);
+        return close + 1;
+      }
+      if (close === -1) real = real.concat(held.splice(0));
+      return marks.length ? marks[0].line : lines.length;
+    }
+
+    var i = 0;
+    while (i < lines.length) {
+      if (marks.length && i === marks[0].line) {
+        var mark = marks.shift();
+        if (!isWords(lines, mark)) real.push(mark);
+        i = mark.last + 1;
+      } else {
+        i = Formats.fenceOpen(lines[i]) ? pastFence(i) : i + 1;
+      }
+    }
+    return real.sort(function (a, b) { return a.start - b.start; });
+  }
+
+  /** A working .md's parts, as written; `references` is null when the file has no such section. */
+  function sections(text) {
+    var marks = realMarkers(text, SECTION, true);
+    var end = text.length;
+    /** What follows the first marker of this name in what is left, which then ends there; null when there is none. */
+    function cut(name) {
+      var mark = marks.find(function (m) { return m.name === name && m.start < end; });
+      if (!mark) return null;
+      var after = text.slice(mark.end, end);
+      end = mark.start;
+      return after;
+    }
+    var images = cut('writeon-images') || '';
+    var references = cut('references');
+    var notes = cut('overflow-notes') || '';
+    var overflow = cut('overflow') || '';
+    return { body: text.slice(0, end), overflow: overflow, overflowNotes: notes, references: references, images: images };
+  }
+
+  /** The Overflow section cut at its card markers, or, in a file with none, at its blank lines. */
+  function cards(text) {
+    var marks = realMarkers(text, CARD, false);
+    if (!marks.length) return text.split(/\n{2,}/);
+    return marks.concat({ start: text.length }).map(function (m, k) {
+      return text.slice(k ? marks[k - 1].end : 0, m.start);
+    });
+  }
+
+  var WriteOnMdSections = { sections: sections, cards: cards };
+
+  root.WriteOnMdSections = WriteOnMdSections;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnMdSections;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -21687,6 +21828,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Tables = sibling('WriteOnTables', './tables.js');
   var Citations = sibling('WriteOnCitations', './citations.js');
   var References = sibling('WriteOnReferences', './references.js');
+  var MdSections = sibling('WriteOnMdSections', './md-sections.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -22263,8 +22405,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var line = lines[i];
     var trimmed = line.trim();
     if (trimmed === '') return found([], i + 1);
+    var titleMatch = ctx.titled ? null : TITLE_COMMENT.exec(trimmed);
+    ctx.titled = true;
     if (Formats.fenceOpen(line)) return readCodeFence(lines, i, ctx);
-    var titleMatch = TITLE_COMMENT.exec(trimmed);
     if (titleMatch) return found([], i + 1, titleMatch[1]);
     if (Notes.isFenceOpen(trimmed)) return readFullwidth(lines, i, ctx);
     if (GHOST_OPEN.test(trimmed)) return readGhostBlock(lines, i, ctx);
@@ -22279,7 +22422,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var blocks = [];
     var i = 0;
     var explicitTitle = null;
-    var ctx = listCtx || { stack: [] };
+    var ctx = listCtx || { stack: [], titled: false }; // a title comment names the draft only above its first block
 
     while (i < lines.length) {
       var read = readBodyBlock(lines, i, ctx);
@@ -22360,10 +22503,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   function parseOverflowSection(overflowText) {
     var trimmed = String(overflowText || '').trim();
     if (!trimmed) return [];
-    var hasCardMarker = /<!--\s*card\s*-->/.test(trimmed);
-    var rawCards = hasCardMarker
-      ? trimmed.split(/\n*<!--\s*card\s*-->\n*/)
-      : trimmed.split(/\n{2,}/);
+    var rawCards = MdSections.cards(trimmed);
     var cards = [];
     for (var i = 0; i < rawCards.length; i += 1) {
       var text = rawCards[i].trim();
@@ -22407,45 +22547,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return out;
   }
 
-  /** Text split at a marker comment: what comes before it, and after it (both whole when it is absent). */
-  function splitAtMarker(text, marker) {
-    var hit = marker.exec(text);
-    if (!hit) return { before: text, after: '', found: false };
-    return { before: text.slice(0, hit.index), after: text.slice(hit.index + hit[0].length), found: true };
-  }
-
-  /**
-   * A working .md cut into its body, overflow cards, overflow notes, references (ADR 0055: null
-   * when the file has no such section) and images sections.
-   */
-  function splitWorkingSections(raw) {
-    var images = splitAtMarker(raw, /<!--\s*writeon-images\s*-->/);
-    var refs = splitAtMarker(images.before, /<!--\s*references\s*-->/);
-    var notes = splitAtMarker(refs.before, /<!--\s*overflow-notes\s*-->/);
-    var overflow = splitAtMarker(notes.before, /<!--\s*overflow\s*-->/);
-    return {
-      body: overflow.before,
-      overflow: overflow.after,
-      overflowNotes: notes.after.trim(),
-      references: refs.found ? References.fromSection(refs.after) : null,
-      images: images.after
-    };
-  }
-
   /** The references a file carries, as meta: the file's own win over a draft's; a file with no section changes nothing (ADR 0055). */
   function fileReferences(sections) {
-    return sections.references === null ? {} : { references: sections.references };
+    return sections.references === null ? {} : { references: References.fromSection(sections.references) };
   }
 
   function parseWorkingMarkdown(mdText, opts) {
     var o = opts || {};
-    var sections = splitWorkingSections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
+    var sections = MdSections.sections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
     var parsedBody = parseBodyBlocks(MdImport.resolveReferences(sections.body));
     var blocks = parsedBody.blocks.length > 0 ? Formats.settleStarts(parsedBody.blocks) : [createBlock('p', [''])];
     var inferredTitle = parsedBody.explicitTitle || o.title || inferTitleFromBlocks(blocks);
     var existingImages = o.meta && o.meta.images ? clone(o.meta.images) : {};
     var mergedImages = Object.assign(existingImages, parseWorkingImagesSection(sections.images));
-    var meta = Object.assign({ overflowNotes: sections.overflowNotes }, o.meta || {}, { images: mergedImages }, fileReferences(sections));
+    var meta = Object.assign({ overflowNotes: sections.overflowNotes.trim() }, o.meta || {}, { images: mergedImages }, fileReferences(sections));
 
     return createDocument({
       id: o.id,

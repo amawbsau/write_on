@@ -425,6 +425,8 @@
     split: split,
     isFenceOpen: isFenceOpen,
     collectFence: collectFence,
+    codeEnd: codeEnd,
+    UNDER_CODE_BLOCK: UNDER_WIDE_CODE,
     joinFenced: joinFenced,
     latex: latex,
     tufteLatex: tufteLatex,
