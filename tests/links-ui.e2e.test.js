@@ -53,3 +53,101 @@ test('a bare address is linked when the caret is given as a place between the pa
     assert.equal(blockText(ctx), 'See [www.example.com](https://www.example.com) ');
   });
 });
+
+function range(ctx, node, start, end) {
+  var r = ctx.doc.createRange();
+  r.setStart(node, start);
+  r.setEnd(node, end === undefined ? start : end);
+  var sel = ctx.win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+  return r;
+}
+
+/** Ctrl+V: the browser's paste event. */
+function paste(ctx, text) {
+  var ev = new ctx.win.Event('paste', { bubbles: true, cancelable: true });
+  ev.clipboardData = { items: [], getData: function () { return text; } };
+  editable(ctx).dispatchEvent(ev);
+  return ev;
+}
+
+function typedSpace(ctx) {
+  editable(ctx).dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'insertText', data: ' ' }));
+}
+
+test('Ctrl+V of an empty clipboard, or one something else took, changes nothing', async function () {
+  await withApp('Nets dried.', async function (ctx) {
+    var ed = editable(ctx);
+    ed.focus();
+    range(ctx, ed.firstChild, 4);
+    assert.equal(paste(ctx, '').defaultPrevented, false);
+    ed.addEventListener('paste', function (ev) { ev.preventDefault(); }, true);
+    paste(ctx, 'more ');
+    assert.equal(blockText(ctx), 'Nets dried.');
+  });
+});
+
+test('pasted lines ending in a rule, at the paragraph\'s end, add no empty paragraph after it', async function () {
+  await withApp('Nets dried.', async function (ctx) {
+    var ed = editable(ctx);
+    ed.focus();
+    range(ctx, ed.firstChild, 11);
+    paste(ctx, ' Floats too.\n\n---');
+    assert.deepEqual(Array.from(ctx.App.getDoc().blocks, function (b) { return b.type; }), ['p', 'hr']);
+  });
+});
+
+test('the link box opens under the selected words, and under the paragraph\'s own selection', async function () {
+  await withApp('Nets dried.', async function (ctx) {
+    ctx.win.Range.prototype.getBoundingClientRect = function () { return { top: 10, bottom: 20, left: 5, right: 45, width: 40, height: 10 }; };
+    var ed = editable(ctx);
+    ed.focus();
+    range(ctx, ed.firstChild, 0, 4);
+    byId(ctx, 'selLinkBtn').click();
+    byId(ctx, 'linkUrlInput').value = 'https://nets.example';
+    byId(ctx, 'linkApplyBtn').click();
+    assert.equal(blockText(ctx), '[Nets](https://nets.example) dried.');
+  });
+});
+
+test('Link with the caret between the paragraph\'s pieces puts the address there', async function () {
+  await withApp('Nets dried.', async function (ctx) {
+    var ed = editable(ctx);
+    ed.focus();
+    range(ctx, ed, ed.childNodes.length);
+    byId(ctx, 'selLinkBtn').click();
+    byId(ctx, 'linkUrlInput').value = 'https://nets.example';
+    byId(ctx, 'linkApplyBtn').click();
+    assert.equal(blockText(ctx), 'Nets dried. [https://nets.example](https://nets.example)');
+  });
+});
+
+test('a new address for a link inside bold words leaves the caret after them; the closed box\'s buttons do nothing', async function () {
+  await withApp('Go **[here](https://one.example)** now.', async function (ctx) {
+    editable(ctx).querySelector('a.wo-link').dispatchEvent(new ctx.win.MouseEvent('click', { bubbles: true, cancelable: true }));
+    byId(ctx, 'linkUrlInput').value = 'https://two.example';
+    byId(ctx, 'linkApplyBtn').click();
+    assert.equal(blockText(ctx), 'Go **[here](https://two.example)** now.');
+    var sel = ctx.win.getSelection();
+    assert.equal(sel.anchorNode, editable(ctx));
+    byId(ctx, 'linkRemoveBtn').click();
+    byId(ctx, 'linkForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(blockText(ctx), 'Go **[here](https://two.example)** now.');
+  });
+});
+
+test('no address is linked inside code, or while words are selected', async function () {
+  await withApp('`www.example.com ` and www.example.org ', async function (ctx) {
+    var ed = editable(ctx);
+    var before = blockText(ctx);
+    ed.focus();
+    var code = ed.querySelector('code').firstChild;
+    range(ctx, code, code.nodeValue.length);
+    typedSpace(ctx);
+    range(ctx, ed.lastChild, 0, ed.lastChild.nodeValue.length);
+    typedSpace(ctx);
+    assert.equal(blockText(ctx), before);
+    assert.equal(ed.querySelector('a'), null);
+  });
+});
