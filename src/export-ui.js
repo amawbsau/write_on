@@ -74,18 +74,14 @@
       return { done: navigator.share({ files: [file], title: filename }) };
     }
 
-    /** A share that failed: true or false says how it ended, null leaves the download to do. */
-    function shareFailed(err, filename, blob, mimeType, forceShare) {
-      if (err && err.name === 'AbortError') {
-        showToast('Share canceled');
-        return false;
-      }
-      if (!forceShare) return null;
-      triggerBrowserDownload(filename, blob, mimeType);
-      showToast('Downloaded ' + filename);
+    /** A share that was called off says so; any other failure leaves the download to do. */
+    function calledOff(err) {
+      if (!err || err.name !== 'AbortError') return false;
+      showToast('Share canceled');
       return true;
     }
 
+    /** Shares the file or downloads it: 'shared', 'downloaded', or false when the share was called off. */
     async function shareFileOrDownload(filename, dataOrBlob, mimeType, forceShare) {
       var blob = dataOrBlob instanceof Blob ? dataOrBlob : new Blob([dataOrBlob], { type: mimeType });
       var shouldShare = Boolean(forceShare || isStandaloneWebApp());
@@ -94,16 +90,20 @@
           var sheet = openShareSheet(filename, blob, mimeType);
           if (sheet) {
             await sheet.done;
-            showToast('Shared ' + filename);
-            return true;
+            return 'shared';
           }
         } catch (err) {
-          var ended = shareFailed(err, filename, blob, mimeType, forceShare);
-          if (ended !== null) return ended;
+          if (calledOff(err)) return false;
         }
       }
       triggerBrowserDownload(filename, blob, mimeType);
-      return true;
+      return 'downloaded';
+    }
+
+    /** The installed app's way out for a file with no finished line: says which way it went. */
+    async function shareAndSay(filename, data, mimeType, downloadedWords) {
+      var how = await shareFileOrDownload(filename, data, mimeType, false);
+      if (how) showToast(how === 'shared' ? 'Shared ' + filename : downloadedWords);
     }
 
     async function openWorkingMarkdown() {
@@ -178,7 +178,7 @@
       }
 
       if (isStandaloneWebApp()) {
-        await shareFileOrDownload(defaultName, content, MD_MIME, false);
+        await shareAndSay(defaultName, content, MD_MIME, 'Downloaded working file ' + defaultName);
       } else {
         triggerBrowserDownload(defaultName, content, MD_MIME);
         showToast('Downloaded working file ' + defaultName);
@@ -280,16 +280,16 @@
      */
     async function exportTextFile(file) {
       state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
-      if (file.share) {
-        if (await shareFileOrDownload(file.filename, file.data, file.mime, true)) app.finishUi.saved(file);
-      } else if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
+      var desktop = !file.share && window.electronAPI && typeof window.electronAPI.exportFile === 'function';
+      if (desktop) {
         var payload = { format: file.format, defaultName: file.filename };
         if (typeof file.data === 'string') payload.content = file.data;
         else payload.bytes = Array.from(file.data);
         var res = await app.fileUi.exportFile(payload);
         if (res && !res.canceled) app.finishUi.saved(file, res.filePath);
-      } else if (isStandaloneWebApp()) {
-        if (await shareFileOrDownload(file.filename, file.data, file.mime, false)) app.finishUi.saved(file);
+      } else if (file.share || isStandaloneWebApp()) {
+        var how = await shareFileOrDownload(file.filename, file.data, file.mime, file.share);
+        if (how) app.finishUi.saved(file, null, how);
       } else {
         triggerBrowserDownload(file.filename, file.data, file.mime);
         app.finishUi.saved(file);
@@ -431,7 +431,7 @@
       saveWorkingMarkdown: saveWorkingMarkdown,
       shareCleanMarkdown: shareCleanMarkdown,
       shareDocxFile: shareDocxFile,
-      shareFileOrDownload: shareFileOrDownload,
+      shareAndSay: shareAndSay,
       triggerBrowserDownload: triggerBrowserDownload
     };
   }

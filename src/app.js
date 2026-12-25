@@ -962,7 +962,7 @@
   var saveWorkingMarkdown = exportUi.saveWorkingMarkdown;
   var shareCleanMarkdown = exportUi.shareCleanMarkdown;
   var shareDocxFile = exportUi.shareDocxFile;
-  var shareFileOrDownload = exportUi.shareFileOrDownload;
+  var shareAndSay = exportUi.shareAndSay;
   var triggerBrowserDownload = exportUi.triggerBrowserDownload;
   Object.assign(appContext, {
     saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
@@ -2720,7 +2720,7 @@
       return bytes;
     }
     if (isStandaloneWebApp()) {
-      await shareFileOrDownload(filename, bytes, 'application/zip', false);
+      await shareAndSay(filename, bytes, 'application/zip', 'Backed up ' + state.docs.length + ' drafts (' + filename + ')');
     } else {
       triggerBrowserDownload(filename, bytes, 'application/zip');
       showToast('Backed up ' + state.docs.length + ' drafts (' + filename + ')');

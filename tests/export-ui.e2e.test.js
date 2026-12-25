@@ -87,6 +87,10 @@ function bytesOf(ctx, blob) {
 }
 
 function toasts(ctx) { return ctx.doc.getElementById('toastContainer').textContent; }
+/** What each message on the page says, without its buttons. */
+function said(ctx) {
+  return Array.from(ctx.doc.querySelectorAll('.wo-toast'), function (node) { return node.firstChild.textContent; });
+}
 function click(ctx, id) { ctx.doc.getElementById(id).click(); }
 /** The working file as the app must write it: the plain call (ADR 0074). */
 function workingFile(ctx) { return ctx.Core.serializeWorkingMarkdown(ctx.draft()); }
@@ -142,32 +146,46 @@ test('Save in the installed app hands the same bytes to the share sheet', async 
   var shared = ctx.seen.shared[0];
   assert.deepEqual([shared.file.name, shared.file.type, shared.title], ['pinned.md', MD_MIME, 'pinned.md']);
   assert.deepEqual(await bytesOf(ctx, shared.file), Buffer.from(expected, 'utf8'));
-  assert.match(toasts(ctx), /Shared pinned\.md/);
+  assert.deepEqual(said(ctx), ['Shared pinned.md']);
   assert.equal(ctx.seen.downloads.length, 0);
   await appDom.closeApp(ctx.dom);
 });
 
-[['a share that is called off says so and downloads nothing', { share: refusal('AbortError') }, 0, /Share canceled/],
-  ['a share sheet that fails leaves a download, with no word of its own', { share: refusal('NotAllowedError') }, 1, null],
-  ['a share sheet that takes no file leaves a download', { takes: false }, 1, null]].forEach(function (c) {
+[['a share that is called off says so and downloads nothing', { share: refusal('AbortError') }, 0, 'Share canceled'],
+  ['a share sheet that fails leaves a download, and says so', { share: refusal('NotAllowedError') }, 1, 'Downloaded working file pinned.md'],
+  ['a share sheet that takes no file leaves a download, and says so', { takes: false }, 1, 'Downloaded working file pinned.md']].forEach(function (c) {
   test('Save in the installed app: ' + c[0], async function () {
     var ctx = open(Object.assign({ installed: true }, c[1]));
     var content = await ctx.App.saveWorkingMarkdown(false);
     assert.equal(content, workingFile(ctx));
     assert.equal(ctx.seen.downloads.length, c[2]);
-    if (c[3]) assert.match(toasts(ctx), c[3]);
-    else assert.doesNotMatch(toasts(ctx), /Shared|canceled|Downloaded/);
+    assert.deepEqual(said(ctx), [c[3]]);
     await appDom.closeApp(ctx.dom);
   });
 });
 
-test('Save in the installed app with no share sheet downloads', async function () {
+test('Save in the installed app with no share sheet downloads, and says so', async function () {
   var ctx = open({ installed: true });
   delete ctx.win.navigator.share;
   ctx.win.navigator.share = undefined;
   await ctx.App.saveWorkingMarkdown(false);
   assert.equal(ctx.seen.downloads.length, 1);
+  assert.deepEqual(said(ctx), ['Downloaded working file pinned.md']);
   await appDom.closeApp(ctx.dom);
+});
+
+[['shared', {}, 0, /^Shared write-on-drafts-.*\.zip$/],
+  ['called off', { share: refusal('AbortError') }, 0, /^Share canceled$/],
+  ['downloaded when the sheet fails', { share: refusal('NotAllowedError') }, 1, /^Backed up \d+ drafts \(write-on-drafts-.*\.zip\)$/]].forEach(function (c) {
+  test('a backup in the installed app, ' + c[0] + ', says so once', async function () {
+    var ctx = open(Object.assign({ installed: true }, c[1]));
+    click(ctx, 'backupDraftsBtn');
+    await wait();
+    assert.equal(ctx.seen.downloads.length, c[2]);
+    assert.equal(said(ctx).length, 1, said(ctx).join(' | '));
+    assert.match(said(ctx)[0], c[3]);
+    await appDom.closeApp(ctx.dom);
+  });
 });
 
 test('a share sheet with no canShare is handed the file', async function () {
@@ -297,15 +315,26 @@ test('a bridge with no export falls back to a download', async function () {
   await appDom.closeApp(ctx.dom);
 });
 
-[['called off', { share: refusal('AbortError') }, 0, /Share canceled/, /Saved/],
-  ['that fails downloads and says so', { share: refusal('NotAllowedError') }, 1, /^Downloaded pinned\.clean\.md.*Shared pinned/, null],
-  ['that takes no file downloads', { share: function () { return Promise.resolve(); }, takes: false }, 1, /^Shared pinned\.clean\.md/, /Downloaded/]].forEach(function (c) {
-  test('Share, a share sheet ' + c[0], async function () {
+var SHARED = /^Shared pinned\.clean\.md \u00b7 \d+ words$/;
+var DOWNLOADED = /^Downloaded pinned\.clean\.md \u00b7 \d+ words$/;
+var CALLED_OFF = /^Share canceled$/;
+
+// What happened, said once, and kept as the draft's last way out.
+[['Share, a share sheet that takes the file', { share: function () { return Promise.resolve(); } }, false, 0, SHARED, 'share-clean-md'],
+  ['Share, a share sheet called off', { share: refusal('AbortError') }, false, 0, CALLED_OFF, undefined],
+  ['Share, a share sheet that fails downloads', { share: refusal('NotAllowedError') }, false, 1, DOWNLOADED, 'clean-md'],
+  ['Share, a share sheet that takes no file downloads', { share: function () { return Promise.resolve(); }, takes: false }, false, 1, DOWNLOADED, 'clean-md'],
+  ['Share, no share sheet downloads', null, false, 1, DOWNLOADED, 'clean-md'],
+  ['an export in the installed app, shared', { installed: true }, true, 0, SHARED, 'share-clean-md'],
+  ['an export in the installed app, called off', { installed: true, share: refusal('AbortError') }, true, 0, CALLED_OFF, undefined],
+  ['an export in the installed app, a share sheet that fails downloads', { installed: true, share: refusal('NotAllowedError') }, true, 1, DOWNLOADED, 'clean-md']].forEach(function (c) {
+  test(c[0], async function () {
     var ctx = open(c[1]);
-    await ctx.App.shareCleanMarkdown();
-    assert.equal(ctx.seen.downloads.length, c[2]);
-    assert.match(toasts(ctx), c[3]);
-    if (c[4]) assert.doesNotMatch(toasts(ctx), c[4]);
+    await (c[2] ? ctx.App.exportCleanMarkdown() : ctx.App.shareCleanMarkdown());
+    assert.equal(ctx.seen.downloads.length, c[3]);
+    assert.equal(said(ctx).length, 1, said(ctx).join(' | '));
+    assert.match(said(ctx)[0], c[4]);
+    assert.equal((ctx.draft().meta || {}).wayOut, c[5]);
     await appDom.closeApp(ctx.dom);
   });
 });

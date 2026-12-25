@@ -28662,7 +28662,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   function said(out, words) {
     var found = way(out.kind);
     if (!found) return '';
-    return (out.name ? found[0] + ' ' + out.name : capitalised(found[1])) + ' · ' + wordsSaid(words);
+    var lead = out.downloaded ? 'Downloaded' : found[0];
+    return (out.name ? lead + ' ' + out.name : capitalised(found[1])) + ' · ' + wordsSaid(words);
   }
 
   /** "Mark as finished" is offered for a draft on Drafts: not one finished or deleted. */
@@ -59078,10 +59079,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       say(text, doc);
     }
 
-    /** A file went out (the desktop's save dialog says where): named in the message; a zip says what it holds. */
-    function saved(file, path) {
+    /**
+     * A file went out (the desktop's save dialog says where): named in the message; a zip says what it
+     * holds. `how` is 'shared' or 'downloaded' where the share sheet was in question: the way kept says which.
+     */
+    function saved(file, path, how) {
       var name = path ? String(path).split(/[\\/]/).pop() : file.filename;
-      wentOut({ kind: file.kind, name: file.format === 'zip' ? name + ' (' + file.label + ')' : name });
+      var kind = how ? (how === 'shared' ? 'share-' : '') + file.kind.replace(/^share-/, '') : file.kind;
+      wentOut({ kind: kind, name: file.format === 'zip' ? name + ' (' + file.label + ')' : name, downloaded: how === 'downloaded' });
     }
 
     async function copy(kind, text) {
@@ -62998,18 +63003,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return { done: navigator.share({ files: [file], title: filename }) };
     }
 
-    /** A share that failed: true or false says how it ended, null leaves the download to do. */
-    function shareFailed(err, filename, blob, mimeType, forceShare) {
-      if (err && err.name === 'AbortError') {
-        showToast('Share canceled');
-        return false;
-      }
-      if (!forceShare) return null;
-      triggerBrowserDownload(filename, blob, mimeType);
-      showToast('Downloaded ' + filename);
+    /** A share that was called off says so; any other failure leaves the download to do. */
+    function calledOff(err) {
+      if (!err || err.name !== 'AbortError') return false;
+      showToast('Share canceled');
       return true;
     }
 
+    /** Shares the file or downloads it: 'shared', 'downloaded', or false when the share was called off. */
     async function shareFileOrDownload(filename, dataOrBlob, mimeType, forceShare) {
       var blob = dataOrBlob instanceof Blob ? dataOrBlob : new Blob([dataOrBlob], { type: mimeType });
       var shouldShare = Boolean(forceShare || isStandaloneWebApp());
@@ -63018,16 +63019,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
           var sheet = openShareSheet(filename, blob, mimeType);
           if (sheet) {
             await sheet.done;
-            showToast('Shared ' + filename);
-            return true;
+            return 'shared';
           }
         } catch (err) {
-          var ended = shareFailed(err, filename, blob, mimeType, forceShare);
-          if (ended !== null) return ended;
+          if (calledOff(err)) return false;
         }
       }
       triggerBrowserDownload(filename, blob, mimeType);
-      return true;
+      return 'downloaded';
+    }
+
+    /** The installed app's way out for a file with no finished line: says which way it went. */
+    async function shareAndSay(filename, data, mimeType, downloadedWords) {
+      var how = await shareFileOrDownload(filename, data, mimeType, false);
+      if (how) showToast(how === 'shared' ? 'Shared ' + filename : downloadedWords);
     }
 
     async function openWorkingMarkdown() {
@@ -63102,7 +63107,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       }
 
       if (isStandaloneWebApp()) {
-        await shareFileOrDownload(defaultName, content, MD_MIME, false);
+        await shareAndSay(defaultName, content, MD_MIME, 'Downloaded working file ' + defaultName);
       } else {
         triggerBrowserDownload(defaultName, content, MD_MIME);
         showToast('Downloaded working file ' + defaultName);
@@ -63204,16 +63209,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      */
     async function exportTextFile(file) {
       state.lastExport = { kind: file.kind, filename: file.filename, data: file.data };
-      if (file.share) {
-        if (await shareFileOrDownload(file.filename, file.data, file.mime, true)) app.finishUi.saved(file);
-      } else if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
+      var desktop = !file.share && window.electronAPI && typeof window.electronAPI.exportFile === 'function';
+      if (desktop) {
         var payload = { format: file.format, defaultName: file.filename };
         if (typeof file.data === 'string') payload.content = file.data;
         else payload.bytes = Array.from(file.data);
         var res = await app.fileUi.exportFile(payload);
         if (res && !res.canceled) app.finishUi.saved(file, res.filePath);
-      } else if (isStandaloneWebApp()) {
-        if (await shareFileOrDownload(file.filename, file.data, file.mime, false)) app.finishUi.saved(file);
+      } else if (file.share || isStandaloneWebApp()) {
+        var how = await shareFileOrDownload(file.filename, file.data, file.mime, file.share);
+        if (how) app.finishUi.saved(file, null, how);
       } else {
         triggerBrowserDownload(file.filename, file.data, file.mime);
         app.finishUi.saved(file);
@@ -63355,7 +63360,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       saveWorkingMarkdown: saveWorkingMarkdown,
       shareCleanMarkdown: shareCleanMarkdown,
       shareDocxFile: shareDocxFile,
-      shareFileOrDownload: shareFileOrDownload,
+      shareAndSay: shareAndSay,
       triggerBrowserDownload: triggerBrowserDownload
     };
   }
@@ -64328,7 +64333,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var saveWorkingMarkdown = exportUi.saveWorkingMarkdown;
   var shareCleanMarkdown = exportUi.shareCleanMarkdown;
   var shareDocxFile = exportUi.shareDocxFile;
-  var shareFileOrDownload = exportUi.shareFileOrDownload;
+  var shareAndSay = exportUi.shareAndSay;
   var triggerBrowserDownload = exportUi.triggerBrowserDownload;
   Object.assign(appContext, {
     saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
@@ -66086,7 +66091,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return bytes;
     }
     if (isStandaloneWebApp()) {
-      await shareFileOrDownload(filename, bytes, 'application/zip', false);
+      await shareAndSay(filename, bytes, 'application/zip', 'Backed up ' + state.docs.length + ' drafts (' + filename + ')');
     } else {
       triggerBrowserDownload(filename, bytes, 'application/zip');
       showToast('Backed up ' + state.docs.length + ' drafts (' + filename + ')');

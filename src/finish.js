@@ -107,7 +107,8 @@
   function said(out, words) {
     var found = way(out.kind);
     if (!found) return '';
-    return (out.name ? found[0] + ' ' + out.name : capitalised(found[1])) + ' · ' + wordsSaid(words);
+    var lead = out.downloaded ? 'Downloaded' : found[0];
+    return (out.name ? lead + ' ' + out.name : capitalised(found[1])) + ' · ' + wordsSaid(words);
   }
 
   /** "Mark as finished" is offered for a draft on Drafts: not one finished or deleted. */
