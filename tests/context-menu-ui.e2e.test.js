@@ -479,6 +479,48 @@ test('Paste in a table goes in the cell with the caret; on a rule it says nothin
   });
 });
 
+test('Ctrl+V in code puts the text in as it was copied; with nothing to paste or no caret in it, the browser is left to it', async function () {
+  var code = draft(['aa bb', 'Below.']);
+  code.blocks[0].type = 'code';
+  await withApp({ drafts: [code] }, async function (ctx) {
+    function pasteKeys(text) {
+      var ev = new ctx.win.Event('paste', { bubbles: true, cancelable: true });
+      ev.clipboardData = { items: [], getData: function () { return text; } };
+      editableOf(ctx, 0).dispatchEvent(ev);
+      return ev.defaultPrevented;
+    }
+    select(ctx, 0, 2, 3);
+    assert.equal(pasteKeys(''), false);
+    assert.equal(pasteKeys('# one\r\n\r\nb\tc\n'), true);
+    assert.deepEqual(draftWords(ctx), ['code:aa# one\n\nb\tc\nbb', 'p:Below.']);
+    ctx.App.performUndo();
+    assert.deepEqual(draftWords(ctx), ['code:aa bb', 'p:Below.']);
+    select(ctx, 1, 0);
+    assert.equal(pasteKeys('x'), false, 'the caret is elsewhere');
+    // The code as the browser may leave it: lines in <div> and <br>.
+    editableOf(ctx, 0).innerHTML = 'one<div>two<br>three</div>\n';
+    var range = ctx.doc.createRange();
+    range.setStart(editableOf(ctx, 0).querySelector('div').lastChild, 2);
+    ctx.win.getSelection().removeAllRanges();
+    ctx.win.getSelection().addRange(range);
+    assert.equal(pasteKeys('X'), true);
+    assert.equal(blockText(ctx, 0), 'one\ntwo\nthXree');
+  });
+});
+
+test('Paste from the menu in code whose place has gone goes at its end, with no line break added', async function () {
+  var box = bridge();
+  var code = draft(['aa bb']);
+  code.blocks[0].type = 'code';
+  await withApp({ beforeParse: desktop(box), drafts: [code] }, async function (ctx) {
+    box.clip = '\tx\n';
+    menuOn(ctx, 0, 0, 2);
+    editableOf(ctx, 0).textContent = 'cc bb\n';
+    await choosePaste(ctx);
+    assert.equal(blockText(ctx, 0), 'cc bb\tx\n');
+  });
+});
+
 test('the pointer chooses the word, by either of the browser\'s two ways of finding a caret', async function () {
   await withApp({}, async function (ctx) {
     var at = TEH + 1;

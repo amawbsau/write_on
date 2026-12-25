@@ -3930,7 +3930,7 @@
     // Text, when no image took the paste (slice M1).
     editable.addEventListener('paste', function (ev) {
       if (ev.defaultPrevented || !ev.clipboardData || typeof ev.clipboardData.getData !== 'function') return;
-      pasteText(ev, blockId, editable, pastedWords(ev.clipboardData.getData('text/plain')));
+      pasteText(ev, blockId, editable, ev.clipboardData.getData('text/plain'));
     });
 
     editable.addEventListener('drop', function (ev) {
@@ -4740,12 +4740,17 @@
     if (editable) placeCaretAt(editable, editable.textContent.length - renderedLength(afterMd));
   }
 
-  /** Ctrl+V: the text over the selected paragraphs, or else at the live selection in this one. */
-  function pasteText(ev, blockId, editable, text) {
+  /** Ctrl+V: the clipboard's text over the selected paragraphs, or else at the live selection in this one; in code, as it was copied. */
+  function pasteText(ev, blockId, editable, clip) {
     var sel = window.getSelection();
     var range = sel && sel.rangeCount && editable.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0) : null;
     var over = getMultiSelectedBlockRange();
-    if (over ? pasteOverBlocks(over, text) : pasteAt(blockId, editable, range, text)) ev.preventDefault();
+    var blk = findBlock(activeDoc(), blockId);
+    var done;
+    if (over) done = pasteOverBlocks(over, pastedWords(clip));
+    else if (blk && blk.type === 'code') done = contextMenuUi.pasteInCode(blk, editable, range, clip);
+    else done = pasteAt(blockId, editable, range, pastedWords(clip));
+    if (done) ev.preventDefault();
   }
 
   /** A caret inside a take, ghosted words, a note, a citation, maths or a picture, moved to just after it: a paste there must not take the piece's place. */
