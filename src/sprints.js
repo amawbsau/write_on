@@ -1,6 +1,6 @@
 /*
  * Write_On Sprints
- * A 15, 25 or 45-minute writing sprint that ends in a one-line result, logged to the day in the
+ * A 15, 25, 45 or 90-minute writing sprint (90 since T1 of stream #309, ADR 0072) that ends in a one-line result, logged to the day in the
  * writing log (src/writing-log.js), and the pause after which the keep-going nudge dims the page's
  * edges (slice K3 of the Keep writing stream, issue #26). Pure: times are given in milliseconds.
  */
@@ -8,7 +8,7 @@
   'use strict';
 
   var MINUTE = 60 * 1000;
-  var LENGTHS = [15, 25, 45];
+  var LENGTHS = [15, 25, 45, 90];
   var DEFAULT_LENGTH = 25;
   var NUDGE_PAUSES = [30, 60, 120];
   var DEFAULT_PAUSE = 60;
@@ -18,7 +18,7 @@
     return list.indexOf(n) === -1 ? fallback : n;
   }
 
-  /** A sprint's length in minutes: 15, 25 or 45, anything else 25. */
+  /** A sprint's length in minutes: one of LENGTHS, anything else 25. */
   function normalizeLength(value) {
     return oneOf(LENGTHS, value, DEFAULT_LENGTH);
   }

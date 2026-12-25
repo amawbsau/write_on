@@ -80,7 +80,7 @@ test('only a log as the page keeps it, from a device id, is accepted', function 
     day(null), day({ words: -1, drafts: {} }), day({ words: 1.5, drafts: {} }), day({ words: '3', drafts: {} }),
     day({ words: 1 }), day({ words: 1, drafts: [] }), day({ words: 1, drafts: { 'a b': 1 } }), day({ words: 1, drafts: { a: 0 } }),
     day({ words: 1, drafts: {}, note: 'x' }), day({ words: 1, drafts: {}, goal: -1 }), day({ words: 1, drafts: {}, goal: 100001 }),
-    day({ words: 1, drafts: {}, sprints: {} }), day({ words: 1, drafts: {}, sprints: [{ minutes: 46, words: 1, endedAt: 1 }] }),
+    day({ words: 1, drafts: {}, sprints: {} }), day({ words: 1, drafts: {}, sprints: [{ minutes: 91, words: 1, endedAt: 1 }] }),
     day({ words: 1, drafts: {}, sprints: [{ minutes: 5, words: 1, endedAt: 1, text: 'x' }] })
   ];
   bad.forEach(function (log) {
@@ -90,6 +90,13 @@ test('only a log as the page keeps it, from a device id, is accepted', function 
     rejects(function () { s.logs.save('ada', device, LOG); }, 400, 'bad_device');
   });
   assert.deepEqual(s.logs.read('ada'), { devices: [] }, 'nothing was saved');
+});
+
+test('a 90-minute sprint is kept, beside the day\'s shorter ones (T1, ADR 0072)', function () {
+  var s = setup();
+  var log = { days: { '2026-12-25': { words: 900, drafts: {}, sprints: [{ minutes: 45, words: 300, endedAt: 1 }, { minutes: 90, words: 600, endedAt: 2 }] } }, celebrated: '' };
+  s.logs.save('ada', LAPTOP, log);
+  assert.deepEqual(s.logs.read('ada').devices[0].log, log);
 });
 
 test('at most 400 days a device, 200 drafts and 100 sprints a day', function () {
