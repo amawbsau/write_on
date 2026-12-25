@@ -196,6 +196,16 @@ test('across paragraphs, a take the selection starts inside goes once, and is no
   });
 });
 
+test('a selection in a paragraph that has gone from the draft sweeps nothing', async function () {
+  await withApp([['p', ['One.']], ['p', ['Two.']]], async function (ctx) {
+    selectAll(ctx, 0);
+    ctx.App.getState().selectionState.startBlockId = 'gone';
+    var before = whole(ctx);
+    click(ctx, 'selOverflowBtn');
+    assert.equal(whole(ctx), before);
+  });
+});
+
 test('code: part of it goes and stays as code', async function () {
   await withApp([['p', ['Before.']], ['code', ['a  b\n{c || d}'], { lang: 'js' }]], async function (ctx) {
     select(ctx, firstText(ctx, editableOf(ctx, 0)), 0, firstText(ctx, editableOf(ctx, 1)), 4);

@@ -4941,12 +4941,11 @@
     return { kept: kept, left: Core.joinMarkdownSegments(parts.beforeMd, parts.afterMd).replace(/[ \t]{2,}/g, ' ').trim() };
   }
 
-  /** What a selection covers of each paragraph it reaches, first to last. A range's ends may be inside a paragraph. */
+  /** What a selection covers of each paragraph it reaches, first to last; nothing when one has gone from the draft. */
   function cutsOfSelection(doc, selInfo) {
     var ends = [selInfo.startBlockId || selInfo.blockId, selInfo.endBlockId || selInfo.blockId].map(function (id) { return findBlockIndex(doc, id); });
-    var lo = ends[0] === -1 ? 0 : Math.min(ends[0], ends[1]);
-    var hi = ends[1] === -1 ? doc.blocks.length - 1 : Math.max(ends[0], ends[1]);
-    return doc.blocks.slice(lo, hi + 1).map(function (blk) {
+    if (ends.indexOf(-1) !== -1) return [];
+    return doc.blocks.slice(Math.min(ends[0], ends[1]), Math.max(ends[0], ends[1]) + 1).map(function (blk) {
       var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + blk.id + '"] .wo-editable');
       var range = editable && selInfo.range ? withinEditable(selInfo.range, editable) : null;
       return Object.assign({ blk: blk }, range ? cutFromBlock(blk, editable, range, selInfo.multiBlock ? '' : selInfo.text) : { kept: blk, left: null });
@@ -4981,8 +4980,10 @@
     var selInfo = asked ? explicitSelInfo : state.selectionState;
     if (!selInfo || !selInfo.text.trim()) return state.activeBlockId ? sweepBlockToOverflow(state.activeBlockId) : false;
     var doc = activeDoc();
+    var cuts = cutsOfSelection(doc, selInfo);
+    if (!cuts.length) return false;
     pushUndoSnapshot();
-    sweepCuts(doc, cutsOfSelection(doc, selInfo));
+    sweepCuts(doc, cuts);
     clearMultiBlockSelection();
     renderPageBlocks();
     clearBrowserSelection();
