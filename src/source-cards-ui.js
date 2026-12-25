@@ -6,13 +6,15 @@
  * this device (settings.panelTab). Here too: the list of cards grouped by source, the form a card
  * is made and edited in, and Remove with its Undo. A card goes into the essay (slice C2) as a
  * quotation after the caret's block with its citation on the line below, its source a reference of
- * the draft; a card whose quotation is there says so. The cards' rules are source-cards.js.
+ * the draft; a card whose quotation is there says so. A card imported from Readwise (slice C3b,
+ * src/readwise-picker-ui.js) says "Readwise" and opens there. The cards' rules are source-cards.js.
  */
 (function (root) {
   'use strict';
 
   var Core = root.WriteOnCore;
   var Cards = root.WriteOnSourceCards;
+  var Readwise = root.WriteOnReadwise;
 
   var TABS = ['overflow', 'sources'];
   var TAB_KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
@@ -170,12 +172,15 @@
 
     /* The list ----------------------------------------------------------------------------- */
 
+    /** A card's source, and for a card imported from Readwise the one word that says so, at the line's end (owner, #293). */
     function sourceLine(source, card) {
       var parts = Cards.line(source, card);
       var p = node('p', 'wo-source-card-line');
-      if (parts.who) p.appendChild(document.createTextNode(parts.who + (parts.title ? ', ' : '')));
-      if (parts.title) p.appendChild(node('cite', '', parts.title));
-      p.appendChild(document.createTextNode(parts.rest));
+      var ref = Readwise.isFrom(card) ? p.appendChild(node('span', 'wo-source-card-ref')) : p;
+      if (parts.who) ref.appendChild(document.createTextNode(parts.who + (parts.title ? ', ' : '')));
+      if (parts.title) ref.appendChild(node('cite', '', parts.title));
+      ref.appendChild(document.createTextNode(parts.rest));
+      if (ref !== p) p.appendChild(node('span', 'wo-source-card-from', 'Readwise'));
       return p;
     }
 
@@ -237,7 +242,16 @@
       more.lastChild.classList.toggle('wo-hidden', !open);
     }
 
-    /** "•••": Edit and Remove, shown under it; Escape or the keyboard leaving closes them. */
+    /** "Open in Readwise": the highlight's own page there, in a new tab; only for an https address the server sent. */
+    function readwiseLink(url) {
+      var a = node('a', 'wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs', 'Open in Readwise');
+      a.href = url;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      return a;
+    }
+
+    /** "•••": Edit and Remove (and Open in Readwise for an imported card), shown under it; Escape or the keyboard leaving closes them. */
     function moreMenu(card) {
       var more = node('div', 'wo-source-card-more');
       var menu = node('div', 'wo-source-card-menu wo-hidden');
@@ -248,6 +262,7 @@
       }));
       menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
       menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
+      if (Readwise.openUrl(card)) menu.appendChild(readwiseLink(Readwise.openUrl(card)));
       more.appendChild(menu);
       setMenu(more, false);
       more.addEventListener('keydown', function (ev) {

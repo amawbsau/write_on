@@ -28,3 +28,308 @@
 #readwiseKept {
   margin-top: 10px;
 }
+
+/* "From Readwise…" beside "+ New card" in the Sources tab. */
+.wo-sources-new {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* A card imported from Readwise: the one word, in the source line's own muted small text, at the
+ * line's end, no box (owner, #293). */
+.wo-source-card-line:has(.wo-source-card-from) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.wo-source-card-ref {
+  min-width: 0;
+}
+
+.wo-source-card-from {
+  flex: none;
+}
+
+.wo-source-card-menu a.wo-btn {
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* The picker (src/readwise-picker-ui.js): a search over two columns, the sources and the chosen
+ * source's highlights, with what is chosen at the foot. Its height is fixed, so a list arriving
+ * moves nothing. */
+.wo-rw-picker {
+  display: flex;
+  flex-direction: column;
+  width: min(920px, 100%);
+  height: min(760px, 90vh);
+  overflow: hidden;
+}
+
+.wo-rw-picker .wo-modal-head {
+  align-items: flex-start;
+}
+
+.wo-rw-sub,
+.wo-rw-line,
+.wo-rw-copies,
+.wo-rw-chosen,
+.wo-rw-problem p {
+  margin: 0;
+  font-size: calc(13px + var(--wo-chrome-step));
+  line-height: 1.4;
+}
+
+.wo-rw-sub,
+.wo-rw-line,
+.wo-rw-copies {
+  color: var(--wo-ink-muted);
+}
+
+.wo-rw-search {
+  display: grid;
+  gap: 6px;
+  padding: 12px 18px 14px;
+  border-bottom: 1px solid var(--wo-border);
+  font-size: calc(13px + var(--wo-chrome-step));
+  color: var(--wo-ink-muted);
+}
+
+.wo-rw-search input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: calc(15px + var(--wo-chrome-step));
+  color: var(--wo-ink);
+  background: var(--wo-bg);
+  border: 1px solid var(--wo-border-strong);
+  border-radius: var(--wo-radius);
+}
+
+.wo-rw-cols {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 9fr);
+}
+
+.wo-rw-sources,
+.wo-rw-highlights {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 18px;
+}
+
+.wo-rw-sources {
+  padding-inline: 10px;
+  border-right: 1px solid var(--wo-border);
+}
+
+.wo-rw-sources > .wo-rw-line,
+.wo-rw-sources > .wo-rw-problem {
+  padding-inline: 8px;
+}
+
+.wo-rw-line {
+  min-height: 1.4em; /* the line keeps its room while it is empty or changing */
+  margin-bottom: 8px;
+}
+
+.wo-rw-problem {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-bottom: 10px;
+  color: var(--wo-ink);
+}
+
+.wo-rw-source-list[aria-busy="true"],
+.wo-rw-highlight-list[aria-busy="true"] {
+  cursor: progress;
+}
+
+.wo-rw-source {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  border-left: 3px solid transparent;
+  border-radius: var(--wo-radius);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.wo-rw-source[aria-selected="true"] {
+  background: var(--wo-accent-wash);
+  border-left-color: var(--wo-accent);
+}
+
+.wo-rw-source:focus-visible,
+.wo-rw-highlights h3:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-rw-source:hover { background: var(--wo-chrome-hover, var(--wo-accent-wash)); }
+}
+
+.wo-rw-source-title {
+  font-size: calc(14px + var(--wo-chrome-step));
+  font-weight: 600;
+  color: var(--wo-ink);
+}
+
+.wo-rw-source-line {
+  font-size: calc(12.5px + var(--wo-chrome-step));
+  color: var(--wo-ink-muted);
+}
+
+.wo-rw-highlights h3 {
+  margin: 0 0 2px;
+  font-size: calc(15px + var(--wo-chrome-step));
+  color: var(--wo-ink);
+  overflow-wrap: anywhere;
+}
+
+.wo-rw-back {
+  display: none;
+  margin: -6px 0 6px -10px;
+}
+
+.wo-rw-highlight-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wo-rw-highlight {
+  border-top: 1px solid var(--wo-border);
+}
+
+.wo-rw-highlight label {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0;
+  cursor: pointer;
+}
+
+.wo-rw-highlight input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+  accent-color: var(--wo-accent);
+}
+
+.wo-rw-highlight-says {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.wo-rw-highlight-text {
+  font-family: var(--wo-editor-font);
+  font-size: calc(15px + var(--wo-chrome-step));
+  line-height: 1.5;
+  color: var(--wo-ink);
+  white-space: pre-wrap;
+}
+
+.wo-rw-highlight-note,
+.wo-rw-highlight-meta {
+  font-size: calc(12.5px + var(--wo-chrome-step));
+  color: var(--wo-ink-muted);
+}
+
+/* Already a card in this essay: its words muted (never by opacity), its box not to be ticked. */
+.wo-rw-highlight.is-card label {
+  cursor: default;
+}
+
+.wo-rw-highlight.is-card .wo-rw-highlight-text {
+  color: var(--wo-ink-muted);
+}
+
+.wo-rw-foot {
+  flex-wrap: nowrap;
+}
+
+.wo-rw-foot-says {
+  flex: 1;
+  min-width: 0;
+}
+
+.wo-rw-chosen {
+  font-weight: 600;
+  color: var(--wo-ink);
+}
+
+.wo-rw-foot .wo-btn {
+  flex: none;
+}
+
+:where(html[data-pointer="touch"]) .wo-rw-picker .wo-btn,
+:where(html[data-pointer="touch"]) .wo-rw-picker .wo-icon-btn,
+:where(html[data-pointer="touch"]) .wo-rw-source {
+  min-width: var(--wo-touch);
+  min-height: var(--wo-touch);
+}
+
+:where(html[data-pointer="touch"]) .wo-rw-search input {
+  min-height: var(--wo-touch);
+  font-size: 16px; /* the page is not zoomed */
+}
+
+:where(html[data-pointer="touch"]) .wo-rw-highlight label {
+  min-height: var(--wo-touch);
+  box-sizing: border-box;
+}
+
+/* A phone: the dialog fills the window and the two columns are two steps, the sources and then
+ * one source's highlights with a way back. */
+@media (max-width: 640px) {
+  #readwisePickerModal {
+    padding: 0;
+  }
+
+  .wo-rw-picker {
+    width: 100%;
+    height: 100%;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .wo-rw-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wo-rw-sources {
+    border-right: 0;
+  }
+
+  #readwisePickerModal[data-step="sources"] .wo-rw-highlights,
+  #readwisePickerModal[data-step="highlights"] .wo-rw-sources,
+  #readwisePickerModal[data-step="highlights"] .wo-rw-search {
+    display: none;
+  }
+
+  .wo-rw-back {
+    display: inline-flex;
+  }
+
+  .wo-rw-foot {
+    flex-wrap: wrap;
+  }
+
+  .wo-rw-foot-says {
+    flex-basis: 100%;
+  }
+}

@@ -163,6 +163,7 @@ src/read-aloud.js
 src/readability.js
 src/readers-report.js
 src/readers.js
+src/readwise-picker-ui.js
 src/readwise-ui.js
 src/readwise.js
 src/references.js

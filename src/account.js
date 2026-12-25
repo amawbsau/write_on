@@ -124,6 +124,8 @@
       return res.text().then(function (text) {
         var out = { status: res.status, json: parseJson(text) };
         if (binary) out.bytes = null;
+        var wait = res.headers ? res.headers.get('Retry-After') : null;
+        if (wait) out.retryAfter = wait; // how long a refusal asks the page to wait, when it says (Readwise's pause, ADR 0070)
         return out;
       });
     }

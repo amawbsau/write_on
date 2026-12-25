@@ -241,3 +241,53 @@ test('the page\'s Undo is for the words: a draft put back keeps the cards it has
   assert.equal(Cards.keepThroughUndo(before, null), before);
   assert.deepEqual(Cards.keepThroughUndo({ id: 'old' }, s.doc), { id: 'old' });
 });
+
+/* Sources from Readwise (slice C3b) -------------------------------------------------------------- */
+
+function imported(readwise, title, author) {
+  return { excerpt: 'A passage.', source: { title: title, author: author, year: '', url: '', readwise: readwise }, from: { kind: 'readwise', id: 'h' + Math.random(), url: '' } };
+}
+
+test('an imported card finds its source by Readwise\'s id first, whatever the writer has since called it', function () {
+  var doc = draft();
+  var id = ids();
+  var first = Cards.add(doc, imported('101', 'Wanderlust: A History of Walking', 'Rebecca Solnit'), 1, id);
+  var source = Cards.read(doc).sources[0];
+  assert.deepEqual([source.readwise, source.year], ['101', '']);
+  source.title = 'Wanderlust';
+  source.year = '2000';
+  var second = Cards.add(doc, imported('101', 'Wanderlust: A History of Walking', 'Rebecca Solnit'), 2, id);
+  assert.equal(second.sourceId, first.sourceId);
+  assert.equal(Cards.read(doc).sources.length, 1);
+  assert.equal(Cards.read(doc).sources[0].title, 'Wanderlust', 'the writer\'s details are kept');
+});
+
+test('else by title and author: a source made by hand is the same work, and remembers Readwise\'s id from then on', function () {
+  var doc = draft();
+  var id = ids();
+  var byHand = Cards.add(doc, { excerpt: 'By hand.', source: { title: 'Wanderlust: a history of walking', author: 'Solnit, Rebecca', year: '2000', url: '' } }, 1, id);
+  var card = Cards.add(doc, imported('101', 'Wanderlust: A History of Walking', 'Rebecca Solnit'), 2, id);
+  assert.equal(card.sourceId, byHand.sourceId);
+  assert.deepEqual(Cards.read(doc).sources.map(function (s) { return [s.year, s.readwise]; }), [['2000', '101']]);
+});
+
+test('another Readwise source, another author or no title is another source', function () {
+  var doc = draft();
+  var id = ids();
+  Cards.add(doc, imported('101', 'Walking', 'Rebecca Solnit'), 1, id);
+  Cards.add(doc, imported('202', 'Walking', 'Rebecca Solnit'), 2, id);
+  Cards.add(doc, imported('303', 'Walking', 'Henry Thoreau'), 3, id);
+  Cards.add(doc, imported('404', '', ''), 4, id);
+  Cards.add(doc, imported('505', '', ''), 5, id);
+  assert.deepEqual(Cards.read(doc).sources.map(function (s) { return s.readwise; }), ['101', '202', '303', '404', '505']);
+});
+
+test('a card made by hand still asks for the same title, author and year, and gives a source no Readwise id', function () {
+  var doc = draft();
+  var id = ids();
+  Cards.add(doc, imported('101', 'Wanderlust', 'Rebecca Solnit'), 1, id);
+  Cards.add(doc, { excerpt: 'By hand.', source: { title: 'Wanderlust', author: 'Solnit, Rebecca', year: '2000', url: '' } }, 2, id);
+  var sources = Cards.read(doc).sources;
+  assert.equal(sources.length, 2);
+  assert.equal('readwise' in sources[1], false);
+});

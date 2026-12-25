@@ -24,7 +24,9 @@
 // finish with the ceremony just begun signs the browser in; `recoveryCode` is the one code that works.
 // Readwise (server/README.md, "Readwise"): `readwise` is the account's connection ({ connected: false }, or
 // connected with its counts); `readwiseTokens` the tokens the stand-in Readwise takes (any other is refused),
-// `readwiseLibrary` the counts a connection then has, and `readwiseFails` an answer ([status, code]) every
+// `readwiseLibrary` the counts a connection then has, `readwiseBooks` the sources its two reads answer from, each
+// with its `list` of highlights (searched as the server searches), `readwiseReadFails` an answer ([status, code,
+// Retry-After]) the reads give instead, `readwiseSlow` a promise they wait for, and `readwiseFails` an answer ([status, code]) every
 // change gets instead. The token given is never kept here: only that one was.
 // PDF (`POST /api/pdf`) answers 503 pdf_unavailable: there is no compile worker here.
 
@@ -34,6 +36,7 @@ var AiKeys = require('../../server/lib/ai-keys.js');
 var http = require('../../server/lib/http.js');
 var Goals = require('../../server/lib/goals.js');
 var Auth = require('../../server/lib/auth-routes.js');
+var readwiseSearch = require('../../server/lib/readwise.js').search; // the search is the server's own
 var pageHtml = require('../../server/lib/page-html.js'); // a preview's frame is the server's own (ADR 0054)
 
 // Each route that reads a body's fields: the server's list and the code it refuses others with.
@@ -75,8 +78,28 @@ function refused(key, body) {
   return rule && !http.hasFields(body, rule[0]) ? rule[1] : null;
 }
 
-function reply(status, json) {
-  return Promise.resolve({ status: status, text: function () { return Promise.resolve(JSON.stringify(json)); } });
+function reply(status, json, headers) {
+  var sent = headers || {};
+  return Promise.resolve({ status: status, headers: { get: function (name) { return name in sent ? sent[name] : null; } },
+    text: function () { return Promise.resolve(JSON.stringify(json)); } });
+}
+
+/** The sources and highlights the stand-in's Readwise reads answer from, in the shapes the server sends. */
+function readwiseBooks() {
+  function h(id, text, location, locationType, note) {
+    return { id: id, text: text, note: note || '', location: location, locationType: locationType, url: 'https://readwise.io/open/' + id };
+  }
+  return [
+    { id: 101, title: 'Wanderlust: A History of Walking', author: 'Rebecca Solnit', category: 'books', url: '', list: [
+      h(9001, 'Thinking is usually counted as doing nothing, and doing nothing is hard to do.', 5, 'page'),
+      h(9002, 'Walking keeps the body busy enough that the mind is left free to wander.', 14, 'page', 'For the opening.'),
+      h(9003, 'A city walked through is a city read, one street at a time.', 2210, 'location')] },
+    { id: 102, title: 'A Philosophy of Walking', author: 'Frédéric Gros', category: 'books', url: '', list: [
+      h(9101, 'Slowness stretches the hours.', 3, 'order'), h(9102, 'A day on foot holds more than a day spent hurrying.', 1840, 'offset')] },
+    { id: 103, title: 'Notes on Walking to Work', author: '', category: 'articles', url: 'https://towpath.example/walking-to-work', list: [
+      h(9201, 'The towpath is slower and I arrive with an idea.', null, 'none')] },
+    { id: 105, title: 'An Emptied Book', author: 'Nobody Now', category: 'books', url: '', list: [] }
+  ];
 }
 
 function param(route, name) {
@@ -91,6 +114,9 @@ function fakeServer(user) {
   s.readwiseTokens = [];
   s.readwiseLibrary = { sources: 212, highlights: 1284 };
   s.readwiseFails = null;
+  s.readwiseBooks = readwiseBooks();
+  s.readwiseReadFails = null;
+  s.readwiseSlow = null;
   s.relayReply = { ok: true, status: 200, text: '{}' };
   s.passkeys = [{ id: 'cred-one', createdAt: s.clock, usedAt: s.clock }, { id: 'cred-two', createdAt: s.clock, usedAt: null }];
   s.codesLeft = 10;
@@ -272,6 +298,19 @@ function fakeServer(user) {
       s.readwise = { connected: false };
       return [200, { readwise: { connected: false } }];
     },
+    'GET /api/readwise/sources': function (body, route) {
+      return readwiseRead(function () {
+        var listed = s.readwiseBooks.map(function (b) { return { id: b.id, title: b.title, author: b.author, category: b.category, highlights: b.list.length || 1, url: b.url }; });
+        return [200, readwiseSearch(listed, param(route, 'q') || '')];
+      });
+    },
+    'GET /api/readwise/highlights': function (body, route) {
+      return readwiseRead(function () {
+        var book = s.readwiseBooks.filter(function (b) { return String(b.id) === param(route, 'source'); })[0];
+        if (!book) return [404, { error: 'not_found' }];
+        return [200, { source: { id: book.id, title: book.title, author: book.author, category: book.category, highlights: book.list.length, url: book.url }, highlights: book.list }];
+      });
+    },
     'POST /api/ai/relay': function (body) {
       if (!s.aiKeys[body.provider]) return [409, { error: 'no_key' }];
       return [200, typeof s.relayReply === 'function' ? s.relayReply(body) : s.relayReply];
@@ -384,6 +423,13 @@ function fakeServer(user) {
       return [200, { deleted: true }];
     }
   };
+  /** One of Readwise's two reads: refused while not connected, failing as `readwiseReadFails` says. */
+  function readwiseRead(answer) {
+    if (!s.readwise.connected) return [409, { error: 'not_connected' }];
+    var fails = s.readwiseReadFails;
+    if (fails) return [fails[0], { error: fails[1] }, fails[2] ? { 'Retry-After': String(fails[2]) } : {}];
+    return answer();
+  }
   s.fetch = function (route, init) {
     var key = init.method + ' ' + route.split('?')[0];
     var body = init.body ? JSON.parse(init.body) : undefined;
@@ -395,7 +441,8 @@ function fakeServer(user) {
     if (!s.user && PUBLIC.indexOf(key) === -1) return reply(401, { error: 'not_signed_in' });
     var code = refused(key, body);
     var answer = code ? [400, { error: code }] : routes[key] ? routes[key](body, route) : [404, { error: 'not_found' }];
-    return reply(answer[0], answer[1]);
+    if (s.readwiseSlow && /^GET \/api\/readwise\//.test(key)) return s.readwiseSlow.then(function () { return reply(answer[0], answer[1], answer[2]); });
+    return reply(answer[0], answer[1], answer[2]);
   };
   s.texts = function () {
     return Object.keys(s.drafts).map(function (id) { return s.drafts[id].text; });

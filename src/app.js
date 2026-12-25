@@ -12190,7 +12190,11 @@
   appContext.setSidePanel = setSidePanel;
   var sourceCardsUi = globalThis.WriteOnSourceCardsUi.install(appContext);
   // Settings' Connections: Readwise on the hosted app (src/readwise-ui.js, ADR 0070).
-  Object.assign(appContext.hosted, globalThis.WriteOnReadwiseUi.install(appContext).forAccount);
+  appContext.readwise = globalThis.WriteOnReadwiseUi.install(appContext);
+  Object.assign(appContext.hosted, appContext.readwise.forAccount);
+  // "From Readwise…" in the Sources tab: the picker and the import (src/readwise-picker-ui.js, slice C3b).
+  appContext.sourceCardsUi = sourceCardsUi;
+  globalThis.WriteOnReadwisePickerUi.install(appContext);
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
   Object.assign(appContext, { startTour: startTour, skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);
