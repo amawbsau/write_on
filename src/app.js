@@ -312,6 +312,7 @@
     phraseListIds: phraseListIds,
     plainParagraphs: function (doc) { return labFindingsUi.plainParagraphs(doc); },
     pushUndoSnapshot: pushUndoSnapshot,
+    noteStepsLeft: noteStepsLeft,
     renderLabDrawer: function () { return labDrawerUi.renderLabDrawer(); },
     renderSingleBlock: renderSingleBlock,
     showMeButton: function (label, show) { return labFindingsUi.showMeButton(label, show); },
@@ -4628,11 +4629,23 @@
     ensureStartOfDay();
     var snap = JSON.stringify(doc);
     var last = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
-    if (last && last.docId === doc.id && last.json === snap) return;
+    if (last && last.docId === doc.id && last.json === snap) return void delete last.left; // the step of what comes now
     pushUndoStep(doc.id, snap);
   }
 
+  /**
+   * The draft's last Undo and Redo steps note how they left it, if they haven't. Called before the
+   * writer's notes or Overflow cards change outside a step, so that no Undo takes them (ADR 0035).
+   */
+  function noteStepsLeft(doc, json) {
+    [state.undoStack, state.redoStack].forEach(function (stack) {
+      var step = stack.filter(function (s) { return s.docId === doc.id; }).pop();
+      if (step && !step.left) step.left = json || JSON.stringify(doc);
+    });
+  }
+
   function pushUndoStep(docId, json) {
+    noteStepsLeft({ id: docId }, json);
     state.undoStack.push({ docId: docId, json: json });
     if (state.undoStack.length > 40) state.undoStack.shift();
     clearedRedo = { step: state.undoStack[state.undoStack.length - 1], redo: state.redoStack };
@@ -4645,10 +4658,15 @@
     return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
   }
 
+  /** The draft as a step puts it back over the draft `now`: undo is for the words (ADRs 0035, 0052, 0069). */
+  function undone(step, now) {
+    return Drafts.keptThroughUndo(JSON.parse(step.json), now, step.left && JSON.parse(step.left));
+  }
+
   /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
   function dropIdleUndoStep() {
     var step = state.undoStack[state.undoStack.length - 1];
-    if (!step || undoableJson(Drafts.keptThroughUndo(JSON.parse(step.json), activeDoc())) !== undoableJson(activeDoc())) return false;
+    if (!step || undoableJson(undone(step, activeDoc())) !== undoableJson(activeDoc())) return false;
     state.undoStack.pop();
     if (clearedRedo && clearedRedo.step === step && !state.redoStack.length) state.redoStack = clearedRedo.redo;
     return true;
@@ -4683,13 +4701,13 @@
 
   function restoreSnapshot(snap, targetPushStack) {
     if (!snap) return false;
-    var current = activeDoc();
-    if (current && targetPushStack) {
-      targetPushStack.push({ docId: current.id, json: JSON.stringify(current) });
+    var now = draftById(snap.docId); // not always the one shown
+    if (now) {
+      var json = JSON.stringify(now);
+      noteStepsLeft(now, json);
+      targetPushStack.push({ docId: now.id, json: json });
     }
-    var then = JSON.parse(snap.json);
-    var now = draftById(then.id);
-    var restored = Drafts.keptThroughUndo(then, now); // undo is for the words (ADRs 0035, 0052, 0069)
+    var restored = undone(snap, now);
     if (now) state.docs[state.docs.indexOf(now)] = restored;
     else state.docs.unshift(restored);
     state.activeDocId = restored.id;
@@ -7883,6 +7901,7 @@
     input.setAttribute('aria-label', 'Note for paragraph ' + row.number);
     input.addEventListener('change', function () {
       var doc = activeDoc();
+      noteStepsLeft(doc);
       storeParagraphNotes(doc, Outline.setNote(doc.meta.paragraphNotes, row, input.value));
       input.value = Outline.cleanNote(input.value);
     });
@@ -7930,6 +7949,7 @@
     drop.setAttribute('aria-label', 'Remove the note “' + note.note + '”');
     drop.addEventListener('click', function () {
       var doc = activeDoc();
+      noteStepsLeft(doc);
       storeParagraphNotes(doc, Outline.removeNote(doc.meta.paragraphNotes, note));
       renderOutlinePanel();
     });
@@ -8241,8 +8261,10 @@
         var nextW = this.getAttribute('data-width') || 'regular';
         if (!t || !t.imgId) return;
         var doc = activeDoc();
-        if (!doc.meta.images[t.imgId]) return;
-        doc.meta.images[t.imgId].cardWidth = nextW;
+        var img = doc.meta.images[t.imgId];
+        if (!img || img.cardWidth === nextW) return;
+        pushUndoSnapshot(); // a step of its own, as its caption is: no other step's Undo takes it
+        img.cardWidth = nextW;
         for (var j = 0; j < widthBtns.length; j += 1) {
           widthBtns[j].classList.toggle('is-current', widthBtns[j].getAttribute('data-width') === nextW);
         }

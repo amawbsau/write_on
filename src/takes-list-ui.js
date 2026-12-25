@@ -166,6 +166,7 @@
       var doc = state.docs.find(function (d) { return d.id === heldIn; });
       if (!doc) return;
       if (doc === activeDoc()) pushUndoSnapshot();
+      else app.noteStepsLeft(doc);
       wordings.forEach(function (words) {
         doc.overflow.unshift({ id: Core.nextId('ov'), text: words, createdAt: Date.now() });
       });
