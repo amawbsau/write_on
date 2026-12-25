@@ -174,7 +174,8 @@
 
     /**
      * Tell main which file the draft shown is kept in, when that has changed. Main keeps it only
-     * if it read or wrote that file this session, and its answer decides whether Show in folder is offered.
+     * if it read or wrote that file this session, or the file is still in its Open Recent list (ADR
+     * 0057's amendment, OQ-30 B), and its answer decides whether Show in folder is offered.
      */
     function tellMain(filePath) {
       if (!showsFiles() || told.path === filePath) return;

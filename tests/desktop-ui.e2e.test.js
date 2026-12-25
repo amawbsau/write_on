@@ -13,7 +13,7 @@ var appDom = require('./helpers/app-dom.js');
 var ABOUT = {
   name: 'Write_On',
   version: '1.2.3',
-  releases: 'https://github.com/amawbsau/write_on/releases',
+  releases: '',
   licences: [{ title: 'The drawing bundle', text: 'MIT words' }, { title: 'The spelling dictionaries', text: 'Dictionary words' }]
 };
 var OFFERED = [{ code: 'en-US', name: 'English (United States)' }, { code: 'en-GB', name: 'English (United Kingdom)' }];
@@ -29,7 +29,7 @@ function desktop(desk, options) {
     beforeParse: function (win) {
       win.electronAPI = {
         onMenuAction: function (cb) { desk.menu = cb; },
-        about: function () { return Promise.resolve(ABOUT); },
+        about: function () { return Promise.resolve(Object.assign({}, ABOUT, desk.about || {})); },
         spelling: function () { return Promise.resolve({ offered: desk.offered || OFFERED, chosen: desk.chosen }); },
         setSpellLanguages: function (codes) {
           desk.sets.push(codes);
@@ -120,17 +120,17 @@ test('Esc and Close leave About alone, and the Settings under it stays open', as
   await appDom.closeApp(ctx.dom);
 });
 
-test('in the desktop app, Help › About says the version, where new ones are and the shipped files\' licences (EL-12)', async function () {
+test('in the desktop app, Help › About says the version and the shipped files\' licences, and nothing of new versions while they are published nowhere (EL-12, OQ-28 C)', async function () {
   var desk = {};
   var ctx = desktop(desk);
   await wait();
   desk.menu('about');
   assert.ok(appDom.shown(ctx, 'aboutModal'));
   assert.equal(text(ctx, 'aboutVersion'), 'Version 1.2.3');
-  assert.ok(appDom.shown(ctx, 'aboutReleases'));
-  var link = ctx.doc.getElementById('aboutReleasesLink');
-  assert.equal(link.href, ABOUT.releases);
-  assert.equal(link.textContent, 'github.com/amawbsau/write_on/releases');
+  assert.ok(!appDom.shown(ctx, 'aboutReleases'), 'no line about new versions');
+  assert.doesNotMatch(ctx.doc.getElementById('aboutModal').textContent, /github\.com\/amawbsau/);
+  assert.equal(text(ctx, 'aboutReleasesLink'), '');
+  assert.equal(ctx.doc.getElementById('aboutReleasesLink').getAttribute('href'), '#', 'and no address behind it');
   var folds = ctx.doc.querySelectorAll('#aboutShipped details');
   assert.deepEqual(Array.prototype.map.call(folds, function (f) { return f.querySelector('summary').textContent; }), ['The drawing bundle', 'The spelling dictionaries']);
   assert.equal(folds[1].querySelector('pre').textContent, 'Dictionary words');
@@ -140,6 +140,24 @@ test('in the desktop app, Help › About says the version, where new ones are an
   openSettings(ctx);
   assert.equal(text(ctx, 'settingsVersion'), 'Write_On 1.2.3', 'the version is at the foot of Settings too');
   await appDom.closeApp(ctx.dom);
+});
+
+test('when the desktop app names where new versions are published, About says so with a link; anything but an https address is not drawn', async function () {
+  var desk = { about: { releases: 'https://example.org/write_on/releases' } };
+  var ctx = desktop(desk);
+  await wait();
+  desk.menu('about');
+  assert.ok(appDom.shown(ctx, 'aboutReleases'));
+  assert.equal(text(ctx, 'aboutReleases'), 'New versions are published at example.org/write_on/releases. Write_On never looks for them itself.');
+  assert.equal(ctx.doc.getElementById('aboutReleasesLink').href, 'https://example.org/write_on/releases');
+  await appDom.closeApp(ctx.dom);
+  for (var bad of ['javascript:alert(1)', 'file:///etc/passwd', 'http://example.org', 7, null, undefined]) {
+    var other = desktop({ about: { releases: bad } });
+    await wait();
+    assert.ok(!appDom.shown(other, 'aboutReleases'), String(bad));
+    assert.equal(other.doc.getElementById('aboutReleasesLink').getAttribute('href'), '#');
+    await appDom.closeApp(other.dom);
+  }
 });
 
 test('the spelling languages are the shipped ones, ticked as chosen; a tick is sent and kept (EE-04)', async function () {
