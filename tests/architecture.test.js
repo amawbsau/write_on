@@ -94,6 +94,7 @@ var LOGIC_MODULES = {
   'src/md-formats.js': [],
   'src/emphasis.js': [],
   'src/md-import.js': [],
+  'src/md-sections.js': [],
   'src/view-mode.js': [],
   'src/writing-log.js': [],
   'src/writing-chain.js': [],

@@ -15,6 +15,7 @@
   var Tables = sibling('WriteOnTables', './tables.js');
   var Citations = sibling('WriteOnCitations', './citations.js');
   var References = sibling('WriteOnReferences', './references.js');
+  var MdSections = sibling('WriteOnMdSections', './md-sections.js');
 
   /** A module the page loads before this one, or, in Node, required. */
   function sibling(name, file) {
@@ -591,8 +592,9 @@
     var line = lines[i];
     var trimmed = line.trim();
     if (trimmed === '') return found([], i + 1);
+    var titleMatch = ctx.titled ? null : TITLE_COMMENT.exec(trimmed);
+    ctx.titled = true;
     if (Formats.fenceOpen(line)) return readCodeFence(lines, i, ctx);
-    var titleMatch = TITLE_COMMENT.exec(trimmed);
     if (titleMatch) return found([], i + 1, titleMatch[1]);
     if (Notes.isFenceOpen(trimmed)) return readFullwidth(lines, i, ctx);
     if (GHOST_OPEN.test(trimmed)) return readGhostBlock(lines, i, ctx);
@@ -607,7 +609,7 @@
     var blocks = [];
     var i = 0;
     var explicitTitle = null;
-    var ctx = listCtx || { stack: [] };
+    var ctx = listCtx || { stack: [], titled: false }; // a title comment names the draft only above its first block
 
     while (i < lines.length) {
       var read = readBodyBlock(lines, i, ctx);
@@ -688,10 +690,7 @@
   function parseOverflowSection(overflowText) {
     var trimmed = String(overflowText || '').trim();
     if (!trimmed) return [];
-    var hasCardMarker = /<!--\s*card\s*-->/.test(trimmed);
-    var rawCards = hasCardMarker
-      ? trimmed.split(/\n*<!--\s*card\s*-->\n*/)
-      : trimmed.split(/\n{2,}/);
+    var rawCards = MdSections.cards(trimmed);
     var cards = [];
     for (var i = 0; i < rawCards.length; i += 1) {
       var text = rawCards[i].trim();
@@ -735,45 +734,20 @@
     return out;
   }
 
-  /** Text split at a marker comment: what comes before it, and after it (both whole when it is absent). */
-  function splitAtMarker(text, marker) {
-    var hit = marker.exec(text);
-    if (!hit) return { before: text, after: '', found: false };
-    return { before: text.slice(0, hit.index), after: text.slice(hit.index + hit[0].length), found: true };
-  }
-
-  /**
-   * A working .md cut into its body, overflow cards, overflow notes, references (ADR 0055: null
-   * when the file has no such section) and images sections.
-   */
-  function splitWorkingSections(raw) {
-    var images = splitAtMarker(raw, /<!--\s*writeon-images\s*-->/);
-    var refs = splitAtMarker(images.before, /<!--\s*references\s*-->/);
-    var notes = splitAtMarker(refs.before, /<!--\s*overflow-notes\s*-->/);
-    var overflow = splitAtMarker(notes.before, /<!--\s*overflow\s*-->/);
-    return {
-      body: overflow.before,
-      overflow: overflow.after,
-      overflowNotes: notes.after.trim(),
-      references: refs.found ? References.fromSection(refs.after) : null,
-      images: images.after
-    };
-  }
-
   /** The references a file carries, as meta: the file's own win over a draft's; a file with no section changes nothing (ADR 0055). */
   function fileReferences(sections) {
-    return sections.references === null ? {} : { references: sections.references };
+    return sections.references === null ? {} : { references: References.fromSection(sections.references) };
   }
 
   function parseWorkingMarkdown(mdText, opts) {
     var o = opts || {};
-    var sections = splitWorkingSections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
+    var sections = MdSections.sections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
     var parsedBody = parseBodyBlocks(MdImport.resolveReferences(sections.body));
     var blocks = parsedBody.blocks.length > 0 ? Formats.settleStarts(parsedBody.blocks) : [createBlock('p', [''])];
     var inferredTitle = parsedBody.explicitTitle || o.title || inferTitleFromBlocks(blocks);
     var existingImages = o.meta && o.meta.images ? clone(o.meta.images) : {};
     var mergedImages = Object.assign(existingImages, parseWorkingImagesSection(sections.images));
-    var meta = Object.assign({ overflowNotes: sections.overflowNotes }, o.meta || {}, { images: mergedImages }, fileReferences(sections));
+    var meta = Object.assign({ overflowNotes: sections.overflowNotes.trim() }, o.meta || {}, { images: mergedImages }, fileReferences(sections));
 
     return createDocument({
       id: o.id,
