@@ -24,7 +24,7 @@
 .wo-overflow-scratchpad {
   width: 100%;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 7px;
+  border-radius: var(--wo-radius-field);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);

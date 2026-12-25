@@ -28,7 +28,7 @@
   background: var(--wo-chrome);
   border: 1px solid var(--wo-border);
   border-top: 0;
-  border-radius: 0 0 10px 10px;
+  border-radius: 0 0 var(--wo-radius-card) var(--wo-radius-card);
   box-shadow: var(--wo-shadow-lg);
   font: 13px var(--wo-font-sans);
   color: var(--wo-ink);
@@ -46,7 +46,7 @@
   flex: 1 1 160px;
   min-width: 0;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 7px;
+  border-radius: var(--wo-radius-field);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font: inherit;
@@ -109,7 +109,7 @@
   margin: 0 auto;
   background: var(--wo-sheet);
   border: 1px solid var(--wo-border);
-  border-radius: 10px;
+  border-radius: var(--wo-radius-card);
   padding: 56px 64px 48px;
   box-shadow: var(--wo-shadow-sm);
 }

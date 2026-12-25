@@ -47,13 +47,71 @@ function seedDraft(page) {
 
 var LOW_TEXTS = require('./helpers/low-texts.js').LOW_TEXTS;
 
+// Corners (stream #309, slice T3): what each place's corner is, as [selector, in the four themes
+// that keep the tokens' own numbers (the numbers main had before corners were tokens), in Midnight
+// blue, in the cream theme]. Measured on the walk below, so it costs no page of its own.
+var CORNERS = {
+  page: [['.wo-page-sheet', '10px', '10px', '20px'], ['#draftsMenuBtn', '6px', '6px', '999px'], ['.wo-mode-btn', '999px', '999px', '999px'],
+    ['.wo-block', '6px', '6px', '6px'], ['.wo-menu', '9px', '6px', '14px'], ['.wo-menu-item', '6px', '4px', '14px']],
+  lab: [['#labDrawer .wo-finding-card', '8px', '8px', '20px'], ['#labDrawer .wo-lab-score', '8px', '8px', '20px']],
+  library: [['.wo-drafts-search', '7px', '7px', '14px'], ['.wo-draft-row', '6px', '6px', '14px'], ['.wo-drafts-list-tab', '5px', '5px', '10px']],
+  takes: [['#altPopover', '10px', '0px', '20px'], ['.wo-alt-option-row', '7px', '7px', '14px']],
+  publish: [['#publishModal .wo-modal', '12px', '12px', '20px'], ['#publishModal .wo-btn-accent', '6px', '6px', '999px'], ['.wo-switch', '10px', '10px', '10px']]
+};
+
+/** The corners of `place` that are not what the theme should have, as "theme selector: found, not wanted". */
+async function wrongCorners(page, theme, place) {
+  var column = /^tock-/.test(theme) ? 3 : theme === 'jason-midnight' ? 2 : 1;
+  var found = await page.evaluate(function (selectors) {
+    return selectors.map(function (selector) { return getComputedStyle(document.querySelector(selector)).borderTopLeftRadius; });
+  }, CORNERS[place].map(function (row) { return row[0]; }));
+  return CORNERS[place]
+    .map(function (row, i) { return found[i] === row[column] ? '' : theme + ' ' + row[0] + ': ' + found[i] + ', not ' + row[column]; })
+    .filter(Boolean);
+}
+
+/** How a place's name is drawn, and where the line under it starts. */
+function placeName(page, selector) {
+  return page.evaluate(function (sel) {
+    var name = document.querySelector(sel);
+    var style = getComputedStyle(name);
+    // The line of words under it (Publish's help, the Lab's); the Library's buttons stand beside its name on purpose.
+    var next = name.parentElement.querySelector('.wo-setting-status, .wo-drawer-sub');
+    return {
+      ground: style.backgroundColor, ink: style.color, weight: style.fontWeight, turned: style.transform !== 'none',
+      alone: !next || next.getBoundingClientRect().top >= name.getBoundingClientRect().bottom - 3
+    };
+  }, selector);
+}
+
+var MARKED = { ground: 'rgb(255, 215, 94)', ink: 'rgb(29, 26, 22)', weight: '800', turned: true, alone: true };
+
+/** What is wrong with the names of the open place: the cream theme marks them with the highlighter, no other theme does, and nothing marks the draft's own title. */
+async function wrongNames(page, theme, selectors) {
+  var wrong = [];
+  var cream = /^tock-/.test(theme);
+  for (var i = 0; i < selectors.length; i += 1) {
+    var name = await placeName(page, selectors[i]);
+    var marked = JSON.stringify(name) === JSON.stringify(MARKED);
+    if (cream ? !marked : (name.ground !== 'rgba(0, 0, 0, 0)' || name.turned)) wrong.push(theme + ' ' + selectors[i] + ': ' + JSON.stringify(name));
+  }
+  var title = await page.evaluate(function () {
+    var own = getComputedStyle(document.querySelector('.wo-block[data-type="h1"] .wo-editable'));
+    return own.backgroundColor + ' ' + own.transform + ' ' + getComputedStyle(document.getElementById('docTitleInput')).backgroundColor;
+  });
+  if (title !== 'rgba(0, 0, 0, 0) none rgba(0, 0, 0, 0)') wrong.push(theme + ' the draft\'s own title: ' + title);
+  return wrong;
+}
+
 async function lowIn(page, theme, where, root, onlyIn) {
   var low = await page.evaluate(LOW_TEXTS, { root: root, onlyIn: onlyIn || null });
   return low.map(function (l) { return theme + ' ' + where + ': ' + l; });
 }
 
-test('in all five themes, the top bar, Drafts, the Lab, the takes popover and Publish read at 4.5:1 at 1366', async function () {
+test('in every theme, the top bar, Drafts, the Lab, the takes popover and Publish read at 4.5:1 at 1366, their corners are the theme\'s, and only the cream theme marks a place\'s name', async function () {
   var low = [];
+  var corners = [];
+  var names = [];
   for (var t = 0; t < THEMES.length; t += 1) {
     var theme = THEMES[t];
     var s = await open(theme, DESKTOP);
@@ -61,12 +119,15 @@ test('in all five themes, the top bar, Drafts, the Lab, the takes popover and Pu
       var page = s.page;
       await page.mouse.move(683, 880);
       low = low.concat(await lowIn(page, theme, 'top bar', '.wo-topbar'));
+      corners = corners.concat(await wrongCorners(page, theme, 'page'));
 
       // The Lab on the welcome draft.
       await page.click('#labToggleBtn');
       await page.waitForSelector('#labDrawer:not(.wo-hidden) .wo-finding-card');
       await page.mouse.move(683, 880);
       low = low.concat(await lowIn(page, theme, 'Lab', '#labDrawer'));
+      corners = corners.concat(await wrongCorners(page, theme, 'lab'));
+      names = names.concat(await wrongNames(page, theme, ['#labDrawer .wo-drawer-header h2']));
       low = low.concat(await lowIn(page, theme, 'top bar, Lab open', '.wo-topbar'));
       await page.click('#labToggleBtn');
 
@@ -76,6 +137,8 @@ test('in all five themes, the top bar, Drafts, the Lab, the takes popover and Pu
       await page.waitForSelector('#draftsSidebar:not(.wo-hidden) .wo-draft-mark-ghost');
       await page.mouse.move(683, 880);
       low = low.concat(await lowIn(page, theme, 'Library', '#draftsSidebar'));
+      corners = corners.concat(await wrongCorners(page, theme, 'library'));
+      names = names.concat(await wrongNames(page, theme, ['#draftsSidebar .wo-drawer-header h2']));
       await page.hover('#draftsList .wo-draft-row:not(.is-current)');
       await page.waitForTimeout(250);
       low = low.concat(await lowIn(page, theme, 'Library row on hover', '#draftsSidebar', '#draftsList .wo-draft-row:not(.is-current)'));
@@ -89,6 +152,7 @@ test('in all five themes, the top bar, Drafts, the Lab, the takes popover and Pu
       await page.waitForSelector('#altPopover:not(.wo-hidden) .wo-alt-option-row');
       await page.mouse.move(683, 880);
       low = low.concat(await lowIn(page, theme, 'takes', '#altPopover'));
+      corners = corners.concat(await wrongCorners(page, theme, 'takes'));
       await page.keyboard.press('Escape');
 
       // Publish.
@@ -96,6 +160,8 @@ test('in all five themes, the top bar, Drafts, the Lab, the takes popover and Pu
       await page.waitForSelector('#publishModal:not(.wo-hidden)');
       await page.mouse.move(2, 880);
       low = low.concat(await lowIn(page, theme, 'Publish', '#publishModal'));
+      corners = corners.concat(await wrongCorners(page, theme, 'publish'));
+      names = names.concat(await wrongNames(page, theme, ['#publishHeading']));
       var send = await page.$('#publishModal .wo-btn-accent:not(:disabled)');
       if (send) {
         await send.hover();
@@ -109,6 +175,8 @@ test('in all five themes, the top bar, Drafts, the Lab, the takes popover and Pu
     }
   }
   assert.deepEqual(low, [], 'below 4.5:1 (3:1 for large text)');
+  assert.deepEqual(corners, [], 'corners that are not the theme\'s');
+  assert.deepEqual(names, [], 'place names');
 });
 
 test('in all five themes, the phone\'s bottom bar and the page\'s tags line read at 4.5:1 at 390 by touch', async function () {

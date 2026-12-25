@@ -16,7 +16,7 @@
   color: var(--wo-ink);
   border: 1px solid var(--wo-danger);
   border-left-width: 4px;
-  border-radius: 8px;
+  border-radius: var(--wo-radius-lg);
   box-shadow: var(--wo-shadow-lg);
   font-size: 13px;
   line-height: 1.4;

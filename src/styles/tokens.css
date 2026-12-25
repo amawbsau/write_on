@@ -78,10 +78,23 @@
   /* The least a finger can hit (WCAG 2.5.5, Apple's 44 pt). */
   --wo-touch: 44px;
 
-  /* Corners: a chip or a small control; a button or a field; a card, a popover or a dialog. */
+  /* Corners: a chip or a small control; a button or a field; a card or a panel. */
   --wo-radius-sm: 4px;
   --wo-radius: 6px;
   --wo-radius-lg: 8px;
+  /* The corners that were once numbers in the stylesheets, each named for what it rounds, at the
+   * number it had (tests/radii.test.js): a control inside a bar or a menu; a search or text field
+   * and a row you choose; a menu; the sheet, a popover and a floating card; a dialog; the phone's
+   * More sheet and a big card; and whatever is round at its ends. A theme sets these, not rules.
+   * Still numbers on purpose: nothing (0), a circle (50 %), a mark in the writing or a thin bar
+   * (3 px and under), and the few radii.test.js lists. */
+  --wo-radius-inner: 5px;
+  --wo-radius-field: 7px;
+  --wo-radius-menu: 9px;
+  --wo-radius-card: 10px;
+  --wo-radius-dialog: 12px;
+  --wo-radius-sheet: 14px;
+  --wo-radius-pill: 999px;
 }
 
 html[data-theme="dark"] {

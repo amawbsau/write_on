@@ -14,6 +14,16 @@ html[data-theme="tock-dark"] {
   --wo-on-hl: #1d1a16;
   /* Cards are flat, with a border; what floats over the page (a menu, a dialog) keeps its shadow. */
   --wo-shadow-sm: none;
+  /* Corners as the check-in has them: cards and dialogs 20, fields and menus 14, small controls 10. */
+  --wo-radius-sm: 10px;
+  --wo-radius: 14px;
+  --wo-radius-lg: 20px;
+  --wo-radius-inner: 10px;
+  --wo-radius-field: 14px;
+  --wo-radius-menu: 14px;
+  --wo-radius-card: 20px;
+  --wo-radius-dialog: 20px;
+  --wo-radius-sheet: 20px;
 }
 
 html[data-theme="tock-light"] {
@@ -140,4 +150,73 @@ html[data-theme="tock-dark"] .wo-brand-accent {
 
 html[data-theme="tock-dark"] .wo-brand-dot {
   fill: color-mix(in srgb, var(--wo-ink-muted) 75%, var(--wo-chrome));
+}
+
+/* Buttons are pills, as the check-in's are. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-btn {
+  border-radius: var(--wo-radius-pill);
+}
+
+/* A bar down the side of a round-cornered box bends into a bracket. So the writing's own blocks
+ * and the few boxes that carry such a bar (a trim card, a flagged paragraph in the outline, a
+ * source in the Readwise picker) keep a quiet corner, so the bar stays a straight line; the section
+ * of Settings you are in is marked as the check-in marks it, with the highlighter and no bar. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-block, .wo-trim-card, .wo-outline-item.is-flagged, .wo-skim-item.is-asked, .wo-rw-source) {
+  border-radius: 6px;
+}
+
+/* The draft you are in keeps its bar, drawn straight and short of the row's corners. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-draft-row.is-current {
+  box-shadow: none;
+  background: linear-gradient(var(--wo-accent), var(--wo-accent)) left center / 3px calc(100% - 24px) no-repeat, var(--wo-accent-wash);
+}
+
+@media (min-width: 641px) {
+  html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-settings-tab[aria-selected="true"] {
+    background: var(--wo-hl);
+    color: var(--wo-on-hl);
+    box-shadow: none;
+  }
+}
+
+/* The highlighter mark on a place's name, as every screen title in Tock and the check-in has it:
+ * heavy, on the highlighter, turned one degree. On drawers' and dialogs' titles and on the open
+ * tab of Overflow and Sources; never on the draft's own title, which is the writer's. A block as
+ * wide as its words, so what follows it (Publish's line of help) starts on a line of its own. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-drawer-header h2:not(.wo-panel-tabs), .wo-modal-head h2, .wo-panel-tab[aria-selected="true"] > span) {
+  display: block;
+  width: fit-content;
+  margin: 0 0 4px -4px;
+  padding: 1px 8px 2px;
+  border-radius: 7px;
+  background: var(--wo-hl);
+  color: var(--wo-on-hl);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  transform: rotate(-1deg);
+}
+
+/* The two tabs upright, in the theme's face; the mark stands where the squiggle was. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-panel-tabs, .wo-panel-tab) {
+  font-style: normal;
+}
+
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-panel-tab[aria-selected="false"] > span {
+  display: block;
+  padding: 1px 0 2px;
+}
+
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-panel-tab .wo-overflow-squiggle {
+  display: none;
+}
+
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-panel-tab[aria-selected="true"] .wo-panel-tab-count {
+  color: var(--wo-on-hl);
+}
+
+/* The sprint dialog's buttons carry no size of their own: as pills they need room for their
+ * words, and "Stop sprint" is as wide as its words, not as the dialog. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .wo-modal-body .wo-btn {
+  align-self: flex-start;
+  padding: 6px 14px;
 }

@@ -5,7 +5,7 @@
   max-width: 92vw;
   background: var(--wo-popover-bg, var(--wo-sheet));
   border: 1px solid var(--wo-border-strong);
-  border-radius: 10px;
+  border-radius: var(--wo-radius-card);
   box-shadow: var(--wo-shadow-lg);
   padding: 10px 12px;
   z-index: var(--wo-z-popover);
@@ -50,7 +50,7 @@
   align-items: center;
   gap: 6px;
   padding: 5px 7px;
-  border-radius: 7px;
+  border-radius: var(--wo-radius-field);
   border: 1px solid var(--wo-border);
   background: var(--wo-bg);
   cursor: pointer;
@@ -67,7 +67,7 @@
   width: 18px;
   height: 18px;
   padding: 0;
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   cursor: pointer;
   flex-shrink: 0;
 }
