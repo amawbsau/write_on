@@ -265,6 +265,12 @@ test('the Electron window keeps the renderer isolated and its navigation limited
   assert.equal(main.split('shell.showItemInFolder(').length, 2, 'one place shows a file in its folder');
   assert.match(main, /shell\.showItemInFolder\(filePath\)/);
   assert.doesNotMatch(main, /ipcMain\.handle\('writeon:[^']*[Rr]ecent/, 'no channel reads or changes Open Recent');
+  // ADR 0057's amendment of 25 December 2026: a listed path is trusted for reading, by main's own list, and never approved for Save by being read.
+  assert.match(main, /diskCheck\.createKnownFiles\(fs, function \(filePath\) \{\s*return recentFiles\.entry\(recentList\(\), filePath, FOLDS_CASE\);\s*\}\)/, 'what is listed is asked of main\'s own stored list');
+  assert.match(main, /if \(!readingOnly\) \{\s*approvedPaths\.approve\(filePath\);\s*noteFile\(filePath, content\);\s*\}/, 'a file read for reading only is not approved, and not noted as given');
+  assert.equal(main.split('approvedPaths.approve(').length, 3, 'a path is approved in two places: a read at the writer\'s choice, and the Save dialog');
+  assert.match(main, /readForPage\(changed\.filePath, !changed\.given\)/, 'Load of a listed file is for reading only');
+  assert.equal(main.split('readingOnly').length, 4, 'and nothing else decides it');
   // ADR 0060: the page's menu bar reaches main as data, checked before it is drawn; main runs nothing of the page's.
   assert.doesNotMatch(main, /require\(['"]\.\.\/src\//, 'main requires nothing from src/');
   assert.match(main, /ipcMain\.handle\('writeon:setMenu', function \(_ev, menu\) \{\s*pageMenu = appMenu\.clean\(menu\);/, 'the page\'s menu is cleaned as it arrives');
