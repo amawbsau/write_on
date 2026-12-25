@@ -207,14 +207,15 @@ function stored(win) {
   return JSON.parse(win.localStorage.getItem(appDom.KEYS.settings));
 }
 
-test('Theme is a group of five swatches named by look; choosing one applies and stores it', async function () {
+test('Theme is a group of seven swatches named by look; choosing one applies and stores it', async function () {
   var ctx = open();
   var group = ctx.doc.getElementById('settingTheme');
   assert.equal(group.getAttribute('role'), 'radiogroup');
   var list = radios(ctx.doc, 'settingTheme');
-  assert.equal(list.length, 5);
+  assert.equal(list.length, 7);
   assert.deepEqual(list.map(function (r) { return r.closest('label').textContent.trim(); }),
-    ['Light, warm paper', 'Dark, warm paper', 'Dark, midnight blue', 'Light, ivory with red', 'Dark, charcoal with rose']);
+    ['Light, warm paper', 'Dark, warm paper', 'Dark, midnight blue', 'Light, ivory with red', 'Dark, charcoal with rose',
+      'Light, cream with highlighter', 'Dark, umber with highlighter']);
   assert.doesNotMatch(group.textContent, SOURCES);
   list.forEach(function (r) { assert.ok(r.closest('label').querySelector('.wo-swatch'), r.value + ' has a swatch'); });
   assert.equal(checkedValue(ctx.doc, 'settingTheme'), 'light');
