@@ -110,6 +110,78 @@
     return 'write-on-drafts-' + Days.dayKey(new Date(now)) + '.zip';
   }
 
+  /* Back in from a backup (stream #259, slice Q4) --------------------------------------------- */
+
+  var MD_FILE = /\.md$/i;
+  var SOURCES_FILE = /\.sources\.json$/i;
+  /** What a computer puts in a folder or a zip for itself: not the writer's, and not counted. */
+  var HIDDEN_FILE = /(^|\/)(\.|__MACOSX\/)/;
+
+  function folderIn(name) {
+    var at = name.lastIndexOf('/');
+    return at === -1 ? '' : name.slice(0, at).split('/').pop();
+  }
+
+  /**
+   * What a backup's files ({ name, text }, a zip's entries or files chosen together) hold:
+   * `drafts`, each .md with the folder it was in and the text of the .sources.json beside it under
+   * the same name ('' for none); `cards`, each .sources.json with no draft beside it; and how many
+   * `other` files there were. Nothing is read here: the texts are checked where they are used.
+   */
+  function restorePlan(files) {
+    var plan = { drafts: [], cards: [], other: 0 };
+    var byName = {};
+    var seen = files.filter(function (file) { return !HIDDEN_FILE.test(file.name); });
+    seen.filter(function (file) { return MD_FILE.test(file.name); }).forEach(function (file) {
+      var draft = { name: file.name, folder: folderIn(file.name), text: file.text, sources: '' };
+      byName[file.name.replace(MD_FILE, '').toLowerCase()] = draft;
+      plan.drafts.push(draft);
+    });
+    seen.filter(function (file) { return !MD_FILE.test(file.name); }).forEach(function (file) {
+      var draft = byName[file.name.replace(SOURCES_FILE, '').toLowerCase()];
+      if (!SOURCES_FILE.test(file.name)) plan.other += 1;
+      else if (draft) draft.sources = file.text;
+      else plan.cards.push({ name: file.name, text: file.text });
+    });
+    return plan;
+  }
+
+  function counted(n, one) {
+    return n + ' ' + one + (n === 1 ? '' : 's');
+  }
+
+  function restoredDrafts(made) {
+    var titles = made.drafts;
+    if (!titles.length) return [];
+    var cards = made.cards ? counted(made.cards, 'card') : '';
+    if (titles.length === 1) return ['Restored \u201c' + titles[0] + '\u201d' + (cards && ' with ' + cards)];
+    return ['Restored ' + titles.length + ' drafts' + (cards && ' and ' + cards)];
+  }
+
+  function nothingRestored(made) {
+    if (made.unread) return 'Nothing was restored';
+    return made.already ? 'Everything in that backup is already here' : 'Nothing to restore there: choose a backup\u2019s .zip, or a draft\u2019s .md with its .sources.json';
+  }
+
+  function notRead(made) {
+    if (made.compressed) return ['That .zip was compressed by another program: unzip it and choose the files inside'];
+    return made.unread ? [counted(made.unread, 'file') + ' could not be read'] : [];
+  }
+
+  /**
+   * What a restore says it made: `drafts` (the titles of the new drafts) with their `cards`, the
+   * cards `joined` to drafts already here ([{ title, cards }]), how many drafts were `already`
+   * here as they are in the backup, and the files left `unread` (a `compressed` zip among them).
+   */
+  function restoredWords(made) {
+    var said = restoredDrafts(made).concat(made.joined.map(function (j) {
+      return 'Added ' + counted(j.cards, 'card') + ' to \u201c' + j.title + '\u201d';
+    }));
+    if (!said.length) return [nothingRestored(made)].concat(notRead(made)).join(' \u00b7 ');
+    if (made.already) said.push(made.already + (made.already === 1 ? ' was' : ' were') + ' already here');
+    return said.concat(notRead(made)).join(' \u00b7 ');
+  }
+
   /**
    * What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. Each owner's
    * metaFields(meta) says what of its field a draft holds (ADR 0035). The modules load after this
@@ -195,6 +267,8 @@
     filter: filter,
     backupFiles: backupFiles,
     backupName: backupName,
+    restorePlan: restorePlan,
+    restoredWords: restoredWords,
     keptThroughSource: keptThroughSource,
     keptThroughUndo: keptThroughUndo,
     copiedToSibling: copiedToSibling

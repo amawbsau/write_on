@@ -18,7 +18,7 @@
   border-left-width: 4px;
   border-radius: var(--wo-radius-lg);
   box-shadow: var(--wo-shadow-lg);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.4;
 }
 

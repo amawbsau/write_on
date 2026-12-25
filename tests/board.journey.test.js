@@ -16,6 +16,7 @@ var path = require('node:path');
 var pathToFileURL = require('node:url').pathToFileURL;
 var kit = require('./helpers/chromium.js');
 var moves = require('./helpers/board-moves.js');
+var heldAtLargest = require('./helpers/text-size.js').heldAtLargest;
 
 var app = kit.hostedApp();
 var PAGE = path.resolve(__dirname, '..', 'write_on.html');
@@ -75,6 +76,7 @@ test('opened as a file with no network: cards under their headings, a note, a ca
     assert.equal(await page.isVisible('#boardBtn'), true);
     await page.keyboard.press('Escape');
     await moves.openBoard(page);
+    assert.deepEqual((await heldAtLargest(page, 'the Board\'s bar', '.wo-board-bar', false)).concat(await heldAtLargest(page, 'the Board\'s panel', '#boardPanel', false)), []); // Q2 (OQ-06 A); the canvas is the drawing bundle's own
     assert.deepEqual(await page.evaluate(function () {
       var view = document.getElementById('boardView').getBoundingClientRect();
       var host = document.getElementById('boardHost').getBoundingClientRect();
@@ -196,6 +198,7 @@ test('at 390 px the Board fits the window, the panel is a short strip under the 
     var page = s.page;
     await page.evaluate(function () { document.getElementById('mobileBoardBtn').click(); });
     await moves.openBoard(page);
+    assert.deepEqual((await heldAtLargest(page, 'the Board\'s bar at 390 px', '.wo-board-bar', false)).concat(await heldAtLargest(page, 'the Board\'s panel at 390 px', '#boardPanel', false)), []); // Q2 (OQ-06 A): the bar and the panel follow the text size
     var fits = await page.evaluate(function () {
       function box(id) { var r = document.getElementById(id).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; }
       return { close: box('boardCloseBtn'), title: box('boardTitle'), host: box('boardHost'), panel: box('boardPanel'), list: document.getElementById('boardCards').open,

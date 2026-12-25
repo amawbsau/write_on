@@ -31,7 +31,7 @@ The rule so far (ADR 0003's amendment of 20 December, ADR 0043): main reads a fi
 ### Show in folder (EE-02)
 
 9. **`showInFolder()` takes no path.** Main calls `shell.showItemInFolder` on the active file of decision 8, or refuses (`false`). A page that asks with a path of its own choosing is shown the draft's file, or nothing. The handler is the one place `showItemInFolder` is called, and `tests/architecture.test.js` keeps its signature.
-10. **The popout says the path; the button is offered only when main will act.** The save status's popout (`renderSaveStatus`; `src/file-ui.js` adds to it, after `accountUi.renderSaveTip`) gains the draft's full path, from the draft itself, and "Show in folder" when main answered `known`. After a restart the path is still said, with no button until the file is opened or saved again in this session. The button keeps the focus through the popout's redraw at every save, and is reached by Tab from the nib.
+10. **The popout says the path; the button is offered only when main will act.** The save status's popout (`renderSaveStatus`; `src/file-ui.js` adds to it, after `accountUi.renderSaveTip`) gains the draft's full path, from the draft itself, and "Show in folder" when main answered `known`. After a restart the path is still said, with no button until the file is opened or saved again in this session *(amended 25 December 2026, below: a file still in Open Recent has the button after a restart)*. The button keeps the focus through the popout's redraw at every save, and is reached by Tab from the nib.
 
 ### A file changed on disk (EE-03)
 
@@ -46,9 +46,39 @@ The rule so far (ADR 0003's amendment of 20 December, ADR 0043): main reads a fi
 
 - `electron/recent-files.js` and `electron/disk-check.js` are new shipped files (`scripts/build-win.js`, `tests/package.test.js`). The bridge gains `activeFile(filePath)`, `showInFolder()`, `loadChangedFile()` and `onFileChanged(callback)`.
 - `window-prefs.json` now holds paths of the writer's files. It is in the profile, on this device, and nothing sends it anywhere. Clear Recent removes them.
-- After a restart, a draft's file is not looked at for changes and has no Show in folder until it is opened or saved again in that session: main was not given it. Open Recent makes that one choice.
+- After a restart, a draft's file is not looked at for changes and has no Show in folder until it is opened or saved again in that session: main was not given it. Open Recent makes that one choice. *(Amended 25 December 2026, below.)*
 - The check runs when the window regains focus, not while it has it: a file changed while the writer is typing is noticed the next time they come back.
 - A draft kept in a file but not shown is not looked at. When it is shown and the window next regains focus, it is.
 - Load when the draft had no changes of its own leaves two drafts of the same file in the library, the older reading "not updated". Replacing in place was not chosen: it would discard a draft without the writer asking. *(The owner has since chosen it for that one case: ADR 0058.)*
 - Open Recent is in the app's menu bar only (Alt brings it where the bar is hidden); the page's own File & Export menu does not list it, because the page cannot read the list.
 - The Windows taskbar's jump list (EE-01 B) was not chosen: nothing is handed to Windows.
+
+## Amendment, 25 December 2026: after a restart, a path in Open Recent is trusted for reading (OQ-30 B)
+
+**Status: decided by the owner, 25 December 2026 (stream #259, slice Q7: OQ-30 B on the page "Write_On open questions, 25 December"); the detail below decided by Claude and easy to undo.**
+
+After a restart main had been given nothing, so a draft kept in a file had no Show in folder and was not looked at for changes until the writer opened or saved the file again. The owner chose that a path in Open Recent's list is trusted **for reading**. Decisions 7 to 13 now read with these:
+
+17. **A file main may look at is given or listed.** *Given* is decision 7: main read or wrote it this session, at the writer's choice. *Listed* is new: it is in `recentFiles`, the list only main writes and only after the writer opened or saved that file through a dialog, a launch or the menu (decisions 1 and 2). Nothing new is stored.
+18. **The page still names a file only by what main holds.** `activeFile(filePath)` is compared with the list exactly as the list compares its own paths (`recentFiles.entry`: a full path, resolved, case folded only on Windows), and what main then holds, reads and shows is **its own stored entry**, not the page's string. A path that merely looks like one (a neighbour, the folder, a longer or shorter name, `..` leading elsewhere, a relative name) matches nothing, and nothing of it is read or stat'ed. The page learns `{ known }`, as before.
+19. **A listed file is read once when the page names it**, so that main holds it as it is now (modified time, size, the hash of its words): that is what a later change is measured against. The words stay in main. A listed file that has gone or can't be read is not active; the list is not touched (only Open Recent's own read drops a file that has gone, decision 5).
+20. **Listed is for reading only.** It allows Show in folder, the look on focus, and Load. It never approves a path for Save: `readForPage(filePath, readingOnly)` hands over the words of a listed file without `approvedPaths.approve` and without noting it as given or moving it in the list, so a Load the page asks for cannot turn into a write. Ctrl+S on such a draft opens the Save dialog on the draft's own file (ADR 0043's amendment, `ipcGuard.saveDialogPath`), as it did before this amendment; choosing there, or opening the file from Open Recent, makes it given.
+21. **A file that leaves the list stops being trusted, at once.** Every use (`active()`, `check()`, `takeChanged()`) asks the list again: after Clear Recent, or when a ninth file pushes it out, a listed file is not shown, not stat'ed, not read and not handed over, even if a change to it had already been noticed. This differs from decision 6 on purpose: Clear does not withdraw what the writer *chose* this session, and a listed file was not chosen this session.
+
+### The page as an attacker
+
+- *Have main read or reveal a path of its choosing.* It can select only an entry of main's list (18). No channel reads or changes the list (decision 2; `tests/architecture.test.js`).
+- *Put a path in the list.* Only `noteFile` adds, after main read or wrote the path for a dialog, a launch or the menu. Save's `filePath` reaches the list only once approved or chosen in the Save dialog.
+- *Get the words of a listed file.* It learns one bit (changed) when the file changes after it was named, and can then call `loadChangedFile()` once without the writer pressing Load. That was already so for a given file. The files are ones the writer opened in Write_On, whose words the page was given then; what is new is that this reaches across a restart, for at most eight files, until Clear. That is the trust the owner chose.
+- *Write a listed file.* Not without the Save dialog (20).
+- *A listed path whose file was replaced by a link to somewhere else.* `shell.showItemInFolder` opens the file manager on the listed path's folder with the link selected; it does not follow the link, and reveals nothing but a folder the writer already used. Reading does follow it (`statSync`, `readFileSync`): main would hash the target's words, and Load would hand them to the page. It is left so, for three reasons: it is what a given file and Open Recent's menu already do; writers do keep notes behind links (a synced folder, dotfiles), and refusing links would break those; and whoever can replace a file in the writer's folder already runs as the writer and can read the target without Write_On. The page cannot make a link. Nothing is written through the link without Save's dialog.
+- *Edit `window-prefs.json`.* Whoever can is already running as the writer (decision 4's reasoning).
+
+### Consequences
+
+- After a restart, a draft whose file is still among the last eight has Show in folder, and a change made to the file **from then on** is noticed when the window regains focus. Load brings it in; Save still asks once.
+- **A change made while Write_On was closed is still not noticed** on its own: main keeps no state of a file across restarts, and the page's mark (`meta.fileMark`) is of the draft's own serialisation, which main cannot compare with a file. Opening the file from Open Recent says so (EL-05, ADR 0058). Noticing it at launch would need main to store each listed file's state beside the list (a change to what is stored): an open question for the owner.
+- A draft whose file fell out of the last eight is as before: no button, no look, until it is opened or saved again.
+- Main reads `window-prefs.json` once more at each `activeFile`, focus and Show in folder (the list is not cached, so Clear holds at once).
+- `disk-check.js`'s `takeChanged()` now answers `{ filePath, given }`; `createKnownFiles(fs, listed)` is passed the list's lookup. No channel and no bridge method was added; `electron/preload.js` is unchanged.
+

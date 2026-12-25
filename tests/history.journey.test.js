@@ -10,6 +10,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
+var heldAtLargest = require('./helpers/text-size.js').heldAtLargest;
 
 var app = hostedApp();
 
@@ -73,6 +74,8 @@ test('signed in, a draft\'s versions on the server are read, compared and restor
   assert.match(await page.textContent('#historyPreview'), /The first version\.$/m);
   await page.click('#historyCompareBtn');
   assert.match(await page.textContent('#historyCompare ins'), /Then a second thought\./);
+  // Q2 (OQ-06 A): versions follow the text size, and hold at the largest.
+  assert.deepEqual(await heldAtLargest(page, 'versions', '#historyModal .wo-modal', false), []);
 
   await page.click('#historyRestoreBtn');
   await page.waitForFunction(function () { return /Restored as a new version/.test(document.getElementById('historyStatus').textContent); });

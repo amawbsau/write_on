@@ -48,13 +48,18 @@
       return fold;
     }
 
-    /** What the desktop app told: its version, where new ones are, the licences of its shipped files. */
+    /** Where new versions are published: said only when the desktop app names a place (OQ-28 C: for now it names none). */
+    function showReleases(address) {
+      el('aboutReleasesLink').href = address || '#';
+      el('aboutReleasesLink').textContent = address.replace(/^https:\/\//, '');
+      el('aboutReleases').classList.toggle('wo-hidden', !address);
+    }
+
+    /** What the desktop app told: its version, where new ones are (if anywhere), the licences of its shipped files. */
     function showAbout(info) {
       el('settingsVersion').textContent = 'Write_On ' + info.version;
       el('aboutVersion').textContent = 'Version ' + info.version;
-      el('aboutReleasesLink').href = info.releases;
-      el('aboutReleasesLink').textContent = info.releases.replace(/^https:\/\//, '');
-      el('aboutReleases').classList.remove('wo-hidden');
+      showReleases(typeof info.releases === 'string' && /^https:\/\//.test(info.releases) ? info.releases : '');
       var shipped = el('aboutShipped');
       shipped.textContent = '';
       info.licences.forEach(function (licence) { shipped.appendChild(licenceFold(licence)); });

@@ -69,3 +69,28 @@ test('whether a refusal means the file has gone', function () {
   assert.equal(R.isGone({ ok: true, filePath: at('a.md') }), false);
   assert.equal(R.isGone(null), false);
 });
+
+// ADR 0057's amendment of 25 December 2026: a listed path is trusted for reading, so what the page
+// names is compared with the list exactly, after the same normalising, and main keeps its own entry.
+test('the list\'s own entry is given for a path that is in it, and nothing for any other', function () {
+  var recent = [at('a.md'), at('b.md')];
+  assert.equal(R.entry(recent, at('a.md')), at('a.md'));
+  assert.equal(R.entry(recent, '/home/ann/x/../b.md'), at('b.md'), 'the same file by another spelling');
+  [at('c.md'), at('a.md.bak'), at('a'), at(''), at('a.md') + path.sep + 'x', 'a.md', '', null, undefined, 7, {}, [at('a.md')]].forEach(function (p) {
+    assert.equal(R.entry(recent, p), '', String(p));
+  });
+  assert.equal(R.entry(null, at('a.md')), '');
+  assert.equal(R.entry([at('a.md'), 7, 'relative.md'], 'relative.md'), '', 'a stored entry that is not a full path is no entry');
+});
+
+test('case is a difference except on Windows, where the entry given is still the stored one', function () {
+  assert.equal(R.entry([at('Report.md')], at('report.md'), false), '');
+  assert.equal(R.entry([at('Report.md')], at('REPORT.md'), true), at('Report.md'));
+});
+
+test('a path beyond the eight kept is not in the list, however it is stored', function () {
+  var many = [];
+  for (var i = 0; i < 12; i += 1) many.push(at(i + '.md'));
+  assert.equal(R.entry(many, at('7.md')), at('7.md'));
+  assert.equal(R.entry(many, at('8.md')), '');
+});

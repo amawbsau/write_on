@@ -4,7 +4,8 @@
  * steps over, in the manner of a side note; a key with no reference is marked. Clicking one opens
  * the citation popover: its reference, its key and locator to change, Remove. The same popover,
  * with a search over the draft's references, puts a new one at the caret (Tools › Insert ›
- * Citation…, the palette). References… is the dialog that holds the draft's BibTeX. The rules are
+ * Citation…, the palette). References… is the dialog that holds the draft's BibTeX. On paper the
+ * piece ends with its reference list, drawn here when the page is printed. The rules are
  * in src/citations.js, src/bibtex.js and src/references.js; app.js draws a paragraph's words
  * through `words` and gives this part what it needs of the page.
  */
@@ -14,6 +15,7 @@
   var Citations = root.WriteOnCitations;
   var References = root.WriteOnReferences;
   var Core = root.WriteOnCore;
+  var Publish = root.WriteOnPublish;
 
   var MAX_RESULTS = 8;
   // What a paragraph keeps whole: a citation inside one of these is part of it, not a piece of its own.
@@ -359,6 +361,34 @@
       reader.readAsText(file);
     }
 
+    /* On paper ------------------------------------------------------------------------------- */
+
+    /**
+     * The reference list a printed piece ends with (OQ-17 of stream #259): the blocks the Word and
+     * HTML exports end with (References.listBlocks: a heading and a line for each work the shown
+     * words cite), set as an export sets them. Drawn when the page turns to paper, so it is the
+     * draft as it is then; the stylesheet keeps it off the screen (src/styles/print.css).
+     */
+    function drawPrinted() {
+      var box = el('printReferences');
+      box.textContent = '';
+      References.listBlocks(Core.citedKeys(app.activeDoc()).found, index()).forEach(function (b) {
+        var line = document.createElement(b.type);
+        line.innerHTML = Publish.renderHtmlRuns(b.text, { parseInlineRuns: Core.parseInlineRuns }).html;
+        box.appendChild(line);
+      });
+    }
+
+    /** Print says so before it lays the page out; a browser that doesn't still says its media is now print. */
+    function bindPrint() {
+      root.addEventListener('beforeprint', drawPrinted);
+      if (!root.matchMedia) return;
+      var paper = root.matchMedia('print');
+      paper.addEventListener('change', function () {
+        if (paper.matches) drawPrinted();
+      });
+    }
+
     function onEnter(id, run) {
       el(id).addEventListener('keydown', function (ev) {
         if (ev.key !== 'Enter') return;
@@ -368,6 +398,7 @@
     }
 
     function bind() {
+      bindPrint();
       el('editorContainer').addEventListener('click', onPageClick);
       el('editorContainer').addEventListener('focusout', onLeave);
       document.addEventListener('selectionchange', onSelection);

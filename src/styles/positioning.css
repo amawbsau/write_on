@@ -37,7 +37,7 @@
 
 .wo-law-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -46,7 +46,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-law-asks,
@@ -65,13 +65,13 @@
 
 .wo-law-source {
   display: block;
-  font-size: 17px;
+  font-size: calc(17px + var(--wo-chrome-step));
   color: var(--wo-hand-source);
 }
 
 .wo-ladders h3 {
   margin: 14px 0 2px;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
 }
 
 .wo-ladder {
@@ -205,14 +205,14 @@
 
 .wo-shelf-text {
   font-family: var(--wo-font-serif);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .wo-shelf-line,
 .wo-shelf-phrase {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
   overflow-wrap: anywhere;
 }
@@ -239,7 +239,7 @@
 }
 
 .wo-shelf-offer-title {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -250,7 +250,7 @@
 }
 
 .wo-shelf-offer .wo-shelf-text {
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-shelf-offer .wo-shelf-text::before {

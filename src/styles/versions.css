@@ -53,7 +53,7 @@
 
 .wo-history-version h3 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: calc(0.95rem + var(--wo-chrome-step));
 }
 
 .wo-history-preview,
@@ -67,7 +67,7 @@
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-font-mono, ui-monospace, monospace);
-  font-size: 0.8rem;
+  font-size: calc(0.8rem + var(--wo-chrome-step));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -95,6 +95,11 @@
   padding: 8px;
   border: 1px solid var(--wo-danger);
   border-radius: var(--wo-radius);
+}
+
+/* "How long versions are kept": the dialog's own words, so they follow the text size. */
+.wo-history-settings {
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-history-settings summary {

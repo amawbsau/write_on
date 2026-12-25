@@ -891,7 +891,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   border-radius: var(--wo-radius-menu);
   box-shadow: var(--wo-shadow-lg);
   padding: 8px 11px;
-  font: 500 12px/1.45 var(--wo-font-sans);
+  font: 500 calc(12px + var(--wo-chrome-step))/1.45 var(--wo-font-sans);
   color: var(--wo-ink);
   white-space: normal;
   z-index: var(--wo-z-menu);
@@ -909,7 +909,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   margin-top: 6px;
   padding-top: 5px;
   border-top: 1px solid var(--wo-border);
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
 }
 
 .wo-nib:focus-visible ~ .wo-save-tip,
@@ -956,6 +956,12 @@ button {
   border: 1px solid transparent;
   transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   white-space: nowrap;
+}
+
+/* A .wo-btn with no size of its own had the browser's 13.33 px, which no text size moved (References,
+ * the Readwise picker). It keeps that size and takes the step; :where() so that any rule with a size wins. */
+:where(.wo-btn) {
+  font-size: calc(13.3333px + var(--wo-chrome-step));
 }
 
 .wo-btn-sm {
@@ -1074,7 +1080,7 @@ button {
   background: transparent;
   border: 1px solid var(--wo-border);
   color: var(--wo-ink-muted);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 500;
   padding: 4px 10px;
   border-radius: var(--wo-radius-pill);
@@ -1103,7 +1109,7 @@ button {
   border-radius: var(--wo-radius-pill);
   color: var(--wo-ink-muted);
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 500;
   padding: 3px 9px;
   cursor: pointer;
@@ -1349,7 +1355,17 @@ button {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 4px;
+}
+
+/* OQ-25: "Restore from a backup…" beside the button where the Library is wide enough, under it
+ * where it is not; the line about the last backup has the row below to itself. */
+.wo-drafts-backup .wo-backup-when {
+  flex-basis: 100%;
+}
+
+#restoreBackupBtn {
+  padding-inline: 2px;
 }
 
 /* EN-01: "Last backed up 12 days ago" beside the button; ink once a backup is due, so it is read. */
@@ -1828,7 +1844,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   border-top: 0;
   border-radius: 0 0 var(--wo-radius-card) var(--wo-radius-card);
   box-shadow: var(--wo-shadow-lg);
-  font: 13px var(--wo-font-sans);
+  font: calc(13px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink);
 }
 
@@ -1859,7 +1875,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 
 .wo-find-options {
   gap: 4px 14px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -2591,7 +2607,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 
 .wo-source-legend {
   display: block;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
   margin-top: 3px;
 }
@@ -3204,7 +3220,7 @@ input[type="checkbox"] {
   background: transparent;
   color: inherit;
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 4px 8px;
   border-radius: var(--wo-radius-inner);
@@ -5019,7 +5035,7 @@ input[aria-invalid="true"] {
   border-left-width: 4px;
   border-radius: var(--wo-radius-lg);
   box-shadow: var(--wo-shadow-lg);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.4;
 }
 
@@ -5526,11 +5542,11 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-lab-guide-sub {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
   margin-right: auto;
 }
@@ -5553,14 +5569,14 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   padding: 4px 7px;
   border-radius: var(--wo-radius);
   border: 1px solid var(--wo-border);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   cursor: pointer;
 }
 
 .wo-lens-count {
   margin-left: auto;
   font-family: var(--wo-font-mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -5576,7 +5592,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   border: 1px solid var(--wo-border-strong);
   background: var(--wo-bg);
   color: var(--wo-ink-muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 4px 10px;
   border-radius: var(--wo-radius);
@@ -5621,25 +5637,28 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-walk-phrase {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
 .wo-walk-actions {
   display: flex;
+  flex-wrap: wrap; /* on a phone the trim walkthrough's six buttons take a second row and stay in the bar */
+  justify-content: flex-end;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .wo-mini-select {
   border: 1px solid var(--wo-border-strong);
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   border-radius: var(--wo-radius-inner);
   padding: 2px 5px;
 }
@@ -5661,7 +5680,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-timelapse-name input {
@@ -5673,13 +5692,13 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   flex-basis: 100%;
   max-height: 45vh;
   overflow: auto;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
 .wo-timelapse-compare-summary {
   margin: 0 0 6px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
 }
 
 .wo-compare-table {
@@ -5775,7 +5794,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
 
 .wo-rhythm-view {
   margin: 10px 0 4px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -6170,7 +6189,7 @@ body.wo-drawing-open #appRoot {
   height: 52px;
   line-height: 52px;
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6192,7 +6211,7 @@ body.wo-drawing-open #appRoot {
   border-radius: var(--wo-radius);
   background: var(--wo-popover-bg);
   box-shadow: var(--wo-shadow-lg);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -6224,7 +6243,7 @@ body.wo-drawing-open #appRoot {
 
 #drawingView .wo-drawing__bar button {
   font-family: var(--wo-font-sans);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   font-weight: 600;
   border-radius: var(--wo-radius);
   border-color: var(--wo-border-strong);
@@ -6279,7 +6298,7 @@ body.wo-drawing-open #appRoot {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6317,7 +6336,7 @@ body.wo-drawing-open #appRoot {
   border-radius: var(--wo-radius);
   background: var(--wo-popover-bg);
   box-shadow: var(--wo-shadow-lg);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -6334,13 +6353,13 @@ body.wo-drawing-open #appRoot {
   overflow-y: auto;
   padding: 18px 16px;
   border-left: 1px solid var(--wo-border);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.5;
 }
 
 .wo-board-panel h3 {
   margin: 0 0 6px;
-  font-size: 17px;
+  font-size: calc(17px + var(--wo-chrome-step));
 }
 
 .wo-board-panel p {
@@ -6401,12 +6420,12 @@ body.wo-drawing-open #appRoot {
 
 .wo-board-cards .wo-board-cards-hint {
   margin: 4px 0 8px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-board-col h4 {
   margin: 10px 0 4px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   font-weight: 600;
   color: var(--wo-ink-muted);
 }
@@ -6419,7 +6438,7 @@ body.wo-drawing-open #appRoot {
 
 .wo-board-panel .wo-board-none {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-board-row {
@@ -6429,7 +6448,7 @@ body.wo-drawing-open #appRoot {
   gap: 4px 6px;
   padding: 6px 0;
   border-top: 1px solid var(--wo-border);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.4;
 }
 
@@ -6622,7 +6641,7 @@ body.wo-drawing-open #appRoot {
 
 .wo-table-tools-name {
   flex: 0 0 100%;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -6668,7 +6687,7 @@ body.wo-drawing-open #appRoot {
 .wo-cite-reference {
   margin: 0 0 0.5rem;
   min-height: 1.3em;
-  font-size: 0.86rem;
+  font-size: calc(0.86rem + var(--wo-chrome-step));
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -6676,14 +6695,14 @@ body.wo-drawing-open #appRoot {
   display: grid;
   gap: 0.2rem;
   margin-bottom: 0.5rem;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem + var(--wo-chrome-step));
 }
 .wo-cite-field input {
   width: 100%;
   min-height: 2rem;
   box-sizing: border-box;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem + var(--wo-chrome-step));
 }
 .wo-cite-results {
   display: grid;
@@ -6700,7 +6719,7 @@ body.wo-drawing-open #appRoot {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.84rem;
+  font-size: calc(0.84rem + var(--wo-chrome-step));
   text-align: left;
   cursor: pointer;
   overflow-wrap: anywhere;
@@ -6710,25 +6729,25 @@ body.wo-drawing-open #appRoot {
 }
 .wo-cite-results-note {
   margin: 0 0 0.5rem;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem + var(--wo-chrome-step));
   opacity: 0.85;
 }
 .wo-cite-results-note:empty { display: none; }
 .wo-references-modal { width: min(46rem, calc(100vw - 1.5rem)); }
-.wo-references-hint { margin: 0 0 0.6rem; font-size: 0.9rem; }
+.wo-references-hint { margin: 0 0 0.6rem; font-size: calc(0.9rem + var(--wo-chrome-step)); }
 #referencesInput {
   width: 100%;
   box-sizing: border-box;
   min-height: 14rem;
   font-family: var(--wo-font-mono);
-  font-size: 0.82rem;
+  font-size: calc(0.82rem + var(--wo-chrome-step));
   line-height: 1.45;
   resize: vertical;
 }
 .wo-references-unread {
   margin: 0.5rem 0 0;
   padding-left: 1.1rem;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem + var(--wo-chrome-step));
   overflow-wrap: anywhere;
 }
 .wo-references-unread:empty { display: none; }
@@ -6997,7 +7016,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-chain-month {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -7009,7 +7028,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-chain-grid th {
   padding: 4px 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 500;
   color: var(--wo-ink-muted);
 }
@@ -7029,7 +7048,7 @@ html[data-high-contrast="on"] select:focus-visible {
   max-width: 100%;
   border: 1.5px solid transparent;
   border-radius: 50%;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   color: var(--wo-ink);
   box-sizing: border-box;
 }
@@ -7077,7 +7096,7 @@ html[data-high-contrast="on"] select:focus-visible {
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -7130,13 +7149,13 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-recap-head h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
 .wo-recap-week {
   margin: 2px 0 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -7144,7 +7163,7 @@ html[data-high-contrast="on"] select:focus-visible {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   line-height: 1.6;
 }
 
@@ -7219,14 +7238,14 @@ html[data-high-contrast="on"] select:focus-visible {
 .wo-starter-heading {
   margin: 0;
   font-family: var(--wo-editor-font, var(--wo-font-serif));
-  font-size: 1.15rem;
+  font-size: calc(1.15rem + var(--wo-chrome-step));
   font-weight: 600;
 }
 
 .wo-starter-hint,
 .wo-starter-note {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -7280,7 +7299,7 @@ html[data-high-contrast="on"] select:focus-visible {
 }
 
 .wo-starter-tag {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -7288,13 +7307,13 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-starter-topic {
   font-family: var(--wo-editor-font, var(--wo-font-serif));
-  font-size: 1.05rem;
+  font-size: calc(1.05rem + var(--wo-chrome-step));
   font-weight: 600;
   line-height: 1.4;
 }
 
 .wo-starter-why {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-starter-detail {
@@ -7308,7 +7327,7 @@ html[data-high-contrast="on"] select:focus-visible {
 .wo-starter-question {
   display: block;
   font-family: var(--wo-editor-font, var(--wo-font-serif));
-  font-size: 1.05rem;
+  font-size: calc(1.05rem + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -7322,7 +7341,7 @@ html[data-high-contrast="on"] select:focus-visible {
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
 }
 
 .wo-starter-answer {
@@ -7337,7 +7356,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-starter-label {
   margin: 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -7349,6 +7368,13 @@ html[data-high-contrast="on"] select:focus-visible {
 .wo-starter-lead,
 .wo-starter-first {
   font-family: var(--wo-editor-font, var(--wo-font-serif));
+}
+
+/* What the starter would put on the page, read here among the Starter's own words: it follows them. */
+.wo-starter-lead,
+.wo-starter-first,
+.wo-starter-shape {
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-starter-first {
@@ -7376,7 +7402,7 @@ html[data-high-contrast="on"] select:focus-visible {
   gap: 6px 10px;
   padding: 6px 0;
   border-top: 1px solid var(--wo-border);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-starter-kept-title {
@@ -7436,7 +7462,7 @@ html[data-high-contrast="on"] select:focus-visible {
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
-  font-size: 0.95rem;
+  font-size: calc(0.95rem + var(--wo-chrome-step));
   line-height: 1.45;
   text-align: center;
   overflow-wrap: anywhere;
@@ -7663,6 +7689,9 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-accent {
   border: 1px dashed var(--wo-border-strong);
 }
 
+/* Midnight blue is drawn at 20 px of page text, where the step is already 1 px (Q2, OQ-06 A). Its own
+ * sizes are that drawing's: never smaller than drawn, and a px larger at the largest text, written
+ * max(<drawn>, calc(<drawn less 1> + var(--wo-chrome-step))). */
 /* Menus: a dark slab, 13 px items on 31 px rows, the shortcut in muted ink. */
 html[data-theme="jason-midnight"] .wo-menu {
   background: var(--wo-popover-bg);
@@ -7673,13 +7702,13 @@ html[data-theme="jason-midnight"] .wo-menu {
 html[data-theme="jason-midnight"] .wo-menu-item {
   min-height: 31px;
   padding: 0 10px;
-  font-size: 13px;
+  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
   color: var(--wo-ink);
   border-radius: var(--wo-radius-sm);
 }
 
 html[data-theme="jason-midnight"] .wo-menu-item kbd {
-  font-size: 13px;
+  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
   color: var(--wo-ink-muted);
 }
 
@@ -7753,7 +7782,7 @@ html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
 }
 
 html[data-theme="jason-midnight"] .wo-alt-tab {
-  font-size: 15px;
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   font-style: italic;
   font-weight: 400;
   background: transparent;
@@ -7769,13 +7798,13 @@ html[data-theme="jason-midnight"] .wo-card {
 html[data-theme="jason-midnight"] .wo-card-text,
 html[data-theme="jason-midnight"] .wo-alt-sentence {
   font-family: var(--wo-mid-face);
-  font-size: 15px;
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   line-height: 1.5;
 }
 
 /* The takes in the left sidebar: a plain list, a dot before each, the showing one lit. */
 html[data-theme="jason-midnight"] .wo-popover-head {
-  font-size: 12px;
+  font-size: max(12px, calc(11px + var(--wo-chrome-step)));
   font-weight: 400;
 }
 
@@ -7801,7 +7830,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
 }
 
 html[data-theme="jason-midnight"] .wo-alt-sentence {
-  font-size: 13px;
+  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
   color: var(--wo-ink-muted);
 }
 
@@ -7860,7 +7889,7 @@ html[data-theme="jason-midnight"] .wo-min-line > .wo-min-count {
  * 12.6:1): the owner found the measured #26293b too faint on the iPad (slice U10). */
 html[data-theme="jason-midnight"] .wo-min-line {
   margin: 14px 0 0 8px;
-  font-size: 12px;
+  font-size: max(12px, calc(11px + var(--wo-chrome-step)));
   line-height: 15px;
   color: var(--wo-ink-soft);
 }
@@ -7894,7 +7923,7 @@ html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn {
 /* "LAB" without its count: the word is drawn, the count stays for screen readers. */
 html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn::before {
   content: 'Lab';
-  font-size: 11px;
+  font-size: max(11px, calc(10px + var(--wo-chrome-step)));
   letter-spacing: 0.12em;
 }
 
@@ -7949,7 +7978,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-active {
 html[data-theme="jason-midnight"] .wo-alt-sentence,
 html[data-theme="jason-midnight"] .wo-alt-option-input,
 html[data-theme="jason-midnight"] .wo-alt-sentence .wo-alt-option-input {
-  font-size: 15px;
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   color: var(--wo-ink);
 }
 
@@ -8019,7 +8048,7 @@ html[data-theme="jason-midnight"] #overflowList .wo-card {
 
 html[data-theme="jason-midnight"] #overflowList .wo-card-text {
   margin: 0;
-  font-size: 15px;
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   line-height: 22.5px;
   color: var(--wo-ink);
 }
@@ -8073,7 +8102,7 @@ html[data-theme="jason-midnight"] .wo-alt-tab,
 html[data-theme="jason-midnight"] .wo-alt-tab.is-active,
 html[data-theme="jason-midnight"] .wo-drawer-header h2 {
   font-family: var(--wo-mid-script);
-  font-size: 20px;
+  font-size: max(20px, calc(19px + var(--wo-chrome-step)));
   font-style: normal;
   font-weight: 400;
 }
@@ -8100,7 +8129,7 @@ html[data-theme="jason-midnight"] .wo-mid-hint {
   left: 20px;
   margin: 0;
   font-family: var(--wo-mid-face);
-  font-size: 11px;
+  font-size: max(11px, calc(10px + var(--wo-chrome-step)));
   line-height: 15px;
   color: var(--wo-ink-muted);
   pointer-events: none;
@@ -8440,7 +8469,7 @@ html[data-theme="jason-midnight"] .wo-guide-check {
   border-radius: var(--wo-radius-sm);
   background: transparent;
   font: inherit;
-  font-size: 14px;
+  font-size: max(14px, calc(13px + var(--wo-chrome-step)));
   color: var(--wo-ink);
   text-align: left;
   cursor: pointer;
@@ -8449,7 +8478,7 @@ html[data-theme="jason-midnight"] .wo-guide-check {
 html[data-theme="jason-midnight"] .wo-lab-guide-full small,
 html[data-theme="jason-midnight"] .wo-lens-count {
   margin-left: auto;
-  font-size: 12px;
+  font-size: max(12px, calc(11px + var(--wo-chrome-step)));
   color: var(--wo-ink-muted);
 }
 
@@ -8506,12 +8535,12 @@ html[data-theme="jason-midnight"] .wo-guide-trim-btn {
   border-radius: var(--wo-radius-sm);
   background: transparent;
   font: inherit;
-  font-size: 13px;
+  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
   color: var(--wo-ink);
 }
 
 html[data-theme="jason-midnight"] .wo-guide-trim-pct {
-  font-size: 11px;
+  font-size: max(11px, calc(10px + var(--wo-chrome-step)));
   color: var(--wo-ink-muted);
 }
 
@@ -8558,7 +8587,7 @@ html[data-theme="jason-midnight"] .wo-alt-add-form input {
   border-radius: 0;
   background: transparent;
   font-family: var(--wo-mid-face);
-  font-size: 15px;
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   color: var(--wo-ink);
 }
 
@@ -8627,7 +8656,7 @@ html[data-theme="jason-midnight"] .wo-block[data-type="quote"] .wo-editable::aft
 
 html[data-theme="jason-midnight"] #overflowInput {
   font-family: var(--wo-mid-face);
-  font-size: 15px;
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   line-height: 22.5px;
 }
 
@@ -8670,12 +8699,12 @@ html[data-theme="jason-midnight"] .wo-alt-tabs-row {
  * is clipped at the 280 px sidebar's edge). Overflow's heading keeps its line height, so its
  * cards stay where they are. */
 html[data-theme="jason-midnight"] .wo-drawer-header h2 {
-  font-size: 28px;
+  font-size: max(28px, calc(27px + var(--wo-chrome-step)));
 }
 
 html[data-theme="jason-midnight"] .wo-alt-tab,
 html[data-theme="jason-midnight"] .wo-alt-tab.is-active {
-  font-size: 24px;
+  font-size: max(24px, calc(23px + var(--wo-chrome-step)));
 }
 
 /* U14: "Library" at 28 px is wider than "Drafts" was; the Library's header keeps + New, + Folder
@@ -8876,7 +8905,7 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
 
   html[data-theme="jason-midnight"] #minCountText::after {
     content: attr(data-short);
-    font-size: 12px;
+    font-size: max(12px, calc(11px + var(--wo-chrome-step)));
   }
 
   html[data-theme="jason-midnight"] .wo-min-leave-word {
@@ -8942,7 +8971,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
 
 html[data-theme="jason-midnight"] .wo-tour-title {
   font-family: var(--wo-mid-script);
-  font-size: 24px;
+  font-size: max(24px, calc(23px + var(--wo-chrome-step)));
   font-weight: 400;
   color: var(--wo-accent);
 }
@@ -9842,7 +9871,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
 
 .wo-history-version h3 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: calc(0.95rem + var(--wo-chrome-step));
 }
 
 .wo-history-preview,
@@ -9856,7 +9885,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-font-mono, ui-monospace, monospace);
-  font-size: 0.8rem;
+  font-size: calc(0.8rem + var(--wo-chrome-step));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -9884,6 +9913,11 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
   padding: 8px;
   border: 1px solid var(--wo-danger);
   border-radius: var(--wo-radius);
+}
+
+/* "How long versions are kept": the dialog's own words, so they follow the text size. */
+.wo-history-settings {
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-history-settings summary {
@@ -9985,7 +10019,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
 
 .wo-outline-heading {
   font-weight: 700;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   margin-top: 6px;
 }
 
@@ -10015,7 +10049,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
   text-align: left;
   font: inherit;
   font-family: var(--wo-editor-font);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
   cursor: pointer;
@@ -10023,13 +10057,13 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
 
 .wo-outline-num {
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
 .wo-outline-flag {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-muted);
 }
@@ -10041,7 +10075,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   padding: 4px 8px;
 }
 
@@ -10056,7 +10090,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -10130,7 +10164,7 @@ html.wo-mode-skim .wo-page-footer-actions {
 .wo-skim-one {
   margin: 0 0 6px;
   font-family: var(--wo-font-sans);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -10181,7 +10215,7 @@ html.wo-mode-skim .wo-page-footer-actions {
 .wo-skim-label {
   margin-right: 8px;
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -10195,7 +10229,7 @@ html.wo-mode-skim .wo-page-footer-actions {
 .wo-skim-empty {
   margin: 2px 0 6px 8px;
   font-family: var(--wo-font-sans);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
 }
@@ -10430,7 +10464,7 @@ html[data-scheme="dark"] {
 }
 
 .wo-ideas-tabs .wo-alt-tab {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   padding: 6px 10px;
   color: var(--wo-ink);
   border-radius: var(--wo-radius-sm) var(--wo-radius-sm) 0 0;
@@ -10445,7 +10479,7 @@ html[data-scheme="dark"] {
 .wo-ideas-panel {
   display: grid;
   gap: 12px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-ideas-panel p {
@@ -10477,20 +10511,20 @@ html[data-scheme="dark"] {
 .wo-ideas-card blockquote {
   margin: 0 0 14px;
   font-family: var(--wo-font-serif);
-  font-size: 21px;
+  font-size: calc(21px + var(--wo-chrome-step));
   line-height: 1.35;
   min-height: 3.5em;
 }
 
 .wo-ideas-card figcaption {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 /* The Laws group (issue #166, ML1): a law's title above its line, its questions below. */
 .wo-ideas-card-title {
   display: block;
   margin-bottom: 6px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--wo-ink-soft, inherit);
@@ -10499,7 +10533,7 @@ html[data-scheme="dark"] {
 .wo-ideas-card-questions {
   margin: -6px 0 12px;
   padding-left: 18px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -10512,7 +10546,7 @@ html[data-scheme="dark"] {
   border: 0;
   background: none;
   color: var(--wo-ink-soft, inherit);
-  font: italic 12.5px var(--wo-font-sans);
+  font: italic calc(12.5px + var(--wo-chrome-step)) var(--wo-font-sans);
   text-align: left;
   cursor: pointer;
 }
@@ -10526,7 +10560,7 @@ html[data-scheme="dark"] {
 
 .wo-lab-law-week {
   margin: 8px 0 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -10543,13 +10577,13 @@ html[data-scheme="dark"] {
 .wo-law-week-title {
   margin: 0;
   font-family: var(--wo-font-serif);
-  font-size: 22px;
+  font-size: calc(22px + var(--wo-chrome-step));
 }
 
 .wo-law-week-text {
   margin: 4px 0 8px;
   font-family: var(--wo-font-serif);
-  font-size: 17px;
+  font-size: calc(17px + var(--wo-chrome-step));
   line-height: 1.4;
 }
 
@@ -10564,7 +10598,7 @@ html[data-scheme="dark"] {
 
 .wo-law-week-credit {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   opacity: 0.8;
 }
 
@@ -10581,13 +10615,13 @@ html[data-scheme="dark"] {
 
 .wo-ideas-framework h3 {
   margin: 0 0 6px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-ideas-framework ul {
   margin: 0 0 8px;
   padding-left: 18px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.5;
 }
 
@@ -10598,12 +10632,12 @@ html[data-scheme="dark"] {
 .wo-ideas-takes {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-ideas-takes th {
   text-align: left;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 4px 6px;
 }
@@ -10616,7 +10650,7 @@ html[data-scheme="dark"] {
 
 .wo-ideas-takes td:first-child {
   font-family: var(--wo-font-serif);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   overflow-wrap: anywhere;
 }
 
@@ -10668,11 +10702,11 @@ html[data-scheme="dark"] {
   width: 100%;
   box-sizing: border-box;
   font-family: var(--wo-font-serif);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
 }
 
 .wo-ideas-rung-count {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-ideas-rung[data-over="true"] .wo-ideas-rung-count {
@@ -10680,7 +10714,7 @@ html[data-scheme="dark"] {
 }
 
 .wo-ideas-small {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 /* The shelves (issue #42, CM10): the proof shelf, customer words and the swipe file, three tabs of
@@ -10746,7 +10780,7 @@ html[data-scheme="dark"] {
 
 .wo-law-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -10755,7 +10789,7 @@ html[data-scheme="dark"] {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-law-asks,
@@ -10774,13 +10808,13 @@ html[data-scheme="dark"] {
 
 .wo-law-source {
   display: block;
-  font-size: 17px;
+  font-size: calc(17px + var(--wo-chrome-step));
   color: var(--wo-hand-source);
 }
 
 .wo-ladders h3 {
   margin: 14px 0 2px;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
 }
 
 .wo-ladder {
@@ -10914,14 +10948,14 @@ html[data-scheme="dark"] {
 
 .wo-shelf-text {
   font-family: var(--wo-font-serif);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .wo-shelf-line,
 .wo-shelf-phrase {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
   overflow-wrap: anywhere;
 }
@@ -10948,7 +10982,7 @@ html[data-scheme="dark"] {
 }
 
 .wo-shelf-offer-title {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -10959,7 +10993,7 @@ html[data-scheme="dark"] {
 }
 
 .wo-shelf-offer .wo-shelf-text {
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-shelf-offer .wo-shelf-text::before {
@@ -11091,7 +11125,7 @@ kbd {
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   font-weight: 600;
   transform: translateY(calc(-100% - 16px));
 }
@@ -11126,7 +11160,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 }
 :where(html[data-pointer="touch"]) .wo-float-btn {
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 :where(html[data-pointer="touch"]) .wo-menu-item {
   padding: 10px 12px;
@@ -11159,7 +11193,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   height: auto;
   max-width: 220px;
   border-radius: 0;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   background: none;
   color: var(--wo-danger);
   font-weight: 700;
@@ -11191,7 +11225,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   border-radius: var(--wo-radius-card);
   background: transparent;
   color: var(--wo-ink-soft);
-  font: 600 12px var(--wo-font-sans);
+  font: 600 calc(12px + var(--wo-chrome-step)) var(--wo-font-sans);
   cursor: pointer;
 }
 .wo-mobile-bar-btn[aria-expanded="true"] { background: var(--wo-accent-wash); color: var(--wo-ink); }
@@ -11213,7 +11247,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #settingsBtn,
   #fileMenuBtn,
   #publishModalBtn { display: none !important; }
-  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
   .wo-mobile-actions { top: calc(52px + env(safe-area-inset-top, 0px)); }
   .wo-mobile-group-label { display: block; }
   #mobileOverflowBtn,
@@ -11227,7 +11261,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
  * title. More shows there, and its sheet is the View row alone, opened under More (app.js records
  * the button's left edge as --wo-more-left when it opens). */
 @media (min-width: 1100px) and (max-width: 1279px) {
-  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
   .wo-mobile-actions {
     top: calc(52px + env(safe-area-inset-top, 0px));
     left: var(--wo-more-left, auto);
@@ -11261,6 +11295,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #newDraftBtn,
   #closeDraftsBtn,
   #backupDraftsBtn,
+  #restoreBackupBtn,
   .wo-draft-row .wo-icon-btn,
   .wo-draft-row .wo-draft-act,
   .wo-drafts-list-tab,
@@ -11330,7 +11365,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
     min-height: var(--wo-touch);
     max-width: 96px;
     padding: 0 4px;
-    font: 600 12px var(--wo-font-sans);
+    font: 600 calc(12px + var(--wo-chrome-step)) var(--wo-font-sans);
   }
   .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
 
@@ -11471,11 +11506,18 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 /* The draft on paper (F5 of stream #259; the owner, 24 December 2026). Print prints the piece as
    Write shows it, whatever view, theme or panel is on the screen: every page of it, black on white,
    at 11 pt on a column a reader can follow, side notes in the margin, and nothing of the app. All
-   of it is CSS: nothing is drawn by script, and nothing is fetched. No page numbers yet: a margin
-   box in @page (@bottom-center) makes jsdom's parser drop the page's whole stylesheet, so it needs
-   a style element of its own (tests/print-styles.test.js holds this). */
+   of it is CSS and nothing is fetched. One thing is drawn by script, because CSS cannot make it: the
+   reference list the piece ends with (#printReferences, src/citation-ui.js), drawn when the page
+   is printed and never shown on the screen. The page's number is a margin box in @page
+   (@bottom-center), which makes jsdom's parser drop the whole sheet it is in, so it has a style
+   element of its own in src/template.html (ADR 0076; tests/print-styles.test.js holds this). */
 @page {
   margin: 20mm 20mm 22mm;
+}
+
+/* The reference list is paper's alone: off the screen, and so out of what a screen reader reads. */
+.wo-print-references {
+  display: none;
 }
 
 @media print {
@@ -11510,7 +11552,7 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
   html:not(.wo-print-codes) #appRoot > :not(.wo-main-shell),
   html:not(.wo-print-codes) .wo-main-shell > :not(#pageContainer),
   html:not(.wo-print-codes) #pageContainer > :not(#pageView),
-  html:not(.wo-print-codes) #pageView > :not(#editorContainer) {
+  html:not(.wo-print-codes) #pageView > :not(#editorContainer, #printReferences) {
     display: none !important;
   }
 
@@ -11522,7 +11564,8 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
   html:not(.wo-print-codes) .wo-main-shell,
   html:not(.wo-print-codes) #pageContainer,
   html:not(.wo-print-codes) #pageView,
-  html:not(.wo-print-codes) #editorContainer {
+  html:not(.wo-print-codes) #editorContainer,
+  html:not(.wo-print-codes) #printReferences {
     display: block !important;
     position: static !important;
     width: auto !important;
@@ -11545,7 +11588,8 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 
   /* The column: about 65 characters of 11 pt on A4 and on US Letter. A piece with notes keeps the
      right of the paper for them (the notes' column and its gutter); one without sits in the middle. */
-  html:not(.wo-print-codes) #editorContainer {
+  html:not(.wo-print-codes) #editorContainer,
+  html:not(.wo-print-codes) #printReferences {
     --wo-print-notes: 46mm;
     --wo-print-gutter: 7mm;
     max-width: 122mm !important;
@@ -11557,9 +11601,45 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
     counter-reset: wo-sidenote;
   }
 
-  html:not(.wo-print-codes) #editorContainer:has(.wo-note) {
+  html:not(.wo-print-codes) #editorContainer:has(.wo-note),
+  html:not(.wo-print-codes) #editorContainer:has(.wo-note) ~ #printReferences {
     max-width: none !important;
     margin: 0 calc(var(--wo-print-notes) + var(--wo-print-gutter)) 0 0 !important;
+  }
+
+  /* The reference list (OQ-17): the piece's last lines, in its column and its typeface, as the Word
+     and HTML exports end. A heading as the piece's own Heading 2, then a line a work, each kept
+     whole, its second line hung. Nothing cited, nothing drawn. */
+  html:not(.wo-print-codes) #printReferences {
+    font-family: var(--wo-editor-font);
+  }
+
+  html:not(.wo-print-codes) #printReferences:empty {
+    display: none !important;
+  }
+
+  #printReferences h2 {
+    margin: 18pt 0 7pt;
+    color: #000;
+    font-size: 1.32em;
+    font-weight: 700;
+    line-height: 1.3;
+    break-after: avoid;
+    break-inside: avoid;
+  }
+
+  #printReferences p {
+    margin: 0 0 5pt;
+    padding-left: 1.5em;
+    text-indent: -1.5em;
+    color: #000;
+    overflow-wrap: anywhere;
+    break-inside: avoid;
+  }
+
+  #printReferences a {
+    color: #000;
+    text-decoration: none;
   }
 
   /* Blocks: no handles, no marks of the Lab or of the caret, a little less air than the screen's. */
@@ -11944,14 +12024,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 .wo-tour-title {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: calc(16px + var(--wo-chrome-step));
   font-weight: 600;
   color: var(--wo-ink);
 }
 
 .wo-tour-text {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
 }
@@ -11970,7 +12050,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 .wo-tour-count {
   margin-right: auto;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -12779,12 +12859,6 @@ html.wo-mode-write .wo-panel-tab-count {
   justify-content: flex-end;
 }
 
-/* Under the list: a backup's cards back into this draft. */
-.wo-sources-back {
-  margin: 4px 0 0;
-  text-align: right;
-}
-
 /* The cards, grouped by source. */
 .wo-source-group-head {
   display: flex;
@@ -12914,7 +12988,6 @@ html.wo-mode-write .wo-panel-tab-count {
 /* By touch: 44 px targets, and 16 px in the fields so the page is not zoomed. */
 html[data-pointer="touch"] .wo-source-card-actions .wo-btn,
 html[data-pointer="touch"] .wo-source-group-top .wo-btn,
-html[data-pointer="touch"] .wo-sources-back .wo-btn,
 html[data-pointer="touch"] .wo-sources-panel > div > .wo-btn,
 html[data-pointer="touch"] .wo-source-form-actions .wo-btn,
 html[data-pointer="touch"] .wo-panel-tab {
@@ -12952,7 +13025,7 @@ html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
 }
 
 html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
-  font-size: 15px;
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   line-height: 22.5px;
 }
 
@@ -13500,6 +13573,11 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
 }
 
   </style>
+  <style id="pageNumberStyle" media="print">
+/* The page's number on paper, at the foot in the middle (OQ-18, ADR 0076). In an element of its own
+   because jsdom's parser refuses a margin box and drops the sheet that holds one. */
+@page { @bottom-center { content: counter(page); font: 9pt Georgia, 'Times New Roman', serif; color: #000; } }
+  </style>
 </head>
 <body>
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
@@ -13836,6 +13914,9 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
         <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
         <div class="wo-drafts-backup">
           <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Every draft as its working .md, in one .zip" aria-describedby="backupLastLine">Back up all drafts (.zip)</button>
+          <!-- OQ-25: the way back in, beside the way out (src/restore-ui.js): drafts and their source cards, as new drafts -->
+          <button id="restoreBackupBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Bring back drafts with their source cards: choose a backup's .zip, or a draft's .md and its .sources.json together. Nothing here is replaced: a restored draft is a new draft.">Restore from a backup…</button>
+          <input id="restoreBackupInput" type="file" multiple accept=".zip,.md,.json,application/zip,text/markdown,application/json" class="wo-hidden" aria-label="A backup's .zip, or a draft's .md and its .sources.json" />
           <span id="backupLastLine" class="wo-backup-when" role="status"></span>
         </div>
       </aside>
@@ -13880,6 +13961,8 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           <!-- WH19: the draft's tags, shown while it has any (the palette's "Tags for this draft" opens it) -->
           <div id="draftTags" class="wo-draft-tags-bar wo-hidden"></div>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
+          <!-- OQ-17: the reference list a printed piece ends with, drawn when the page is printed (src/citation-ui.js); never on the screen -->
+          <section id="printReferences" class="wo-print-references"></section>
 
           <!-- Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings drawn by hand on the page, in Review -->
           <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="The Lab’s ink, by hand"></section>
@@ -14121,9 +14204,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
             </div>
           </form>
           <div id="sourceCardsList" class="wo-drawer-list"></div>
-          <!-- A backup's <name>.sources.json read back into this draft (slice C1b, ADR 0069). -->
-          <p class="wo-sources-back"><button id="sourceCardsBackBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Add the cards of a backup's .sources.json file to this draft">Cards from a backup…</button>
-            <input id="sourceCardsBackInput" type="file" accept=".json,application/json" class="wo-hidden" aria-label="A backup's .sources.json file" /></p>
         </div>
       </aside>
 
@@ -16101,7 +16181,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
         </div>
         <div class="wo-modal-body wo-about-body">
           <p class="wo-setting-note">Write_On is a writing app that works offline: your drafts stay on this device unless you send them somewhere.</p>
-          <p id="aboutReleases" class="wo-setting-note wo-hidden">New versions are published at <a id="aboutReleasesLink" href="https://github.com/amawbsau/write_on/releases" target="_blank" rel="noopener">github.com/amawbsau/write_on/releases</a>. Write_On never looks for them itself.</p>
+          <p id="aboutReleases" class="wo-setting-note wo-hidden">New versions are published at <a id="aboutReleasesLink" href="#" target="_blank" rel="noopener"></a>. Write_On never looks for them itself.</p>
           <h3>Licences</h3>
           <details id="aboutFonts" class="wo-about-licence">
             <summary>The fonts in the page</summary>
@@ -16476,6 +16556,64 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return out;
   }
 
+  /* The stored zip read back ------------------------------------------------------------------ */
+
+  /** Bytes as the text they spell in UTF-8. */
+  function text(bytes) {
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+
+  /** Where the end-of-directory record starts (a comment may follow it), or -1. */
+  function endOfZip(view) {
+    var from = view.byteLength - 22;
+    for (var pos = from; pos >= 0 && pos >= from - 0xffff; pos -= 1) {
+      if (view.getUint32(pos, true) === 0x06054b50) return pos;
+    }
+    return -1;
+  }
+
+  /** Where an entry's bytes start, from its local header, or -1 when that header is not in the file. */
+  function dataStart(view, local) {
+    if (local + 30 > view.byteLength || view.getUint32(local, true) !== 0x04034b50) return -1;
+    return local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+  }
+
+  /**
+   * The entry whose central header is at `cd`: { name, data, next }, data null when it is compressed
+   * or encrypted; null when the header or what it points at is not inside the file.
+   */
+  function readEntry(bytes, view, cd) {
+    if (cd + 46 > bytes.length || view.getUint32(cd, true) !== 0x02014b50) return null;
+    var nameEnd = cd + 46 + view.getUint16(cd + 28, true);
+    var next = nameEnd + view.getUint16(cd + 30, true) + view.getUint16(cd + 32, true);
+    var start = dataStart(view, view.getUint32(cd + 42, true));
+    var end = start + view.getUint32(cd + 20, true);
+    if (next > bytes.length || start === -1 || end > bytes.length) return null;
+    var plain = view.getUint16(cd + 10, true) === 0 && !(view.getUint16(cd + 8, true) & 1);
+    return { name: text(bytes.subarray(cd + 46, nameEnd)), data: plain ? bytes.subarray(start, end) : null, next: next };
+  }
+
+  /**
+   * The files of a zip, [{ name, data }], as buildStoredZip wrote them: a file from outside, so
+   * every place read is checked to be inside it, and null is what is not a zip. Nothing is
+   * inflated: an entry another program compressed (or locked) has data null. Directories are left out.
+   */
+  function readStoredZip(data) {
+    var bytes = bytesOf(data);
+    var view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    var end = endOfZip(view);
+    if (end === -1) return null;
+    var files = [];
+    var at = view.getUint32(end + 16, true);
+    for (var left = view.getUint16(end + 10, true); left > 0; left -= 1) {
+      var entry = readEntry(bytes, view, at);
+      if (!entry) return null;
+      at = entry.next;
+      if (!/\/$/.test(entry.name)) files.push({ name: entry.name, data: entry.data });
+    }
+    return files;
+  }
+
   /* SHA-256 and HMAC-SHA-256 ------------------------------------------------------------------ */
 
   var K = [
@@ -16584,6 +16722,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     parseDataUrl: parseDataUrl,
     crc32: crc32,
     buildStoredZip: buildStoredZip,
+    readStoredZip: readStoredZip,
+    text: text,
     sha256: sha256,
     hmacSha256: hmacSha256
   };
@@ -28320,6 +28460,78 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return 'write-on-drafts-' + Days.dayKey(new Date(now)) + '.zip';
   }
 
+  /* Back in from a backup (stream #259, slice Q4) --------------------------------------------- */
+
+  var MD_FILE = /\.md$/i;
+  var SOURCES_FILE = /\.sources\.json$/i;
+  /** What a computer puts in a folder or a zip for itself: not the writer's, and not counted. */
+  var HIDDEN_FILE = /(^|\/)(\.|__MACOSX\/)/;
+
+  function folderIn(name) {
+    var at = name.lastIndexOf('/');
+    return at === -1 ? '' : name.slice(0, at).split('/').pop();
+  }
+
+  /**
+   * What a backup's files ({ name, text }, a zip's entries or files chosen together) hold:
+   * `drafts`, each .md with the folder it was in and the text of the .sources.json beside it under
+   * the same name ('' for none); `cards`, each .sources.json with no draft beside it; and how many
+   * `other` files there were. Nothing is read here: the texts are checked where they are used.
+   */
+  function restorePlan(files) {
+    var plan = { drafts: [], cards: [], other: 0 };
+    var byName = {};
+    var seen = files.filter(function (file) { return !HIDDEN_FILE.test(file.name); });
+    seen.filter(function (file) { return MD_FILE.test(file.name); }).forEach(function (file) {
+      var draft = { name: file.name, folder: folderIn(file.name), text: file.text, sources: '' };
+      byName[file.name.replace(MD_FILE, '').toLowerCase()] = draft;
+      plan.drafts.push(draft);
+    });
+    seen.filter(function (file) { return !MD_FILE.test(file.name); }).forEach(function (file) {
+      var draft = byName[file.name.replace(SOURCES_FILE, '').toLowerCase()];
+      if (!SOURCES_FILE.test(file.name)) plan.other += 1;
+      else if (draft) draft.sources = file.text;
+      else plan.cards.push({ name: file.name, text: file.text });
+    });
+    return plan;
+  }
+
+  function counted(n, one) {
+    return n + ' ' + one + (n === 1 ? '' : 's');
+  }
+
+  function restoredDrafts(made) {
+    var titles = made.drafts;
+    if (!titles.length) return [];
+    var cards = made.cards ? counted(made.cards, 'card') : '';
+    if (titles.length === 1) return ['Restored \u201c' + titles[0] + '\u201d' + (cards && ' with ' + cards)];
+    return ['Restored ' + titles.length + ' drafts' + (cards && ' and ' + cards)];
+  }
+
+  function nothingRestored(made) {
+    if (made.unread) return 'Nothing was restored';
+    return made.already ? 'Everything in that backup is already here' : 'Nothing to restore there: choose a backup\u2019s .zip, or a draft\u2019s .md with its .sources.json';
+  }
+
+  function notRead(made) {
+    if (made.compressed) return ['That .zip was compressed by another program: unzip it and choose the files inside'];
+    return made.unread ? [counted(made.unread, 'file') + ' could not be read'] : [];
+  }
+
+  /**
+   * What a restore says it made: `drafts` (the titles of the new drafts) with their `cards`, the
+   * cards `joined` to drafts already here ([{ title, cards }]), how many drafts were `already`
+   * here as they are in the backup, and the files left `unread` (a `compressed` zip among them).
+   */
+  function restoredWords(made) {
+    var said = restoredDrafts(made).concat(made.joined.map(function (j) {
+      return 'Added ' + counted(j.cards, 'card') + ' to \u201c' + j.title + '\u201d';
+    }));
+    if (!said.length) return [nothingRestored(made)].concat(notRead(made)).join(' \u00b7 ');
+    if (made.already) said.push(made.already + (made.already === 1 ? ' was' : ' were') + ' already here');
+    return said.concat(notRead(made)).join(' \u00b7 ');
+  }
+
   /**
    * What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. Each owner's
    * metaFields(meta) says what of its field a draft holds (ADR 0035). The modules load after this
@@ -28405,6 +28617,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     filter: filter,
     backupFiles: backupFiles,
     backupName: backupName,
+    restorePlan: restorePlan,
+    restoredWords: restoredWords,
     keptThroughSource: keptThroughSource,
     keptThroughUndo: keptThroughUndo,
     copiedToSibling: copiedToSibling
@@ -47321,7 +47535,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     /**
      * Tell main which file the draft shown is kept in, when that has changed. Main keeps it only
-     * if it read or wrote that file this session, and its answer decides whether Show in folder is offered.
+     * if it read or wrote that file this session, or the file is still in its Open Recent list (ADR
+     * 0057's amendment, OQ-30 B), and its answer decides whether Show in folder is offered.
      */
     function tellMain(filePath) {
       if (!showsFiles() || told.path === filePath) return;
@@ -47510,13 +47725,18 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return fold;
     }
 
-    /** What the desktop app told: its version, where new ones are, the licences of its shipped files. */
+    /** Where new versions are published: said only when the desktop app names a place (OQ-28 C: for now it names none). */
+    function showReleases(address) {
+      el('aboutReleasesLink').href = address || '#';
+      el('aboutReleasesLink').textContent = address.replace(/^https:\/\//, '');
+      el('aboutReleases').classList.toggle('wo-hidden', !address);
+    }
+
+    /** What the desktop app told: its version, where new ones are (if anywhere), the licences of its shipped files. */
     function showAbout(info) {
       el('settingsVersion').textContent = 'Write_On ' + info.version;
       el('aboutVersion').textContent = 'Version ' + info.version;
-      el('aboutReleasesLink').href = info.releases;
-      el('aboutReleasesLink').textContent = info.releases.replace(/^https:\/\//, '');
-      el('aboutReleases').classList.remove('wo-hidden');
+      showReleases(typeof info.releases === 'string' && /^https:\/\//.test(info.releases) ? info.releases : '');
       var shipped = el('aboutShipped');
       shipped.textContent = '';
       info.licences.forEach(function (licence) { shipped.appendChild(licenceFold(licence)); });
@@ -49562,6 +49782,174 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   root.WriteOnDraftsUi = { install: install };
 })(globalThis);
+
+;
+/*
+ * Write_On: "Restore from a backup…" at the Library's foot, beside "Back up all drafts" (stream
+ * #259, slice Q4; the owner's OQ-25: "the most likely use is someone recovering the whole draft and
+ * associated notes in one go"; docs/adr/0069, decision 16). A UI part
+ * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once. The writer chooses a
+ * backup's .zip, or a draft's .md with its .sources.json, or several of them: each .md comes back
+ * as a new draft, in its folder, with its tags and with the cards of the .sources.json beside it;
+ * a .sources.json chosen with no draft beside it adds its cards to the draft on the page. Nothing
+ * here is replaced: a draft already here word for word is not made twice (its cards join it), and
+ * the message's Undo takes back all the restore made. Every file is data from outside: the zip is
+ * read by Bytes.readStoredZip, the cards by Cards.fromBackup, and what cannot be read is said.
+ * What a backup's files are and the words said: src/drafts.js.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var Bytes = root.WriteOnBytes;
+  var Drafts = root.WriteOnDrafts;
+  var DraftLists = root.WriteOnDraftLists;
+  var Folders = root.WriteOnFolders;
+  var Tags = root.WriteOnTags;
+
+  var MOST_BYTES = 200000000; // a file larger than any backup of drafts: not read at all
+  var ZIP_FILE = /\.zip$/i;
+  var TEXT_FILE = /\.(md|json)$/i;
+
+  /** A chosen file's contents, as text or as bytes; null when it is too large or cannot be read. */
+  function contents(file, how) {
+    return new Promise(function (resolve) {
+      if (file.size > MOST_BYTES) return resolve(null);
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { resolve(null); };
+      reader[how](file);
+    });
+  }
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    var Cards = root.WriteOnSourceCards; // loads after this part's own modules
+
+    /** A zip's entries as { name, text }: text null for one another program compressed. Not a zip: nothing, and it is counted. */
+    async function zipFiles(file, made) {
+      var bytes = await contents(file, 'readAsArrayBuffer');
+      var entries = bytes && Bytes.readStoredZip(bytes);
+      if (!entries) {
+        made.unread += 1;
+        return [];
+      }
+      return entries.filter(function (entry) { return TEXT_FILE.test(entry.name); }).map(function (entry) {
+        if (!entry.data) made.compressed = true;
+        return { name: entry.name, text: entry.data ? Bytes.text(entry.data) : null };
+      });
+    }
+
+    /** The chosen files, each zip among them opened. */
+    async function filesOf(chosen, made) {
+      var files = [];
+      for (var i = 0; i < chosen.length; i += 1) {
+        if (ZIP_FILE.test(chosen[i].name)) files = files.concat(await zipFiles(chosen[i], made));
+        else files.push({ name: chosen[i].name, text: await contents(chosen[i], 'readAsText') });
+      }
+      return files;
+    }
+
+    /** A backup's .md as a draft of its own, as Open .md… reads one: its tags, and the folder it was in. */
+    function draftFrom(item) {
+      var front = Tags.readFrontMatter(item.text);
+      var doc = Core.parseWorkingMarkdown(front.text);
+      Tags.addTo(doc, front.tags.join(','));
+      Folders.moveTo(doc, item.folder);
+      return doc;
+    }
+
+    /** The drafts here (not the deleted ones), by their working text. */
+    function textsHere() {
+      var here = {};
+      DraftLists.live(state.docs).forEach(function (doc) { here[Core.serializeWorkingMarkdown(doc)] = doc; });
+      return here;
+    }
+
+    /** A .sources.json's cards into a draft: how many were added, or -1 (and counted) when it is not one. */
+    function cardsInto(doc, text, made, undo) {
+      var backup = Cards.fromBackup(text);
+      if (!backup) {
+        made.unread += 1;
+        return -1;
+      }
+      undo.cards.push({ id: doc.id, was: JSON.stringify(doc.meta.sourceCards) });
+      return Cards.restoreFrom(doc, backup, Date.now(), Core.nextId);
+    }
+
+    /** Cards added to a draft that was here already: said with its name; none new is "already here". */
+    function joined(doc, added, made) {
+      if (added > 0) made.joined.push({ title: DraftLists.title(doc.title), cards: added });
+      if (added === 0) made.already += 1;
+    }
+
+    function restoreDraft(item, made, undo, here) {
+      if (typeof item.text !== 'string') {
+        made.unread += 1;
+        return;
+      }
+      var doc = draftFrom(item);
+      var text = Core.serializeWorkingMarkdown(doc);
+      var same = here[text];
+      if (!same) {
+        here[text] = doc;
+        state.docs.unshift(doc);
+        undo.docs.push(doc.id);
+        made.drafts.push(DraftLists.title(doc.title));
+      }
+      var added = item.sources ? cardsInto(same || doc, item.sources, made, undo) : 0;
+      if (!same) made.cards += Math.max(added, 0);
+      else if (added > 0) joined(same, added, made);
+      else made.already += 1;
+    }
+
+    function redraw() {
+      app.renderPageBlocks();
+      app.renderDraftsList();
+      app.saveToStorage();
+    }
+
+    /** Undo: the cards as they were (in the drafts still here), the restored drafts gone, the page on the draft it showed. */
+    function takeBack(undo) {
+      undo.cards.forEach(function (kept) {
+        var doc = app.draftById(kept.id); // found again: the page's Undo puts another object in a draft's place
+        if (!doc) return;
+        if (kept.was === undefined) delete doc.meta.sourceCards;
+        else doc.meta.sourceCards = JSON.parse(kept.was);
+      });
+      undo.docs.forEach(app.deleteDraft);
+      if (state.activeDocId !== undo.shown && app.draftById(undo.shown)) app.switchDraft(undo.shown);
+      redraw();
+    }
+
+    /** The files chosen, read and brought back; one message says what was taken and made. */
+    async function restore(chosen) {
+      var made = { drafts: [], cards: 0, joined: [], already: 0, unread: 0, compressed: false };
+      var plan = Drafts.restorePlan(await filesOf(chosen, made));
+      app.settleTyping();
+      var undo = { docs: [], cards: [], shown: state.activeDocId };
+      var here = textsHere();
+      plan.drafts.forEach(function (item) { restoreDraft(item, made, undo, here); });
+      plan.cards.forEach(function (item) { joined(app.activeDoc(), cardsInto(app.activeDoc(), item.text, made, undo), made); });
+      var changed = undo.docs.length + made.joined.length > 0;
+      if (undo.docs.length === 1) app.switchDraft(undo.docs[0]); // one draft recovered: it is on the page
+      if (changed) redraw();
+      app.showToast(Drafts.restoredWords(made), changed ? { label: 'Undo', run: function () { takeBack(undo); } } : null);
+    }
+
+    el('restoreBackupBtn').addEventListener('click', function () { el('restoreBackupInput').click(); });
+    el('restoreBackupInput').addEventListener('change', function () {
+      var chosen = Array.prototype.slice.call(el('restoreBackupInput').files || []);
+      el('restoreBackupInput').value = '';
+      if (chosen.length) restore(chosen);
+    });
+
+    return { restore: restore };
+  }
+
+  root.WriteOnRestoreUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
 /*
@@ -58803,7 +59191,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * steps over, in the manner of a side note; a key with no reference is marked. Clicking one opens
  * the citation popover: its reference, its key and locator to change, Remove. The same popover,
  * with a search over the draft's references, puts a new one at the caret (Tools › Insert ›
- * Citation…, the palette). References… is the dialog that holds the draft's BibTeX. The rules are
+ * Citation…, the palette). References… is the dialog that holds the draft's BibTeX. On paper the
+ * piece ends with its reference list, drawn here when the page is printed. The rules are
  * in src/citations.js, src/bibtex.js and src/references.js; app.js draws a paragraph's words
  * through `words` and gives this part what it needs of the page.
  */
@@ -58813,6 +59202,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Citations = root.WriteOnCitations;
   var References = root.WriteOnReferences;
   var Core = root.WriteOnCore;
+  var Publish = root.WriteOnPublish;
 
   var MAX_RESULTS = 8;
   // What a paragraph keeps whole: a citation inside one of these is part of it, not a piece of its own.
@@ -59158,6 +59548,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       reader.readAsText(file);
     }
 
+    /* On paper ------------------------------------------------------------------------------- */
+
+    /**
+     * The reference list a printed piece ends with (OQ-17 of stream #259): the blocks the Word and
+     * HTML exports end with (References.listBlocks: a heading and a line for each work the shown
+     * words cite), set as an export sets them. Drawn when the page turns to paper, so it is the
+     * draft as it is then; the stylesheet keeps it off the screen (src/styles/print.css).
+     */
+    function drawPrinted() {
+      var box = el('printReferences');
+      box.textContent = '';
+      References.listBlocks(Core.citedKeys(app.activeDoc()).found, index()).forEach(function (b) {
+        var line = document.createElement(b.type);
+        line.innerHTML = Publish.renderHtmlRuns(b.text, { parseInlineRuns: Core.parseInlineRuns }).html;
+        box.appendChild(line);
+      });
+    }
+
+    /** Print says so before it lays the page out; a browser that doesn't still says its media is now print. */
+    function bindPrint() {
+      root.addEventListener('beforeprint', drawPrinted);
+      if (!root.matchMedia) return;
+      var paper = root.matchMedia('print');
+      paper.addEventListener('change', function () {
+        if (paper.matches) drawPrinted();
+      });
+    }
+
     function onEnter(id, run) {
       el(id).addEventListener('keydown', function (ev) {
         if (ev.key !== 'Enter') return;
@@ -59167,6 +59585,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
 
     function bind() {
+      bindPrint();
       el('editorContainer').addEventListener('click', onPageClick);
       el('editorContainer').addEventListener('focusout', onLeave);
       document.addEventListener('selectionchange', onSelection);
@@ -60280,8 +60699,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * the draft; a card whose quotation is there says so. A card imported from Readwise (slice C3b,
  * src/readwise-picker-ui.js) says "Readwise" and opens there. A source's details are edited in the
  * same form (slice C1b): with a card of it, or alone from its group's heading or a card's "•••";
- * the reference the app made from it follows while the writer has not changed it. The cards' rules
- * are source-cards.js.
+ * the reference the app made from it follows while the writer has not changed it. A backup's cards
+ * come back at the Library's foot, with their draft (src/restore-ui.js). The cards' rules are
+ * source-cards.js.
  */
 (function (root) {
   'use strict';
@@ -60291,11 +60711,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Readwise = root.WriteOnReadwise;
 
   var TABS = ['overflow', 'sources'];
+  var TAB_NAMES = { overflow: 'Overflow', sources: 'Sources' };
+  var PHONE_BUTTONS = ['mobileBarOverflowBtn', 'mobileOverflowBtn']; // the phone's bar, and More's sheet
   var TAB_KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
   var NEW_SOURCE = '';
   var FIELDS = { title: 'sourceCardTitle', author: 'sourceCardAuthor', year: 'sourceCardYear', url: 'sourceCardUrl' };
   var CARD_ONLY = ['sourceCardExcerptField', 'sourceCardSourceField', 'sourceCardCardRow']; // not shown for a source alone
-  var BACKUP_BYTES = 8000000; // more than the model reads of a .sources.json, whatever its letters: not read at all
   var WORDS = { card: ['Edit card', 'Save card'], source: ['Edit source', 'Save source'], fresh: ['New card', 'Add card'] };
 
   function node(tag, className, text) {
@@ -60325,8 +60746,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return state.settings.panelTab === 'sources' ? 'sources' : 'overflow';
     }
 
-    /** The bar's two buttons: pressed while the panel shows their tab. */
+    /**
+     * The bar's two buttons: pressed while the panel shows their tab. The phone's one button, and
+     * More's entry where it has one, are named for the tab last open, which is the tab they open
+     * (the owner's OQ-22): their words are their accessible names.
+     */
     function pressed() {
+      PHONE_BUTTONS.forEach(function (id) { el(id).textContent = TAB_NAMES[tab()]; });
       [['overflow', 'overflowToggleBtn'], ['sources', 'sourcesToggleBtn']].forEach(function (pair) {
         var on = Boolean(state.overflowOpen) && tab() === pair[0];
         el(pair[1]).classList.toggle('is-active', on);
@@ -60492,32 +60918,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       changed();
       el('newSourceCardBtn').focus();
       app.showToast('Card removed', { label: 'Undo', run: function () {
-        Cards.restore(doc, taken);
+        var now = app.draftById(doc.id); // found again: the page's Undo puts another object in the draft's place
+        if (now) Cards.restore(now, taken);
         changed();
       } });
-    }
-
-    /* Back in from a backup ---------------------------------------------------------------- */
-
-    function plural(n) {
-      return n + (n === 1 ? ' card' : ' cards');
-    }
-
-    /** The words of a backup's .sources.json, read as data: its cards join the draft on the page, or a line says why not. */
-    function restoreText(text) {
-      var backup = Cards.fromBackup(text);
-      if (!backup) return app.showToast('That file is not the cards of a Write_On backup (.sources.json)');
-      var added = Cards.restoreFrom(app.activeDoc(), backup, Date.now(), Core.nextId);
-      changed();
-      app.showToast(added ? 'Added ' + plural(added) + ' from the backup' : 'Those cards are already here');
-    }
-
-    function restoreFile(file) {
-      if (!file) return;
-      if (file.size > BACKUP_BYTES) return restoreText(null);
-      var reader = new FileReader();
-      reader.onload = function () { restoreText(String(reader.result)); };
-      reader.readAsText(file);
     }
 
     /* The list ----------------------------------------------------------------------------- */
@@ -60602,8 +61006,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return a;
     }
 
-    /** "•••": Edit and Remove (and Open in Readwise for an imported card), shown under it; Escape or the keyboard leaving closes them. */
-    function moreMenu(card) {
+    /**
+     * "•••": Edit and Remove (and Open in Readwise for an imported card), shown under it; Escape or
+     * the keyboard leaving closes them. A card already in the essay can go in again from here (the
+     * owner's OQ-23): the same add, at the caret's place, with the same Undo.
+     */
+    function moreMenu(card, used) {
       var more = node('div', 'wo-source-card-more');
       var menu = node('div', 'wo-source-card-menu wo-hidden');
       more.appendChild(button('\u2022\u2022\u2022', 'More for this card', function () {
@@ -60611,6 +61019,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         setMenu(more, open);
         if (open) menu.firstChild.focus();
       }));
+      if (used) menu.appendChild(button('Add to essay again', 'Add this card to the essay again as a quotation', function () { addToEssay(card); }));
       menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
       menu.appendChild(button('Edit source\u2026', 'Edit the details of this card\u2019s source', function () { openSource(card.sourceId); }));
       menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
@@ -60639,7 +61048,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (used) actions.appendChild(node('span', 'wo-source-card-used', '\u2713 In the essay'));
       else actions.appendChild(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); }));
       actions.appendChild(button(card.note ? 'Edit note' : 'Note', (card.note ? 'Edit the note on this card' : 'Add a note to this card'), function () { openForm(card, 'sourceCardNote'); }));
-      actions.appendChild(moreMenu(card));
+      actions.appendChild(moreMenu(card, used));
       item.appendChild(actions);
       return item;
     }
@@ -60701,11 +61110,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       });
       el('sourceCardSource').addEventListener('change', showSource);
       el('sourceCardForm').addEventListener('submit', submit);
-      el('sourceCardsBackBtn').addEventListener('click', function () { el('sourceCardsBackInput').click(); });
-      el('sourceCardsBackInput').addEventListener('change', function () {
-        restoreFile(el('sourceCardsBackInput').files[0]);
-        el('sourceCardsBackInput').value = '';
-      });
       showTab(tab());
     }
 
@@ -66006,6 +66410,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   // The Drafts list (src/drafts-ui.js): shelves, folders, tags, a row and its menu, the page's tags line.
   var draftsUi = globalThis.WriteOnDraftsUi.install(appContext);
   var draftSpan = draftsUi.draftSpan;
+  // "Restore from a backup…" at the Library's foot (src/restore-ui.js, stream #259 slice Q4).
+  globalThis.WriteOnRestoreUi.install(appContext);
 
   // The Lab's places that read the draft (src/lab-ui.js): style guides, Echo Radar, the checks, Show me, the reader's report.
   var labUi = globalThis.WriteOnLabUi.install(appContext);
@@ -73437,7 +73843,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         if (first) first.focus();
       }
     });
-    if (el('mobileOverflowBtn')) el('mobileOverflowBtn').addEventListener('click', function () { closeMobileActions(); toggleOverflowDrawer(true); });
+    if (el('mobileOverflowBtn')) el('mobileOverflowBtn').addEventListener('click', function () { closeMobileActions(); sourceCardsUi.toggle(null, true); });
     if (el('mobileLabBtn')) el('mobileLabBtn').addEventListener('click', function () { closeMobileActions(); toggleLabDrawer(true); });
     if (el('mobileSourceBtn')) el('mobileSourceBtn').addEventListener('click', function () { closeMobileActions(); toggleSourceMode(); });
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });

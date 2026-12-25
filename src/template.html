@@ -13,6 +13,11 @@
   <style>
 /*__INLINE_CSS__*/
   </style>
+  <style id="pageNumberStyle" media="print">
+/* The page's number on paper, at the foot in the middle (OQ-18, ADR 0076). In an element of its own
+   because jsdom's parser refuses a margin box and drops the sheet that holds one. */
+@page { @bottom-center { content: counter(page); font: 9pt Georgia, 'Times New Roman', serif; color: #000; } }
+  </style>
 </head>
 <body>
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
@@ -349,6 +354,9 @@
         <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
         <div class="wo-drafts-backup">
           <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Every draft as its working .md, in one .zip" aria-describedby="backupLastLine">Back up all drafts (.zip)</button>
+          <!-- OQ-25: the way back in, beside the way out (src/restore-ui.js): drafts and their source cards, as new drafts -->
+          <button id="restoreBackupBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Bring back drafts with their source cards: choose a backup's .zip, or a draft's .md and its .sources.json together. Nothing here is replaced: a restored draft is a new draft.">Restore from a backup…</button>
+          <input id="restoreBackupInput" type="file" multiple accept=".zip,.md,.json,application/zip,text/markdown,application/json" class="wo-hidden" aria-label="A backup's .zip, or a draft's .md and its .sources.json" />
           <span id="backupLastLine" class="wo-backup-when" role="status"></span>
         </div>
       </aside>
@@ -393,6 +401,8 @@
           <!-- WH19: the draft's tags, shown while it has any (the palette's "Tags for this draft" opens it) -->
           <div id="draftTags" class="wo-draft-tags-bar wo-hidden"></div>
           <div id="editorContainer" class="wo-editor-blocks" aria-label="Document blocks"></div>
+          <!-- OQ-17: the reference list a printed piece ends with, drawn when the page is printed (src/citation-ui.js); never on the screen -->
+          <section id="printReferences" class="wo-print-references"></section>
 
           <!-- Review ink (issue #42, CM7; src/review-ink.js): the Lab's findings drawn by hand on the page, in Review -->
           <section id="handInk" class="wo-hand-ink wo-hidden" aria-label="The Lab’s ink, by hand"></section>
@@ -634,9 +644,6 @@
             </div>
           </form>
           <div id="sourceCardsList" class="wo-drawer-list"></div>
-          <!-- A backup's <name>.sources.json read back into this draft (slice C1b, ADR 0069). -->
-          <p class="wo-sources-back"><button id="sourceCardsBackBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Add the cards of a backup's .sources.json file to this draft">Cards from a backup…</button>
-            <input id="sourceCardsBackInput" type="file" accept=".json,application/json" class="wo-hidden" aria-label="A backup's .sources.json file" /></p>
         </div>
       </aside>
 
@@ -2614,7 +2621,7 @@
         </div>
         <div class="wo-modal-body wo-about-body">
           <p class="wo-setting-note">Write_On is a writing app that works offline: your drafts stay on this device unless you send them somewhere.</p>
-          <p id="aboutReleases" class="wo-setting-note wo-hidden">New versions are published at <a id="aboutReleasesLink" href="https://github.com/amawbsau/write_on/releases" target="_blank" rel="noopener">github.com/amawbsau/write_on/releases</a>. Write_On never looks for them itself.</p>
+          <p id="aboutReleases" class="wo-setting-note wo-hidden">New versions are published at <a id="aboutReleasesLink" href="#" target="_blank" rel="noopener"></a>. Write_On never looks for them itself.</p>
           <h3>Licences</h3>
           <details id="aboutFonts" class="wo-about-licence">
             <summary>The fonts in the page</summary>

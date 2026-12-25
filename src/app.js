@@ -984,6 +984,8 @@
   // The Drafts list (src/drafts-ui.js): shelves, folders, tags, a row and its menu, the page's tags line.
   var draftsUi = globalThis.WriteOnDraftsUi.install(appContext);
   var draftSpan = draftsUi.draftSpan;
+  // "Restore from a backup…" at the Library's foot (src/restore-ui.js, stream #259 slice Q4).
+  globalThis.WriteOnRestoreUi.install(appContext);
 
   // The Lab's places that read the draft (src/lab-ui.js): style guides, Echo Radar, the checks, Show me, the reader's report.
   var labUi = globalThis.WriteOnLabUi.install(appContext);
@@ -8415,7 +8417,7 @@
         if (first) first.focus();
       }
     });
-    if (el('mobileOverflowBtn')) el('mobileOverflowBtn').addEventListener('click', function () { closeMobileActions(); toggleOverflowDrawer(true); });
+    if (el('mobileOverflowBtn')) el('mobileOverflowBtn').addEventListener('click', function () { closeMobileActions(); sourceCardsUi.toggle(null, true); });
     if (el('mobileLabBtn')) el('mobileLabBtn').addEventListener('click', function () { closeMobileActions(); toggleLabDrawer(true); });
     if (el('mobileSourceBtn')) el('mobileSourceBtn').addEventListener('click', function () { closeMobileActions(); toggleSourceMode(); });
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });

@@ -20,9 +20,12 @@ var dictionaries = require('../dictionaries/manifest.json');
 // (ADR 0043) or File › Open Recent opened (ADR 0057): the only ones saveFile writes to without asking.
 var approvedPaths = ipcGuard.createApprovedPaths();
 // The files main read or wrote this session, as it last had them (ADR 0057): the only ones it
-// shows in their folder or looks at again when the window regains focus.
-var knownFiles = diskCheck.createKnownFiles(fs);
+// shows in their folder or looks at again when the window regains focus. With them, for reading
+// only, a file still in Open Recent's stored list (the amendment of 25 December 2026).
 var FOLDS_CASE = process.platform === 'win32';
+var knownFiles = diskCheck.createKnownFiles(fs, function (filePath) {
+  return recentFiles.entry(recentList(), filePath, FOLDS_CASE);
+});
 
 var app = electron.app;
 var BrowserWindow = electron.BrowserWindow;
@@ -224,9 +227,10 @@ function bringWindowForward() {
 /**
  * The openFile reply for a path a dialog, a launch or Open Recent gave: its text, the path approved
  * for Save; or, when it can't be read, the reason (EL-03), which the page says. A file that has
- * gone leaves Open Recent.
+ * gone leaves Open Recent. `readingOnly` is a file trusted only for reading (Load of a listed file,
+ * ADR 0057's amendment): its text is given, and it is neither approved for Save nor noted as given.
  */
-function readForPage(filePath) {
+function readForPage(filePath, readingOnly) {
   var content;
   try {
     content = fs.readFileSync(filePath, 'utf8');
@@ -235,8 +239,10 @@ function readForPage(filePath) {
     if (recentFiles.isGone(failure)) keepRecent(recentFiles.remove(recentList(), filePath, FOLDS_CASE));
     return failure;
   }
-  approvedPaths.approve(filePath);
-  noteFile(filePath, content);
+  if (!readingOnly) {
+    approvedPaths.approve(filePath);
+    noteFile(filePath, content);
+  }
   return { ok: true, canceled: false, filePath: filePath, content: content };
 }
 
@@ -366,7 +372,7 @@ function registerIpcHandlers() {
   });
 
   // The page says which file the draft shown is kept in (ADR 0057). Main keeps it only when it is a
-  // file main read or wrote this session, and answers whether it is.
+  // file main read or wrote this session, or one still in Open Recent's list, and answers whether it is.
   ipcMain.handle('writeon:activeFile', function (_ev, filePath) {
     return { known: knownFiles.setActive(filePath) };
   });
@@ -381,8 +387,8 @@ function registerIpcHandlers() {
 
   // Load (EE-03): the words of the file main itself noticed had changed, once; else nothing is read.
   ipcMain.handle('writeon:loadChangedFile', function () {
-    var filePath = knownFiles.takeChanged();
-    return filePath ? readForPage(filePath) : { canceled: true };
+    var changed = knownFiles.takeChanged();
+    return changed ? readForPage(changed.filePath, !changed.given) : { canceled: true };
   });
 
   ipcMain.handle('writeon:exportFile', async function (_ev, payload) {

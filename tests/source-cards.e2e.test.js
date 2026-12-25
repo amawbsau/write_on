@@ -232,6 +232,10 @@ test('Add to essay: the quotation after the caret\'s paragraph, its citation on 
   assert.equal(lastToast().querySelector('button').textContent, 'Undo');
   assert.deepEqual(references(), ['solnit2000'], 'the source is a reference of the draft');
   assert.equal(shown('sourcesPanel'), true, 'on a wide window the panel stays');
+  // On paper the piece ends with it (OQ-17; src/citation-ui.js draws the list when the page is printed).
+  ctx.win.dispatchEvent(new ctx.win.Event('beforeprint'));
+  assert.deepEqual(Array.from($('printReferences').children, function (node) { return node.textContent; }),
+    ['References', 'Solnit, R. (2000). Wanderlust.']);
 
   var card = cards()[0];
   assert.equal(used(card).textContent, '\u2713 In the essay');
@@ -244,6 +248,29 @@ test('Add to essay: the quotation after the caret\'s paragraph, its citation on 
   assert.equal(stored().meta.sourceCards.sources[0].key, 'solnit2000', 'the key is kept on the source');
   assert.equal('inEssay' in stored().meta.sourceCards.cards[0], false, 'that it is in the essay is not stored');
   assert.doesNotMatch(JSON.stringify(stored().meta.sourceCards.cards), /used|essay/i);
+});
+
+test('a card already in the essay goes in again from "•••", at the caret, with the same Undo; "In the essay" stays (OQ-23)', function () {
+  var had = texts();
+  var was = state().activeBlockId;
+  var card = cards()[0];
+  card.querySelector('.wo-source-card-more > button').click();
+  var again = act(card, 'Add to essay again');
+  assert.equal(ctx.doc.activeElement, again, 'it is the first choice under "•••"');
+  assert.equal(again.getAttribute('aria-label'), 'Add this card to the essay again as a quotation');
+  again.click();
+  assert.deepEqual(texts().slice(0, 6), had.slice(0, 4).concat(['quote: Walking keeps the body busy enough that the mind is left free.', 'p: [@solnit2000, p. 14]']), 'after the block the caret was in');
+  assert.deepEqual(texts().slice(6), had.slice(4));
+  assert.equal(ctx.doc.activeElement, editable(blocks()[5].id));
+  assert.deepEqual(references(), ['solnit2000'], 'the same reference, not a second');
+  assert.equal(used(cards()[0]).textContent, '\u2713 In the essay');
+  assert.equal(lastToast().firstChild.textContent, 'Added');
+  lastToast().querySelector('button').click();
+  assert.deepEqual(texts(), had, 'Undo takes out the second quotation alone');
+  assert.deepEqual(references(), ['solnit2000'], 'and leaves the reference the first one made');
+  assert.equal(state().activeBlockId, was);
+  assert.equal(used(cards()[0]).textContent, '\u2713 In the essay');
+  assert.equal(act(cards()[1], 'Add to essay again'), undefined, 'a card not in the essay has "Add to essay" alone');
 });
 
 test('a second card from the source cites the same reference; Undo takes out both blocks, and the reference only if this made it', function () {
@@ -449,39 +476,28 @@ test('"Sources" is a command: the palette lists it, and it opens the panel at So
   assert.equal(shown('overflowDrawer'), false, 'run again, the panel closes');
 });
 
-async function choose(text) {
-  var input = $('sourceCardsBackInput');
-  Object.defineProperty(input, 'files', { value: [new ctx.win.File([text], 'essay.sources.json', { type: 'application/json' })], configurable: true });
-  input.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-  await new Promise(function (resolve) { setTimeout(resolve, 50); });
-}
+test('the Sources tab no longer reads a backup: that is at the Library\'s foot (OQ-25)', function () {
+  assert.equal($('sourceCardsBackBtn'), null);
+  assert.doesNotMatch($('sourcesPanel').textContent, /backup/i);
+  assert.ok($('restoreBackupBtn'));
+});
 
-test('"Cards from a backup…" reads a .sources.json into the draft on the page; a file that is not one is refused', async function () {
-  var kept = JSON.stringify(activeDoc().meta.sourceCards, null, 2);
-  var had = cards().length;
-  var fresh = ctx.Core.parseWorkingMarkdown('# Restored\n\nOpened from the backup\'s .md.\n', { title: 'Restored' });
-  state().docs.unshift(fresh);
-  ctx.App.switchDraft(fresh.id);
-  $('sourcesToggleBtn').click();
-  assert.match($('sourceCardsList').textContent, /No cards yet/);
-  var asked = 0;
-  $('sourceCardsBackInput').click = function () { asked += 1; };
-  $('sourceCardsBackBtn').click();
-  assert.equal(asked, 1, 'the button asks for a file');
-
-  await choose('{"sources":[],"cards":"all of them"}');
-  assert.match(lastToast().textContent, /not the cards of a Write_On backup/);
-  assert.equal(cards().length, 0);
-
-  await choose(kept);
-  assert.equal(cards().length, had);
-  assert.equal(lastToast().textContent, 'Added ' + had + ' cards from the backup');
-  assert.equal(cards()[0].querySelector('.wo-source-card-line').textContent, 'Solnit, Wanderlust (1999), p. 14');
-  assert.equal(activeDoc().meta.sourceCards.sources[0].key, 'solnit2000', 'the source\'s reference key is read back');
-  assert.equal($('sourcesBadge').textContent, String(had));
-  await choose(kept);
-  assert.equal(cards().length, had);
-  assert.match(lastToast().textContent, /already here/);
-  await appDom.settle(ctx);
-  assert.equal(stored().meta.sourceCards.cards.length, had, 'stored with the draft');
+test('the phone\'s button, and More\'s entry, are named for the tab last open and open on it (OQ-22)', function () {
+  $('closeOverflowBtn').click();
+  $('overflowToggleBtn').click();
+  assert.deepEqual([$('mobileBarOverflowBtn').textContent, $('mobileOverflowBtn').textContent], ['Overflow', 'Overflow']);
+  key($('overflowTab'), 'ArrowRight');
+  assert.deepEqual([$('mobileBarOverflowBtn').textContent, $('mobileOverflowBtn').textContent], ['Sources', 'Sources'], 'the name follows the tab');
+  assert.equal($('mobileBarOverflowBtn').getAttribute('aria-label'), null, 'its words are its accessible name');
+  $('closeOverflowBtn').click();
+  assert.equal($('mobileBarOverflowBtn').textContent, 'Sources', 'closed, it still says where it opens');
+  $('mobileBarOverflowBtn').click();
+  assert.deepEqual([shown('overflowDrawer'), shown('sourcesPanel')], [true, true]);
+  $('mobileBarOverflowBtn').click();
+  assert.equal(shown('overflowDrawer'), false);
+  $('mobileOverflowBtn').click();
+  assert.deepEqual([shown('overflowDrawer'), shown('sourcesPanel')], [true, true], 'More\'s entry opens the same tab');
+  $('overflowTab').click();
+  assert.deepEqual([$('mobileBarOverflowBtn').textContent, $('mobileOverflowBtn').textContent], ['Overflow', 'Overflow']);
+  $('closeOverflowBtn').click();
 });

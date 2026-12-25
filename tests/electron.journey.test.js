@@ -1265,9 +1265,10 @@ test('the spelling languages are chosen in Settings, kept for the next start, an
   }
 });
 
-// EL-12: Help › About Write_On says which version this is, where new ones are published and the
-// licences of what is shipped; the version is at the foot of Settings too.
-test('Help › About Write_On shows the version, where new versions are and the licences; the version is at the foot of Settings (EL-12)', { skip: needsDisplay && 'no display' }, async function () {
+// EL-12: Help › About Write_On says which version this is and the licences of what is shipped; the
+// version is at the foot of Settings too. Where new versions are published is not said while they
+// are published nowhere (OQ-28 C): electron/about.js names no place.
+test('Help › About Write_On shows the version and the licences, and no line about new versions; the version is at the foot of Settings (EL-12, OQ-28)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
     var version = require('../package.json').version;
@@ -1276,21 +1277,15 @@ test('Help › About Write_On shows the version, where new versions are and the 
     await chooseMenu(s.app, ['Help', 'About Write_On']);
     await s.win.waitForSelector('#aboutModal:not(.wo-hidden)');
     assert.equal(await s.win.textContent('#aboutVersion'), 'Version ' + version);
-    assert.match(await s.win.textContent('#aboutReleases'), /New versions are published at github\.com\/amawbsau\/write_on\/releases/);
+    assert.equal(await s.win.isVisible('#aboutReleases'), false, 'no place is named, so the line is not drawn');
+    assert.doesNotMatch(await s.win.locator('#aboutModal').innerText(), /New versions|github\.com\/amawbsau/);
+    assert.equal(await s.win.locator('#aboutModal a[href^="http"]').count(), 0, 'and About links nowhere');
     assert.match(await s.win.textContent('#aboutFonts'), /Alegreya Sans[\s\S]*Inter: Copyright 2020 The Inter Project Authors[\s\S]*SIL OPEN FONT LICENSE/);
     var folds = await s.win.locator('#aboutShipped details').evaluateAll(function (all) {
       return all.map(function (d) { return [d.querySelector('summary').textContent, d.querySelector('pre').textContent.length > 500]; });
     });
     assert.deepEqual(folds, [['The drawing bundle (Excalidraw, React and their fonts)', true], ['The spelling dictionaries', true]]);
     assert.match(await s.win.locator('#aboutShipped details pre').nth(1).textContent(), /en-GB-\d+-\d+\.bdic/);
-    // The link opens in the default browser, never in the app's window (ADR 0003).
-    await s.app.evaluate(function (electron) {
-      globalThis.woOpened = [];
-      electron.shell.openExternal = function (url) { globalThis.woOpened.push(url); return Promise.resolve(); };
-    });
-    await s.win.click('#aboutReleasesLink');
-    await pause(300);
-    assert.deepEqual(await s.app.evaluate(function () { return globalThis.woOpened; }), ['https://github.com/amawbsau/write_on/releases']);
     assert.equal((await s.app.windows()).length, 1);
     await s.win.keyboard.press('Escape');
     assert.equal(await s.win.locator('#aboutModal').evaluate(function (m) { return m.classList.contains('wo-hidden'); }), true);
@@ -1579,6 +1574,101 @@ test('back at the window, a file changed outside Write_On is said once, with Loa
     await regainFocus(s.app);
     await pause(300);
     assert.equal(await hidden(), true);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+// Q7 (stream #259, OQ-30 B; ADR 0057's amendment of 25 December 2026): after a restart nothing was
+// given to main, and a file in Open Recent's stored list is trusted for reading: shown in its
+// folder, looked at again for a change, loaded. It is not written without the Save dialog, a path
+// that is not in the list is refused, and Clear Recent ends the trust.
+test('after a restart, a draft whose file is in Open Recent has Show in folder and is told when the file changes; nothing is written without Save\'s dialog, and no other path is shown or read (OQ-30)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-trusted-'));
+  var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
+  var secret = writeMarkdown(dir, 'never-opened.md', '# Not Write_On\'s\n\nNobody opened this.\n');
+  var first = await launch();
+  try {
+    await standInDialogs(first.app, file);
+    await menuAction(first.app, 'open-md');
+    await waitForDraftFrom(first.win, file);
+    await waitForStatus(first.win, /^Saved to report\.md/);
+    await first.win.waitForFunction(function () { return /fileMark/.test(localStorage.getItem('writeon_docs_v1') || ''); });
+  } finally {
+    await first.app.close();
+  }
+  assert.deepEqual(storedRecent(first.userData), [file]);
+
+  var s = await launch(first.userData);
+  try {
+    await s.app.evaluate(function (electron) {
+      global.woShown = [];
+      global.woDialogs = [];
+      electron.shell.showItemInFolder = function (p) { global.woShown.push(p); };
+      electron.dialog.showOpenDialog = function () { global.woDialogs.push('open'); return Promise.resolve({ canceled: true }); };
+      electron.dialog.showSaveDialog = function (_win, options) { global.woDialogs.push(options.defaultPath); return Promise.resolve({ canceled: true }); };
+    });
+    var shown = function () { return s.app.evaluate(function () { return global.woShown; }); };
+    var hidden = function () { return s.win.evaluate(function () { return document.getElementById('fileAlert').classList.contains('wo-hidden'); }); };
+    await waitForDraftFrom(s.win, file);
+
+    // Show in folder is offered for yesterday's file, and shows it.
+    await s.win.waitForSelector('#saveStatusTip button', { state: 'attached' });
+    await s.win.hover('#saveNib');
+    await s.win.waitForSelector('#saveStatusTip:visible');
+    await s.win.click('#saveStatusTip button');
+    await s.win.waitForFunction(function () { return true; });
+    assert.deepEqual(await shown(), [file]);
+    await s.win.mouse.move(600, 500);
+
+    // A page that names a file the list does not hold gets nothing shown and nothing read, by any spelling.
+    var asked = await s.win.evaluate(async function (given) {
+      var api = window.electronAPI;
+      var out = [];
+      for (var i = 0; i < given.others.length; i += 1) {
+        out.push([(await api.activeFile(given.others[i])).known, await api.showInFolder(given.others[i]), (await api.loadChangedFile(given.others[i])).canceled]);
+      }
+      out.push((await api.activeFile(given.file)).known); // and the draft's own file again
+      return out;
+    }, { file: file, others: [secret, file + '.bak', dir, file + '/../never-opened.md', 'report.md', '/etc/passwd'] });
+    assert.deepEqual(asked, [[false, false, true], [false, false, true], [false, false, true], [false, false, true], [false, false, true], [false, false, true], true]);
+    assert.deepEqual(await shown(), [file], 'nothing else was shown');
+
+    // Not changed: nothing is said. Changed outside: said, as for a file opened today.
+    await regainFocus(s.app);
+    await pause(300);
+    assert.equal(await hidden(), true);
+    assert.deepEqual(await s.win.evaluate(function () { return window.electronAPI.loadChangedFile(); }), { canceled: true });
+    changeOutside(file, '# Quarterly report\n\nRewritten in another editor.\n');
+    await regainFocus(s.app);
+    await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
+    assert.equal((await fileAlert(s.win)).words, 'report.md changed outside Write_On. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
+    await pressAlertButton(s.win, 'Load');
+    await s.win.waitForFunction(function () { return /Rewritten in another editor\./.test(document.querySelector('.wo-block[data-type="p"] .wo-editable').textContent); });
+    await waitForStatus(s.win, /^Saved to report\.md/);
+    assert.deepEqual(storedRecent(s.userData), [file], 'reading it did not touch the list');
+
+    // Reading approved nothing: Save still asks, on the draft's own file, and, refused, writes nothing.
+    await typeAtEndOfDraft(s.win, ' Mine, the next day.');
+    await waitForStatus(s.win, /report\.md not updated$/);
+    await menuAction(s.app, 'save-md');
+    await s.win.waitForFunction(function () { return true; });
+    await pause(300);
+    assert.deepEqual(await s.app.evaluate(function () { return global.woDialogs; }), [file], 'the Save dialog, once');
+    assert.equal(fs.readFileSync(file, 'utf8'), '# Quarterly report\n\nRewritten in another editor.\n', 'the file was not written');
+    assert.equal(fs.readFileSync(secret, 'utf8'), '# Not Write_On\'s\n\nNobody opened this.\n');
+    assert.deepEqual(fs.readdirSync(dir).sort(), ['never-opened.md', 'report.md']);
+
+    // Clear Recent ends it: the file is no longer shown, nor looked at.
+    await chooseRecent(s.app, 'Clear Recent');
+    assert.equal(await s.win.evaluate(function () { return window.electronAPI.showInFolder(); }), false);
+    changeOutside(file, '# Quarterly report\n\nChanged once more.\n');
+    await regainFocus(s.app);
+    await pause(300);
+    assert.equal(await hidden(), true, 'a file that left the list is not read');
+    assert.deepEqual(await s.win.evaluate(function (p) { return window.electronAPI.activeFile(p); }, file), { known: false });
+    assert.deepEqual(await shown(), [file]);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
@@ -2127,15 +2217,29 @@ test('the desktop app prints every page of the piece, black on white, whatever t
   var s = await launch();
   try {
     await printDraft.seed(s.win);
-    function pages(size) {
+    var pdfText = require('./helpers/pdf-text.js');
+    function pdf(size) {
       return s.app.evaluate(function (electron, pageSize) {
-        return electron.BrowserWindow.getAllWindows()[0].webContents.printToPDF({ pageSize: pageSize, preferCSSPageSize: false }).then(function (pdf) {
-          return (pdf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
+        return electron.BrowserWindow.getAllWindows()[0].webContents.printToPDF({ pageSize: pageSize, preferCSSPageSize: false }).then(function (made) {
+          return made.toString('base64');
         });
-      }, size);
+      }, size).then(function (made) { return Buffer.from(made, 'base64'); });
     }
-    var light = await pages('A4');
+    function pages(size) {
+      return pdf(size).then(pdfText.pageCount);
+    }
+    var a4 = await pdf('A4');
+    var light = pdfText.pageCount(a4);
     assert.ok(light >= 4 && light <= 7, 'A4: ' + light + ' pages (1 means the page was cut at the window)');
+    // Q3 (OQ-17, OQ-18): printing drew the reference list the piece ends with, and each page has
+    // its number: one piece of text more than the same page printed without the number's element.
+    assert.deepEqual(await s.win.evaluate(function () {
+      return Array.prototype.map.call(document.getElementById('printReferences').children, function (node) { return node.textContent; });
+    }), ['References', 'Doe, J. (2019). A Book of Paths. Press.', 'Smith, J., & Jones, B. (2020). Walking and the wandering mind. Journal of Things.']);
+    await s.win.evaluate(function () { document.getElementById('pageNumberStyle').media = 'not all'; });
+    var unnumbered = pdfText.textsPerPage(await pdf('A4'));
+    await s.win.evaluate(function () { document.getElementById('pageNumberStyle').media = 'print'; });
+    assert.deepEqual(pdfText.textsPerPage(a4).map(function (count, i) { return count - unnumbered[i]; }), unnumbered.map(function () { return 1; }), 'a number on every page');
     var letter = await pages('Letter');
     assert.ok(letter >= 4 && letter <= 7, 'US Letter: ' + letter + ' pages');
     await s.win.evaluate(function () {
@@ -2152,7 +2256,7 @@ test('the desktop app prints every page of the piece, black on white, whatever t
     var paper = await s.win.evaluate(function () {
       var editor = document.getElementById('editorContainer');
       var around = Array.prototype.filter.call(document.body.querySelectorAll('*'), function (node) {
-        return node.getClientRects().length > 0 && !editor.contains(node) && !node.contains(editor);
+        return node.getClientRects().length > 0 && !editor.contains(node) && !node.contains(editor) && !node.closest('#printReferences');
       }).map(function (node) { return node.id || String(node.className); });
       var text = getComputedStyle(editor.querySelector('.wo-block[data-type="p"] .wo-editable'));
       return { around: around, ink: text.color, size: text.fontSize, paper: getComputedStyle(document.body).backgroundColor };
