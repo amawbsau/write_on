@@ -2,6 +2,8 @@
 
 **Status: accepted, 25 December 2026.** The owner's decisions are recorded in stream #309: yes to the link and to 90 minutes as a sprint length ("Add 90 as a length, can you make write_on open to that configuration? Still logged via tock."), a theme for the visit only ("I would like a transient theme set on arrival, so visually it's the same."), and yes to the "Back to the check-in" link (an https address only, shown with its host, never followed by itself). The brief is the planner's (`docs/briefs/2026-12-25-tock-session/`, brought in by T2). What a link may say, what is believed of it, where the offer sits, what steps back, which id names a draft and what happens beside the first launch, "You left off at" and an invitation were left to slice T1; they are decided here.
 
+**Amended the same day (slice T4): a link's parameters are in the fragment, after `#`, not in the query.** Where the text below says "the query", `?session=` or `?draft=`, read the fragment and `#`; decisions 4, 9, 10, 17, 19 and 24 are restated under "Amended, 25 December 2026: the fragment" at the end, and the rest stands.
+
 ## Context
 
 The owner's weekly check-in has a button, "Write for 90 minutes". It opens Write_On at
@@ -85,3 +87,40 @@ Nothing new. `MAX_SPRINT_MINUTES` rises to 90 in the writing log's check. A link
 - Another look for arriving is one more word in `Arrival.THEMES`, resolved by `SettingsView.resolveTheme`.
 - A journey that presses the bar after arriving with `?session=` must bring it back first (Esc, or a mouse move).
 - Amends ADR 0068 (the bar may rest with nothing typed) and ADR 0067 (the first launch's line gives way to a sprint offered).
+
+## Amended, 25 December 2026: the fragment
+
+**The owner's decision** (given in the check-in's session and relayed to stream #309: "Yes, use #, please pass it on."), answering the question T1 left open. In the query, a draft's id and the check-in's address were in the one request for the page: the server kept no record of them, but it was told. After `#` they are never sent: a browser keeps the fragment to itself.
+
+The check-in opens
+
+```
+<Write_On's address>#session=90&theme=tock&back=<the check-in's https address, percent-encoded>
+<Write_On's address>#draft=<id>&session=90&theme=tock&back=<…>
+```
+
+The fragment is written as a query is: `&` between pairs, `=` in a pair, values percent-encoded as `URLSearchParams` writes them (a `+` is a space). The keys and every check of decisions 5 to 9 are unchanged.
+
+25. **The parameters are read from the fragment, and from nowhere else** (`Arrival.parse(location.hash, …)`). The limit of decision 9 is on the fragment: more than 4,096 characters and it is not read at all.
+26. **The query is no longer read.** The check-in was never deployed with the `?` form, so no link of that form is in use, and one way in is easier to reason about than two (a `?back=` would still have reached the server). A parameter of ours found in the query is still taken out of the address, so a stale link is tidied; it asks for nothing.
+27. **Ours leave the address once read, from the fragment and the query alike** (decision 10 otherwise as it was): the path, every other parameter of the query and every other part of the fragment stay as they were written, each behind its own mark. An address with none of ours is not touched.
+28. **The fragment is shared with an invitation (ADR 0050), and each part has one reader.** An invitation is `#invite=<token>`, the whole fragment, read by `src/account.js`; `invite` is not a key of ours, so it is never read, checked or removed here. Ours is not an invitation: `Account.invitationLink` calls a fragment an invitation, whole or damaged, only when it begins `#invite=`, so `#session=90` is "none": nothing is said of an invitation, Settings stays shut, and neither the first launch's line nor the sprint's offer is held. Neither file of the account changed.
+29. **The order settles the rest.** Ours are read and removed before the first draw (`arrivalUi.read()`), and the account reads the fragment after that (`startAccount`, later in the same boot). When the invitation's own tidying comes (`pathname + search`, once the server has answered), ours have already gone, so it drops nothing of ours; and ours never removes an invitation.
+30. **A link that carries both is nobody's case, and both work**, because the order makes it free: `#invite=<token>&session=90` or `#session=90&invite=<token>` has ours read and removed, which leaves `#invite=<token>` whole for the account, and the visit goes as decision 17 has it (Settings opens for the invitation, the offer waits under it). Had the account read first, it would have called the first of these damaged; `tests/arrival.test.js` holds that order matters.
+31. **"Copy link" copies `<this page's address>#draft=<id>`** (decision 19 otherwise as it was): `https://write.example/#draft=<id>`, or `file:///…/write_on.html#draft=<id>` from the standalone file. The check-in adds `&session=90&theme=tock&back=…` to it.
+32. **A link followed in a tab where Write_On is already open** changes only the fragment, and a browser loads nothing for that. The page hears it (`hashchange`) and, when the fragment holds one of ours, loads itself again: what is unsaved is saved on the way out as at any leaving, and the page arrives by the link as a new tab would. A fragment with none of ours is left alone. In the query this came for nothing, since a changed query is a new page; without it, a copied link pasted into the tab it was copied in would have done nothing.
+33. **The standalone file and the desktop app.** The file opened from disk reads its fragment as the hosted page does (`write_on.html#draft=<id>`); there is no server to be told anything in either form. The desktop app's window still loads the page with `loadFile` and no fragment, and an argument on its command line is still a file to open, so nothing outside can hand it a link; a fragment given to its own page is read as anywhere (the Electron journey does this), and it has no link to copy. `electron/` is unchanged.
+34. **Nothing reaches the server** (decision 24, now without its exception): the request for the page is for its path alone, no later request carries anything of the link, no request says where it was asked from (`Referrer-Policy: no-referrer`), and the server's log of the page's load holds the path. `tests/arrival.journey.test.js` holds each of these on the real server.
+
+### Considered
+
+- **Read both forms.** Two ways in for a link nobody has yet used, and the `?` way still tells the server.
+- **Give ours a prefix or a path in the fragment (`#/open?…`, `#wo:…`)**, so that the fragment's owner is known from its first characters. Not needed: an invitation is already known by its first characters, and ours are known by their keys; a prefix would be one more thing for the check-in to get right.
+- **When both are present, let the invitation win and ignore ours.** It needs a rule; reading ours first needs none.
+- **Apply a changed fragment in place**, without loading again. Arrival is decided before the first draw (the draft shown, the view, the theme); doing it again in a page that is already drawn is a second path through all of it for a case a reload covers.
+
+### Consequences
+
+- The check-in's address and a draft's id are never sent to Write_On's server.
+- A fragment is not sent to a server by a redirect either, but a browser carries it across one: a deployment that redirects (`http` to `https`, a bare host to `www`) keeps the link working.
+- Anything else that comes to use the fragment must keep to pairs joined by `&` and stay off the four keys.

@@ -1,10 +1,14 @@
 /*
- * Write_On: arriving by a link (slice T1 of stream #309; docs/adr/0072). Another page may open
- * Write_On at `?session=90&theme=tock&back=<its https address>` and may add `draft=<id>`: a sprint
- * of that length offered, that draft opened, a theme for this visit only and one link back. The
- * address is data from outside, so everything read from it is checked here: parse() gives back
- * only members that passed, and strip() takes ours out of the address once read. Nothing is stored
- * and nothing is sent because of a link. Pure: the address and the place are passed in.
+ * Write_On: arriving by a link (slices T1 and T4 of stream #309; docs/adr/0072). Another page may
+ * open Write_On at `#session=90&theme=tock&back=<its https address>` and may add `draft=<id>`: a
+ * sprint of that length offered, that draft opened, a theme for this visit only and one link back.
+ * They are in the fragment, written as a query is, so that none of them is in the request for the
+ * page: no server sees a draft's id or where the writer came from. The address is data from
+ * outside, so everything read from it is checked here: parse() gives back only members that
+ * passed, and strip() takes ours out of the address once read, from the fragment and from a query
+ * (where they are no longer read: a stale link is tidied and does nothing). The rest of a fragment
+ * is not ours: an invitation's `invite=<token>` is left for src/account.js. Nothing is stored and
+ * nothing is sent because of a link. Pure: the address and the place are passed in.
  */
 (function (root) {
   'use strict';
@@ -17,7 +21,7 @@
    * `tock` is the check-in's look (ADR 0073): light or dark by the device, never stored.
    */
   var THEMES = ['tock'];
-  var MAX_SEARCH = 4096;
+  var MAX_FRAGMENT = 4096;
   var MAX_BACK = 2048;
   var WHOLE = /^[1-9]\d{0,2}$/;
   var DRAFT_ID = /^[A-Za-z0-9_-]{1,64}$/; // this device's ids (src/core.js) and the server's (server/lib/drafts.js)
@@ -39,9 +43,9 @@
     }
   }
 
-  /** The address's parameters as written: [{ raw, key, value }], key and value decoded once (null when they cannot be). */
-  function pairs(search) {
-    var text = typeof search === 'string' ? search.replace(/^\?/, '') : '';
+  /** A fragment's or a query's parameters as written: [{ raw, key, value }], key and value decoded once (null when they cannot be). */
+  function pairs(part) {
+    var text = typeof part === 'string' ? part.replace(/^[#?]/, '') : '';
     return text.split('&').filter(Boolean).map(function (raw) {
       var cut = raw.indexOf('=');
       return { raw: raw, key: decoded(cut === -1 ? raw : raw.slice(0, cut)), value: cut === -1 ? null : decoded(raw.slice(cut + 1)) };
@@ -53,10 +57,10 @@
   }
 
   /** Each of our keys given exactly once, with its value; a key given twice is not believed. */
-  function given(search) {
+  function given(fragment) {
     var out = {};
     var seen = {};
-    pairs(search).filter(ours).forEach(function (pair) {
+    pairs(fragment).filter(ours).forEach(function (pair) {
       if (seen[pair.key]) delete out[pair.key];
       else if (typeof pair.value === 'string') out[pair.key] = pair.value;
       seen[pair.key] = true;
@@ -93,15 +97,15 @@
   }
 
   /**
-   * What a link asked for: { session, draft, theme, back }, each checked, or absent. `here` is
-   * { origin, themes }: this page's origin (a way back to itself is none) and the themes a link
-   * may ask for (THEMES unless given).
+   * What a link's fragment asked for: { session, draft, theme, back }, each checked, or absent.
+   * `here` is { origin, themes }: this page's origin (a way back to itself is none) and the themes
+   * a link may ask for (THEMES unless given).
    */
-  function parse(search, here) {
+  function parse(fragment, here) {
     var place = here || {};
     var out = {};
-    if (typeof search !== 'string' || search.length > MAX_SEARCH) return out;
-    var asked = given(search);
+    if (typeof fragment !== 'string' || fragment.length > MAX_FRAGMENT) return out;
+    var asked = given(fragment);
     var checks = {
       session: sessionOf,
       draft: draftOf,
@@ -115,16 +119,25 @@
     return out;
   }
 
-  /** The address's parameters without ours, the rest as they were written: '' or '?a=1&b=2'. */
-  function strip(search) {
-    var kept = pairs(search).filter(function (pair) { return !ours(pair); }).map(function (pair) { return pair.raw; });
-    return kept.length ? '?' + kept.join('&') : '';
+  /** Whether a fragment (or a query) holds any parameter of ours, believed or not. */
+  function carries(part) {
+    return pairs(part).some(ours);
   }
 
-  /** The address to show once a link is read (path, the other parameters, the hash), or null when none of ours was in it. */
+  /** A fragment or a query without ours, the rest as it was written and behind its own mark: '', '#invite=abc' or '?a=1&b=2'. */
+  function strip(part) {
+    var mark = /^#/.test(part) ? '#' : '?';
+    var kept = pairs(part).filter(function (pair) { return !ours(pair); }).map(function (pair) { return pair.raw; });
+    return kept.length ? mark + kept.join('&') : '';
+  }
+
+  /**
+   * The address to show once a link is read: the path, and the query and the fragment each without
+   * ours; null when neither held any of ours, and then the address is left alone.
+   */
   function address(loc) {
-    if (!pairs(loc.search).some(ours)) return null;
-    return loc.pathname + strip(loc.search) + loc.hash;
+    if (!carries(loc.search) && !carries(loc.hash)) return null;
+    return loc.pathname + strip(loc.search) + strip(loc.hash);
   }
 
   function isObject(value) {
@@ -177,7 +190,7 @@
     var id = draft.synced || draft.id;
     if (!page || draft.desktop || !DRAFT_ID.test(id)) return null;
     var note = loc.protocol === 'file:' ? LINK.file : draft.synced ? LINK.account : LINK.here;
-    return { href: page(loc) + '?draft=' + id, note: note };
+    return { href: page(loc) + '#draft=' + id, note: note };
   }
 
   function offerLine(minutes) {
@@ -195,11 +208,12 @@
   var WriteOnArrival = {
     KEYS: KEYS,
     THEMES: THEMES,
-    MAX_SEARCH: MAX_SEARCH,
+    MAX_FRAGMENT: MAX_FRAGMENT,
     MAX_BACK: MAX_BACK,
     OFFER: OFFER,
     LINK: LINK,
     parse: parse,
+    carries: carries,
     strip: strip,
     address: address,
     draftIn: draftIn,

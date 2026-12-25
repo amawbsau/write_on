@@ -1,8 +1,8 @@
 'use strict';
 
 // Arriving by a link (slice T1 of stream #309, ADR 0072), in jsdom: the wiring and the branches.
-// `?session=` opens Write with the bar resting and a sprint offered, never started by the page;
-// `?draft=` opens that draft; `?theme=` is for the visit only; `?back=` is one link, never followed
+// `#session=` opens Write with the bar resting and a sprint offered, never started by the page;
+// `draft=` opens that draft; `theme=` is for the visit only; `back=` is one link, never followed
 // by itself; all four leave the address, nothing is stored and nothing is sent. The brief's checks
 // 1 to 5, 8 and 9 are here; layout, real storage and a real reload: arrival.journey.test.js.
 // A page is slow to open in jsdom and an arrival is read once, at boot, so each page is one visit
@@ -84,7 +84,7 @@ function logged(ctx) {
 var full = null;
 test.before(async function () {
   var docs = drafts();
-  full = await arrive('?utm=mail&session=90&theme=tock&back=' + encodeURIComponent(BACK) + '&draft=' + docs[1].id + '#top', {
+  full = await arrive('?utm=mail#session=90&theme=tock&back=' + encodeURIComponent(BACK) + '&top&draft=' + docs[1].id, {
     drafts: docs,
     settings: { viewMode: 'review', theme: 'light', font: 'serif', highlight: 'dotted', fontSize: 23, writeFirstTold: true }
   });
@@ -94,7 +94,7 @@ test.after(async function () {
   await appDom.closeApp(full.dom);
 });
 
-test('check 3: once read, the address carries none of ours; the other parameter and the hash stay', function () {
+test('check 3: once read, the address carries none of ours; the query and the rest of the fragment stay', function () {
   assert.equal(address(full), '/?utm=mail#top');
 });
 
@@ -219,7 +219,7 @@ test('nothing was sent because of the link: no request carries a parameter of it
 /* A first launch with a session: the sprint's offer has the foot. --------------------------------- */
 
 test('on a first launch the sprint\'s offer has the foot of the window, and Start starts it', async function () {
-  var ctx = await arrive('?session=25', { drafts: null });
+  var ctx = await arrive('#session=25', { drafts: null });
   assert.equal(address(ctx), '/');
   assert.ok(shown(ctx, 'arrivalOffer'));
   assert.equal(lineText(ctx), '25 minutes · Start ×');
@@ -244,7 +244,7 @@ test('on a first launch the sprint\'s offer has the foot of the window, and Star
 /* What is not believed: the page opens as usual. --------------------------------------------------- */
 
 test('checks 4 and 9: a length that is no sprint\'s, a theme not on the list, an http way back and a draft not here open Write_On as usual', async function () {
-  var ctx = await arrive('?session=17&theme=dark&back=' + encodeURIComponent('http://checkin.example/') + '&draft=doc_nowhere_1', {
+  var ctx = await arrive('#session=17&theme=dark&back=' + encodeURIComponent('http://checkin.example/') + '&draft=doc_nowhere_1', {
     settings: { viewMode: 'edits', theme: 'light', writeFirstTold: true }
   });
   assert.equal(address(ctx), '/', 'ours still leave the address');
@@ -264,7 +264,7 @@ test('checks 4 and 9: a length that is no sprint\'s, a theme not on the list, an
 test('check 4 and 9 again: ?session=abc with a way back that is a script; and a deleted draft is not opened', async function () {
   var docs = drafts();
   docs[1].meta = Object.assign({}, docs[1].meta, { deletedAt: Date.now() });
-  var ctx = await arrive('?session=abc&back=javascript%3Aalert(1)&draft=' + docs[1].id, { drafts: docs });
+  var ctx = await arrive('#session=abc&back=javascript%3Aalert(1)&draft=' + docs[1].id, { drafts: docs });
   assert.ok(!shown(ctx, 'arrivalOffer'));
   assert.equal($(ctx, 'docTitleInput').value, 'Harbour');
   assert.equal(address(ctx), '/');
@@ -274,7 +274,7 @@ test('check 4 and 9 again: ?session=abc with a way back that is a script; and a 
 /* The offer declined; a way back alone; where the bar may not rest. -------------------------------- */
 
 test('× declines the sprint: typing then starts nothing; with "Rest the toolbar" off the bar stays', async function () {
-  var ctx = await arrive('?session=45', { settings: { restBar: false, viewMode: 'write' } });
+  var ctx = await arrive('#session=45', { settings: { restBar: false, viewMode: 'write' } });
   assert.equal(lineText(ctx), '45 minutes · Start ×');
   assert.ok(!html(ctx).classList.contains('wo-bar-resting'));
   $(ctx, 'arrivalCloseBtn').click();
@@ -285,7 +285,7 @@ test('× declines the sprint: typing then starts nothing; with "Rest the toolbar
 });
 
 test('a way back with no session is the link alone, and the view is the writer\'s own', async function () {
-  var ctx = await arrive('?back=' + encodeURIComponent(BACK), { settings: { viewMode: 'edits', writeFirstTold: true } });
+  var ctx = await arrive('#back=' + encodeURIComponent(BACK), { settings: { viewMode: 'edits', writeFirstTold: true } });
   assert.equal(lineText(ctx), 'Back to checkin.example ×');
   assert.equal(mode(ctx), 'edits');
   assert.ok(!html(ctx).classList.contains('wo-bar-resting'));
@@ -317,25 +317,66 @@ test('"Copy link" in a draft\'s row copies its address, by the id the account kn
   openRowMenu(ctx, 'Harbour');
   menuItem(ctx, 'Copy link').click();
   await settle(30);
-  assert.equal(await ctx.win.navigator.clipboard.readText(), 'http://localhost/?draft=' + docs[0].id);
+  assert.equal(await ctx.win.navigator.clipboard.readText(), 'http://localhost/#draft=' + docs[0].id);
   assert.deepEqual(toasts(ctx), ['Link copied: it opens this draft in this browser only.']);
   openRowMenu(ctx, 'Towpath');
   menuItem(ctx, 'Copy link').click();
   await settle(30);
-  assert.equal(await ctx.win.navigator.clipboard.readText(), 'http://localhost/?draft=SrvTowpath_1');
+  assert.equal(await ctx.win.navigator.clipboard.readText(), 'http://localhost/#draft=SrvTowpath_1');
   assert.equal(toasts(ctx)[1], 'Link copied: it opens this draft wherever you are signed in.');
   ctx.App.runCommand({ run: 'copyDraftLink' }); // the palette's "Copy link to this draft": the open draft's
   await settle(30);
-  assert.equal(await ctx.win.navigator.clipboard.readText(), 'http://localhost/?draft=' + state(ctx).activeDocId);
+  assert.equal(await ctx.win.navigator.clipboard.readText(), 'http://localhost/#draft=' + state(ctx).activeDocId);
   var listed = ctx.win.WriteOnCommands.paletteCommands(ctx.win.WriteOnCommands.COMMANDS, { linkable: true }).some(function (c) { return c.id === 'draft.copyLink'; });
   var unlisted = ctx.win.WriteOnCommands.paletteCommands(ctx.win.WriteOnCommands.COMMANDS, {}).some(function (c) { return c.id === 'draft.copyLink'; });
   assert.deepEqual([listed, unlisted], [true, false], 'in the palette only where a page has an address');
   await appDom.closeApp(ctx.dom);
 
-  var again = await arrive('?draft=SrvTowpath_1', { drafts: docs, storage: storage });
+  var again = await arrive('#draft=SrvTowpath_1', { drafts: docs, storage: storage });
   assert.equal($(again, 'docTitleInput').value, 'Towpath');
   assert.ok(!shown(again, 'arrivalOffer'), 'a draft\'s link alone offers nothing');
   await appDom.closeApp(again.dom);
+});
+
+/* The fragment is shared with an invitation; the query is no longer read (T4). -------------------- */
+
+test('a link of the old form, in the query, is tidied out of the address and asks for nothing', async function () {
+  var ctx = await arrive('?session=90&keep=1&back=' + encodeURIComponent(BACK) + '&draft=' + drafts()[1].id + '#top', {
+    settings: { viewMode: 'edits', writeFirstTold: true }
+  });
+  assert.equal(address(ctx), '/?keep=1#top');
+  assert.ok(!shown(ctx, 'arrivalOffer'));
+  assert.equal(mode(ctx), 'edits');
+  assert.equal($(ctx, 'arrivalBackLink').getAttribute('href'), null);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a link\'s fragment is not taken for an invitation: nothing is said of one, Settings stays shut and the first launch is not held', async function () {
+  var ctx = await arrive('#session=25&theme=tock', { drafts: null, url: 'https://write.example/#session=25&theme=tock' });
+  assert.equal(address(ctx), '/');
+  assert.ok($(ctx, 'settingsModal').classList.contains('wo-hidden'));
+  assert.equal(ctx.win.WriteOnAccount.invitationLink(ctx.win.location.hash), 'none');
+  assert.ok(shown(ctx, 'arrivalOffer'), 'the offer is there, not waiting under anything');
+  assert.deepEqual(toasts(ctx), []);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a link that carries an invitation too: ours are read and leave, and the invitation is left whole in the address for the account', async function () {
+  var token = 'tok_ABCDEFGHIJKLMNOP-1';
+  var ctx = await arrive('#session=45&invite=' + token + '&back=' + encodeURIComponent(BACK));
+  assert.equal(address(ctx), '/#invite=' + token);
+  assert.equal(ctx.win.WriteOnAccount.invitationLink(ctx.win.location.hash), 'whole');
+  assert.ok(shown(ctx, 'arrivalOffer'));
+  assert.equal($(ctx, 'arrivalBackLink').textContent, 'Back to checkin.example');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a fragment that changes while the page is open is left alone unless it holds one of ours', async function () {
+  var ctx = await arrive('');
+  ctx.win.location.hash = '#top';
+  await settle(30);
+  assert.equal(address(ctx), '/#top', 'another\'s fragment loads nothing again and is not tidied');
+  await appDom.closeApp(ctx.dom);
 });
 
 test('the desktop app has no address: its rows have no "Copy link", and it copies nothing', async function () {
@@ -348,7 +389,7 @@ test('the desktop app has no address: its rows have no "Copy link", and it copie
 });
 
 test('the draft named is looked for again when the recovery copy replaces the drafts after the first draw', async function () {
-  var ctx = await arrive('?draft=doc_later_1');
+  var ctx = await arrive('#draft=doc_later_1');
   assert.equal($(ctx, 'docTitleInput').value, 'Harbour');
   var later = core.parseWorkingMarkdown('# Later\n\nFound in the recovery copy.\n', { title: 'Later', id: 'doc_later_1' });
   state(ctx).docs.push(later);

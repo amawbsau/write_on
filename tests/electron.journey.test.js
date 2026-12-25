@@ -2082,7 +2082,8 @@ test('Ctrl+= zooms in, each change says its level, and the palette has zoom (EL-
 // Midnight blue as in a light theme, with nothing of the window around it.
 // T1 of stream #309 (ADR 0072). The window loads the page with loadFile and no parameters, and an argument
 // on the command line is a file to open (electron/launch.js), so nothing outside can hand the desktop app a
-// link's parameters. Its own page reloaded with them is the one way they arrive: they are read as anywhere.
+// link's parameters. They are in the fragment (T4): given to its own page, which then loads itself again as any
+// page already open does, is the one way they arrive, and they are read as anywhere.
 test('with a link\'s parameters in its own address the desktop app offers the sprint, sends the way back to the default browser and stays on the app page; no row has a link to copy (T1)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
@@ -2092,7 +2093,7 @@ test('with a link\'s parameters in its own address the desktop app offers the sp
       electron.shell.openExternal = function (url) { globalThis.woWentTo.push(url); return Promise.resolve(); };
     });
     await s.win.evaluate(function () {
-      window.location.search = '?session=90&back=' + encodeURIComponent('https://checkin.example/week');
+      window.location.hash = '#session=90&back=' + encodeURIComponent('https://checkin.example/week');
     });
     await s.win.waitForSelector('#arrivalOffer:not(.wo-hidden)');
     assert.equal(s.win.url(), appUrl, 'the parameters are out of the address');

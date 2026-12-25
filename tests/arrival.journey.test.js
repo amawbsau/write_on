@@ -1,6 +1,7 @@
 'use strict';
 
-// Arriving by a link (slice T1 of stream #309, ADR 0072), in real Chromium on the hosted app, at
+// Arriving by a link (slices T1 and T4 of stream #309, ADR 0072), its parameters in the fragment
+// (`#session=90&theme=tock&back=…&draft=…`) so that the server is never told them, in real Chromium on the hosted app, at
 // 1440 and 390 px: arrive, the offer at the foot, the first key starts the sprint, a reload opens
 // Write_On as usual, a bad length, the line beside "You left off at", a way back shown, pressed and
 // refused, a draft's own link, and nothing sent because of the link. Branches: arrival.e2e.test.js.
@@ -9,7 +10,13 @@ var assert = require('node:assert/strict');
 var kit = require('./helpers/chromium.js');
 var core = require('../src/core.js');
 
-var app = kit.hostedApp({ firstRun: true });
+/** Everything the server logs, as it would write it. */
+var serverLog = [];
+function keep(event, fields) { serverLog.push(event + ' ' + JSON.stringify(fields || {})); }
+var app = kit.hostedApp({ firstRun: true, start: { log: { info: keep, error: keep } } });
+
+/** Anything of a link: a parameter's name with its `=`, the way back's host, the theme's word, a draft's id. */
+var OF_THE_LINK = /session=|theme=|back=|draft=|checkin|tock/;
 
 var BACK = 'https://checkin.example/week?n=52';
 var DOCS = [
@@ -32,14 +39,20 @@ async function open(width) {
   }, { docs: JSON.stringify({ activeDocId: DOCS[0].id, docs: DOCS }), settings: JSON.stringify({ viewMode: 'review', theme: 'gwilym-light', font: 'alegreya', writeFirstTold: true }) });
   person.requests = [];
   person.page.on('request', function (req) {
-    person.requests.push({ url: req.url(), nav: req.isNavigationRequest(), told: req.url() + ' ' + JSON.stringify(req.headers()) + ' ' + (req.postData() || '') });
+    person.requests.push({ url: req.url(), nav: req.isNavigationRequest(), referer: req.headers().referer || '', told: req.url() + ' ' + JSON.stringify(req.headers()) + ' ' + (req.postData() || '') });
   });
   return person;
 }
 
-async function arrive(person, search) {
-  await person.page.goto(app.origin + '/' + search);
-  await person.page.waitForSelector('html[data-booted="true"]');
+/**
+ * Follow a link in this tab. Where Write_On is already open there, only the fragment changes and the browser
+ * loads nothing: the page loads itself again, so this waits for a page that has read the link and tidied it.
+ */
+async function arrive(person, fragment) {
+  await person.page.goto(app.origin + '/' + fragment);
+  await person.page.waitForFunction(function () {
+    return document.documentElement.getAttribute('data-booted') === 'true' && !/(session|draft|theme|back)=/.test(location.hash);
+  });
 }
 
 /** The visit's look and what is stored: the theme and face drawn, the writer's own in storage and in Settings. */
@@ -97,10 +110,11 @@ function look(page) {
 }
 
 WIDTHS.forEach(function (width) {
-  test(width.name + ': arrive with ?session=90, the offer waits, the first key starts it, and a reload opens Write_On as usual', async function () {
+  test(width.name + ': arrive with #session=90, the offer waits, the first key starts it, and a reload opens Write_On as usual', async function () {
     var person = await open(width);
     var page = person.page;
-    await arrive(person, '?session=90&theme=tock&back=' + encodeURIComponent(BACK) + '&draft=' + DOCS[1].id);
+    var from = serverLog.length;
+    await arrive(person, '#session=90&theme=tock&back=' + encodeURIComponent(BACK) + '&draft=' + DOCS[1].id);
     var at = await look(page);
     assert.equal(at.address, '/', 'the parameters are out of the address');
     assert.equal(at.title, 'Towpath', 'the draft named');
@@ -132,9 +146,16 @@ WIDTHS.forEach(function (width) {
     assert.equal(at.sprint, 90);
     assert.ok(at.sprintBar && at.line === null, 'the bar runs and the line is gone');
 
-    var told = person.requests.filter(function (r) { return !r.nav && /session=|checkin|tock|draft=/.test(r.told); });
+    // T4: nothing of the link reaches the server, the request for the page included: not in an address, a header
+    // (no Referer is sent at all: the page's Referrer-Policy is no-referrer) or a body, nor in the server's own log.
+    var told = person.requests.filter(function (r) { return OF_THE_LINK.test(r.told.split(DOCS[1].id).join('draft=')); });
     assert.deepEqual(told, [], 'no request carries anything of the link');
-    assert.deepEqual(person.requests.filter(function (r) { return r.nav; }).map(function (r) { return r.url; }).length, 1, 'only the page itself was asked for');
+    assert.ok(person.requests.length > 1 && person.requests.every(function (r) { return r.referer === ''; }), 'and none says where it was asked from');
+    var navs = person.requests.filter(function (r) { return r.nav; }).map(function (r) { return r.url; });
+    assert.deepEqual(navs, [app.origin + '/'], 'only the page itself was asked for, by its path');
+    var logged = serverLog.slice(from);
+    assert.ok(logged.some(function (l) { return /^request .*"path":"\/"/.test(l); }), 'the server logged the page\'s load');
+    assert.deepEqual(logged.filter(function (l) { return OF_THE_LINK.test(l.split(DOCS[1].id).join('draft=')); }), [], 'with only its path');
     assert.deepEqual(person.seen.elsewhere, []);
 
     await page.clock.fastForward(1000); // the save's pause
@@ -155,7 +176,7 @@ WIDTHS.forEach(function (width) {
   test(width.name + ': a length that is no sprint\'s opens as usual; a refused way back shows no link; the line clears "You left off at"', async function () {
     var person = await open(width);
     var page = person.page;
-    await arrive(person, '?session=17&back=' + encodeURIComponent('http://checkin.example/'));
+    await arrive(person, '#session=17&back=' + encodeURIComponent('http://checkin.example/'));
     var at = await look(page);
     assert.equal(at.address, '/');
     assert.equal(at.line, null);
@@ -168,8 +189,11 @@ WIDTHS.forEach(function (width) {
     await page.clock.fastForward(1000);
     assert.equal((await look(page)).sprint, null);
 
-    await arrive(person, '?session=25&back=' + encodeURIComponent('javascript:alert(1)'));
+    // A link followed in the tab where Write_On is already open: the page loads again and arrives by it.
+    await arrive(person, '#session=25&back=' + encodeURIComponent('javascript:alert(1)'));
+    await page.waitForSelector('#arrivalOffer:not(.wo-hidden)');
     at = await look(page);
+    assert.equal(at.address, '/');
     assert.equal(at.line, '25 minutes · Start ×', 'the sprint is offered, with no link');
     assert.ok(at.note, 'and "You left off at" is there too');
     assert.ok(at.clearOfNote && at.inWindow && !at.sideways, JSON.stringify(at));
@@ -186,7 +210,7 @@ test('the way back is followed only by the writer\'s press, in the same tab, and
     asked.push(route.request().headers());
     route.fulfill({ contentType: 'text/html', body: '<title>The check-in</title><p>Back.</p>' });
   });
-  await arrive(person, '?session=45&back=' + encodeURIComponent(BACK));
+  await arrive(person, '#session=45&back=' + encodeURIComponent(BACK));
   await page.clock.fastForward(30000);
   assert.equal(page.url(), app.origin + '/', 'half a minute on, the page has gone nowhere');
   assert.deepEqual(asked, []);
@@ -208,13 +232,13 @@ test('a draft\'s own link, copied from the palette, opens that draft', async fun
   await page.keyboard.press('Enter');
   await page.waitForSelector('.wo-toast:has-text("Link copied")');
   var link = await page.evaluate(function () { return navigator.clipboard.readText(); });
-  assert.equal(link, app.origin + '/?draft=' + DOCS[1].id);
+  assert.equal(link, app.origin + '/#draft=' + DOCS[1].id);
   await page.evaluate(function (id) { window.WriteOnApp.switchDraft(id); }, DOCS[0].id);
   await page.clock.fastForward(1000);
   await page.goto(link + '&session=90');
   await page.waitForSelector('#arrivalOffer:not(.wo-hidden)');
   var at = await look(page);
-  assert.equal(at.title, 'Towpath', 'check 5: a draft\'s own link with ?session=90 added opens that draft');
+  assert.equal(at.title, 'Towpath', 'check 5: a draft\'s own link with &session=90 added opens that draft');
   assert.equal(at.address, '/');
   assert.deepEqual(person.seen.problems, []);
   await person.context.close();
