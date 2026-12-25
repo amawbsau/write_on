@@ -7,7 +7,10 @@
  * is made and edited in, and Remove with its Undo. A card goes into the essay (slice C2) as a
  * quotation after the caret's block with its citation on the line below, its source a reference of
  * the draft; a card whose quotation is there says so. A card imported from Readwise (slice C3b,
- * src/readwise-picker-ui.js) says "Readwise" and opens there. The cards' rules are source-cards.js.
+ * src/readwise-picker-ui.js) says "Readwise" and opens there. A source's details are edited in the
+ * same form (slice C1b): with a card of it, or alone from its group's heading or a card's "•••";
+ * the reference the app made from it follows while the writer has not changed it. The cards' rules
+ * are source-cards.js.
  */
 (function (root) {
   'use strict';
@@ -20,6 +23,9 @@
   var TAB_KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
   var NEW_SOURCE = '';
   var FIELDS = { title: 'sourceCardTitle', author: 'sourceCardAuthor', year: 'sourceCardYear', url: 'sourceCardUrl' };
+  var CARD_ONLY = ['sourceCardExcerptField', 'sourceCardSourceField', 'sourceCardCardRow']; // not shown for a source alone
+  var BACKUP_BYTES = 8000000; // more than the model reads of a .sources.json, whatever its letters: not read at all
+  var WORDS = { card: ['Edit card', 'Save card'], source: ['Edit source', 'Save source'], fresh: ['New card', 'Add card'] };
 
   function node(tag, className, text) {
     var n = document.createElement(tag);
@@ -40,6 +46,8 @@
     var el = app.el;
     var state = app.state;
     var editing = null; // the id of the card in the form, or null for a new one
+    var editingSource = null; // the id of the source whose details alone are in the form
+    var detailsOf = NEW_SOURCE; // the id of the source whose details the form's four fields were filled with
     var drawn = ''; // what the list was last drawn from
 
     function tab() {
@@ -102,11 +110,19 @@
         select.appendChild(option);
       });
       select.value = chosen;
-      showNewSource();
+      showSource();
     }
 
-    function showNewSource() {
-      el('sourceCardNew').classList.toggle('wo-hidden', el('sourceCardSource').value !== NEW_SOURCE);
+    function sourceOf(doc, id) {
+      return Cards.read(doc).sources.filter(function (source) { return source.id === id; })[0] || null;
+    }
+
+    /** The four details: those of the chosen source, which every card of it follows, or empty for a new one. */
+    function showSource() {
+      var source = sourceOf(app.activeDoc(), el('sourceCardSource').value) || { id: NEW_SOURCE };
+      detailsOf = source.id;
+      Object.keys(FIELDS).forEach(function (name) { el(FIELDS[name]).value = source[name] || ''; });
+      el('sourceCardShared').classList.toggle('wo-hidden', source.id === NEW_SOURCE);
     }
 
     function setForm(open) {
@@ -115,24 +131,45 @@
       el('newSourceCardBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
-    /** The form, for a new card or for `card`; the keyboard goes to the excerpt, or to `focusId`. */
-    function openForm(card, focusId) {
-      var doc = app.activeDoc();
-      var c = card || { sourceId: NEW_SOURCE };
+    /** The form's words and parts for what it edits: a card's, or a source's details alone. */
+    function dress(kind) {
+      el('sourceCardFormTitle').textContent = WORDS[kind][0];
+      el('sourceCardSave').textContent = WORDS[kind][1];
+      CARD_ONLY.forEach(function (id) { el(id).classList.toggle('wo-hidden', kind === 'source'); });
+      el('sourceCardExcerpt').required = kind !== 'source'; // a box that is not shown must not hold the form back
+    }
+
+    function kindOf(card, sourceId) {
+      return sourceId ? 'source' : card ? 'card' : 'fresh';
+    }
+
+    /**
+     * The form, for a new card, for `card`, or for the details alone of the source `sourceId`; the
+     * keyboard goes to the excerpt, or to `focusId`.
+     */
+    function openForm(card, focusId, sourceId) {
+      var c = Object.assign({ excerpt: '', page: '', note: '', sourceId: sourceId || NEW_SOURCE }, card);
       editing = card ? card.id : null;
+      editingSource = sourceId || null;
       el('sourceCardForm').reset();
-      el('sourceCardFormTitle').textContent = card ? 'Edit card' : 'New card';
-      el('sourceCardSave').textContent = card ? 'Save card' : 'Add card';
-      el('sourceCardExcerpt').value = c.excerpt || '';
+      dress(kindOf(card, sourceId));
+      el('sourceCardExcerpt').value = c.excerpt;
       el('sourceCardPage').value = c.page || '';
       el('sourceCardNote').value = c.note || '';
-      sourceOptions(doc, c.sourceId);
+      sourceOptions(app.activeDoc(), c.sourceId);
       setForm(true);
       el(focusId || 'sourceCardExcerpt').focus();
     }
 
+    /** A source's details alone, from its group's heading or a card's "•••": the keyboard goes to the year when it has none. */
+    function openSource(sourceId) {
+      var source = sourceOf(app.activeDoc(), sourceId);
+      if (source) openForm(null, source.year ? 'sourceCardTitle' : 'sourceCardYear', source.id);
+    }
+
     function closeForm() {
       editing = null;
+      editingSource = null;
       setForm(false);
     }
 
@@ -147,14 +184,33 @@
       render();
     }
 
+    function saveCard(doc, input) {
+      return editing ? Cards.update(doc, editing, input, Core.nextId) : Cards.add(doc, input, Date.now(), Core.nextId);
+    }
+
+    /**
+     * The details typed for a source already here: what became of its reference ('rewritten', 'kept',
+     * 'none'), or '' when the form's fields were not filled from it. The page's Undo gets a step, as
+     * for References…, when the source has a reference.
+     */
+    function saveSource(doc, id, details) {
+      var source = sourceOf(doc, id);
+      if (!source || detailsOf !== id) return '';
+      if (source.key) app.pushUndoSnapshot();
+      return Cards.updateSource(doc, id, details).reference;
+    }
+
     function submit(ev) {
       ev.preventDefault();
       var doc = app.activeDoc();
-      var card = editing ? Cards.update(doc, editing, typed(), Core.nextId) : Cards.add(doc, typed(), Date.now(), Core.nextId);
-      if (!card) return el('sourceCardExcerpt').focus();
+      var input = typed();
+      if (!editingSource && !saveCard(doc, input)) return el('sourceCardExcerpt').focus();
+      var reference = saveSource(doc, editingSource || input.sourceId, input.source);
       closeForm();
+      if (reference === 'rewritten') app.renderPageBlocks(); // its citations on the page follow the entry
       changed();
       el('newSourceCardBtn').focus();
+      if (reference === 'kept') app.showToast('The reference keeps its own details', { label: 'References\u2026', run: function () { el('menuReferences').click(); } });
     }
 
     function removeCard(card) {
@@ -168,6 +224,29 @@
         Cards.restore(doc, taken);
         changed();
       } });
+    }
+
+    /* Back in from a backup ---------------------------------------------------------------- */
+
+    function plural(n) {
+      return n + (n === 1 ? ' card' : ' cards');
+    }
+
+    /** The words of a backup's .sources.json, read as data: its cards join the draft on the page, or a line says why not. */
+    function restoreText(text) {
+      var backup = Cards.fromBackup(text);
+      if (!backup) return app.showToast('That file is not the cards of a Write_On backup (.sources.json)');
+      var added = Cards.restoreFrom(app.activeDoc(), backup, Date.now(), Core.nextId);
+      changed();
+      app.showToast(added ? 'Added ' + plural(added) + ' from the backup' : 'Those cards are already here');
+    }
+
+    function restoreFile(file) {
+      if (!file) return;
+      if (file.size > BACKUP_BYTES) return restoreText(null);
+      var reader = new FileReader();
+      reader.onload = function () { restoreText(String(reader.result)); };
+      reader.readAsText(file);
     }
 
     /* The list ----------------------------------------------------------------------------- */
@@ -261,6 +340,7 @@
         if (open) menu.firstChild.focus();
       }));
       menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
+      menu.appendChild(button('Edit source\u2026', 'Edit the details of this card\u2019s source', function () { openSource(card.sourceId); }));
       menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
       if (Readwise.openUrl(card)) menu.appendChild(readwiseLink(Readwise.openUrl(card)));
       more.appendChild(menu);
@@ -299,7 +379,10 @@
       head.appendChild(node('span', 'wo-source-group-count', String(group.cards.length)));
       var list = node('ul', 'wo-source-cards');
       group.cards.forEach(function (card) { list.appendChild(buildCard(group.source, card, Boolean(used[card.id]))); });
-      section.appendChild(head);
+      var top = node('div', 'wo-source-group-top');
+      top.appendChild(head);
+      if (group.source) top.appendChild(button('Edit', 'Edit this source\u2019s details', function () { openSource(group.source.id); }));
+      section.appendChild(top);
       section.appendChild(list);
       return section;
     }
@@ -329,6 +412,7 @@
       el('sourcesTabCount').textContent = count;
       el('overflowTabCount').textContent = String((doc.overflow || []).length); // a stored draft is put right after the first draw
       if (editing && !Cards.find(doc, editing)) closeForm(); // another draft is on the page
+      if (editingSource && !sourceOf(doc, editingSource)) closeForm();
       if (state.overflowOpen && tab() === 'sources') renderList(doc);
     }
 
@@ -343,8 +427,13 @@
         closeForm();
         el('newSourceCardBtn').focus();
       });
-      el('sourceCardSource').addEventListener('change', showNewSource);
+      el('sourceCardSource').addEventListener('change', showSource);
       el('sourceCardForm').addEventListener('submit', submit);
+      el('sourceCardsBackBtn').addEventListener('click', function () { el('sourceCardsBackInput').click(); });
+      el('sourceCardsBackInput').addEventListener('change', function () {
+        restoreFile(el('sourceCardsBackInput').files[0]);
+        el('sourceCardsBackInput').value = '';
+      });
       showTab(tab());
     }
 

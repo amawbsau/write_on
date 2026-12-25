@@ -129,6 +129,14 @@ html.wo-mode-write .wo-panel-tab-count {
   border-left: 2px solid var(--wo-border);
 }
 
+/* How to write an author, and that an existing source's details are every card's (slice C1b). */
+.wo-source-help {
+  margin: 0;
+  font-size: calc(12px + var(--wo-chrome-step));
+  line-height: 1.4;
+  color: var(--wo-ink-muted);
+}
+
 .wo-source-row,
 .wo-source-form-actions {
   display: flex;
@@ -137,6 +145,12 @@ html.wo-mode-write .wo-panel-tab-count {
 
 .wo-source-form-actions {
   justify-content: flex-end;
+}
+
+/* Under the list: a backup's cards back into this draft. */
+.wo-sources-back {
+  margin: 4px 0 0;
+  text-align: right;
 }
 
 /* The cards, grouped by source. */
@@ -149,6 +163,20 @@ html.wo-mode-write .wo-panel-tab-count {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--wo-ink-muted);
+}
+
+/* A source's heading with "Edit" beside it: its details, for every card of it. */
+.wo-source-group-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+
+.wo-source-group-top .wo-source-group-head {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
 }
 
 .wo-source-group-head span:first-child {
@@ -253,6 +281,8 @@ html.wo-mode-write .wo-panel-tab-count {
 
 /* By touch: 44 px targets, and 16 px in the fields so the page is not zoomed. */
 html[data-pointer="touch"] .wo-source-card-actions .wo-btn,
+html[data-pointer="touch"] .wo-source-group-top .wo-btn,
+html[data-pointer="touch"] .wo-sources-back .wo-btn,
 html[data-pointer="touch"] .wo-sources-panel > div > .wo-btn,
 html[data-pointer="touch"] .wo-source-form-actions .wo-btn,
 html[data-pointer="touch"] .wo-panel-tab {

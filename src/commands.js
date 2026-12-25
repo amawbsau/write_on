@@ -34,6 +34,7 @@
     command('edit.replace', 'Actions', 'Replace…', ['menuReplace'], { words: 'find search', keys: 'Mod+H' }),
     command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L', menu: 'Lab', tick: 'lab' }),
     command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D', menu: 'Overflow', tick: 'overflow' }),
+    command('view.sources', 'Actions', 'Sources: passages from your reading', [], { run: 'sources', words: 'source cards excerpts quotations highlights readwise', menu: 'Sources', tick: 'sources' }),
     command('overflow.extras', 'Actions', 'Overflow: new card and scratch notes', [], { run: 'overflowExtras', words: 'stash card scratchpad outline notes margin' }),
     command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U', menu: 'Source', tick: 'source' }),
     command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X', tick: 'outline' }),

@@ -58,7 +58,7 @@ test('the registry\'s menu is drawn: File, Edit, View, Tools, Help, each with an
   assert.equal(open.accelerator, 'CmdOrCtrl+O');
   assert.equal(open.registerAccelerator, false, 'the page answers Ctrl+O itself: the menu only shows it');
   assert.equal(row(template, 'Redo').accelerator, 'CmdOrCtrl+Y');
-  assert.equal(row(template, 'Outline & reorder').label, 'O&utline && reorder', 'an ampersand in a name is shown, not taken for an access key');
+  assert.equal(row(template, 'Outline & reorder').label, 'Ou&tline && reorder', 'an ampersand in a name is shown, not taken for an access key (its letter moved on when Sources joined View)');
   var fullScreen = row(template, 'Full screen');
   assert.equal(fullScreen.accelerator, 'F11');
   assert.equal(fullScreen.registerAccelerator, true, 'a function key alone is the menu\'s to answer');

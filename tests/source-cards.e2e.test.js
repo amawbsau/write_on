@@ -116,7 +116,8 @@ test('a second card names the source already here, or a new one; cards are group
   assert.equal($('sourceCardSource').value, '', 'New source… until one is chosen');
   $('sourceCardSource').selectedIndex = 0;
   $('sourceCardSource').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-  assert.equal(shown('sourceCardNew'), false);
+  assert.deepEqual([$('sourceCardTitle').value, $('sourceCardAuthor').value, $('sourceCardYear').value], ['Wanderlust', 'Solnit, Rebecca', '2000'], 'its details, filled in');
+  assert.equal(shown('sourceCardShared'), true, 'and that every card of it follows them');
   fill({ sourceCardExcerpt: 'A city walked through is a city read.' });
   submit();
   $('newSourceCardBtn').click();
@@ -347,4 +348,140 @@ test('in a list the quotation goes after the list; with no caret, at the end; fr
   assert.deepEqual(texts().slice(-2), ['quote: Fourth excerpt.', 'p: [@solnit2000]']);
   Object.defineProperty(ctx.win, 'innerWidth', { value: 1024, configurable: true });
   ctx.App.switchDraft(first.id);
+});
+
+/* Slice C1b: a source's details edited, alone or with a card; the reference made from it follows --- */
+
+function groupEdit(n) { return ctx.doc.querySelectorAll('.wo-source-group-top > button')[n]; }
+function pageText() { return ctx.doc.getElementById('pageView').textContent; }
+function details() { return ['sourceCardTitle', 'sourceCardAuthor', 'sourceCardYear', 'sourceCardUrl'].map(function (id) { return $(id).value; }); }
+
+test('a source\'s details are edited from its heading: its cards, its reference and the citations on the page follow', function () {
+  $('sourcesToggleBtn').click();
+  assert.match(pageText(), /\(Solnit, 2000, p\. 14\)/);
+  groupEdit(0).click();
+  assert.deepEqual([$('sourceCardFormTitle').textContent, $('sourceCardSave').textContent], ['Edit source', 'Save source']);
+  assert.deepEqual([shown('sourceCardExcerptField'), shown('sourceCardSourceField'), shown('sourceCardCardRow'), $('sourceCardExcerpt').required], [false, false, false, false], 'the details alone');
+  assert.deepEqual(details(), ['Wanderlust', 'Solnit, Rebecca', '2000', '']);
+  assert.equal(ctx.doc.activeElement, $('sourceCardTitle'));
+  assert.match($('sourceCardNew').textContent, /An organisation as author goes in braces/);
+  fill({ sourceCardYear: '2001', sourceCardUrl: 'https://example.org/wanderlust' });
+  submit();
+  assert.equal(shown('sourceCardForm'), false);
+  assert.equal(ctx.doc.activeElement, $('newSourceCardBtn'));
+  assert.equal(cards()[0].querySelector('.wo-source-card-line').textContent, 'Solnit, Wanderlust (2001), p. 14');
+  assert.equal(cards()[1].querySelector('.wo-source-card-line').textContent, 'Solnit, Wanderlust (2001)');
+  assert.equal(activeDoc().meta.references, '@misc{solnit2000,\n  title = {Wanderlust},\n  author = {Solnit, Rebecca},\n  year = {2001},\n  url = {https://example.org/wanderlust}\n}');
+  assert.match(pageText(), /\(Solnit, 2001, p\. 14\)/, 'the citation follows its entry at once');
+  assert.equal(activeDoc().meta.sourceCards.sources[0].key, 'solnit2000', 'the key stays');
+  assert.doesNotMatch(lastToast().textContent, /reference keeps/);
+  var html = ctx.win.WriteOnNotes.html(activeDoc(), ctx.Core, ctx.win.WriteOnPublish.renderHtmlRuns);
+  assert.match(html, /Solnit, R\. \(2001\)\. <em>Wanderlust<\/em>\./);
+});
+
+test('with a card, the chosen source\'s details are in the form and saved with it; "Edit source…" is under "•••"', function () {
+  act(cards()[1], 'Edit').click();
+  assert.deepEqual([shown('sourceCardExcerptField'), $('sourceCardExcerpt').required, shown('sourceCardShared')], [true, true, true]);
+  assert.deepEqual(details().slice(0, 3), ['Wanderlust', 'Solnit, Rebecca', '2001']);
+  $('sourceCardSource').value = '';
+  $('sourceCardSource').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  assert.deepEqual([details().join(''), shown('sourceCardShared')], ['', false], 'a new source starts empty');
+  $('sourceCardSource').selectedIndex = 0;
+  $('sourceCardSource').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  fill({ sourceCardYear: '2000', sourceCardPage: 'p. 20' });
+  submit();
+  assert.equal(cards()[1].querySelector('.wo-source-card-line').textContent, 'Solnit, Wanderlust (2000), p. 20');
+  assert.match(pageText(), /\(Solnit, 2000, p\. 14\)/);
+
+  // A source with no reference: nothing to rewrite, and its other details stay.
+  act(cards()[2], 'Edit source\u2026').click();
+  assert.equal($('sourceCardFormTitle').textContent, 'Edit source');
+  fill({ sourceCardTitle: 'Give Your Ideas Some Legs: Walking and Creative Thinking' });
+  submit();
+  assert.match(ctx.doc.querySelectorAll('.wo-source-group-head')[1].textContent, /^Oppezzo & Schwartz, Give Your Ideas Some Legs: Walking and Creative Thinking/);
+  assert.equal(activeDoc().meta.sourceCards.sources[1].year, '2014');
+  assert.doesNotMatch(activeDoc().meta.references, /oppezzo/);
+});
+
+test('a reference the writer has changed keeps its details, and a line says so with a way to References…', async function () {
+  activeDoc().meta.references = activeDoc().meta.references.replace('@misc', '@book');
+  var kept = activeDoc().meta.references;
+  groupEdit(0).click();
+  fill({ sourceCardYear: '1999' });
+  submit();
+  assert.equal(activeDoc().meta.references, kept);
+  assert.equal(cards()[0].querySelector('.wo-source-card-line').textContent, 'Solnit, Wanderlust (1999), p. 14');
+  assert.match(pageText(), /\(Solnit, 2000, p\. 14\)/, 'the citation is the entry\'s');
+  assert.equal(lastToast().firstChild.textContent, 'The reference keeps its own details');
+  lastToast().querySelector('button').click();
+  assert.equal(shown('referencesModal'), true);
+  assert.equal($('referencesInput').value, kept);
+  $('closeReferencesBtn').click();
+  await appDom.settle(ctx);
+  assert.equal(stored().meta.sourceCards.sources[0].year, '1999', 'stored with the draft');
+});
+
+test('a source with no year opens at the year; the form for a source closes when another draft is on the page', function () {
+  $('newSourceCardBtn').click();
+  assert.deepEqual([shown('sourceCardExcerptField'), $('sourceCardExcerpt').required, $('sourceCardFormTitle').textContent], [true, true, 'New card'], 'a card\'s form again');
+  fill({ sourceCardExcerpt: 'Mile by mile.', sourceCardTitle: 'Notes', sourceCardAuthor: '{The Towpath Review}' });
+  submit();
+  assert.equal(ctx.doc.querySelectorAll('.wo-source-group-head')[2].textContent, 'The Towpath Review, Notes1');
+  groupEdit(2).click();
+  assert.equal(ctx.doc.activeElement, $('sourceCardYear'));
+  var essay = activeDoc().id;
+  ctx.App.switchDraft(state().docs.filter(function (d) { return d.title === 'Lists'; })[0].id);
+  assert.equal(shown('sourceCardForm'), false);
+  ctx.App.switchDraft(essay);
+});
+
+test('"Sources" is a command: the palette lists it, and it opens the panel at Sources and closes it', function () {
+  $('overflowToggleBtn').click();
+  ctx.doc.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }));
+  $('paletteInput').value = 'sources';
+  $('paletteInput').dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  var option = Array.prototype.filter.call(ctx.doc.querySelectorAll('#paletteList [role="option"]'), function (o) { return /^Sources: passages from your reading/.test(o.textContent); })[0];
+  option.click();
+  assert.equal(shown('commandPalette'), false);
+  assert.deepEqual([shown('overflowDrawer'), shown('sourcesPanel'), pressed('sourcesToggleBtn')], [true, true, true], 'from Overflow\'s tab it moves to Sources');
+  var cmd = ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'view.sources'; })[0];
+  ctx.App.runCommand(cmd);
+  assert.equal(shown('overflowDrawer'), false, 'run again, the panel closes');
+});
+
+async function choose(text) {
+  var input = $('sourceCardsBackInput');
+  Object.defineProperty(input, 'files', { value: [new ctx.win.File([text], 'essay.sources.json', { type: 'application/json' })], configurable: true });
+  input.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  await new Promise(function (resolve) { setTimeout(resolve, 50); });
+}
+
+test('"Cards from a backup…" reads a .sources.json into the draft on the page; a file that is not one is refused', async function () {
+  var kept = JSON.stringify(activeDoc().meta.sourceCards, null, 2);
+  var had = cards().length;
+  var fresh = ctx.Core.parseWorkingMarkdown('# Restored\n\nOpened from the backup\'s .md.\n', { title: 'Restored' });
+  state().docs.unshift(fresh);
+  ctx.App.switchDraft(fresh.id);
+  $('sourcesToggleBtn').click();
+  assert.match($('sourceCardsList').textContent, /No cards yet/);
+  var asked = 0;
+  $('sourceCardsBackInput').click = function () { asked += 1; };
+  $('sourceCardsBackBtn').click();
+  assert.equal(asked, 1, 'the button asks for a file');
+
+  await choose('{"sources":[],"cards":"all of them"}');
+  assert.match(lastToast().textContent, /not the cards of a Write_On backup/);
+  assert.equal(cards().length, 0);
+
+  await choose(kept);
+  assert.equal(cards().length, had);
+  assert.equal(lastToast().textContent, 'Added ' + had + ' cards from the backup');
+  assert.equal(cards()[0].querySelector('.wo-source-card-line').textContent, 'Solnit, Wanderlust (1999), p. 14');
+  assert.equal(activeDoc().meta.sourceCards.sources[0].key, 'solnit2000', 'the source\'s reference key is read back');
+  assert.equal($('sourcesBadge').textContent, String(had));
+  await choose(kept);
+  assert.equal(cards().length, had);
+  assert.match(lastToast().textContent, /already here/);
+  await appDom.settle(ctx);
+  assert.equal(stored().meta.sourceCards.cards.length, had, 'stored with the draft');
 });

@@ -294,3 +294,142 @@ test('a card made by hand still asks for the same title, author and year, and gi
   assert.equal(sources.length, 2);
   assert.equal('readwise' in sources[1], false);
 });
+
+/* Editing a source's details (slice C1b) ---------------------------------------------------- */
+
+function fromReadwise() {
+  var doc = draft();
+  var id = ids();
+  Cards.add(doc, { excerpt: 'Walking keeps the body busy.', source: { title: 'Wanderlust', author: 'Solnit, Rebecca', readwise: '101' }, page: 'p. 5', from: { kind: 'readwise', id: 7, url: 'https://readwise.io/open/7' } }, 100, id);
+  Cards.add(doc, { excerpt: 'A second passage.', sourceId: 'src1' }, 200, id);
+  return doc;
+}
+
+test('a source\'s details are edited in place: every card of it follows, and its Readwise id and key stay', function () {
+  var doc = fromReadwise();
+  Cards.quote(doc, 'sc2');
+  var done = Cards.updateSource(doc, 'src1', { title: ' Wanderlust: A History of Walking ', author: 'Solnit, Rebecca', year: '2000', url: 'https://example.org/w', readwise: '999', key: 'other', id: 'x' });
+  assert.equal(done.changed, true);
+  assert.deepEqual(doc.meta.sourceCards.sources, [{ id: 'src1', title: 'Wanderlust: A History of Walking', author: 'Solnit, Rebecca', year: '2000', url: 'https://example.org/w', readwise: '101', key: 'solnit' }]);
+  assert.equal(done.source, doc.meta.sourceCards.sources[0]);
+  assert.equal(Cards.groups(doc)[0].cards.length, 2);
+  assert.equal(Cards.groups(doc)[0].heading, 'Solnit, Wanderlust: A History of Walking');
+});
+
+test('the reference the app made from a source is rewritten with it, in its place, under the same key', function () {
+  var doc = fromReadwise();
+  doc.meta.references = '@book{first,\n  title = {First}\n}';
+  assert.equal(Cards.quote(doc, 'sc2').citation, '[@solnit, p. 5]');
+  doc.meta.references += '\n\n@book{last,\n  title = {Last $& $1}\n}';
+  var done = Cards.updateSource(doc, 'src1', { title: 'Wanderlust $&', author: 'Solnit, Rebecca', year: '2000' });
+  assert.equal(done.reference, 'rewritten');
+  assert.equal(doc.meta.references, '@book{first,\n  title = {First}\n}\n\n@misc{solnit,\n  title = {Wanderlust $&},\n  author = {Solnit, Rebecca},\n  year = {2000}\n}\n\n@book{last,\n  title = {Last $& $1}\n}');
+  assert.equal(Cards.updateSource(doc, 'src1', { title: 'Wanderlust', author: 'Solnit, Rebecca', year: '2001' }).reference, 'rewritten', 'and again: it is still what the app wrote');
+  assert.match(doc.meta.references, /year = \{2001\}/);
+});
+
+test('a reference the writer has changed, or their own, keeps its details, and the edit says so', function () {
+  var doc = fromReadwise();
+  Cards.quote(doc, 'sc2');
+  doc.meta.references = doc.meta.references.replace('@misc', '@book');
+  var done = Cards.updateSource(doc, 'src1', { title: 'Wanderlust', author: 'Solnit, Rebecca', year: '2000' });
+  assert.equal(done.reference, 'kept');
+  assert.equal(doc.meta.references, '@book{solnit,\n  title = {Wanderlust},\n  author = {Solnit, Rebecca}\n}');
+  assert.equal(doc.meta.sourceCards.sources[0].year, '2000', 'the source itself is edited');
+
+  var own = fromReadwise();
+  own.meta.references = '@book{walk,\n  title = {Wanderlust}\n}';
+  assert.equal(Cards.quote(own, 'sc2').key, 'walk');
+  assert.equal(Cards.updateSource(own, 'src1', { title: 'Wanderlust', year: '2000' }).reference, 'kept');
+});
+
+test('with no reference there is none to rewrite; the same details change nothing; an unknown source is null', function () {
+  var doc = fromReadwise();
+  assert.equal(Cards.updateSource(doc, 'src1', { title: 'Wanderlust', author: 'Solnit, Rebecca', year: '2000' }).reference, 'none');
+  assert.equal('references' in doc.meta, false);
+  assert.deepEqual(Cards.updateSource(doc, 'src1', { title: 'Wanderlust', author: 'Solnit, Rebecca ', year: '2000' }), { source: doc.meta.sourceCards.sources[0], changed: false, reference: 'none' });
+  assert.equal(Cards.updateSource(doc, 'nope', { title: 'x' }), null);
+
+  Cards.quote(doc, 'sc2');
+  delete doc.meta.references; // the writer took the entry out
+  assert.equal(Cards.updateSource(doc, 'src1', { title: 'Wanderlust', year: '1999' }).reference, 'none');
+  Cards.quote(doc, 'sc2');
+  assert.equal(Cards.updateSource(doc, 'src1', {}).reference, 'kept', 'a source with no details left writes no empty entry');
+  assert.match(doc.meta.references, /year = \{1999\}/);
+});
+
+test('an organisation is written in braces, as BibTeX has it: it is not read as a person', function () {
+  var doc = draft();
+  Cards.add(doc, { excerpt: 'Mile by mile.', source: { title: 'Notes', author: '{The Towpath Review}', year: '2019' } }, 1, ids());
+  assert.equal(Cards.groups(doc)[0].heading, 'The Towpath Review, Notes');
+  var made = Cards.quote(doc, 'sc2');
+  assert.equal(made.key, 'thetowpathreview2019');
+  assert.match(doc.meta.references, /author = \{\{The Towpath Review\}\}/);
+});
+
+/* A backup's <name>.sources.json read back (slice C1b) ---------------------------------------- */
+
+function backedUp() {
+  var doc = fromReadwise();
+  Cards.quote(doc, 'sc2');
+  doc.meta.sourceCards.cards[1].note = 'For the ending';
+  return JSON.stringify(doc.meta.sourceCards, null, 2);
+}
+
+test('a backup\'s cards come back into a draft as they were stored: Readwise\'s ids, the key, the note, the time', function () {
+  var doc = draft();
+  var backup = Cards.fromBackup(backedUp());
+  assert.equal(Cards.restoreFrom(doc, backup, 999, ids()), 2);
+  assert.deepEqual(doc.meta.sourceCards, {
+    sources: [{ id: 'src1', title: 'Wanderlust', author: 'Solnit, Rebecca', year: '', url: '', readwise: '101', key: 'solnit' }],
+    cards: [
+      { id: 'sc2', sourceId: 'src1', excerpt: 'Walking keeps the body busy.', page: 'p. 5', note: '', createdAt: 100, from: { kind: 'readwise', id: '7', url: 'https://readwise.io/open/7' } },
+      { id: 'sc3', sourceId: 'src1', excerpt: 'A second passage.', page: '', note: 'For the ending', createdAt: 200 }
+    ]
+  });
+  assert.equal(Cards.restoreFrom(doc, backup, 999, ids()), 0, 'read a second time, nothing is added twice');
+  assert.equal(Cards.count(doc), 2);
+});
+
+test('cards read back join the sources the draft has, and get ids of its own', function () {
+  var s = seeded();
+  var file = JSON.stringify({ sources: [{ id: 'src1', title: 'wanderlust', author: 'Solnit, Rebecca', year: '2000', url: '', key: 'bad key!' }, { id: 'x', title: 'Other' }], cards: [
+    { id: 'sc2', sourceId: 'src1', excerpt: 'A city walked through.', createdAt: 'soon', extra: 'dropped' },
+    { id: 'sc9', sourceId: 'x', excerpt: 'From another book.', page: 'p. 2' },
+    { id: 'sc10', sourceId: 'gone', excerpt: 'Said by nobody known.' },
+    { id: 'sc11', sourceId: 'x', excerpt: ' Walking keeps the body busy. ' }
+  ] });
+  assert.equal(Cards.restoreFrom(s.doc, Cards.fromBackup(file), 999, s.id), 3, 'a passage already a card is left');
+  var held = Cards.read(s.doc);
+  assert.deepEqual(held.cards.map(function (c) { return [c.id, c.sourceId, c.createdAt]; }).slice(2), [['sc5', 'src1', 999], ['sc7', 'src6', 999], ['sc9', 'src8', 999]]);
+  assert.equal('extra' in held.cards[2], false);
+  assert.equal('key' in held.sources[0], false, 'a key that is not one is not kept');
+  assert.deepEqual(held.sources[3], { id: 'src8', title: '', author: '', year: '', url: '' });
+});
+
+test('a file that is not what the app writes is refused whole', function () {
+  var card = { id: 'c', sourceId: 's', excerpt: 'Words.' };
+  var source = { id: 's', title: 'T' };
+  function file(sources, cards) { return JSON.stringify({ sources: sources, cards: cards }); }
+  assert.ok(Cards.fromBackup(file([source], [card])));
+  [
+    undefined, '', 'not json', '[]', '{}', '{"sources":[],"cards":{}}', '{"sources":{},"cards":[]}',
+    file([source], []),
+    file([source], [{ id: 'c', sourceId: 's', excerpt: '' }]),
+    file([source], [{ id: 'c', sourceId: 5, excerpt: 'Words.' }]),
+    file([source], [Object.assign({ note: {} }, card)]),
+    file([source], [Object.assign({ from: 'readwise' }, card)]),
+    file([{ id: 's', title: ['T'] }], [card]),
+    file([{ title: 'T' }], [card]),
+    file([Object.assign({ readwise: 101 }, source)], [card]),
+    file([source], Array(2001).fill(card)),
+    file(Array(2001).fill(source), [card]),
+    file([source], [card]) + ' '.repeat(2000000)
+  ].forEach(function (text, n) {
+    assert.equal(Cards.fromBackup(text), null, 'file ' + n);
+  });
+  var long = Cards.fromBackup(file([{ id: 's', title: 'T'.repeat(400) }], [{ id: 'c', sourceId: 's', excerpt: 'W'.repeat(6000), note: 'n'.repeat(1200) }]));
+  var doc = draft();
+  Cards.restoreFrom(doc, long, 1, ids());
+  assert.deepEqual([doc.meta.sourceCards.cards[0].excerpt.length, doc.meta.sourceCards.cards[0].note.length, doc.meta.sourceCards.sources[0].title.length], [5000, 1000, 300], 'and what it holds is held to the cards\' lengths');
+});

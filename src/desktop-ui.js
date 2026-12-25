@@ -252,9 +252,11 @@
     function ticks() {
       var s = app.state;
       var mode = viewMode();
+      var onSources = s.settings.panelTab === 'sources';
       return {
         lab: s.labOpen,
-        overflow: s.overflowOpen,
+        overflow: Boolean(s.overflowOpen) && !onSources, // one panel, two tabs: each is ticked on its own (ADR 0069)
+        sources: Boolean(s.overflowOpen) && onSources,
         source: s.sourceMode,
         outline: s.spineView,
         notes: s.outlineOpen,

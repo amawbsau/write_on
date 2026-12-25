@@ -12478,6 +12478,14 @@ html.wo-mode-write .wo-panel-tab-count {
   border-left: 2px solid var(--wo-border);
 }
 
+/* How to write an author, and that an existing source's details are every card's (slice C1b). */
+.wo-source-help {
+  margin: 0;
+  font-size: calc(12px + var(--wo-chrome-step));
+  line-height: 1.4;
+  color: var(--wo-ink-muted);
+}
+
 .wo-source-row,
 .wo-source-form-actions {
   display: flex;
@@ -12486,6 +12494,12 @@ html.wo-mode-write .wo-panel-tab-count {
 
 .wo-source-form-actions {
   justify-content: flex-end;
+}
+
+/* Under the list: a backup's cards back into this draft. */
+.wo-sources-back {
+  margin: 4px 0 0;
+  text-align: right;
 }
 
 /* The cards, grouped by source. */
@@ -12498,6 +12512,20 @@ html.wo-mode-write .wo-panel-tab-count {
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--wo-ink-muted);
+}
+
+/* A source's heading with "Edit" beside it: its details, for every card of it. */
+.wo-source-group-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 8px;
+}
+
+.wo-source-group-top .wo-source-group-head {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
 }
 
 .wo-source-group-head span:first-child {
@@ -12602,6 +12630,8 @@ html.wo-mode-write .wo-panel-tab-count {
 
 /* By touch: 44 px targets, and 16 px in the fields so the page is not zoomed. */
 html[data-pointer="touch"] .wo-source-card-actions .wo-btn,
+html[data-pointer="touch"] .wo-source-group-top .wo-btn,
+html[data-pointer="touch"] .wo-sources-back .wo-btn,
 html[data-pointer="touch"] .wo-sources-panel > div > .wo-btn,
 html[data-pointer="touch"] .wo-source-form-actions .wo-btn,
 html[data-pointer="touch"] .wo-panel-tab {
@@ -13604,10 +13634,10 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
             <button id="fromReadwiseBtn" class="wo-btn wo-btn-outline wo-btn-sm wo-hidden" type="button" aria-haspopup="dialog">From Readwise…</button></div>
           <form id="sourceCardForm" class="wo-source-form wo-hidden" aria-labelledby="sourceCardFormTitle">
             <h3 id="sourceCardFormTitle">New card</h3>
-            <label class="wo-source-field"><span>Excerpt</span>
+            <label id="sourceCardExcerptField" class="wo-source-field"><span>Excerpt</span>
               <textarea id="sourceCardExcerpt" rows="4" required placeholder="Paste the passage"></textarea>
             </label>
-            <label class="wo-source-field"><span>Source</span>
+            <label id="sourceCardSourceField" class="wo-source-field"><span>Source</span>
               <select id="sourceCardSource"></select>
             </label>
             <div id="sourceCardNew" class="wo-source-new">
@@ -13617,8 +13647,9 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
                 <label class="wo-source-field wo-source-field-short"><span>Year</span><input id="sourceCardYear" type="text" inputmode="numeric" autocomplete="off" /></label>
               </div>
               <label class="wo-source-field"><span>Address</span><input id="sourceCardUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+              <p class="wo-source-help">An organisation as author goes in braces: {The Towpath Review}. <span id="sourceCardShared" class="wo-hidden">Every card from this source follows these details.</span></p>
             </div>
-            <div class="wo-source-row">
+            <div id="sourceCardCardRow" class="wo-source-row">
               <label class="wo-source-field wo-source-field-short"><span>Page <i>(optional)</i></span><input id="sourceCardPage" type="text" autocomplete="off" placeholder="p. 12" /></label>
               <label class="wo-source-field"><span>Note <i>(optional)</i></span><input id="sourceCardNote" type="text" autocomplete="off" /></label>
             </div>
@@ -13628,6 +13659,9 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
             </div>
           </form>
           <div id="sourceCardsList" class="wo-drawer-list"></div>
+          <!-- A backup's <name>.sources.json read back into this draft (slice C1b, ADR 0069). -->
+          <p class="wo-sources-back"><button id="sourceCardsBackBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Add the cards of a backup's .sources.json file to this draft">Cards from a backup…</button>
+            <input id="sourceCardsBackInput" type="file" accept=".json,application/json" class="wo-hidden" aria-label="A backup's .sources.json file" /></p>
         </div>
       </aside>
 
@@ -28272,12 +28306,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return byId(read(doc).cards, cardId);
   }
 
-  function typed(input) {
-    var given = isRecord(input) ? input : {};
-    var out = SOURCE_FIELDS.reduce(function (made, name) {
+  /** A source's four details, as they are kept. */
+  function details(given) {
+    return SOURCE_FIELDS.reduce(function (made, name) {
       made[name] = clean(given[name], LIMITS.field);
       return made;
     }, {});
+  }
+
+  function typed(input) {
+    var given = isRecord(input) ? input : {};
+    var out = details(given);
     var readwise = clean(given.readwise, 40);
     if (readwise) out.readwise = readwise; // only an imported card's source says which of Readwise's it is
     return out;
@@ -28494,6 +28533,34 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return { key: source.key, made: !entry, before: before, after: doc.meta.references };
   }
 
+  /**
+   * The reference made from a source, after the source was edited (C1b): 'rewritten' in its place
+   * while it is still exactly the entry the app wrote for the source as it was (`was`); 'kept' when
+   * the writer has changed it, or it was theirs before; 'none' when the draft has no entry for it.
+   */
+  function rewrite(doc, source, was) {
+    if (!source.key || !References.of(doc).entry(source.key)) return 'none';
+    var at = doc.meta.references.indexOf(was);
+    if (at === -1 || !named(source)) return 'kept';
+    doc.meta.references = doc.meta.references.slice(0, at) + bibtex(source, source.key) + doc.meta.references.slice(at + was.length);
+    return 'rewritten';
+  }
+
+  /**
+   * Change a source's title, author, year and address: { source, changed, reference } (see rewrite),
+   * or null when it is not here. Its id, its key and Readwise's id for it stay, so its cards, their
+   * citations and a later import still find it.
+   */
+  function updateSource(doc, sourceId, input) {
+    var source = byId(read(doc).sources, sourceId);
+    if (!source) return null;
+    var want = details(isRecord(input) ? input : {});
+    var changed = SOURCE_FIELDS.some(function (name) { return clean(source[name], LIMITS.field) !== want[name]; });
+    var was = bibtex(source, source.key);
+    Object.assign(source, want);
+    return { source: source, changed: changed, reference: changed ? rewrite(doc, source, was) : 'none' };
+  }
+
   /** Words as Markdown that shows them as they are. */
   function plainMarkdown(text) {
     return text.replace(/\s+/g, ' ').replace(/([\\*_[\]<>$`~|])/g, '\\$1');
@@ -28556,6 +28623,64 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return restored;
   }
 
+  /* Back in from a backup (slice C1b) ----------------------------------------------------------- */
+
+  var MOST = { text: 2000000, items: 2000 }; // a file from outside: its characters, and its cards or sources
+
+  function parsed(text) {
+    try { return JSON.parse(text); } catch (err) { return null; }
+  }
+
+  /** Each named member is text, or is not there. */
+  function textOrNone(item, names) {
+    return names.every(function (name) { return item[name] === undefined || typeof item[name] === 'string'; });
+  }
+
+  function storedSource(source) {
+    return isSource(source) && textOrNone(source, SOURCE_FIELDS.concat('key', 'readwise'));
+  }
+
+  function storedCard(card) {
+    return isCard(card) && typeof card.sourceId === 'string' && textOrNone(card, ['page', 'note']) && (card.from === undefined || isRecord(card.from));
+  }
+
+  function listed(list, test) {
+    return Array.isArray(list) && list.length <= MOST.items && list.every(test);
+  }
+
+  /**
+   * The cards of a backup's <name>.sources.json, { sources, cards }, or null for anything that is not
+   * the field as the app writes it: the file is from outside, so its size, its counts and every
+   * member read are checked, and restoreFrom() holds each text to the cards' lengths.
+   */
+  function fromBackup(text) {
+    if (typeof text !== 'string' || text.length > MOST.text) return null;
+    var held = parsed(text);
+    if (!isRecord(held) || !listed(held.sources, storedSource) || !listed(held.cards, storedCard) || !held.cards.length) return null;
+    return { sources: held.sources, cards: held.cards };
+  }
+
+  function stamp(card, now) {
+    return typeof card.createdAt === 'number' && isFinite(card.createdAt) ? card.createdAt : now;
+  }
+
+  /**
+   * A backup's cards added to a draft, as add() makes them: each joins the source the draft has (by
+   * Readwise's id, or the same details) or brings its own, with the reference key it had; a passage
+   * that is already a card here is left. How many were added.
+   */
+  function restoreFrom(doc, backup, now, newId) {
+    return backup.cards.filter(function (card) {
+      var excerpt = clean(card.excerpt, LIMITS.excerpt);
+      if (read(doc).cards.some(function (has) { return has.excerpt === excerpt; })) return false;
+      var from = byId(backup.sources, card.sourceId) || {};
+      var made = add(doc, { excerpt: excerpt, page: card.page, note: card.note, from: card.from, source: from }, stamp(card, now), newId);
+      var source = made && byId(read(doc).sources, made.sourceId);
+      if (source && !source.key && from.key && Citations.cleanKey(from.key) === from.key) source.key = from.key.slice(0, LIMITS.field);
+      return Boolean(made);
+    }).length;
+  }
+
   /** The field, as the draft keeps it (kept whole through Source, ADR 0035). */
   function metaFields(meta) {
     return isRecord(meta.sourceCards) ? { sourceCards: meta.sourceCards } : {};
@@ -28570,6 +28695,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     update: update,
     remove: remove,
     restore: restore,
+    updateSource: updateSource,
+    fromBackup: fromBackup,
+    restoreFrom: restoreFrom,
     heading: heading,
     line: line,
     groups: groups,
@@ -28998,6 +29126,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     command('edit.replace', 'Actions', 'Replace…', ['menuReplace'], { words: 'find search', keys: 'Mod+H' }),
     command('view.lab', 'Actions', 'The Lab: findings worth a look', ['labToggleBtn'], { keys: 'Mod+Shift+L', menu: 'Lab', tick: 'lab' }),
     command('view.overflow', 'Actions', 'Overflow: passages set aside', ['overflowToggleBtn'], { keys: 'Mod+Shift+D', menu: 'Overflow', tick: 'overflow' }),
+    command('view.sources', 'Actions', 'Sources: passages from your reading', [], { run: 'sources', words: 'source cards excerpts quotations highlights readwise', menu: 'Sources', tick: 'sources' }),
     command('overflow.extras', 'Actions', 'Overflow: new card and scratch notes', [], { run: 'overflowExtras', words: 'stash card scratchpad outline notes margin' }),
     command('view.source', 'Actions', 'Source: the Markdown underneath', ['sourceToggleBtn'], { keys: 'Mod+U', menu: 'Source', tick: 'source' }),
     command('tools.outline', 'Actions', 'Outline & reorder', ['spineViewBtn'], { words: 'spine', keys: 'Mod+Shift+X', tick: 'outline' }),
@@ -29346,7 +29475,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     ] },
     { label: 'View', items: [
       radio('view.modeWrite'), radio('view.modeEdits'), radio('view.modeReview'), SEPARATOR,
-      'drafts.show', 'view.lab', 'view.overflow', 'view.source', 'tools.outline', 'tools.outlinePanel', SEPARATOR,
+      'drafts.show', 'view.lab', 'view.overflow', 'view.sources', 'view.source', 'tools.outline', 'tools.outlinePanel', SEPARATOR,
       'view.focus', 'view.fullScreen', SEPARATOR,
       'view.zoomIn', 'view.zoomOut', 'view.zoomReset',
       own('developer')
@@ -46201,9 +46330,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function ticks() {
       var s = app.state;
       var mode = viewMode();
+      var onSources = s.settings.panelTab === 'sources';
       return {
         lab: s.labOpen,
-        overflow: s.overflowOpen,
+        overflow: Boolean(s.overflowOpen) && !onSources, // one panel, two tabs: each is ticked on its own (ADR 0069)
+        sources: Boolean(s.overflowOpen) && onSources,
         source: s.sourceMode,
         outline: s.spineView,
         notes: s.outlineOpen,
@@ -57827,7 +57958,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * is made and edited in, and Remove with its Undo. A card goes into the essay (slice C2) as a
  * quotation after the caret's block with its citation on the line below, its source a reference of
  * the draft; a card whose quotation is there says so. A card imported from Readwise (slice C3b,
- * src/readwise-picker-ui.js) says "Readwise" and opens there. The cards' rules are source-cards.js.
+ * src/readwise-picker-ui.js) says "Readwise" and opens there. A source's details are edited in the
+ * same form (slice C1b): with a card of it, or alone from its group's heading or a card's "•••";
+ * the reference the app made from it follows while the writer has not changed it. The cards' rules
+ * are source-cards.js.
  */
 (function (root) {
   'use strict';
@@ -57840,6 +57974,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var TAB_KEYS = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
   var NEW_SOURCE = '';
   var FIELDS = { title: 'sourceCardTitle', author: 'sourceCardAuthor', year: 'sourceCardYear', url: 'sourceCardUrl' };
+  var CARD_ONLY = ['sourceCardExcerptField', 'sourceCardSourceField', 'sourceCardCardRow']; // not shown for a source alone
+  var BACKUP_BYTES = 8000000; // more than the model reads of a .sources.json, whatever its letters: not read at all
+  var WORDS = { card: ['Edit card', 'Save card'], source: ['Edit source', 'Save source'], fresh: ['New card', 'Add card'] };
 
   function node(tag, className, text) {
     var n = document.createElement(tag);
@@ -57860,6 +57997,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var el = app.el;
     var state = app.state;
     var editing = null; // the id of the card in the form, or null for a new one
+    var editingSource = null; // the id of the source whose details alone are in the form
+    var detailsOf = NEW_SOURCE; // the id of the source whose details the form's four fields were filled with
     var drawn = ''; // what the list was last drawn from
 
     function tab() {
@@ -57922,11 +58061,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         select.appendChild(option);
       });
       select.value = chosen;
-      showNewSource();
+      showSource();
     }
 
-    function showNewSource() {
-      el('sourceCardNew').classList.toggle('wo-hidden', el('sourceCardSource').value !== NEW_SOURCE);
+    function sourceOf(doc, id) {
+      return Cards.read(doc).sources.filter(function (source) { return source.id === id; })[0] || null;
+    }
+
+    /** The four details: those of the chosen source, which every card of it follows, or empty for a new one. */
+    function showSource() {
+      var source = sourceOf(app.activeDoc(), el('sourceCardSource').value) || { id: NEW_SOURCE };
+      detailsOf = source.id;
+      Object.keys(FIELDS).forEach(function (name) { el(FIELDS[name]).value = source[name] || ''; });
+      el('sourceCardShared').classList.toggle('wo-hidden', source.id === NEW_SOURCE);
     }
 
     function setForm(open) {
@@ -57935,24 +58082,45 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('newSourceCardBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
     }
 
-    /** The form, for a new card or for `card`; the keyboard goes to the excerpt, or to `focusId`. */
-    function openForm(card, focusId) {
-      var doc = app.activeDoc();
-      var c = card || { sourceId: NEW_SOURCE };
+    /** The form's words and parts for what it edits: a card's, or a source's details alone. */
+    function dress(kind) {
+      el('sourceCardFormTitle').textContent = WORDS[kind][0];
+      el('sourceCardSave').textContent = WORDS[kind][1];
+      CARD_ONLY.forEach(function (id) { el(id).classList.toggle('wo-hidden', kind === 'source'); });
+      el('sourceCardExcerpt').required = kind !== 'source'; // a box that is not shown must not hold the form back
+    }
+
+    function kindOf(card, sourceId) {
+      return sourceId ? 'source' : card ? 'card' : 'fresh';
+    }
+
+    /**
+     * The form, for a new card, for `card`, or for the details alone of the source `sourceId`; the
+     * keyboard goes to the excerpt, or to `focusId`.
+     */
+    function openForm(card, focusId, sourceId) {
+      var c = Object.assign({ excerpt: '', page: '', note: '', sourceId: sourceId || NEW_SOURCE }, card);
       editing = card ? card.id : null;
+      editingSource = sourceId || null;
       el('sourceCardForm').reset();
-      el('sourceCardFormTitle').textContent = card ? 'Edit card' : 'New card';
-      el('sourceCardSave').textContent = card ? 'Save card' : 'Add card';
-      el('sourceCardExcerpt').value = c.excerpt || '';
+      dress(kindOf(card, sourceId));
+      el('sourceCardExcerpt').value = c.excerpt;
       el('sourceCardPage').value = c.page || '';
       el('sourceCardNote').value = c.note || '';
-      sourceOptions(doc, c.sourceId);
+      sourceOptions(app.activeDoc(), c.sourceId);
       setForm(true);
       el(focusId || 'sourceCardExcerpt').focus();
     }
 
+    /** A source's details alone, from its group's heading or a card's "•••": the keyboard goes to the year when it has none. */
+    function openSource(sourceId) {
+      var source = sourceOf(app.activeDoc(), sourceId);
+      if (source) openForm(null, source.year ? 'sourceCardTitle' : 'sourceCardYear', source.id);
+    }
+
     function closeForm() {
       editing = null;
+      editingSource = null;
       setForm(false);
     }
 
@@ -57967,14 +58135,33 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       render();
     }
 
+    function saveCard(doc, input) {
+      return editing ? Cards.update(doc, editing, input, Core.nextId) : Cards.add(doc, input, Date.now(), Core.nextId);
+    }
+
+    /**
+     * The details typed for a source already here: what became of its reference ('rewritten', 'kept',
+     * 'none'), or '' when the form's fields were not filled from it. The page's Undo gets a step, as
+     * for References…, when the source has a reference.
+     */
+    function saveSource(doc, id, details) {
+      var source = sourceOf(doc, id);
+      if (!source || detailsOf !== id) return '';
+      if (source.key) app.pushUndoSnapshot();
+      return Cards.updateSource(doc, id, details).reference;
+    }
+
     function submit(ev) {
       ev.preventDefault();
       var doc = app.activeDoc();
-      var card = editing ? Cards.update(doc, editing, typed(), Core.nextId) : Cards.add(doc, typed(), Date.now(), Core.nextId);
-      if (!card) return el('sourceCardExcerpt').focus();
+      var input = typed();
+      if (!editingSource && !saveCard(doc, input)) return el('sourceCardExcerpt').focus();
+      var reference = saveSource(doc, editingSource || input.sourceId, input.source);
       closeForm();
+      if (reference === 'rewritten') app.renderPageBlocks(); // its citations on the page follow the entry
       changed();
       el('newSourceCardBtn').focus();
+      if (reference === 'kept') app.showToast('The reference keeps its own details', { label: 'References\u2026', run: function () { el('menuReferences').click(); } });
     }
 
     function removeCard(card) {
@@ -57988,6 +58175,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         Cards.restore(doc, taken);
         changed();
       } });
+    }
+
+    /* Back in from a backup ---------------------------------------------------------------- */
+
+    function plural(n) {
+      return n + (n === 1 ? ' card' : ' cards');
+    }
+
+    /** The words of a backup's .sources.json, read as data: its cards join the draft on the page, or a line says why not. */
+    function restoreText(text) {
+      var backup = Cards.fromBackup(text);
+      if (!backup) return app.showToast('That file is not the cards of a Write_On backup (.sources.json)');
+      var added = Cards.restoreFrom(app.activeDoc(), backup, Date.now(), Core.nextId);
+      changed();
+      app.showToast(added ? 'Added ' + plural(added) + ' from the backup' : 'Those cards are already here');
+    }
+
+    function restoreFile(file) {
+      if (!file) return;
+      if (file.size > BACKUP_BYTES) return restoreText(null);
+      var reader = new FileReader();
+      reader.onload = function () { restoreText(String(reader.result)); };
+      reader.readAsText(file);
     }
 
     /* The list ----------------------------------------------------------------------------- */
@@ -58081,6 +58291,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         if (open) menu.firstChild.focus();
       }));
       menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
+      menu.appendChild(button('Edit source\u2026', 'Edit the details of this card\u2019s source', function () { openSource(card.sourceId); }));
       menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
       if (Readwise.openUrl(card)) menu.appendChild(readwiseLink(Readwise.openUrl(card)));
       more.appendChild(menu);
@@ -58119,7 +58330,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       head.appendChild(node('span', 'wo-source-group-count', String(group.cards.length)));
       var list = node('ul', 'wo-source-cards');
       group.cards.forEach(function (card) { list.appendChild(buildCard(group.source, card, Boolean(used[card.id]))); });
-      section.appendChild(head);
+      var top = node('div', 'wo-source-group-top');
+      top.appendChild(head);
+      if (group.source) top.appendChild(button('Edit', 'Edit this source\u2019s details', function () { openSource(group.source.id); }));
+      section.appendChild(top);
       section.appendChild(list);
       return section;
     }
@@ -58149,6 +58363,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('sourcesTabCount').textContent = count;
       el('overflowTabCount').textContent = String((doc.overflow || []).length); // a stored draft is put right after the first draw
       if (editing && !Cards.find(doc, editing)) closeForm(); // another draft is on the page
+      if (editingSource && !sourceOf(doc, editingSource)) closeForm();
       if (state.overflowOpen && tab() === 'sources') renderList(doc);
     }
 
@@ -58163,8 +58378,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         closeForm();
         el('newSourceCardBtn').focus();
       });
-      el('sourceCardSource').addEventListener('change', showNewSource);
+      el('sourceCardSource').addEventListener('change', showSource);
       el('sourceCardForm').addEventListener('submit', submit);
+      el('sourceCardsBackBtn').addEventListener('click', function () { el('sourceCardsBackInput').click(); });
+      el('sourceCardsBackInput').addEventListener('change', function () {
+        restoreFile(el('sourceCardsBackInput').files[0]);
+        el('sourceCardsBackInput').value = '';
+      });
       showTab(tab());
     }
 
@@ -68150,6 +68370,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     viewModeReview: function () { chooseViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); },
     overflowExtras: function () { openOverflowExtras(true); },
+    sources: function () { sourceCardsUi.toggle('sources'); },
     sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },

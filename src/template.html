@@ -609,10 +609,10 @@
             <button id="fromReadwiseBtn" class="wo-btn wo-btn-outline wo-btn-sm wo-hidden" type="button" aria-haspopup="dialog">From Readwise…</button></div>
           <form id="sourceCardForm" class="wo-source-form wo-hidden" aria-labelledby="sourceCardFormTitle">
             <h3 id="sourceCardFormTitle">New card</h3>
-            <label class="wo-source-field"><span>Excerpt</span>
+            <label id="sourceCardExcerptField" class="wo-source-field"><span>Excerpt</span>
               <textarea id="sourceCardExcerpt" rows="4" required placeholder="Paste the passage"></textarea>
             </label>
-            <label class="wo-source-field"><span>Source</span>
+            <label id="sourceCardSourceField" class="wo-source-field"><span>Source</span>
               <select id="sourceCardSource"></select>
             </label>
             <div id="sourceCardNew" class="wo-source-new">
@@ -622,8 +622,9 @@
                 <label class="wo-source-field wo-source-field-short"><span>Year</span><input id="sourceCardYear" type="text" inputmode="numeric" autocomplete="off" /></label>
               </div>
               <label class="wo-source-field"><span>Address</span><input id="sourceCardUrl" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" /></label>
+              <p class="wo-source-help">An organisation as author goes in braces: {The Towpath Review}. <span id="sourceCardShared" class="wo-hidden">Every card from this source follows these details.</span></p>
             </div>
-            <div class="wo-source-row">
+            <div id="sourceCardCardRow" class="wo-source-row">
               <label class="wo-source-field wo-source-field-short"><span>Page <i>(optional)</i></span><input id="sourceCardPage" type="text" autocomplete="off" placeholder="p. 12" /></label>
               <label class="wo-source-field"><span>Note <i>(optional)</i></span><input id="sourceCardNote" type="text" autocomplete="off" /></label>
             </div>
@@ -633,6 +634,9 @@
             </div>
           </form>
           <div id="sourceCardsList" class="wo-drawer-list"></div>
+          <!-- A backup's <name>.sources.json read back into this draft (slice C1b, ADR 0069). -->
+          <p class="wo-sources-back"><button id="sourceCardsBackBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Add the cards of a backup's .sources.json file to this draft">Cards from a backup…</button>
+            <input id="sourceCardsBackInput" type="file" accept=".json,application/json" class="wo-hidden" aria-label="A backup's .sources.json file" /></p>
         </div>
       </aside>
 

@@ -1919,6 +1919,20 @@ test('the menu bar is the command registry\'s: File, Edit, View, Tools, Help, wi
     // Ticks: a toggle that is on is ticked, by the toolbar or by the menu.
     assert.deepEqual([row('View', 'Lab').type, row('View', 'Lab').checked], ['checkbox', false]);
     assert.deepEqual([row('View', 'Review').type, row('View', 'Review').checked], ['radio', true]);
+    // Overflow and Sources share one panel: each is ticked on its own tab only (stream #293, C1b).
+    await chooseMenu(s.app, ['View', 'Sources']);
+    await s.win.waitForSelector('#sourcesPanel:not(.wo-hidden)');
+    await pause(200);
+    bar = (await menuBar(s.app)).bar;
+    assert.deepEqual([row('View', 'Sources').checked, row('View', 'Overflow').checked], [true, false]);
+    await chooseMenu(s.app, ['View', 'Overflow']);
+    await s.win.waitForSelector('#overflowTab[aria-selected="true"]');
+    await pause(200);
+    bar = (await menuBar(s.app)).bar;
+    assert.deepEqual([row('View', 'Sources').checked, row('View', 'Overflow').checked], [false, true]);
+    await chooseMenu(s.app, ['View', 'Overflow']);
+    await s.win.waitForSelector('#overflowDrawer.wo-hidden', { state: 'attached' });
+
     await s.win.click('#labToggleBtn');
     await s.win.waitForSelector('#labDrawer:not(.wo-hidden)');
     await pause(200);
