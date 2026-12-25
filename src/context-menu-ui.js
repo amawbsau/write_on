@@ -732,55 +732,69 @@
 
     /* ---- Cut, Copy and Paste ---- */
 
-    /** After words leave or join a paragraph from the menu: no selection left, and the draft saved. */
-    function dropSelectionAndSave() {
+    /** After words leave or join a paragraph from the menu: no selection left. */
+    function dropSelection() {
       el('selectionToolbar').classList.add('wo-hidden');
       state.selectionState = null;
-      saveToStorage();
     }
 
-    function pastedOverSelection(info, text) {
-      var r = info.range;
-      r.deleteContents();
-      r.insertNode(document.createTextNode(text));
-      return serializeEditableDom(info.editable);
+    /** The menu's selection or caret, while it is still the place on the page it was; else null. */
+    function placeLeft(target, editable) {
+      var info = target.selectionInfo;
+      var range = info ? info.range : target.caretRange;
+      if (!range || !editable.contains(range.startContainer)) return null;
+      return !info || range.toString() === info.text ? range : null;
     }
 
-    /** The words at the caret; at the paragraph's end, as typed, when the caret's place has left the page. */
-    function pastedAtCaret(blk, target, text) {
-      var cr = target.caretRange;
-      var editableEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"] .wo-editable');
-      if (editableEl && editableEl.contains(cr.startContainer)) {
-        cr.insertNode(document.createTextNode(text));
-        return serializeEditableDom(editableEl);
-      }
-      return (blk.variants[blk.activeVariant] || '') + text;
+    function endOf(editable) {
+      var range = document.createRange();
+      range.selectNodeContents(editable);
+      range.collapse(false);
+      return range;
     }
 
-    function pastedAtEnd(blk, text) {
-      var cur = blk.variants[blk.activeVariant] || '';
-      var spacer = cur && !/\s$/.test(cur) && text && !/^\s/.test(text) ? ' ' : '';
-      return cur + spacer + text;
-    }
-
-    function paragraphWithPasted(blk, target, text) {
-      if (target.selectionInfo && target.selectionInfo.range) return pastedOverSelection(target.selectionInfo, text);
-      if (target.caretRange) return pastedAtCaret(blk, target, text);
-      return pastedAtEnd(blk, text);
-    }
-
-    function insertTextIntoContextTarget(target, text) {
-      var doc = activeDoc();
-      var blk = findBlock(doc, target.blockId);
-      if (!blk) return;
+    /** Into code as it was copied: its lines are not Markdown. */
+    function pasteInCode(blk, editable, range, text) {
       pushUndoSnapshot();
+      range.deleteContents();
+      range.insertNode(document.createTextNode(text));
+      blk.variants[blk.activeVariant] = serializeEditableDom(editable);
+      renderSingleBlock(blk.id);
+      saveToStorage();
+      return true;
+    }
 
-      var normalized = String(text == null ? '' : text).replace(/\r\n/g, '\n');
-      var payloadText = normalized.replace(/\n+/g, ' ');
+    /** At the menu's place in the paragraph, as Ctrl+V does; at its end, a space between, when that place has gone. */
+    function pasteInParagraph(blk, target, text) {
+      var editable = app.blockEditable(blk.id);
+      if (!editable) return false;
+      var range = placeLeft(target, editable);
+      if (blk.type === 'code') return pasteInCode(blk, editable, range || endOf(editable), text);
+      var spacer = !range && /\S$/.test(Core.shownVariant(blk)) ? ' ' : '';
+      return app.pasteAt(blk.id, editable, range || endOf(editable), spacer + text);
+    }
 
-      blk.variants[blk.activeVariant] = paragraphWithPasted(blk, target, payloadText);
-      renderSingleBlock(target.blockId);
-      dropSelectionAndSave();
+    /** Over the paragraphs the menu was opened on, if they are all still there. */
+    function pasteOverSelected(info, text) {
+      var over = app.setMultiBlockSelection(info.startBlockId, info.endBlockId);
+      return Boolean(over) && app.pasteOverBlocks(over, text);
+    }
+
+    /** A line copied with its line break stays on its line. */
+    function clipWords(clip) {
+      var text = String(clip).replace(/\r\n?/g, '\n');
+      return /\n/.test(text.trim()) ? text : text.replace(/\n+/g, ' ');
+    }
+
+    /** The words put where the menu was opened, by the same code as Ctrl+V. Whether they are on the page. */
+    function pasteIntoTarget(target, clip) {
+      var text = clipWords(clip);
+      var info = target.selectionInfo;
+      if (info && info.multiBlock) return pasteOverSelected(info, app.pastedWords(text));
+      var blk = findBlock(activeDoc(), target.blockId);
+      if (!blk) return false;
+      if (blk.type === 'table') return app.pasteInCell(blk.id, text);
+      return pasteInParagraph(blk, target, blk.type === 'code' ? text : app.pastedWords(text));
     }
 
     function copySelection(t) {
@@ -805,7 +819,8 @@
         blk.variants[blk.activeVariant] = serializeEditableDom(t.selectionInfo.editable);
         renderSingleBlock(t.blockId);
       }
-      dropSelectionAndSave();
+      dropSelection();
+      saveToStorage();
       showToast('Cut selection');
     }
 
@@ -822,8 +837,9 @@
         showToast('Clipboard empty or unavailable — press Ctrl+V');
         return;
       }
-      insertTextIntoContextTarget(t, clip);
-      showToast('Pasted');
+      var pasted = pasteIntoTarget(t, clip);
+      if (pasted) dropSelection();
+      showToast(pasted ? 'Pasted' : 'Nothing pasted: put the caret in a paragraph first');
     }
 
     function bindClipboard() {

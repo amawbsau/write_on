@@ -189,17 +189,31 @@
       move(ev, blockId, r, c);
     }
 
-    /** Pasted words go in as plain text on one line, whatever was copied. */
-    function paste(ev, box, blockId, r, c) {
-      var text = ev.clipboardData ? String(ev.clipboardData.getData('text/plain') || '') : '';
-      ev.preventDefault();
+    /** The cell of this table that holds the caret or the selection, or null. */
+    function caretCell(blockId) {
       var sel = window.getSelection();
-      if (!text || !sel.rangeCount) return;
-      var range = sel.getRangeAt(0);
+      var node = sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
+      var element = node && node.nodeType === 3 ? node.parentElement : node;
+      var box = element && element.closest ? element.closest('.wo-cell') : null;
+      return box && blockNode(blockId) && blockNode(blockId).contains(box) ? box : null;
+    }
+
+    /** Pasted words go in the caret's cell as plain text on one line, whatever was copied, as one undo step. Whether they went in. */
+    function pasteInCell(blockId, text) {
+      var box = caretCell(blockId);
+      if (!text || !box) return false;
+      app.pushUndoSnapshot();
+      var range = window.getSelection().getRangeAt(0);
       range.deleteContents();
       range.insertNode(document.createTextNode(text.replace(/\s*\n\s*/g, ' ')));
       range.collapse(false);
-      typed(box, blockId, r, c);
+      typed(box, blockId, Number(box.getAttribute('data-r')), Number(box.getAttribute('data-c')));
+      return true;
+    }
+
+    function paste(ev, blockId) {
+      ev.preventDefault();
+      pasteInCell(blockId, ev.clipboardData ? String(ev.clipboardData.getData('text/plain') || '') : '');
     }
 
     /** Bold and italic (Ctrl+B, Ctrl+I) put their Markdown marks round the selected words; a cell takes no other formatting from the browser. */
@@ -241,7 +255,7 @@
       box.addEventListener('blur', function () { leave(box, id, r, c); });
       box.addEventListener('input', function () { typed(box, id, r, c); });
       box.addEventListener('keydown', function (ev) { key(ev, id, r, c); });
-      box.addEventListener('paste', function (ev) { paste(ev, box, id, r, c); });
+      box.addEventListener('paste', function (ev) { paste(ev, id); });
       box.addEventListener('beforeinput', function (ev) { format(ev, box, id, r, c); });
       // The editor never follows a link itself.
       box.addEventListener('click', function (ev) { if (ev.target.closest('a')) ev.preventDefault(); });
@@ -359,7 +373,7 @@
       });
     }
 
-    return { build: build, redraw: redraw, focus: focus, insert: insert, startFromTyped: startFromTyped, syncMenu: syncMenu, bind: bind };
+    return { build: build, redraw: redraw, focus: focus, insert: insert, pasteInCell: pasteInCell, startFromTyped: startFromTyped, syncMenu: syncMenu, bind: bind };
   }
 
   root.WriteOnTableUi = { install: install };

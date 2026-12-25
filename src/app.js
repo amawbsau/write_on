@@ -1217,6 +1217,12 @@
     insertOrWrapMathSelection: insertOrWrapMathSelection,
     linkInlineChords: linkInlineChords,
     makeInlineAltFromSelection: makeInlineAltFromSelection,
+    blockEditable: blockEditable,
+    pasteAt: pasteAt,
+    pasteInCell: function (blockId, text) { return tableUi.pasteInCell(blockId, text); }, // the table part is installed later
+    pasteOverBlocks: pasteOverBlocks,
+    pastedWords: pastedWords,
+    setMultiBlockSelection: setMultiBlockSelection,
     readClipboard: readClipboard,
     resolveGhostAction: resolveGhostAction,
     runOnTakes: runOnTakes,
@@ -4707,6 +4713,7 @@
           cur.classList.contains('wo-ghost') ||
           cur.classList.contains('wo-note') ||
           cur.classList.contains('wo-math') ||
+          cur.classList.contains('wo-cite') ||
           cur.classList.contains('wo-inline-image'))
       ) {
         return cur;
@@ -4733,29 +4740,62 @@
     if (editable) placeCaretAt(editable, editable.textContent.length - renderedLength(afterMd));
   }
 
-  /**
-   * A paste of text (slice M1): an address over a selection links it; several lines become their
-   * own blocks, read as Markdown; one line goes in at the caret and shows its formats at once.
-   */
+  /** Ctrl+V: the text over the selected paragraphs, or else at the live selection in this one. */
   function pasteText(ev, blockId, editable, text) {
     var sel = window.getSelection();
     var range = sel && sel.rangeCount && editable.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0) : null;
+    var over = getMultiSelectedBlockRange();
+    if (over ? pasteOverBlocks(over, text) : pasteAt(blockId, editable, range, text)) ev.preventDefault();
+  }
+
+  /** A caret inside a take, ghosted words, a note, a citation, maths or a picture, moved to just after it: a paste there must not take the piece's place. */
+  function caretOutsidePiece(editable, range) {
+    var piece = range.collapsed ? findAtomicTokenInEditable(range.startContainer, editable) : null;
+    if (!piece) return range;
+    var after = document.createRange();
+    after.setStartAfter(piece);
+    after.collapse(true);
+    return after;
+  }
+
+  /**
+   * A paste of text at a range (slice M1), from Ctrl+V or the right-click menu: an address over a
+   * selection links it; several lines become their own blocks, read as Markdown; one line goes in at
+   * the caret and shows its formats at once. Whether the words went in.
+   */
+  function pasteAt(blockId, editable, range, text) {
     var kind = Links.pasteKind(text, Boolean(range && range.toString().trim()));
     var blk = findBlock(activeDoc(), blockId);
-    if (kind === 'none' || !range || !blk) return;
-    ev.preventDefault();
+    if (kind === 'none' || !range || !blk) return false;
     pushUndoSnapshot();
     markSessionActivity(blockId, 'drafted');
-    var parts = splitEditableSelectionMarkdown(editable, range);
+    var parts = splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range));
     if (kind === 'blocks') {
       pasteBlocks(blk, parts, text);
-      return;
+      return true;
     }
     var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
     blk.variants[blk.activeVariant] = parts.beforeMd + md + parts.afterMd;
     renderSingleBlock(blockId);
     caretBeforeTail(blockId, parts.afterMd);
     saveToStorage();
+    return true;
+  }
+
+  /** Pasted text, read as Markdown, in place of whole selected paragraphs (`over`, from getMultiSelectedBlockRange). Whether the words went in. */
+  function pasteOverBlocks(over, text) {
+    if (!text.trim()) return false;
+    pushUndoSnapshot();
+    var doc = activeDoc();
+    var pasted = Core.parseWorkingMarkdown(text).blocks;
+    doc.blocks.splice.apply(doc.blocks, [over.lo, over.blocks.length].concat(pasted));
+    clearMultiBlockSelection();
+    pasted.forEach(function (b) { markSessionActivity(b.id); });
+    markSessionActivity(null, 'drafted');
+    renderPageBlocks();
+    focusBlock(pasted[pasted.length - 1].id, true);
+    saveToStorage();
+    return true;
   }
 
   /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053). */
