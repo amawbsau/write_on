@@ -128,6 +128,7 @@
     }
 
     function keepInOverflow(text, message) {
+      app.noteStepsLeft(activeDoc());
       activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: text, createdAt: Date.now() });
       refreshStatsAndLabIndicators();
       saveToStorage();

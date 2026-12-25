@@ -177,6 +177,76 @@ test('a draft gone for good comes back whole, but nobody knows what its file hol
   assert.deepEqual(Drafts.keptThroughUndo({ id: 'd1', filePath: '/a.md', meta: { fileMark: 'm', tags: ['a'] } }, null), { id: 'd1', filePath: '/a.md', meta: { tags: ['a'] } });
 });
 
+/** The meta and Overflow an Undo leaves: `then` before the step, `left` as the step left it, `now` typed in since. */
+function undone(then, left, now) {
+  function draft(at) { return { id: 'd1', overflow: at.overflow || [], meta: at.meta || {} }; }
+  var before = JSON.stringify([then, left, now]);
+  var got = Drafts.keptThroughUndo(draft(then), draft(now), draft(left));
+  assert.equal(JSON.stringify([then, left, now]), before, 'none of the three is changed');
+  return got;
+}
+
+test('scratch notes typed since the step stay through its Undo; those the step changed go back', function () {
+  function scratch(then, left, now) {
+    return undone({ meta: { overflowNotes: then } }, { meta: { overflowNotes: left } }, { meta: { overflowNotes: now } }).meta.overflowNotes;
+  }
+  assert.equal(scratch('a', 'a', 'a b'), 'a b', 'the step left them alone');
+  assert.equal(scratch('a', 'a', ''), '', 'emptied by the writer');
+  assert.equal(scratch('a', 'z', 'z'), 'a', 'the step changed them, nothing typed');
+  assert.equal(scratch('a', 'z', 'z\n\nmine\n\n\nand this'), 'a\n\nmine\n\nand this', 'both: the lines typed since are put below');
+  assert.equal(scratch('a', 'z', 'z more'), 'a\n\nz more', 'a line edited since is kept whole');
+  assert.equal(scratch('a', 'y\nz', 'y'), 'a', 'only taken away since: nothing to keep');
+  assert.equal(scratch('a', 'z', 'z\na'), 'a', 'a line that comes back is not said twice');
+  assert.equal(scratch('', 'z', 'z\nmine'), 'mine');
+  assert.equal('overflowNotes' in undone({}, {}, {}).meta, false);
+  assert.equal(undone({}, {}, { meta: { overflowNotes: 'typed' } }).meta.overflowNotes, 'typed');
+  assert.equal(undone({}, { meta: { overflowNotes: 'z' } }, { meta: { overflowNotes: 'z\nmine' } }).meta.overflowNotes, 'mine');
+});
+
+test('a paragraph\'s note typed, changed or removed since the step stays so; the rest are as before the step', function () {
+  function note(id, text, lead) { return { blockId: id, lead: lead || id, note: text }; }
+  function notes(then, left, now) {
+    return undone({ meta: { paragraphNotes: then } }, { meta: { paragraphNotes: left } }, { meta: { paragraphNotes: now } }).meta.paragraphNotes;
+  }
+  assert.deepEqual(notes(undefined, undefined, [note('p', 'typed')]), [note('p', 'typed')]);
+  assert.deepEqual(notes([note('p', 'a')], [note('p', 'a')], [note('p', 'b'), note('q', 'c')]), [note('q', 'c'), note('p', 'b')]);
+  assert.equal(notes([note('p', 'a')], [note('p', 'a')], undefined), undefined, 'removed since');
+  assert.deepEqual(notes([note('p', 'a')], [note('new', 'z')], [note('new', 'z'), note('p', 'mine')]), [note('p', 'mine')], 'the step\'s own note goes');
+  assert.deepEqual(notes([note('p', 'a')], [note('new', 'z')], [note('new', 'z mine')]), [note('new', 'z mine'), note('p', 'a')], 'words typed in it stay');
+  assert.deepEqual(notes([note('p', 'a')], [note('p', 'z')], []), [note('p', 'a')], 'what the step replaced comes back');
+  assert.deepEqual(notes([note('p', 'a', 'old words')], [note('p', 'a', 'new words')], [note('p', 'a', 'newer words')]), [note('p', 'a', 'old words')], 'a note follows its words back');
+});
+
+test('an Overflow card written, edited or deleted since the step stays so; the step\'s own card goes', function () {
+  function card(id, text) { return { id: id, text: text, createdAt: 1 }; }
+  function gone(id, text) { return Object.assign(card(id, text), { deletedAt: 2 }); }
+  var old = card('o', 'old');
+  var swept = card('s', 'swept');
+  function cards(then, left, now, deleted) {
+    var got = undone({ overflow: then }, { overflow: left }, { overflow: now, meta: deleted ? { deletedCards: deleted } : {} });
+    return [got.overflow, got.meta.deletedCards];
+  }
+  assert.deepEqual(cards([old], [swept, old], [card('n', 'new'), swept, old]), [[card('n', 'new'), old], undefined]);
+  assert.deepEqual(cards([old], [swept, old], [swept, card('o', 'edited')]), [[card('o', 'edited')], undefined]);
+  assert.deepEqual(cards([old], [swept, old], [card('s', 'swept, edited'), old]), [[card('s', 'swept, edited'), old], undefined]);
+  assert.deepEqual(cards([old], [swept, old], [swept], [gone('o', 'old')]), [[], [gone('o', 'old')]], 'deleted: in Recently deleted, once');
+  assert.deepEqual(cards([old], [swept, old], [old], [gone('s', 'swept')]), [[old], undefined], 'its words are back on the page');
+  assert.deepEqual(cards([old], [], []), [[old], undefined], 'the step used it up');
+  assert.deepEqual(cards([], [], [], [gone('n', 'new')]), [[], [gone('n', 'new')]], 'written and deleted since');
+  assert.deepEqual(cards([card(undefined, 'a'), card('d', 'b'), card('d', 'c')], [card(undefined, 'a'), card('d', 'b'), card('d', 'c')],
+    [card('n', 'new'), card(undefined, 'a'), card('d', 'b'), card('d', 'c')])[0].map(function (c) { return c.text; }), ['new', 'a', 'b', 'c'], 'no id, or one id twice: none is lost');
+  assert.deepEqual(undone({ meta: { deletedCards: [gone('g', 'g')] } }, { meta: { deletedCards: [gone('g', 'g')] } }, {}).meta, {}, 'deleted for good stays gone');
+});
+
+test('a step nobody typed after, or one with no record of how it left the draft, is undone whole', function () {
+  var then = { id: 'd1', overflow: [], meta: { overflowNotes: 'a', references: '@misc{a}', images: { x: 1 } } };
+  var now = { id: 'd1', overflow: [{ id: 'o', text: 'o' }], meta: { overflowNotes: 'z', references: '@misc{z}', images: { y: 1 }, tags: ['t'] } };
+  var whole = { id: 'd1', filePath: undefined, overflow: [], meta: Object.assign({}, then.meta, { tags: ['t'] }) };
+  assert.deepEqual(Drafts.keptThroughUndo(then, now), whole);
+  assert.deepEqual(Drafts.keptThroughUndo(then, now, now), whole);
+  assert.deepEqual(Drafts.keptThroughUndo(then, null, now).meta, then.meta, 'a draft gone for good comes back as it was');
+});
+
 test('a channel copy takes the brief, kind, folder and tags, and nothing else (ADR 0022)', function () {
   assert.deepEqual(Drafts.copiedToSibling({
     brief: { oneThing: 'Warm rooms' }, clearWriting: true, pieceKind: 'decision', folder: 'Poems', tags: ['sea'],
