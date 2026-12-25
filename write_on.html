@@ -60104,7 +60104,8 @@ module.exports = {
       var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide, slug: slug, takeOld: takeOld }));
       if (!res.ok) return publishFailed(res);
       chosen = { docId: null, slug: null };
-      await published(doc);
+      // Undo may have replaced the draft's object while the publish was away (stream #188): the one now among the drafts is marked.
+      await published(app.draftById(doc.id) || doc);
       keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
       if (doc.id === app.state.activeDocId) app.wentOut({ kind: 'page' }); // the end is offered after a publish (FW-15, ADR 0065)
     }
