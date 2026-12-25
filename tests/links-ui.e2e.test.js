@@ -32,8 +32,8 @@ function blockText(ctx) {
 test('Link with the caret in no paragraph says so and opens no box', async function () {
   await withApp('Nets dried.', async function (ctx) {
     ctx.win.getSelection().removeAllRanges();
-    ctx.doc.body.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'K', ctrlKey: true, shiftKey: true, bubbles: true, cancelable: true }));
-    assert.match(ctx.doc.body.textContent, /Put the caret in a paragraph to add a link/);
+    byId(ctx, 'selLinkBtn').click();
+    assert.match(byId(ctx, 'toastContainer').textContent, /Put the caret in a paragraph to add a link/);
     assert.equal(byId(ctx, 'linkPopover').classList.contains('wo-hidden'), true);
   });
 });
