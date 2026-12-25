@@ -17,4 +17,16 @@ ADRs 0012, 0013, 0015, 0019, 0020 and 0022 each put a field in a draft's `meta`,
 
 - Undoing this is easy: the call sites can list the modules again; nothing stored differs, key for key and in the same order.
 - `drafts.js` loads before the meta modules in the page, so it finds each when first called (`root.WriteOn…`, else `require`), as `todays-ink.js` finds `snapshots.js`.
-- Open question to the owner (stream #188): should the round trip keep all the old meta and let the Markdown override, so no field could ever be lost? Today it keeps only what the list names, as before.
+- The question left open here, whether the round trip should keep all the old meta and let the Markdown override, is answered by the amendment below: yes.
+
+## Amended 25 December 2026: kept unless the text says otherwise (stream #188, `source-keeps`)
+
+The list lost data. `historySnapshots`, `targetWords`, `botOptions`, `sessionStats` and `backedClaims` had no owner on it, and neither had the draft's own `createdAt`, so opening Source and closing it dropped them, as did loading a file changed outside into its draft (ADR 0058). Decisions 2 and 4 are replaced:
+
+1. **Source closed with its text unchanged does nothing.** The text area's own value, read back as Source opens, is what it is compared with. No save, no edit, no sync.
+2. **Kept is the default.** The draft is changed in place (`SourceText.replace`, `src/source-text.js`), and only its title, paragraphs, Overflow cards, `overflowNotes`, `references` and pictures, which the working `.md` says, and only those that read otherwise than they did. `Drafts.keptThroughSource(old, fresh, was)` keeps every other meta field, listed nowhere. **Adding a field needs nothing here**; a module still exports `metaFields` when a channel copy takes its field, or it tidies it.
+3. **A paragraph or card whose text is the same is the same one**, its id and all that hangs on it kept, moved or not. Between two such, as many old as new are the same ones, edited. An empty paragraph, which the text doesn't show, stays. Otherwise the text's paragraphs are new.
+4. **One undo step, and Time-Lapse has the draft from before**, for Source and for a file loaded.
+5. **Words typed in Source go to the draft it shows, whichever way it is left**: opening a file and closing or reloading the page dropped them before.
+
+`tests/source-text.test.js` reads the fields' names from `src/` itself and holds each to decision 2. Nothing stored changes shape.

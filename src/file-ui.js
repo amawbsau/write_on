@@ -248,6 +248,7 @@
         dismiss();
         fetch().then(function (res) {
           if (refused('open', res, '') || !res || res.canceled) return;
+          if (app.state.sourceMode) app.toggleSourceMode(); // what was typed there is a change of the draft's own
           var untouched = !own && FileStatus.fingerprint(textOf(doc)) === asked;
           app.loadOpenedMarkdown(res.content, res.filePath, untouched ? doc : null);
         });

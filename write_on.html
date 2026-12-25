@@ -28189,7 +28189,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
  * Write_On Drafts
  * Pure decisions behind the drafts sidebar (docs/reviews/2026-12-11-ui-slices.md, slice 4): what
  * each draft's row says, which drafts a search keeps, and the files in "Back up all drafts"; and
- * which of a draft's meta survives a trip through Source (stream #188, slice 4).
+ * how a draft's meta is brought up to date from its text (stream #188, slice 4 and source-keeps).
  */
 (function (root) {
   'use strict';
@@ -28297,83 +28297,56 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return 'write-on-drafts-' + Days.dayKey(new Date(now)) + '.zip';
   }
 
-  /** The paragraph notes, which no module owns: kept whole while the draft has some. */
-  var PARAGRAPH_NOTES = {
-    metaFields: function (meta) {
-      return meta.paragraphNotes ? { paragraphNotes: meta.paragraphNotes } : {};
-    }
-  };
-
   /**
-   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045, 0052, 0054, 0065, 0069), in the
-   * order a round trip has always written them. Each exports metaFields(meta): what of it the draft
-   * keeps. The modules load after this one in the page, so each is found when first needed.
+   * What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. Each owner's
+   * metaFields(meta) says what of its field a draft holds (ADR 0035). The modules load after this
+   * one in the page, so each is found when first needed.
    */
-  var META_FIELDS = [
+  var SIBLING_FIELDS = [
     ['WriteOnBrief', './brief.js'],
     ['WriteOnPieceKinds', './piece-kinds.js'],
-    PARAGRAPH_NOTES,
-    ['WriteOnDraftLists', './draft-lists.js'],
     ['WriteOnFolders', './folders.js'],
-    ['WriteOnFileStatus', './file-status.js'],
-    ['WriteOnTags', './tags.js'],
-    ['WriteOnExperiments', './experiments.js'],
-    ['WriteOnReaders', './readers.js'],
-    ['WriteOnChannels', './channels.js'],
-    ['WriteOnOverflowBin', './overflow-bin.js'],
-    ['WriteOnBoard', './board.js'],
-    ['WriteOnPages', './pages.js'],
-    ['WriteOnFinish', './finish.js'],
-    ['WriteOnSourceCards', './source-cards.js']
+    ['WriteOnTags', './tags.js']
   ];
 
-  /** What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. */
-  var SIBLING_FIELDS = [META_FIELDS[0], META_FIELDS[1], META_FIELDS[4], META_FIELDS[6]];
-
   function owner(entry) {
-    return Array.isArray(entry) ? root[entry[0]] || require(entry[1]) : entry;
+    return root[entry[0]] || require(entry[1]);
   }
 
-  /** Every listed owner's metaFields of `meta`, merged in list order. */
-  function fieldsOf(entries, meta) {
-    var m = meta || {};
-    return entries.reduce(function (out, entry) {
-      return Object.assign(out, owner(entry).metaFields(m));
-    }, {});
-  }
+  /** The meta fields the working .md says in words of its own; its pictures are added to the draft's. */
+  var SAID_META = ['overflowNotes', 'references'];
 
-  /** `key` from the old meta when the Source text gave none: what Markdown can't say. */
-  function keepUnsaid(out, old, key, said) {
-    if (said(old[key]) && !said(out[key])) out[key] = old[key];
-  }
-
-  function truthy(value) {
-    return Boolean(value);
-  }
-
-  function given(value) {
-    return value != null;
+  /** The draft's pictures with the text's: one it has too keeps what the text doesn't say of it (its alt text). */
+  function withPictures(old, fresh) {
+    var out = Object.assign({}, old);
+    Object.keys(fresh || {}).forEach(function (id) { out[id] = Object.assign({}, out[id], fresh[id]); });
+    return out;
   }
 
   /**
-   * The meta of a draft rebuilt from its Source text (`fresh`) with what the old meta keeps through
-   * the trip: its images under the text's own; the Ghost post, feature image and word budget when the
-   * text has none; and every owner's metaFields. Adding a field to a draft's meta means adding its
-   * owner to META_FIELDS, nothing in app.js. Neither meta given is changed.
+   * The meta of a draft brought up to date from its text (Source view, or its file changed outside):
+   * all of `old`, but for what the text says and now says otherwise. `was` is the meta read from the
+   * text as it last stood, `fresh` from the text now. A field nobody lists is kept (ADR 0035's
+   * amendment). None of the three is changed.
    */
-  function keptThroughSource(old, fresh) {
-    var o = old || {};
-    var out = Object.assign({}, fresh);
-    out.images = Object.assign({}, o.images || {}, out.images || {});
-    keepUnsaid(out, o, 'ghostPost', truthy);
-    keepUnsaid(out, o, 'featureImageRef', truthy);
-    keepUnsaid(out, o, 'wordBudget', given);
-    return Object.assign(out, fieldsOf(META_FIELDS, o));
+  function keptThroughSource(old, fresh, was) {
+    var before = was || {};
+    var out = Object.assign({}, old);
+    out.images = withPictures(out.images, fresh.images);
+    SAID_META.forEach(function (key) {
+      if (fresh[key] === before[key]) return;
+      if (fresh[key] === undefined) delete out[key];
+      else out[key] = fresh[key];
+    });
+    return out;
   }
 
   /** The meta a channel copy copies from its draft (ADR 0022). */
   function copiedToSibling(meta) {
-    return fieldsOf(SIBLING_FIELDS, meta);
+    var m = meta || {};
+    return SIBLING_FIELDS.reduce(function (out, entry) {
+      return Object.assign(out, owner(entry).metaFields(m));
+    }, {});
   }
 
   var WriteOnDrafts = {
@@ -41437,6 +41410,206 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
 ;
 /*
+ * Write_On Source text
+ * A draft brought up to date from its text: edited in Source view, or loaded from its file, changed
+ * outside (stream #188, source-keeps; ADR 0035's amendment). The working .md says a draft's title,
+ * paragraphs, Overflow cards, overflow notes, references and pictures, and nothing else, so only
+ * those are replaced, and only where the text changed. The rest of the draft stays: a paragraph or
+ * card whose text is the same is the same one, id and all, and one edited in place keeps its id.
+ * Pure: drafts and text in; `replace` changes the draft it is given.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore || require('./core.js');
+  var Drafts = root.WriteOnDrafts || require('./drafts.js');
+  var History = root.WriteOnHistory || require('./history.js');
+
+  function cardsIn(cards) {
+    return Core.parseWorkingMarkdown(Core.serializeWorkingMarkdown({ blocks: [], overflow: cards })).overflow;
+  }
+
+  /** What the text says of a paragraph and of a card, and how a list of each reads back from it. */
+  var BLOCKS = {
+    says: ['type', 'ghosted', 'variants', 'activeVariant', 'fullwidth', 'indent', 'start', 'lang'],
+    read: function (blocks) { return Core.readBlocks(Core.writeBlocks(blocks)); }
+  };
+  var CARDS = { says: ['text'], read: cardsIn };
+
+  /** What the text says of an item, as one line: equal for equal text. */
+  function keyOf(item, kind) {
+    return JSON.stringify(kind.says.map(function (field) { return item[field]; }));
+  }
+
+  function keysOf(items, kind) {
+    return items.map(function (item) { return keyOf(item, kind); });
+  }
+
+  /**
+   * How each of a draft's items reads back from the text: a list of keys each, none for an empty
+   * paragraph, more than one for a paragraph the text splits. Read together, so that a list item has
+   * its place in its list; one by one where, together, they don't add up.
+   */
+  function readingsOf(items, kind) {
+    var alone = items.map(function (item) { return keysOf(kind.read([item]), kind); });
+    var together = keysOf(kind.read(items), kind);
+    var count = alone.reduce(function (sum, keys) { return sum + keys.length; }, 0);
+    if (count !== together.length) return alone;
+    return alone.map(function (keys) { return together.splice(0, keys.length); });
+  }
+
+  /** Where each old line is among the new ones, by position; -1 for one that is gone or changed. */
+  function linesUp(before, after) {
+    var out = [];
+    var at = 0;
+    History.diff(before.join('\n'), after.join('\n')).forEach(function (op) {
+      if (op.type !== 'add') out.push(op.type === 'same' ? at : -1);
+      if (op.type !== 'del') at += 1;
+    });
+    return out;
+  }
+
+  /** Whether an item is all there and in one piece, given where each of its lines is. */
+  function whole(places) {
+    return places.length > 0 && places[0] !== -1 && places.every(function (p, i) { return p === places[0] + i; });
+  }
+
+  /** The items that are in the text as they were, where they were or moved: each given its place `at`, its lines taken. */
+  function placeUnchanged(rows, keys, taken) {
+    var up = linesUp([].concat.apply([], rows.map(function (row) { return row.keys; })), keys);
+    rows.forEach(function (row) {
+      var places = up.splice(0, row.keys.length);
+      if (!whole(places)) return;
+      row.at = places[0];
+      row.anchor = true;
+      places.forEach(function (p) { taken[p] = true; });
+    });
+    rows.forEach(function (row) {
+      if (row.at !== undefined || row.keys.length !== 1) return;
+      var p = keys.findIndex(function (key, i) { return !taken[i] && key === row.keys[0]; });
+      if (p === -1) return;
+      row.at = p;
+      taken[p] = true;
+    });
+  }
+
+  function isWritten(row) {
+    return row.keys.length > 0;
+  }
+
+  /**
+   * Between two unchanged items, the old ones left and the new text left: as many of each are the
+   * same ones, edited. Otherwise only an empty paragraph can be told: the new text was written in it.
+   */
+  function pairGap(rows, free) {
+    var left = rows.filter(function (row) { return row.at === undefined && !row.unseen; });
+    var written = left.filter(isWritten);
+    var same = [written, left].filter(function (list) { return list.length === free.length; })[0];
+    (same || left.filter(function (row) { return !isWritten(row); })).slice(0, free.length).forEach(function (row, i) {
+      row.at = free[i];
+      row.edited = true;
+    });
+  }
+
+  function pairEdited(rows, count, taken) {
+    var gap = [];
+    var from = 0;
+    function close(upTo) {
+      var free = [];
+      for (var p = from; p < upTo; p += 1) if (!taken[p]) free.push(p);
+      pairGap(gap, free);
+      gap = [];
+    }
+    rows.forEach(function (row) {
+      if (!row.anchor) return void gap.push(row);
+      close(row.at);
+      from = row.at + row.keys.length;
+    });
+    close(count);
+  }
+
+  /** The old item with what the text now says of it, and all else it held. */
+  function withText(old, fresh, kind) {
+    var kept = Object.assign({}, old);
+    kind.says.forEach(function (field) {
+      if (field in fresh) kept[field] = fresh[field];
+      else delete kept[field];
+    });
+    return kept;
+  }
+
+  /** The new list: the text's items in order, the old ones in their places, and after its neighbour each the text doesn't show. */
+  function assemble(rows, fresh, taken, kind) {
+    var out = fresh.map(function (item, p) { return taken[p] ? [] : [item]; });
+    var after = [];
+    var here = after;
+    rows.forEach(function (row) {
+      if (row.at !== undefined) {
+        here = out[row.at + Math.max(row.keys.length, 1) - 1];
+        if (row.edited) out[row.at] = here = [withText(row.item, fresh[row.at], kind)];
+        else here.unshift(row.item);
+      } else if (row.unseen || !isWritten(row)) {
+        here.push(row.item);
+      }
+    });
+    return [].concat.apply(after, out);
+  }
+
+  /**
+   * A draft's items brought up to date with the text's: `was`, as the text last showed them (`ids`
+   * the draft's then), and `now`. An item added to the draft since, which the text never showed, stays.
+   */
+  function broughtUpToDate(items, was, now, ids, kind) {
+    var keys = keysOf(now, kind);
+    var before = keysOf(was, kind);
+    if (before.join('\n') === keys.join('\n')) return items;
+    var readings = readingsOf(items, kind);
+    var rows = items.map(function (item, i) {
+      var seen = ids[item.id] || readings[i].every(function (key) { return before.indexOf(key) !== -1; });
+      return { item: item, keys: readings[i], unseen: !seen };
+    });
+    var taken = [];
+    placeUnchanged(rows, keys, taken);
+    pairEdited(rows, keys.length, taken);
+    return assemble(rows, now, taken, kind);
+  }
+
+  /** What Source shows of a draft, kept while it is open: the draft's id, the text, and the ids of what is in it. */
+  function shown(doc, text) {
+    var ids = {};
+    doc.blocks.concat(doc.overflow || []).forEach(function (item) { ids[item.id] = true; });
+    return { docId: doc.id, text: text, ids: ids };
+  }
+
+  /** The draft's text as Source shows it: its pictures' data left out. */
+  function textOf(doc) {
+    return Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true });
+  }
+
+  /** The draft (changed in place) with the words of `parsed`, a text read, that replace those of `before` (see `shown`). */
+  function replace(doc, before, parsed) {
+    var was = Core.parseWorkingMarkdown(before.text);
+    if (parsed.title !== was.title) doc.title = parsed.title;
+    doc.blocks = broughtUpToDate(doc.blocks, was.blocks, parsed.blocks, before.ids, BLOCKS);
+    doc.overflow = broughtUpToDate(doc.overflow || [], was.overflow, parsed.overflow, before.ids, CARDS);
+    doc.meta = Drafts.keptThroughSource(doc.meta, parsed.meta, was.meta);
+    return doc;
+  }
+
+  var WriteOnSourceText = {
+    shown: shown,
+    textOf: textOf,
+    replace: replace
+  };
+
+  root.WriteOnSourceText = WriteOnSourceText;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnSourceText;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Snapshots
  * Compare with an earlier snapshot (writing help item 8, issue #22): Time-Lapse's word-level
  * comparison of a snapshot with the draft now, the then-and-now table, the names of a session's
@@ -47082,6 +47255,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         dismiss();
         fetch().then(function (res) {
           if (refused('open', res, '') || !res || res.canceled) return;
+          if (app.state.sourceMode) app.toggleSourceMode(); // what was typed there is a change of the draft's own
           var untouched = !own && FileStatus.fingerprint(textOf(doc)) === asked;
           app.loadOpenedMarkdown(res.content, res.filePath, untouched ? doc : null);
         });
@@ -64098,7 +64272,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var Critic = root.WriteOnCritic;
   var Docx = root.WriteOnDocx;
-  var Drafts = root.WriteOnDrafts;
   var Latex = root.WriteOnLatex;
   var LatexBundle = root.WriteOnLatexBundle;
   var Notes = root.WriteOnNotes;
@@ -64106,6 +64279,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Publish = root.WriteOnPublish;
   var Quotes = root.WriteOnQuotes;
   var Slips = root.WriteOnSlips;
+  var SourceText = root.WriteOnSourceText;
   var Tags = root.WriteOnTags;
 
   /** The part, wired to the app context. Returns what app.js calls. */
@@ -64204,10 +64378,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       el('browserFileInput').click();
     }
 
-    /** A working .md's text as a draft: its front matter's tags with it. `id` keeps a draft's own. */
-    function parseOpenedMarkdown(content, filePath, id) {
+    /** A working .md's text as a draft: its front matter's tags with it. */
+    function parseOpenedMarkdown(content, filePath) {
       var front = Tags.readFrontMatter(content);
-      var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null, id: id });
+      var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null });
       Tags.addTo(doc, front.tags.join(','));
       return doc;
     }
@@ -64215,22 +64389,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     /**
      * Show a working .md's text as a draft: a new one, or, given `into` (a draft kept in that file
      * with no changes of its own, ADR 0058), that draft brought up to date where it is, keeping what
-     * the file doesn't hold as Source view does.
+     * the file doesn't hold as Source view does. Source is left first, with what was typed there.
      */
     function loadOpenedMarkdown(content, filePath, into) {
-      if (state.sourceMode) {
-        state.sourceMode = false;
-        el('sourceView').classList.add('wo-hidden');
-        el('pageView').classList.remove('wo-hidden');
-        el('sourceToggleBtn').classList.remove('is-active');
-      }
-      var at = state.docs.indexOf(into);
-      var doc = parseOpenedMarkdown(content, filePath, at === -1 ? undefined : into.id);
-      if (at === -1) {
+      if (state.sourceMode) toggleSourceMode();
+      var doc = parseOpenedMarkdown(content, filePath);
+      if (state.docs.indexOf(into) === -1) {
         state.docs.unshift(doc);
       } else {
-        doc.meta = Drafts.keptThroughSource(into.meta, doc.meta);
-        state.docs[at] = doc;
+        app.replaceDraftText(into, SourceText.shown(into, SourceText.textOf(into)), doc, 'Before loading the changed file');
+        Tags.addTo(into, Tags.tagsOf(doc).join(','));
+        doc = into;
       }
       state.activeDocId = doc.id;
       state.trimProposals = [];
@@ -64592,6 +64761,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Outline = globalThis.WriteOnOutline;
   var Board = globalThis.WriteOnBoard;
   var SourceCards = globalThis.WriteOnSourceCards;
+  var SourceText = globalThis.WriteOnSourceText;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
@@ -64879,6 +65049,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     closeTimelapse: closeTimelapse,
     // What the drawing place (src/drawing-ui.js) uses of app.js: leaving Source, and a draft's images.
     toggleSourceMode: toggleSourceMode,
+    replaceDraftText: replaceDraftText,
     insertImageDataUri: insertImageDataUri,
     openImagePopover: openImagePopover,
     performUndo: performUndo, // the Board's Undo after Apply (src/board-ui.js)
@@ -65255,7 +65426,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
    */
   function saveBeforeLeaving() {
     setAsideHeld(el('altPopover'));
-    if (!state.dirtySaveTimer) return;
+    var typed = state.sourceMode && takeSource(); // Source stays open: the page may come back
+    if (!state.dirtySaveTimer && !typed) return;
     clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = null;
     saveToStorage();
@@ -71183,32 +71355,51 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
    * Raw Source View & Multi-Draft Management
    * ------------------------------------------------------------------------*/
 
+  var sourceShown = null; // what Source shows, and of which draft (SourceText.shown), while it is open
+
+  /** A draft's words replaced by a text's (Source, or its file loaded): one undo step, and Time-Lapse has the draft from before. */
+  function replaceDraftText(doc, before, parsed, label) {
+    state.activeDocId = doc.id;
+    pushUndoSnapshot();
+    recordHistorySnapshot(label);
+    SourceText.replace(doc, before, parsed);
+  }
+
+  /** What was typed in Source, into the draft it shows; into a new one if that has gone. False when nothing was. */
+  function takeSource() {
+    var text = el('sourceTextarea').value;
+    if (text === sourceShown.text) return false;
+    var parsed = Core.parseWorkingMarkdown(text);
+    var doc = draftById(sourceShown.docId);
+    if (doc) {
+      replaceDraftText(doc, sourceShown, parsed, 'Before an edit in Source');
+    } else {
+      doc = parsed;
+      state.docs.unshift(doc);
+      state.activeDocId = doc.id;
+    }
+    sourceShown = SourceText.shown(doc, text);
+    return true;
+  }
+
   function toggleSourceMode() {
     var doc = activeDoc();
     if (!doc) return;
-    state.sourceMode = !state.sourceMode;
+    var on = !state.sourceMode;
+    var changed = !on && takeSource();
+    state.sourceMode = on;
     closeAllPopoversExcept(null);
+    el('pageView').classList.toggle('wo-hidden', on);
+    el('sourceView').classList.toggle('wo-hidden', !on);
+    el('sourceToggleBtn').classList.toggle('is-active', on);
 
-    if (state.sourceMode) {
-      el('sourceTextarea').value = Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true });
-      el('pageView').classList.add('wo-hidden');
-      el('sourceView').classList.remove('wo-hidden');
-      el('sourceToggleBtn').classList.add('is-active');
+    if (on) {
+      el('sourceTextarea').value = SourceText.textOf(doc);
+      sourceShown = SourceText.shown(doc, el('sourceTextarea').value); // as the text area has it: its own line breaks
       el('sourceTextarea').focus();
     } else {
-      var rawMd = el('sourceTextarea').value;
-      var parsed = Core.parseWorkingMarkdown(rawMd, {
-        id: doc.id,
-        filePath: doc.filePath
-      });
-      if (doc.meta) parsed.meta = Drafts.keptThroughSource(doc.meta, parsed.meta);
-      var idx = state.docs.indexOf(doc);
-      if (idx !== -1) state.docs[idx] = parsed;
-      el('sourceView').classList.add('wo-hidden');
-      el('pageView').classList.remove('wo-hidden');
-      el('sourceToggleBtn').classList.remove('is-active');
       renderPageBlocks();
-      saveToStorage();
+      if (changed) saveToStorage();
     }
   }
 
