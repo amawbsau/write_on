@@ -552,13 +552,19 @@
       return true;
     }
 
+    /** The take showing once the one at `idx` has gone: the same one, or, when it was that, the next or the last. */
+    function showingWithout(idx, showing, left) {
+      return Math.max(0, Math.min(idx < showing ? showing - 1 : showing, left - 1));
+    }
+
     function removeFromWord(target, idx) {
       var ctx = wordContext(target);
       if (!ctx || ctx.token.options.length <= 1) return;
       app.pushUndoSnapshot();
       var token = ctx.token;
       token.options.splice(idx, 1);
-      token.active = Math.max(0, Math.min(token.active, token.options.length - 1));
+      // Linked choices show by place in their lists, so a linked one keeps its place.
+      token.active = showingWithout(token.chordGroup ? token.active : idx, token.active, token.options.length);
       if (token.options.length === 1) {
         ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: token.options[0] };
         app.commitInlineTokens(target.blockId, ctx.tokens);
@@ -574,7 +580,7 @@
       if (!blk || blk.variants.length <= 1) return;
       app.pushUndoSnapshot();
       blk.variants.splice(idx, 1);
-      blk.activeVariant = Math.max(0, Math.min(blk.activeVariant, blk.variants.length - 1));
+      blk.activeVariant = showingWithout(idx, blk.activeVariant, blk.variants.length);
       app.renderSingleBlock(target.blockId);
       app.scheduleSave();
       if (blk.variants.length === 1) closeTakes();

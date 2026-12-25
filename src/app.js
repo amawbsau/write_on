@@ -4511,16 +4511,49 @@
     return null;
   }
 
+  var clearedRedo = null; // { step, redo }: the Redo the last undo step cleared
+  var editedTake = null; // the field of the take being edited, whose undo step is the last
+
   function pushUndoSnapshot() {
     var doc = activeDoc();
     if (!doc) return;
+    finishTakeEdit();
     ensureStartOfDay();
     var snap = JSON.stringify(doc);
     var last = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
     if (last && last.docId === doc.id && last.json === snap) return;
     state.undoStack.push({ docId: doc.id, json: snap });
     if (state.undoStack.length > 40) state.undoStack.shift();
+    clearedRedo = { step: state.undoStack[state.undoStack.length - 1], redo: state.redoStack };
     state.redoStack = [];
+  }
+
+  /** A draft's JSON without what saving and Time-Lapse note in it by themselves. */
+  function undoableJson(doc) {
+    var noted = ['updatedAt', 'editedAt', 'historySnapshots'];
+    return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
+  }
+
+  /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. */
+  function dropIdleUndoStep() {
+    var step = state.undoStack[state.undoStack.length - 1];
+    if (!step || undoableJson(JSON.parse(step.json)) !== undoableJson(activeDoc())) return;
+    state.undoStack.pop();
+    if (clearedRedo && clearedRedo.step === step && !state.redoStack.length) state.redoStack = clearedRedo.redo;
+  }
+
+  /** The first change to a take's words since the writer came to them: one undo step until they leave. */
+  function beginTakeEdit(input) {
+    if (editedTake === input) return;
+    pushUndoSnapshot();
+    editedTake = input;
+  }
+
+  /** The writer has left the take, or is about to do or undo something else. */
+  function finishTakeEdit() {
+    if (!editedTake) return;
+    editedTake = null;
+    dropIdleUndoStep();
   }
 
   function restoreSnapshot(snap, targetPushStack) {
@@ -4547,6 +4580,7 @@
   }
 
   function performUndo() {
+    finishTakeEdit();
     if (state.undoStack.length === 0) return false;
     var snap = state.undoStack.pop();
     if (restoreSnapshot(snap, state.redoStack)) {
@@ -4557,6 +4591,7 @@
   }
 
   function performRedo() {
+    finishTakeEdit();
     if (state.redoStack.length === 0) return false;
     var snap = state.redoStack.pop();
     if (restoreSnapshot(snap, state.undoStack)) {
@@ -5976,6 +6011,7 @@
   function dropUntouchedTake() {
     var target = state.altTarget;
     if (!target || el('altPopover').classList.contains('wo-hidden')) return;
+    finishTakeEdit();
     if (target.mode === 'inline') dropUntouchedInlineTake(target);
     else dropUntouchedCopy(target.blockId);
   }
@@ -5986,6 +6022,7 @@
     var after = caretAfterTake();
     ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[ctx.token.active] || ctx.token.options[0] };
     commitInlineTokens(target.blockId, ctx.tokens);
+    dropIdleUndoStep();
     if (after) placeCaretAt(after.editable, after.offset);
   }
 
@@ -6006,6 +6043,7 @@
     if (!blk || !Alternatives.isUntouched(blk.variants.map(normalizeOptionKey))) return;
     blk.variants = [blk.variants[blk.activeVariant]];
     blk.activeVariant = 0;
+    dropIdleUndoStep();
     renderSingleBlock(blockId);
     scheduleSave();
   }
@@ -6153,8 +6191,9 @@
       input.addEventListener('input', function () {
         if (input.rows) autoSizeAltTextarea(input);
         else input.size = Math.max(3, input.value.length + 1);
-        updateAltOptionText(idx, input.value);
+        updateAltOptionText(idx, input);
       });
+      input.addEventListener('blur', finishTakeEdit);
 
       row.addEventListener('click', function (ev) {
         if (ev.target && ev.target.closest && (ev.target.closest('.wo-icon-btn') || ev.target.closest('.wo-alt-radio'))) return;
@@ -6500,19 +6539,22 @@
     renderAltPopoverContent();
   }
 
-  function updateAltOptionText(idx, text) {
+  function updateAltOptionText(idx, input) {
+    var text = input.value;
     var target = state.altTarget;
     if (!target) return;
     var optionsRef = null;
     if (target.mode === 'inline') {
       var ctx = getAltTokenContext(target.blockId, target.altId);
       if (!ctx) return;
+      beginTakeEdit(input);
       ctx.token.options[idx] = text;
       optionsRef = ctx.token.options;
       commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
     } else {
       var blk = findBlock(activeDoc(), target.blockId);
       if (!blk) return;
+      beginTakeEdit(input);
       blk.variants[idx] = text;
       optionsRef = blk.variants;
       renderSingleBlock(target.blockId);
@@ -8866,6 +8908,14 @@
     return Boolean(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
   }
 
+  /**
+   * Undo and Redo are the page's where the words are the draft's: in a paragraph, and in a take in the
+   * takes list. Any other field, the new take line too, keeps its own.
+   */
+  function undoIsThePages() {
+    return !inFormField() || document.activeElement.classList.contains('wo-alt-option-input');
+  }
+
   /** A form field other than the source view's text area. */
   function inOtherFormField(ae) {
     var tag = ae ? ae.tagName : '';
@@ -8931,8 +8981,8 @@
 
   // The `when` of each registered editing command (src/commands.js), as the app answers it.
   var commandConditions = {
-    canUndo: function () { return !inFormField() && state.undoStack.length > 0; },
-    canRedo: function () { return !inFormField() && state.redoStack.length > 0; },
+    canUndo: function () { return undoIsThePages() && state.undoStack.length > 0; },
+    canRedo: function () { return undoIsThePages() && state.redoStack.length > 0; },
     canFormat: canFormat,
     canQuote: function () { return !state.sourceMode && canFormat(); },
     altOpen: function () { return Boolean(state.altTarget); }
@@ -12123,9 +12173,11 @@
     });
 
     el('altAnotherBtn').addEventListener('click', writeAnotherVersion);
-    // However the popover closes, the word's held width goes with it (slice U11a).
+    // However the popover closes, the word's held width goes with it (slice U11a), and a take's edit ends.
     new MutationObserver(function () {
-      if (el('altPopover').classList.contains('wo-hidden')) releaseAltWidth();
+      if (!el('altPopover').classList.contains('wo-hidden')) return;
+      releaseAltWidth();
+      finishTakeEdit();
     }).observe(el('altPopover'), { attributes: true, attributeFilter: ['class'] });
     el('altMoreBtn').addEventListener('click', function () {
       setAltMoreOpen(el('altMoreMenu').classList.contains('wo-hidden'));
