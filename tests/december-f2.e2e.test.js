@@ -333,6 +333,9 @@ test('Cancel takes the copy away, changed or not, and Undo brings it back; Esc r
   ctx.App.performUndo();
   assert.ok(text(ctx, 1).indexOf(SHORT) !== -1, 'Undo: the copy is back');
   ctx.App.performUndo();
+  assert.equal(openTakes(ctx), 1, 'then the typing is undone, a step of its own');
+  ctx.App.performUndo();
+  assert.equal(text(ctx, 1), PARA);
 
   button(card(ctx, 'A long sentence'), 'Try a shorter take').click();
   press(ctx, ctx.doc.activeElement, 'Escape');
