@@ -1201,13 +1201,33 @@
   var wireProblemsAndPositioning = labDrawerUi.wireProblemsAndPositioning;
   var renderLabDrawer = labDrawerUi.renderLabDrawer;
 
-  // The right-click menu (src/context-menu-ui.js): opening it and its spelling section.
+  // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
   Object.assign(appContext, {
     touchMode: touchMode,
     updateSelectionToolbar: updateSelectionToolbar,
     expandCaretToWordIfCollapsed: expandCaretToWordIfCollapsed,
     getMultiSelectedBlockRange: getMultiSelectedBlockRange,
-    getMultiSelectedText: getMultiSelectedText
+    getMultiSelectedText: getMultiSelectedText,
+    // What the menu's buttons call: the takes, the ghost and Overflow actions, the clipboard and full screen.
+    clearBotAlternatives: clearBotAlternatives,
+    cycleInlineAlt: cycleInlineAlt,
+    deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
+    ghostInlineSelection: ghostInlineSelection,
+    ghostSelectionOrActiveBlock: ghostSelectionOrActiveBlock,
+    insertOrWrapMathSelection: insertOrWrapMathSelection,
+    linkInlineChords: linkInlineChords,
+    makeInlineAltFromSelection: makeInlineAltFromSelection,
+    readClipboard: readClipboard,
+    resolveGhostAction: resolveGhostAction,
+    runOnTakes: runOnTakes,
+    settleActiveAlt: settleActiveAlt,
+    startBlindSettle: startBlindSettle,
+    sweepBlockToOverflow: sweepBlockToOverflow,
+    sweepSelectionOrBlockToOverflow: sweepSelectionOrBlockToOverflow,
+    toggleFullScreen: toggleFullScreen,
+    toggleGhostBlock: toggleGhostBlock,
+    toggleStrike: toggleStrike,
+    triggerSuggestForCurrentAlt: triggerSuggestForCurrentAlt
   });
   var contextMenuUi = globalThis.WriteOnContextMenuUi.install(appContext);
 
@@ -8733,210 +8753,6 @@
     return state.internalClipboard || '';
   }
 
-  function insertTextIntoContextTarget(target, text) {
-    var doc = activeDoc();
-    var blk = findBlock(doc, target.blockId);
-    if (!blk) return;
-    pushUndoSnapshot();
-
-    var normalized = String(text == null ? '' : text).replace(/\r\n/g, '\n');
-    var payloadText = normalized.replace(/\n+/g, ' ');
-
-    if (target.selectionInfo && target.selectionInfo.range) {
-      var r = target.selectionInfo.range;
-      r.deleteContents();
-      r.insertNode(document.createTextNode(payloadText));
-      blk.variants[blk.activeVariant] = serializeEditableDom(target.selectionInfo.editable);
-      renderSingleBlock(target.blockId);
-    } else if (target.caretRange) {
-      var cr = target.caretRange;
-      var editableEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"] .wo-editable');
-      if (editableEl && editableEl.contains(cr.startContainer)) {
-        cr.insertNode(document.createTextNode(payloadText));
-        blk.variants[blk.activeVariant] = serializeEditableDom(editableEl);
-        renderSingleBlock(target.blockId);
-      } else {
-        blk.variants[blk.activeVariant] = (blk.variants[blk.activeVariant] || '') + payloadText;
-        renderSingleBlock(target.blockId);
-      }
-    } else {
-      var cur = blk.variants[blk.activeVariant] || '';
-      var spacer = cur && !/\s$/.test(cur) && payloadText && !/^\s/.test(payloadText) ? ' ' : '';
-      blk.variants[blk.activeVariant] = cur + spacer + payloadText;
-      renderSingleBlock(target.blockId);
-    }
-
-    el('selectionToolbar').classList.add('wo-hidden');
-    state.selectionState = null;
-    saveToStorage();
-  }
-
-  function bindContextMenu() {
-    if (!el('pageView') || !el('contextMenu')) return;
-
-    contextMenuUi.bind();
-
-    // Contextual token buttons
-    el('ctxEditAltBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.altId) openInlineAltPopover(t.blockId, t.altId, t.altSpan);
-    });
-    el('ctxFlipAltBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.altId) cycleInlineAlt(t.blockId, t.altId, 1);
-    });
-    el('ctxSettleAltBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.altId) {
-        state.altTarget = { mode: 'inline', blockId: t.blockId, altId: t.altId };
-        settleActiveAlt(false);
-      }
-    });
-    // A take's rarer actions (slice 15e: Midnight blue's takes list keeps only the takes).
-    [['ctxBlindAltBtn', startBlindSettle], ['ctxStashUnusedBtn', function () { settleActiveAlt(true); }],
-      ['ctxChordAltBtn', function () { linkInlineChords(); }], ['ctxClearBotBtn', clearBotAlternatives]].forEach(function (pair) {
-      el(pair[0]).addEventListener('click', function () {
-        var t = state.contextTarget;
-        runOnTakes(t && t.altId ? { mode: 'inline', blockId: t.blockId, altId: t.altId } : null, pair[1]);
-      });
-    });
-    el('ctxRestoreGhostBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.ghostId) {
-        state.ghostTarget = { blockId: t.blockId, ghostId: t.ghostId };
-        resolveGhostAction('restore');
-      }
-    });
-    el('ctxGhostToOverflowBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.ghostId) {
-        state.ghostTarget = { blockId: t.blockId, ghostId: t.ghostId };
-        resolveGhostAction('overflow');
-      }
-    });
-    el('ctxDeleteGhostBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.ghostId) {
-        state.ghostTarget = { blockId: t.blockId, ghostId: t.ghostId };
-        resolveGhostAction('delete');
-      }
-    });
-
-    // Write_On text editing actions
-    el('ctxAddAltBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      if (t.altSpan && t.altId) openInlineAltPopover(t.blockId, t.altId, t.altSpan);
-      else if (t.selectionInfo) makeInlineAltFromSelection(t.selectionInfo);
-      else if (t.wordInfo) makeInlineAltFromSelection(t.wordInfo);
-      else openBlockAltPopover(t.blockId);
-    });
-    el('ctxSuggestBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      var createdFresh = !(t.altSpan && t.altId) && Boolean(t.selectionInfo || t.wordInfo);
-      if (t.altSpan && t.altId) openInlineAltPopover(t.blockId, t.altId, t.altSpan);
-      else if (t.selectionInfo) makeInlineAltFromSelection(t.selectionInfo);
-      else if (t.wordInfo) makeInlineAltFromSelection(t.wordInfo);
-      else openBlockAltPopover(t.blockId);
-      triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: createdFresh });
-    });
-    el('ctxGhostBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      if (t.selectionInfo && t.selectionInfo.multiBlock) {
-        state.selectionState = t.selectionInfo;
-        ghostSelectionOrActiveBlock();
-      } else if (t.selectionInfo && t.selectionInfo.text.trim()) {
-        ghostInlineSelection(t.selectionInfo);
-      } else if (t.blockId) {
-        toggleGhostBlock(t.blockId);
-      }
-    });
-    el('ctxOverflowBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      if (t.selectionInfo && t.selectionInfo.text.trim()) {
-        sweepSelectionOrBlockToOverflow(t.selectionInfo);
-      } else if (t.blockId) {
-        sweepBlockToOverflow(t.blockId);
-      }
-    });
-
-    el('ctxStrikeBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t) toggleStrike(t.selectionInfo || t.wordInfo);
-    });
-    el('ctxInsertMathBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      insertOrWrapMathSelection(t ? t.blockId : state.activeBlockId, t ? (t.selectionInfo || t.wordInfo) : null);
-    });
-
-    el('ctxCopyBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (t && t.selectionInfo && t.selectionInfo.text) {
-        writeClipboard(t.selectionInfo.text);
-        showToast('Copied selection');
-      }
-    });
-    el('ctxCutBtn').addEventListener('click', function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t || !t.selectionInfo || !t.selectionInfo.text) return;
-      if (t.selectionInfo.multiBlock || !t.selectionInfo.range) {
-        writeClipboard(t.selectionInfo.text);
-        deleteMultiSelectedBlocks();
-        showToast('Cut selected blocks');
-        return;
-      }
-      pushUndoSnapshot();
-      writeClipboard(t.selectionInfo.text);
-      t.selectionInfo.range.deleteContents();
-      var blk = findBlock(activeDoc(), t.blockId);
-      if (blk) {
-        blk.variants[blk.activeVariant] = serializeEditableDom(t.selectionInfo.editable);
-        renderSingleBlock(t.blockId);
-      }
-      el('selectionToolbar').classList.add('wo-hidden');
-      state.selectionState = null;
-      saveToStorage();
-      showToast('Cut selection');
-    });
-    el('ctxPasteBtn').addEventListener('click', async function () {
-      var t = state.contextTarget;
-      closeAllPopoversExcept(null);
-      if (!t) return;
-      var clip = await readClipboard();
-      if (!clip) {
-        showToast('Clipboard empty or unavailable — press Ctrl+V');
-        return;
-      }
-      insertTextIntoContextTarget(t, clip);
-      showToast('Pasted');
-    });
-    ['menuFullScreen', 'settingFullScreenBtn'].forEach(function (id) {
-      el(id).addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-        toggleFullScreen();
-      });
-    });
-
-    contextMenuUi.bindSpelling();
-  }
-
   /** Overflow's tab of the panel it shares with Sources (src/source-cards-ui.js, ADR 0069). */
   function toggleOverflowDrawer(force) {
     sourceCardsUi.toggle('overflow', force);
@@ -10826,7 +10642,7 @@
       });
     }
 
-    bindContextMenu();
+    contextMenuUi.bind();
     bindMultiBlockSelectionEvents();
     bindImageMathAndPublishUi();
 

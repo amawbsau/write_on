@@ -1,7 +1,7 @@
 /*
- * Write_On's right-click menu (ADR 0037; stream #188, app-split step 6 part 12): opening it, where its
- * words come from (a selection, several paragraphs, the pointer or the caret), which of its actions fit
- * there, and its spelling section. The actions' own buttons, Cut, Copy and Paste are still app.js's.
+ * Write_On's right-click menu (ADR 0037; stream #188, app-split step 6 parts 12 and 13): opening it,
+ * where its words come from (a selection, several paragraphs, the pointer or the caret), which of its
+ * actions fit there, its buttons with Cut, Copy and Paste, and its spelling section.
  * A UI part: app.js builds the app context and calls install(app) once, after the takes parts.
  */
 (function (root) {
@@ -180,6 +180,28 @@
     var getMultiSelectedBlockRange = app.getMultiSelectedBlockRange;
     var getMultiSelectedText = app.getMultiSelectedText;
     var suggestOffered = app.suggestOffered;
+    var clearBotAlternatives = app.clearBotAlternatives;
+    var cycleInlineAlt = app.cycleInlineAlt;
+    var deleteMultiSelectedBlocks = app.deleteMultiSelectedBlocks;
+    var ghostInlineSelection = app.ghostInlineSelection;
+    var ghostSelectionOrActiveBlock = app.ghostSelectionOrActiveBlock;
+    var insertOrWrapMathSelection = app.insertOrWrapMathSelection;
+    var linkInlineChords = app.linkInlineChords;
+    var makeInlineAltFromSelection = app.makeInlineAltFromSelection;
+    var openBlockAltPopover = app.openBlockAltPopover;
+    var openInlineAltPopover = app.openInlineAltPopover;
+    var readClipboard = app.readClipboard;
+    var resolveGhostAction = app.resolveGhostAction;
+    var runOnTakes = app.runOnTakes;
+    var settleActiveAlt = app.settleActiveAlt;
+    var startBlindSettle = app.startBlindSettle;
+    var sweepBlockToOverflow = app.sweepBlockToOverflow;
+    var sweepSelectionOrBlockToOverflow = app.sweepSelectionOrBlockToOverflow;
+    var toggleFullScreen = app.toggleFullScreen;
+    var toggleGhostBlock = app.toggleGhostBlock;
+    var toggleStrike = app.toggleStrike;
+    var triggerSuggestForCurrentAlt = app.triggerSuggestForCurrentAlt;
+    var writeClipboard = app.writeClipboard;
 
     function clampContextMenuPosition(x, y) {
       var menu = el('contextMenu');
@@ -543,7 +565,7 @@
 
     /* ---- The menu's own listeners and the spelling buttons ---- */
 
-    /** A spelling button: it closes the menu, then acts on what the menu was opened on. */
+    /** A button: it closes the menu, then acts on what the menu was opened on. */
     function onChoose(id, act) {
       el(id).addEventListener('click', function () {
         var t = state.contextTarget;
@@ -602,7 +624,232 @@
       });
     }
 
-    return { bind: bindMenu, bindSpelling: bindSpelling, open: openContextMenu };
+    /* ---- The actions on a take or on ghosted words ---- */
+
+    function editTake(t) {
+      if (t && t.altId) openInlineAltPopover(t.blockId, t.altId, t.altSpan);
+    }
+
+    function flipTake(t) {
+      if (t && t.altId) cycleInlineAlt(t.blockId, t.altId, 1);
+    }
+
+    function keepTake(t) {
+      if (t && t.altId) {
+        state.altTarget = { mode: 'inline', blockId: t.blockId, altId: t.altId };
+        settleActiveAlt(false);
+      }
+    }
+
+    // A take's rarer actions (slice 15e: Midnight blue's takes list keeps only the takes).
+    function onTake(id, action) {
+      el(id).addEventListener('click', function () {
+        var t = state.contextTarget;
+        runOnTakes(t && t.altId ? { mode: 'inline', blockId: t.blockId, altId: t.altId } : null, action);
+      });
+    }
+
+    function onGhost(id, action) {
+      onChoose(id, function (t) {
+        if (t && t.ghostId) {
+          state.ghostTarget = { blockId: t.blockId, ghostId: t.ghostId };
+          resolveGhostAction(action);
+        }
+      });
+    }
+
+    function bindTokenActions() {
+      onChoose('ctxEditAltBtn', editTake);
+      onChoose('ctxFlipAltBtn', flipTake);
+      onChoose('ctxSettleAltBtn', keepTake);
+      onTake('ctxBlindAltBtn', startBlindSettle);
+      onTake('ctxStashUnusedBtn', function () { settleActiveAlt(true); });
+      onTake('ctxChordAltBtn', function () { linkInlineChords(); });
+      onTake('ctxClearBotBtn', clearBotAlternatives);
+      onGhost('ctxRestoreGhostBtn', 'restore');
+      onGhost('ctxGhostToOverflowBtn', 'overflow');
+      onGhost('ctxDeleteGhostBtn', 'delete');
+    }
+
+    /* ---- Write_On's actions on plain text ---- */
+
+    /** The takes of the menu's words: the take there, or a new one of the selection, the word or the paragraph. */
+    function openTakeFor(t) {
+      if (t.altSpan && t.altId) openInlineAltPopover(t.blockId, t.altId, t.altSpan);
+      else if (t.selectionInfo) makeInlineAltFromSelection(t.selectionInfo);
+      else if (t.wordInfo) makeInlineAltFromSelection(t.wordInfo);
+      else openBlockAltPopover(t.blockId);
+    }
+
+    function addTake(t) {
+      if (t) openTakeFor(t);
+    }
+
+    function suggestTake(t) {
+      if (!t) return;
+      var createdFresh = !(t.altSpan && t.altId) && Boolean(t.selectionInfo || t.wordInfo);
+      openTakeFor(t);
+      triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: createdFresh });
+    }
+
+    function ghostWords(t) {
+      if (!t) return;
+      if (t.selectionInfo && t.selectionInfo.multiBlock) {
+        state.selectionState = t.selectionInfo;
+        ghostSelectionOrActiveBlock();
+      } else if (t.selectionInfo && t.selectionInfo.text.trim()) {
+        ghostInlineSelection(t.selectionInfo);
+      } else if (t.blockId) {
+        toggleGhostBlock(t.blockId);
+      }
+    }
+
+    function sweepWords(t) {
+      if (!t) return;
+      if (t.selectionInfo && t.selectionInfo.text.trim()) {
+        sweepSelectionOrBlockToOverflow(t.selectionInfo);
+      } else if (t.blockId) {
+        sweepBlockToOverflow(t.blockId);
+      }
+    }
+
+    function strikeWords(t) {
+      if (t) toggleStrike(t.selectionInfo || t.wordInfo);
+    }
+
+    function insertMath(t) {
+      insertOrWrapMathSelection(t ? t.blockId : state.activeBlockId, t ? (t.selectionInfo || t.wordInfo) : null);
+    }
+
+    function bindTextActions() {
+      onChoose('ctxAddAltBtn', addTake);
+      onChoose('ctxSuggestBtn', suggestTake);
+      onChoose('ctxGhostBtn', ghostWords);
+      onChoose('ctxOverflowBtn', sweepWords);
+      onChoose('ctxStrikeBtn', strikeWords);
+      onChoose('ctxInsertMathBtn', insertMath);
+    }
+
+    /* ---- Cut, Copy and Paste ---- */
+
+    /** After words leave or join a paragraph from the menu: no selection left, and the draft saved. */
+    function dropSelectionAndSave() {
+      el('selectionToolbar').classList.add('wo-hidden');
+      state.selectionState = null;
+      saveToStorage();
+    }
+
+    function pastedOverSelection(info, text) {
+      var r = info.range;
+      r.deleteContents();
+      r.insertNode(document.createTextNode(text));
+      return serializeEditableDom(info.editable);
+    }
+
+    /** The words at the caret; at the paragraph's end, as typed, when the caret's place has left the page. */
+    function pastedAtCaret(blk, target, text) {
+      var cr = target.caretRange;
+      var editableEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"] .wo-editable');
+      if (editableEl && editableEl.contains(cr.startContainer)) {
+        cr.insertNode(document.createTextNode(text));
+        return serializeEditableDom(editableEl);
+      }
+      return (blk.variants[blk.activeVariant] || '') + text;
+    }
+
+    function pastedAtEnd(blk, text) {
+      var cur = blk.variants[blk.activeVariant] || '';
+      var spacer = cur && !/\s$/.test(cur) && text && !/^\s/.test(text) ? ' ' : '';
+      return cur + spacer + text;
+    }
+
+    function paragraphWithPasted(blk, target, text) {
+      if (target.selectionInfo && target.selectionInfo.range) return pastedOverSelection(target.selectionInfo, text);
+      if (target.caretRange) return pastedAtCaret(blk, target, text);
+      return pastedAtEnd(blk, text);
+    }
+
+    function insertTextIntoContextTarget(target, text) {
+      var doc = activeDoc();
+      var blk = findBlock(doc, target.blockId);
+      if (!blk) return;
+      pushUndoSnapshot();
+
+      var normalized = String(text == null ? '' : text).replace(/\r\n/g, '\n');
+      var payloadText = normalized.replace(/\n+/g, ' ');
+
+      blk.variants[blk.activeVariant] = paragraphWithPasted(blk, target, payloadText);
+      renderSingleBlock(target.blockId);
+      dropSelectionAndSave();
+    }
+
+    function copySelection(t) {
+      if (t && t.selectionInfo && t.selectionInfo.text) {
+        writeClipboard(t.selectionInfo.text);
+        showToast('Copied selection');
+      }
+    }
+
+    function cutBlocks(info) {
+      writeClipboard(info.text);
+      deleteMultiSelectedBlocks();
+      showToast('Cut selected blocks');
+    }
+
+    function cutRange(t) {
+      pushUndoSnapshot();
+      writeClipboard(t.selectionInfo.text);
+      t.selectionInfo.range.deleteContents();
+      var blk = findBlock(activeDoc(), t.blockId);
+      if (blk) {
+        blk.variants[blk.activeVariant] = serializeEditableDom(t.selectionInfo.editable);
+        renderSingleBlock(t.blockId);
+      }
+      dropSelectionAndSave();
+      showToast('Cut selection');
+    }
+
+    function cutSelection(t) {
+      if (!t || !t.selectionInfo || !t.selectionInfo.text) return;
+      if (t.selectionInfo.multiBlock || !t.selectionInfo.range) cutBlocks(t.selectionInfo);
+      else cutRange(t);
+    }
+
+    async function pasteClipboard(t) {
+      if (!t) return;
+      var clip = await readClipboard();
+      if (!clip) {
+        showToast('Clipboard empty or unavailable — press Ctrl+V');
+        return;
+      }
+      insertTextIntoContextTarget(t, clip);
+      showToast('Pasted');
+    }
+
+    function bindClipboard() {
+      onChoose('ctxCopyBtn', copySelection);
+      onChoose('ctxCutBtn', cutSelection);
+      onChoose('ctxPasteBtn', pasteClipboard);
+    }
+
+    function bindFullScreen() {
+      ['menuFullScreen', 'settingFullScreenBtn'].forEach(function (id) {
+        onChoose(id, function () { toggleFullScreen(); });
+      });
+    }
+
+    /** Every listener of the menu, once at boot. */
+    function bind() {
+      if (!el('pageView') || !el('contextMenu')) return;
+      bindMenu();
+      bindTokenActions();
+      bindTextActions();
+      bindClipboard();
+      bindFullScreen();
+      bindSpelling();
+    }
+
+    return { bind: bind, open: openContextMenu };
   }
 
   root.WriteOnContextMenuUi = { install: install };
