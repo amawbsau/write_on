@@ -259,6 +259,11 @@ test('a draft typed in and then finished keeps what was typed; Undo does not rea
   ctx.App.moveDraftBack(ctx.id);
   assert.equal(ctx.App.performUndo(), true, 'and is the page\'s again on Drafts');
   assert.notEqual(words(ctx), ghosted);
+  assert.equal(draft(ctx).meta.finished, undefined, 'Undo does not finish it again');
+  assert.equal(draft(ctx).meta.finishedAt, undefined);
+  ctx.App.markDraftFinished(ctx.id);
+  assert.equal(ctx.App.performRedo(), false, 'nor does Redo reach into it');
+  assert.equal(draft(ctx).meta.finished, true, 'and it stays finished');
 });
 
 test('a finished draft that arrives changed from another device is taken as it comes, and is read-only here still', async function () {

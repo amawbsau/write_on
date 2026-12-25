@@ -3214,6 +3214,7 @@ test('on a phone, Skim view and its Settings switch fit and read well in all fiv
       };
       var settingsLook = await page.evaluate(measure, ['label[for="settingSkimView"]', '#settingSkimViewNote']);
       await page.click('label[for="settingSkimView"]');
+      await page.keyboard.press('Escape'); // on a phone: back to the list of sections (OQ-20 B)
       await page.keyboard.press('Escape');
       await page.evaluate(function () {
         var App = window.WriteOnApp;
