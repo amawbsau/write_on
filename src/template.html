@@ -2020,6 +2020,8 @@
             <button id="settingsTab-checks" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-checks" aria-selected="false" tabindex="-1">Checks</button>
             <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
             <button id="settingsTab-publishing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-publishing" aria-selected="false" tabindex="-1">Publishing</button>
+            <!-- The hosted app, signed in (src/readwise-ui.js, ADR 0070): what the account is connected to. -->
+            <button id="settingsTab-connections" class="wo-settings-tab wo-hidden" type="button" role="tab" aria-controls="settingsPanel-connections" aria-selected="false" tabindex="-1">Connections</button>
             <button id="settingsTab-shortcuts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-shortcuts" aria-selected="false" tabindex="-1">Shortcuts</button>
             <button id="settingsTab-drafts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-drafts" aria-selected="false" tabindex="-1">Library &amp; backup</button>
             <!-- The hosted app only (src/account.js), as the top bar's account button was until slice U10. -->
@@ -2381,6 +2383,27 @@
             <div class="wo-setting-row">
               <button id="settingsPublishBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open Publish</button>
             </div>
+          </section>
+
+          <section id="settingsPanel-connections" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-connections">
+            <h3>Readwise</h3>
+            <p class="wo-setting-note">Bring highlights from your Readwise library into an essay as source cards. Write_On only reads your highlights: it changes nothing in Readwise.</p>
+            <div id="readwiseConnect">
+              <div class="wo-setting-row">
+                <label for="readwiseToken">Access token</label>
+                <input id="readwiseToken" type="password" autocomplete="off" spellcheck="false" aria-describedby="readwiseKept" />
+              </div>
+              <div class="wo-setting-row">
+                <a id="readwiseTokenLink" class="wo-readwise-find" target="_blank" rel="noopener noreferrer">Where to find your token</a>
+                <button id="readwiseConnectBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Connect</button>
+              </div>
+            </div>
+            <div id="readwiseConnected" class="wo-setting-row wo-hidden">
+              <p class="wo-setting-status wo-readwise-line"><span class="wo-ai-stored-tick" aria-hidden="true">✓</span> <span id="readwiseLine"></span></p>
+              <button id="readwiseDisconnectBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Disconnect</button>
+            </div>
+            <p id="readwiseStatus" class="wo-setting-status" role="status"></p>
+            <p id="readwiseKept" class="wo-setting-note"></p>
           </section>
 
           <section id="settingsPanel-shortcuts" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-shortcuts">

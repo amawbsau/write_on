@@ -1,0 +1,30 @@
+/* Settings > Connections: Readwise on the hosted app (src/readwise-ui.js, ADR 0070). */
+.wo-readwise-find {
+  font-size: calc(13px + var(--wo-chrome-step));
+  color: var(--wo-accent-ink, var(--wo-accent));
+}
+
+/* By touch the link is a target of its own: 44 px tall (the app's one touch signal, as phone.css). */
+:where(html[data-pointer="touch"]) .wo-readwise-find {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.wo-readwise-line {
+  margin: 0;
+  color: var(--wo-ink);
+}
+
+#readwiseStatus:empty {
+  display: none;
+}
+
+#readwiseStatus {
+  margin: 4px 0 8px;
+  color: var(--wo-ink);
+}
+
+#readwiseKept {
+  margin-top: 10px;
+}

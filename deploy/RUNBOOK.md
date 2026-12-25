@@ -30,7 +30,7 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 | Traefik | MUAM's, already on the KVM4 (`traefik-traefik-1`): answers on ports 80 and 443, gets and renews the HTTPS certificate from Let's Encrypt, finds the server by its labels (`deploy/compose.traefik.yml`) and passes requests to it | its own; Write_On adds nothing to it |
 | The server | `server/` in this repository, built into an image by `deploy/Dockerfile`; serves the page and the API; publishes no port on the host | the `data` volume: `/data/write_on.sqlite` |
 | The compile worker | The `pdf` service: TeX Live and `server/pdf-worker.js`, built by the same `deploy/Dockerfile` (its `pdf` target: about 830 MB on disk, against the server image's 240 MB). Turns a signed-in person's LaTeX export into a PDF. No network at all, no keys, no data; the server reaches it through a socket on the `pdf_socket` volume (`server/README.md`, "PDF from LaTeX") | nothing: each compile's folder is deleted when it ends |
-| The keys | `WRITE_ON_DRAFT_KEYS` (seal drafts), `WRITE_ON_AI_KEYS` (seal people's stored AI keys) and `WRITE_ON_BACKUP_KEYS` (seal backups) | `/etc/write_on/secrets.env` on the KVM4, mode 600, and your password manager |
+| The keys | `WRITE_ON_DRAFT_KEYS` (seal drafts), `WRITE_ON_AI_KEYS` (seal people's stored AI keys and Readwise tokens) and `WRITE_ON_BACKUP_KEYS` (seal backups) | `/etc/write_on/secrets.env` on the KVM4, mode 600, and your password manager |
 | Backups | Encrypted copies of the database, made nightly | `/var/backups/write_on` (the newest 14), and off-site |
 | Writers' subdomains | Off until step 14: each writer's pages at `<name>.keepwriti.ng`. Traefik learns which hosts to route from the server's port 8081 (its HTTP provider), which only Traefik can reach | nothing of its own: the writers' @names and pages are in the database; their certificates in Traefik's |
 | (Caddy) | Only on a server of your own: does Traefik's job there (`deploy/Caddyfile`) | the `caddy_data` volume (certificates) |
@@ -176,7 +176,7 @@ then save the new line in your password manager with the others and recreate the
 **Now copy the file's contents into your password manager**, as a note named "Write_On keys"
 (`sudo cat /etc/write_on/secrets.env`). Without the drafts keys, no backup's drafts can be read,
 ever; without the backup keys, no backup can be opened; without the AI keys key, people's stored
-AI keys are lost (they can save them again). Never put them in the repository, an email, a chat
+AI keys and Readwise connections are lost (they can save them again). Never put them in the repository, an email, a chat
 or the off-site backup folder. The second command makes the backups folder, owned
 by the server's user (uid 1000) in its container.
 

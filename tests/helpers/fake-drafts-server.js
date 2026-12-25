@@ -22,6 +22,10 @@
 // below, stream #186): one with a field the server doesn't read is refused with the route's code, as there.
 // Registration, sign-in and recovery (server/README.md, "Signing in") answer signed out, as there: a
 // finish with the ceremony just begun signs the browser in; `recoveryCode` is the one code that works.
+// Readwise (server/README.md, "Readwise"): `readwise` is the account's connection ({ connected: false }, or
+// connected with its counts); `readwiseTokens` the tokens the stand-in Readwise takes (any other is refused),
+// `readwiseLibrary` the counts a connection then has, and `readwiseFails` an answer ([status, code]) every
+// change gets instead. The token given is never kept here: only that one was.
 // PDF (`POST /api/pdf`) answers 503 pdf_unavailable: there is no compile worker here.
 
 var Drafts = require('../../server/lib/drafts.js'); // the rules the fake repeats are the server's own
@@ -41,6 +45,7 @@ var FIELDS = {
   'PUT /api/writing-log': [require('../../server/lib/writing-logs-routes.js').BODIES.log, 'bad_log'],
   'PUT /api/settings/ai': [AiChoice.BODIES.choice, 'bad_choice'],
   'PUT /api/ai-keys': [AiKeys.BODIES.key, 'bad_key'],
+  'PUT /api/readwise': [require('../../server/lib/readwise.js').BODIES.connect, 'bad_token'],
   'POST /api/invitations': [Auth.BODIES.invitation, 'bad_invitation'],
   'POST /api/auth/register/begin': [Auth.BODIES.registration, 'bad_auth'],
   'POST /api/auth/register/finish': [Auth.BODIES.ceremony, 'bad_auth'],
@@ -82,6 +87,10 @@ function param(route, name) {
 function fakeServer(user) {
   var s = { user: user, drafts: {}, versions: {}, retentionDays: null, calls: [], next: 1, clock: 1700000000000 };
   s.aiKeys = {};
+  s.readwise = { connected: false };
+  s.readwiseTokens = [];
+  s.readwiseLibrary = { sources: 212, highlights: 1284 };
+  s.readwiseFails = null;
   s.relayReply = { ok: true, status: 200, text: '{}' };
   s.passkeys = [{ id: 'cred-one', createdAt: s.clock, usedAt: s.clock }, { id: 'cred-two', createdAt: s.clock, usedAt: null }];
   s.codesLeft = 10;
@@ -247,6 +256,21 @@ function fakeServer(user) {
       if (!s.aiKeys[provider]) return [404, { error: 'not_found' }];
       delete s.aiKeys[provider];
       return [200, { deleted: true }];
+    },
+    'GET /api/readwise': function () {
+      return [200, { readwise: Object.assign({}, s.readwise) }];
+    },
+    'PUT /api/readwise': function (body) {
+      if (s.readwiseFails) return [s.readwiseFails[0], { error: s.readwiseFails[1] }];
+      if (typeof body.token !== 'string' || !/^[\x21-\x7e]{8,200}$/.test(body.token)) return [400, { error: 'bad_token' }];
+      if (s.readwiseTokens.indexOf(body.token) === -1) return [400, { error: 'readwise_refused' }];
+      s.readwise = Object.assign({ connected: true, connectedAt: s.clock }, s.readwiseLibrary);
+      return [200, { readwise: Object.assign({}, s.readwise) }];
+    },
+    'DELETE /api/readwise': function () {
+      if (s.readwiseFails) return [s.readwiseFails[0], { error: s.readwiseFails[1] }];
+      s.readwise = { connected: false };
+      return [200, { readwise: { connected: false } }];
     },
     'POST /api/ai/relay': function (body) {
       if (!s.aiKeys[body.provider]) return [409, { error: 'no_key' }];

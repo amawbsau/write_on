@@ -118,7 +118,15 @@ var V15_PAGE_NAME = [
   "ALTER TABLE handles ADD COLUMN display_name TEXT NOT NULL DEFAULT ''"
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME];
+// A writer's Readwise access token (readwise.js, ADR 0070): one per person, sealed under the AI keys'
+// keys, deleted with the person. Beside it only two counts of their library, for "Connected · N
+// highlights in M sources"; never a title.
+var V16_READWISE = [
+  'CREATE TABLE readwise_tokens (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, saved_at INTEGER NOT NULL, scheme TEXT NOT NULL, key_id TEXT NOT NULL, body BLOB NOT NULL, sources INTEGER, highlights INTEGER)',
+  'CREATE INDEX readwise_tokens_key ON readwise_tokens (key_id)'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;
