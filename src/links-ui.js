@@ -43,7 +43,6 @@
     var splitEditableSelectionMarkdown = app.splitEditableSelectionMarkdown;
     var serializeEditableDom = app.serializeEditable;
 
-
     /** The length of the text the Markdown shows on the page. */
     function renderedLength(md) {
       var probe = document.createElement('div');
