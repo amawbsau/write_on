@@ -158,9 +158,10 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-btn {
 }
 
 /* A bar down the side of a round-cornered box bends into a bracket. So the writing's own blocks
- * keep a quiet corner and the Lab's mark beside a paragraph stays a straight line, and the section
+ * and the few boxes that carry such a bar (a trim card, a flagged paragraph in the outline, a
+ * source in the Readwise picker) keep a quiet corner, so the bar stays a straight line; the section
  * of Settings you are in is marked as the check-in marks it, with the highlighter and no bar. */
-html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-block {
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) :is(.wo-block, .wo-trim-card, .wo-outline-item.is-flagged, .wo-skim-item.is-asked, .wo-rw-source) {
   border-radius: 6px;
 }
 
@@ -211,4 +212,11 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-panel-tab .wo-o
 
 html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-panel-tab[aria-selected="true"] .wo-panel-tab-count {
   color: var(--wo-on-hl);
+}
+
+/* The sprint dialog's buttons carry no size of their own: as pills they need room for their
+ * words, and "Stop sprint" is as wide as its words, not as the dialog. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .wo-modal-body .wo-btn {
+  align-self: flex-start;
+  padding: 6px 14px;
 }
