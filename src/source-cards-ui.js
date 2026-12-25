@@ -295,6 +295,7 @@
      * that. On a phone the panel, which covers the page, closes.
      */
     function addToEssay(card) {
+      if (app.finishUi.refuses()) return; // a finished draft is read-only (OQ-09, ADR 0065)
       if (state.sourceMode) app.toggleSourceMode(); // the page's blocks are read again from Source
       var doc = app.activeDoc();
       app.pushUndoSnapshot();

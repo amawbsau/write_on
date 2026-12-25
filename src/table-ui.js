@@ -247,6 +247,7 @@
       box.setAttribute('role', 'textbox');
       box.setAttribute('spellcheck', state.settings.spellcheck !== false ? 'true' : 'false');
       box.setAttribute('aria-label', cellLabel(model, r, c));
+      app.finishUi.mark(box);
       box.setAttribute('data-r', String(r));
       box.setAttribute('data-c', String(c));
       box.innerHTML = shownHtml(model.rows[r][c]);

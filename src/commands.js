@@ -95,7 +95,9 @@
     command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice', menu: 'Tutorial draft' }),
     command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list', menu: 'Shortcuts' }),
     command('help.about', 'Settings', 'About Write_On', [], { run: 'about', words: 'version licence license fonts release' }),
-    command('publish.ghost', 'Publish', 'Publish to your blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B', menu: 'Publish…' }),
+    // "Publish…" opens the dialog as its button does, on its usual tab; the blog has a command of its own (OQ-11, ADR 0065's amendment).
+    command('publish.ghost', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'copy save file export blog linkedin page share', keys: 'Mod+Shift+B' }),
+    command('publish.blog', 'Publish', 'Publish to your blog', [], { run: 'publishBlog', hint: 'Ghost', words: 'post' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
     command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'] }),
@@ -208,6 +210,21 @@
   }
 
   /** Whether the palette lists a command: all but the keyboard-only ones. */
+  // The commands that change the draft's text: a finished draft, which is read-only, refuses them (OQ-09, ADR 0065).
+  var CHANGING = /^(insert|notes|alt|format|block)\./;
+  var CHANGING_TOO = ['edit.replace', 'edit.undo', 'edit.redo', 'edit.ghost', 'edit.sweep', 'tools.typography'];
+
+  function changesText(c) {
+    return CHANGING.test(c.id) || CHANGING_TOO.indexOf(c.id) !== -1;
+  }
+
+  /** The ids of the controls that run or stand for a command that changes the text. */
+  function changingControls(list) {
+    return (list || COMMANDS).filter(changesText).reduce(function (ids, c) {
+      return ids.concat(c.controls, c.labels || []);
+    }, []);
+  }
+
   function inPalette(c) {
     return c.palette !== false;
   }
@@ -312,6 +329,8 @@
   var WriteOnCommands = {
     GROUPS: GROUPS,
     COMMANDS: COMMANDS,
+    changesText: changesText,
+    changingControls: changingControls,
     BROWSER_KEYS: BROWSER_KEYS,
     keyLabels: keyLabels,
     isMac: isMac,

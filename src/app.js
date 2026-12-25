@@ -613,6 +613,7 @@
   }
 
   async function saveToStorage() {
+    finishUi.guard(); // nothing writes a change to a finished draft's text (OQ-09, ADR 0065)
     var doc = activeDoc();
     if (doc) {
       noteDraftEdit(doc);
@@ -1707,6 +1708,7 @@
     var blockPosition = findBlockIndex(activeDoc(), block.id) + 1;
     var blockKind = BLOCK_KINDS[block.type] || 'Paragraph';
     editable.setAttribute('aria-label', blockKind + ' ' + Math.max(1, blockPosition));
+    finishUi.mark(editable);
     if (block.type === 'code') {
       makeCodeEditable(editable, block);
       return editable;
@@ -4626,6 +4628,7 @@
   function pushUndoSnapshot() {
     var doc = activeDoc();
     if (!doc) return;
+    if (finishUi.holds()) return; // a finished draft is read-only: no step, and its guard looks once the change is made (OQ-09, ADR 0065)
     finishTakeEdit();
     ensureStartOfDay();
     var snap = JSON.stringify(doc);
@@ -4707,6 +4710,7 @@
   }
 
   function performUndo() {
+    if (finishUi.refuses()) return false;
     finishTakeEdit();
     if (state.undoStack.length === 0) return false;
     var snap = state.undoStack.pop();
@@ -4718,6 +4722,7 @@
   }
 
   function performRedo() {
+    if (finishUi.refuses()) return false;
     finishTakeEdit();
     if (state.redoStack.length === 0) return false;
     var snap = state.redoStack.pop();
@@ -5492,6 +5497,7 @@
   }
 
   function openBlockMenu(blockId, anchorEl) {
+    if (finishUi.refuses()) return; // every item of it changes the paragraph (OQ-09, ADR 0065)
     closeAllPopoversExcept('blockMenu');
     state.blockMenuId = blockId;
     var blk = findBlock(activeDoc(), blockId);
@@ -6630,7 +6636,7 @@
   /** The snapshot on show becomes the draft (a fresh copy of it); with none on show, nothing changes. */
   function restoreTimelapseState() {
     var doc = activeDoc();
-    if (!doc) return false;
+    if (!doc || finishUi.refuses()) return false;
     if (timelapseOn(doc) && state.timelapse.shown) doc.blocks = Snapshots.blocksOf(state.timelapseSnapshots[state.timelapse.index]);
     state.timelapse = null;
     hideTimelapseBar();
@@ -6787,6 +6793,7 @@
   function markDraftFinished(docId) {
     var doc = draftById(docId);
     if (!doc) return;
+    if (state.sourceMode && docId === state.activeDocId) takeSource(); // what was typed in Source is in the piece that is finished
     Finish.mark(doc, Date.now());
     afterShelfChange();
   }
@@ -7134,6 +7141,7 @@
     draftTags: draftsUi.openPageTags,
     undo: performUndo,
     redo: performRedo,
+    publishBlog: function () { openPublishModal('ghost'); },
     inlineAlt: function () {
       var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
       if (selInfo) makeInlineAltFromSelection(selInfo);
@@ -7189,6 +7197,7 @@
       switchDraft(cmd.draftId);
       return;
     }
+    if (Commands.changesText(cmd) && finishUi.refuses()) return;
     if (cmd.run) {
       commandActions[cmd.run]();
       return;
@@ -8594,6 +8603,10 @@
     el('docTitleInput').addEventListener('input', function () {
       var doc = activeDoc();
       if (!doc) return;
+      if (finishUi.refuses()) {
+        el('docTitleInput').value = doc.title;
+        return;
+      }
       doc.title = el('docTitleInput').value;
       document.title = DraftLists.windowTitle(doc.title);
       draftsUi.renderDraftsList();
@@ -9889,6 +9902,7 @@
       return state;
     },
     getDoc: activeDoc,
+    saveNow: saveToStorage,
     runCommand: runCommand,
     showLabFinding: showLabFinding,
     askReadersReport: askReadersReport,
