@@ -465,6 +465,9 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     var midnightPng = await captureAndVerifyTheme('jason-midnight', [7, 10, 30]);
     var warmPng = await captureAndVerifyTheme('light', [255, 255, 255]);
     var gwilymPng = await captureAndVerifyTheme('gwilym-light', [255, 255, 248]);
+    // Stream #309, T2: the cream theme's two rows, on their sheets.
+    await captureAndVerifyTheme('tock-light', [255, 255, 255]);
+    await captureAndVerifyTheme('tock-dark', [33, 30, 26]);
 
     // Build clean labelled 3-theme visual comparison card screenshot
     var cmpPage = await context.newPage();

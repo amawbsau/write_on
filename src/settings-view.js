@@ -51,6 +51,7 @@
   var PLAIN = { font: 'serif', fontSize: 19, highlight: 'squiggle' };
   var GWILYM = { font: 'alegreya', fontSize: 21, highlight: 'dotted' };
   var MIDNIGHT = { font: 'mono', fontSize: 20, highlight: 'squiggle' };
+  var CREAM = { font: 'sans', fontSize: 19, highlight: 'squiggle' };
 
   /**
    * The themes, in the order shown: the stored id, the name, and the swatch's colours. Each name
@@ -69,7 +70,13 @@
     { id: 'gwilym-light', name: 'Light, ivory with red', paper: '#fffff8', ink: '#111111', accent: '#b22d2a',
       dark: false, pairs: GWILYM },
     { id: 'gwilym-dark', name: 'Dark, charcoal with rose', paper: '#161614', ink: '#eceae0', accent: '#d17f7d',
-      dark: true, pairs: GWILYM }
+      dark: true, pairs: GWILYM },
+    // The look of the owner's check-in and Tock (stream #309, ADR 0073): the swatch's accent is the
+    // highlighter, since the theme's accent for controls is its ink.
+    { id: 'tock-light', name: 'Light, cream with highlighter', paper: '#faf6ee', ink: '#1d1a16', accent: '#ffd75e',
+      dark: false, pairs: CREAM },
+    { id: 'tock-dark', name: 'Dark, umber with highlighter', paper: '#171512', ink: '#f3eee4', accent: '#ffd75e',
+      dark: true, pairs: CREAM }
   ];
 
   /** The theme with this id, or null (System and anything unknown). */
@@ -85,7 +92,7 @@
 
   /** The font, size and marker a theme brings; System's (Warm or Dark paper) are the plain ones. */
   function pairsFor(id) {
-    var theme = themeFor(id);
+    var theme = themeFor(resolveTheme(id, false));
     return Object.assign({}, theme ? theme.pairs : PLAIN);
   }
 
@@ -114,13 +121,24 @@
    */
   var SYSTEM_THEME = { id: 'system', name: 'Match the system', paper: '#faf8f5', ink: '#161513', accent: '#c86d1f' };
 
-  /** Every theme id a writer may have stored: System, then the five. */
+  /** Every theme id a writer may have stored: System, then the rows. */
   var THEME_IDS = [SYSTEM_THEME.id].concat(THEMES.map(function (t) { return t.id; }));
 
-  /** The theme the page shows for the one chosen: "System" by the system's scheme, others as they are. */
+  /**
+   * The ids that name a light and a dark row and follow the device between them: "System", and
+   * `tock`, which a visit from the check-in asks for (ADR 0073) and which is never stored.
+   */
+  var FOLLOWS = { system: ['light', 'dark'], tock: ['tock-light', 'tock-dark'] };
+
+  /** Whether a theme id follows the device's light or dark. */
+  function followsDevice(id) {
+    return Object.prototype.hasOwnProperty.call(FOLLOWS, id);
+  }
+
+  /** The theme the page shows for the one chosen: one that follows the device by its scheme, others as they are. */
   function resolveTheme(id, prefersDark) {
-    if (id !== SYSTEM_THEME.id) return id;
-    return prefersDark ? 'dark' : 'light';
+    if (!followsDevice(id)) return id;
+    return FOLLOWS[id][prefersDark ? 1 : 0];
   }
 
   /**
@@ -169,6 +187,7 @@
     themeHas: themeHas,
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
+    followsDevice: followsDevice,
     MARKERS: MARKERS,
     markerDrawn: markerDrawn,
     chromeStep: chromeStep

@@ -1272,7 +1272,7 @@ test('Help › About Write_On shows the version, where new versions are and the 
     await s.win.waitForSelector('#aboutModal:not(.wo-hidden)');
     assert.equal(await s.win.textContent('#aboutVersion'), 'Version ' + version);
     assert.match(await s.win.textContent('#aboutReleases'), /New versions are published at github\.com\/amawbsau\/write_on\/releases/);
-    assert.match(await s.win.textContent('#aboutFonts'), /Alegreya Sans[\s\S]*SIL OPEN FONT LICENSE/);
+    assert.match(await s.win.textContent('#aboutFonts'), /Alegreya Sans[\s\S]*Inter: Copyright 2020 The Inter Project Authors[\s\S]*SIL OPEN FONT LICENSE/);
     var folds = await s.win.locator('#aboutShipped details').evaluateAll(function (all) {
       return all.map(function (d) { return [d.querySelector('summary').textContent, d.querySelector('pre').textContent.length > 500]; });
     });
