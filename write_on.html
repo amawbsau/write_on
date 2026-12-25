@@ -13657,7 +13657,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <button id="insertDrawingBtn" class="wo-menu-item" type="button" title="Draw a figure for this piece"><span>Drawing…</span></button>
-            <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with. Tab in its last cell adds a row; the Down arrow leaves the table"><span>Table</span></button>
+            <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with; the down arrow leaves it"><span>Table</span></button>
             <button id="insertCitationBtn" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="citePopover" title="Cite one of this draft's references where the caret is"><span>Citation…</span></button>
             <div class="wo-menu-divider"></div>
             <button id="menuReferences" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="referencesModal" title="References: this draft's sources, as BibTeX, kept with the draft"><span>References…</span></button>
@@ -28733,9 +28733,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   /** What a key pressed in a finished page's text is: 'refused' (it would change it), 'tab' (it moves on, as anywhere) or '' (reading). */
   function keyIn(ev) {
+    var key = String(ev.key || '');
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return '';
-    if (ev.key === 'Tab') return 'tab';
-    return ev.key.length === 1 || CHANGING_KEYS.indexOf(ev.key) !== -1 ? 'refused' : '';
+    if (key === 'Tab') return 'tab';
+    return key.length === 1 || CHANGING_KEYS.indexOf(key) !== -1 ? 'refused' : '';
   }
 
   /** The two fields, as the draft keeps them (kept through Source, ADR 0035). */
@@ -30018,7 +30019,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list', menu: 'Shortcuts' }),
     command('help.about', 'Settings', 'About Write_On', [], { run: 'about', words: 'version licence license fonts release' }),
     // "Publish…" opens the dialog as its button does, on its usual tab; the blog has a command of its own (OQ-11, ADR 0065's amendment).
-    command('publish.ghost', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'copy save file export blog linkedin page share', keys: 'Mod+Shift+B' }),
+    command('publish.ghost', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'blog linkedin page share', keys: 'Mod+Shift+B' }),
     command('publish.blog', 'Publish', 'Publish to your blog', [], { run: 'publishBlog', hint: 'Ghost', words: 'post' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
@@ -60050,6 +60051,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     /** A key in the finished page's text: one that types or deletes is refused; Tab moves on, as anywhere; the rest read. */
     function onKey(ev) {
+      if (app.state.earState.active && ev.key === ' ') return; // Read aloud's pause, answered with the page's other keys
       var kind = locked() ? Finish.keyIn(ev) : '';
       if (kind === 'refused') stop(ev);
       if (kind === 'tab') ev.stopPropagation();

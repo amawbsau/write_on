@@ -234,5 +234,5 @@ test('OQ-01: a table says how its keys work where a keyboard user meets it: the 
   assert.match(help.textContent, /Tab moves to the next cell, and in the last cell adds a row\./);
   assert.match(help.textContent, /The Down arrow in the last row leaves the table\./);
   assert.ok(byId(ctx, 'blkTableTools').contains(help), 'and the same line is in the table\'s part of the paragraph menu');
-  assert.match(byId(ctx, 'insertTableBtn').title, /Down arrow/, 'Insert › Table says it before there is one');
+  assert.match(byId(ctx, 'insertTableBtn').title, /the down arrow leaves it$/, 'Insert › Table says it before there is one');
 });

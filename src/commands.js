@@ -96,7 +96,7 @@
     command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list', menu: 'Shortcuts' }),
     command('help.about', 'Settings', 'About Write_On', [], { run: 'about', words: 'version licence license fonts release' }),
     // "Publish…" opens the dialog as its button does, on its usual tab; the blog has a command of its own (OQ-11, ADR 0065's amendment).
-    command('publish.ghost', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'copy save file export blog linkedin page share', keys: 'Mod+Shift+B' }),
+    command('publish.ghost', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'blog linkedin page share', keys: 'Mod+Shift+B' }),
     command('publish.blog', 'Publish', 'Publish to your blog', [], { run: 'publishBlog', hint: 'Ghost', words: 'post' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
