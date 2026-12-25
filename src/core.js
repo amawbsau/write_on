@@ -518,6 +518,8 @@
   var GHOST_OPEN = /^:::ghost\s*$/;
   var ALT_OPEN = /^:::alt(?:\s+\[(\d+)\])?\s*$/;
 
+  var NO_NESTING = /(?!)/; // a take holds no ::: fence of its own
+
   /** What a reader found at line i: its blocks, where reading goes on, and a title comment's text. */
   function found(blocks, next, title) {
     return { blocks: blocks, next: next, title: title };
@@ -545,27 +547,10 @@
     return found(wide, fence.next);
   }
 
-  /** The lines of a full-block ghost after its :::ghost line, up to its closing ::: (alternatives nest). */
-  function collectGhostLines(lines, i) {
-    var ghostLines = [];
-    var altDepth = 0;
-    for (; i < lines.length; i += 1) {
-      var gTrim = lines[i].trim();
-      if (ALT_OPEN.test(gTrim)) {
-        altDepth += 1;
-      } else if (gTrim === ':::') {
-        if (altDepth === 0) return { lines: ghostLines, next: i + 1 };
-        altDepth -= 1;
-      }
-      ghostLines.push(lines[i]);
-    }
-    return { lines: ghostLines, next: i };
-  }
-
-  /** Full-block ghost :::ghost ... ::: */
+  /** Full-block ghost :::ghost ... ::: (alternatives nest) */
   function readGhostBlock(lines, i, ctx) {
-    var ghost = collectGhostLines(lines, i + 1);
-    var inner = parseBodyBlocks(ghost.lines.join('\n'), ctx).blocks;
+    var ghost = Notes.collectFence(lines, i, ALT_OPEN);
+    var inner = parseBodyBlocks(ghost.inner.join('\n'), ctx).blocks;
     if (inner.length === 0) return found([createBlock('p', [''], 0, true)], ghost.next);
     inner.forEach(function (b) { b.ghosted = true; });
     return found(inner, ghost.next);
@@ -574,10 +559,8 @@
   /** Paragraph alternatives :::alt [N] ... ::: */
   function readAltBlock(lines, i, ctx, altMatch) {
     var activeNum = altMatch[1] ? parseInt(altMatch[1], 10) : 1;
-    var altLines = [];
-    for (i += 1; i < lines.length && lines[i].trim() !== ':::'; i += 1) altLines.push(lines[i]);
-    if (i < lines.length) i += 1;
-    return found([parseAltInnerLines(altLines, activeNum, ctx)], i);
+    var fence = Notes.collectFence(lines, i, NO_NESTING);
+    return found([parseAltInnerLines(fence.inner, activeNum, ctx)], fence.next);
   }
 
   /** A list item, a heading, a rule, a quote or a paragraph: what a line starts when no fence does. */
