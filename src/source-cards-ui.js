@@ -228,7 +228,8 @@
       changed();
       el('newSourceCardBtn').focus();
       app.showToast('Card removed', { label: 'Undo', run: function () {
-        Cards.restore(doc, taken);
+        var now = app.draftById(doc.id); // found again: the page's Undo puts another object in the draft's place
+        if (now) Cards.restore(now, taken);
         changed();
       } });
     }

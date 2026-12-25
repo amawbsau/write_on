@@ -88,7 +88,7 @@
         made.unread += 1;
         return -1;
       }
-      undo.cards.push({ doc: doc, was: JSON.stringify(doc.meta.sourceCards) });
+      undo.cards.push({ id: doc.id, was: JSON.stringify(doc.meta.sourceCards) });
       return Cards.restoreFrom(doc, backup, Date.now(), Core.nextId);
     }
 
@@ -124,11 +124,13 @@
       app.saveToStorage();
     }
 
-    /** Undo: the cards as they were, the restored drafts gone, the page on the draft it showed. */
+    /** Undo: the cards as they were (in the drafts still here), the restored drafts gone, the page on the draft it showed. */
     function takeBack(undo) {
       undo.cards.forEach(function (kept) {
-        if (kept.was === undefined) delete kept.doc.meta.sourceCards;
-        else kept.doc.meta.sourceCards = JSON.parse(kept.was);
+        var doc = app.draftById(kept.id); // found again: the page's Undo puts another object in a draft's place
+        if (!doc) return;
+        if (kept.was === undefined) delete doc.meta.sourceCards;
+        else doc.meta.sourceCards = JSON.parse(kept.was);
       });
       undo.docs.forEach(app.deleteDraft);
       if (state.activeDocId !== undo.shown && app.draftById(undo.shown)) app.switchDraft(undo.shown);

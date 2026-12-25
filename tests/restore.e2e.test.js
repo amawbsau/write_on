@@ -109,9 +109,13 @@ test('a draft here whose cards were lost gets them from the backup; nothing of i
   await choose([file('backup.zip', zip)]);
   assert.match(said(), /^Added 2 cards to \u201cEssay on walking\u201d/);
   assert.equal(cardsOf(essay).length, 2);
+  // The page's Undo puts another object in a draft's place: the message's Undo finds the draft again.
+  var docs = state().docs;
+  var later = JSON.parse(JSON.stringify(essay));
+  docs[docs.indexOf(essay)] = later;
   undo().click();
-  assert.equal(cardsOf(essay).length, 0, 'Undo takes the cards out again');
-  assert.equal('sourceCards' in essay.meta, false);
+  assert.equal(cardsOf(later).length, 0, 'Undo takes the cards out again');
+  assert.equal('sourceCards' in later.meta, false);
 });
 
 test('a draft\'s .md and its .sources.json chosen together come back as one draft; several drafts are counted', async function () {
