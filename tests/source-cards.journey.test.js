@@ -166,3 +166,22 @@ test('at 390 by touch: the panel from the phone\'s bar, 44 px targets, a card by
     await s.context.close();
   }
 });
+
+test('at 700 px the bar keeps its room: no Sources button, the tab is in Overflow\'s panel', async function () {
+  var s = await open({ width: 700, height: 900 }, false);
+  var page = s.page;
+  try {
+    assert.equal(await page.locator('#sourcesToggleBtn').isVisible(), false);
+    assert.equal(await page.locator('#overflowToggleBtn').isVisible(), true);
+    await page.click('#overflowToggleBtn');
+    await page.click('#sourcesTab');
+    assert.equal(await page.locator('#newSourceCardBtn').isVisible(), true);
+    await page.setViewportSize({ width: 760, height: 900 });
+    assert.equal(await page.locator('#sourcesToggleBtn').isVisible(), true, 'from 741 px it is in the bar');
+    assert.equal(await page.locator('#sourcesToggleBtn').getAttribute('aria-pressed'), 'true');
+    assert.equal(await sideways(page), 0);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});

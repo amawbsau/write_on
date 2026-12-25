@@ -332,7 +332,8 @@ test('Left at a paragraph\'s start goes to the end of the one before, Right at i
           var range = document.createRange();
           range.selectNodeContents(h2);
           var text = range.getBoundingClientRect();
-          var buttons = Array.prototype.filter.call(row.querySelectorAll('button'), function (b) { return b.getBoundingClientRect().width; });
+          // Overflow's heading is its two tabs (ADR 0069): buttons inside the heading are the heading.
+          var buttons = Array.prototype.filter.call(row.querySelectorAll('button'), function (b) { return b.getBoundingClientRect().width && !h2.contains(b); });
           buttons.forEach(function (b) {
             var r = b.getBoundingClientRect();
             if (r.left < text.right && text.left < r.right && r.top < text.bottom && text.top < r.bottom) out.push('heading under ' + (b.id || b.textContent.trim()));

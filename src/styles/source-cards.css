@@ -43,6 +43,14 @@ html.wo-mode-write .wo-panel-tab-count {
   display: none;
 }
 
+/* From 641 to 740 px the bar has no room for a sixth place beside the title: Sources is reached
+ * through Overflow's button and the tab, as on a phone (whose bar hides this group whole). */
+@media (min-width: 641px) and (max-width: 740px) {
+  #sourcesToggleBtn {
+    display: none;
+  }
+}
+
 /* Overflow's own parts stay the panel's children for the layout (Midnight blue orders them). */
 .wo-panel-contents {
   display: contents;
