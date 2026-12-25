@@ -19,7 +19,7 @@
   width: 78px;
   padding: 3px 6px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 5px;
+  border-radius: var(--wo-radius-inner);
   background: var(--wo-bg);
   color: var(--wo-ink);
   font-size: calc(12px + var(--wo-chrome-step));

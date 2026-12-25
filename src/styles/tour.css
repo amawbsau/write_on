@@ -21,7 +21,7 @@
   background: var(--wo-popover-bg);
   color: var(--wo-ink);
   border: 1px solid var(--wo-border-strong);
-  border-radius: 10px;
+  border-radius: var(--wo-radius-card);
   box-shadow: var(--wo-shadow-lg);
   font-family: var(--wo-font-sans);
 }

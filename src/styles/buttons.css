@@ -121,7 +121,7 @@ button {
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   font-size: calc(11px + var(--wo-chrome-step));
   font-weight: 700;
   background: var(--wo-accent-wash-strong);
@@ -140,7 +140,7 @@ button {
   font-size: 12px;
   font-weight: 500;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -157,13 +157,13 @@ button {
   align-items: center;
   padding: 2px;
   border: 1px solid var(--wo-border);
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
 }
 
 .wo-mode-btn {
   background: transparent;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   color: var(--wo-ink-muted);
   font-family: var(--wo-font-sans);
   font-size: 12px;
@@ -186,7 +186,7 @@ button {
   display: flex;
   padding: 2px;
   border: 1px solid var(--wo-border);
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
 }
 
 .wo-mobile-mode-switch .wo-mode-btn {

@@ -12,7 +12,7 @@
   font-size: calc(11px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   cursor: pointer;
 }
 
