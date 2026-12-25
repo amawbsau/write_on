@@ -52,10 +52,11 @@
     return clean !== '' && Articles.articleFor(clean) === 'an';
   }
 
-  /** The words a token shows: a text's value, an alternative's showing take; a ghost shows none. */
+  /** The words a token shows: a text's value, an alternative's showing take, a new thought's words; a ghost or note shows none. */
   function shownTokenText(t) {
     if (t.kind === 'text') return t.value;
     if (t.kind === 'alt') return t.options[t.active || 0] || '';
+    if (t.kind === 'newthought') return t.text;
     return '';
   }
 
@@ -91,8 +92,7 @@
     var before = '';
     for (var i = tokenIndex - 1; i >= 0; i -= 1) {
       var t = tokens[i];
-      if (t.kind === 'ghost') continue;
-      var part = t.kind === 'text' ? t.value : t.options[t.active || 0] || '';
+      var part = shownTokenText(t);
       if (part) {
         before = part + before;
         if (before.trim().length > 0) break;

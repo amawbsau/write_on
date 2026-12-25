@@ -1099,8 +1099,8 @@
   var makeSentenceTakes = takesUi.makeSentenceTakes;
   var removeAltOption = takesUi.removeAltOption;
   var runOnTakes = takesUi.runOnTakes;
-  var sentenceParts = takesUi.sentenceParts;
   var settleActiveAlt = takesUi.settleActiveAlt;
+  var shownSentence = takesUi.shownSentence;
   var startBlindSettle = takesUi.startBlindSettle;
   var suggestOffered = takesUi.suggestOffered;
   var switchAltGranularityTab = takesUi.switchAltGranularityTab;
@@ -6246,12 +6246,11 @@
     el('altReadKey').classList.toggle('wo-hidden', target.mode !== 'block' || single);
     el('altParaHint').classList.add('wo-hidden');
     if (!offer) return;
-    var parts = sentenceParts(ctx);
     var row = document.createElement('div');
     row.className = 'wo-alt-option-row is-active is-multiline';
     var read = document.createElement('div');
     read.className = 'wo-alt-read';
-    read.textContent = Core.stripMarkdownFormatting(parts.prefix + parts.showing + parts.suffix);
+    read.textContent = Core.stripMarkdownFormatting(shownSentence(ctx));
     row.appendChild(read);
     el('altOptionsList').appendChild(row);
     positionAltPopover();

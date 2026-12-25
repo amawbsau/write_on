@@ -208,6 +208,14 @@ test('an option keeps its case in the middle of a sentence, and after an opening
   assert.equal(Guides.adaptOptionCaseForContext(opening, 2, 'soon'), 'Soon');
 });
 
+test('a side note before an option is read past, and a new thought\'s words are read as words', function () {
+  function soonAfter(token) {
+    return Guides.adaptOptionCaseForContext([token, { kind: 'text', value: ' ' }, { kind: 'alt', options: ['Quickly', 'soon'], active: 1 }], 2, 'soon');
+  }
+  assert.equal(soonAfter({ kind: 'note', style: 'side', text: 'an aside' }), 'Soon');
+  assert.equal(soonAfter({ kind: 'newthought', text: 'The day' }), 'soon');
+});
+
 test('the ear script gives a block with no sentence marks one cue, and a blank block none', function () {
   var cues = Guides.buildEarScript(draft(['no marks here', '   ']));
   assert.deepEqual(cues.map(function (c) { return c.text; }), ['no marks here']);
