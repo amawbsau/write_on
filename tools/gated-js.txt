@@ -84,6 +84,7 @@ src/board.js
 src/brief.js
 src/bytes.js
 src/channel-preview.js
+src/channels-ui.js
 src/channels.js
 src/citation-ui.js
 src/citations.js
@@ -125,6 +126,7 @@ src/lab-drawer-ui.js
 src/lab-findings-ui.js
 src/lab-fold-ui.js
 src/lab-places-ui.js
+src/lab-plan-ui.js
 src/lab-tools-ui.js
 src/lab-ui.js
 src/lab-view.js
