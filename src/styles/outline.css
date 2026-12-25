@@ -10,7 +10,7 @@
 
 .wo-outline-heading {
   font-weight: 700;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   margin-top: 6px;
 }
 
@@ -40,7 +40,7 @@
   text-align: left;
   font: inherit;
   font-family: var(--wo-editor-font);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
   cursor: pointer;
@@ -48,13 +48,13 @@
 
 .wo-outline-num {
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
 .wo-outline-flag {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-muted);
 }
@@ -66,7 +66,7 @@
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   padding: 4px 8px;
 }
 
@@ -81,7 +81,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
 }
 
 @media (hover: hover) and (pointer: fine) {

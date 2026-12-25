@@ -320,7 +320,7 @@ html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
 }
 
 html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   line-height: 22.5px;
 }
 

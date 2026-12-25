@@ -891,7 +891,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   border-radius: var(--wo-radius-menu);
   box-shadow: var(--wo-shadow-lg);
   padding: 8px 11px;
-  font: 500 12px/1.45 var(--wo-font-sans);
+  font: 500 calc(12px + var(--wo-chrome-step))/1.45 var(--wo-font-sans);
   color: var(--wo-ink);
   white-space: normal;
   z-index: var(--wo-z-menu);
@@ -909,7 +909,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   margin-top: 6px;
   padding-top: 5px;
   border-top: 1px solid var(--wo-border);
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
 }
 
 .wo-nib:focus-visible ~ .wo-save-tip,
@@ -956,6 +956,12 @@ button {
   border: 1px solid transparent;
   transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
   white-space: nowrap;
+}
+
+/* A .wo-btn with no size of its own had the browser's 13.33 px, which no text size moved (References,
+ * the Readwise picker). It keeps that size and takes the step; :where() so that any rule with a size wins. */
+:where(.wo-btn) {
+  font-size: calc(13.3333px + var(--wo-chrome-step));
 }
 
 .wo-btn-sm {
@@ -1074,7 +1080,7 @@ button {
   background: transparent;
   border: 1px solid var(--wo-border);
   color: var(--wo-ink-muted);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 500;
   padding: 4px 10px;
   border-radius: var(--wo-radius-pill);
@@ -1103,7 +1109,7 @@ button {
   border-radius: var(--wo-radius-pill);
   color: var(--wo-ink-muted);
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 500;
   padding: 3px 9px;
   cursor: pointer;
@@ -1828,7 +1834,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
   border-top: 0;
   border-radius: 0 0 var(--wo-radius-card) var(--wo-radius-card);
   box-shadow: var(--wo-shadow-lg);
-  font: 13px var(--wo-font-sans);
+  font: calc(13px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink);
 }
 
@@ -1859,7 +1865,7 @@ html[data-pointer="touch"] .wo-popup-menu .wo-menu-item {
 
 .wo-find-options {
   gap: 4px 14px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -2591,7 +2597,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 
 .wo-source-legend {
   display: block;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
   margin-top: 3px;
 }
@@ -3204,7 +3210,7 @@ input[type="checkbox"] {
   background: transparent;
   color: inherit;
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 4px 8px;
   border-radius: var(--wo-radius-inner);
@@ -5006,7 +5012,7 @@ input[aria-invalid="true"] {
   border-left-width: 4px;
   border-radius: var(--wo-radius-lg);
   box-shadow: var(--wo-shadow-lg);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.4;
 }
 
@@ -5513,11 +5519,11 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-lab-guide-sub {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
   margin-right: auto;
 }
@@ -5540,14 +5546,14 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   padding: 4px 7px;
   border-radius: var(--wo-radius);
   border: 1px solid var(--wo-border);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   cursor: pointer;
 }
 
 .wo-lens-count {
   margin-left: auto;
   font-family: var(--wo-font-mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -5563,7 +5569,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   border: 1px solid var(--wo-border-strong);
   background: var(--wo-bg);
   color: var(--wo-ink-muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 4px 10px;
   border-radius: var(--wo-radius);
@@ -5608,25 +5614,28 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-walk-phrase {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
 .wo-walk-actions {
   display: flex;
+  flex-wrap: wrap; /* on a phone the trim walkthrough's six buttons take a second row and stay in the bar */
+  justify-content: flex-end;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .wo-mini-select {
   border: 1px solid var(--wo-border-strong);
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   border-radius: var(--wo-radius-inner);
   padding: 2px 5px;
 }
@@ -5648,7 +5657,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-timelapse-name input {
@@ -5660,13 +5669,13 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   flex-basis: 100%;
   max-height: 45vh;
   overflow: auto;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
 .wo-timelapse-compare-summary {
   margin: 0 0 6px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
 }
 
 .wo-compare-table {
@@ -5762,7 +5771,7 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
 
 .wo-rhythm-view {
   margin: 10px 0 4px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -6157,7 +6166,7 @@ body.wo-drawing-open #appRoot {
   height: 52px;
   line-height: 52px;
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6179,7 +6188,7 @@ body.wo-drawing-open #appRoot {
   border-radius: var(--wo-radius);
   background: var(--wo-popover-bg);
   box-shadow: var(--wo-shadow-lg);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -6211,7 +6220,7 @@ body.wo-drawing-open #appRoot {
 
 #drawingView .wo-drawing__bar button {
   font-family: var(--wo-font-sans);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   font-weight: 600;
   border-radius: var(--wo-radius);
   border-color: var(--wo-border-strong);
@@ -6266,7 +6275,7 @@ body.wo-drawing-open #appRoot {
   flex: 1 1 auto;
   min-width: 0;
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6304,7 +6313,7 @@ body.wo-drawing-open #appRoot {
   border-radius: var(--wo-radius);
   background: var(--wo-popover-bg);
   box-shadow: var(--wo-shadow-lg);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -6321,13 +6330,13 @@ body.wo-drawing-open #appRoot {
   overflow-y: auto;
   padding: 18px 16px;
   border-left: 1px solid var(--wo-border);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.5;
 }
 
 .wo-board-panel h3 {
   margin: 0 0 6px;
-  font-size: 17px;
+  font-size: calc(17px + var(--wo-chrome-step));
 }
 
 .wo-board-panel p {
@@ -6388,12 +6397,12 @@ body.wo-drawing-open #appRoot {
 
 .wo-board-cards .wo-board-cards-hint {
   margin: 4px 0 8px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-board-col h4 {
   margin: 10px 0 4px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   font-weight: 600;
   color: var(--wo-ink-muted);
 }
@@ -6406,7 +6415,7 @@ body.wo-drawing-open #appRoot {
 
 .wo-board-panel .wo-board-none {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-board-row {
@@ -6416,7 +6425,7 @@ body.wo-drawing-open #appRoot {
   gap: 4px 6px;
   padding: 6px 0;
   border-top: 1px solid var(--wo-border);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.4;
 }
 
@@ -6609,7 +6618,7 @@ body.wo-drawing-open #appRoot {
 
 .wo-table-tools-name {
   flex: 0 0 100%;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -6647,7 +6656,7 @@ body.wo-drawing-open #appRoot {
 .wo-cite-reference {
   margin: 0 0 0.5rem;
   min-height: 1.3em;
-  font-size: 0.86rem;
+  font-size: calc(0.86rem + var(--wo-chrome-step));
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -6655,14 +6664,14 @@ body.wo-drawing-open #appRoot {
   display: grid;
   gap: 0.2rem;
   margin-bottom: 0.5rem;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem + var(--wo-chrome-step));
 }
 .wo-cite-field input {
   width: 100%;
   min-height: 2rem;
   box-sizing: border-box;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem + var(--wo-chrome-step));
 }
 .wo-cite-results {
   display: grid;
@@ -6679,7 +6688,7 @@ body.wo-drawing-open #appRoot {
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.84rem;
+  font-size: calc(0.84rem + var(--wo-chrome-step));
   text-align: left;
   cursor: pointer;
   overflow-wrap: anywhere;
@@ -6689,25 +6698,25 @@ body.wo-drawing-open #appRoot {
 }
 .wo-cite-results-note {
   margin: 0 0 0.5rem;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem + var(--wo-chrome-step));
   opacity: 0.85;
 }
 .wo-cite-results-note:empty { display: none; }
 .wo-references-modal { width: min(46rem, calc(100vw - 1.5rem)); }
-.wo-references-hint { margin: 0 0 0.6rem; font-size: 0.9rem; }
+.wo-references-hint { margin: 0 0 0.6rem; font-size: calc(0.9rem + var(--wo-chrome-step)); }
 #referencesInput {
   width: 100%;
   box-sizing: border-box;
   min-height: 14rem;
   font-family: var(--wo-font-mono);
-  font-size: 0.82rem;
+  font-size: calc(0.82rem + var(--wo-chrome-step));
   line-height: 1.45;
   resize: vertical;
 }
 .wo-references-unread {
   margin: 0.5rem 0 0;
   padding-left: 1.1rem;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem + var(--wo-chrome-step));
   overflow-wrap: anywhere;
 }
 .wo-references-unread:empty { display: none; }
@@ -6976,7 +6985,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-chain-month {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -6988,7 +6997,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-chain-grid th {
   padding: 4px 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 500;
   color: var(--wo-ink-muted);
 }
@@ -7008,7 +7017,7 @@ html[data-high-contrast="on"] select:focus-visible {
   max-width: 100%;
   border: 1.5px solid transparent;
   border-radius: 50%;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   color: var(--wo-ink);
   box-sizing: border-box;
 }
@@ -7056,7 +7065,7 @@ html[data-high-contrast="on"] select:focus-visible {
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -7109,13 +7118,13 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-recap-head h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
 .wo-recap-week {
   margin: 2px 0 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -7123,7 +7132,7 @@ html[data-high-contrast="on"] select:focus-visible {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   line-height: 1.6;
 }
 
@@ -7198,14 +7207,14 @@ html[data-high-contrast="on"] select:focus-visible {
 .wo-starter-heading {
   margin: 0;
   font-family: var(--wo-editor-font, var(--wo-font-serif));
-  font-size: 1.15rem;
+  font-size: calc(1.15rem + var(--wo-chrome-step));
   font-weight: 600;
 }
 
 .wo-starter-hint,
 .wo-starter-note {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -7259,7 +7268,7 @@ html[data-high-contrast="on"] select:focus-visible {
 }
 
 .wo-starter-tag {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -7267,13 +7276,13 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-starter-topic {
   font-family: var(--wo-editor-font, var(--wo-font-serif));
-  font-size: 1.05rem;
+  font-size: calc(1.05rem + var(--wo-chrome-step));
   font-weight: 600;
   line-height: 1.4;
 }
 
 .wo-starter-why {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-starter-detail {
@@ -7287,7 +7296,7 @@ html[data-high-contrast="on"] select:focus-visible {
 .wo-starter-question {
   display: block;
   font-family: var(--wo-editor-font, var(--wo-font-serif));
-  font-size: 1.05rem;
+  font-size: calc(1.05rem + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -7301,7 +7310,7 @@ html[data-high-contrast="on"] select:focus-visible {
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
 }
 
 .wo-starter-answer {
@@ -7316,7 +7325,7 @@ html[data-high-contrast="on"] select:focus-visible {
 
 .wo-starter-label {
   margin: 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -7328,6 +7337,13 @@ html[data-high-contrast="on"] select:focus-visible {
 .wo-starter-lead,
 .wo-starter-first {
   font-family: var(--wo-editor-font, var(--wo-font-serif));
+}
+
+/* What the starter would put on the page, read here among the Starter's own words: it follows them. */
+.wo-starter-lead,
+.wo-starter-first,
+.wo-starter-shape {
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-starter-first {
@@ -7355,7 +7371,7 @@ html[data-high-contrast="on"] select:focus-visible {
   gap: 6px 10px;
   padding: 6px 0;
   border-top: 1px solid var(--wo-border);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-starter-kept-title {
@@ -7415,7 +7431,7 @@ html[data-high-contrast="on"] select:focus-visible {
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
-  font-size: 0.95rem;
+  font-size: calc(0.95rem + var(--wo-chrome-step));
   line-height: 1.45;
   text-align: center;
   overflow-wrap: anywhere;
@@ -7652,13 +7668,13 @@ html[data-theme="jason-midnight"] .wo-menu {
 html[data-theme="jason-midnight"] .wo-menu-item {
   min-height: 31px;
   padding: 0 10px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   color: var(--wo-ink);
   border-radius: var(--wo-radius-sm);
 }
 
 html[data-theme="jason-midnight"] .wo-menu-item kbd {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -7732,7 +7748,7 @@ html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
 }
 
 html[data-theme="jason-midnight"] .wo-alt-tab {
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-style: italic;
   font-weight: 400;
   background: transparent;
@@ -7748,13 +7764,13 @@ html[data-theme="jason-midnight"] .wo-card {
 html[data-theme="jason-midnight"] .wo-card-text,
 html[data-theme="jason-midnight"] .wo-alt-sentence {
   font-family: var(--wo-mid-face);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   line-height: 1.5;
 }
 
 /* The takes in the left sidebar: a plain list, a dot before each, the showing one lit. */
 html[data-theme="jason-midnight"] .wo-popover-head {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 400;
 }
 
@@ -7780,7 +7796,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
 }
 
 html[data-theme="jason-midnight"] .wo-alt-sentence {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -7839,7 +7855,7 @@ html[data-theme="jason-midnight"] .wo-min-line > .wo-min-count {
  * 12.6:1): the owner found the measured #26293b too faint on the iPad (slice U10). */
 html[data-theme="jason-midnight"] .wo-min-line {
   margin: 14px 0 0 8px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   line-height: 15px;
   color: var(--wo-ink-soft);
 }
@@ -7873,7 +7889,7 @@ html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn {
 /* "LAB" without its count: the word is drawn, the count stays for screen readers. */
 html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn::before {
   content: 'Lab';
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   letter-spacing: 0.12em;
 }
 
@@ -7928,7 +7944,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-active {
 html[data-theme="jason-midnight"] .wo-alt-sentence,
 html[data-theme="jason-midnight"] .wo-alt-option-input,
 html[data-theme="jason-midnight"] .wo-alt-sentence .wo-alt-option-input {
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -7998,7 +8014,7 @@ html[data-theme="jason-midnight"] #overflowList .wo-card {
 
 html[data-theme="jason-midnight"] #overflowList .wo-card-text {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   line-height: 22.5px;
   color: var(--wo-ink);
 }
@@ -8052,7 +8068,7 @@ html[data-theme="jason-midnight"] .wo-alt-tab,
 html[data-theme="jason-midnight"] .wo-alt-tab.is-active,
 html[data-theme="jason-midnight"] .wo-drawer-header h2 {
   font-family: var(--wo-mid-script);
-  font-size: 20px;
+  font-size: calc(20px + var(--wo-chrome-step));
   font-style: normal;
   font-weight: 400;
 }
@@ -8079,7 +8095,7 @@ html[data-theme="jason-midnight"] .wo-mid-hint {
   left: 20px;
   margin: 0;
   font-family: var(--wo-mid-face);
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   line-height: 15px;
   color: var(--wo-ink-muted);
   pointer-events: none;
@@ -8419,7 +8435,7 @@ html[data-theme="jason-midnight"] .wo-guide-check {
   border-radius: var(--wo-radius-sm);
   background: transparent;
   font: inherit;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   color: var(--wo-ink);
   text-align: left;
   cursor: pointer;
@@ -8428,7 +8444,7 @@ html[data-theme="jason-midnight"] .wo-guide-check {
 html[data-theme="jason-midnight"] .wo-lab-guide-full small,
 html[data-theme="jason-midnight"] .wo-lens-count {
   margin-left: auto;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -8485,12 +8501,12 @@ html[data-theme="jason-midnight"] .wo-guide-trim-btn {
   border-radius: var(--wo-radius-sm);
   background: transparent;
   font: inherit;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
 html[data-theme="jason-midnight"] .wo-guide-trim-pct {
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -8537,7 +8553,7 @@ html[data-theme="jason-midnight"] .wo-alt-add-form input {
   border-radius: 0;
   background: transparent;
   font-family: var(--wo-mid-face);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -8606,7 +8622,7 @@ html[data-theme="jason-midnight"] .wo-block[data-type="quote"] .wo-editable::aft
 
 html[data-theme="jason-midnight"] #overflowInput {
   font-family: var(--wo-mid-face);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   line-height: 22.5px;
 }
 
@@ -8649,12 +8665,12 @@ html[data-theme="jason-midnight"] .wo-alt-tabs-row {
  * is clipped at the 280 px sidebar's edge). Overflow's heading keeps its line height, so its
  * cards stay where they are. */
 html[data-theme="jason-midnight"] .wo-drawer-header h2 {
-  font-size: 28px;
+  font-size: calc(28px + var(--wo-chrome-step));
 }
 
 html[data-theme="jason-midnight"] .wo-alt-tab,
 html[data-theme="jason-midnight"] .wo-alt-tab.is-active {
-  font-size: 24px;
+  font-size: calc(24px + var(--wo-chrome-step));
 }
 
 /* U14: "Library" at 28 px is wider than "Drafts" was; the Library's header keeps + New, + Folder
@@ -8855,7 +8871,7 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
 
   html[data-theme="jason-midnight"] #minCountText::after {
     content: attr(data-short);
-    font-size: 12px;
+    font-size: calc(12px + var(--wo-chrome-step));
   }
 
   html[data-theme="jason-midnight"] .wo-min-leave-word {
@@ -8921,7 +8937,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
 
 html[data-theme="jason-midnight"] .wo-tour-title {
   font-family: var(--wo-mid-script);
-  font-size: 24px;
+  font-size: calc(24px + var(--wo-chrome-step));
   font-weight: 400;
   color: var(--wo-accent);
 }
@@ -9821,7 +9837,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
 
 .wo-history-version h3 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: calc(0.95rem + var(--wo-chrome-step));
 }
 
 .wo-history-preview,
@@ -9835,7 +9851,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-font-mono, ui-monospace, monospace);
-  font-size: 0.8rem;
+  font-size: calc(0.8rem + var(--wo-chrome-step));
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -9863,6 +9879,11 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
   padding: 8px;
   border: 1px solid var(--wo-danger);
   border-radius: var(--wo-radius);
+}
+
+/* "How long versions are kept": the dialog's own words, so they follow the text size. */
+.wo-history-settings {
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-history-settings summary {
@@ -9964,7 +9985,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
 
 .wo-outline-heading {
   font-weight: 700;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   margin-top: 6px;
 }
 
@@ -9994,7 +10015,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
   text-align: left;
   font: inherit;
   font-family: var(--wo-editor-font);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
   cursor: pointer;
@@ -10002,13 +10023,13 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
 
 .wo-outline-num {
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
 .wo-outline-flag {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   line-height: 1.4;
   color: var(--wo-ink-muted);
 }
@@ -10020,7 +10041,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   padding: 4px 8px;
 }
 
@@ -10035,7 +10056,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -10109,7 +10130,7 @@ html.wo-mode-skim .wo-page-footer-actions {
 .wo-skim-one {
   margin: 0 0 6px;
   font-family: var(--wo-font-sans);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -10160,7 +10181,7 @@ html.wo-mode-skim .wo-page-footer-actions {
 .wo-skim-label {
   margin-right: 8px;
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -10174,7 +10195,7 @@ html.wo-mode-skim .wo-page-footer-actions {
 .wo-skim-empty {
   margin: 2px 0 6px 8px;
   font-family: var(--wo-font-sans);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
 }
@@ -10409,7 +10430,7 @@ html[data-scheme="dark"] {
 }
 
 .wo-ideas-tabs .wo-alt-tab {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   padding: 6px 10px;
   color: var(--wo-ink);
   border-radius: var(--wo-radius-sm) var(--wo-radius-sm) 0 0;
@@ -10424,7 +10445,7 @@ html[data-scheme="dark"] {
 .wo-ideas-panel {
   display: grid;
   gap: 12px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-ideas-panel p {
@@ -10456,20 +10477,20 @@ html[data-scheme="dark"] {
 .wo-ideas-card blockquote {
   margin: 0 0 14px;
   font-family: var(--wo-font-serif);
-  font-size: 21px;
+  font-size: calc(21px + var(--wo-chrome-step));
   line-height: 1.35;
   min-height: 3.5em;
 }
 
 .wo-ideas-card figcaption {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 /* The Laws group (issue #166, ML1): a law's title above its line, its questions below. */
 .wo-ideas-card-title {
   display: block;
   margin-bottom: 6px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--wo-ink-soft, inherit);
@@ -10478,7 +10499,7 @@ html[data-scheme="dark"] {
 .wo-ideas-card-questions {
   margin: -6px 0 12px;
   padding-left: 18px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -10491,7 +10512,7 @@ html[data-scheme="dark"] {
   border: 0;
   background: none;
   color: var(--wo-ink-soft, inherit);
-  font: italic 12.5px var(--wo-font-sans);
+  font: italic calc(12.5px + var(--wo-chrome-step)) var(--wo-font-sans);
   text-align: left;
   cursor: pointer;
 }
@@ -10505,7 +10526,7 @@ html[data-scheme="dark"] {
 
 .wo-lab-law-week {
   margin: 8px 0 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   line-height: 1.45;
 }
 
@@ -10522,13 +10543,13 @@ html[data-scheme="dark"] {
 .wo-law-week-title {
   margin: 0;
   font-family: var(--wo-font-serif);
-  font-size: 22px;
+  font-size: calc(22px + var(--wo-chrome-step));
 }
 
 .wo-law-week-text {
   margin: 4px 0 8px;
   font-family: var(--wo-font-serif);
-  font-size: 17px;
+  font-size: calc(17px + var(--wo-chrome-step));
   line-height: 1.4;
 }
 
@@ -10543,7 +10564,7 @@ html[data-scheme="dark"] {
 
 .wo-law-week-credit {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   opacity: 0.8;
 }
 
@@ -10560,13 +10581,13 @@ html[data-scheme="dark"] {
 
 .wo-ideas-framework h3 {
   margin: 0 0 6px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-ideas-framework ul {
   margin: 0 0 8px;
   padding-left: 18px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.5;
 }
 
@@ -10577,12 +10598,12 @@ html[data-scheme="dark"] {
 .wo-ideas-takes {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-ideas-takes th {
   text-align: left;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 4px 6px;
 }
@@ -10595,7 +10616,7 @@ html[data-scheme="dark"] {
 
 .wo-ideas-takes td:first-child {
   font-family: var(--wo-font-serif);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   overflow-wrap: anywhere;
 }
 
@@ -10647,11 +10668,11 @@ html[data-scheme="dark"] {
   width: 100%;
   box-sizing: border-box;
   font-family: var(--wo-font-serif);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
 }
 
 .wo-ideas-rung-count {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-ideas-rung[data-over="true"] .wo-ideas-rung-count {
@@ -10659,7 +10680,7 @@ html[data-scheme="dark"] {
 }
 
 .wo-ideas-small {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 /* The shelves (issue #42, CM10): the proof shelf, customer words and the swipe file, three tabs of
@@ -10725,7 +10746,7 @@ html[data-scheme="dark"] {
 
 .wo-law-hint {
   margin: 0;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -10734,7 +10755,7 @@ html[data-scheme="dark"] {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-law-asks,
@@ -10753,13 +10774,13 @@ html[data-scheme="dark"] {
 
 .wo-law-source {
   display: block;
-  font-size: 17px;
+  font-size: calc(17px + var(--wo-chrome-step));
   color: var(--wo-hand-source);
 }
 
 .wo-ladders h3 {
   margin: 14px 0 2px;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
 }
 
 .wo-ladder {
@@ -10893,14 +10914,14 @@ html[data-scheme="dark"] {
 
 .wo-shelf-text {
   font-family: var(--wo-font-serif);
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .wo-shelf-line,
 .wo-shelf-phrase {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
   overflow-wrap: anywhere;
 }
@@ -10927,7 +10948,7 @@ html[data-scheme="dark"] {
 }
 
 .wo-shelf-offer-title {
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -10938,7 +10959,7 @@ html[data-scheme="dark"] {
 }
 
 .wo-shelf-offer .wo-shelf-text {
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-shelf-offer .wo-shelf-text::before {
@@ -11070,7 +11091,7 @@ kbd {
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   font-weight: 600;
   transform: translateY(calc(-100% - 16px));
 }
@@ -11105,7 +11126,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
 }
 :where(html[data-pointer="touch"]) .wo-float-btn {
   padding: 6px 10px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 :where(html[data-pointer="touch"]) .wo-menu-item {
   padding: 10px 12px;
@@ -11138,7 +11159,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   height: auto;
   max-width: 220px;
   border-radius: 0;
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
   background: none;
   color: var(--wo-danger);
   font-weight: 700;
@@ -11170,7 +11191,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   border-radius: var(--wo-radius-card);
   background: transparent;
   color: var(--wo-ink-soft);
-  font: 600 12px var(--wo-font-sans);
+  font: 600 calc(12px + var(--wo-chrome-step)) var(--wo-font-sans);
   cursor: pointer;
 }
 .wo-mobile-bar-btn[aria-expanded="true"] { background: var(--wo-accent-wash); color: var(--wo-ink); }
@@ -11192,7 +11213,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #settingsBtn,
   #fileMenuBtn,
   #publishModalBtn { display: none !important; }
-  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
   .wo-mobile-actions { top: calc(52px + env(safe-area-inset-top, 0px)); }
   .wo-mobile-group-label { display: block; }
   #mobileOverflowBtn,
@@ -11206,7 +11227,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
  * title. More shows there, and its sheet is the View row alone, opened under More (app.js records
  * the button's left edge as --wo-more-left when it opens). */
 @media (min-width: 1100px) and (max-width: 1279px) {
-  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: 12px; font-weight: 600; }
+  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
   .wo-mobile-actions {
     top: calc(52px + env(safe-area-inset-top, 0px));
     left: var(--wo-more-left, auto);
@@ -11309,7 +11330,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
     min-height: var(--wo-touch);
     max-width: 96px;
     padding: 0 4px;
-    font: 600 12px var(--wo-font-sans);
+    font: 600 calc(12px + var(--wo-chrome-step)) var(--wo-font-sans);
   }
   .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
 
@@ -11923,14 +11944,14 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 .wo-tour-title {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: calc(16px + var(--wo-chrome-step));
   font-weight: 600;
   color: var(--wo-ink);
 }
 
 .wo-tour-text {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
 }
@@ -11949,7 +11970,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 .wo-tour-count {
   margin-right: auto;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -12931,7 +12952,7 @@ html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
 }
 
 html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   line-height: 22.5px;
 }
 

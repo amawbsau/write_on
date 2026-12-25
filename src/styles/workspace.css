@@ -30,7 +30,7 @@
   border-top: 0;
   border-radius: 0 0 var(--wo-radius-card) var(--wo-radius-card);
   box-shadow: var(--wo-shadow-lg);
-  font: 13px var(--wo-font-sans);
+  font: calc(13px + var(--wo-chrome-step)) var(--wo-font-sans);
   color: var(--wo-ink);
 }
 
@@ -61,7 +61,7 @@
 
 .wo-find-options {
   gap: 4px 14px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
