@@ -1217,6 +1217,12 @@
     insertOrWrapMathSelection: insertOrWrapMathSelection,
     linkInlineChords: linkInlineChords,
     makeInlineAltFromSelection: makeInlineAltFromSelection,
+    blockEditable: blockEditable,
+    pasteAt: pasteAt,
+    pasteInCell: function (blockId, text) { return tableUi.pasteInCell(blockId, text); }, // the table part is installed later
+    pasteOverBlocks: pasteOverBlocks,
+    pastedWords: pastedWords,
+    setMultiBlockSelection: setMultiBlockSelection,
     readClipboard: readClipboard,
     resolveGhostAction: resolveGhostAction,
     runOnTakes: runOnTakes,
@@ -1514,7 +1520,7 @@
   function applySettingsToDom() {
     var html = document.documentElement;
     var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
-    var theme = SettingsView.resolveTheme(chosenTheme, systemPrefersDark());
+    var theme = SettingsView.resolveTheme(arrivalUi.theme() || chosenTheme, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
     var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
     // DR7: a marker no longer offered draws as its nearest; its stored value is left as it is.
     var hl = SettingsView.markerDrawn(state.settings.highlight);
@@ -1522,6 +1528,7 @@
       hl = SettingsView.pairsFor(theme).highlight;
       state.settings.highlight = hl;
     }
+    var visitLook = arrivalUi.look(theme); // a visit's theme comes in its own face and marker, unsaved (ADR 0072)
     var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
     var mode = currentViewMode();
     // Spelling is checked in every view the text is typed in (F6); only Skim, which is read, has none.
@@ -1529,8 +1536,8 @@
 
     html.setAttribute('data-theme', theme);
     html.setAttribute('data-scheme', SettingsView.scheme(theme));
-    html.setAttribute('data-font', font);
-    html.setAttribute('data-hl', hl);
+    html.setAttribute('data-font', visitLook ? visitLook.font : font);
+    html.setAttribute('data-hl', visitLook ? visitLook.highlight : hl);
     checkChoice('settingTheme', chosenTheme);
     checkChoice('settingHighlight', hl);
     html.setAttribute('data-chrome', chrome);
@@ -4707,6 +4714,7 @@
           cur.classList.contains('wo-ghost') ||
           cur.classList.contains('wo-note') ||
           cur.classList.contains('wo-math') ||
+          cur.classList.contains('wo-cite') ||
           cur.classList.contains('wo-inline-image'))
       ) {
         return cur;
@@ -4733,29 +4741,62 @@
     if (editable) placeCaretAt(editable, editable.textContent.length - renderedLength(afterMd));
   }
 
-  /**
-   * A paste of text (slice M1): an address over a selection links it; several lines become their
-   * own blocks, read as Markdown; one line goes in at the caret and shows its formats at once.
-   */
+  /** Ctrl+V: the text over the selected paragraphs, or else at the live selection in this one. */
   function pasteText(ev, blockId, editable, text) {
     var sel = window.getSelection();
     var range = sel && sel.rangeCount && editable.contains(sel.getRangeAt(0).startContainer) ? sel.getRangeAt(0) : null;
+    var over = getMultiSelectedBlockRange();
+    if (over ? pasteOverBlocks(over, text) : pasteAt(blockId, editable, range, text)) ev.preventDefault();
+  }
+
+  /** A caret inside a take, ghosted words, a note, a citation, maths or a picture, moved to just after it: a paste there must not take the piece's place. */
+  function caretOutsidePiece(editable, range) {
+    var piece = range.collapsed ? findAtomicTokenInEditable(range.startContainer, editable) : null;
+    if (!piece) return range;
+    var after = document.createRange();
+    after.setStartAfter(piece);
+    after.collapse(true);
+    return after;
+  }
+
+  /**
+   * A paste of text at a range (slice M1), from Ctrl+V or the right-click menu: an address over a
+   * selection links it; several lines become their own blocks, read as Markdown; one line goes in at
+   * the caret and shows its formats at once. Whether the words went in.
+   */
+  function pasteAt(blockId, editable, range, text) {
     var kind = Links.pasteKind(text, Boolean(range && range.toString().trim()));
     var blk = findBlock(activeDoc(), blockId);
-    if (kind === 'none' || !range || !blk) return;
-    ev.preventDefault();
+    if (kind === 'none' || !range || !blk) return false;
     pushUndoSnapshot();
     markSessionActivity(blockId, 'drafted');
-    var parts = splitEditableSelectionMarkdown(editable, range);
+    var parts = splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range));
     if (kind === 'blocks') {
       pasteBlocks(blk, parts, text);
-      return;
+      return true;
     }
     var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
     blk.variants[blk.activeVariant] = parts.beforeMd + md + parts.afterMd;
     renderSingleBlock(blockId);
     caretBeforeTail(blockId, parts.afterMd);
     saveToStorage();
+    return true;
+  }
+
+  /** Pasted text, read as Markdown, in place of whole selected paragraphs (`over`, from getMultiSelectedBlockRange). Whether the words went in. */
+  function pasteOverBlocks(over, text) {
+    if (!text.trim()) return false;
+    pushUndoSnapshot();
+    var doc = activeDoc();
+    var pasted = Core.parseWorkingMarkdown(text).blocks;
+    doc.blocks.splice.apply(doc.blocks, [over.lo, over.blocks.length].concat(pasted));
+    clearMultiBlockSelection();
+    pasted.forEach(function (b) { markSessionActivity(b.id); });
+    markSessionActivity(null, 'drafted');
+    renderPageBlocks();
+    focusBlock(pasted[pasted.length - 1].id, true);
+    saveToStorage();
+    return true;
   }
 
   /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053). */
@@ -6785,7 +6826,7 @@
   /** The view mode in use (slice 16): the one the writer chose, else Write in every theme (FW-04). */
   function currentViewMode() {
     if (finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
-    return ViewMode.resolve(state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
+    return ViewMode.resolve(arrivalUi.view() || state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
   }
 
   /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
@@ -6843,6 +6884,7 @@
     if (!next) return currentViewMode();
     var prev = currentViewMode();
     if (next === ViewMode.SKIM && prev !== ViewMode.SKIM) state.skimFrom = prev;
+    arrivalUi.viewChosen(); // a visit's Write gives way to a view that is chosen (ADR 0072)
     state.settings.viewMode = next;
     if (!ViewMode.shows(next, 'lab')) {
       openLabGuideOverlay(false);
@@ -8080,6 +8122,7 @@
   // The action each registered editing command runs (`run` in src/commands.js).
   var commandActions = {
     account: function () { accountUi.openAccount(); },
+    copyDraftLink: function () { arrivalUi.copyLink(state.activeDocId); },
     draftTags: draftsUi.openPageTags,
     undo: performUndo,
     redo: performRedo,
@@ -8321,7 +8364,7 @@
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop() });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop(), linkable: arrivalUi.linkOffered() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -10868,6 +10911,10 @@
     typeAfterTheDraft: typeAfterTheDraft
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
+  // Arriving by a link (src/arrival-ui.js, ADR 0072): a sprint offered, a draft opened, a theme and a way back for the visit.
+  Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest, isDesktop: desktopUi.isDesktop });
+  var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
+  Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -11165,7 +11212,8 @@
    */
   function offerOnFirstRun(source) {
     var boot = { firstRun: firstRun.made, sampleId: firstRun.sampleId, source: source, edited: state.undoStack.length > 0, sampleFirst: sampleFirst };
-    accountUi.afterInvitation(function () { startingUi.offer(boot); });
+    arrivalUi.settled(source);
+    accountUi.afterInvitation(function () { if (!arrivalUi.offering()) startingUi.offer(boot); }); // a sprint offered has the foot (ADR 0072)
   }
 
   function bindTour() {
@@ -11191,6 +11239,7 @@
     el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
+    arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
     // is stored with the settings below, at every launch, so a new writer is never taken for one.
     var writeNews = Starting.tellsOfWrite(state.settings, { firstRun: firstRun.made, sampleFirst: sampleFirst });
@@ -11221,7 +11270,7 @@
         var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
         var onSchemeChange = function (e) {
           syncFaviconForColorScheme(Boolean(e && e.matches));
-          if (state.settings.theme === 'system') applySettingsToDom();
+          if (SettingsView.followsDevice(arrivalUi.theme() || state.settings.theme)) applySettingsToDom();
         };
         if (typeof darkMq.addEventListener === 'function') {
           darkMq.addEventListener('change', onSchemeChange);
@@ -11236,6 +11285,7 @@
     bindTour();
     startingUi.bind();
     quietUi.bind();
+    arrivalUi.bind();
     renderPageBlocks();
     // A first launch starts with the caret in the empty draft's title (FW-01); a return, where the writer left off (FW-02).
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
@@ -11293,6 +11343,8 @@
     renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
+    copyDraftLink: arrivalUi.copyLink,
+    arrivalSettled: arrivalUi.settled,
     getWritingLog: function () { return state.writingLog; },
     getShownLog: function () { return shownLog(); },
     syncNow: accountUi.syncNow,

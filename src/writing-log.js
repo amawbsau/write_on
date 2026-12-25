@@ -19,7 +19,7 @@
   var MAX_GOAL = 100000;
   var CONFETTI_MS = 2400;
   var CONFETTI_TONES = 4;
-  var MAX_SPRINT_MINUTES = 45;
+  var MAX_SPRINT_MINUTES = 90; // the longest of Sprints.LENGTHS (ADR 0072)
 
   /** How many times each word appears in a text, case aside. */
   function tally(text) {
@@ -155,7 +155,7 @@
     return Number.isInteger(value) && value >= min && value <= max;
   }
 
-  /** A stored sprint is sound with whole minutes (1 to 45), whole words and when it ended. */
+  /** A stored sprint is sound with whole minutes (1 to 90), whole words and when it ended. */
   function soundSprint(raw) {
     return isObject(raw) && wholeNumber(raw.minutes, 1, MAX_SPRINT_MINUTES) &&
       wholeNumber(raw.words, 0, Number.MAX_SAFE_INTEGER) && wholeNumber(raw.endedAt, 1, Number.MAX_SAFE_INTEGER);

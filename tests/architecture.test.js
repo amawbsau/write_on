@@ -129,6 +129,7 @@ var LOGIC_MODULES = {
   'src/backups.js': [],
   'src/typewriter.js': [],
   'src/quiet-page.js': [], // the clock is passed in (ADR 0068)
+  'src/arrival.js': [], // the address and the place are passed in (ADR 0072)
   'src/tables.js': [], // a pipe table read, written and exported (ADR 0053)
   'src/citations.js': [], // Pandoc's citations read and written (ADR 0055)
   'src/bibtex.js': [], // a draft's references read from BibTeX (ADR 0055)

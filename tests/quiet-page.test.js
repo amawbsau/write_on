@@ -204,3 +204,21 @@ test('the two-second rest can be read again by the page (a journey sets it low)'
   assert.equal(Quiet.restAfter({}, false), 50);
   Quiet.REST_AFTER_MS = was;
 });
+
+test('down() rests the bar at once, with nothing typed; it stays until woken, and typing then keeps the usual pause (ADR 0072)', function () {
+  var time = clock();
+  var said = [];
+  var bar = resting(time, said);
+  bar.down();
+  bar.down();
+  assert.deepEqual(said, [true], 'told once');
+  time.pass(60000);
+  assert.equal(bar.resting(), true, 'no pause brings it back: nothing was typed');
+  bar.typed(2000);
+  assert.equal(bar.resting(), true, 'the first key leaves it resting');
+  time.pass(Quiet.WAKE_AFTER_MS);
+  assert.deepEqual(said, [true, false], 'a pause after typing brings it back, as ever');
+  bar.down();
+  bar.wake();
+  assert.deepEqual(said, [true, false, true, false]);
+});

@@ -204,7 +204,7 @@
       el('closeChainBtn').addEventListener('click', function () { app.modal.close('chainModal'); });
     }
 
-    // Sprints (slice K3): a 15, 25 or 45-minute timer with a slim bar, ending in a one-line result logged to the day.
+    // Sprints (slice K3): a 15, 25, 45 or 90-minute timer with a slim bar, ending in a one-line result logged to the day.
     var sprintTimer = null;
 
     /** Count what has been typed but not yet saved, so it lands on the right side of a sprint's start or end. */
@@ -220,6 +220,7 @@
       sprintTimer = setInterval(tickSprint, 1000);
       app.modal.close('sprintModal');
       renderSprintBar();
+      renderEntryPoints();
     }
 
     function tickSprint() {
@@ -243,6 +244,8 @@
       state.sprintResult = Sprints.result(entry, sprint.minutes);
       app.showToast(state.sprintResult);
       renderSprint();
+      renderEntryPoints();
+      app.afterSprint();
     }
 
     function renderSprint() {
@@ -544,12 +547,18 @@
       });
     }
 
+    /**
+     * The calendar's and the sprint's ways in (the count popover and the Tools menu), shown only when each is on;
+     * the sprint's also while one runs, so a sprint started from a link (ADR 0072) can be seen and stopped.
+     */
+    function renderEntryPoints() {
+      showWaysIn(['chainCalendarBtn', 'menuChainCalendar'], state.settings.chainCalendar);
+      showWaysIn(['sprintBtn', 'menuSprint'], state.settings.sprints || Boolean(state.sprint));
+    }
+
     return {
-      /** The calendar's and the sprint's ways in (the count popover and the Tools menu), shown only when each is on. */
-      renderEntryPoints: function () {
-        showWaysIn(['chainCalendarBtn', 'menuChainCalendar'], state.settings.chainCalendar);
-        showWaysIn(['sprintBtn', 'menuSprint'], state.settings.sprints);
-      },
+      renderEntryPoints: renderEntryPoints,
+      startSprint: startSprint,
       /** Settings › Goals & habits: the chain's, the sprints' and the nudge's fields, as the settings hold them. */
       syncSettingsFields: function () {
         syncChainSettingsFields();

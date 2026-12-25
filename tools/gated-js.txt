@@ -73,6 +73,8 @@ src/ai-keys.js
 src/ai-options.js
 src/ai-providers.js
 src/alternatives.js
+src/arrival-ui.js
+src/arrival.js
 src/articles.js
 src/azure-openai.js
 src/backups.js

@@ -85,6 +85,7 @@
     command('drafts.backup', 'Library', 'Back up all drafts (.zip)', ['backupDraftsBtn']),
     command('drafts.tags', 'Library', 'Tags for this draft', [], { run: 'draftTags', words: 'label' }),
     command('settings.open', 'Settings', 'Open settings', ['settingsBtn'], { words: 'preferences', menu: 'Settings…', desktopKeys: ['Mod+,'] }),
+    command('draft.copyLink', 'Actions', 'Copy link to this draft', [], { run: 'copyDraftLink', words: 'address url share open check-in', needs: 'linkable' }),
     command('account.open', 'Settings', 'Account: sign in, sign out, invitations', [], { run: 'account', words: 'login passkey user profile', needs: 'hosted' }),
     command('settings.spellcheck', 'Settings', 'Spellcheck on or off', ['settingSpellcheck'], { words: 'spelling' }),
     command('settings.typography', 'Settings', 'Smart typography on or off', ['settingSmartTypography'], { words: 'curly quotes' }),
