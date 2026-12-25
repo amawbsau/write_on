@@ -1,11 +1,11 @@
 /*
  * Write_On: arriving by a link, on the page (slice T1 of stream #309; docs/adr/0072). A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once, read() before the first
- * draw and bind() with the other parts. From `?session=90&theme=tock&back=<address>&draft=<id>`
+ * draw and bind() with the other parts. From `#session=90&theme=tock&back=<address>&draft=<id>`
  * it opens the draft named, shows Write with the bar resting, offers a sprint of that length in one
  * line at the foot of the window (started by its button or the first key in the page, never by the
  * page loading), shows a theme for this visit and one link back. It takes its parameters out of the
- * address once read. What it read is kept here for this visit only: never in the settings, never
+ * address once read, and leaves the rest of the fragment (an invitation's, account-ui.js) as it was. What it read is kept here for this visit only: never in the settings, never
  * stored, never sent. It also copies a draft's own link. What may be asked for, and the words, are
  * arrival.js.
  */
@@ -39,7 +39,7 @@
 
     /* The link, read once ------------------------------------------------------------------------ */
 
-    /** Ours leave the address, so a reload opens Write_On as usual; the hash and other parameters stay. */
+    /** Ours leave the address, so a reload opens Write_On as usual; the query and the rest of the fragment stay. */
     function clean() {
       var next = Arrival.address(location);
       if (next === null) return;
@@ -62,7 +62,7 @@
 
     /** Before the first draw: what the link asked for, its draft made the one shown. */
     function read() {
-      visit = Arrival.parse(location.search, { origin: location.origin });
+      visit = Arrival.parse(location.hash, { origin: location.origin });
       clean();
       if (visit.theme && !themeDrawn(visit.theme, false)) delete visit.theme;
       visit.view = visit.session ? 'write' : null;
@@ -71,6 +71,15 @@
       if (!id) return;
       state.activeDocId = id;
       state.draftsList = DraftLists.listOf(app.draftById(id));
+    }
+
+    /**
+     * A link followed to this page while it is already open changes only the fragment, and the
+     * browser loads nothing: the page is loaded again (what is unsaved is saved on the way out,
+     * as at any leaving), and arrives by the link as a new tab would.
+     */
+    function onHashChange() {
+      if (Arrival.carries(location.hash)) location.reload();
     }
 
     /** The recovery copy replaced the drafts after the first draw (ADR 0002): the draft named is looked for again. */
@@ -179,6 +188,7 @@
         backToThePage();
       });
       document.addEventListener('input', onInput);
+      root.addEventListener('hashchange', onHashChange);
       el('settingTheme').addEventListener('click', onThemeClick);
       bindBack();
       renderLine();
