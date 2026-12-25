@@ -149,6 +149,7 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #newDraftBtn,
   #closeDraftsBtn,
   #backupDraftsBtn,
+  #restoreBackupBtn,
   .wo-draft-row .wo-icon-btn,
   .wo-draft-row .wo-draft-act,
   .wo-drafts-list-tab,

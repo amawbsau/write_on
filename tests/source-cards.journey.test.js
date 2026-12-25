@@ -97,7 +97,7 @@ test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow,
     // Slice C2. "Add to essay": the quotation after the caret's paragraph, its citation below, the caret after it.
     await page.locator('#editorContainer .wo-editable').last().click();
     await page.keyboard.type('Most mornings I walk the long way.');
-    await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).click();
+    await page.locator('.wo-source-card-actions > button', { hasText: 'Add to essay' }).click();
     assert.equal(await page.locator('#editorContainer .wo-editable[aria-label^="Quotation"]').innerText(), 'Walking keeps the body busy enough that the mind is left free to wander.');
     assert.equal(await page.locator('#editorContainer .wo-cite').innerText(), '(Solnit, 2000, p. 14)');
     var caret = await page.evaluate(function () {
@@ -118,7 +118,7 @@ test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow,
     await page.fill('#sourceCardExcerpt', 'A city walked through is a city read.');
     await page.selectOption('#sourceCardSource', { index: 0 });
     await page.click('#sourceCardSave');
-    await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).click();
+    await page.locator('.wo-source-card-actions > button', { hasText: 'Add to essay' }).click();
     assert.equal(await page.locator('.wo-source-card.is-used').count(), 2);
     assert.deepEqual(await page.evaluate(function () {
       return window.WriteOnReferences.of(window.WriteOnApp.getDoc()).entries.map(function (e) { return e.key; });
@@ -128,7 +128,7 @@ test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow,
     await page.keyboard.press('Control+A');
     await page.keyboard.type('Words of my own.');
     await page.waitForFunction(function () { return document.querySelectorAll('.wo-source-card.is-used').length === 1; });
-    assert.equal(await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).count(), 1);
+    assert.equal(await page.locator('.wo-source-card-actions > button', { hasText: 'Add to essay' }).count(), 1);
 
     // "•••" from the keyboard: Edit and Remove, inside the panel; Escape closes it; Remove takes the second card.
     var more = page.locator('.wo-source-card-more > button').last();
@@ -271,7 +271,7 @@ test('at 390 by touch: the panel from the phone\'s bar, 44 px targets, a card by
     });
     assert.equal(smallChoices, 0, 'Edit and Remove are 44 px targets, on the screen');
     await page.locator('.wo-source-card-more > button').tap();
-    await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).tap();
+    await page.locator('.wo-source-card-actions > button', { hasText: 'Add to essay' }).tap();
     assert.equal(await page.locator('#overflowDrawer').isVisible(), false);
     var quote = page.locator('#editorContainer .wo-editable', { hasText: 'A city walked through' });
     var at = await quote.boundingBox();
@@ -283,10 +283,10 @@ test('at 390 by touch: the panel from the phone\'s bar, 44 px targets, a card by
     assert.equal(await page.locator('#editorContainer .wo-cite').count(), 0);
     assert.equal(await page.evaluate(function () { return window.WriteOnApp.getDoc().meta.references || ''; }), '', 'and the reference it made');
     await page.tap('#mobileBarOverflowBtn');
-    assert.equal(await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).count(), 1, 'the card is offered again');
+    assert.equal(await page.locator('.wo-source-card-actions > button', { hasText: 'Add to essay' }).count(), 1, 'the card is offered again');
 
     // Slice C1b: the source has no year, so its citation says "n.d."; the year is given from the source's heading.
-    await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).tap();
+    await page.locator('.wo-source-card-actions > button', { hasText: 'Add to essay' }).tap();
     assert.equal(await page.locator('#editorContainer .wo-cite').innerText(), '(Solnit, n.d.)');
     await page.tap('#mobileBarOverflowBtn');
     var smallNew = await page.evaluate(function () {

@@ -240,7 +240,7 @@ async function pickAtDesk(page) {
   // One into the essay (C2), typed in first so the caret is in the page when the card's button is pressed.
   await page.locator('#editorContainer .wo-editable').last().click();
   await page.keyboard.type(' Most mornings I walk.');
-  await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).first().click();
+  await page.locator('.wo-source-card-actions > button', { hasText: 'Add to essay' }).first().click();
   assert.equal(await page.locator('#editorContainer .wo-cite').last().innerText(), '(Solnit, n.d., p. 5)');
   await page.waitForFunction(function () { return document.querySelectorAll('.wo-source-card.is-used').length === 1; });
 
