@@ -180,3 +180,43 @@ test('Esc with the list closed, or its paragraph gone, changes nothing', async f
     assert.deepEqual(takes(ctx), ['One.', 'Two.']);
   });
 });
+
+function addTake(ctx, words) {
+  byId(ctx, 'altNewInput').value = words;
+  byId(ctx, 'altAddForm').dispatchEvent(new ctx.win.Event('submit', { bubbles: true, cancelable: true }));
+}
+
+test('the new take line shows a take already there, and closes a list with nothing to add to', async function () {
+  await using([block('b0', [WORD]), block('b1', ['One.', 'Two.'])], async function (ctx) {
+    var state = ctx.App.getState();
+    ctx.doc.querySelector('.wo-alt').click();
+    addTake(ctx, ' OLD ');
+    assert.equal(takes(ctx, 0)[0], 'The {old || new} boat sails.');
+    ctx.App.openBlockAltPopover('b1');
+    addTake(ctx, 'two.');
+    assert.equal(blocks(ctx)[1].activeVariant, 1);
+    assert.deepEqual(takes(ctx, 1), ['One.', 'Two.']);
+    [null, { mode: 'block', blockId: 'gone' }, { mode: 'inline', blockId: 'gone', altId: 'x' }].forEach(function (target) {
+      ctx.App.openBlockAltPopover('b1');
+      state.altTarget = target;
+      addTake(ctx, 'Three.');
+      assert.ok(!shown(ctx, 'altPopover'));
+      assert.equal(state.altTarget, null);
+    });
+    assert.deepEqual(takes(ctx, 1), ['One.', 'Two.']);
+  });
+});
+
+test('switching a linked word switches its siblings, here and in other paragraphs', async function () {
+  await using([
+    block('b0', ['{#tone: old || >new} and {#tone: cold || >warm}.']),
+    block('b1', ['A {#tone: apple || >pear}.']),
+    block('b2', ['{#tone:x || y} stays.'])
+  ], async function (ctx) {
+    var first = ctx.doc.querySelector('.wo-alt');
+    assert.equal(ctx.App.cycleInlineAlt('b0', first.getAttribute('data-alt-id'), 1), true);
+    assert.equal(takes(ctx, 0)[0], '{#tone:old || new} and {#tone:cold || warm}.');
+    assert.equal(takes(ctx, 1)[0], 'An {#tone:apple || pear}.');
+    assert.equal(takes(ctx, 2)[0], '{#tone:x || y} stays.');
+  });
+});
