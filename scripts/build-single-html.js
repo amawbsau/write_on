@@ -34,6 +34,18 @@ function stylesCss() {
   }).join(CSS_JOIN);
 }
 
+// The published pages' shell, their stylesheet and typefaces' rules (docs/adr/0054 as amended, stream #259 Q5): the
+// server's own file, read here as text and copied whole, so the app's preview before publishing is made in the
+// browser from the very code the server makes pages with. Read, never required: the page runs nothing of the
+// server's but this copy, and a stale copy is a stale build (tests/architecture.test.js).
+var PAGE_SHELL_PATH = path.join(rootDir, 'server', 'lib', 'page-shell.js');
+
+/** The shell as the page carries it: WriteOnPageShell. Its first line is the file's first, so coverage maps to the file. */
+function pageShellJs() {
+  return '(function (root) { var module = { exports: {} }; (function () { ' + fs.readFileSync(PAGE_SHELL_PATH, 'utf8') +
+    '})();\n  root.WriteOnPageShell = module.exports;\n})(typeof globalThis !== \'undefined\' ? globalThis : this);';
+}
+
 function katexScriptPath() {
   return path.join(rootDir, 'node_modules', 'katex', 'dist', 'katex.min.js');
 }
@@ -67,7 +79,7 @@ function buildHtmlString(pwaHeadHtml, options) {
     : '';
   var combinedJs = omitScripts
     ? ''
-    : [katexJs].concat(SOURCE_SCRIPTS.map(function (name) {
+    : [katexJs, pageShellJs()].concat(SOURCE_SCRIPTS.map(function (name) {
         return fs.readFileSync(path.join(srcDir, name), 'utf8');
       }))
         .filter(Boolean)
@@ -109,5 +121,7 @@ module.exports = {
   CSS_FILES: CSS_FILES,
   CSS_JOIN: CSS_JOIN,
   stylesCss: stylesCss,
-  katexScriptPath: katexScriptPath
+  katexScriptPath: katexScriptPath,
+  PAGE_SHELL_PATH: PAGE_SHELL_PATH,
+  pageShellJs: pageShellJs
 };

@@ -17,7 +17,7 @@
 // a save replaces that device's alone (server/README.md, "The writing log").
 // Published pages (PP1): `pages` is { handle, index, typeface, list } (the @name, null until claimed, whether the
 // index is on (PP3; `indexFails` makes setting it fail), the pages' typeface (PP5; `typefaceFails` likewise), and each page as the server answers it); 'taken' is an @name someone else has, and an address another page has;
-// `oldSlugs` the addresses the writer's pages had before (H5, ADR 0061): a first publish at one, or at another page's, is 409 slug_taken
+// `oldSlugs` the addresses the writer's pages had before (H5, ADR 0061): a first publish at another page's, or at one of these without `takeOldSlug` (Q5), is 409 slug_taken
 // (server/README.md, "Published pages"). Every body is read with the server's own field lists (`FIELDS`
 // below, stream #186): one with a field the server doesn't read is refused with the route's code, as there.
 // Registration, sign-in and recovery (server/README.md, "Signing in") answer signed out, as there: a
@@ -37,7 +37,6 @@ var http = require('../../server/lib/http.js');
 var Goals = require('../../server/lib/goals.js');
 var Auth = require('../../server/lib/auth-routes.js');
 var readwiseSearch = require('../../server/lib/readwise.js').search; // the search is the server's own
-var pageHtml = require('../../server/lib/page-html.js'); // a preview's frame is the server's own (ADR 0054)
 
 // Each route that reads a body's fields: the server's list and the code it refuses others with.
 var FIELDS = {
@@ -131,7 +130,7 @@ function fakeServer(user) {
   s.aiChoice = { provider: null, model: null, updatedAt: null };
   s.goals = { goals: null, updatedAt: null };
   s.writingLogs = {};
-  // H3 (ADR 0054): `name` is the name on the writer's pages (`nameFails` makes setting it fail; `previewFails` the preview's frame).
+  // H3 (ADR 0054): `name` is the name on the writer's pages (`nameFails` makes setting it fail). There is no route for a preview (Q5): one asked for is a 404, and a call a journey can count.
   s.pages = { handle: null, name: '', index: false, typeface: 'serif', list: [], oldSlugs: [] };
   function pageOf(draftId) {
     return s.pages.list.filter(function (p) { return p.draftId === draftId; })[0];
@@ -328,13 +327,6 @@ function fakeServer(user) {
       s.pages.name = body.name;
       return [200, { name: body.name }];
     },
-    // The server's own frame (server/lib/page-html.js), as its route makes it.
-    'GET /api/pages/preview': function (body, route) {
-      if (s.pages.previewFails) return [500, { error: 'server_error' }];
-      var page = pageOf(param(route, 'draftId'));
-      return [200, pageHtml.frame({ handle: s.pages.handle, name: s.pages.name, index: s.pages.index, typeface: s.pages.typeface,
-        publishedAt: page ? page.publishedAt : s.clock, updatedAt: s.clock })];
-    },
     'PUT /api/pages/typeface': function (body) {
       if (!s.pages.handle) return [409, { error: 'no_handle' }];
       if (s.pages.typefaceFails) return [500, { error: 'server_error' }];
@@ -357,14 +349,18 @@ function fakeServer(user) {
       var page = pageOf(param(route, 'draftId'));
       if (!page) return [404, { error: 'not_found' }];
       if (body.slug === 'taken') return [409, { error: 'slug_taken' }];
+      // As the server does (ADR 0024): the address it had is an old one now, and the one it takes is old no longer.
+      s.pages.oldSlugs = s.pages.oldSlugs.concat(page.slug === body.slug ? [] : [page.slug]).filter(function (slug) { return slug !== body.slug; });
       Object.assign(page, { slug: body.slug, path: '/@' + s.pages.handle + '/' + body.slug, hideFromSearch: body.hideFromSearch });
       return [200, { page: page }];
     },
     'POST /api/pages': function (body) {
       if (!s.pages.handle) return [409, { error: 'no_handle' }];
       var had = pageOf(body.draftId);
-      var used = s.pages.list.map(function (p) { return p.slug; }).concat(s.pages.oldSlugs, 'taken');
+      // An old address is taken only by a publish that says so (Q5, ADR 0061 as amended); a page's own, never.
+      var used = s.pages.list.map(function (p) { return p.slug; }).concat(body.takeOldSlug === true ? [] : s.pages.oldSlugs, 'taken');
       if (!had && used.indexOf(body.slug) !== -1) return [409, { error: 'slug_taken' }];
+      if (!had) s.pages.oldSlugs = s.pages.oldSlugs.filter(function (slug) { return slug !== body.slug; });
       var page = had || { draftId: body.draftId, slug: body.slug, path: '/@' + s.pages.handle + '/' + body.slug, publishedAt: s.clock };
       Object.assign(page, { title: body.title, state: 'published', updatedAt: s.clock, html: body.html, hideFromSearch: Boolean(body.hideFromSearch) });
       if (!had) s.pages.list.push(page);

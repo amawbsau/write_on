@@ -436,11 +436,42 @@ test('HE-03: the public read gives the page\'s opening line and its first image\
   s.db.close();
 });
 
-test('HE-04: what a preview\'s frame needs of a draft: when its page was first published, null before', function () {
+// Stream #259, slice Q5 (OQ-13 B; docs/adr/0061 as amended): a first publish may take one of the writer's own old addresses, knowingly.
+test('OQ-13: a first publish takes one of the writer\'s own old addresses only when it says so; the old link then leads to the new page', function () {
   var s = withPeople();
-  assert.equal(s.pages.publishedAt('u1', 'd1'), null);
-  var page = s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '' }).page;
-  assert.equal(s.pages.publishedAt('u1', 'd1'), page.publishedAt);
-  assert.equal(s.pages.publishedAt('u2', 'd1'), null, 'only the writer\'s own');
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 'first', html: '<p>one</p>' });
+  s.pages.change('u1', 'd1', { slug: 'second', hideFromSearch: false });
+  s.pages.change('u1', 'd1', { slug: 'third', hideFromSearch: false });
+  var fresh = { draftId: 'd2', title: 'New', slug: 'first', html: '<p>new</p>' };
+  [undefined, false].forEach(function (flag) {
+    assert.throws(function () { s.pages.publish('u1', Object.assign({ takeOldSlug: flag }, fresh)); }, { status: 409, code: 'slug_taken' }, 'not without saying so: ' + flag);
+  });
+  ['yes', 1, null].forEach(function (flag) {
+    assert.throws(function () { s.pages.publish('u1', Object.assign({ takeOldSlug: flag }, fresh)); }, { status: 400, code: 'bad_page' }, 'true or false, nothing else: ' + flag);
+  });
+  assert.deepEqual(s.pages.published('ada', 'first'), { moved: '/@ada/third' }, 'a refusal changes nothing');
+  var made = s.pages.publish('u1', Object.assign({ takeOldSlug: true }, fresh));
+  assert.equal(made.created, true);
+  assert.equal(made.page.path, '/@ada/first');
+  assert.equal(s.pages.published('ada', 'first').html, '<p>new</p>', 'a reader following the old link gets the new page');
+  assert.equal(s.pages.published('ada', 'third').html, '<p>one</p>', 'the page it used to lead to keeps its address');
+  assert.deepEqual(s.pages.published('ada', 'second'), { moved: '/@ada/third' }, 'and its other old addresses');
+  assert.deepEqual(s.pages.oldSlugs('u1'), ['second']);
+  assert.throws(function () { s.pages.publish('u1', { draftId: 'd3', title: 'X', slug: 'third', html: '', takeOldSlug: true }); }, { status: 409, code: 'slug_taken' },
+    'security: saying so never takes an address a page has now');
+  assert.throws(function () { s.pages.publish('u1', { draftId: 'd3', title: 'X', slug: 'first', html: '', takeOldSlug: true }); }, { status: 409, code: 'slug_taken' });
+  assert.equal(s.pages.publish('u1', { draftId: 'd3', title: 'X', slug: 'free', html: '', takeOldSlug: true }).page.slug, 'free', 'an address never used needs no saying, and takes none amiss');
+  assert.equal(s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 'second', html: '<p>one</p>', takeOldSlug: true }).page.slug, 'third', 'a page published again stays where it is');
+  s.db.close();
+});
+
+test('OQ-13: security: one writer\'s old addresses are no one else\'s: saying so takes only your own', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 'first', html: '<p>ada</p>' });
+  s.pages.change('u1', 'd1', { slug: 'second', hideFromSearch: false });
+  s.pages.claim('u2', 'bo');
+  s.pages.publish('u2', { draftId: 'e1', title: 'T', slug: 'first', html: '<p>theirs</p>', takeOldSlug: true });
+  assert.deepEqual(s.pages.published('ada', 'first'), { moved: '/@ada/second' }, 'the other writer\'s old address still leads on');
+  assert.deepEqual(s.pages.oldSlugs('u1'), ['first']);
   s.db.close();
 });

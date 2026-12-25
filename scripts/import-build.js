@@ -75,11 +75,12 @@ function split(html) {
   var tplMiddle = afterCss.split('/*__INLINE_JS__*/')[0];
   var tplTail = afterCss.split('/*__INLINE_JS__*/')[1];
   var fonts = read('fonts.css') + '\n';
-  var katex = katexJs();
+  // What the build puts before src/'s scripts: KaTeX, then the pages' shell copied from server/lib (ADR 0054).
+  var katex = katexJs() + JOIN + build.pageShellJs();
 
   var cssStart = indexOrThrow(page, fonts, 0, 'fonts.css');
   var cssEnd = indexOrThrow(page, tplMiddle.slice(0, 60), cssStart, 'the end of the styles');
-  var jsStart = indexOrThrow(page, katex + JOIN, cssEnd, 'KaTeX');
+  var jsStart = indexOrThrow(page, katex + JOIN, cssEnd, 'KaTeX and the pages\' shell');
   var jsEnd = page.lastIndexOf(tplTail.slice(0, 40));
   if (jsEnd < jsStart) throw new Error('Cannot find the end of the scripts in the copy.');
 

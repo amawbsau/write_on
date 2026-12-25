@@ -1956,6 +1956,7 @@
               <button id="pagePreviewCloseBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Close preview</button>
             </div>
             <p class="wo-setting-note">This draft as a reader would see it. Nothing has been sent: the page is made here, and is public only once you publish.</p>
+            <p id="pagePreviewFaceNote" class="wo-setting-note wo-hidden">The published page will be set in the typeface you chose. This copy of Write_On doesn’t hold it, so the preview shows the nearest one on this device.</p>
             <div class="wo-page-preview-widths" role="group" aria-label="Show the page as on">
               <button id="pagePreviewDeskBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="true">A desk</button>
               <button id="pagePreviewPhoneBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="false">A phone</button>
@@ -1981,6 +1982,14 @@
             </div>
             <p id="pageNewSlugNote" class="wo-setting-note wo-hidden"></p>
             <p id="pageNewSlugProblem" class="wo-field-error wo-hidden" role="alert"></p>
+            <!-- OQ-13 (docs/adr/0061 as amended; src/pages-ui.js): asked before a first publish at one of the writer's own old addresses, the safe answer first -->
+            <div id="pageOldAddressAsk" class="wo-page-list-ask wo-hidden" role="group" aria-labelledby="pageOldAddressQuestion">
+              <p id="pageOldAddressQuestion"></p>
+              <div class="wo-page-list-answers">
+                <button id="pageOldAddressNoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Choose another address</button>
+                <button id="pageOldAddressYesBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Use it here</button>
+              </div>
+            </div>
             <p id="pageStatusLine" class="wo-setting-status"></p>
             <div id="pageAddressRow" class="wo-setting-row wo-hidden">
               <a id="pageAddressLink" target="_blank" rel="noopener"></a>
