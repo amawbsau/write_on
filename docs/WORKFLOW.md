@@ -202,8 +202,13 @@ that judges it.
 
 `.github/workflows/checks.yml` runs on `main` and once per pull request head (opened,
 synchronize, reopened; not again on `ready_for_review`, so marking a pull request ready doesn't
-wait on a second run of the same tree): lint, coverage with the jsdom journeys, gates, legacy
-floors, the smoke set on the build, the Chromium and Electron journeys. The Windows
+wait on a second run of the same tree), in two jobs that run side by side:
+
+- `checks` (30 minutes at most): the server's dependencies and their audit, lint, coverage with
+  the jsdom journeys, gates, legacy floors, the smoke set on the build;
+- `journeys` (20 minutes at most): the Chromium and Electron journeys.
+
+A third job, `deploy`, builds and runs the hosted app's deploy (`deploy/smoke.sh`). The Windows
 package and the visual suite run only in the proof. If CI fails, reproduce it locally, fix it,
 push the fix once. Re-run a job only after an infrastructure failure, and only once.
 
@@ -214,7 +219,8 @@ failure to it.
 ## Merging
 
 The owner's orchestrating session merges every pull request whose Checks, Proof and `land` pass
-on its head, after reviewing the diff (ADR 0005, ADR 0018); `land` is advice that the pull request
+on its head, after reviewing the diff (ADR 0005, ADR 0018). Checks passes only when its jobs do:
+`checks` and `journeys` must both be green on the head, with Proof. `land` is advice that the pull request
 was handed on, not a gate. It then copies the handover's Done and Next slice into the stream's
 issue. Slice sessions don't merge, and the owner doesn't
 approve pull requests. The description says what the pull request contains and what was tested,
