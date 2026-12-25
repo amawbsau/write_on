@@ -5002,6 +5002,19 @@ input[aria-invalid="true"] {
   max-width: calc(100vw - 24px);
 }
 
+/* The close of a note that stays until it is answered ("Showing Write", OQ-04): a plain ×, not a link. */
+.wo-toast-close {
+  margin-left: 4px;
+  padding: 0 4px;
+  font-size: 1.2em;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.wo-write-note {
+  pointer-events: auto;
+}
+
 /* A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said above the
    toasts, and it stays until dismissed. */
 .wo-file-alert {
@@ -6630,6 +6643,14 @@ body.wo-drawing-open #appRoot {
   flex: 0 0 100%;
   font-size: calc(11px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
+}
+
+/* How a table's keys work (OQ-01 A): one quiet line under its tools. */
+.wo-table-keys {
+  margin: 6px 10px 2px;
+  max-width: 30em;
+  font: 400 calc(11.5px + var(--wo-chrome-step)) / 1.4 var(--wo-font-sans);
+  color: var(--wo-ink-soft);
 }
 
 .wo-table-tools .wo-type-chip:disabled {
@@ -13714,7 +13735,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <button id="insertDrawingBtn" class="wo-menu-item" type="button" title="Draw a figure for this piece"><span>Drawing…</span></button>
-            <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with"><span>Table</span></button>
+            <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with; the down arrow leaves it"><span>Table</span></button>
             <button id="insertCitationBtn" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="citePopover" title="Cite one of this draft's references where the caret is"><span>Citation…</span></button>
             <div class="wo-menu-divider"></div>
             <button id="menuReferences" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="referencesModal" title="References: this draft's sources, as BibTeX, kept with the draft"><span>References…</span></button>
@@ -14623,6 +14644,8 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           <button class="wo-type-chip" data-table-op="align-center" type="button" aria-label="Centre the column">Centre</button>
           <button class="wo-type-chip" data-table-op="align-right" type="button" aria-label="Align the column right">Right</button>
         </div>
+        <!-- OQ-01 A: how a table's keys work, said in its menu and as the table's description (src/table-ui.js) -->
+        <p id="blkTableKeys" class="wo-table-keys">Tab moves to the next cell, and in the last cell adds a row. The Down arrow in the last row leaves the table.</p>
         <div class="wo-menu-divider"></div>
       </div>
       <div id="blkTypesRow" class="wo-block-types-row" aria-label="Block format">
@@ -29207,6 +29230,11 @@ module.exports = {
  *   meta.wayOut:     the kind of the last save, copy or publish ('docx', 'clean-md-copy',
  *                    'linkedin'…: WAYS below, and 'share-' before a file's kind for the share sheet)
  * Neither is in the working .md. Pure: src/finish-ui.js draws the page's line and the message.
+ *
+ * A finished draft is read-only until it is moved back to Drafts (OQ-09 B, ADR 0065's amendment of
+ * 25 December 2026): `locked` is the one question every way of changing the text asks, and `kept`,
+ * `changed` and `putBack` are the guard at the save: the piece as it was, whether it still is, and
+ * the draft put back as it was when something changed it all the same.
  */
 (function (root) {
   'use strict';
@@ -29234,6 +29262,12 @@ module.exports = {
     ghost: ['Published to', 'published to your blog'],
     page: ['Published as', 'published as a Write_On page']
   };
+
+  // What a refused change says, and the way to change the piece that it offers.
+  var READ_ONLY = { text: 'This piece is finished. Move back to Drafts to change it.', back: 'Move back to Drafts' };
+
+  // The keys that would change the text where the caret is; with Ctrl, Cmd or Alt a key is a shortcut, answered elsewhere.
+  var CHANGING_KEYS = ['Enter', 'Backspace', 'Delete'];
 
   function metaOf(doc) {
     return (doc && doc.meta) || {};
@@ -29316,6 +29350,41 @@ module.exports = {
     return Boolean(doc) && DraftLists.listOf(doc) === 'drafts';
   }
 
+  /** Whether the draft's text cannot be changed: it is finished (and not deleted). */
+  function locked(doc) {
+    return Boolean(doc) && DraftLists.listOf(doc) === 'finished';
+  }
+
+  /** The piece itself: what a reader gets. Its notes, cards, plan and where it went are not it. */
+  function piece(doc) {
+    var meta = metaOf(doc);
+    return JSON.stringify([doc.title, doc.blocks, meta.images, meta.references]);
+  }
+
+  /** A finished draft as it is now, to hold later changes against. */
+  function kept(doc) {
+    return { id: doc.id, piece: piece(doc), all: JSON.stringify(doc) };
+  }
+
+  /** Whether the piece `was` holds is no longer what `doc` says. A draft it does not hold has not changed. */
+  function changed(was, doc) {
+    return Boolean(was && doc) && was.id === doc.id && was.piece !== piece(doc);
+  }
+
+  /** The draft as it was kept, whole, in the same object: what was changed with the text goes back with it. */
+  function putBack(was, doc) {
+    Object.keys(doc).forEach(function (name) { delete doc[name]; });
+    return Object.assign(doc, JSON.parse(was.all));
+  }
+
+  /** What a key pressed in a finished page's text is: 'refused' (it would change it), 'tab' (it moves on, as anywhere) or '' (reading). */
+  function keyIn(ev) {
+    var key = String(ev.key || '');
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return '';
+    if (key === 'Tab') return 'tab';
+    return key.length === 1 || CHANGING_KEYS.indexOf(key) !== -1 ? 'refused' : '';
+  }
+
   /** The two fields, as the draft keeps them (kept through Source, ADR 0035). */
   function metaFields(meta) {
     var m = meta || {};
@@ -29333,6 +29402,12 @@ module.exports = {
     line: line,
     said: said,
     offered: offered,
+    READ_ONLY: READ_ONLY,
+    locked: locked,
+    kept: kept,
+    changed: changed,
+    putBack: putBack,
+    keyIn: keyIn,
     metaFields: metaFields
   };
 
@@ -30580,7 +30655,9 @@ module.exports = {
     command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice', menu: 'Tutorial draft' }),
     command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list', menu: 'Shortcuts' }),
     command('help.about', 'Settings', 'About Write_On', [], { run: 'about', words: 'version licence license fonts release' }),
-    command('publish.ghost', 'Publish', 'Publish to your blog', ['publishModalBtn'], { hint: 'Ghost', keys: 'Mod+Shift+B', menu: 'Publish…' }),
+    // "Publish…" opens the dialog as its button does, on its usual tab; the blog has a command of its own (OQ-11, ADR 0065's amendment).
+    command('publish.ghost', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'blog linkedin page share', keys: 'Mod+Shift+B' }),
+    command('publish.blog', 'Publish', 'Publish to your blog', [], { run: 'publishBlog', hint: 'Ghost', words: 'post' }),
     command('publish.linkedin', 'Publish', 'Post to LinkedIn', ['publishModalBtn', 'pubTabLinkedin']),
     command('edit.undo', 'Actions', 'Undo', [], { run: 'undo', when: 'canUndo', keys: 'Mod+Z' }),
     command('edit.redo', 'Actions', 'Redo', [], { run: 'redo', when: 'canRedo', keys: 'Mod+Y', moreKeys: ['Mod+Shift+Z'] }),
@@ -30693,6 +30770,21 @@ module.exports = {
   }
 
   /** Whether the palette lists a command: all but the keyboard-only ones. */
+  // The commands that change the draft's text: a finished draft, which is read-only, refuses them (OQ-09, ADR 0065).
+  var CHANGING = /^(insert|notes|alt|format|block)\./;
+  var CHANGING_TOO = ['edit.replace', 'edit.undo', 'edit.redo', 'edit.ghost', 'edit.sweep', 'tools.typography'];
+
+  function changesText(c) {
+    return CHANGING.test(c.id) || CHANGING_TOO.indexOf(c.id) !== -1;
+  }
+
+  /** The ids of the controls that run or stand for a command that changes the text. */
+  function changingControls(list) {
+    return (list || COMMANDS).filter(changesText).reduce(function (ids, c) {
+      return ids.concat(c.controls, c.labels || []);
+    }, []);
+  }
+
   function inPalette(c) {
     return c.palette !== false;
   }
@@ -30797,6 +30889,8 @@ module.exports = {
   var WriteOnCommands = {
     GROUPS: GROUPS,
     COMMANDS: COMMANDS,
+    changesText: changesText,
+    changingControls: changingControls,
     BROWSER_KEYS: BROWSER_KEYS,
     keyLabels: keyLabels,
     isMac: isMac,
@@ -38910,6 +39004,16 @@ module.exports = {
     return shows(mode, 'lab') ? mode : 'review';
   }
 
+  /**
+   * Whether entering `mode` opens the Lab beside the page (FW-09; OQ-03 B, ADR 0068's amendment):
+   * Review does, wherever it is entered. Not in focus mode, which is the page alone whatever the
+   * view (OQ-08), and not at a launch on a phone, where the Lab would cover the page the writer came to.
+   */
+  function opensLab(mode, where) {
+    var w = where || {};
+    return mode === 'review' && !w.focus && !(w.launch && w.phone);
+  }
+
   /** The switch's title: the mode on, what it shows, and the next press. */
   function switchTitle(mode, skimOn) {
     return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode, skimOn)];
@@ -38942,6 +39046,7 @@ module.exports = {
     shows: shows,
     recomputes: recomputes,
     forLab: forLab,
+    opensLab: opensLab,
     switchTitle: switchTitle,
     dots: dots
   };
@@ -40036,9 +40141,10 @@ module.exports = {
 
   /**
    * The note a writer who never chose a view gets once (F6, ADR 0067): their theme showed Review,
-   * and the view is now Write. "Showing Write · Review", the button going back to Review.
+   * and the view is now Write. "Showing Write · Review ×", the button going back to Review. It
+   * stays until it is answered: Review, its close, or the first word typed (OQ-04 B).
    */
-  var WRITE_NOTE = { text: 'Showing Write', back: 'Review', ms: 12000 };
+  var WRITE_NOTE = { text: 'Showing Write', back: 'Review', close: 'Close this note' };
 
   /**
    * Whether this launch says so: drafts were stored (a return, so not a new writer), no view was
@@ -51312,6 +51418,7 @@ module.exports = {
           forgetSnapshotArchive(id);
         });
         keepADraftShown();
+        app.finishUi.arrived(); // a finished draft changed on another device is taken as it comes (OQ-09, ADR 0065)
         renderPageBlocks();
         saveToStorage();
       }
@@ -51618,7 +51725,7 @@ module.exports = {
     function restoreServerVersion() {
       var v = serverHistory.version;
       var doc = activeDoc();
-      if (!v || !doc || doc.id !== serverHistory.localId) return Promise.resolve(false);
+      if (!v || !doc || doc.id !== serverHistory.localId || app.finishUi.refuses()) return Promise.resolve(false); // a finished draft is read-only (OQ-09)
       recordHistorySnapshot('Before restoring a server version');
       var restored = accountUi.draftFromServer({ title: v.title, text: v.text, meta: v.meta, updatedAt: Date.now() }, doc);
       state.docs = state.docs.map(function (d) { return d.id === doc.id ? restored : d; });
@@ -58632,7 +58739,7 @@ module.exports = {
 
     /** Open the place on a new figure ({ blockId }) or a stored one ({ blockId, imgId, svg }). */
     function begin(at) {
-      if (drawing || !app.activeDoc()) return Promise.resolve();
+      if (drawing || !app.activeDoc() || app.finishUi.refuses()) return Promise.resolve(); // nothing is drawn into a finished draft (OQ-09)
       if (state.sourceMode) app.toggleSourceMode();
       app.modal.closePopovers();
       drawing = at;
@@ -59479,6 +59586,7 @@ module.exports = {
       box.setAttribute('role', 'textbox');
       box.setAttribute('spellcheck', state.settings.spellcheck !== false ? 'true' : 'false');
       box.setAttribute('aria-label', cellLabel(model, r, c));
+      app.finishUi.mark(box);
       box.setAttribute('data-r', String(r));
       box.setAttribute('data-c', String(c));
       box.innerHTML = shownHtml(model.rows[r][c]);
@@ -59513,6 +59621,7 @@ module.exports = {
       var table = document.createElement('table');
       table.className = 'wo-table';
       table.setAttribute('aria-label', Tables.label(model));
+      table.setAttribute('aria-describedby', 'blkTableKeys'); // how its keys work, the Down arrow that leaves it included (OQ-01 A)
       table.appendChild(section('thead', block, model, 0, 1));
       if (model.rows.length > 1) table.appendChild(section('tbody', block, model, 1, model.rows.length));
       wrap.appendChild(table);
@@ -60840,6 +60949,12 @@ module.exports = {
  * Save a file… and Move back to Drafts), puts the class on the page's root that makes the Lab,
  * Overflow and the view switch step aside, and says the message that stays after a save, a copy or
  * a publish, with "Mark as finished" beside "Keep writing". The rules and the words are finish.js.
+ *
+ * A finished page is read-only until it is moved back to Drafts (OQ-09 B; ADR 0065, amended
+ * 25 December 2026). `locked()` is the gate: the page's text refuses keys, input, paste, cut and
+ * drop here; the commands that change the text and Undo ask `refuses()`; an undo step is not taken
+ * (`holds()`); and `guard()`, at every save, puts the draft back as it was kept if anything changed
+ * the piece all the same. A refusal says why once, with "Move back to Drafts".
  */
 (function (root) {
   'use strict';
@@ -60848,6 +60963,7 @@ module.exports = {
   var DraftLists = root.WriteOnDraftLists;
   var Finish = root.WriteOnFinish;
   var Publish = root.WriteOnPublish;
+  var Commands = root.WriteOnCommands;
 
   var FINISHED_PAGE = 'wo-finished-page';
 
@@ -60857,6 +60973,9 @@ module.exports = {
     var message = null;
     var before = null;
     var waiting = null;
+    // The finished draft shown, as it was when it last stood unchanged (Finish.kept): what guard() holds it to.
+    var held = null;
+    var checking = false;
 
     function wordsOf(doc) {
       return Core.computeDocumentStats(doc).activeWords;
@@ -60871,9 +60990,134 @@ module.exports = {
       return isFinished(app.activeDoc());
     }
 
+    /** The gate: whether the draft shown cannot be changed. */
+    function locked() {
+      return Finish.locked(app.activeDoc());
+    }
+
+    function noticeShown() {
+      return Array.prototype.some.call(el('toastContainer').children, function (toast) {
+        return toast.firstChild.textContent === Finish.READ_ONLY.text;
+      });
+    }
+
+    /** Why nothing changed, once while it shows, with the way to change the piece. */
+    function sayReadOnly() {
+      if (noticeShown()) return;
+      var id = app.state.activeDocId;
+      app.showToast(Finish.READ_ONLY.text, { label: Finish.READ_ONLY.back, run: function () { app.moveDraftBack(id); } });
+    }
+
+    /** Asked by what is about to change the text: true, and said, when the draft shown is finished. */
+    function refuses() {
+      if (!locked()) return false;
+      sayReadOnly();
+      return true;
+    }
+
+    /** The draft that was held, if another is now shown: put back as it was kept if it was changed and not yet saved. */
+    function leave(doc) {
+      var left = held && held.id !== doc.id && app.state.docs.filter(function (d) { return d.id === held.id; })[0];
+      if (Finish.locked(left) && Finish.changed(held, left)) Finish.putBack(held, left);
+    }
+
+    /** The finished draft shown, kept as it is now; nothing kept for a draft that can be changed. */
+    function keep() {
+      var doc = app.activeDoc();
+      leave(doc);
+      if (!Finish.locked(doc)) held = null;
+      else if (!held || held.id !== doc.id) held = Finish.kept(doc);
+    }
+
+    /**
+     * The guard where changes are committed (every save): a finished draft whose piece is not as it
+     * was kept is put back whole, drawn again and the reason said. What is not the piece (where it
+     * went, its tags, its cards) is kept as it now is.
+     */
+    function guard() {
+      var doc = app.activeDoc();
+      checking = false;
+      keep();
+      if (!held) return;
+      if (!Finish.changed(held, doc)) {
+        held = Finish.kept(doc);
+        return;
+      }
+      Finish.putBack(held, doc);
+      app.modal.closePopovers();
+      app.renderPageBlocks();
+      sayReadOnly();
+    }
+
+    /** An undo step is about to be taken for a change: none is on a finished draft, and the guard looks once the change is made. */
+    function holds() {
+      if (!locked()) return false;
+      if (!checking) Promise.resolve().then(guard);
+      checking = true;
+      return true;
+    }
+
+    /** A finished draft has arrived from another device (the later save wins, as for any draft): it is kept as it comes. */
+    function arrived() {
+      held = null;
+    }
+
+    /** A paragraph or a cell on the page: said to be read-only while the draft is finished, and no keyboard raised for it. */
+    function mark(editable) {
+      if (!locked()) return;
+      editable.setAttribute('aria-readonly', 'true');
+      editable.setAttribute('inputmode', 'none');
+    }
+
+    function stop(ev) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      sayReadOnly();
+    }
+
+    /** A key in the finished page's text: one that types or deletes is refused; Tab moves on, as anywhere; the rest read. */
+    function onKey(ev) {
+      if (app.state.earState.active && ev.key === ' ') return; // Read aloud's pause, answered with the page's other keys
+      var kind = locked() ? Finish.keyIn(ev) : '';
+      if (kind === 'refused') stop(ev);
+      if (kind === 'tab') ev.stopPropagation();
+    }
+
+    function refuseEvent(ev) {
+      if (locked()) stop(ev);
+    }
+
+    /** Words the browser put in all the same (an input method's): the page is drawn again as the draft is kept. */
+    function onInput(ev) {
+      if (!locked()) return;
+      ev.stopPropagation();
+      app.renderPageBlocks();
+      sayReadOnly();
+    }
+
+    /** A click on the control of a command that changes the text (Insert's items, Replace…). */
+    function onClick(ev) {
+      if (!locked() || !ev.target.closest(changingControls)) return;
+      stop(ev);
+    }
+
+    var changingControls = Commands.changingControls().map(function (id) { return '#' + id; }).join(', ');
+
+    /** The page's text and its title refuse changes ahead of every other listener while the draft is finished. */
+    function bindReadOnly() {
+      var page = el('editorContainer');
+      page.addEventListener('keydown', onKey, true);
+      ['beforeinput', 'paste', 'cut', 'drop'].forEach(function (type) { page.addEventListener(type, refuseEvent, true); });
+      page.addEventListener('input', onInput, true);
+      document.addEventListener('click', onClick, true);
+    }
+
     /** The page of `doc`: its finished line, and the reviewing tools aside while it is finished. */
     function render(doc) {
       var finished = isFinished(doc);
+      keep();
+      el('docTitleInput').readOnly = finished;
+      el('sourceTextarea').readOnly = finished;
       var html = document.documentElement;
       var was = html.classList.contains(FINISHED_PAGE);
       el('finishedNote').classList.toggle('wo-hidden', !finished);
@@ -60988,6 +61232,7 @@ module.exports = {
     }
 
     function bind() {
+      bindReadOnly();
       el('finishedCopyBtn').addEventListener('click', copyText);
       el('finishedSaveBtn').addEventListener('click', function () { app.openPublish('file'); });
       new MutationObserver(sayWaiting).observe(el('publishModal'), { attributes: true, attributeFilter: ['class'] });
@@ -60997,6 +61242,12 @@ module.exports = {
       bind: bind,
       render: render,
       reading: reading,
+      locked: locked,
+      refuses: refuses,
+      holds: holds,
+      guard: guard,
+      arrived: arrived,
+      mark: mark,
       wentOut: wentOut,
       saved: saved,
       copyText: copyText,
@@ -61291,6 +61542,7 @@ module.exports = {
      * that. On a phone the panel, which covers the page, closes.
      */
     function addToEssay(card) {
+      if (app.finishUi.refuses()) return; // a finished draft is read-only (OQ-09, ADR 0065)
       if (state.sourceMode) app.toggleSourceMode(); // the page's blocks are read again from Source
       var doc = app.activeDoc();
       app.pushUndoSnapshot();
@@ -62011,9 +62263,44 @@ module.exports = {
       keep(Starting.ANSWERED);
     }
 
-    /** The note to a writer who never chose a view (F6): once, with the way back to Review. */
+    /* The note to a writer who never chose a view (F6; OQ-04 B) ---------------------------------- */
+
+    var writeNote = null;
+
+    function closeWriteNote() {
+      if (writeNote) writeNote.remove();
+      writeNote = null;
+    }
+
+    /** A button of the note: it answers the note, does its work, and the caret is back where it was. */
+    function noteButton(label, run) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-toast-act';
+      btn.textContent = label;
+      btn.addEventListener('click', function () {
+        closeWriteNote();
+        run();
+        backIfLost();
+      });
+      return btn;
+    }
+
+    /**
+     * Said once, with the way back to Review and a close. It stays until it is answered: it is never
+     * said again, so it does not leave by itself; the first word typed takes it away.
+     */
     function tellOfWrite(backToReview) {
-      app.showToast(Starting.WRITE_NOTE.text, { label: Starting.WRITE_NOTE.back, run: backToReview }, Starting.WRITE_NOTE.ms);
+      writeNote = document.createElement('div');
+      writeNote.className = 'wo-toast wo-write-note';
+      writeNote.textContent = Starting.WRITE_NOTE.text;
+      writeNote.appendChild(noteButton(Starting.WRITE_NOTE.back, backToReview));
+      var close = noteButton('\u00D7', function () {});
+      close.classList.add('wo-toast-close');
+      close.setAttribute('aria-label', Starting.WRITE_NOTE.close);
+      close.title = Starting.WRITE_NOTE.close;
+      writeNote.appendChild(close);
+      el('toastContainer').appendChild(writeNote);
     }
 
     function takeTour() {
@@ -62038,7 +62325,9 @@ module.exports = {
      * (the sprint ends mid-sentence). It is no answer: the line is still owed at a later opening.
      */
     function onInput(ev) {
-      if (!ev.target.closest(TYPED_IN) || !lineShown() || waits) return;
+      if (!ev.target.closest(TYPED_IN)) return;
+      closeWriteNote();
+      if (!lineShown() || waits) return;
       hideOffer();
       owed = false;
     }
@@ -63382,6 +63671,7 @@ module.exports = {
      */
     function tabToShow(wanted) {
       var offered = pageOffered();
+      if (wanted === 'ghost') return 'blog'; // "Publish to your blog", by name (OQ-11): 'blog' alone is Publish… itself
       if (isTab(wanted) && wanted !== 'blog' && (wanted !== 'page' || offered)) return wanted;
       if (offered && app.pageFirst()) return 'page';
       return lastUsed() || 'file';
@@ -66327,6 +66617,7 @@ module.exports = {
   }
 
   async function saveToStorage() {
+    finishUi.guard(); // nothing writes a change to a finished draft's text (OQ-09, ADR 0065)
     var doc = activeDoc();
     if (doc) {
       noteDraftEdit(doc);
@@ -67423,6 +67714,7 @@ module.exports = {
     var blockPosition = findBlockIndex(activeDoc(), block.id) + 1;
     var blockKind = BLOCK_KINDS[block.type] || 'Paragraph';
     editable.setAttribute('aria-label', blockKind + ' ' + Math.max(1, blockPosition));
+    finishUi.mark(editable);
     if (block.type === 'code') {
       makeCodeEditable(editable, block);
       return editable;
@@ -70342,6 +70634,7 @@ module.exports = {
   function pushUndoSnapshot() {
     var doc = activeDoc();
     if (!doc) return;
+    if (finishUi.holds()) return; // a finished draft is read-only: no step, and its guard looks once the change is made (OQ-09, ADR 0065)
     finishTakeEdit();
     ensureStartOfDay();
     var snap = JSON.stringify(doc);
@@ -70435,6 +70728,7 @@ module.exports = {
   }
 
   function performUndo() {
+    if (finishUi.refuses()) return false;
     finishTakeEdit();
     if (state.undoStack.length === 0) return false;
     var snap = state.undoStack.pop();
@@ -70446,6 +70740,7 @@ module.exports = {
   }
 
   function performRedo() {
+    if (finishUi.refuses()) return false;
     finishTakeEdit();
     if (state.redoStack.length === 0) return false;
     var snap = state.redoStack.pop();
@@ -71220,6 +71515,7 @@ module.exports = {
   }
 
   function openBlockMenu(blockId, anchorEl) {
+    if (finishUi.refuses()) return; // every item of it changes the paragraph (OQ-09, ADR 0065)
     closeAllPopoversExcept('blockMenu');
     state.blockMenuId = blockId;
     var blk = findBlock(activeDoc(), blockId);
@@ -71978,18 +72274,29 @@ module.exports = {
     }
     if (prev !== next && !quiet) showToast('View: ' + ViewMode.label(next));
     renderViewMode(next);
+    if (prev !== currentViewMode()) openLabOnReview(false);
     return next;
+  }
+
+  /**
+   * Review has been entered: the Lab opens beside the page (FW-09; OQ-03 B), by ViewMode.opensLab.
+   * `launch` is the app opening into a stored Review.
+   */
+  function openLabOnReview(launch) {
+    var where = { focus: state.settings.chrome === 'minimal', launch: launch, phone: phoneWidth() };
+    if (!state.labOpen && ViewMode.opensLab(currentViewMode(), where)) toggleLabDrawer(true);
   }
 
 
   /**
    * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
-   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it. Not
-   * in focus mode, which shows the page alone: there the Lab is opened from the dock.
+   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it, and
+   * choosing it again opens a Lab that was closed. Not in focus mode, which shows the page alone:
+   * there the Lab is opened from the dock.
    */
   function chooseViewMode(mode) {
     var next = setViewMode(mode);
-    if (next === 'review' && !state.labOpen && state.settings.chrome !== 'minimal') toggleLabDrawer(true);
+    openLabOnReview(false);
     return next;
   }
 
@@ -72358,7 +72665,7 @@ module.exports = {
   /** The snapshot on show becomes the draft (a fresh copy of it); with none on show, nothing changes. */
   function restoreTimelapseState() {
     var doc = activeDoc();
-    if (!doc) return false;
+    if (!doc || finishUi.refuses()) return false;
     if (timelapseOn(doc) && state.timelapse.shown) doc.blocks = Snapshots.blocksOf(state.timelapseSnapshots[state.timelapse.index]);
     state.timelapse = null;
     hideTimelapseBar();
@@ -72515,6 +72822,7 @@ module.exports = {
   function markDraftFinished(docId) {
     var doc = draftById(docId);
     if (!doc) return;
+    if (state.sourceMode && docId === state.activeDocId) takeSource(); // what was typed in Source is in the piece that is finished
     Finish.mark(doc, Date.now());
     afterShelfChange();
   }
@@ -72862,6 +73170,7 @@ module.exports = {
     draftTags: draftsUi.openPageTags,
     undo: performUndo,
     redo: performRedo,
+    publishBlog: function () { openPublishModal('ghost'); },
     inlineAlt: function () {
       var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
       if (selInfo) makeInlineAltFromSelection(selInfo);
@@ -72917,6 +73226,7 @@ module.exports = {
       switchDraft(cmd.draftId);
       return;
     }
+    if (Commands.changesText(cmd) && finishUi.refuses()) return;
     if (cmd.run) {
       commandActions[cmd.run]();
       return;
@@ -73003,6 +73313,19 @@ module.exports = {
     return phoneWidth() && el('settingsModal').getAttribute('data-face') === 'list';
   }
 
+  /** Back from a section to the list of sections, the focus on the row it came from. */
+  function backToSettingsList() {
+    showSettingsFace('back');
+    el('settingsSections').querySelector('[aria-selected="true"]').focus();
+  }
+
+  /** Esc in a section of Settings on a phone goes back to the list first (OQ-20 B). Whether it did. */
+  function escapeSettingsSection() {
+    var inSection = activeModalContext && activeModalContext.id === 'settingsModal' && phoneWidth() && el('settingsModal').getAttribute('data-face') === 'section';
+    if (inSection) backToSettingsList();
+    return Boolean(inSection);
+  }
+
   /** On a phone the tabs are one row that scrolls sideways (DR12): the selected one is kept in view. */
   function showSelectedSettingsTab() {
     var list = el('settingsSections');
@@ -73032,10 +73355,7 @@ module.exports = {
       showSettingsSection(tab);
       if (phoneWidth()) el('settingsBackBtn').focus(); // the list has gone: the way back takes the focus
     });
-    el('settingsBackBtn').addEventListener('click', function () {
-      showSettingsFace('back');
-      list.querySelector('[aria-selected="true"]').focus();
-    });
+    el('settingsBackBtn').addEventListener('click', backToSettingsList);
     list.addEventListener('keydown', function (ev) {
       var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
       var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
@@ -74326,6 +74646,10 @@ module.exports = {
     el('docTitleInput').addEventListener('input', function () {
       var doc = activeDoc();
       if (!doc) return;
+      if (finishUi.refuses()) {
+        el('docTitleInput').value = doc.title;
+        return;
+      }
       doc.title = el('docTitleInput').value;
       document.title = DraftLists.windowTitle(doc.title);
       draftsUi.renderDraftsList();
@@ -75078,6 +75402,7 @@ module.exports = {
         // A popover that closed under the focus leaves it nowhere: back to the caret (FW-03; P5's takes list).
         if (popoverWasOpen && !activeModalContext) startingUi.backIfLost();
         clearMultiBlockSelection();
+        if (escapeSettingsSection()) return;
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
         if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
         if (el('blindSettleModal') && !activeModalContext) el('blindSettleModal').classList.add('wo-hidden');
@@ -75579,7 +75904,8 @@ module.exports = {
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
     else keepWriting.openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
-    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review as it was: no panel opens
+    if (state.settings.viewMode === 'review') openLabOnReview(true); // a launch into a stored Review opens the Lab, as choosing it does (OQ-03 B)
+    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review, as choosing it: the Lab opens too (OQ-04 B)
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 
@@ -75622,6 +75948,7 @@ module.exports = {
       return state;
     },
     getDoc: activeDoc,
+    saveNow: saveToStorage,
     runCommand: runCommand,
     showLabFinding: showLabFinding,
     askReadersReport: askReadersReport,

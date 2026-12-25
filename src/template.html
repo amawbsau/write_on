@@ -175,7 +175,7 @@
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <button id="insertDrawingBtn" class="wo-menu-item" type="button" title="Draw a figure for this piece"><span>Drawing…</span></button>
-            <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with"><span>Table</span></button>
+            <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with; the down arrow leaves it"><span>Table</span></button>
             <button id="insertCitationBtn" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="citePopover" title="Cite one of this draft's references where the caret is"><span>Citation…</span></button>
             <div class="wo-menu-divider"></div>
             <button id="menuReferences" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="referencesModal" title="References: this draft's sources, as BibTeX, kept with the draft"><span>References…</span></button>
@@ -1084,6 +1084,8 @@
           <button class="wo-type-chip" data-table-op="align-center" type="button" aria-label="Centre the column">Centre</button>
           <button class="wo-type-chip" data-table-op="align-right" type="button" aria-label="Align the column right">Right</button>
         </div>
+        <!-- OQ-01 A: how a table's keys work, said in its menu and as the table's description (src/table-ui.js) -->
+        <p id="blkTableKeys" class="wo-table-keys">Tab moves to the next cell, and in the last cell adds a row. The Down arrow in the last row leaves the table.</p>
         <div class="wo-menu-divider"></div>
       </div>
       <div id="blkTypesRow" class="wo-block-types-row" aria-label="Block format">

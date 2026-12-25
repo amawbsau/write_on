@@ -896,7 +896,8 @@ test('undone while the file is being written, the draft is marked with what was 
 test('Undo is for the words: what was sent, chosen or recorded since stays', async function () {
   var ctx = await ghosted({});
   var doc = ctx.App.getDoc();
-  var since = { ghostPost: { id: 'p1' }, pageMark: 'm1', wayOut: 'ghost', finished: true, finishedAt: 5, tags: ['sea'], folder: 'Clients', targetWords: 900 };
+  // Not `finished`: Undo is refused on a finished draft, which is read-only (OQ-09 B, tests/finished-read-only.e2e.test.js).
+  var since = { ghostPost: { id: 'p1' }, pageMark: 'm1', wayOut: 'ghost', tags: ['sea'], folder: 'Clients', targetWords: 900 };
   Object.assign(doc.meta, JSON.parse(JSON.stringify(since)));
   ctx.App.recordHistorySnapshot('Kept', true);
   var snaps = doc.meta.historySnapshots.length;

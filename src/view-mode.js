@@ -74,6 +74,16 @@
     return shows(mode, 'lab') ? mode : 'review';
   }
 
+  /**
+   * Whether entering `mode` opens the Lab beside the page (FW-09; OQ-03 B, ADR 0068's amendment):
+   * Review does, wherever it is entered. Not in focus mode, which is the page alone whatever the
+   * view (OQ-08), and not at a launch on a phone, where the Lab would cover the page the writer came to.
+   */
+  function opensLab(mode, where) {
+    var w = where || {};
+    return mode === 'review' && !w.focus && !(w.launch && w.phone);
+  }
+
   /** The switch's title: the mode on, what it shows, and the next press. */
   function switchTitle(mode, skimOn) {
     return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode, skimOn)];
@@ -106,6 +116,7 @@
     shows: shows,
     recomputes: recomputes,
     forLab: forLab,
+    opensLab: opensLab,
     switchTitle: switchTitle,
     dots: dots
   };

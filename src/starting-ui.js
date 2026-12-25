@@ -92,9 +92,44 @@
       keep(Starting.ANSWERED);
     }
 
-    /** The note to a writer who never chose a view (F6): once, with the way back to Review. */
+    /* The note to a writer who never chose a view (F6; OQ-04 B) ---------------------------------- */
+
+    var writeNote = null;
+
+    function closeWriteNote() {
+      if (writeNote) writeNote.remove();
+      writeNote = null;
+    }
+
+    /** A button of the note: it answers the note, does its work, and the caret is back where it was. */
+    function noteButton(label, run) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-toast-act';
+      btn.textContent = label;
+      btn.addEventListener('click', function () {
+        closeWriteNote();
+        run();
+        backIfLost();
+      });
+      return btn;
+    }
+
+    /**
+     * Said once, with the way back to Review and a close. It stays until it is answered: it is never
+     * said again, so it does not leave by itself; the first word typed takes it away.
+     */
     function tellOfWrite(backToReview) {
-      app.showToast(Starting.WRITE_NOTE.text, { label: Starting.WRITE_NOTE.back, run: backToReview }, Starting.WRITE_NOTE.ms);
+      writeNote = document.createElement('div');
+      writeNote.className = 'wo-toast wo-write-note';
+      writeNote.textContent = Starting.WRITE_NOTE.text;
+      writeNote.appendChild(noteButton(Starting.WRITE_NOTE.back, backToReview));
+      var close = noteButton('\u00D7', function () {});
+      close.classList.add('wo-toast-close');
+      close.setAttribute('aria-label', Starting.WRITE_NOTE.close);
+      close.title = Starting.WRITE_NOTE.close;
+      writeNote.appendChild(close);
+      el('toastContainer').appendChild(writeNote);
     }
 
     function takeTour() {
@@ -119,7 +154,9 @@
      * (the sprint ends mid-sentence). It is no answer: the line is still owed at a later opening.
      */
     function onInput(ev) {
-      if (!ev.target.closest(TYPED_IN) || !lineShown() || waits) return;
+      if (!ev.target.closest(TYPED_IN)) return;
+      closeWriteNote();
+      if (!lineShown() || waits) return;
       hideOffer();
       owed = false;
     }
