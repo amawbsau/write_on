@@ -3,7 +3,7 @@
  * open take. Adding takes, asking for more (an AI provider or the offline generator), clearing the
  * suggested ones, linking choices, the Word, Sentence and Paragraph tabs, blind A/B, removing a
  * take and keeping one. A UI part: app.js builds the app context and calls install(app) once; the
- * takes list itself, and showing and cycling its takes, are still app.js's.
+ * takes list is takes-list-ui.js and app.js: drawing, opening and cycling are still app.js's.
  */
 (function (root) {
   'use strict';

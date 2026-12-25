@@ -189,6 +189,7 @@ src/sync.js
 src/table-ui.js
 src/tables.js
 src/tags.js
+src/takes-list-ui.js
 src/takes-ui.js
 src/thesaurus-data.js
 src/thesaurus.js
