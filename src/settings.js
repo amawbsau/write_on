@@ -73,6 +73,10 @@
     // Set at the first launch of a version that starts in Write (F6, ADR 0067): a copy without it
     // that has drafts and no chosen view is a writer who is told once (src/starting.js).
     writeFirstTold: false,
+    // The first launch's line, owed until it is answered (T6, ADR 0067 as amended): the openings it
+    // may still be offered at and the sample to offer with it; nothing owed until a first launch
+    // says so, so a copy stored before this owes nothing (src/starting.js). This device only.
+    startOwed: { left: 0, sample: '' },
     // The starter (slice K6): off until turned on; even then it deals only when asked.
     starter: false,
     // The Lab's phrase lists (writing help 4b): the author's watch list, "never check", lists turned off.
