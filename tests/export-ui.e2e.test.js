@@ -174,18 +174,39 @@ test('Save in the installed app with no share sheet downloads, and says so', asy
   await appDom.closeApp(ctx.dom);
 });
 
-[['shared', {}, 0, /^Shared write-on-drafts-.*\.zip$/],
-  ['called off', { share: refusal('AbortError') }, 0, /^Share canceled$/],
-  ['downloaded when the sheet fails', { share: refusal('NotAllowedError') }, 1, /^Backed up \d+ drafts \(write-on-drafts-.*\.zip\)$/]].forEach(function (c) {
+/** The backup line as it reads, and the backup record as stored. */
+function backupRecord(ctx) {
+  var stored = JSON.parse(ctx.win.localStorage.getItem('writeon_settings_v1') || '{}');
+  return { line: ctx.doc.getElementById('backupLastLine').textContent, stored: stored.backup };
+}
+
+[['shared', {}, 0, /^Shared write-on-drafts-.*\.zip$/, true],
+  ['called off', { share: refusal('AbortError') }, 0, /^Share canceled$/, false],
+  ['downloaded when the sheet fails', { share: refusal('NotAllowedError') }, 1, /^Backed up \d+ drafts \(write-on-drafts-.*\.zip\)$/, true],
+  ['downloaded when the sheet throws', { share: function () { throw new TypeError('no'); } }, 1, /^Backed up \d+ drafts \(write-on-drafts-.*\.zip\)$/, true]].forEach(function (c) {
   test('a backup in the installed app, ' + c[0] + ', says so once', async function () {
     var ctx = open(Object.assign({ installed: true }, c[1]));
+    var before = backupRecord(ctx);
     click(ctx, 'backupDraftsBtn');
     await wait();
+    if (c[4]) assert.equal(backupRecord(ctx).line, 'Last backed up today');
+    else assert.deepEqual(backupRecord(ctx), before, 'no backup is recorded');
     assert.equal(ctx.seen.downloads.length, c[2]);
     assert.equal(said(ctx).length, 1, said(ctx).join(' | '));
     assert.match(said(ctx)[0], c[3]);
     await appDom.closeApp(ctx.dom);
   });
+});
+
+test('a desktop backup called off records nothing and says nothing', async function () {
+  var ctx = open({ bridge: bridge({ export: { canceled: true } }) });
+  var before = backupRecord(ctx);
+  click(ctx, 'backupDraftsBtn');
+  await wait();
+  assert.equal(ctx.seen.exports.length, 1);
+  assert.deepEqual(backupRecord(ctx), before);
+  assert.deepEqual(said(ctx), []);
+  await appDom.closeApp(ctx.dom);
 });
 
 test('a share sheet with no canShare is handed the file', async function () {
