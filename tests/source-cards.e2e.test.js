@@ -232,6 +232,10 @@ test('Add to essay: the quotation after the caret\'s paragraph, its citation on 
   assert.equal(lastToast().querySelector('button').textContent, 'Undo');
   assert.deepEqual(references(), ['solnit2000'], 'the source is a reference of the draft');
   assert.equal(shown('sourcesPanel'), true, 'on a wide window the panel stays');
+  // On paper the piece ends with it (OQ-17; src/citation-ui.js draws the list when the page is printed).
+  ctx.win.dispatchEvent(new ctx.win.Event('beforeprint'));
+  assert.deepEqual(Array.from($('printReferences').children, function (node) { return node.textContent; }),
+    ['References', 'Solnit, R. (2000). Wanderlust.']);
 
   var card = cards()[0];
   assert.equal(used(card).textContent, '\u2713 In the essay');
