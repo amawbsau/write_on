@@ -21,11 +21,11 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-lab-guide-sub {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
   margin-right: auto;
 }
@@ -48,14 +48,14 @@
   padding: 4px 7px;
   border-radius: var(--wo-radius);
   border: 1px solid var(--wo-border);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   cursor: pointer;
 }
 
 .wo-lens-count {
   margin-left: auto;
   font-family: var(--wo-font-mono);
-  font-size: 10.5px;
+  font-size: calc(10.5px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 
@@ -71,7 +71,7 @@
   border: 1px solid var(--wo-border-strong);
   background: var(--wo-bg);
   color: var(--wo-ink-muted);
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 4px 10px;
   border-radius: var(--wo-radius);
@@ -116,25 +116,28 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-walk-phrase {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
 .wo-walk-actions {
   display: flex;
+  flex-wrap: wrap; /* on a phone the trim walkthrough's six buttons take a second row and stay in the bar */
+  justify-content: flex-end;
   align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .wo-mini-select {
   border: 1px solid var(--wo-border-strong);
   background: var(--wo-bg);
   color: var(--wo-ink);
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   border-radius: var(--wo-radius-inner);
   padding: 2px 5px;
 }
@@ -156,7 +159,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
 }
 
 .wo-timelapse-name input {
@@ -168,13 +171,13 @@
   flex-basis: 100%;
   max-height: 45vh;
   overflow: auto;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
 .wo-timelapse-compare-summary {
   margin: 0 0 6px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
 }
 
 .wo-compare-table {
@@ -270,7 +273,7 @@
 
 .wo-rhythm-view {
   margin: 10px 0 4px;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 

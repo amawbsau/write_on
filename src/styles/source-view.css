@@ -22,7 +22,7 @@
 
 .wo-source-legend {
   display: block;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
   margin-top: 3px;
 }

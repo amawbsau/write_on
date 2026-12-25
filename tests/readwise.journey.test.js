@@ -19,6 +19,7 @@ var assert = require('node:assert/strict');
 var path = require('node:path');
 var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
+var heldAtLargest = require('./helpers/text-size.js').heldAtLargest;
 var fakeReadwise = require('../server/test/helpers/fake-readwise.js').fakeReadwise;
 
 var rw = null;
@@ -204,6 +205,8 @@ async function pickAtDesk(page) {
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Enter');
   await page.waitForSelector('#readwiseHighlightList > li:nth-child(3)');
+  // Q2 (OQ-06 A): the picker follows the text size, and holds at the largest.
+  assert.deepEqual(await heldAtLargest(page, 'the Readwise picker', '#readwisePickerModal .wo-modal', false), []);
   assert.equal(await page.textContent('#readwiseSourceLine'), 'Rebecca Solnit · 3 highlights');
   assert.deepEqual(await highlightRows(page), [[false, false, 'p. 5'], [false, false, 'p. 14'], [false, false, '']], 'a page only where Readwise has one');
   for (var i = 0; i < 3; i += 1) {
@@ -279,6 +282,7 @@ async function pickOnPhone(page) {
   await pickerLooksRight(page, 'picker-sources-390', true);
   await page.locator('#readwiseSourceList [role="option"]', { hasText: 'A Philosophy of Walking' }).tap();
   await page.waitForSelector('#readwiseHighlightList > li:nth-child(2)');
+  assert.deepEqual(await heldAtLargest(page, 'the Readwise picker at 390 px', '#readwisePickerModal .wo-modal', true), []); // Q2
   assert.deepEqual([await page.isVisible('#readwiseSourceList'), await page.isVisible('#readwiseSearch'), await page.isVisible('#readwiseBackBtn')], [false, false, true]);
   assert.deepEqual(await highlightRows(page), [[false, false, ''], [false, false, '']], 'Readwise has positions for these, not pages');
   await page.locator('#readwiseHighlightList label').first().tap();
@@ -299,6 +303,7 @@ test('at 1440: a refused token, connecting, the counts, the token nowhere on the
   try {
     await page.click('#settingsTab-connections');
     assert.equal(await page.isVisible('#readwiseToken'), true);
+    assert.deepEqual(await heldAtLargest(page, 'Settings › Connections', '#settingsModal .wo-modal', false), []); // Q2
     assert.equal(await page.getAttribute('#readwiseTokenLink', 'href'), 'https://readwise.io/access_token');
 
     // A token Readwise does not know: said plainly, nothing kept, the box still there with the focus.

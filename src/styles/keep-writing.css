@@ -103,7 +103,7 @@
 
 .wo-chain-month {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -115,7 +115,7 @@
 
 .wo-chain-grid th {
   padding: 4px 0;
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 500;
   color: var(--wo-ink-muted);
 }
@@ -135,7 +135,7 @@
   max-width: 100%;
   border: 1.5px solid transparent;
   border-radius: 50%;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   color: var(--wo-ink);
   box-sizing: border-box;
 }
@@ -183,7 +183,7 @@
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -236,13 +236,13 @@
 
 .wo-recap-head h2 {
   margin: 0;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
 .wo-recap-week {
   margin: 2px 0 8px;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   color: var(--wo-ink-muted);
 }
 
@@ -250,7 +250,7 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 13.5px;
+  font-size: calc(13.5px + var(--wo-chrome-step));
   line-height: 1.6;
 }
 
@@ -325,14 +325,14 @@
 .wo-starter-heading {
   margin: 0;
   font-family: var(--wo-editor-font, var(--wo-font-serif));
-  font-size: 1.15rem;
+  font-size: calc(1.15rem + var(--wo-chrome-step));
   font-weight: 600;
 }
 
 .wo-starter-hint,
 .wo-starter-note {
   margin: 0;
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   color: var(--wo-ink);
 }
 
@@ -386,7 +386,7 @@
 }
 
 .wo-starter-tag {
-  font-size: 11.5px;
+  font-size: calc(11.5px + var(--wo-chrome-step));
   font-weight: 600;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -394,13 +394,13 @@
 
 .wo-starter-topic {
   font-family: var(--wo-editor-font, var(--wo-font-serif));
-  font-size: 1.05rem;
+  font-size: calc(1.05rem + var(--wo-chrome-step));
   font-weight: 600;
   line-height: 1.4;
 }
 
 .wo-starter-why {
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
 }
 
 .wo-starter-detail {
@@ -414,7 +414,7 @@
 .wo-starter-question {
   display: block;
   font-family: var(--wo-editor-font, var(--wo-font-serif));
-  font-size: 1.05rem;
+  font-size: calc(1.05rem + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -428,7 +428,7 @@
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font: inherit;
-  font-size: 15px;
+  font-size: calc(15px + var(--wo-chrome-step));
 }
 
 .wo-starter-answer {
@@ -443,7 +443,7 @@
 
 .wo-starter-label {
   margin: 0;
-  font-size: 12.5px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -455,6 +455,13 @@
 .wo-starter-lead,
 .wo-starter-first {
   font-family: var(--wo-editor-font, var(--wo-font-serif));
+}
+
+/* What the starter would put on the page, read here among the Starter's own words: it follows them. */
+.wo-starter-lead,
+.wo-starter-first,
+.wo-starter-shape {
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-starter-first {
@@ -482,7 +489,7 @@
   gap: 6px 10px;
   padding: 6px 0;
   border-top: 1px solid var(--wo-border);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
 }
 
 .wo-starter-kept-title {
@@ -542,7 +549,7 @@
   background: transparent;
   color: var(--wo-ink);
   font-family: var(--wo-editor-font);
-  font-size: 0.95rem;
+  font-size: calc(0.95rem + var(--wo-chrome-step));
   line-height: 1.45;
   text-align: center;
   overflow-wrap: anywhere;

@@ -287,7 +287,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   border-radius: var(--wo-radius-menu);
   box-shadow: var(--wo-shadow-lg);
   padding: 8px 11px;
-  font: 500 12px/1.45 var(--wo-font-sans);
+  font: 500 calc(12px + var(--wo-chrome-step))/1.45 var(--wo-font-sans);
   color: var(--wo-ink);
   white-space: normal;
   z-index: var(--wo-z-menu);
@@ -305,7 +305,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   margin-top: 6px;
   padding-top: 5px;
   border-top: 1px solid var(--wo-border);
-  font-size: 11px;
+  font-size: calc(11px + var(--wo-chrome-step));
 }
 
 .wo-nib:focus-visible ~ .wo-save-tip,
