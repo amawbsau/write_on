@@ -2,7 +2,7 @@
  * Write_On Drafts
  * Pure decisions behind the drafts sidebar (docs/reviews/2026-12-11-ui-slices.md, slice 4): what
  * each draft's row says, which drafts a search keeps, and the files in "Back up all drafts"; and
- * which of a draft's meta survives a trip through Source (stream #188, slice 4).
+ * how a draft's meta is brought up to date from its text (stream #188, slice 4 and source-keeps).
  */
 (function (root) {
   'use strict';
@@ -110,83 +110,56 @@
     return 'write-on-drafts-' + Days.dayKey(new Date(now)) + '.zip';
   }
 
-  /** The paragraph notes, which no module owns: kept whole while the draft has some. */
-  var PARAGRAPH_NOTES = {
-    metaFields: function (meta) {
-      return meta.paragraphNotes ? { paragraphNotes: meta.paragraphNotes } : {};
-    }
-  };
-
   /**
-   * What owns each field a draft keeps in its meta (ADRs 0012, 0013, 0015, 0019, 0020, 0022, 0045, 0052, 0054, 0065, 0069), in the
-   * order a round trip has always written them. Each exports metaFields(meta): what of it the draft
-   * keeps. The modules load after this one in the page, so each is found when first needed.
+   * What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. Each owner's
+   * metaFields(meta) says what of its field a draft holds (ADR 0035). The modules load after this
+   * one in the page, so each is found when first needed.
    */
-  var META_FIELDS = [
+  var SIBLING_FIELDS = [
     ['WriteOnBrief', './brief.js'],
     ['WriteOnPieceKinds', './piece-kinds.js'],
-    PARAGRAPH_NOTES,
-    ['WriteOnDraftLists', './draft-lists.js'],
     ['WriteOnFolders', './folders.js'],
-    ['WriteOnFileStatus', './file-status.js'],
-    ['WriteOnTags', './tags.js'],
-    ['WriteOnExperiments', './experiments.js'],
-    ['WriteOnReaders', './readers.js'],
-    ['WriteOnChannels', './channels.js'],
-    ['WriteOnOverflowBin', './overflow-bin.js'],
-    ['WriteOnBoard', './board.js'],
-    ['WriteOnPages', './pages.js'],
-    ['WriteOnFinish', './finish.js'],
-    ['WriteOnSourceCards', './source-cards.js']
+    ['WriteOnTags', './tags.js']
   ];
 
-  /** What a channel copy copies from its draft (ADR 0022): brief, kind, folder, tags. */
-  var SIBLING_FIELDS = [META_FIELDS[0], META_FIELDS[1], META_FIELDS[4], META_FIELDS[6]];
-
   function owner(entry) {
-    return Array.isArray(entry) ? root[entry[0]] || require(entry[1]) : entry;
+    return root[entry[0]] || require(entry[1]);
   }
 
-  /** Every listed owner's metaFields of `meta`, merged in list order. */
-  function fieldsOf(entries, meta) {
-    var m = meta || {};
-    return entries.reduce(function (out, entry) {
-      return Object.assign(out, owner(entry).metaFields(m));
-    }, {});
-  }
+  /** The meta fields the working .md says in words of its own; its pictures are added to the draft's. */
+  var SAID_META = ['overflowNotes', 'references'];
 
-  /** `key` from the old meta when the Source text gave none: what Markdown can't say. */
-  function keepUnsaid(out, old, key, said) {
-    if (said(old[key]) && !said(out[key])) out[key] = old[key];
-  }
-
-  function truthy(value) {
-    return Boolean(value);
-  }
-
-  function given(value) {
-    return value != null;
+  /** The draft's pictures with the text's: one it has too keeps what the text doesn't say of it (its alt text). */
+  function withPictures(old, fresh) {
+    var out = Object.assign({}, old);
+    Object.keys(fresh || {}).forEach(function (id) { out[id] = Object.assign({}, out[id], fresh[id]); });
+    return out;
   }
 
   /**
-   * The meta of a draft rebuilt from its Source text (`fresh`) with what the old meta keeps through
-   * the trip: its images under the text's own; the Ghost post, feature image and word budget when the
-   * text has none; and every owner's metaFields. Adding a field to a draft's meta means adding its
-   * owner to META_FIELDS, nothing in app.js. Neither meta given is changed.
+   * The meta of a draft brought up to date from its text (Source view, or its file changed outside):
+   * all of `old`, but for what the text says and now says otherwise. `was` is the meta read from the
+   * text as it last stood, `fresh` from the text now. A field nobody lists is kept (ADR 0035's
+   * amendment). None of the three is changed.
    */
-  function keptThroughSource(old, fresh) {
-    var o = old || {};
-    var out = Object.assign({}, fresh);
-    out.images = Object.assign({}, o.images || {}, out.images || {});
-    keepUnsaid(out, o, 'ghostPost', truthy);
-    keepUnsaid(out, o, 'featureImageRef', truthy);
-    keepUnsaid(out, o, 'wordBudget', given);
-    return Object.assign(out, fieldsOf(META_FIELDS, o));
+  function keptThroughSource(old, fresh, was) {
+    var before = was || {};
+    var out = Object.assign({}, old);
+    out.images = withPictures(out.images, fresh.images);
+    SAID_META.forEach(function (key) {
+      if (fresh[key] === before[key]) return;
+      if (fresh[key] === undefined) delete out[key];
+      else out[key] = fresh[key];
+    });
+    return out;
   }
 
   /** The meta a channel copy copies from its draft (ADR 0022). */
   function copiedToSibling(meta) {
-    return fieldsOf(SIBLING_FIELDS, meta);
+    var m = meta || {};
+    return SIBLING_FIELDS.reduce(function (out, entry) {
+      return Object.assign(out, owner(entry).metaFields(m));
+    }, {});
   }
 
   var WriteOnDrafts = {

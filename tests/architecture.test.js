@@ -109,6 +109,7 @@ var LOGIC_MODULES = {
   'src/sync.js': [], // the API client is passed in (the hosted app's drafts sync, ADR 0006)
   'src/shelf-sync.js': [], // the API client is passed in (the shelves' sync, ADR 0015)
   'src/history.js': [], // the API client is passed in (the hosted app's history, ADR 0006)
+  'src/source-text.js': [],
   'src/snapshots.js': [],
   'src/outline.js': [],
   'src/feedback-only.js': [],

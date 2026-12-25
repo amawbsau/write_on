@@ -123,62 +123,36 @@ test('the backup file is named for the day it was made', function () {
   assert.equal(Drafts.backupName(new Date(2027, 0, 5).getTime()), 'write-on-drafts-2027-01-05.zip');
 });
 
-// One list for the meta a Source round trip keeps (stream #188, slice 4): every field the meta
-// ADRs put on a draft, and the five plain fields app.js used to patch inline.
-var EVERY_META = {
-  finished: true, deletedAt: NOW, // ADR 0012
-  folder: 'Poems', // ADR 0013
-  tags: ['sea'], // ADR 0015
-  pieceKind: 'decision', // ADR 0019
-  brief: { oneThing: 'Warm rooms' }, clearWriting: true, // the brief beside it
-  experiments: [{ id: 'e1', belief: 'People read', test: 'Ask', result: '' }], // ADR 0020
-  readers: [{ role: 'signs', who: 'Ana', cares: 'cost' }], // ADR 0020
-  sibling: { group: 'g-a', channel: 'email' }, // ADR 0022
-  deletedCards: [{ id: 'ov-1', text: 'Set aside, then deleted.', createdAt: NOW, deletedAt: NOW }], // ADR 0045
-  images: { a: { dataUri: 'data:a' } },
-  ghostPost: { id: 'p1' },
-  featureImageRef: 'wo-img://a',
-  wordBudget: 400,
-  paragraphNotes: { b1: 'tighten' },
-  fileMark: 'abc123', // ADR 0043: the draft as its file has it
-  pageMark: 'def456' // ADR 0054: the draft as its published page has it
-};
-
-test('a Source round trip keeps every meta field the ADRs name, and the five plain ones', function () {
-  var fresh = { overflowNotes: '', images: {}, ghostPost: null };
-  var kept = Drafts.keptThroughSource(EVERY_META, fresh);
-  Object.keys(EVERY_META).forEach(function (key) {
-    assert.ok(key in kept, key + ' survives');
-  });
-  assert.deepEqual(kept.tags, ['sea']);
-  assert.deepEqual(kept.sibling, { group: 'g-a', channel: 'email' });
-  assert.equal(kept.deletedAt, NOW);
-  assert.equal(kept.wordBudget, 400);
-  assert.deepEqual(kept.paragraphNotes, { b1: 'tighten' });
+// The meta of a draft brought up to date from its text (ADR 0035's amendment): everything is kept
+// but what the text says and now says otherwise. tests/source-text.test.js has every stored field.
+test('the meta is kept whole, a field nobody lists and an empty one too, and what it is given left alone', function () {
+  var old = { folder: ' ', tags: [], wordBudget: null, targetWords: 750, ghostPost: { id: 'old' }, later: { deep: [1] }, overflowNotes: 'Ring. ', images: {} };
+  var was = { overflowNotes: 'Ring.', targetWords: 0, ghostPost: null, images: {} };
+  var given = JSON.stringify([old, was]);
+  assert.deepEqual(Drafts.keptThroughSource(old, Object.assign({}, was), was), old);
+  assert.equal(JSON.stringify([old, was]), given);
+  assert.deepEqual(Drafts.keptThroughSource(undefined, { overflowNotes: 'x' }), { images: {}, overflowNotes: 'x' });
 });
 
-test('what the Source text says wins over the old meta, as before', function () {
-  var old = { images: { a: 'old', b: 'old' }, ghostPost: { id: 'old' }, featureImageRef: 'old', wordBudget: 400 };
-  var fresh = { images: { a: 'new' }, ghostPost: { id: 'new' }, featureImageRef: 'new', wordBudget: 0, overflowNotes: 'n' };
-  var kept = Drafts.keptThroughSource(old, fresh);
-  assert.deepEqual(kept.images, { a: 'new', b: 'old' });
-  assert.deepEqual(kept.ghostPost, { id: 'new' });
-  assert.equal(kept.featureImageRef, 'new');
-  assert.equal(kept.wordBudget, 0);
-  assert.equal(kept.overflowNotes, 'n');
+test('overflow notes and references changed in the text are the text\'s; taken out of it, they go', function () {
+  var old = { overflowNotes: 'Ring.', references: '@misc{a}', images: {} };
+  var was = { overflowNotes: 'Ring.', references: '@misc{a}' };
+  assert.deepEqual(Drafts.keptThroughSource(old, { overflowNotes: 'Write.', references: '@misc{b}' }, was), { overflowNotes: 'Write.', references: '@misc{b}', images: {} });
+  assert.deepEqual(Drafts.keptThroughSource(old, { overflowNotes: '' }, was), { overflowNotes: '', images: {} });
 });
 
-test('a round trip leaves out what was empty, and what it is given alone', function () {
-  var fresh = { images: {} };
-  var kept = Drafts.keptThroughSource({ finished: false, folder: ' ', tags: [], wordBudget: null }, fresh);
-  assert.deepEqual(kept, { images: {} });
-  assert.deepEqual(fresh, { images: {} });
-  assert.deepEqual(Drafts.keptThroughSource(undefined, undefined), { images: {} });
-  assert.deepEqual(Drafts.keptThroughSource(null, { overflowNotes: 'x' }), { overflowNotes: 'x', images: {} });
+test('the text\'s pictures are added to the draft\'s, and one it has keeps what the text doesn\'t say of it', function () {
+  var old = { images: { a: { dataUri: 'old', alt: 'A quay' }, b: { dataUri: 'b' } } };
+  assert.deepEqual(Drafts.keptThroughSource(old, { images: { a: { dataUri: 'new' }, c: { dataUri: 'c' } } }).images,
+    { a: { dataUri: 'new', alt: 'A quay' }, b: { dataUri: 'b' }, c: { dataUri: 'c' } });
+  assert.equal(old.images.a.dataUri, 'old');
 });
 
 test('a channel copy takes the brief, kind, folder and tags, and nothing else (ADR 0022)', function () {
-  assert.deepEqual(Drafts.copiedToSibling(EVERY_META), {
+  assert.deepEqual(Drafts.copiedToSibling({
+    brief: { oneThing: 'Warm rooms' }, clearWriting: true, pieceKind: 'decision', folder: 'Poems', tags: ['sea'],
+    finished: true, sibling: { group: 'g-a', channel: 'email' }, ghostPost: { id: 'p1' }, fileMark: 'abc123', paragraphNotes: [1]
+  }), {
     brief: require('../src/brief.js').normalize({ oneThing: 'Warm rooms' }),
     clearWriting: true,
     pieceKind: 'decision',

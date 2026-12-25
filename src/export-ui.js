@@ -12,7 +12,6 @@
   var Core = root.WriteOnCore;
   var Critic = root.WriteOnCritic;
   var Docx = root.WriteOnDocx;
-  var Drafts = root.WriteOnDrafts;
   var Latex = root.WriteOnLatex;
   var LatexBundle = root.WriteOnLatexBundle;
   var Notes = root.WriteOnNotes;
@@ -20,6 +19,7 @@
   var Publish = root.WriteOnPublish;
   var Quotes = root.WriteOnQuotes;
   var Slips = root.WriteOnSlips;
+  var SourceText = root.WriteOnSourceText;
   var Tags = root.WriteOnTags;
 
   /** The part, wired to the app context. Returns what app.js calls. */
@@ -118,10 +118,10 @@
       el('browserFileInput').click();
     }
 
-    /** A working .md's text as a draft: its front matter's tags with it. `id` keeps a draft's own. */
-    function parseOpenedMarkdown(content, filePath, id) {
+    /** A working .md's text as a draft: its front matter's tags with it. */
+    function parseOpenedMarkdown(content, filePath) {
       var front = Tags.readFrontMatter(content);
-      var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null, id: id });
+      var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null });
       Tags.addTo(doc, front.tags.join(','));
       return doc;
     }
@@ -129,22 +129,17 @@
     /**
      * Show a working .md's text as a draft: a new one, or, given `into` (a draft kept in that file
      * with no changes of its own, ADR 0058), that draft brought up to date where it is, keeping what
-     * the file doesn't hold as Source view does.
+     * the file doesn't hold as Source view does. Source is left first, with what was typed there.
      */
     function loadOpenedMarkdown(content, filePath, into) {
-      if (state.sourceMode) {
-        state.sourceMode = false;
-        el('sourceView').classList.add('wo-hidden');
-        el('pageView').classList.remove('wo-hidden');
-        el('sourceToggleBtn').classList.remove('is-active');
-      }
-      var at = state.docs.indexOf(into);
-      var doc = parseOpenedMarkdown(content, filePath, at === -1 ? undefined : into.id);
-      if (at === -1) {
+      if (state.sourceMode) toggleSourceMode();
+      var doc = parseOpenedMarkdown(content, filePath);
+      if (state.docs.indexOf(into) === -1) {
         state.docs.unshift(doc);
       } else {
-        doc.meta = Drafts.keptThroughSource(into.meta, doc.meta);
-        state.docs[at] = doc;
+        app.replaceDraftText(into, SourceText.shown(into, SourceText.textOf(into)), doc, 'Before loading the changed file');
+        Tags.addTo(into, Tags.tagsOf(doc).join(','));
+        doc = into;
       }
       state.activeDocId = doc.id;
       state.trimProposals = [];
