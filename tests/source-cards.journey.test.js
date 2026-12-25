@@ -110,6 +110,16 @@ test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow,
     await page.mouse.move(400, 500);
     await page.focus('.wo-source-card-actions button');
     assert.equal(await actionsOpacity(page), '1', 'and with the keyboard on it');
+    var mid = await page.evaluate(function () {
+      var card = getComputedStyle(document.querySelector('.wo-source-card'));
+      return {
+        open: getComputedStyle(document.getElementById('sourcesTab')).boxShadow !== 'none',
+        other: getComputedStyle(document.getElementById('overflowTab')).boxShadow !== 'none',
+        box: card.borderTopWidth + ' ' + card.boxShadow,
+        width: document.getElementById('overflowDrawer').getBoundingClientRect().width
+      };
+    });
+    assert.deepEqual(mid, { open: true, other: false, box: '0px none', width: 280 }, 'Midnight blue: the open tab underlined, cards with no box, the panel 280 px');
     assert.equal(await theme(page, 'dark'), 'dark');
     assert.equal(await actionsOpacity(page), '1', 'other themes always show them');
 

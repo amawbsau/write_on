@@ -229,6 +229,29 @@ html[data-theme="jason-midnight"] .wo-panel-tab[aria-selected="false"] {
   color: var(--wo-ink-muted);
 }
 
+/* The theme hides the title's squiggle, so the open tab has a thin line under it (owner, #293). */
+html[data-theme="jason-midnight"] .wo-panel-tab[aria-selected="true"] {
+  box-shadow: 0 5px 0 -4px var(--wo-accent-dotted);
+}
+
+/* Its cards are plain text in the panel's own face, as its Overflow cards are: no box. */
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card {
+  padding: 0 0 14px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-group-head,
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
+  font-family: inherit;
+}
+
+html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
+  font-size: 15px;
+  line-height: 22.5px;
+}
+
 /* Its × sits over the panel's top right when the panel is over or under the bar: the form leaves it room. */
 @media (max-width: 960px) {
   html[data-theme="jason-midnight"] .wo-source-form {
