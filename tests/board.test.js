@@ -214,13 +214,7 @@ test('a board over 2 MiB is not stored, and the words say so', function () {
   assert.match(Board.sizeWords(big), /^This board is 2\.0 MB, and a board can be up to 2 MB\./);
 });
 
-test('the page\'s undo puts the draft back and leaves the board as it is now', function () {
-  var now = { id: 'd1', meta: { board: { v: 1, scene: { elements: [1] }, order: [] } } };
-  var then = { id: 'd1', meta: { board: { v: 1, scene: { elements: [] }, order: [] } } };
-  assert.equal(Board.keepThroughUndo(then, now).meta.board, now.meta.board);
-  var bare = { id: 'd1', meta: {} };
-  assert.equal('board' in Board.keepThroughUndo(then, bare).meta, false, 'no board now: none after undo');
-  assert.equal(Board.keepThroughUndo(bare, undefined), bare);
+test('the place is named after its draft', function () {
   assert.equal(Board.placeTitle('Tides'), 'Board · “Tides”');
   assert.equal(Board.placeTitle(''), 'Board · “Untitled”');
 });

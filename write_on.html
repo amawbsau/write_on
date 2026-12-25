@@ -28341,6 +28341,30 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return out;
   }
 
+  /**
+   * The meta an Undo or Redo brings back with the words: what the .md says, who wrote a take, the paragraphs' notes,
+   * the cards deleted from the Overflow that comes back, and whether the draft is deleted (it is shown).
+   */
+  var UNDONE_META = SAID_META.concat('images', 'botOptions', 'paragraphNotes', 'deletedCards', 'deletedAt');
+
+  /**
+   * An older draft put back (`restored`, by Undo or Redo) over the draft as it is now: its words, and
+   * all else as it is now: the file it is kept in and what that holds, what was sent, Time-Lapse,
+   * the Board, source cards. A field nobody lists is kept (ADR 0035's amendments). With no draft
+   * now, nobody knows what the file holds. Neither is changed.
+   */
+  function keptThroughUndo(restored, current) {
+    var then = restored.meta || {};
+    var now = current || restored;
+    var meta = Object.assign({}, now.meta);
+    if (!current) delete meta.fileMark;
+    UNDONE_META.forEach(function (key) {
+      if (key in then) meta[key] = then[key];
+      else delete meta[key];
+    });
+    return Object.assign({}, restored, { filePath: now.filePath, meta: meta });
+  }
+
   /** The meta a channel copy copies from its draft (ADR 0022). */
   function copiedToSibling(meta) {
     var m = meta || {};
@@ -28359,6 +28383,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     backupFiles: backupFiles,
     backupName: backupName,
     keptThroughSource: keptThroughSource,
+    keptThroughUndo: keptThroughUndo,
     copiedToSibling: copiedToSibling
   };
 
@@ -29371,14 +29396,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return at + 1;
   }
 
-  /** A draft put back by the page's undo (`restored`) with the cards the draft has now: undo is for the words, as with the Board. */
-  function keepThroughUndo(restored, current) {
-    if (!current || !current.meta || !restored.meta) return restored;
-    if (current.meta.sourceCards) restored.meta.sourceCards = current.meta.sourceCards;
-    else delete restored.meta.sourceCards;
-    return restored;
-  }
-
   /* Back in from a backup (slice C1b) ----------------------------------------------------------- */
 
   var MOST = { text: 2000000, items: 2000 }; // a file from outside: its characters, and its cards or sources
@@ -29461,7 +29478,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     unquote: unquote,
     inEssay: inEssay,
     placeAfter: placeAfter,
-    keepThroughUndo: keepThroughUndo,
     metaFields: metaFields
   };
 
@@ -45538,14 +45554,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return 'This board is ' + mb + ' MB, and a board can be up to 2 MB. It is not being stored: take a picture off it or clear some of it.';
   }
 
-  /** A draft put back by the page's undo (`restored`) with the board the draft has now: undo is for the words. */
-  function keepThroughUndo(restored, current) {
-    if (!current || !current.meta || !restored.meta) return restored;
-    if (current.meta.board) restored.meta.board = current.meta.board;
-    else delete restored.meta.board;
-    return restored;
-  }
-
   function placeTitle(docTitle) {
     return 'Board · “' + (docTitle || 'Untitled') + '”';
   }
@@ -45576,7 +45584,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     metaFields: metaFields,
     tooLarge: tooLarge,
     sizeWords: sizeWords,
-    keepThroughUndo: keepThroughUndo,
     placeTitle: placeTitle
   };
 
@@ -47060,8 +47067,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
 
     /** The draft's working Markdown, as its fingerprint is taken: without image payloads, for comparing only (ADR 0074). */
+    function wordsOf(doc) {
+      return Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true });
+    }
+
     function textOf(doc) {
-      return doc.filePath ? Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true }) : '';
+      return doc.filePath ? wordsOf(doc) : '';
     }
 
     function statusOf(doc) {
@@ -47090,11 +47101,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return said;
     }
 
-    /** The draft's file now holds its words: opened from it, or written to it. */
-    function written(doc) {
+    /** The draft's file now holds `text`, its words when not given: opened from it, or written to it. */
+    function written(doc, text) {
       if (!keepsFiles() || !doc.filePath) return;
       delete failed[doc.id];
-      FileStatus.written(doc, textOf(doc));
+      FileStatus.written(doc, text === undefined ? textOf(doc) : text);
     }
 
     function dismiss() {
@@ -47172,6 +47183,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      * the file could not be written, which is said, and the save status says it was not written.
      */
     function save(doc, payload) {
+      var text = wordsOf(doc); // what is written; the draft may move on, or an Undo replace it, before the answer
       return attempt(function () { return bridge().saveFile(payload); }).then(function (res) {
         if (refused('save', res, payload.filePath)) {
           failed[doc.id] = FileStatus.baseName(res.filePath || payload.filePath) || 'the file';
@@ -47179,8 +47191,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
           return null;
         }
         if (res && !res.canceled && res.filePath) {
-          doc.filePath = res.filePath;
-          written(doc);
+          var now = app.draftById(doc.id) || doc;
+          now.filePath = res.filePath;
+          written(now, text);
           dismiss();
           told.path = null; // main knows the file now, whatever it said before: ask again
         }
@@ -47277,8 +47290,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         fetch().then(function (res) {
           if (refused('open', res, '') || !res || res.canceled) return;
           if (app.state.sourceMode) app.toggleSourceMode(); // what was typed there is a change of the draft's own
-          var untouched = !own && FileStatus.fingerprint(textOf(doc)) === asked;
-          app.loadOpenedMarkdown(res.content, res.filePath, untouched ? doc : null);
+          var now = app.draftById(doc.id); // an Undo since replaces it
+          var untouched = !own && now && FileStatus.fingerprint(textOf(now)) === asked;
+          app.loadOpenedMarkdown(res.content, res.filePath, untouched ? now : null);
         });
       }
       say(words(filePath, own), [alertButton('Load', load), alertButton('Keep mine', dismiss)], true);
@@ -64779,8 +64793,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var LawWeek = globalThis.WriteOnLawWeek;
   var Notes = globalThis.WriteOnNotes;
   var Outline = globalThis.WriteOnOutline;
-  var Board = globalThis.WriteOnBoard;
-  var SourceCards = globalThis.WriteOnSourceCards;
   var SourceText = globalThis.WriteOnSourceText;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
@@ -69359,16 +69371,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     state.redoStack = [];
   }
 
-  /** A draft's JSON without what saving and Time-Lapse note in it by themselves. */
+  /** A draft's JSON without what saving notes in it by itself. */
   function undoableJson(doc) {
-    var noted = ['updatedAt', 'editedAt', 'historySnapshots'];
+    var noted = ['updatedAt', 'editedAt'];
     return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
   }
 
   /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
   function dropIdleUndoStep() {
     var step = state.undoStack[state.undoStack.length - 1];
-    if (!step || undoableJson(JSON.parse(step.json)) !== undoableJson(activeDoc())) return false;
+    if (!step || undoableJson(Drafts.keptThroughUndo(JSON.parse(step.json), activeDoc())) !== undoableJson(activeDoc())) return false;
     state.undoStack.pop();
     if (clearedRedo && clearedRedo.step === step && !state.redoStack.length) state.redoStack = clearedRedo.redo;
     return true;
@@ -69407,16 +69419,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (current && targetPushStack) {
       targetPushStack.push({ docId: current.id, json: JSON.stringify(current) });
     }
-    var restored = JSON.parse(snap.json);
-    var replaced = false;
-    for (var i = 0; i < state.docs.length; i += 1) {
-      if (state.docs[i].id === restored.id) {
-        state.docs[i] = SourceCards.keepThroughUndo(Board.keepThroughUndo(restored, state.docs[i]), state.docs[i]); // undo is for the words (ADRs 0052, 0069)
-        replaced = true;
-        break;
-      }
-    }
-    if (!replaced) state.docs.unshift(restored);
+    var then = JSON.parse(snap.json);
+    var now = draftById(then.id);
+    var restored = Drafts.keptThroughUndo(then, now); // undo is for the words (ADRs 0035, 0052, 0069)
+    if (now) state.docs[state.docs.indexOf(now)] = restored;
+    else state.docs.unshift(restored);
     state.activeDocId = restored.id;
     closeAllPopoversExcept(null);
     renderPageBlocks();
