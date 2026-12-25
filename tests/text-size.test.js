@@ -5,7 +5,8 @@
 // and a size takes it as calc(<size> + var(--wo-chrome-step)) (P7 for the bar, F6 for the menus
 // and dialogs, Q2 for the rest). So that a new place cannot be forgotten silently, every size
 // written in the stylesheets is one of three things:
-//   - a size that carries the step;
+//   - a size that carries the step (Midnight blue's own, drawn at a text size where the step is
+//     already 1, hold to that drawing and grow at the largest);
 //   - a size that follows something else: inherit, em or a percentage (its parent's), a token,
 //     or nothing (0);
 //   - a size listed here with the reason it stays.
@@ -145,6 +146,20 @@ test('a size that carries the step adds it to a length: calc(<size> + var(--wo-c
     });
   });
   assert.deepEqual(odd, []);
+});
+
+test('Midnight blue\'s own sizes hold to its drawing, made at 20 px where the step is 1: max(<drawn>, calc(<drawn less 1> + step))', function () {
+  var odd = [];
+  var held = 0;
+  SCREEN.forEach(function (name) {
+    sizes(name).forEach(function (d) {
+      if (!carriesStep(d.value) || d.key.indexOf('jason-midnight') === -1) return;
+      var m = /^max\((\d*\.?\d+)px, calc\((\d*\.?\d+)px \+ var\(--wo-chrome-step\)\)\)$/.exec(d.size);
+      if (m && Number(m[1]) - Number(m[2]) === 1) held += 1; else odd.push(d.key + ' { ' + d.property + ': ' + d.value + ' }');
+    });
+  });
+  assert.deepEqual(odd, []);
+  assert.ok(held > 0, 'Midnight blue has sizes of its own');
 });
 
 test('a listed size is not also stepped: what stays, stays in every rule that names it', function () {

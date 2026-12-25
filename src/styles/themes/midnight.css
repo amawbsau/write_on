@@ -171,6 +171,9 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-accent {
   border: 1px dashed var(--wo-border-strong);
 }
 
+/* Midnight blue is drawn at 20 px of page text, where the step is already 1 px (Q2, OQ-06 A). Its own
+ * sizes are that drawing's: never smaller than drawn, and a px larger at the largest text, written
+ * max(<drawn>, calc(<drawn less 1> + var(--wo-chrome-step))). */
 /* Menus: a dark slab, 13 px items on 31 px rows, the shortcut in muted ink. */
 html[data-theme="jason-midnight"] .wo-menu {
   background: var(--wo-popover-bg);
@@ -181,13 +184,13 @@ html[data-theme="jason-midnight"] .wo-menu {
 html[data-theme="jason-midnight"] .wo-menu-item {
   min-height: 31px;
   padding: 0 10px;
-  font-size: calc(13px + var(--wo-chrome-step));
+  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
   color: var(--wo-ink);
   border-radius: var(--wo-radius-sm);
 }
 
 html[data-theme="jason-midnight"] .wo-menu-item kbd {
-  font-size: calc(13px + var(--wo-chrome-step));
+  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
   color: var(--wo-ink-muted);
 }
 
@@ -261,7 +264,7 @@ html[data-theme="jason-midnight"] .wo-alt-scope-tabs {
 }
 
 html[data-theme="jason-midnight"] .wo-alt-tab {
-  font-size: calc(15px + var(--wo-chrome-step));
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   font-style: italic;
   font-weight: 400;
   background: transparent;
@@ -277,13 +280,13 @@ html[data-theme="jason-midnight"] .wo-card {
 html[data-theme="jason-midnight"] .wo-card-text,
 html[data-theme="jason-midnight"] .wo-alt-sentence {
   font-family: var(--wo-mid-face);
-  font-size: calc(15px + var(--wo-chrome-step));
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   line-height: 1.5;
 }
 
 /* The takes in the left sidebar: a plain list, a dot before each, the showing one lit. */
 html[data-theme="jason-midnight"] .wo-popover-head {
-  font-size: calc(12px + var(--wo-chrome-step));
+  font-size: max(12px, calc(11px + var(--wo-chrome-step)));
   font-weight: 400;
 }
 
@@ -309,7 +312,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-active .wo-alt-radio {
 }
 
 html[data-theme="jason-midnight"] .wo-alt-sentence {
-  font-size: calc(13px + var(--wo-chrome-step));
+  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
   color: var(--wo-ink-muted);
 }
 
@@ -368,7 +371,7 @@ html[data-theme="jason-midnight"] .wo-min-line > .wo-min-count {
  * 12.6:1): the owner found the measured #26293b too faint on the iPad (slice U10). */
 html[data-theme="jason-midnight"] .wo-min-line {
   margin: 14px 0 0 8px;
-  font-size: calc(12px + var(--wo-chrome-step));
+  font-size: max(12px, calc(11px + var(--wo-chrome-step)));
   line-height: 15px;
   color: var(--wo-ink-soft);
 }
@@ -402,7 +405,7 @@ html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn {
 /* "LAB" without its count: the word is drawn, the count stays for screen readers. */
 html[data-theme="jason-midnight"] .wo-min-dock #minLabBtn::before {
   content: 'Lab';
-  font-size: calc(11px + var(--wo-chrome-step));
+  font-size: max(11px, calc(10px + var(--wo-chrome-step)));
   letter-spacing: 0.12em;
 }
 
@@ -457,7 +460,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-active {
 html[data-theme="jason-midnight"] .wo-alt-sentence,
 html[data-theme="jason-midnight"] .wo-alt-option-input,
 html[data-theme="jason-midnight"] .wo-alt-sentence .wo-alt-option-input {
-  font-size: calc(15px + var(--wo-chrome-step));
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   color: var(--wo-ink);
 }
 
@@ -527,7 +530,7 @@ html[data-theme="jason-midnight"] #overflowList .wo-card {
 
 html[data-theme="jason-midnight"] #overflowList .wo-card-text {
   margin: 0;
-  font-size: calc(15px + var(--wo-chrome-step));
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   line-height: 22.5px;
   color: var(--wo-ink);
 }
@@ -581,7 +584,7 @@ html[data-theme="jason-midnight"] .wo-alt-tab,
 html[data-theme="jason-midnight"] .wo-alt-tab.is-active,
 html[data-theme="jason-midnight"] .wo-drawer-header h2 {
   font-family: var(--wo-mid-script);
-  font-size: calc(20px + var(--wo-chrome-step));
+  font-size: max(20px, calc(19px + var(--wo-chrome-step)));
   font-style: normal;
   font-weight: 400;
 }
@@ -608,7 +611,7 @@ html[data-theme="jason-midnight"] .wo-mid-hint {
   left: 20px;
   margin: 0;
   font-family: var(--wo-mid-face);
-  font-size: calc(11px + var(--wo-chrome-step));
+  font-size: max(11px, calc(10px + var(--wo-chrome-step)));
   line-height: 15px;
   color: var(--wo-ink-muted);
   pointer-events: none;
@@ -948,7 +951,7 @@ html[data-theme="jason-midnight"] .wo-guide-check {
   border-radius: var(--wo-radius-sm);
   background: transparent;
   font: inherit;
-  font-size: calc(14px + var(--wo-chrome-step));
+  font-size: max(14px, calc(13px + var(--wo-chrome-step)));
   color: var(--wo-ink);
   text-align: left;
   cursor: pointer;
@@ -957,7 +960,7 @@ html[data-theme="jason-midnight"] .wo-guide-check {
 html[data-theme="jason-midnight"] .wo-lab-guide-full small,
 html[data-theme="jason-midnight"] .wo-lens-count {
   margin-left: auto;
-  font-size: calc(12px + var(--wo-chrome-step));
+  font-size: max(12px, calc(11px + var(--wo-chrome-step)));
   color: var(--wo-ink-muted);
 }
 
@@ -1014,12 +1017,12 @@ html[data-theme="jason-midnight"] .wo-guide-trim-btn {
   border-radius: var(--wo-radius-sm);
   background: transparent;
   font: inherit;
-  font-size: calc(13px + var(--wo-chrome-step));
+  font-size: max(13px, calc(12px + var(--wo-chrome-step)));
   color: var(--wo-ink);
 }
 
 html[data-theme="jason-midnight"] .wo-guide-trim-pct {
-  font-size: calc(11px + var(--wo-chrome-step));
+  font-size: max(11px, calc(10px + var(--wo-chrome-step)));
   color: var(--wo-ink-muted);
 }
 
@@ -1066,7 +1069,7 @@ html[data-theme="jason-midnight"] .wo-alt-add-form input {
   border-radius: 0;
   background: transparent;
   font-family: var(--wo-mid-face);
-  font-size: calc(15px + var(--wo-chrome-step));
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   color: var(--wo-ink);
 }
 
@@ -1135,7 +1138,7 @@ html[data-theme="jason-midnight"] .wo-block[data-type="quote"] .wo-editable::aft
 
 html[data-theme="jason-midnight"] #overflowInput {
   font-family: var(--wo-mid-face);
-  font-size: calc(15px + var(--wo-chrome-step));
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   line-height: 22.5px;
 }
 
@@ -1178,12 +1181,12 @@ html[data-theme="jason-midnight"] .wo-alt-tabs-row {
  * is clipped at the 280 px sidebar's edge). Overflow's heading keeps its line height, so its
  * cards stay where they are. */
 html[data-theme="jason-midnight"] .wo-drawer-header h2 {
-  font-size: calc(28px + var(--wo-chrome-step));
+  font-size: max(28px, calc(27px + var(--wo-chrome-step)));
 }
 
 html[data-theme="jason-midnight"] .wo-alt-tab,
 html[data-theme="jason-midnight"] .wo-alt-tab.is-active {
-  font-size: calc(24px + var(--wo-chrome-step));
+  font-size: max(24px, calc(23px + var(--wo-chrome-step)));
 }
 
 /* U14: "Library" at 28 px is wider than "Drafts" was; the Library's header keeps + New, + Folder
@@ -1384,7 +1387,7 @@ html[data-theme="jason-midnight"] .wo-min-dock #minPaletteBtn {
 
   html[data-theme="jason-midnight"] #minCountText::after {
     content: attr(data-short);
-    font-size: calc(12px + var(--wo-chrome-step));
+    font-size: max(12px, calc(11px + var(--wo-chrome-step)));
   }
 
   html[data-theme="jason-midnight"] .wo-min-leave-word {
@@ -1450,7 +1453,7 @@ html[data-theme="jason-midnight"] .wo-alt-option-row.is-multiline:focus-within .
 
 html[data-theme="jason-midnight"] .wo-tour-title {
   font-family: var(--wo-mid-script);
-  font-size: calc(24px + var(--wo-chrome-step));
+  font-size: max(24px, calc(23px + var(--wo-chrome-step)));
   font-weight: 400;
   color: var(--wo-accent);
 }

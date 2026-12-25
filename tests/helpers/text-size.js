@@ -89,6 +89,7 @@ function look(page, selector) {
       sideways: sideways,
       box: { left: box.left, right: box.right, width: box.width },
       windowScrolls: document.documentElement.scrollWidth > innerWidth + 1,
+      midnight: document.documentElement.getAttribute('data-theme') === 'jason-midnight',
       vw: innerWidth
     };
   }, selector);
@@ -114,6 +115,8 @@ async function wrongWith(page, name, selector, touch) {
     var by = [middle.words[p] - usual.words[p], large.words[p] - usual.words[p]].map(function (d) { return Math.round(d * 10) / 10; });
     // By touch a field is 16 px, the least iOS leaves unzoomed: already larger than the words by it, it stays (as the title does, P7).
     if (touch && usual.fields[p] && usual.words[p] === 16 && by[1] === 0) return;
+    // Midnight blue's own sizes are drawn at 20 px of page text, a step up already: they hold, then grow by one.
+    if (usual.midnight && by[0] === 0 && by[1] === 1) return;
     if (by[0] !== 1 || by[1] !== 2) wrong.push(p + ' grows by ' + by.join(' and ') + ' from ' + usual.words[p]);
   });
   Object.keys(large.controls).forEach(function (p) {
