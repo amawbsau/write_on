@@ -805,16 +805,21 @@
     return Object.keys(used);
   }
 
-  /** The overflow cards as the working .md holds them, or '' when there are none. */
-  function overflowSection(doc) {
-    if (!Array.isArray(doc.overflow) || doc.overflow.length === 0) return '';
-    var cardsText = doc.overflow
+  var CARD_MARKER = '<!-- card -->\n\n';
+
+  /**
+   * The overflow cards as the working .md holds them, or '' when there are none. A single card has
+   * a marker before it, so a blank line in it isn't read as the start of another (ADR 0074).
+   */
+  function overflowSection(doc, forComparing) {
+    if (!Array.isArray(doc.overflow)) return '';
+    var cards = doc.overflow
       .map(function (card) {
         return (card.text || '').trim();
       })
-      .filter(Boolean)
-      .join('\n\n<!-- card -->\n\n');
-    return cardsText ? '\n\n<!-- overflow -->\n\n' + cardsText : '';
+      .filter(Boolean);
+    if (cards.length === 0) return '';
+    return '\n\n<!-- overflow -->\n\n' + (cards.length === 1 && !forComparing ? CARD_MARKER : '') + cards.join('\n\n' + CARD_MARKER);
   }
 
   function overflowNotesSection(doc) {
@@ -851,7 +856,13 @@
     return '\n\n<!-- writeon-images -->\n\n' + imgChunks.join('\n\n');
   }
 
+  /**
+   * The draft as its working .md. opts.omitImagePayloads leaves the pictures' data out.
+   * opts.forComparing is for text that is only compared or fingerprinted, never kept: it leaves out
+   * a single card's marker, as older apps wrote it, so a draft they stored isn't taken for changed (ADR 0074).
+   */
   function serializeWorkingMarkdown(doc, opts) {
+    var o = opts || {};
     var chunks = [];
     var inferredTitle = inferTitleFromBlocks(doc.blocks);
     var docTitle = (doc.title || '').trim();
@@ -864,8 +875,8 @@
       chunks.push({ text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) });
     });
 
-    var images = opts && opts.omitImagePayloads ? '' : imageSection(doc);
-    return Notes.joinFenced(chunks) + overflowSection(doc) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
+    var images = o.omitImagePayloads ? '' : imageSection(doc);
+    return Notes.joinFenced(chunks) + overflowSection(doc, o.forComparing) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
   }
 
   /* --------------------------------------------------------------------------

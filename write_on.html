@@ -22618,16 +22618,21 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return Object.keys(used);
   }
 
-  /** The overflow cards as the working .md holds them, or '' when there are none. */
-  function overflowSection(doc) {
-    if (!Array.isArray(doc.overflow) || doc.overflow.length === 0) return '';
-    var cardsText = doc.overflow
+  var CARD_MARKER = '<!-- card -->\n\n';
+
+  /**
+   * The overflow cards as the working .md holds them, or '' when there are none. A single card has
+   * a marker before it, so a blank line in it isn't read as the start of another (ADR 0074).
+   */
+  function overflowSection(doc, forComparing) {
+    if (!Array.isArray(doc.overflow)) return '';
+    var cards = doc.overflow
       .map(function (card) {
         return (card.text || '').trim();
       })
-      .filter(Boolean)
-      .join('\n\n<!-- card -->\n\n');
-    return cardsText ? '\n\n<!-- overflow -->\n\n' + cardsText : '';
+      .filter(Boolean);
+    if (cards.length === 0) return '';
+    return '\n\n<!-- overflow -->\n\n' + (cards.length === 1 && !forComparing ? CARD_MARKER : '') + cards.join('\n\n' + CARD_MARKER);
   }
 
   function overflowNotesSection(doc) {
@@ -22664,7 +22669,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return '\n\n<!-- writeon-images -->\n\n' + imgChunks.join('\n\n');
   }
 
+  /**
+   * The draft as its working .md. opts.omitImagePayloads leaves the pictures' data out.
+   * opts.forComparing is for text that is only compared or fingerprinted, never kept: it leaves out
+   * a single card's marker, as older apps wrote it, so a draft they stored isn't taken for changed (ADR 0074).
+   */
   function serializeWorkingMarkdown(doc, opts) {
+    var o = opts || {};
     var chunks = [];
     var inferredTitle = inferTitleFromBlocks(doc.blocks);
     var docTitle = (doc.title || '').trim();
@@ -22677,8 +22688,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       chunks.push({ text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) });
     });
 
-    var images = opts && opts.omitImagePayloads ? '' : imageSection(doc);
-    return Notes.joinFenced(chunks) + overflowSection(doc) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
+    var images = o.omitImagePayloads ? '' : imageSection(doc);
+    return Notes.joinFenced(chunks) + overflowSection(doc, o.forComparing) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
   }
 
   /* --------------------------------------------------------------------------
@@ -46581,9 +46592,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return typeof bridge().saveFile === 'function';
     }
 
-    /** The draft's working Markdown, as its fingerprint is taken: without image payloads. */
+    /** The draft's working Markdown, as its fingerprint is taken: without image payloads, for comparing only (ADR 0074). */
     function textOf(doc) {
-      return doc.filePath ? Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true }) : '';
+      return doc.filePath ? Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true }) : '';
     }
 
     function statusOf(doc) {
@@ -49793,8 +49804,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true }));
     }
 
+    /** The sum of what a draft would send, to tell whether it changed: the same as an older app's (ADR 0074). */
     function syncSum(doc) {
-      return Sync.sum(syncBody(doc));
+      return Sync.sum(Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true })));
     }
 
     function untouchedWelcome(text) {
@@ -49811,7 +49823,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function syncItems() {
       return state.docs.map(function (doc) {
         var sent = syncBody(doc);
-        return { id: doc.id, body: sent, sum: Sync.sum(sent), skip: untouchedWelcome(sent.text) || nothingWritten(sent.text) };
+        return { id: doc.id, body: sent, sum: syncSum(doc), skip: untouchedWelcome(sent.text) || nothingWritten(sent.text) };
       });
     }
 
@@ -49827,7 +49839,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       doc.updatedAt = draft.updatedAt || Date.now();
       doc.editedAt = doc.updatedAt;
       // Words written on another device aren't today's words here.
-      state.seenDrafts[doc.id] = { text: Core.serializeWorkingMarkdown(doc), at: doc.editedAt };
+      state.seenDrafts[doc.id] = { text: Core.serializeWorkingMarkdown(doc, { forComparing: true }), at: doc.editedAt };
       return doc;
     }
 
@@ -63251,7 +63263,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   /** "Last edited" moves only when the draft's text (its working Markdown) differs from the text last seen. */
   function noteDraftEdit(doc) {
-    var text = Core.serializeWorkingMarkdown(doc);
+    var text = Core.serializeWorkingMarkdown(doc, { forComparing: true });
     var seen = state.seenDrafts[doc.id];
     logWordsWritten(doc.id, WritingLog.wordsAdded(seen && seen.text, text));
     var editedBefore = doc.editedAt;

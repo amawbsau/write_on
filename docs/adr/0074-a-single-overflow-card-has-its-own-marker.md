@@ -1,0 +1,21 @@
+# A single Overflow card has its own marker in the working .md
+
+**Status: accepted by the owner, 25 December 2026 (stream #188, `one-card`).** How drafts stored before it are compared was decided by Claude and is easy to undo.
+
+## Context
+
+In the working `.md`, Overflow cards sit under `<!-- overflow -->` with `<!-- card -->` between them. With one card there was nothing between, so no marker. A section with no marker is read as files made by hand are: a card for each paragraph. A single card with a blank line in it therefore came back as several cards after Save and Open, a trip through Source, a channel copy or a sync to another device.
+
+## Decisions
+
+1. **When Overflow holds exactly one card, a `<!-- card -->` line is written before it**, whatever the card holds. With no card, or two or more, the file is written as before, byte for byte.
+2. **The readers don't change.** An empty piece before the first marker was already passed over, by this app and by the one before #320 (`src/md-sections.js`), so an older app reads the new files too.
+3. **A file with no marker reads as before**: a card for each paragraph. It can't say which was meant.
+4. **What is only compared leaves that marker out.** Three things tell whether a draft changed by comparing its working Markdown: the sync's sum (kept in `writeon_sync_v1`), a file's `meta.fileMark` (ADR 0043), and "last edited" with the writing log. They use `serializeWorkingMarkdown(doc, { forComparing: true })`, which gives the text as older apps wrote it. Otherwise every draft with one card would count as changed after the update: sent again as a new version, kept twice when another device had changed it too, and shown as not in its file.
+
+## Consequences
+
+- A draft already saved or synced gets the marker when it is next edited, or saved to its file. Until then its stored copy still reads as a card for each paragraph elsewhere, as it did.
+- Anything new that keeps or sends the text uses the plain call; anything new that only compares it uses `forComparing`. Dropping `forComparing` later would bring back the false changes once.
+- On the hosted app, comparing a version saved before this with the draft now shows the marker as an added line.
+- Tested by `tests/md-sections.test.js` (the format, both readers, made-up drafts), `tests/sync.e2e.test.js`, `tests/file-ui.e2e.test.js` and `tests/writing-log.e2e.test.js`.

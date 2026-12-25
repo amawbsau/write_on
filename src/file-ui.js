@@ -31,9 +31,9 @@
       return typeof bridge().saveFile === 'function';
     }
 
-    /** The draft's working Markdown, as its fingerprint is taken: without image payloads. */
+    /** The draft's working Markdown, as its fingerprint is taken: without image payloads, for comparing only (ADR 0074). */
     function textOf(doc) {
-      return doc.filePath ? Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true }) : '';
+      return doc.filePath ? Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true }) : '';
     }
 
     function statusOf(doc) {
