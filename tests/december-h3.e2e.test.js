@@ -195,7 +195,7 @@ test('HE-02: opened again, the name is as the server has it; a failure says so a
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
-test('HE-04: Preview shows the draft as its page, in a frame that can run nothing; nothing of the draft is sent', async function () {
+test('HE-04: Preview shows the draft as its page, in a frame that can run nothing; nothing at all is sent (OQ-14)', async function () {
   var server = fakeServer(WRITER);
   server.pages.handle = 'hazel';
   server.pages.name = 'Hazel Marsh';
@@ -212,9 +212,7 @@ test('HE-04: Preview shows the draft as its page, in a frame that can run nothin
 
     await press(ctx, 'pagePreviewBtn');
     var asked = server.calls.slice(before);
-    assert.deepEqual(asked.map(function (c) { return c.key; }), ['GET /api/pages/preview'], 'one request, for the empty page');
-    assert.equal(asked[0].body, undefined);
-    assert.match(asked[0].route, /^\/api\/pages\/preview\?draftId=[A-Za-z0-9_-]+$/, 'which says only which draft');
+    assert.deepEqual(asked.map(function (c) { return c.key; }), [], 'no request: the page\'s shell is in the app (stream #259 Q5, OQ-14)');
     assert.equal(hidden(ctx, 'pagePreview'), false);
     assert.equal($(ctx, 'pubPanelPage').classList.contains('is-previewing'), true);
     assert.equal(hidden(ctx, 'pagePreviewBtn'), true);
@@ -254,7 +252,7 @@ test('HE-04: Preview shows the draft as its page, in a frame that can run nothin
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
-test('HE-04: a drawing is previewed as the PNG its page would carry; a server that can\'t be reached says so and shows nothing', async function () {
+test('HE-04: a drawing is previewed as the PNG its page would carry; with the server out of reach the preview is made all the same', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);
   try {
@@ -272,11 +270,13 @@ test('HE-04: a drawing is previewed as the PNG its page would carry; a server th
     assert.match(html, /<header class="wo-page-head"><span>\d+ [A-Z][a-z]+ \d{4}<\/span>/, 'before an @name, the date alone');
     $(ctx, 'pagePreviewCloseBtn').click();
 
-    server.pages.previewFails = true;
+    server.down = true;
+    var calls = server.calls.length;
     await press(ctx, 'pagePreviewBtn');
-    assert.equal(hidden(ctx, 'pagePreview'), true);
-    assert.match($(ctx, 'pagePublishResult').textContent, /couldn’t be changed|Try again/);
-    assert.equal($(ctx, 'pagePreviewBtn').disabled, false);
+    assert.equal(hidden(ctx, 'pagePreview'), false, 'nothing is asked of the server, so nothing can fail (OQ-14)');
+    assert.match($(ctx, 'pagePreviewFrame').getAttribute('srcdoc'), /<img src="data:image\/png;base64,/);
+    assert.equal(server.calls.length, calls);
+    assert.equal($(ctx, 'pagePublishResult').textContent, '');
   } finally { await appDom.closeApp(ctx.dom); }
 });
 

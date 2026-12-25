@@ -11,6 +11,10 @@ var Notes = require('../src/notes.js');
 var Core = require('../src/core.js');
 var Publish = require('../src/publishing.js');
 var pageHtml = require('../server/lib/page-html.js');
+var pageShell = require('../server/lib/page-shell.js'); // the pages' shell: the build copies this file into the page as WriteOnPageShell (ADR 0054)
+
+// The app's stylesheet as the page carries it, typefaces first.
+var APP_CSS = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'fonts.css'), 'utf8');
 
 function fakeApi(answers) {
   var calls = [];
@@ -389,29 +393,81 @@ test('HE-02: load gives the name on my pages; setName keeps it, or says why not;
   assert.equal(Pages.nameSetLine('', 'hazel'), 'Your pages now carry your @name, @hazel.');
 });
 
-test('HE-04: the frame for a preview is asked of the server by the draft\'s id alone', async function () {
-  var api = fakeApi({ 'GET /api/pages/preview': { status: 200, json: { before: '<article>\n', after: '\n</article>' } } });
-  assert.deepEqual(await Pages.frame(api, 'd 1'), { ok: true, before: '<article>\n', after: '\n</article>' });
-  assert.deepEqual(api.calls, [{ method: 'GET', route: '/api/pages/preview?draftId=d%201', body: undefined }]);
-  var off = await Pages.frame(fakeApi({}), 'd1');
-  assert.equal(off.ok, false);
-  assert.match(off.message, /reach/);
-  var odd = await Pages.frame(fakeApi({ 'GET /api/pages/preview': { status: 200, json: { before: 7, after: '' } } }), 'd1');
-  assert.equal(odd.ok, false, 'a frame is two texts');
-});
+// Stream #259, slice Q5 (OQ-14 B; docs/adr/0054 as amended): the preview is made from the shell the build carries; nothing is asked.
+var KEPT = { handle: 'hazel', name: 'Hazel Marsh', index: true, typeface: 'serif', pages: [], oldSlugs: [] };
 
-test('HE-04: the preview is the server\'s own page around the draft\'s article, images as the draft has them', function () {
+test('OQ-14: the preview is the server\'s own page around the draft\'s article, made here: no client, no request', function () {
   var at = Date.UTC(2026, 11, 23);
-  var frame = pageHtml.frame({ handle: 'hazel', name: 'Hazel Marsh', publishedAt: at, updatedAt: at });
   var doc = withImages();
   var article = Notes.article(doc, Core, Publish.renderHtmlRuns);
-  var html = Pages.previewDoc(frame, article);
-  assert.match(html, /^<!DOCTYPE html>/);
-  assert.match(html, /<article>\n<h1>Cats<\/h1>/);
-  assert.match(html, /<img src="data:image\/png;base64,/, 'shown from the draft, not from the server');
-  assert.match(html, /Hazel Marsh · 23 December 2026/);
-  assert.ok(html.indexOf(pageHtml.STYLE) !== -1, 'in the pages\' own stylesheet, which only the server holds');
-  assert.match(html, /<\/article>\n<footer/);
+  assert.equal(Pages.frame, undefined, 'nothing here asks the server for a frame');
+  var made = Pages.previewDoc(pageShell, KEPT, { page: null, origin: 'https://w.example', now: at, css: APP_CSS }, article);
+  var frame = pageHtml.frame({ handle: 'hazel', name: 'Hazel Marsh', index: true, typeface: 'serif', publishedAt: at, updatedAt: at });
+  assert.equal(made.html, frame.before + article.html + frame.after, 'byte for byte what the server would put around it');
+  assert.equal(made.faceShown, true);
+  assert.match(made.html, /<img src="data:image\/png;base64,/, 'images from the draft, not from the server');
+  assert.match(made.html, /<a href="\/@hazel">Hazel Marsh<\/a> · 23 December 2026/);
+  assert.ok(made.html.indexOf(pageHtml.STYLE) !== -1, 'in the pages\' own stylesheet');
+});
+
+test('OQ-14: the preview is headed as the page is: its first date, the writer\'s subdomain, the date alone before an @name', function () {
+  var first = Date.UTC(2026, 10, 2);
+  var now = Date.UTC(2026, 11, 25);
+  var o = { page: { draftId: 'd1', publishedAt: first }, origin: 'https://w.example', now: now, css: '' };
+  var again = Pages.previewDoc(pageShell, KEPT, o, { html: '' }).html;
+  assert.match(again, /Hazel Marsh<\/a> · 2 November 2026, updated 25 December 2026/);
+  var site = Pages.previewDoc(pageShell, Object.assign({ site: 'https://hazel.pages.example' }, KEPT), o, { html: '' }).html;
+  assert.match(site, /<a href="\/">Hazel Marsh<\/a>/, 'home is the root of their own site');
+  var under = Pages.previewDoc(pageShell, Object.assign({ site: 'https://w.example/@hazel' }, KEPT), o, { html: '' }).html;
+  assert.match(under, /<a href="\/@hazel">Hazel Marsh<\/a>/, 'an @name that can\'t be a subdomain stays under /@name');
+  var fresh = Pages.previewDoc(pageShell, { handle: null, name: '', index: false, typeface: 'serif', pages: [], oldSlugs: [] }, Object.assign({}, o, { page: null }), { html: '' }).html;
+  assert.match(fresh, /<header class="wo-page-head"><span>25 December 2026<\/span>/);
+});
+
+test('OQ-14: a chosen typeface is shown from the app\'s own files, so the frame asks the server for none', function () {
+  var o = { page: null, origin: 'https://w.example', now: 1, css: APP_CSS };
+  pageShell.ids().forEach(function (face) {
+    var made = Pages.previewDoc(pageShell, Object.assign({}, KEPT, { typeface: face }), o, { html: '<p>x</p>' });
+    assert.equal(made.faceShown, true, face);
+    assert.doesNotMatch(made.html, /\/@\/fonts\//, face + ': no file is asked of the server');
+    assert.doesNotMatch(made.html, /url\((?!data:font\/woff2;base64,)/, face + ': every file is in the document');
+    var rules = pageShell.css(face).split('@font-face').length - 1;
+    assert.equal(made.html.split('@font-face').length - 1, rules, face + ': each of the face\'s rules, none added');
+  });
+  var plex = Pages.previewDoc(pageShell, Object.assign({}, KEPT, { typeface: 'ibm-plex-mono' }), o, { html: '' }).html;
+  var served = pageShell.embedded(APP_CSS)['ibm-plex-mono-400.woff2'];
+  assert.ok(served.length > 1000 && plex.indexOf('url(data:font/woff2;base64,' + served + ') format("woff2")') !== -1, 'the very bytes the server serves');
+  var held = pageShell.embedded(APP_CSS);
+  var asServed = Object.keys(held).reduce(function (html, name) { return html.replace('data:font/woff2;base64,' + held[name], '/@/fonts/' + name); }, plex);
+  var frame = pageHtml.frame({ handle: 'hazel', name: 'Hazel Marsh', index: true, typeface: 'ibm-plex-mono', publishedAt: 1, updatedAt: 1 });
+  assert.equal(asServed, frame.before + frame.after, 'and nothing else differs from the server\'s page');
+});
+
+test('OQ-14: a face the app doesn\'t hold is left out, never fetched, and the preview says it can\'t show it', function () {
+  var kept = Object.assign({}, KEPT, { typeface: 'alegreya-sans', name: '@font-face{src:url(/@/fonts/alegreya-sans-400.woff2)}' });
+  var made = Pages.previewDoc(pageShell, kept, { page: null, origin: 'https://w.example', now: 1, css: 'body{}' }, { html: '<p>x</p>' });
+  assert.equal(made.faceShown, false);
+  assert.doesNotMatch(/<style>[\s\S]*<\/style>/.exec(made.html)[0], /@font-face|\/@\/fonts\//, 'no rule that would ask for a file');
+  assert.match(made.html, /body\{font-family:"Alegreya Sans","Gill Sans"/, 'the text falls to the next face in the page\'s own list');
+  assert.match(made.html, /<a href="\/@hazel">@font-face\{src:url\(\/@\/fonts\/alegreya-sans-400\.woff2\)\}<\/a>/, 'only the stylesheet is touched: a name that looks like a rule is left as it is');
+});
+
+// OQ-13 B (docs/adr/0061 as amended): a first publish at one of the writer's own old addresses, after asking.
+test('OQ-13: an address that was another page\'s of yours is asked about; saying yes is one field in what is sent', function () {
+  var kept = { handle: 'hazel', pages: [{ draftId: 'd1', slug: 'damp-walls' }], oldSlugs: ['on-damp', 'old-one'] };
+  var doc = { id: 'd2', title: 'On damp' };
+  var o = { origin: 'https://w.example' };
+  var suggested = Pages.newAddress(kept, doc, o);
+  assert.deepEqual([suggested.slug, suggested.old], ['on-damp-2', ''], 'the address offered is never an old one: taking one is the writer\'s choice');
+  var asked = Pages.newAddress(kept, doc, Object.assign({ chosen: ' On-Damp ' }, o));
+  assert.equal(asked.old, 'This address used to point at another page of yours. Use it here? Readers who follow the old link will then get this page; the other page keeps the address it has now.');
+  assert.equal(asked.problem, '');
+  assert.equal(Pages.newAddress(kept, doc, Object.assign({ chosen: 'new-one' }, o)).old, '');
+  assert.equal(Pages.newAddress({ handle: 'hazel', pages: [] }, doc, Object.assign({ chosen: 'on-damp' }, o)).old, '', 'a server that lists none');
+  var article = { html: '<p>x</p>' };
+  assert.equal(Pages.body(doc, article, 'S1', { slug: 'on-damp', takeOld: true }).takeOldSlug, true);
+  assert.equal('takeOldSlug' in Pages.body(doc, article, 'S1', { slug: 'on-damp', takeOld: false }), false, 'sent only when the writer has said so');
+  assert.equal('takeOldSlug' in Pages.body(doc, article, 'S1'), false);
 });
 
 // Found in H3 (stream #259) behind a journey that failed under load: a page published before its draft's first sync.
@@ -462,7 +518,7 @@ test('HO-13: before the first publish the tab says where the page will be, its l
   var kept = { handle: 'hazel', pages: [{ draftId: 'other', slug: 'damp-walls' }], oldSlugs: [] };
   var doc = { id: 'd1', title: 'What a damp wall is telling you' };
   var shown = Pages.newAddress(kept, doc, { origin: 'https://w.example', typed: '', chosen: null });
-  assert.deepEqual(shown, { prefix: 'https://w.example/@hazel/', slug: 'what-a-damp-wall-is-telling-you', problem: '',
+  assert.deepEqual(shown, { prefix: 'https://w.example/@hazel/', slug: 'what-a-damp-wall-is-telling-you', problem: '', old: '',
     note: 'The last part is yours to change before you publish. Afterwards it can still be changed: the old address then sends readers to the new one.' });
   assert.equal(Pages.newAddress(kept, { id: 'd2', title: 'Damp walls' }, { origin: 'https://w.example' }).slug, 'damp-walls-2', 'one no page of theirs has');
 

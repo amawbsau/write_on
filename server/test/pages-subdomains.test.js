@@ -237,12 +237,3 @@ test('the provider in wildcard mode: one router and the wildcard certificate', a
     assert.deepEqual(routers['write-on-pages'].tls, { certResolver: 'dns', domains: [{ main: '*.localhost' }] });
   } finally { await s.running.close(); }
 });
-
-// Stream #259, slice H3 (docs/adr/0054, HE-04).
-test('HE-04: a preview\'s frame links the writer\'s index as their pages do: at the root of their subdomain', async function () {
-  var w = await published(ON);
-  try {
-    var frame = (await call(w.s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: w.people.bo })).json;
-    assert.match(frame.before, /<a href="\/">@bo<\/a>/);
-  } finally { await w.s.running.close(); }
-});

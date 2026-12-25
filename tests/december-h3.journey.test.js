@@ -11,6 +11,10 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var hostedApp = require('./helpers/chromium.js').hostedApp;
+var previewFrame = require('./helpers/preview-frame.js');
+
+var inFrame = previewFrame.inFrame;
+var frameTexts = previewFrame.frameTexts;
 var runInvite = require('../server/invite.js').run;
 
 var app = hostedApp();
@@ -46,53 +50,6 @@ async function openPageTab(page) {
 
 function sent(page) {
   return page.evaluate(function () { return window.WriteOnApp.getState().pageSent; });
-}
-
-/**
- * Every text in the preview's frame, read through the browser's own tools: the frame can run nothing, so
- * nothing can be asked of it by script. A sandboxed frame has a process of its own, and its own session.
- */
-async function frameTexts(w) {
-  return inFrame(w, async function (cdp, root) {
-    var texts = [];
-    (function walk(node) {
-      if (node.nodeType === 3 && node.nodeValue.trim()) texts.push(node.nodeValue.trim());
-      (node.children || []).forEach(walk);
-    })(root);
-    return texts;
-  });
-}
-
-/** The preview's <iframe> in the page's own DOM tree, as the browser's tools give it. */
-function previewNode(root) {
-  var found = null;
-  (function walk(node) {
-    if (node.nodeName === 'IFRAME' && (node.attributes || []).indexOf('pagePreviewFrame') !== -1) found = node;
-    (node.children || []).forEach(walk);
-  })(root);
-  return found;
-}
-
-/**
- * Reads the frame's document with `read(cdp, root)`. A browser may keep a sandboxed frame in the page's process (its
- * document is then in the page's tree, under the <iframe>) or give it a process and a session of its own: either way
- * the document is read through the browser's tools, never by a script in the frame.
- */
-async function inFrame(w, read) {
-  // The browser makes the frame's page a moment after the frame is put in: wait for it, not for a time.
-  await w.page.waitForFunction(function () { return document.getElementById('pagePreviewFrame') !== null; });
-  var frame = null;
-  for (var tries = 0; !frame && tries < 300; tries += 1) {
-    frame = w.page.frames().filter(function (f) { return f.url() === 'about:srcdoc'; })[0] || null;
-    if (!frame) await new Promise(function (resolve) { setTimeout(resolve, 50); });
-  }
-  assert.ok(frame, 'the frame holds a page');
-  var inPage = previewNode((await w.cdp.send('DOM.getDocument', { depth: -1, pierce: true })).root);
-  if (inPage && inPage.contentDocument) return read(w.cdp, inPage.contentDocument);
-  var cdp = await w.context.newCDPSession(frame);
-  var out = await read(cdp, (await cdp.send('DOM.getDocument', { depth: -1, pierce: true })).root);
-  await cdp.detach();
-  return out;
 }
 
 /**
@@ -181,11 +138,7 @@ test('a writer keeps their codes as a file and on paper, names their pages, prev
   await page.click('#pagePreviewBtn');
   await sent(page);
   await page.waitForSelector('#pagePreview:not(.wo-hidden)');
-  var first = w.seen.requests.slice(before);
-  assert.equal(first.length, 1, 'one request');
-  assert.equal(first[0].method, 'GET');
-  assert.match(first[0].path, /^\/api\/pages\/preview\?draftId=[A-Za-z0-9_-]+$/);
-  assert.equal(first[0].body, null, 'which carries nothing of the draft');
+  assert.deepEqual(w.seen.requests.slice(before), [], 'no request: the page is made here (stream #259 Q5, OQ-14; december-q5.journey.test.js)');
   assert.equal(await page.getAttribute('#pagePreviewFrame', 'sandbox'), '');
   assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'pagePreviewHeading', 'focus goes to the preview');
   var box = await page.locator('#pagePreviewFrame').boundingBox();
@@ -233,9 +186,8 @@ test('a writer keeps their codes as a file and on paper, names their pages, prev
   var named = await frameTexts(w);
   assert.ok(named.indexOf('Hazel Marsh') !== -1, 'the byline is the name: ' + named.slice(0, 6).join(' | '));
   assert.match(await page.getAttribute('#pagePreviewFrame', 'srcdoc'), /font-family:"Alegreya Sans"/);
-  // Whether the browser has asked for the face's files yet depends on when it paints the frame, so that isn't
-  // waited for: a refusal by the app's policy would be a console error, which the end of this journey holds to none.
-  assert.equal((await w.context.request.get(app.origin + '/@/fonts/alegreya-sans-400.woff2')).status(), 200, 'the face the frame names is served here');
+  // The face's files are the app's own, in the frame's document (OQ-14): it names none for the server to send.
+  assert.doesNotMatch(await page.getAttribute('#pagePreviewFrame', 'srcdoc'), /\/@\/fonts\//);
   await page.click('#pagePreviewCloseBtn');
 
   // HE-02 and HE-03: what a reader, and a service making a link preview, are given.

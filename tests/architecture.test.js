@@ -211,6 +211,20 @@ test('the committed write_on.html is a fresh build of src/ (run npm run build:ht
   assert.ok(read('write_on.html') === build.buildHtmlString(), 'write_on.html is stale: run npm run build:html and commit it');
 });
 
+// The published pages' shell (docs/adr/0054 as amended, stream #259 Q5): one source, the server's file. The build
+// copies it whole, so the preview before publishing is made in the browser by the code the server makes pages with.
+test('the built page carries the server\'s own pages shell, byte for byte, and nothing else of the server\'s', function () {
+  var html = read('write_on.html');
+  var shell = read('server/lib/page-shell.js');
+  assert.equal(html.split(shell).length - 1, 1, 'server/lib/page-shell.js, whole, once: run npm run build:html after changing it');
+  assert.doesNotMatch(shell, /\brequire\(/, 'it stands alone: a copy of it runs in the page');
+  var build_ = read('scripts/build-single-html.js');
+  assert.deepEqual(build_.match(/'server'[^)]*\)/g), ["'server', 'lib', 'page-shell.js')"], 'the build reads that one file of the server\'s');
+  fs.readdirSync(path.join(ROOT, 'src')).filter(function (n) { return n.endsWith('.js'); }).forEach(function (name) {
+    assert.doesNotMatch(read('src/' + name), /require\([^)]*server/, name + ' never requires the server: the shell is passed in');
+  });
+});
+
 test('the built page loads nothing from the network', function () {
   var html = read('write_on.html');
   assert.doesNotMatch(html, /<script[^>]+src\s*=/i);

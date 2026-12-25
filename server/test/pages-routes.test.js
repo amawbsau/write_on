@@ -43,8 +43,7 @@ test('signed out, every pages route answers 401', async function () {
       await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'x', hideFromSearch: false }),
       await call(s, 'PUT', '/api/pages/index', { on: true }),
       await call(s, 'PUT', '/api/pages/typeface', { typeface: 'alegreya-sans' }),
-      await call(s, 'PUT', '/api/pages/name', { name: 'Bo' }),
-      await call(s, 'GET', '/api/pages/preview?draftId=d-1')
+      await call(s, 'PUT', '/api/pages/name', { name: 'Bo' })
     ];
     answers.forEach(function (res) {
       assert.equal(res.status, 401);
@@ -737,31 +736,39 @@ test('HE-03: a published page carries what a link preview needs, with its own ad
   } finally { await s.running.close(); }
 });
 
-test('HE-04: the frame for a preview: the writer\'s own page, empty, in two parts; nothing of the draft is asked for', async function () {
+// Stream #259, slice Q5 (OQ-14 B; docs/adr/0054 as amended): the preview is made in the app; the server is asked nothing for it.
+test('OQ-14: there is no route for a preview: the app makes it from the shell its build carries', async function () {
   var s = await h.server();
   try {
-    var people = await h.twoPeople(s);
-    var early = await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.bo });
-    assert.equal(early.status, 200, 'before an @name too');
-    assert.deepEqual(Object.keys(early.json).sort(), ['after', 'before']);
-    assert.match(early.json.before, /<header class="wo-page-head"><span>\d+ [A-Z][a-z]+ \d{4}<\/span>/, 'no @name yet: the date alone');
-    await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }, { cookie: people.bo });
-    await setName(s, people.bo, 'Bo Marsh');
-    await call(s, 'PUT', '/api/pages/typeface', { typeface: 'ibm-plex-mono' }, { cookie: people.bo });
-    var frame = (await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.bo })).json;
-    assert.match(frame.before, /^<!DOCTYPE html>/);
-    assert.match(frame.before, /IBM Plex Mono/, 'in the writer\'s typeface');
-    assert.match(frame.before, /<span>Bo Marsh · \d+ [A-Z][a-z]+ \d{4}<\/span>/);
-    assert.match(frame.before, /<article>\n$/);
-    assert.match(frame.after, /^\n<\/article>/);
-    assert.doesNotMatch(frame.before + frame.after, /<script/i);
+    var people = await writer(s);
+    var asked = await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.bo });
+    assert.equal(asked.status, 404);
+  } finally { await s.running.close(); }
+});
+
+// OQ-13 B (docs/adr/0061 as amended): a first publish at one of the writer's own old addresses, when it says so.
+test('OQ-13: a first publish that says so takes the writer\'s own old address; readers of the old link get the new page', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
     await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
-    var published = (await visit(s, '/@bo/on-walking')).body;
-    var again = (await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.bo })).json;
-    assert.equal(/<header[\s\S]*<\/header>/.exec(again.before)[0], /<header[\s\S]*<\/header>/.exec(published)[0], 'the head of the page as readers have it');
-    assert.equal((await call(s, 'GET', '/api/pages/preview', undefined, { cookie: people.bo })).status, 200, 'a draft never published needs no id');
-    var other = (await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.ada })).json;
-    assert.doesNotMatch(other.before, /Bo Marsh/, 'security: each writer\'s frame is their own');
+    await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'strolling', hideFromSearch: false }, { cookie: people.bo });
+    assert.equal((await visit(s, '/@bo/on-walking')).headers.location, '/@bo/strolling');
+    var fresh = Object.assign({}, PAGE, { draftId: 'd-2', title: 'Walking, again', html: '<p>Again</p>' });
+    var odd = await call(s, 'POST', '/api/pages', Object.assign({ takeOldSlug: 'yes' }, fresh), { cookie: people.bo });
+    assert.deepEqual([odd.status, odd.json], [400, { error: 'bad_page' }]);
+    var unsaid = await call(s, 'POST', '/api/pages', Object.assign({ takeOldSlug: false }, fresh), { cookie: people.bo });
+    assert.deepEqual([unsaid.status, unsaid.json], [409, { error: 'slug_taken' }]);
+    var live = await call(s, 'POST', '/api/pages', Object.assign({ takeOldSlug: true }, fresh, { slug: 'strolling' }), { cookie: people.bo });
+    assert.deepEqual([live.status, live.json], [409, { error: 'slug_taken' }], 'security: never an address a page has now');
+    var taken = await call(s, 'POST', '/api/pages', Object.assign({ takeOldSlug: true }, fresh), { cookie: people.bo });
+    assert.equal(taken.status, 201);
+    assert.equal(taken.json.page.path, '/@bo/on-walking');
+    var old = await visit(s, '/@bo/on-walking');
+    assert.equal(old.status, 200);
+    assert.match(old.body, /<p>Again<\/p>/, 'the old link now shows the new page');
+    assert.match((await visit(s, '/@bo/strolling')).body, /Steps/, 'the page that moved is where it moved to');
+    assert.deepEqual((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json.oldSlugs, [], 'it is an old address no longer');
   } finally { await s.running.close(); }
 });
 
