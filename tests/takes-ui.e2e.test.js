@@ -594,3 +594,204 @@ test('one Undo takes back suggested takes and their source', async function () {
     assert.equal((draft(ctx).meta.botOptions || {}).ancient, undefined);
   });
 });
+
+/** The field of the take at `i` in the open list. */
+function takeField(ctx, i) {
+  return ctx.doc.querySelectorAll('#altOptionsList .wo-alt-option-input')[i];
+}
+
+/** Type in a take as a writer does: the field takes the focus and gets each text in turn. */
+function typeIn(ctx, i, texts) {
+  var field = takeField(ctx, i);
+  field.focus();
+  texts.forEach(function (text) {
+    field.value = text;
+    field.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  });
+  return field;
+}
+
+function press(ctx, key, opts) {
+  ctx.doc.activeElement.dispatchEvent(new ctx.win.KeyboardEvent('keydown', Object.assign({ key: key, bubbles: true, cancelable: true }, opts)));
+}
+
+function takesOf(ctx, i) {
+  return Array.from(draft(ctx).blocks[i].variants);
+}
+
+test('editing a word\'s take is one undo step, and an earlier step still undoes after it', async function () {
+  await using([block('b0', ['The {old || >new || grey} boat.'])], async function (ctx) {
+    openWord(ctx);
+    ctx.App.appendAltOptions(['blue'], false);
+    typeIn(ctx, 1, ['newe', 'newer']).blur();
+    assert.equal(raw(ctx), 'The {old || >newer || grey || blue} boat.');
+    assert.equal(steps(ctx), 2);
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), 'The {old || >new || grey || blue} boat.');
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), 'The {old || >new || grey} boat.');
+    ctx.App.performRedo();
+    ctx.App.performRedo();
+    assert.equal(raw(ctx), 'The {old || >newer || grey || blue} boat.');
+  });
+});
+
+test('editing a sentence\'s take and a paragraph\'s are one undo step each', async function () {
+  await using([block('b0', ['{The old boat sails at dawn. || >The new boat sails at dawn.} Then rest.']), block('b1', ['One.', 'Two.'], 1)], async function (ctx) {
+    openWord(ctx);
+    typeIn(ctx, 1, ['The new boat sails at', 'The new boat sails at dusk.']);
+    ctx.App.openBlockAltPopover('b1');
+    typeIn(ctx, 1, ['Two', 'Two more.']);
+    byId(ctx, 'altCloseBtn').click();
+    assert.equal(steps(ctx), 2);
+    ctx.App.performUndo();
+    assert.deepEqual(takesOf(ctx, 1), ['One.', 'Two.']);
+    assert.match(raw(ctx, 0), /at dusk\.\}/);
+    ctx.App.performUndo();
+    assert.equal(raw(ctx, 0), '{The old boat sails at dawn. || >The new boat sails at dawn.} Then rest.');
+  });
+});
+
+test('Return, another take and coming back each end an edit', async function () {
+  await using([block('b0', ['The {old || >new || grey} boat.'])], async function (ctx) {
+    openWord(ctx);
+    typeIn(ctx, 1, ['newer']);
+    press(ctx, 'Enter');
+    assert.equal(ctx.doc.activeElement.id, 'altNewInput');
+    typeIn(ctx, 1, ['newest']);
+    typeIn(ctx, 2, ['greyer']);
+    assert.equal(steps(ctx), 3);
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), 'The {old || newest || >grey} boat.');
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), 'The {old || >newer || grey} boat.');
+    ctx.App.performUndo();
+    assert.equal(raw(ctx), 'The {old || >new || grey} boat.');
+  });
+});
+
+test('a take typed in and put back as it was leaves no undo step, and Redo is kept', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    ctx.App.appendAltOptions(['grey'], false);
+    ctx.App.performUndo();
+    openWord(ctx);
+    typeIn(ctx, 1, ['newe', 'new']);
+    byId(ctx, 'altCloseBtn').click();
+    await new Promise(function (done) { setTimeout(done, 0); });
+    assert.equal(steps(ctx), 0);
+    ctx.App.performRedo();
+    assert.equal(raw(ctx), 'The {old || >new || grey} boat sails.');
+  });
+});
+
+test('Ctrl+Z in an open take is the page\'s Undo, as in a paragraph: the edit, then the step before it', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    ctx.App.appendAltOptions(['grey'], false);
+    typeIn(ctx, 1, ['newe', 'newer']);
+    press(ctx, 'z', { ctrlKey: true });
+    assert.equal(raw(ctx), 'The {old || >new || grey} boat sails.');
+    assert.ok(!shown(ctx, 'altPopover'), 'the list closes, as the page\'s Undo closes every list');
+    openWord(ctx);
+    takeField(ctx, 1).focus();
+    press(ctx, 'z', { ctrlKey: true, shiftKey: true });
+    assert.equal(raw(ctx), 'The {old || >newer || grey} boat sails.', 'and Redo is the page\'s too');
+    ctx.App.performUndo();
+    openWord(ctx);
+    takeField(ctx, 1).focus();
+    press(ctx, 'z', { ctrlKey: true });
+    assert.equal(raw(ctx), WORD);
+  });
+});
+
+test('Ctrl+Z on the new take line is the line\'s own', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    typeIn(ctx, 1, ['newer']);
+    byId(ctx, 'altNewInput').focus();
+    press(ctx, 'z', { ctrlKey: true });
+    assert.equal(raw(ctx), 'The {old || >newer} boat sails.');
+  });
+});
+
+test('× on a take that isn\'t showing keeps the same take showing', async function () {
+  await using([block('b0', ['The {old || >new || grey} boat.']), block('b1', ['One.', 'Two.', 'Three.'], 1)], async function (ctx) {
+    openWord(ctx);
+    removeTake(ctx, 0);
+    assert.equal(raw(ctx, 0), 'The {new || grey} boat.');
+    assert.deepEqual(listed(ctx), ['>new', 'grey']);
+    removeTake(ctx, 1);
+    assert.equal(raw(ctx, 0), 'The new boat.');
+    ctx.App.openBlockAltPopover('b1');
+    removeTake(ctx, 0);
+    assert.deepEqual(listed(ctx), ['>Two.', 'Three.']);
+    removeTake(ctx, 1);
+    assert.deepEqual(takesOf(ctx, 1), ['Two.']);
+  });
+});
+
+test('× on the take showing shows the next one, or the last; a linked choice keeps its place in the link', async function () {
+  await using([block('b0', ['The {old || >new || grey} boat.']), block('b1', ['One.', 'Two.', 'Three.'], 2), block('b2', ['{#1: He || >She || They} took {#1: his || >her || their} hat.'])], async function (ctx) {
+    openWord(ctx);
+    removeTake(ctx, 1);
+    assert.deepEqual(listed(ctx), ['old', '>grey']);
+    ctx.App.openBlockAltPopover('b1');
+    removeTake(ctx, 2);
+    assert.deepEqual(listed(ctx), ['One.', '>Two.']);
+    ctx.doc.querySelector('[data-block-id="b2"] .wo-alt').click();
+    removeTake(ctx, 0);
+    assert.match(raw(ctx, 2), /She \|\| >They\} took \{#1: ?his \|\| >her \|\| their\}/);
+  });
+});
+
+test('Esc on an untouched new take leaves no undo step, and Redo is kept', async function () {
+  await using([block('b0', ['One.']), block('b1', [WORD])], async function (ctx) {
+    ctx.doc.querySelector('.wo-alt').click();
+    ctx.App.appendAltOptions(['grey'], false);
+    ctx.App.performUndo();
+    ctx.App.openBlockAltPopover('b0');
+    byId(ctx, 'altAnotherBtn').click();
+    press(ctx, 'Escape');
+    assert.deepEqual(takesOf(ctx, 0), ['One.']);
+    assert.equal(steps(ctx), 0);
+    ctx.App.performRedo();
+    assert.equal(raw(ctx, 1), 'The {old || >new || grey} boat sails.');
+  });
+});
+
+test('Esc on a new take that was changed keeps it and its undo steps', async function () {
+  await using([block('b0', ['One.'])], async function (ctx) {
+    ctx.App.openBlockAltPopover('b0');
+    byId(ctx, 'altAnotherBtn').click();
+    typeIn(ctx, 1, ['One more.']);
+    press(ctx, 'Escape');
+    assert.deepEqual(takesOf(ctx, 0), ['One.', 'One more.']);
+    assert.equal(steps(ctx), 2);
+  });
+});
+
+test('Esc on an untouched + Take, or on the Lab\'s shorter take, leaves no undo step either', async function () {
+  var long = 'There is a heron that stands on the same post by the weir every single morning of the week and watches the brown water go past it without ever once moving at all.';
+  await using([block('b0', ['A nice boat.']), block('b1', [long])], async function (ctx) {
+    var words = ctx.doc.querySelector('.wo-editable');
+    words.focus();
+    var range = ctx.doc.createRange();
+    range.setStart(words.firstChild, 3);
+    range.collapse(true);
+    ctx.win.getSelection().removeAllRanges();
+    ctx.win.getSelection().addRange(range);
+    ctx.App.runCommand({ run: 'inlineAlt' });
+    assert.equal(steps(ctx), 1);
+    press(ctx, 'Escape');
+    assert.equal(raw(ctx), 'A nice boat.');
+    assert.equal(steps(ctx), 0);
+
+    ctx.App.toggleLabDrawer(true);
+    Array.from(ctx.doc.querySelectorAll('#labFindingsList button')).filter(function (b) { return b.textContent === 'Try a shorter take'; })[0].click();
+    assert.equal(steps(ctx), 1);
+    press(ctx, 'Escape');
+    assert.equal(raw(ctx, 1), long);
+    assert.equal(steps(ctx), 0);
+  });
+});
