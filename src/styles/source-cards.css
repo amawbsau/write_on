@@ -51,6 +51,14 @@ html.wo-mode-write .wo-panel-tab-count {
   }
 }
 
+/* Midnight blue's face is the widest: with a sixth place its title was within 5 px of its least
+ * room at 741, 1100 and 1280 px, where the bar changes. With the panel open at 1340 px it had 137. There the button waits until 1400 px. */
+@media (max-width: 1399px) {
+  html[data-theme="jason-midnight"] #sourcesToggleBtn {
+    display: none;
+  }
+}
+
 /* Overflow's own parts stay the panel's children for the layout (Midnight blue orders them). */
 .wo-panel-contents {
   display: contents;

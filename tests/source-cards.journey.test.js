@@ -177,7 +177,7 @@ test('at 390 by touch: the panel from the phone\'s bar, 44 px targets, a card by
   }
 });
 
-test('at 700 px the bar keeps its room: no Sources button, the tab is in Overflow\'s panel', async function () {
+test('the bar keeps the title\'s room: no Sources button at 700 px, nor in Midnight blue under 1400 px; the tab is in Overflow\'s panel', async function () {
   var s = await open({ width: 700, height: 900 }, false);
   var page = s.page;
   try {
@@ -190,6 +190,21 @@ test('at 700 px the bar keeps its room: no Sources button, the tab is in Overflo
     assert.equal(await page.locator('#sourcesToggleBtn').isVisible(), true, 'from 741 px it is in the bar');
     assert.equal(await page.locator('#sourcesToggleBtn').getAttribute('aria-pressed'), 'true');
     assert.equal(await sideways(page), 0);
+
+    // Where the bar changes (1100 and 1280 px) the title keeps 35 px or more over its least room (130 px),
+    // for a machine whose fonts are wider: Midnight blue, the widest face, has no Sources button until 1400 px.
+    var titleWidth = function () { return page.evaluate(function () { return document.getElementById('docTitleInput').getBoundingClientRect().width; }); };
+    await page.evaluate(function () { window.WriteOnApp.setViewMode('review', true); });
+    for (var id of ['light', 'jason-midnight']) {
+      assert.equal(await theme(page, id), id);
+      for (var width of [741, 1100, 1280, 1399, 1400]) {
+        await page.setViewportSize({ width: width, height: 900 });
+        var inBar = await page.locator('#sourcesToggleBtn').isVisible();
+        assert.equal(inBar, id === 'light' || width === 1400, id + ' at ' + width + ': Sources in the bar');
+        var room = await titleWidth();
+        assert.ok(room >= 165, id + ' at ' + width + ': the title keeps room with a margin (' + room + ' px)');
+      }
+    }
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
