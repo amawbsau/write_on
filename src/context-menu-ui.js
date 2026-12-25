@@ -753,23 +753,40 @@
       return range;
     }
 
-    /** Into code as it was copied: its lines are not Markdown. */
-    function pasteInCode(blk, editable, range, text) {
+    /** How much of the code comes before a place in its block. */
+    function codeLengthTo(editable, node, offset) {
+      var before = document.createRange();
+      before.setStart(editable, 0);
+      before.setEnd(node, offset);
+      var part = editable.cloneNode(false);
+      part.appendChild(before.cloneContents());
+      part.appendChild(document.createTextNode('\n')); // the extra line break a code block ends with
+      return serializeEditableDom(part).length;
+    }
+
+    /** Into code exactly as it was copied, from Ctrl+V or the menu: its lines are not Markdown. Whether the words went in. */
+    function pasteInCode(blk, editable, range, clip) {
+      var text = lines(clip);
+      if (!text || !range) return false;
+      var code = serializeEditableDom(editable);
+      var start = code.slice(0, codeLengthTo(editable, range.startContainer, range.startOffset)) + text;
+      var rest = code.slice(codeLengthTo(editable, range.endContainer, range.endOffset));
       pushUndoSnapshot();
-      range.deleteContents();
-      range.insertNode(document.createTextNode(text));
-      blk.variants[blk.activeVariant] = serializeEditableDom(editable);
+      app.markSessionActivity(blk.id, 'drafted');
+      blk.variants[blk.activeVariant] = start + rest;
       renderSingleBlock(blk.id);
+      app.placeCaretAt(editable, start.length);
       saveToStorage();
       return true;
     }
 
     /** At the menu's place in the paragraph, as Ctrl+V does; at its end, a space between, when that place has gone. */
-    function pasteInParagraph(blk, target, text) {
+    function pasteInParagraph(blk, target, clip) {
       var editable = app.blockEditable(blk.id);
       if (!editable) return false;
       var range = placeLeft(target, editable);
-      if (blk.type === 'code') return pasteInCode(blk, editable, range || endOf(editable), text);
+      if (blk.type === 'code') return pasteInCode(blk, editable, range || endOf(editable), clip);
+      var text = app.pastedWords(clipWords(clip));
       var spacer = !range && /\S$/.test(Core.shownVariant(blk)) ? ' ' : '';
       return app.pasteAt(blk.id, editable, range || endOf(editable), spacer + text);
     }
@@ -780,21 +797,25 @@
       return Boolean(over) && app.pasteOverBlocks(over, text);
     }
 
+    /** The clipboard's text with the page's line breaks, for Windows' own. */
+    function lines(clip) {
+      return String(clip).replace(/\r\n?/g, '\n');
+    }
+
     /** A line copied with its line break stays on its line. */
     function clipWords(clip) {
-      var text = String(clip).replace(/\r\n?/g, '\n');
+      var text = lines(clip);
       return /\n/.test(text.trim()) ? text : text.replace(/\n+/g, ' ');
     }
 
     /** The words put where the menu was opened, by the same code as Ctrl+V. Whether they are on the page. */
     function pasteIntoTarget(target, clip) {
-      var text = clipWords(clip);
       var info = target.selectionInfo;
-      if (info && info.multiBlock) return pasteOverSelected(info, app.pastedWords(text));
+      if (info && info.multiBlock) return pasteOverSelected(info, app.pastedWords(clipWords(clip)));
       var blk = findBlock(activeDoc(), target.blockId);
       if (!blk) return false;
-      if (blk.type === 'table') return app.pasteInCell(blk.id, text);
-      return pasteInParagraph(blk, target, blk.type === 'code' ? text : app.pastedWords(text));
+      if (blk.type === 'table') return app.pasteInCell(blk.id, clipWords(clip));
+      return pasteInParagraph(blk, target, clip);
     }
 
     function copySelection(t) {
@@ -865,7 +886,7 @@
       bindSpelling();
     }
 
-    return { bind: bind, open: openContextMenu };
+    return { bind: bind, open: openContextMenu, pasteInCode: pasteInCode };
   }
 
   root.WriteOnContextMenuUi = { install: install };
