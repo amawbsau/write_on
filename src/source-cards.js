@@ -72,12 +72,17 @@
     return byId(read(doc).cards, cardId);
   }
 
-  function typed(input) {
-    var given = isRecord(input) ? input : {};
-    var out = SOURCE_FIELDS.reduce(function (made, name) {
+  /** A source's four details, as they are kept. */
+  function details(given) {
+    return SOURCE_FIELDS.reduce(function (made, name) {
       made[name] = clean(given[name], LIMITS.field);
       return made;
     }, {});
+  }
+
+  function typed(input) {
+    var given = isRecord(input) ? input : {};
+    var out = details(given);
     var readwise = clean(given.readwise, 40);
     if (readwise) out.readwise = readwise; // only an imported card's source says which of Readwise's it is
     return out;
@@ -294,6 +299,34 @@
     return { key: source.key, made: !entry, before: before, after: doc.meta.references };
   }
 
+  /**
+   * The reference made from a source, after the source was edited (C1b): 'rewritten' in its place
+   * while it is still exactly the entry the app wrote for the source as it was (`was`); 'kept' when
+   * the writer has changed it, or it was theirs before; 'none' when the draft has no entry for it.
+   */
+  function rewrite(doc, source, was) {
+    if (!source.key || !References.of(doc).entry(source.key)) return 'none';
+    var at = doc.meta.references.indexOf(was);
+    if (at === -1 || !named(source)) return 'kept';
+    doc.meta.references = doc.meta.references.slice(0, at) + bibtex(source, source.key) + doc.meta.references.slice(at + was.length);
+    return 'rewritten';
+  }
+
+  /**
+   * Change a source's title, author, year and address: { source, changed, reference } (see rewrite),
+   * or null when it is not here. Its id, its key and Readwise's id for it stay, so its cards, their
+   * citations and a later import still find it.
+   */
+  function updateSource(doc, sourceId, input) {
+    var source = byId(read(doc).sources, sourceId);
+    if (!source) return null;
+    var want = details(isRecord(input) ? input : {});
+    var changed = SOURCE_FIELDS.some(function (name) { return clean(source[name], LIMITS.field) !== want[name]; });
+    var was = bibtex(source, source.key);
+    Object.assign(source, want);
+    return { source: source, changed: changed, reference: changed ? rewrite(doc, source, was) : 'none' };
+  }
+
   /** Words as Markdown that shows them as they are. */
   function plainMarkdown(text) {
     return text.replace(/\s+/g, ' ').replace(/([\\*_[\]<>$`~|])/g, '\\$1');
@@ -356,6 +389,64 @@
     return restored;
   }
 
+  /* Back in from a backup (slice C1b) ----------------------------------------------------------- */
+
+  var MOST = { text: 2000000, items: 2000 }; // a file from outside: its characters, and its cards or sources
+
+  function parsed(text) {
+    try { return JSON.parse(text); } catch (err) { return null; }
+  }
+
+  /** Each named member is text, or is not there. */
+  function textOrNone(item, names) {
+    return names.every(function (name) { return item[name] === undefined || typeof item[name] === 'string'; });
+  }
+
+  function storedSource(source) {
+    return isSource(source) && textOrNone(source, SOURCE_FIELDS.concat('key', 'readwise'));
+  }
+
+  function storedCard(card) {
+    return isCard(card) && typeof card.sourceId === 'string' && textOrNone(card, ['page', 'note']) && (card.from === undefined || isRecord(card.from));
+  }
+
+  function listed(list, test) {
+    return Array.isArray(list) && list.length <= MOST.items && list.every(test);
+  }
+
+  /**
+   * The cards of a backup's <name>.sources.json, { sources, cards }, or null for anything that is not
+   * the field as the app writes it: the file is from outside, so its size, its counts and every
+   * member read are checked, and restoreFrom() holds each text to the cards' lengths.
+   */
+  function fromBackup(text) {
+    if (typeof text !== 'string' || text.length > MOST.text) return null;
+    var held = parsed(text);
+    if (!isRecord(held) || !listed(held.sources, storedSource) || !listed(held.cards, storedCard) || !held.cards.length) return null;
+    return { sources: held.sources, cards: held.cards };
+  }
+
+  function stamp(card, now) {
+    return typeof card.createdAt === 'number' && isFinite(card.createdAt) ? card.createdAt : now;
+  }
+
+  /**
+   * A backup's cards added to a draft, as add() makes them: each joins the source the draft has (by
+   * Readwise's id, or the same details) or brings its own, with the reference key it had; a passage
+   * that is already a card here is left. How many were added.
+   */
+  function restoreFrom(doc, backup, now, newId) {
+    return backup.cards.filter(function (card) {
+      var excerpt = clean(card.excerpt, LIMITS.excerpt);
+      if (read(doc).cards.some(function (has) { return has.excerpt === excerpt; })) return false;
+      var from = byId(backup.sources, card.sourceId) || {};
+      var made = add(doc, { excerpt: excerpt, page: card.page, note: card.note, from: card.from, source: from }, stamp(card, now), newId);
+      var source = made && byId(read(doc).sources, made.sourceId);
+      if (source && !source.key && from.key && Citations.cleanKey(from.key) === from.key) source.key = from.key.slice(0, LIMITS.field);
+      return Boolean(made);
+    }).length;
+  }
+
   /** The field, as the draft keeps it (kept whole through Source, ADR 0035). */
   function metaFields(meta) {
     return isRecord(meta.sourceCards) ? { sourceCards: meta.sourceCards } : {};
@@ -370,6 +461,9 @@
     update: update,
     remove: remove,
     restore: restore,
+    updateSource: updateSource,
+    fromBackup: fromBackup,
+    restoreFrom: restoreFrom,
     heading: heading,
     line: line,
     groups: groups,

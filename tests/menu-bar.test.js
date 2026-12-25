@@ -70,6 +70,14 @@ test('a toggle that is on is ticked; the view modes are a radio group', function
   assert.equal('checked' in item(described, 'file.save'), false, 'a command that is no toggle has no tick');
 });
 
+test('Sources is in View after Overflow, and each is ticked for its own tab of the shared panel', function () {
+  var view = menu(MenuBar.describe(Commands, { sources: true }), 'View').items.map(function (i) { return i.id || '-'; });
+  assert.equal(view[view.indexOf('view.overflow') + 1], 'view.sources');
+  var described = MenuBar.describe(Commands, { sources: true });
+  assert.deepEqual(item(described, 'view.sources'), { id: 'view.sources', label: 'Sources', checked: true });
+  assert.equal(item(described, 'view.overflow').checked, false);
+});
+
 test('the desktop app\'s own items carry the browser key\'s name where there is one', function () {
   var edit = menu(MenuBar.describe(Commands, {}), 'Edit').items;
   assert.deepEqual(edit.filter(function (i) { return i.main; }), [

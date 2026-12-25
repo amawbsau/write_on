@@ -43,7 +43,7 @@
     ] },
     { label: 'View', items: [
       radio('view.modeWrite'), radio('view.modeEdits'), radio('view.modeReview'), SEPARATOR,
-      'drafts.show', 'view.lab', 'view.overflow', 'view.source', 'tools.outline', 'tools.outlinePanel', SEPARATOR,
+      'drafts.show', 'view.lab', 'view.overflow', 'view.sources', 'view.source', 'tools.outline', 'tools.outlinePanel', SEPARATOR,
       'view.focus', 'view.fullScreen', SEPARATOR,
       'view.zoomIn', 'view.zoomOut', 'view.zoomReset',
       own('developer')

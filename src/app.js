@@ -8201,6 +8201,7 @@
     viewModeReview: function () { chooseViewMode('review'); },
     labGuide: function () { openLabGuideOverlay(true); },
     overflowExtras: function () { openOverflowExtras(true); },
+    sources: function () { sourceCardsUi.toggle('sources'); },
     sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },

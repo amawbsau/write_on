@@ -124,6 +124,23 @@ test('the desktop app is sent the menu bar the registry describes, and again whe
   await wait();
   assert.equal(menuItem(ctx, 'view.source').checked, false);
 
+  // Overflow and Sources share one panel: each is ticked on its own tab only (stream #293, C1b).
+  ctx.choose('view.sources');
+  await wait();
+  assert.equal(ctx.doc.getElementById('sourcesTab').getAttribute('aria-selected'), 'true', 'View › Sources opens the panel at Sources');
+  assert.deepEqual([menuItem(ctx, 'view.sources').checked, menuItem(ctx, 'view.overflow').checked], [true, false]);
+  ctx.choose('view.overflow');
+  await wait();
+  assert.equal(hidden(ctx, 'overflowDrawer'), false, 'the other moves the panel to its tab');
+  assert.deepEqual([menuItem(ctx, 'view.sources').checked, menuItem(ctx, 'view.overflow').checked], [false, true]);
+  click(ctx, 'sourcesTab');
+  await wait();
+  assert.deepEqual([menuItem(ctx, 'view.sources').checked, menuItem(ctx, 'view.overflow').checked], [true, false], 'and so does the tab');
+  ctx.choose('view.sources');
+  await wait();
+  assert.equal(hidden(ctx, 'overflowDrawer'), true, 'chosen again, it closes');
+  assert.deepEqual([menuItem(ctx, 'view.sources').checked, menuItem(ctx, 'view.overflow').checked], [false, false]);
+
   ctx.choose('view.modeWrite');
   await wait();
   assert.equal(ctx.App.getViewMode(), 'write');

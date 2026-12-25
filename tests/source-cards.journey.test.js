@@ -142,8 +142,34 @@ test('at 1440: the shared panel, the tabs by keyboard, a card by hand, Overflow,
     assert.equal(await page.evaluate(function () { return document.activeElement.getAttribute('aria-label'); }), 'More for this card');
     await page.keyboard.press('Enter');
     await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(function () { return document.activeElement.textContent; }), 'Edit source\u2026');
+    await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
     assert.equal(await page.locator('#sourceCardsList .wo-source-card').count(), 1);
+
+    // Slice C1b. A source's details from its heading, by the mouse with the caret in the page: the
+    // year is corrected, and the citation on the page and the export's reference list follow at once.
+    await page.locator('#editorContainer .wo-editable', { hasText: 'Most mornings' }).click();
+    await page.locator('.wo-source-group-top > button').click();
+    assert.equal(await activeId(page), 'sourceCardTitle');
+    assert.deepEqual([await page.locator('#sourceCardExcerpt').isVisible(), await page.locator('#sourceCardSource').isVisible(), await page.locator('#sourceCardPage').isVisible()], [false, false, false], 'the source\'s details alone');
+    await page.fill('#sourceCardYear', '2001');
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('.wo-source-card-line').innerText(), 'Solnit, Wanderlust (2001), p. 14');
+    assert.deepEqual(await page.locator('#editorContainer .wo-cite').allInnerTexts(), ['(Solnit, 2001, p. 14)', '(Solnit, 2001)']);
+    assert.match(await page.evaluate(function () {
+      return window.WriteOnNotes.html(window.WriteOnApp.getDoc(), window.WriteOnCore, window.WriteOnPublish.renderHtmlRuns);
+    }), /Solnit, R\. \(2001\)\. <em>Wanderlust<\/em>\./, 'and the export\'s reference list');
+    var edge = await page.locator('.wo-source-group-top > button').boundingBox();
+    assert.ok(edge.x + edge.width <= box.x + box.width, 'the heading\'s Edit is inside the panel');
+
+    // "Sources" in the palette closes the panel it is showing, and opens it again.
+    for (var shows of [false, true]) {
+      await page.keyboard.press('Control+K');
+      await page.keyboard.type('sources');
+      await page.keyboard.press('Enter');
+      assert.equal(await page.locator('#sourcesPanel').isVisible(), shows);
+    }
 
     // The dark theme and Midnight blue, with the form open over the list.
     await page.click('#newSourceCardBtn');
@@ -259,7 +285,29 @@ test('at 390 by touch: the panel from the phone\'s bar, 44 px targets, a card by
     await page.tap('#mobileBarOverflowBtn');
     assert.equal(await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).count(), 1, 'the card is offered again');
 
+    // Slice C1b: the source has no year, so its citation says "n.d."; the year is given from the source's heading.
+    await page.locator('.wo-source-card-actions button', { hasText: 'Add to essay' }).tap();
+    assert.equal(await page.locator('#editorContainer .wo-cite').innerText(), '(Solnit, n.d.)');
+    await page.tap('#mobileBarOverflowBtn');
+    var smallNew = await page.evaluate(function () {
+      return Array.prototype.filter.call(document.querySelectorAll('.wo-source-group-top > button, #sourceCardsBackBtn'), function (n) {
+        var r = n.getBoundingClientRect();
+        return r.width < 44 || r.height < 44 || r.right > window.innerWidth;
+      }).length;
+    });
+    assert.equal(smallNew, 0, 'the heading\'s Edit and "Cards from a backup…" are 44 px targets, on the screen');
+    await page.locator('.wo-source-group-top > button').tap();
+    assert.equal(await activeId(page), 'sourceCardYear', 'a source with no year opens at the year');
+    await page.fill('#sourceCardYear', '2000');
+    await page.tap('#sourceCardSave');
+    assert.equal(await page.locator('.wo-source-card-line').innerText(), 'Solnit, Wanderlust (2000)');
+    assert.equal(await sideways(page), 0);
     await page.tap('#closeOverflowBtn');
+    assert.equal(await page.locator('#editorContainer .wo-cite').innerText(), '(Solnit, 2000)', 'the citation follows');
+    assert.match(await page.evaluate(function () {
+      return window.WriteOnNotes.html(window.WriteOnApp.getDoc(), window.WriteOnCore, window.WriteOnPublish.renderHtmlRuns);
+    }), /Solnit, R\. \(2000\)\. <em>Wanderlust<\/em>\./);
+
     assert.equal(await page.locator('#overflowDrawer').isVisible(), false);
     await page.tap('#mobileBarOverflowBtn');
     assert.equal(await page.locator('#sourcesPanel').isVisible(), true, 'the tab last used');
