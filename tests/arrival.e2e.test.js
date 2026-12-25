@@ -30,12 +30,12 @@ function lineText(ctx) {
     .map(function (n) { return n.textContent.trim(); }).join(' ');
 }
 function own(ctx, id) { return !$(ctx, id).classList.contains('wo-hidden'); }
-/** The first launch's line as it reads (ADR 0067), and whether this tab's history entry says it is still owed. */
+/** The first launch's line as it reads (ADR 0067), and whether the settings stored on this device say it is still owed (T6). */
 function tourLine(ctx) {
   return Array.prototype.filter.call($(ctx, 'startOffer').children, function (n) { return !n.classList.contains('wo-hidden'); })
     .map(function (n) { return (n.getAttribute('aria-label') || n.textContent).trim(); }).join(' ');
 }
-function owed(ctx) { return Boolean(ctx.win.history.state && ctx.win.history.state.woStartOwed); }
+function owed(ctx) { return stored(ctx).startOwed.left > 0; }
 function sprintWays(ctx) { return own(ctx, 'menuSprint') && own(ctx, 'sprintBtn'); }
 /** The switch as Settings shows it when opened: its fields are filled then. */
 function switchShown(ctx) {
@@ -280,7 +280,9 @@ test('T5, a first launch: the sprint\'s offer has the foot; when the sprint ends
   assert.equal(address(ctx), '/');
   assert.equal(lineText(ctx), '25 minutes · Start · Back to checkin.example ×');
   assert.ok(!shown(ctx, 'startOffer'), 'the tour\'s line gives way while the session is offered');
-  assert.ok(owed(ctx), 'and this tab keeps that it is owed');
+  assert.ok(owed(ctx), 'and this device keeps that it is owed');
+  assert.equal(stored(ctx).startOwed.left, 3, 'held back, it has used up no opening');
+  assert.equal(ctx.win.history.state, null, 'nothing is kept in the tab\'s history entry (T6)');
   assert.equal(mode(ctx), 'write');
   assert.equal(stored(ctx).viewMode, undefined, 'no view is stored for a writer who chose none');
   assert.ok(sprintWays(ctx), 'the timer is on for the visit');
@@ -346,17 +348,19 @@ test('T5, a first launch: × on the sprint\'s offer is a session over: the line 
   assert.ok(own(ctx, 'visitSprintsNote'));
   type(ctx, 'First words', $(ctx, 'docTitleInput'));
   assert.equal(state(ctx).sprint, null);
-  assert.ok(!shown(ctx, 'startOffer') && !owed(ctx), 'the first word answers it, as at any first launch');
+  assert.ok(!shown(ctx, 'startOffer'), 'the first word takes it away, as at any first launch');
+  assert.ok(owed(ctx), 'and is no answer: it is owed at a later opening (T6)');
   await appDom.closeApp(ctx.dom);
 });
 
-test('T5: a line still owed in this tab is offered at an ordinary opening, as on a first launch; without the mark a return is offered nothing', async function () {
-  var ctx = await arrive('', { beforeParse: function (win) { win.history.replaceState({ woStartOwed: true }, ''); } });
+test('T6: a line still owed on this device is offered at an ordinary opening, as on a first launch; a return that owes none is offered nothing', async function () {
+  var ctx = await arrive('', { settings: { writeFirstTold: true, startOwed: { left: 2, sample: 'doc_gone' } } });
   assert.ok(shown(ctx, 'startOffer'));
-  assert.equal(tourLine(ctx), 'New here? Take the tour Close', 'the sample is offered only when this tab knows which draft it is');
+  assert.equal(tourLine(ctx), 'New here? Take the tour Close', 'the sample is offered only while it is a draft here');
   assert.ok(!sprintWays(ctx) && !own(ctx, 'visitSprintsNote'), 'and an ordinary opening has the writer\'s own switch');
   type(ctx, 'The boats came in late, again.');
-  assert.ok(!shown(ctx, 'startOffer') && !owed(ctx));
+  assert.ok(!shown(ctx, 'startOffer'));
+  assert.equal(stored(ctx).startOwed.left, 1, 'one opening of those it had; typing past it is no answer');
   await appDom.closeApp(ctx.dom);
 });
 
