@@ -9,13 +9,28 @@ var Sprints = require('../src/sprints.js');
 var MIN = 60 * 1000;
 var T0 = new Date(2026, 11, 13, 9, 0).getTime();
 
-test('a sprint is 15, 25 or 45 minutes; anything else is 25', function () {
-  assert.deepEqual(Sprints.LENGTHS, [15, 25, 45]);
+test('a sprint is 15, 25, 45 or 90 minutes; anything else is 25', function () {
+  assert.deepEqual(Sprints.LENGTHS, [15, 25, 45, 90]);
+  assert.equal(Sprints.normalizeLength('90'), 90);
   assert.equal(Sprints.normalizeLength(15), 15);
   assert.equal(Sprints.normalizeLength('45'), 45);
   assert.equal(Sprints.normalizeLength(20), 25);
   assert.equal(Sprints.normalizeLength('soon'), 25);
   assert.equal(Sprints.normalizeLength(undefined), 25);
+});
+
+test('a 90-minute sprint runs 90 minutes, ends in the usual line and fits the log (T1, ADR 0072)', function () {
+  var s = Sprints.addWords(Sprints.start(90, T0), 1200);
+  assert.equal(s.endsAt, T0 + 90 * MIN);
+  assert.equal(Sprints.over(s, T0 + 89 * MIN), false);
+  assert.equal(Sprints.clock(Sprints.left(s, T0)), '90:00');
+  var entry = Sprints.finish(s, T0 + 95 * MIN);
+  assert.deepEqual(entry, { minutes: 90, words: 1200, endedAt: T0 + 90 * MIN });
+  assert.equal(Sprints.result(entry, 90), '90-minute sprint: 1200 words.');
+  var WritingLog = require('../src/writing-log.js');
+  assert.ok(Math.max.apply(null, Sprints.LENGTHS) <= WritingLog.MAX_SPRINT_MINUTES, 'the log keeps the longest sprint there is');
+  var kept = WritingLog.parse(WritingLog.serialize(WritingLog.addSprint(WritingLog.empty(), entry)));
+  assert.deepEqual(Object.keys(kept.days).map(function (k) { return kept.days[k].sprints; }), [[entry]], 'and it survives a reload');
 });
 
 test('a sprint starts now and ends its length later, with no words yet', function () {

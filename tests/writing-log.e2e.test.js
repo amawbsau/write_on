@@ -468,7 +468,7 @@ test('a sprint from the word count: a slim bar runs, the words added count, and 
   sprintFromCount(ctx);
   assert.ok(!sprintModal(ctx).classList.contains('wo-hidden'), 'the sprint dialog is open');
   assert.equal(ctx.doc.activeElement.id, 'sprintHeading');
-  assert.deepEqual(Array.prototype.map.call(ctx.doc.querySelectorAll('[data-sprint-minutes]'), function (b) { return b.textContent.trim(); }), ['15 minutes', '25 minutes', '45 minutes']);
+  assert.deepEqual(Array.prototype.map.call(ctx.doc.querySelectorAll('[data-sprint-minutes]'), function (b) { return b.textContent.trim(); }), ['15 minutes', '25 minutes', '45 minutes', '90 minutes']);
   ctx.doc.querySelector('[data-sprint-minutes="15"]').click();
   assert.ok(sprintModal(ctx).classList.contains('wo-hidden'), 'starting closes the dialog, back to writing');
   assert.ok(!sprintBar(ctx).classList.contains('wo-hidden'), 'the bar shows');

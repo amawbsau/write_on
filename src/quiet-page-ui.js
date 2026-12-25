@@ -207,6 +207,10 @@
       syncSettingsFields: syncSettingsFields,
       renderFoot: renderFoot,
       wake: bar.wake,
+      /** The bar stepped back before a key is typed (arriving by a link, ADR 0072), where it may rest at all. */
+      rest: function () {
+        if (Quiet.restAfter(state.settings, state.settings.chrome === 'minimal') !== null) bar.down();
+      },
       resting: bar.resting
     };
   }

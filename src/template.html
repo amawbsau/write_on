@@ -163,7 +163,7 @@
             <button id="readFromHereBtn" class="wo-menu-item" type="button" title="Read from here: hear the draft from the paragraph the caret is in"><span>Read from here</span><kbd></kbd></button>
             <button id="menuTimelapse" class="wo-menu-item" type="button" title="Time-Lapse: replay this draft's history and restore an earlier state"><span>Time-Lapse</span></button>
             <button id="menuChainCalendar" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="chainModal" title="Chain calendar: the days you wrote, and the chain they make"><span>Chain calendar…</span></button>
-            <button id="menuSprint" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal" title="Sprint: write for 15, 25 or 45 minutes"><span>Sprint…</span></button>
+            <button id="menuSprint" class="wo-menu-item wo-hidden" type="button" aria-haspopup="dialog" aria-controls="sprintModal" title="Sprint: write for 15, 25, 45 or 90 minutes"><span>Sprint…</span></button>
             <button id="menuStarter" class="wo-menu-item wo-hidden" type="button" aria-controls="starterDeal" title="Starter: three things to write, dealt on the page"><span>Give me a starter…</span></button>
             <div class="wo-menu-divider"></div>
             <div class="wo-menu-section-label">Insert</div>
@@ -1216,8 +1216,10 @@
             <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="15">15 minutes</button>
             <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="25">25 minutes</button>
             <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="45">45 minutes</button>
+            <button class="wo-btn wo-btn-outline" type="button" data-sprint-minutes="90">90 minutes</button>
           </div>
           <button id="sprintStopBtn" class="wo-btn wo-btn-outline wo-hidden" type="button">Stop sprint</button>
+          <a id="sprintBackLink" class="wo-sprint-back wo-hidden" rel="noopener noreferrer"></a>
         </div>
       </div>
     </div>
@@ -2084,8 +2086,9 @@
           <section id="settingsPanel-appearance" class="wo-settings-group" role="tabpanel" aria-labelledby="settingsTab-appearance">
             <div class="wo-setting-row wo-setting-choices">
               <span id="settingThemeLabel" class="wo-setting-choices-label">Theme</span>
-              <div id="settingTheme" class="wo-choice-group" role="radiogroup" aria-labelledby="settingThemeLabel"></div>
+              <div id="settingTheme" class="wo-choice-group" role="radiogroup" aria-labelledby="settingThemeLabel" aria-describedby="visitThemeNote"></div>
             </div>
+            <p id="visitThemeNote" class="wo-setting-note wo-hidden"></p>
             <div class="wo-setting-row">
               <label for="settingFont">Typography</label>
               <select id="settingFont">
@@ -2282,7 +2285,7 @@
               <input id="settingSprints" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingSprintsNote" />
               <label for="settingSprints">Sprint timer, from the word count and the Tools menu</label>
             </div>
-            <p id="settingSprintsNote" class="wo-setting-note">Write for 15, 25 or 45 minutes with a slim bar along the bottom; each sprint's words are kept with the day.</p>
+            <p id="settingSprintsNote" class="wo-setting-note">Write for 15, 25, 45 or 90 minutes with a slim bar along the bottom; each sprint's words are kept with the day.</p>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingNudge" class="wo-switch" type="checkbox" role="switch" />
               <label for="settingNudge">Keep-going nudge: the page's edges dim after a pause, and typing brings them back (nothing is deleted)</label>
@@ -2733,6 +2736,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       <span id="startOfferDot" aria-hidden="true">·</span>
       <button id="startOfferSampleBtn" class="wo-start-offer-link" type="button"><span id="startOfferSampleWide" class="wo-start-offer-wide"></span><span id="startOfferSampleNarrow" class="wo-start-offer-narrow"></span></button>
       <button id="startOfferCloseBtn" class="wo-start-offer-close" type="button">×</button>
+    </div>
+    <!-- Arriving by a link (T1 of stream #309, ADR 0072; src/arrival-ui.js): a sprint offered, never started by the page, and the way back. -->
+    <div id="arrivalOffer" class="wo-arrival wo-hidden" role="group">
+      <span id="arrivalLength" class="wo-arrival-lead"></span>
+      <span id="arrivalDot" aria-hidden="true">·</span>
+      <button id="arrivalStartBtn" class="wo-arrival-link" type="button"></button>
+      <span id="arrivalBackDot" aria-hidden="true">·</span>
+      <a id="arrivalBackLink" class="wo-arrival-link wo-arrival-back wo-hidden" rel="noopener noreferrer"></a>
+      <button id="arrivalCloseBtn" class="wo-arrival-close" type="button">×</button>
     </div>
     <div id="toastContainer" class="wo-toasts" aria-live="polite"></div>
     <!-- A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said at once, and it stays. -->

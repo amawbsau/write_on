@@ -499,11 +499,12 @@
       }, true);
     }
 
-    /** The `…` menu's items (DR2b): Folder ▸ (when folders exist), Tags…, Mark as finished or Move back, Delete. */
+    /** The `…` menu's items (DR2b): Folder ▸ (when folders exist), Tags…, Copy link, Mark as finished or Move back, Delete. */
     function rowMenuItems(r, listName, folders) {
       var items = [];
       if (folders.length) items.push({ label: 'Folder ▸', items: function () { return folderMenuItems(r, folders); } });
       items.push({ label: 'Tags…', run: function () { toggleRowTags(r.id); } });
+      if (app.draftLinkOffered()) items.push({ label: 'Copy link', run: function () { app.copyDraftLink(r.id); } }); // not in the desktop app (ADR 0072)
       items.push(listName === 'finished'
         ? { label: 'Move back', run: function () { app.moveDraftBack(r.id); } }
         : { label: 'Mark as finished', run: function () { app.markDraftFinished(r.id); } });
@@ -588,6 +589,8 @@
       if (listName === 'finished') {
         acts.appendChild(rowAction('Move back', 'Move back to Drafts: ' + r.title, function () { app.moveDraftBack(r.id); }));
       } else {
+        // A draft's own link (ADR 0072): where a page has an address. A finished row has no room for it by mouse; its `…` has it.
+        if (app.draftLinkOffered()) acts.appendChild(rowAction('⧉', 'Copy link to ' + r.title, function () { app.copyDraftLink(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
         acts.appendChild(rowAction('✓', 'Mark as finished: ' + r.title, function () { app.markDraftFinished(r.id); }, 'wo-icon-btn wo-icon-btn-sm wo-draft-act'));
       }
       if (DraftLists.canDelete(state.docs, r.id)) {

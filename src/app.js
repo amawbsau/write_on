@@ -1484,7 +1484,7 @@
   function applySettingsToDom() {
     var html = document.documentElement;
     var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
-    var theme = SettingsView.resolveTheme(chosenTheme, systemPrefersDark());
+    var theme = SettingsView.resolveTheme(arrivalUi.theme() || chosenTheme, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
     var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
     // DR7: a marker no longer offered draws as its nearest; its stored value is left as it is.
     var hl = SettingsView.markerDrawn(state.settings.highlight);
@@ -6755,7 +6755,7 @@
   /** The view mode in use (slice 16): the one the writer chose, else Write in every theme (FW-04). */
   function currentViewMode() {
     if (finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
-    return ViewMode.resolve(state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
+    return ViewMode.resolve(arrivalUi.view() || state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
   }
 
   /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
@@ -6813,6 +6813,7 @@
     if (!next) return currentViewMode();
     var prev = currentViewMode();
     if (next === ViewMode.SKIM && prev !== ViewMode.SKIM) state.skimFrom = prev;
+    arrivalUi.viewChosen(); // a visit's Write gives way to a view that is chosen (ADR 0072)
     state.settings.viewMode = next;
     if (!ViewMode.shows(next, 'lab')) {
       openLabGuideOverlay(false);
@@ -11508,6 +11509,10 @@
     typeAfterTheDraft: typeAfterTheDraft
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
+  // Arriving by a link (src/arrival-ui.js, ADR 0072): a sprint offered, a draft opened, a theme and a way back for the visit.
+  Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest, isDesktop: desktopUi.isDesktop });
+  var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
+  Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -11805,7 +11810,8 @@
    */
   function offerOnFirstRun(source) {
     var boot = { firstRun: firstRun.made, sampleId: firstRun.sampleId, source: source, edited: state.undoStack.length > 0, sampleFirst: sampleFirst };
-    accountUi.afterInvitation(function () { startingUi.offer(boot); });
+    arrivalUi.settled(source);
+    accountUi.afterInvitation(function () { if (!arrivalUi.offering()) startingUi.offer(boot); }); // a sprint offered has the foot (ADR 0072)
   }
 
   function bindTour() {
@@ -11831,6 +11837,7 @@
     el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
+    arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
     // is stored with the settings below, at every launch, so a new writer is never taken for one.
     var writeNews = Starting.tellsOfWrite(state.settings, { firstRun: firstRun.made, sampleFirst: sampleFirst });
@@ -11861,7 +11868,7 @@
         var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
         var onSchemeChange = function (e) {
           syncFaviconForColorScheme(Boolean(e && e.matches));
-          if (state.settings.theme === 'system') applySettingsToDom();
+          if (state.settings.theme === 'system' || arrivalUi.theme()) applySettingsToDom();
         };
         if (typeof darkMq.addEventListener === 'function') {
           darkMq.addEventListener('change', onSchemeChange);
@@ -11876,6 +11883,7 @@
     bindTour();
     startingUi.bind();
     quietUi.bind();
+    arrivalUi.bind();
     renderPageBlocks();
     // A first launch starts with the caret in the empty draft's title (FW-01); a return, where the writer left off (FW-02).
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
@@ -11933,6 +11941,8 @@
     renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,
+    copyDraftLink: arrivalUi.copyLink,
+    arrivalSettled: arrivalUi.settled,
     getWritingLog: function () { return state.writingLog; },
     getShownLog: function () { return shownLog(); },
     syncNow: accountUi.syncNow,

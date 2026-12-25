@@ -1,0 +1,87 @@
+# Arriving by a link: a session, a draft, a theme for the visit and a way back
+
+**Status: accepted, 25 December 2026.** The owner's decisions are recorded in stream #309: yes to the link and to 90 minutes as a sprint length ("Add 90 as a length, can you make write_on open to that configuration? Still logged via tock."), a theme for the visit only ("I would like a transient theme set on arrival, so visually it's the same."), and yes to the "Back to the check-in" link (an https address only, shown with its host, never followed by itself). The brief is the planner's (`docs/briefs/2026-12-25-tock-session/`, brought in by T2). What a link may say, what is believed of it, where the offer sits, what steps back, which id names a draft and what happens beside the first launch, "You left off at" and an invitation were left to slice T1; they are decided here.
+
+## Context
+
+The owner's weekly check-in has a button, "Write for 90 minutes". It opens Write_On at
+
+```
+<Write_On's address>?session=90&theme=tock&back=<the check-in's https address>
+```
+
+and may add `draft=<id>`. Nothing else joins the two apps: no token, no API, nothing read or sent.
+
+Until now the page read nothing from its address but an invitation in the hash (`src/account-ui.js`, ADR 0050). No draft had an address. A sprint was 15, 25 or 45 minutes; its length is not a setting (the dialog offers the lengths each time), and the only place a length is checked is the writing log, which kept sprints of 1 to 45 minutes on the page (`src/writing-log.js`) and on the server (`server/lib/writing-logs.js`).
+
+## Decisions
+
+### Ninety minutes
+
+1. **`Sprints.LENGTHS` is 15, 25, 45, 90**, and the dialog and the notes in Settings › Goals & habits and the Tools menu say so. There is no stored sprint length to add 90 to: the brief's "Settings offers 90" is the dialog's fourth button and the setting's note.
+2. **The writing log keeps sprints of up to 90 minutes**, on the page and on the server (`MAX_SPRINT_MINUTES`, pinned to each other by `tests/server-mirrors.test.js`). The goals record (`server/lib/goals.js`) holds no length and is unchanged.
+3. **Versions that do not know 90.** The server serves the page, so the two change together. A page from before this that reads a log holding a 90-minute sprint (this browser's storage, or another device's part from the account) leaves that one sprint out of what it shows and keeps the day's words and every other sprint; if it then saves this browser's log, that sprint is gone from this browser's copy. A server from before this refuses the whole of a device's log while a day in it holds a 90-minute sprint (400): the log stays on the device, complete, and is sent again when the server is updated. No setting is lost either way: the goals travel apart from the log.
+
+### What a link may say (`src/arrival.js`)
+
+4. **Four parameters in the query: `session`, `draft`, `theme`, `back`.** The address is data from outside. One pure, gated module reads it and gives back only what passed its check; a member that did not pass is absent, and the page then behaves as if it had not been asked.
+5. **`session`** is one of `Sprints.LENGTHS` written plainly (`90`; not `090`, `90.0`, `+90`).
+6. **`draft`** has the shape of a draft's id (letters, digits, `_`, `-`, up to 64).
+7. **`theme`** is on `Arrival.THEMES`, letter for letter. The list is empty today, so no link changes the look until T2 adds its one word. Being a real theme is not enough: only a theme named there can be asked for by a link.
+8. **`back`** is an address of at most 2,048 characters that begins `https://`, has no space, control character or backslash, parses with `URL`, is `https:`, carries no name or password, and is not this page's own origin. It is kept as the parsed address and its host, the host as it is sent (so a look-alike name shows as its `xn--` form).
+9. **A key given twice is not believed** (the others still are); keys are ours letter for letter (`Session` is not); a value is decoded once (an address encoded twice is not an address); a query of more than 4,096 characters is not read at all.
+10. **Ours leave the address once read** (`history.replaceState`), before the first draw: the path, every other parameter as it was written and the hash stay. A reload opens Write_On as usual. This is done even when a value was refused or the query was too long to read. The invitation's own tidying (`pathname + search`, later, once the server has answered) then finds a query already without ours, and ours kept its hash: neither undoes the other.
+
+### A session (`src/arrival-ui.js`)
+
+11. **The visit opens in Write, and no view is stored.** The view shown is the visit's until the writer chooses one (the switch, a command, the Lab asking for Review): that choice is stored as ever. A reload, or the next ordinary opening, shows the writer's own view.
+12. **The bar is stepped back; focus mode is not entered.** The resting bar of ADR 0068 rests at once (`Quiet.rest`'s `down()`), with nothing typed, and comes back as it always does: the mouse, Esc, the palette, the focus in the bar, a tap outside the text, or a pause after typing. Focus mode is a stored setting (`chrome`) and hides the sprint's own way in; entering it would store something the writer did not choose. Where the writer has turned "Rest the toolbar while typing" off, the bar stays.
+13. **The sprint is offered in one line at the foot of the window: "90 minutes · Start"**, with the way back when there is one and a × ("Not now"). It is started by Start or by the first key in the page (a paragraph or the title), never by the page loading, however long it waits. × withdraws the offer: typing then starts nothing. A writer whose stored choice is focus mode sees the line there too.
+14. **A sprint that runs can be seen and stopped though "Sprint timer" is off**: the sprint's ways in (the word count and the Tools menu) show while one runs, and go again when it ends. The switch itself is the writer's and is not touched. The sprint ends in the usual line and is logged as any sprint is.
+15. **On a first launch the sprint's offer has the foot of the window** and the line "New here? Take the tour…" is not shown at that launch. Whoever arrives from the check-in came to write; the tour and the sample stay in Help and the Library.
+16. **"You left off at" is shown too, above the line** while the line is there. The line goes at the first key.
+17. **An invitation in the hash is dealt with as before**: Settings opens over the page; the offer waits under it, and starts nothing while the page cannot be typed in.
+
+### A draft's own address
+
+18. **`?draft=<id>` opens that draft**: the id this browser knows it by, or the id the account knows it by (looked up in every sync book kept in this browser, `Arrival.draftIn`), so one link opens the same draft on every device signed in once it has synced. A draft in Recently deleted is not opened. An id that names nothing here opens the usual draft and says nothing. If the recovery copy replaces the drafts after the first draw (ADR 0002), the id is looked for once more.
+19. **"Copy link"** is in a draft's row in the Library (an icon by mouse on Drafts; in the `…` menu by touch, on Finished too). It copies this page's address with `?draft=` and says what the link is worth: with the account's id, "it opens this draft wherever you are signed in"; before a first sync or on a page with no account, "in this browser only"; from the standalone file, "from this file, in this browser only". **The desktop app has no address and has no such action.**
+
+### A theme for the visit
+
+20. **The visit's theme is kept beside the settings, never in them**: it is not stored, not synced, and gone at the next ordinary opening. It is resolved as a chosen theme is (`SettingsView.resolveTheme`), so a theme with a light and a dark side follows the device, and the page follows a change of the device's scheme during the visit.
+21. **Settings › Appearance shows the writer's own stored theme as chosen**, with a line under the choices: "This visit is shown in “…”, as the link that opened it asked. Your own theme is the one chosen here; choosing a theme ends the visit's." Choosing any theme there, the one already chosen included, ends it.
+
+### A way back
+
+22. **One link, "Back to <host>"**: in the line at the foot of the window at arrival (alone when there is no session), there again when a sprint ends, and under the sprint's result in its dialog for the whole visit. The host is what Write_On can truthfully show; "the check-in" is the other app's name for itself.
+23. **It is a plain link** (`<a href rel="noopener noreferrer">`, no `target`): followed only by the writer's press, in the same tab. Nothing follows it by itself. It is kept for this visit only and never stored. In the desktop app the press opens the default browser and the window stays (`electron/navigation.js`, unchanged).
+
+### Nothing is sent
+
+24. **No request is made because of a link, and none carries anything of it.** The page that the hosted server sends is asked for by its address, as any page is: the server sees the query in that one request, logs the path only (`server/lib/app.js`), and its `Referrer-Policy: no-referrer` and `connect-src 'self'` stand. The way back, when pressed, tells the other page nothing of where the writer came from.
+
+### What is stored
+
+Nothing new. `MAX_SPRINT_MINUTES` rises to 90 in the writing log's check. A link's session, draft, theme and way back live in the page's memory for the visit.
+
+## Considered options
+
+- **Enter focus mode on arrival.** Closest to "the focus view", but it is a stored setting, and it hides the count and the Tools menu where a running sprint is stopped. The resting bar is the same quiet and is undone by a mouse move.
+- **Start the sprint when the page loads.** Refused by the brief: a session should not count while the writer finds their place.
+- **Show the offer in the sprint's own dialog.** A dialog takes the keyboard from the page; the first key could not start anything.
+- **Read the parameters from the hash.** The hash is the invitation's, and a link with a hash never reaches a server, which would be tidier; but the planner's link is a query, and two readers of one hash would have to agree on its grammar.
+- **Let `theme=` name any theme.** A link could then change how a writer's page looks to them in ways they did not choose; the list keeps it to the one look made for arriving.
+- **Believe the first of a repeated key.** Two values mean the link was put together carelessly or with intent; neither is taken.
+- **Allow `http` for the way back, or this origin.** A link back to Write_On itself is no way back, and `http` is not what the owner asked for.
+- **Store the last way back for the next visit.** It would outlive the visit it belongs to.
+- **Keep the first launch's line under the sprint's.** Two lines at the foot of a page that is meant to be quiet.
+
+## Consequences
+
+- The check-in's button opens the owner's draft in Write, the bar stepped back, with "90 minutes · Start" at the foot; typing starts the ninety minutes.
+- A writer can copy a draft's link from the Library and keep it elsewhere. A link made before the draft's first sync opens it only in that browser.
+- Any page can link to Write_On with these parameters. What it can cause is bounded by the checks above: a sprint offered, one of the writer's own drafts shown, a listed theme for one visit, one https link the writer may press.
+- T2 adds its theme's id to `Arrival.THEMES`: one word. If that id names a pair, `SettingsView.resolveTheme` must resolve it by the device's scheme.
+- A journey that presses the bar after arriving with `?session=` must bring it back first (Esc, or a mouse move).
+- Amends ADR 0068 (the bar may rest with nothing typed) and ADR 0067 (the first launch's line gives way to a sprint offered).
