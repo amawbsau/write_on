@@ -201,3 +201,44 @@ test('a draft with source cards has them beside its .md in the backup, under the
   assert.deepEqual(files.map(function (f) { return f.name; }), ['walk.md', 'walk.sources.json', 'Essays/walk.md', 'Essays/walk.sources.json', 'walk-2.md', 'walk-2.sources.json', 'plain.md']);
   assert.equal(files[5].data, '{"cards":[3]}');
 });
+
+/* Restore from a backup (stream #259, slice Q4; OQ-25) --------------------------------------- */
+
+test('the files of a backup pair each draft\'s .md with its .sources.json, in its folder', function () {
+  var plan = Drafts.restorePlan([
+    { name: 'essay.md', text: '# Essay\n' },
+    { name: 'essay.sources.json', text: '{"cards":1}' },
+    { name: 'Notes/walk.md', text: '# Walk\n' },
+    { name: 'Notes/walk.sources.json', text: '{"cards":2}' },
+    { name: 'Notes/alone.MD', text: '# Alone\n' },
+    { name: 'walk.sources.json', text: '{"cards":3}' },
+    { name: 'picture.png', text: 'png' },
+    { name: '__MACOSX/._essay.md', text: 'junk' },
+    { name: 'Notes/.DS_Store', text: 'junk' }
+  ]);
+  assert.deepEqual(plan.drafts, [
+    { name: 'essay.md', folder: '', text: '# Essay\n', sources: '{"cards":1}' },
+    { name: 'Notes/walk.md', folder: 'Notes', text: '# Walk\n', sources: '{"cards":2}' },
+    { name: 'Notes/alone.MD', folder: 'Notes', text: '# Alone\n', sources: '' }
+  ]);
+  assert.deepEqual(plan.cards, [{ name: 'walk.sources.json', text: '{"cards":3}' }], 'cards with no draft beside them are for the open draft');
+  assert.equal(plan.other, 1, 'what is neither is counted, a computer\'s own hidden files are not');
+  assert.deepEqual(Drafts.restorePlan([]), { drafts: [], cards: [], other: 0 });
+});
+
+test('a restore says what it took and what it made', function () {
+  function words(made) {
+    return Drafts.restoredWords(Object.assign({ drafts: [], cards: 0, joined: [], already: 0, unread: 0, compressed: false }, made));
+  }
+  assert.equal(words({ drafts: ['Essay'], cards: 3 }), 'Restored \u201cEssay\u201d with 3 cards');
+  assert.equal(words({ drafts: ['Essay'], cards: 1 }), 'Restored \u201cEssay\u201d with 1 card');
+  assert.equal(words({ drafts: ['Essay'] }), 'Restored \u201cEssay\u201d');
+  assert.equal(words({ drafts: ['Essay', 'Walk'], cards: 4 }), 'Restored 2 drafts and 4 cards');
+  assert.equal(words({ drafts: ['Essay', 'Walk'], already: 5 }), 'Restored 2 drafts \u00b7 5 were already here');
+  assert.equal(words({ joined: [{ title: 'Walk', cards: 2 }] }), 'Added 2 cards to \u201cWalk\u201d');
+  assert.equal(words({ drafts: ['Essay'], joined: [{ title: 'Walk', cards: 1 }], unread: 1 }), 'Restored \u201cEssay\u201d \u00b7 Added 1 card to \u201cWalk\u201d \u00b7 1 file could not be read');
+  assert.equal(words({ already: 3 }), 'Everything in that backup is already here');
+  assert.equal(words({}), 'Nothing to restore there: choose a backup\u2019s .zip, or a draft\u2019s .md with its .sources.json');
+  assert.equal(words({ unread: 2 }), 'Nothing was restored \u00b7 2 files could not be read');
+  assert.equal(words({ unread: 4, compressed: true }), 'Nothing was restored \u00b7 That .zip was compressed by another program: unzip it and choose the files inside');
+});

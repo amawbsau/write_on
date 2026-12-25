@@ -178,6 +178,7 @@ src/readwise-ui.js
 src/readwise.js
 src/references.js
 src/repeats.js
+src/restore-ui.js
 src/review-ink.js
 src/rhythm.js
 src/settings-view.js

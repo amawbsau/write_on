@@ -170,3 +170,50 @@ test('hmacSha256 signs the same by hand where the page has no crypto.subtle (the
   var message = 'eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIvYWRtaW4vIn0 — é€';
   assert.equal(hex(await Plain.hmacSha256(new Uint8Array(key), message)), nodeCrypto.createHmac('sha256', key).update(message, 'utf8').digest('hex'));
 });
+
+/* Reading the stored zip back (stream #259, slice Q4: "Restore from a backup…") ------------- */
+
+test('readStoredZip reads back the files buildStoredZip wrote, names and bytes', function () {
+  var zip = Bytes.buildStoredZip([
+    { name: 'essay.md', data: '# Essay é€\n' },
+    { name: 'Notes/ü.sources.json', data: '{"cards":[]}' },
+    { name: 'empty.md', data: '' }
+  ]);
+  var files = Bytes.readStoredZip(zip);
+  assert.deepEqual(files.map(function (f) { return f.name; }), ['essay.md', 'Notes/ü.sources.json', 'empty.md']);
+  assert.deepEqual(files.map(function (f) { return Bytes.text(f.data); }), ['# Essay é€\n', '{"cards":[]}', '']);
+  assert.deepEqual(Bytes.readStoredZip(zip.buffer).length, 3, 'an ArrayBuffer, as a file is read, does as well');
+  assert.deepEqual(Bytes.readStoredZip(Bytes.buildStoredZip([])), []);
+});
+
+test('readStoredZip leaves out directories, and gives no bytes for an entry another program compressed or locked', function () {
+  var zip = Bytes.buildStoredZip([{ name: 'Notes/', data: '' }, { name: 'a.md', data: 'aaaa' }, { name: 'b.md', data: 'bbbb' }]);
+  var view = new DataView(zip.buffer);
+  var cd = view.getUint32(zip.length - 22 + 16, true);
+  var second = cd + 46 + 6;
+  view.setUint16(second + 10, 8, true); // a.md says it is deflated
+  var third = second + 46 + 4;
+  view.setUint16(third + 8, 0x0801, true); // b.md says it is encrypted
+  var files = Bytes.readStoredZip(zip);
+  assert.deepEqual(files, [{ name: 'a.md', data: null }, { name: 'b.md', data: null }]);
+});
+
+test('readStoredZip refuses what is not a zip, or one whose entries point outside it', function () {
+  assert.equal(Bytes.readStoredZip(Bytes.utf8('# Not a zip\n')), null);
+  assert.equal(Bytes.readStoredZip(new Uint8Array(0)), null);
+  var good = Bytes.buildStoredZip([{ name: 'a.md', data: 'aaaa' }]);
+  var end = good.length - 22;
+  var cd = new DataView(good.buffer).getUint32(end + 16, true);
+  function broken(change) {
+    var copy = good.slice();
+    change(new DataView(copy.buffer));
+    return Bytes.readStoredZip(copy);
+  }
+  assert.equal(broken(function (v) { v.setUint32(end + 16, good.length + 5, true); }), null, 'a directory past the end');
+  assert.equal(broken(function (v) { v.setUint32(cd, 0, true); }), null, 'no central header where the end says');
+  assert.equal(broken(function (v) { v.setUint16(cd + 28, 60000, true); }), null, 'a name longer than the file');
+  assert.equal(broken(function (v) { v.setUint32(cd + 42, good.length, true); }), null, 'a local header past the end');
+  assert.equal(broken(function (v) { v.setUint32(cd + 42, 2, true); }), null, 'no local header where the entry says');
+  assert.equal(broken(function (v) { v.setUint32(cd + 20, 60000, true); }), null, 'more bytes than the file has');
+  assert.equal(broken(function (v) { v.setUint16(end + 10, 2, true); }), null, 'more entries than the directory holds');
+});
