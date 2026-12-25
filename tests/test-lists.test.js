@@ -66,3 +66,52 @@ test('Checks runs once per pull request head: not again on ready_for_review', fu
   assert.deepEqual(types[1].split(',').map(function (t) { return t.trim(); }), ['opened', 'synchronize', 'reopened']);
   assert.match(yml, /push:\s*\n\s*branches:\s*\[main\]/, 'and still runs on main');
 });
+
+// The steps of each job in checks.yml, by job name. Enough YAML for this one file: jobs are the
+// two-space keys under `jobs:`, and every command is a one-line `run:`.
+function checksJobs() {
+  var yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'checks.yml'), 'utf8');
+  var jobs = {};
+  var name = null;
+  yml.slice(yml.indexOf('\njobs:\n')).split('\n').forEach(function (line) {
+    var job = /^ {2}([\w-]+):$/.exec(line);
+    if (job) { name = job[1]; jobs[name] = { text: '', runs: [] }; return; }
+    if (!name || /^\s*#/.test(line)) return;
+    jobs[name].text += line + '\n';
+    var run = /^\s*(?:- )?run: (.*)$/.exec(line);
+    if (run) jobs[name].runs.push(run[1]);
+  });
+  return jobs;
+}
+
+test('Checks splits into two jobs, and each command still runs in exactly one of them', function () {
+  var jobs = checksJobs();
+  // Each job installs for itself; everything else runs once, in this order.
+  assert.deepEqual(jobs.checks.runs, [
+    'npm ci',
+    'npm ci --prefix server && npm audit --prefix server --audit-level=moderate',
+    'npm run lint',
+    'npm run coverage',
+    'npm run gates',
+    'npm run baseline',
+    'npm run test:dom'
+  ]);
+  assert.deepEqual(jobs.journeys.runs, [
+    'npm ci',
+    'npx playwright install --with-deps chromium',
+    'npm run test:browser',
+    'sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0',
+    'npm run test:electron'
+  ]);
+  assert.deepEqual(Object.keys(jobs), ['checks', 'journeys', 'deploy']);
+});
+
+test('the two Checks jobs run side by side, and neither can skip or forgive a step', function () {
+  var jobs = checksJobs();
+  ['checks', 'journeys'].forEach(function (name) {
+    var text = jobs[name].text;
+    assert.doesNotMatch(text, /^\s*(?:- )?(needs|if|continue-on-error):/m, name);
+    assert.match(text, /uses: actions\/checkout@/, name + ' checks out');
+    assert.match(text, /uses: actions\/setup-node@[^\n]*\n\s*with:\n\s*node-version-file: \.node-version/, name + ' sets up Node');
+  });
+});
