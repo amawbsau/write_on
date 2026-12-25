@@ -30,6 +30,26 @@ function lineText(ctx) {
     .map(function (n) { return n.textContent.trim(); }).join(' ');
 }
 function own(ctx, id) { return !$(ctx, id).classList.contains('wo-hidden'); }
+/** The first launch's line as it reads (ADR 0067), and whether this tab's history entry says it is still owed. */
+function tourLine(ctx) {
+  return Array.prototype.filter.call($(ctx, 'startOffer').children, function (n) { return !n.classList.contains('wo-hidden'); })
+    .map(function (n) { return (n.getAttribute('aria-label') || n.textContent).trim(); }).join(' ');
+}
+function owed(ctx) { return Boolean(ctx.win.history.state && ctx.win.history.state.woStartOwed); }
+function sprintWays(ctx) { return own(ctx, 'menuSprint') && own(ctx, 'sprintBtn'); }
+/** The switch as Settings shows it when opened: its fields are filled then. */
+function switchShown(ctx) {
+  $(ctx, 'settingsBtn').click();
+  var on = $(ctx, 'settingSprints').checked;
+  $(ctx, 'closeSettingsBtn').click();
+  return on;
+}
+function useSwitch(ctx, on) {
+  $(ctx, 'settingSprints').checked = on;
+  $(ctx, 'settingSprints').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+}
+var TOUR_LINE = 'New here? Take the tour · Open the sample draft Close';
+var SPRINTS_NOTE = 'On for this visit, as the link that opened it asked. Your own choice is this switch; using it ends the visit’s.';
 
 function drafts() {
   return [
@@ -120,6 +140,17 @@ test('check 2: the page loading starts nothing', function () {
   assert.deepEqual(logged(full), []);
 });
 
+test('T5: the sprint timer is on for the visit before a sprint starts; the stored switch is the writer\'s, off, and Settings says so', function () {
+  assert.ok(sprintWays(full), 'the sprint\'s dialog is in the Tools menu and the count, as for a writer with the switch on');
+  assert.equal(stored(full).sprints, false);
+  assert.equal(state(full).settings.sprints, false);
+  assert.equal(switchShown(full), false, 'the switch shows the writer\'s own');
+  assert.ok(own(full, 'visitSprintsNote'));
+  assert.equal($(full, 'visitSprintsNote').textContent, SPRINTS_NOTE);
+  assert.match($(full, 'settingSprints').getAttribute('aria-describedby'), /visitSprintsNote/);
+  assert.ok(!shown(full, 'startOffer') && !owed(full), 'a return is owed no tour');
+});
+
 test('the way back is a link with the host it goes to, for the writer to press, in this tab', function () {
   var link = $(full, 'arrivalBackLink');
   assert.equal(link.tagName, 'A');
@@ -156,7 +187,7 @@ test('a setting changed during the visit stores the writer\'s theme, not the vis
   assert.equal(html(full).getAttribute('data-theme'), 'tock-light', 'and the visit is still shown in its own');
 });
 
-test('check 2: the first key in the page starts the sprint; the line goes, and the sprint can be seen and stopped though sprints are off', async function () {
+test('check 2: the first key in the page starts the sprint; the line goes, and the sprint can be seen and stopped though the stored switch is off', async function () {
   type(full, 'Most mornings I walk the long way, by the canal.');
   await settle();
   assert.equal(state(full).sprint.minutes, 90);
@@ -164,7 +195,7 @@ test('check 2: the first key in the page starts the sprint; the line goes, and t
   assert.ok(!shown(full, 'arrivalOffer'));
   assert.ok(!html(full).classList.contains('wo-arrival-foot'));
   assert.equal(stored(full).sprints, false, 'the switch in Goals & habits is the writer\'s');
-  assert.ok(own(full, 'menuSprint') && own(full, 'sprintBtn'), 'the sprint\'s dialog is in the Tools menu and the count while one runs');
+  assert.ok(sprintWays(full), 'the sprint\'s dialog is in the Tools menu and the count while one runs');
   $(full, 'menuSprint').click();
   assert.match($(full, 'sprintStatus').textContent, /^\d\d:\d\d left · \d+ words?$/);
   assert.ok(shown(full, 'sprintStopBtn'));
@@ -185,10 +216,36 @@ test('check 2: it runs 90 minutes and ends in the usual line, logged as any spri
   assert.ok(shown(full, 'arrivalOffer'));
   assert.equal(lineText(full), 'Back to checkin.example ×');
   assert.equal($(full, 'arrivalOffer').getAttribute('aria-label'), 'Where you came from');
-  assert.ok(!own(full, 'menuSprint'), 'with sprints off, the way in goes again');
+  assert.ok(sprintWays(full), 'T5: the timer is on for the whole visit, so the ways in stay when the sprint ends');
+  assert.ok(!shown(full, 'startOffer'), 'and a return is not offered the tour');
   type(full, 'Most mornings I walk the long way, by the canal, and.');
   assert.ok(!shown(full, 'arrivalOffer'), 'it goes at the next key');
   assert.equal(state(full).sprint, null, 'and no second sprint starts');
+});
+
+test('T5: a second sprint can be started from the sprint\'s dialog once the first has ended, and is logged', function () {
+  $(full, 'menuSprint').click();
+  assert.ok(shown(full, 'sprintChoices'));
+  full.doc.querySelector('[data-sprint-minutes="15"]').click();
+  assert.equal(state(full).sprint.minutes, 15);
+  state(full).sprint.startedAt -= 2 * MINUTE;
+  $(full, 'menuSprint').click();
+  $(full, 'sprintStopBtn').click();
+  assert.equal(state(full).sprint, null);
+  assert.equal(logged(full).length, 2);
+  assert.ok(sprintWays(full));
+  assert.equal(stored(full).sprints, false, 'and still nothing is stored of it');
+});
+
+test('T5: using the switch ends the visit\'s: on is stored as the writer\'s choice, and off then takes the ways in away', function () {
+  useSwitch(full, true);
+  assert.equal(stored(full).sprints, true);
+  assert.ok(!own(full, 'visitSprintsNote'));
+  assert.ok(sprintWays(full));
+  useSwitch(full, false);
+  assert.equal(stored(full).sprints, false);
+  assert.ok(!own(full, 'menuSprint') && !own(full, 'sprintBtn'), 'the visit\'s is over: the switch is believed');
+  assert.ok(!own(full, 'visitSprintsNote'));
 });
 
 test('choosing a view ends the visit\'s Write, and that choice is stored', function () {
@@ -218,26 +275,88 @@ test('nothing was sent because of the link: no request carries a parameter of it
 
 /* A first launch with a session: the sprint's offer has the foot. --------------------------------- */
 
-test('on a first launch the sprint\'s offer has the foot of the window, and Start starts it', async function () {
-  var ctx = await arrive('#session=25', { drafts: null });
+test('T5, a first launch: the sprint\'s offer has the foot; when the sprint ends the way back and then the tour\'s line are there, and the line waits for an answer', async function () {
+  var ctx = await arrive('#session=25&back=' + encodeURIComponent(BACK), { drafts: null });
   assert.equal(address(ctx), '/');
-  assert.ok(shown(ctx, 'arrivalOffer'));
-  assert.equal(lineText(ctx), '25 minutes · Start ×');
-  assert.ok(!shown(ctx, 'startOffer'), 'the tour\'s line gives way');
-  assert.ok(!shown(ctx, 'arrivalBackLink'));
-  assert.ok(!shown(ctx, 'sprintBackLink'));
+  assert.equal(lineText(ctx), '25 minutes · Start · Back to checkin.example ×');
+  assert.ok(!shown(ctx, 'startOffer'), 'the tour\'s line gives way while the session is offered');
+  assert.ok(owed(ctx), 'and this tab keeps that it is owed');
   assert.equal(mode(ctx), 'write');
   assert.equal(stored(ctx).viewMode, undefined, 'no view is stored for a writer who chose none');
+  assert.ok(sprintWays(ctx), 'the timer is on for the visit');
   $(ctx, 'arrivalStartBtn').click();
   assert.equal(state(ctx).sprint.minutes, 25);
   assert.ok(!shown(ctx, 'arrivalOffer'));
   assert.ok(ctx.doc.activeElement.closest('#editorContainer, #docTitleInput'), 'and the keyboard is in the page');
   type(ctx, 'First words', $(ctx, 'docTitleInput'));
   assert.equal(state(ctx).sprint.minutes, 25, 'typing starts no other');
+  assert.ok(!shown(ctx, 'startOffer') && owed(ctx), 'typing in the session is no answer to a line that is not there');
+  await runFor(ctx, 25);
+  assert.equal(state(ctx).sprint, null);
+  assert.ok(toasts(ctx).some(function (t) { return /^25-minute sprint: \d+ words?\.$/.test(t); }), toasts(ctx).join(' | '));
+  assert.equal(lineText(ctx), 'Back to checkin.example ×');
+  assert.ok(shown(ctx, 'startOffer'), 'the session is over: the tour is offered again');
+  assert.equal(tourLine(ctx), TOUR_LINE);
+  assert.ok(html(ctx).classList.contains('wo-arrival-foot') && html(ctx).classList.contains('wo-start-foot'), 'each knows the other shares the foot');
+  assert.ok($(ctx, 'arrivalOffer').compareDocumentPosition($(ctx, 'startOffer')) & ctx.win.Node.DOCUMENT_POSITION_FOLLOWING, 'the way back is read first, the tour\'s line after');
+  type(ctx, 'First words, and more', $(ctx, 'docTitleInput'));
+  assert.ok(!shown(ctx, 'arrivalOffer'), 'the way back goes at the next key, as ever');
+  assert.ok(shown(ctx, 'startOffer'), 'the tour\'s line does not: the sprint ended mid-sentence');
+  assert.ok(sprintWays(ctx));
+  $(ctx, 'startOfferSampleBtn').click();
+  assert.ok(!shown(ctx, 'startOffer') && !html(ctx).classList.contains('wo-start-foot'));
+  assert.ok(!owed(ctx), 'taken: nothing is owed');
+  assert.match($(ctx, 'docTitleInput').value, /Settling/);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('T5, a first launch: a sprint started from its dialog takes the offer with it; stopped early, the line returns; dismissed with ×, it is not offered again', async function () {
+  var ctx = await arrive('#session=45', { drafts: null });
+  assert.equal(lineText(ctx), '45 minutes · Start ×');
+  assert.ok(sprintWays(ctx), 'the ways in are there before any sprint');
+  $(ctx, 'menuSprint').click();
+  ctx.doc.querySelector('[data-sprint-minutes="15"]').click();
+  assert.equal(state(ctx).sprint.minutes, 15);
+  assert.ok(!shown(ctx, 'arrivalOffer'), 'a sprint runs: the one offered is not offered over it');
+  type(ctx, 'First words', $(ctx, 'docTitleInput'));
+  assert.equal(state(ctx).sprint.minutes, 15, 'and a key starts no other');
   $(ctx, 'menuSprint').click();
   $(ctx, 'sprintStopBtn').click();
   assert.equal(state(ctx).sprint, null);
-  assert.ok(!shown(ctx, 'arrivalOffer'), 'with no way back there is no line after the sprint');
+  assert.ok(!shown(ctx, 'arrivalOffer'), 'with no way back there is no line of the visit\'s after the sprint');
+  assert.ok(shown(ctx, 'startOffer'), 'stopped early is a session over');
+  assert.ok(!html(ctx).classList.contains('wo-arrival-foot'));
+  $(ctx, 'startOfferCloseBtn').click();
+  assert.ok(!shown(ctx, 'startOffer') && !owed(ctx));
+  $(ctx, 'menuSprint').click();
+  ctx.doc.querySelector('[data-sprint-minutes="15"]').click();
+  $(ctx, 'menuSprint').click();
+  $(ctx, 'sprintStopBtn').click();
+  assert.equal(state(ctx).sprint, null);
+  assert.ok(!shown(ctx, 'startOffer'), 'a writer who closed the line is not asked again');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('T5, a first launch: × on the sprint\'s offer is a session over: the line is there as on any first launch, and goes at the first word; the timer stays on', async function () {
+  var ctx = await arrive('#session=25', { drafts: null });
+  $(ctx, 'arrivalCloseBtn').click();
+  assert.ok(!shown(ctx, 'arrivalOffer'));
+  assert.equal(tourLine(ctx), TOUR_LINE);
+  assert.ok(sprintWays(ctx), 'they came to write for a session: the timer is on for the visit all the same');
+  assert.ok(own(ctx, 'visitSprintsNote'));
+  type(ctx, 'First words', $(ctx, 'docTitleInput'));
+  assert.equal(state(ctx).sprint, null);
+  assert.ok(!shown(ctx, 'startOffer') && !owed(ctx), 'the first word answers it, as at any first launch');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('T5: a line still owed in this tab is offered at an ordinary opening, as on a first launch; without the mark a return is offered nothing', async function () {
+  var ctx = await arrive('', { beforeParse: function (win) { win.history.replaceState({ woStartOwed: true }, ''); } });
+  assert.ok(shown(ctx, 'startOffer'));
+  assert.equal(tourLine(ctx), 'New here? Take the tour Close', 'the sample is offered only when this tab knows which draft it is');
+  assert.ok(!sprintWays(ctx) && !own(ctx, 'visitSprintsNote'), 'and an ordinary opening has the writer\'s own switch');
+  type(ctx, 'The boats came in late, again.');
+  assert.ok(!shown(ctx, 'startOffer') && !owed(ctx));
   await appDom.closeApp(ctx.dom);
 });
 
@@ -274,13 +393,18 @@ test('check 4 and 9 again: ?session=abc with a way back that is a script; and a 
 /* The offer declined; a way back alone; where the bar may not rest. -------------------------------- */
 
 test('× declines the sprint: typing then starts nothing; with "Rest the toolbar" off the bar stays', async function () {
-  var ctx = await arrive('#session=45', { settings: { restBar: false, viewMode: 'write' } });
+  var ctx = await arrive('#session=45', { settings: { restBar: false, viewMode: 'write', sprints: true } });
   assert.equal(lineText(ctx), '45 minutes · Start ×');
   assert.ok(!html(ctx).classList.contains('wo-bar-resting'));
+  assert.ok(sprintWays(ctx) && switchShown(ctx));
+  assert.ok(!own(ctx, 'visitSprintsNote'), 'T5: a writer whose own switch is on is told nothing of the visit');
   $(ctx, 'arrivalCloseBtn').click();
   assert.ok(!shown(ctx, 'arrivalOffer'));
+  assert.ok(!shown(ctx, 'startOffer'), 'T5: a return is not offered the tour when it declines');
   type(ctx, 'The boats came in late, again.');
   assert.equal(state(ctx).sprint, null);
+  assert.equal(stored(ctx).sprints, true);
+  assert.ok(sprintWays(ctx));
   await appDom.closeApp(ctx.dom);
 });
 

@@ -46,6 +46,34 @@ test('the line is offered on a first launch only: not over a recovered copy, onc
   assert.equal(Starting.offers(null), false);
 });
 
+test('a line still owed in this tab is offered as on a first launch, on the same terms (T5, ADR 0072)', function () {
+  assert.equal(Starting.offers({ firstRun: false, owed: true }), true);
+  assert.equal(Starting.offers({ firstRun: false, owed: 'doc_sample' }), true);
+  assert.equal(Starting.offers({ firstRun: false, owed: true, source: 'recovery' }), false);
+  assert.equal(Starting.offers({ firstRun: false, owed: true, edited: true }), false);
+  assert.equal(Starting.offers({ firstRun: false, owed: false }), false);
+});
+
+test('what is owed is read from the tab\'s history entry: true, or the sample to offer with it', function () {
+  assert.equal(Starting.owedIn(null), false);
+  assert.equal(Starting.owedIn(undefined), false);
+  assert.equal(Starting.owedIn('woStartOwed'), false);
+  assert.equal(Starting.owedIn({}), false);
+  assert.equal(Starting.owedIn({ woStartOwed: true }), true);
+  assert.equal(Starting.owedIn({ woStartOwed: 'doc_sample' }), 'doc_sample');
+  assert.equal(Starting.owedIn({ woStartOwed: 1 }), false, 'nothing else is believed');
+  assert.equal(Starting.owedIn({ woStartOwed: '' }), false);
+});
+
+test('marking the entry keeps whatever else it holds, and unmarking takes only the mark', function () {
+  assert.deepEqual(Starting.withOwed(null, true), { woStartOwed: true });
+  assert.deepEqual(Starting.withOwed({ other: 1 }, 'doc_sample'), { other: 1, woStartOwed: 'doc_sample' });
+  var held = { other: 1, woStartOwed: true };
+  assert.deepEqual(Starting.withOwed(held, false), { other: 1 });
+  assert.deepEqual(held, { other: 1, woStartOwed: true }, 'the entry given is not changed');
+  assert.deepEqual(Starting.withOwed('text', false), {});
+});
+
 test('the line\'s words are the owner\'s', function () {
   assert.equal([Starting.OFFER.lead, Starting.OFFER.tour, '·', Starting.OFFER.sample].join(' '), 'New here? Take the tour · Open the sample draft');
   assert.equal(Starting.OFFER.sampleShort, 'Sample draft', 'on a phone, as its mock-up drew');
