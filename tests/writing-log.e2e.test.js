@@ -110,6 +110,17 @@ test('typing logs the words added today, by draft; cutting takes none back off',
   await appDom.closeApp(ctx.dom);
 });
 
+test('a paragraph sent to Overflow logs no word for its card\'s marker (ADR 0074)', async function () {
+  var ctx = await open();
+  await type(ctx, 'The boats came in late at dusk with gulls.');
+  ctx.App.sweepBlockToOverflow(ctx.App.getDoc().blocks[1].id);
+  await settle();
+  assert.equal(ctx.App.getDoc().overflow.length, 1);
+  // 4 typed, and 1 for the name of the overflow marker, as before the card had one of its own.
+  assert.equal(storedLog(ctx).days[today()].words, 5);
+  await appDom.closeApp(ctx.dom);
+});
+
 test('a new draft or an opened file adds no words: only what is written counts', async function () {
   var ctx = await open();
   ctx.App.createNewDraft();

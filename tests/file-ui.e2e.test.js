@@ -8,6 +8,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var FileStatus = require('../src/file-status.js');
 
 var REPORT = '/home/ann/report.md';
 var ON_DISK = '# Quarterly report\n\nAs it is on disk.\n';
@@ -189,6 +190,29 @@ test('a draft stored with a file before this, with no mark, is not said to be in
   await wait(260);
   assert.equal(status(ctx), 'Saved on this device · report.md not updated');
   await appDom.closeApp(ctx.dom);
+});
+
+test('a draft with one card, saved by an app before the card had its marker, still says it is in its file (ADR 0074)', async function () {
+  var disk = {};
+  var ctx = await openReport(disk);
+  ctx.App.getDoc().overflow = [{ id: 'ov-one', text: 'Cut.\n\nStill the same card.', createdAt: 1 }];
+  disk.menu('save-md');
+  await wait(260);
+  assert.match(disk.files[REPORT], /<!-- overflow -->\n\n<!-- card -->\n\nCut\.\n\nStill the same card\.\n$/);
+  var stored = JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.docs));
+  await appDom.closeApp(ctx.dom);
+
+  // What an older app stored for these words: the mark of its text, which had no marker.
+  stored.docs[0].meta.fileMark = FileStatus.fingerprint(disk.files[REPORT].replace('<!-- card -->\n\n', ''));
+  var storage = {};
+  storage[appDom.KEYS.docs] = JSON.stringify(stored);
+  var again = open({}, { storage: storage });
+  await appDom.settle(again);
+  saveAgain(again);
+  await wait(260);
+  assert.match(status(again), /^Saved to report\.md/);
+  assert.equal(again.doc.title, 'Quarterly report — Write_On');
+  await appDom.closeApp(again.dom);
 });
 
 test('switching to a draft with no file takes the mark off the title, and back puts it on', async function () {

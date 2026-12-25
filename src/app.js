@@ -507,7 +507,7 @@
 
   /** "Last edited" moves only when the draft's text (its working Markdown) differs from the text last seen. */
   function noteDraftEdit(doc) {
-    var text = Core.serializeWorkingMarkdown(doc);
+    var text = Core.serializeWorkingMarkdown(doc, { forComparing: true });
     var seen = state.seenDrafts[doc.id];
     logWordsWritten(doc.id, WritingLog.wordsAdded(seen && seen.text, text));
     var editedBefore = doc.editedAt;

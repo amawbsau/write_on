@@ -164,3 +164,60 @@ test('made-up drafts read back as they were written', function () {
     }), { cards: some(function () { return pick([tight, words])(); }).concat('Last.'), notes: pick(['', 'Notes.', 'A.\n\n' + tight()]) }));
   }
 });
+
+/* A single card's own marker (one-card, ADR 0074) ------------------------------------------ */
+
+/** The Overflow reader of the app before #320, as it was: any card comment cuts, wherever it is. */
+function cardsBefore320(overflow) {
+  var text = overflow.trim();
+  var cut = /<!--\s*card\s*-->/.test(text) ? /\n*<!--\s*card\s*-->\n*/ : /\n{2,}/;
+  return text.split(cut).map(function (c) { return c.trim(); }).filter(Boolean);
+}
+
+function overflowOf(doc) {
+  return Sections.sections(Core.serializeWorkingMarkdown(doc)).overflow;
+}
+
+function withCards(cards) {
+  return draft([block('p', ['Words.'])], { cards: cards });
+}
+
+test('one card is written with a card marker before it, and a blank line in it keeps it one card', function () {
+  assert.equal(overflowOf(withCards(['One.\n\nStill one.'])).trim(), '<!-- card -->\n\nOne.\n\nStill one.');
+  ['One.', 'One.\n\nStill one.', '- a\n\n- b\n\n\n- c', '```\na\n\n\nb\n```', '```\na\n<!-- card -->\n\nb\n```', 'On <!-- card --> it\n\ngoes.', '```\n\nleft open'].forEach(function (card) {
+    keeps(withCards([card]));
+  });
+});
+
+test('no cards, two or more, and one beside empty ones are written as the file always had them', function () {
+  assert.equal(overflowOf(withCards([])), '');
+  assert.equal(overflowOf(withCards([' ', ''])), '');
+  assert.equal(overflowOf(withCards(['A.\n\nB.', 'C.'])).trim(), 'A.\n\nB.\n\n<!-- card -->\n\nC.');
+  assert.equal(overflowOf(withCards(['', 'A.\n\nB.', ' '])).trim(), '<!-- card -->\n\nA.\n\nB.');
+});
+
+test('a file saved before, with one unmarked card, reads as it did: a card for each paragraph', function () {
+  assert.deepEqual(brief('A.\n\n<!-- overflow -->\n\nOne.\n\nTwo.\n').cards, ['One.', 'Two.']);
+  assert.deepEqual(brief('A.\n\n<!-- overflow -->\n\nOne.\n').cards, ['One.']);
+});
+
+test('text for comparing leaves a single card\'s marker out, and nothing else', function () {
+  var comparing = function (doc) { return Core.serializeWorkingMarkdown(doc, { forComparing: true }); };
+  var one = withCards(['One.\n\nStill one.']);
+  assert.equal(comparing(one), Core.serializeWorkingMarkdown(one).replace('<!-- card -->\n\n', ''));
+  [[], ['One.', 'Two.']].forEach(function (cards) {
+    assert.equal(comparing(withCards(cards)), Core.serializeWorkingMarkdown(withCards(cards)));
+  });
+});
+
+test('made-up drafts with no card, one or several read back whole, by this reader and the one before #320', function () {
+  var pick = random(321);
+  var part = function () { return pick(['Some words.', '# A heading', '- a\n- b', '> said', '```\na\n\nb\n```', '~~~\n<!-- overflow-notes -->\nx\n~~~', 'one^[a note]', '---', '```\n<!-- card -->\n```']); };
+  for (var n = 0; n < 3000; n += 1) {
+    var cards = Array.from({ length: pick([0, 1, 1, 2, 3]) }, function () {
+      return Array.from({ length: pick([1, 2, 3]) }, part).join(pick(['\n\n', '\n\n\n']));
+    });
+    keeps(withCards(cards));
+    if (cards.join().indexOf('<!--') === -1) assert.deepEqual(cardsBefore320(overflowOf(withCards(cards))), cards);
+  }
+});
