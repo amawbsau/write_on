@@ -534,14 +534,15 @@
     /**
      * A long sentence, passive voice or an adverb: make the words an alternative of themselves and
      * open it, so the writer can write the other take. Where the words can't be found as plain
-     * text (formatting inside them), open the paragraph's alternatives instead.
+     * text (formatting inside them), or a take can't hold them (Core.takeHolds), open the
+     * paragraph's alternatives instead.
      */
     function alternativeForLabFinding(f) {
       var blk = findBlock(activeDoc(), f.blockId);
       if (!blk) return;
       var raw = blk.variants[blk.activeVariant];
       var tokens = LabView.withAlternative(Core.parseInlineTokens(raw), f.matches[0]);
-      if (!tokens) {
+      if (!tokens || !Core.newTakesHold(tokens)) {
         openBlockAltPopover(blk.id);
         // The writer asked for a take to write: the copy is made here, not by opening the tab (U11a).
         if (blk.variants.length < 2) {

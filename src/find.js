@@ -294,16 +294,65 @@
     return out;
   }
 
-  /** New blocks with the given matches replaced; the blocks passed in are not changed. */
-  function replace(blocks, matches, replacement) {
+  /** Whether text[at] is in a take of an inline alternative. */
+  function inTake(text, at) {
+    for (var i = 0; i <= at; i += 1) {
+      var markup = text[i] === '{' ? markupAt(text, i) : null;
+      if (!markup) continue;
+      if (at < markup.end) return markup.parts.length > 1; // a ghost has one part
+      i = markup.end - 1;
+    }
+    return false;
+  }
+
+  var SPOT = '\uE003'; // stands for the replaced words while the take is found
+
+  /** Whether the take that text[m.start..m.end) is in can't hold the replacement (Core.takeHolds). */
+  function breaksTake(text, m, replacement) {
+    if (!inTake(text, m.start)) return false;
+    var Core = core();
+    var before = text.slice(0, m.start);
+    var after = text.slice(m.end);
+    var place = -1;
+    var tokens = Core.parseInlineTokens(before + SPOT + after);
+    var at = tokens.findIndex(function (t) {
+      place = t.kind === 'alt' ? t.options.findIndex(function (o) { return o.indexOf(SPOT) !== -1; }) : -1;
+      return place !== -1;
+    });
+    if (at === -1) return true;
+    var words = tokens[at].options[place].split(SPOT).join(replacement).trim();
+    if (!Core.takeHolds(tokens, at, place, words)) return true;
+    tokens[at].options[place] = words;
+    // The takes may be written closer together than the app writes them ({a||b}): read them as they are.
+    return Core.serializeInlineTokens(Core.parseInlineTokens(before + replacement + after)) !== Core.serializeInlineTokens(tokens);
+  }
+
+  /**
+   * New blocks with the given matches replaced, but for those in a take that can't hold the new
+   * words, which are `left`; the blocks passed in are not changed.
+   */
+  function replacing(blocks, matches, replacement) {
     var out = blocks.slice();
+    var left = [];
     matches.slice().sort(function (a, b) { return b.start - a.start; }).forEach(function (m) {
       var b = out[m.blockIndex];
       if (b === blocks[m.blockIndex]) out[m.blockIndex] = b = Object.assign({}, b, { variants: b.variants.slice() });
       var v = b.variants[m.variant];
-      b.variants[m.variant] = v.slice(0, m.start) + replacement + v.slice(m.end);
+      if (breaksTake(v, m, replacement)) left.push(m);
+      else b.variants[m.variant] = v.slice(0, m.start) + replacement + v.slice(m.end);
     });
-    return out;
+    return { blocks: out, left: left };
+  }
+
+  function replace(blocks, matches, replacement) {
+    return replacing(blocks, matches, replacement).blocks;
+  }
+
+  /** What Replace all did: "Replaced 3 matches", and how many a take couldn't take. */
+  function replacedLabel(done, left) {
+    var label = 'Replaced ' + done + (done === 1 ? ' match' : ' matches');
+    if (!left) return label;
+    return label + (left === 1 ? '; 1 is in a take that' : '; ' + left + ' are in takes that') + ' can’t hold the new words';
   }
 
   function compare(a, b) {
@@ -355,6 +404,8 @@
     findInText: findInText,
     find: find,
     replace: replace,
+    replacing: replacing,
+    replacedLabel: replacedLabel,
     indexAfter: indexAfter,
     keep: keep,
     step: step,

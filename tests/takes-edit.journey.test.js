@@ -106,3 +106,36 @@ test('typing deleted again leaves no step behind when the take is left', async f
   assert.deepEqual(await draftNow(s.page), { takes: [['The {old || >new} boat.']], steps: 0 });
   await done(s);
 });
+
+test('typing a}bcd key by key never garbles the sentence, and the words are not lost (takes-marks)', async function () {
+  var s = await open([['The {old || >new} boat.']]);
+  var page = s.page;
+  var input = page.locator('.wo-alt-option-input').nth(1);
+  await page.locator('#editorContainer .wo-alt').click();
+  await input.click();
+  await page.keyboard.press('Control+a');
+  for (var key of 'a}bcd') {
+    await page.keyboard.press(key);
+    assert.deepEqual(await takes(page, 0), ['The {old || >a} boat.'], 'after ' + key);
+  }
+  assert.equal(await input.inputValue(), 'a}bcd');
+  var note = page.locator('.wo-alt-held');
+  assert.equal(await note.count(), 1);
+  assert.equal(await input.getAttribute('aria-describedby'), await note.getAttribute('id'));
+  var row = await page.locator('.wo-alt-option-row').nth(1).boundingBox();
+  var said = await note.boundingBox();
+  assert.ok(said.y >= row.y + row.height && said.y < row.y + row.height + 20, 'under its field');
+  assert.ok(said.height > 10 && said.width <= row.width + 1);
+
+  // Undo here is the field's own: back to words that can be stored, then on typing.
+  for (var i = 0; i < 9 && await input.getAttribute('aria-invalid'); i += 1) await page.keyboard.press('Control+z');
+  assert.equal(await input.getAttribute('aria-invalid'), null);
+  assert.equal(await note.count(), 0);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.type('b{c');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#altPopover').isVisible(), false);
+  assert.equal(await page.evaluate(function () { return window.WriteOnApp.getDoc().overflow[0].text; }), 'b{c');
+  assert.deepEqual(await takes(page, 0), ['The {old || >b} boat.']);
+  await done(s);
+});

@@ -336,3 +336,25 @@ test('slice M3: in nested bold and italic, and after escaped marks, the match se
   assert.ok(sel.anchorNode.parentElement.closest('em'), 'inside the italic word');
   await appDom.closeApp(ctx.dom);
 });
+
+test('Replace leaves words a take can\'t hold as they are, says so, and goes on (takes-marks)', function () {
+  var ctx = open();
+  press(ctx, null, 'h', { ctrl: true });
+  type(ctx, 'findInput', 'home');
+  type(ctx, 'replaceInput', 'ho}me');
+  var steps = ctx.App.getState().undoStack.length;
+  tick(ctx, 'replaceBtn');
+  tick(ctx, 'replaceAllBtn');
+  var state = ctx.App.getState();
+  assert.equal(state.docs[0].blocks[1].variants[0], 'The boats came {in late || >home} to the harbour.');
+  assert.equal(state.undoStack.length, steps, 'nothing changed, so no step');
+  var said = ctx.doc.getElementById('toastContainer').textContent;
+  assert.match(said, /“ho}me” can’t be a take/);
+  assert.match(said, /Replaced 0 matches; 1 is in a take/);
+  type(ctx, 'findInput', 'a');
+  type(ctx, 'replaceInput', '||');
+  tick(ctx, 'findAlts');
+  tick(ctx, 'replaceAllBtn');
+  assert.match(ctx.doc.getElementById('findCount').textContent, /of/, 'the ones left are still found');
+  assert.match(state.docs[0].blocks[1].variants[0], /\{in late \|\| >home\}/);
+});

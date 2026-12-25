@@ -737,6 +737,7 @@
    * localStorage before it first waits, so the words are kept though the page ends in this turn.
    */
   function saveBeforeLeaving() {
+    setAsideHeld(el('altPopover'));
     if (!state.dirtySaveTimer) return;
     clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = null;
@@ -1127,7 +1128,9 @@
   var editTakeButton = takesListUi.editTakeButton;
   var holdAltWidth = takesListUi.holdAltWidth;
   var markShowingTake = takesListUi.markShowingTake;
+  var holdNewTake = takesListUi.holdNewTake;
   var openTakeEditor = takesListUi.openTakeEditor;
+  var setAsideHeld = takesListUi.setAsideHeld;
   var releaseAltWidth = takesListUi.releaseAltWidth;
   var renderAltKeys = takesListUi.renderAltKeys;
   var returnAddsTake = takesListUi.returnAddsTake;
@@ -4980,6 +4983,12 @@
     var opts = Array.isArray(initialOptions) && initialOptions.length >= 2
       ? initialOptions
       : [coreMd, coreMd];
+    if (!Core.newTakesHold([
+      { kind: 'text', value: parts.beforeMd + leadWs }, { kind: 'alt', options: opts, active: 0 }, { kind: 'text', value: trailWs + parts.afterMd }
+    ])) {
+      showToast(Alternatives.refusedNote(coreMd));
+      return;
+    }
 
     pushUndoSnapshot();
     blk.variants[blk.activeVariant] =
@@ -6082,6 +6091,7 @@
     if (!target) return;
 
     var list = el('altOptionsList');
+    setAsideHeld(list);
     list.innerHTML = '';
 
     var options = [];
@@ -8514,10 +8524,11 @@
 
   /**
    * Undo and Redo are the page's where the words are the draft's: in a paragraph, and in a take in the
-   * takes list. Any other field, the new take line too, keeps its own.
+   * takes list. Any other field, the new take line too, keeps its own, and so does a take whose words
+   * can't be stored (aria-invalid): they aren't in the draft.
    */
   function undoIsThePages() {
-    return !inFormField() || document.activeElement.classList.contains('wo-alt-option-input');
+    return !inFormField() || document.activeElement.matches('.wo-alt-option-input:not([aria-invalid])');
   }
 
   /** A form field other than the source view's text area. */
@@ -9121,20 +9132,23 @@
     if (m) focusBlock(m.blockId, false);
   }
 
-  /** Replace matches in one step of the app's undo. */
+  /** Replace matches in one step of the app's undo; how many were left, in takes that can't hold the words. */
   function applyReplace(matches) {
     var doc = activeDoc();
-    if (!doc || !matches.length) return;
+    if (!doc || !matches.length) return 0;
+    var done = Find.replacing(doc.blocks, matches, el('replaceInput').value);
+    if (done.left.length === matches.length) return matches.length;
     pushUndoSnapshot();
-    doc.blocks = Find.replace(doc.blocks, matches, el('replaceInput').value);
+    doc.blocks = done.blocks;
     renderPageBlocks();
     saveToStorage();
+    return done.left.length;
   }
 
   function replaceCurrent() {
     var m = finder.matches[finder.index];
     if (!m) return;
-    applyReplace([m]);
+    if (applyReplace([m])) showToast(Alternatives.refusedNote(el('replaceInput').value));
     runFind();
     finder.index = Find.indexAfter(finder.matches, m, el('replaceInput').value.length);
     showFindMatch();
@@ -9142,9 +9156,9 @@
 
   function replaceAllMatches() {
     var n = finder.matches.length;
-    applyReplace(finder.matches);
+    var left = applyReplace(finder.matches);
     runFind();
-    if (n) showToast('Replaced ' + n + (n === 1 ? ' match' : ' matches'));
+    if (n) showToast(Find.replacedLabel(n - left, left));
   }
 
   function onFindKeydown(ev) {
@@ -11782,6 +11796,7 @@
       if (!el('altPopover').classList.contains('wo-hidden')) return;
       releaseAltWidth();
       finishTakeEdit();
+      setAsideHeld(el('altPopover'));
     }).observe(el('altPopover'), { attributes: true, attributeFilter: ['class'] });
     el('altMoreBtn').addEventListener('click', function () {
       setAltMoreOpen(el('altMoreMenu').classList.contains('wo-hidden'));
@@ -11807,7 +11822,7 @@
       ev.preventDefault();
       clearTakePreview();
       var val = el('altNewInput').value.trim();
-      if (!val) return;
+      if (!val || holdNewTake()) return;
       el('altNewInput').value = '';
       if (val === '??' || val.startsWith('?? ')) {
         var steer = val.slice(2).trim();

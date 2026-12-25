@@ -3729,6 +3729,18 @@ del.wo-alt-cut {
   box-sizing: border-box;
 }
 
+/* By a field whose words can't be stored as a take (src/takes-list-ui.js, holdWords). */
+.wo-alt-held {
+  margin: 0 7px 4px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
+  line-height: 1.4;
+  color: var(--wo-ink);
+}
+
+.wo-alt-add-form + .wo-alt-held {
+  margin-top: 4px;
+}
+
 /* The Lab's shorter take (the focused-writing review's FW-11; src/shorter-take-ui.js): a line that
  * says what to do, then the sentence as written and its copy, each run to the row's width with its
  * word count under it; the copy is where the caret is. Wider than a word's takes: a sentence of 27
@@ -13537,6 +13549,7 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
         <button id="altAnotherBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Write another take</button>
       </div>
       <p id="altParaHint" class="wo-alt-para-hint wo-hidden">Return adds a take · Shift+Return for a new line</p>
+      <span id="altHeldStatus" class="wo-sr-only" role="status"></span>
       <form id="altAddForm" class="wo-alt-add-form">
         <input id="altNewInput" type="text" aria-label="New take" placeholder="Add another take, or ?? to ask for one" autocomplete="off" />
         <button class="wo-btn wo-btn-outline wo-btn-xs" type="submit">Add</button>
@@ -21003,6 +21016,43 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       .join('');
   }
 
+  /** Stands where a take's words go, to see how the paragraph reads with a plain word there. */
+  var PLAIN_WORD = '\uE002';
+
+  /** How the paragraph reads back with `words` in one place of a take, and the take at `showing` showing. */
+  function readBack(tokens, at, place, words, showing) {
+    var options = tokens[at].options.slice();
+    options[place] = words;
+    var take = Object.assign({}, tokens[at], { options: options, active: showing });
+    var md = serializeInlineTokens(tokens.slice(0, at).concat(take, tokens.slice(at + 1)));
+    return parseInlineTokens(md).map(function (tok) {
+      return tok.kind === 'alt' ? { group: tok.chordGroup, active: tok.active, options: tok.options } : serializeInlineTokens([tok]);
+    });
+  }
+
+  /**
+   * Whether the take at tokens[at] can hold `words` in its `place`. The takes syntax has no escape,
+   * so the paragraph is written and parsed: it must read as it does with a plain word there, but for
+   * the words, whichever take is showing.
+   */
+  function takeHolds(tokens, at, place, words) {
+    var options = tokens[at].options;
+    return options.every(function (_, showing) {
+      var wanted = readBack(tokens, at, place, PLAIN_WORD, showing);
+      var take = wanted.find(function (t) { return t.options && t.options.length === options.length && t.options[place] === PLAIN_WORD; });
+      if (!take) return false;
+      take.options[place] = String(words).trim();
+      return JSON.stringify(readBack(tokens, at, place, words, showing)) === JSON.stringify(wanted);
+    });
+  }
+
+  /** Whether each take just made in these tokens (it has no id: the parser gives one) holds all its words. */
+  function newTakesHold(tokens) {
+    return tokens.every(function (tok, at) {
+      return tok.kind !== 'alt' || tok.id || tok.options.every(function (words, place) { return takeHolds(tokens, at, place, words); });
+    });
+  }
+
   /**
    * Resolve a raw inline variant string to settled clean Markdown text:
    * - picks only the active option from inline alternatives
@@ -21864,6 +21914,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     joinMarkdownSegments: joinMarkdownSegments,
     mergeAdjacentTextTokens: mergeAdjacentTextTokens,
     serializeInlineTokens: serializeInlineTokens,
+    takeHolds: takeHolds,
+    newTakesHold: newTakesHold,
     resolveInlineClean: resolveInlineClean,
     parseInlineRuns: parseInlineRuns,
     createInlineRunRegex: createInlineRunRegex,
@@ -29233,16 +29285,65 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return out;
   }
 
-  /** New blocks with the given matches replaced; the blocks passed in are not changed. */
-  function replace(blocks, matches, replacement) {
+  /** Whether text[at] is in a take of an inline alternative. */
+  function inTake(text, at) {
+    for (var i = 0; i <= at; i += 1) {
+      var markup = text[i] === '{' ? markupAt(text, i) : null;
+      if (!markup) continue;
+      if (at < markup.end) return markup.parts.length > 1; // a ghost has one part
+      i = markup.end - 1;
+    }
+    return false;
+  }
+
+  var SPOT = '\uE003'; // stands for the replaced words while the take is found
+
+  /** Whether the take that text[m.start..m.end) is in can't hold the replacement (Core.takeHolds). */
+  function breaksTake(text, m, replacement) {
+    if (!inTake(text, m.start)) return false;
+    var Core = core();
+    var before = text.slice(0, m.start);
+    var after = text.slice(m.end);
+    var place = -1;
+    var tokens = Core.parseInlineTokens(before + SPOT + after);
+    var at = tokens.findIndex(function (t) {
+      place = t.kind === 'alt' ? t.options.findIndex(function (o) { return o.indexOf(SPOT) !== -1; }) : -1;
+      return place !== -1;
+    });
+    if (at === -1) return true;
+    var words = tokens[at].options[place].split(SPOT).join(replacement).trim();
+    if (!Core.takeHolds(tokens, at, place, words)) return true;
+    tokens[at].options[place] = words;
+    // The takes may be written closer together than the app writes them ({a||b}): read them as they are.
+    return Core.serializeInlineTokens(Core.parseInlineTokens(before + replacement + after)) !== Core.serializeInlineTokens(tokens);
+  }
+
+  /**
+   * New blocks with the given matches replaced, but for those in a take that can't hold the new
+   * words, which are `left`; the blocks passed in are not changed.
+   */
+  function replacing(blocks, matches, replacement) {
     var out = blocks.slice();
+    var left = [];
     matches.slice().sort(function (a, b) { return b.start - a.start; }).forEach(function (m) {
       var b = out[m.blockIndex];
       if (b === blocks[m.blockIndex]) out[m.blockIndex] = b = Object.assign({}, b, { variants: b.variants.slice() });
       var v = b.variants[m.variant];
-      b.variants[m.variant] = v.slice(0, m.start) + replacement + v.slice(m.end);
+      if (breaksTake(v, m, replacement)) left.push(m);
+      else b.variants[m.variant] = v.slice(0, m.start) + replacement + v.slice(m.end);
     });
-    return out;
+    return { blocks: out, left: left };
+  }
+
+  function replace(blocks, matches, replacement) {
+    return replacing(blocks, matches, replacement).blocks;
+  }
+
+  /** What Replace all did: "Replaced 3 matches", and how many a take couldn't take. */
+  function replacedLabel(done, left) {
+    var label = 'Replaced ' + done + (done === 1 ? ' match' : ' matches');
+    if (!left) return label;
+    return label + (left === 1 ? '; 1 is in a take that' : '; ' + left + ' are in takes that') + ' can’t hold the new words';
   }
 
   function compare(a, b) {
@@ -29294,6 +29395,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     findInText: findInText,
     find: find,
     replace: replace,
+    replacing: replacing,
+    replacedLabel: replacedLabel,
     indexAfter: indexAfter,
     keep: keep,
     step: step,
@@ -29574,7 +29677,32 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return (index === 0 ? 'as written' : 'yours') + ' · ' + count + (count === 1 ? ' word' : ' words') + (isShowing ? ' · showing' : '');
   }
 
+  /*
+   * Words a take can't hold (stream #188, takes-marks; the rule is Core.takeHolds): what the list says
+   * by the field, what a refused take says, and what is said once the words are in Overflow.
+   */
+  var WHY_NOT = 'Usually it is a { or } without its pair, ||, or a > at the start.';
+
+  /** By the field: `kept` is what the draft still has there, or null for a take not yet added. */
+  function heldNote(kept) {
+    if (kept === null) return 'These words can’t be a take as they are. ' + WHY_NOT;
+    var still = clipTake(kept) ? 'It still has “' + clipTake(kept) + '”. ' : 'It still has the take empty. ';
+    return 'The draft can’t keep these words as a take. ' + still + WHY_NOT;
+  }
+
+  function refusedNote(words) {
+    return '“' + clipTake(words) + '” can’t be a take. ' + WHY_NOT;
+  }
+
+  function movedNote(wordings) {
+    if (wordings.length === 1) return '“' + clipTake(wordings[0]) + '” can’t be a take, so it’s in Overflow';
+    return wordings.length + ' takes couldn’t be stored, so they’re in Overflow';
+  }
+
   var WriteOnAlternatives = {
+    heldNote: heldNote,
+    refusedNote: refusedNote,
+    movedNote: movedNote,
     addPlaceholder: addPlaceholder,
     isUntouched: isUntouched,
     SHORTER_NOTE: SHORTER_NOTE,
@@ -48999,6 +49127,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 (function (root) {
   'use strict';
 
+  var Alternatives = root.WriteOnAlternatives;
   var Audio = root.WriteOnAudio;
   var Claims = root.WriteOnClaims;
   var Consistency = root.WriteOnConsistency;
@@ -49101,6 +49230,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         var idx = phraseAt(val, phrase);
         if (idx === -1) continue;
         tokens.splice.apply(tokens, [i, 1].concat(altTokensFor(val, idx, phrase, suggestion)));
+        if (!Core.newTakesHold(tokens)) return { applied: false, refused: true, text: rawVariant };
         if (Guides.syncArticlesInTokens) tokens = Guides.syncArticlesInTokens(tokens).tokens;
         return { applied: true, text: Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(tokens)) };
       }
@@ -49112,6 +49242,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       var blk = findBlock(doc, blockId);
       if (!blk || !phrase || !suggestion) return false;
       var res = replaceFirstPhraseWithAlt(blk.variants[blk.activeVariant], phrase, suggestion);
+      if (res.refused) showToast(Alternatives.refusedNote(suggestion));
       if (!res.applied) return false;
       pushUndoSnapshot();
       blk.variants[blk.activeVariant] = res.text;
@@ -51392,14 +51523,15 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     /**
      * A long sentence, passive voice or an adverb: make the words an alternative of themselves and
      * open it, so the writer can write the other take. Where the words can't be found as plain
-     * text (formatting inside them), open the paragraph's alternatives instead.
+     * text (formatting inside them), or a take can't hold them (Core.takeHolds), open the
+     * paragraph's alternatives instead.
      */
     function alternativeForLabFinding(f) {
       var blk = findBlock(activeDoc(), f.blockId);
       if (!blk) return;
       var raw = blk.variants[blk.activeVariant];
       var tokens = LabView.withAlternative(Core.parseInlineTokens(raw), f.matches[0]);
-      if (!tokens) {
+      if (!tokens || !Core.newTakesHold(tokens)) {
         openBlockAltPopover(blk.id);
         // The writer asked for a take to write: the copy is made here, not by opening the tab (U11a).
         if (blk.variants.length < 2) {
@@ -52573,6 +52705,37 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return fresh;
     }
 
+    /** Whether a word's takes, were they `options`, could hold the one in `place` (Core.takeHolds). */
+    function holds(ctx, options, place) {
+      var tokens = ctx.tokens.slice();
+      tokens[ctx.tokenIndex] = Object.assign({}, ctx.token, { options: options });
+      return Core.takeHolds(tokens, ctx.tokenIndex, place, options[place]);
+    }
+
+    /** Those of `takes` that a word's list can hold. */
+    function thoseHeld(ctx, takes) {
+      var there = isUntouchedPair(ctx.token.options) ? [ctx.token.options[0]] : ctx.token.options;
+      return takes.reduce(function (list, take) {
+        var next = list.concat(take);
+        return holds(ctx, next, next.length - 1) ? next : list;
+      }, there).slice(there.length);
+    }
+
+    /** The new takes the open list takes: none it has already, and none a word's list can't hold. */
+    function acceptedTakes(newItems, read, source) {
+      var fresh = source
+        ? OfflineTakes.filterDistinctAlternatives(newItems, read.current, read.takes, newItems.length)
+        : newTypedTakes(newItems, read.takes);
+      return read.ctx ? thoseHeld(read.ctx, fresh) : fresh;
+    }
+
+    /** Whether `left` can stand as a word's takes: the first can't begin as a link or a ghost does. */
+    function canStand(ctx, left) {
+      if (left.length < 2 || holds(ctx, left, 0)) return true;
+      showToast('Not removed: “' + left[0] + '” can’t be the first take');
+      return false;
+    }
+
     /** Record in the draft who suggested each take, so it keeps its source. */
     function noteSources(takes, source) {
       var meta = app.activeDoc().meta;
@@ -52621,9 +52784,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (!target || !Array.isArray(newItems) || newItems.length === 0) return [];
       var read = readTarget(target);
       if (!read) return [];
-      var accepted = source
-        ? OfflineTakes.filterDistinctAlternatives(newItems, read.current, read.takes, newItems.length)
-        : newTypedTakes(newItems, read.takes);
+      var accepted = acceptedTakes(newItems, read, source);
       if (!accepted.length) return [];
       app.pushUndoSnapshot();
       if (source) noteSources(accepted, source);
@@ -52656,6 +52817,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       var ctx = wordContext(target);
       if (!ctx) return false;
       var kept = writersOwn(ctx.token.options);
+      if (!canStand(ctx, kept)) return false;
+      app.pushUndoSnapshot();
       if (kept.length === 1) {
         ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: kept[0] };
         app.commitInlineTokens(target.blockId, ctx.tokens);
@@ -52672,6 +52835,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function clearFromParagraph(target) {
       var blk = paragraph(target);
       if (!blk) return false;
+      app.pushUndoSnapshot();
       blk.variants = writersOwn(blk.variants);
       blk.activeVariant = 0;
       app.renderSingleBlock(target.blockId);
@@ -52684,7 +52848,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function clearBotAlternatives() {
       var target = state.altTarget;
       if (!target) return false;
-      app.pushUndoSnapshot();
       var cleared = target.mode === 'inline' ? clearFromWord(target) : clearFromParagraph(target);
       if (cleared) showToast('Cleared AI suggestions');
       return cleared;
@@ -52846,22 +53009,31 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       return Object.keys(SET_ASIDE).filter(function (kind) { return went[kind]; }).map(function (kind) { return SET_ASIDE[kind]; });
     }
 
-    /** The word's take becomes the sentence's: its first take and the showing one (slice 7). */
+    /**
+     * The word's take becomes the sentence's: its first take and the showing one (slice 7). False, and
+     * nothing changes, when the sentence has words a take can't hold.
+     */
     function makeSentenceTakes() {
       var target = state.altTarget;
       var ctx = wordContext(target);
-      if (!ctx) return;
-      app.pushUndoSnapshot();
+      if (!ctx) return true;
       var parts = sentenceParts(ctx);
       var first = sentenceWith(parts, ctx.token.options[0]);
       var second = shownSentence(ctx);
-      var went = setAsideFromSentence(parts, ctx.token);
       var take = { kind: 'alt', options: [first, second], active: first === second ? 0 : 1 };
+      var tokens = parts.head.concat(take, parts.tail);
+      if (!Core.newTakesHold(tokens)) {
+        showToast(Alternatives.refusedNote(second));
+        return false;
+      }
+      app.pushUndoSnapshot();
+      var went = setAsideFromSentence(parts, ctx.token);
       var headTakes = parts.head.filter(function (t) { return t.kind === 'alt'; }).length;
-      app.commitInlineTokens(target.blockId, parts.head.concat(take, parts.tail), headTakes);
+      app.commitInlineTokens(target.blockId, tokens, headTakes);
       app.refreshStatsAndLabIndicators();
       app.renderAltPopoverContent();
       if (went.length) showToast('This sentence’s ' + went.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' moved to Overflow');
+      return true;
     }
 
     function copyTokens(tokens) {
@@ -53056,8 +53228,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     function removeFromWord(target, idx) {
       var ctx = wordContext(target);
       if (!ctx || ctx.token.options.length <= 1) return;
-      app.pushUndoSnapshot();
       var token = ctx.token;
+      if (idx === 0 && !canStand(ctx, token.options.slice(1))) return;
+      app.pushUndoSnapshot();
       token.options.splice(idx, 1);
       // Linked choices show by place in their lists, so a linked one keeps its place.
       token.active = showingWithout(token.chordGroup ? token.active : idx, token.active, token.options.length);
@@ -53351,11 +53524,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var renderAltPopoverContent = app.renderAltPopoverContent;
     var renderSingleBlock = app.renderSingleBlock;
+    var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var scheduleSave = app.scheduleSave;
     var shownSentence = app.shownSentence;
     var shownThemeHas = app.shownThemeHas;
     var shortcutLabel = app.shortcutLabel;
     var shorterTakeUi = app.shorterTakeUi;
+    var showToast = app.showToast;
 
     /** Show a word's take at `idx`; the index shown, or null when nothing changed. */
     function chooseInWord(target, idx) {
@@ -53402,7 +53577,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         rows[r].querySelector('.wo-alt-radio').setAttribute('aria-checked', showing ? 'true' : 'false');
         var prov = rows[r].querySelector('.wo-alt-prov');
         prov.textContent = Alternatives.takeLabel(rows[r].getAttribute('data-source'), showing);
-        if (showing) el('altSettleBtn').textContent = Alternatives.keepLabel(rows[r].querySelector('.wo-alt-option-input').value);
+        if (showing) el('altSettleBtn').textContent = Alternatives.keepLabel(storedWords(rows[r].querySelector('.wo-alt-option-input')));
       }
       shorterTakeUi.dress();
     }
@@ -53426,6 +53601,92 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       renderAltPopoverContent();
     }
 
+    /*
+     * Words a take can't hold (takes-marks; the rule is Core.takeHolds). They never reach the draft:
+     * the field keeps them, marked aria-invalid with a note under it, until they can be stored. When
+     * the field goes first, they go to Overflow, so nothing typed is lost.
+     */
+    var heldIn = null; // the id of the draft they were typed in
+    var notes = 0;
+
+    function isHeld(input) {
+      return input.hasAttribute('aria-invalid');
+    }
+
+    /** What the draft has for a field: its words, or, while they can't be stored, the last that were. */
+    function storedWords(input) {
+      return isHeld(input) ? input.getAttribute('data-kept') : input.value;
+    }
+
+    /** Say by the field that its words aren't in the draft, which has `kept` (null on the new take line). */
+    function holdWords(input, kept) {
+      if (isHeld(input)) return;
+      heldIn = activeDoc().id;
+      notes += 1;
+      var note = document.createElement('p');
+      note.id = 'altHeld' + notes;
+      note.className = 'wo-alt-held';
+      note.textContent = Alternatives.heldNote(kept);
+      input.closest('.wo-alt-option-row, form').insertAdjacentElement('afterend', note);
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', note.id);
+      input.setAttribute('data-kept', kept || '');
+      el('altHeldStatus').textContent = note.textContent;
+      positionAltPopover();
+    }
+
+    function letGo(input) {
+      if (!isHeld(input)) return;
+      el(input.getAttribute('aria-describedby')).remove();
+      ['aria-invalid', 'aria-describedby', 'data-kept'].forEach(function (name) { input.removeAttribute(name); });
+      el('altHeldStatus').textContent = '';
+      positionAltPopover();
+    }
+
+    /** The fields in `place` are about to go: words they still hold go to Overflow, as one undo step. */
+    function setAsideHeld(place) {
+      var fields = Array.from(place.querySelectorAll('[aria-invalid]'));
+      if (!fields.length) return;
+      var wordings = fields.map(function (input) {
+        var words = input.value.trim();
+        input.value = storedWords(input);
+        letGo(input);
+        return words;
+      });
+      var doc = state.docs.find(function (d) { return d.id === heldIn; });
+      if (!doc) return;
+      if (doc === activeDoc()) pushUndoSnapshot();
+      wordings.forEach(function (words) {
+        doc.overflow.unshift({ id: Core.nextId('ov'), text: words, createdAt: Date.now() });
+      });
+      refreshStatsAndLabIndicators();
+      scheduleSave();
+      showToast(Alternatives.movedNote(wordings));
+    }
+
+    /** Whether the new take line's words can be a take of the open word; "??" asks for suggestions instead. */
+    function newTakeHolds(words) {
+      var target = state.altTarget;
+      var ctx = target && target.mode === 'inline' ? getAltTokenContext(target.blockId, target.altId) : null;
+      if (!ctx || !Alternatives.typedPreview(words)) return true;
+      ctx.token.options.push(words);
+      return Core.takeHolds(ctx.tokens, ctx.tokenIndex, ctx.token.options.length - 1, words);
+    }
+
+    /** The new take line on Return: whether it keeps its words, because a take can't hold them. */
+    function holdNewTake() {
+      var line = el('altNewInput');
+      if (newTakeHolds(line.value)) return false;
+      holdWords(line, null);
+      return true;
+    }
+
+    el('altNewInput').addEventListener('input', function (ev) {
+      if (isHeld(ev.target) && newTakeHolds(ev.target.value)) letGo(ev.target);
+    });
+    // Suggest takes the line's words as what to ask for.
+    el('altAiSuggestBtn').addEventListener('click', function () { letGo(el('altNewInput')); });
+
     function updateAltOptionText(idx, input) {
       var text = input.value;
       var target = state.altTarget;
@@ -53434,6 +53695,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (target.mode === 'inline') {
         var ctx = getAltTokenContext(target.blockId, target.altId);
         if (!ctx) return;
+        if (!Core.takeHolds(ctx.tokens, ctx.tokenIndex, idx, text)) {
+          holdWords(input, ctx.token.options[idx]);
+          return;
+        }
+        letGo(input);
         beginTakeEdit(input);
         ctx.token.options[idx] = text;
         optionsRef = ctx.token.options;
@@ -53486,7 +53752,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (!target) return;
       if (state.altSentenceOffer) {
         state.altSentenceOffer = false;
-        makeSentenceTakes();
+        if (makeSentenceTakes() === false) {
+          state.altSentenceOffer = true;
+          return;
+        }
       } else {
         var blk = findBlock(activeDoc(), target.blockId);
         if (!blk) return;
@@ -53796,11 +54065,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       describeMoreItems: describeMoreItems,
       editTakeButton: editTakeButton,
       holdAltWidth: holdAltWidth,
+      holdNewTake: holdNewTake,
       markShowingTake: markShowingTake,
       openTakeEditor: openTakeEditor,
       releaseAltWidth: releaseAltWidth,
       renderAltKeys: renderAltKeys,
       returnAddsTake: returnAddsTake,
+      setAsideHeld: setAsideHeld,
       showOneTake: showOneTake,
       showTakePreview: showTakePreview,
       updateAltOptionText: updateAltOptionText,
@@ -58618,6 +58889,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
    * localStorage before it first waits, so the words are kept though the page ends in this turn.
    */
   function saveBeforeLeaving() {
+    setAsideHeld(el('altPopover'));
     if (!state.dirtySaveTimer) return;
     clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = null;
@@ -59008,7 +59280,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var editTakeButton = takesListUi.editTakeButton;
   var holdAltWidth = takesListUi.holdAltWidth;
   var markShowingTake = takesListUi.markShowingTake;
+  var holdNewTake = takesListUi.holdNewTake;
   var openTakeEditor = takesListUi.openTakeEditor;
+  var setAsideHeld = takesListUi.setAsideHeld;
   var releaseAltWidth = takesListUi.releaseAltWidth;
   var renderAltKeys = takesListUi.renderAltKeys;
   var returnAddsTake = takesListUi.returnAddsTake;
@@ -62861,6 +63135,12 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var opts = Array.isArray(initialOptions) && initialOptions.length >= 2
       ? initialOptions
       : [coreMd, coreMd];
+    if (!Core.newTakesHold([
+      { kind: 'text', value: parts.beforeMd + leadWs }, { kind: 'alt', options: opts, active: 0 }, { kind: 'text', value: trailWs + parts.afterMd }
+    ])) {
+      showToast(Alternatives.refusedNote(coreMd));
+      return;
+    }
 
     pushUndoSnapshot();
     blk.variants[blk.activeVariant] =
@@ -63963,6 +64243,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (!target) return;
 
     var list = el('altOptionsList');
+    setAsideHeld(list);
     list.innerHTML = '';
 
     var options = [];
@@ -66395,10 +66676,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   /**
    * Undo and Redo are the page's where the words are the draft's: in a paragraph, and in a take in the
-   * takes list. Any other field, the new take line too, keeps its own.
+   * takes list. Any other field, the new take line too, keeps its own, and so does a take whose words
+   * can't be stored (aria-invalid): they aren't in the draft.
    */
   function undoIsThePages() {
-    return !inFormField() || document.activeElement.classList.contains('wo-alt-option-input');
+    return !inFormField() || document.activeElement.matches('.wo-alt-option-input:not([aria-invalid])');
   }
 
   /** A form field other than the source view's text area. */
@@ -67002,20 +67284,23 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (m) focusBlock(m.blockId, false);
   }
 
-  /** Replace matches in one step of the app's undo. */
+  /** Replace matches in one step of the app's undo; how many were left, in takes that can't hold the words. */
   function applyReplace(matches) {
     var doc = activeDoc();
-    if (!doc || !matches.length) return;
+    if (!doc || !matches.length) return 0;
+    var done = Find.replacing(doc.blocks, matches, el('replaceInput').value);
+    if (done.left.length === matches.length) return matches.length;
     pushUndoSnapshot();
-    doc.blocks = Find.replace(doc.blocks, matches, el('replaceInput').value);
+    doc.blocks = done.blocks;
     renderPageBlocks();
     saveToStorage();
+    return done.left.length;
   }
 
   function replaceCurrent() {
     var m = finder.matches[finder.index];
     if (!m) return;
-    applyReplace([m]);
+    if (applyReplace([m])) showToast(Alternatives.refusedNote(el('replaceInput').value));
     runFind();
     finder.index = Find.indexAfter(finder.matches, m, el('replaceInput').value.length);
     showFindMatch();
@@ -67023,9 +67308,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   function replaceAllMatches() {
     var n = finder.matches.length;
-    applyReplace(finder.matches);
+    var left = applyReplace(finder.matches);
     runFind();
-    if (n) showToast('Replaced ' + n + (n === 1 ? ' match' : ' matches'));
+    if (n) showToast(Find.replacedLabel(n - left, left));
   }
 
   function onFindKeydown(ev) {
@@ -69663,6 +69948,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (!el('altPopover').classList.contains('wo-hidden')) return;
       releaseAltWidth();
       finishTakeEdit();
+      setAsideHeld(el('altPopover'));
     }).observe(el('altPopover'), { attributes: true, attributeFilter: ['class'] });
     el('altMoreBtn').addEventListener('click', function () {
       setAltMoreOpen(el('altMoreMenu').classList.contains('wo-hidden'));
@@ -69688,7 +69974,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       ev.preventDefault();
       clearTakePreview();
       var val = el('altNewInput').value.trim();
-      if (!val) return;
+      if (!val || holdNewTake()) return;
       el('altNewInput').value = '';
       if (val === '??' || val.startsWith('?? ')) {
         var steer = val.slice(2).trim();

@@ -80,7 +80,7 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 ## Single-File Working `.md` Format
 
 Write_On stores working state in plain, human-readable Markdown:
-- Inline alternatives: `{first phrasing || >second active phrasing || third}`
+- Inline alternatives: `{first phrasing || >second active phrasing || third}`. A take can't hold a `{` or `}` without its pair, a `||`, or a `>` at its start: the takes list says so by the field, the draft keeps the last words it could store, and what was typed goes to Overflow if the list is closed
 - Inline ghosted text: `{~~dimmed words~~}`
 - Paragraph alternatives: `:::alt` ... `---` ... `:::` (`:::alt [2]` when take 2 is active)
 - Ghosted paragraphs: `:::ghost` ... `:::`

@@ -213,6 +213,43 @@
       .join('');
   }
 
+  /** Stands where a take's words go, to see how the paragraph reads with a plain word there. */
+  var PLAIN_WORD = '\uE002';
+
+  /** How the paragraph reads back with `words` in one place of a take, and the take at `showing` showing. */
+  function readBack(tokens, at, place, words, showing) {
+    var options = tokens[at].options.slice();
+    options[place] = words;
+    var take = Object.assign({}, tokens[at], { options: options, active: showing });
+    var md = serializeInlineTokens(tokens.slice(0, at).concat(take, tokens.slice(at + 1)));
+    return parseInlineTokens(md).map(function (tok) {
+      return tok.kind === 'alt' ? { group: tok.chordGroup, active: tok.active, options: tok.options } : serializeInlineTokens([tok]);
+    });
+  }
+
+  /**
+   * Whether the take at tokens[at] can hold `words` in its `place`. The takes syntax has no escape,
+   * so the paragraph is written and parsed: it must read as it does with a plain word there, but for
+   * the words, whichever take is showing.
+   */
+  function takeHolds(tokens, at, place, words) {
+    var options = tokens[at].options;
+    return options.every(function (_, showing) {
+      var wanted = readBack(tokens, at, place, PLAIN_WORD, showing);
+      var take = wanted.find(function (t) { return t.options && t.options.length === options.length && t.options[place] === PLAIN_WORD; });
+      if (!take) return false;
+      take.options[place] = String(words).trim();
+      return JSON.stringify(readBack(tokens, at, place, words, showing)) === JSON.stringify(wanted);
+    });
+  }
+
+  /** Whether each take just made in these tokens (it has no id: the parser gives one) holds all its words. */
+  function newTakesHold(tokens) {
+    return tokens.every(function (tok, at) {
+      return tok.kind !== 'alt' || tok.id || tok.options.every(function (words, place) { return takeHolds(tokens, at, place, words); });
+    });
+  }
+
   /**
    * Resolve a raw inline variant string to settled clean Markdown text:
    * - picks only the active option from inline alternatives
@@ -1074,6 +1111,8 @@
     joinMarkdownSegments: joinMarkdownSegments,
     mergeAdjacentTextTokens: mergeAdjacentTextTokens,
     serializeInlineTokens: serializeInlineTokens,
+    takeHolds: takeHolds,
+    newTakesHold: newTakesHold,
     resolveInlineClean: resolveInlineClean,
     parseInlineRuns: parseInlineRuns,
     createInlineRunRegex: createInlineRunRegex,
