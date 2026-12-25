@@ -162,7 +162,8 @@ test('never on a first launch, never to a writer who chose a view, never twice, 
 test('the note says the view and offers the way back; the flag starts unset and is stored once set (F6)', function () {
   assert.equal(Starting.WRITE_NOTE.text, 'Showing Write');
   assert.equal(Starting.WRITE_NOTE.back, 'Review');
-  assert.ok(Starting.WRITE_NOTE.ms >= 7000, 'long enough to be read at a launch');
+  assert.equal(Starting.WRITE_NOTE.close, 'Close this note');
+  assert.equal('ms' in Starting.WRITE_NOTE, false, 'it stays until it is answered (OQ-04 B)');
   assert.equal(Settings.defaults().writeFirstTold, false);
   assert.equal(Settings.stored({ writeFirstTold: true }).writeFirstTold, true);
   assert.equal(Settings.forStorage({ writeFirstTold: true }).writeFirstTold, true);

@@ -800,6 +800,7 @@
      */
     function tabToShow(wanted) {
       var offered = pageOffered();
+      if (wanted === 'ghost') return 'blog'; // "Publish to your blog", by name (OQ-11): 'blog' alone is Publish… itself
       if (isTab(wanted) && wanted !== 'blog' && (wanted !== 'page' || offered)) return wanted;
       if (offered && app.pageFirst()) return 'page';
       return lastUsed() || 'file';

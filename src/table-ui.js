@@ -282,6 +282,7 @@
       var table = document.createElement('table');
       table.className = 'wo-table';
       table.setAttribute('aria-label', Tables.label(model));
+      table.setAttribute('aria-describedby', 'blkTableKeys'); // how its keys work, the Down arrow that leaves it included (OQ-01 A)
       table.appendChild(section('thead', block, model, 0, 1));
       if (model.rows.length > 1) table.appendChild(section('tbody', block, model, 1, model.rows.length));
       wrap.appendChild(table);

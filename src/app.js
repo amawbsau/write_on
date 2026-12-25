@@ -6256,18 +6256,29 @@
     }
     if (prev !== next && !quiet) showToast('View: ' + ViewMode.label(next));
     renderViewMode(next);
+    if (prev !== currentViewMode()) openLabOnReview(false);
     return next;
+  }
+
+  /**
+   * Review has been entered: the Lab opens beside the page (FW-09; OQ-03 B), by ViewMode.opensLab.
+   * `launch` is the app opening into a stored Review.
+   */
+  function openLabOnReview(launch) {
+    var where = { focus: state.settings.chrome === 'minimal', launch: launch, phone: phoneWidth() };
+    if (!state.labOpen && ViewMode.opensLab(currentViewMode(), where)) toggleLabDrawer(true);
   }
 
 
   /**
    * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
-   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it. Not
-   * in focus mode, which shows the page alone: there the Lab is opened from the dock.
+   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it, and
+   * choosing it again opens a Lab that was closed. Not in focus mode, which shows the page alone:
+   * there the Lab is opened from the dock.
    */
   function chooseViewMode(mode) {
     var next = setViewMode(mode);
-    if (next === 'review' && !state.labOpen && state.settings.chrome !== 'minimal') toggleLabDrawer(true);
+    openLabOnReview(false);
     return next;
   }
 
@@ -7284,6 +7295,19 @@
     return phoneWidth() && el('settingsModal').getAttribute('data-face') === 'list';
   }
 
+  /** Back from a section to the list of sections, the focus on the row it came from. */
+  function backToSettingsList() {
+    showSettingsFace('back');
+    el('settingsSections').querySelector('[aria-selected="true"]').focus();
+  }
+
+  /** Esc in a section of Settings on a phone goes back to the list first (OQ-20 B). Whether it did. */
+  function escapeSettingsSection() {
+    var inSection = activeModalContext && activeModalContext.id === 'settingsModal' && phoneWidth() && el('settingsModal').getAttribute('data-face') === 'section';
+    if (inSection) backToSettingsList();
+    return Boolean(inSection);
+  }
+
   /** On a phone the tabs are one row that scrolls sideways (DR12): the selected one is kept in view. */
   function showSelectedSettingsTab() {
     var list = el('settingsSections');
@@ -7313,10 +7337,7 @@
       showSettingsSection(tab);
       if (phoneWidth()) el('settingsBackBtn').focus(); // the list has gone: the way back takes the focus
     });
-    el('settingsBackBtn').addEventListener('click', function () {
-      showSettingsFace('back');
-      list.querySelector('[aria-selected="true"]').focus();
-    });
+    el('settingsBackBtn').addEventListener('click', backToSettingsList);
     list.addEventListener('keydown', function (ev) {
       var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
       var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
@@ -9359,6 +9380,7 @@
         // A popover that closed under the focus leaves it nowhere: back to the caret (FW-03; P5's takes list).
         if (popoverWasOpen && !activeModalContext) startingUi.backIfLost();
         clearMultiBlockSelection();
+        if (escapeSettingsSection()) return;
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
         if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
         if (el('blindSettleModal') && !activeModalContext) el('blindSettleModal').classList.add('wo-hidden');
@@ -9859,7 +9881,8 @@
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
     else keepWriting.openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
-    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review as it was: no panel opens
+    if (state.settings.viewMode === 'review') openLabOnReview(true); // a launch into a stored Review opens the Lab, as choosing it does (OQ-03 B)
+    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review, as choosing it: the Lab opens too (OQ-04 B)
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 

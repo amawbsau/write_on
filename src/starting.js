@@ -99,9 +99,10 @@
 
   /**
    * The note a writer who never chose a view gets once (F6, ADR 0067): their theme showed Review,
-   * and the view is now Write. "Showing Write · Review", the button going back to Review.
+   * and the view is now Write. "Showing Write · Review ×", the button going back to Review. It
+   * stays until it is answered: Review, its close, or the first word typed (OQ-04 B).
    */
-  var WRITE_NOTE = { text: 'Showing Write', back: 'Review', ms: 12000 };
+  var WRITE_NOTE = { text: 'Showing Write', back: 'Review', close: 'Close this note' };
 
   /**
    * Whether this launch says so: drafts were stored (a return, so not a new writer), no view was

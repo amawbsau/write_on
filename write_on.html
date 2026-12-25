@@ -4986,6 +4986,19 @@ input[aria-invalid="true"] {
   max-width: calc(100vw - 24px);
 }
 
+/* The close of a note that stays until it is answered ("Showing Write", OQ-04): a plain ×, not a link. */
+.wo-toast-close {
+  margin-left: 4px;
+  padding: 0 4px;
+  font-size: 1.2em;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.wo-write-note {
+  pointer-events: auto;
+}
+
 /* A file that could not be opened, saved or exported (EL-03, src/file-ui.js): said above the
    toasts, and it stays until dismissed. */
 .wo-file-alert {
@@ -6611,6 +6624,14 @@ body.wo-drawing-open #appRoot {
   flex: 0 0 100%;
   font-size: 11px;
   color: var(--wo-ink-muted);
+}
+
+/* How a table's keys work (OQ-01 A): one quiet line under its tools. */
+.wo-table-keys {
+  margin: 6px 10px 2px;
+  max-width: 30em;
+  font: 400 calc(11.5px + var(--wo-chrome-step)) / 1.4 var(--wo-font-sans);
+  color: var(--wo-ink-soft);
 }
 
 .wo-table-tools .wo-type-chip:disabled {
@@ -13636,7 +13657,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
             <button id="insertImageBtn" class="wo-menu-item" type="button" title="Insert an image"><span>Image…</span></button>
             <button id="insertMathBtn" class="wo-menu-item" type="button" title="Insert an equation (LaTeX)"><span>Equation</span></button>
             <button id="insertDrawingBtn" class="wo-menu-item" type="button" title="Draw a figure for this piece"><span>Drawing…</span></button>
-            <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with"><span>Table</span></button>
+            <button id="insertTableBtn" class="wo-menu-item" type="button" title="Insert a table: three columns and two rows to start with. Tab in its last cell adds a row; the Down arrow leaves the table"><span>Table</span></button>
             <button id="insertCitationBtn" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="citePopover" title="Cite one of this draft's references where the caret is"><span>Citation…</span></button>
             <div class="wo-menu-divider"></div>
             <button id="menuReferences" class="wo-menu-item" type="button" aria-haspopup="dialog" aria-controls="referencesModal" title="References: this draft's sources, as BibTeX, kept with the draft"><span>References…</span></button>
@@ -14543,6 +14564,8 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           <button class="wo-type-chip" data-table-op="align-center" type="button" aria-label="Centre the column">Centre</button>
           <button class="wo-type-chip" data-table-op="align-right" type="button" aria-label="Align the column right">Right</button>
         </div>
+        <!-- OQ-01 A: how a table's keys work, said in its menu and as the table's description (src/table-ui.js) -->
+        <p id="blkTableKeys" class="wo-table-keys">Tab moves to the next cell, and in the last cell adds a row. The Down arrow in the last row leaves the table.</p>
         <div class="wo-menu-divider"></div>
       </div>
       <div id="blkTypesRow" class="wo-block-types-row" aria-label="Block format">
@@ -38339,6 +38362,16 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return shows(mode, 'lab') ? mode : 'review';
   }
 
+  /**
+   * Whether entering `mode` opens the Lab beside the page (FW-09; OQ-03 B, ADR 0068's amendment):
+   * Review does, wherever it is entered. Not in focus mode, which is the page alone whatever the
+   * view (OQ-08), and not at a launch on a phone, where the Lab would cover the page the writer came to.
+   */
+  function opensLab(mode, where) {
+    var w = where || {};
+    return mode === 'review' && !w.focus && !(w.launch && w.phone);
+  }
+
   /** The switch's title: the mode on, what it shows, and the next press. */
   function switchTitle(mode, skimOn) {
     return 'View: ' + LABELS[mode] + ' (' + MEANS[mode] + '). Next: ' + LABELS[next(mode, skimOn)];
@@ -38371,6 +38404,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     shows: shows,
     recomputes: recomputes,
     forLab: forLab,
+    opensLab: opensLab,
     switchTitle: switchTitle,
     dots: dots
   };
@@ -39452,9 +39486,10 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
   /**
    * The note a writer who never chose a view gets once (F6, ADR 0067): their theme showed Review,
-   * and the view is now Write. "Showing Write · Review", the button going back to Review.
+   * and the view is now Write. "Showing Write · Review ×", the button going back to Review. It
+   * stays until it is answered: Review, its close, or the first word typed (OQ-04 B).
    */
-  var WRITE_NOTE = { text: 'Showing Write', back: 'Review', ms: 12000 };
+  var WRITE_NOTE = { text: 'Showing Write', back: 'Review', close: 'Close this note' };
 
   /**
    * Whether this launch says so: drafts were stored (a return, so not a new writer), no view was
@@ -58626,6 +58661,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       var table = document.createElement('table');
       table.className = 'wo-table';
       table.setAttribute('aria-label', Tables.label(model));
+      table.setAttribute('aria-describedby', 'blkTableKeys'); // how its keys work, the Down arrow that leaves it included (OQ-01 A)
       table.appendChild(section('thead', block, model, 0, 1));
       if (model.rows.length > 1) table.appendChild(section('tbody', block, model, 1, model.rows.length));
       wrap.appendChild(table);
@@ -61213,9 +61249,44 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (lineShown()) mark(true);
     }
 
-    /** The note to a writer who never chose a view (F6): once, with the way back to Review. */
+    /* The note to a writer who never chose a view (F6; OQ-04 B) ---------------------------------- */
+
+    var writeNote = null;
+
+    function closeWriteNote() {
+      if (writeNote) writeNote.remove();
+      writeNote = null;
+    }
+
+    /** A button of the note: it answers the note, does its work, and the caret is back where it was. */
+    function noteButton(label, run) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-toast-act';
+      btn.textContent = label;
+      btn.addEventListener('click', function () {
+        closeWriteNote();
+        run();
+        backIfLost();
+      });
+      return btn;
+    }
+
+    /**
+     * Said once, with the way back to Review and a close. It stays until it is answered: it is never
+     * said again, so it does not leave by itself; the first word typed takes it away.
+     */
     function tellOfWrite(backToReview) {
-      app.showToast(Starting.WRITE_NOTE.text, { label: Starting.WRITE_NOTE.back, run: backToReview }, Starting.WRITE_NOTE.ms);
+      writeNote = document.createElement('div');
+      writeNote.className = 'wo-toast wo-write-note';
+      writeNote.textContent = Starting.WRITE_NOTE.text;
+      writeNote.appendChild(noteButton(Starting.WRITE_NOTE.back, backToReview));
+      var close = noteButton('\u00D7', function () {});
+      close.classList.add('wo-toast-close');
+      close.setAttribute('aria-label', Starting.WRITE_NOTE.close);
+      close.title = Starting.WRITE_NOTE.close;
+      writeNote.appendChild(close);
+      el('toastContainer').appendChild(writeNote);
     }
 
     function takeTour() {
@@ -61237,7 +61308,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
     /** The first word typed takes the line away, unless it came back after a sprint (the sprint ends mid-sentence). */
     function onInput(ev) {
-      if (ev.target.closest(TYPED_IN) && lineShown() && !waits) answered();
+      if (!ev.target.closest(TYPED_IN)) return;
+      closeWriteNote();
+      if (lineShown() && !waits) answered();
     }
 
     /* The caret, kept and put back (FW-03) ------------------------------------------------------- */
@@ -62579,6 +62652,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
      */
     function tabToShow(wanted) {
       var offered = pageOffered();
+      if (wanted === 'ghost') return 'blog'; // "Publish to your blog", by name (OQ-11): 'blog' alone is Publish… itself
       if (isTab(wanted) && wanted !== 'blog' && (wanted !== 'page' || offered)) return wanted;
       if (offered && app.pageFirst()) return 'page';
       return lastUsed() || 'file';
@@ -71161,18 +71235,29 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     }
     if (prev !== next && !quiet) showToast('View: ' + ViewMode.label(next));
     renderViewMode(next);
+    if (prev !== currentViewMode()) openLabOnReview(false);
     return next;
+  }
+
+  /**
+   * Review has been entered: the Lab opens beside the page (FW-09; OQ-03 B), by ViewMode.opensLab.
+   * `launch` is the app opening into a stored Review.
+   */
+  function openLabOnReview(launch) {
+    var where = { focus: state.settings.chrome === 'minimal', launch: launch, phone: phoneWidth() };
+    if (!state.labOpen && ViewMode.opensLab(currentViewMode(), where)) toggleLabDrawer(true);
   }
 
 
   /**
    * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
-   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it. Not
-   * in focus mode, which shows the page alone: there the Lab is opened from the dock.
+   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it, and
+   * choosing it again opens a Lab that was closed. Not in focus mode, which shows the page alone:
+   * there the Lab is opened from the dock.
    */
   function chooseViewMode(mode) {
     var next = setViewMode(mode);
-    if (next === 'review' && !state.labOpen && state.settings.chrome !== 'minimal') toggleLabDrawer(true);
+    openLabOnReview(false);
     return next;
   }
 
@@ -72189,6 +72274,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     return phoneWidth() && el('settingsModal').getAttribute('data-face') === 'list';
   }
 
+  /** Back from a section to the list of sections, the focus on the row it came from. */
+  function backToSettingsList() {
+    showSettingsFace('back');
+    el('settingsSections').querySelector('[aria-selected="true"]').focus();
+  }
+
+  /** Esc in a section of Settings on a phone goes back to the list first (OQ-20 B). Whether it did. */
+  function escapeSettingsSection() {
+    var inSection = activeModalContext && activeModalContext.id === 'settingsModal' && phoneWidth() && el('settingsModal').getAttribute('data-face') === 'section';
+    if (inSection) backToSettingsList();
+    return Boolean(inSection);
+  }
+
   /** On a phone the tabs are one row that scrolls sideways (DR12): the selected one is kept in view. */
   function showSelectedSettingsTab() {
     var list = el('settingsSections');
@@ -72218,10 +72316,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       showSettingsSection(tab);
       if (phoneWidth()) el('settingsBackBtn').focus(); // the list has gone: the way back takes the focus
     });
-    el('settingsBackBtn').addEventListener('click', function () {
-      showSettingsFace('back');
-      list.querySelector('[aria-selected="true"]').focus();
-    });
+    el('settingsBackBtn').addEventListener('click', backToSettingsList);
     list.addEventListener('keydown', function (ev) {
       var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
       var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
@@ -74264,6 +74359,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         // A popover that closed under the focus leaves it nowhere: back to the caret (FW-03; P5's takes list).
         if (popoverWasOpen && !activeModalContext) startingUi.backIfLost();
         clearMultiBlockSelection();
+        if (escapeSettingsSection()) return;
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
         if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
         if (el('blindSettleModal') && !activeModalContext) el('blindSettleModal').classList.add('wo-hidden');
@@ -74764,7 +74860,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
     else keepWriting.openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
-    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review as it was: no panel opens
+    if (state.settings.viewMode === 'review') openLabOnReview(true); // a launch into a stored Review opens the Lab, as choosing it does (OQ-03 B)
+    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review, as choosing it: the Lab opens too (OQ-04 B)
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 

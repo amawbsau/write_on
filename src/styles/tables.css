@@ -75,6 +75,14 @@
   color: var(--wo-ink-muted);
 }
 
+/* How a table's keys work (OQ-01 A): one quiet line under its tools. */
+.wo-table-keys {
+  margin: 6px 10px 2px;
+  max-width: 30em;
+  font: 400 calc(11.5px + var(--wo-chrome-step)) / 1.4 var(--wo-font-sans);
+  color: var(--wo-ink-soft);
+}
+
 .wo-table-tools .wo-type-chip:disabled {
   opacity: 0.45;
   cursor: default;
