@@ -200,7 +200,8 @@
     var s = isRecord(source) ? source : {};
     var year = s.year ? '(' + s.year + ')' : '';
     var after = [year, card.page].filter(Boolean).join(', ');
-    return { who: who(s), title: s.title || '', rest: (after && (who(s) || s.title) ? ' ' : '') + after };
+    var joint = year ? ' ' : ', '; // "Wanderlust (2000), p. 14"; with no year, "Wanderlust, p. 14"
+    return { who: who(s), title: s.title || '', rest: (after && (who(s) || s.title) ? joint : '') + after };
   }
 
   /** The cards grouped by source, sources in the order kept; cards whose source is gone come last. */

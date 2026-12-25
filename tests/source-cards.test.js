@@ -66,6 +66,9 @@ test('the heading and the line on a card say who, what, when and where', functio
   assert.deepEqual(Cards.line(SOLNIT, { page: 'p. 14' }), { who: 'Solnit', title: 'Wanderlust', rest: ' (2000), p. 14' });
   assert.deepEqual(Cards.line({ title: 'Notes' }, { page: '' }), { who: '', title: 'Notes', rest: '' });
   assert.deepEqual(Cards.line(null, { page: 'loc. 80' }), { who: '', title: '', rest: 'loc. 80' });
+  // With no year (an imported source: Readwise gives none), the page follows a comma.
+  assert.deepEqual(Cards.line({ title: 'Wanderlust', author: 'Rebecca Solnit', year: '' }, { page: 'p. 5' }), { who: 'Solnit', title: 'Wanderlust', rest: ', p. 5' });
+  assert.deepEqual(Cards.line({ title: '', author: 'Rebecca Solnit', year: '' }, { page: 'p. 5' }), { who: 'Solnit', title: '', rest: ', p. 5' });
 });
 
 test('a card is edited: its excerpt, page, note and source; a source no card names goes', function () {

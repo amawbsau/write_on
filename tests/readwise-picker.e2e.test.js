@@ -288,8 +288,8 @@ test('the chosen highlights become cards: copies grouped by source, each saying 
   assert.deepEqual(Array.prototype.map.call(ctx.doc.querySelectorAll('#sourceCardsList .wo-source-group-head'), function (h) { return h.textContent; }),
     ['Solnit, Wanderlust: A History of Walking2', 'Notes on Walking to Work1']);
   assert.deepEqual(cards().map(function (c) { return [c.querySelector('.wo-source-card-text').textContent.slice(0, 12), c.querySelector('.wo-source-card-ref').textContent, c.querySelector('.wo-source-card-from').textContent]; }), [
-    ['Thinking is ', 'Solnit, Wanderlust: A History of Walking p. 5', 'Readwise'],
-    ['Walking keep', 'Solnit, Wanderlust: A History of Walking p. 14', 'Readwise'],
+    ['Thinking is ', 'Solnit, Wanderlust: A History of Walking, p. 5', 'Readwise'],
+    ['Walking keep', 'Solnit, Wanderlust: A History of Walking, p. 14', 'Readwise'],
     ['The towpath ', 'Notes on Walking to Work', 'Readwise']]);
   assert.match(cards()[1].querySelector('.wo-source-card-note').textContent, /For the opening\./);
   var stored = JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.docs)).docs.filter(function (d) { return d.id === state().activeDocId; })[0].meta.sourceCards;

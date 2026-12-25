@@ -28400,7 +28400,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var s = isRecord(source) ? source : {};
     var year = s.year ? '(' + s.year + ')' : '';
     var after = [year, card.page].filter(Boolean).join(', ');
-    return { who: who(s), title: s.title || '', rest: (after && (who(s) || s.title) ? ' ' : '') + after };
+    var joint = year ? ' ' : ', '; // "Wanderlust (2000), p. 14"; with no year, "Wanderlust, p. 14"
+    return { who: who(s), title: s.title || '', rest: (after && (who(s) || s.title) ? joint : '') + after };
   }
 
   /** The cards grouped by source, sources in the order kept; cards whose source is gone come last. */
@@ -54229,11 +54230,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
 
 ;
 /*
- * Write_On's takes list (ADR 0037; stream #188, app-split step 6 part 9): choosing a take and
- * editing one, "Write another take", the width the word holds, Return, the keys at the foot, the
- * page's preview of a take being typed, and the pieces each row of the list is drawn from. A UI
- * part: app.js builds the app context and calls install(app) once. Drawing the whole list, opening
- * it and cycling its takes are still app.js's; what is done with the open take is takes-ui.js.
+ * Write_On's takes list (ADR 0037; stream #188, app-split step 6 parts 9 and 10): drawing it,
+ * choosing a take and editing one, "Write another take", the width the word holds, Return, the keys at the foot, the
+ * page's preview of a take being typed. A UI part: app.js builds the app context and calls
+ * install(app) once. Opening the popover, placing it and cycling its takes are takes-popover-ui.js;
+ * what is done with the open take is takes-ui.js.
  */
 (function (root) {
   'use strict';
@@ -54243,22 +54244,26 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var Commands = root.WriteOnCommands;
   var Core = root.WriteOnCore;
 
-  /** The part, wired to the app context. Returns what app.js's drawing, buttons and keys run. */
+  /** The part, wired to the app context. Returns what app.js, the popover, its buttons and keys run. */
   function install(app) {
     var el = app.el;
     var state = app.state;
     var activeDoc = app.activeDoc;
+    var activeMeta = app.activeMeta;
+    var autoSizeAllAltTextareas = app.autoSizeAllAltTextareas;
     var altAnchorEl = app.altAnchorEl;
     var autoSizeAltTextarea = app.autoSizeAltTextarea;
     var beginTakeEdit = app.beginTakeEdit;
     var commitInlineTokens = app.commitInlineTokens;
     var countDistinctCleanOptions = app.countDistinctCleanOptions;
     var findBlock = app.findBlock;
+    var finishTakeEdit = app.finishTakeEdit;
     var getAltTokenContext = app.getAltTokenContext;
     var makeSentenceTakes = app.makeSentenceTakes;
     var positionAltPopover = app.positionAltPopover;
+    var normalizeOptionKey = app.normalizeOptionKey;
     var pushUndoSnapshot = app.pushUndoSnapshot;
-    var renderAltPopoverContent = app.renderAltPopoverContent;
+    var removeAltOption = app.removeAltOption;
     var renderSingleBlock = app.renderSingleBlock;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var scheduleSave = app.scheduleSave;
@@ -54267,6 +54272,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     var shortcutLabel = app.shortcutLabel;
     var shorterTakeUi = app.shorterTakeUi;
     var showToast = app.showToast;
+    var suggestOffered = app.suggestOffered;
 
     /** Show a word's take at `idx`; the index shown, or null when nothing changed. */
     function chooseInWord(target, idx) {
@@ -54449,14 +54455,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
         renderSingleBlock(target.blockId);
         scheduleSave();
       }
-      if (el('altBlindSettleBtn') && optionsRef) {
-        var distinctCount = countDistinctCleanOptions(optionsRef);
-        el('altBlindSettleBtn').disabled = distinctCount < 2;
-        el('altBlindSettleBtn').title =
-          distinctCount < 2
-            ? 'Add or edit a second distinct option to compare'
-            : 'Compare shuffled variations without bias';
-      }
+      dressBlindButton(optionsRef);
     }
 
     /** Edit opens a paragraph take's raw text, the markup included (slice U11a, 1A). */
@@ -54791,6 +54790,197 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       if (preview) (preview.label || preview.node).textContent = text;
     }
 
+    /** The open takes and the one showing; null, with the popover closed, when what held them has gone. */
+    function openTakes(target) {
+      var inline = target.mode === 'inline';
+      var held = inline ? getAltTokenContext(target.blockId, target.altId) : findBlock(activeDoc(), target.blockId);
+      if (!held) {
+        el('altPopover').classList.add('wo-hidden');
+        return null;
+      }
+      if (!inline) return { target: target, ctx: null, options: held.variants, active: held.activeVariant };
+      return { target: target, ctx: held, options: held.token.options, active: held.token.active };
+    }
+
+    /** The tab the takes are shown under: a long word take reads as a sentence. */
+    function takesTab(view) {
+      if (state.altSentenceOffer) return 'sentence';
+      if (view.target.mode === 'block') return 'paragraph';
+      var showing = Core.stripMarkdownFormatting(view.options[view.active] || view.options[0] || '');
+      return (showing.match(/\S+/g) || []).length > 4 ? 'sentence' : 'word';
+    }
+
+    var TAB_IDS = { word: 'altTabWord', sentence: 'altTabSentence', paragraph: 'altTabParagraph' };
+
+    function markTakesTab(active) {
+      Object.keys(TAB_IDS).forEach(function (tab) {
+        var button = el(TAB_IDS[tab]);
+        if (button) button.classList.toggle('is-active', tab === active);
+      });
+    }
+
+    function takeInput(view, text, idx) {
+      var long = view.target.mode === 'block' || view.target.shorter;
+      var input = document.createElement(long ? 'textarea' : 'input');
+      if (long) input.rows = 1;
+      else input.type = 'text';
+      input.className = 'wo-alt-option-input' + (long ? ' wo-alt-option-textarea' : '');
+      input.value = text;
+      if (view.around) input.size = Math.max(3, String(text).length + 1);
+      input.setAttribute('aria-label', 'Take ' + (idx + 1));
+      input.addEventListener('focus', function () {
+        activateAltOptionInPlace(idx);
+      });
+      input.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        activateAltOptionInPlace(idx);
+      });
+      bindTakeReturn(input);
+      input.addEventListener('input', function () {
+        if (input.rows) autoSizeAltTextarea(input);
+        else input.size = Math.max(3, input.value.length + 1);
+        updateAltOptionText(idx, input);
+      });
+      input.addEventListener('blur', finishTakeEdit);
+      return input;
+    }
+
+    function takeRadio(idx, title) {
+      var radio = document.createElement('button');
+      radio.type = 'button';
+      radio.className = 'wo-alt-radio';
+      radio.setAttribute('role', 'radio');
+      radio.setAttribute('aria-label', 'Show take ' + (idx + 1));
+      radio.title = title;
+      radio.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        activateAltIndex(idx);
+      });
+      return radio;
+    }
+
+    function removeTakeButton(idx) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wo-icon-btn wo-icon-btn-sm';
+      btn.title = 'Remove option';
+      btn.textContent = '×';
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        removeAltOption(idx);
+      });
+      return btn;
+    }
+
+    /** A row's words: a paragraph's take as it prints, or a field, in its sentence where there is one. */
+    function takeContent(view, text, idx, input) {
+      if (view.target.mode === 'block') return blockTakeBody(text, view.options[view.active], idx === view.active, input);
+      if (!view.around) return input;
+      var sentence = document.createElement('span');
+      sentence.className = 'wo-alt-sentence';
+      sentence.appendChild(altContext(view.around.before));
+      sentence.appendChild(input);
+      sentence.appendChild(altContext(view.around.after));
+      return sentence;
+    }
+
+    function takeRow(view, text, idx, source) {
+      var block = view.target.mode === 'block';
+      var row = document.createElement('div');
+      row.className = 'wo-alt-option-row' + (idx === view.active ? ' is-active' : '') + (block ? ' is-multiline' : '');
+      row.setAttribute('data-source', source);
+
+      var prov = document.createElement('span');
+      prov.className = 'wo-alt-prov' + (source !== 'you' ? ' is-bot' : '');
+      prov.title = Alternatives.takeTitle(source);
+      var input = takeInput(view, text, idx);
+
+      row.addEventListener('click', function (ev) {
+        if (ev.target && ev.target.closest && (ev.target.closest('.wo-icon-btn') || ev.target.closest('.wo-alt-radio'))) return;
+        activateAltOptionInPlace(idx);
+        if (ev.target !== input) {
+          try { input.focus(); } catch (_) {}
+        }
+      });
+
+      row.appendChild(takeRadio(idx, prov.title));
+      row.appendChild(takeContent(view, text, idx, input));
+      row.appendChild(prov);
+      if (block) row.appendChild(editTakeButton(row, input));
+      if (view.options.length > 1) row.appendChild(removeTakeButton(idx));
+      return row;
+    }
+
+    /** A row for each take; returns whether any shown came from the bot. */
+    function drawTakeRows(view, list, fresh) {
+      var botMap = activeMeta().botOptions || {};
+      var hasBot = false;
+      view.options.forEach(function (text, idx) {
+        if (fresh && idx === 1) return;
+        var source = Alternatives.takeSource(botMap[String(text || '').trim()]);
+        if (source !== 'you') hasBot = true;
+        list.appendChild(takeRow(view, text, idx, source));
+      });
+      return hasBot;
+    }
+
+    /** Blind A/B needs two takes that read differently. */
+    function dressBlindButton(options) {
+      var button = el('altBlindSettleBtn');
+      if (!button) return;
+      var distinct = countDistinctCleanOptions(options);
+      button.disabled = distinct < 2;
+      button.title = distinct < 2 ? 'Add or edit a second distinct option to compare' : 'Compare shuffled variations without bias';
+    }
+
+    /** The buttons and the new take line under the rows. */
+    function dressListFoot(view, hasBot) {
+      var options = view.options;
+      if (el('altClearBotBtn')) {
+        el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBot && options.length > 1));
+      }
+      var takes = view.target.mode === 'inline' ? options : options.map(function (v) { return Core.resolveInlineClean(v); });
+      var offered = suggestOffered(takes[view.active] || takes[0], takes);
+      el('altAiSuggestBtn').classList.toggle('wo-hidden', !offered);
+      el('altNewInput').placeholder = Alternatives.addPlaceholder(offered);
+      describeMoreItems(view.target, view.ctx, takes, view.active);
+      dressBlindButton(options);
+      el('altSettleBtn').disabled = options.length < 2;
+      shorterTakeUi.dress();
+    }
+
+    /** A paragraph's fields take their words' height, once the popover is on show to be measured. */
+    function fitTakeFields(target) {
+      if (target.mode === 'block' && !el('altPopover').classList.contains('wo-hidden')) autoSizeAllAltTextareas();
+    }
+
+    /** Draw the open takes afresh: the tab, a row for each, and what can be done with them. */
+    function renderAltPopoverContent() {
+      var target = state.altTarget;
+      if (!target) return;
+
+      var list = el('altOptionsList');
+      setAsideHeld(list);
+      list.innerHTML = '';
+
+      var view = openTakes(target);
+      if (!view) return;
+      markTakesTab(takesTab(view));
+      showOneTake(target, view.ctx, view.options);
+      if (state.altSentenceOffer) return;
+      var word = target.mode === 'inline' && !target.shorter;
+      view.around = word ? Alternatives.sentenceAround(view.ctx.tokens, view.ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
+      // A word's new take shows the word once, over the box for the take to come (ED-05).
+      var fresh = word && Alternatives.isUntouched(view.options.map(normalizeOptionKey));
+
+      var hasBot = drawTakeRows(view, list, fresh);
+      markShowingTake(fresh ? 0 : view.active);
+      dressListFoot(view, hasBot);
+      fitTakeFields(target);
+      holdAltWidth();
+      positionAltPopover();
+    }
+
     return {
       activateAltIndex: activateAltIndex,
       activateAltOptionInPlace: activateAltOptionInPlace,
@@ -54806,6 +54996,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
       openTakeEditor: openTakeEditor,
       releaseAltWidth: releaseAltWidth,
       renderAltKeys: renderAltKeys,
+      renderAltPopoverContent: renderAltPopoverContent,
       returnAddsTake: returnAddsTake,
       setAsideHeld: setAsideHeld,
       showOneTake: showOneTake,
@@ -54816,6 +55007,368 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   }
 
   root.WriteOnTakesListUi = { install: install };
+})(globalThis);
+
+;
+/*
+ * Write_On's takes popover (ADR 0037; stream #188, app-split step 6 part 10): opening it on a word,
+ * sentence or paragraph, placing it beside what it is for, trying takes in place from the arrow keys
+ * and the pointer, and dropping a new take nothing was typed into. A UI part: app.js builds the app
+ * context and calls install(app) once. Its rows are drawn and edited in takes-list-ui.js, what is
+ * done with the open take is takes-ui.js, and app.js still reads and writes a word's takes.
+ */
+(function (root) {
+  'use strict';
+
+  var Alternatives = root.WriteOnAlternatives;
+  var Audio = root.WriteOnAudio;
+  var Core = root.WriteOnCore;
+
+  /** The part, wired to the app context. Returns what app.js and the other takes parts open and move. */
+  function install(app) {
+    var el = app.el;
+    var state = app.state;
+    var activeDoc = app.activeDoc;
+    var closeAllPopoversExcept = app.closeAllPopoversExcept;
+    var commitInlineTokens = app.commitInlineTokens;
+    var dropIdleUndoStep = app.dropIdleUndoStep;
+    var findBlock = app.findBlock;
+    var finishTakeEdit = app.finishTakeEdit;
+    var getAltTokenContext = app.getAltTokenContext;
+    var holdAltWidth = app.holdAltWidth;
+    var openTakeEditor = app.openTakeEditor;
+    var placeCaretAt = app.placeCaretAt;
+    var pushUndoSnapshot = app.pushUndoSnapshot;
+    var renderAltPopoverContent = app.renderAltPopoverContent;
+    var renderSingleBlock = app.renderSingleBlock;
+    var scheduleSave = app.scheduleSave;
+
+    function cycleInlineAlt(blockId, altId, delta) {
+      var ctx = getAltTokenContext(blockId, altId);
+      if (!ctx) return false;
+      var opts = ctx.token.options;
+      var next = (ctx.token.active + delta + opts.length) % opts.length;
+      ctx.token.active = next;
+      commitInlineTokens(blockId, ctx.tokens, ctx.domOrder);
+      if (Audio) Audio.playTick(next);
+      if (state.altTarget && state.altTarget.mode === 'inline' && state.altTarget.blockId === blockId) {
+        renderAltPopoverContent();
+      }
+      return true;
+    }
+
+    function normalizeOptionKey(rawMd) {
+      return Core.stripMarkdownFormatting(Core.resolveInlineClean(String(rawMd == null ? '' : rawMd)))
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function countDistinctCleanOptions(list) {
+      if (!Array.isArray(list)) return 0;
+      var seen = {};
+      var count = 0;
+      for (var i = 0; i < list.length; i += 1) {
+        var key = normalizeOptionKey(list[i]);
+        if (key && !seen[key]) {
+          seen[key] = true;
+          count += 1;
+        }
+      }
+      return count;
+    }
+
+    /** The choice a paragraph's take is nothing but; null when there is more to it. */
+    function wholeTakeChoice(raw) {
+      var said = Core.parseInlineTokens(raw).filter(function (t) { return t.kind !== 'text' || t.value.trim(); });
+      var choice = said.length === 1 && said[0].kind === 'alt' ? said[0] : null;
+      // A linked choice stays as it is: paragraph takes can't hold its link.
+      return choice && choice.options.length >= 2 && !choice.chordGroup ? choice : null;
+    }
+
+    /** A choice's options as paragraph takes, and which shows; a pair that reads the same is one take. */
+    function choiceAsTakes(choice) {
+      var opts = choice.options;
+      var key = normalizeOptionKey(opts[0]);
+      if (opts.length === 2 && key && key === normalizeOptionKey(opts[1])) return { takes: [opts[0]], active: 0 };
+      return { takes: opts, active: Math.max(0, Math.min(choice.active || 0, opts.length - 1)) };
+    }
+
+    /** Turn takes that are each one whole choice into paragraph takes, as one undo step. */
+    function normalizeWholeBlockInlineAlts(blk) {
+      if (!blk || !Array.isArray(blk.variants)) return false;
+      var unpacked = [];
+      var changed = false;
+      var nextActive = 0;
+
+      for (var i = 0; i < blk.variants.length; i += 1) {
+        var raw = blk.variants[i] || '';
+        var choice = wholeTakeChoice(raw);
+        var own = choice ? choiceAsTakes(choice) : { takes: [raw], active: 0 };
+        if (choice) changed = true;
+        if (i === blk.activeVariant) nextActive = unpacked.length + own.active;
+        unpacked.push.apply(unpacked, own.takes);
+      }
+
+      if (!changed) return false;
+      pushUndoSnapshot();
+      blk.variants = unpacked;
+      blk.activeVariant = Math.max(0, Math.min(nextActive, unpacked.length - 1));
+      return true;
+    }
+
+    /** Remember the paragraph under the pointer, so the arrows can try its takes in place. */
+    function bindParagraphHover(blockId, node) {
+      node.addEventListener('mouseover', function () {
+        state.hoveredPara = blockId;
+      });
+      node.addEventListener('mouseout', function (ev) {
+        if (!ev.relatedTarget || !node.contains(ev.relatedTarget)) state.hoveredPara = null;
+      });
+    }
+
+    /** Up or Down alone, as the step through a paragraph's takes; 0 for any other key. */
+    function paragraphHoverStep(ev) {
+      var step = { ArrowDown: 1, ArrowUp: -1 }[ev.key] || 0;
+      return ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey ? 0 : step;
+    }
+
+    /**
+     * With the pointer on a paragraph that has takes and the caret not in the page or a field, Up
+     * and Down try its takes in place, as they do for a hovered word (his "same thing at the
+     * paragraph level"). While someone is typing, the arrows stay the caret's.
+     */
+    function handleParagraphHoverArrows(ev) {
+      var step = paragraphHoverStep(ev);
+      if (!step || !state.hoveredPara) return false;
+      var active = document.activeElement;
+      if (active && active.closest && active.closest('.wo-editable, input, textarea, select')) return false;
+      if (!cycleBlockAlt(state.hoveredPara, step)) return false;
+      ev.preventDefault();
+      return true;
+    }
+
+    function cycleBlockAlt(blockId, delta) {
+      var doc = activeDoc();
+      var blk = findBlock(doc, blockId);
+      if (!blk || blk.variants.length < 2) return false;
+      blk.activeVariant = (blk.activeVariant + delta + blk.variants.length) % blk.variants.length;
+      renderSingleBlock(blockId);
+      if (Audio) Audio.playTick(blk.activeVariant);
+      if (state.altTarget && state.altTarget.blockId === blockId) {
+        if (state.altTarget.mode === 'block') {
+          renderAltPopoverContent();
+        } else {
+          el('altPopover').classList.add('wo-hidden');
+          state.altTarget = null;
+        }
+      }
+      scheduleSave();
+      return true;
+    }
+
+    function openInlineAltPopover(blockId, altId, anchorEl) {
+      closeAllPopoversExcept('altPopover');
+      var domOrder = 0;
+      var blockEl = el('editorContainer') ? el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]') : null;
+      if (blockEl) {
+        var spans = blockEl.querySelectorAll('.wo-alt');
+        for (var s = 0; s < spans.length; s += 1) {
+          if ((anchorEl && spans[s] === anchorEl) || (altId && spans[s].getAttribute('data-alt-id') === altId)) {
+            domOrder = s;
+            break;
+          }
+        }
+      }
+      state.altTarget = { mode: 'inline', blockId: blockId, altId: altId, domOrder: domOrder };
+      state.altSentenceOffer = false;
+      renderAltPopoverContent();
+      state.altAnchor = null;
+      showAltPopover();
+    }
+
+    /** Open the alternatives popover with More closed, beside the word or paragraph it is for. */
+    function showAltPopover() {
+      setAltMoreOpen(false);
+      el('altPopover').classList.remove('wo-hidden');
+      holdAltWidth();
+      positionAltPopover();
+    }
+
+    /** What the popover points at: the alternative's word, or the paragraph's badge. */
+    function altAnchorEl() {
+      var target = state.altTarget;
+      var blockEl = target && el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"]');
+      if (!blockEl) return null;
+      if (target.mode === 'inline') return blockEl.querySelectorAll('.wo-alt')[target.domOrder] || null;
+      return state.altAnchor && state.altAnchor.isConnected ? state.altAnchor : blockEl;
+    }
+
+    /** The block the popover is for carries `is-alt-target`, so a theme can set it apart (slice 15). */
+    function markAltTargetBlock(anchor) {
+      var marked = el('editorContainer').querySelectorAll('.wo-block.is-alt-target');
+      for (var i = 0; i < marked.length; i += 1) marked[i].classList.remove('is-alt-target');
+      anchor.closest('.wo-block').classList.add('is-alt-target');
+    }
+
+    /** Under the word with a pointer at it, or above it near the foot; always in the viewport. */
+    function positionAltPopover() {
+      var pop = el('altPopover');
+      var anchor = altAnchorEl();
+      if (!anchor || pop.classList.contains('wo-hidden')) return;
+      markAltTargetBlock(anchor);
+      var place = Alternatives.placeBeside(
+        anchor.getBoundingClientRect(),
+        { width: pop.offsetWidth || 390, height: pop.offsetHeight || 300 },
+        { width: window.innerWidth || 1024, height: window.innerHeight || 768 }
+      );
+      pop.style.left = place.left + 'px';
+      pop.style.top = place.top + 'px';
+      pop.setAttribute('data-side', place.side);
+      pop.querySelector('.wo-alt-pointer').style.left = place.arrowX + 'px';
+    }
+
+    function setAltMoreOpen(open) {
+      el('altMoreMenu').classList.toggle('wo-hidden', !open);
+      el('altMoreBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    /** Try the previous or next take in place, from the popover's stepper or the arrow keys. */
+    function cyclePopoverAlt(delta) {
+      var target = state.altTarget;
+      if (!target) return;
+      if (target.mode === 'inline') cycleInlineAlt(target.blockId, target.altId, delta);
+      else cycleBlockAlt(target.blockId, delta);
+    }
+
+    /** A plain Up or Down, with no modifier. */
+    function isPlainUpDown(ev) {
+      var upDown = ev.key === 'ArrowUp' || ev.key === 'ArrowDown';
+      return upDown && !(ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey);
+    }
+
+    /** True where the arrows are the focused control's own: a text field, the page, a menu. */
+    function arrowsBelongToFocus() {
+      var focus = document.activeElement;
+      if (!focus) return false;
+      return /^(INPUT|TEXTAREA|SELECT)$/.test(focus.tagName) || focus.isContentEditable || Boolean(focus.closest('.wo-menu'));
+    }
+
+    /** Up and Down with the popover open try the takes in place, unless the focus uses them. */
+    function handleAltPopoverArrows(ev) {
+      if (!isPlainUpDown(ev) || !state.altTarget || el('altPopover').classList.contains('wo-hidden')) return false;
+      if (arrowsBelongToFocus()) return false;
+      ev.preventDefault();
+      cyclePopoverAlt(ev.key === 'ArrowDown' ? 1 : -1);
+      return true;
+    }
+
+    function autoSizeAltTextarea(ta) {
+      if (!ta) return;
+      ta.style.height = 'auto';
+      if (ta.scrollHeight > 0) {
+        ta.style.height = ta.scrollHeight + 'px';
+      }
+    }
+
+    function autoSizeAllAltTextareas() {
+      var list = el('altOptionsList');
+      if (!list) return;
+      var areas = list.querySelectorAll('.wo-alt-option-textarea');
+      for (var i = 0; i < areas.length; i += 1) {
+        autoSizeAltTextarea(areas[i]);
+      }
+    }
+
+    function openBlockAltPopover(blockId, anchorEl) {
+      var doc = activeDoc();
+      var blk = findBlock(doc, blockId);
+      if (!blk) return;
+      // Opening the tab never adds a take (slice U11a): with one take it offers "Write another take".
+      if (normalizeWholeBlockInlineAlts(blk)) {
+        renderSingleBlock(blockId);
+        scheduleSave();
+      }
+      closeAllPopoversExcept('altPopover');
+      state.altSentenceOffer = false;
+      state.altTarget = { mode: 'block', blockId: blockId };
+      state.altAnchor = anchorEl || null;
+      renderAltPopoverContent();
+      showAltPopover();
+      openUntouchedCopy(blk);
+      autoSizeAllAltTextareas();
+    }
+
+    /** Two identical takes: the second is a copy to rewrite (the Lab's shorter take), so it opens for editing. */
+    function openUntouchedCopy(blk) {
+      if (blk.variants.length !== 2 || normalizeOptionKey(blk.variants[0]) !== normalizeOptionKey(blk.variants[1])) return;
+      var row = el('altOptionsList').querySelectorAll('.wo-alt-option-row')[1];
+      openTakeEditor(row, row.querySelector('.wo-alt-option-input'));
+    }
+
+    /**
+     * Esc on a new take that never got a second one leaves no take behind (ED-05; the focused-writing
+     * review's FW-11): the word, sentence or paragraph is as it was before + Take.
+     */
+    function dropUntouchedTake() {
+      var target = state.altTarget;
+      if (!target || el('altPopover').classList.contains('wo-hidden')) return;
+      finishTakeEdit();
+      if (target.mode === 'inline') dropUntouchedInlineTake(target);
+      else dropUntouchedCopy(target.blockId);
+    }
+
+    function dropUntouchedInlineTake(target) {
+      var ctx = getAltTokenContext(target.blockId, target.altId);
+      if (!ctx || !Alternatives.isUntouched(ctx.token.options.map(normalizeOptionKey))) return;
+      var after = caretAfterTake();
+      ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[ctx.token.active] || ctx.token.options[0] };
+      commitInlineTokens(target.blockId, ctx.tokens);
+      dropIdleUndoStep();
+      if (after) placeCaretAt(after.editable, after.offset);
+    }
+
+    /** Where the caret goes once the open take's mark is gone: after its word, in its paragraph. */
+    function caretAfterTake() {
+      var span = altAnchorEl();
+      var editable = span && span.closest('.wo-editable');
+      if (!editable) return null;
+      var before = document.createRange();
+      before.setStart(editable, 0);
+      before.setEndBefore(span);
+      var label = span.querySelector('.wo-alt-label') || span;
+      return { editable: editable, offset: before.toString().length + label.textContent.length };
+    }
+
+    function dropUntouchedCopy(blockId) {
+      var blk = findBlock(activeDoc(), blockId);
+      if (!blk || !Alternatives.isUntouched(blk.variants.map(normalizeOptionKey))) return;
+      blk.variants = [blk.variants[blk.activeVariant]];
+      blk.activeVariant = 0;
+      dropIdleUndoStep();
+      renderSingleBlock(blockId);
+      scheduleSave();
+    }
+
+    return {
+      altAnchorEl: altAnchorEl,
+      autoSizeAllAltTextareas: autoSizeAllAltTextareas,
+      autoSizeAltTextarea: autoSizeAltTextarea,
+      bindParagraphHover: bindParagraphHover,
+      countDistinctCleanOptions: countDistinctCleanOptions,
+      cycleBlockAlt: cycleBlockAlt,
+      cycleInlineAlt: cycleInlineAlt,
+      dropUntouchedTake: dropUntouchedTake,
+      handleAltPopoverArrows: handleAltPopoverArrows,
+      handleParagraphHoverArrows: handleParagraphHoverArrows,
+      normalizeOptionKey: normalizeOptionKey,
+      openBlockAltPopover: openBlockAltPopover,
+      openInlineAltPopover: openInlineAltPopover,
+      positionAltPopover: positionAltPopover,
+      setAltMoreOpen: setAltMoreOpen
+    };
+  }
+
+  root.WriteOnTakesPopoverUi = { install: install };
 })(globalThis);
 
 ;
@@ -60421,6 +60974,36 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var svgPath = labToolsUi.svgPath;
   var bindHandInk = labToolsUi.bindHandInk;
 
+  // The takes popover (src/takes-popover-ui.js): opening, placing and cycling. The list's parts install later.
+  Object.assign(appContext, {
+    closeAllPopoversExcept: closeAllPopoversExcept,
+    commitInlineTokens: commitInlineTokens,
+    dropIdleUndoStep: dropIdleUndoStep,
+    finishTakeEdit: finishTakeEdit,
+    getAltTokenContext: getAltTokenContext,
+    holdAltWidth: function () { takesListUi.holdAltWidth(); },
+    openTakeEditor: function (row, input) { takesListUi.openTakeEditor(row, input); },
+    placeCaretAt: placeCaretAt,
+    pushUndoSnapshot: pushUndoSnapshot,
+    renderAltPopoverContent: function () { takesListUi.renderAltPopoverContent(); }
+  });
+  var takesPopoverUi = globalThis.WriteOnTakesPopoverUi.install(appContext);
+  var altAnchorEl = takesPopoverUi.altAnchorEl;
+  var autoSizeAllAltTextareas = takesPopoverUi.autoSizeAllAltTextareas;
+  var autoSizeAltTextarea = takesPopoverUi.autoSizeAltTextarea;
+  var bindParagraphHover = takesPopoverUi.bindParagraphHover;
+  var countDistinctCleanOptions = takesPopoverUi.countDistinctCleanOptions;
+  var cycleBlockAlt = takesPopoverUi.cycleBlockAlt;
+  var cycleInlineAlt = takesPopoverUi.cycleInlineAlt;
+  var dropUntouchedTake = takesPopoverUi.dropUntouchedTake;
+  var handleAltPopoverArrows = takesPopoverUi.handleAltPopoverArrows;
+  var handleParagraphHoverArrows = takesPopoverUi.handleParagraphHoverArrows;
+  var normalizeOptionKey = takesPopoverUi.normalizeOptionKey;
+  var openBlockAltPopover = takesPopoverUi.openBlockAltPopover;
+  var openInlineAltPopover = takesPopoverUi.openInlineAltPopover;
+  var positionAltPopover = takesPopoverUi.positionAltPopover;
+  var setAltMoreOpen = takesPopoverUi.setAltMoreOpen;
+
   // The Lab's findings and their marks (src/lab-findings-ui.js): Show me, what's worth a look, the finding cards and the things to verify.
   Object.assign(appContext, {
     appendGlossButtons: appendGlossButtons,
@@ -60454,10 +61037,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     shorterTake: { open: function () { shorterTakeUi.open(); } },
     chooseLabFinding: function (f) { labFindingsUi.chooseFinding(f); },
     phoneWidth: phoneWidth,
-    renderAltPopoverContent: renderAltPopoverContent,
-    positionAltPopover: positionAltPopover,
-    getAltTokenContext: getAltTokenContext,
-    commitInlineTokens: commitInlineTokens
+    positionAltPopover: positionAltPopover
   });
   var labFindingsUi = globalThis.WriteOnLabFindingsUi.install(appContext);
   var labFoldUi = globalThis.WriteOnLabFoldUi.install(appContext);
@@ -60489,34 +61069,28 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
   var triggerSuggestForCurrentAlt = takesUi.triggerSuggestForCurrentAlt;
   // The takes list (src/takes-list-ui.js): choosing and editing a take, Return, the keys, the preview.
   Object.assign(appContext, {
+    activeMeta: activeMeta,
     altAnchorEl: altAnchorEl,
+    autoSizeAllAltTextareas: autoSizeAllAltTextareas,
     autoSizeAltTextarea: autoSizeAltTextarea,
     beginTakeEdit: beginTakeEdit,
     countDistinctCleanOptions: countDistinctCleanOptions,
     makeSentenceTakes: makeSentenceTakes,
+    removeAltOption: removeAltOption,
+    suggestOffered: suggestOffered,
     shorterTakeUi: shorterTakeUi,
     shownSentence: shownSentence
   });
   var takesListUi = globalThis.WriteOnTakesListUi.install(appContext);
   var activateAltIndex = takesListUi.activateAltIndex;
-  var activateAltOptionInPlace = takesListUi.activateAltOptionInPlace;
-  var altContext = takesListUi.altContext;
-  var bindTakeReturn = takesListUi.bindTakeReturn;
-  var blockTakeBody = takesListUi.blockTakeBody;
   var clearTakePreview = takesListUi.clearTakePreview;
-  var describeMoreItems = takesListUi.describeMoreItems;
-  var editTakeButton = takesListUi.editTakeButton;
-  var holdAltWidth = takesListUi.holdAltWidth;
-  var markShowingTake = takesListUi.markShowingTake;
   var holdNewTake = takesListUi.holdNewTake;
-  var openTakeEditor = takesListUi.openTakeEditor;
+  var renderAltPopoverContent = takesListUi.renderAltPopoverContent;
   var setAsideHeld = takesListUi.setAsideHeld;
   var releaseAltWidth = takesListUi.releaseAltWidth;
   var renderAltKeys = takesListUi.renderAltKeys;
   var returnAddsTake = takesListUi.returnAddsTake;
-  var showOneTake = takesListUi.showOneTake;
   var showTakePreview = takesListUi.showTakePreview;
-  var updateAltOptionText = takesListUi.updateAltOptionText;
   var writeAnotherVersion = takesListUi.writeAnotherVersion;
   var escapeShownWords = labFindingsUi.escapeShownWords;
   var bindShownWords = labFindingsUi.bindShownWords;
@@ -65150,489 +65724,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
     scheduleSave();
   }
 
-  function cycleInlineAlt(blockId, altId, delta) {
-    var ctx = getAltTokenContext(blockId, altId);
-    if (!ctx) return false;
-    var opts = ctx.token.options;
-    var next = (ctx.token.active + delta + opts.length) % opts.length;
-    ctx.token.active = next;
-    commitInlineTokens(blockId, ctx.tokens, ctx.domOrder);
-    if (Audio) Audio.playTick(next);
-    if (state.altTarget && state.altTarget.mode === 'inline' && state.altTarget.blockId === blockId) {
-      renderAltPopoverContent();
-    }
-    return true;
-  }
-
-  function normalizeOptionKey(rawMd) {
-    return Core.stripMarkdownFormatting(Core.resolveInlineClean(String(rawMd == null ? '' : rawMd)))
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
-  function countDistinctCleanOptions(list) {
-    if (!Array.isArray(list)) return 0;
-    var seen = {};
-    var count = 0;
-    for (var i = 0; i < list.length; i += 1) {
-      var key = normalizeOptionKey(list[i]);
-      if (key && !seen[key]) {
-        seen[key] = true;
-        count += 1;
-      }
-    }
-    return count;
-  }
-
-  function normalizeWholeBlockInlineAlts(blk) {
-    if (!blk || !Array.isArray(blk.variants)) return false;
-    var unpacked = [];
-    var changed = false;
-    var nextActive = 0;
-
-    for (var i = 0; i < blk.variants.length; i += 1) {
-      var raw = blk.variants[i] || '';
-      var tokens = Core.parseInlineTokens(raw);
-      var altTokens = [];
-      var hasOtherContent = false;
-      for (var t = 0; t < tokens.length; t += 1) {
-        if (tokens[t].kind === 'alt') altTokens.push(tokens[t]);
-        else if (tokens[t].kind === 'text' && !tokens[t].value.trim()) continue;
-        else {
-          hasOtherContent = true;
-          break;
-        }
-      }
-
-      // A linked choice stays as it is: paragraph takes can't hold its link.
-      if (!hasOtherContent && altTokens.length === 1 && altTokens[0].options.length >= 2 && !altTokens[0].chordGroup) {
-        changed = true;
-        var opts = altTokens[0].options;
-        var activeOptIdx = Math.max(0, Math.min(altTokens[0].active || 0, opts.length - 1));
-        var isPlaceholderPair =
-          opts.length === 2 && normalizeOptionKey(opts[0]) && normalizeOptionKey(opts[0]) === normalizeOptionKey(opts[1]);
-        var toPush = isPlaceholderPair ? [opts[0]] : opts;
-        if (i === blk.activeVariant) {
-          nextActive = unpacked.length + (isPlaceholderPair ? 0 : activeOptIdx);
-        }
-        for (var o = 0; o < toPush.length; o += 1) {
-          unpacked.push(toPush[o]);
-        }
-      } else {
-        if (i === blk.activeVariant) nextActive = unpacked.length;
-        unpacked.push(raw);
-      }
-    }
-
-    if (changed && unpacked.length > 0) {
-      pushUndoSnapshot();
-      blk.variants = unpacked;
-      blk.activeVariant = Math.max(0, Math.min(nextActive, unpacked.length - 1));
-      return true;
-    }
-    return false;
-  }
-
-  /** Remember the paragraph under the pointer, so the arrows can try its takes in place. */
-  function bindParagraphHover(blockId, node) {
-    node.addEventListener('mouseover', function () {
-      state.hoveredPara = blockId;
-    });
-    node.addEventListener('mouseout', function (ev) {
-      if (!ev.relatedTarget || !node.contains(ev.relatedTarget)) state.hoveredPara = null;
-    });
-  }
-
-  /** Up or Down alone, as the step through a paragraph's takes; 0 for any other key. */
-  function paragraphHoverStep(ev) {
-    var step = { ArrowDown: 1, ArrowUp: -1 }[ev.key] || 0;
-    return ev.shiftKey || ev.altKey || ev.ctrlKey || ev.metaKey ? 0 : step;
-  }
-
-  /**
-   * With the pointer on a paragraph that has takes and the caret not in the page or a field, Up
-   * and Down try its takes in place, as they do for a hovered word (his "same thing at the
-   * paragraph level"). While someone is typing, the arrows stay the caret's.
-   */
-  function handleParagraphHoverArrows(ev) {
-    var step = paragraphHoverStep(ev);
-    if (!step || !state.hoveredPara) return false;
-    var active = document.activeElement;
-    if (active && active.closest && active.closest('.wo-editable, input, textarea, select')) return false;
-    if (!cycleBlockAlt(state.hoveredPara, step)) return false;
-    ev.preventDefault();
-    return true;
-  }
-
-  function cycleBlockAlt(blockId, delta) {
-    var doc = activeDoc();
-    var blk = findBlock(doc, blockId);
-    if (!blk || blk.variants.length < 2) return false;
-    blk.activeVariant = (blk.activeVariant + delta + blk.variants.length) % blk.variants.length;
-    renderSingleBlock(blockId);
-    if (Audio) Audio.playTick(blk.activeVariant);
-    if (state.altTarget && state.altTarget.blockId === blockId) {
-      if (state.altTarget.mode === 'block') {
-        renderAltPopoverContent();
-      } else {
-        el('altPopover').classList.add('wo-hidden');
-        state.altTarget = null;
-      }
-    }
-    scheduleSave();
-    return true;
-  }
-
-  function openInlineAltPopover(blockId, altId, anchorEl) {
-    closeAllPopoversExcept('altPopover');
-    var domOrder = 0;
-    var blockEl = el('editorContainer') ? el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]') : null;
-    if (blockEl) {
-      var spans = blockEl.querySelectorAll('.wo-alt');
-      for (var s = 0; s < spans.length; s += 1) {
-        if ((anchorEl && spans[s] === anchorEl) || (altId && spans[s].getAttribute('data-alt-id') === altId)) {
-          domOrder = s;
-          break;
-        }
-      }
-    }
-    state.altTarget = { mode: 'inline', blockId: blockId, altId: altId, domOrder: domOrder };
-    state.altSentenceOffer = false;
-    renderAltPopoverContent();
-    state.altAnchor = null;
-    showAltPopover();
-  }
-
-  /** Open the alternatives popover with More closed, beside the word or paragraph it is for. */
-  function showAltPopover() {
-    setAltMoreOpen(false);
-    el('altPopover').classList.remove('wo-hidden');
-    holdAltWidth();
-    positionAltPopover();
-  }
-
-  /** What the popover points at: the alternative's word, or the paragraph's badge. */
-  function altAnchorEl() {
-    var target = state.altTarget;
-    var blockEl = target && el('editorContainer').querySelector('.wo-block[data-block-id="' + target.blockId + '"]');
-    if (!blockEl) return null;
-    if (target.mode === 'inline') return blockEl.querySelectorAll('.wo-alt')[target.domOrder] || null;
-    return state.altAnchor && state.altAnchor.isConnected ? state.altAnchor : blockEl;
-  }
-
-  /** The block the popover is for carries `is-alt-target`, so a theme can set it apart (slice 15). */
-  function markAltTargetBlock(anchor) {
-    var marked = el('editorContainer').querySelectorAll('.wo-block.is-alt-target');
-    for (var i = 0; i < marked.length; i += 1) marked[i].classList.remove('is-alt-target');
-    anchor.closest('.wo-block').classList.add('is-alt-target');
-  }
-
-  /** Under the word with a pointer at it, or above it near the foot; always in the viewport. */
-  function positionAltPopover() {
-    var pop = el('altPopover');
-    var anchor = altAnchorEl();
-    if (!anchor || pop.classList.contains('wo-hidden')) return;
-    markAltTargetBlock(anchor);
-    var place = Alternatives.placeBeside(
-      anchor.getBoundingClientRect(),
-      { width: pop.offsetWidth || 390, height: pop.offsetHeight || 300 },
-      { width: window.innerWidth || 1024, height: window.innerHeight || 768 }
-    );
-    pop.style.left = place.left + 'px';
-    pop.style.top = place.top + 'px';
-    pop.setAttribute('data-side', place.side);
-    pop.querySelector('.wo-alt-pointer').style.left = place.arrowX + 'px';
-  }
-
-  function setAltMoreOpen(open) {
-    el('altMoreMenu').classList.toggle('wo-hidden', !open);
-    el('altMoreBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
-  }
-
-  /** Try the previous or next take in place, from the popover's stepper or the arrow keys. */
-  function cyclePopoverAlt(delta) {
-    var target = state.altTarget;
-    if (!target) return;
-    if (target.mode === 'inline') cycleInlineAlt(target.blockId, target.altId, delta);
-    else cycleBlockAlt(target.blockId, delta);
-  }
-
-  /** A plain Up or Down, with no modifier. */
-  function isPlainUpDown(ev) {
-    var upDown = ev.key === 'ArrowUp' || ev.key === 'ArrowDown';
-    return upDown && !(ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey);
-  }
-
-  /** True where the arrows are the focused control's own: a text field, the page, a menu. */
-  function arrowsBelongToFocus() {
-    var focus = document.activeElement;
-    if (!focus) return false;
-    return /^(INPUT|TEXTAREA|SELECT)$/.test(focus.tagName) || focus.isContentEditable || Boolean(focus.closest('.wo-menu'));
-  }
-
-  /** Up and Down with the popover open try the takes in place, unless the focus uses them. */
-  function handleAltPopoverArrows(ev) {
-    if (!isPlainUpDown(ev) || !state.altTarget || el('altPopover').classList.contains('wo-hidden')) return false;
-    if (arrowsBelongToFocus()) return false;
-    ev.preventDefault();
-    cyclePopoverAlt(ev.key === 'ArrowDown' ? 1 : -1);
-    return true;
-  }
-
-  function autoSizeAltTextarea(ta) {
-    if (!ta) return;
-    ta.style.height = 'auto';
-    if (ta.scrollHeight > 0) {
-      ta.style.height = ta.scrollHeight + 'px';
-    }
-  }
-
-  function autoSizeAllAltTextareas() {
-    var list = el('altOptionsList');
-    if (!list) return;
-    var areas = list.querySelectorAll('.wo-alt-option-textarea');
-    for (var i = 0; i < areas.length; i += 1) {
-      autoSizeAltTextarea(areas[i]);
-    }
-  }
-
-  function openBlockAltPopover(blockId, anchorEl) {
-    var doc = activeDoc();
-    var blk = findBlock(doc, blockId);
-    if (!blk) return;
-    // Opening the tab never adds a take (slice U11a): with one take it offers "Write another take".
-    if (normalizeWholeBlockInlineAlts(blk)) {
-      renderSingleBlock(blockId);
-      scheduleSave();
-    }
-    closeAllPopoversExcept('altPopover');
-    state.altSentenceOffer = false;
-    state.altTarget = { mode: 'block', blockId: blockId };
-    state.altAnchor = anchorEl || null;
-    renderAltPopoverContent();
-    showAltPopover();
-    openUntouchedCopy(blk);
-    autoSizeAllAltTextareas();
-  }
-
-  /** Two identical takes: the second is a copy to rewrite (the Lab's shorter take), so it opens for editing. */
-  function openUntouchedCopy(blk) {
-    if (blk.variants.length !== 2 || normalizeOptionKey(blk.variants[0]) !== normalizeOptionKey(blk.variants[1])) return;
-    var row = el('altOptionsList').querySelectorAll('.wo-alt-option-row')[1];
-    openTakeEditor(row, row.querySelector('.wo-alt-option-input'));
-  }
-
-  /**
-   * Esc on a new take that never got a second one leaves no take behind (ED-05; the focused-writing
-   * review's FW-11): the word, sentence or paragraph is as it was before + Take.
-   */
-  function dropUntouchedTake() {
-    var target = state.altTarget;
-    if (!target || el('altPopover').classList.contains('wo-hidden')) return;
-    finishTakeEdit();
-    if (target.mode === 'inline') dropUntouchedInlineTake(target);
-    else dropUntouchedCopy(target.blockId);
-  }
-
-  function dropUntouchedInlineTake(target) {
-    var ctx = getAltTokenContext(target.blockId, target.altId);
-    if (!ctx || !Alternatives.isUntouched(ctx.token.options.map(normalizeOptionKey))) return;
-    var after = caretAfterTake();
-    ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[ctx.token.active] || ctx.token.options[0] };
-    commitInlineTokens(target.blockId, ctx.tokens);
-    dropIdleUndoStep();
-    if (after) placeCaretAt(after.editable, after.offset);
-  }
-
-  /** Where the caret goes once the open take's mark is gone: after its word, in its paragraph. */
-  function caretAfterTake() {
-    var span = altAnchorEl();
-    var editable = span && span.closest('.wo-editable');
-    if (!editable) return null;
-    var before = document.createRange();
-    before.setStart(editable, 0);
-    before.setEndBefore(span);
-    var label = span.querySelector('.wo-alt-label') || span;
-    return { editable: editable, offset: before.toString().length + label.textContent.length };
-  }
-
-  function dropUntouchedCopy(blockId) {
-    var blk = findBlock(activeDoc(), blockId);
-    if (!blk || !Alternatives.isUntouched(blk.variants.map(normalizeOptionKey))) return;
-    blk.variants = [blk.variants[blk.activeVariant]];
-    blk.activeVariant = 0;
-    dropIdleUndoStep();
-    renderSingleBlock(blockId);
-    scheduleSave();
-  }
-
-  function renderAltPopoverContent() {
-    var target = state.altTarget;
-    if (!target) return;
-
-    var list = el('altOptionsList');
-    setAsideHeld(list);
-    list.innerHTML = '';
-
-    var options = [];
-    var active = 0;
-    var ctx = null;
-
-    if (target.mode === 'inline') {
-      ctx = getAltTokenContext(target.blockId, target.altId);
-      if (!ctx) {
-        el('altPopover').classList.add('wo-hidden');
-        return;
-      }
-      options = ctx.token.options;
-      active = ctx.token.active;
-    } else {
-      var blk = findBlock(activeDoc(), target.blockId);
-      if (!blk) {
-        el('altPopover').classList.add('wo-hidden');
-        return;
-      }
-      options = blk.variants;
-      active = blk.activeVariant;
-    }
-
-    var activeTab = target.mode === 'block' ? 'paragraph' : 'word';
-    if (target.mode === 'inline' && ctx && ctx.token) {
-      var curPlain = Core.stripMarkdownFormatting(options[active] || options[0] || '');
-      if ((curPlain.match(/\S+/g) || []).length > 4) activeTab = 'sentence';
-    }
-    if (state.altSentenceOffer) activeTab = 'sentence';
-    if (el('altTabWord')) el('altTabWord').classList.toggle('is-active', activeTab === 'word');
-    if (el('altTabSentence')) el('altTabSentence').classList.toggle('is-active', activeTab === 'sentence');
-    if (el('altTabParagraph')) el('altTabParagraph').classList.toggle('is-active', activeTab === 'paragraph');
-    showOneTake(target, ctx, options);
-    if (state.altSentenceOffer) return;
-    var around = target.mode === 'inline' && !target.shorter ? Alternatives.sentenceAround(ctx.tokens, ctx.tokenIndex, Core.stripMarkdownFormatting) : null;
-
-    var meta = activeMeta();
-    var botMap = meta.botOptions || {};
-    var hasBotOpt = false;
-    // A word's new take shows the word once, over the box for the take to come (ED-05).
-    var fresh = target.mode === 'inline' && !target.shorter && Alternatives.isUntouched(options.map(normalizeOptionKey));
-
-    options.forEach(function (optText, idx) {
-      if (fresh && idx === 1) return;
-      var row = document.createElement('div');
-      row.className = 'wo-alt-option-row' + (idx === active ? ' is-active' : '') + (target.mode === 'block' ? ' is-multiline' : '');
-
-      var source = Alternatives.takeSource(botMap[String(optText || '').trim()]);
-      var isBot = source !== 'you';
-      if (isBot) hasBotOpt = true;
-      row.setAttribute('data-source', source);
-
-      var prov = document.createElement('span');
-      prov.className = 'wo-alt-prov' + (isBot ? ' is-bot' : '');
-      prov.title = Alternatives.takeTitle(source);
-
-      var radio = document.createElement('button');
-      radio.type = 'button';
-      radio.className = 'wo-alt-radio';
-      radio.setAttribute('role', 'radio');
-      radio.setAttribute('aria-label', 'Show take ' + (idx + 1));
-      radio.title = prov.title;
-      radio.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        activateAltIndex(idx);
-      });
-
-      var input;
-      if (target.mode === 'block' || target.shorter) {
-        input = document.createElement('textarea');
-        input.rows = 1;
-        input.className = 'wo-alt-option-input wo-alt-option-textarea';
-      } else {
-        input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'wo-alt-option-input';
-      }
-      input.value = optText;
-      if (around) input.size = Math.max(3, String(optText).length + 1);
-      input.setAttribute('aria-label', 'Take ' + (idx + 1));
-      input.addEventListener('focus', function () {
-        activateAltOptionInPlace(idx);
-      });
-      input.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        activateAltOptionInPlace(idx);
-      });
-      bindTakeReturn(input);
-      input.addEventListener('input', function () {
-        if (input.rows) autoSizeAltTextarea(input);
-        else input.size = Math.max(3, input.value.length + 1);
-        updateAltOptionText(idx, input);
-      });
-      input.addEventListener('blur', finishTakeEdit);
-
-      row.addEventListener('click', function (ev) {
-        if (ev.target && ev.target.closest && (ev.target.closest('.wo-icon-btn') || ev.target.closest('.wo-alt-radio'))) return;
-        activateAltOptionInPlace(idx);
-        if (ev.target !== input) {
-          try { input.focus(); } catch (_) {}
-        }
-      });
-
-      row.appendChild(radio);
-      if (target.mode === 'block') {
-        row.appendChild(blockTakeBody(optText, options[active], idx === active, input));
-      } else if (around) {
-        var sentence = document.createElement('span');
-        sentence.className = 'wo-alt-sentence';
-        sentence.appendChild(altContext(around.before));
-        sentence.appendChild(input);
-        sentence.appendChild(altContext(around.after));
-        row.appendChild(sentence);
-      } else {
-        row.appendChild(input);
-      }
-      row.appendChild(prov);
-      if (target.mode === 'block') row.appendChild(editTakeButton(row, input));
-
-      if (options.length > 1) {
-        var delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'wo-icon-btn wo-icon-btn-sm';
-        delBtn.title = 'Remove option';
-        delBtn.textContent = '×';
-        delBtn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          removeAltOption(idx);
-        });
-        row.appendChild(delBtn);
-      }
-
-      list.appendChild(row);
-    });
-    markShowingTake(fresh ? 0 : active);
-
-    if (el('altClearBotBtn')) {
-      el('altClearBotBtn').classList.toggle('wo-hidden', !(hasBotOpt && options.length > 1));
-    }
-    var takes = target.mode === 'inline' ? options : options.map(function (v) { return Core.resolveInlineClean(v); });
-    var offered = suggestOffered(takes[active] || takes[0], takes);
-    el('altAiSuggestBtn').classList.toggle('wo-hidden', !offered);
-    el('altNewInput').placeholder = Alternatives.addPlaceholder(offered);
-    describeMoreItems(target, ctx, takes, active);
-    var distinctCount = countDistinctCleanOptions(options);
-    if (el('altBlindSettleBtn')) {
-      el('altBlindSettleBtn').disabled = distinctCount < 2;
-      el('altBlindSettleBtn').title =
-        distinctCount < 2
-          ? 'Add or edit a second distinct option to compare'
-          : 'Compare shuffled variations without bias';
-    }
-    el('altSettleBtn').disabled = options.length < 2;
-    shorterTakeUi.dress();
-    if (target.mode === 'block' && el('altPopover') && !el('altPopover').classList.contains('wo-hidden')) {
-      autoSizeAllAltTextareas();
-    }
-    holdAltWidth();
-    positionAltPopover();
-  }
+  // Cycling, opening and placing are takes-popover-ui.js's; drawing the list is takes-list-ui.js's.
 
   /* --------------------------------------------------------------------------
    * Ghost Span Popover & Block Menu Actions
