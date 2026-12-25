@@ -229,7 +229,7 @@
   margin-top: 8px;
   padding: 8px 10px;
   border-left: 3px solid var(--wo-accent);
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--wo-radius) var(--wo-radius) 0;
   background: var(--wo-sheet);
   color: var(--wo-ink);
 }

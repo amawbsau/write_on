@@ -216,7 +216,7 @@
   box-sizing: border-box;
   padding: 12px 14px 14px;
   border: 1px solid var(--wo-border);
-  border-radius: 10px;
+  border-radius: var(--wo-radius-card);
   background: var(--wo-bg);
   color: var(--wo-ink);
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.16);
@@ -354,7 +354,7 @@
   min-height: 150px;
   padding: 14px 16px 16px;
   border: 1px solid var(--wo-border-strong);
-  border-radius: 12px;
+  border-radius: var(--wo-radius-dialog);
   background: var(--wo-sheet);
   color: var(--wo-ink);
   box-shadow: var(--wo-shadow-sm);
@@ -407,7 +407,7 @@
   margin-top: 16px;
   padding: 16px 18px;
   border: 1px solid var(--wo-border);
-  border-radius: 12px;
+  border-radius: var(--wo-radius-dialog);
   background: var(--wo-chrome);
 }
 

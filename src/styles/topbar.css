@@ -284,7 +284,7 @@ html[data-theme="gwilym-dark"] .wo-brand-dot {
   max-width: min(280px, calc(100vw - 24px));
   background: var(--wo-popover-bg, var(--wo-sheet));
   border: 1px solid var(--wo-border-strong);
-  border-radius: 9px;
+  border-radius: var(--wo-radius-menu);
   box-shadow: var(--wo-shadow-lg);
   padding: 8px 11px;
   font: 500 12px/1.45 var(--wo-font-sans);

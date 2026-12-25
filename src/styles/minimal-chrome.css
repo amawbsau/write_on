@@ -134,7 +134,7 @@ html[data-chrome="minimal"] .wo-min-hud {
   gap: 4px;
   padding: 3px;
   border: 1px solid var(--wo-border);
-  border-radius: 10px;
+  border-radius: var(--wo-radius-card);
   background: var(--wo-chrome);
   pointer-events: auto;
 }

@@ -131,7 +131,7 @@ html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo
   vertical-align: middle;
   width: 3.5px;
   height: 3.5px;
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   background: var(--wo-accent-dotted);
   opacity: 0.48;
   transition: opacity 0.12s ease, transform 0.12s ease, background 0.12s ease;
@@ -234,7 +234,7 @@ html[data-hl="squiggle"] .wo-alt:where(:not(.wo-marker-sample *)).is-open,
 .wo-para-rail-dot {
   width: 4px;
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   background: var(--wo-accent-dotted);
   opacity: 0.55;
   cursor: pointer;
