@@ -16,7 +16,7 @@
   padding: 2px 6px 2px 16px;
   transform: translateX(-50%);
   border: 1px solid var(--wo-border);
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   background: var(--wo-sheet);
   color: var(--wo-ink-muted);
   font: 500 calc(13px + var(--wo-chrome-step, 0px)) var(--wo-font-sans);
@@ -40,7 +40,7 @@
   align-items: center;
   min-height: 36px;
   border: 0;
-  border-radius: 999px;
+  border-radius: var(--wo-radius-pill);
   background: transparent;
   color: var(--wo-ink);
   font: inherit;
