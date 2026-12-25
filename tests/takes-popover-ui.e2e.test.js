@@ -220,3 +220,11 @@ test('switching a linked word switches its siblings, here and in other paragraph
     assert.equal(takes(ctx, 2)[0], '{#tone:x || y} stays.');
   });
 });
+
+test('a word asked about by a mark that has gone is the one the popover is on', async function () {
+  await using([block('b0', ['{old || new} and {cold || warm}.'])], async function (ctx) {
+    ctx.doc.querySelectorAll('.wo-alt')[1].click();
+    assert.equal(ctx.App.cycleInlineAlt('b0', 'gone', 1), true);
+    assert.equal(takes(ctx)[0], '{old || new} and {cold || >warm}.');
+  });
+});
