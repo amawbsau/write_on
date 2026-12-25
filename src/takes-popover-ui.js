@@ -19,7 +19,6 @@
     var activeDoc = app.activeDoc;
     var closeAllPopoversExcept = app.closeAllPopoversExcept;
     var commitInlineTokens = app.commitInlineTokens;
-    var dropIdleUndoStep = app.dropIdleUndoStep;
     var findBlock = app.findBlock;
     var finishTakeEdit = app.finishTakeEdit;
     var getAltTokenContext = app.getAltTokenContext;
@@ -30,6 +29,7 @@
     var renderAltPopoverContent = app.renderAltPopoverContent;
     var renderSingleBlock = app.renderSingleBlock;
     var scheduleSave = app.scheduleSave;
+    var takeCopyAway = app.takeCopyAway;
 
     function cycleInlineAlt(blockId, altId, delta) {
       var ctx = getAltTokenContext(blockId, altId);
@@ -45,6 +45,7 @@
       return true;
     }
 
+    /** A take as plain words: for what to offer or show, never for what to drop or leave out. */
     function normalizeOptionKey(rawMd) {
       return Core.stripMarkdownFormatting(Core.resolveInlineClean(String(rawMd == null ? '' : rawMd)))
         .replace(/\s+/g, ' ')
@@ -73,11 +74,10 @@
       return choice && choice.options.length >= 2 && !choice.chordGroup ? choice : null;
     }
 
-    /** A choice's options as paragraph takes, and which shows; a pair that reads the same is one take. */
+    /** A choice's options as paragraph takes, and which shows; an untouched copy is not a second one. */
     function choiceAsTakes(choice) {
       var opts = choice.options;
-      var key = normalizeOptionKey(opts[0]);
-      if (opts.length === 2 && key && key === normalizeOptionKey(opts[1])) return { takes: [opts[0]], active: 0 };
+      if (Alternatives.isUntouched(opts)) return { takes: [opts[0]], active: 0 };
       return { takes: opts, active: Math.max(0, Math.min(choice.active || 0, opts.length - 1)) };
     }
 
@@ -288,7 +288,7 @@
 
     /** Two identical takes: the second is a copy to rewrite (the Lab's shorter take), so it opens for editing. */
     function openUntouchedCopy(blk) {
-      if (blk.variants.length !== 2 || normalizeOptionKey(blk.variants[0]) !== normalizeOptionKey(blk.variants[1])) return;
+      if (!Alternatives.isUntouched(blk.variants)) return;
       var row = el('altOptionsList').querySelectorAll('.wo-alt-option-row')[1];
       openTakeEditor(row, row.querySelector('.wo-alt-option-input'));
     }
@@ -307,11 +307,10 @@
 
     function dropUntouchedInlineTake(target) {
       var ctx = getAltTokenContext(target.blockId, target.altId);
-      if (!ctx || !Alternatives.isUntouched(ctx.token.options.map(normalizeOptionKey))) return;
+      if (!ctx || !Alternatives.isUntouched(ctx.token.options, ctx.token.chordGroup)) return;
       var after = caretAfterTake();
       ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[ctx.token.active] || ctx.token.options[0] };
-      commitInlineTokens(target.blockId, ctx.tokens);
-      dropIdleUndoStep();
+      takeCopyAway(function () { commitInlineTokens(target.blockId, ctx.tokens); });
       if (after) placeCaretAt(after.editable, after.offset);
     }
 
@@ -329,10 +328,11 @@
 
     function dropUntouchedCopy(blockId) {
       var blk = findBlock(activeDoc(), blockId);
-      if (!blk || !Alternatives.isUntouched(blk.variants.map(normalizeOptionKey))) return;
-      blk.variants = [blk.variants[blk.activeVariant]];
-      blk.activeVariant = 0;
-      dropIdleUndoStep();
+      if (!blk || !Alternatives.isUntouched(blk.variants)) return;
+      takeCopyAway(function () {
+        blk.variants = [blk.variants[blk.activeVariant]];
+        blk.activeVariant = 0;
+      });
       renderSingleBlock(blockId);
       scheduleSave();
     }

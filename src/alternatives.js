@@ -244,10 +244,12 @@
 
   /**
    * A new take, not yet written (review of 23 December 2026, ED-05): two takes the same, the second
-   * a place kept for the first one typed. `keys` are the takes as plain words.
+   * a place kept for the first one typed. The takes are compared exactly as stored, so two that only
+   * read the same are both the writer's (stream #188, takes-untouched). So are a linked choice's
+   * (`link`): the app links none itself, and they match the other choices' by place.
    */
-  function isUntouched(keys) {
-    return keys.length === 2 && keys[0] === keys[1];
+  function isUntouched(takes, link) {
+    return !link && takes.length === 2 && takes[0] === takes[1];
   }
 
   /*
