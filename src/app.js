@@ -1201,6 +1201,16 @@
   var wireProblemsAndPositioning = labDrawerUi.wireProblemsAndPositioning;
   var renderLabDrawer = labDrawerUi.renderLabDrawer;
 
+  // The right-click menu (src/context-menu-ui.js): opening it and its spelling section.
+  Object.assign(appContext, {
+    touchMode: touchMode,
+    updateSelectionToolbar: updateSelectionToolbar,
+    expandCaretToWordIfCollapsed: expandCaretToWordIfCollapsed,
+    getMultiSelectedBlockRange: getMultiSelectedBlockRange,
+    getMultiSelectedText: getMultiSelectedText
+  });
+  var contextMenuUi = globalThis.WriteOnContextMenuUi.install(appContext);
+
   /** Whether an AI provider is set up to be asked: a provider with a key, or a local Ollama. */
   function aiReady() {
     var s = state.settings;
@@ -8725,423 +8735,6 @@
     return state.internalClipboard || '';
   }
 
-  function truncateLabel(str, maxLen) {
-    var clean = String(str || '').trim().replace(/\s+/g, ' ');
-    if (clean.length <= maxLen) return clean;
-    return clean.slice(0, maxLen - 1) + '…';
-  }
-
-  function clampContextMenuPosition(x, y) {
-    var menu = el('contextMenu');
-    if (!menu) return;
-    var vw = window.innerWidth || 1024;
-    var vh = window.innerHeight || 768;
-    var w = menu.offsetWidth || 288;
-    var h = menu.offsetHeight || 420;
-    var left = Math.max(8, Math.min(x, vw - w - 8));
-    var top = Math.max(8, Math.min(y, vh - h - 8));
-    menu.style.left = Math.round(left) + 'px';
-    menu.style.top = Math.round(top) + 'px';
-  }
-
-  function getCaretRangeFromPoint(x, y) {
-    try {
-      if (typeof document.caretRangeFromPoint === 'function') {
-        return document.caretRangeFromPoint(x, y);
-      }
-      if (typeof document.caretPositionFromPoint === 'function') {
-        var pos = document.caretPositionFromPoint(x, y);
-        if (pos && pos.offsetNode) {
-          var r = document.createRange();
-          r.setStart(pos.offsetNode, pos.offset);
-          r.collapse(true);
-          return r;
-        }
-      }
-    } catch (_) {
-      // ignore
-    }
-    return null;
-  }
-
-  function buildSpellcheckDocWords(doc) {
-    var counts = {};
-    if (!doc || !Array.isArray(doc.blocks)) return counts;
-    for (var i = 0; i < doc.blocks.length; i += 1) {
-      var b = doc.blocks[i];
-      if (!b || b.ghosted || b.type === 'hr') continue;
-      var raw = Core.shownVariant(b);
-      var plain = Core.stripMarkdownFormatting(Core.resolveInlineClean(raw));
-      var matches = plain.match(/[A-Za-z'\u2019-]{2,}/g) || [];
-      for (var m = 0; m < matches.length; m += 1) {
-        var key = matches[m].replace(/\u2019/g, "'").toLowerCase();
-        counts[key] = (counts[key] || 0) + 1;
-      }
-    }
-    return counts;
-  }
-
-  function isRangeAtSentenceStart(range, editableEl) {
-    if (!range || !editableEl) return false;
-    try {
-      var pre = document.createRange();
-      pre.selectNodeContents(editableEl);
-      pre.setEnd(range.startContainer, range.startOffset);
-      var before = pre.toString().replace(/[\s"'\u201C\u2018([]+$/, '');
-      if (!before) return true;
-      return /[.!?]$/.test(before);
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function getSingleWordSpellTarget(selInfo, wordInfo) {
-    var src = null;
-    if (selInfo && !selInfo.multiBlock && selInfo.range && selInfo.editable) {
-      var trimmed = String(selInfo.text || '').trim();
-      var cleaned = trimmed
-        .replace(/^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/, '')
-        .replace(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/, '');
-      if (cleaned && /^[A-Za-z][A-Za-z'\u2019-]{1,48}$/.test(cleaned) && !/\s/.test(trimmed)) {
-        src = {
-          blockId: selInfo.blockId,
-          text: cleaned,
-          range: selInfo.range.cloneRange(),
-          editable: selInfo.editable
-        };
-      }
-    } else if (wordInfo && wordInfo.range && wordInfo.editable) {
-      var wClean = String(wordInfo.text || '')
-        .replace(/^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/, '')
-        .replace(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/, '');
-      if (wClean && /^[A-Za-z][A-Za-z'\u2019-]{1,48}$/.test(wClean)) {
-        src = {
-          blockId: wordInfo.blockId,
-          text: wClean,
-          range: wordInfo.range.cloneRange(),
-          editable: wordInfo.editable
-        };
-      }
-    }
-    if (src) {
-      src.sentenceStart = isRangeAtSentenceStart(src.range, src.editable);
-    }
-    return src;
-  }
-
-  function replaceContextSpellWord(target, replacement) {
-    if (!target || !target.spellTarget || !replacement) return false;
-    var st = target.spellTarget;
-    var doc = activeDoc();
-    var blk = findBlock(doc, st.blockId || target.blockId);
-    if (!blk || !st.range || !st.editable) return false;
-    pushUndoSnapshot();
-    var range = st.range.cloneRange();
-    var origSlice = range.toString();
-    var leadPunct = (origSlice.match(/^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/) || [''])[0];
-    var trailPunct = (origSlice.match(/["'\u201D\u2019)\]}>\u2014\u2013.,;:!?…]+$/) || [''])[0];
-    var finalText = leadPunct + replacement + trailPunct;
-    range.deleteContents();
-    var tn = document.createTextNode(finalText);
-    range.insertNode(tn);
-    try {
-      var sel = window.getSelection();
-      if (sel) {
-        var collapsed = document.createRange();
-        collapsed.setStart(tn, finalText.length);
-        collapsed.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(collapsed);
-      }
-    } catch (_) {
-      // ignore
-    }
-    blk.variants[blk.activeVariant] = serializeEditableDom(st.editable);
-    renderSingleBlock(blk.id);
-    refreshStatsAndLabIndicators();
-    saveToStorage();
-    showToast('Replaced with "' + replacement + '"');
-    return true;
-  }
-
-  function renderContextSpellSection(target) {
-    var sec = el('ctxSpellSection');
-    var listEl = el('ctxSpellSuggestionsList');
-    if (!sec || !listEl) return;
-    listEl.innerHTML = '';
-
-    var spellOn = state.settings.spellcheck !== false;
-    if (!spellOn || !target || !target.spellTarget || target.altSpan || target.ghostSpan) {
-      sec.classList.add('wo-hidden');
-      return;
-    }
-
-    var wordText = target.spellTarget.text;
-    var lowWord = wordText.replace(/\u2019/g, "'").toLowerCase();
-    var suggestions = [];
-    var seenSug = {};
-
-    function pushSug(s) {
-      var val = String(s || '').trim();
-      var k = val.toLowerCase();
-      if (!val || k === lowWord || seenSug[k]) return;
-      seenSug[k] = true;
-      suggestions.push(val);
-    }
-
-    var nativeSpell = state.pendingElectronSpell;
-    var hasNativeMatch = Boolean(
-      nativeSpell &&
-      nativeSpell.at &&
-      Date.now() - nativeSpell.at < 1500 &&
-      String(nativeSpell.misspelledWord || nativeSpell.word || '').replace(/\u2019/g, "'").toLowerCase() === lowWord
-    );
-    if (hasNativeMatch && Array.isArray(nativeSpell.suggestions)) {
-      nativeSpell.suggestions.forEach(pushSug);
-    }
-
-    var checker = globalThis.WriteOnSpellcheck;
-    var checkRes = checker && typeof checker.checkWord === 'function'
-      ? checker.checkWord(wordText, {
-          customWords: state.settings.customDictionary || [],
-          ignoredWords: state.ignoredSpellWords || {},
-          docWords: buildSpellcheckDocWords(activeDoc()),
-          sentenceStart: Boolean(target.spellTarget.sentenceStart),
-          maxSuggestions: 5
-        })
-      : { misspelled: false, suggestions: [] };
-
-    if (Array.isArray(checkRes.suggestions)) {
-      checkRes.suggestions.forEach(pushSug);
-    }
-
-    if (!suggestions.length && !checkRes.misspelled && !hasNativeMatch) {
-      sec.classList.add('wo-hidden');
-      return;
-    }
-
-    suggestions.slice(0, 5).forEach(function (sug) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-menu-item wo-ctx-spell-suggestion';
-      var strong = document.createElement('strong');
-      strong.textContent = sug;
-      btn.appendChild(strong);
-      btn.addEventListener('click', function () {
-        var t = state.contextTarget;
-        closeAllPopoversExcept(null);
-        replaceContextSpellWord(t, sug);
-      });
-      listEl.appendChild(btn);
-    });
-
-    if (el('ctxSpellAddDictLabel')) {
-      el('ctxSpellAddDictLabel').textContent = 'Add "' + truncateLabel(wordText, 20) + '" to Dictionary';
-    }
-    sec.classList.remove('wo-hidden');
-    if (typeof target.x === 'number' && typeof target.y === 'number') {
-      clampContextMenuPosition(target.x, target.y);
-    }
-  }
-
-  /** The words the right-click menu's ?? would ask about: the alternative's take, the selection, the word, or the paragraph. */
-  function contextSuggestText(altSpan, selInfo, wordInfo, blk) {
-    if (altSpan) return altSpan.querySelector('.wo-alt-label').textContent;
-    if (selInfo && !selInfo.multiBlock) return selInfo.text;
-    if (wordInfo) return wordInfo.text;
-    return Core.resolveInlineClean(blk.variants[blk.activeVariant]);
-  }
-
-  function openContextMenu(ev) {
-    var hasNativeMenuApi = Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
-    if (ev.shiftKey) {
-      if (hasNativeMenuApi) {
-        ev.preventDefault();
-        window.electronAPI.showNativeContextMenu({ x: ev.clientX, y: ev.clientY });
-      }
-      return;
-    }
-    if (touchMode() && !ev.fromMore) {
-      // A long-press (slice M1): the compact selection toolbar, not the full menu over the words.
-      ev.preventDefault();
-      closeAllPopoversExcept(null);
-      updateSelectionToolbar();
-      setTimeout(updateSelectionToolbar, 0);
-      return;
-    }
-    el('contextMenu').classList.toggle('is-touch', touchMode());
-    var pageView = el('pageView');
-    if (state.sourceMode || !pageView || pageView.classList.contains('wo-hidden')) return;
-
-    ev.preventDefault();
-    closeAllPopoversExcept('contextMenu');
-
-    var doc = activeDoc();
-    if (!doc) return;
-
-    var targetNode = ev.target && ev.target.nodeType === 3 ? ev.target.parentElement : ev.target;
-    var blockEl = targetNode && targetNode.closest ? targetNode.closest('.wo-block') : null;
-    if (!blockEl && state.activeBlockId) {
-      blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + state.activeBlockId + '"]');
-    }
-    if (!blockEl) {
-      blockEl = el('editorContainer').querySelector('.wo-block');
-    }
-    var blockId = blockEl ? blockEl.getAttribute('data-block-id') : (doc.blocks[0] && doc.blocks[0].id);
-    var blk = findBlock(doc, blockId);
-    if (!blk) return;
-
-    state.activeBlockId = blockId;
-
-    var altSpan = targetNode && targetNode.closest ? targetNode.closest('.wo-alt') : null;
-    var ghostSpan = targetNode && targetNode.closest ? targetNode.closest('.wo-ghost') : null;
-    var altId = altSpan ? altSpan.getAttribute('data-alt-id') : null;
-    var ghostId = ghostSpan ? ghostSpan.getAttribute('data-ghost-id') : null;
-
-    var selInfo = null;
-    var wordInfo = null;
-    var caretRange = null;
-    var mbRange = getMultiSelectedBlockRange();
-
-    if (mbRange && mbRange.blocks.length >= 2) {
-      var mbEditable = el('editorContainer').querySelector('.wo-block[data-block-id="' + mbRange.blocks[0].id + '"] .wo-editable');
-      selInfo = {
-        multiBlock: true,
-        blockId: mbRange.blocks[0].id,
-        startBlockId: mbRange.blocks[0].id,
-        endBlockId: mbRange.blocks[mbRange.blocks.length - 1].id,
-        text: getMultiSelectedText(true),
-        range: null,
-        editable: mbEditable
-      };
-      blockId = selInfo.blockId;
-      blk = mbRange.blocks[0];
-    }
-
-    var sel = !selInfo ? window.getSelection() : null;
-
-    if (sel && sel.rangeCount > 0) {
-      var preR = sel.getRangeAt(0);
-      var preAnchor = preR.commonAncestorContainer.nodeType === 1
-        ? preR.commonAncestorContainer
-        : preR.commonAncestorContainer.parentElement;
-      var preEditable = preAnchor && preAnchor.closest ? preAnchor.closest('.wo-editable') : null;
-      if (preEditable && !preR.collapsed && preR.toString().trim()) {
-        var preBlockId = preEditable.getAttribute('data-block-id');
-        selInfo = {
-          blockId: preBlockId,
-          text: preR.toString(),
-          range: preR.cloneRange(),
-          editable: preEditable
-        };
-        blockId = preBlockId;
-        blk = findBlock(doc, blockId) || blk;
-      }
-    }
-
-    var hasPointerCoords = typeof ev.clientX === 'number' && typeof ev.clientY === 'number' && (ev.clientX !== 0 || ev.clientY !== 0);
-    if (!selInfo && hasPointerCoords) {
-      var ptRange = getCaretRangeFromPoint(ev.clientX, ev.clientY);
-      if (ptRange) {
-        var ptEl = ptRange.startContainer.nodeType === 1 ? ptRange.startContainer : ptRange.startContainer.parentElement;
-        var ptEditable = ptEl && ptEl.closest ? ptEl.closest('.wo-editable') : null;
-        if (ptEditable) {
-          var ptBlockId = ptEditable.getAttribute('data-block-id');
-          if (ptBlockId) {
-            blockId = ptBlockId;
-            blk = findBlock(doc, blockId) || blk;
-            state.activeBlockId = blockId;
-          }
-          caretRange = ptRange.cloneRange();
-          if (ptRange.startContainer.nodeType === 3) {
-            try {
-              var sPt = window.getSelection();
-              sPt.removeAllRanges();
-              sPt.addRange(ptRange);
-              wordInfo = expandCaretToWordIfCollapsed();
-            } catch (_) {
-              // ignore
-            }
-          }
-        }
-      }
-    }
-
-    if (!selInfo && !caretRange && sel && sel.rangeCount > 0) {
-      var r = sel.getRangeAt(0);
-      var anchorNode = r.commonAncestorContainer.nodeType === 1
-        ? r.commonAncestorContainer
-        : r.commonAncestorContainer.parentElement;
-      var editable = anchorNode && anchorNode.closest ? anchorNode.closest('.wo-editable') : null;
-      if (editable) {
-        var selBlockId = editable.getAttribute('data-block-id');
-        if (selBlockId) {
-          blockId = selBlockId;
-          blk = findBlock(doc, blockId) || blk;
-        }
-        caretRange = r.cloneRange();
-        wordInfo = expandCaretToWordIfCollapsed();
-      }
-    }
-
-    var x = typeof ev.clientX === 'number' ? ev.clientX : 120;
-    var y = typeof ev.clientY === 'number' ? ev.clientY : 120;
-
-    state.contextTarget = {
-      x: x,
-      y: y,
-      blockId: blockId,
-      altId: altId,
-      altSpan: altSpan,
-      ghostId: ghostId,
-      ghostSpan: ghostSpan,
-      selectionInfo: selInfo,
-      wordInfo: wordInfo,
-      caretRange: caretRange,
-      spellTarget: !altSpan && !ghostSpan ? getSingleWordSpellTarget(selInfo, wordInfo) : null
-    };
-
-    renderContextSpellSection(state.contextTarget);
-    el('ctxSuggestBtn').classList.toggle('wo-hidden', !suggestOffered(contextSuggestText(altSpan, selInfo, wordInfo, blk)));
-
-    // Contextual token section (.wo-alt or .wo-ghost)
-    // Only what fits where you clicked (ED-16): on a take or ghosted words their own actions, on
-    // plain text Write_On's; Cut, Copy and Paste after either.
-    var tokenSec = el('ctxTokenSection');
-    var showTokenSec = Boolean(altSpan || ghostSpan);
-    tokenSec.classList.toggle('wo-hidden', !showTokenSec);
-    el('ctxTextSection').classList.toggle('wo-hidden', showTokenSec);
-    el('ctxEditAltBtn').classList.toggle('wo-hidden', !altSpan);
-    el('ctxFlipAltBtn').classList.toggle('wo-hidden', !altSpan);
-    el('ctxSettleAltBtn').classList.toggle('wo-hidden', !altSpan);
-    ['ctxBlindAltBtn', 'ctxStashUnusedBtn', 'ctxChordAltBtn', 'ctxClearBotBtn'].forEach(function (id) {
-      el(id).classList.toggle('wo-hidden', !altSpan);
-    });
-    el('ctxRestoreGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
-    el('ctxGhostToOverflowBtn').classList.toggle('wo-hidden', !ghostSpan);
-    el('ctxDeleteGhostBtn').classList.toggle('wo-hidden', !ghostSpan);
-    el('ctxTokenLabel').textContent = altSpan ? 'Take' : (ghostSpan ? 'Ghosted text' : 'Active token');
-
-    // Dynamic Write_On labels
-    el('ctxAddAltLabel').textContent = selInfo && !selInfo.multiBlock
-      ? '+ Take'
-      : (wordInfo ? '+ Take on "' + truncateLabel(wordInfo.text, 16) + '"' : '+ Paragraph take');
-    el('ctxGhostLabel').textContent = selInfo
-      ? (selInfo.multiBlock ? 'Ghost Selected Blocks' : 'Ghost Selection')
-      : (blk.ghosted ? 'Restore paragraph' : 'Ghost paragraph');
-    el('ctxOverflowLabel').textContent = selInfo
-      ? 'Sweep Selection to Overflow'
-      : 'Sweep paragraph to Overflow';
-
-    var hasSelection = Boolean(selInfo && selInfo.text.trim());
-    el('ctxCutBtn').disabled = !hasSelection;
-    el('ctxCopyBtn').disabled = !hasSelection;
-
-    var menu = el('contextMenu');
-    menu.classList.remove('wo-hidden');
-    clampContextMenuPosition(x, y);
-  }
-
   function insertTextIntoContextTarget(target, text) {
     var doc = activeDoc();
     var blk = findBlock(doc, target.blockId);
@@ -9181,16 +8774,9 @@
   }
 
   function bindContextMenu() {
-    var pageView = el('pageView');
-    var ctxMenu = el('contextMenu');
-    if (!pageView || !ctxMenu) return;
+    if (!el('pageView') || !el('contextMenu')) return;
 
-    pageView.addEventListener('contextmenu', openContextMenu);
-
-    // Keep text selection alive when clicking items inside custom context menu
-    ctxMenu.addEventListener('mousedown', function (ev) {
-      ev.preventDefault();
-    });
+    contextMenuUi.bind();
 
     // Contextual token buttons
     el('ctxEditAltBtn').addEventListener('click', function () {
@@ -9350,49 +8936,7 @@
       });
     });
 
-    if (el('ctxSpellAddDictBtn')) {
-      el('ctxSpellAddDictBtn').addEventListener('click', function () {
-        var t = state.contextTarget;
-        closeAllPopoversExcept(null);
-        var w = t && t.spellTarget ? t.spellTarget.text : '';
-        if (!w) return;
-        var norm = w.replace(/\u2019/g, "'").toLowerCase();
-        if (!Array.isArray(state.settings.customDictionary)) state.settings.customDictionary = [];
-        if (state.settings.customDictionary.indexOf(norm) === -1) {
-          state.settings.customDictionary.push(norm);
-        }
-        saveSettings();
-        if (window.electronAPI && typeof window.electronAPI.addSpellWord === 'function') {
-          window.electronAPI.addSpellWord(norm);
-        }
-        showToast('Added "' + w + '" to dictionary');
-      });
-    }
-
-    if (el('ctxSpellIgnoreBtn')) {
-      el('ctxSpellIgnoreBtn').addEventListener('click', function () {
-        var t = state.contextTarget;
-        closeAllPopoversExcept(null);
-        var w = t && t.spellTarget ? t.spellTarget.text : '';
-        if (!w) return;
-        var norm = w.replace(/\u2019/g, "'").toLowerCase();
-        state.ignoredSpellWords[norm] = true;
-        showToast('Ignored "' + w + '" for this session');
-      });
-    }
-
-    if (window.electronAPI && typeof window.electronAPI.onSpellcheckContext === 'function') {
-      window.electronAPI.onSpellcheckContext(function (data) {
-        state.pendingElectronSpell = {
-          misspelledWord: (data && data.misspelledWord) || '',
-          suggestions: Array.isArray(data && data.suggestions) ? data.suggestions : [],
-          at: Date.now()
-        };
-        if (state.contextTarget && !el('contextMenu').classList.contains('wo-hidden')) {
-          renderContextSpellSection(state.contextTarget);
-        }
-      });
-    }
+    contextMenuUi.bindSpelling();
   }
 
   /** Overflow's tab of the panel it shares with Sources (src/source-cards-ui.js, ADR 0069). */
@@ -11192,7 +10736,7 @@
         var targetNode = state.selectionState && state.selectionState.editable
           ? state.selectionState.editable
           : el('editorContainer');
-        openContextMenu({
+        contextMenuUi.open({
           fromMore: true,
           preventDefault: function () {},
           target: targetNode,
@@ -12026,7 +11570,7 @@
     saveWorkingMarkdown: saveWorkingMarkdown,
     performUndo: performUndo,
     performRedo: performRedo,
-    openContextMenu: openContextMenu,
+    openContextMenu: contextMenuUi.open,
     setMultiBlockSelection: setMultiBlockSelection,
     clearMultiBlockSelection: clearMultiBlockSelection,
     getMultiSelectedText: getMultiSelectedText,
