@@ -8,10 +8,13 @@
 // headings kept with what follows and figures, tables, quotations and code kept whole; a link's
 // address after its words; and the same paper from Write, Edits, Review, Skim and Source, from a
 // finished draft, and with the Library, the Lab, Overflow or Settings open.
+// Q3 (the owner, 25 December 2026): the piece ends with its reference list, as the Word and HTML
+// exports do (OQ-17), and every page has its number at the foot in the middle (OQ-18, ADR 0076).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 var printDraft = require('./helpers/print-draft.js');
+var pdfText = require('./helpers/pdf-text.js');
 
 var app = staticPage();
 
@@ -46,11 +49,12 @@ function onPaper(page) {
     var editor = document.getElementById('editorContainer');
     function shown(node) { return node.getClientRects().length > 0 && getComputedStyle(node).visibility !== 'hidden'; }
     var around = Array.prototype.filter.call(document.body.querySelectorAll('*'), function (node) {
-      return shown(node) && !editor.contains(node) && !node.contains(editor);
+      return shown(node) && !editor.contains(node) && !node.contains(editor) && !node.closest('#printReferences');
     }).map(function (node) { return node.id || String(node.className) || node.tagName; });
     var inPiece = Array.prototype.filter.call(editor.querySelectorAll('button, .wo-block-gutter, .wo-spine-controls, .wo-alt-dots, .wo-alt-badge, .wo-para-rail, .wo-ghost, .wo-ghost-gap, .wo-block.is-ghosted'), shown)
       .map(function (node) { return String(node.className); });
-    return { words: editor.innerText, around: around, inPiece: inPiece };
+    var list = Array.prototype.filter.call(document.getElementById('printReferences').children, shown).map(function (node) { return node.innerText; });
+    return { words: editor.innerText, around: around, inPiece: inPiece, list: list };
   });
 }
 
@@ -66,7 +70,7 @@ function colours(page) {
     var editor = document.getElementById('editorContainer');
     var inks = {};
     var fills = {};
-    Array.prototype.forEach.call(editor.querySelectorAll('*'), function (node) {
+    Array.prototype.forEach.call(document.querySelectorAll('#editorContainer *, #printReferences, #printReferences *'), function (node) {
       if (!node.getClientRects().length || node.closest('img, svg, .katex')) return;
       var style = getComputedStyle(node);
       if (node.textContent.trim()) inks[style.color + ' opacity ' + style.opacity] = node.className || node.tagName;
@@ -103,10 +107,7 @@ function styleOf(page, selector, props, pseudo) {
   }, { selector: selector, props: props, pseudo: pseudo });
 }
 
-/** How many pages a PDF has. */
-function pagesOf(pdf) {
-  return (pdf.toString('latin1').match(/\/Type\s*\/Page(?![a-zA-Z])/g) || []).length;
-}
+var pagesOf = pdfText.pageCount;
 
 test('print media shows the piece and nothing else: one title, the showing takes, no ghosts, no chrome', async function () {
   var s = await open();
@@ -139,10 +140,12 @@ test('print media shows the piece and nothing else: one title, the showing takes
 test('black on white in every theme, whatever the view', async function () {
   var s = await open();
   var page = s.page;
-  await page.emulateMedia({ media: 'print' });
+  await toPaper(page, 3);
   for (var i = 0; i < THEMES.length; i += 1) {
     await setUp(page, { theme: THEMES[i], view: i % 2 ? 'review' : 'edits' });
-    assertBlackOnWhite(await colours(page), THEMES[i]);
+    var seen = await colours(page);
+    assertBlackOnWhite(seen, THEMES[i]);
+    assert.equal(await page.locator('#printReferences p').count(), 2, THEMES[i] + ': the reference list is among what was looked at');
     assert.equal((await styleOf(page, 'html', ['color-scheme']))['color-scheme'], 'light', THEMES[i]);
   }
   assert.deepEqual(s.problems, []);
@@ -333,6 +336,149 @@ test('the PDF has every page of the piece, on A4 and on US Letter, in a dark the
   await setUp(page, { theme: 'light' });
   await page.setViewportSize({ width: 390, height: 780 });
   assert.equal(pagesOf(await page.pdf({ format: 'A4' })), counts['A4 light']);
+  assert.deepEqual(s.problems, []);
+  await s.context.close();
+});
+
+/** Print media, once the page has heard of it and drawn its list (the query's change comes with the next frame). */
+async function toPaper(page, lines) {
+  await page.emulateMedia({ media: 'print' });
+  await page.waitForFunction(function (n) { return document.getElementById('printReferences').children.length === n; }, lines);
+}
+
+var REFERENCES = ['References', 'Doe, J. (2019). A Book of Paths. Press.', 'Smith, J., & Jones, B. (2020). Walking and the wandering mind. Journal of Things.'];
+
+test('a printed piece ends with its reference list, in the piece\'s column; the screen never shows it (OQ-17)', async function () {
+  var s = await open();
+  var page = s.page;
+  await setUp(page, { view: 'review' });
+  var onScreen = await page.evaluate(function () {
+    var list = document.getElementById('printReferences');
+    return { drawn: list.getClientRects().length, display: getComputedStyle(list).display };
+  });
+  assert.deepEqual(onScreen, { drawn: 0, display: 'none' }, 'not on the screen');
+  assert.equal(await page.locator('#printReferences *').count(), 0, 'nor drawn at all until the page is printed');
+
+  // The media turning to print is enough to draw it (a browser with no beforeprint says only that).
+  await toPaper(page, 3);
+  var paper = await onPaper(page);
+  assert.deepEqual(paper.list, REFERENCES, 'the works cited, by author then year, as the exports list them');
+  assert.deepEqual(paper.around, [], 'and still nothing of the app');
+  var place = await page.evaluate(function () {
+    var editor = document.getElementById('editorContainer').getBoundingClientRect();
+    var column = document.querySelector('#editorContainer .wo-block[data-type="p"] .wo-editable').getBoundingClientRect();
+    var list = document.getElementById('printReferences');
+    var lines = Array.prototype.map.call(list.children, function (node) { return node.getBoundingClientRect(); });
+    var heading = getComputedStyle(list.querySelector('h2'));
+    var line = getComputedStyle(list.querySelector('p'));
+    var title = getComputedStyle(document.querySelector('#editorContainer .wo-block[data-type="h2"] .wo-editable'));
+    return {
+      last: lines[0].top >= editor.bottom && list.nextElementSibling.getClientRects().length === 0,
+      inColumn: lines.every(function (r) { return Math.abs(r.left - column.left) < 1 && r.right <= column.right + 1; }),
+      heading: [heading.fontSize === title.fontSize, heading.fontFamily === title.fontFamily, heading.breakAfter],
+      line: [line.fontSize, line.fontFamily === getComputedStyle(document.querySelector('#editorContainer .wo-editable')).fontFamily, line.breakInside],
+      italics: Array.prototype.map.call(list.querySelectorAll('em'), function (node) { return node.textContent; })
+    };
+  });
+  assert.deepEqual(place, {
+    last: true, inColumn: true,
+    heading: [true, true, 'avoid'], line: ['14.6667px', true, 'avoid'],
+    italics: ['A Book of Paths', 'Journal of Things']
+  });
+
+  // Back on the screen it is drawn but not shown, and no screen reader is told of it.
+  await page.emulateMedia({ media: 'screen' });
+  assert.equal(await page.locator('#printReferences h2').count(), 1);
+  assert.equal(await page.getByRole('heading', { name: 'References', exact: true }).count(), 0, 'not in what a screen reader reads');
+
+  // A piece with no notes sits in the middle of the paper, and its list with it.
+  await page.evaluate(function () {
+    var plain = window.WriteOnCore.parseWorkingMarkdown('# Short\n\nOne source [@doe2019].\n\n<!-- overflow-notes -->\n\n<!-- references -->\n\n```bibtex\n@book{doe2019, author = {Doe, John}, title = {A Book of Paths}, publisher = {Press}, year = 2019}\n```\n', { title: 'Short' });
+    window.WriteOnApp.getState().docs.unshift(plain);
+    window.WriteOnApp.switchDraft(plain.id);
+  });
+  await toPaper(page, 2);
+  var middle = await page.evaluate(function () {
+    var column = document.querySelector('#editorContainer .wo-editable').getBoundingClientRect();
+    var line = document.querySelector('#printReferences p').getBoundingClientRect();
+    return { same: Math.abs(line.left - column.left) < 1, centred: Math.abs((line.left + line.right) / 2 - window.innerWidth / 2) < 2, lines: document.getElementById('printReferences').children.length };
+  });
+  assert.deepEqual(middle, { same: true, centred: true, lines: 2 });
+
+  // Nothing cited: no list, no heading, no gap for one.
+  await page.emulateMedia({ media: 'screen' });
+  await page.evaluate(function () {
+    var none = window.WriteOnCore.parseWorkingMarkdown('# None\n\nNo sources here.', { title: 'None' });
+    window.WriteOnApp.getState().docs.unshift(none);
+    window.WriteOnApp.switchDraft(none.id);
+  });
+  await toPaper(page, 0);
+  assert.deepEqual((await onPaper(page)).list, []);
+  assert.equal(await page.evaluate(function () { return document.getElementById('printReferences').getClientRects().length; }), 0);
+  assert.deepEqual(s.problems, []);
+  await s.context.close();
+});
+
+test('the PDF ends with the list as the draft is when it is printed: a citation typed since the last printing is in it', async function () {
+  var s = await open({ width: 1440, height: 900 });
+  var page = s.page;
+  var before = pdfText.textsPerPage(await page.pdf({ format: 'A4' }));
+  var drawn = await page.evaluate(function () { return Array.prototype.map.call(document.getElementById('printReferences').children, function (node) { return node.textContent; }); });
+  assert.deepEqual(drawn, REFERENCES, 'printing drew it');
+  await page.evaluate(function () { return window.WriteOnApp.getDoc().blocks.filter(function (b) { return b.type === 'p'; })[1].id; }).then(function (id) {
+    return page.locator('.wo-block[data-block-id="' + id + '"] .wo-editable').click();
+  });
+  await page.keyboard.press('Control+End');
+  await page.keyboard.type(' And once more [@doe2019].');
+  // The second citation of a work already listed adds no line; taking the first work's only citation away removes its line.
+  var after = pdfText.textsPerPage(await page.pdf({ format: 'A4' }));
+  assert.equal(after.length, before.length);
+  assert.deepEqual(await page.evaluate(function () { return document.getElementById('printReferences').children.length; }), 3);
+  await page.evaluate(function () {
+    var meta = window.WriteOnApp.getDoc().meta;
+    meta.references = meta.references.replace('A Book of Paths', 'A Longer Book of Paths');
+  });
+  await page.pdf({ format: 'A4' });
+  assert.equal(await page.evaluate(function () { return document.querySelector('#printReferences p').textContent; }), 'Doe, J. (2019). A Longer Book of Paths. Press.');
+  assert.deepEqual(s.problems, []);
+  await s.context.close();
+});
+
+test('every page has its number at the foot, a one-page piece too, and the number is the only thing its style element adds (OQ-18)', async function () {
+  var s = await open({ width: 1440, height: 900 });
+  var page = s.page;
+  // Chromium reads the rule: a margin box at the foot in the middle that counts the pages, in black.
+  var rule = await page.evaluate(function () {
+    var sheet = document.getElementById('pageNumberStyle').sheet;
+    var box = sheet.cssRules[0].cssRules[0];
+    return { media: sheet.media.mediaText, rules: sheet.cssRules.length, page: sheet.cssRules[0].constructor.name, box: box.name, content: box.style.content, colour: box.style.color, size: box.style.fontSize };
+  });
+  assert.deepEqual(rule, { media: 'print', rules: 1, page: 'CSSPageRule', box: 'bottom-center', content: 'counter(page)', colour: 'rgb(0, 0, 0)', size: '9pt' });
+
+  // On paper: each page draws one piece of text more with the element than without it.
+  async function numbered(format) {
+    var withNumber = pdfText.textsPerPage(await page.pdf({ format: format }));
+    await page.evaluate(function () { document.getElementById('pageNumberStyle').media = 'not all'; });
+    var without = pdfText.textsPerPage(await page.pdf({ format: format }));
+    await page.evaluate(function () { document.getElementById('pageNumberStyle').media = 'print'; });
+    assert.equal(withNumber.length, without.length, format + ': the number moves nothing to another page');
+    return withNumber.map(function (count, i) { return count - without[i]; });
+  }
+  var a4 = await numbered('A4');
+  assert.ok(a4.length >= 4, 'the piece is ' + a4.length + ' pages');
+  assert.deepEqual(a4, a4.map(function () { return 1; }), 'A4: one number a page');
+  var letter = await numbered('Letter');
+  assert.deepEqual(letter, letter.map(function () { return 1; }), 'US Letter: one number a page');
+  await setUp(page, { theme: 'jason-midnight', view: 'review' });
+  var midnight = await numbered('A4');
+  assert.deepEqual(midnight, midnight.map(function () { return 1; }), 'Midnight blue: one number a page');
+
+  await page.evaluate(function () {
+    var one = window.WriteOnCore.parseWorkingMarkdown('# One page\n\nA short piece.', { title: 'One page' });
+    window.WriteOnApp.getState().docs.unshift(one);
+    window.WriteOnApp.switchDraft(one.id);
+  });
+  assert.deepEqual(await numbered('A4'), [1], 'a one-page piece is numbered too');
   assert.deepEqual(s.problems, []);
   await s.context.close();
 });
