@@ -27,7 +27,7 @@ Until now the page read nothing from its address but an invitation in the hash (
 4. **Four parameters in the query: `session`, `draft`, `theme`, `back`.** The address is data from outside. One pure, gated module reads it and gives back only what passed its check; a member that did not pass is absent, and the page then behaves as if it had not been asked.
 5. **`session`** is one of `Sprints.LENGTHS` written plainly (`90`; not `090`, `90.0`, `+90`).
 6. **`draft`** has the shape of a draft's id (letters, digits, `_`, `-`, up to 64).
-7. **`theme`** is on `Arrival.THEMES`, letter for letter. The list is empty today, so no link changes the look until T2 adds its one word. Being a real theme is not enough: only a theme named there can be asked for by a link.
+7. **`theme`** is on `Arrival.THEMES`, letter for letter. The list holds one word, `tock`: the check-in's look (ADR 0073), which is light or dark by the device and is never a stored choice. Being a real theme is not enough: only a theme named there can be asked for by a link, and neither side of `tock` can be asked for by its own id.
 8. **`back`** is an address of at most 2,048 characters that begins `https://`, has no space, control character or backslash, parses with `URL`, is `https:`, carries no name or password, and is not this page's own origin. It is kept as the parsed address and its host, the host as it is sent (so a look-alike name shows as its `xn--` form).
 9. **A key given twice is not believed** (the others still are); keys are ours letter for letter (`Session` is not); a value is decoded once (an address encoded twice is not an address); a query of more than 4,096 characters is not read at all.
 10. **Ours leave the address once read** (`history.replaceState`), before the first draw: the path, every other parameter as it was written and the hash stay. A reload opens Write_On as usual. This is done even when a value was refused or the query was too long to read. The invitation's own tidying (`pathname + search`, later, once the server has answered) then finds a query already without ours, and ours kept its hash: neither undoes the other.
@@ -49,7 +49,7 @@ Until now the page read nothing from its address but an invitation in the hash (
 
 ### A theme for the visit
 
-20. **The visit's theme is kept beside the settings, never in them**: it is not stored, not synced, and gone at the next ordinary opening. It is resolved as a chosen theme is (`SettingsView.resolveTheme`), so a theme with a light and a dark side follows the device, and the page follows a change of the device's scheme during the visit.
+20. **The visit's theme is kept beside the settings, never in them**: it is not stored, not synced, and gone at the next ordinary opening. It is resolved as a chosen theme is (`SettingsView.resolveTheme`), so a theme with a light and a dark side follows the device, and the page follows a change of the device's scheme during the visit (`SettingsView.followsDevice`). **It comes in its own face and marker** (`SettingsView.pairsFor` of the row drawn), also unsaved: the theme's page is Inter only where the font is the sans, and without this a writer whose stored font is a serif would see its colours under their serif. **The text's size stays the writer's own**: it is what they can read, and no look is worth taking it from them. Settings keeps showing the writer's stored font and marker.
 21. **Settings › Appearance shows the writer's own stored theme as chosen**, with a line under the choices: "This visit is shown in “…”, as the link that opened it asked. Your own theme is the one chosen here; choosing a theme ends the visit's." Choosing any theme there, the one already chosen included, ends it.
 
 ### A way back
@@ -82,6 +82,6 @@ Nothing new. `MAX_SPRINT_MINUTES` rises to 90 in the writing log's check. A link
 - The check-in's button opens the owner's draft in Write, the bar stepped back, with "90 minutes · Start" at the foot; typing starts the ninety minutes.
 - A writer can copy a draft's link from the Library and keep it elsewhere. A link made before the draft's first sync opens it only in that browser.
 - Any page can link to Write_On with these parameters. What it can cause is bounded by the checks above: a sprint offered, one of the writer's own drafts shown, a listed theme for one visit, one https link the writer may press.
-- T2 adds its theme's id to `Arrival.THEMES`: one word. If that id names a pair, `SettingsView.resolveTheme` must resolve it by the device's scheme.
+- Another look for arriving is one more word in `Arrival.THEMES`, resolved by `SettingsView.resolveTheme`.
 - A journey that presses the bar after arriving with `?session=` must bring it back first (Esc, or a mouse move).
 - Amends ADR 0068 (the bar may rest with nothing typed) and ADR 0067 (the first launch's line gives way to a sprint offered).

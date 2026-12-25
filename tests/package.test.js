@@ -25,6 +25,10 @@ test('Standalone write_on.html has zero external dependencies, embedded Alegreya
   assert.match(html, /katex\.renderToString/);
   assert.match(html, /font-family:\s*'Alegreya Sans'/);
   assert.match(html, /font-family:\s*'Alegreya Sans SC'/);
+  // Stream #309, T2 (ADR 0073): Inter, one variable face, embedded and named in About with its licence.
+  assert.match(html, /font-family:\s*'Inter';\s*font-style:\s*normal;\s*font-weight:\s*400 800;[^}]*src:\s*url\(data:font\/woff2;base64,/);
+  assert.match(html, /<li>Inter: Copyright 2020 The Inter Project Authors \(https:\/\/github\.com\/rsms\/inter\)\.<\/li>/);
+  assert.doesNotMatch(html, /url\((?!["']?data:)[^)]*\.(woff2?|ttf|otf)/, 'no font is fetched');
   assert.match(html, /data:font\/woff2;base64,/);
 
   var openScripts = (html.match(/<script\b/gi) || []).length;
@@ -32,9 +36,9 @@ test('Standalone write_on.html has zero external dependencies, embedded Alegreya
   assert.equal(openScripts, 1);
   assert.equal(closeScripts, 1);
 
-  // Verify squiggle SVG underlines span seamlessly across all 5 themes
+  // Verify squiggle SVG underlines span seamlessly across all 7 themes
   var squiggleDecls = html.match(/--wo-squiggle-svg:\s*url\([^;]+\);/g) || [];
-  assert.equal(squiggleDecls.length, 5, 'Expected 5 --wo-squiggle-svg theme declarations');
+  assert.equal(squiggleDecls.length, 7, 'Expected 7 --wo-squiggle-svg theme declarations');
   squiggleDecls.forEach(function (decl) {
     assert.ok(decl.includes("preserveAspectRatio='none'"), 'Squiggle SVG must disable aspect letterboxing');
     assert.ok(decl.includes("vector-effect='non-scaling-stroke'"), 'Squiggle SVG must keep uniform stroke thickness');

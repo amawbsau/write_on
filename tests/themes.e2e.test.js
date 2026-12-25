@@ -7,8 +7,8 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 
-var SCHEMES = { light: 'light', dark: 'dark', 'jason-midnight': 'dark', 'gwilym-light': 'light', 'gwilym-dark': 'dark' };
-var PAPERS = { light: '#faf8f5', dark: '#161513', 'jason-midnight': '#070a1e', 'gwilym-light': '#fffff8', 'gwilym-dark': '#161614' };
+var SCHEMES = { light: 'light', dark: 'dark', 'jason-midnight': 'dark', 'gwilym-light': 'light', 'gwilym-dark': 'dark', 'tock-light': 'light', 'tock-dark': 'dark' };
+var PAPERS = { light: '#faf8f5', dark: '#161513', 'jason-midnight': '#070a1e', 'gwilym-light': '#fffff8', 'gwilym-dark': '#161614', 'tock-light': '#faf6ee', 'tock-dark': '#171512' };
 
 function darkSystem(win) {
   win.matchMedia = function (query) {
@@ -64,6 +64,8 @@ test('changing theme brings its font, size and marker only when they differ from
   assert.deepEqual(pick(ctx, 'jason-midnight'), ['dark', 'mono', 20, 'squiggle']);
   assert.deepEqual(pick(ctx, 'gwilym-light'), ['light', 'alegreya', 21, 'dotted']);
   assert.deepEqual(pick(ctx, 'gwilym-dark'), ['dark', 'alegreya', 21, 'dotted']);
+  assert.deepEqual(pick(ctx, 'tock-light'), ['light', 'sans', 19, 'squiggle']);
+  assert.deepEqual(pick(ctx, 'tock-dark'), ['dark', 'sans', 19, 'squiggle']);
   assert.deepEqual(pick(ctx, 'light'), ['light', 'serif', 19, 'squiggle']);
   assert.equal(root(ctx, 'data-font'), 'serif');
   await appDom.closeApp(ctx.dom);

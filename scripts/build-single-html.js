@@ -19,7 +19,7 @@ var CSS_FILES = [
   'selection-toolbar.css', 'popovers.css', 'context-menus.css', 'dialogs.css', 'toasts.css', 'file-alert.css',
   'minimal-chrome.css', 'stats.css', 'overflow.css', 'style-guide.css',
   'bars.css', 'figures.css', 'drawing.css', 'board.css', 'tables.css', 'citations.css',
-  'accessibility.css', 'focus.css', 'keep-writing.css', 'themes/midnight.css',
+  'accessibility.css', 'focus.css', 'keep-writing.css', 'themes/midnight.css', 'themes/tock.css',
   'lab-checks.css', 'side-notes.css', 'account.css', 'versions.css', 'read-aloud.css',
   'channel-previews.css', 'outline.css', 'readers-report.css', 'skim.css', 'review-ink.css',
   'ideas.css', 'laws.css', 'shelves.css', 'positioning.css', 'lab-beside-page.css',

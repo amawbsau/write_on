@@ -38,19 +38,6 @@ function drafts() {
   ];
 }
 
-/** A link may ask only for a theme on the list, which is empty until T2: a test puts one of today's on it before the page reads the address. */
-function allowTheme(win, id) {
-  var kept;
-  Object.defineProperty(win, 'WriteOnArrival', {
-    configurable: true,
-    get: function () { return kept; },
-    set: function (value) {
-      value.THEMES.push(id);
-      kept = value;
-    }
-  });
-}
-
 /** The app opened at `search`, on two stored drafts (a return) unless told otherwise; every call to fetch is kept. */
 async function arrive(search, options) {
   var opts = Object.assign({ firstRun: true, url: 'http://localhost/' + search }, options);
@@ -97,10 +84,9 @@ function logged(ctx) {
 var full = null;
 test.before(async function () {
   var docs = drafts();
-  full = await arrive('?utm=mail&session=90&theme=dark&back=' + encodeURIComponent(BACK) + '&draft=' + docs[1].id + '#top', {
+  full = await arrive('?utm=mail&session=90&theme=tock&back=' + encodeURIComponent(BACK) + '&draft=' + docs[1].id + '#top', {
     drafts: docs,
-    settings: { viewMode: 'review', theme: 'light', writeFirstTold: true },
-    beforeParse: function (win) { allowTheme(win, 'dark'); }
+    settings: { viewMode: 'review', theme: 'light', font: 'serif', highlight: 'dotted', fontSize: 23, writeFirstTold: true }
   });
   full.docs = docs;
 });
@@ -145,12 +131,18 @@ test('the way back is a link with the host it goes to, for the writer to press, 
 });
 
 test('check 8: the visit is shown in the theme asked for; the stored theme is unchanged and still the one chosen in Settings', function () {
-  assert.equal(html(full).getAttribute('data-theme'), 'dark');
-  assert.equal(html(full).getAttribute('data-scheme'), 'dark');
+  assert.equal(html(full).getAttribute('data-theme'), 'tock-light');
+  assert.equal(html(full).getAttribute('data-scheme'), 'light');
+  assert.equal(html(full).getAttribute('data-font'), 'sans', 'in the theme\'s own face, or its colours would sit under the writer\'s serif');
+  assert.equal(html(full).getAttribute('data-hl'), 'squiggle', 'and its marker');
+  assert.equal(html(full).style.getPropertyValue('--wo-editor-size'), '23px', 'the text size stays the writer\'s: it is what they can read');
   assert.equal(stored(full).theme, 'light');
+  assert.deepEqual([stored(full).font, stored(full).highlight, stored(full).fontSize], ['serif', 'dotted', 23]);
+  assert.equal($(full, 'settingFont').value, 'serif', 'Settings shows the writer\'s own face');
+  assert.equal(full.doc.querySelector('#settingHighlight input:checked').value, 'dotted');
   assert.equal(full.doc.querySelector('#settingTheme input:checked').value, 'light');
   assert.ok(own(full, 'visitThemeNote'));
-  assert.match($(full, 'visitThemeNote').textContent, /^This visit is shown in “Dark, warm paper”/);
+  assert.match($(full, 'visitThemeNote').textContent, /^This visit is shown in “Light, cream with highlighter”/);
   assert.equal($(full, 'settingTheme').getAttribute('aria-describedby'), 'visitThemeNote');
 });
 
@@ -159,8 +151,9 @@ test('a setting changed during the visit stores the writer\'s theme, not the vis
   size.value = '21';
   size.dispatchEvent(new full.win.Event('input', { bubbles: true }));
   assert.equal(stored(full).theme, 'light');
+  assert.equal(stored(full).font, 'serif');
   assert.equal(stored(full).viewMode, 'review');
-  assert.equal(html(full).getAttribute('data-theme'), 'dark', 'and the visit is still shown in its own');
+  assert.equal(html(full).getAttribute('data-theme'), 'tock-light', 'and the visit is still shown in its own');
 });
 
 test('check 2: the first key in the page starts the sprint; the line goes, and the sprint can be seen and stopped though sprints are off', async function () {
@@ -207,6 +200,8 @@ test('choosing a view ends the visit\'s Write, and that choice is stored', funct
 test('choosing a theme in Settings ends the visit\'s theme, the one already chosen included', function () {
   full.doc.querySelector('#settingTheme input[value="light"]').click();
   assert.equal(html(full).getAttribute('data-theme'), 'light');
+  assert.equal(html(full).getAttribute('data-font'), 'serif', 'the writer\'s face and marker are back with it');
+  assert.equal(html(full).getAttribute('data-hl'), 'dotted');
   assert.ok(!own(full, 'visitThemeNote'));
   full.doc.querySelector('#settingTheme input[value="gwilym-light"]').click();
   assert.equal(html(full).getAttribute('data-theme'), 'gwilym-light');

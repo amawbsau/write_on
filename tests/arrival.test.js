@@ -30,8 +30,10 @@ test('a draft is an id of the app\'s own shape', function () {
 });
 
 test('a theme is one on the list of those a link may ask for, letter for letter', function () {
-  assert.deepEqual(Arrival.THEMES, [], 'none today: T2 adds its one word');
+  assert.deepEqual(Arrival.THEMES, ['tock'], 'the check-in\'s look (ADR 0073), and no other');
   assert.deepEqual(parse('?theme=dark'), {}, 'a real theme, not on the list');
+  assert.deepEqual(parse('?theme=tock-dark'), {}, 'nor one side of it: the device chooses the side');
+  assert.deepEqual(parse('?theme=tock'), { theme: 'tock' });
   var allowed = { origin: HERE.origin, themes: ['tock'] };
   assert.deepEqual(Arrival.parse('?theme=tock', allowed), { theme: 'tock' });
   ['Tock', 'TOCK', 'tock ', 'toc', 'tock-dark', '__proto__', 'constructor'].forEach(function (bad) {

@@ -139,7 +139,8 @@
 
     function renderThemeNote() {
       hide('visitThemeNote', !visit.theme);
-      if (visit.theme) el('visitThemeNote').textContent = Arrival.themeNote((themeDrawn(visit.theme, false) || {}).name);
+      var shown = SettingsView.themeFor(document.documentElement.getAttribute('data-theme'));
+      if (visit.theme) el('visitThemeNote').textContent = Arrival.themeNote((shown || themeDrawn(visit.theme, false)).name);
     }
 
     /** A theme chosen in Settings, the one already chosen included, ends the visit's. */
@@ -195,6 +196,11 @@
       viewChosen: function () { visit.view = null; },
       /** The theme this visit is shown in, or null: the settings keep the writer's own. */
       theme: function () { return visit.theme || null; },
+      /**
+       * The face and the marker the visit's theme brings (`shown` is the row drawn), or null: for the visit, unsaved.
+       * The text's size stays the writer's own: it is what they can read.
+       */
+      look: function (shown) { return visit.theme ? SettingsView.pairsFor(shown) : null; },
       /** Whether the sprint's offer has the foot of the window: the first launch's line gives way to it. */
       offering: function () { return line.sprint; },
       copyLink: copyLink,

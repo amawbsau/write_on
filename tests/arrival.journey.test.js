@@ -17,8 +17,8 @@ var DOCS = [
   core.parseWorkingMarkdown('# Towpath\n\nMost mornings I walk to work the long way, along the canal.\n', { title: 'Towpath' })
 ];
 var WIDTHS = [
-  { name: '1440 px', context: { viewport: { width: 1440, height: 900 } } },
-  { name: '390 px', context: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } }
+  { name: '1440 px', side: 'light', context: { viewport: { width: 1440, height: 900 }, colorScheme: 'light' } },
+  { name: '390 px', side: 'dark', context: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, colorScheme: 'dark' } }
 ];
 
 /** A browser that has been here before: two drafts, Review stored, the clock in hand. */
@@ -29,7 +29,7 @@ async function open(width) {
     if (localStorage.getItem('writeon_docs_v1')) return;
     localStorage.setItem('writeon_docs_v1', seed.docs);
     localStorage.setItem('writeon_settings_v1', seed.settings);
-  }, { docs: JSON.stringify({ activeDocId: DOCS[0].id, docs: DOCS }), settings: JSON.stringify({ viewMode: 'review', writeFirstTold: true }) });
+  }, { docs: JSON.stringify({ activeDocId: DOCS[0].id, docs: DOCS }), settings: JSON.stringify({ viewMode: 'review', theme: 'gwilym-light', font: 'alegreya', writeFirstTold: true }) });
   person.requests = [];
   person.page.on('request', function (req) {
     person.requests.push({ url: req.url(), nav: req.isNavigationRequest(), told: req.url() + ' ' + JSON.stringify(req.headers()) + ' ' + (req.postData() || '') });
@@ -40,6 +40,32 @@ async function open(width) {
 async function arrive(person, search) {
   await person.page.goto(app.origin + '/' + search);
   await person.page.waitForSelector('html[data-booted="true"]');
+}
+
+/** The visit's look and what is stored: the theme and face drawn, the writer's own in storage and in Settings. */
+function theme(page) {
+  return page.evaluate(function () {
+    var kept = JSON.parse(localStorage.getItem('writeon_settings_v1'));
+    return {
+      drawn: document.documentElement.getAttribute('data-theme'),
+      font: document.documentElement.getAttribute('data-font'),
+      stored: kept.theme + ' ' + kept.font,
+      chosen: document.querySelector('#settingTheme input:checked').value,
+      note: document.getElementById('visitThemeNote').classList.contains('wo-hidden') ? '' : document.getElementById('visitThemeNote').textContent
+    };
+  });
+}
+
+/** The faces the browser drew a paragraph's text in: the embedded Inter is a custom font, the system's sans is not. */
+async function faces(person) {
+  var cdp = await person.context.newCDPSession(person.page);
+  await cdp.send('DOM.enable');
+  await cdp.send('CSS.enable');
+  var root = (await cdp.send('DOM.getDocument')).root;
+  var node = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '#editorContainer .wo-block:nth-child(2) .wo-editable' });
+  var fonts = (await cdp.send('CSS.getPlatformFontsForNode', { nodeId: node.nodeId })).fonts;
+  await cdp.detach();
+  return fonts.map(function (f) { return f.familyName + (f.isCustomFont ? ' (embedded)' : ' (system)'); });
 }
 
 function look(page) {
@@ -83,6 +109,20 @@ WIDTHS.forEach(function (width) {
     assert.equal(at.line, '90 minutes · Start · Back to checkin.example ×');
     assert.ok(at.inWindow && at.oneLine && !at.sideways, JSON.stringify(at));
 
+    // Check 8: the check-in's look for this visit, light or dark by the device, in Inter; the writer's own untouched.
+    var other = width.side === 'light' ? 'dark' : 'light';
+    var shown = await theme(page);
+    assert.equal(shown.drawn, 'tock-' + width.side);
+    assert.equal(shown.font, 'sans');
+    assert.deepEqual(await faces(person), ['Inter (embedded)']);
+    assert.equal(shown.stored, 'gwilym-light alegreya');
+    assert.equal(shown.chosen, 'gwilym-light', 'Settings shows the writer\'s own theme as chosen');
+    assert.match(shown.note, /^This visit is shown in “(Light, cream|Dark, umber) with highlighter”/);
+    await page.emulateMedia({ colorScheme: other });
+    await page.waitForSelector('html[data-theme="tock-' + other + '"]'); // it follows the device while the visit lasts
+    await page.emulateMedia({ colorScheme: width.side });
+    await page.waitForSelector('html[data-theme="tock-' + width.side + '"]');
+
     await page.clock.fastForward(60000);
     assert.equal((await look(page)).sprint, null, 'a minute of looking for your place starts nothing');
 
@@ -106,6 +146,8 @@ WIDTHS.forEach(function (width) {
     assert.equal(at.sprint, null);
     assert.equal(at.view, 'review', 'the view the writer chose, which the visit never stored');
     assert.equal(at.resting, false);
+    shown = await theme(page);
+    assert.deepEqual([shown.drawn, shown.font, shown.stored, shown.note], ['gwilym-light', 'alegreya', 'gwilym-light alegreya', ''], 'and the writer\'s own theme and face');
     assert.deepEqual(person.seen.problems, []);
     await person.context.close();
   });

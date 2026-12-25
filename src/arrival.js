@@ -12,8 +12,11 @@
   var Sprints = root.WriteOnSprints || (typeof require === 'function' ? require('./sprints.js') : null);
 
   var KEYS = ['session', 'draft', 'theme', 'back'];
-  /** The theme ids a link may ask for, for the visit only. A theme not named here is never shown by a link. */
-  var THEMES = [];
+  /**
+   * The theme ids a link may ask for, for the visit only. A theme not named here is never shown by a link.
+   * `tock` is the check-in's look (ADR 0073): light or dark by the device, never stored.
+   */
+  var THEMES = ['tock'];
   var MAX_SEARCH = 4096;
   var MAX_BACK = 2048;
   var WHOLE = /^[1-9]\d{0,2}$/;

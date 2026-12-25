@@ -1,6 +1,6 @@
 # A theme is one row in `SettingsView.THEMES`; dark rules key on `data-scheme`
 
-**Status: decided by Claude, 20 December 2026 (stream #189, slice `themes`).**
+**Status: decided by Claude, 20 December 2026 (stream #189, slice `themes`). Amended by [ADR 0073](0073-the-cream-theme-and-inter.md): a theme with rules of its own keeps its tokens with them in `src/styles/themes/`, and an id may follow the device between a light and a dark row.**
 
 What a theme is was said in six places: `THEMES` in `src/settings-view.js`; `VALID_THEMES` and `THEME_COLORS` in `src/app.js`; the theme-change handler, which paired fonts by testing id strings; three `=== 'jason-midnight'` behaviour checks; `FIRST_RUN` in `src/view-mode.js`; and the stylesheet, which spelt "dark" as a list of three theme ids. Adding or tuning a theme meant finding every one, and nothing failed when one was missed.
 
