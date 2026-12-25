@@ -30,11 +30,13 @@
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var renderAltPopoverContent = app.renderAltPopoverContent;
     var renderSingleBlock = app.renderSingleBlock;
+    var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var scheduleSave = app.scheduleSave;
     var shownSentence = app.shownSentence;
     var shownThemeHas = app.shownThemeHas;
     var shortcutLabel = app.shortcutLabel;
     var shorterTakeUi = app.shorterTakeUi;
+    var showToast = app.showToast;
 
     /** Show a word's take at `idx`; the index shown, or null when nothing changed. */
     function chooseInWord(target, idx) {
@@ -81,7 +83,7 @@
         rows[r].querySelector('.wo-alt-radio').setAttribute('aria-checked', showing ? 'true' : 'false');
         var prov = rows[r].querySelector('.wo-alt-prov');
         prov.textContent = Alternatives.takeLabel(rows[r].getAttribute('data-source'), showing);
-        if (showing) el('altSettleBtn').textContent = Alternatives.keepLabel(rows[r].querySelector('.wo-alt-option-input').value);
+        if (showing) el('altSettleBtn').textContent = Alternatives.keepLabel(storedWords(rows[r].querySelector('.wo-alt-option-input')));
       }
       shorterTakeUi.dress();
     }
@@ -105,6 +107,92 @@
       renderAltPopoverContent();
     }
 
+    /*
+     * Words a take can't hold (takes-marks; the rule is Core.takeHolds). They never reach the draft:
+     * the field keeps them, marked aria-invalid with a note under it, until they can be stored. When
+     * the field goes first, they go to Overflow, so nothing typed is lost.
+     */
+    var heldIn = null; // the id of the draft they were typed in
+    var notes = 0;
+
+    function isHeld(input) {
+      return input.hasAttribute('aria-invalid');
+    }
+
+    /** What the draft has for a field: its words, or, while they can't be stored, the last that were. */
+    function storedWords(input) {
+      return isHeld(input) ? input.getAttribute('data-kept') : input.value;
+    }
+
+    /** Say by the field that its words aren't in the draft, which has `kept` (null on the new take line). */
+    function holdWords(input, kept) {
+      if (isHeld(input)) return;
+      heldIn = activeDoc().id;
+      notes += 1;
+      var note = document.createElement('p');
+      note.id = 'altHeld' + notes;
+      note.className = 'wo-alt-held';
+      note.textContent = Alternatives.heldNote(kept);
+      input.closest('.wo-alt-option-row, form').insertAdjacentElement('afterend', note);
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', note.id);
+      input.setAttribute('data-kept', kept || '');
+      el('altHeldStatus').textContent = note.textContent;
+      positionAltPopover();
+    }
+
+    function letGo(input) {
+      if (!isHeld(input)) return;
+      el(input.getAttribute('aria-describedby')).remove();
+      ['aria-invalid', 'aria-describedby', 'data-kept'].forEach(function (name) { input.removeAttribute(name); });
+      el('altHeldStatus').textContent = '';
+      positionAltPopover();
+    }
+
+    /** The fields in `place` are about to go: words they still hold go to Overflow, as one undo step. */
+    function setAsideHeld(place) {
+      var fields = Array.from(place.querySelectorAll('[aria-invalid]'));
+      if (!fields.length) return;
+      var wordings = fields.map(function (input) {
+        var words = input.value.trim();
+        input.value = storedWords(input);
+        letGo(input);
+        return words;
+      });
+      var doc = state.docs.find(function (d) { return d.id === heldIn; });
+      if (!doc) return;
+      if (doc === activeDoc()) pushUndoSnapshot();
+      wordings.forEach(function (words) {
+        doc.overflow.unshift({ id: Core.nextId('ov'), text: words, createdAt: Date.now() });
+      });
+      refreshStatsAndLabIndicators();
+      scheduleSave();
+      showToast(Alternatives.movedNote(wordings));
+    }
+
+    /** Whether the new take line's words can be a take of the open word; "??" asks for suggestions instead. */
+    function newTakeHolds(words) {
+      var target = state.altTarget;
+      var ctx = target && target.mode === 'inline' ? getAltTokenContext(target.blockId, target.altId) : null;
+      if (!ctx || !Alternatives.typedPreview(words)) return true;
+      ctx.token.options.push(words);
+      return Core.takeHolds(ctx.tokens, ctx.tokenIndex, ctx.token.options.length - 1, words);
+    }
+
+    /** The new take line on Return: whether it keeps its words, because a take can't hold them. */
+    function holdNewTake() {
+      var line = el('altNewInput');
+      if (newTakeHolds(line.value)) return false;
+      holdWords(line, null);
+      return true;
+    }
+
+    el('altNewInput').addEventListener('input', function (ev) {
+      if (isHeld(ev.target) && newTakeHolds(ev.target.value)) letGo(ev.target);
+    });
+    // Suggest takes the line's words as what to ask for.
+    el('altAiSuggestBtn').addEventListener('click', function () { letGo(el('altNewInput')); });
+
     function updateAltOptionText(idx, input) {
       var text = input.value;
       var target = state.altTarget;
@@ -113,6 +201,11 @@
       if (target.mode === 'inline') {
         var ctx = getAltTokenContext(target.blockId, target.altId);
         if (!ctx) return;
+        if (!Core.takeHolds(ctx.tokens, ctx.tokenIndex, idx, text)) {
+          holdWords(input, ctx.token.options[idx]);
+          return;
+        }
+        letGo(input);
         beginTakeEdit(input);
         ctx.token.options[idx] = text;
         optionsRef = ctx.token.options;
@@ -165,7 +258,10 @@
       if (!target) return;
       if (state.altSentenceOffer) {
         state.altSentenceOffer = false;
-        makeSentenceTakes();
+        if (makeSentenceTakes() === false) {
+          state.altSentenceOffer = true;
+          return;
+        }
       } else {
         var blk = findBlock(activeDoc(), target.blockId);
         if (!blk) return;
@@ -475,11 +571,13 @@
       describeMoreItems: describeMoreItems,
       editTakeButton: editTakeButton,
       holdAltWidth: holdAltWidth,
+      holdNewTake: holdNewTake,
       markShowingTake: markShowingTake,
       openTakeEditor: openTakeEditor,
       releaseAltWidth: releaseAltWidth,
       renderAltKeys: renderAltKeys,
       returnAddsTake: returnAddsTake,
+      setAsideHeld: setAsideHeld,
       showOneTake: showOneTake,
       showTakePreview: showTakePreview,
       updateAltOptionText: updateAltOptionText,

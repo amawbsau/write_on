@@ -9,6 +9,7 @@
 (function (root) {
   'use strict';
 
+  var Alternatives = root.WriteOnAlternatives;
   var Audio = root.WriteOnAudio;
   var Claims = root.WriteOnClaims;
   var Consistency = root.WriteOnConsistency;
@@ -111,6 +112,7 @@
         var idx = phraseAt(val, phrase);
         if (idx === -1) continue;
         tokens.splice.apply(tokens, [i, 1].concat(altTokensFor(val, idx, phrase, suggestion)));
+        if (!Core.newTakesHold(tokens)) return { applied: false, refused: true, text: rawVariant };
         if (Guides.syncArticlesInTokens) tokens = Guides.syncArticlesInTokens(tokens).tokens;
         return { applied: true, text: Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(tokens)) };
       }
@@ -122,6 +124,7 @@
       var blk = findBlock(doc, blockId);
       if (!blk || !phrase || !suggestion) return false;
       var res = replaceFirstPhraseWithAlt(blk.variants[blk.activeVariant], phrase, suggestion);
+      if (res.refused) showToast(Alternatives.refusedNote(suggestion));
       if (!res.applied) return false;
       pushUndoSnapshot();
       blk.variants[blk.activeVariant] = res.text;

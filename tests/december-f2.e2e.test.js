@@ -403,3 +403,11 @@ test('a sentence with formatting in it gets a paragraph\'s copy, dressed the sam
   assert.equal(shown(ctx, 'altPopover'), false);
   await appDom.closeApp(ctx.dom);
 });
+
+test('"Try a shorter take" on a sentence a take can\'t hold copies the paragraph instead (stream #188, takes-marks)', async function () {
+  var odd = HERON.replace('lock gate', 'lock} gate');
+  var ctx = await open('# The slow walk\n\n' + odd + '\n');
+  button(card(ctx, 'A long sentence'), 'Try a shorter take').click();
+  assert.deepEqual(Array.from(ctx.App.getDoc().blocks[1].variants), [odd, odd]);
+  assert.equal(byId(ctx, 'altPopover').classList.contains('is-shorter'), true);
+});

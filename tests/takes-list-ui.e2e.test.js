@@ -207,3 +207,307 @@ test('there is no preview where the page has nowhere to show it', async function
     assert.equal(byId(ctx, 'editorContainer').textContent, before);
   }, PREVIEWING);
 });
+
+/*
+ * Words a take can't hold (stream #188, takes-marks). The takes syntax has no escape, so words that
+ * can't be read back whole (Core.takeHolds) never reach the draft: the field keeps what was typed,
+ * the draft keeps the last words it could store, and the list says so by the field.
+ */
+
+function field(ctx, i) {
+  return rows(ctx)[i].querySelector('.wo-alt-option-input');
+}
+
+function setWords(ctx, input, value) {
+  input.value = value;
+  fire(ctx, input, 'input');
+}
+
+/** Type `text` in place of a field's words, key by key; the draft's paragraph after each. */
+function typeOver(ctx, input, text) {
+  return Array.from(text, function (_, i) {
+    setWords(ctx, input, text.slice(0, i + 1));
+    return raw(ctx);
+  });
+}
+
+function raw(ctx, i) {
+  var blk = draft(ctx).blocks[i || 0];
+  return blk.variants[blk.activeVariant];
+}
+
+function cards(ctx) {
+  return Array.from(draft(ctx).overflow, function (card) { return card.text; });
+}
+
+function toasts(ctx) {
+  return byId(ctx, 'toastContainer').textContent;
+}
+
+function note(ctx, input) {
+  var id = input.getAttribute('aria-describedby');
+  return id ? byId(ctx, id) : null;
+}
+
+function select(ctx, words) {
+  var editable = ctx.doc.querySelector('.wo-editable');
+  var node = editable.firstChild;
+  var range = ctx.doc.createRange();
+  range.setStart(node, node.nodeValue.indexOf(words));
+  range.setEnd(node, node.nodeValue.indexOf(words) + words.length);
+  var sel = ctx.win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+}
+
+function settle() {
+  return new Promise(function (resolve) { setTimeout(resolve, 0); });
+}
+
+test('typing a}bcd in a take leaves the draft at its last whole words, and the field as typed', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    var input = field(ctx, 1);
+    var a = 'The {old || >a} boat sails.';
+    assert.deepEqual(typeOver(ctx, input, 'a}bcd'), [a, a, a, a, a]);
+    assert.equal(input.value, 'a}bcd');
+    assert.equal(field(ctx, 1), input, 'the list was not drawn afresh');
+  });
+});
+
+test('the same for ||, a > at the start, a brace in code, and the first take', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    typeOver(ctx, field(ctx, 1), 'x || y');
+    assert.equal(raw(ctx), 'The {old || >x |} boat sails.');
+    typeOver(ctx, field(ctx, 1), '>z');
+    assert.equal(raw(ctx), 'The {old || >x |} boat sails.');
+    typeOver(ctx, field(ctx, 1), 'the `a}`');
+    assert.equal(raw(ctx), 'The {old || >the `a} boat sails.');
+    typeOver(ctx, field(ctx, 0), '~~b~~ c');
+    assert.equal(raw(ctx), 'The {~ || >the `a} boat sails.');
+  });
+});
+
+test('the list says so by the field, once, and stops when the words can be stored', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    var input = field(ctx, 1);
+    var status = byId(ctx, 'altHeldStatus');
+    assert.equal(status.getAttribute('role'), 'status');
+    var said = [];
+    var seen = new ctx.win.MutationObserver(function () { said.push(status.textContent); });
+    seen.observe(status, { childList: true });
+    typeOver(ctx, input, 'a{b');
+    assert.equal(input.getAttribute('aria-invalid'), 'true');
+    assert.match(note(ctx, input).textContent, /It still has “a”/);
+    assert.equal(note(ctx, input).previousElementSibling, rows(ctx)[1]);
+    await settle();
+    assert.deepEqual(said, [note(ctx, input).textContent], 'announced once, not at every key');
+    field(ctx, 0).click();
+    input.click();
+    assert.equal(byId(ctx, 'altSettleBtn').textContent, 'Keep “a”', 'the button names what it would keep');
+    setWords(ctx, input, 'a{b}');
+    assert.equal(raw(ctx), 'The {old || >a{b}} boat sails.');
+    assert.equal(input.hasAttribute('aria-invalid'), false);
+    assert.equal(note(ctx, input), null);
+    assert.equal(ctx.doc.querySelector('.wo-alt-held'), null);
+  });
+});
+
+test('closing the list with words it can\'t store puts them in Overflow, in a step of their own', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    typeOver(ctx, field(ctx, 1), 'a}bcd');
+    typeOver(ctx, field(ctx, 0), 'c{');
+    byId(ctx, 'altCloseBtn').click();
+    await settle();
+    assert.deepEqual(cards(ctx), ['a}bcd', 'c{']);
+    assert.match(toasts(ctx), /in Overflow/);
+    assert.equal(raw(ctx), 'The {c || >a} boat sails.');
+    ctx.App.performUndo();
+    assert.deepEqual(cards(ctx), []);
+    assert.equal(raw(ctx), 'The {c || >a} boat sails.');
+    openWord(ctx);
+    byId(ctx, 'altCloseBtn').click();
+    await settle();
+    assert.deepEqual(cards(ctx), [], 'nothing waits twice');
+  });
+});
+
+test('they go to Overflow too when the list is drawn afresh, or the page is left', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    typeOver(ctx, field(ctx, 1), 'a}');
+    rows(ctx)[0].querySelector('.wo-alt-radio').click();
+    assert.deepEqual(cards(ctx), ['a}']);
+    assert.equal(field(ctx, 1).value, 'a');
+    typeOver(ctx, field(ctx, 1), 'b}');
+    ctx.win.dispatchEvent(new ctx.win.Event('pagehide'));
+    assert.deepEqual(cards(ctx), ['b}', 'a}']);
+    assert.equal(field(ctx, 1).value, 'b');
+  });
+});
+
+test('they stay with their own draft when another is opened, and go with one that is gone', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    var state = ctx.App.getState();
+    var boats = draft(ctx);
+    var other = ctx.Core.parseWorkingMarkdown('Another.', { title: 'Other' });
+    state.docs.push(other);
+    openWord(ctx);
+    typeOver(ctx, field(ctx, 1), 'a}');
+    ctx.App.switchDraft(other.id);
+    await settle();
+    assert.deepEqual(Array.from(boats.overflow, function (c) { return c.text; }), ['a}']);
+    assert.deepEqual(cards(ctx), []);
+    ctx.App.switchDraft(boats.id);
+    openWord(ctx);
+    typeOver(ctx, field(ctx, 1), 'b}');
+    state.docs = [other];
+    state.activeDocId = other.id;
+    byId(ctx, 'altCloseBtn').click();
+    await settle();
+    assert.deepEqual(cards(ctx), []);
+  });
+});
+
+test('Undo in a field holding such words is the field\'s own, so it can\'t undo something else', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    var input = field(ctx, 1);
+    function pageUndoes() {
+      var ev = new ctx.win.KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true });
+      input.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    }
+    input.focus();
+    typeOver(ctx, input, 'a}');
+    assert.equal(pageUndoes(), false);
+    assert.equal(raw(ctx), 'The {old || >a} boat sails.');
+    setWords(ctx, input, 'ab');
+    assert.equal(pageUndoes(), true);
+    assert.equal(raw(ctx), WORD);
+  });
+});
+
+test('the new take line keeps words that can\'t be a take, says so, and lets them go when they can', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    var line = byId(ctx, 'altNewInput');
+    setWords(ctx, line, 'grey}');
+    press(ctx, line, 'Enter');
+    press(ctx, line, 'Enter');
+    assert.equal(raw(ctx), WORD);
+    assert.equal(line.value, 'grey}');
+    assert.match(note(ctx, line).textContent, /can’t be a take as they are/);
+    setWords(ctx, line, 'grey}}');
+    assert.ok(note(ctx, line), 'still said while it is still so');
+    setWords(ctx, line, 'grey');
+    assert.equal(note(ctx, line), null);
+    press(ctx, line, 'Enter');
+    assert.equal(raw(ctx), 'The {old || new || >grey} boat sails.');
+    setWords(ctx, line, 'blue || red');
+    press(ctx, line, 'Enter');
+    byId(ctx, 'altCloseBtn').click();
+    await settle();
+    assert.deepEqual(cards(ctx), ['blue || red']);
+    assert.equal(line.value, '');
+    assert.equal(note(ctx, line), null);
+  });
+});
+
+test('?? with marks after it is a request, and Suggest takes the line\'s words as one', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    var line = byId(ctx, 'altNewInput');
+    setWords(ctx, line, '?? with a }');
+    press(ctx, line, 'Enter');
+    assert.equal(note(ctx, line), null);
+    await settle();
+    setWords(ctx, line, 'plain}');
+    press(ctx, line, 'Enter');
+    byId(ctx, 'altAiSuggestBtn').click();
+    assert.equal(note(ctx, line), null);
+    await settle();
+    byId(ctx, 'altCloseBtn').click();
+    await settle();
+    assert.deepEqual(cards(ctx), []);
+  });
+});
+
+test('a paragraph\'s takes hold any words: each is stored on its own', async function () {
+  await using([block('b0', ['One.', 'Two.'])], async function (ctx) {
+    ctx.App.openBlockAltPopover('b0');
+    typeOver(ctx, field(ctx, 1), '> a}b || c{');
+    assert.equal(draft(ctx).blocks[0].variants[1], '> a}b || c{');
+    var line = byId(ctx, 'altNewInput');
+    setWords(ctx, line, 'd} || e');
+    press(ctx, line, 'Enter');
+    assert.deepEqual(Array.from(draft(ctx).blocks[0].variants), ['One.', '> a}b || c{', 'd} || e']);
+    assert.equal(ctx.doc.querySelector('.wo-alt-held'), null);
+  });
+});
+
+test('+ Take on words a take can\'t hold makes none, and says why', async function () {
+  await using([block('b0', ['The a} boat sails.'])], async function (ctx) {
+    select(ctx, 'a}');
+    byId(ctx, 'selAltBtn').click();
+    assert.equal(raw(ctx), 'The a} boat sails.');
+    assert.equal(ctx.App.getState().undoStack.length, 0);
+    assert.match(toasts(ctx), /“a}” can’t be a take/);
+    select(ctx, 'boat');
+    byId(ctx, 'selAltBtn').click();
+    assert.equal(raw(ctx), 'The a} {boat || boat} sails.');
+  });
+});
+
+test('"Write another take" on a sentence a take can\'t hold changes nothing and keeps the offer', async function () {
+  await using([block('b0', ['Set } the {old || >new} boat.'])], async function (ctx) {
+    openWord(ctx);
+    ctx.App.switchAltGranularityTab('sentence');
+    byId(ctx, 'altAnotherBtn').click();
+    assert.equal(raw(ctx), 'Set } the {old || >new} boat.');
+    assert.equal(ctx.App.getState().undoStack.length, 0);
+    assert.deepEqual(cards(ctx), []);
+    assert.match(toasts(ctx), /can’t be a take/);
+    assert.ok(byId(ctx, 'altPopover').classList.contains('is-offer'));
+  });
+});
+
+test('suggested takes a take can\'t hold are left out, and the others added', async function () {
+  await using([block('b0', [WORD])], async function (ctx) {
+    openWord(ctx);
+    var added = ctx.App.appendAltOptions(['gr{ey', 'blue', '>red', 'a || b'], true, 'ai');
+    assert.deepEqual(Array.from(added), ['blue']);
+    assert.equal(raw(ctx), 'The {old || new || >blue} boat sails.');
+    assert.deepEqual(Array.from(ctx.App.appendAltOptions(['x}'], true, 'ai')), []);
+  });
+});
+
+test('removing or clearing takes never leaves first one that can\'t be', async function () {
+  await using([block('b0', ['The {old || >~~new~~ x || grey} boat.']), block('b1', [WORD])], async function (ctx) {
+    openWord(ctx);
+    rows(ctx)[0].querySelector('.wo-icon-btn').click();
+    assert.equal(raw(ctx), 'The {old || >~~new~~ x || grey} boat.');
+    assert.match(toasts(ctx), /can’t be the first take/);
+    draft(ctx).meta.botOptions = { old: 'ai' };
+    assert.equal(ctx.App.clearBotAlternatives(), false);
+    assert.equal(raw(ctx), 'The {old || >~~new~~ x || grey} boat.');
+    assert.equal(ctx.App.getState().undoStack.length, 0);
+    rows(ctx)[2].querySelector('.wo-icon-btn').click();
+    assert.equal(raw(ctx), 'The {old || >~~new~~ x} boat.');
+  });
+});
+
+test('the Lab\'s takes keep to the same rule', async function () {
+  await using([block('b0', ['A boat } sails.'])], async function (ctx) {
+    assert.equal(ctx.App.applyStyleFindingAsAlt('b0', 'boat', 'ship}'), false);
+    assert.equal(raw(ctx), 'A boat } sails.');
+    assert.match(toasts(ctx), /“ship}” can’t be a take/);
+    assert.equal(ctx.App.applyStyleFindingAsAlt('b0', 'gone', 'ship'), false);
+    assert.equal(ctx.App.applyStyleFindingAsAlt('b0', 'boat', 'ship'), true);
+    assert.equal(raw(ctx), 'A {boat || >ship} } sails.');
+  });
+});

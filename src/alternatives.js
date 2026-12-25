@@ -263,7 +263,32 @@
     return (index === 0 ? 'as written' : 'yours') + ' · ' + count + (count === 1 ? ' word' : ' words') + (isShowing ? ' · showing' : '');
   }
 
+  /*
+   * Words a take can't hold (stream #188, takes-marks; the rule is Core.takeHolds): what the list says
+   * by the field, what a refused take says, and what is said once the words are in Overflow.
+   */
+  var WHY_NOT = 'Usually it is a { or } without its pair, ||, or a > at the start.';
+
+  /** By the field: `kept` is what the draft still has there, or null for a take not yet added. */
+  function heldNote(kept) {
+    if (kept === null) return 'These words can’t be a take as they are. ' + WHY_NOT;
+    var still = clipTake(kept) ? 'It still has “' + clipTake(kept) + '”. ' : 'It still has the take empty. ';
+    return 'The draft can’t keep these words as a take. ' + still + WHY_NOT;
+  }
+
+  function refusedNote(words) {
+    return '“' + clipTake(words) + '” can’t be a take. ' + WHY_NOT;
+  }
+
+  function movedNote(wordings) {
+    if (wordings.length === 1) return '“' + clipTake(wordings[0]) + '” can’t be a take, so it’s in Overflow';
+    return wordings.length + ' takes couldn’t be stored, so they’re in Overflow';
+  }
+
   var WriteOnAlternatives = {
+    heldNote: heldNote,
+    refusedNote: refusedNote,
+    movedNote: movedNote,
     addPlaceholder: addPlaceholder,
     isUntouched: isUntouched,
     SHORTER_NOTE: SHORTER_NOTE,

@@ -77,6 +77,37 @@
       return fresh;
     }
 
+    /** Whether a word's takes, were they `options`, could hold the one in `place` (Core.takeHolds). */
+    function holds(ctx, options, place) {
+      var tokens = ctx.tokens.slice();
+      tokens[ctx.tokenIndex] = Object.assign({}, ctx.token, { options: options });
+      return Core.takeHolds(tokens, ctx.tokenIndex, place, options[place]);
+    }
+
+    /** Those of `takes` that a word's list can hold. */
+    function thoseHeld(ctx, takes) {
+      var there = isUntouchedPair(ctx.token.options) ? [ctx.token.options[0]] : ctx.token.options;
+      return takes.reduce(function (list, take) {
+        var next = list.concat(take);
+        return holds(ctx, next, next.length - 1) ? next : list;
+      }, there).slice(there.length);
+    }
+
+    /** The new takes the open list takes: none it has already, and none a word's list can't hold. */
+    function acceptedTakes(newItems, read, source) {
+      var fresh = source
+        ? OfflineTakes.filterDistinctAlternatives(newItems, read.current, read.takes, newItems.length)
+        : newTypedTakes(newItems, read.takes);
+      return read.ctx ? thoseHeld(read.ctx, fresh) : fresh;
+    }
+
+    /** Whether `left` can stand as a word's takes: the first can't begin as a link or a ghost does. */
+    function canStand(ctx, left) {
+      if (left.length < 2 || holds(ctx, left, 0)) return true;
+      showToast('Not removed: “' + left[0] + '” can’t be the first take');
+      return false;
+    }
+
     /** Record in the draft who suggested each take, so it keeps its source. */
     function noteSources(takes, source) {
       var meta = app.activeDoc().meta;
@@ -125,9 +156,7 @@
       if (!target || !Array.isArray(newItems) || newItems.length === 0) return [];
       var read = readTarget(target);
       if (!read) return [];
-      var accepted = source
-        ? OfflineTakes.filterDistinctAlternatives(newItems, read.current, read.takes, newItems.length)
-        : newTypedTakes(newItems, read.takes);
+      var accepted = acceptedTakes(newItems, read, source);
       if (!accepted.length) return [];
       app.pushUndoSnapshot();
       if (source) noteSources(accepted, source);
@@ -160,6 +189,8 @@
       var ctx = wordContext(target);
       if (!ctx) return false;
       var kept = writersOwn(ctx.token.options);
+      if (!canStand(ctx, kept)) return false;
+      app.pushUndoSnapshot();
       if (kept.length === 1) {
         ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: kept[0] };
         app.commitInlineTokens(target.blockId, ctx.tokens);
@@ -176,6 +207,7 @@
     function clearFromParagraph(target) {
       var blk = paragraph(target);
       if (!blk) return false;
+      app.pushUndoSnapshot();
       blk.variants = writersOwn(blk.variants);
       blk.activeVariant = 0;
       app.renderSingleBlock(target.blockId);
@@ -188,7 +220,6 @@
     function clearBotAlternatives() {
       var target = state.altTarget;
       if (!target) return false;
-      app.pushUndoSnapshot();
       var cleared = target.mode === 'inline' ? clearFromWord(target) : clearFromParagraph(target);
       if (cleared) showToast('Cleared AI suggestions');
       return cleared;
@@ -350,22 +381,31 @@
       return Object.keys(SET_ASIDE).filter(function (kind) { return went[kind]; }).map(function (kind) { return SET_ASIDE[kind]; });
     }
 
-    /** The word's take becomes the sentence's: its first take and the showing one (slice 7). */
+    /**
+     * The word's take becomes the sentence's: its first take and the showing one (slice 7). False, and
+     * nothing changes, when the sentence has words a take can't hold.
+     */
     function makeSentenceTakes() {
       var target = state.altTarget;
       var ctx = wordContext(target);
-      if (!ctx) return;
-      app.pushUndoSnapshot();
+      if (!ctx) return true;
       var parts = sentenceParts(ctx);
       var first = sentenceWith(parts, ctx.token.options[0]);
       var second = shownSentence(ctx);
-      var went = setAsideFromSentence(parts, ctx.token);
       var take = { kind: 'alt', options: [first, second], active: first === second ? 0 : 1 };
+      var tokens = parts.head.concat(take, parts.tail);
+      if (!Core.newTakesHold(tokens)) {
+        showToast(Alternatives.refusedNote(second));
+        return false;
+      }
+      app.pushUndoSnapshot();
+      var went = setAsideFromSentence(parts, ctx.token);
       var headTakes = parts.head.filter(function (t) { return t.kind === 'alt'; }).length;
-      app.commitInlineTokens(target.blockId, parts.head.concat(take, parts.tail), headTakes);
+      app.commitInlineTokens(target.blockId, tokens, headTakes);
       app.refreshStatsAndLabIndicators();
       app.renderAltPopoverContent();
       if (went.length) showToast('This sentence’s ' + went.join(', ').replace(/, ([^,]*)$/, ' and $1') + ' moved to Overflow');
+      return true;
     }
 
     function copyTokens(tokens) {
@@ -560,8 +600,9 @@
     function removeFromWord(target, idx) {
       var ctx = wordContext(target);
       if (!ctx || ctx.token.options.length <= 1) return;
-      app.pushUndoSnapshot();
       var token = ctx.token;
+      if (idx === 0 && !canStand(ctx, token.options.slice(1))) return;
+      app.pushUndoSnapshot();
       token.options.splice(idx, 1);
       // Linked choices show by place in their lists, so a linked one keeps its place.
       token.active = showingWithout(token.chordGroup ? token.active : idx, token.active, token.options.length);

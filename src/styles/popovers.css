@@ -527,6 +527,18 @@ del.wo-alt-cut {
   box-sizing: border-box;
 }
 
+/* By a field whose words can't be stored as a take (src/takes-list-ui.js, holdWords). */
+.wo-alt-held {
+  margin: 0 7px 4px;
+  font-size: calc(12.5px + var(--wo-chrome-step));
+  line-height: 1.4;
+  color: var(--wo-ink);
+}
+
+.wo-alt-add-form + .wo-alt-held {
+  margin-top: 4px;
+}
+
 /* The Lab's shorter take (the focused-writing review's FW-11; src/shorter-take-ui.js): a line that
  * says what to do, then the sentence as written and its copy, each run to the row's width with its
  * word count under it; the copy is where the caret is. Wider than a word's takes: a sentence of 27
