@@ -10,6 +10,7 @@ var path = require('node:path');
 var vm = require('node:vm');
 var Core = require('../../src/core.js');
 var Drafts = require('../../src/drafts.js');
+var DraftLists = require('../../src/draft-lists.js');
 
 var DOCS = 'writeon_docs_v1';
 var MODULES = ['DraftLists:draft-lists', 'StoragePolicy:storage-policy', 'Settings:settings', 'Sync:sync', 'Windows:windows', 'Damaged:damaged',
@@ -33,7 +34,7 @@ function simulate(drafts, options) {
   var events = [];
   var order = 0;
   var first = JSON.stringify({ activeDocId: drafts[0].id, docs: drafts });
-  var sim = { local: first, db: first, windows: [], writes: 0 };
+  var sim = { local: first, db: first, windows: [], writes: 0, blanks: 0 };
   var dbFree = 0;
   var channels = [];
 
@@ -72,7 +73,8 @@ function simulate(drafts, options) {
 
     function write(value) {
       if (win.gone) return;
-      if (value.length > (opts.limit ? opts.limit(win) : Infinity)) throw new Error('full');
+      win.full = value.length > (opts.limit ? opts.limit(win) : Infinity);
+      if (win.full) throw new Error('full');
       win.view = value;
       win.pending += 1;
       win.landsAt = Math.max(win.landsAt, now + lag());
@@ -93,6 +95,12 @@ function simulate(drafts, options) {
     };
     function listen(name, fn) { (win.listeners[name] = win.listeners[name] || []).push(fn); }
 
+    /** The draft made when every other is deleted, dated and named by this clock. */
+    function blank() {
+      var id = 'blank-' + (sim.blanks += 1);
+      return Core.createDocument({ id: id, title: '', updatedAt: now, blocks: [{ id: id + '-0', type: 'h1', variants: [''], activeVariant: 0 }, { id: id + '-1', type: 'p', variants: [''], activeVariant: 0 }] });
+    }
+
     function byId(id) { return state.docs.filter(function (d) { return d.id === id; })[0] || null; }
     var app = {
       state: state, docsKey: DOCS, settingsKey: 'settings',
@@ -108,7 +116,10 @@ function simulate(drafts, options) {
         if (state.activeDocId === from) state.activeDocId = to;
         state.seenDrafts[to] = state.seenDrafts[from];
       },
-      keepADraftShown: function () { state.activeDocId = (byId(state.activeDocId) || state.docs[0]).id; },
+      keepADraftShown: function () {
+        if (!DraftLists.live(state.docs).length) state.docs.unshift(blank());
+        state.activeDocId = DraftLists.fallback(state.docs, state.activeDocId);
+      },
       anyPopoverOpen: function () { return Boolean(win.busy); }, refreshBrief: function () {},
       fields: { inUse: function () { return false; }, keeping: function (id, draw) { draw(); }, listsCame: function () {} },
       showToast: function (text) { win.told.push(text); },
@@ -185,11 +196,15 @@ function simulate(drafts, options) {
     return win;
   };
 
-  /** The page is left: what waits is stored in localStorage, and nothing after it happens. */
+  /**
+   * The page is left: what waits is stored in localStorage, and nothing after it happens. Where that is
+   * full, it is left once the recovery copy has it: before, no copy has the words, however many windows.
+   */
   sim.close = function (win) {
-    win.app.saveToStorage();
-    var landsAt = win.landsAt;
-    at(landsAt - now, function () { win.gone = true; });
+    var stored = win.app.saveToStorage();
+    function leave() { win.gone = true; }
+    if (win.full) stored.then(leave);
+    else at(win.landsAt - now, leave);
     win.closed = true;
   };
   sim.now = function () { return now; };
