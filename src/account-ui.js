@@ -46,7 +46,6 @@
     var purgeDeletedDrafts = app.purgeDeletedDrafts;
     var afterShelfChange = app.afterShelfChange;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
-    var renderIdeas = app.renderIdeas;
 
     /* --------------------------------------------------------------------------
      * The hosted app: sign-in, registration from an invitation, recovery codes,
@@ -947,10 +946,15 @@
       return state.sourceMode || app.windowsUi.holding();
     }
 
+    /** Whether Source, or a form of the draft's own, was opened meanwhile and shows the draft from before what came in. */
+    function showsOlder() {
+      return cannotTake() || app.windowsUi.midForm();
+    }
+
     function afterSyncPass(run) {
       var book = syncBooks()[account.user.id];
       app.windowsUi.meetStored(); // what another window wrote meanwhile is no draft the server's may be written over
-      if (cannotTake()) run.changes = []; // Source was opened meanwhile and shows the text from before: the next pass fetches them again
+      if (showsOlder()) run.changes = []; // the next pass fetches them again
       var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
       keepSyncBooks();
       showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
@@ -963,6 +967,7 @@
         keepADraftShown();
         app.finishUi.arrived(); // a finished draft changed on another device is taken as it comes (OQ-09, ADR 0065)
         renderPageBlocks();
+        app.refreshBrief();
         saveToStorage();
       }
       if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
@@ -992,8 +997,7 @@
       ShelfSync.NAMES.forEach(function (name) { state.settings[name] = SHELF_SETTINGS[name](next[name]); });
       saveSettings();
       refreshStatsAndLabIndicators();
-      renderIdeas();
-      app.renderLawWeek();
+      app.fields.listsCame();
     }
 
     function syncShelves(user, run) {

@@ -28996,23 +28996,41 @@ module.exports = {
 
   /* The settings -------------------------------------------------------------------------------- */
 
-  /** A list changed in both windows: the stored one less what went here, then what was added here. */
-  function joinList(stored, last, ours) {
-    function has(list, item) { return list.some(function (other) { return same(other, item); }); }
-    return stored.filter(function (item) { return has(ours, item) || !has(last, item); })
-      .concat(ours.filter(function (item) { return !has(last, item) && !has(stored, item); }));
+  /**
+   * A list changed on both sides since `last`: `ours` in its order, less what only went from `stored`, with
+   * what was added or changed there, each after the entry it follows there. `keyOf` says which entries
+   * are one, so none is kept twice (without it, those that are the same); one changed on both sides is ours.
+   */
+  function joinList(stored, last, ours, keyOf) {
+    function at(list, item) {
+      return list.findIndex(function (other) { return keyOf ? keyOf(other) === keyOf(item) : same(other, item); });
+    }
+    function changed(item) { return !same(last[at(last, item)], item); }
+    var out = ours.filter(function (item) { return at(stored, item) !== -1 || changed(item); })
+      .map(function (item) { return changed(item) ? item : stored[at(stored, item)]; });
+    stored.forEach(function (item, i) {
+      if (at(ours, item) !== -1 || !changed(item)) return;
+      var before = stored.slice(0, i).reverse().filter(function (other) { return at(out, other) !== -1; })[0];
+      out.splice(before === undefined ? 0 : at(out, before) + 1, 0, item);
+    });
+    return out;
   }
 
-  function joinSetting(stored, last, ours) {
+  function joinSetting(stored, last, ours, keyOf) {
     if (same(ours, last)) return stored;
     if (same(stored, last)) return ours;
-    return [stored, last, ours].every(Array.isArray) ? joinList(stored, last, ours) : ours;
+    var all = [stored, last, ours];
+    if (all.every(Array.isArray)) return joinList(stored, last, ours, keyOf);
+    return all.every(isObject) && !all.some(Array.isArray) ? joinSettings(stored, last, ours) : ours;
   }
 
-  /** The settings to store: those `stored` now with what changed in this window (`ours`) since it last read or wrote (`last`). */
-  function joinSettings(stored, last, ours) {
+  /**
+   * The settings to store: those `stored` now with what changed in this window (`ours`) since it last read or
+   * wrote (`last`). `keys`: { a list's name: what makes two of its entries one }.
+   */
+  function joinSettings(stored, last, ours, keys) {
     var out = Object.assign({}, stored, ours);
-    Object.keys(stored).forEach(function (key) { out[key] = joinSetting(stored[key], last[key], ours[key]); });
+    Object.keys(stored).forEach(function (key) { out[key] = joinSetting(stored[key], last[key], ours[key], keys && keys[key]); });
     return out;
   }
 
@@ -29020,6 +29038,7 @@ module.exports = {
     same: same,
     join: join,
     marksOf: marksOf,
+    joinList: joinList,
     joinSettings: joinSettings
   };
 
@@ -33599,6 +33618,7 @@ module.exports = {
   }
 
   var WriteOnWatchList = {
+    keyOf: folded,
     MAX_LENGTH: MAX_LENGTH,
     MAX_PHRASES: MAX_PHRASES,
     phrases: phrases,
@@ -34959,7 +34979,13 @@ module.exports = {
     return out;
   }
 
+  /** An entry is known by its term, ignoring case and spacing. */
+  function keyOf(entry) {
+    return folded(entry.term);
+  }
+
   var WriteOnJargon = {
+    keyOf: keyOf,
     STARTER: STARTER,
     MAX_TERM: MAX_TERM,
     MAX_GLOSS: MAX_GLOSS,
@@ -36607,6 +36633,11 @@ module.exports = {
     return String((entry && entry.kind) || '') + '\n' + String((entry && entry.text) || '').toLowerCase();
   }
 
+  /** The place an entry takes on the card: its own, or for the kinds that hold one answer that kind's. */
+  function placeOf(entry) {
+    return KINDS[entry.kind] === 1 ? entry.kind : keyOf(entry);
+  }
+
   /** The card as stored, tidied: known kinds, each entry once by its kind and text, each kind to its most. */
   function list(value) {
     var seen = {};
@@ -36761,6 +36792,7 @@ module.exports = {
     MAX_LADDERS: MAX_LADDERS,
     MAX_RIVALS: MAX_RIVALS,
     keyOf: keyOf,
+    placeOf: placeOf,
     list: list,
     withLadders: withLadders,
     card: card,
@@ -49169,6 +49201,123 @@ module.exports = {
 
 ;
 /*
+ * Write_On's open fields (docs/adr/0081; stream #188): the fields that show a list or words kept in the
+ * settings, while another window or a sync changes them. Each remembers what it was drawn with, so an
+ * edit can be told from what came in. What comes in is drawn at once, except over words not kept yet and
+ * in the field the writer is in, which is drawn again once they leave it.
+ * A UI part (ADR 0037): app.js builds the app context and calls install(app) once, before the parts that draw.
+ */
+(function (root) {
+  'use strict';
+
+  function install(app) {
+    var drawn = new Map(); // field: { text: as the setting has it, value: as the field then held it }
+    var waiting = new Map(); // the first field of a group: { fields, texts }, not drawn yet
+    var parts = []; // what each part draws again when lists come in
+
+    /** Is the writer in this field? Not once they have gone to another window. */
+    function inUse(field) {
+      return field === document.activeElement && document.hasFocus();
+    }
+
+    /** Does the field hold something other than what it was drawn with? */
+    function edited(field) {
+      return field.value !== was(field);
+    }
+
+    /** What the field held when it was last drawn. */
+    function was(field) {
+      return drawn.has(field) ? drawn.get(field).value : '';
+    }
+
+    /** The field holds the setting `text` as it now stands in it, typed or drawn. */
+    function kept(field, text) {
+      drawn.set(field, { text: text, value: field.value });
+      waiting.delete(field);
+    }
+
+    function draw(field, text) {
+      var caret = field === document.activeElement && [field.selectionStart, field.selectionEnd];
+      if (field.value !== text) {
+        field.value = text;
+        if (caret && typeof caret[0] === 'number') field.setSelectionRange(caret[0], caret[1]);
+      }
+      kept(field, text);
+    }
+
+    function shows(field, text) {
+      return drawn.has(field) && drawn.get(field).text === text;
+    }
+
+    /** Show the settings' `texts` in `fields`, all together, unless one is in use or holds an edit: then later. */
+    function follow(fields, texts) {
+      waiting.delete(fields[0]);
+      if (fields.every(function (field, i) { return shows(field, texts[i]); })) return;
+      if (fields.some(function (field) { return inUse(field) || (drawn.has(field) && edited(field)); })) {
+        waiting.set(fields[0], { fields: fields, texts: texts });
+        return;
+      }
+      fields.forEach(function (field, i) { draw(field, texts[i]); });
+    }
+
+    function followWaiting() {
+      Array.from(waiting.values()).forEach(function (group) { follow(group.fields, group.texts); });
+    }
+
+    function nameOf(control) {
+      return control.tagName + (control.getAttribute('aria-label') || control.textContent);
+    }
+
+    /** `redraw`, which makes controls inside `id` again, with the keyboard, the caret and any words typed there left as they were. */
+    function keeping(id, redraw) {
+      var place = app.el(id);
+      function again(name) {
+        return Array.from(place.querySelectorAll('button, select, input, textarea, a, [tabindex]')).filter(function (c) { return nameOf(c) === name; })[0];
+      }
+      var focused = place.contains(document.activeElement) ? document.activeElement : null;
+      var caret = focused && [focused.selectionStart, focused.selectionEnd];
+      var typed = Array.from(place.querySelectorAll('input[type="text"]')).filter(function (field) { return field.value; });
+      redraw();
+      typed.filter(function (field) { return !field.isConnected; }).forEach(function (field) {
+        var now = again(nameOf(field));
+        if (now) now.value = field.value;
+      });
+      var control = focused && !focused.isConnected && again(nameOf(focused));
+      if (!control) return;
+      control.focus({ preventScroll: true });
+      if (typeof caret[0] === 'number') control.setSelectionRange(caret[0], caret[1]);
+    }
+
+    /** `redraw` is a part's, run whenever another window or a sync has changed the lists. */
+    function whenListsCome(redraw) {
+      parts.push(redraw);
+    }
+
+    function listsCame() {
+      parts.forEach(function (redraw) { redraw(); });
+    }
+
+    // After the field's own change event, and once the focus is where it goes.
+    document.addEventListener('blur', function () { if (waiting.size) setTimeout(followWaiting, 0); }, true);
+
+    return {
+      draw: draw,
+      edited: edited,
+      follow: follow,
+      inUse: inUse,
+      keeping: keeping,
+      kept: kept,
+      listsCame: listsCame,
+      was: was,
+      whenListsCome: whenListsCome
+    };
+  }
+
+  root.WriteOnOpenFieldsUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On's side of a draft's file in the desktop app (stream #259, slice D2: EL-02, EL-03; ADR
  * 0043's amendment). A UI part (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app)
  * once. It asks the bridge to open, save and export, shows a refusal in #fileAlert (role=alert,
@@ -50055,11 +50204,15 @@ module.exports = {
       });
     }
 
+    function syncRestDays() {
+      document.querySelectorAll('[data-rest-day]').forEach(function (box) {
+        box.checked = state.settings.chainRestDays.indexOf(restDayOf(box)) !== -1;
+      });
+    }
+
     function syncChainSettingsFields() {
       el('settingChainCalendar').checked = state.settings.chainCalendar;
-      document.querySelectorAll('[data-rest-day]').forEach(function (box) {
-        box.checked = state.settings.chainRestDays.indexOf(Number(box.getAttribute('data-rest-day'))) !== -1;
-      });
+      syncRestDays();
       el('settingChainFreezes').value = String(state.settings.chainFreezes);
       el('settingChainBy').value = state.settings.chainBy;
       el('settingChainWeekDays').value = String(state.settings.chainWeekDays);
@@ -50073,10 +50226,14 @@ module.exports = {
       app.saveSettings();
     }
 
-    function restDaysChecked() {
-      return Array.prototype.filter.call(document.querySelectorAll('[data-rest-day]'), function (box) {
-        return box.checked;
-      }).map(function (box) { return Number(box.getAttribute('data-rest-day')); });
+    function restDayOf(box) {
+      return Number(box.getAttribute('data-rest-day'));
+    }
+
+    /** The rest days with the box's own day put in or taken out. */
+    function restDaysWith(box) {
+      var others = state.settings.chainRestDays.filter(function (day) { return day !== restDayOf(box); });
+      return box.checked ? others.concat(restDayOf(box)) : others;
     }
 
     function bindChainCalendar() {
@@ -50085,8 +50242,9 @@ module.exports = {
         app.saveSettings();
       });
       document.querySelectorAll('[data-rest-day]').forEach(function (box) {
-        box.addEventListener('change', function () { changeChainSetting('chainRestDays', restDaysChecked()); });
+        box.addEventListener('change', function () { changeChainSetting('chainRestDays', restDaysWith(box)); });
       });
+      app.fields.whenListsCome(syncRestDays);
       el('settingChainFreezes').addEventListener('change', function (e) { changeChainSetting('chainFreezes', e.target.value); });
       el('settingChainBy').addEventListener('change', function (e) { changeChainSetting('chainBy', e.target.value); });
       el('settingChainWeekDays').addEventListener('change', function (e) { changeChainSetting('chainWeekDays', e.target.value); });
@@ -50860,7 +51018,7 @@ module.exports = {
         list.appendChild(li);
       });
       el('lawWeekExercise').textContent = 'Ten minutes: ' + now.law.exercise;
-      if (document.activeElement !== el('lawWeekNote')) el('lawWeekNote').value = now.note;
+      app.fields.follow([el('lawWeekNote')], [now.note]);
     }
 
     /** The course's exercise or notes as a new, ordinary draft; the draft open stays as it is. */
@@ -50884,6 +51042,7 @@ module.exports = {
     }
 
     function bindLawWeek() {
+      app.fields.whenListsCome(renderLawWeek);
       el('lawWeekCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In Write_On’s own words.';
       el('settingLawWeek').addEventListener('change', function (e) {
         var list = state.settings.lawWeek;
@@ -50893,7 +51052,10 @@ module.exports = {
       el('closeLawWeekBtn').addEventListener('click', function () { app.modal.close('lawWeekModal'); });
       el('lawWeekNote').addEventListener('input', function (e) {
         var now = lawWeekNow();
-        if (now && now.law) setLawWeek(LawWeek.withNote(state.settings.lawWeek, now.law.id, e.target.value));
+        if (!now || !now.law) return;
+        var list = LawWeek.withNote(state.settings.lawWeek, now.law.id, e.target.value);
+        app.fields.kept(e.target, LawWeek.note(list, now.law.id));
+        setLawWeek(list);
       });
       el('lawWeekExerciseBtn').addEventListener('click', function () {
         openLawWeekDraft(LawWeek.exercise(lawWeekNow()), 'This week’s exercise is in a new draft');
@@ -50972,6 +51134,7 @@ module.exports = {
   var DraftLists = root.WriteOnDraftLists;
   var Folders = root.WriteOnFolders;
   var Tags = root.WriteOnTags;
+  var Windows = root.WriteOnWindows;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the list drawn, the page's
@@ -51124,7 +51287,7 @@ module.exports = {
       app.showToast('Folder deleted', {
         label: 'Undo',
         run: function () {
-          state.settings.draftFolders = before;
+          state.settings.draftFolders = Windows.joinList(state.settings.draftFolders, out.folders, before);
           out.moved.forEach(function (id) {
             var doc = app.draftById(id);
             if (doc) Folders.moveTo(doc, name);
@@ -51915,7 +52078,6 @@ module.exports = {
     var purgeDeletedDrafts = app.purgeDeletedDrafts;
     var afterShelfChange = app.afterShelfChange;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
-    var renderIdeas = app.renderIdeas;
 
     /* --------------------------------------------------------------------------
      * The hosted app: sign-in, registration from an invitation, recovery codes,
@@ -52816,10 +52978,15 @@ module.exports = {
       return state.sourceMode || app.windowsUi.holding();
     }
 
+    /** Whether Source, or a form of the draft's own, was opened meanwhile and shows the draft from before what came in. */
+    function showsOlder() {
+      return cannotTake() || app.windowsUi.midForm();
+    }
+
     function afterSyncPass(run) {
       var book = syncBooks()[account.user.id];
       app.windowsUi.meetStored(); // what another window wrote meanwhile is no draft the server's may be written over
-      if (cannotTake()) run.changes = []; // Source was opened meanwhile and shows the text from before: the next pass fetches them again
+      if (showsOlder()) run.changes = []; // the next pass fetches them again
       var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
       keepSyncBooks();
       showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
@@ -52832,6 +52999,7 @@ module.exports = {
         keepADraftShown();
         app.finishUi.arrived(); // a finished draft changed on another device is taken as it comes (OQ-09, ADR 0065)
         renderPageBlocks();
+        app.refreshBrief();
         saveToStorage();
       }
       if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
@@ -52861,8 +53029,7 @@ module.exports = {
       ShelfSync.NAMES.forEach(function (name) { state.settings[name] = SHELF_SETTINGS[name](next[name]); });
       saveSettings();
       refreshStatsAndLabIndicators();
-      renderIdeas();
-      app.renderLawWeek();
+      app.fields.listsCame();
     }
 
     function syncShelves(user, run) {
@@ -54528,7 +54695,8 @@ module.exports = {
       el('briefAudienceOwn').classList.toggle('wo-hidden', el('briefAudience').value !== 'own');
     }
 
-    function openBrief(trigger) {
+    /** The brief's form as the draft has it. */
+    function fillBrief() {
       var meta = activeMeta();
       var brief = Brief.normalize(meta.brief);
       briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
@@ -54538,7 +54706,16 @@ module.exports = {
       renderBriefReaders();
       syncBriefAudienceOwn();
       syncBriefKind();
+    }
+
+    function openBrief(trigger) {
+      fillBrief();
       openAccessibleModal('briefModal', trigger);
+    }
+
+    /** The draft came from another window or a sync: its open brief shows it, since an edit there stores the whole form. */
+    function refreshBrief() {
+      if (!el('briefModal').classList.contains('wo-hidden')) fillBrief();
     }
 
     /**
@@ -54790,6 +54967,7 @@ module.exports = {
     return {
       renderLabClearWriting: renderLabClearWriting,
       openBrief: openBrief,
+      refreshBrief: refreshBrief,
       wireBrief: wireBrief,
       updateLabGuideLensBadges: updateLabGuideLensBadges,
       openLabGuideOverlay: openLabGuideOverlay,
@@ -55140,23 +55318,20 @@ module.exports = {
       proof: {
         setting: 'proofShelf', kept: Shelves.proofShelf, add: 'Add to the shelf', first: 'proofText',
         blank: { kind: 'result', text: '', source: '' },
-        read: function () { return { kind: el('proofKind').value, text: el('proofText').value, source: el('proofSource').value }; },
-        fill: function (e) { el('proofKind').value = e.kind; el('proofText').value = e.text; el('proofSource').value = e.source; },
+        fields: { kind: 'proofKind', text: 'proofText', source: 'proofSource' },
         text: function (e) { return e.text; },
         line: proofLine
       },
       words: {
-        setting: 'customerWords', kept: Shelves.customerWords, add: 'Keep', first: 'wordsText', blank: '',
-        read: function () { return el('wordsText').value; },
-        fill: function (e) { el('wordsText').value = e; },
+        setting: 'customerWords', kept: function (list) { return Shelves.customerWords(list.map(wordsOf)); }, add: 'Keep', first: 'wordsText', blank: '',
+        fields: { text: 'wordsText' },
         text: function (e) { return e; },
         line: function () { return ''; }
       },
       swipe: {
         setting: 'swipeFile', kept: Shelves.swipeFile, add: 'Add to the file', first: 'swipeText',
         blank: { text: '', note: '' },
-        read: function () { return { text: el('swipeText').value, note: el('swipeNote').value }; },
-        fill: function (e) { el('swipeText').value = e.text; el('swipeNote').value = e.note; },
+        fields: { text: 'swipeText', note: 'swipeNote' },
         text: function (e) { return e.text; },
         line: function (e) { return e.note; },
         more: function (e) {
@@ -55167,14 +55342,7 @@ module.exports = {
       problems: {
         setting: 'problemLog', kept: ProblemLog.list, add: 'Log it', first: 'problemsText',
         blank: { text: '', who: '', heard: 1, pain: 'costly', now: '', fit: 'fits' },
-        read: function () {
-          var out = {};
-          PROBLEM_FIELDS.forEach(function (f) { out[f] = el(problemFieldId(f)).value; });
-          return out;
-        },
-        fill: function (e) {
-          PROBLEM_FIELDS.forEach(function (f) { el(problemFieldId(f)).value = String(e[f]); });
-        },
+        fields: { text: 'problemsText', who: 'problemsWho', heard: 'problemsHeard', pain: 'problemsPain', now: 'problemsNow', fit: 'problemsFit' },
         text: function (e) { return e.text; },
         line: ProblemLog.line,
         order: function (list) { return ProblemLog.ranked(list); },
@@ -55188,14 +55356,40 @@ module.exports = {
       }
     };
 
-    var PROBLEM_FIELDS = ['text', 'who', 'heard', 'pain', 'now', 'fit'];
-
-    function problemFieldId(field) {
-      return 'problems' + field.charAt(0).toUpperCase() + field.slice(1);
+    /** A shelf's entry as its words: a customer's words are an entry by themselves. */
+    function wordsOf(entry) {
+      return typeof entry === 'string' ? entry : entry.text;
     }
 
-    // The entry each shelf's form is editing, by its index; -1 while it adds a new one.
-    var shelfEditing = { proof: -1, words: -1, swipe: -1, problems: -1 };
+    // The entry each shelf's form is editing, by its key: another window or a sync may move it. None while it adds a new one.
+    var shelfEditing = {};
+
+    /** Where the entry being edited is on its shelf now; -1 for a new one, or one deleted elsewhere. */
+    function editedAt(name) {
+      return state.settings[SHELVES[name].setting].findIndex(function (e) { return Shelves.keyOf(e) === shelfEditing[name]; });
+    }
+
+    /** Each field of a shelf's form: `each`(the field, `entry`'s text for it, its name). */
+    function eachShelfField(name, entry, each) {
+      var fields = SHELVES[name].fields;
+      Object.keys(fields).forEach(function (f) { each(el(fields[f]), String(f === 'text' ? wordsOf(entry) : entry[f]), f); });
+    }
+
+    /** What the shelf's form says: a field not edited is `entry`'s as it is now, if there is one. */
+    function readShelfForm(name, entry) {
+      var out = {};
+      eachShelfField(name, entry || {}, function (field, now, f) { out[f] = entry && !app.fields.edited(field) ? now : field.value; });
+      return out;
+    }
+
+    /** The tab's lists as another window or a sync has left them, and the entry open in each form. */
+    function shelvesCame() {
+      Object.keys(SHELVES).forEach(function (name) {
+        var entry = state.settings[SHELVES[name].setting][editedAt(name)];
+        if (entry) eachShelfField(name, entry, function (field, text) { app.fields.follow([field], [text]); });
+      });
+      if (SHELVES[ideas.tab] || ideas.tab === 'positioning') app.fields.keeping('ideasModal', renderIdeas);
+    }
 
     /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. Signed in, it syncs (CM12). */
     function setShelf(name, list) {
@@ -55208,19 +55402,27 @@ module.exports = {
 
     function shelfForm(name, index) {
       var shelf = SHELVES[name];
-      shelfEditing[name] = index;
-      shelf.fill(index >= 0 ? state.settings[shelf.setting][index] : shelf.blank);
+      var entry = index >= 0 ? state.settings[shelf.setting][index] : shelf.blank;
+      shelfEditing[name] = index >= 0 ? Shelves.keyOf(entry) : null;
+      eachShelfField(name, entry, app.fields.draw);
       el(name + 'SaveBtn').textContent = index >= 0 ? 'Save' : shelf.add;
       el(name + 'CancelBtn').classList.toggle('wo-hidden', index < 0);
     }
 
+    function shelfFormEdited(name) {
+      return Object.keys(SHELVES[name].fields).some(function (f) { return app.fields.edited(el(SHELVES[name].fields[f])); });
+    }
+
     function saveShelfForm(name) {
       var shelf = SHELVES[name];
-      var entry = shelf.kept([shelf.read()])[0];
+      var list = state.settings[shelf.setting];
+      var at = editedAt(name);
+      var entry = shelf.kept([readShelfForm(name, list[at])])[0];
       if (!entry) return;
-      var list = Shelves.withEntry(state.settings[shelf.setting], shelfEditing[name], entry);
+      // Deleted elsewhere: it stays deleted, unless it was edited here.
+      var gone = Boolean(shelfEditing[name]) && at === -1 && !shelfFormEdited(name);
       shelfForm(name, -1);
-      setShelf(name, list);
+      setShelf(name, gone ? list : Shelves.withEntry(list, at, entry));
     }
 
     function shelfItem(name, entry, index) {
@@ -55555,6 +55757,8 @@ module.exports = {
         svgPath(svg, ReviewInk.arrow({ x: left - 6, y: tops[i] + 14 }, { x: Math.max(gutter, p.to.x), y: p.to.y }), 'wo-hand-arrow');
       });
     }
+
+    app.fields.whenListsCome(shelvesCame);
 
     /** Draw the ink again once the window settles at a new size. */
     function bindHandInk() {
@@ -56429,6 +56633,7 @@ module.exports = {
   var Readers = root.WriteOnReaders;
   var ReviewInk = root.WriteOnReviewInk;
   var Shelves = root.WriteOnShelves;
+  var Windows = root.WriteOnWindows;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the AI options it wires and
@@ -56664,14 +56869,12 @@ module.exports = {
       el('problemsWho').focus();
     }
 
-    // The card's form keeps what is typed until it is kept, even if a sync redraws the tab meanwhile.
-    var positioningEdited = false;
-
     var POSITIONING_FIELDS = {
       who: 'positioningWho', problem: 'positioningProblem', different: 'positioningDifferent',
       // Read through the laws (issue #166, ML2, option L4).
       word: 'positioningWord', firstIn: 'positioningFirstIn', rung: 'positioningRung', givenUp: 'positioningGivenUp'
     };
+    var POSITIONING_WORDS = { use: 'positioningUse', avoid: 'positioningAvoid', rivalWords: 'positioningRivalWords' };
     var POSITIONING_PROOFS = ['positioningProof1', 'positioningProof2', 'positioningProof3'];
 
     function renderPositioning() {
@@ -56680,25 +56883,30 @@ module.exports = {
       renderLawAsks();
       renderWordSuggest();
       renderLadders();
-      if (positioningEdited) return;
-      var card = Positioning.card(state.settings.positioning);
-      Object.keys(POSITIONING_FIELDS).forEach(function (f) { el(POSITIONING_FIELDS[f]).value = card[f]; });
-      POSITIONING_PROOFS.forEach(function (id, i) { el(id).value = card.proofs[i] || ''; });
-      el('positioningUse').value = card.use.join(', ');
-      el('positioningAvoid').value = card.avoid.join(', ');
-      el('positioningRivalWords').value = card.rivalWords.join(', ');
+      drawPositioningForm(app.fields.follow);
     }
 
-    function readPositioningForm() {
-      var card = {
-        proofs: POSITIONING_PROOFS.map(function (id) { return el(id).value; }),
-        use: Positioning.words(el('positioningUse').value),
-        avoid: Positioning.words(el('positioningAvoid').value),
-        rivalWords: Positioning.words(el('positioningRivalWords').value),
-        ladders: Positioning.card(state.settings.positioning).ladders
-      };
-      Object.keys(POSITIONING_FIELDS).forEach(function (f) { card[f] = el(POSITIONING_FIELDS[f]).value; });
+    /** The card in its form, by `show`(fields, their texts): what is typed stays until it is kept, whatever comes in meanwhile. */
+    function drawPositioningForm(show) {
+      var card = Positioning.card(state.settings.positioning);
+      Object.keys(POSITIONING_FIELDS).forEach(function (f) { show([el(POSITIONING_FIELDS[f])], [card[f]]); });
+      show(POSITIONING_PROOFS.map(el), POSITIONING_PROOFS.map(function (id, i) { return card.proofs[i] || ''; }));
+      Object.keys(POSITIONING_WORDS).forEach(function (f) { show([el(POSITIONING_WORDS[f])], [card[f].join(', ')]); });
+    }
+
+    /** The form as a stored list, each field read by `read`; the ladders as they are. */
+    function readPositioningForm(read) {
+      var card = { proofs: POSITIONING_PROOFS.map(el).map(read), ladders: ladders() };
+      Object.keys(POSITIONING_WORDS).forEach(function (f) { card[f] = Positioning.words(read(el(POSITIONING_WORDS[f]))); });
+      Object.keys(POSITIONING_FIELDS).forEach(function (f) { card[f] = read(el(POSITIONING_FIELDS[f])); });
       return Positioning.fromCard(card);
+    }
+
+    /** The card with what was changed in its form since each field was drawn (ADR 0081). */
+    function editedPositioning() {
+      var typed = readPositioningForm(function (field) { return field.value; });
+      var joined = Windows.joinList(state.settings.positioning, readPositioningForm(app.fields.was), typed, Positioning.placeOf);
+      return Positioning.fromCard(Positioning.card(joined));
     }
 
     /* The card and the reader's ladder read through the laws (issue #166, ML2, options L4 and L7;
@@ -56737,7 +56945,6 @@ module.exports = {
       words.forEach(function (w) {
         holder.appendChild(ideaButton('Use “' + w + '”', 'wo-btn-outline wo-btn-xs', function () {
           el('positioningWord').value = w;
-          positioningEdited = true;
           el('positioningWord').focus();
         }));
       });
@@ -56921,15 +57128,15 @@ module.exports = {
         from.li.classList.remove('is-dragging');
         var over = (document.elementFromPoint && document.elementFromPoint(ev.clientX, ev.clientY)) || ev.target;
         var to = rungFrom(over);
-        if (to && to.ladder === from.ladder && to.rung !== from.rung) moveRung(from.ladder, from.rung, to.rung);
+        if (from.li.isConnected && to && to.ladder === from.ladder && to.rung !== from.rung) moveRung(from.ladder, from.rung, to.rung);
       });
     }
 
     /** Keep the card as a setting, for every draft; redraw the Lab, whose positioning lens reads it. Signed in, it syncs. */
     function savePositioning() {
-      state.settings.positioning = readPositioningForm();
-      positioningEdited = false;
+      state.settings.positioning = editedPositioning();
       saveSettings();
+      drawPositioningForm(function (fields, texts) { fields.forEach(function (field, i) { app.fields.draw(field, texts[i]); }); });
       refreshStatsAndLabIndicators();
       renderIdeas();
       syncSoon();
@@ -56947,7 +57154,6 @@ module.exports = {
       });
       shelfForm('problems', -1);
       el('problemsNotes').addEventListener('input', renderProblemOffers);
-      el('positioningForm').addEventListener('input', function () { positioningEdited = true; });
       el('positioningForm').addEventListener('submit', function (ev) {
         ev.preventDefault();
         savePositioning();
@@ -65197,6 +65403,7 @@ module.exports = {
     }
 
     function bind() {
+      app.fields.whenListsCome(renderMentionChips);
       bindStudio();
       bindFileTab();
       bindGhost();
@@ -65782,9 +65989,7 @@ module.exports = {
       var meta = doc.meta;
 
       var scratch = el('overflowScratchpad');
-      if (scratch && document.activeElement !== scratch) {
-        scratch.value = meta.overflowNotes || '';
-      }
+      if (scratch && !app.fields.inUse(scratch)) app.fields.draw(scratch, meta.overflowNotes || ''); // every key is stored: it holds no other edit
 
       list.innerHTML = '';
 
@@ -67555,10 +67760,19 @@ module.exports = {
   var Core = root.WriteOnCore;
   var Damaged = root.WriteOnDamaged;
   var DraftLists = root.WriteOnDraftLists;
+  var Jargon = root.WriteOnJargon;
   var Policy = root.WriteOnStoragePolicy;
+  var Positioning = root.WriteOnPositioning;
   var Settings = root.WriteOnSettings;
+  var ShelfSync = root.WriteOnShelfSync;
   var Sync = root.WriteOnSync;
+  var WatchList = root.WriteOnWatchList;
   var Windows = root.WriteOnWindows;
+
+  // What makes two entries of a list one; in the other lists, those that are the same.
+  var LIST_KEYS = Object.assign({}, ShelfSync.KEYS, {
+    positioning: Positioning.placeOf, jargonGlossary: Jargon.keyOf, phraseWatchList: WatchList.keyOf, phraseNeverCheck: WatchList.keyOf
+  });
 
   var MOMENT_MS = 2000; // longer than another process takes to see what this one stored
   var FOLLOW_MS = 400; // another window's saves come with its typing: followed once they pause
@@ -67592,6 +67806,7 @@ module.exports = {
     var timer = null;
     var forgetting = null;
     var settings = {}; // the settings as this window last read or stored them
+    var brought = false; // lists taken from another window and not drawn yet
 
     function read(key) {
       try {
@@ -67644,6 +67859,12 @@ module.exports = {
 
     function holding() {
       return Object.keys(waiting).length > 0;
+    }
+
+    /** Whether the writer is in a field of the draft's own that goes on from what it shows: the brief's, or Overflow's note. */
+    function midForm() {
+      var field = document.activeElement;
+      return app.fields.inUse(field) && Boolean(field.closest('#briefForm, #overflowScratchpad'));
     }
 
     /** Whether the page is in the middle of something a redraw would take away: Source, Time-Lapse, an open popover, a field. */
@@ -67776,6 +67997,7 @@ module.exports = {
       var scroller = el('pageContainer');
       var top = scroller.scrollTop;
       app.renderPageBlocks();
+      app.refreshBrief();
       var editable = place && el('editorContainer').querySelector('.wo-block[data-block-id="' + place.id + '"] .wo-editable');
       if (editable) {
         editable.focus({ preventScroll: true });
@@ -67786,12 +68008,7 @@ module.exports = {
 
     /** `draw`, which makes the Library's rows again, with the keyboard left on the same control of the same row. */
     function keepingRow(draw) {
-      function nameOf(control) { return control.tagName + (control.getAttribute('aria-label') || control.textContent); }
-      var list = el('draftsList');
-      var name = list.contains(document.activeElement) && nameOf(document.activeElement);
-      draw();
-      var again = name && Array.from(list.querySelectorAll('button, select, input, a, [tabindex]')).filter(function (c) { return nameOf(c) === name; })[0];
-      if (again) again.focus({ preventScroll: true });
+      app.fields.keeping('draftsList', draw);
     }
 
     /** The page as the joined drafts have it: the draft shown stays, unless another window deleted it. */
@@ -67978,10 +68195,11 @@ module.exports = {
     /** The settings to store, `own` joined with what is stored. The lists (shelves, folders, words) are taken here too. */
     function settingsToStore(own) {
       var stored = storedSettings();
-      var out = stored ? Windows.joinSettings(stored, settings, own) : own;
+      var out = stored ? Windows.joinSettings(stored, settings, own, LIST_KEYS) : own;
       settings = own;
       Object.keys(own).forEach(function (name) {
         if (!Array.isArray(own[name]) || !Array.isArray(out[name]) || Windows.same(own[name], out[name])) return;
+        brought = true;
         own[name] = out[name];
         state.settings[name] = JSON.parse(JSON.stringify(out[name]));
       });
@@ -67990,8 +68208,10 @@ module.exports = {
 
     function followSettings() {
       settingsToStore(Settings.forStorage(state.settings));
+      if (!brought) return;
+      brought = false;
       keepingRow(app.renderDraftsList);
-      app.renderIdeas();
+      app.fields.listsCame();
     }
 
     function beginSettings() {
@@ -68034,6 +68254,7 @@ module.exports = {
       holding: holding,
       look: look,
       meetStored: meetStored,
+      midForm: midForm,
       noteEdits: noteEdits,
       notStored: notStored,
       oneAtATime: oneAtATime,
@@ -71348,7 +71569,7 @@ module.exports = {
     serializeEditable: serializeEditableDom,
     splitEditable: splitEditableSelectionMarkdown,
     positionFloatingElement: positionFloatingElement,
-    renderLawWeek: function () { starterUi.renderLawWeek(); },
+    refreshBrief: function () { labPlacesUi.refreshBrief(); },
     // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
     hosted: {
       // With the account's PDF, what the Publish… button says it can do (pages-ui.js, HO-12).
@@ -71386,6 +71607,9 @@ module.exports = {
     draftKind: function (doc) { return labFindingsUi.draftKind(doc); },
     findBlockIndex: findBlockIndex
   };
+
+  // The fields that show a list kept in the settings (src/open-fields-ui.js), before the parts that draw them.
+  appContext.fields = globalThis.WriteOnOpenFieldsUi.install(appContext);
 
   // The page's look and the window's chrome (src/look-ui.js) and the view modes (src/view-modes-ui.js),
   // installed first: later parts are handed their functions.
@@ -75930,6 +76154,21 @@ module.exports = {
   }
 
   /** A change to the phrase lists' settings: kept, shown in Settings as kept, and the Lab asks again. */
+  // The lists written in a field, one entry a line.
+  var PHRASE_FIELDS = [
+    { id: 'settingPhraseWatchList', name: 'phraseWatchList', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
+    { id: 'settingPhraseNeverCheck', name: 'phraseNeverCheck', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
+    { id: 'settingJargonGlossary', name: 'jargonGlossary', text: Jargon.text, read: Jargon.glossary, keyOf: Jargon.keyOf }
+  ];
+
+  /** What was changed in a list's field since it was drawn, joined with what the setting holds now (ADR 0081). */
+  function keepPhraseField(f) {
+    var field = el(f.id);
+    var list = globalThis.WriteOnWindows.joinList(state.settings[f.name], f.read(appContext.fields.was(field)), f.read(field.value), f.keyOf);
+    changePhraseSetting(f.name, f.read(f.text(list)));
+    appContext.fields.draw(field, f.text(state.settings[f.name]));
+  }
+
   function changePhraseSetting(name, value) {
     state.settings[name] = value;
     saveSettings();
@@ -75961,9 +76200,7 @@ module.exports = {
 
   function syncPhraseSettingsFields() {
     renderPhraseListChecks();
-    el('settingPhraseWatchList').value = WatchList.text(state.settings.phraseWatchList);
-    el('settingPhraseNeverCheck').value = WatchList.text(state.settings.phraseNeverCheck);
-    el('settingJargonGlossary').value = Jargon.text(state.settings.jargonGlossary);
+    PHRASE_FIELDS.forEach(function (f) { appContext.fields.follow([el(f.id)], [f.text(state.settings[f.name])]); });
     phraseListChecks().forEach(function (box) {
       box.checked = state.settings.phraseListsOff.indexOf(box.getAttribute('data-phrase-list')) === -1;
     });
@@ -75971,21 +76208,13 @@ module.exports = {
 
   function bindPhraseSettings() {
     renderPhraseListChecks();
-    el('settingPhraseWatchList').addEventListener('change', function (e) {
-      changePhraseSetting('phraseWatchList', WatchList.phrases(e.target.value));
-    });
-    el('settingPhraseNeverCheck').addEventListener('change', function (e) {
-      changePhraseSetting('phraseNeverCheck', WatchList.phrases(e.target.value));
-    });
-    el('settingJargonGlossary').addEventListener('change', function (e) {
-      changePhraseSetting('jargonGlossary', Jargon.glossary(e.target.value));
-    });
+    PHRASE_FIELDS.forEach(function (f) { el(f.id).addEventListener('change', function () { keepPhraseField(f); }); });
+    appContext.fields.whenListsCome(syncPhraseSettingsFields);
     phraseListChecks().forEach(function (box) {
       box.addEventListener('change', function () {
-        var off = phraseListChecks().filter(function (b) { return !b.checked; }).map(function (b) {
-          return b.getAttribute('data-phrase-list');
-        });
-        changePhraseSetting('phraseListsOff', off);
+        var id = box.getAttribute('data-phrase-list');
+        var off = state.settings.phraseListsOff.filter(function (other) { return other !== id; });
+        changePhraseSetting('phraseListsOff', WatchList.listsOff(box.checked ? off : off.concat(id), phraseListIds()));
       });
     });
   }

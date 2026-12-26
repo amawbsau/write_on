@@ -259,5 +259,30 @@ test('settings: only what changed in this window is written over the stored ones
     { theme: 'dark', font: 'serif', shelf: [{ t: 'b' }, { t: 'c' }], words: ['x'] },
     { theme: 'light', font: 'serif', shelf: [{ t: 'a' }, { t: 'b' }], words: ['x'] },
     { theme: 'light', font: 'mono', shelf: [{ t: 'd' }, { t: 'a' }, { t: 'b' }], words: ['y', 'x'], added: 1 });
-  assert.deepEqual(out, { theme: 'dark', font: 'mono', shelf: [{ t: 'b' }, { t: 'c' }, { t: 'd' }], words: ['y', 'x'], added: 1 });
+  assert.deepEqual(out, { theme: 'dark', font: 'mono', shelf: [{ t: 'd' }, { t: 'b' }, { t: 'c' }], words: ['y', 'x'], added: 1 }, 'what was put first here stays first');
+});
+
+test('settings: a list’s entries are one by their key, so none is kept twice, and one changed in both is this window’s', function () {
+  var keys = { words: function (w) { return w.toLowerCase(); }, terms: function (e) { return e.term; } };
+  var out = Windows.joinSettings(
+    { words: ['very', 'Robust'], terms: [{ term: 'a', gloss: 'there' }, { term: 'b', gloss: 'new' }] },
+    { words: ['very'], terms: [{ term: 'a', gloss: '' }, { term: 'b', gloss: '' }] },
+    { words: ['very', 'robust', 'just'], terms: [{ term: 'b', gloss: '' }, { term: 'a', gloss: 'here' }] }, keys);
+  assert.deepEqual(out, { words: ['very', 'robust', 'just'], terms: [{ term: 'b', gloss: 'new' }, { term: 'a', gloss: 'here' }] });
+});
+
+test('settings: a group of fields is joined field by field, and a value that isn’t the same kind is this window’s', function () {
+  var out = Windows.joinSettings(
+    { ghost: { siteUrl: 'there', proxyUrl: '' }, odd: [1] }, { ghost: { siteUrl: '', proxyUrl: '' }, odd: 'x' }, { ghost: { siteUrl: '', proxyUrl: 'here' }, odd: { a: 1 } });
+  assert.deepEqual(out, { ghost: { siteUrl: 'there', proxyUrl: 'here' }, odd: { a: 1 } });
+});
+
+test('a list: what was added, changed or taken out on either side, in this side’s order', function () {
+  function joined(stored, last, ours) { return Windows.joinList(stored.split(''), last.split(''), ours.split('')).join(''); }
+  assert.equal(joined('abc', 'abc', 'cab'), 'cab', 'nothing came: ours, in its order');
+  assert.equal(joined('xabyc', 'abc', 'cab'), 'xcaby', 'each entry that came follows the one it followed there');
+  assert.equal(joined('bcd', 'abc', 'c'), 'cd', 'taken out on both sides, or on this one alone, it stays out');
+  assert.equal(joined('b', 'abc', 'abcd'), 'bd', 'taken out there, it goes here');
+  assert.equal(joined('', 'a', ''), '');
+  assert.equal(joined('xyz', '', 'n'), 'xyzn');
 });

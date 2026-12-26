@@ -346,7 +346,7 @@
     serializeEditable: serializeEditableDom,
     splitEditable: splitEditableSelectionMarkdown,
     positionFloatingElement: positionFloatingElement,
-    renderLawWeek: function () { starterUi.renderLawWeek(); },
+    refreshBrief: function () { labPlacesUi.refreshBrief(); },
     // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
     hosted: {
       // With the account's PDF, what the Publish… button says it can do (pages-ui.js, HO-12).
@@ -384,6 +384,9 @@
     draftKind: function (doc) { return labFindingsUi.draftKind(doc); },
     findBlockIndex: findBlockIndex
   };
+
+  // The fields that show a list kept in the settings (src/open-fields-ui.js), before the parts that draw them.
+  appContext.fields = globalThis.WriteOnOpenFieldsUi.install(appContext);
 
   // The page's look and the window's chrome (src/look-ui.js) and the view modes (src/view-modes-ui.js),
   // installed first: later parts are handed their functions.
@@ -4928,6 +4931,21 @@
   }
 
   /** A change to the phrase lists' settings: kept, shown in Settings as kept, and the Lab asks again. */
+  // The lists written in a field, one entry a line.
+  var PHRASE_FIELDS = [
+    { id: 'settingPhraseWatchList', name: 'phraseWatchList', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
+    { id: 'settingPhraseNeverCheck', name: 'phraseNeverCheck', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
+    { id: 'settingJargonGlossary', name: 'jargonGlossary', text: Jargon.text, read: Jargon.glossary, keyOf: Jargon.keyOf }
+  ];
+
+  /** What was changed in a list's field since it was drawn, joined with what the setting holds now (ADR 0081). */
+  function keepPhraseField(f) {
+    var field = el(f.id);
+    var list = globalThis.WriteOnWindows.joinList(state.settings[f.name], f.read(appContext.fields.was(field)), f.read(field.value), f.keyOf);
+    changePhraseSetting(f.name, f.read(f.text(list)));
+    appContext.fields.draw(field, f.text(state.settings[f.name]));
+  }
+
   function changePhraseSetting(name, value) {
     state.settings[name] = value;
     saveSettings();
@@ -4959,9 +4977,7 @@
 
   function syncPhraseSettingsFields() {
     renderPhraseListChecks();
-    el('settingPhraseWatchList').value = WatchList.text(state.settings.phraseWatchList);
-    el('settingPhraseNeverCheck').value = WatchList.text(state.settings.phraseNeverCheck);
-    el('settingJargonGlossary').value = Jargon.text(state.settings.jargonGlossary);
+    PHRASE_FIELDS.forEach(function (f) { appContext.fields.follow([el(f.id)], [f.text(state.settings[f.name])]); });
     phraseListChecks().forEach(function (box) {
       box.checked = state.settings.phraseListsOff.indexOf(box.getAttribute('data-phrase-list')) === -1;
     });
@@ -4969,21 +4985,13 @@
 
   function bindPhraseSettings() {
     renderPhraseListChecks();
-    el('settingPhraseWatchList').addEventListener('change', function (e) {
-      changePhraseSetting('phraseWatchList', WatchList.phrases(e.target.value));
-    });
-    el('settingPhraseNeverCheck').addEventListener('change', function (e) {
-      changePhraseSetting('phraseNeverCheck', WatchList.phrases(e.target.value));
-    });
-    el('settingJargonGlossary').addEventListener('change', function (e) {
-      changePhraseSetting('jargonGlossary', Jargon.glossary(e.target.value));
-    });
+    PHRASE_FIELDS.forEach(function (f) { el(f.id).addEventListener('change', function () { keepPhraseField(f); }); });
+    appContext.fields.whenListsCome(syncPhraseSettingsFields);
     phraseListChecks().forEach(function (box) {
       box.addEventListener('change', function () {
-        var off = phraseListChecks().filter(function (b) { return !b.checked; }).map(function (b) {
-          return b.getAttribute('data-phrase-list');
-        });
-        changePhraseSetting('phraseListsOff', off);
+        var id = box.getAttribute('data-phrase-list');
+        var off = state.settings.phraseListsOff.filter(function (other) { return other !== id; });
+        changePhraseSetting('phraseListsOff', WatchList.listsOff(box.checked ? off : off.concat(id), phraseListIds()));
       });
     });
   }
