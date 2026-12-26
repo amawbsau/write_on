@@ -90,6 +90,12 @@
       ACCOUNT_LINES.forEach(function (line) { el(line).textContent = ''; });
       Object.keys(ACCOUNT_FIELDS).forEach(function (name) { el(ACCOUNT_FIELDS[name].input).removeAttribute('aria-invalid'); });
       el(id).textContent = message || '';
+      if (message) inSight(id);
+    }
+
+    /** A result is seen where it is said (HO-02): on a phone its line may be just under the edge. */
+    function inSight(id) {
+      if (typeof el(id).scrollIntoView === 'function') el(id).scrollIntoView({ block: 'nearest' });
     }
 
     /**
@@ -680,7 +686,10 @@
         if (!r.ok) return serverFailed(r, failedAt('accountPasskeysStatus'));
         el('accountPasskeyName').value = '';
         sayBeside('accountPasskeysStatus', (name ? '“' + name + '”' : 'Passkey') + ' added: it signs you in too.');
-        return loadAccountSettings();
+        return loadAccountSettings().then(function (loaded) {
+          inSight('accountPasskeysStatus'); // the list above it has a row more
+          return loaded;
+        });
       });
     }
 
