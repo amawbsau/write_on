@@ -392,6 +392,7 @@
     function open() {
       if (board || !app.activeDoc()) return Promise.resolve();
       if (state.sourceMode) app.toggleSourceMode();
+      app.earPassUi.stopIfReading(); // the page it marks is behind the Board
       app.modal.closePopovers();
       board = { canvas: null, plan: null, places: [], pending: null, applied: false, changed: false, timer: null, dressTimer: null, dressKey: '', at: state.activeBlockId };
       showPlace();

@@ -2,9 +2,9 @@
 
 // Read aloud (stream #188, app-split step 6 part 21: src/ear-pass-ui.js): what a voice, a speed and
 // a stumble store, byte for byte; the cues in order with speech, without it and with no voices;
-// play, pause, stop, reading from here; what Esc, another draft and Source do to a pass; and that
-// its timer and the speech stop. Written on the code as it stood in app.js, before the move, so it
-// records what that code did, the last three included.
+// play, pause, stop, reading from here; and that its timer and the speech stop. Written on the code
+// as it stood in app.js, before the move. What stops a pass by itself (another draft, Source, the
+// Board, Time-Lapse, Esc), and what it does when the words change under it, came after (ear-stops).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -305,29 +305,117 @@ test('a stumble, marked by the button or Space, is kept for the session alone: n
   assert.equal(stored(ctx, 'settings'), settingsBefore);
 });
 
-test('Esc, another draft and Source leave the pass reading', async function () {
+/** The pass is over: no bar, no mark, no timer, the speech cancelled, and nothing said about it. */
+function assertStopped(ctx, how) {
+  assert.equal(ctx.App.getState().earState.active, false, how);
+  assert.equal(barShown(ctx), false, how);
+  assert.equal(byId(ctx, 'earPassBtn').classList.contains('is-active'), false, how);
+  assert.deepEqual(marked(ctx), [], how);
+  assert.deepEqual(ctx.timers.delays(), [], how);
+  assert.equal(ctx.speech.log[ctx.speech.log.length - 1], 'cancel', how);
+  assert.doesNotMatch(toast(ctx), /Ear Pass complete/, how);
+}
+
+test('it stops whenever the draft it reads is no longer the one shown', async function () {
+  var ways = {
+    'another draft chosen': function (app) { app.switchDraft('doc-b'); },
+    'a new draft': function (app) { app.createNewDraft(); },
+    'a command opening another draft': function (app, ctx) {
+      key(ctx, ctx.doc.body, 'k', { ctrlKey: true });
+      var input = byId(ctx, 'paletteInput');
+      input.value = 'Other';
+      input.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+      key(ctx, input, 'Enter');
+    },
+    'Source opened': function (app) { app.toggleSourceMode(); },
+    'Time-Lapse opened': function (app) { app.openTimelapse(); },
+    'the Board opened': function (app, ctx) { byId(ctx, 'boardBtn').click(); },
+    'the page going': function (app, ctx) { ctx.win.dispatchEvent(new ctx.win.Event('pagehide')); }
+  };
+  for (var how of Object.keys(ways)) {
+    var ctx = await open();
+    byId(ctx, 'earPassBtn').click();
+    var u = lastSaid(ctx);
+    ways[how](ctx.App, ctx);
+    assertStopped(ctx, how);
+    u.onend();
+    assert.equal(ctx.speech.said.length, 1, how);
+  }
+});
+
+test('stumbles stay with the draft they were marked in, and another draft shows none of them', async function () {
   var ctx = await open();
   byId(ctx, 'earPassBtn').click();
-  key(ctx, ctx.doc.body, 'Escape');
-  assert.equal(ctx.App.getState().earState.active, true);
-  assert.equal(barShown(ctx), true);
-  assert.equal(ctx.timers.delays().length, 1);
-
+  ctx.timers.fire();
+  byId(ctx, 'earStumbleBtn').click();
   ctx.App.switchDraft('doc-b');
-  assert.equal(barShown(ctx), true);
-  assert.equal(ctx.timers.delays().length, 1);
-  ctx.timers.fire();
-  assert.equal(lastSaid(ctx).text, SENTENCES[1], 'the first draft’s words still');
-  assert.deepEqual(marked(ctx), []);
-  ctx.App.dropEarStumble();
-  assert.deepEqual(Object.keys(ctx.App.getState().keptStumbles), ['doc-b'], 'and a stumble is filed under the draft now open');
-
+  assert.equal(ctx.App.dropEarStumble(), false);
+  assert.deepEqual(Object.keys(ctx.App.getState().keptStumbles), ['doc-a']);
+  assert.deepEqual(badges(ctx), []);
   ctx.App.switchDraft('doc-a');
+  assert.deepEqual(badges(ctx), ['b1']);
+});
+
+test('started in Source or Time-Lapse, it reads the page, which it shows first', async function () {
+  var ctx = await open();
   ctx.App.toggleSourceMode();
-  assert.equal(ctx.App.getState().sourceMode, true);
+  assert.equal(ctx.App.startEarPass(), true);
+  assert.equal(ctx.App.getState().sourceMode, false);
+  assert.deepEqual(marked(ctx), ['Harbour']);
+  ctx.App.stopEarPass();
+  ctx.App.openTimelapse();
+  assert.equal(ctx.App.startEarPass(), true);
+  assert.equal(ctx.App.getState().timelapse, null);
   assert.equal(barShown(ctx), true);
+  ctx.App.stopEarPass();
+});
+
+test('Esc stops it, after anything else there is for Esc to close', async function () {
+  var ctx = await open();
+  var closers = {
+    'a menu': function () { byId(ctx, 'fileMenuBtn').click(); return ctx.doc.activeElement; },
+    'the palette': function () { key(ctx, ctx.doc.body, 'k', { ctrlKey: true }); return byId(ctx, 'paletteInput'); },
+    'the find bar': function () { byId(ctx, 'menuFind').click(); return byId(ctx, 'findInput'); }
+  };
+  byId(ctx, 'earPassBtn').click();
+  Object.keys(closers).forEach(function (what) {
+    key(ctx, closers[what](), 'Escape');
+    assert.equal(barShown(ctx), true, what);
+  });
+  key(ctx, ctx.doc.body, 'Escape');
+  assertStopped(ctx, 'Esc');
+});
+
+test('in focus mode, Esc stops it first, and leaves focus mode next', async function () {
+  var ctx = await open({ settings: { chrome: 'minimal' } });
+  byId(ctx, 'earPassBtn').click();
+  key(ctx, ctx.doc.body, 'Escape');
+  assertStopped(ctx, 'Esc');
+  assert.equal(ctx.App.getState().settings.chrome, 'minimal');
+  key(ctx, ctx.doc.body, 'Escape');
+  assert.equal(ctx.App.getState().settings.chrome, 'full');
+});
+
+test('words edited and paragraphs deleted while it reads are read as they are now', async function () {
+  var ctx = await open();
+  byId(ctx, 'earPassBtn').click();
+  ctx.App.getDoc().blocks[1].variants = ['The ships came in late. Nobody waited for them.'];
   ctx.timers.fire();
-  assert.equal(lastSaid(ctx).text, SENTENCES[2]);
-  byId(ctx, 'earStopBtn').click();
-  assert.deepEqual(ctx.timers.delays(), []);
+  assert.equal(lastSaid(ctx).text, 'The ships came in late.');
+  ctx.App.getDoc().blocks.splice(1, 1);
+  ctx.timers.fire();
+  assert.equal(lastSaid(ctx).text, 'Morning came.');
+  assert.equal(text(ctx, 'earPassStatus'), 'Reading aloud (2 / 2)');
+  ctx.App.stopEarPass();
+});
+
+test('a pause, then the paragraph read deleted: it goes on with the next', async function () {
+  var ctx = await open();
+  byId(ctx, 'earPassBtn').click();
+  ctx.timers.fire();
+  byId(ctx, 'earPlayPauseBtn').click();
+  ctx.App.getDoc().blocks.splice(1, 1);
+  byId(ctx, 'earPlayPauseBtn').click();
+  assert.equal(lastSaid(ctx).text, 'Morning came.');
+  ctx.App.stopEarPass();
 });

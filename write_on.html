@@ -38484,6 +38484,23 @@ module.exports = {
     return -1;
   }
 
+  /**
+   * Where the pass goes on in `cues`, the draft as it is now, from the `index`th of `was`, as it was
+   * read: at that sentence, or `step` 1 at the one after it. A paragraph gone is passed over, to the
+   * next one left; cues.length when nothing is left to read.
+   */
+  function goOn(was, index, cues, step) {
+    var cue = was[index];
+    function firstOf(blockId, from) {
+      return cues.findIndex(function (c) { return c.blockId === blockId && c.sentenceIndex >= from; });
+    }
+    var at = firstOf(cue.blockId, cue.sentenceIndex + step);
+    for (var i = index + 1; at === -1 && i < was.length; i += 1) {
+      if (was[i].blockId !== cue.blockId) at = firstOf(was[i].blockId, 0);
+    }
+    return at === -1 ? cues.length : at;
+  }
+
   function sameStumble(a, b) {
     return a.blockId === b.blockId && a.text === b.text;
   }
@@ -38521,6 +38538,7 @@ module.exports = {
     pickVoice: pickVoice,
     storedVoice: storedVoice,
     startAt: startAt,
+    goOn: goOn,
     withStumble: withStumble,
     stillThere: stillThere,
     status: status,
@@ -60646,6 +60664,7 @@ module.exports = {
     function open() {
       if (board || !app.activeDoc()) return Promise.resolve();
       if (state.sourceMode) app.toggleSourceMode();
+      app.earPassUi.stopIfReading(); // the page it marks is behind the Board
       app.modal.closePopovers();
       board = { canvas: null, plan: null, places: [], pending: null, applied: false, changed: false, timer: null, dressTimer: null, dressKey: '', at: state.activeBlockId };
       showPlace();
@@ -70076,11 +70095,21 @@ module.exports = {
       el('earStumbleCount').textContent = ReadAloud.stumbleCount(state.earState.stumbles.length);
     }
 
+    /**
+     * The cues made again from the draft as it is now, the pass at the sentence it was at, or `step`
+     * 1 past it: words may have been edited or a paragraph deleted since.
+     */
+    function goOnFrom(step) {
+      var pass = state.earState;
+      var cues = Guides.buildEarScript(app.activeDoc());
+      pass.currentIndex = ReadAloud.goOn(pass.cues, pass.currentIndex, cues, step);
+      pass.cues = cues;
+      scheduleEarCueStep();
+    }
+
     /** On to the next cue, unless the pass has been paused or stopped since. */
     function nextCue() {
-      if (!reading()) return;
-      state.earState.currentIndex += 1;
-      scheduleEarCueStep();
+      if (reading()) goOnFrom(1);
     }
 
     function canSpeak() {
@@ -70138,7 +70167,14 @@ module.exports = {
       return Number(speed) || Number(el('earSpeedSelect').value) || 1.0;
     }
 
+    /** The page shown, where Source or Time-Lapse is in its place: the pass marks what it reads there. */
+    function showPage() {
+      if (state.sourceMode) app.toggleSourceMode();
+      if (state.timelapse) app.closeTimelapse();
+    }
+
     function startEarPass(speed, fromBlockId) {
+      showPage();
       var doc = app.activeDoc();
       if (!doc) return false;
       var cues = Guides.buildEarScript(doc);
@@ -70154,6 +70190,7 @@ module.exports = {
         speed: chosenSpeed(speed),
         cues: cues,
         currentIndex: startIndex,
+        docId: doc.id,
         stumbles: [],
         timerId: null
       };
@@ -70168,7 +70205,7 @@ module.exports = {
       if (!state.earState.active) return false;
       state.earState.playing = !state.earState.playing;
       if (state.earState.playing) {
-        scheduleEarCueStep();
+        goOnFrom(0);
       } else {
         clearEarTimerAndSpeech();
         updateEarPassUi();
@@ -70190,8 +70227,8 @@ module.exports = {
       var cue = state.earState.cues[state.earState.currentIndex] || state.earState.cues[0];
       if (!cue) return false;
       noteStumble(cue);
-      var doc = app.activeDoc();
-      state.keptStumbles[doc.id] = ReadAloud.withStumble(state.keptStumbles[doc.id], cue);
+      var id = state.earState.docId;
+      state.keptStumbles[id] = ReadAloud.withStumble(state.keptStumbles[id], cue);
       if (Audio) Audio.playTick(2);
       updateEarPassUi();
       app.renderSingleBlock(cue.blockId);
@@ -70205,12 +70242,23 @@ module.exports = {
       return marked ? 'Ear Pass complete (' + marked + ' stumble ticks marked)' : 'Ear Pass complete';
     }
 
-    function stopEarPass(finishedNaturally) {
+    /** The timer, the speech and the bar end. */
+    function halt() {
       clearEarTimerAndSpeech();
       state.earState.active = false;
       state.earState.playing = false;
       el('earPassBar').classList.add('wo-hidden');
       app.applySettingsToDom();
+    }
+
+    /** As the page is drawn: the pass ends, saying nothing, once the page no longer shows the draft it reads. */
+    function keepToPage() {
+      if (!state.earState.active) return;
+      if (state.sourceMode || state.timelapse || app.activeDoc().id !== state.earState.docId) halt();
+    }
+
+    function stopEarPass(finishedNaturally) {
+      halt();
       app.renderPageBlocks();
       if (finishedNaturally) app.showToast(completeWords());
       return true;
@@ -70220,6 +70268,13 @@ module.exports = {
     function startOrStop() {
       if (state.earState.active) stopEarPass();
       else startEarPass();
+    }
+
+    /** Stop, saying nothing, a pass that is on: Esc, Source, the Board, the page going. Whether one was. */
+    function stopIfReading() {
+      if (!state.earState.active) return false;
+      stopEarPass();
+      return true;
     }
 
     /** Space marks a stumble while the pass is on, except in a field. Whether it was the pass's key. */
@@ -70242,6 +70297,8 @@ module.exports = {
     function renderStumbleBadge(gutter, blockId) {
       var old = gutter.querySelector('.wo-ear-stumble-badge');
       if (old) old.parentNode.removeChild(old);
+      // Another draft may hold a paragraph of the same id, as a copy does.
+      if (app.activeDoc().id !== state.earState.docId) return;
       if (!state.earState.stumbles.some(function (s) { return s.blockId === blockId; })) return;
       var badge = document.createElement('button');
       badge.type = 'button';
@@ -70322,12 +70379,15 @@ module.exports = {
       el('readFromHereBtn').addEventListener('click', readFromHere);
       bindVoicePickers();
       el('earStopBtn').addEventListener('click', function () { stopEarPass(false); });
+      // A browser goes on speaking after its page has gone, or been loaded again.
+      window.addEventListener('pagehide', stopIfReading);
     }
 
     return {
       bind: bind,
       dropEarStumble: dropEarStumble,
       fillVoiceSelects: fillVoiceSelects,
+      keepToPage: keepToPage,
       markCue: markCue,
       readFromHere: readFromHere,
       renderStumbleBadge: renderStumbleBadge,
@@ -70335,6 +70395,7 @@ module.exports = {
       startOrStop: startOrStop,
       stopEarPass: stopEarPass,
       stumblesFound: stumblesFound,
+      stopIfReading: stopIfReading,
       takeSpace: takeSpace,
       toggleEarPlayPause: toggleEarPlayPause
     };
@@ -70780,6 +70841,7 @@ module.exports = {
     wrapPhraseMatchesInEditable: wrapPhraseMatchesInEditable
   });
   var earPassUi = globalThis.WriteOnEarPassUi.install(appContext);
+  appContext.earPassUi = earPassUi;
   var startEarPass = earPassUi.startEarPass;
   var readFromHere = earPassUi.readFromHere;
   var toggleEarPlayPause = earPassUi.toggleEarPlayPause;
@@ -72929,6 +72991,7 @@ module.exports = {
   function renderPageBlocks() {
     var live = activeDoc();
     if (!live) return;
+    earPassUi.keepToPage();
     var doc = pageDraft(live);
 
     if (state.craftAbstract && Guides.analyzeAbstraction) state.abstractReport = Guides.analyzeAbstraction(doc);
@@ -74286,10 +74349,14 @@ module.exports = {
       if (step.left) step.left = renamed(step.left);
     });
     if (state.activeDocId === from) state.activeDocId = to;
-    [sourceShown, state.timelapse].forEach(function (place) {
+    [sourceShown, state.timelapse, state.earState].forEach(function (place) {
       if (place && place.docId === from) place.docId = to;
     });
     state.seenDrafts[to] = state.seenDrafts[from];
+    if (state.keptStumbles[from]) {
+      state.keptStumbles[to] = state.keptStumbles[from];
+      delete state.keptStumbles[from];
+    }
   }
 
   function pushUndoStep(docId, json) {
@@ -75792,6 +75859,7 @@ module.exports = {
     if (on) {
       el('sourceTextarea').value = SourceText.textOf(doc);
       sourceShown = SourceText.shown(doc, el('sourceTextarea').value); // as the text area has it: its own line breaks
+      earPassUi.stopIfReading(); // the page it marks isn't shown (whatever opened Source)
       el('sourceTextarea').focus();
     } else {
       renderPageBlocks();
@@ -76269,16 +76337,25 @@ module.exports = {
   // About, Print and the desktop window's zoom (src/desktop-ui.js, ADR 0060).
   Object.assign(commandActions, desktopUi.actions);
 
-  /**
-   * Esc leaves focus mode when there is nothing else for it to close: no dialog, menu, popover,
-   * selection toolbar or blocks selected.
-   */
-  function escapeLeavesFocus() {
-    if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
+  /** Whether Esc has nothing to close: no dialog, menu, popover, selection toolbar or blocks selected. */
+  function nothingForEscape() {
+    if (activeModalContext || state.multiBlockSelection) return false;
     var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
+  }
+
+  /** Esc leaves focus mode when there is nothing else for it to close. */
+  function escapeLeavesFocus() {
+    return state.settings.chrome === 'minimal' && nothingForEscape();
+  }
+
+  /** Esc stops Read aloud when nothing else took it and there is nothing else to close. Whether it did. */
+  function escapeStopsReading(ev) {
+    if (ev.defaultPrevented || !nothingForEscape() || !earPassUi.stopIfReading()) return false;
+    startingUi.backIfLost(); // the bar's button that had the focus went with the bar
+    return true;
   }
 
   /** Run a command: open its draft, run its action, or click each of its controls in turn. */
@@ -78275,10 +78352,11 @@ module.exports = {
       if (ev.key === 'Escape') {
         if (!activeModalContext && (starterUi.putAway() || escapeShownWords())) return;
         if (escapeLeavesFocus()) {
-          toggleMinimalChrome(false);
+          if (!escapeStopsReading(ev)) toggleMinimalChrome(false);
           return;
         }
         if (!activeModalContext && escapeHandInk()) return;
+        if (escapeStopsReading(ev)) return;
         dropUntouchedTake();
         var popoverWasOpen = anyPopoverOpen();
         closeAllPopoversExcept(null);
