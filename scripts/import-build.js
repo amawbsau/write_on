@@ -15,6 +15,7 @@
 var fs = require('fs');
 var path = require('path');
 var build = require('./build-single-html.js');
+var pagePolicy = require('./page-policy.js');
 
 var ROOT = path.resolve(__dirname, '..');
 var SRC = path.join(ROOT, 'src');
@@ -69,7 +70,7 @@ function splitJoined(text, names, join, parts) {
 
 /** Split a built page into its source parts, keyed by path under src/. */
 function split(html) {
-  var page = html.replace(SAVE_LABEL, '');
+  var page = html.replace(SAVE_LABEL, '').replace(pagePolicy.META, pagePolicy.MARKER);
   var template = read('template.html');
   var afterCss = template.split('/*__INLINE_CSS__*/')[1];
   var tplMiddle = afterCss.split('/*__INLINE_JS__*/')[0];

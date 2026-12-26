@@ -202,6 +202,7 @@ src/shelf-sync.js
 src/shelves.js
 src/shorter-take-ui.js
 src/show-words.js
+src/shown-images.js
 src/skim.js
 src/slips.js
 src/snapshots.js

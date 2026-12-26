@@ -6175,6 +6175,15 @@ html[data-scheme="dark"] .wo-inline-image[data-drawing] img {
   font-family: var(--wo-font-sans);
   font-size: 12.5px;
   color: var(--wo-ink-muted);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+/* In a cell the words are among the row's own, with no card round them. */
+.wo-cell .wo-inline-image-missing {
+  padding: 0;
 }
 
 /* The drawing place (ADR 0048, src/drawing-ui.js): the draft steps aside and the canvas has the
@@ -6182,6 +6191,11 @@ html[data-scheme="dark"] .wo-inline-image[data-drawing] img {
    title sits at the left of that bar, and its note under it. */
 body.wo-drawing-open #appRoot {
   visibility: hidden;
+}
+
+/* What the app says in passing is still said over the place (ADR 0084). */
+body.wo-drawing-open #toastContainer {
+  visibility: visible;
 }
 
 .wo-drawing-view {
@@ -13786,6 +13800,8 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
 @page { @bottom-center { content: counter(page); font: 9pt Georgia, 'Times New Roman', serif; color: #000; } }
   </style>
 </head>
+<!-- What this page may load (docs/adr/0084). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src 'self' blob:; manifest-src 'self'; connect-src https: http:; form-action 'none'; base-uri 'none'" />
 <body>
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
@@ -16507,6 +16523,31 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
+          </details>
+          <details id="aboutKatex" class="wo-about-licence">
+            <summary>KaTeX, which sets equations</summary>
+            <p class="wo-setting-note">Part of the page, under the MIT licence:</p>
+            <pre class="wo-about-text" tabindex="0">The MIT License (MIT)
+
+Copyright (c) 2013-2020 Khan Academy and other contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
           </details>
           <div id="aboutShipped"></div>
         </div>
@@ -22632,6 +22673,58 @@ module.exports = {
 
 ;
 /*
+ * Write_On's shown pictures (docs/adr/0084)
+ * Which pictures of a draft the app draws. A draft is a file, and a picture in it can be named by
+ * any address; the page loads nothing (CLAUDE.md, "Boundaries"), so it draws only the pictures the
+ * draft holds as data. For any other it says in words where the picture is, with its address. The
+ * draft, a save and an export keep the address as it is written. The one rule for every place that
+ * draws a picture: the page, table cells, the references, the page preview, drawings and the Board.
+ * Pure: an address in, what to show out.
+ */
+(function (root) {
+  'use strict';
+
+  var IMAGE_DATA = /^data:image\/[a-z0-9.+-]+[;,]/i;
+  var WEB = /^(?:https?:)?\/\//i;
+  var LOCAL = 'wo-img://';
+  var ADDRESS_MAX = 200;
+
+  function text(address) {
+    return typeof address === 'string' ? address.trim() : '';
+  }
+
+  /** Whether a picture's address is the picture itself: data of an image type. */
+  function drawable(address) {
+    return IMAGE_DATA.test(text(address));
+  }
+
+  function shortened(address) {
+    return address.length > ADDRESS_MAX ? address.slice(0, ADDRESS_MAX) + '…' : address;
+  }
+
+  function wordsFor(address) {
+    if (!address || address.indexOf(LOCAL) === 0) return 'Missing image (' + address + ')';
+    return (WEB.test(address) ? 'Picture on the web' : 'Picture outside this draft') + ', not loaded here: ' + shortened(address);
+  }
+
+  /** How a picture at this address is shown: { uri, words }, its data to draw, or '' and the words in its place. */
+  function of(address) {
+    return drawable(address) ? { uri: text(address), words: '' } : { uri: '', words: wordsFor(text(address)) };
+  }
+
+  var WriteOnShownImages = {
+    drawable: drawable,
+    of: of
+  };
+
+  root.WriteOnShownImages = WriteOnShownImages;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnShownImages;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Core Engine
  * Pure, dependency-free document model, working .md parser/serializer,
  * live stats (the Lab is src/lab.js; the offline Trim and takes, src/offline-takes.js), LaTeX (.tex) exporter (src/latex.js; Word is src/docx.js, the Welcome draft src/welcome.js).
@@ -27162,6 +27255,7 @@ module.exports = {
 
   var Core = root.WriteOnCore || require('./core.js');
   var Links = root.WriteOnLinks || require('./links.js');
+  var Shown = root.WriteOnShownImages || require('./shown-images.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var Bytes = root.WriteOnBytes || require('./bytes.js');
   var Tables = root.WriteOnTables || require('./tables.js');
@@ -27666,6 +27760,22 @@ module.exports = {
     return content;
   }
 
+  function imageTag(src, alt) {
+    return '<img src="' + escapeHtml(src) + '" alt="' + alt + '" loading="lazy" />';
+  }
+
+  /** A picture on the app's own screen: drawn when the draft holds it, else where it is and its caption in words (docs/adr/0084). */
+  function imageOnScreen(src, alt) {
+    var shown = Shown.of(src);
+    if (shown.uri) return imageTag(shown.uri, alt);
+    return '<span class="wo-inline-image-missing">' + escapeHtml(shown.words) + (alt ? ' (' + alt + ')' : '') + '</span>';
+  }
+
+  /** The same HTML for the app's own screen, which draws only the pictures the draft holds; an export's keeps every address. */
+  function renderScreenRuns(text, opts) {
+    return renderHtmlRunsForGhost(text, Object.assign({}, opts, { onScreen: true }));
+  }
+
   function renderHtmlRunsForGhost(text, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
@@ -27678,7 +27788,7 @@ module.exports = {
         if (r.image) {
           var resolvedSrc = imageUrlMap[r.src] || r.src || '';
           var altEsc = escapeHtml(r.alt || '');
-          return '<img src="' + escapeHtml(resolvedSrc) + '" alt="' + altEsc + '" loading="lazy" />';
+          return o.onScreen ? imageOnScreen(resolvedSrc, altEsc) : imageTag(resolvedSrc, altEsc);
         }
         if (r.math) {
           containsMath = true;
@@ -28383,6 +28493,7 @@ module.exports = {
     testBlogConnection: testBlogConnection,
     buildGhostPostHtml: buildGhostPostHtml,
     renderHtmlRuns: renderHtmlRunsForGhost,
+    renderScreenRuns: renderScreenRuns,
     publishToBlog: publishToBlog,
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
     blogHelpPlaces: blogHelpPlaces,
@@ -46811,6 +46922,9 @@ module.exports = {
   var MAX_BYTES = 2 * 1024 * 1024;
   var BUNDLE = 'drawing/write-on-drawing.js';
   var WHERE = 'Drawings are made and changed in the desktop app, the hosted app and the iPad home-screen app. This copy of Write_On shows them as they are.';
+  // Said once when a drawing opens without something it held (docs/adr/0084).
+  var LEFT_OUT = 'This drawing held another page, or a picture that is not in the draft. Write_On loads neither, so it is left out here. Cancel keeps the drawing as it was; Done keeps it as you see it.';
+  var LEFT_OUT_MS = 12000;
   // The exports that take PNG and JPEG only, a published page (ADR 0024), and a post sent to Ghost or LinkedIn,
   // neither of which takes an SVG as an image (stream #259, H3).
   var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page', 'ghost', 'linkedin'];
@@ -47002,6 +47116,8 @@ module.exports = {
     MAX_BYTES: MAX_BYTES,
     PNG_SCALE: PNG_SCALE,
     WHERE: WHERE,
+    LEFT_OUT: LEFT_OUT,
+    LEFT_OUT_MS: LEFT_OUT_MS,
     isDrawingSvg: isDrawingSvg,
     dataUri: dataUri,
     svgOf: svgOf,
@@ -47067,6 +47183,8 @@ module.exports = {
   // A card of the writer's that is no paragraph yet: its id on the canvas starts with NEW.
   var NEW = 'wo-board-new-';
   var NEW_TAG = 'new · not written yet';
+  // Said once when a board opens without something it held (docs/adr/0084).
+  var LEFT_OUT = 'This board held another page, or a picture that is not in the draft. Write_On loads neither, so it is left out here. The stored board stays as it was until you change it.';
   var WHERE = 'The Board opens in the desktop app, the hosted app and the iPad home-screen app. In this copy of Write_On, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
 
   function heading(id, text, title) {
@@ -47547,6 +47665,7 @@ module.exports = {
     GAP_X: GAP_X,
     GAP_Y: GAP_Y,
     WHERE: WHERE,
+    LEFT_OUT: LEFT_OUT,
     NEW: NEW,
     NEW_TAG: NEW_TAG,
     intent: intent,
@@ -60283,6 +60402,7 @@ module.exports = {
 
   var Drawings = root.WriteOnDrawings;
   var FocusLoop = root.WriteOnFocusLoop;
+  var Links = root.WriteOnLinks;
 
   var OPENING = 'Opening the canvas…';
   var LEAVE = 'Leave without keeping what you changed in this drawing?';
@@ -60401,6 +60521,11 @@ module.exports = {
       return root.confirm(LEAVE);
     }
 
+    /** A shape's link opens as a link of the draft does: only an address that is safe to follow, outside the app. */
+    function openLink(href) {
+      app.openExternalUrl(Links.safeHref(href));
+    }
+
     function draw(canvas, svg, alert) {
       setNote(alert || '', Boolean(alert));
       return canvas.open({
@@ -60408,7 +60533,9 @@ module.exports = {
         svg: svg || null,
         theme: Drawings.theme(document.documentElement.dataset.scheme),
         labels: Drawings.labels(),
-        confirmCancel: confirmLeave
+        confirmCancel: confirmLeave,
+        openLink: openLink,
+        onLeftOut: function () { app.showToast(Drawings.LEFT_OUT, null, Drawings.LEFT_OUT_MS); }
       }).then(function (result) { return finish(canvas, result); });
     }
 
@@ -60576,6 +60703,7 @@ module.exports = {
       bind: bind,
       insert: insert,
       loadBundle: loadBundle,
+      openLink: openLink,
       isOpen: function () { return Boolean(drawing); },
       syncFigureControls: syncFigureControls,
       show: show,
@@ -60967,11 +61095,13 @@ module.exports = {
         renames: mine.plan.renames,
         theme: Drawings.theme(document.documentElement.dataset.scheme),
         labels: { name: 'Board', canvas: 'Board canvas', newCard: Board.NEW_TAG },
+        openLink: app.drawingUi.openLink,
         onChange: onChange
       }).then(function (canvas) {
         if (board !== mine) return canvas.close();
         mine.canvas = canvas;
         setNote('', false);
+        if (canvas.leftOut) app.showToast(Board.LEFT_OUT, null, Drawings.LEFT_OUT_MS);
         sync(mine.plan.inStep);
         if (!stored) canvas.fit();
       });
@@ -61096,7 +61226,7 @@ module.exports = {
 
     /** A cell's words as they will read: its takes settled, its Markdown as an export renders it. */
     function shownHtml(source) {
-      return Publish.renderHtmlRuns(Core.citationsAsText(Core.resolveInlineClean(source), app.activeDoc()), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
+      return Publish.renderScreenRuns(Core.citationsAsText(Core.resolveInlineClean(source), app.activeDoc()), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
     }
 
     /** A cell's Markdown in the draft, or '' once its table has gone or changed shape. */
@@ -61784,7 +61914,7 @@ module.exports = {
       box.textContent = '';
       References.listBlocks(Core.citedKeys(app.activeDoc()).found, index()).forEach(function (b) {
         var line = document.createElement(b.type);
-        line.innerHTML = Publish.renderHtmlRuns(b.text, { parseInlineRuns: Core.parseInlineRuns }).html;
+        line.innerHTML = Publish.renderScreenRuns(b.text, { parseInlineRuns: Core.parseInlineRuns }).html;
         box.appendChild(line);
       });
     }
@@ -62192,7 +62322,7 @@ module.exports = {
       var doc = app.activeDoc();
       var shown = await app.exportDoc('page', doc);
       var made = Pages.previewDoc(root.WriteOnPageShell, pagesKept, { page: activePage(), origin: location.origin, now: Date.now(), css: appCss(),
-        images: (shown.meta || {}).images, pictures: Drawings.pagePictures(doc) }, Notes.article(shown, Core, Publish.renderHtmlRuns));
+        images: (shown.meta || {}).images, pictures: Drawings.pagePictures(doc) }, Notes.article(shown, Core, Publish.renderScreenRuns));
       showPreview(made.html);
       el('pagePreviewFaceNote').classList.toggle('wo-hidden', made.faceShown);
       return el('pagePreviewHeading').focus();
@@ -71343,6 +71473,7 @@ module.exports = {
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
   var Links = globalThis.WriteOnLinks;
+  var Shown = globalThis.WriteOnShownImages;
   var Formats = globalThis.WriteOnFormats;
   var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
@@ -72901,8 +73032,7 @@ module.exports = {
       var rawAlt = String(r.alt || '');
       var imgId = rawSrc.indexOf('wo-img://') === 0 ? rawSrc.slice('wo-img://'.length) : '';
       var imgMeta = imgId && imgs[imgId] ? imgs[imgId] : null;
-      var resolvedImgUrl =
-        (imgMeta && imgMeta.dataUri) || (rawSrc && rawSrc.indexOf('wo-img://') !== 0 ? rawSrc : '');
+      var shown = Shown.of((imgMeta && imgMeta.dataUri) || rawSrc); // only a picture the draft holds is drawn (ADR 0084)
       var iSpan = document.createElement('span');
       iSpan.className = 'wo-inline-image';
       iSpan.setAttribute('contenteditable', 'false');
@@ -72910,9 +73040,9 @@ module.exports = {
       iSpan.setAttribute('data-img-alt', encodeURIComponent(rawAlt));
       iSpan.setAttribute('data-img-id', imgId);
       iSpan.setAttribute('data-card-width', (imgMeta && imgMeta.cardWidth) || 'regular');
-      if (resolvedImgUrl) {
+      if (shown.uri) {
         var imgEl = document.createElement('img');
-        imgEl.src = resolvedImgUrl;
+        imgEl.src = shown.uri;
         imgEl.alt = rawAlt;
         imgEl.draggable = false;
         iSpan.appendChild(imgEl);
@@ -72920,7 +73050,7 @@ module.exports = {
       } else {
         var miss = document.createElement('span');
         miss.className = 'wo-inline-image-missing';
-        miss.textContent = 'Missing image (' + rawSrc + ')';
+        miss.textContent = shown.words;
         iSpan.appendChild(miss);
       }
       if (rawAlt.trim()) {

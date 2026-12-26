@@ -374,7 +374,7 @@
       box.textContent = '';
       References.listBlocks(Core.citedKeys(app.activeDoc()).found, index()).forEach(function (b) {
         var line = document.createElement(b.type);
-        line.innerHTML = Publish.renderHtmlRuns(b.text, { parseInlineRuns: Core.parseInlineRuns }).html;
+        line.innerHTML = Publish.renderScreenRuns(b.text, { parseInlineRuns: Core.parseInlineRuns }).html;
         box.appendChild(line);
       });
     }
