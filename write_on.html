@@ -69491,6 +69491,545 @@ module.exports = {
 
 ;
 /*
+ * Write_On's look and its window's chrome (ADR 0037; stream #188, app-split step 6 part 20): the
+ * theme, font and marker on the page, the system's light and dark, focus mode, the frame, full screen
+ * and the desktop window's title bar, and the Appearance choices in Settings.
+ * A UI part: app.js builds the app context and calls install(app) once, first. The parts installed
+ * later that the look redraws (keepWriting, starterUi, quietUi, arrivalUi) are read from `app` when used.
+ */
+(function (root) {
+  'use strict';
+
+  var Audio = root.WriteOnAudio;
+  var FullScreen = root.WriteOnFullScreen;
+  var Settings = root.WriteOnSettings;
+  var SettingsView = root.WriteOnSettingsView;
+  var ViewMode = root.WriteOnViewMode;
+
+  var FULL_SCREEN_TIP_MS = 6000; // the iPad's full-screen tip is a sentence to read (U13)
+  var VALID_THEMES = SettingsView.THEME_IDS;
+  var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    var showToast = app.showToast;
+
+    function syncOpenDrawersLayout() {
+      var openCount = (state.overflowOpen ? 1 : 0) + (state.labOpen ? 1 : 0) + (state.outlineOpen ? 1 : 0);
+      document.documentElement.setAttribute('data-open-drawers', String(openCount));
+      if (el('minOverflowBtn')) {
+        el('minOverflowBtn').classList.toggle('is-active', Boolean(state.overflowOpen));
+      }
+    }
+
+    function systemDarkQuery() {
+      return window.matchMedia('(prefers-color-scheme: dark)');
+    }
+
+    function hasMatchMedia() {
+      return typeof window.matchMedia === 'function';
+    }
+
+    /** Dark as told, else as the system says; null where the page can't ask. */
+    function faviconScheme(forceDark) {
+      if (typeof forceDark === 'boolean') return forceDark;
+      return hasMatchMedia() ? Boolean(systemDarkQuery().matches) : null;
+    }
+
+    function syncFaviconForColorScheme(forceDark) {
+      var fav = el('woFavicon');
+      var lightLink = el('woFaviconLight');
+      var darkLink = el('woFaviconDark');
+      if (!fav || !lightLink || !darkLink) return;
+      var isDark = faviconScheme(forceDark);
+      if (isDark === null) return;
+      var targetHref = (isDark ? darkLink : lightLink).getAttribute('href');
+      if (targetHref && fav.getAttribute('href') !== targetHref) fav.setAttribute('href', targetHref);
+      fav.setAttribute('data-active-scheme', isDark ? 'dark' : 'light');
+    }
+
+    /** The system's dark: as the desktop app tells it, else as the page's media query says. */
+    function systemPrefersDark() {
+      if (typeof state.systemDark === 'boolean') return state.systemDark;
+      return hasMatchMedia() && systemDarkQuery().matches;
+    }
+
+    function onSchemeChange(e) {
+      syncFaviconForColorScheme(Boolean(e && e.matches));
+      if (SettingsView.followsDevice(app.arrivalUi.theme() || state.settings.theme)) applySettingsToDom();
+    }
+
+    /** At boot: the favicon, then both it and a theme that follows the device go with its light or dark. */
+    function followDevice() {
+      syncFaviconForColorScheme();
+      if (!hasMatchMedia()) return;
+      try {
+        var darkMq = systemDarkQuery();
+        if (typeof darkMq.addEventListener === 'function') darkMq.addEventListener('change', onSchemeChange);
+        else if (typeof darkMq.addListener === 'function') darkMq.addListener(onSchemeChange);
+      } catch (_) {
+        // ignore
+      }
+    }
+
+    /** Whether the theme the page shows has one of its own behaviours (SettingsView.themeHas). */
+    function shownThemeHas(flag) {
+      return SettingsView.themeHas(document.documentElement.getAttribute('data-theme'), flag);
+    }
+
+    /** The stored theme, font and marker, as drawn: an unknown one falls back; a visit's comes first, unsaved. */
+    function chosenLook() {
+      var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
+      var theme = SettingsView.resolveTheme(app.arrivalUi.theme() || chosenTheme, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
+      var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
+      var hl = drawnMarker(theme);
+      var visitLook = app.arrivalUi.look(theme); // a visit's theme comes in its own face and marker, unsaved (ADR 0072)
+      return { chosenTheme: chosenTheme, theme: theme, font: visitLook ? visitLook.font : font, hl: hl, drawnHl: visitLook ? visitLook.highlight : hl };
+    }
+
+    /** DR7: a marker no longer offered draws as its nearest; its stored value is left as it is. */
+    function drawnMarker(theme) {
+      var hl = SettingsView.markerDrawn(state.settings.highlight);
+      if (hl) return hl;
+      state.settings.highlight = SettingsView.pairsFor(theme).highlight;
+      return state.settings.highlight;
+    }
+
+    function setLookOnRoot(html, look) {
+      html.setAttribute('data-theme', look.theme);
+      html.setAttribute('data-scheme', SettingsView.scheme(look.theme));
+      html.setAttribute('data-font', look.font);
+      html.setAttribute('data-hl', look.drawnHl);
+      checkChoice('settingTheme', look.chosenTheme);
+      checkChoice('settingHighlight', look.hl);
+    }
+
+    function setSizesOnRoot(html) {
+      html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
+      // The bar's words follow the page's, a step at a time (ED-13).
+      html.style.setProperty('--wo-chrome-step', SettingsView.chromeStep(state.settings.fontSize) + 'px');
+      html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || Settings.DEFAULT_GHOST_OPACITY) / 100))));
+      html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
+    }
+
+    function setSpellcheckOn(node, on) {
+      node.setAttribute('spellcheck', on ? 'true' : 'false');
+      node.spellcheck = on;
+    }
+
+    /** The page's fields, and the desktop app's checker when its answer changes. */
+    function applySpelling(on) {
+      if (el('pageView')) el('pageView').setAttribute('spellcheck', on ? 'true' : 'false');
+      if (el('docTitleInput')) setSpellcheckOn(el('docTitleInput'), on);
+      if (el('editorContainer')) {
+        Array.prototype.forEach.call(el('editorContainer').querySelectorAll('.wo-editable'), function (node) { setSpellcheckOn(node, on); });
+      }
+      if (state._lastElectronSpellcheck !== on && desktopHas('setSpellcheck')) {
+        state._lastElectronSpellcheck = on;
+        window.electronAPI.setSpellcheck(on);
+      }
+    }
+
+    function desktopHas(name) {
+      return Boolean(window.electronAPI && typeof window.electronAPI[name] === 'function');
+    }
+
+    function applyChrome(chrome, theme) {
+      var minimal = chrome === 'minimal';
+      var hasElectronWin = desktopHas('windowAction');
+      if (el('minimalHud')) el('minimalHud').classList.toggle('wo-hidden', !minimal);
+      app.keepFocusTimeTicking(minimal);
+      if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
+      placeWindowControls(hasElectronWin && Boolean(state.settings.frameless), minimal);
+      syncTitleBarColors(theme);
+    }
+
+    function setActive(id, on) {
+      if (el(id)) el(id).classList.toggle('is-active', on);
+    }
+
+    /** Which provider the Lab's trim would use. */
+    function syncTrimTag() {
+      var trimTag = el('labTrimSourceTag');
+      if (!trimTag) return;
+      var provider = state.settings.provider;
+      var usingAi = provider && provider !== 'none' && (app.aiKeyParam() || provider === 'ollama');
+      trimTag.textContent = usingAi ? provider.toUpperCase() : 'Offline';
+    }
+
+    function applySettingsToDom() {
+      var html = document.documentElement;
+      var look = chosenLook();
+      var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
+      var mode = app.currentViewMode();
+      // Spelling is checked in every view the text is typed in (F6); only Skim, which is read, has none.
+      var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
+
+      setLookOnRoot(html, look);
+      html.setAttribute('data-chrome', chrome);
+      app.quietUi.apply();
+      app.applyFocusHelp();
+      html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
+      app.syncPointerMode();
+      app.renderViewMode(mode);
+      html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
+      html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
+      setSizesOnRoot(html);
+      app.keepWriting.renderGoalBar();
+      app.keepWriting.renderEntryPoints();
+      app.starterUi.renderEntryPoints();
+      syncOpenDrawersLayout();
+      applySpelling(spellEnabled);
+      if (el('themeColorMeta')) el('themeColorMeta').setAttribute('content', SettingsView.browserColour(look.theme));
+      applyChrome(chrome, look.theme);
+      if (Audio) Audio.setEnabled(Boolean(state.settings.audio));
+      setActive('chromeToggleBtn', chrome === 'minimal');
+      setActive('spineViewBtn', Boolean(state.spineView));
+      setActive('earPassBtn', Boolean(state.earState.active));
+      syncTrimTag();
+    }
+
+    /** Check the radio in a Settings choice group whose value is the setting's. */
+    function checkChoice(groupId, value) {
+      var radios = el(groupId).querySelectorAll('input[type="radio"]');
+      for (var i = 0; i < radios.length; i += 1) radios[i].checked = radios[i].value === value;
+    }
+
+    /**
+     * Without the window's frame, its minimise, maximise and close controls sit at the end of the
+     * toolbar, or of focus mode's top line, and the toolbar is where the window is dragged from.
+     */
+    function placeWindowControls(frameless, minimal) {
+      var controls = el('minWinControls');
+      if (!controls) return;
+      document.documentElement.classList.toggle('wo-frameless', frameless);
+      controls.classList.toggle('wo-hidden', !frameless);
+      var host = minimal ? document.querySelector('.wo-min-top-right') : document.querySelector('.wo-topbar-right');
+      if (host && controls.parentNode !== host) host.appendChild(controls);
+    }
+
+    /**
+     * The desktop window's look on Windows (slice 13): the system font for the chrome, the toolbar as
+     * the title bar under Windows' caption buttons, translucent over Mica, and the system accent.
+     */
+    function applyWindowLook(ws) {
+      var look = (ws && ws.look) || {};
+      var html = document.documentElement;
+      html.classList.toggle('wo-look-windows', Boolean(look.windows));
+      html.classList.toggle('wo-titlebar-overlay', Boolean(look.titleBarOverlay));
+      html.classList.toggle('wo-mica', Boolean(look.mica));
+      if (ws && ws.accent) html.style.setProperty('--wo-system-accent', ws.accent);
+      syncTitleBarColors(state.settings.theme);
+    }
+
+    /** The desktop app's word on the system's light or dark, which "System" follows. */
+    function followSystemScheme(dark) {
+      if (typeof dark === 'boolean') state.systemDark = dark;
+      applySettingsToDom();
+    }
+
+    /** Windows' caption buttons are drawn in the theme's ink, over a clear title bar. */
+    function syncTitleBarColors(themeId) {
+      if (!document.documentElement.classList.contains('wo-titlebar-overlay')) return;
+      var theme = SettingsView.THEMES.filter(function (t) { return t.id === themeId; })[0] || SettingsView.THEMES[0];
+      if (state._lastTitleBarInk === theme.ink) return;
+      state._lastTitleBarInk = theme.ink;
+      window.electronAPI.windowAction('setTitleBarColors', { color: '#00000000', symbolColor: theme.ink });
+    }
+
+    /** What the iPad full-screen tip goes by (src/full-screen.js): the browser, and which build this is. */
+    function fullScreenEnv() {
+      var standalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
+      return { navigator: window.navigator, standaloneDisplay: standalone, scriptable: Boolean(window.scriptableAPI), electron: Boolean(window.electronAPI) };
+    }
+
+    /**
+     * Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. On an iPad
+     * entering it also says how to get full screen that stays while typing (U13).
+     */
+    function toggleFullScreen() {
+      var tip = FullScreen.tip(fullScreenEnv(), !document.fullscreenElement);
+      if (tip) showToast(tip, null, FULL_SCREEN_TIP_MS);
+      if (desktopHas('windowAction')) {
+        window.electronAPI.windowAction('toggleFullScreen');
+      } else if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen();
+      } else if (document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(function () {});
+      }
+    }
+
+    function toggleMinimalChrome(force) {
+      var nextMinimal = typeof force === 'boolean' ? force : state.settings.chrome !== 'minimal';
+      state.settings.chrome = nextMinimal ? 'minimal' : 'full';
+      if (!nextMinimal) app.restoreFloatingMenusToTopbar();
+      if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = nextMinimal;
+      app.saveSettings();
+      app.refreshStatsAndLabIndicators();
+      // Focus mode opens with no notice over the text (FW-07): "Leave focus ×" is in its corner until the first key.
+      if (!nextMinimal) showToast('Toolbar back');
+      app.quietUi.wake();
+      app.holdWritingLine();
+      return state.settings.chrome;
+    }
+
+    async function toggleFramelessWindow(force) {
+      var nextFrameless = typeof force === 'boolean' ? force : !state.settings.frameless;
+      state.settings.frameless = nextFrameless;
+      if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = nextFrameless;
+      app.saveSettings();
+      if (desktopHas('windowAction')) {
+        applySettingsToDom();
+        // The window is rebuilt with or without its frame, so this window may close before it answers.
+        await window.electronAPI.windowAction('setFramelessWindow', { frameless: nextFrameless });
+      }
+      return state.settings.frameless;
+    }
+
+    /** One radio in a Settings choice group, with what it shows (a swatch, an example) and its name. */
+    function choiceRadio(group, id, picture, name) {
+      var label = document.createElement('label');
+      label.className = 'wo-choice';
+      var radio = document.createElement('input');
+      radio.type = 'radio';
+      radio.name = group;
+      radio.value = id;
+      radio.id = group + '-' + id;
+      var caption = document.createElement('span');
+      caption.className = 'wo-choice-name';
+      caption.textContent = name;
+      label.appendChild(radio);
+      label.appendChild(picture);
+      label.appendChild(caption);
+      return label;
+    }
+
+    /** A theme's swatch: its paper, with its ink and accent on it. */
+    function themeSwatch(theme) {
+      var swatch = document.createElement('span');
+      swatch.className = 'wo-swatch';
+      swatch.setAttribute('aria-hidden', 'true');
+      swatch.style.backgroundColor = theme.paper;
+      swatch.style.borderColor = theme.ink;
+      var ink = document.createElement('i');
+      ink.className = 'wo-swatch-ink';
+      ink.style.backgroundColor = theme.ink;
+      var accent = document.createElement('i');
+      accent.className = 'wo-swatch-accent';
+      accent.style.backgroundColor = theme.accent;
+      swatch.appendChild(ink);
+      swatch.appendChild(accent);
+      return swatch;
+    }
+
+    /** "the older version", with "older" marked as the page marks an alternative in this style. */
+    function markerSample(marker) {
+      var sample = document.createElement('span');
+      sample.className = 'wo-marker-sample';
+      sample.setAttribute('data-hl', marker.id);
+      sample.setAttribute('aria-hidden', 'true');
+      var alt = document.createElement('span');
+      alt.className = 'wo-alt wo-alt-nowrap';
+      alt.setAttribute('data-seed', '2');
+      alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge">1/2</sup>' +
+        '<span class="wo-alt-dots">\u2060<i class="wo-alt-dot is-active"></i><i class="wo-alt-dot"></i></span>';
+      sample.appendChild(document.createTextNode('the '));
+      sample.appendChild(alt);
+      sample.appendChild(document.createTextNode(' version'));
+      return sample;
+    }
+
+    /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
+    function buildAppearanceChoices() {
+      var desktop = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
+      (desktop ? [SettingsView.SYSTEM_THEME] : []).concat(SettingsView.THEMES).forEach(function (theme) {
+        el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
+      });
+      SettingsView.MARKERS.forEach(function (marker) {
+        el('settingHighlight').appendChild(choiceRadio('settingHighlight', marker.id, markerSample(marker), marker.name));
+      });
+    }
+
+    return {
+      applySettingsToDom: applySettingsToDom,
+      applyWindowLook: applyWindowLook,
+      buildAppearanceChoices: buildAppearanceChoices,
+      followDevice: followDevice,
+      followSystemScheme: followSystemScheme,
+      shownThemeHas: shownThemeHas,
+      syncFaviconForColorScheme: syncFaviconForColorScheme,
+      syncOpenDrawersLayout: syncOpenDrawersLayout,
+      toggleFramelessWindow: toggleFramelessWindow,
+      toggleFullScreen: toggleFullScreen,
+      toggleMinimalChrome: toggleMinimalChrome
+    };
+  }
+
+  root.WriteOnLookUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's view modes (ADR 0037; stream #188, app-split step 6 part 20): the mode on the page, its
+ * switches and dots, the Lab that opens on Review, and the two views beside them, Outline & reorder
+ * and Today's Ink. The rules are src/view-mode.js.
+ * A UI part: app.js builds the app context and calls install(app) once, first. The parts installed
+ * later that a view redraws (arrivalUi, pageKeysUi, finishUi, the Lab's) are read from `app` when used.
+ */
+(function (root) {
+  'use strict';
+
+  var ViewMode = root.WriteOnViewMode;
+
+  /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
+  var VIEW_MODE_RADIOS = '#viewModeSwitch [data-mode], #mobileViewModeSwitch [data-mode]';
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    var showToast = app.showToast;
+
+    /** The view mode in use (slice 16): the one the writer chose, else Write in every theme (FW-04). */
+    function currentViewMode() {
+      if (app.finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
+      return ViewMode.resolve(app.arrivalUi.view() || state.settings.viewMode, state.settings.skimView, app.firstView());
+    }
+
+    /** One mode class on the page's root; both switches, the three dots and the count line follow. */
+    function renderViewMode(mode) {
+      app.placeSkimButtons(state.settings.skimView, mode);
+      var html = document.documentElement;
+      ViewMode.ROOT_CLASSES.forEach(function (c) { html.classList.remove(c); });
+      html.classList.add(ViewMode.rootClass(mode));
+      Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
+        btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
+      });
+      app.pageKeysUi.syncRadios();
+      if (mode === ViewMode.SKIM) app.renderSkimView();
+      app.renderHandInk();
+      var title = ViewMode.switchTitle(mode, state.settings.skimView);
+      var dots = el('minMarksBtn');
+      renderModeDots(dots, state.settings.skimView);
+      dots.setAttribute('data-mode', mode);
+      dots.setAttribute('aria-label', title);
+      dots.title = title + ' (' + app.shortcutLabel('Mod+.') + ')';
+      el('minCountText').setAttribute('data-view-title', title);
+      app.syncFocusCountTitle();
+    }
+
+    /**
+     * Focus mode's dots, one per mode offered (U15): Skim's fourth joins at the same spacing while
+     * Settings turns Skim view on, and the box and the line under the dots widen with it.
+     */
+    function renderModeDots(btn, skimOn) {
+      var layout = ViewMode.dots(skimOn);
+      var svg = btn.querySelector('svg');
+      var first = svg.querySelector('.wo-mid-dot');
+      var line = svg.querySelector('.wo-mid-on');
+      Array.prototype.forEach.call(svg.querySelectorAll('.wo-mid-dot'), function (c) { if (c !== first) svg.removeChild(c); });
+      layout.dots.forEach(function (d, i) {
+        var dot = i === 0 ? first : svg.insertBefore(first.cloneNode(false), line);
+        dot.setAttribute('data-dot', d.mode);
+        dot.setAttribute('cx', String(d.cx));
+      });
+      svg.setAttribute('viewBox', '0 0 ' + layout.width + ' 17');
+      line.setAttribute('width', String(layout.width));
+      btn.setAttribute('data-dots', String(layout.dots.length));
+    }
+
+    /**
+     * Switch the view mode for the whole app and store it. Write and Edits close the Lab, its menu
+     * included; entering Review recomputes the findings. Hiding never removes anything.
+     */
+    function setViewMode(mode, quiet) {
+      app.settleTyping();
+      var next = ViewMode.normalize(mode, state.settings.skimView);
+      if (!next) return currentViewMode();
+      var prev = currentViewMode();
+      if (next === ViewMode.SKIM && prev !== ViewMode.SKIM) state.skimFrom = prev;
+      app.arrivalUi.viewChosen(); // a visit's Write gives way to a view that is chosen (ADR 0072)
+      state.settings.viewMode = next;
+      if (!ViewMode.shows(next, 'lab')) {
+        app.openLabGuideOverlay(false);
+        if (state.labOpen) app.toggleLabDrawer(false);
+      }
+      app.saveSettings();
+      if (ViewMode.recomputes(prev, next)) {
+        state.styleReport = null;
+        app.renderPageBlocks();
+        app.refreshStatsAndLabIndicators();
+      }
+      if (prev !== next && !quiet) showToast('View: ' + ViewMode.label(next));
+      renderViewMode(next);
+      if (prev !== currentViewMode()) openLabOnReview(false);
+      return next;
+    }
+
+    /**
+     * Review has been entered: the Lab opens beside the page (FW-09; OQ-03 B), by ViewMode.opensLab.
+     * `launch` is the app opening into a stored Review.
+     */
+    function openLabOnReview(launch) {
+      var where = { focus: state.settings.chrome === 'minimal', launch: launch, phone: app.phoneWidth() };
+      if (!state.labOpen && ViewMode.opensLab(currentViewMode(), where)) app.toggleLabDrawer(true);
+    }
+
+    /**
+     * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
+     * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it, and
+     * choosing it again opens a Lab that was closed. Not in focus mode, which shows the page alone:
+     * there the Lab is opened from the dock.
+     */
+    function chooseViewMode(mode) {
+      var next = setViewMode(mode);
+      openLabOnReview(false);
+      return next;
+    }
+
+    /** The Lab's findings show only in Review: opening it elsewhere moves there first. */
+    function viewModeForLab() {
+      var mode = currentViewMode();
+      if (ViewMode.forLab(mode) !== mode) setViewMode(ViewMode.forLab(mode));
+    }
+
+    function toggleSpineView(force) {
+      state.spineView = typeof force === 'boolean' ? force : !state.spineView;
+      app.modal.closePopovers();
+      app.applySettingsToDom();
+      if (el('craftSpineToggle')) el('craftSpineToggle').checked = state.spineView;
+      app.renderPageBlocks();
+      showToast(state.spineView ? 'Outline & reorder on — opening sentences & reorder controls' : 'Outline & reorder off');
+      return state.spineView;
+    }
+
+    function toggleTodaysInk(force) {
+      state.todaysInk = typeof force === 'boolean' ? force : !state.todaysInk;
+      app.applySettingsToDom();
+      if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = state.todaysInk;
+      app.renderPageBlocks();
+      showToast(state.todaysInk ? "Today's Ink highlights ON" : "Today's Ink highlights OFF");
+      return state.todaysInk;
+    }
+
+    return {
+      VIEW_MODE_RADIOS: VIEW_MODE_RADIOS,
+      chooseViewMode: chooseViewMode,
+      currentViewMode: currentViewMode,
+      openLabOnReview: openLabOnReview,
+      renderViewMode: renderViewMode,
+      setViewMode: setViewMode,
+      toggleSpineView: toggleSpineView,
+      toggleTodaysInk: toggleTodaysInk,
+      viewModeForLab: viewModeForLab
+    };
+  }
+
+  root.WriteOnViewModesUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Interactive UI Controller
  * Manages Page block editing, Inline & Paragraph Alternative Control,
  * Ghosting, Overflow stash, The Lab, Raw Source view, multi-draft storage,
@@ -69558,7 +70097,6 @@ module.exports = {
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
   var Starting = globalThis.WriteOnStarting;
-  var FullScreen = globalThis.WriteOnFullScreen;
   var TypingPause = globalThis.WriteOnTypingPause;
   var Days = globalThis.WriteOnDays;
   var Backups = globalThis.WriteOnBackups;
@@ -69567,7 +70105,6 @@ module.exports = {
   var Tutorial = globalThis.WriteOnTutorial;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
-  var FULL_SCREEN_TIP_MS = 6000; // the iPad's full-screen tip is a sentence to read (U13)
   var TOAST_ACTION_MS = 7000; // "Draft deleted · Undo" stays for several seconds (WH17)
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
   // The writing log (src/writing-log.js): words written per day, on this device only (issue #26).
@@ -69851,7 +70388,6 @@ module.exports = {
       loadPages: function () { return pagesUi.loadAccount(); }
     },
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
-    applySettingsToDom: applySettingsToDom,
     normalizeGoalSettings: normalizeGoalSettings,
     // What the drawing place (src/drawing-ui.js) uses of app.js: leaving Source, and a draft's images.
     toggleSourceMode: toggleSourceMode,
@@ -69859,7 +70395,6 @@ module.exports = {
     performUndo: performUndo, // the Board's Undo after Apply (src/board-ui.js)
     // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
     // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
-    shownThemeHas: shownThemeHas,
     updateBudgetAndSessionUi: updateBudgetAndSessionUi,
     pointFound: function (doc, oneThing) { return labFindingsUi.pointFound(doc, oneThing); },
     draftBrief: function (doc) { return labFindingsUi.draftBrief(doc); },
@@ -69869,10 +70404,6 @@ module.exports = {
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
-    currentViewMode: currentViewMode,
-    renderViewMode: renderViewMode,
-    setViewMode: setViewMode,
-    viewModeForLab: viewModeForLab,
     renderChannelPreviews: function () { publishUi.renderChannelPreviews(); },
     refreshChannelPreviewsIfOpen: function () { publishUi.refreshChannelPreviewsIfOpen(); },
     renderBriefReaders: function () { labPlanUi.renderBriefReaders(); },
@@ -69888,7 +70419,48 @@ module.exports = {
     findBlockIndex: findBlockIndex
   };
 
-  // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js), installed first: later parts are handed these.
+  // The page's look and the window's chrome (src/look-ui.js) and the view modes (src/view-modes-ui.js),
+  // installed first: later parts are handed their functions.
+  var lookUi = globalThis.WriteOnLookUi.install(appContext);
+  var viewModesUi = globalThis.WriteOnViewModesUi.install(appContext);
+  var applySettingsToDom = lookUi.applySettingsToDom;
+  var shownThemeHas = lookUi.shownThemeHas;
+  var syncOpenDrawersLayout = lookUi.syncOpenDrawersLayout;
+  var syncFaviconForColorScheme = lookUi.syncFaviconForColorScheme;
+  var toggleFullScreen = lookUi.toggleFullScreen;
+  var toggleMinimalChrome = lookUi.toggleMinimalChrome;
+  var toggleFramelessWindow = lookUi.toggleFramelessWindow;
+  var currentViewMode = viewModesUi.currentViewMode;
+  var renderViewMode = viewModesUi.renderViewMode;
+  var setViewMode = viewModesUi.setViewMode;
+  var chooseViewMode = viewModesUi.chooseViewMode;
+  var openLabOnReview = viewModesUi.openLabOnReview;
+  var viewModeForLab = viewModesUi.viewModeForLab;
+  var toggleSpineView = viewModesUi.toggleSpineView;
+  var toggleTodaysInk = viewModesUi.toggleTodaysInk;
+  Object.assign(appContext, {
+    applySettingsToDom: applySettingsToDom,
+    shownThemeHas: shownThemeHas,
+    currentViewMode: currentViewMode,
+    renderViewMode: renderViewMode,
+    setViewMode: setViewMode,
+    viewModeForLab: viewModeForLab,
+    // What those two parts use of app.js.
+    aiKeyParam: aiKeyParam,
+    applyFocusHelp: applyFocusHelp,
+    syncPointerMode: syncPointerMode,
+    keepFocusTimeTicking: keepFocusTimeTicking,
+    restoreFloatingMenusToTopbar: restoreFloatingMenusToTopbar,
+    holdWritingLine: holdWritingLine,
+    syncFocusCountTitle: syncFocusCountTitle,
+    shortcutLabel: shortcutLabel,
+    phoneWidth: phoneWidth,
+    toggleLabDrawer: toggleLabDrawer,
+    // The journeys' sample draft opens in Review (tests/helpers/sample-first.js).
+    firstView: function () { return sampleFirst ? 'review' : null; }
+  });
+
+  // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js): later parts are handed these.
   var timelapseUi = globalThis.WriteOnTimelapseUi.install(appContext);
   // What is stored in localStorage, and the damaged values set aside before they are written over (ADR 0082).
   var damagedUi = globalThis.WriteOnDamagedUi.install(appContext);
@@ -70407,6 +70979,7 @@ module.exports = {
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
+  appContext.starterUi = starterUi;
 
   // The Drafts list (src/drafts-ui.js): shelves, folders, tags, a row and its menu, the page's tags line.
   var draftsUi = globalThis.WriteOnDraftsUi.install(appContext);
@@ -70441,8 +71014,11 @@ module.exports = {
 
   // The Lab's other places (src/lab-places-ui.js): Skim view, the brief and its checks, the Lab Guide and the trim walkthrough.
   var labPlacesUi = globalThis.WriteOnLabPlacesUi.install(appContext);
-  var placeSkimButtons = labPlacesUi.placeSkimButtons;
-  var renderSkimView = labPlacesUi.renderSkimView;
+  Object.assign(appContext, {
+    placeSkimButtons: labPlacesUi.placeSkimButtons,
+    renderSkimView: labPlacesUi.renderSkimView,
+    openLabGuideOverlay: labPlacesUi.openLabGuideOverlay
+  });
   var refreshSkimIfShown = labPlacesUi.refreshSkimIfShown;
   var setSkimView = labPlacesUi.setSkimView;
   var renderLabClearWriting = labPlacesUi.renderLabClearWriting;
@@ -70462,6 +71038,7 @@ module.exports = {
 
   // The Lab's tools (src/lab-tools-ui.js): the idea tools, the shelves and Review ink.
   var labToolsUi = globalThis.WriteOnLabToolsUi.install(appContext);
+  appContext.renderHandInk = labToolsUi.renderHandInk;
   var ideas = labToolsUi.ideas;
   var openIdeas = labToolsUi.openIdeas;
   var renderIdeas = labToolsUi.renderIdeas;
@@ -70776,9 +71353,6 @@ module.exports = {
     }
   }
 
-  var VALID_THEMES = SettingsView.THEME_IDS;
-  var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
-
   function hashSeed(str) {
     var s = String(str || '');
     var h = 0;
@@ -70815,136 +71389,6 @@ module.exports = {
       }
     }
     return false;
-  }
-
-  function syncOpenDrawersLayout() {
-    var openCount = (state.overflowOpen ? 1 : 0) + (state.labOpen ? 1 : 0) + (state.outlineOpen ? 1 : 0);
-    document.documentElement.setAttribute('data-open-drawers', String(openCount));
-    if (el('minOverflowBtn')) {
-      el('minOverflowBtn').classList.toggle('is-active', Boolean(state.overflowOpen));
-    }
-  }
-
-  function syncFaviconForColorScheme(forceDark) {
-    var fav = el('woFavicon');
-    var lightLink = el('woFaviconLight');
-    var darkLink = el('woFaviconDark');
-    if (!fav || !lightLink || !darkLink) return;
-    var hasMatchMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
-    if (typeof forceDark !== 'boolean' && !hasMatchMedia) return;
-    var isDark = typeof forceDark === 'boolean'
-      ? forceDark
-      : Boolean(window.matchMedia('(prefers-color-scheme: dark)').matches);
-    var targetHref = isDark ? darkLink.getAttribute('href') : lightLink.getAttribute('href');
-    if (targetHref && fav.getAttribute('href') !== targetHref) {
-      fav.setAttribute('href', targetHref);
-    }
-    fav.setAttribute('data-active-scheme', isDark ? 'dark' : 'light');
-  }
-
-  /** The system's dark: as the desktop app tells it, else as the page's media query says. */
-  function systemPrefersDark() {
-    if (typeof state.systemDark === 'boolean') return state.systemDark;
-    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  }
-
-  /** Whether the theme the page shows has one of its own behaviours (SettingsView.themeHas). */
-  function shownThemeHas(flag) {
-    return SettingsView.themeHas(document.documentElement.getAttribute('data-theme'), flag);
-  }
-
-  function applySettingsToDom() {
-    var html = document.documentElement;
-    var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
-    var theme = SettingsView.resolveTheme(arrivalUi.theme() || chosenTheme, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
-    var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
-    // DR7: a marker no longer offered draws as its nearest; its stored value is left as it is.
-    var hl = SettingsView.markerDrawn(state.settings.highlight);
-    if (!hl) {
-      hl = SettingsView.pairsFor(theme).highlight;
-      state.settings.highlight = hl;
-    }
-    var visitLook = arrivalUi.look(theme); // a visit's theme comes in its own face and marker, unsaved (ADR 0072)
-    var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
-    var mode = currentViewMode();
-    // Spelling is checked in every view the text is typed in (F6); only Skim, which is read, has none.
-    var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
-
-    html.setAttribute('data-theme', theme);
-    html.setAttribute('data-scheme', SettingsView.scheme(theme));
-    html.setAttribute('data-font', visitLook ? visitLook.font : font);
-    html.setAttribute('data-hl', visitLook ? visitLook.highlight : hl);
-    checkChoice('settingTheme', chosenTheme);
-    checkChoice('settingHighlight', hl);
-    html.setAttribute('data-chrome', chrome);
-    quietUi.apply();
-    applyFocusHelp();
-    html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
-    syncPointerMode();
-    renderViewMode(mode);
-    html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
-    html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
-    html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
-    // The bar's words follow the page's, a step at a time (ED-13).
-    html.style.setProperty('--wo-chrome-step', SettingsView.chromeStep(state.settings.fontSize) + 'px');
-    html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || Settings.DEFAULT_GHOST_OPACITY) / 100))));
-    html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
-    keepWriting.renderGoalBar();
-    keepWriting.renderEntryPoints();
-    starterUi.renderEntryPoints();
-    syncOpenDrawersLayout();
-
-    if (el('pageView')) {
-      el('pageView').setAttribute('spellcheck', spellEnabled ? 'true' : 'false');
-    }
-    if (el('docTitleInput')) {
-      el('docTitleInput').setAttribute('spellcheck', spellEnabled ? 'true' : 'false');
-      el('docTitleInput').spellcheck = spellEnabled;
-    }
-    if (el('editorContainer')) {
-      var editables = el('editorContainer').querySelectorAll('.wo-editable');
-      for (var ei = 0; ei < editables.length; ei += 1) {
-        editables[ei].setAttribute('spellcheck', spellEnabled ? 'true' : 'false');
-        editables[ei].spellcheck = spellEnabled;
-      }
-    }
-    if (
-      state._lastElectronSpellcheck !== spellEnabled &&
-      window.electronAPI &&
-      typeof window.electronAPI.setSpellcheck === 'function'
-    ) {
-      state._lastElectronSpellcheck = spellEnabled;
-      window.electronAPI.setSpellcheck(spellEnabled);
-    }
-
-    var themeMeta = el('themeColorMeta');
-    if (themeMeta) {
-      themeMeta.setAttribute('content', SettingsView.browserColour(theme));
-    }
-
-    var hasElectronWin = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
-    if (el('minimalHud')) el('minimalHud').classList.toggle('wo-hidden', chrome !== 'minimal');
-    keepFocusTimeTicking(chrome === 'minimal');
-    if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
-    placeWindowControls(hasElectronWin && Boolean(state.settings.frameless), chrome === 'minimal');
-    syncTitleBarColors(theme);
-
-    if (Audio) Audio.setEnabled(Boolean(state.settings.audio));
-
-    if (el('chromeToggleBtn')) {
-      el('chromeToggleBtn').classList.toggle('is-active', chrome === 'minimal');
-    }
-    if (el('spineViewBtn')) el('spineViewBtn').classList.toggle('is-active', Boolean(state.spineView));
-    if (el('earPassBtn')) el('earPassBtn').classList.toggle('is-active', Boolean(state.earState.active));
-
-    var trimTag = el('labTrimSourceTag');
-    if (trimTag) {
-      var usingAi =
-        state.settings.provider &&
-        state.settings.provider !== 'none' &&
-        (aiKeyParam() || state.settings.provider === 'ollama');
-      trimTag.textContent = usingAi ? state.settings.provider.toUpperCase() : 'Offline';
-    }
   }
 
   function baseName(p) {
@@ -74999,222 +75443,6 @@ module.exports = {
     });
   }
 
-  /**
-   * Without the window's frame, its minimise, maximise and close controls sit at the end of the
-   * toolbar, or of focus mode's top line, and the toolbar is where the window is dragged from.
-   */
-  function placeWindowControls(frameless, minimal) {
-    var controls = el('minWinControls');
-    if (!controls) return;
-    document.documentElement.classList.toggle('wo-frameless', frameless);
-    controls.classList.toggle('wo-hidden', !frameless);
-    var host = minimal ? document.querySelector('.wo-min-top-right') : document.querySelector('.wo-topbar-right');
-    if (host && controls.parentNode !== host) host.appendChild(controls);
-  }
-
-  /**
-   * The desktop window's look on Windows (slice 13): the system font for the chrome, the toolbar as
-   * the title bar under Windows' caption buttons, translucent over Mica, and the system accent.
-   */
-  function applyWindowLook(ws) {
-    var look = (ws && ws.look) || {};
-    var html = document.documentElement;
-    html.classList.toggle('wo-look-windows', Boolean(look.windows));
-    html.classList.toggle('wo-titlebar-overlay', Boolean(look.titleBarOverlay));
-    html.classList.toggle('wo-mica', Boolean(look.mica));
-    if (ws && ws.accent) html.style.setProperty('--wo-system-accent', ws.accent);
-    syncTitleBarColors(state.settings.theme);
-  }
-
-  /** The desktop app's word on the system's light or dark, which "System" follows. */
-  function followSystemScheme(dark) {
-    if (typeof dark === 'boolean') state.systemDark = dark;
-    applySettingsToDom();
-  }
-
-  /** Windows' caption buttons are drawn in the theme's ink, over a clear title bar. */
-  function syncTitleBarColors(themeId) {
-    if (!document.documentElement.classList.contains('wo-titlebar-overlay')) return;
-    var theme = SettingsView.THEMES.filter(function (t) { return t.id === themeId; })[0] || SettingsView.THEMES[0];
-    if (state._lastTitleBarInk === theme.ink) return;
-    state._lastTitleBarInk = theme.ink;
-    window.electronAPI.windowAction('setTitleBarColors', { color: '#00000000', symbolColor: theme.ink });
-  }
-
-  /** What the iPad full-screen tip goes by (src/full-screen.js): the browser, and which build this is. */
-  function fullScreenEnv() {
-    var standalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
-    return { navigator: window.navigator, standaloneDisplay: standalone, scriptable: Boolean(window.scriptableAPI), electron: Boolean(window.electronAPI) };
-  }
-
-  /**
-   * Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. On an iPad
-   * entering it also says how to get full screen that stays while typing (U13).
-   */
-  function toggleFullScreen() {
-    var tip = FullScreen.tip(fullScreenEnv(), !document.fullscreenElement);
-    if (tip) showToast(tip, null, FULL_SCREEN_TIP_MS);
-    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-      window.electronAPI.windowAction('toggleFullScreen');
-    } else if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen();
-    } else if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().catch(function () {});
-    }
-  }
-
-  function toggleMinimalChrome(force) {
-    var nextMinimal = typeof force === 'boolean' ? force : state.settings.chrome !== 'minimal';
-    state.settings.chrome = nextMinimal ? 'minimal' : 'full';
-    if (!nextMinimal) restoreFloatingMenusToTopbar();
-    if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = nextMinimal;
-    saveSettings();
-    refreshStatsAndLabIndicators();
-    // Focus mode opens with no notice over the text (FW-07): "Leave focus ×" is in its corner until the first key.
-    if (!nextMinimal) showToast('Toolbar back');
-    quietUi.wake();
-    holdWritingLine();
-    return state.settings.chrome;
-  }
-
-  async function toggleFramelessWindow(force) {
-    var nextFrameless = typeof force === 'boolean' ? force : !state.settings.frameless;
-    state.settings.frameless = nextFrameless;
-    if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = nextFrameless;
-    saveSettings();
-    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-      applySettingsToDom();
-      // The window is rebuilt with or without its frame, so this window may close before it answers.
-      await window.electronAPI.windowAction('setFramelessWindow', { frameless: nextFrameless });
-    }
-    return state.settings.frameless;
-  }
-
-  /** The view mode in use (slice 16): the one the writer chose, else Write in every theme (FW-04). */
-  function currentViewMode() {
-    if (finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
-    return ViewMode.resolve(arrivalUi.view() || state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
-  }
-
-  /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
-  var VIEW_MODE_RADIOS = '#viewModeSwitch [data-mode], #mobileViewModeSwitch [data-mode]';
-
-  /** One mode class on the page's root; both switches, the three dots and the count line follow. */
-  function renderViewMode(mode) {
-    placeSkimButtons(state.settings.skimView, mode);
-    var html = document.documentElement;
-    ViewMode.ROOT_CLASSES.forEach(function (c) { html.classList.remove(c); });
-    html.classList.add(ViewMode.rootClass(mode));
-    Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
-      btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
-    });
-    pageKeysUi.syncRadios();
-    if (mode === ViewMode.SKIM) renderSkimView();
-    renderHandInk();
-    var title = ViewMode.switchTitle(mode, state.settings.skimView);
-    var dots = el('minMarksBtn');
-    renderModeDots(dots, state.settings.skimView);
-    dots.setAttribute('data-mode', mode);
-    dots.setAttribute('aria-label', title);
-    dots.title = title + ' (' + shortcutLabel('Mod+.') + ')';
-    el('minCountText').setAttribute('data-view-title', title);
-    syncFocusCountTitle();
-  }
-
-  /**
-   * Focus mode's dots, one per mode offered (U15): Skim's fourth joins at the same spacing while
-   * Settings turns Skim view on, and the box and the line under the dots widen with it.
-   */
-  function renderModeDots(btn, skimOn) {
-    var layout = ViewMode.dots(skimOn);
-    var svg = btn.querySelector('svg');
-    var first = svg.querySelector('.wo-mid-dot');
-    var line = svg.querySelector('.wo-mid-on');
-    Array.prototype.forEach.call(svg.querySelectorAll('.wo-mid-dot'), function (c) { if (c !== first) svg.removeChild(c); });
-    layout.dots.forEach(function (d, i) {
-      var dot = i === 0 ? first : svg.insertBefore(first.cloneNode(false), line);
-      dot.setAttribute('data-dot', d.mode);
-      dot.setAttribute('cx', String(d.cx));
-    });
-    svg.setAttribute('viewBox', '0 0 ' + layout.width + ' 17');
-    line.setAttribute('width', String(layout.width));
-    btn.setAttribute('data-dots', String(layout.dots.length));
-  }
-
-  /**
-   * Switch the view mode for the whole app and store it. Write and Edits close the Lab, its menu
-   * included; entering Review recomputes the findings. Hiding never removes anything.
-   */
-  function setViewMode(mode, quiet) {
-    settleTyping();
-    var next = ViewMode.normalize(mode, state.settings.skimView);
-    if (!next) return currentViewMode();
-    var prev = currentViewMode();
-    if (next === ViewMode.SKIM && prev !== ViewMode.SKIM) state.skimFrom = prev;
-    arrivalUi.viewChosen(); // a visit's Write gives way to a view that is chosen (ADR 0072)
-    state.settings.viewMode = next;
-    if (!ViewMode.shows(next, 'lab')) {
-      openLabGuideOverlay(false);
-      if (state.labOpen) toggleLabDrawer(false);
-    }
-    saveSettings();
-    if (ViewMode.recomputes(prev, next)) {
-      state.styleReport = null;
-      renderPageBlocks();
-      refreshStatsAndLabIndicators();
-    }
-    if (prev !== next && !quiet) showToast('View: ' + ViewMode.label(next));
-    renderViewMode(next);
-    if (prev !== currentViewMode()) openLabOnReview(false);
-    return next;
-  }
-
-  /**
-   * Review has been entered: the Lab opens beside the page (FW-09; OQ-03 B), by ViewMode.opensLab.
-   * `launch` is the app opening into a stored Review.
-   */
-  function openLabOnReview(launch) {
-    var where = { focus: state.settings.chrome === 'minimal', launch: launch, phone: phoneWidth() };
-    if (!state.labOpen && ViewMode.opensLab(currentViewMode(), where)) toggleLabDrawer(true);
-  }
-
-
-  /**
-   * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
-   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it, and
-   * choosing it again opens a Lab that was closed. Not in focus mode, which shows the page alone:
-   * there the Lab is opened from the dock.
-   */
-  function chooseViewMode(mode) {
-    var next = setViewMode(mode);
-    openLabOnReview(false);
-    return next;
-  }
-
-  /** The Lab's findings show only in Review: opening it elsewhere moves there first. */
-  function viewModeForLab() {
-    var mode = currentViewMode();
-    if (ViewMode.forLab(mode) !== mode) setViewMode(ViewMode.forLab(mode));
-  }
-
-  function toggleSpineView(force) {
-    state.spineView = typeof force === 'boolean' ? force : !state.spineView;
-    closeAllPopoversExcept(null);
-    applySettingsToDom();
-    if (el('craftSpineToggle')) el('craftSpineToggle').checked = state.spineView;
-    renderPageBlocks();
-    showToast(state.spineView ? 'Outline & reorder on — opening sentences & reorder controls' : 'Outline & reorder off');
-    return state.spineView;
-  }
-
-  function toggleTodaysInk(force) {
-    state.todaysInk = typeof force === 'boolean' ? force : !state.todaysInk;
-    applySettingsToDom();
-    if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = state.todaysInk;
-    renderPageBlocks();
-    showToast(state.todaysInk ? "Today's Ink highlights ON" : "Today's Ink highlights OFF");
-    return state.todaysInk;
-  }
 
   function clearEarTimerAndSpeech() {
     if (state.earState.timerId) {
@@ -75974,7 +76202,7 @@ module.exports = {
       var countMq = window.matchMedia(PHONE_QUERY);
       if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);
     }
-    Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
+    Array.prototype.forEach.call(document.querySelectorAll(viewModesUi.VIEW_MODE_RADIOS), function (btn) {
       btn.addEventListener('click', function () { chooseViewMode(btn.getAttribute('data-mode')); });
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
@@ -76776,76 +77004,6 @@ module.exports = {
     } else {
       selectEl.value = '__custom__';
     }
-  }
-
-  /** Check the radio in a Settings choice group whose value is the setting's. */
-  function checkChoice(groupId, value) {
-    var radios = el(groupId).querySelectorAll('input[type="radio"]');
-    for (var i = 0; i < radios.length; i += 1) radios[i].checked = radios[i].value === value;
-  }
-
-  /** One radio in a Settings choice group, with what it shows (a swatch, an example) and its name. */
-  function choiceRadio(group, id, picture, name) {
-    var label = document.createElement('label');
-    label.className = 'wo-choice';
-    var radio = document.createElement('input');
-    radio.type = 'radio';
-    radio.name = group;
-    radio.value = id;
-    radio.id = group + '-' + id;
-    var caption = document.createElement('span');
-    caption.className = 'wo-choice-name';
-    caption.textContent = name;
-    label.appendChild(radio);
-    label.appendChild(picture);
-    label.appendChild(caption);
-    return label;
-  }
-
-  /** A theme's swatch: its paper, with its ink and accent on it. */
-  function themeSwatch(theme) {
-    var swatch = document.createElement('span');
-    swatch.className = 'wo-swatch';
-    swatch.setAttribute('aria-hidden', 'true');
-    swatch.style.backgroundColor = theme.paper;
-    swatch.style.borderColor = theme.ink;
-    var ink = document.createElement('i');
-    ink.className = 'wo-swatch-ink';
-    ink.style.backgroundColor = theme.ink;
-    var accent = document.createElement('i');
-    accent.className = 'wo-swatch-accent';
-    accent.style.backgroundColor = theme.accent;
-    swatch.appendChild(ink);
-    swatch.appendChild(accent);
-    return swatch;
-  }
-
-  /** "the older version", with "older" marked as the page marks an alternative in this style. */
-  function markerSample(marker) {
-    var sample = document.createElement('span');
-    sample.className = 'wo-marker-sample';
-    sample.setAttribute('data-hl', marker.id);
-    sample.setAttribute('aria-hidden', 'true');
-    var alt = document.createElement('span');
-    alt.className = 'wo-alt wo-alt-nowrap';
-    alt.setAttribute('data-seed', '2');
-    alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge">1/2</sup>' +
-      '<span class="wo-alt-dots">\u2060<i class="wo-alt-dot is-active"></i><i class="wo-alt-dot"></i></span>';
-    sample.appendChild(document.createTextNode('the '));
-    sample.appendChild(alt);
-    sample.appendChild(document.createTextNode(' version'));
-    return sample;
-  }
-
-  /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
-  function buildAppearanceChoices() {
-    var desktop = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
-    (desktop ? [SettingsView.SYSTEM_THEME] : []).concat(SettingsView.THEMES).forEach(function (theme) {
-      el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
-    });
-    SettingsView.MARKERS.forEach(function (marker) {
-      el('settingHighlight').appendChild(choiceRadio('settingHighlight', marker.id, markerSample(marker), marker.name));
-    });
   }
 
   function syncSettingsModalFields() {
@@ -78085,7 +78243,7 @@ module.exports = {
     });
 
     if (window.electronAPI && typeof window.electronAPI.onSystemScheme === 'function') {
-      window.electronAPI.onSystemScheme(function (data) { followSystemScheme(Boolean(data && data.dark)); });
+      window.electronAPI.onSystemScheme(function (data) { lookUi.followSystemScheme(Boolean(data && data.dark)); });
     }
 
     // Electron native menu IPC events
@@ -78155,9 +78313,11 @@ module.exports = {
     typeAfterTheDraft: typeAfterTheDraft
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
+  appContext.quietUi = quietUi;
   // Arriving by a link (src/arrival-ui.js, ADR 0072): a sprint offered, a draft opened, a theme and a way back for the visit.
   Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest, isDesktop: desktopUi.isDesktop });
   var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
+  appContext.arrivalUi = arrivalUi;
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
   Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
@@ -78195,6 +78355,7 @@ module.exports = {
   appContext.blockKind = function (type) { return BLOCK_KINDS[type] || 'Paragraph'; };
   appContext.openBlockMenu = openBlockMenu;
   var pageKeysUi = globalThis.WriteOnPageKeysUi.install(appContext);
+  appContext.pageKeysUi = pageKeysUi;
   // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
   var citationUi = globalThis.WriteOnCitationUi.install(appContext);
   var Azure = globalThis.WriteOnAzureOpenAI;
@@ -78485,7 +78646,7 @@ module.exports = {
   function init() {
     bindSettingsSections();
     el('skipToPage').addEventListener('click', skipToPage);
-    buildAppearanceChoices();
+    lookUi.buildAppearanceChoices();
     loadFromStorage();
     windowsUi.begin(bootLocalDocsRaw, bootFromScriptable);
     if (!bootFromScriptable) recoveryUi.begin(bootLocalDocsRaw, firstRun.made);
@@ -78512,23 +78673,7 @@ module.exports = {
     document.addEventListener('visibilitychange', keepWriting.maybeShowRecap);
     labelShortcuts();
     renderShortcutsList();
-    syncFaviconForColorScheme();
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      try {
-        var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
-        var onSchemeChange = function (e) {
-          syncFaviconForColorScheme(Boolean(e && e.matches));
-          if (SettingsView.followsDevice(arrivalUi.theme() || state.settings.theme)) applySettingsToDom();
-        };
-        if (typeof darkMq.addEventListener === 'function') {
-          darkMq.addEventListener('change', onSchemeChange);
-        } else if (typeof darkMq.addListener === 'function') {
-          darkMq.addListener(onSchemeChange);
-        }
-      } catch (_) {
-        // ignore
-      }
-    }
+    lookUi.followDevice();
     bindUi();
     bindTour();
     startingUi.bind();
@@ -78567,8 +78712,8 @@ module.exports = {
           if (ws && typeof ws.frameless === 'boolean') {
             state.settings.frameless = ws.frameless;
             if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = ws.frameless;
-            applyWindowLook(ws);
-            followSystemScheme(ws.systemDark);
+            lookUi.applyWindowLook(ws);
+            lookUi.followSystemScheme(ws.systemDark);
           }
         }).catch(function () {});
       } catch (_) {
