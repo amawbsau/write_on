@@ -170,6 +170,17 @@ test('a blocked request says CORS when no relay answers: a server that isn’t t
   assert.equal(seen.length, 1, 'with the writer’s proxy set, the relay isn’t tried');
 });
 
+test('ADR 0083: served by the hosted app, a blocked request asks no relay; anywhere else it does, as before', async function () {
+  var seen = [];
+  var page = { location: { protocol: 'https:' }, fetch: fakeFetch(seen, BLOCKED) };
+  Transport.servedByWriteOn(true);
+  assert.deepEqual(await blockedWith(page), { message: CORS_HELP, cors: true });
+  assert.deepEqual(seen.map(function (s) { return s.url; }), [GHOST]);
+  Transport.servedByWriteOn(false);
+  await blockedWith(page);
+  assert.equal(seen.length, 3, 'the request, then the relay');
+});
+
 test('opened from disk, a blocked request says how to serve the page instead, and tries no relay', async function () {
   var seen = [];
   var err = await blockedWith({ location: { protocol: 'file:' }, fetch: fakeFetch(seen, BLOCKED) });
