@@ -71,6 +71,18 @@ test('the same draft changed in both: the first edited keeps its id, whichever w
   assert.deepEqual([again.both, again.taken, again.lacks, again.docs.length], [[], [], false, 2]);
 });
 
+test('two versions made two drafts stay so, whichever of them another window still has', function () {
+  var ways = { copyId: function (version) { return 'copy' + version.length; }, holds: function () { return false; } };
+  var first = draft('H', 'one', { editedAt: 8 });
+  var second = draft('H', 'other', { editedAt: 9 });
+  var both = join([first], [second], [H0]).docs;
+  function again(ours, stored) { return Windows.join(ours, stored, { base: ours, seen: [[H0]], writes: [] }, ways); }
+  var kept = again(both, [second]); // later dated, but already kept apart
+  assert.deepEqual([texts(kept), kept.lacks, kept.apart], [texts({ docs: both }), true, []]);
+  var gave = again([second], both);
+  assert.deepEqual([texts(gave).sort(), gave.lacks], [texts({ docs: both }).sort(), false]);
+});
+
 test('edited in the same moment, both windows still choose the same one', function () {
   var x = draft('H', 'x', { editedAt: 9 });
   var y = draft('H', 'y', { editedAt: 9 });
@@ -152,7 +164,9 @@ test('the same paragraph written on in the other window is one draft; written in
 test('between two other windows: an older version that comes late is no news, a later one is, though its words were known', function () {
   function when(words, at) { return draft('H', words, { updatedAt: at, editedAt: at }); }
   assert.deepEqual(texts(join([H1], [when('late', 7)], [H1], { seen: [[H0]] })), ['H: one']);
-  assert.deepEqual(texts(join([H1], [when('zero', 12)], [H1], { seen: [[H0]] })), ['H: zero'], 'undone there');
+  assert.deepEqual(texts(join([H1], [when('zero', 400)], [H1], { seen: [[H0]] })), ['H: zero'], 'undone there');
+  assert.deepEqual(join([H1], [when('two', 20)], [H1], { seen: [[H0]] }).docs.length, 2, 'too soon after to have been written knowing it');
+  assert.deepEqual(texts(join([H1], [when('one, two', 20)], [H1], { seen: [[H0]] })), ['H: one, two'], 'unless it shows that it was');
   var filed = marked('H', 'zero', { folder: 'Coast' }, { updatedAt: 9 });
   assert.equal(join([filed], [H0], [filed], { seen: [[H0]] }).docs[0].meta.folder, 'Coast');
   assert.equal(join([filed], [draft('H', 'zero', { updatedAt: 12 })], [filed], { seen: [[H0]] }).docs[0].meta.folder, undefined);

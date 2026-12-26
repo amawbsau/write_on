@@ -36,6 +36,9 @@ function simulate(drafts, options) {
   var dbFree = 0;
   var channels = [];
 
+  // Far more than any run that settles makes (some 400): one that doesn't ends here, not never.
+  var MOST_WRITES = 3000;
+
   function at(ms, fn) {
     var ev = { at: now + Math.max(ms, 0), order: order += 1, fn: fn };
     events.push(ev);
@@ -75,6 +78,7 @@ function simulate(drafts, options) {
       at(win.landsAt - now, function () {
         win.pending -= 1;
         sim.writes += 1;
+        if (sim.writes > MOST_WRITES) throw new Error('the windows go on writing: ' + MOST_WRITES + ' writes');
         sim.local = value;
         sim.windows.forEach(function (other) {
           if (other === win || other.gone) return;
@@ -111,6 +115,13 @@ function simulate(drafts, options) {
       device: {
         get: function () { return inTurn(1, function () { return sim.db; }); },
         update: function (key, change) { return inTurn(1 + lag(), function () { if (!win.gone) sim.db = change(sim.db); return true; }); }
+      },
+      scheduleSave: function () {
+        if (state.dirtySaveTimer) events.splice(events.indexOf(state.dirtySaveTimer), 1);
+        state.dirtySaveTimer = at(180, function () {
+          state.dirtySaveTimer = null;
+          if (!win.gone) app.saveToStorage();
+        });
       },
       // As app.js saves.
       saveToStorage: function () {

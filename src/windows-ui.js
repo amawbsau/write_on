@@ -19,6 +19,7 @@
   var MOMENT_MS = 2000; // longer than another process takes to see what this one stored
   var FOLLOW_MS = 400; // another window's saves come with its typing: followed once they pause
   var HELD_MS = 1000;
+  var CLOSE_MS = 50; // one window's saves are further apart
   var TOLD_MS = 20000;
   var SYNC_LOCK = 'writeon_sync';
   var CHANNEL = 'writeon_windows'; // carries no words, only that something was stored
@@ -33,8 +34,11 @@
     var past = []; // of the last moment, [{ raw, now, at }]: what `last` was, and what this window then wrote (null: another did)
     var before = { last: null, local: null }; // both as they were before the last write
     var waiting = {}; // what a draft that can't be changed here just now is to become (Windows.join)
-    var event = null; // the last storage event's value
+    var heard = []; // [{ raw, at }]: the storage events' values of the last moment
     var awaited = null; // a value read before its event came: the events until then are of older ones
+    var told = {}; // { id: true }: the drafts kept apart that the writer has been told of
+    var owed = false; // a save another window's makes necessary, put off
+    var answered = 0; // when the last such save was made
     var alone = false; // Scriptable: its own store is the drafts
     var localHolds = true;
     var marks = {}; // { id: how the draft was marked when last looked at }
@@ -73,7 +77,9 @@
 
     function dropOld() {
       var now = Date.now();
-      past = past.filter(function (p) { return now - p.at < MOMENT_MS; });
+      function lately(p) { return now - p.at < MOMENT_MS; }
+      past = past.filter(lately);
+      heard = heard.filter(lately);
     }
 
     /** `raw` is what is stored now; `own` when this window wrote it. */
@@ -81,6 +87,10 @@
       dropOld();
       past.push({ raw: last, now: own ? raw : null, at: Date.now() });
       last = raw;
+      forgetSoon();
+    }
+
+    function forgetSoon() {
       clearTimeout(forgetting);
       forgetting = setTimeout(dropOld, MOMENT_MS);
     }
@@ -151,7 +161,7 @@
     function meetStored() {
       if (!unmet()) return holding() && meet(last).lacks;
       var raw = local = read(app.docsKey);
-      awaited = raw === event ? null : raw;
+      awaited = heard.some(function (h) { return h.raw === raw; }) ? null : raw;
       return meet(raw).lacks;
     }
 
@@ -228,7 +238,8 @@
         app.renderDraftsList();
       }
       if (!stays) app.showToast('The draft shown here was deleted in another window.');
-      if (out.both.length) app.showToast(keptTwice(out, shown), null, TOLD_MS);
+      if (out.apart.some(function (id) { return !told[id]; })) app.showToast(keptTwice(out, shown), null, TOLD_MS);
+      out.apart.forEach(function (id) { told[id] = true; });
     }
 
     function keptTwice(out, shown) {
@@ -243,22 +254,39 @@
       timer = setTimeout(follow, ms);
     }
 
+    /** A save because another window's lacks something of what is here: never one straight after another, whatever the others do. */
+    function answer() {
+      owed = Date.now() - answered < FOLLOW_MS;
+      if (owed) return app.scheduleSave(); // made with the next one, or as the page goes
+      answered = Date.now();
+      app.saveToStorage();
+    }
+
     /** Take what another window stored; store again only if it lacks something of what is here. */
     function follow() {
       clearTimeout(timer);
       var news = unmet() || (holding() && !busy());
-      if (news && meetStored()) app.saveToStorage();
+      if ((news && meetStored()) || owed) answer();
       if (holding()) followSoon(HELD_MS);
+    }
+
+    /** The value heard just before `event`, not looked at yet: two so close are from two windows, and the later may not know the earlier. */
+    function meetPassed(event) {
+      var before = heard[heard.length - 1];
+      if (before && !awaited && before.raw !== event && Date.now() - before.at < CLOSE_MS && !known(before.raw)) meet(before.raw);
     }
 
     /** Another window stored. A value already written over, perhaps by a window that hadn't seen it, is joined from the event itself. */
     function onStorage(ev) {
       if (ev.key === app.settingsKey) return followSettings();
       if (ev.key !== app.docsKey || !ev.newValue) return;
-      event = ev.newValue;
+      var event = ev.newValue;
+      meetPassed(event);
+      heard.push({ raw: event, at: Date.now() });
+      forgetSoon();
       var overtaken = !awaited && !known(event) && event !== read(app.docsKey);
       if (awaited === event) awaited = null;
-      if (overtaken && meet(event).brought) app.saveToStorage();
+      if (overtaken && meet(event).brought) answer();
       else followSoon(FOLLOW_MS);
     }
 
@@ -270,7 +298,7 @@
       return app.device.get(app.docsKey).then(function (raw) {
         if (raw === recovery || known(raw) || !(ev || notOlder(raw, local))) return;
         recovery = raw;
-        if (meet(raw).lacks) app.saveToStorage();
+        if (meet(raw).lacks) answer();
       }).catch(function () { /* it couldn't be read: the next save looks again */ });
     }
 
@@ -347,10 +375,9 @@
       });
     }
 
-    /** What this launch found in localStorage. */
-    function begin(raw, own) {
-      last = raw;
-      local = raw;
+    /** What this launch found in localStorage; with Scriptable's own store (`own`) what is there is only what the next save replaces. */
+    function begin(found, own) {
+      last = local = own ? read(app.docsKey) : found;
       alone = own;
     }
 
@@ -396,11 +423,28 @@
 
     /** `work` while no other window does the same, where the browser has locks. */
     function oneAtATime(work) {
-      var locks = navigator.locks;
-      return locks ? locks.request(SYNC_LOCK, work) : work();
+      var begun = false;
+      function run() {
+        begun = true;
+        return work();
+      }
+      return Promise.resolve().then(function () {
+        return navigator.locks.request(SYNC_LOCK, run);
+      }).catch(function (err) {
+        if (begun) throw err;
+        return work(); // no locks, or none allowed here
+      });
     }
 
-    var channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null;
+    function openChannel() {
+      try {
+        return new BroadcastChannel(CHANNEL);
+      } catch (_) {
+        return null; // none in this browser, or none allowed here
+      }
+    }
+
+    var channel = openChannel();
     if (channel) channel.onmessage = look;
     window.addEventListener('storage', onStorage);
     window.addEventListener('focus', lookWhenBack);

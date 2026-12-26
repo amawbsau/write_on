@@ -438,17 +438,14 @@
     return Settings.forStorage(state.settings);
   }
 
+  /** Scriptable's own store on the iPad, where the page runs in it. Resolves to whether it kept the drafts. */
   function syncScriptableState() {
-    if (window.scriptableAPI && typeof window.scriptableAPI.saveState === 'function') {
-      try {
-        window.scriptableAPI.saveState({
-          activeDocId: state.activeDocId,
-          docs: state.docs,
-          settings: settingsForPersistence()
-        }).catch(function () {});
-      } catch (_) {
-        // ignore bridge failures
-      }
+    if (!window.scriptableAPI || typeof window.scriptableAPI.saveState !== 'function') return Promise.resolve(false);
+    var kept = { activeDocId: state.activeDocId, docs: state.docs, settings: settingsForPersistence() };
+    try {
+      return Promise.resolve(window.scriptableAPI.saveState(kept)).then(function () { return true; }, function () { return false; });
+    } catch (_) {
+      return Promise.resolve(false); // the bridge itself failed
     }
   }
 
@@ -602,7 +599,8 @@
     warnOnce('drafts', Snapshots.fullWarning(Snapshots.fullness(payload.length, Snapshots.LOCAL_LIMIT), 'drafts'));
 
     var localOk = windowsUi.storeLocal(payload);
-    var idbOk = await storeRecoveryCopy(payload);
+    var bridge = syncScriptableState();
+    var idbOk = (await storeRecoveryCopy(payload)) || (!localOk && await bridge);
 
     if (localOk || idbOk) {
       state.saveFailed = false;
@@ -610,7 +608,6 @@
       var kept = fileUi.saved(doc);
       showSave(localOk ? 'saved' : 'recovery', kept.file || (localOk ? 'Saved locally' : 'Saved on this device'),
         localOk ? recoveryUi.note() : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
-      syncScriptableState();
       accountUi.syncSoon();
       noteDraftsSaved();
       return true;
@@ -1262,8 +1259,10 @@
   /** What was changed in this window over what another stored since (ADR 0081). */
   function writeSettings() {
     var rawSet = windowsUi.settingsToStore(settingsForPersistence());
-    localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
     device.put(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
+    try {
+      localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
+    } catch (_) { /* full or blocked: the settings stay in this window, and in Scriptable's store */ }
   }
 
   /** Store the settings and nothing more: for what is kept on this device only and changes nothing on the page (the backup record, ADR 0049). */
@@ -8993,7 +8992,7 @@
     el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
-    windowsUi.begin(bootFromScriptable ? localStorage.getItem(STORAGE_DOCS_KEY) : bootLocalDocsRaw, bootFromScriptable);
+    windowsUi.begin(bootLocalDocsRaw, bootFromScriptable);
     if (!bootFromScriptable) recoveryUi.begin(bootLocalDocsRaw, firstRun.made);
     arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag

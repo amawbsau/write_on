@@ -355,3 +355,58 @@ test('signed in, two windows syncing at once send each draft once, never an olde
   assert.deepEqual([here(a), here(b)], [['Harbour | The boats, and more.'], ['Harbour | The boats, and more.']]);
   await close(at);
 });
+
+/* Where the browser's storage is refused --------------------------------------------------------- */
+
+/** As in Scriptable's web view, a page with no address of its own: storage, channels and locks throw when touched. */
+function refused(win) {
+  function refuse() { throw new win.DOMException('The operation is insecure.', 'SecurityError'); }
+  Object.defineProperty(win, 'localStorage', { get: refuse });
+  win.BroadcastChannel = refuse;
+  Object.defineProperty(win.navigator, 'locks', { get: refuse });
+  win.indexedDB = { open: refuse };
+}
+
+test('on Scriptable with storage refused, the page opens on its drafts, and a save and a setting both reach its store', async function () {
+  var saves = [];
+  var errors = [];
+  var ctx = appDom.open({ beforeParse: function (win) {
+    refused(win);
+    win.addEventListener('error', function (ev) { errors.push(ev.message); });
+    win.__WRITE_ON_SCRIPTABLE_BOOT__ = { activeDocId: 'Harbour', docs: [draft('Harbour', 'The boats.')], settings: { theme: 'sepia' } };
+    win.scriptableAPI = { saveState: function (kept) { saves.push(JSON.parse(JSON.stringify(kept))); return Promise.resolve(true); } };
+  } });
+  assert.equal(ctx.doc.documentElement.getAttribute('data-booted'), 'true');
+  assert.match(page(ctx), /The boats\./);
+  type(ctx, 'The boats came in.');
+  assert.equal(await ctx.App.saveNow(), true);
+  assert.equal(text(saves[saves.length - 1].docs[0]), 'Harbour | The boats came in.');
+  assert.match(ctx.doc.getElementById('saveStatus').textContent, /^Saved/);
+  var chrome = saves[saves.length - 1].settings.chrome;
+  ctx.App.toggleMinimalChrome();
+  assert.notEqual(saves[saves.length - 1].settings.chrome, chrome);
+  assert.deepEqual(errors, []);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('with storage refused and no other store, the page still opens and says that the save failed', async function () {
+  var ctx = appDom.open({ beforeParse: refused });
+  assert.equal(ctx.doc.documentElement.getAttribute('data-booted'), 'true');
+  type(ctx, 'Nowhere to keep it.');
+  assert.equal(await ctx.App.saveNow(), false);
+  assert.match(ctx.doc.getElementById('saveStatus').textContent, /Save failed/);
+  ctx.win.close();
+});
+
+test('locks refused: the sync goes on without them', async function () {
+  var server = fakeServer({ id: 'u1', name: 'Writer', admin: false });
+  var at = place([draft('Harbour', 'The boats.')]);
+  var ctx = await open(at, { beforeParse: function (win) {
+    win.fetch = server.fetch;
+    Object.defineProperty(win.navigator, 'locks', { value: { request: function () { return Promise.reject(new Error('SecurityError')); } } });
+  } });
+  await ctx.state.accountReady;
+  await ctx.App.syncNow();
+  assert.equal(server.texts().length, 1);
+  await close(at);
+});

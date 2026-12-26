@@ -20,6 +20,15 @@ function texts(docs) { return Array.from(docs, text).sort(); }
 function textsIn(raw) { return texts(JSON.parse(raw).docs); }
 
 async function anyOrder(seed, options) {
+  try {
+    return await run(seed, options);
+  } catch (err) {
+    if (err.message.indexOf('seed ') !== 0) err.message = 'seed ' + seed + ': ' + err.message;
+    throw err;
+  }
+}
+
+async function run(seed, options) {
   var opts = options || {};
   var pick = sim.random(seed);
   var world = sim.simulate([draft('Harbour'), draft('Quay')], {
@@ -112,3 +121,8 @@ test('late, and closed in the middle of it', function () { return all({ lag: 12,
 test('one writer going from window to window never finds a draft kept twice', async function () {
   for (var seed = FROM; seed < FROM + SEEDS; seed += 1) await oneWriter(seed);
 });
+
+// Found in review of #350: the windows undid each other's settling of one draft for ever, and a third
+// window took the later of two versions written five milliseconds apart by windows that then closed.
+test('seed 20013, late: three windows that never settled', function () { return anyOrder(20013, { lag: 12 }); });
+test('seed 20290, late and closed: two windows closed at once, a third left', function () { return anyOrder(20290, { lag: 12, closes: true }); });
