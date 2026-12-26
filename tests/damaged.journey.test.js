@@ -79,6 +79,16 @@ test('on the owner’s phone the copies are read, saved as a file and deleted in
   var raw = '{"theme":"dark","customerWords":["cold feet"],"swipeFi';
   var at = await open({ writeon_settings_v1: raw, writeon_log_v1: '{"days"' }, { viewport: { width: 384, height: 685 }, hasTouch: true, isMobile: true });
   var page = at.page;
+  var corner = await (await told(page)).evaluate(function (node) {
+    var text = document.createRange();
+    text.selectNodeContents(node.firstChild);
+    var r = parseFloat(getComputedStyle(node).borderTopLeftRadius);
+    var box = node.getBoundingClientRect();
+    var first = text.getClientRects()[0];
+    r = Math.min(r, box.height / 2);
+    return Math.hypot(r - (first.left - box.left), r - (first.top - box.top)) <= r;
+  });
+  assert.ok(corner, 'the message’s first letters are inside its rounded corner');
   await (await told(page)).getByRole('button', { name: 'Show in Settings' }).tap();
   await page.locator('#damagedList li').nth(1).waitFor();
   var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark'];
