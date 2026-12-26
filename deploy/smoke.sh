@@ -109,6 +109,9 @@ compose logs server | grep '"msg":"listening"' | grep '"drafts":"sealed"' | grep
 echo "smoke: the listening line says sealed"
 
 compose logs server | grep '"msg":"listening"' | grep -q '"pdf":"on"'
+limits=$(docker inspect -f '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}}' "$(compose ps -q server)")
+[ "$limits" = "3221225472 2000000000 256" ] || { echo "smoke: the server's container has the limits $limits" >&2; exit 1; }
+echo "smoke: the server runs within 3 GB, two CPUs and 256 processes"
 
 # A second build that changes nothing, as `deploy.sh upgrade` makes when only the scripts changed:
 # Docker's containerd image store gives it a new id and Compose recreates nothing, so deploy.sh
