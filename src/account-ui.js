@@ -808,24 +808,29 @@
 
     var SYNC_AFTER_SAVE_MS = 3000;
     var SYNC_EVERY_MS = 60000;
-    var sync = { books: null, running: null, again: false, soon: null, every: null, welcome: null, blank: null };
+    var sync = { books: null, kept: true, passing: false, running: null, again: false, soon: null, every: null, welcome: null, blank: null };
 
-    function syncBooks() {
-      if (!sync.books) {
-        try {
-          sync.books = Sync.readBooks(localStorage.getItem(Sync.STORAGE_KEY));
-        } catch (_) {
-          sync.books = {};
-        }
+    function storedBooks() {
+      try {
+        return Sync.readBooks(localStorage.getItem(Sync.STORAGE_KEY));
+      } catch (_) {
+        return sync.books || {};
       }
+    }
+
+    /** The books as stored, since another window syncs too (ADR 0081); the ones here while a pass runs, or if they couldn't be stored. */
+    function syncBooks() {
+      if (!sync.passing && sync.kept) sync.books = storedBooks();
       return sync.books;
     }
 
     function keepSyncBooks() {
+      Sync.takeForgotten(sync.books, storedBooks());
       try {
-        localStorage.setItem(Sync.STORAGE_KEY, JSON.stringify(syncBooks()));
+        localStorage.setItem(Sync.STORAGE_KEY, JSON.stringify(sync.books));
+        sync.kept = true;
       } catch (_) {
-        // the next pass finds the same drafts again; nothing is lost
+        sync.kept = false; // these stay in use, so nothing is sent twice
       }
     }
 
@@ -862,7 +867,7 @@
       fresh.title = draft.title;
       var doc = old ? SourceText.takeIn(old, fresh) : fresh;
       doc.updatedAt = draft.updatedAt || Date.now();
-      doc.editedAt = doc.updatedAt;
+      doc.editedAt = Math.max(doc.updatedAt, old && old.editedAt ? old.editedAt + 1 : 0); // later than here, though the server's clock is behind: another window takes it as the newer (ADR 0081)
       // Words written on another device aren't today's words here.
       state.seenDrafts[doc.id] = { text: Core.serializeWorkingMarkdown(doc, { forComparing: true }), at: doc.editedAt };
       return doc;
@@ -923,9 +928,15 @@
       toggleDraftsSidebar(true);
     }
 
+    /** Source shows the words from before, or another window's words wait for the page: nothing to send or take just now. */
+    function cannotTake() {
+      return state.sourceMode || app.windowsUi.holding();
+    }
+
     function afterSyncPass(run) {
       var book = syncBooks()[account.user.id];
-      if (state.sourceMode) run.changes = []; // Source was opened meanwhile and shows the text from before: the next pass fetches them again
+      app.windowsUi.meetStored(); // what another window wrote meanwhile is no draft the server's may be written over
+      if (cannotTake()) run.changes = []; // Source was opened meanwhile and shows the text from before: the next pass fetches them again
       var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
       keepSyncBooks();
       showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
@@ -988,20 +999,32 @@
         return sync.running;
       }
       if (state.sourceMode) return Promise.resolve(null);
-      if (purgeDeletedDrafts()) afterShelfChange();
-      var user = account.user;
-      sync.running = Sync.pass(account.api, Sync.book(syncBooks(), user.id), syncItems()).then(function (run) {
-        return run.status === 'ok' && account.user === user ? syncShelves(user, run) : run;
+      // One window at a time, each from what the last one stored: no older draft is sent, and none twice (ADR 0081).
+      sync.running = app.windowsUi.oneAtATime(function () {
+        return app.windowsUi.look().then(syncPass);
       }).then(function (run) {
-        return run.status === 'ok' && account.user === user ? hosted.syncLog(user, run) : run;
-      }).then(function (run) {
-        if (account.user === user) afterSyncPass(run);
         sync.running = null;
         if (!sync.again) return run;
         sync.again = false;
         return syncNow();
       });
       return sync.running;
+    }
+
+    function syncPass() {
+      var user = account.user;
+      if (!user || cannotTake()) return null;
+      if (purgeDeletedDrafts()) afterShelfChange();
+      var book = Sync.book(syncBooks(), user.id);
+      sync.passing = true;
+      return Sync.pass(account.api, book, syncItems()).then(function (run) {
+        return run.status === 'ok' && account.user === user ? syncShelves(user, run) : run;
+      }).then(function (run) {
+        return run.status === 'ok' && account.user === user ? hosted.syncLog(user, run) : run;
+      }).then(function (run) {
+        if (account.user === user) afterSyncPass(run);
+        return run;
+      }).finally(function () { sync.passing = false; });
     }
 
     /** After a save here, a pass a few seconds later (saves come with typing). */

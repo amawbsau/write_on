@@ -227,6 +227,8 @@ src/typing-pause.js
 src/view-mode.js
 src/watch-list.js
 src/welcome.js
+src/windows-ui.js
+src/windows.js
 src/words.js
 src/writing-chain.js
 src/writing-log.js

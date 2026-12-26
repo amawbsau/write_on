@@ -305,6 +305,10 @@
     // What the recovery copy at boot (src/recovery-ui.js) uses of app.js.
     docsKey: STORAGE_DOCS_KEY,
     rememberDraftTexts: rememberDraftTexts,
+    // What several windows on the same drafts (src/windows-ui.js) use of app.js.
+    settingsKey: STORAGE_SETTINGS_KEY,
+    anyPopoverOpen: anyPopoverOpen,
+    draftMoved: draftMoved,
     recoveryRead: offerOnFirstRun,
     openWhereLeftOff: function () { keepWriting.openWhereLeftOff(); },
     // What the Lab's places (src/lab-ui.js) still use of app.js: the Lab drawer and its finding cards, the
@@ -392,7 +396,10 @@
 
   // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js), installed first: later parts are handed these.
   var timelapseUi = globalThis.WriteOnTimelapseUi.install(appContext);
+  var windowsUi = globalThis.WriteOnWindowsUi.install(appContext);
+  appContext.windowsUi = windowsUi;
   var recoveryUi = globalThis.WriteOnRecoveryUi.install(appContext);
+  appContext.recoveryUi = recoveryUi;
   var recordHistorySnapshot = timelapseUi.recordHistorySnapshot;
   var markSessionActivity = timelapseUi.markSessionActivity;
   var ensureStartOfDay = timelapseUi.ensureStartOfDay;
@@ -571,7 +578,7 @@
   async function storeRecoveryCopy(payload) {
     if (recoveryUi.isUnread()) return false;
     try {
-      return await device.put(STORAGE_DOCS_KEY, payload);
+      return await windowsUi.storeRecovery(payload);
     } catch (_) {
       return false;
     }
@@ -579,15 +586,13 @@
 
   async function saveToStorage() {
     finishUi.guard(); // nothing writes a change to a finished draft's text (OQ-09, ADR 0065)
+    windowsUi.meetStored(); // what another window stored since is joined, not written over (ADR 0081)
     var doc = activeDoc();
-    if (doc) {
-      noteDraftEdit(doc);
-      doc.updatedAt = Date.now();
-    }
+    if (doc) doc.updatedAt = Date.now();
     if (recoveryUi.isUnread()) recoveryUi.hold();
     var payload;
     try {
-      payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
+      payload = windowsUi.payload();
     } catch (err) {
       state.saveFailed = true;
       showSave('failed', 'Save failed — click to retry', 'The draft could not be prepared for saving. Click to retry, or use File & Export to make a backup.');
@@ -595,11 +600,7 @@
     }
     warnOnce('drafts', Snapshots.fullWarning(Snapshots.fullness(payload.length, Snapshots.LOCAL_LIMIT), 'drafts'));
 
-    var localOk = false;
-    try {
-      localStorage.setItem(STORAGE_DOCS_KEY, payload);
-      localOk = true;
-    } catch (_) {}
+    var localOk = windowsUi.storeLocal(payload);
     var idbOk = await storeRecoveryCopy(payload);
 
     if (localOk || idbOk) {
@@ -614,6 +615,7 @@
       return true;
     }
 
+    windowsUi.notStored();
     state.saveFailed = true;
     showSave('failed', 'Save failed — click to retry', 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.');
     showToast('Save failed — export a backup or click the save status to retry');
@@ -766,6 +768,7 @@
     }
 
     loadWritingLog();
+    windowsUi.beginSettings();
 
     try {
       var rawSettings = localStorage.getItem(STORAGE_SETTINGS_KEY);
@@ -1255,12 +1258,17 @@
     return Boolean(s.provider && s.provider !== 'none' && (aiKeyParam() || s.provider === 'ollama'));
   }
 
+  /** What was changed in this window over what another stored since (ADR 0081). */
+  function writeSettings() {
+    var rawSet = windowsUi.settingsToStore(settingsForPersistence());
+    localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
+    device.put(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
+  }
+
   /** Store the settings and nothing more: for what is kept on this device only and changes nothing on the page (the backup record, ADR 0049). */
   function storeSettings() {
     try {
-      var rawSet = JSON.stringify(settingsForPersistence());
-      localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
-      device.put(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
+      writeSettings();
       syncScriptableState();
     } catch (_) {
       // ignore
@@ -4021,6 +4029,27 @@
     state.redoStack = state.redoStack.filter(ofOthers);
     clearedRedo = null;
     editedTake = null;
+  }
+
+  /**
+   * What was here as `from` is now the draft `to`, as another window's version keeps the id (ADR 0081):
+   * the page, Source, Time-Lapse and the Undo and Redo steps go on with it, and nothing on the page moves.
+   */
+  function draftMoved(from, to) {
+    function renamed(json) {
+      return json && JSON.stringify(Object.assign(JSON.parse(json), { id: to, filePath: null }));
+    }
+    state.undoStack.concat(state.redoStack, clearedRedo ? clearedRedo.redo : []).forEach(function (step) {
+      if (step.docId !== from) return;
+      step.docId = to;
+      step.json = renamed(step.json);
+      if (step.left) step.left = renamed(step.left);
+    });
+    if (state.activeDocId === from) state.activeDocId = to;
+    [sourceShown, state.timelapse].forEach(function (place) {
+      if (place && place.docId === from) place.docId = to;
+    });
+    state.seenDrafts[to] = state.seenDrafts[from];
   }
 
   function pushUndoStep(docId, json) {
@@ -8963,6 +8992,7 @@
     el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
+    windowsUi.begin(bootFromScriptable ? localStorage.getItem(STORAGE_DOCS_KEY) : bootLocalDocsRaw, bootFromScriptable);
     if (!bootFromScriptable) recoveryUi.begin(bootLocalDocsRaw, firstRun.made);
     arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
@@ -8972,9 +9002,7 @@
     tidyShelves();
     rememberDraftTexts();
     try {
-      var sanitizedBootSettings = JSON.stringify(settingsForPersistence());
-      localStorage.setItem(STORAGE_SETTINGS_KEY, sanitizedBootSettings);
-      device.put(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
+      writeSettings();
     } catch (_) {}
     applySettingsToDom();
     renderBackupLine();

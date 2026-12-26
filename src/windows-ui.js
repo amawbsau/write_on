@@ -1,0 +1,413 @@
+/*
+ * Write_On open in several windows or tabs at once (docs/adr/0081; the rules are src/windows.js).
+ * Before every save what another window stored is joined with what is here, so no save writes over
+ * another's words; and a window left alone follows what another stored, without moving the writer.
+ * localStorage is the copy the windows meet in; where it is full, the recovery copy, changed in one
+ * transaction (ADR 0080). The settings are joined in the same way, and one window at a time syncs.
+ * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var DraftLists = root.WriteOnDraftLists;
+  var Policy = root.WriteOnStoragePolicy;
+  var Settings = root.WriteOnSettings;
+  var Sync = root.WriteOnSync;
+  var Windows = root.WriteOnWindows;
+
+  var MOMENT_MS = 2000; // longer than another process takes to see what this one stored
+  var FOLLOW_MS = 400; // another window's saves come with its typing: followed once they pause
+  var HELD_MS = 1000;
+  var TOLD_MS = 20000;
+  var SYNC_LOCK = 'writeon_sync';
+  var CHANNEL = 'writeon_windows'; // carries no words, only that something was stored
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    // The stored drafts as text: as this window last knew them, and each copy as it last saw it.
+    var last = null;
+    var local = null;
+    var recovery = null;
+    var past = []; // of the last moment, [{ raw, now, at }]: what `last` was, and what this window then wrote (null: another did)
+    var before = { last: null, local: null }; // both as they were before the last write
+    var waiting = {}; // what a draft that can't be changed here just now is to become (Windows.join)
+    var event = null; // the last storage event's value
+    var awaited = null; // a value read before its event came: the events until then are of older ones
+    var alone = false; // Scriptable: its own store is the drafts
+    var localHolds = true;
+    var marks = {}; // { id: how the draft was marked when last looked at }
+    var open = null; // the draft shown at the last save
+    var timer = null;
+    var forgetting = null;
+    var settings = {}; // the settings as this window last read or stored them
+
+    function read(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    /** Whether another window has stored something in localStorage since this one last read or wrote it. */
+    function unmet() {
+      var raw = read(app.docsKey);
+      return Boolean(raw) && raw !== local;
+    }
+
+    /** Whether this window knew `raw` stored, now or lately. */
+    function known(raw) {
+      return !raw || raw === last || raw === local || past.some(function (p) { return p.raw === raw; });
+    }
+
+    /** A reader of stored drafts that parses each text once. */
+    function reader() {
+      var read = new Map();
+      return function (raw) {
+        if (!read.has(raw)) read.set(raw, (Policy.parseDocsPayload(raw) || { docs: [] }).docs);
+        return read.get(raw);
+      };
+    }
+
+    function dropOld() {
+      var now = Date.now();
+      past = past.filter(function (p) { return now - p.at < MOMENT_MS; });
+    }
+
+    /** `raw` is what is stored now; `own` when this window wrote it. */
+    function nowStored(raw, own) {
+      dropOld();
+      past.push({ raw: last, now: own ? raw : null, at: Date.now() });
+      last = raw;
+      clearTimeout(forgetting);
+      forgetting = setTimeout(dropOld, MOMENT_MS);
+    }
+
+    function holding() {
+      return Object.keys(waiting).length > 0;
+    }
+
+    /** Whether the page is in the middle of something a redraw would take away: Source, Time-Lapse, an open popover, a field. */
+    function busy() {
+      var field = document.activeElement;
+      return Boolean(state.sourceMode || state.timelapse || state.earState.active || app.anyPopoverOpen() ||
+        (field && /^(INPUT|TEXTAREA|SELECT)$/.test(field.tagName) && field.id !== 'docTitleInput' && !field.closest('.wo-hidden')));
+    }
+
+    /* Joining what is stored --------------------------------------------------------------------- */
+
+    /**
+     * `raw`, stored by another window, joined with the drafts here; `write` is a write of this one's
+     * that was still on its way. Gives { lacks: whether `raw` lacks something of what is here, brought:
+     * whether it brought anything }.
+     */
+    function meet(raw, write) {
+      var stored = Policy.parseDocsPayload(raw);
+      if (!stored) return { lacks: false, brought: false }; // damaged, or nothing: there is nothing to join
+      noteEdits();
+      dropOld();
+      var docsIn = reader();
+      var lately = past.concat(write || []);
+      var held = {};
+      Object.keys(waiting).forEach(function (id) { held[id] = waiting[id].base; });
+      var out = Windows.join(state.docs, stored.docs, {
+        base: docsIn(last),
+        seen: lately.map(function (p) { return docsIn(p.raw); }),
+        writes: lately.filter(function (p) { return p.now; }).map(function (p) { return { was: docsIn(p.raw), now: docsIn(p.now), at: p.at }; }),
+        held: held
+      }, {
+        copyId: function (text) { return 'doc_' + Sync.sum(text).replace(/\./g, '_'); },
+        holds: function (id) { return id === state.activeDocId && busy(); }
+      });
+      if (raw !== last) nowStored(raw, false);
+      waiting = out.waiting;
+      take(out);
+      return { lacks: out.lacks, brought: out.taken.length + out.both.length + out.gone.length > 0 };
+    }
+
+    /** How each draft is marked now; one marked otherwise here since is `dated`. */
+    function noteMarks(dated) {
+      var was = marks;
+      marks = {};
+      state.docs.forEach(function (doc) {
+        marks[doc.id] = Windows.marksOf(doc);
+        if (dated && was[doc.id] && was[doc.id] !== marks[doc.id]) doc.updatedAt = Date.now();
+      });
+    }
+
+    /** The edits of the draft shown, and of the one shown before it, and every mark, dated: a version's date says which is the later. */
+    function noteEdits() {
+      noteMarks(true);
+      [open, state.activeDocId].forEach(function (id) {
+        var doc = app.draftById(id);
+        if (doc) app.noteDraftEdit(doc);
+      });
+      open = state.activeDocId;
+    }
+
+    /** What localStorage holds now, joined if another window stored it, before every save. Whether it lacks something of what is here. */
+    function meetStored() {
+      noteEdits();
+      if (!unmet()) return holding() && meet(last).lacks;
+      var raw = local = read(app.docsKey);
+      awaited = raw === event ? null : raw;
+      return meet(raw).lacks;
+    }
+
+    /** The draft `into`, the same object, with what `now` holds. */
+    function bring(into, now) {
+      function fill(target, source) {
+        Object.keys(target).forEach(function (key) { if (!(key in source)) delete target[key]; });
+        return Object.assign(target, source);
+      }
+      var meta = fill(into.meta || {}, now.meta);
+      return fill(into, Object.assign({}, now, { meta: meta }));
+    }
+
+    /** Words another window wrote aren't words written here: neither counted nor dated now. */
+    function see(doc) {
+      state.seenDrafts[doc.id] = { text: Core.serializeWorkingMarkdown(doc, { forComparing: true }), at: doc.editedAt };
+    }
+
+    function take(out) {
+      var live = {};
+      var was = {};
+      var shown = state.activeDocId;
+      state.docs.forEach(function (doc) { live[doc.id] = doc; });
+      Object.keys(out.moved).forEach(function (id) {
+        var copy = out.moved[id];
+        live[copy] = live[copy] || live[id];
+        delete live[id];
+        app.draftMoved(id, copy);
+      });
+      out.taken.forEach(function (id) { if (live[id]) was[id] = JSON.stringify(live[id]); });
+      open = state.activeDocId;
+      state.docs = out.docs.map(function (doc) { return live[doc.id] ? bring(live[doc.id], doc) : doc; });
+      out.taken.forEach(function (id) {
+        var doc = app.draftById(id);
+        see(doc);
+        if (was[id]) app.stepsAfterSync(doc, was[id]);
+      });
+      noteMarks(false);
+      ['undoStack', 'redoStack'].forEach(function (name) {
+        state[name] = state[name].filter(function (step) { return out.gone.indexOf(step.docId) === -1; });
+      });
+      if (out.taken.length || out.gone.length || out.both.length) show(shown, out);
+    }
+
+    /* The page ----------------------------------------------------------------------------------- */
+
+    /** Where the caret is in the page's text, to be put back when the page is drawn again. */
+    function caret() {
+      var editable = document.activeElement && document.activeElement.closest('#editorContainer .wo-editable');
+      return editable && { id: editable.closest('.wo-block').getAttribute('data-block-id'), offset: app.caretOffsetIn(editable) };
+    }
+
+    function redraw() {
+      var place = caret();
+      var scroller = el('pageContainer');
+      var top = scroller.scrollTop;
+      app.renderPageBlocks();
+      var editable = place && el('editorContainer').querySelector('.wo-block[data-block-id="' + place.id + '"] .wo-editable');
+      if (editable) {
+        editable.focus({ preventScroll: true });
+        app.placeCaretAt(editable, Math.max(place.offset, 0));
+      }
+      scroller.scrollTop = top;
+    }
+
+    /** The page as the joined drafts have it: the draft shown stays, unless another window deleted it. */
+    function show(shown, out) {
+      app.keepADraftShown();
+      var stays = state.activeDocId === (out.moved[shown] || shown);
+      if (!stays || (out.taken.indexOf(shown) !== -1 && !out.moved[shown])) {
+        app.finishUi.arrived(); // a finished draft is taken as it comes (ADR 0065)
+        redraw();
+      } else {
+        app.renderDraftsList();
+      }
+      if (!stays) app.showToast('The draft shown here was deleted in another window.');
+      if (out.both.length) app.showToast(keptTwice(out, shown), null, TOLD_MS);
+    }
+
+    function keptTwice(out, shown) {
+      return 'Changed in two windows, so both versions are in the Library: ' + out.both.map(DraftLists.title).join(', ') + '.' +
+        (out.moved[shown] ? ' You are writing in your own.' : '');
+    }
+
+    /* Following --------------------------------------------------------------------------------- */
+
+    function followSoon(ms) {
+      clearTimeout(timer);
+      timer = setTimeout(follow, ms);
+    }
+
+    /** Take what another window stored; store again only if it lacks something of what is here. */
+    function follow() {
+      clearTimeout(timer);
+      var idle = holding() && busy() && !unmet();
+      if (!idle && meetStored()) app.saveToStorage();
+      if (holding()) followSoon(HELD_MS);
+    }
+
+    /** Another window stored. A value already written over, perhaps by a window that hadn't seen it, is joined from the event itself. */
+    function onStorage(ev) {
+      if (ev.key === app.settingsKey) return followSettings();
+      if (ev.key !== app.docsKey || !ev.newValue) return;
+      event = ev.newValue;
+      var overtaken = !awaited && !known(event) && event !== read(app.docsKey);
+      if (awaited === event) awaited = null;
+      if (overtaken && meet(event).brought) app.saveToStorage();
+      else followSoon(FOLLOW_MS);
+    }
+
+    /** Both copies looked at: before a sync, when the writer comes to this window, and when another says that only the recovery copy had room. */
+    function look(ev) {
+      if (alone) return Promise.resolve();
+      follow();
+      if (app.recoveryUi.isUnread()) return Promise.resolve();
+      return app.device.get(app.docsKey).then(function (raw) {
+        if (raw === recovery || known(raw) || !(ev || notOlder(raw, local))) return;
+        recovery = raw;
+        if (meet(raw).lacks) app.saveToStorage();
+      }).catch(function () { /* it couldn't be read: the next save looks again */ });
+    }
+
+    function lookWhenBack() {
+      if (document.visibilityState !== 'hidden') look();
+    }
+
+    /* Storing ------------------------------------------------------------------------------------ */
+
+    /** The drafts to store: a draft that can't be changed here just now as the other window left it. */
+    function payload() {
+      var docs = state.docs.map(function (doc) { return waiting[doc.id] ? waiting[doc.id].draft : doc; });
+      return JSON.stringify({ activeDocId: state.activeDocId, docs: docs.filter(Boolean) });
+    }
+
+    /** Write localStorage's copy. False when it is full or missing. */
+    function storeLocal(raw) {
+      before = { last: last, local: local };
+      try {
+        localStorage.setItem(app.docsKey, raw);
+        local = raw;
+        localHolds = true;
+      } catch (_) {
+        localHolds = false;
+      }
+      nowStored(raw, true);
+      return localHolds;
+    }
+
+    /** Neither copy took the last write: what was known before it still is what is stored. */
+    function notStored() {
+      last = before.last;
+      past.pop();
+    }
+
+    /** Whether `raw` was stored no earlier than `than`: it may hold words that `than` hasn't. */
+    function notOlder(raw, than) {
+      return Policy.newestEdit(Policy.parseDocsPayload(raw)) >= Policy.newestEdit(Policy.parseDocsPayload(than));
+    }
+
+    /**
+     * Write the recovery copy: what localStorage holds by then, so an older save that lands late
+     * never stands. Words that only the recovery copy has (another window's localStorage was full)
+     * are joined first, in the same transaction.
+     */
+    function storeRecovery(raw) {
+      var from = { raw: before.last, now: raw, at: Date.now(), local: before.local };
+      return app.device.update(app.docsKey, function (stored) {
+        if (!alone && stored !== recovery && !known(stored) && notOlder(stored, from.local)) {
+          meet(stored, from);
+          raw = payload();
+          storeLocal(raw);
+        }
+        recovery = (localHolds && read(app.docsKey)) || raw;
+        return recovery;
+      }).then(function (wrote) {
+        if (!localHolds && channel) channel.postMessage('stored'); // no storage event says so
+        return wrote;
+      });
+    }
+
+    /** What this launch found in localStorage. */
+    function begin(raw, own) {
+      last = raw;
+      local = raw;
+      alone = own;
+    }
+
+    /** The recovery copy has been read, and `taken` if the drafts are now its. */
+    function recoveryRead(raw, taken) {
+      recovery = raw;
+      if (!taken) return;
+      nowStored(raw, false);
+    }
+
+    /* The settings: each window stores what was changed in it, and takes the others' lists --------- */
+
+    function storedSettings() {
+      try {
+        return JSON.parse(read(app.settingsKey));
+      } catch (_) {
+        return null;
+      }
+    }
+
+    /** The settings to store, `own` joined with what is stored. The lists (shelves, folders, words) are taken here too. */
+    function settingsToStore(own) {
+      var stored = storedSettings();
+      var out = stored && typeof stored === 'object' ? Windows.joinSettings(stored, settings, own) : own;
+      settings = own;
+      Object.keys(own).forEach(function (name) {
+        if (!Array.isArray(own[name]) || !Array.isArray(out[name]) || Windows.same(own[name], out[name])) return;
+        own[name] = out[name];
+        state.settings[name] = JSON.parse(JSON.stringify(out[name]));
+      });
+      return JSON.stringify(Settings.forStorage(out));
+    }
+
+    function followSettings() {
+      settingsToStore(Settings.forStorage(state.settings));
+      app.renderDraftsList();
+      app.renderIdeas();
+    }
+
+    function beginSettings() {
+      settings = storedSettings() || {};
+    }
+
+    /** `work` while no other window does the same, where the browser has locks. */
+    function oneAtATime(work) {
+      var locks = navigator.locks;
+      return locks ? locks.request(SYNC_LOCK, work) : work();
+    }
+
+    var channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null;
+    if (channel) channel.onmessage = look;
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', lookWhenBack);
+    document.addEventListener('visibilitychange', lookWhenBack);
+
+    return {
+      begin: begin,
+      beginSettings: beginSettings,
+      holding: holding,
+      look: look,
+      meetStored: meetStored,
+      notStored: notStored,
+      oneAtATime: oneAtATime,
+      payload: payload,
+      recoveryRead: recoveryRead,
+      settingsToStore: settingsToStore,
+      storeLocal: storeLocal,
+      storeRecovery: storeRecovery,
+      unmet: unmet
+    };
+  }
+
+  root.WriteOnWindowsUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
