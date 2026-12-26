@@ -91,6 +91,19 @@
     return changed;
   }
 
+  /** What another window forgot (`stored`, the books it left in storage) while this one's pass had its own in hand. */
+  function takeForgotten(books, stored) {
+    Object.keys(books).forEach(function (userId) {
+      var b = book(books, userId);
+      book(stored, userId).gone.forEach(function (serverId) {
+        var localId = Object.keys(b.map).filter(function (id) { return b.map[id].id === serverId; })[0];
+        if (!localId) return;
+        delete b.map[localId];
+        b.gone.push(serverId);
+      });
+    });
+  }
+
   /** Is the server's draft known to this book, as a draft here or one on its way out? */
   function mapped(b, serverId) {
     if (b.gone.indexOf(serverId) !== -1) return true;
@@ -328,6 +341,7 @@
     readBooks: readBooks,
     book: book,
     forget: forget,
+    takeForgotten: takeForgotten,
     mapped: mapped,
     pass: pass,
     apply: apply,

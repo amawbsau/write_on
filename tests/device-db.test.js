@@ -98,3 +98,12 @@ test('the store is made the first time, and an error with no reason still has wo
   await assert.rejects(DeviceDb.create(factory(true)).get('a'), /IndexedDB open failed/);
   assert.deepEqual(made, ['kv']);
 });
+
+test('a change that throws stores nothing and rejects with its own error; the next one succeeds', async function () {
+  var d = open();
+  await d.db.put('a', 'one');
+  await assert.rejects(d.db.update('a', function () { throw new Error('no change made'); }), /no change made/);
+  assert.equal(await d.db.get('a'), 'one');
+  assert.equal(await d.db.update('a', function (was) { return was + ' and two'; }), true);
+  assert.equal(await d.db.get('a'), 'one and two');
+});

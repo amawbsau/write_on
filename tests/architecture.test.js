@@ -24,6 +24,7 @@ var LOGIC_MODULES = {
   'src/publishing.js': [], // the network is transport.js
   'src/spellcheck.js': [],
   'src/storage-policy.js': [],
+  'src/windows.js': [],
   'src/device-db.js': [], // the page passes in its IndexedDB
   'src/file-status.js': [],
   'src/lab.js': [],
