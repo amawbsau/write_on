@@ -34,6 +34,8 @@ npm run build:win    # Rebuilds write_on.html + Windows x64 Electron .exe and .z
 npm run build:all    # Also the Windows browser bundle and the iPad builds
 ```
 
+`npm run serve:ipad` (after `npm run build:ipad`) serves the home-screen app to an iPad on the same network, so it listens on every address of the computer. It and `Start_Write_On_Browser.bat`, which only its own computer can reach, have a small relay for Ghost and LinkedIn that answers only Write_On's own page, opened at an address the server prints (or `localhost`), and connects only to public https addresses.
+
 `write_on.html` is built from `src/`: edit `src/`, never the built file. A copy edited by hand is brought back with `node scripts/import-build.js <copy> --write`.
 
 ---

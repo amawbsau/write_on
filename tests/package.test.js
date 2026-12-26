@@ -262,9 +262,10 @@ test('iPad PWA bundle includes valid PNG icons, manifest, offline SW, zip, and l
         writeHead: function (code, hdrs) { this.statusCode = code; this.headers = hdrs || {}; },
         end: function (data) { this.body = Buffer.isBuffer(data) ? data : Buffer.from(String(data || '')); resolve(this); }
       };
-      serveMod.handleIpadRequest(pwaDir, { url: '/__writeon_proxy?url=' + encodeURIComponent(blockedProxyTargets[p]), method: 'GET', headers: {} }, resObj);
+      serveMod.handleIpadRequest(pwaDir, { url: '/__writeon_proxy?url=' + encodeURIComponent(blockedProxyTargets[p]), method: 'GET', headers: { host: 'localhost:8080', 'x-writeon-relay': '1' }, socket: { localPort: 8080 } }, resObj);
     });
     assert.equal(bRes.statusCode, 403, 'Expected 403 for blocked proxy target: ' + blockedProxyTargets[p]);
+    assert.match(String(bRes.body), /^(Proxy allows https|Blocked)/, 'refused for its address');
     assert.equal(bRes.headers['X-WriteOn-Proxy'], '1');
   }
 
