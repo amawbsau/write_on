@@ -11,7 +11,7 @@ var http = require('node:http');
 var os = require('node:os');
 var path = require('node:path');
 var spawn = require('node:child_process').spawn;
-var electronDriver = require('playwright')._electron;
+var starting = require('./helpers/start-app.js');
 
 var ROOT = path.resolve(__dirname, '..');
 var APP = path.resolve(ROOT, process.env.WRITE_ON_ELECTRON_APP || '.');
@@ -24,17 +24,18 @@ function tempDir(name) {
 
 /** The app started on a fresh profile, its default browser stood in for: what it is given is kept in `opened()`. */
 async function launch(userData, args) {
-  var app = await electronDriver.launch({
+  return starting.startApp({
     args: ROOT_ARGS.concat(args || [], [APP]),
     env: Object.assign({}, process.env, { WRITE_ON_USER_DATA: userData || tempDir('hardening') })
+  }, async function (app) {
+    var win = await app.firstWindow();
+    await win.waitForSelector('.wo-editable');
+    await app.evaluate(function (electron) {
+      globalThis.__opened = [];
+      electron.shell.openExternal = function (url) { globalThis.__opened.push(url); return Promise.resolve(); };
+    });
+    return { app: app, win: win, opened: function () { return app.evaluate(function () { return globalThis.__opened; }); } };
   });
-  var win = await app.firstWindow();
-  await win.waitForSelector('.wo-editable');
-  await app.evaluate(function (electron) {
-    globalThis.__opened = [];
-    electron.shell.openExternal = function (url) { globalThis.__opened.push(url); return Promise.resolve(); };
-  });
-  return { app: app, win: win, opened: function () { return app.evaluate(function () { return globalThis.__opened; }); } };
 }
 
 async function withServer(handler, run) {
@@ -292,14 +293,14 @@ test('with the fuses it ships with, the app starts as itself, with its drafts, f
   });
   try {
     var said = '';
-    var address = await new Promise(function (resolve, reject) {
+    var address = await starting.within(30000, 'the fused app\'s start', new Promise(function (resolve, reject) {
       child.on('exit', function (code) { reject(new Error('the app ended (' + code + '): ' + said)); });
       child.stderr.on('data', function (d) {
         said += d;
         var found = /DevTools listening on ws:\/\/([^/]+)\//.exec(said);
         if (found) resolve(found[1]);
       });
-    });
+    }));
     var out;
     for (var i = 0; i < 100 && !out; i += 1) {
       await new Promise(function (resolve) { setTimeout(resolve, 100); });

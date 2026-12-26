@@ -10,7 +10,7 @@ var fs = require('node:fs');
 var os = require('node:os');
 var path = require('node:path');
 var spawn = require('node:child_process').spawn;
-var electronDriver = require('playwright')._electron;
+var startApp = require('./helpers/start-app.js').startApp;
 
 var APP = path.resolve(__dirname, '..', process.env.WRITE_ON_ELECTRON_APP || '.');
 var needsDisplay = process.platform === 'linux' && !process.env.DISPLAY;
@@ -19,17 +19,18 @@ var BASE_ARGS = (process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : [
 
 async function launch(existingUserData, extraEnv, extraArgs) {
   var userData = existingUserData || fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-electron-'));
-  var app = await electronDriver.launch({
+  return startApp({
     args: BASE_ARGS.concat(extraArgs || []),
     env: Object.assign({}, process.env, { WRITE_ON_USER_DATA: userData }, extraEnv || {})
+  }, async function (app) {
+    var win = await app.firstWindow();
+    var errors = [];
+    win.on('pageerror', function (err) { errors.push(err.message); });
+    await win.waitForSelector('.wo-editable');
+    await windowShown(app);
+    await pageMenuDrawn(app);
+    return { app: app, win: win, errors: errors, userData: userData };
   });
-  var win = await app.firstWindow();
-  var errors = [];
-  win.on('pageerror', function (err) { errors.push(err.message); });
-  await win.waitForSelector('.wo-editable');
-  await windowShown(app);
-  await pageMenuDrawn(app);
-  return { app: app, win: win, errors: errors, userData: userData };
 }
 
 /**
@@ -1114,6 +1115,7 @@ function refusingProxy() {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
     });
   });
+  server.unref(); // a journey that fails before it closes this still lets the run end
   return new Promise(function (resolve) {
     server.listen(0, '127.0.0.1', function () {
       resolve({ asked: asked, arg: '--proxy-server=http://127.0.0.1:' + server.address().port, close: function () { server.close(); } });
