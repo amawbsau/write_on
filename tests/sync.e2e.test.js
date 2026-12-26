@@ -359,6 +359,55 @@ test('saved here but not yet synced, the nib looks exactly as when synced', asyn
   await appDom.closeApp(ctx.dom);
 });
 
+test('a full account says why on the save status and the Account tab; clearing history there sends the draft again', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  var older = write(ctx, 'First words.');
+  await ctx.App.syncNow();
+  older.blocks[1].variants[0] = 'Second words.';
+  await ctx.App.syncNow();
+  server.saveRefused = [507, 'storage_full'];
+  write(ctx, 'No room for this.');
+  await ctx.App.syncNow();
+  assert.deepEqual(status(ctx), { text: 'Account full: not all synced', needs: true, act: 'account' });
+  assert.match(ctx.doc.getElementById('accountSyncStatus').textContent, /is full.*1 draft.*Nothing is lost.*old history/);
+  server.saveRefused = null;
+  await ctx.App.syncNow();
+  assert.equal(server.texts().length, 1, 'held, not resent every pass');
+
+  // Making room: the older versions of another draft, deleted from its history.
+  ctx.App.switchDraft(older.id);
+  ctx.doc.getElementById('openTimelapseBtn').click();
+  ctx.doc.getElementById('timelapseServerBtn').click();
+  await ctx.App.getState().serverHistoryReady;
+  await settle();
+  ctx.doc.getElementById('historyDeleteOlderBtn').click();
+  ctx.doc.getElementById('historyConfirmYesBtn').click();
+  await ctx.App.getState().serverHistoryReady;
+  await settle();
+  await ctx.App.syncNow();
+  assert.match(server.texts().join(), /No room for this/);
+  assert.equal(ctx.doc.getElementById('accountSyncStatus').textContent, '');
+  assert.equal(status(ctx).needs, false);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('saving too fast: the status says it will go again, and it does after Retry-After', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  server.saveRefused = [429, 'too_many_requests', 1];
+  write(ctx, 'Sent in a moment.');
+  await ctx.App.syncNow();
+  assert.match(ctx.doc.getElementById('accountSyncStatus').textContent, /sent again by itself shortly/);
+  server.saveRefused = null;
+  await new Promise(function (resolve) { setTimeout(resolve, 1300); });
+  assert.match(server.texts().join(), /Sent in a moment/);
+  assert.equal(ctx.doc.getElementById('accountSyncStatus').textContent, '');
+  await appDom.closeApp(ctx.dom);
+});
+
 test('a draft kept twice comes forward until the writer looks at the drafts; signed out by the server comes forward until signed in', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);

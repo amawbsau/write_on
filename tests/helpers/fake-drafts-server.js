@@ -448,6 +448,8 @@ function fakeServer(user) {
     if (key === 'GET /api/session') return reply(200, { user: s.user });
     if (key === 'POST /api/auth/signout') { s.user = null; return reply(200, { ok: true }); }
     if (!s.user && PUBLIC.indexOf(key) === -1) return reply(401, { error: 'not_signed_in' });
+    // A save past the writer's limits (ADR 0085): `saveRefused` is [status, code, Retry-After].
+    if (key === 'POST /api/drafts' && s.saveRefused) return reply(s.saveRefused[0], { error: s.saveRefused[1] }, s.saveRefused[2] ? { 'Retry-After': String(s.saveRefused[2]) } : {});
     var code = refused(key, body);
     var answer = code ? [400, { error: code }] : routes[key] ? routes[key](body, route) : [404, { error: 'not_found' }];
     if (s.readwiseSlow && /^GET \/api\/readwise\//.test(key)) return s.readwiseSlow.then(function () { return reply(answer[0], answer[1], answer[2]); });

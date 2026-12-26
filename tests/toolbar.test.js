@@ -96,6 +96,19 @@ test('while all is well the save status is calm, with its words kept for screen 
   assert.equal(Toolbar.saveStatus(undefined, undefined).tone, 'calm');
 });
 
+test('a full account comes forward; saves sent too fast stay calm, as they go again by themselves', function () {
+  var saved = { state: 'saved', text: 'Saved locally', title: '' };
+  var full = Toolbar.saveStatus(saved, { status: 'ok', waiting: false, kept: [], full: true });
+  assert.equal(full.tone, 'needs');
+  assert.equal(full.act, 'account');
+  assert.equal(full.text, 'Account full: not all synced');
+  assert.match(full.title, /Nothing is lost.*on this device.*old history/);
+  var busy = Toolbar.saveStatus(saved, { status: 'ok', waiting: false, kept: [], busy: true });
+  assert.equal(busy.tone, 'calm');
+  assert.equal(busy.text, 'Saved on this device, not yet synced');
+  assert.match(busy.title, /sent again by itself shortly/);
+});
+
 // Slice U10 (the owner, 13 December 2026): one short line in plain time, in every theme.
 test('the save status says when, in plain time: just now, minutes ago, then the day and time (ADR 0042)', function () {
   var now = new Date(2026, 11, 13, 21, 30, 0).getTime();
