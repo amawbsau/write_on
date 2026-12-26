@@ -76,7 +76,8 @@ the fragment, so it never reaches a server log.
 | `POST /api/auth/signin/finish` | `{ ceremony, response }` | `{ user }` and a session |
 | `POST /api/auth/recover` | `{ code }` | `{ user, codesLeft }` and a session; the code is spent |
 | `POST /api/auth/signout` | | the session ended |
-| `POST /api/auth/passkeys/begin`, `.../finish` | as registration; `begin` takes `{ label }`, optional | another passkey for the signed-in user, with the name they gave it (one line, at most 40 characters; 400 `bad_label`, ADR 0050) |
+| `POST /api/auth/check/begin`, `.../finish` | as sign-in, signed in | `{ checked: true }`: the person has used one of their own passkeys again in this session ("Asked again", below); 403 `check_failed` for any other |
+| `POST /api/auth/passkeys/begin`, `.../finish` | as registration; `begin` takes `{ label }`, optional | another passkey for the signed-in user, with the name they gave it (one line, at most 40 characters; 400 `bad_label`, ADR 0050); 403 `check_again` |
 | `POST /api/invitations` | `{ admin }` | `{ id, url, admin, expiresAt }` (admins only; `id` is the invitation's in `GET /api/invitations`, never its token); 400 `bad_invitation` for any other field |
 | `POST /api/invitations/check` | `{ invitation }` | `{ live }`: whether the token is an unused, unexpired invitation's, and nothing else of it (ADR 0050). Signed out; rate-limited per client as sign-in is, on a count of its own; 400 `bad_invitation` for any other field |
 
@@ -88,13 +89,17 @@ code and uses no invitation.
 The rules, each held by a test named `security: ...`:
 
 - **Sessions** are 256 random bits in a `__Host-write_on` cookie: `Secure`, `HttpOnly`,
-  `SameSite=Lax`, `Path=/`, no `Domain`, thirty days. A new session ends the one the browser had.
+  `SameSite=Lax`, `Path=/`, no `Domain`, thirty days. A new session ends the one the browser had. Expired ones are
+  deleted when the server starts and whenever a session does.
+- **Asked again** (ADR 0083): adding a passkey, making new recovery codes and deleting the account need a
+  passkey used in the session within the last five minutes, or answer 403 `check_again`. A recovery code
+  counts for its five minutes, and a session begun with one may add a passkey at any time, until it has.
 - **CSRF**: every request other than GET and HEAD must carry `Origin: <WRITE_ON_ORIGIN>` and
   `X-Write-On: 1`, or it is refused with 403 before its handler runs.
 - **Hashed**: session ids, invitation tokens and recovery codes are stored only as SHA-256 hashes
   (each has at least 80 random bits, so a slow hash would add nothing).
 - **Rate limits** per client: ten sign-in or registration attempts a minute, five recovery codes
-  a quarter hour; past them, 429 with `Retry-After`.
+  a quarter hour; past them, 429 with `Retry-After`. A client is an IPv4 address or an IPv6 /64.
 - **Nothing secret is logged** or kept in a test fixture: the tests make their passkeys
   (`test/helpers/authenticator.js`) and tokens when they run.
 
@@ -258,11 +263,11 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 |---|---|---|
 | `GET /api/account` | | `{ user, passkeys: [{ id, label, createdAt, usedAt }], recoveryCodesLeft }`; `label` is the name the writer gave the passkey, `''` until they do |
 | `PUT /api/account/passkey?id=` | `{ label }` | `{ passkey: { id, label } }`: named, or with `''` back to its number; 400 `bad_label` unless one line of at most 40 characters, or for any other field |
-| `DELETE /api/account/passkey?id=` | | `{ passkeys: n }` left; 409 `last_passkey` for the only one |
-| `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
+| `DELETE /api/account/passkey?id=` | | `{ passkeys: n, signedOut: n }`: how many are left, and how many of the person's other sessions ended with it (ADR 0083); 409 `last_passkey` for the only one |
+| `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working; 403 `check_again` |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
 | `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice, goals, writingLog }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null`; `goals` is `{ goals, updatedAt }` ("Goals & habits"), or `null`; `writingLog` is every device's `{ device, log, updatedAt }` ("The writing log"), or `[]`; `pages` (PP4) is `{ handle, oldHandles, index, pages: [{ draftId, handle, slug, path, oldSlugs, title, state, hideFromSearch, publishedAt, updatedAt, html, images: [{ path, type, data }] }] }`, the latest changed first: `handle` is `null` before an @name is claimed, `html` is `null` for a page that's gone, and each image's `data` is a data URI of its bytes |
-| `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name, or with any other field; 409 `last_admin` for the only admin |
+| `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name, or with any other field; 409 `last_admin` for the only admin; 403 `check_again` |
 | `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
 | `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |
 
