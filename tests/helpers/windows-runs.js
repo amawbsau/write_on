@@ -97,7 +97,12 @@ async function run(seed, options, given, watch) {
     file: mark(function (doc, step) { doc.meta.folder = 'F' + number(step, 'folder', function () { return pick(3); }); }),
     finish: mark(function (doc) { if (doc.meta.finished) Finish.moveBack(doc); else Finish.mark(doc, world.now()); }),
     remove: mark(function (doc, step, win) { if (live(win).length > 1) doc.meta.deletedAt = world.now(); }),
-    rename: mark(function (doc, step) { if (!doc.meta.finished) doc.title = number(step, 'title', function () { return 'T' + pick(1000); }); })
+    // Shown first: the page renames only the draft it shows.
+    rename: mark(function (doc, step, win) {
+      if (doc.meta.finished) return;
+      win.state.activeDocId = doc.id;
+      doc.title = number(step, 'title', function () { return 'T' + pick(1000); });
+    })
   };
   async function make(step) {
     var win = world.windows[step.win];

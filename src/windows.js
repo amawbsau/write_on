@@ -20,8 +20,9 @@
   // who goes from one window to the other takes longer.
   var LATE_MS = 300;
 
-  // Two edits closer than this are from two windows, neither having seen the other's: no one types so fast.
-  var MOMENT_MS = 50;
+  // Two edits closer than this are from two windows, neither having seen the other’s: one window’s saves are further
+  // apart (180 ms), and a write that is late, after the wait for its save, can take more than half of it.
+  var MOMENT_MS = 100;
 
   // What saving notes by itself: joined in its own way, and never a change of the writer's.
   var BOOKS = {
@@ -105,43 +106,46 @@
     return String((block.variants || [])[block.activeVariant] || '');
   }
 
-  /** Whether the words put into a paragraph between `was` and `now` are in `there`, with all before or all after them. */
-  function wordsKept(was, now, there) {
+  /** Whether the words put into a paragraph between `was` and `now` are in `there`, with all before or all after them, and in none of `before`. */
+  function wordsKept(was, now, there, before) {
     var start = 0;
     while (start < was.length && was[start] === now[start]) start += 1;
     var end = 0;
     while (end < Math.min(was.length, now.length) - start && was[was.length - 1 - end] === now[now.length - 1 - end]) end += 1;
     return [now.slice(0, now.length - end), now.slice(start)].some(function (part) {
-      return was.indexOf(part) === -1 && there.indexOf(part) !== -1;
+      return before.concat(was).every(function (text) { return text.indexOf(part) === -1; }) && there.indexOf(part) !== -1;
     });
   }
 
-  function blockKept(was, now, there) {
-    function find(blocks, id) { return blocks.filter(function (b) { return b.id === id; })[0]; }
-    return now.some(function (b) {
+  function blockKept(was, now, there, before) {
+    function find(draft, id) { return (draft.blocks || []).filter(function (b) { return b.id === id; })[0]; }
+    return (now.blocks || []).some(function (b) {
       var old = find(was, b.id);
       var theirs = find(there, b.id);
-      if (!theirs || same(old, b)) return false;
-      return same(theirs, b) || wordsKept(old ? shown(old) : '', shown(b), shown(theirs));
+      var earlier = before.map(function (draft) { return find(draft, b.id); }).filter(Boolean);
+      if (!theirs || earlier.concat(old).some(function (had) { return same(had, b); })) return false;
+      return same(theirs, b) || wordsKept(old ? shown(old) : '', shown(b), shown(theirs), earlier.map(shown));
     });
   }
 
   /**
    * Whether the draft stored was written knowing this window's write of it: it is from later than another
-   * window can have missed it, or it holds something the write brought (not what another version had before).
+   * window can have missed it, or it holds something the write brought.
    */
   function saw(write, there) {
     if (Math.max(Number(there.editedAt) || 0, Number(there.updatedAt) || 0) > write.at + LATE_MS) return true;
-    return holds(write.was, write.now, there, function (key) {
-      return !write.before.some(function (was) { return was && same(was[key], write.now[key]); });
-    });
+    return holds(write.was, write.now, there, write.before.filter(Boolean));
   }
 
-  /** Whether `there` has something that changed between `was` and `now`, in the fields that `which` picks if it is given. */
-  function holds(was, now, there, which) {
+  /**
+   * Whether `there` has something that came between `was` and `now`, in the fields that `which` picks if it
+   * is given. What a version `before` had already shows nothing: both may have it from there.
+   */
+  function holds(was, now, there, before, which) {
     return keysOf(was, now).some(function (key) {
-      if (BOOKS[key] || (which && !which(key)) || same(was[key], now[key])) return false; // two dates can be the same by chance
-      return same(there[key], now[key]) || (key === 'blocks' && blockKept(was.blocks || [], now.blocks || [], there.blocks || []));
+      if (BOOKS[key] || (which && !which(key))) return false; // two dates can be the same by chance
+      if (before.concat(was).some(function (had) { return same(had[key], now[key]); })) return false;
+      return same(there[key], now[key]) || (key === 'blocks' && blockKept(was, now, there, before));
     });
   }
 
@@ -170,7 +174,7 @@
   /** Whether the words stored are this window's own of lately, of the same edit, and what is here went on from them. */
   function wroteIt(key, sides) {
     return isText(key) && sides.wrote.some(function (w) {
-      return same(w.now[key], sides.there[key]) && w.now.editedAt === sides.there.editedAt && holds(w.was, w.now, sides.here);
+      return same(w.now[key], sides.there[key]) && w.now.editedAt === sides.there.editedAt && holds(w.was, w.now, sides.here, []);
     });
   }
 
@@ -190,7 +194,7 @@
     var second = gap < 0 ? sides.base : sides.there;
     var before = sides.seen.filter(function (was) { return !same(was[key], first[key]); });
     if (!before.length) return gap > 0; // the earlier was there when this window opened
-    return !before.some(function (was) { return holds(was, first, second, isWords); });
+    return !before.some(function (was) { return holds(was, first, second, before, isWords); });
   }
 
   /** Who changed a field: 'none', 'here', 'there' or 'both'. What was `decided` is no older for its date. */
@@ -339,14 +343,14 @@
     sides.seen = sides.seen.filter(Boolean);
     sides.wrote = sides.writes.filter(function (w) { return w.was && w.now; });
     // This window's own writes that the draft still holds (words since moved to a copy are safe there) and the other may not have seen.
-    sides.writes = sides.writes.filter(function (w) { return w.was && w.now && holds(w.was, w.now, sides.base) && !saw(w, sides.there); });
+    sides.writes = sides.writes.filter(function (w) { return w.was && w.now && holds(w.was, w.now, sides.base, []) && !saw(w, sides.there); });
     return differ(sides.here, sides.there) && settled(sides, drafts, ways) || onBoth(sides, ways);
   }
 
   /** Whether the draft here went on from what was last known stored: not if that was an older version, met and not taken. */
   function wentOn(sides) {
     var before = sides.seen.filter(function (was) { return wordsDiffer(was, sides.base); });
-    return !before.length || before.some(function (was) { return holds(was, sides.base, sides.here, isWords); });
+    return !before.length || before.some(function (was) { return holds(was, sides.base, sides.here, before, isWords); });
   }
 
   /** What this window stored last was kept apart by another, and its words went on since: they go on in that draft. */
@@ -398,7 +402,8 @@
     var out = { docs: [], taken: [], gone: [], moved: {}, both: [], apart: [], from: {}, made: [], waiting: {}, lacks: false };
 
     function wait(id, row) {
-      out.waiting[id] = { base: base[id] ? draftOf(base[id]) : null, draft: row.draft && draftOf(row.draft) };
+      // A copy: the writer goes on in the draft here, and its words aren't these until they are joined, with their date.
+      out.waiting[id] = JSON.parse(JSON.stringify({ base: base[id] ? draftOf(base[id]) : null, draft: row.draft && draftOf(row.draft) }));
       out.docs.push(draftOf(here[id]));
     }
     /** Whether what the page shows would change under something that can't have it. */

@@ -92,6 +92,18 @@ test('seed 8002298, late and closed: a window closed before its recovery copy wa
 test('seed 8850609, closed: a draft held while another window’s words were kept apart', function () { return anyOrder(8850609, { closes: true }); });
 test('seed 8830957, full now and then: a launch between two copies as new, one without a draft', function () { return anyOrder(8830957, { full: true }); });
 test('seed 70109464, late and closed: words from the recovery copy stored over another window’s, not looked at', function () { return anyOrder(70109464, { lag: 12, closes: true }); });
+
+// Found by `windows-marks`: marks and titles made beside words within milliseconds.
+var CLOSE = { pause: 5, closes: true, marks: true };
+[
+  [70105746, { lag: 12, closes: true }, 'the recovery copy left behind by a write that landed late'],
+  [90001034, Object.assign({ windows: 4, lag: 12, full: 'always' }, CLOSE), 'two windows’ words on one new title, which showed neither had seen the other'],
+  [90001224, Object.assign({ windows: 4, lag: 12, full: false }, CLOSE), 'words typed in a held draft, stored with the date from before them'],
+  [90001556, Object.assign({ windows: 3, lag: 40, full: 'always' }, CLOSE), 'a title put back, which showed neither had seen the other'],
+  [92002183, Object.assign({ windows: 2, lag: 40, full: true }, CLOSE), 'words that reached the others 51 ms after another’s']
+].forEach(function (found) {
+  test('seed ' + found[0] + ': ' + found[2], function () { return anyOrder(found[0], found[1]); });
+});
 [
   [1066, 'a window that closed as another marked and renamed its draft'],
   [1169, 'one draft filed in two windows at once, and filed again for ever'],
@@ -101,7 +113,9 @@ test('seed 70109464, late and closed: words from the recovery copy stored over a
   [60009400, 'localStorage full: joined words in the recovery copy, stored in the millisecond of the other copy'],
   [20002868, 'two writes heard at once, the first kept in one window and stored by none'],
   [20003899, 'a held draft given an earlier version, dated as the later one'],
-  [20002734, 'words taken for seen by a title that both windows had before']
+  [20002734, 'words taken for seen by a title that both windows had before'],
+  [70040084, 'words closed over by a window that finished and deleted beside them'],
+  [80023951, 'four windows that ended with different marks']
 ].forEach(function (found) {
   test('seed ' + found[0] + ', as its seed has it: ' + found[1], function () { return anyOrder(found[0], runs.varied(found[0])); });
 });

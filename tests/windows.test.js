@@ -252,7 +252,7 @@ test('a held draft takes the version that kept its id, though that was edited be
   // This window shows B's words while a third window wrote on from them; A's words, written first, then keep the id.
   var shown = draft('H', 'B', { editedAt: 60 });
   var next = draft('H', 'B, and C', { editedAt: 117 });
-  var held = join([shown], [next], [shown], { holds: holds }).waiting;
+  var held = join([shown], [next], [shown], { seen: [[H0]], holds: holds }).waiting;
   var settled = join([draft('H', 'A', { editedAt: 2 })], [next], [H0]).docs;
   assert.equal(settled.length, 2);
   var out = join([shown], settled, [next], { seen: [[H0], [shown]], held: held, holds: holds });
@@ -304,6 +304,37 @@ test('a mark or a title that was there before doesn’t show that this window’
   var filedAs = [filed];
   var out = join([mine], [theirs], [mine], { seen: [[H0], filedAs], writes: [{ was: filedAs, now: [mine], at: 952 }] });
   assert.deepEqual(out.docs.map(function (d) { return d.blocks[1].variants[0]; }).sort(), ['zero, A', 'zero, B']);
+});
+
+test('what a held draft is to become shares nothing with the page: words typed there since keep their own date', function () {
+  var page = draft('H', 'zero');
+  var named = draft('H', 'zero', { title: 'New', editedAt: 800 });
+  var out = join([page], [named], [H0], { holds: function () { return true; } });
+  out.docs[0].blocks[1].variants[0] = 'zero, and typed';
+  out.docs[0].editedAt = 3000;
+  assert.equal(text(out.waiting.H.draft), 'H: zero');
+  var go = join(out.docs, [named], [named], { held: out.waiting }).docs[0];
+  assert.deepEqual([go.title, go.blocks[1].variants[0], go.editedAt], ['New', 'zero, and typed', 3000]);
+});
+
+test('a title or a paragraph that an earlier version had doesn’t show that words of one moment were seen: both are kept', function () {
+  function renamed(words, more) { return draft('H', words, Object.assign({ title: 'New', editedAt: 900 }, more)); }
+  function words(out) { return out.docs.map(function (d) { return d.blocks[1].variants[0]; }).sort(); }
+  // Renamed first, in any window: both versions have the new title, written on it apart.
+  [[renamed('A zero'), renamed('zero B')], [renamed('zero B'), renamed('A zero')], [renamed('zero B', { editedAt: 901 }), renamed('A zero')]].forEach(function (two) {
+    assert.deepEqual(words(join([two[0]], [two[1]], [two[0]], { seen: [[H0], [renamed('zero', { editedAt: 5 })]] })), ['A zero', 'zero B']);
+  });
+  // Renamed here, and that kept apart since: the title both have is the one from before.
+  var a = draft('H', 'A zero', { editedAt: 900 });
+  var b = draft('H', 'B zero', { editedAt: 900 });
+  assert.deepEqual(words(join([a], [b], [a], { seen: [[H0], [renamed('zero')]] })), ['A zero', 'B zero']);
+  // A paragraph that came between and is as it was before.
+  function two(first, second, at) {
+    var doc = draft('H', first, { editedAt: at });
+    doc.blocks.push({ id: 'H-2', type: 'p', variants: [second], activeVariant: 0 });
+    return doc;
+  }
+  assert.deepEqual(words(join([two('A', 'end', 900)], [two('B', 'end', 901)], [two('A', 'end', 900)], { seen: [[two('zero', 'end', 5)], [two('zero', 'other', 899)]] })), ['A', 'B']);
 });
 
 test('nothing given is changed', function () {
