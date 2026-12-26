@@ -164,9 +164,7 @@
       var meta = doc.meta;
 
       var scratch = el('overflowScratchpad');
-      if (scratch && document.activeElement !== scratch) {
-        scratch.value = meta.overflowNotes || '';
-      }
+      if (scratch) app.fields.follow([scratch], [meta.overflowNotes || '']);
 
       list.innerHTML = '';
 
@@ -461,6 +459,7 @@
           var meta = activeMeta();
           app.noteStepsLeft(activeDoc());
           meta.overflowNotes = e.target.value;
+          app.fields.kept(e.target, e.target.value);
           scheduleSave();
         });
       }

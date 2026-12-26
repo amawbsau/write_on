@@ -325,23 +325,20 @@
       proof: {
         setting: 'proofShelf', kept: Shelves.proofShelf, add: 'Add to the shelf', first: 'proofText',
         blank: { kind: 'result', text: '', source: '' },
-        read: function () { return { kind: el('proofKind').value, text: el('proofText').value, source: el('proofSource').value }; },
-        fill: function (e) { el('proofKind').value = e.kind; el('proofText').value = e.text; el('proofSource').value = e.source; },
+        fields: { kind: 'proofKind', text: 'proofText', source: 'proofSource' },
         text: function (e) { return e.text; },
         line: proofLine
       },
       words: {
-        setting: 'customerWords', kept: Shelves.customerWords, add: 'Keep', first: 'wordsText', blank: '',
-        read: function () { return el('wordsText').value; },
-        fill: function (e) { el('wordsText').value = e; },
+        setting: 'customerWords', kept: function (list) { return Shelves.customerWords(list.map(wordsOf)); }, add: 'Keep', first: 'wordsText', blank: '',
+        fields: { text: 'wordsText' },
         text: function (e) { return e; },
         line: function () { return ''; }
       },
       swipe: {
         setting: 'swipeFile', kept: Shelves.swipeFile, add: 'Add to the file', first: 'swipeText',
         blank: { text: '', note: '' },
-        read: function () { return { text: el('swipeText').value, note: el('swipeNote').value }; },
-        fill: function (e) { el('swipeText').value = e.text; el('swipeNote').value = e.note; },
+        fields: { text: 'swipeText', note: 'swipeNote' },
         text: function (e) { return e.text; },
         line: function (e) { return e.note; },
         more: function (e) {
@@ -352,14 +349,7 @@
       problems: {
         setting: 'problemLog', kept: ProblemLog.list, add: 'Log it', first: 'problemsText',
         blank: { text: '', who: '', heard: 1, pain: 'costly', now: '', fit: 'fits' },
-        read: function () {
-          var out = {};
-          PROBLEM_FIELDS.forEach(function (f) { out[f] = el(problemFieldId(f)).value; });
-          return out;
-        },
-        fill: function (e) {
-          PROBLEM_FIELDS.forEach(function (f) { el(problemFieldId(f)).value = String(e[f]); });
-        },
+        fields: { text: 'problemsText', who: 'problemsWho', heard: 'problemsHeard', pain: 'problemsPain', now: 'problemsNow', fit: 'problemsFit' },
         text: function (e) { return e.text; },
         line: ProblemLog.line,
         order: function (list) { return ProblemLog.ranked(list); },
@@ -373,14 +363,40 @@
       }
     };
 
-    var PROBLEM_FIELDS = ['text', 'who', 'heard', 'pain', 'now', 'fit'];
-
-    function problemFieldId(field) {
-      return 'problems' + field.charAt(0).toUpperCase() + field.slice(1);
+    /** A shelf's entry as its words: a customer's words are an entry by themselves. */
+    function wordsOf(entry) {
+      return typeof entry === 'string' ? entry : entry.text;
     }
 
-    // The entry each shelf's form is editing, by its index; -1 while it adds a new one.
-    var shelfEditing = { proof: -1, words: -1, swipe: -1, problems: -1 };
+    // The entry each shelf's form is editing, by its key: another window or a sync may move it. None while it adds a new one.
+    var shelfEditing = {};
+
+    /** Where the entry being edited is on its shelf now; -1 for a new one, or one deleted elsewhere. */
+    function editedAt(name) {
+      return state.settings[SHELVES[name].setting].findIndex(function (e) { return Shelves.keyOf(e) === shelfEditing[name]; });
+    }
+
+    /** Each field of a shelf's form: `each`(the field, `entry`'s text for it, its name). */
+    function eachShelfField(name, entry, each) {
+      var fields = SHELVES[name].fields;
+      Object.keys(fields).forEach(function (f) { each(el(fields[f]), String(f === 'text' ? wordsOf(entry) : entry[f]), f); });
+    }
+
+    /** What the shelf's form says: a field not edited is `entry`'s as it is now, if there is one. */
+    function readShelfForm(name, entry) {
+      var out = {};
+      eachShelfField(name, entry || {}, function (field, now, f) { out[f] = entry && !app.fields.edited(field) ? now : field.value; });
+      return out;
+    }
+
+    /** The tab's lists as another window or a sync has left them, and the entry open in each form. */
+    function shelvesCame() {
+      Object.keys(SHELVES).forEach(function (name) {
+        var entry = state.settings[SHELVES[name].setting][editedAt(name)];
+        if (entry) eachShelfField(name, entry, function (field, text) { app.fields.follow([field], [text]); });
+      });
+      if (SHELVES[ideas.tab] || ideas.tab === 'positioning') app.fields.keeping('ideasModal', renderIdeas);
+    }
 
     /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. Signed in, it syncs (CM12). */
     function setShelf(name, list) {
@@ -393,19 +409,27 @@
 
     function shelfForm(name, index) {
       var shelf = SHELVES[name];
-      shelfEditing[name] = index;
-      shelf.fill(index >= 0 ? state.settings[shelf.setting][index] : shelf.blank);
+      var entry = index >= 0 ? state.settings[shelf.setting][index] : shelf.blank;
+      shelfEditing[name] = index >= 0 ? Shelves.keyOf(entry) : null;
+      eachShelfField(name, entry, app.fields.draw);
       el(name + 'SaveBtn').textContent = index >= 0 ? 'Save' : shelf.add;
       el(name + 'CancelBtn').classList.toggle('wo-hidden', index < 0);
     }
 
+    function shelfFormEdited(name) {
+      return Object.keys(SHELVES[name].fields).some(function (f) { return app.fields.edited(el(SHELVES[name].fields[f])); });
+    }
+
     function saveShelfForm(name) {
       var shelf = SHELVES[name];
-      var entry = shelf.kept([shelf.read()])[0];
+      var list = state.settings[shelf.setting];
+      var at = editedAt(name);
+      var entry = shelf.kept([readShelfForm(name, list[at])])[0];
       if (!entry) return;
-      var list = Shelves.withEntry(state.settings[shelf.setting], shelfEditing[name], entry);
+      // Deleted elsewhere: it stays deleted, unless it was edited here.
+      var gone = shelfEditing[name] !== null && at === -1 && !shelfFormEdited(name);
       shelfForm(name, -1);
-      setShelf(name, list);
+      setShelf(name, gone ? list : Shelves.withEntry(list, at, entry));
     }
 
     function shelfItem(name, entry, index) {
@@ -740,6 +764,8 @@
         svgPath(svg, ReviewInk.arrow({ x: left - 6, y: tops[i] + 14 }, { x: Math.max(gutter, p.to.x), y: p.to.y }), 'wo-hand-arrow');
       });
     }
+
+    app.fields.whenListsCome(shelvesCame);
 
     /** Draw the ink again once the window settles at a new size. */
     function bindHandInk() {
