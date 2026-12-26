@@ -1,6 +1,6 @@
 'use strict';
 
-// The desktop app's side of signing in to LinkedIn (ADR 0083): what the small server on this
+// The desktop app's side of signing in to LinkedIn (ADR 0087): what the small server on this
 // computer answers when the browser comes back. The page makes the sign-in's state (publishing.js)
 // and puts it in LinkedIn's address; main reads it from there and takes only a return that carries
 // the same one. Any other request is refused and the wait goes on.

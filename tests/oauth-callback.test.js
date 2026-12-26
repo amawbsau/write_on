@@ -1,6 +1,6 @@
 'use strict';
 
-// The desktop app's side of LinkedIn's sign-in: which return it takes (docs/adr/0083).
+// The desktop app's side of LinkedIn's sign-in: which return it takes (docs/adr/0087).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var O = require('../electron/oauth-callback.js');

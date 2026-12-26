@@ -1,6 +1,6 @@
 'use strict';
 
-// The fuses the packaged desktop app ships with (ADR 0083): switches inside Electron's own
+// The fuses the packaged desktop app ships with (ADR 0087): switches inside Electron's own
 // executable, set once at packaging, that a command line or the environment can't change back.
 // Every fuse this Electron has is named here, so an upgrade that adds one stops the build until
 // somebody decides it. tests/package.test.js reads them back from the built Write_On.exe.

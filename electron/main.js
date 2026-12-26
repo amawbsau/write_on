@@ -315,7 +315,7 @@ function limitNavigation(win) {
   win.webContents.on('will-attach-webview', function (ev) { ev.preventDefault(); });
 }
 
-/** The permissions the page has and the downloads it may start (navigation.js decides both, ADR 0083). */
+/** The permissions the page has and the downloads it may start (navigation.js decides both, ADR 0087). */
 function limitSession(ses) {
   ses.setPermissionRequestHandler(function (_wc, permission, done, details) {
     done(navigation.permissionAllowed(permission, details.isMainFrame));

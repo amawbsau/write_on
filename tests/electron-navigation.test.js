@@ -48,7 +48,7 @@ test('isExternalUrl accepts only http, https and mailto', function () {
   assert.equal(Nav.isExternalUrl(undefined), false);
 });
 
-test('the page has the permissions the app uses, and a frame in it has none (docs/adr/0083)', function () {
+test('the page has the permissions the app uses, and a frame in it has none (docs/adr/0087)', function () {
   ['clipboard-read', 'clipboard-sanitized-write', 'persistent-storage'].forEach(function (p) {
     assert.equal(Nav.permissionAllowed(p, true), true, p);
     assert.equal(Nav.permissionAllowed(p, false), false, p + ' in a frame');

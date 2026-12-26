@@ -145,8 +145,8 @@ var LOGIC_MODULES = {
   'electron/navigation.js': [],
   'electron/window-options.js': [],
   'electron/ipc-guard.js': [],
-  'electron/bridge-calls.js': [], // the calling frame is passed in (ADR 0083)
-  'electron/net-request.js': [], // http, https and the look-up of names are passed in (ADR 0083)
+  'electron/bridge-calls.js': [], // the calling frame is passed in (ADR 0087)
+  'electron/net-request.js': [], // http, https and the look-up of names are passed in (ADR 0087)
   'electron/oauth-callback.js': [],
   'electron/launch.js': [], // a launch's arguments are passed in (ADR 0043)
   'electron/spelling.js': [], // the file system and the folders are passed in (ADR 0051)
@@ -278,7 +278,7 @@ test('the Electron window keeps the renderer isolated and its navigation limited
   assert.doesNotMatch(main, /sandbox:\s*false|webSecurity:\s*false|enableRemoteModule|allowRunningInsecureContent:\s*true/);
   assert.match(main, /setWindowOpenHandler\(/, 'new windows go through navigation.js');
   assert.match(main, /'will-navigate'/, 'navigation goes through navigation.js');
-  // ADR 0083: the window's settings are stated, every call goes through bridge-calls.js, and every request through net-request.js.
+  // ADR 0087: the window's settings are stated, every call goes through bridge-calls.js, and every request through net-request.js.
   assert.match(main, /sandbox:\s*true/);
   assert.match(main, /webviewTag:\s*false/);
   assert.match(main, /'will-frame-navigate'/);

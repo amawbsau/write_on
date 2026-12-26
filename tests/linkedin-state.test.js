@@ -1,6 +1,6 @@
 'use strict';
 
-// The state LinkedIn hands back with a sign-in's code (docs/adr/0083), and where Gemini's key goes.
+// The state LinkedIn hands back with a sign-in's code (docs/adr/0087), and where Gemini's key goes.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Publish = require('../src/publishing.js');

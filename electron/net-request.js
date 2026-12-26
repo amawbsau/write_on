@@ -1,7 +1,7 @@
 'use strict';
 
 // Sends the requests main makes for the page (an AI provider, Ollama, Ghost, LinkedIn), once
-// ipc-guard.js has allowed the URL (ADR 0083). Node's own http and https rather than fetch, for two
+// ipc-guard.js has allowed the URL (ADR 0087). Node's own http and https rather than fetch, for two
 // reasons: the address a name is looked up to is checked and is the very one connected to, and a
 // redirect is never followed, only handed back as its 3xx reply.
 var ipcGuard = require('./ipc-guard.js');

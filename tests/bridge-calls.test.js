@@ -1,6 +1,6 @@
 'use strict';
 
-// Who may call main through the preload bridge, and with what (issue #129, docs/adr/0083).
+// Who may call main through the preload bridge, and with what (issue #129, docs/adr/0087).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');

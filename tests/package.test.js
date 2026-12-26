@@ -122,7 +122,7 @@ test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, 
   execFileSync('python3', ['-m', 'zipfile', '-t', zipPath], { stdio: 'pipe' });
 });
 
-// ADR 0083: the fuses, read from the built Write_On.exe itself: after this mark, the wire's version, how many
+// ADR 0087: the fuses, read from the built Write_On.exe itself: after this mark, the wire's version, how many
 // there are, then one character each in Electron's order ('1' on, '0' off).
 test('Write_On.exe ships this Electron with its fuses set, and app.asar\'s own hash to check it against', function () {
   var dir = path.join(ROOT, 'dist', 'Write_On-win32-x64');

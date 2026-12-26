@@ -1,6 +1,6 @@
 'use strict';
 
-// What the desktop app's window, bridge and executable refuse (docs/adr/0083), against the real
+// What the desktop app's window, bridge and executable refuse (docs/adr/0087), against the real
 // Electron app: permissions, frames, downloads, who may call main and with what, LinkedIn's return,
 // and the app started with the fuses it ships with. Run as tests/electron.journey.test.js is, with
 // WRITE_ON_ELECTRON_APP naming a packaged app.asar to run against instead of the checkout.

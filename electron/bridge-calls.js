@@ -1,6 +1,6 @@
 'use strict';
 
-// Who may call main through the preload bridge, and with what (issue #129, ADR 0083). Every call the
+// Who may call main through the preload bridge, and with what (issue #129, ADR 0087). Every call the
 // page can make has a row here: one without a row is refused, and so is one from any frame but the
 // app's own page, or with anything the row doesn't name. main.js registers each through answerPage.
 var navigation = require('./navigation.js');

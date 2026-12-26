@@ -43,7 +43,7 @@ test('a refusal says why, and an allowed URL has no reason', function () {
   assert.equal(G.checkFetchUrl('https://example.com/').reason, undefined);
 });
 
-// ADR 0083. That a redirect is never followed on its own is held in tests/net-request.test.js, where requests are sent.
+// ADR 0087. That a redirect is never followed on its own is held in tests/net-request.test.js, where requests are sent.
 test('a host is judged as the one it names, however it is written', function () {
   [
     'https://169.254.169.254./', 'https://2852039166/', 'https://0xa9fea9fe/', 'https://0251.0376.0251.0376/', 'https://169.254.43518/',
