@@ -37,8 +37,9 @@ async function open(at) {
 }
 
 async function close(ctx) {
+  await ctx.App.saveNow(); // the saves begun before it land before it: none ends in a page that is gone
   await ctx.state.snapshotQueue;
-  await appDom.closeApp(ctx.dom);
+  ctx.dom.window.close();
   ctx.at.shared.leave(ctx.win);
 }
 
