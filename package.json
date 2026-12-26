@@ -39,7 +39,7 @@
     "alternative-control",
     "write-on"
   ],
-  "license": "MIT",
+  "license": "UNLICENSED",
   "devDependencies": {
     "@electron/packager": "^20.3.1",
     "@eslint/js": "^9.39.5",
