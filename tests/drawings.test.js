@@ -161,3 +161,46 @@ test('the look of a stored image: null for a photo or an SVG from elsewhere; for
   assert.equal(Drawings.look(own, true).ground, 'own');
   assert.notEqual(Drawings.look(own, true).uri, own.dataUri);
 });
+
+// Stream #259, slice Q6 (docs/adr/0077): what a published page is sent of a drawing, beside its PNG.
+var FIXTURE = require('node:fs').readFileSync(require('node:path').join(__dirname, 'fixtures', 'drawing-as-main.svg'), 'utf8');
+var pageDrawings = require('../server/lib/page-drawings.js');
+
+test('Q6: for a page a drawing is the picture only: no scene, no comment, at its PNG\'s size, on the page\'s paper', function () {
+  var sent = Drawings.pageSvg(FIXTURE, false);
+  assert.doesNotMatch(sent, /metadata|payload|<!--|excalidraw/i, 'nothing of the scene, nor that there was one');
+  assert.match(sent, /^<svg version="1\.1" xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 260 170" width="520" height="340"><defs>/, 'as large as the PNG beside it, so either lays the page out the same');
+  assert.doesNotMatch(sent, /<rect x="0" y="0" width="260" height="170" fill="#ffffff"\/>/, 'the canvas as it comes is the page\'s paper');
+  assert.match(sent, /stroke="#e03131"/);
+  assert.match(sent, /<use href="#image-f1" width="60"/, 'on a light page its picture is as it is');
+  assert.equal(pageDrawings.safe(sent), true, 'and the server keeps it');
+  assert.equal(Drawings.isDrawingSvg(FIXTURE), true, 'what is stored is untouched');
+});
+
+test('Q6: a colour the writer gave the canvas goes with it; a drawing 3000 px wide is sized as its PNG is', function () {
+  var own = Drawings.pageSvg(FIXTURE.replace('height="170" fill="#ffffff"', 'height="170" fill="#ffec99"'), false);
+  assert.match(own, /<rect x="0" y="0" width="260" height="170" fill="#ffec99"\/>/);
+  var wide = Drawings.pageSvg('<svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 3000 1500" width="3000" height="1500"><!-- svg-source:excalidraw --><defs></defs></svg>', false);
+  assert.match(wide, /viewBox="0 0 3000 1500" width="4096" height="2048">/);
+  assert.equal(Drawings.pageSvg('<svg xmlns="http://www.w3.org/2000/svg"><g/></svg>', false), '<svg xmlns="http://www.w3.org/2000/svg"><g/></svg>', 'one with no size is left as it is');
+});
+
+test('Q6: a drawing that holds a picture has a second SVG for a dark page, the picture turned back; one that holds none has one', function () {
+  var stored = { dataUri: Drawings.dataUri(FIXTURE) };
+  var both = Drawings.forPage(stored);
+  assert.deepEqual(Object.keys(both), ['svg', 'dark']);
+  assert.equal(Drawings.svgOf(both.svg), Drawings.pageSvg(FIXTURE, false));
+  assert.match(Drawings.svgOf(both.dark), /<use href="#image-f1" filter="invert\(100%\) hue-rotate\(180deg\) saturate\(1\.25\)" width="60"/);
+  assert.doesNotMatch(Drawings.svgOf(both.dark), /metadata|payload|<!--/);
+  assert.equal(pageDrawings.safe(Drawings.svgOf(both.dark)), true);
+  var none = FIXTURE.replace(/<use href="#image-f1"[^>]*\/>/, '');
+  assert.deepEqual(Object.keys(Drawings.forPage({ dataUri: Drawings.dataUri(none) })), ['svg']);
+  assert.equal(Drawings.forPage({ dataUri: PNG }), null);
+  assert.equal(Drawings.forPage({ dataUri: Drawings.dataUri(PLAIN) }), null, 'an SVG from elsewhere is a picture, not a drawing');
+});
+
+test('Q6: a draft\'s drawings for its page, by their ids', function () {
+  var doc = draft({ a: { dataUri: PNG }, d1: { dataUri: Drawings.dataUri(FIXTURE) }, s: { dataUri: Drawings.dataUri(PLAIN) } });
+  assert.deepEqual(Object.keys(Drawings.pagePictures(doc)), ['d1']);
+  assert.deepEqual(Drawings.pagePictures(draft({})), {});
+});

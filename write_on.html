@@ -16515,11 +16515,16 @@ function escapeAttr(text) {
 
 // Write_On's typography: the notes export's layout (src/notes.js) in the editor's serif, which the
 // reader's device has, so nothing is fetched. Colours follow the reader or the switch at the head.
+// A drawing (docs/adr/0077): on a dark page it is turned as the canvas's own dark mode turns it (the app's filter,
+// src/styles/figures.css, ADR 0071), ink and any colour the writer gave the canvas together; one that holds a picture
+// has a second SVG for a dark page, the picture turned back inside it, and the page shows the one that suits.
+var DRAW_LIGHT = '--draw:none;--draw-light:inline;--draw-dark:none';
+var DRAW_DARK = '--draw:invert(93%) hue-rotate(180deg);--draw-light:none;--draw-dark:inline';
 var CSS = [
-  ':root{--bg:#fffff8;--ink:#1d1d1b;--soft:#6b6658;--rule:#d9d4c3;--link:#7a3e12;color-scheme:light}',
-  '@media (prefers-color-scheme: dark){:root{--bg:#18191b;--ink:#e6e2d8;--soft:#a29d90;--rule:#3a3a3d;--link:#f0b07a;color-scheme:dark}}',
-  ':root:has(#wo-theme-light:checked){--bg:#fffff8;--ink:#1d1d1b;--soft:#6b6658;--rule:#d9d4c3;--link:#7a3e12;color-scheme:light}',
-  ':root:has(#wo-theme-dark:checked){--bg:#18191b;--ink:#e6e2d8;--soft:#a29d90;--rule:#3a3a3d;--link:#f0b07a;color-scheme:dark}',
+  ':root{--bg:#fffff8;--ink:#1d1d1b;--soft:#6b6658;--rule:#d9d4c3;--link:#7a3e12;' + DRAW_LIGHT + ';color-scheme:light}',
+  '@media (prefers-color-scheme: dark){:root{--bg:#18191b;--ink:#e6e2d8;--soft:#a29d90;--rule:#3a3a3d;--link:#f0b07a;' + DRAW_DARK + ';color-scheme:dark}}',
+  ':root:has(#wo-theme-light:checked){--bg:#fffff8;--ink:#1d1d1b;--soft:#6b6658;--rule:#d9d4c3;--link:#7a3e12;' + DRAW_LIGHT + ';color-scheme:light}',
+  ':root:has(#wo-theme-dark:checked){--bg:#18191b;--ink:#e6e2d8;--soft:#a29d90;--rule:#3a3a3d;--link:#f0b07a;' + DRAW_DARK + ';color-scheme:dark}',
   'body{margin:0;background:var(--bg);color:var(--ink);font:1.2rem/1.6 Charter,"Iowan Old Style","Sitka Text","Palatino Linotype",Georgia,serif;counter-reset:sidenote}',
   'a{color:var(--link)}',
   '.wo-page-head{width:87.5%;max-width:1400px;margin:0 auto;padding:1.25rem 0 0;display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;font-size:.85rem;color:var(--soft)}',
@@ -16537,6 +16542,9 @@ var CSS = [
   'hr{border:0;border-top:1px solid var(--rule)}',
   'pre{overflow-x:auto;font-size:.85em}',
   'article img{max-width:100%;height:auto}',
+  '.wo-drawing img{filter:var(--draw)}',
+  '.wo-drawing-light{display:var(--draw-light)}',
+  '.wo-drawing-dark{display:var(--draw-dark)}',
   '.table-scroll{overflow-x:auto}',
   'table{border-collapse:collapse;font-size:1.05rem;line-height:1.35;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}',
   'th,td{padding:.35rem .9rem .35rem 0;text-align:left;vertical-align:top}',
@@ -16660,6 +16668,19 @@ function previewMeta(p) {
     meta('name', 'twitter:card', p.image ? 'summary_large_image' : 'summary');
 }
 
+function picture(img, svg, kind) {
+  return '<picture class="wo-drawing' + kind + '"><source type="image/svg+xml" srcset="' + escapeAttr(svg) + '"/>' + img + '</picture>';
+}
+
+/**
+ * A drawing on a page (docs/adr/0077): `img` is its PNG's tag, already safe, which a link preview, a feed reader and
+ * anything that shows no SVG take; around it the SVG a browser shows, at `svg`, and, for one that holds a picture,
+ * the SVG for a dark page at `dark`. The server writes this at its own addresses, the app's preview at the draft's own data.
+ */
+function drawing(img, svg, dark) {
+  return dark ? picture(img, svg, ' wo-drawing-light') + picture(img, dark, ' wo-drawing-dark') : picture(img, svg, '');
+}
+
 // A note's toggle as sanitise() keeps the renderer's (src/notes.js): a side note's id starts sn-, a margin note's mn-.
 var NOTE_TOGGLE = /<input type="checkbox" id="(sn|mn)-[A-Za-z0-9-]*" class="margin-toggle"\/>/g;
 
@@ -16703,7 +16724,7 @@ module.exports = {
   names: function () { return allFiles().map(function (f) { return f.name; }); },
   isFace: isFace, faceOf: faceOf, css: css, embedded: embedded,
   escapeText: escapeText, escapeAttr: escapeAttr, styleFor: styleFor, dateOf: dateOf, shell: shell,
-  canonicalOf: canonicalOf, writerOf: writerOf, page: page, frame: frame
+  canonicalOf: canonicalOf, writerOf: writerOf, drawing: drawing, page: page, frame: frame
 };
 })();
   root.WriteOnPageShell = module.exports;
@@ -45103,6 +45124,7 @@ module.exports = {
   var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var IMAGE_REF = /<img src="wo-img:\/\/([^"]+)"/g;
+  var IMAGE_TAG = /<img src="([^"]*)"[^>]*>/g;
 
   // The typefaces a writer's pages may be set in, in the server's order (server/lib/page-fonts.js): the
   // reader's own serif first, the default, then the app's embedded faces that suit reading (src/fonts.css).
@@ -45247,13 +45269,23 @@ module.exports = {
     return images;
   }
 
+  /** The drawings among the images sent, each as its page shows it ({ id: { svg, dark? } }, WriteOnDrawings.pagePictures), or null for none. */
+  function drawingsOf(images, pictures) {
+    var ids = Object.keys(pictures || {}).filter(function (id) { return Object.prototype.hasOwnProperty.call(images, id); });
+    if (!ids.length) return null;
+    var drawings = {};
+    ids.forEach(function (id) { drawings[id] = pictures[id]; });
+    return drawings;
+  }
+
   /**
    * What a publish sends: the draft's id (the server's, once synced, so every device publishes it at
    * the same address; else this device's), its title, the address chosen for it (`options.slug`, HO-13; the one
    * its title gives when none was; a page already published stays where it is), the article (its
    * images as the draft's wo-img://id: WriteOnNotes.article with keepImageRefs), the images it shows,
    * and whether search engines may list it; and, only when the writer has said so (`options.takeOld`, OQ-13),
-   * that the address is one of their own old ones, to be taken for this page.
+   * that the address is one of their own old ones, to be taken for this page. A drawing it shows goes twice (Q6,
+   * docs/adr/0077): in `images` as its PNG, as before, and in `drawings` as the SVG the page shows (`options.drawings`).
    */
   function body(doc, article, draftId, options) {
     var o = options || {};
@@ -45262,6 +45294,8 @@ module.exports = {
       draftId: String(draftId || doc.id), title: title, slug: typeof o.slug === 'string' ? slugOf(o.slug) : slugFor(title), html: article.html,
       images: imagesOf(doc, article.html), hideFromSearch: Boolean(o.hideFromSearch)
     };
+    var drawings = drawingsOf(sent.images, o.drawings);
+    if (drawings) sent.drawings = drawings;
     if (o.takeOld) sent.takeOldSlug = true;
     return sent;
   }
@@ -45370,10 +45404,26 @@ module.exports = {
   }
 
   /**
+   * An article with each drawing written as its page will show it (Q6, docs/adr/0077): the shell's own picture, as the
+   * server writes it, around the image whose data is the drawing's PNG (`images`: the draft as exported for a page).
+   */
+  function withDrawings(shell, html, images, pictures) {
+    var byPng = {};
+    Object.keys(pictures || {}).forEach(function (id) {
+      if (images[id]) byPng[images[id].dataUri] = pictures[id];
+    });
+    return html.replace(IMAGE_TAG, function (tag, src) {
+      var has = Object.prototype.hasOwnProperty.call(byPng, src);
+      return has ? shell.drawing(tag, byPng[src].svg, byPng[src].dark) : tag;
+    });
+  }
+
+  /**
    * The preview's whole document (HE-04, OQ-14): the pages' own shell (`shell`: WriteOnPageShell, the server's file
    * as the build carries it) around the draft's article (WriteOnNotes.article, images embedded), headed as the
    * server would head it from what it last said of my pages (`kept`), with nothing asked of it. `o` is
-   * { page: the draft's page if it has one, origin, now, css: the app's stylesheet, for its typefaces }.
+   * { page: the draft's page if it has one, origin, now, css: the app's stylesheet, for its typefaces, and, for its
+   * drawings (Q6), images: the exported draft's, and pictures: WriteOnDrawings.pagePictures }.
    * Gives { html, faceShown }: `faceShown` false when the page's typeface isn't in the app to show.
    */
   function previewDoc(shell, kept, o, article) {
@@ -45381,7 +45431,7 @@ module.exports = {
     var parts = shell.frame({ handle: kept.handle, name: kept.name, index: kept.index, typeface: kept.typeface, home: homeOf(kept, o.origin),
       publishedAt: first || o.now, updatedAt: o.now });
     var head = withFaces(shell, parts.before, o.css);
-    return { html: head.html + article.html + parts.after, faceShown: head.all };
+    return { html: head.html + withDrawings(shell, article.html, o.images || {}, o.pictures) + parts.after, faceShown: head.all };
   }
 
   /** Turns the index of my pages on or off: whether it now is, or why not. */
@@ -45635,7 +45685,9 @@ module.exports = {
  * image is a drawing, how large one may be, what it is called and captioned, where the canvas is
  * asked for, and the copy of a draft given to an export that takes no SVG (Word, LaTeX and
  * published pages take the PNG), and how a drawing is shown on the page: on the theme's paper,
- * the stored SVG untouched (docs/adr/0071). Pure: text and drafts in, text and drafts out.
+ * the stored SVG untouched (docs/adr/0071); and what a published page is sent of one beside its
+ * PNG: the picture alone, for the page to turn on a dark page (docs/adr/0077). Pure: text and drafts
+ * in, text and drafts out.
  */
 (function (root) {
   'use strict';
@@ -45663,6 +45715,10 @@ module.exports = {
   var PICTURE_FILTER = 'invert(100%) hue-rotate(180deg) saturate(1.25)';
   var SVG_PICTURE = /<symbol id="(image-[^"]+)"><image href="data:image\/svg\+xml/g;
   var PICTURE_USE = /<use href="#(image-[^"]+)"/g;
+
+  // The scene a drawing carries (ADR 0044) and every comment, the mark among them: the writer's working data.
+  var SCENE = /<metadata>[\s\S]*?<\/metadata>|<!--[\s\S]*?-->/g;
+  var ROOT_SIZE = /^(<svg\b[^>]*?) width="([0-9.]+)" height="([0-9.]+)"/;
 
   /** Whether an SVG carries a scene the canvas can open again. */
   function isDrawingSvg(svg) {
@@ -45763,6 +45819,37 @@ module.exports = {
     return { ground: ground(svg), uri: shown === svg ? image.dataUri : dataUri(shown) };
   }
 
+  /**
+   * A drawing as a published page is sent it, beside its PNG (docs/adr/0077): the picture only, so
+   * no scene and no comment; as large as the PNG, so the page is laid out the same whichever the
+   * reader's browser shows; on the page's paper unless the canvas was given a colour; and, in the
+   * one for a dark page, its pictures turned back, since the page inverts the whole figure there.
+   */
+  function pageSvg(svg, dark) {
+    var picture = shownSvg(svg, dark).replace(SCENE, '');
+    return picture.replace(ROOT_SIZE, function (all, start, width, height) {
+      var size = rasterSize(Number(width), Number(height));
+      return start + ' width="' + size.width + '" height="' + size.height + '"';
+    });
+  }
+
+  /** What a page is sent of a stored image if it is a drawing: { svg, dark? } as data URLs (`dark` only when it holds a picture); else null. */
+  function forPage(image) {
+    if (!isDrawing(image)) return null;
+    var stored = svgOf(image.dataUri);
+    var light = pageSvg(stored, false);
+    var dark = pageSvg(stored, true);
+    return dark === light ? { svg: dataUri(light) } : { svg: dataUri(light), dark: dataUri(dark) };
+  }
+
+  /** Each of a draft's drawings as its page is sent it: { id: { svg, dark? } }. */
+  function pagePictures(doc) {
+    var images = imagesOf(doc);
+    var pictures = {};
+    idsIn(doc).forEach(function (id) { pictures[id] = forPage(images[id]); });
+    return pictures;
+  }
+
   function theme(scheme) {
     return scheme === 'dark' ? 'dark' : 'light';
   }
@@ -45818,6 +45905,9 @@ module.exports = {
     ground: ground,
     shownSvg: shownSvg,
     look: look,
+    pageSvg: pageSvg,
+    forPage: forPage,
+    pagePictures: pagePictures,
     theme: theme,
     placeTitle: placeTitle,
     labels: labels,
@@ -60358,6 +60448,7 @@ module.exports = {
 
   var Pages = root.WriteOnPages;
   var Notes = root.WriteOnNotes;
+  var Drawings = root.WriteOnDrawings;
   var Core = root.WriteOnCore;
   var Publish = root.WriteOnPublish;
   var DraftLists = root.WriteOnDraftLists;
@@ -60450,12 +60541,14 @@ module.exports = {
     /**
      * The draft as its page (HE-04, OQ-14): the pages' own shell, which the build carries (WriteOnPageShell), headed
      * from what the server last said of my pages, around the article made here, its images from the draft (a drawing
-     * as the PNG its page would carry) and its typeface from the app's own files. Nothing is asked of the server.
+     * as its page would carry it: the SVG the page turns for a dark page, around its PNG; Q6, ADR 0077) and its
+     * typeface from the app's own files. Nothing is asked of the server.
      */
     async function openPreview() {
-      var shown = await app.exportDoc('page', app.activeDoc());
-      var made = Pages.previewDoc(root.WriteOnPageShell, pagesKept, { page: activePage(), origin: location.origin, now: Date.now(), css: appCss() },
-        Notes.article(shown, Core, Publish.renderHtmlRuns));
+      var doc = app.activeDoc();
+      var shown = await app.exportDoc('page', doc);
+      var made = Pages.previewDoc(root.WriteOnPageShell, pagesKept, { page: activePage(), origin: location.origin, now: Date.now(), css: appCss(),
+        images: (shown.meta || {}).images, pictures: Drawings.pagePictures(doc) }, Notes.article(shown, Core, Publish.renderHtmlRuns));
       showPreview(made.html);
       el('pagePreviewFaceNote').classList.toggle('wo-hidden', made.faceShown);
       return el('pagePreviewHeading').focus();
@@ -60751,7 +60844,7 @@ module.exports = {
       var doc = await syncedFirst(draft);
       var sent = await app.exportDoc('page', doc);
       var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide, slug: slug, takeOld: takeOld }));
+      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide, slug: slug, takeOld: takeOld, drawings: Drawings.pagePictures(doc) }));
       if (!res.ok) return publishFailed(res);
       chosen = { docId: null, slug: null };
       // Undo may have replaced the draft's object while the publish was away (stream #188): the one now among the drafts is marked.

@@ -22,6 +22,7 @@
 
   var Pages = root.WriteOnPages;
   var Notes = root.WriteOnNotes;
+  var Drawings = root.WriteOnDrawings;
   var Core = root.WriteOnCore;
   var Publish = root.WriteOnPublish;
   var DraftLists = root.WriteOnDraftLists;
@@ -114,12 +115,14 @@
     /**
      * The draft as its page (HE-04, OQ-14): the pages' own shell, which the build carries (WriteOnPageShell), headed
      * from what the server last said of my pages, around the article made here, its images from the draft (a drawing
-     * as the PNG its page would carry) and its typeface from the app's own files. Nothing is asked of the server.
+     * as its page would carry it: the SVG the page turns for a dark page, around its PNG; Q6, ADR 0077) and its
+     * typeface from the app's own files. Nothing is asked of the server.
      */
     async function openPreview() {
-      var shown = await app.exportDoc('page', app.activeDoc());
-      var made = Pages.previewDoc(root.WriteOnPageShell, pagesKept, { page: activePage(), origin: location.origin, now: Date.now(), css: appCss() },
-        Notes.article(shown, Core, Publish.renderHtmlRuns));
+      var doc = app.activeDoc();
+      var shown = await app.exportDoc('page', doc);
+      var made = Pages.previewDoc(root.WriteOnPageShell, pagesKept, { page: activePage(), origin: location.origin, now: Date.now(), css: appCss(),
+        images: (shown.meta || {}).images, pictures: Drawings.pagePictures(doc) }, Notes.article(shown, Core, Publish.renderHtmlRuns));
       showPreview(made.html);
       el('pagePreviewFaceNote').classList.toggle('wo-hidden', made.faceShown);
       return el('pagePreviewHeading').focus();
@@ -415,7 +418,7 @@
       var doc = await syncedFirst(draft);
       var sent = await app.exportDoc('page', doc);
       var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide, slug: slug, takeOld: takeOld }));
+      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide, slug: slug, takeOld: takeOld, drawings: Drawings.pagePictures(doc) }));
       if (!res.ok) return publishFailed(res);
       chosen = { docId: null, slug: null };
       // Undo may have replaced the draft's object while the publish was away (stream #188): the one now among the drafts is marked.

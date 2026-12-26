@@ -562,3 +562,41 @@ test('HO-13: an address that can\'t be one is not sent; what the server refuses 
   var change = await Pages.change(fakeApi({ 'PUT /api/pages/page': { status: 409, json: { error: 'slug_taken' } } }), 'd', { slug: 'ok', hideFromSearch: false });
   assert.equal(change.message, 'Another of your pages has that address. Try another.', 'a change may take an old address, so only a page in the way is named');
 });
+
+// Stream #259, slice Q6 (docs/adr/0077): a drawing goes as its PNG and, beside it, as the SVG the page shows.
+var SVG_A = 'data:image/svg+xml;base64,PHN2Zy8+';
+var SVG_B = 'data:image/svg+xml;base64,PHN2ZyAvPg==';
+
+test('Q6: a publish sends each shown drawing\'s SVG beside its PNG, and nothing new for a draft without one', function () {
+  var doc = withImages();
+  var article = Notes.article(doc, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
+  var id = Object.keys(Pages.body(doc, article).images)[0];
+  var pictures = { unshown: { svg: SVG_B } };
+  pictures[id] = { svg: SVG_A, dark: SVG_B };
+  var body = Pages.body(doc, article, 'S1', { drawings: pictures });
+  var want = {};
+  want[id] = { svg: SVG_A, dark: SVG_B };
+  assert.deepEqual(body.drawings, want, 'only those the article shows');
+  assert.equal('drawings' in Pages.body(doc, article, 'S1', { drawings: {} }), false);
+  assert.equal('drawings' in Pages.body(doc, article, 'S1', { drawings: { unshown: { svg: SVG_A } } }), false);
+  assert.equal('drawings' in Pages.body(doc, article, 'S1'), false);
+});
+
+test('Q6: the preview shows a drawing as its page will: the shell\'s own picture, the SVG and the PNG from the draft', function () {
+  var doc = withImages();
+  var article = Notes.article(doc, Core, Publish.renderHtmlRuns);
+  var id = Object.keys(doc.meta.images)[0];
+  var png = doc.meta.images[id].dataUri;
+  var tag = /<img src="[^"]*"[^>]*>/.exec(article.html)[0];
+  var o = { page: null, origin: 'https://w.example', now: 1, css: 'body{}', images: doc.meta.images, pictures: {} };
+  o.pictures[id] = { svg: SVG_A };
+  o.pictures.gone = { svg: SVG_B };
+  var made = Pages.previewDoc(pageShell, KEPT, o, article).html;
+  assert.ok(made.includes(pageShell.drawing(tag, SVG_A)), 'what the server would write, at the draft\'s own data');
+  assert.ok(tag.includes(png));
+  o.pictures[id] = { svg: SVG_A, dark: SVG_B };
+  assert.ok(Pages.previewDoc(pageShell, KEPT, o, article).html.includes(pageShell.drawing(tag, SVG_A, SVG_B)));
+  assert.ok(made.includes('.wo-drawing img{filter:var(--draw)}'), 'and the page\'s own rule turns it for a dark page');
+  delete o.pictures;
+  assert.equal(Pages.previewDoc(pageShell, KEPT, o, article).html.indexOf('<picture'), -1);
+});

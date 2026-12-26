@@ -33,7 +33,7 @@ The bridge opens a drawing with no colour of its own on a transparent canvas (`v
 
 Nothing changed, because the stored SVG did not: Word, LaTeX, Ghost and LinkedIn get the PNG from the stored scene, HTML and Markdown the stored SVG, print the figure as on a light page.
 
-**A published Write_On page keeps its PNG on white (G5).** Following the reader's light or dark there means sending the SVG (or a second image) and a rule in `server/lib/page-html.js` and its allowlist: a change to what is sent, and not small. Left for a slice of its own.
+**Amended 25 December 2026 (slice Q6, [ADR 0077](0077-a-drawing-on-a-published-page-follows-the-readers-dark-mode.md)): a published page now follows its reader's light or dark; the SVG is sent beside the PNG, without its scene.** As decided in G5: **A published Write_On page keeps its PNG on white (G5).** Following the reader's light or dark there means sending the SVG (or a second image) and a rule in `server/lib/page-html.js` and its allowlist: a change to what is sent, and not small. Left for a slice of its own.
 
 ## Consequences
 

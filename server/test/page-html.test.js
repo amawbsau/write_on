@@ -325,3 +325,30 @@ test('HO-14: the small page where there is none: a title, a heading, the sentenc
   var home = pageHtml.missing({ gone: false, writer: { handle: 'ada', name: 'A & <b>', typeface: 'serif' }, home: '' });
   assert.match(home, /<a href="\/">More from A &amp; &lt;b&gt;<\/a>/, 'on their subdomain the index is its root; the name is text');
 });
+
+// Q6 (docs/adr/0077): a drawing's image becomes a picture the server writes; the article can't ask for one.
+test('Q6: an image the server kept an SVG for is written as a drawing; any other image as before', function () {
+  var png = '/@/images/' + 'f'.repeat(64) + '.png';
+  var other = '/@/images/' + 'e'.repeat(64) + '.png';
+  var svg = '/@/images/' + 'a'.repeat(64) + '.svg';
+  var dark = '/@/images/' + 'b'.repeat(64) + '.svg';
+  var srcs = { 'wo-img://d': png, 'wo-img://p': other };
+  var html = '<p><img src="wo-img://d" alt="Figure 1" loading="lazy" /></p><p><img src="wo-img://p" alt="A cat" /></p>';
+  var img = '<img src="' + png + '" alt="Figure 1" loading="lazy"/>';
+  var pictures = {};
+  pictures[png] = { svg: svg, dark: null };
+  assert.equal(pageHtml.sanitise(html, srcs, pictures),
+    '<p><picture class="wo-drawing"><source type="image/svg+xml" srcset="' + svg + '"/>' + img + '</picture></p><p><img src="' + other + '" alt="A cat"/></p>');
+  pictures[png].dark = dark;
+  assert.match(pageHtml.sanitise(html, srcs, pictures), new RegExp('wo-drawing-light"><source type="image/svg\\+xml" srcset="' + svg + '"/>.*wo-drawing-dark"><source type="image/svg\\+xml" srcset="' + dark + '"/>'));
+  assert.equal(pageHtml.sanitise(html, srcs).indexOf('<picture'), -1, 'none kept, none written');
+});
+
+test('security: Q6: an article can\'t write a picture, a source or an SVG of its own', function () {
+  var srcs = { 'wo-img://d': '/@/images/' + 'f'.repeat(64) + '.png' };
+  assert.equal(pageHtml.sanitise('<picture class="wo-drawing"><source type="image/svg+xml" srcset="https://e.x/a.svg"/><img src="wo-img://d"/></picture>', srcs, {}),
+    '<img src="/@/images/' + 'f'.repeat(64) + '.png"/>');
+  assert.equal(clean('<svg xmlns="http://www.w3.org/2000/svg" onload="x()"><script>x()</script><rect/></svg>'), 'x()');
+  var pictures = { constructor: { svg: 'x' }, toString: { svg: 'y' } };
+  assert.equal(pageHtml.sanitise('<img src="wo-img://d"/>', srcs, pictures), '<img src="/@/images/' + 'f'.repeat(64) + '.png"/>');
+});

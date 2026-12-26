@@ -79,7 +79,11 @@ test('security: each image, all of them and how many are capped', function () {
 test('an image\'s path is read back to its hash and kind, and nothing else is', function () {
   var h = hash(PNG);
   assert.deepEqual(images.pathOf('/@/images/' + h + '.png'), { hash: h, ext: 'png' });
-  ['/@/images/' + h, '/@/images/' + h + '.svg', '/@/images/' + h.toUpperCase() + '.png', '/@/images/' + h + '.png/x', '/@/images/../x.png']
+  // A drawing's SVG is kept beside the images (page-drawings.js, docs/adr/0077), though never read as one of them.
+  assert.deepEqual(images.pathOf('/@/images/' + h + '.svg'), { hash: h, ext: 'svg' });
+  assert.equal(images.extOf('image/svg+xml'), 'svg');
+  assert.deepEqual(images.kept(PNG, images.SVG), { hash: h, type: 'image/svg+xml', ext: 'svg', path: '/@/images/' + h + '.svg', data: PNG });
+  ['/@/images/' + h, '/@/images/' + h + '.html', '/@/images/' + h + '.svgz', '/@/images/' + h.toUpperCase() + '.png', '/@/images/' + h + '.png/x', '/@/images/../x.png']
     .forEach(function (p) { assert.equal(images.pathOf(p), null, p); });
   assert.equal(images.extOf('image/jpeg'), 'jpg');
 });

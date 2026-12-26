@@ -40,6 +40,7 @@ server/lib/http.js
 server/lib/latex-run.js
 server/lib/latex.js
 server/lib/log.js
+server/lib/page-drawings.js
 server/lib/page-fonts.js
 server/lib/page-html.js
 server/lib/page-images.js
