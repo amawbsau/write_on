@@ -37,13 +37,18 @@
     return { docs: [blank, sample], activeDocId: blank.id, sampleId: sample.id };
   }
 
+  /** The recovery copy brought the drafts back, or couldn't be read: not a new writer, as far as can be told (ADR 0080). */
+  function hasDrafts(boot) {
+    return boot.source === 'recovery' || boot.source === 'unread';
+  }
+
   /**
    * Whether the line is offered: on a first launch (`boot.firstRun`) or while this device still owes
    * it (`boot.owed`), not over a recovered copy, not once anything has been written, and not in the
    * journeys' kit.
    */
   function offers(boot) {
-    return Boolean(boot && (boot.firstRun || boot.owed)) && boot.source !== 'recovery' && !boot.edited && !boot.sampleFirst;
+    return Boolean(boot && (boot.firstRun || boot.owed)) && !hasDrafts(boot) && !boot.edited && !boot.sampleFirst;
   }
 
   /**
@@ -58,7 +63,7 @@
 
   /** Whether this launch is one that owes the line: a first launch, not one whose drafts the recovery copy brought back. */
   function owes(boot) {
-    return Boolean(boot && boot.firstRun) && boot.source !== 'recovery' && !boot.sampleFirst;
+    return Boolean(boot && boot.firstRun) && !hasDrafts(boot) && !boot.sampleFirst;
   }
 
   /** What the settings say is owed: `{ left, sample }`. Anything but a count from 1 to OPENINGS owes nothing. */

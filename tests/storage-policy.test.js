@@ -64,3 +64,45 @@ test('chooseDocsPayload reports none when neither copy holds a draft', function 
   assert.equal(choice.payload, null);
   assert.equal(choice.raw, null);
 });
+
+// While the recovery copy can't be read (ADR 0080).
+
+test('unreadable is a stored value that isn’t a payload of drafts, never nothing stored', function () {
+  [null, undefined, '', payload([]), OLD].forEach(function (raw) { assert.equal(Policy.unreadable(raw), false, String(raw)); });
+  ['{"docs":[', 'null', '42', '{}', { docs: [] }].forEach(function (raw) { assert.equal(Policy.unreadable(raw), true, String(raw)); });
+});
+
+test('held drafts keep the dates they had, a new one has none, and released they are dated by their last edit', function () {
+  var docs = [{ id: 'a', updatedAt: 900, editedAt: 900 }, { id: 'b', updatedAt: 200, editedAt: 150 }, { id: 'new', updatedAt: 950, editedAt: 950 }];
+  Policy.holdDates(docs, Policy.savedDates([{ id: 'a', updatedAt: 100 }, { id: 'b', updatedAt: 200 }, { id: 'c' }]));
+  assert.deepEqual(docs, [{ id: 'a', updatedAt: 100, editedAt: 900 }, { id: 'b', updatedAt: 200, editedAt: 150 }, { id: 'new', editedAt: 950 }]);
+  var held = Policy.chooseDocsPayload(payload(docs), payload([{ id: 'a', updatedAt: 300 }]));
+  assert.equal(held.source, 'recovery', 'the next launch still finds the recovery copy the newer');
+  assert.equal(Policy.releaseDates(docs), true);
+  assert.deepEqual(docs.map(function (d) { return d.updatedAt; }), [900, 200, 950]);
+  assert.equal(Policy.releaseDates(docs), false);
+});
+
+var WAYS = {
+  untouched: function (doc) { return doc.text === ''; },
+  same: function (a, b) { return a.text === b.text; },
+  copyId: function () { return 'copy'; }
+};
+
+function join(here, stored) {
+  var out = Policy.joinDrafts(here, stored, WAYS);
+  return { docs: out.docs.map(function (d) { return d.id + ':' + d.text; }), kept: out.kept, both: out.both };
+}
+
+test('joined: the stored drafts, with those written in here beside them', function () {
+  var stored = [{ id: 'a', text: 'A2', updatedAt: 300, title: 'Harbour' }, { id: 'b', text: 'B', updatedAt: 200 }];
+  assert.deepEqual(join([{ id: 'a', text: 'A1', updatedAt: 100, editedAt: 100 }, { id: 'old', text: 'deleted since', updatedAt: 90, editedAt: 80 }], stored),
+    { docs: ['a:A2', 'b:B'], kept: [], both: [] }, 'nothing written meanwhile: the stored drafts alone');
+  assert.deepEqual(join([{ id: 'a', text: 'A1+', updatedAt: 100, editedAt: 900 }, { id: 'new', text: 'N', editedAt: 950 }, { id: 'blank', text: '', editedAt: 950 }], stored),
+    { docs: ['new:N', 'a:A1+', 'copy:A2', 'b:B'], kept: ['new', 'a'], both: ['Harbour'] });
+  assert.deepEqual(join([{ id: 'b', text: 'B+', updatedAt: 200, editedAt: 900 }], stored),
+    { docs: ['a:A2', 'b:B+'], kept: ['b'], both: [] }, 'written on from the stored version: one draft');
+  assert.deepEqual(join([{ id: 'a', text: 'A2', updatedAt: 100, editedAt: 900 }], stored),
+    { docs: ['a:A2', 'b:B'], kept: [], both: [] }, 'the same words: the stored one');
+  assert.deepEqual(join([{ id: 'a', text: 'x', editedAt: 9 }], [{ id: 'a', text: 'y', updatedAt: 1 }]).both, ['Untitled']);
+});

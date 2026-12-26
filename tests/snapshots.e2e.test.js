@@ -10,51 +10,13 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var memoryIdb = require('./helpers/memory-idb.js').memoryIdb;
 
 var DAY = 24 * 60 * 60 * 1000;
 var HARBOUR = '# Harbour\n\nThe boats came in late.\n\nNobody waited on the quay.\n\nGulls followed them.\n';
 
 function settle(ms) {
   return new Promise(function (r) { setTimeout(r, ms || 300); });
-}
-
-/** An IndexedDB with one database and its key-value store, in memory, as much as the page uses. */
-function memoryIndexedDb(win, options) {
-  var data = new Map();
-  var opts = options || {};
-  function later(fn) { setTimeout(fn, 0); }
-  function store() {
-    return {
-      put: function (val, key) {
-        if (opts.failWrites) throw new Error('quota');
-        data.set(key, val);
-      },
-      get: function (key) {
-        var req = {};
-        later(function () { req.result = data.get(key); if (req.onsuccess) req.onsuccess(); });
-        return req;
-      },
-      delete: function (key) { data.delete(key); }
-    };
-  }
-  var db = {
-    objectStoreNames: { contains: function () { return true; } },
-    createObjectStore: function () {},
-    transaction: function () {
-      var tx = { objectStore: store };
-      later(function () { if (tx.oncomplete) tx.oncomplete(); });
-      return tx;
-    },
-    close: function () {}
-  };
-  win.indexedDB = {
-    open: function () {
-      var req = { result: db };
-      later(function () { req.onsuccess(); });
-      return req;
-    }
-  };
-  return data;
 }
 
 async function open(options) {
@@ -64,7 +26,11 @@ async function open(options) {
     storage: opts.storage,
     settings: opts.settings,
     beforeParse: function (win) {
-      if (opts.idb) idb = memoryIndexedDb(win, opts.idb);
+      if (opts.idb) {
+        var store = Object.assign(memoryIdb(), opts.idb);
+        store.install(win);
+        idb = store.data;
+      }
       if (opts.estimate) win.navigator.storage = { estimate: function () { return Promise.resolve(opts.estimate); } };
     }
   });

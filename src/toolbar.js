@@ -160,7 +160,7 @@
     if (s.state === 'failed') return needs(s.text, s.title, 'retry');
     if (s.state === 'recovery') return needs(s.text, s.title, null);
     var text = s.state === 'saved' ? savedLine(s, sync, Number(now) || Date.now()) : (s.text || '');
-    return syncNeeds(sync) || { tone: 'calm', text: text, title: s.title || '', act: null, detail: [text].filter(Boolean) };
+    return syncNeeds(sync) || { tone: 'calm', text: text, title: s.title || '', act: null, detail: [text, s.title].filter(Boolean) };
   }
 
   /**

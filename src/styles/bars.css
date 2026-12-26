@@ -152,6 +152,13 @@
   max-width: 100%;
 }
 
+.wo-timelapse-unread {
+  flex-basis: 100%;
+  order: 1;
+  margin: 0;
+  font-size: calc(12px + var(--wo-chrome-step));
+}
+
 /* Compare with an earlier snapshot (writing help item 8): naming a revision pass, and the comparison */
 .wo-timelapse-name {
   flex-basis: 100%;

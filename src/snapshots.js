@@ -18,6 +18,7 @@
   var SESSION_LABEL = 'Start of session';
   var REVISION_LABEL = 'Revision pass';
   var NAME_MAX = 80;
+  var DAMAGED = 'damaged';
   var ARCHIVE_PREFIX = 'writeon_snapshots_v1:';
   var DAY = 24 * 60 * 60 * 1000;
   var FULL_AT = 80;
@@ -223,23 +224,47 @@
     return Boolean(s) && typeof s.id === 'string' && typeof s.timestamp === 'number' && typeof s.blocksJson === 'string';
   }
 
-  /** An archive read back: its snapshots, or none when it can't be read. */
+  /*
+   * What is stored in an archive but can't be read is kept in it, never written over (ADR 0080): as
+   * an entry of the same shape, first in the list, its blocksJson the text as it was found. It is no
+   * snapshot to show, and a time limit leaves it.
+   */
+  function damaged(text) {
+    return { id: Core.nextId(DAMAGED), label: 'Couldn’t be read', timestamp: 0, words: 0, blocksJson: text };
+  }
+
+  function isDamaged(s) {
+    return s.id.indexOf(DAMAGED + '_') === 0;
+  }
+
+  function textOf(value) {
+    return typeof value === 'string' ? value : JSON.stringify(value);
+  }
+
+  /** An archive read back, whole: its snapshots, and an entry for anything in it that can't be read. */
   function parse(raw) {
+    if (raw === null || raw === undefined || raw === '') return [];
     var list;
     try {
       list = JSON.parse(raw);
     } catch (_) {
-      return [];
+      list = null;
     }
-    return Array.isArray(list) ? list.filter(isSnapshot) : [];
+    if (!Array.isArray(list)) return [damaged(textOf(raw))];
+    return list.map(function (s) { return isSnapshot(s) ? s : damaged(textOf(s)); });
   }
 
-  /** The snapshots within the last `days` (0 keeps every one); the newest is always kept. */
+  /** The snapshots Time-Lapse can show. */
+  function readable(list) {
+    return list.filter(function (s) { return !isDamaged(s); });
+  }
+
+  /** The snapshots within the last `days` (0 keeps every one); the newest is always kept, and what couldn't be read. */
   function prune(list, days, now) {
     if (!days || !list.length) return list;
     var since = now - days * DAY;
     var newest = list[list.length - 1];
-    return list.filter(function (s) { return s.timestamp >= since || s === newest; });
+    return list.filter(function (s) { return s.timestamp >= since || s === newest || isDamaged(s); });
   }
 
   /** A stored time limit: one of the choices' days, else 0 (keep every snapshot). */
@@ -281,6 +306,7 @@
     archiveKey: archiveKey,
     serialize: serialize,
     parse: parse,
+    readable: readable,
     prune: prune,
     storedKeepDays: storedKeepDays,
     fullness: fullness,

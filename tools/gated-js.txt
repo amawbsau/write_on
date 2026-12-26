@@ -98,6 +98,7 @@ src/core.js
 src/critic-markup.js
 src/days.js
 src/desktop-ui.js
+src/device-db.js
 src/docx.js
 src/draft-lists.js
 src/drafts-ui.js
@@ -179,6 +180,7 @@ src/readers.js
 src/readwise-picker-ui.js
 src/readwise-ui.js
 src/readwise.js
+src/recovery-ui.js
 src/references.js
 src/repeats.js
 src/restore-ui.js
