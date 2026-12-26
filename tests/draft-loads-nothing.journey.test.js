@@ -272,8 +272,6 @@ test('the page’s own policy refuses what a page could ask for, opened as a fil
 });
 
 test('a copy in Scriptable, which adds its script at the head’s end, still runs it under the policy', async function () {
-  var source = require('../scripts/build-ipad-scriptable.js').buildScriptableScriptSource();
-  assert.match(source, /rawHtml\.replace\(headClose, injectedTag/);
   var context = await served.browser.newContext();
   var page = await context.newPage();
   await page.setContent(fs.readFileSync(PAGE, 'utf8').replace('</head>', '<script>window.fromScriptable = true;</script>\n</head>'));

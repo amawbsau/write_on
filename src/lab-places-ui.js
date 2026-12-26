@@ -244,7 +244,8 @@
       el('briefAudienceOwn').classList.toggle('wo-hidden', el('briefAudience').value !== 'own');
     }
 
-    function openBrief(trigger) {
+    /** The brief's form as the draft has it. */
+    function fillBrief() {
       var meta = activeMeta();
       var brief = Brief.normalize(meta.brief);
       briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
@@ -254,7 +255,16 @@
       renderBriefReaders();
       syncBriefAudienceOwn();
       syncBriefKind();
+    }
+
+    function openBrief(trigger) {
+      fillBrief();
       openAccessibleModal('briefModal', trigger);
+    }
+
+    /** The draft came from another window or a sync: its open brief shows it, since an edit there stores the whole form. */
+    function refreshBrief() {
+      if (!el('briefModal').classList.contains('wo-hidden')) fillBrief();
     }
 
     /**
@@ -506,6 +516,7 @@
     return {
       renderLabClearWriting: renderLabClearWriting,
       openBrief: openBrief,
+      refreshBrief: refreshBrief,
       wireBrief: wireBrief,
       updateLabGuideLensBadges: updateLabGuideLensBadges,
       openLabGuideOverlay: openLabGuideOverlay,
