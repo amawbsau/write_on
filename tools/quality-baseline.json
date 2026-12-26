@@ -9,7 +9,7 @@
     "lines": 0.763,
     "branches": 0.606,
     "overComplexity": 46,
-    "overCrap": 43
+    "overCrap": 42
   },
   "src/audio.js": {
     "lines": 0.537,
