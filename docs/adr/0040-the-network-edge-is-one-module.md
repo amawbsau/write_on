@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 20 December 2026 (stream #187, `core-split` step 3).**
 
+**Amended 26 December 2026 (the local builds hardened; stream #188, `local-builds`):** a request through the local relay now carries `X-WriteOn-Relay: 1`, and the relay (`scripts/serve-ipad.js`, `Start_Write_On_Browser.bat`) refuses one without it, one whose `Host` isn't the server's own, and one that another site, a navigation, a frame, a script or a worker makes. It connects to the address it checked, follows no redirect, and always answers as `text/plain`, with only `x-restli-id` of the other end's headers. Nothing sent to Ghost, LinkedIn or an AI provider changed; the golden file's four relay requests gained the header. transport.js also removes, on `localhost`, a service worker over the page that isn't Write_On's own. `serve-ipad.js` listens on every address because the iPad needs it. Its relay checks `Host`; its files don't, since they hold no drafts and a writer who reaches them by another name keeps the drafts stored there.
+
 Until now two logic modules touched the network themselves: core.js sent the AI providers' requests (`defaultTransport`, through Electron's `aiRequest` bridge or `fetch`), and publishing.js sent Ghost's and LinkedIn's (`executeHttpRequest`, through a passed transport, Electron's or Scriptable's `httpRequest` bridge, or `fetch` with the writer's proxy or the local relay). The architecture test allowed both `window` and `fetch` as exceptions, and the provider adapters were one of the seven subjects in core.js (ADR 0039).
 
 ## Decisions
