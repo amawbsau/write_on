@@ -5,8 +5,7 @@
 // It reads the same settings as the server, and WRITE_ON_BACKUP_KEYS (keys of their own, never
 // a drafts key), WRITE_ON_BACKUP_DIR (by default `backups` beside the data directory) and
 // WRITE_ON_BACKUP_KEEP (how many to keep, 14 by default; 0 keeps every one). It may run while
-// the server runs. It prints where the backup went; never a key or a row.
-var path = require('node:path');
+// the server runs. Older backups go only once the new one has been checked. It prints where the backup went; never a key or a row.
 var loadConfig = require('./lib/config.js').loadConfig;
 var backup = require('./lib/backup.js');
 
@@ -17,15 +16,11 @@ function keepCount(raw) {
   return Number(text);
 }
 
-function backupDir(env, config) {
-  return env.WRITE_ON_BACKUP_DIR ? path.resolve(env.WRITE_ON_BACKUP_DIR) : path.join(path.dirname(config.dataDir), 'backups');
-}
-
 function run(env, write, now) {
   var config = loadConfig(env);
   var keys = backup.backupKeys(env.WRITE_ON_BACKUP_KEYS, config.draftKeys, config.aiKeys);
   var keep = keepCount(env.WRITE_ON_BACKUP_KEEP);
-  var dir = backupDir(env, config);
+  var dir = config.backupDir;
   var made = backup.make({ config: config, keys: keys, dir: dir, now: now || new Date() });
   var removed = backup.prune(dir, keep);
   var pruned = removed.length ? ' Removed ' + removed.length + ' older backup' + (removed.length === 1 ? '' : 's') + '.' : '';
