@@ -1,5 +1,9 @@
 name: Windows
 
+# A run started by hand says which commit it checked: scripts/release.js reads it, since GitHub
+# records only the branch it was started from. Empty is GitHub's own title for the other runs.
+run-name: ${{ github.event_name == 'workflow_dispatch' && format('Windows check of {0}', inputs.ref || github.sha) || '' }}
+
 # The packaged Windows app and the browser launcher on real Windows (docs/RELEASING.md): the proof
 # and Checks run on Linux, where Write_On.exe and Windows PowerShell can't. Not a required check: it
 # runs when a file it is about changes, and by hand on any branch, tag or commit that has it.
