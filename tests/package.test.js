@@ -103,6 +103,16 @@ test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, 
     return !/^\/(electron(\/(main|preload|navigation|window-options|ipc-guard|launch|spelling|about|recent-files|disk-check|app-menu)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|dictionaries(\/([a-z]{2,3}(-[A-Za-z]+)*-\d+-\d+\.bdic|LICENSES\.txt|manifest\.json))?|package\.json)$/.test(p);
   });
   assert.deepEqual(stray, [], 'app.asar holds only electron/, write_on.html, drawing/, dictionaries/ and package.json');
+  // The package says the version package.json has: About reads it from the packed package.json
+  // (app.getVersion), and Windows reads it from the exe's version resource (docs/RELEASING.md).
+  var version = require('../package.json').version;
+  assert.equal(JSON.parse(require('@electron/asar').extractFile(asarPath, 'package.json').toString('utf8')).version, version, 'app.asar\'s package.json');
+  var exe = fs.readFileSync(exePath);
+  ['FileVersion', 'ProductVersion'].forEach(function (key) {
+    // A version resource entry: the key, its NUL, padding to four bytes, then the value.
+    var found = ['\0', '\0\0'].some(function (gap) { return exe.includes(Buffer.from(key + gap + version + '\0', 'utf16le')); });
+    assert.ok(found, 'Write_On.exe says its ' + key + ' is ' + version);
+  });
   // The spelling dictionaries ship in the package (docs/adr/0051): each file the manifest lists, as committed, with their licences.
   var spellingManifest = require('../dictionaries/manifest.json');
   spellingManifest.languages.map(function (l) { return l.file; }).concat(['LICENSES.txt', 'manifest.json']).forEach(function (name) {
