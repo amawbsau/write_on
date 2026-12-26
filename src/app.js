@@ -428,6 +428,18 @@
     // The journeys' sample draft opens in Review (tests/helpers/sample-first.js).
     firstView: function () { return sampleFirst ? 'review' : null; }
   });
+  // Read aloud (src/ear-pass-ui.js): the pass, its bar and voices, and the stumbles marked while listening.
+  Object.assign(appContext, {
+    openBlockAltPopover: function (id, anchor) { openBlockAltPopover(id, anchor); },
+    wrapPhraseMatchesInEditable: wrapPhraseMatchesInEditable
+  });
+  var earPassUi = globalThis.WriteOnEarPassUi.install(appContext);
+  var startEarPass = earPassUi.startEarPass;
+  var readFromHere = earPassUi.readFromHere;
+  var toggleEarPlayPause = earPassUi.toggleEarPlayPause;
+  var dropEarStumble = earPassUi.dropEarStumble;
+  var stopEarPass = earPassUi.stopEarPass;
+  var stumblesFound = earPassUi.stumblesFound;
 
   // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js): later parts are handed these.
   var timelapseUi = globalThis.WriteOnTimelapseUi.install(appContext);
@@ -1895,13 +1907,8 @@
     // 3. A trim's cuts, dimmed rather than rewritten, the one being walked through picked out
     if (state.walkthroughActive) dimTrimCutsInBlock(editable, block.id);
 
-    // 4. Spoken-Ear Pass active sentence tracker
-    if (state.earState && state.earState.active && state.earState.cues[state.earState.currentIndex]) {
-      var curCue = state.earState.cues[state.earState.currentIndex];
-      if (curCue.blockId === block.id) {
-        wrapPhraseMatchesInEditable(editable, curCue.text, 'wo-ear-active');
-      }
-    }
+    // 4. The sentence being read aloud
+    earPassUi.markCue(editable, block.id);
   }
 
   /**
@@ -2443,26 +2450,7 @@
   function renderBlockGutterDecorations(gutter, block) {
     var oldRail = gutter.querySelector('.wo-para-rail');
     if (oldRail && oldRail.parentNode) oldRail.parentNode.removeChild(oldRail);
-    var oldStumble = gutter.querySelector('.wo-ear-stumble-badge');
-    if (oldStumble && oldStumble.parentNode) oldStumble.parentNode.removeChild(oldStumble);
-
-    if (state.earState && Array.isArray(state.earState.stumbles) && state.earState.stumbles.length > 0) {
-      var stumbleForBlk = state.earState.stumbles.find(function (s) {
-        return s.blockId === block.id;
-      });
-      if (stumbleForBlk) {
-        var stBtn = document.createElement('button');
-        stBtn.type = 'button';
-        stBtn.className = 'wo-ear-stumble-badge';
-        stBtn.textContent = 'Ear!';
-        stBtn.title = 'Ear stumble — click to open takes of the phrasing';
-        stBtn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          openBlockAltPopover(block.id, stBtn);
-        });
-        gutter.insertBefore(stBtn, gutter.firstChild);
-      }
-    }
+    earPassUi.renderStumbleBadge(gutter, block.id);
 
     if (block.variants.length > 1) {
       var rail = document.createElement('div');
@@ -5413,201 +5401,6 @@
   }
 
 
-  function clearEarTimerAndSpeech() {
-    if (state.earState.timerId) {
-      clearTimeout(state.earState.timerId);
-      state.earState.timerId = null;
-    }
-    try {
-      if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
-        window.speechSynthesis.cancel();
-      }
-    } catch (_) {
-      // ignore
-    }
-  }
-
-  function updateEarPassUi() {
-    var bar = el('earPassBar');
-    if (!bar) return;
-    bar.classList.toggle('wo-hidden', !state.earState.active);
-    if (!state.earState.active) return;
-    if (el('earPassStatus')) {
-      el('earPassStatus').textContent = ReadAloud.status(state.earState.playing, state.earState.currentIndex, state.earState.cues.length);
-    }
-    if (el('earPlayPauseBtn')) {
-      el('earPlayPauseBtn').textContent = state.earState.playing ? 'Pause' : 'Resume';
-    }
-    if (el('earStumbleCount')) el('earStumbleCount').textContent = ReadAloud.stumbleCount(state.earState.stumbles.length);
-  }
-
-  function scheduleEarCueStep() {
-    clearEarTimerAndSpeech();
-    if (!state.earState.active || !state.earState.playing) return;
-    if (state.earState.currentIndex >= state.earState.cues.length) {
-      stopEarPass(true);
-      return;
-    }
-    var cue = state.earState.cues[state.earState.currentIndex];
-    updateEarPassUi();
-    renderPageBlocks();
-    focusAndPulseBlock(cue.blockId);
-
-    var estMs = Math.max(900, Math.round(((cue.wordCount || 6) * 340) / (state.earState.speed || 1.0)));
-    var usedSpeech = false;
-    try {
-      if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
-        var utter = new window.SpeechSynthesisUtterance(cue.text);
-        utter.rate = state.earState.speed || 1.0;
-        var voice = ReadAloud.pickVoice(speechVoices(), state.settings.readAloudVoice);
-        if (voice) utter.voice = voice;
-        utter.onend = function () {
-          if (state.earState.active && state.earState.playing) {
-            state.earState.currentIndex += 1;
-            scheduleEarCueStep();
-          }
-        };
-        window.speechSynthesis.speak(utter);
-        usedSpeech = true;
-      }
-    } catch (_) {
-      usedSpeech = false;
-    }
-
-    state.earState.timerId = setTimeout(function () {
-      if (state.earState.active && state.earState.playing) {
-        state.earState.currentIndex += 1;
-        scheduleEarCueStep();
-      }
-    }, usedSpeech ? estMs + 2200 : estMs);
-  }
-
-  /** Read aloud from the paragraph the caret is in (writing help item 7). */
-  function readFromHere() {
-    return startEarPass(undefined, state.activeBlockId);
-  }
-
-  function startEarPass(speed, fromBlockId) {
-    var doc = activeDoc();
-    if (!doc || !Guides.buildEarScript) return false;
-    var cues = Guides.buildEarScript(doc);
-    var startIndex = fromBlockId ? ReadAloud.startAt(cues, doc.blocks.map(function (b) { return b.id; }), fromBlockId) : 0;
-    if (!cues.length || startIndex === -1) {
-      showToast(cues.length ? 'Nothing to read aloud from here' : 'Nothing active to read aloud');
-      return false;
-    }
-    clearEarTimerAndSpeech();
-    var nextSpeed = Number(speed) || (el('earSpeedSelect') ? Number(el('earSpeedSelect').value) : 1.0) || 1.0;
-    state.earState = {
-      active: true,
-      playing: true,
-      speed: nextSpeed,
-      cues: cues,
-      currentIndex: startIndex,
-      stumbles: [],
-      timerId: null
-    };
-    applySettingsToDom();
-    fillVoiceSelects();
-    updateEarPassUi();
-    scheduleEarCueStep();
-    return true;
-  }
-
-  function toggleEarPlayPause() {
-    if (!state.earState.active) return false;
-    state.earState.playing = !state.earState.playing;
-    if (state.earState.playing) {
-      scheduleEarCueStep();
-    } else {
-      clearEarTimerAndSpeech();
-      updateEarPassUi();
-    }
-    return state.earState.playing;
-  }
-
-  function dropEarStumble() {
-    if (!state.earState.active) return false;
-    var cue = state.earState.cues[state.earState.currentIndex] || state.earState.cues[0];
-    if (!cue) return false;
-    var exists = state.earState.stumbles.some(function (s) {
-      return s.blockId === cue.blockId && s.sentenceIndex === cue.sentenceIndex;
-    });
-    if (!exists) {
-      state.earState.stumbles.push({
-        blockId: cue.blockId,
-        sentenceIndex: cue.sentenceIndex,
-        text: cue.text
-      });
-    }
-    var doc = activeDoc();
-    state.keptStumbles[doc.id] = ReadAloud.withStumble(state.keptStumbles[doc.id], cue);
-    if (Audio) Audio.playTick(2);
-    updateEarPassUi();
-    renderSingleBlock(cue.blockId);
-    refreshStatsAndLabIndicators();
-    showToast('Dropped stumble tick — click Ear! badge later to open takes');
-    return true;
-  }
-
-  function stopEarPass(finishedNaturally) {
-    clearEarTimerAndSpeech();
-    state.earState.active = false;
-    state.earState.playing = false;
-    if (el('earPassBar')) el('earPassBar').classList.add('wo-hidden');
-    applySettingsToDom();
-    renderPageBlocks();
-    if (finishedNaturally) {
-      showToast(
-        state.earState.stumbles.length
-          ? 'Ear Pass complete (' + state.earState.stumbles.length + ' stumble ticks marked)'
-          : 'Ear Pass complete'
-      );
-    }
-    return true;
-  }
-
-  /** The browser's voices, or none where it can't speak. */
-  function speechVoices() {
-    var synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
-    return synth && typeof synth.getVoices === 'function' ? synth.getVoices() : [];
-  }
-
-  /**
-   * The voice pickers, in Settings and the Ear Pass bar: automatic, then the device's own voices
-   * only (owner decision, writing help item 7), the kept choice selected.
-   */
-  function fillVoiceSelects() {
-    var voices = ReadAloud.onDeviceVoices(speechVoices());
-    ['settingReadAloudVoice', 'earVoiceSelect'].forEach(function (id) {
-      var select = el(id);
-      select.innerHTML = '';
-      select.appendChild(new Option('Automatic (the device’s own default)', ''));
-      voices.forEach(function (v) { select.appendChild(new Option(v.label, v.id)); });
-      select.value = state.settings.readAloudVoice;
-    });
-  }
-
-  /** A voice chosen in either picker: kept as a setting, shown in both, and the sentence read again in it. */
-  function chooseReadAloudVoice(id) {
-    state.settings.readAloudVoice = ReadAloud.storedVoice(id);
-    saveSettings();
-    fillVoiceSelects();
-    if (state.earState.active && state.earState.playing) scheduleEarCueStep();
-  }
-
-  /** The sentences stumbled on in this draft while listening, while each is still as it was heard. */
-  function stumblesFound(doc) {
-    var paragraphs = {};
-    Guides.buildEarScript(doc).forEach(function (cue) {
-      paragraphs[cue.blockId] = (paragraphs[cue.blockId] ? paragraphs[cue.blockId] + ' ' : '') + cue.text;
-    });
-    return ReadAloud.stillThere(state.keptStumbles[doc.id], Object.keys(paragraphs).map(function (id) {
-      return { id: id, text: paragraphs[id] };
-    }));
-  }
-
-
   /* --------------------------------------------------------------------------
    * Raw Source View & Multi-Draft Management
    * ------------------------------------------------------------------------*/
@@ -6997,7 +6790,7 @@
     keepWriting.syncSettingsFields();
     starterUi.syncSettingsFields();
     syncPhraseSettingsFields();
-    fillVoiceSelects();
+    earPassUi.fillVoiceSelects();
     if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
     if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = Boolean(state.settings.frameless);
     el('settingProvider').value = state.settings.provider || 'none';
@@ -7224,7 +7017,7 @@
     if (el('mobileLabBtn')) el('mobileLabBtn').addEventListener('click', function () { closeMobileActions(); toggleLabDrawer(true); });
     if (el('mobileSourceBtn')) el('mobileSourceBtn').addEventListener('click', function () { closeMobileActions(); toggleSourceMode(); });
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
-    if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
+    if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); earPassUi.startOrStop(); });
     el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
     el('mobileFocusBtn').addEventListener('click', function () { closeMobileActions(); toggleMinimalChrome(true); }); // ED-11: its button left the tablet's bar
     if (el('mobileDrawingBtn')) el('mobileDrawingBtn').addEventListener('click', function () { closeMobileActions(); drawingUi.insert(); });
@@ -7345,8 +7138,7 @@
     }
     if (el('earPassBtn')) {
       el('earPassBtn').addEventListener('click', function () {
-        if (state.earState.active) stopEarPass();
-        else startEarPass();
+        earPassUi.startOrStop();
       });
     }
     if (el('chromeToggleBtn')) {
@@ -7839,24 +7631,7 @@
       });
     }
 
-    // Spoken-Ear Pass controls
-    if (el('earPlayPauseBtn')) el('earPlayPauseBtn').addEventListener('click', toggleEarPlayPause);
-    if (el('earSpeedSelect')) {
-      el('earSpeedSelect').addEventListener('change', function (e) {
-        state.earState.speed = Number(e.target.value) || 1.0;
-        if (state.earState.active && state.earState.playing) scheduleEarCueStep();
-      });
-    }
-    if (el('earStumbleBtn')) el('earStumbleBtn').addEventListener('click', dropEarStumble);
-    el('readFromHereBtn').addEventListener('click', readFromHere);
-    ['settingReadAloudVoice', 'earVoiceSelect'].forEach(function (id) {
-      el(id).addEventListener('change', function (e) { chooseReadAloudVoice(e.target.value); });
-    });
-    if (window.speechSynthesis && typeof window.speechSynthesis.addEventListener === 'function') {
-      window.speechSynthesis.addEventListener('voiceschanged', fillVoiceSelects);
-    }
-    fillVoiceSelects();
-    if (el('earStopBtn')) el('earStopBtn').addEventListener('click', function () { stopEarPass(false); });
+    earPassUi.bind();
 
     timelapseUi.bind();
 
@@ -8184,15 +7959,7 @@
         }
       }
 
-      if (state.earState.active && ev.key === ' ') {
-        var activeEl = document.activeElement;
-        var inInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
-        if (!inInput) {
-          ev.preventDefault();
-          dropEarStumble();
-          return;
-        }
-      }
+      if (earPassUi.takeSpace(ev)) return;
 
       var registered = Commands.forKey(Commands.COMMANDS, ev, commandHolds);
       if (registered) {
