@@ -130,3 +130,8 @@ test('spaced rules (- - -, * * *, _ _ _) are rules, not bullet items', function 
   assert.deepEqual(shapes('Text.\n- - -'), [['p', 'Text.'], ['hr', '---']]);
   assert.deepEqual(shapes('- - x'), [['ul', '- x']], 'a bullet whose text starts with a dash stays a bullet');
 });
+
+test('a LinkedIn post keeps the line break beside a picture it leaves out', function () {
+  var doc = Core.parseWorkingMarkdown('# T\n\nRoses ![r](https://a.test/r.png)\\\n![v](https://a.test/v.png) violets  ![v](https://a.test/v.png) blue.');
+  assert.match(Publish.formatDraftForLinkedin(doc).text, /Roses\nviolets blue\./);
+});

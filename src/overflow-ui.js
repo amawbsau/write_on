@@ -86,7 +86,7 @@
       if (!stays.trim()) return { kept: blk, left: null };
       var kept = OverflowCards.part(blk, parts.selectedMd.trim() ? parts.selectedMd : fallback);
       if (blk.type === 'code') return { kept: kept, left: (parts.beforeMd + parts.afterMd).replace(/\n$/, '') };
-      return { kept: kept, left: Core.joinMarkdownSegments(parts.beforeMd, parts.afterMd).replace(/[ \t]{2,}/g, ' ').trim() };
+      return { kept: kept, left: Core.closeGap(parts.beforeMd, parts.afterMd) };
     }
 
     /** What a selection covers of each paragraph it reaches, first to last; nothing when one has gone from the draft. */

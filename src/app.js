@@ -4306,7 +4306,7 @@
     if (!dropIdleUndoStep()) pushUndoStep(doc.id, before);
   }
 
-  /** The first change to a take's words since the writer came to them: one undo step until they leave. */
+  /** The first change to a take's words, or a picture's caption, since the writer came to them: one undo step until they leave. */
   function beginTakeEdit(input) {
     if (editedTake === input) return;
     pushUndoSnapshot();
@@ -6560,7 +6560,7 @@
     var blk = findBlock(activeDoc(), blockId || state.activeBlockId);
     if (!blk || isWholeBlock(blk)) return null;
     var parts = notePlace(blk, range);
-    var lead = parts.beforeMd.replace(/\s+$/, '');
+    var lead = parts.beforeMd.replace(/[ \t]+$/, ''); // a line break before the note stays
     var gap = lead !== parts.beforeMd && /^[\p{L}\p{N}]/u.test(parts.afterMd) ? ' ' : '';
     pushUndoSnapshot();
     blk.variants[blk.activeVariant] = lead + Notes.markup(style, Notes.clean(parts.selectedMd)) + gap + parts.afterMd;
