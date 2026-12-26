@@ -113,6 +113,8 @@ function simulate(drafts, options) {
       fields: { inUse: function () { return false; }, keeping: function (id, draw) { draw(); }, listsCame: function () {} },
       showToast: function (text) { win.told.push(text); },
       stepsAfterSync: function () {}, renderPageBlocks: function () {}, renderDraftsList: function () {},
+      // Everything here is one person's: two people taking turns are in whose-drafts.e2e.
+      whoseUi: { all: function () { return state.docs; }, copied: function () {}, follow: function () {}, part: function () {} },
       finishUi: { arrived: function () {} }, recoveryUi: { isUnread: function () { return false; } },
       // Nothing here is ever damaged: that is in damaged.e2e.
       damagedUi: {

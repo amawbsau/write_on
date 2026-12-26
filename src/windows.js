@@ -356,7 +356,7 @@
    * { docs (each as it now is; those that only came first, a copy after its draft), taken (ids whose
    * words or marks changed from ours), gone (ids no longer stored), moved ({ id: the id that what
    * was here now has }), both (the titles kept twice), apart (the ids of
-   * the drafts that made), made (those drafts as first made), waiting ({ id: { base, draft } }, what a held
+   * the drafts that made), from ({ copy's id: the id of the draft it is a version of }), made (those drafts as first made), waiting ({ id: { base, draft } }, what a held
    * draft is to become, null for gone), lacks (whether what is stored lacks something of this) }.
    */
   function join(ours, stored, known, ways) {
@@ -370,7 +370,7 @@
       if (here[id] && there[id]) base[id] = base[id] || made[id]; // the other window makes the same: it isn't news
     });
     var waited = known.held || {};
-    var out = { docs: [], taken: [], gone: [], moved: {}, both: [], apart: [], made: [], waiting: {}, lacks: false };
+    var out = { docs: [], taken: [], gone: [], moved: {}, both: [], apart: [], from: {}, made: [], waiting: {}, lacks: false };
 
     function wait(id, row) {
       out.waiting[id] = { base: base[id] ? draftOf(base[id]) : null, draft: row.draft && draftOf(row.draft) };
@@ -396,6 +396,7 @@
         out.both.push(row.copy.title);
         out.apart.push(row.copy.id);
       }
+      out.from[row.copy.id] = id;
       if (row.moved) out.moved[id] = row.copy.id;
       if (row.on) out.docs = out.docs.filter(function (doc) { return doc.id !== row.copy.id; }); // as it was stored: this has more
       if (row.on || (!here[row.copy.id] && !there[row.copy.id])) out.docs.push(draftOf(row.copy));

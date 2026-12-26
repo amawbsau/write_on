@@ -297,7 +297,7 @@ test('deleting the account says the pages, index, feed and @name go too, and off
   type(ctx, 'accountConfirmName', 'Hazel Marsh');
   await click(ctx, 'accountConfirmBtn');
   assert.equal(server.deleted, true);
-  assert.equal(text(ctx, 'accountStatus'), 'Your account is deleted, with its drafts and published pages on the server. The drafts on this device are still here.');
+  assert.equal(text(ctx, 'accountStatus'), 'Your account is deleted, with its drafts and published pages on the server. The drafts on this device are still here and belong to no account: the next one to sign in here takes them.');
   await appDom.closeApp(ctx.dom);
 });
 

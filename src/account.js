@@ -53,7 +53,7 @@
 
   // The field a failure is about (HO-07): the page says it under that field and puts the focus there.
   var FIELDS = { name_required: 'name', code_required: 'code', recovery_failed: 'code' };
-  var DELETED = 'Your account is deleted, with its drafts and published pages on the server. The drafts on this device are still here.';
+  var DELETED = 'Your account is deleted, with its drafts and published pages on the server. The drafts on this device are still here and belong to no account: the next one to sign in here takes them.';
 
   /** Only a page served over http or https can be the hosted app; a file, the iPad's and Electron's builds never are. */
   function mayBeHosted(protocol) {

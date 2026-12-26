@@ -115,7 +115,7 @@ test('signed in, the Account tab leads with who and when the drafts synced; sign
   await ctx.App.syncNow();
   await openTab(ctx, 'account');
   var account = words(ctx, 'settingsPanel-account');
-  assert.match(account, /^Signed in as Writer · synced at \d\d:\d\d Sign out Signing out leaves your drafts on this device\./);
+  assert.match(account, /^Signed in as Writer · synced at \d\d:\d\d Sign out Remove my drafts from this device too, once they are all in my account Unless you tick this, signing out leaves your drafts on this device,/);
   assert.doesNotMatch(account, /No one is signed in|stay on this device as well|Drafts synced at/);
   await appDom.closeApp(ctx.dom);
 });
