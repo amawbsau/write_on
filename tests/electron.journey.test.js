@@ -1168,13 +1168,22 @@ async function spellingOf(s, word) {
 
 /**
  * The spellchecker reads its dictionary a moment after the first words: ask until it has an answer.
- * On Windows, where American English is checked by Windows' own speller, a right-click within a few
- * hundred milliseconds of the typing comes before its answer and loses it: ask as slowly as a hand does.
+ * On Windows, where American English is checked by Windows' own speller, the first words after a start
+ * can miss their check, and are marked a moment after the next word (measured over 48 starts on
+ * windows-latest, 26 December 2026): so there, type on and give it a second, as a writer does.
  */
 async function waitForMisspelt(s, word) {
   var said = { word: '' };
   for (var i = 0; i < 40 && said.word !== word; i += 1) {
-    await pause(process.platform === 'win32' ? 2000 : 250);
+    await pause(250);
+    if (process.platform === 'win32') {
+      await s.win.evaluate(function () {
+        window.getSelection().selectAllChildren(document.getElementById('woSpellingProbe'));
+        window.getSelection().collapseToEnd();
+      });
+      await s.win.keyboard.type('a ');
+      await pause(1000);
+    }
     said = await spellingOf(s, word);
   }
   return said;
