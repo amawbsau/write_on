@@ -7,7 +7,7 @@
 # network finds the server by its labels. Both times it checks that a forged X-Forwarded-For
 # gets round no rate limit. PDF from LaTeX: the compile worker turns a real Tufte handout into a
 # PDF through the built image, refuses \write18, \input{/etc/passwd} and \openout outside its
-# folder, has no network and isn't root. Keys are made here, in a temporary folder, and removed
+# folder, opens nothing but that folder and TeX's own files, has no network and isn't root. Keys are made here, in a temporary folder, and removed
 # with it. Caddy and the throwaway Traefik listen on free high ports picked here, not the
 # runner's 80 and 443, which may be taken; every request reaches https://localhost through them,
 # so the name, the certificate and the Origin are the ones the app expects. Behind Traefik it
@@ -168,6 +168,23 @@ echo "smoke: \\write18 ran nothing, \\input{/etc/passwd} and \\openout outside w
 [ "$(compose exec -T pdf id -u)" != 0 ] || { echo "smoke: the pdf container runs as root" >&2; exit 1; }
 if compose exec -T pdf env | grep -q '^WRITE_ON_\(DRAFT\|AI\|BACKUP\)'; then echo "smoke: the pdf container holds a key" >&2; exit 1; fi
 echo "smoke: the pdf container has no network, no keys, and isn't root"
+# The walls round each compile (docs/adr/0088), with other programs in pdfTeX's place: its exit status, then what it
+# printed. 125 would say this machine's kernel can't raise them.
+walled() {
+  compose exec -T pdf node -e "
+    var latex = require('./lib/latex.js');
+    var inside = latex.walled(require('node:fs').readFileSync('lib/latex-walls.pl', 'utf8'), latex.TEX_READS, process.argv.slice(1));
+    var ran = require('node:child_process').spawnSync(inside[0], inside.slice(1), { cwd: '/tmp', env: latex.texEnv('/tmp'), encoding: 'utf8' });
+    console.log(ran.status + ' ' + ran.stdout.trim());" "$@"
+}
+found=$(walled kpsewhich article.cls)
+case "$found" in "0 /usr/share/texlive/"*/article.cls) ;; *) echo "smoke: inside a compile's walls TeX's own files aren't found: $found" >&2; exit 1 ;; esac
+for file in /app/server/main.js /etc/passwd /proc/1/environ /run/write_on-pdf; do
+  compose exec -T pdf test -r "$file" || { echo "smoke: $file isn't there to be refused" >&2; exit 1; }
+  got=$(walled cat "$file")
+  [ "$got" = "1 " ] || { echo "smoke: inside a compile's walls $file wasn't refused ($(echo "$got" | head -c 3))" >&2; exit 1; }
+done
+echo "smoke: a compile opens its own folder and TeX's files, and nothing else in the container"
 
 compose exec -T server node invite.js --admin | grep -q '^https://localhost/#invite='
 echo "smoke: made the first admin invitation"

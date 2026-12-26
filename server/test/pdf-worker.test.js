@@ -16,7 +16,7 @@ var latex = require('../lib/latex.js');
 var makeZip = require('./helpers/zip.js').makeZip;
 var spawnSync = require('node:child_process').spawnSync;
 
-var FAKE = [process.execPath, path.join(__dirname, 'helpers', 'fake-tex.js')];
+var FAKE = require('./helpers/tex-stand-in.js');
 var PROGRAM = path.resolve(__dirname, '..', 'pdf-worker.js');
 
 function socketPath() {
@@ -40,7 +40,7 @@ async function running(opts) {
   var lines = [];
   var log = { info: function (msg, f) { lines.push(JSON.stringify(Object.assign({ msg: msg }, f))); }, error: function (msg, f) { lines.push(JSON.stringify(Object.assign({ msg: msg }, f))); } };
   var socket = socketPath();
-  var compiler = o.compiler || createCompiler({ command: FAKE, timeoutMs: o.timeoutMs || 30000 });
+  var compiler = o.compiler || createCompiler(Object.assign({}, FAKE, { timeoutMs: o.timeoutMs || 30000 }));
   var server = await worker.listen(worker.createWorker({ compiler: compiler, queue: latex.createQueue({ waiting: o.waiting === undefined ? 3 : o.waiting }), log: log }), socket);
   return { socket: socket, lines: lines, close: function () { return new Promise(function (r) { server.close(r); }); } };
 }
@@ -85,7 +85,7 @@ test('errors come back as JSON with their status: latex_failed 422 with its line
 });
 
 test('an output past the limit is 422 pdf_too_large', async function () {
-  var w = await running({ compiler: createCompiler({ command: FAKE, maxBytes: 128 * 1024 }) });
+  var w = await running({ compiler: createCompiler(Object.assign({}, FAKE, { maxBytes: 128 * 1024 })) });
   try {
     var res = await ask(w.socket, 'POST', '/compile', '%FAKE huge\n');
     assert.equal(res.status, 422);
@@ -112,7 +112,7 @@ test('one compile at a time: past the queue, 503 busy at once', async function (
 });
 
 test('pdfTeX missing: 503 pdf_unavailable, and the log says so', async function () {
-  var w = await running({ compiler: createCompiler({ command: FAKE, prlimit: '/nonexistent/prlimit' }) });
+  var w = await running({ compiler: createCompiler(Object.assign({}, FAKE, { prlimit: '/nonexistent/prlimit' })) });
   try {
     var res = await ask(w.socket, 'POST', '/compile', '%FAKE ok\n');
     assert.equal(res.status, 503);
