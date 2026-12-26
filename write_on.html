@@ -32807,6 +32807,25 @@ module.exports = {
   }
 
   var CHORD_NOTE = 'Tie this choice to others in the draft, so switching one switches them all (a name used in three places).';
+  var CHORDED_NOTE = 'Switching it switches the others linked to it. One with a different number of takes switches only to the same words.';
+
+  /** The link item's note: what linking does, or, once linked, which choices follow (linkedPlace). */
+  function chordNote(group) {
+    return group ? CHORDED_NOTE : CHORD_NOTE;
+  }
+
+  /**
+   * The take a linked choice shows when another in its link is switched (stream #188, linked-remove):
+   * `takes` and `place` are the switched choice's, `own` and `showing` the follower's. The draft
+   * records no pairs, so takes match by place while the lists are as long as each other. Once a take is
+   * removed from one, or added, places no longer say which goes with which: the follower shows the
+   * same words if it has them, and otherwise stays as it is.
+   */
+  function linkedPlace(takes, place, own, showing) {
+    if (own.length === takes.length) return place;
+    var same = own.indexOf(takes[place]);
+    return same === -1 ? showing : same;
+  }
   var NAME_CHARS = 20;
 
   function listWords(names) {
@@ -32939,7 +32958,8 @@ module.exports = {
     keepLabel: keepLabel,
     wordDiff: wordDiff,
     chordLabel: chordLabel,
-    CHORD_NOTE: CHORD_NOTE,
+    chordNote: chordNote,
+    linkedPlace: linkedPlace,
     asideNote: asideNote,
     typedPreview: typedPreview,
     canSuggest: canSuggest,
@@ -58694,8 +58714,9 @@ module.exports = {
       var start = token.options.length;
       pushNew(token.options, takes);
       if (token.options.length < 2) token.options.push(token.options[0] || '');
-      if (activateFirstNew && token.options.length > start && start > 0) token.active = start;
-      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      var shows = activateFirstNew && token.options.length > start && start > 0;
+      if (shows) token.active = start;
+      (shows ? app.commitChosenTake : app.commitInlineTokens)(target.blockId, ctx.tokens, ctx.domOrder);
     }
 
     function addToParagraph(target, blk, takes, activateFirstNew) {
@@ -58760,8 +58781,10 @@ module.exports = {
         closeTakes();
         return true;
       }
+      // A linked choice shows what it did, if that is kept (stream #188, linked-remove).
+      var showing = ctx.token.chordGroup ? kept.indexOf(ctx.token.options[ctx.token.active]) : 0;
       ctx.token.options = kept;
-      ctx.token.active = 0;
+      ctx.token.active = Math.max(0, showing);
       app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
       app.renderAltPopoverContent();
       return true;
@@ -58805,7 +58828,7 @@ module.exports = {
           if (t.kind === 'alt' && !t.chordGroup) t.chordGroup = group;
         });
       }
-      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      app.commitChosenTake(target.blockId, ctx.tokens, ctx.domOrder);
       app.renderAltPopoverContent();
       showToast(unlink ? 'Unlinked chord' : 'Linked chord #' + group + ' across paired takes');
       return true;
@@ -58977,12 +59000,12 @@ module.exports = {
       });
     }
 
-    /** Choices linked to the one being compared show the same take beside it. */
+    /** Choices linked to the one being compared show beside it the take they would switch to. */
     function alignLinked(tokens, context, takeIdx) {
       if (!context.chordGroup || typeof takeIdx !== 'number') return;
       tokens.forEach(function (t, k) {
         if (k !== context.tokenIndex && t.kind === 'alt' && t.chordGroup === context.chordGroup) {
-          t.active = Math.max(0, Math.min(takeIdx, t.options.length - 1));
+          t.active = Alternatives.linkedPlace(tokens[context.tokenIndex].options, takeIdx, t.options, t.active);
         }
       });
     }
@@ -59167,8 +59190,7 @@ module.exports = {
       if (idx === 0 && !canStand(ctx, token.options.slice(1))) return;
       app.pushUndoSnapshot();
       token.options.splice(idx, 1);
-      // Linked choices show by place in their lists, so a linked one keeps its place.
-      token.active = showingWithout(token.chordGroup ? token.active : idx, token.active, token.options.length);
+      token.active = showingWithout(idx, token.active, token.options.length);
       if (token.options.length === 1) {
         ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: token.options[0] };
         app.commitInlineTokens(target.blockId, ctx.tokens);
@@ -59454,6 +59476,7 @@ module.exports = {
     var altAnchorEl = app.altAnchorEl;
     var autoSizeAltTextarea = app.autoSizeAltTextarea;
     var beginTakeEdit = app.beginTakeEdit;
+    var commitChosenTake = app.commitChosenTake;
     var commitInlineTokens = app.commitInlineTokens;
     var countDistinctCleanOptions = app.countDistinctCleanOptions;
     var findBlock = app.findBlock;
@@ -59480,7 +59503,7 @@ module.exports = {
       var activeIdx = Math.max(0, Math.min(idx, ctx.token.options.length - 1));
       if (ctx.token.active === activeIdx) return null;
       ctx.token.active = activeIdx;
-      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      commitChosenTake(target.blockId, ctx.tokens, ctx.domOrder);
       return activeIdx;
     }
 
@@ -59530,7 +59553,7 @@ module.exports = {
         var ctx = getAltTokenContext(target.blockId, target.altId);
         if (!ctx) return;
         ctx.token.active = Math.max(0, Math.min(idx, ctx.token.options.length - 1));
-        commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+        commitChosenTake(target.blockId, ctx.tokens, ctx.domOrder);
       } else {
         var blk = findBlock(activeDoc(), target.blockId);
         if (!blk) return;
@@ -59868,7 +59891,7 @@ module.exports = {
       el('altChordBtn').classList.toggle('wo-hidden', !inline);
       if (inline) {
         el('altChordLabel').textContent = Alternatives.chordLabel(ctx.token.chordGroup);
-        el('altChordNote').textContent = Alternatives.CHORD_NOTE;
+        el('altChordNote').textContent = Alternatives.chordNote(ctx.token.chordGroup);
         el('altChordBtn').classList.toggle('is-active', Boolean(ctx.token.chordGroup));
       }
       var others = takes.filter(function (t, i) { return i !== active; });
@@ -60322,14 +60345,14 @@ module.exports = {
       return { doc: doc, block: blk, tokens: tokens, tokenIndex: found.tokenIndex, token: tokens[found.tokenIndex], domOrder: found.domOrder };
     }
 
-    /** Show the same take in every other choice of a link; true when there is one here. */
-    function followLink(tokens, group, active, except) {
+    /** Show the take that goes with `chosen`'s in every other choice of its link; true when one here changed. */
+    function followLink(tokens, chosen) {
       var moved = false;
       tokens.forEach(function (t) {
-        if (t.kind !== 'alt' || t === except || t.chordGroup !== group) return;
-        var clamped = Math.max(0, Math.min(active, t.options.length - 1));
-        if (t.active === clamped) return;
-        t.active = clamped;
+        if (t.kind !== 'alt' || t === chosen || t.chordGroup !== chosen.chordGroup) return;
+        var place = Alternatives.linkedPlace(chosen.options, chosen.active, t.options, t.active);
+        if (t.active === place) return;
+        t.active = place;
         moved = true;
       });
       return moved;
@@ -60344,11 +60367,11 @@ module.exports = {
       var found = findAltToken(tokens, null, order);
       var changed = found && tokens[found.tokenIndex];
       if (!changed || !changed.chordGroup) return;
-      followLink(tokens, changed.chordGroup, changed.active, changed);
+      followLink(tokens, changed);
       doc.blocks.forEach(function (other) {
         if (other.id === blockId) return;
         var otherTokens = Core.parseInlineTokens(other.variants[other.activeVariant] || '');
-        if (!followLink(otherTokens, changed.chordGroup, changed.active)) return;
+        if (!followLink(otherTokens, changed)) return;
         other.variants[other.activeVariant] = serializeTakes(Guides.syncArticlesInTokens(otherTokens).tokens);
         renderSingleBlock(other.id);
       });
@@ -60372,11 +60395,20 @@ module.exports = {
       var blk = findBlock(doc, blockId);
       if (!blk) return;
       var rebinds = typeof domOrderToRebind === 'number';
-      if (rebinds) propagateLink(doc, blockId, tokens, domOrderToRebind);
       blk.variants[blk.activeVariant] = serializeTakes(Guides.syncArticlesInTokens(tokens).tokens);
       renderSingleBlock(blockId);
       if (rebinds) rebindAltMarks(blockId, domOrderToRebind);
       scheduleSave();
+    }
+
+    /**
+     * The same when the writer chose the take now showing in the choice at `order`: only that switches
+     * the choices linked to it. Removing, adding or editing a take leaves what they show (stream #188,
+     * linked-remove; the owner's decision of 26 December 2026).
+     */
+    function commitChosenTake(blockId, tokens, order) {
+      propagateLink(activeDoc(), blockId, tokens, order);
+      commitInlineTokens(blockId, tokens, order);
     }
 
     function cycleInlineAlt(blockId, altId, delta) {
@@ -60385,7 +60417,7 @@ module.exports = {
       var opts = ctx.token.options;
       var next = (ctx.token.active + delta + opts.length) % opts.length;
       ctx.token.active = next;
-      commitInlineTokens(blockId, ctx.tokens, ctx.domOrder);
+      commitChosenTake(blockId, ctx.tokens, ctx.domOrder);
       if (Audio) Audio.playTick(next);
       if (state.altTarget && state.altTarget.mode === 'inline' && state.altTarget.blockId === blockId) {
         renderAltPopoverContent();
@@ -60826,6 +60858,7 @@ module.exports = {
       bindParagraphHover: bindParagraphHover,
       countDistinctCleanOptions: countDistinctCleanOptions,
       cycleBlockAlt: cycleBlockAlt,
+      commitChosenTake: commitChosenTake,
       commitInlineTokens: commitInlineTokens,
       cycleInlineAlt: cycleInlineAlt,
       dropUntouchedTake: dropUntouchedTake,
@@ -73398,6 +73431,7 @@ module.exports = {
   var syncAltTargetDomIdsForBlock = takesPopoverUi.syncAltTargetDomIdsForBlock;
   // The other takes parts and the Lab's shorter take, installed after, read and write a word's takes through these.
   Object.assign(appContext, {
+    commitChosenTake: takesPopoverUi.commitChosenTake,
     commitInlineTokens: takesPopoverUi.commitInlineTokens,
     getAltTokenContext: takesPopoverUi.getAltTokenContext
   });

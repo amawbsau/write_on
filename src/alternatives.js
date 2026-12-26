@@ -176,6 +176,25 @@
   }
 
   var CHORD_NOTE = 'Tie this choice to others in the draft, so switching one switches them all (a name used in three places).';
+  var CHORDED_NOTE = 'Switching it switches the others linked to it. One with a different number of takes switches only to the same words.';
+
+  /** The link item's note: what linking does, or, once linked, which choices follow (linkedPlace). */
+  function chordNote(group) {
+    return group ? CHORDED_NOTE : CHORD_NOTE;
+  }
+
+  /**
+   * The take a linked choice shows when another in its link is switched (stream #188, linked-remove):
+   * `takes` and `place` are the switched choice's, `own` and `showing` the follower's. The draft
+   * records no pairs, so takes match by place while the lists are as long as each other. Once a take is
+   * removed from one, or added, places no longer say which goes with which: the follower shows the
+   * same words if it has them, and otherwise stays as it is.
+   */
+  function linkedPlace(takes, place, own, showing) {
+    if (own.length === takes.length) return place;
+    var same = own.indexOf(takes[place]);
+    return same === -1 ? showing : same;
+  }
   var NAME_CHARS = 20;
 
   function listWords(names) {
@@ -308,7 +327,8 @@
     keepLabel: keepLabel,
     wordDiff: wordDiff,
     chordLabel: chordLabel,
-    CHORD_NOTE: CHORD_NOTE,
+    chordNote: chordNote,
+    linkedPlace: linkedPlace,
     asideNote: asideNote,
     typedPreview: typedPreview,
     canSuggest: canSuggest,

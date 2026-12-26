@@ -126,8 +126,9 @@
       var start = token.options.length;
       pushNew(token.options, takes);
       if (token.options.length < 2) token.options.push(token.options[0] || '');
-      if (activateFirstNew && token.options.length > start && start > 0) token.active = start;
-      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      var shows = activateFirstNew && token.options.length > start && start > 0;
+      if (shows) token.active = start;
+      (shows ? app.commitChosenTake : app.commitInlineTokens)(target.blockId, ctx.tokens, ctx.domOrder);
     }
 
     function addToParagraph(target, blk, takes, activateFirstNew) {
@@ -192,8 +193,10 @@
         closeTakes();
         return true;
       }
+      // A linked choice shows what it did, if that is kept (stream #188, linked-remove).
+      var showing = ctx.token.chordGroup ? kept.indexOf(ctx.token.options[ctx.token.active]) : 0;
       ctx.token.options = kept;
-      ctx.token.active = 0;
+      ctx.token.active = Math.max(0, showing);
       app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
       app.renderAltPopoverContent();
       return true;
@@ -237,7 +240,7 @@
           if (t.kind === 'alt' && !t.chordGroup) t.chordGroup = group;
         });
       }
-      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      app.commitChosenTake(target.blockId, ctx.tokens, ctx.domOrder);
       app.renderAltPopoverContent();
       showToast(unlink ? 'Unlinked chord' : 'Linked chord #' + group + ' across paired takes');
       return true;
@@ -409,12 +412,12 @@
       });
     }
 
-    /** Choices linked to the one being compared show the same take beside it. */
+    /** Choices linked to the one being compared show beside it the take they would switch to. */
     function alignLinked(tokens, context, takeIdx) {
       if (!context.chordGroup || typeof takeIdx !== 'number') return;
       tokens.forEach(function (t, k) {
         if (k !== context.tokenIndex && t.kind === 'alt' && t.chordGroup === context.chordGroup) {
-          t.active = Math.max(0, Math.min(takeIdx, t.options.length - 1));
+          t.active = Alternatives.linkedPlace(tokens[context.tokenIndex].options, takeIdx, t.options, t.active);
         }
       });
     }
@@ -599,8 +602,7 @@
       if (idx === 0 && !canStand(ctx, token.options.slice(1))) return;
       app.pushUndoSnapshot();
       token.options.splice(idx, 1);
-      // Linked choices show by place in their lists, so a linked one keeps its place.
-      token.active = showingWithout(token.chordGroup ? token.active : idx, token.active, token.options.length);
+      token.active = showingWithout(idx, token.active, token.options.length);
       if (token.options.length === 1) {
         ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: token.options[0] };
         app.commitInlineTokens(target.blockId, ctx.tokens);

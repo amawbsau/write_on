@@ -157,7 +157,18 @@ test('the link item reads "Switch with other choices…", or how to stop once li
   assert.equal(Alt.chordLabel(''), 'Switch with other choices…');
   assert.equal(Alt.chordLabel(null), 'Switch with other choices…');
   assert.equal(Alt.chordLabel('2'), 'Stop switching with other choices (#2)');
-  assert.match(Alt.CHORD_NOTE, /switching one switches them all/);
+  assert.match(Alt.chordNote(null), /switching one switches them all/);
+  assert.match(Alt.chordNote('2'), /a different number of takes switches only to the same words/);
+});
+
+// Stream #188, linked-remove: linked choices match by place while their lists are as long as each other.
+test('a linked choice follows by place, or by its words once the lists differ in length', function () {
+  assert.equal(Alt.linkedPlace(['he', 'she'], 1, ['his', 'her'], 0), 1);
+  assert.equal(Alt.linkedPlace(['she', 'they'], 0, ['his', 'her', 'their'], 1), 1, 'no match: it stays');
+  assert.equal(Alt.linkedPlace(['she', 'they'], 1, ['his', 'her', 'their'], 1), 1);
+  assert.equal(Alt.linkedPlace(['he', 'she', 'they'], 2, ['his', 'her'], 0), 0, 'fewer takes: it stays');
+  assert.equal(Alt.linkedPlace(['Bea', 'Cleo'], 1, ['Ann', 'Bea', 'Cleo'], 1), 2, 'the same words');
+  assert.equal(Alt.linkedPlace(['Ann', 'Bea', 'Cleo'], 0, ['Bea', 'Cleo'], 1), 1, 'words it has lost');
 });
 
 test('the set-aside note names the take kept and the takes moved to Overflow', function () {

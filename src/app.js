@@ -1090,6 +1090,7 @@
   var syncAltTargetDomIdsForBlock = takesPopoverUi.syncAltTargetDomIdsForBlock;
   // The other takes parts and the Lab's shorter take, installed after, read and write a word's takes through these.
   Object.assign(appContext, {
+    commitChosenTake: takesPopoverUi.commitChosenTake,
     commitInlineTokens: takesPopoverUi.commitInlineTokens,
     getAltTokenContext: takesPopoverUi.getAltTokenContext
   });

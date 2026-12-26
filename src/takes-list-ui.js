@@ -23,6 +23,7 @@
     var altAnchorEl = app.altAnchorEl;
     var autoSizeAltTextarea = app.autoSizeAltTextarea;
     var beginTakeEdit = app.beginTakeEdit;
+    var commitChosenTake = app.commitChosenTake;
     var commitInlineTokens = app.commitInlineTokens;
     var countDistinctCleanOptions = app.countDistinctCleanOptions;
     var findBlock = app.findBlock;
@@ -49,7 +50,7 @@
       var activeIdx = Math.max(0, Math.min(idx, ctx.token.options.length - 1));
       if (ctx.token.active === activeIdx) return null;
       ctx.token.active = activeIdx;
-      commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      commitChosenTake(target.blockId, ctx.tokens, ctx.domOrder);
       return activeIdx;
     }
 
@@ -99,7 +100,7 @@
         var ctx = getAltTokenContext(target.blockId, target.altId);
         if (!ctx) return;
         ctx.token.active = Math.max(0, Math.min(idx, ctx.token.options.length - 1));
-        commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+        commitChosenTake(target.blockId, ctx.tokens, ctx.domOrder);
       } else {
         var blk = findBlock(activeDoc(), target.blockId);
         if (!blk) return;
@@ -437,7 +438,7 @@
       el('altChordBtn').classList.toggle('wo-hidden', !inline);
       if (inline) {
         el('altChordLabel').textContent = Alternatives.chordLabel(ctx.token.chordGroup);
-        el('altChordNote').textContent = Alternatives.CHORD_NOTE;
+        el('altChordNote').textContent = Alternatives.chordNote(ctx.token.chordGroup);
         el('altChordBtn').classList.toggle('is-active', Boolean(ctx.token.chordGroup));
       }
       var others = takes.filter(function (t, i) { return i !== active; });
