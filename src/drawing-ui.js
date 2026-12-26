@@ -12,6 +12,7 @@
 
   var Drawings = root.WriteOnDrawings;
   var FocusLoop = root.WriteOnFocusLoop;
+  var Links = root.WriteOnLinks;
 
   var OPENING = 'Opening the canvas…';
   var LEAVE = 'Leave without keeping what you changed in this drawing?';
@@ -130,6 +131,11 @@
       return root.confirm(LEAVE);
     }
 
+    /** A shape's link opens as a link of the draft does: only an address that is safe to follow, outside the app. */
+    function openLink(href) {
+      app.openExternalUrl(Links.safeHref(href));
+    }
+
     function draw(canvas, svg, alert) {
       setNote(alert || '', Boolean(alert));
       return canvas.open({
@@ -137,7 +143,9 @@
         svg: svg || null,
         theme: Drawings.theme(document.documentElement.dataset.scheme),
         labels: Drawings.labels(),
-        confirmCancel: confirmLeave
+        confirmCancel: confirmLeave,
+        openLink: openLink,
+        onLeftOut: function () { setNote(Drawings.LEFT_OUT, false); }
       }).then(function (result) { return finish(canvas, result); });
     }
 
@@ -305,6 +313,7 @@
       bind: bind,
       insert: insert,
       loadBundle: loadBundle,
+      openLink: openLink,
       isOpen: function () { return Boolean(drawing); },
       syncFigureControls: syncFigureControls,
       show: show,

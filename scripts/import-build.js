@@ -15,6 +15,7 @@
 var fs = require('fs');
 var path = require('path');
 var build = require('./build-single-html.js');
+var pagePolicy = require('./page-policy.js');
 
 var ROOT = path.resolve(__dirname, '..');
 var SRC = path.join(ROOT, 'src');
@@ -67,9 +68,15 @@ function splitJoined(text, names, join, parts) {
   });
 }
 
+/** The copy with its policy as the template marks it: the build writes it (ADR 0083), and an edited copy may have had it taken out. */
+function withoutPolicy(page) {
+  if (pagePolicy.META.test(page)) return page.replace(pagePolicy.META, function () { return pagePolicy.MARKER; });
+  return page.replace('</head>\n\n<body>', function () { return '</head>\n' + pagePolicy.MARKER + '\n<body>'; });
+}
+
 /** Split a built page into its source parts, keyed by path under src/. */
 function split(html) {
-  var page = html.replace(SAVE_LABEL, '');
+  var page = withoutPolicy(html.replace(SAVE_LABEL, ''));
   var template = read('template.html');
   var afterCss = template.split('/*__INLINE_CSS__*/')[1];
   var tplMiddle = afterCss.split('/*__INLINE_JS__*/')[0];

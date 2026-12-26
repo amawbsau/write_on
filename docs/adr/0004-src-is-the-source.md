@@ -10,6 +10,8 @@
 2. **A hand-edited copy is brought back with `scripts/import-build.js`**, which splits it along the current source files' boundaries, writes the files that changed and checks that a fresh build reproduces the copy. Labels that Office or Edge add on save (`MSRAI_Label_…`) are not part of the app and are left out.
 3. **A copy built from older sources is merged with git**, not laid over newer sources: imported onto the commit it was built from, then merged. The script refuses the copy and gives the steps.
 
+**Amended 26 December 2026 ([ADR 0083](0083-a-draft-loads-nothing.md)):** the page now carries a policy that runs its script only as it was built. To run a copy whose script has been edited, take out the policy's line, which says so where it stands; `scripts/import-build.js` leaves the line out of what it imports, there or not, and the next build writes it again.
+
 ## Consequences
 
 - Rev_04 was imported this way (commit "Import rev_04 (11 Dec 2026) into src/"), byte for byte.

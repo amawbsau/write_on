@@ -50,6 +50,7 @@ function fakeBridge() {
     }
     bridge.cards = cards;
     bridge.handle = {
+      leftOut: Boolean(bridge.leftOut),
       setCards: function (items) {
         var fresh = {};
         var next = {};
@@ -606,5 +607,21 @@ test('Tab stays in the Board: from its last control to its first, and Shift+Tab 
   assert.equal(ctx.doc.activeElement, stops[stops.length - 1], 'Shift+Tab from the title goes to the last, not to the page behind');
   assert.equal(tab(stops[1]), false, 'in between, Tab is the browser\'s');
   assert.equal(shown(ctx, 'boardView'), true);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a board opened without something it held says so, stores nothing by opening, and gives a shape\'s link to the app (ADR 0083)', async function () {
+  var ctx = await open();
+  ctx.bridge.leftOut = true;
+  await openBoard(ctx);
+  assert.equal(byId(ctx, 'boardNote').textContent, Board.LEFT_OUT);
+  assert.equal(draft(ctx).meta.board, undefined);
+  var went = [];
+  ctx.win.open = function (url) { went.push(url); };
+  ctx.bridge.opens[0].openLink('https://example.com/a');
+  ctx.bridge.opens[0].openLink('beside.html');
+  assert.deepEqual(went, ['https://example.com/a']);
+  byId(ctx, 'boardCloseBtn').click();
+  assert.equal(draft(ctx).meta.board, undefined);
   await appDom.closeApp(ctx.dom);
 });

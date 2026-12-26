@@ -10,6 +10,7 @@
 
   var Core = root.WriteOnCore || require('./core.js');
   var Links = root.WriteOnLinks || require('./links.js');
+  var Shown = root.WriteOnShownImages || require('./shown-images.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var Bytes = root.WriteOnBytes || require('./bytes.js');
   var Tables = root.WriteOnTables || require('./tables.js');
@@ -514,6 +515,22 @@
     return content;
   }
 
+  function imageTag(src, alt) {
+    return '<img src="' + escapeHtml(src) + '" alt="' + alt + '" loading="lazy" />';
+  }
+
+  /** A picture on the app's own screen: drawn when the draft holds it, else where it is and its caption in words (docs/adr/0083). */
+  function imageOnScreen(src, alt) {
+    var shown = Shown.of(src);
+    if (shown.uri) return imageTag(shown.uri, alt);
+    return '<span class="wo-inline-image-missing">' + escapeHtml(shown.words) + (alt ? ' (' + alt + ')' : '') + '</span>';
+  }
+
+  /** The same HTML for the app's own screen, which draws only the pictures the draft holds; an export's keeps every address. */
+  function renderScreenRuns(text, opts) {
+    return renderHtmlRunsForGhost(text, Object.assign({}, opts, { onScreen: true }));
+  }
+
   function renderHtmlRunsForGhost(text, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
@@ -526,7 +543,7 @@
         if (r.image) {
           var resolvedSrc = imageUrlMap[r.src] || r.src || '';
           var altEsc = escapeHtml(r.alt || '');
-          return '<img src="' + escapeHtml(resolvedSrc) + '" alt="' + altEsc + '" loading="lazy" />';
+          return o.onScreen ? imageOnScreen(resolvedSrc, altEsc) : imageTag(resolvedSrc, altEsc);
         }
         if (r.math) {
           containsMath = true;
@@ -1231,6 +1248,7 @@
     testBlogConnection: testBlogConnection,
     buildGhostPostHtml: buildGhostPostHtml,
     renderHtmlRuns: renderHtmlRunsForGhost,
+    renderScreenRuns: renderScreenRuns,
     publishToBlog: publishToBlog,
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
     blogHelpPlaces: blogHelpPlaces,

@@ -39,6 +39,8 @@ The page must boot and work without the bundle, and never names it in its markup
 - **`unload` becomes `pagehide`.** Excalidraw listens for `unload`, which browsers are retiring and the hosted app's headers refuse (an error in the console on every open). The build changes the one listener to `pagehide`.
 - Each change the build makes to Excalidraw's code must be found, or the build stops, so a new version cannot quietly undo one.
 
+**Amended 26 December 2026 ([ADR 0083](0083-a-draft-loads-nothing.md)):** a scene is read without the elements that show another page (`iframe`, `embeddable`, `magicframe`) and without pictures that aren't data, and a fourth patch takes out the frames Excalidraw would draw for them. `THIRD-PARTY-LICENSES.txt` gives the MIT text for the packages that ship no copy of it.
+
 **The Content-Security-Policy and the Electron navigation rules are unchanged.** `script-src 'self'` already allows a script from the app's own origin; the bundle adds its stylesheet as a `<style>` (`'unsafe-inline'`, as the page's own) and its fonts are `data:` (`font-src … data:`). Loading a script is not a navigation, so `electron/` is untouched.
 
 ### 4. Fonts: only those whose licence is established

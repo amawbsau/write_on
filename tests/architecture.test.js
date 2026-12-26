@@ -20,6 +20,7 @@ var BROWSER_GLOBALS = ['document', 'window', 'navigator', 'localStorage', 'sessi
 var LOGIC_MODULES = {
   'src/transport.js': ['window', 'fetch', 'location'], // AI providers, Ghost and LinkedIn (and its local relay)
   'src/core.js': [],
+  'src/shown-images.js': [],
   'src/ai-providers.js': [], // the network is transport.js
   'src/publishing.js': [], // the network is transport.js
   'src/spellcheck.js': [],

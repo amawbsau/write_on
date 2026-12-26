@@ -7,6 +7,7 @@ var fs = require('node:fs');
 var path = require('node:path');
 var build = require('../scripts/build-single-html.js');
 var Import = require('../scripts/import-build.js');
+var Policy = require('../scripts/page-policy.js');
 
 var SRC = path.resolve(__dirname, '..', 'src');
 var read = function (name) { return fs.readFileSync(path.join(SRC, name), 'utf8'); };
@@ -47,4 +48,11 @@ test('the label Office or Edge adds on save is not imported', function () {
 test('a copy built before a module existed is refused, with the git steps to merge it', function () {
   var html = build.buildHtmlString().replace(read('storage-policy.js').slice(0, 200), '/* older */');
   assert.throws(function () { Import.split(html); }, /no src\/storage-policy\.js as it is today[\s\S]*git merge/);
+});
+
+test('the page’s policy is the build’s to write: a copy whose script was edited imports without it', function () {
+  var html = build.buildHtmlString().replace('var STORAGE_SETTINGS_KEY', '// edited by hand\n  var STORAGE_SETTINGS_KEY');
+  assert.deepEqual(Import.changedParts(Import.split(html)), ['app.js']);
+  // Its owner takes the policy line out to run the edited copy (the line says so): it comes back at the import.
+  assert.deepEqual(Import.changedParts(Import.split(html.replace(Policy.META, ''))), ['app.js']);
 });

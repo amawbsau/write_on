@@ -150,7 +150,7 @@ function writePwaFiles(outDir) {
     '  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />'
   ].join('\n');
 
-  var pwaHtml = singleBuilder.buildHtmlString(pwaHeadHtml);
+  var pwaHtml = singleBuilder.buildHtmlString(pwaHeadHtml, { ownIcons: true });
   fs.writeFileSync(path.join(outDir, 'index.html'), pwaHtml, 'utf8');
   fs.copyFileSync(standalonePath, path.join(outDir, 'write_on.html'));
 

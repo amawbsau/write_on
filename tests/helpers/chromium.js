@@ -12,6 +12,7 @@
 // (tests/helpers/sample-first.js), unless asked for a real first launch.
 
 var test = require('node:test');
+var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var http = require('node:http');
 var net = require('node:net');
@@ -22,8 +23,27 @@ var sampleFirst = require('./sample-first.js').sampleFirst;
 
 var HTML = path.resolve(__dirname, '..', '..', 'write_on.html');
 
-function launch() {
-  return chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+// What a page's policy refused in any journey (docs/adr/0083): the app asks for nothing its policy
+// refuses, so this stays empty.
+var refused = [];
+
+function noteRefusals(context) {
+  context.on('console', function (msg) {
+    if (/Content Security Policy/i.test(msg.text())) refused.push(msg.text());
+  });
+  return context;
+}
+
+test.after(function () {
+  assert.deepEqual(refused, [], 'nothing was refused by a page’s Content Security Policy');
+});
+
+/** The browser, with every context it makes watched for what its pages' policies refuse. */
+async function launch() {
+  var browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+  var newContext = browser.newContext.bind(browser);
+  browser.newContext = function (options) { return newContext(options).then(noteRefusals); };
+  return browser;
 }
 
 /** A port nothing is listening on. */
@@ -140,4 +160,10 @@ async function watched(browser, origin, options) {
   return person;
 }
 
-module.exports = { staticPage: staticPage, hostedApp: hostedApp, watched: watched, freePort: freePort, launch: launch, HTML: HTML };
+/** For a journey that makes the page ask for what its policy refuses: those are taken off the list. */
+function expectRefusals() {
+  assert.ok(refused.length > 0, 'something was refused');
+  refused.length = 0;
+}
+
+module.exports = { expectRefusals: expectRefusals, staticPage: staticPage, hostedApp: hostedApp, watched: watched, freePort: freePort, launch: launch, HTML: HTML };

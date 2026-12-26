@@ -2267,3 +2267,38 @@ test('the desktop app prints every page of the piece, black on white, whatever t
     await s.app.close();
   }
 });
+
+test('a draft loads nothing in the desktop app: pictures and pages kept elsewhere are said in words, and the page\'s policy refuses the rest (ADR 0083)', async function (t) {
+  if (needsDisplay) return t.skip('needs a display (xvfb-run)');
+  var elsewhere = require('./helpers/elsewhere-draft.js');
+  var ear = await elsewhere.listener();
+  var s = await launch();
+  try {
+    var said = [];
+    var asked = [];
+    s.win.on('console', function (msg) { if (msg.type() === 'error') said.push(msg.text()); });
+    s.win.on('request', function (req) { if (!/^(data|blob|about):/.test(req.url())) asked.push(req.url().replace(/^.*\/(?=drawing\/)/, '')); });
+    await elsewhere.seed(s.win, ear.origin);
+    for (var view of ['write', 'edits', 'review', 'skim']) await s.win.evaluate(function (mode) { window.WriteOnApp.setViewMode(mode); }, view);
+    await s.win.evaluate(function () { window.WriteOnApp.setViewMode('review'); });
+    assert.ok(await s.win.locator('.wo-inline-image-missing').count() > 25);
+    await s.app.evaluate(function (electron) { return electron.BrowserWindow.getAllWindows()[0].webContents.printToPDF({}).then(function (made) { return made.length; }); });
+    await s.win.evaluate(function () { document.querySelector('.wo-inline-image[data-img-id="drawn"]').click(); document.getElementById('imgEditDrawingBtn').click(); });
+    await s.win.waitForSelector('#drawingHost canvas.interactive');
+    assert.match(await s.win.textContent('#drawingNote'), /left out/);
+    await s.win.click('#drawingHost [data-wo-drawing="cancel"]');
+    assert.deepEqual(asked, ['drawing/write-on-drawing.js'], 'one file of the app\'s own');
+    assert.deepEqual(ear.asked, []);
+    assert.deepEqual(said, [], 'nothing was refused, because nothing was asked for');
+    await s.win.evaluate(function (origin) {
+      document.body.insertAdjacentHTML('beforeend', '<img src="' + origin + '/a.png"><iframe src="' + origin + '/b"></iframe>');
+      return new Promise(function (resolve) { setTimeout(resolve, 500); });
+    }, ear.origin);
+    assert.deepEqual(ear.asked, []);
+    assert.equal(said.filter(function (words) { return /Content Security Policy/.test(words); }).length, 2);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+    ear.close();
+  }
+});
