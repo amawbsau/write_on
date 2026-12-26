@@ -173,9 +173,10 @@ test('what is not a backup is refused and said: a file that is no zip, cards tha
 
   await choose([file('picture.png', 'x')]);
   assert.match(said(), /^Nothing to restore there: choose a backup\u2019s .zip/);
-  var toasts = ctx.doc.querySelectorAll('.wo-toast').length;
+  // A new message goes last. They aren't counted: an earlier one may reach the end of its time meanwhile.
+  var last = toast();
   await choose([]);
-  assert.equal(ctx.doc.querySelectorAll('.wo-toast').length, toasts, 'a cancelled choice says nothing');
+  assert.ok(toast() === last, 'a cancelled choice says nothing');
   assert.equal(state().docs.length, count);
 });
 
