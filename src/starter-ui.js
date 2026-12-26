@@ -378,7 +378,7 @@
         list.appendChild(li);
       });
       el('lawWeekExercise').textContent = 'Ten minutes: ' + now.law.exercise;
-      if (document.activeElement !== el('lawWeekNote')) el('lawWeekNote').value = now.note;
+      app.fields.follow([el('lawWeekNote')], [now.note]);
     }
 
     /** The course's exercise or notes as a new, ordinary draft; the draft open stays as it is. */
@@ -402,6 +402,7 @@
     }
 
     function bindLawWeek() {
+      app.fields.whenListsCome(renderLawWeek);
       el('lawWeekCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In Write_On’s own words.';
       el('settingLawWeek').addEventListener('change', function (e) {
         var list = state.settings.lawWeek;
@@ -411,7 +412,10 @@
       el('closeLawWeekBtn').addEventListener('click', function () { app.modal.close('lawWeekModal'); });
       el('lawWeekNote').addEventListener('input', function (e) {
         var now = lawWeekNow();
-        if (now && now.law) setLawWeek(LawWeek.withNote(state.settings.lawWeek, now.law.id, e.target.value));
+        if (!now || !now.law) return;
+        var list = LawWeek.withNote(state.settings.lawWeek, now.law.id, e.target.value);
+        app.fields.kept(e.target, LawWeek.note(list, now.law.id));
+        setLawWeek(list);
       });
       el('lawWeekExerciseBtn').addEventListener('click', function () {
         openLawWeekDraft(LawWeek.exercise(lawWeekNow()), 'This week’s exercise is in a new draft');

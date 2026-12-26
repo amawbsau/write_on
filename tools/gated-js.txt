@@ -161,6 +161,7 @@ src/menu-bar.js
 src/milestones.js
 src/notes.js
 src/offline-takes.js
+src/open-fields-ui.js
 src/outline.js
 src/overflow-bin.js
 src/overflow-cards.js

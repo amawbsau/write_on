@@ -164,9 +164,7 @@
       var meta = doc.meta;
 
       var scratch = el('overflowScratchpad');
-      if (scratch && document.activeElement !== scratch) {
-        scratch.value = meta.overflowNotes || '';
-      }
+      if (scratch && !app.fields.inUse(scratch)) app.fields.draw(scratch, meta.overflowNotes || ''); // every key is stored: it holds no other edit
 
       list.innerHTML = '';
 
