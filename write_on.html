@@ -55364,7 +55364,7 @@ module.exports = {
       var entry = shelf.kept([readShelfForm(name, list[at])])[0];
       if (!entry) return;
       // Deleted elsewhere: it stays deleted, unless it was edited here.
-      var gone = shelfEditing[name] !== null && at === -1 && !shelfFormEdited(name);
+      var gone = Boolean(shelfEditing[name]) && at === -1 && !shelfFormEdited(name);
       shelfForm(name, -1);
       setShelf(name, gone ? list : Shelves.withEntry(list, at, entry));
     }
@@ -65933,7 +65933,7 @@ module.exports = {
       var meta = doc.meta;
 
       var scratch = el('overflowScratchpad');
-      if (scratch) app.fields.follow([scratch], [meta.overflowNotes || '']);
+      if (scratch && !app.fields.inUse(scratch)) app.fields.draw(scratch, meta.overflowNotes || ''); // every key is stored: it holds no other edit
 
       list.innerHTML = '';
 
@@ -66228,7 +66228,6 @@ module.exports = {
           var meta = activeMeta();
           app.noteStepsLeft(activeDoc());
           meta.overflowNotes = e.target.value;
-          app.fields.kept(e.target, e.target.value);
           scheduleSave();
         });
       }

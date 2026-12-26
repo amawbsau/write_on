@@ -427,7 +427,7 @@
       var entry = shelf.kept([readShelfForm(name, list[at])])[0];
       if (!entry) return;
       // Deleted elsewhere: it stays deleted, unless it was edited here.
-      var gone = shelfEditing[name] !== null && at === -1 && !shelfFormEdited(name);
+      var gone = Boolean(shelfEditing[name]) && at === -1 && !shelfFormEdited(name);
       shelfForm(name, -1);
       setShelf(name, gone ? list : Shelves.withEntry(list, at, entry));
     }
