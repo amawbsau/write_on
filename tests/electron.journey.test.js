@@ -1488,11 +1488,14 @@ test('the save status\'s popout says where the file is; Show in folder shows tha
     assert.equal(await s.win.textContent('#saveStatusTip .wo-save-tip-path'), file);
     var button = s.win.locator('#saveStatusTip button');
     assert.equal(await button.textContent(), 'Show in folder');
-    await button.hover(); // the popout may be drawn again as the draft is saved: on to it once it is still
-    var size = await button.boundingBox();
-    assert.ok(size.height >= 24, 'a target of ' + size.height + ' px');
-    var tipBox = await s.win.locator('#saveStatusTip').boundingBox();
-    assert.ok(tipBox.x >= 0 && tipBox.x + tipBox.width <= (await s.win.evaluate(function () { return window.innerWidth; })), 'the popout, a long path in it, is on screen');
+    // Measured in one step: the popout is drawn again at every save, a new button in place of the old.
+    var box = await s.win.evaluate(function () {
+      var tip = document.getElementById('saveStatusTip');
+      var all = tip.getBoundingClientRect();
+      return { button: tip.querySelector('button').getBoundingClientRect().height, left: all.left, right: all.right, page: window.innerWidth };
+    });
+    assert.ok(box.button >= 24, 'a target of ' + box.button + ' px');
+    assert.ok(box.left >= 0 && box.right > box.left && box.right <= box.page, 'the popout, a long path in it, is on screen');
     await button.click();
     await s.win.waitForFunction(function () { return true; });
     assert.deepEqual(await s.app.evaluate(function () { return global.woShown; }), [file]);
