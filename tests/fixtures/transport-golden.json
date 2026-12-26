@@ -456,11 +456,12 @@
   },
   "sent": [
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
     "options": {
      "method": "POST",
      "headers": {
-      "content-type": "application/json"
+      "content-type": "application/json",
+      "x-goog-api-key": "fixture-key-000000"
      },
      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"SYSTEM\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"USER \\\"quoted\\\"\\nline\"}]}]}"
     }
@@ -501,10 +502,12 @@
   },
   "sent": [
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models?key=fixture-key-000000",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models",
     "options": {
      "method": "GET",
-     "headers": {}
+     "headers": {
+      "x-goog-api-key": "fixture-key-000000"
+     }
     }
    }
   ],
@@ -525,11 +528,12 @@
   "name": "build gemini",
   "out": {
    "resolvedModel": "gemini-2.5-flash",
-   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+   "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
    "options": {
     "method": "POST",
     "headers": {
-     "content-type": "application/json"
+     "content-type": "application/json",
+     "x-goog-api-key": "fixture-key-000000"
     },
     "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"S\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"U\"}]}]}"
    }
@@ -907,10 +911,12 @@
   "args": null,
   "sent": [
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models?key=fixture-key-000000",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models",
     "options": {
      "method": "GET",
-     "headers": {}
+     "headers": {
+      "x-goog-api-key": "fixture-key-000000"
+     }
     }
    }
   ],
@@ -923,10 +929,12 @@
   "args": null,
   "sent": [
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models?key=fixture-key-000000",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models",
     "options": {
      "method": "GET",
-     "headers": {}
+     "headers": {
+      "x-goog-api-key": "fixture-key-000000"
+     }
     }
    }
   ],
@@ -939,11 +947,12 @@
   "args": null,
   "sent": [
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
     "options": {
      "method": "POST",
      "headers": {
-      "content-type": "application/json"
+      "content-type": "application/json",
+      "x-goog-api-key": "fixture-key-000000"
      },
      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"S\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"U\"}]}]}"
     }
@@ -1431,11 +1440,12 @@
   "args": null,
   "sent": [
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-9-pro:generateContent?key=fixture-key-000000",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-9-pro:generateContent",
     "options": {
      "method": "POST",
      "headers": {
-      "content-type": "application/json"
+      "content-type": "application/json",
+      "x-goog-api-key": "fixture-key-000000"
      },
      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"S\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"U\"}]}]}"
     }
@@ -1472,28 +1482,32 @@
   "args": null,
   "sent": [
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=g2-key-333333",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
     "options": {
      "method": "POST",
      "headers": {
-      "content-type": "application/json"
+      "content-type": "application/json",
+      "x-goog-api-key": "g2-key-333333"
      },
      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"S\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"U\"}]}]}"
     }
    },
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models?key=g2-key-333333",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models",
     "options": {
      "method": "GET",
-     "headers": {}
+     "headers": {
+      "x-goog-api-key": "g2-key-333333"
+     }
     }
    },
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent?key=g2-key-333333",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash:generateContent",
     "options": {
      "method": "POST",
      "headers": {
-      "content-type": "application/json"
+      "content-type": "application/json",
+      "x-goog-api-key": "g2-key-333333"
      },
      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"S\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"U\"}]}]}"
     }
@@ -1878,11 +1892,12 @@
   },
   "sent": [
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
     "options": {
      "method": "POST",
      "headers": {
-      "content-type": "application/json"
+      "content-type": "application/json",
+      "x-goog-api-key": "fixture-key-000000"
      },
      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"You are an editorial assistant inside Write_On. Study the surrounding prose and section context carefully (where <<...>> marks the target inside its sentence and neighboring paragraphs). Provide distinct paragraph-level rewrites that vary cadence, opening, or structure while advancing the same section. Every suggestion MUST be genuinely different from the current text and every existing option listed. NEVER repeat or echo the current word/phrase (even with changed capitalization, punctuation, quotes, or wrapper labels such as \\\"(alt)\\\" or \\\"Take:\\\"), and never include duplicates. Return ONLY a JSON array of 3 distinct strings matching how they should read in place.\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"Level: paragraph\\nCurrent target to replace: \\\"x\\\"\\nDo NOT repeat \\\"x\\\" or trivial variations of it.\\nSurrounding active document context (with <<...>> marking target position):\\n\\\"\\\"\\\"\\nx\\n\\\"\\\"\\\"\\nReturn ONLY a JSON array of 3 genuinely different replacement strings.\"}]}]}"
     }
@@ -2182,11 +2197,12 @@
   },
   "sent": [
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
     "options": {
      "method": "POST",
      "headers": {
-      "content-type": "application/json"
+      "content-type": "application/json",
+      "x-goog-api-key": "fixture-key-000000"
      },
      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"SYS\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"USR\"}]}]}"
     }
@@ -2204,11 +2220,12 @@
   },
   "sent": [
    {
-    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=fixture-key-000000",
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
     "options": {
      "method": "POST",
      "headers": {
-      "content-type": "application/json"
+      "content-type": "application/json",
+      "x-goog-api-key": "fixture-key-000000"
      },
      "body": "{\"systemInstruction\":{\"parts\":[{\"text\":\"SYS\"}]},\"contents\":[{\"role\":\"user\",\"parts\":[{\"text\":\"USR\"}]}]}"
     }

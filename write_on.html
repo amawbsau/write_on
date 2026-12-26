@@ -15710,10 +15710,10 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
             </div>
             <div class="wo-setting-row">
               <button id="liOAuthConnectBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Authorize LinkedIn (1-Click)</button>
-              <span class="wo-setting-status">Or exchange manual code:</span>
+              <span class="wo-setting-status">Or, signed in through a browser:</span>
             </div>
             <div class="wo-li-inline-row">
-              <input id="liAuthCodeInput" type="text" aria-label="LinkedIn authorization code" placeholder="Paste callback code (if authorizing externally)" />
+              <input id="liAuthCodeInput" type="text" aria-label="The address LinkedIn sent your browser to" placeholder="Paste the whole address LinkedIn sent you to" />
               <button id="liExchangeCodeBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Exchange code</button>
             </div>
             <div class="wo-setting-row">
@@ -25890,6 +25890,10 @@ module.exports = {
     };
   }
 
+  function geminiHeaders(apiKey) {
+    return { 'x-goog-api-key': apiKey };
+  }
+
   function ollamaBase(baseUrl) {
     return (baseUrl || 'http://localhost:11434').replace(/\/+$/, '');
   }
@@ -25942,10 +25946,8 @@ module.exports = {
       }
     },
     gemini: {
-      headers: noHeaders,
-      url: function (p) {
-        return 'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(p.apiKey || '');
-      },
+      headers: geminiHeaders,
+      url: function () { return 'https://generativelanguage.googleapis.com/v1beta/models'; },
       read: function (json) {
         return listOf(json.models)
           .filter(function (m) {
@@ -26082,9 +26084,8 @@ module.exports = {
         url:
           'https://generativelanguage.googleapis.com/v1beta/models/' +
           encodeURIComponent(c.model) +
-          ':generateContent?key=' +
-          encodeURIComponent(c.apiKey),
-        options: jsonPost({}, {
+          ':generateContent',
+        options: jsonPost(geminiHeaders(c.apiKey), {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }]
         }),
@@ -28268,12 +28269,33 @@ module.exports = {
     };
   }
 
+  /** A sign-in's state: 32 random bytes as hex. LinkedIn hands it back with the code, so the return can be told to be this sign-in's. */
+  function newLinkedinState() {
+    return Array.from(root.crypto.getRandomValues(new Uint8Array(32)), function (b) {
+      return b.toString(16).padStart(2, '0');
+    }).join('');
+  }
+
+  /**
+   * The code in the address LinkedIn sent the browser to, once its state is the one this sign-in
+   * was started with. Anything else is refused in words, a code on its own too.
+   */
+  function linkedinCodeFrom(address, state) {
+    var pasted = String(address || '').trim();
+    if (!pasted) throw new Error('Paste the address LinkedIn sent your browser to first.');
+    var query = new URLSearchParams(pasted.slice(pasted.indexOf('?') + 1).replace(/#.*$/, ''));
+    if (!query.get('state')) throw new Error('Paste the whole address, from http:// to its end, not only the code.');
+    if (!state || query.get('state') !== state) throw new Error('That address isn’t from the sign-in you started here. Click Authorize LinkedIn and sign in again.');
+    if (!query.get('code')) throw new Error('LinkedIn sent no code: ' + (query.get('error_description') || query.get('error') || 'sign in again') + '.');
+    return query.get('code');
+  }
+
   function buildLinkedinOAuthUrl(opts) {
     var o = opts || {};
     var clientId = String(o.clientId || '').trim();
     if (!clientId) throw new Error('Enter your LinkedIn Client ID first.');
     var redirectUri = o.redirectUri || 'http://127.0.0.1:43821/linkedin/callback';
-    var state = o.state || 'wo_' + Math.random().toString(36).slice(2, 10);
+    var state = o.state || newLinkedinState();
     var scope = o.scope || 'openid profile w_member_social';
     var params = [
       'response_type=code',
@@ -28512,6 +28534,8 @@ module.exports = {
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,
     formatDraftForLinkedin: formatDraftForLinkedin,
+    newLinkedinState: newLinkedinState,
+    linkedinCodeFrom: linkedinCodeFrom,
     buildLinkedinOAuthUrl: buildLinkedinOAuthUrl,
     exchangeLinkedinAuthCode: exchangeLinkedinAuthCode,
     fetchLinkedinMemberProfile: fetchLinkedinMemberProfile,
@@ -65334,6 +65358,10 @@ module.exports = {
       liAuthorUrnInput: 'authorUrn'
     };
 
+    // The sign-in under way, for this session only: the state it was started with, and a code the
+    // desktop app has already taken for it.
+    var signIn = { state: '', code: '' };
+
     function hasToken() {
       return Boolean((state.settings.linkedin || {}).accessToken);
     }
@@ -65443,7 +65471,9 @@ module.exports = {
       var clientSecret = cfg.clientSecret;
       say('liConnStatus', 'Waiting for browser LinkedIn authorization…');
       var callbackRes = await window.electronAPI.startLinkedinOAuth({ authUrl: authUrl });
+      if (callbackRes.state !== signIn.state) throw new Error('That return isn’t from the sign-in you started here. Sign in again.');
       if (!clientSecret) {
+        signIn.code = callbackRes.code || '';
         fill('liAuthCodeInput', callbackRes.code || '');
         throw new Error('Authorized code received — enter the client secret and click Exchange code.');
       }
@@ -65461,12 +65491,13 @@ module.exports = {
 
     async function startSignIn() {
       readFields();
-      var authUrl = Publish.buildLinkedinOAuthUrl({ clientId: state.settings.linkedin.clientId });
+      signIn = { state: Publish.newLinkedinState(), code: '' };
+      var authUrl = Publish.buildLinkedinOAuthUrl({ clientId: state.settings.linkedin.clientId, state: signIn.state });
       if (window.electronAPI && typeof window.electronAPI.startLinkedinOAuth === 'function') {
         return signInOnDesktop(authUrl);
       }
       app.openExternalUrl(authUrl);
-      say('liConnStatus', 'Sign in on LinkedIn tab, then copy ?code= from the redirect URL and click Exchange code.');
+      say('liConnStatus', 'Sign in on LinkedIn tab, then paste the whole address it sends your browser to and click Exchange code.');
       var code = el('liAuthCodeInput');
       if (code) code.focus();
       return { opened: true, authUrl: authUrl };
@@ -65482,9 +65513,9 @@ module.exports = {
 
     async function exchangeCode() {
       readFields();
-      var code = trimmed('liAuthCodeInput');
-      if (!code) return say('liConnStatus', 'Paste the ?code= value first.');
+      var pasted = trimmed('liAuthCodeInput');
       try {
+        var code = pasted && pasted === signIn.code ? pasted : Publish.linkedinCodeFrom(pasted, signIn.state);
         say('liConnStatus', 'Exchanging code…');
         var proxyUrl = state.settings.ghost.proxyUrl;
         var tok = await Publish.exchangeLinkedinAuthCode({
@@ -65493,6 +65524,7 @@ module.exports = {
           clientSecret: state.settings.linkedin.clientSecret,
           proxyUrl: proxyUrl
         });
+        signIn = { state: '', code: '' };
         await connectWithToken(tok.accessToken, { proxyUrl: proxyUrl });
       } catch (err) {
         say('liConnStatus', why(err, 'Exchange failed'));

@@ -17,6 +17,12 @@ To raise it, run `npm version patch --no-git-tag-version` (it changes `package.j
 3. Copy `dist/Write_On-win32-x64.zip` to `Write_On-<version>-win32-x64.zip`. Take its SHA-256: `sha256sum Write_On-<version>-win32-x64.zip`.
 4. On the Releases page, publish a release with the tag `v<version>` on that commit, the copied zip and the notes below. Publish the zip you tested: don't rebuild.
 
+### The zip Windows tested
+
+The tests in step 2 run on Linux, where `Write_On.exe` can't. The Windows workflow (`.github/workflows/windows.yml`) builds the same zip on Windows and tries it there: it unzips it, starts `Write_On.exe`, types a word and finds it at the next start. It also runs the desktop tests on the packaged app, and the browser launcher. It isn't a required check, so look at it before a release: on the Actions page, choose **Windows**, then **Run workflow**, with the commit in `ref`.
+
+When all of it passes, the run keeps `Write_On-win32-x64.zip` for 14 days, with its version, commit and SHA-256 in the run's summary. Publish that file rather than one built elsewhere: check that the commit is the one you chose, download the zip from the run, check its SHA-256 against the summary, and go on from step 3 with it.
+
 ## The notes
 
 In plain words, for someone who doesn't read code:
