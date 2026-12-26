@@ -37,6 +37,7 @@ async function open(at) {
 }
 
 async function close(ctx) {
+  await pause(240); // a save waiting is made
   await ctx.App.saveNow(); // the saves begun before it land before it: none ends in a page that is gone
   await ctx.state.snapshotQueue;
   ctx.dom.window.close();
@@ -298,6 +299,7 @@ test('a second window follows when another person signs in in the first, and sen
   await pause(60);
   assert.deepEqual([seen(a), seen(b)], [['Ann, not saved yet in the other window.', 'Ann’s.'], ['Ann, not saved yet in the other window.', 'Ann’s.']]);
   await close(b);
+  await pause(500); // this one follows the last save of that
   await close(a);
 });
 
