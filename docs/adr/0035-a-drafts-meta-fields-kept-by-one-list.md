@@ -61,3 +61,7 @@ A draft changed on another device was rebuilt here from its text, so its creatio
 5. **Restoring a server version is one undo step**, and Source is closed, its words taken, as the server's versions open.
 
 What is sent and stored doesn't change.
+
+## Amended 26 December 2026: `metaFields` only where the app calls it (stream #188, `meta-fields`)
+
+`board`, `channels`, `draft-lists`, `file-status`, `finish`, `overflow-bin` and `source-cards` no longer export it: since `source-keeps` only tests called it. Their fields are kept by the default above and read by each module's own readers. Where ADRs 0022, 0045, 0065 and 0069 say one of them exports `metaFields`, or is in `META_FIELDS`, this replaces it.

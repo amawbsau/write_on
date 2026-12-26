@@ -71,6 +71,7 @@ test('the finished page says when, how long and where it went', function () {
 test('a draft finished before there was a date says how long alone, and one from a later version only what is understood', function () {
   assert.equal(Finish.line(draft({ finished: true }), 342), '· 342 words');
   assert.equal(Finish.line(draft({ finished: true, finishedAt: 'yesterday', wayOut: 'hologram' }), 0), '· 0 words');
+  assert.equal(Finish.line(draft({ finished: true, finishedAt: 0, wayOut: 7 }), 0), '· 0 words', 'no date and no way out in either');
   assert.equal(Finish.line({ id: 'bare' }, 3), '· 3 words');
 });
 
@@ -94,17 +95,12 @@ test('"Mark as finished" is offered only for a draft on the Drafts list', functi
   assert.equal(Finish.offered(null), false);
 });
 
-test('both fields are kept through Source, and only as what they are', function () {
-  assert.deepEqual(Finish.metaFields({ finishedAt: CHRISTMAS_EVE, wayOut: 'docx', other: 1 }), { finishedAt: CHRISTMAS_EVE, wayOut: 'docx' });
-  assert.deepEqual(Finish.metaFields({ finishedAt: '2026', wayOut: 7 }), {});
-  assert.deepEqual(Finish.metaFields({ finishedAt: 0, wayOut: '' }), {});
-  assert.deepEqual(Finish.metaFields({ wayOut: 'hologram' }), { wayOut: 'hologram' }, 'a later version\'s way out is kept, though not said');
-  assert.deepEqual(Finish.metaFields({ wayOut: new Array(60).join('x') }), {}, 'a kind is a short word');
-  assert.deepEqual(Finish.metaFields(null), {});
-  var kept = Drafts.keptThroughSource({ finished: true, finishedAt: CHRISTMAS_EVE, wayOut: 'page' }, {});
+test('both fields are kept through Source, a later version\'s way out included, though not said', function () {
+  var kept = Drafts.keptThroughSource({ finished: true, finishedAt: CHRISTMAS_EVE, wayOut: 'hologram' }, {});
   assert.equal(kept.finishedAt, CHRISTMAS_EVE);
-  assert.equal(kept.wayOut, 'page');
+  assert.equal(kept.wayOut, 'hologram');
   assert.equal(kept.finished, true);
+  assert.equal(Finish.where(kept.wayOut), '');
 });
 
 test('a channel copy starts unfinished, with no way out of its own', function () {

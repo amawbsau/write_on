@@ -51,12 +51,6 @@
     return { group: s.group, channel: isChannel(s.channel) ? s.channel : '' };
   }
 
-  /** What the draft stores: the link only when it has one. */
-  function metaFields(meta) {
-    var link = linkOf(meta);
-    return link ? { sibling: link } : {};
-  }
-
   /** The group a draft's new sibling joins: its own, or one named after it. */
   function groupFor(doc) {
     var link = linkOf(doc && doc.meta);
@@ -244,7 +238,6 @@
     ORIGINAL: ORIGINAL,
     channelOf: channelOf,
     linkOf: linkOf,
-    metaFields: metaFields,
     groupFor: groupFor,
     offered: offered,
     members: members,

@@ -489,11 +489,6 @@
     return Object.assign({}, board, { leads: board.leads || {} });
   }
 
-  /** What a draft keeps through Source (ADR 0035): the board, whole. */
-  function metaFields(meta) {
-    return isRecord(meta.board) ? { board: meta.board } : {};
-  }
-
   function bytesOf(board) {
     return Bytes.utf8(JSON.stringify(board)).length;
   }
@@ -534,7 +529,6 @@
     reorder: reorder,
     record: record,
     stored: stored,
-    metaFields: metaFields,
     tooLarge: tooLarge,
     sizeWords: sizeWords,
     placeTitle: placeTitle

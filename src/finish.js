@@ -20,7 +20,6 @@
   var DraftLists = root.WriteOnDraftLists || require('./draft-lists.js');
 
   var SHARE = 'share-';
-  var KIND_MAX = 40;
 
   // Every way out: [what the message leads with before a name, where the finished page says it went].
   var WAYS = {
@@ -162,15 +161,6 @@
     return key.length === 1 || CHANGING_KEYS.indexOf(key) !== -1 ? 'refused' : '';
   }
 
-  /** The two fields, as the draft keeps them (kept through Source, ADR 0035). */
-  function metaFields(meta) {
-    var m = meta || {};
-    var out = {};
-    if (finishedAt(m)) out.finishedAt = m.finishedAt;
-    if (typeof m.wayOut === 'string' && m.wayOut && m.wayOut.length <= KIND_MAX) out.wayOut = m.wayOut;
-    return out;
-  }
-
   var WriteOnFinish = {
     mark: mark,
     moveBack: moveBack,
@@ -184,8 +174,7 @@
     kept: kept,
     changed: changed,
     putBack: putBack,
-    keyIn: keyIn,
-    metaFields: metaFields
+    keyIn: keyIn
   };
 
   root.WriteOnFinish = WriteOnFinish;

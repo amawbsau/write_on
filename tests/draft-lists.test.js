@@ -87,10 +87,10 @@ test('the draft to show instead: the first on Drafts, else the first not deleted
   assert.equal(DraftLists.fallback(docs, 'gone'), 'a', 'an id no longer here');
 });
 
-test('what a draft keeps of the two fields through a Source round trip', function () {
-  assert.deepEqual(DraftLists.metaFields({ finished: true, deletedAt: NOW, other: 1 }), { finished: true, deletedAt: NOW });
-  assert.deepEqual(DraftLists.metaFields({ finished: false }), {});
-  assert.deepEqual(DraftLists.metaFields(undefined), {});
+test('a draft keeps both fields through a Source round trip', function () {
+  var kept = require('../src/drafts.js').keptThroughSource({ finished: true, deletedAt: NOW }, {});
+  assert.equal(kept.finished, true);
+  assert.equal(kept.deletedAt, NOW);
 });
 
 test('an untitled draft is called "Untitled draft"; the old literal "Untitled Draft" and the .md’s "Untitled" count as untitled', function () {

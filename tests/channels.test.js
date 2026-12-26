@@ -33,10 +33,11 @@ test('the link is read only when whole; a broken channel is the original', funct
   assert.deepEqual(Channels.linkOf({ sibling: { group: 'g-a', channel: 'linkedin' } }), { group: 'g-a', channel: 'linkedin' });
 });
 
-test('what is stored: the link only when there is one', function () {
-  assert.deepEqual(Channels.metaFields({}), {});
-  assert.deepEqual(Channels.metaFields(undefined), {});
-  assert.deepEqual(Channels.metaFields({ sibling: { group: 'g-a', channel: 'email' } }), { sibling: { group: 'g-a', channel: 'email' } });
+test('the link is read only when there is one, and Source keeps it as it is', function () {
+  assert.equal(Channels.linkOf({}), null);
+  assert.equal(Channels.linkOf(undefined), null);
+  var held = { sibling: { group: 'g-a', channel: 'email' } };
+  assert.deepEqual(require('../src/drafts.js').keptThroughSource(held, {}).sibling, held.sibling);
 });
 
 test('a new sibling joins the draft’s group, or one named after the draft', function () {

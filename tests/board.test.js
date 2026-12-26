@@ -188,12 +188,9 @@ test('the board is one field of the draft\'s meta: read back only when it is one
   assert.equal(record.leads.d, 'seconddraft rate went from 48 to 71');
   assert.deepEqual(Board.stored({ board: record }), record);
   [null, {}, { board: 'x' }, { board: { v: 2, scene: { elements: [] }, order: [] } }, { board: { v: 1, scene: {}, order: [] } },
-    { board: { v: 1, scene: { elements: [] }, order: 'no' } }].forEach(function (meta) {
+    { board: { v: 1, scene: { elements: [] }, order: 'no' } }, { board: 3 }].forEach(function (meta) {
     assert.equal(Board.stored(meta), null);
   });
-  assert.deepEqual(Board.metaFields({ board: record }), { board: record });
-  assert.deepEqual(Board.metaFields({ board: 3 }), {});
-
   var kept = Drafts.keptThroughSource({ board: record }, {});
   assert.deepEqual(kept.board, record, 'a trip through Source keeps the board');
   assert.equal(Drafts.copiedToSibling({ board: record }).board, undefined, 'a channel copy starts without one');
