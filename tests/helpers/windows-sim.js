@@ -114,7 +114,11 @@ function simulate(drafts, options) {
       finishUi: { arrived: function () {} }, recoveryUi: { isUnread: function () { return false; } },
       device: {
         get: function () { return inTurn(1, function () { return sim.db; }); },
-        update: function (key, change) { return inTurn(1 + lag(), function () { if (!win.gone) sim.db = change(sim.db); return true; }); }
+        update: function (key, change) { return inTurn(1 + lag(), function () { 
+          var next = win.gone ? null : change(sim.db);
+          if (next !== null) sim.db = next;
+          return next !== null;
+         }); }
       },
       scheduleSave: function () {
         if (state.dirtySaveTimer) events.splice(events.indexOf(state.dirtySaveTimer), 1);

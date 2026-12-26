@@ -67109,11 +67109,23 @@ module.exports = {
       app.saveToStorage();
     }
 
+    /** The recovery copy brought up to what localStorage holds, if the window that stored it closed before it could. */
+    function keepRecovery() {
+      if (alone || app.recoveryUi.isUnread()) return;
+      app.device.update(app.docsKey, function (stored) {
+        var raw = read(app.docsKey);
+        if (!raw || stored === raw || notOlder(stored, raw)) return null;
+        recovery = raw;
+        return raw;
+      }).catch(function () { /* the next save writes it */ });
+    }
+
     /** Take what another window stored; store again only if it lacks something of what is here. */
     function follow() {
       clearTimeout(timer);
       var news = unmet() || (holding() && !busy());
       if ((news && meetStored()) || owed) answer();
+      else if (news) keepRecovery();
       if (holding()) followSoon(HELD_MS);
     }
 

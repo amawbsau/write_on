@@ -172,6 +172,15 @@ test('a window that is closed as another saves loses nothing: its last words are
   w.a.win.dispatchEvent(new w.a.win.Event('pagehide'));
   await write(w.b, 'Written in B.');
   assert.deepEqual(storedTexts(w.at), ['Harbour | The last words of A.', 'Quay | Written in B.']);
+  // And with nobody saving after it, the window left brings the recovery copy up to it.
+  var closing = JSON.parse(w.at.shared.data[DOCS]);
+  closing.docs[0].blocks[1].variants[0] += ' The very last.';
+  closing.docs[0].editedAt = closing.docs[0].updatedAt = Date.now() + 1000;
+  w.a.win.localStorage.setItem(DOCS, JSON.stringify(closing));
+  w.at.shared.leave(w.a.win);
+  await pause(FOLLOWED);
+  assert.deepEqual(backup(w.at), storedTexts(w.at));
+  assert.match(backup(w.at)[0], /The very last/);
   await close(w.at);
 });
 
