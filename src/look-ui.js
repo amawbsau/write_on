@@ -359,9 +359,41 @@
       });
     }
 
+    /*
+     * The phone layout (640 px and below): Drafts and More leave the toolbar for the bottom bar,
+     * each just before its slot there, and go back to where they were when the window widens.
+     * The same elements move, so their ids, listeners and shortcuts stay as they are.
+     */
+    var phoneBarHomes = {};
+
+    function placeInPhoneBar(id, onPhone) {
+      var node = el(id);
+      var slot = document.querySelector('[data-phone-slot="' + id + '"]');
+      if (!phoneBarHomes[id]) {
+        phoneBarHomes[id] = document.createComment(id + ' (toolbar)');
+        node.parentNode.insertBefore(phoneBarHomes[id], node);
+      }
+      var mark = onPhone ? slot : phoneBarHomes[id];
+      mark.parentNode.insertBefore(node, mark);
+    }
+
+    /** The bars put in their places now, and again whenever the window crosses `query`. */
+    function bindPhoneBar(query) {
+      function syncPhoneBar() {
+        var onPhone = hasMatchMedia() && window.matchMedia(query).matches;
+        placeInPhoneBar('draftsMenuBtn', onPhone);
+        placeInPhoneBar('mobileMoreBtn', onPhone);
+      }
+      syncPhoneBar();
+      if (!hasMatchMedia()) return;
+      var phoneMq = window.matchMedia(query);
+      if (typeof phoneMq.addEventListener === 'function') phoneMq.addEventListener('change', syncPhoneBar);
+    }
+
     return {
       applySettingsToDom: applySettingsToDom,
       applyWindowLook: applyWindowLook,
+      bindPhoneBar: bindPhoneBar,
       buildAppearanceChoices: buildAppearanceChoices,
       followDevice: followDevice,
       followSystemScheme: followSystemScheme,

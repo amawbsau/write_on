@@ -26,7 +26,6 @@
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
-  var SettingsView = globalThis.WriteOnSettingsView;
   var Settings = globalThis.WriteOnSettings;
   var LabView = globalThis.WriteOnLabView;
   var PhraseLists = globalThis.WriteOnPhraseLists;
@@ -332,8 +331,6 @@
     // What the hosted app's account and sync places still use of app.js: the settings and drafts they
     // touch, and what the hosted app's server places (src/hosted-ui.js) need of it.
     renderSaveStatus: renderSaveStatus,
-    showSettingsSection: showSettingsSection,
-    syncSettingsModalFields: syncSettingsModalFields,
     writeClipboard: writeClipboard,
     keepADraftShown: keepADraftShown,
     purgeDeletedDrafts: purgeDeletedDrafts,
@@ -441,6 +438,25 @@
   var dropEarStumble = earPassUi.dropEarStumble;
   var stopEarPass = earPassUi.stopEarPass;
   var stumblesFound = earPassUi.stumblesFound;
+
+  // Settings (src/settings-ui.js): later parts are handed its fields and sections.
+  Object.assign(appContext, {
+    // What Settings uses of app.js.
+    aiTransport: aiTransport,
+    renderStoredAiKeys: renderStoredAiKeys,
+    backupAllDrafts: backupAllDrafts,
+    syncPhraseSettingsFields: syncPhraseSettingsFields,
+    openModalId: function () { return activeModalContext && activeModalContext.id; },
+    toggleMinimalChrome: toggleMinimalChrome,
+    toggleFramelessWindow: toggleFramelessWindow,
+    setSkimView: function (on) { setSkimView(on); },
+    setReviewNotes: function (notes, pen) { setReviewNotes(notes, pen); },
+    applySnapshotLimit: function () { applySnapshotLimit(); },
+    formatDocumentTypography: function () { formatDocumentTypography(); }
+  });
+  var settingsUi = globalThis.WriteOnSettingsUi.install(appContext);
+  var syncSettingsModalFields = settingsUi.syncSettingsModalFields;
+  Object.assign(appContext, { showSettingsSection: settingsUi.showSettingsSection, syncSettingsModalFields: syncSettingsModalFields });
 
   // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js): later parts are handed these.
   var timelapseUi = globalThis.WriteOnTimelapseUi.install(appContext);
@@ -4860,21 +4876,6 @@
     return { endpoint: state.settings.azureEndpoint, apiVersion: state.settings.azureApiVersion };
   }
 
-  /**
-   * Settings, AI with Azure OpenAI chosen (W15): its endpoint and API version, the model row named
-   * Deployment, and a line saying what is still missing before a call can be made.
-   */
-  function renderAzureRows() {
-    var azure = state.settings.provider === 'azure';
-    el('aiAzureRows').classList.toggle('wo-hidden', !azure);
-    el('aiModelLabel').textContent = azure ? 'Deployment' : 'Model';
-    el('settingModel').placeholder = azure ? 'Your deployment’s name' : 'Or type a model’s exact id';
-    el('settingAzureApiVersion').placeholder = Azure.DEFAULT_API_VERSION;
-    var missing = azure ? Azure.problem(aiAzure(), state.settings.model) : '';
-    el('aiAzureStatus').textContent = missing;
-    el('aiAzureStatus').classList.toggle('wo-hidden', !missing);
-  }
-
   function aiParams(maxTokens) {
     return {
       provider: state.settings.provider,
@@ -4912,17 +4913,9 @@
       acts.appendChild(cardButton('Edit the gloss of “' + words + '”', function () {
         var entry = Jargon.entryFor(words, state.settings.jargonGlossary);
         changePhraseSetting('jargonGlossary', Jargon.withTerm(state.settings.jargonGlossary, entry.term, entry.gloss));
-        openGlossarySetting();
+        settingsUi.openGlossarySetting();
       }));
     });
-  }
-
-  /** Settings, open at Checks with the glossary field focused. */
-  function openGlossarySetting() {
-    syncSettingsModalFields();
-    openAccessibleModal('settingsModal', document.activeElement);
-    showSettingsFor(el('settingJargonGlossary'));
-    el('settingJargonGlossary').focus();
   }
 
   /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
@@ -5744,7 +5737,7 @@
     // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
     activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
-    if (modalId === 'settingsModal') showSettingsFace('open');
+    if (modalId === 'settingsModal') settingsUi.showSettingsFace('open');
     var heading = modal.querySelector('h2');
     if (heading) {
       heading.setAttribute('tabindex', '-1');
@@ -6014,116 +6007,11 @@
     });
   }
 
-  /** Show one section of Settings and mark its place in the section list. */
-  function showSettingsSection(tab) {
-    var tabs = el('settingsSections').querySelectorAll('[role="tab"]');
-    for (var i = 0; i < tabs.length; i += 1) {
-      var on = tabs[i] === tab;
-      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
-      tabs[i].tabIndex = on ? 0 : -1;
-      el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
-    }
-    if (tab.id === 'settingsTab-account') accountUi.refreshAccountTab();
-    if (tab.id === 'settingsTab-drafts') damagedUi.render();
-    showSettingsFace('choose');
-  }
-
-  /**
-   * Settings on a phone (ED-12): the list of sections when it opens, the section once one is chosen
-   * (or asked for by what opened it), the list again after Back. The stylesheet shows one or the
-   * other from data-face below 641 px; wider, the list sits beside the section whatever it says.
-   */
-  function showSettingsFace(event) {
-    var chosen = el('settingsSections').querySelector('[aria-selected="true"]');
-    el('settingsModal').setAttribute('data-face', SettingsView.face(event, phoneWidth()));
-    el('settingsSectionName').textContent = chosen ? chosen.textContent : '';
-    showSelectedSettingsTab();
-  }
-
-  /** Is Settings showing only its list of sections (a phone, before one is chosen)? */
-  function settingsListAlone() {
-    return phoneWidth() && el('settingsModal').getAttribute('data-face') === 'list';
-  }
-
-  /** Back from a section to the list of sections, the focus on the row it came from. */
-  function backToSettingsList() {
-    showSettingsFace('back');
-    el('settingsSections').querySelector('[aria-selected="true"]').focus();
-  }
-
-  /** Esc in a section of Settings on a phone goes back to the list first (OQ-20 B). Whether it did. */
-  function escapeSettingsSection() {
-    var inSection = activeModalContext && activeModalContext.id === 'settingsModal' && phoneWidth() && el('settingsModal').getAttribute('data-face') === 'section';
-    if (inSection) backToSettingsList();
-    return Boolean(inSection);
-  }
-
-  /** On a phone the tabs are one row that scrolls sideways (DR12): the selected one is kept in view. */
-  function showSelectedSettingsTab() {
-    var list = el('settingsSections');
-    var tab = list.querySelector('[aria-selected="true"]');
-    if (!tab || list.scrollWidth <= list.clientWidth) return;
-    list.scrollLeft = SettingsView.scrollToShow(list.scrollLeft, list.clientWidth, tab.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft, tab.offsetWidth);
-  }
-
-  /** Show the section of Settings that holds `control`, wherever the tabs have put it (DR6). */
-  function showSettingsFor(control) {
-    var panel = control.closest('[role="tabpanel"]');
-    showSettingsSection(el(panel.getAttribute('aria-labelledby')));
-  }
-
   /** "Skip to the page": the caret at the start of the first paragraph, or of the first block if none is one. */
   function skipToPage() {
     var blocks = activeDoc().blocks;
     var first = blocks.filter(function (b) { return b.type === 'p'; })[0] || blocks[0];
     focusBlock(first.id, false);
-  }
-
-  function bindSettingsSections() {
-    var list = el('settingsSections');
-    list.addEventListener('click', function (ev) {
-      var tab = ev.target.closest('[role="tab"]');
-      if (!tab) return;
-      showSettingsSection(tab);
-      if (phoneWidth()) el('settingsBackBtn').focus(); // the list has gone: the way back takes the focus
-    });
-    el('settingsBackBtn').addEventListener('click', backToSettingsList);
-    list.addEventListener('keydown', function (ev) {
-      var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
-      var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
-      if (next === -1) return;
-      ev.preventDefault();
-      if (!settingsListAlone()) showSettingsSection(tabs[next]); // in a phone's list the arrows only move along it
-      tabs[next].focus();
-    });
-    el('settingsPublishBtn').addEventListener('click', function () {
-      closeAccessibleModal('settingsModal');
-      el('publishModalBtn').click();
-    });
-    el('settingsBackupBtn').addEventListener('click', backupAllDrafts);
-  }
-
-  /** The Shortcuts list in Settings: every registered shortcut, each key once. */
-  function renderShortcutsList() {
-    var list = el('shortcutsList');
-    if (!list) return;
-    list.textContent = '';
-    Commands.shortcuts(Commands.COMMANDS).forEach(function (item) {
-      var row = document.createElement('li');
-      row.className = 'wo-shortcut-row';
-      var label = document.createElement('span');
-      label.textContent = item.label;
-      row.appendChild(label);
-      var keys = document.createElement('span');
-      keys.className = 'wo-shortcut-keys';
-      item.keys.forEach(function (k) {
-        var kbd = document.createElement('kbd');
-        kbd.textContent = shortcutLabel(k);
-        keys.appendChild(kbd);
-      });
-      row.appendChild(keys);
-      list.appendChild(row);
-    });
   }
 
   function paletteOption(cmd, n, mac) {
@@ -6748,83 +6636,6 @@
     el('outlineOrphans').classList.toggle('wo-hidden', out.orphans.length === 0);
   }
 
-  function populateModelSelect(provider) {
-    var selectEl = el('settingModelSelect');
-    if (!selectEl) return;
-    selectEl.innerHTML = '';
-
-    var list =
-      (state.fetchedModels && state.fetchedModels[provider]) ||
-      (AiProviders.PROVIDER_MODEL_PRESETS && AiProviders.PROVIDER_MODEL_PRESETS[provider]) ||
-      [];
-
-    list.forEach(function (m) {
-      var opt = document.createElement('option');
-      opt.value = m.id;
-      opt.textContent = m.label || m.id;
-      selectEl.appendChild(opt);
-    });
-
-    var customOpt = document.createElement('option');
-    customOpt.value = '__custom__';
-    customOpt.textContent = 'Custom / Manual ID…';
-    selectEl.appendChild(customOpt);
-
-    var rawModel = (state.settings.model || '').trim();
-    var normalized = AiProviders.normalizeModelAlias ? AiProviders.normalizeModelAlias(provider, rawModel) : rawModel;
-    var matched = list.some(function (m) {
-      return m.id === rawModel || m.id === normalized;
-    });
-    if (matched) {
-      selectEl.value = list.some(function (m) { return m.id === rawModel; }) ? rawModel : normalized;
-    } else if (!rawModel && list.length > 0) {
-      selectEl.value = list[0].id;
-    } else {
-      selectEl.value = '__custom__';
-    }
-  }
-
-  function syncSettingsModalFields() {
-    el('settingFont').value = state.settings.font;
-    el('settingFontSize').value = String(state.settings.fontSize || 19);
-    el('settingFontSizeVal').textContent = String(state.settings.fontSize || 19);
-    el('settingAudio').checked = Boolean(state.settings.audio);
-    if (el('settingHighContrast')) el('settingHighContrast').checked = Boolean(state.settings.highContrast);
-    if (el('settingGhostOpacity')) el('settingGhostOpacity').value = String(state.settings.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
-    if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
-    if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
-    if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
-    el('settingTypewriter').checked = state.settings.typewriter;
-    el('settingFocusDim').value = state.settings.focusDim;
-    quietUi.syncSettingsFields();
-    el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
-    el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
-    el('settingAiSendShelves').checked = state.settings.aiSendShelves;
-    el('settingSkimView').checked = state.settings.skimView;
-    el('settingReviewNotes').value = state.settings.reviewNotes;
-    el('settingReviewPen').value = state.settings.reviewPen;
-    keepWriting.syncSettingsFields();
-    starterUi.syncSettingsFields();
-    syncPhraseSettingsFields();
-    earPassUi.fillVoiceSelects();
-    if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
-    if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = Boolean(state.settings.frameless);
-    el('settingProvider').value = state.settings.provider || 'none';
-    el('settingApiKey').value = state.settings.apiKey || '';
-    el('settingModel').value = state.settings.model || '';
-    el('settingBaseUrl').value = state.settings.baseUrl || 'http://localhost:11434';
-    el('settingAzureEndpoint').value = state.settings.azureEndpoint || '';
-    el('settingAzureApiVersion').value = state.settings.azureApiVersion || '';
-
-    var prov = el('settingProvider').value;
-    populateModelSelect(prov);
-    el('aiModelRow').classList.toggle('wo-hidden', prov === 'none');
-    el('aiBaseUrlRow').classList.toggle('wo-hidden', prov !== 'ollama');
-    renderAzureRows();
-    el('aiTestRow').classList.toggle('wo-hidden', prov === 'none');
-    renderStoredAiKeys();
-  }
-
   /* --------------------------------------------------------------------------
    * Publish Studio (Ghost & LinkedIn), Popovers & Edge Multi-Select
    * ------------------------------------------------------------------------*/
@@ -6953,30 +6764,6 @@
     sourceCardsUi.bind();
   }
 
-  /*
-   * The phone layout (640 px and below): Drafts and More leave the toolbar for the bottom bar,
-   * each just before its slot there, and go back to where they were when the window widens.
-   * The same elements move, so their ids, listeners and shortcuts stay as they are.
-   */
-  var phoneBarHomes = {};
-
-  function placeInPhoneBar(id, onPhone) {
-    var node = el(id);
-    var slot = document.querySelector('[data-phone-slot="' + id + '"]');
-    if (!phoneBarHomes[id]) {
-      phoneBarHomes[id] = document.createComment(id + ' (toolbar)');
-      node.parentNode.insertBefore(phoneBarHomes[id], node);
-    }
-    var mark = onPhone ? slot : phoneBarHomes[id];
-    mark.parentNode.insertBefore(node, mark);
-  }
-
-  function syncPhoneBar() {
-    var onPhone = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
-    placeInPhoneBar('draftsMenuBtn', onPhone);
-    placeInPhoneBar('mobileMoreBtn', onPhone);
-  }
-
   /** The whole text of the paragraph with the caret, when the caret is not on a word. */
   function activeParagraphSelection() {
     var editable = state.activeBlockId
@@ -7054,11 +6841,7 @@
     el('mobileBarLabBtn').addEventListener('click', function () { closeAllPopoversExcept(null); toggleLabDrawer(); });
     el('mobileFormatBtn').addEventListener('mousedown', function (ev) { ev.preventDefault(); });
     el('mobileFormatBtn').addEventListener('click', openFormatAtCaret);
-    syncPhoneBar();
-    if (typeof window.matchMedia === 'function') {
-      var phoneMq = window.matchMedia(PHONE_QUERY);
-      if (typeof phoneMq.addEventListener === 'function') phoneMq.addEventListener('change', syncPhoneBar);
-    }
+    lookUi.bindPhoneBar(PHONE_QUERY);
     el('draftsMenuBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
       pressLibraryButton();
@@ -7319,92 +7102,7 @@
       ev.target.value = '';
     });
 
-    // Settings
-    el('settingsBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      syncSettingsModalFields();
-      el('testAiStatus').textContent = '';
-      openAccessibleModal('settingsModal', document.activeElement);
-    });
-
-    el('closeSettingsBtn').addEventListener('click', function () {
-      closeAccessibleModal('settingsModal');
-    });
-    window.addEventListener('resize', showSelectedSettingsTab); // zoomed or turned, the chosen tab stays in sight in the strip (HO-16)
-    el('saveSettingsBtn').addEventListener('click', function () {
-      closeAccessibleModal('settingsModal');
-    });
-
-    el('settingTheme').addEventListener('change', function (e) {
-      var prevTheme = state.settings.theme;
-      var nextTheme = e.target.value;
-      // The new theme's font, size and marker, when they differ from the last theme's (THEMES' pairs).
-      var pairs = SettingsView.pairsOnChange(prevTheme, nextTheme);
-      state.settings.theme = nextTheme;
-      if (pairs) {
-        Object.assign(state.settings, pairs);
-        syncSettingsModalFields();
-      }
-      saveSettings();
-    });
-    if (el('settingHighContrast')) el('settingHighContrast').addEventListener('change', function (e) {
-      state.settings.highContrast = Boolean(e.target.checked);
-      saveSettings();
-    });
-    if (el('settingGhostOpacity')) el('settingGhostOpacity').addEventListener('input', function (e) {
-      state.settings.ghostOpacity = Number(e.target.value) || Settings.DEFAULT_GHOST_OPACITY;
-      if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity);
-      saveSettings();
-    });
-    if (el('forgetCredentialsBtn')) el('forgetCredentialsBtn').addEventListener('click', function () {
-      Object.assign(state.settings, Settings.withoutCredentials(state.settings));
-      if (el('settingApiKey')) el('settingApiKey').value = '';
-      if (el('blogApiKeyInput')) el('blogApiKeyInput').value = '';
-      if (el('liClientSecretInput')) el('liClientSecretInput').value = '';
-      if (el('liAccessTokenInput')) el('liAccessTokenInput').value = '';
-      saveSettings();
-      showToast('Session credentials forgotten');
-    });
-
-    el('settingFont').addEventListener('change', function (e) {
-      state.settings.font = e.target.value;
-      saveSettings();
-    });
-    el('settingHighlight').addEventListener('change', function (e) {
-      state.settings.highlight = e.target.value;
-      saveSettings();
-    });
-    el('settingFontSize').addEventListener('input', function (e) {
-      state.settings.fontSize = Number(e.target.value) || 19;
-      el('settingFontSizeVal').textContent = String(state.settings.fontSize);
-      saveSettings();
-    });
-    el('settingAudio').addEventListener('change', function (e) {
-      state.settings.audio = e.target.checked;
-      saveSettings();
-    });
-    el('settingAiFeedbackOnly').addEventListener('change', function (e) {
-      state.settings.aiFeedbackOnly = e.target.checked;
-      saveSettings();
-    });
-    el('settingAiSendShelves').addEventListener('change', function (e) {
-      state.settings.aiSendShelves = e.target.checked;
-      saveSettings();
-    });
-    el('settingSkimView').addEventListener('change', function (e) {
-      setSkimView(Boolean(e.target.checked));
-    });
-    el('settingReviewNotes').addEventListener('change', function (e) {
-      setReviewNotes(ReviewInk.style(e.target.value), state.settings.reviewPen);
-    });
-    el('settingReviewPen').addEventListener('change', function (e) {
-      setReviewNotes(state.settings.reviewNotes, ReviewInk.pen(e.target.value));
-    });
-    el('settingSnapshotKeep').addEventListener('change', function (e) {
-      state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);
-      saveSettings();
-      applySnapshotLimit();
-    });
+    settingsUi.bind();
     keepWriting.bind();
     bindHandInk();
     bindShownWords();
@@ -7415,141 +7113,7 @@
     pageKeysUi.bind();
     citationUi.bind();
     bindPhraseSettings();
-    if (el('settingSmartTypography')) {
-      el('settingSmartTypography').addEventListener('change', function (e) {
-        state.settings.smartTypography = Boolean(e.target.checked);
-        saveSettings();
-      });
-    }
-    if (el('settingSpellcheck')) {
-      el('settingSpellcheck').addEventListener('change', function (e) {
-        state.settings.spellcheck = Boolean(e.target.checked);
-        saveSettings();
-      });
-    }
-    if (el('formatDraftTypographyBtn')) {
-      el('formatDraftTypographyBtn').addEventListener('click', function () {
-        formatDocumentTypography();
-      });
-    }
-    if (el('settingMinimalChrome')) {
-      el('settingMinimalChrome').addEventListener('change', function (e) {
-        toggleMinimalChrome(Boolean(e.target.checked));
-      });
-    }
-    if (el('settingFramelessWindow')) {
-      el('settingFramelessWindow').addEventListener('change', function (e) {
-        toggleFramelessWindow(Boolean(e.target.checked));
-      });
-    }
-    el('settingProvider').addEventListener('change', function (e) {
-      state.settings.provider = e.target.value;
-      state.settings.model = '';
-      syncSettingsModalFields();
-      saveSettings();
-    });
-    el('settingApiKey').addEventListener('input', function (e) {
-      state.settings.apiKey = e.target.value.trim();
-      saveSettings();
-    });
-    el('settingModelSelect').addEventListener('change', function (e) {
-      var val = e.target.value;
-      if (val === '__custom__') {
-        el('settingModel').focus();
-        return;
-      }
-      state.settings.model = val;
-      el('settingModel').value = val;
-      saveSettings();
-      renderAzureRows();
-    });
-    el('settingModel').addEventListener('input', function (e) {
-      state.settings.model = e.target.value.trim();
-      populateModelSelect(state.settings.provider);
-      saveSettings();
-      renderAzureRows();
-    });
-    el('settingBaseUrl').addEventListener('input', function (e) {
-      state.settings.baseUrl = e.target.value.trim();
-      saveSettings();
-    });
-    el('settingAzureEndpoint').addEventListener('input', function (e) {
-      state.settings.azureEndpoint = e.target.value.trim();
-      saveSettings();
-      renderAzureRows();
-    });
-    el('settingAzureApiVersion').addEventListener('input', function (e) {
-      state.settings.azureApiVersion = e.target.value.trim();
-      saveSettings();
-      renderAzureRows();
-    });
-
-    el('loadModelsBtn').addEventListener('click', async function () {
-      var st = el('testAiStatus');
-      var prov = state.settings.provider;
-      if (!prov || prov === 'none') return;
-      st.textContent = 'Loading models…';
-      el('loadModelsBtn').disabled = true;
-      try {
-        var models = await AiProviders.fetchProviderModels({
-          provider: prov,
-          apiKey: aiKeyParam(),
-          baseUrl: state.settings.baseUrl,
-          azure: aiAzure()
-        }, aiTransport());
-        if (!models || models.length === 0) {
-          st.textContent = 'No models returned for this account.';
-          return;
-        }
-        state.fetchedModels[prov] = models;
-        var currentHint = (state.settings.model || '').trim().toLowerCase();
-        var match = null;
-        if (currentHint) {
-          match = models.find(function (m) {
-            return m.id.toLowerCase() === currentHint || m.id.toLowerCase().indexOf(currentHint) !== -1;
-          });
-        }
-        if (match) {
-          state.settings.model = match.id;
-        } else if (!state.settings.model) {
-          state.settings.model = models[0].id;
-        }
-        el('settingModel').value = state.settings.model;
-        populateModelSelect(prov);
-        saveSettings();
-        st.textContent = 'Loaded ' + models.length + ' model' + (models.length === 1 ? '' : 's') + ' from account.';
-      } catch (err) {
-        st.textContent = 'Failed: ' + (err.message || 'Check key/URL');
-      } finally {
-        el('loadModelsBtn').disabled = false;
-      }
-    });
-
-    el('testAiBtn').addEventListener('click', async function () {
-      var st = el('testAiStatus');
-      st.textContent = 'Testing…';
-      try {
-        var r = await AiProviders.requestAiAlternatives({
-          provider: state.settings.provider,
-          apiKey: aiKeyParam(),
-          model: state.settings.model,
-          baseUrl: state.settings.baseUrl,
-          azure: aiAzure(),
-          targetText: 'clear',
-          surroundingText: 'Write a clear sentence.',
-          level: 'word'
-        }, aiTransport());
-        if (r.model && r.model !== state.settings.model) {
-          state.settings.model = r.model;
-          el('settingModel').value = r.model;
-          populateModelSelect(state.settings.provider);
-          saveSettings();
-        }
-        st.textContent = 'Connected via ' + (r.model || 'default') + ' (' + r.alternatives.join(', ') + ')';
-      } catch (err) {
-        st.textContent = 'Failed: ' + (err.message || 'Check key/URL');
-      }
-    });
+    settingsUi.bindRest();
 
     overflowUi.bind();
 
@@ -7956,7 +7520,7 @@
         // A popover that closed under the focus leaves it nowhere: back to the caret (FW-03; P5's takes list).
         if (popoverWasOpen && !activeModalContext) startingUi.backIfLost();
         clearMultiBlockSelection();
-        if (escapeSettingsSection()) return;
+        if (settingsUi.escapeSettingsSection()) return;
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
         if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
         if (el('blindSettleModal') && !activeModalContext) el('blindSettleModal').classList.add('wo-hidden');
@@ -8111,7 +7675,6 @@
   appContext.pageKeysUi = pageKeysUi;
   // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
   var citationUi = globalThis.WriteOnCitationUi.install(appContext);
-  var Azure = globalThis.WriteOnAzureOpenAI;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
   function aiTransport() { return hostedUi.aiTransport(); }
@@ -8397,7 +7960,7 @@
   }
 
   function init() {
-    bindSettingsSections();
+    settingsUi.bindSections();
     el('skipToPage').addEventListener('click', skipToPage);
     lookUi.buildAppearanceChoices();
     loadFromStorage();
@@ -8425,7 +7988,7 @@
     keepWriting.maybeShowRecap();
     document.addEventListener('visibilitychange', keepWriting.maybeShowRecap);
     labelShortcuts();
-    renderShortcutsList();
+    settingsUi.renderShortcutsList();
     lookUi.followDevice();
     bindUi();
     bindTour();
@@ -8539,7 +8102,7 @@
     setTargetWordBudget: setTargetWordBudget,
     runBudgetTrim: runBudgetTrim,
     toggleMinimalChrome: toggleMinimalChrome,
-    openGlossarySetting: openGlossarySetting,
+    openGlossarySetting: settingsUi.openGlossarySetting,
     toggleFramelessWindow: toggleFramelessWindow,
     toggleSpineView: toggleSpineView,
     toggleOutlineDrawer: toggleOutlineDrawer,
