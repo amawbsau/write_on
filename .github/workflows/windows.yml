@@ -55,6 +55,10 @@ jobs:
       - name: The build is the commit's
         run: git diff --exit-code --stat
 
+      - name: A screen the size of a person's (the runner's is 1024 by 768, where the toolbar folds)
+        shell: powershell
+        run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
+
       # From here every step runs, whatever the one before it said, so one run shows all that Windows does.
       - name: A place the launcher's relay may reach, on this computer alone
         if: ${{ !cancelled() }}

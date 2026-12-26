@@ -7,7 +7,7 @@ if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This changes the computer: it runs 
 
 $address = '203.0.113.10'
 $name = 'relay.write-on.test'
-New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress $address -PrefixLength 32 -SkipAsSource $true | Out-Null
+New-NetIPAddress -InterfaceAlias 'Loopback Pseudo-Interface 1' -IPAddress $address -PrefixLength 32 -SkipAsSource $true -PolicyStore ActiveStore | Out-Null
 Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n$address $name`r`n$address elsewhere.write-on.test"
 
 $cert = New-SelfSignedCertificate -DnsName $name -CertStoreLocation Cert:\LocalMachine\My -NotAfter (Get-Date).AddDays(1)

@@ -395,7 +395,7 @@ test('hiding the window frame and menu bar leaves only the page, every menu acti
   var s = await launch();
   var userData = s.userData;
   try {
-    assert.equal((await windowFacts(s.app)).menuBarVisible, true, 'a standard window shows its menu bar');
+    assert.equal((await windowFacts(s.app)).menuBarVisible, process.platform !== 'win32', 'a standard window shows its menu bar, but on Windows, where the toolbar is the title bar');
     var next = s.app.waitForEvent('window');
     // The window that asks is the one that closes, so its own click may never return.
     s.win.evaluate(function () {
@@ -1114,6 +1114,7 @@ function refusingProxy() {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
     });
   });
+  server.unref(); // a journey that fails before it closes this still lets the run end
   return new Promise(function (resolve) {
     server.listen(0, '127.0.0.1', function () {
       resolve({ asked: asked, arg: '--proxy-server=http://127.0.0.1:' + server.address().port, close: function () { server.close(); } });

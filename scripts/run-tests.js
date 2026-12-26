@@ -18,6 +18,8 @@ kinds.forEach(function (kind) {
 });
 // The server's tests and the journeys against it need its dependencies (docs/adr/0006).
 if (require('./server-deps.js').ensureServerDeps() !== 0) process.exit(1);
+// Electron is downloaded when it is first asked for: once here, not by several test files at the same moment.
+if (kinds.indexOf('electron') !== -1) require('electron');
 var result = spawnSync(process.execPath, ['--test'].concat(files), {
   cwd: path.resolve(__dirname, '..'),
   stdio: 'inherit'
