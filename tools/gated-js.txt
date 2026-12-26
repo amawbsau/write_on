@@ -214,6 +214,7 @@ src/takes-popover-ui.js
 src/takes-ui.js
 src/thesaurus-data.js
 src/thesaurus.js
+src/timelapse-ui.js
 src/todays-ink.js
 src/toolbar.js
 src/tour.js
