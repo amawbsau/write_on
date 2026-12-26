@@ -20,6 +20,10 @@ test('formatLatexRuns styles bold, italic, both, code and struck words', functio
   assert.equal(Latex.formatLatexRuns('**b** *i* ***bi*** `c_d` ~~s~~'), '\\textbf{b} \\emph{i} \\textbf{\\emph{bi}} \\texttt{c\\_d} \\sout{s}');
 });
 
+test('formatLatexRuns keeps each of code’s spaces, which TeX would make one', function () {
+  assert.equal(Latex.formatLatexRuns('`a b  c`'), '\\texttt{a b\\ \\ c}');
+});
+
 test('formatLatexRuns sets inline math as $…$, display math as \\[…\\], and a hard break as \\\\', function () {
   assert.equal(Latex.formatLatexRuns('so $a^2$ ok'), 'so $a^2$ ok');
   assert.equal(Latex.formatLatexRuns('$$ x = 1 $$'), '\\[x = 1\\]');

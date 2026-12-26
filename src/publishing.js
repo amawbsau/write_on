@@ -964,6 +964,7 @@
       runs.forEach(function (r) {
         if (r.image) {
           if (!firstImageRef && r.src) firstImageRef = r.src;
+          textParts.push(''); // left out: the gap it leaves is closed
           return;
         }
         if (r.math) {
@@ -972,7 +973,7 @@
         }
         textParts.push(r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '');
       });
-      var cleanText = textParts.join('').replace(/[ \t]*\n[ \t]*/g, '\n').replace(/[ \t]{2,}/g, ' ').trim();
+      var cleanText = Core.joinPieces(textParts, function (a, b) { return a + b; }).trim();
       if (!cleanText) continue;
 
       lines.push(linkedinLine(b, cleanText, nums[i]));

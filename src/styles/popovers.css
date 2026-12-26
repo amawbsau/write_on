@@ -314,6 +314,11 @@
   font-size: calc(13px + var(--wo-chrome-step));
 }
 
+.wo-img-popover-body input[type="text"][aria-invalid="true"],
+.wo-math-popover-body textarea[aria-invalid="true"] {
+  border-color: var(--wo-danger);
+}
+
 .wo-math-popover-body textarea {
   font-family: var(--wo-font-mono);
   resize: vertical;

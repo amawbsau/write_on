@@ -280,6 +280,7 @@
     'h1{font-weight:400;font-size:2.6rem;line-height:1.1}',
     'blockquote{margin-left:1.5rem;font-style:italic}',
     'img{max-width:100%}',
+    ':not(pre)>code{white-space:pre-wrap}',
     '.table-scroll{overflow-x:auto}',
     'table{border-collapse:collapse;font-size:1.05rem;line-height:1.35;border-top:2px solid #111;border-bottom:2px solid #111}',
     'th,td{padding:.35rem .9rem .35rem 0;text-align:left;vertical-align:top}',

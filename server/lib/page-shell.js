@@ -141,6 +141,7 @@ var CSS = [
   'blockquote{margin-left:1.5rem;font-style:italic}',
   'hr{border:0;border-top:1px solid var(--rule)}',
   'pre{overflow-x:auto;font-size:.85em}',
+  ':not(pre)>code{white-space:pre-wrap}',
   'article img{max-width:100%;height:auto}',
   '.wo-drawing img{filter:var(--draw)}',
   '.wo-drawing-light{display:var(--draw-light)}',

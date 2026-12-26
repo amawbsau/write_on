@@ -222,6 +222,45 @@ test('the equation clicked is the one changed, with others in code, takes and gh
   });
 });
 
+test('an equation reads back as typed, or is refused in words and stays in its box with nothing changed', async function () {
+  var typed = [
+    ['a \\$5 b', false, true], ['\\text{if $y$}', true, true], ['a\nb', true, true], ['a $ b', false, false], ['a$$b', true, false],
+    ['5\\$', true, false], ['{||x|| || y}', false, false], ['a\n\nb', true, false], ['a\n- b', true, false], ['a \n  = b', true, true], ['\\\\\nb', true, true], ['a\nb', false, false]
+  ];
+  await eachCase(typed, function () { return 'one  two $x$ on'; }, function (ctx, one) {
+    click(ctx, shown(ctx, '.wo-math')[0]);
+    assert.equal(byId(ctx, 'mathInput').hasAttribute('aria-invalid'), false);
+    type(ctx, 'mathInput', one[0]);
+    byId(ctx, 'mathDisplayCheck').checked = one[1];
+    click(ctx, byId(ctx, 'mathApplyBtn'));
+    var mark = one[1] ? '$$' : '$';
+    assert.equal(words(ctx), one[2] ? 'one  two ' + mark + one[0] + mark + ' on' : 'one  two $x$ on', one[0]);
+    assert.equal(appDom.shown(ctx, 'mathPopover'), !one[2]);
+    if (one[2]) {
+      click(ctx, shown(ctx, '.wo-math')[0]);
+      assert.equal(byId(ctx, 'mathInput').value, one[0]);
+      return;
+    }
+    assert.equal(byId(ctx, 'mathInput').value, one[0]);
+    assert.equal(byId(ctx, 'mathInput').getAttribute('aria-invalid'), 'true');
+    assert.match(byId(ctx, 'toastContainer').textContent, /can’t keep this equation as typed/);
+    assert.equal(ctx.App.performUndo(), false, 'nothing to undo');
+    type(ctx, 'mathInput', 'z');
+    assert.equal(byId(ctx, 'mathInput').hasAttribute('aria-invalid'), false);
+    click(ctx, byId(ctx, 'mathApplyBtn'));
+    assert.equal(words(ctx), 'one  two $z$ on'.replace(/\$/g, function () { return mark; }));
+  });
+});
+
+test('chosen words that can’t be an equation stay words, and the app says so', async function () {
+  await eachCase(['costs a $5 b on', 'costs a b2 on'], function (text) { return text; }, function (ctx, text) {
+    ctx.App.insertOrWrapMathSelection('b0', selectText(ctx, text.indexOf('$') === -1 ? 'b' : 'a $5 b'));
+    assert.equal(words(ctx), text);
+    assert.match(byId(ctx, 'toastContainer').textContent, /can’t keep this equation as typed/);
+    assert.equal(ctx.App.performUndo(), false);
+  });
+});
+
 test('sweeping words to Overflow keeps the line breaks and spaces of the rest', async function () {
   await withApp(block('`a  b` one\\\ntwo gone three  four'), function (ctx) {
     sweep(ctx, 'gone');
