@@ -155,6 +155,9 @@ test('the title has the room Publish left, whatever its length, and gives way to
       assert.ok(look.title.width >= width - 80, width + ' px: the title has all but the logo\'s room: ' + JSON.stringify(look));
       assert.ok(look.title.right <= width - 8 && !look.scrolls, width + ' px: and stays on the bar');
     }
+    // The title's own save first, or it says "Saved" over the problem on a busy machine.
+    await s.page.waitForFunction(function () { return !window.WriteOnApp.getState().dirtySaveTimer; });
+    await s.page.evaluate(function () { return window.WriteOnApp.saveNow(); });
     await s.page.evaluate(function () {
       var n = document.getElementById('saveStatus');
       n.className = 'wo-save-status is-error is-needs';

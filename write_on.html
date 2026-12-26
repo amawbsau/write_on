@@ -5005,7 +5005,7 @@ input[aria-invalid="true"] {
   font-size: calc(12.5px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 7px 14px;
-  border-radius: 18px; /* a pill for one line; a long message's first letters stay inside its corners on a phone (ADR 0082) */
+  border-radius: var(--wo-radius-sheet); /* not a pill: a long message's first letters stay inside its corners on a phone (ADR 0082) */
   box-shadow: var(--wo-shadow-lg);
   /* The toasts' box is half the window wide: a short message and its button stay on one line on a
      phone at the largest text, and a long one wraps inside the window (F6). */
