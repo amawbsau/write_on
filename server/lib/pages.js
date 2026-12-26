@@ -7,7 +7,8 @@
 // its images at the same address; unpublishing empties it, deletes its images and leaves the address
 // answering 410 Gone. A first publish goes out at the address it asks for, or is refused (stream #259 H5,
 // docs/adr/0061); at one of the writer's own old addresses only when the publish says so (Q5). Changing a page's address or the @name keeps the old ones leading to it, and no
-// one else can take them. A writer may turn on an index of their published pages at /@name (PP3); it is
+// one else can take them: a writer keeps three old @names, and once their account is deleted every @name it had is
+// no one's (docs/adr/0088). A writer may turn on an index of their published pages at /@name (PP3); it is
 // off until they do. Their pages and index are set in the typeface they choose (PP5), the reader's own
 // serif until then, and carry the name they give for them (stream #259 H3, docs/adr/0054), their @name until
 // then. Deleted with the person (db.js, ON DELETE CASCADE).
@@ -37,6 +38,9 @@ var FIRST_IMAGE = /<img src="(\/@\/images\/[0-9a-f]{64}\.[a-z]+)"/;
 // Every image a kept page shows, a drawing's SVGs among them.
 var IMAGES_USED = /="\/@\/images\/[0-9a-f]{64}\.[a-z]+"/g;
 var HttpError = http.HttpError;
+// How many old @names a writer keeps beside their own, and so how many new ones they may take in a week (docs/adr/0088).
+var OLD_NAMES = 3;
+var NEW_NAMES_MS = 7 * 86400000;
 // A publish's fields and a change of a page's settings: these and nothing else.
 var BODIES = {
   publish: { required: ['draftId', 'title', 'slug', 'html'], optional: ['images', 'drawings', 'hideFromSearch', 'takeOldSlug'] },
@@ -53,7 +57,8 @@ var IN_USE = '(h.index_on = 1 OR EXISTS (SELECT 1 FROM pages p WHERE p.user_id =
 
 var SQL = {
   handle: 'SELECT handle FROM handles WHERE user_id = ?',
-  holder: 'SELECT user_id FROM handles WHERE handle = $name UNION ALL SELECT user_id FROM handle_redirects WHERE handle = $name',
+  holder: 'SELECT user_id FROM handles WHERE handle = $name UNION ALL SELECT user_id FROM handle_redirects WHERE handle = $name ' +
+    "UNION ALL SELECT '' FROM reserved_handles WHERE handle = $name",
   claim: 'INSERT INTO handles (user_id, handle, created_at) VALUES (?, ?, ?)',
   rename: 'UPDATE handles SET handle = ? WHERE user_id = ?',
   renamePages: 'UPDATE pages SET handle = ? WHERE user_id = ?',
@@ -90,7 +95,7 @@ var SQL = {
     'ORDER BY p.slug = $slug DESC LIMIT 1',
   // An image is served while any published page shows it; hidden from search only if every one of them is.
   // The account export (PP4): the writer's old @names, each page's old addresses and its images.
-  oldHandles: 'SELECT handle FROM handle_redirects WHERE user_id = ? ORDER BY created_at, handle',
+  oldHandles: 'SELECT handle, created_at FROM handle_redirects WHERE user_id = ? ORDER BY created_at, handle',
   oldSlugs: 'SELECT slug FROM slug_redirects WHERE user_id = ? AND draft_id = ? ORDER BY created_at, slug',
   allOldSlugs: 'SELECT slug FROM slug_redirects WHERE user_id = ? ORDER BY slug',
   imagesOf: 'SELECT hash, type, data FROM page_images WHERE user_id = ? AND draft_id = ? ORDER BY hash',
@@ -100,6 +105,7 @@ var SQL = {
     'SELECT h.handle FROM handle_redirects r JOIN handles h ON h.user_id = r.user_id WHERE r.handle = $name AND ' + IN_USE + ' LIMIT 1',
   namesInUse: 'SELECT h.handle AS name FROM handles h WHERE ' + IN_USE + ' UNION ' +
     'SELECT r.handle FROM handle_redirects r JOIN handles h ON h.user_id = r.user_id WHERE ' + IN_USE + ' ORDER BY name',
+  inUse: 'SELECT 1 FROM handles h WHERE h.user_id = ? AND ' + IN_USE,
   imageOf: "SELECT i.type, i.data, MIN(p.hide_from_search) AS hide FROM page_images i JOIN pages p ON p.user_id = i.user_id AND p.draft_id = i.draft_id WHERE i.hash = ? AND p.state = 'published' AND p.handle = ?",
   image: "SELECT i.type, i.data, MIN(p.hide_from_search) AS hide FROM page_images i JOIN pages p ON p.user_id = i.user_id AND p.draft_id = i.draft_id WHERE i.hash = ? AND p.state = 'published'"
 };
@@ -242,13 +248,28 @@ function createPages(options) {
     return wanted;
   }
 
-  /** An @name no one else holds, now or as an old name. */
+  /** An @name no one else holds, now or as an old name, or held before their account was deleted. */
   function freeFor(userId, name) {
     if (q.holder.all({ name: name }).some(function (row) { return row.user_id !== userId; })) throw new HttpError(409, 'handle_taken');
   }
 
+  /**
+   * Room among the writer's old @names for one more. While they have a page (published or gone) or their index is on,
+   * each leads readers to them, so none is let go and the change is refused. Otherwise the oldest goes; but each name
+   * they left in the last week counts as a new one taken, three at most (the names say when, so a restart doesn't forget).
+   */
+  function makeRoom(userId) {
+    var old = q.oldHandles.all(userId);
+    if (old.length < OLD_NAMES) return;
+    if (q.inUse.get(userId)) throw new HttpError(409, 'old_names_kept');
+    var since = clock() - NEW_NAMES_MS;
+    if (old.filter(function (row) { return row.created_at > since; }).length >= OLD_NAMES) throw new HttpError(429, 'too_many_names');
+    old.slice(0, old.length - OLD_NAMES + 1).forEach(function (row) { q.dropOldName.run(row.handle, userId); });
+  }
+
+  /** From one @name to another: one of the writer's own old ones, taken back, or a new one. */
   function rename(userId, from, to) {
-    q.dropOldName.run(to, userId);
+    if (q.dropOldName.run(to, userId).changes === 0) makeRoom(userId);
     q.rename.run(to, userId);
     q.renamePages.run(to, userId);
     q.keepOldName.run(from, userId, clock());

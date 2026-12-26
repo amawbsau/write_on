@@ -3,7 +3,7 @@
 // The app's own sessions, whichever provider signed the person in (docs/adr/0006, decision 4).
 // The id is 256 random bits in a __Host- cookie: Secure, HttpOnly, SameSite=Lax, for the whole
 // site and no Domain, so no other host can set or read it. The database keeps only its hash.
-// A change that would outlast the session (a new passkey, new recovery codes, deleting the account)
+// A change that would outlast the session (a passkey added or removed, new recovery codes, deleting the account)
 // needs a passkey used in it within the last five minutes (docs/adr/0083). Expired ones are deleted
 // when the server starts and whenever a session does.
 var tokens = require('./tokens.js');

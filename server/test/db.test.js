@@ -158,7 +158,7 @@ test('migrations: a version 1 database (accounts only) gains drafts, AI keys, th
   assert.equal(v2.user('u1').name, 'Ada');
   v2.close();
   var after = inspect();
-  assert.equal(after.version, 17);
+  assert.equal(after.version, 18);
   ['drafts', 'versions', 'history_settings', 'ai_keys', 'shelves', 'ai_choice', 'goals', 'writing_logs', 'handles', 'pages', 'page_images', 'slug_redirects', 'handle_redirects'].forEach(function (t) { assert.ok(after.tables.indexOf(t) !== -1, t); });
   var columns = new DatabaseSync(file);
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('handles')").all().some(function (c) { return c.name === 'index_on'; }), 'the index setting (PP3)');
@@ -169,7 +169,8 @@ test('migrations: a version 1 database (accounts only) gains drafts, AI keys, th
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('handles')").all().some(function (c) { return c.name === 'display_name'; }), 'the name on a writer\'s pages (HE-02)');
   assert.deepEqual(columns.prepare("SELECT name, dflt_value FROM pragma_table_info('sessions')").all().slice(-2).map(function (c) { return [c.name, c.dflt_value]; }),
     [['checked_at', '0'], ['recovered', '0']], 'when a session was last checked (ADR 0083)');
+  assert.deepEqual(columns.prepare("SELECT name FROM pragma_table_info('reserved_handles')").all().map(function (c) { return c.name; }), ['handle'], 'the @names no one may have again, and nothing else (ADR 0088)');
   columns.close();
   openDatabase(file).close();
-  assert.equal(inspect().version, 17, 'opening again changes nothing');
+  assert.equal(inspect().version, 18, 'opening again changes nothing');
 });

@@ -15798,7 +15798,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
                 <input id="pageRenameInput" type="text" autocomplete="off" spellcheck="false" maxlength="31" aria-describedby="pageRenameNote" />
                 <button id="pageRenameBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Change @name</button>
               </div>
-              <p id="pageRenameNote" class="wo-setting-note">Every page moves to the new @name; their old addresses send readers on, and no one else can take your old @name.</p>
+              <p id="pageRenameNote" class="wo-setting-note">Every page moves to the new @name; their old addresses send readers on, and no one else can take your old @name. You can do this three times once you have a page, and go back to an old @name whenever you like.</p>
             </details>
           </section>
           <section class="wo-settings-group">
@@ -16356,7 +16356,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
               <button id="accountSignOutEverywhereBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out everywhere</button>
               <p id="accountSignOutEverywhereStatus" class="wo-account-status" role="status"></p>
               <h4>Deleting the account</h4>
-              <p>Deletes your account, your passkeys and every draft and version on the server, and your published pages with their index, feed and @name: their addresses stop working at once. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
+              <p>Deletes your account, your passkeys and every draft and version on the server, and your published pages with their index, feed and @name: their addresses stop working at once, and no one, you included, can claim the @name again. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
               <button id="accountDeleteBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Delete the account…</button>
               <div id="accountConfirm" class="wo-account-confirm wo-hidden" role="group" aria-labelledby="accountConfirmText">
                 <p id="accountConfirmText"></p>
@@ -42303,8 +42303,10 @@ module.exports = {
   }
 
   /** Removes one passkey, which signs every other device out: { ok, passkeys (how many are left), signedOut (how many sessions ended) }; never the last. */
-  function removePasskey(api, id) {
-    return api.del('/api/account/passkey?id=' + encodeURIComponent(id)).then(function (r) { return settled(r, 200); });
+  function removePasskey(api, id, keys) {
+    return shown(api, keys, function () {
+      return api.del('/api/account/passkey?id=' + encodeURIComponent(id)).then(function (r) { return settled(r, 200); });
+    });
   }
 
   /** Ten new codes, the old ones gone: { ok, recoveryCodes }, shown once and never kept. */
@@ -42377,13 +42379,16 @@ module.exports = {
     return String(typed || '').trim() && !namesAccount(typed, user) ? 'Doesn’t match yet' : '';
   }
 
+  // What deleting does to their addresses, and to the @name (docs/adr/0088).
+  var NAMES_GO = ': their addresses stop working at once, and no one, you included, can claim the @name again';
+
   /** The writer's published pages as deleting the account takes them (HO-11); `kept` is { handle, pages } as the page last read them, null when it hasn't. */
   function pagesGoing(kept) {
-    if (!kept) return ', and any published pages with their index, feed and @name: their addresses stop working at once';
+    if (!kept) return ', and any published pages with their index, feed and @name' + NAMES_GO;
     if (!kept.handle) return '';
     var n = kept.pages.length;
     var pages = n > 1 ? 'your ' + n + ' published pages, ' : 'your published page, ';
-    return ', and ' + (n ? pages : '') + 'your index, its feed and your @name, @' + kept.handle + ': their addresses stop working at once';
+    return ', and ' + (n ? pages : '') + 'your index, its feed and your @name, @' + kept.handle + NAMES_GO;
   }
 
   /** What deleting the account asks, saying all that goes (HO-11). */
@@ -46227,6 +46232,9 @@ module.exports = {
     bad_handle: HANDLE_FORM,
     reserved_handle: 'That @name is kept for the site. Try another.',
     handle_taken: 'That @name is taken. Try another.',
+    // A writer keeps three old @names (docs/adr/0088).
+    old_names_kept: 'Your three old @names still lead readers to your pages, so you can’t take a new one. You can go back to one of them.',
+    too_many_names: 'You’ve changed your @name three times in a week. Try again in a few days, or go back to one you had.',
     slug_taken: 'Another of your pages has that address. Try another.',
     bad_slug: SLUG_FORM,
     bad_image: 'An image in this draft isn’t a PNG, JPEG, GIF or WebP, so it can’t go on a page.',
@@ -52671,7 +52679,7 @@ module.exports = {
 
     /** Removed, the list is read again and focus goes back to the passkeys, where the result is said. */
     function removeAccountPasskey(id) {
-      return Account.removePasskey(account.api, id).then(function (r) {
+      return Account.removePasskey(account.api, id, accountKeysSaid('accountConfirmStatus')).then(function (r) {
         if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
         sayBeside('accountPasskeysStatus', 'Passkey removed: it no longer signs you in. Every other device is signed out; this one stays.');
         return loadAccountSettings().then(function () {

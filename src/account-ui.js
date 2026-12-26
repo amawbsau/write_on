@@ -613,7 +613,7 @@
 
     /** Removed, the list is read again and focus goes back to the passkeys, where the result is said. */
     function removeAccountPasskey(id) {
-      return Account.removePasskey(account.api, id).then(function (r) {
+      return Account.removePasskey(account.api, id, accountKeysSaid('accountConfirmStatus')).then(function (r) {
         if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
         sayBeside('accountPasskeysStatus', 'Passkey removed: it no longer signs you in. Every other device is signed out; this one stays.');
         return loadAccountSettings().then(function () {

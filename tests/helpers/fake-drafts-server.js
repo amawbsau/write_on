@@ -406,6 +406,7 @@ function fakeServer(user) {
       return [200, { passkey: { id: key.id, label: key.label } }];
     },
     'DELETE /api/account/passkey': function (body, route) {
+      if (s.checkAgain) return CHECK_AGAIN;
       var left = s.passkeys.filter(function (p) { return p.id !== param(route, 'id'); });
       if (left.length === s.passkeys.length) return [404, { error: 'not_found' }];
       if (!left.length) return [409, { error: 'last_passkey' }];

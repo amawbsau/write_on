@@ -264,9 +264,9 @@ test('deleting the account says the pages, index, feed and @name go too, and off
   await ready(ctx);
   await openAccountTab(ctx);
   await ctx.App.getState().accountPagesReady;
-  assert.match(text(ctx, 'settingsPanel-account'), /every draft and version on the server, and your published pages with their index, feed and @name: their addresses stop working at once\./, 'the section says it before the question is asked');
+  assert.match(text(ctx, 'settingsPanel-account'), /every draft and version on the server, and your published pages with their index, feed and @name: their addresses stop working at once, and no one, you included, can claim the @name again\./, 'the section says it before the question is asked');
   await click(ctx, 'accountDeleteBtn');
-  assert.equal(text(ctx, 'accountConfirmText'), 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version, and your 2 published pages, your index, its feed and your @name, @hazel: their addresses stop working at once. This can’t be undone.');
+  assert.equal(text(ctx, 'accountConfirmText'), 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version, and your 2 published pages, your index, its feed and your @name, @hazel: their addresses stop working at once, and no one, you included, can claim the @name again. This can’t be undone.');
   assert.equal(shown(ctx, 'accountConfirmExportRow'), true);
   var link = $(ctx, 'accountConfirmExport');
   assert.equal(link.textContent, 'Export everything first');

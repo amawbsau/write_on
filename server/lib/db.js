@@ -133,7 +133,15 @@ var V17_SESSION_CHECKS = [
   'ALTER TABLE sessions ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE, V17_SESSION_CHECKS];
+// The @names of writers whose accounts are deleted, the current one and the old: no one's again (pages.js, ADR 0088).
+// The name alone, in the alphabet's order: not whose it was, or when. The database keeps them itself as the person's row
+// goes, whatever deletes it. Safe to run twice.
+var RESERVED_HANDLES = [
+  'CREATE TABLE IF NOT EXISTS reserved_handles (handle TEXT PRIMARY KEY) WITHOUT ROWID',
+  'CREATE TRIGGER IF NOT EXISTS users_reserve_handles BEFORE DELETE ON users BEGIN INSERT OR IGNORE INTO reserved_handles SELECT handle FROM handles WHERE user_id = OLD.id UNION SELECT handle FROM handle_redirects WHERE user_id = OLD.id; END'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE, V17_SESSION_CHECKS, RESERVED_HANDLES];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;

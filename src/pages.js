@@ -51,6 +51,9 @@
     bad_handle: HANDLE_FORM,
     reserved_handle: 'That @name is kept for the site. Try another.',
     handle_taken: 'That @name is taken. Try another.',
+    // A writer keeps three old @names (docs/adr/0088).
+    old_names_kept: 'Your three old @names still lead readers to your pages, so you can’t take a new one. You can go back to one of them.',
+    too_many_names: 'You’ve changed your @name three times in a week. Try again in a few days, or go back to one you had.',
     slug_taken: 'Another of your pages has that address. Try another.',
     bad_slug: SLUG_FORM,
     bad_image: 'An image in this draft isn’t a PNG, JPEG, GIF or WebP, so it can’t go on a page.',
