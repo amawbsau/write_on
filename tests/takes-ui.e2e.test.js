@@ -731,7 +731,7 @@ test('× on a take that isn\'t showing keeps the same take showing', async funct
   });
 });
 
-test('× on the take showing shows the next one, or the last; a linked choice keeps its place in the link', async function () {
+test('× on the take showing shows the next one, or the last; a linked choice keeps showing its take', async function () {
   await using([block('b0', ['The {old || >new || grey} boat.']), block('b1', ['One.', 'Two.', 'Three.'], 2), block('b2', ['{#1: He || >She || They} took {#1: his || >her || their} hat.'])], async function (ctx) {
     openWord(ctx);
     removeTake(ctx, 1);
@@ -741,7 +741,7 @@ test('× on the take showing shows the next one, or the last; a linked choice ke
     assert.deepEqual(listed(ctx), ['One.', '>Two.']);
     ctx.doc.querySelector('[data-block-id="b2"] .wo-alt').click();
     removeTake(ctx, 0);
-    assert.match(raw(ctx, 2), /She \|\| >They\} took \{#1: ?his \|\| >her \|\| their\}/);
+    assert.match(raw(ctx, 2), /\{#1:She \|\| They\} took \{#1: ?his \|\| >her \|\| their\}/);
   });
 });
 

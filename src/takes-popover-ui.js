@@ -110,14 +110,14 @@
       return { doc: doc, block: blk, tokens: tokens, tokenIndex: found.tokenIndex, token: tokens[found.tokenIndex], domOrder: found.domOrder };
     }
 
-    /** Show the same take in every other choice of a link; true when there is one here. */
-    function followLink(tokens, group, active, except) {
+    /** Show the take that goes with `chosen`'s in every other choice of its link; true when one here changed. */
+    function followLink(tokens, chosen) {
       var moved = false;
       tokens.forEach(function (t) {
-        if (t.kind !== 'alt' || t === except || t.chordGroup !== group) return;
-        var clamped = Math.max(0, Math.min(active, t.options.length - 1));
-        if (t.active === clamped) return;
-        t.active = clamped;
+        if (t.kind !== 'alt' || t === chosen || t.chordGroup !== chosen.chordGroup) return;
+        var place = Alternatives.linkedPlace(chosen.options, chosen.active, t.options, t.active);
+        if (t.active === place) return;
+        t.active = place;
         moved = true;
       });
       return moved;
@@ -132,11 +132,11 @@
       var found = findAltToken(tokens, null, order);
       var changed = found && tokens[found.tokenIndex];
       if (!changed || !changed.chordGroup) return;
-      followLink(tokens, changed.chordGroup, changed.active, changed);
+      followLink(tokens, changed);
       doc.blocks.forEach(function (other) {
         if (other.id === blockId) return;
         var otherTokens = Core.parseInlineTokens(other.variants[other.activeVariant] || '');
-        if (!followLink(otherTokens, changed.chordGroup, changed.active)) return;
+        if (!followLink(otherTokens, changed)) return;
         other.variants[other.activeVariant] = serializeTakes(Guides.syncArticlesInTokens(otherTokens).tokens);
         renderSingleBlock(other.id);
       });
@@ -160,11 +160,20 @@
       var blk = findBlock(doc, blockId);
       if (!blk) return;
       var rebinds = typeof domOrderToRebind === 'number';
-      if (rebinds) propagateLink(doc, blockId, tokens, domOrderToRebind);
       blk.variants[blk.activeVariant] = serializeTakes(Guides.syncArticlesInTokens(tokens).tokens);
       renderSingleBlock(blockId);
       if (rebinds) rebindAltMarks(blockId, domOrderToRebind);
       scheduleSave();
+    }
+
+    /**
+     * The same when the writer chose the take now showing in the choice at `order`: only that switches
+     * the choices linked to it. Removing, adding or editing a take leaves what they show (stream #188,
+     * linked-remove; the owner's decision of 26 December 2026).
+     */
+    function commitChosenTake(blockId, tokens, order) {
+      propagateLink(activeDoc(), blockId, tokens, order);
+      commitInlineTokens(blockId, tokens, order);
     }
 
     function cycleInlineAlt(blockId, altId, delta) {
@@ -173,7 +182,7 @@
       var opts = ctx.token.options;
       var next = (ctx.token.active + delta + opts.length) % opts.length;
       ctx.token.active = next;
-      commitInlineTokens(blockId, ctx.tokens, ctx.domOrder);
+      commitChosenTake(blockId, ctx.tokens, ctx.domOrder);
       if (Audio) Audio.playTick(next);
       if (state.altTarget && state.altTarget.mode === 'inline' && state.altTarget.blockId === blockId) {
         renderAltPopoverContent();
@@ -614,6 +623,7 @@
       bindParagraphHover: bindParagraphHover,
       countDistinctCleanOptions: countDistinctCleanOptions,
       cycleBlockAlt: cycleBlockAlt,
+      commitChosenTake: commitChosenTake,
       commitInlineTokens: commitInlineTokens,
       cycleInlineAlt: cycleInlineAlt,
       dropUntouchedTake: dropUntouchedTake,

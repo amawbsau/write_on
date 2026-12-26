@@ -85,6 +85,7 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 
 Write_On stores working state in plain, human-readable Markdown:
 - Inline alternatives: `{first phrasing || >second active phrasing || third}`. A take can't hold a `{` or `}` without its pair, a `||`, or a `>` at its start: the takes list says so by the field, the draft keeps the last words it could store, and what was typed goes to Overflow if the list is closed
+- Linked alternatives (More › Switch with other choices…): `{#1:he || >she}` and `{#1:his || >her}` switch together, by place, while they have the same number of takes. When the numbers differ (a take was removed from one, say), a choice switches only to the same words and otherwise stays as it is; removing a take never changes what the others show
 - Inline ghosted text: `{~~dimmed words~~}`
 - Paragraph alternatives: `:::alt` ... `---` ... `:::` (`:::alt [2]` when take 2 is active)
 - Ghosted paragraphs: `:::ghost` ... `:::`
