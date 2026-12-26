@@ -51,5 +51,5 @@ The Windows app is to be published on the Releases page, so what it accepts is s
 ## Consequences
 
 - The app can't be started with `--inspect` once packaged; Playwright needs that, so the journeys against the package run its `app.asar` in the development Electron, and one journey starts a copy of this platform's Electron with the same fuses and reads the page through Chromium's own port.
-- Electron checks `app.asar` against its hash on Windows and macOS only. The tests check that the hash in the `.exe` is the archive's; a start on Windows itself has to be tried by hand. Changing `app.asar` or signing tools that rewrite it after packaging would stop the app from starting.
+- Electron checks `app.asar` against its hash on Windows and macOS only. The tests check that the hash in the `.exe` is the archive's; the Windows workflow (`.github/workflows/windows.yml`) starts the app on Windows itself. Changing `app.asar` or signing tools that rewrite it after packaging would stop the app from starting.
 - Tested by `tests/bridge-calls.test.js`, `tests/net-request.test.js`, `tests/oauth-callback.test.js`, `tests/ipc-guard.test.js`, `tests/electron-navigation.test.js`, `tests/linkedin-state.test.js`, `tests/publish-ui.e2e.test.js`, `tests/electron-hardening.journey.test.js`, `tests/package.test.js` and `tests/architecture.test.js`.
