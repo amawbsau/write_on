@@ -1,0 +1,168 @@
+/* The Library on a phone (stream #259, slice L1; the owner's request of 26 December 2026: a phone
+ * in Midnight blue showed two drafts of fourteen). At 640 px and under, by touch or by a mouse:
+ *   - the head is one line: Library, the search, + New, the folder button as an icon, "•••", ×;
+ *   - the three lists are drawn about 36 px tall and, by touch, keep their 44 px target (phone.css);
+ *   - the weekly line is not shown (the week's law opens from "•••");
+ *   - the backup block is not at the foot: it is the menu "•••" opens (src/library-menu-ui.js);
+ *   - a row is its title and one line; its first line and the time of day are not shown.
+ * Wider than a phone nothing here applies but the three rules that keep the phone's parts away. */
+.wo-library-more,
+.wo-library-folder-icon,
+.wo-library-week {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* The head's parts and the search share one row of a grid; the rows under it are named, so a
+   * part that is not shown leaves no gap, and the list takes what is left. */
+  #draftsSidebar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0;
+    padding: 10px 8px 0;
+    overflow: hidden;
+  }
+  #draftsSidebar > * { grid-column: 1 / -1; }
+  #draftsSidebar .wo-drawer-header,
+  #draftsSidebar .wo-drafts-head-actions { display: contents; }
+  #draftsSidebar .wo-drawer-header h2 { grid-area: 1 / 1; margin-right: 4px; white-space: nowrap; }
+  #draftsSearchInput { grid-area: 1 / 2; min-width: 0; padding-inline: 6px; text-overflow: ellipsis; }
+  /* Chromium keeps room for a search field's clear button while there is nothing to clear. */
+  #draftsSearchInput:placeholder-shown::-webkit-search-cancel-button { display: none; }
+  #newDraftBtn { grid-area: 1 / 3; margin-inline: 6px 2px; }
+  #newFolderBtn { grid-area: 1 / 4; }
+  #libraryMoreBtn { grid-area: 1 / 5; }
+  #closeDraftsBtn { grid-area: 1 / 6; }
+  #draftsLists { grid-row: 2; margin-block: 8px 0; }
+  #draftTagChips { grid-row: 3; margin-top: 6px; }
+  #newFolderForm { grid-row: 4; margin-top: 8px; }
+  #draftsList { grid-row: 5; align-self: stretch; margin-top: 8px; padding-bottom: 10px; }
+  #lawWeekLine { display: none; }
+
+  /* The folder button is its icon, a 44 px square; its words stay its name. "•••" beside it. */
+  #newFolderBtn {
+    position: relative;
+    justify-content: center;
+    min-width: var(--wo-touch);
+    min-height: var(--wo-touch);
+    padding: 0;
+  }
+  .wo-library-folder-icon { display: block; width: 19px; height: 19px; }
+  .wo-library-folder-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .wo-library-more {
+    position: relative;
+    display: inline-flex;
+    min-width: var(--wo-touch);
+    min-height: var(--wo-touch);
+  }
+  /* A backup is due: a dot on "•••" (and its name says so), ringed so it reads on any theme. */
+  .wo-library-more.is-due::after {
+    content: "";
+    position: absolute;
+    top: 9px;
+    right: 7px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--wo-accent);
+    box-shadow: 0 0 0 2px var(--wo-chrome);
+  }
+  .wo-library-more[aria-expanded="true"] { background: var(--wo-accent-wash); color: var(--wo-ink); }
+
+  /* The three lists: about 36 px as drawn (the switch's edge and 2 px round a 30 px tab), each
+   * over a 44 px target whatever the pointer last used (a phone's width is a thumb's); the 8 px
+   * above and below the switch are the room that target needs. */
+  #draftsLists .wo-drafts-list-tab { position: relative; min-width: 0; min-height: 30px; }
+  #draftsLists .wo-drafts-list-tab::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--wo-touch));
+    height: var(--wo-touch);
+    transform: translate(-50%, -50%);
+  }
+
+  /* The backup block as the menu under "•••", in the menus' own look. */
+  #draftsBackup { display: none; }
+  #draftsBackup.is-open {
+    position: absolute;
+    top: 58px;
+    right: 8px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+    min-width: 250px;
+    max-width: calc(100vw - 16px);
+    padding: 6px;
+    background: var(--wo-popover-bg, var(--wo-sheet));
+    border: 1px solid var(--wo-border-strong);
+    border-radius: var(--wo-radius-menu);
+    box-shadow: var(--wo-shadow-lg);
+  }
+  #draftsBackup.is-open .wo-btn {
+    justify-content: flex-start;
+    min-height: var(--wo-touch);
+    padding: 10px 12px;
+    border: 0;
+    border-radius: var(--wo-radius);
+    background: transparent;
+    color: var(--wo-ink);
+    font-size: calc(14px + var(--wo-chrome-step));
+    text-align: left;
+    white-space: normal;
+  }
+  #draftsBackup.is-open .wo-library-week:not(.wo-hidden) { display: inline-flex; }
+  #draftsBackup.is-open .wo-backup-when {
+    flex-basis: auto;
+    margin-top: 5px;
+    padding: 10px 12px 6px;
+    border-top: 1px solid var(--wo-border);
+  }
+
+  /* A row: the title (two lines at most, the row then taller) and one line under it; 4 px of air
+   * between rows, each of which is one target 44 px tall or more. */
+  #draftsList { gap: 4px; }
+  #draftsList .wo-draft-row { padding: 0; }
+  #draftsList .wo-draft-select { padding: 4px 8px; }
+  #draftsList .wo-draft-first-line,
+  #draftsList .wo-draft-clock { display: none; }
+  #draftsList .wo-folder .wo-draft-row { margin-top: 4px; }
+
+  /* A small phone (under 375 px): the head keeps its one line by drawing "+ New" as "+" (its
+   * name is still "+ New") and giving the search what the tighter edges leave. */
+  @media (max-width: 374px) {
+    #draftsSidebar .wo-drawer-header h2 { margin-right: 2px; }
+    #draftsSearchInput { padding-inline: 5px; }
+    #newDraftBtn { justify-content: center; min-width: var(--wo-touch); margin-inline: 4px 0; padding-inline: 0; }
+    .wo-library-new-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* By touch the row's "…" is at the row's middle, and the title and the line both end before it. */
+  html[data-pointer="touch"] #draftsList .wo-draft-row > .wo-draft-more {
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+  }
+  html[data-pointer="touch"] #draftsList .wo-draft-row:has(> .wo-draft-more) .wo-draft-select { padding-right: 46px; }
+  html[data-pointer="touch"] #draftsList .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-title { margin-right: 0; }
+}

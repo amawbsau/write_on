@@ -404,16 +404,19 @@
       app.showToast(message);
     }
 
+    /** The week's law, opened from the Library's line or, on a phone, from its "•••" (src/library-menu-ui.js). */
+    function openLawWeek(opener) {
+      renderLawWeekModal();
+      app.modal.open('lawWeekModal', opener);
+    }
+
     function bindLawWeek() {
       el('lawWeekCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In Write_On’s own words.';
       el('settingLawWeek').addEventListener('change', function (e) {
         var list = state.settings.lawWeek;
         setLawWeek(e.target.checked ? LawWeek.begin(list, new Date()) : LawWeek.stop(list));
       });
-      el('lawWeekLine').addEventListener('click', function () {
-        renderLawWeekModal();
-        app.modal.open('lawWeekModal', el('lawWeekLine'));
-      });
+      el('lawWeekLine').addEventListener('click', function () { openLawWeek(el('lawWeekLine')); });
       el('closeLawWeekBtn').addEventListener('click', function () { app.modal.close('lawWeekModal'); });
       el('lawWeekNote').addEventListener('input', function (e) {
         var now = lawWeekNow();
@@ -463,6 +466,7 @@
       renderEntryPoints: renderStarterEntryPoints,
       putAway: putStarterAway,
       renderLawWeekLine: renderLawWeekLine,
+      openLawWeek: openLawWeek,
       renderLabLawWeek: renderLabLawWeek,
       renderLawWeek: renderLawWeek,
       syncSettingsFields: function () {

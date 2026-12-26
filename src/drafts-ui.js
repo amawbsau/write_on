@@ -554,7 +554,10 @@
     /** The line under a row's title (DR2): words and when edited, its marks, then its tags. */
     function draftRowLine(r) {
       var line = draftSpan('wo-draft-select-line', '');
-      line.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
+      var at = r.edited.indexOf(' at '); // "21 Dec at 21:28": a phone's row says the day alone (L1; src/styles/library-phone.css)
+      var day = at === -1 ? r.edited : r.edited.slice(0, at);
+      var meta = line.appendChild(draftSpan('wo-draft-select-meta', r.words + (day ? ' · ' + day : '')));
+      if (at !== -1) meta.appendChild(draftSpan('wo-draft-clock', r.edited.slice(at)));
       if (r.alternatives) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
       if (r.ghosts) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
       var tags = Tags.tagsOf(r.doc);

@@ -168,6 +168,7 @@ test('at 390 by touch: a draft\'s .md and its .sources.json chosen together come
     });
     var count = await page.evaluate(function () { return window.WriteOnApp.getState().docs.length; });
     await page.tap('#draftsMenuBtn');
+    await page.tap('#libraryMoreBtn'); // on a phone the two buttons are behind the head's "•••" (slice L1)
     assert.deepEqual(await footFaults(page, 44), [], 'both buttons are 44 px targets inside the Library');
     assert.equal(await sideways(page), 0);
     await page.setInputFiles('#restoreBackupInput', [
