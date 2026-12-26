@@ -126,7 +126,14 @@ var V16_READWISE = [
   'CREATE INDEX readwise_tokens_key ON readwise_tokens (key_id)'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE];
+// When the person last showed a session that it is them (sessions.js, ADR 0083): 0 in one from before, which asks at the
+// first change that needs it; and whether it began with a recovery code and no passkey has been used in it since.
+var V17_SESSION_CHECKS = [
+  'ALTER TABLE sessions ADD COLUMN checked_at INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE sessions ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE, V17_SESSION_CHECKS];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;
@@ -184,9 +191,12 @@ function openDatabase(file, migrations) {
     createInvitation: q('INSERT INTO invitations (token_hash, admin, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?)'),
     invitation: q('SELECT * FROM invitations WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?'),
     useInvitation: q('UPDATE invitations SET used_at = ?, used_by = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?'),
-    createSession: q('INSERT INTO sessions (id_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'),
+    createSession: q('INSERT INTO sessions (id_hash, user_id, created_at, expires_at, checked_at, recovered) VALUES (?, ?, ?, ?, ?, ?)'),
     sessionUser: q('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?'),
-    endSession: q('DELETE FROM sessions WHERE id_hash = ?')
+    sessionCheck: q('SELECT checked_at, recovered FROM sessions WHERE id_hash = ?'),
+    checkSession: q('UPDATE sessions SET checked_at = ?, recovered = 0 WHERE id_hash = ?'),
+    endSession: q('DELETE FROM sessions WHERE id_hash = ?'),
+    endExpired: q('DELETE FROM sessions WHERE expires_at <= ?')
   };
 
   // One transaction at a time; one started inside another joins it.
@@ -244,9 +254,16 @@ function openDatabase(file, migrations) {
       return row ? { admin: row.admin === 1, createdBy: row.created_by, expiresAt: row.expires_at } : null;
     },
     useInvitation: function (tokenHash, userId, now) { return stmts.useInvitation.run(now, userId, tokenHash, now).changes === 1; },
-    createSession: function (s) { stmts.createSession.run(s.idHash, s.userId, s.now, s.expiresAt); },
+    createSession: function (s) { stmts.createSession.run(s.idHash, s.userId, s.now, s.expiresAt, s.now, s.recovered ? 1 : 0); },
     sessionUser: function (idHash, now) { return toUser(stmts.sessionUser.get(idHash, now)); },
-    endSession: function (idHash) { stmts.endSession.run(idHash); }
+    /** When a session was last checked and whether it is a recovery code's: { at, recovered }; never, for one that has ended. */
+    sessionCheck: function (idHash) {
+      var row = stmts.sessionCheck.get(idHash) || { checked_at: 0, recovered: 0 };
+      return { at: row.checked_at, recovered: row.recovered === 1 };
+    },
+    checkSession: function (idHash, now) { stmts.checkSession.run(now, idHash); },
+    endSession: function (idHash) { stmts.endSession.run(idHash); },
+    endExpiredSessions: function (now) { stmts.endExpired.run(now); }
   };
 }
 

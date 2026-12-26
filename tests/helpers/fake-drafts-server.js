@@ -53,6 +53,7 @@ var FIELDS = {
   'POST /api/auth/register/finish': [Auth.BODIES.ceremony, 'bad_auth'],
   'POST /api/auth/signin/finish': [Auth.BODIES.ceremony, 'bad_auth'],
   'POST /api/auth/passkeys/finish': [Auth.BODIES.ceremony, 'bad_auth'],
+  'POST /api/auth/check/finish': [Auth.BODIES.ceremony, 'bad_auth'],
   'POST /api/auth/passkeys/begin': [Auth.BODIES.passkey, 'bad_auth'],
   'POST /api/invitations/check': [Auth.BODIES.check, 'bad_invitation'],
   'PUT /api/account/passkey': [require('../../server/lib/account.js').BODIES.label, 'bad_label'],
@@ -164,6 +165,7 @@ function fakeServer(user) {
     return s.ceremonyExtra;
   }
   var EXPIRED = [400, { error: 'ceremony_expired' }];
+  var CHECK_AGAIN = [403, { error: 'check_again' }];
   var routes = {
     'POST /api/invitations/check': function (body) {
       return [200, { live: typeof body.invitation === 'string' && s.deadInvitations.indexOf(body.invitation) === -1 }];
@@ -375,7 +377,16 @@ function fakeServer(user) {
     'GET /api/account': function () {
       return [200, { user: s.user, passkeys: s.passkeys.slice(), recoveryCodesLeft: s.codesLeft }];
     },
+    // Asking for a passkey again (ADR 0083): while `checkAgain` is on, the changes that need it are refused until one is used.
+    'POST /api/auth/check/begin': function () { return begin('check', {}); },
+    'POST /api/auth/check/finish': function (body) {
+      if (!finish('check', body)) return EXPIRED;
+      if (s.checkFails) return [403, { error: 'check_failed' }];
+      s.checkAgain = false;
+      return [200, { checked: true }];
+    },
     'POST /api/auth/passkeys/begin': function (body) {
+      if (s.checkAgain) return CHECK_AGAIN;
       if (String(body.label || '').length > 40) return [400, { error: 'bad_label' }];
       var begun = begin('add', { label: body.label || '' });
       begun[1].options.user = { id: 'dQ', name: s.user.name };
@@ -399,9 +410,10 @@ function fakeServer(user) {
       if (left.length === s.passkeys.length) return [404, { error: 'not_found' }];
       if (!left.length) return [409, { error: 'last_passkey' }];
       s.passkeys = left;
-      return [200, { passkeys: left.length }];
+      return [200, { passkeys: left.length, signedOut: s.otherSessions || 0 }];
     },
     'POST /api/account/recovery-codes': function () {
+      if (s.checkAgain) return CHECK_AGAIN;
       s.codesLeft = 10;
       return [200, { recoveryCodes: Array.from({ length: 10 }, function (_, i) { return 'FAKE-CODE-' + (1000 + i); }) }];
     },
@@ -411,6 +423,7 @@ function fakeServer(user) {
     },
     'DELETE /api/account': function (body) {
       if (!body || body.confirm !== s.user.name) return [400, { error: 'confirm_required' }];
+      if (s.checkAgain) return CHECK_AGAIN;
       if (s.onlyAdmin) return [409, { error: 'last_admin' }];
       s.user = null;
       s.deleted = true;

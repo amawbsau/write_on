@@ -13,6 +13,7 @@
   var Welcome = root.WriteOnWelcome;
   var Starting = root.WriteOnStarting;
   var Account = root.WriteOnAccount;
+  var Transport = root.WriteOnTransport;
   var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
   var SourceText = root.WriteOnSourceText;
@@ -61,6 +62,18 @@
     function accountKeys() {
       var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
       return Account.passkeys(creds, window.PublicKeyCredential);
+    }
+
+    /** The same, for a change that may ask for the passkey again (docs/adr/0083): said on the change's own line, `id`, as it is asked. */
+    function accountKeysSaid(id) {
+      var keys = accountKeys();
+      return {
+        create: keys.create,
+        get: function (options) {
+          sayBeside(id, 'Use your passkey once more, to show it’s you…');
+          return keys.get(options);
+        }
+      };
     }
 
     /*
@@ -648,7 +661,7 @@
     function removeAccountPasskey(id) {
       return Account.removePasskey(account.api, id).then(function (r) {
         if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
-        sayBeside('accountPasskeysStatus', 'Passkey removed: it no longer signs you in.');
+        sayBeside('accountPasskeysStatus', 'Passkey removed: it no longer signs you in. Every other device is signed out; this one stays.');
         return loadAccountSettings().then(function () {
           el('accountAddPasskeyBtn').focus();
           return true;
@@ -662,7 +675,7 @@
       var name = el('accountPasskeyName').value.trim();
       btn.disabled = true;
       sayBeside('accountPasskeysStatus', 'Waiting for your passkey…');
-      return Account.addPasskey(account.api, accountKeys(), name).then(function (r) {
+      return Account.addPasskey(account.api, accountKeysSaid('accountPasskeysStatus'), name).then(function (r) {
         btn.disabled = false;
         if (!r.ok) return serverFailed(r, failedAt('accountPasskeysStatus'));
         el('accountPasskeyName').value = '';
@@ -672,7 +685,7 @@
     }
 
     function makeNewRecoveryCodes() {
-      return Account.newRecoveryCodes(account.api).then(function (r) {
+      return Account.newRecoveryCodes(account.api, accountKeysSaid('accountConfirmStatus')).then(function (r) {
         if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
         showRecoveryCodes(r.recoveryCodes);
         setAccountStatus('Your new recovery codes: the old ones no longer work.');
@@ -692,7 +705,7 @@
     }
 
     function deleteTheAccount(name) {
-      return Account.deleteAccount(account.api, name).then(function (r) {
+      return Account.deleteAccount(account.api, name, accountKeysSaid('accountConfirmStatus')).then(function (r) {
         if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
         var gone = account.user.id;
         signedOutHere(Account.DELETED);
@@ -820,6 +833,7 @@
       account.api = whoseUi.apiFor(function () { return account.user; });
       return Account.detect(account.api, location.protocol).then(function (found) {
         account.hosted = found.hosted;
+        Transport.servedByWriteOn(found.hosted);
         if (found.user) whoseUi.arrive(found.user);
         else if (found.hosted) whoseUi.leave(); // the session ended while the page was closed
         account.user = found.user;
