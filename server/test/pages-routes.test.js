@@ -43,8 +43,7 @@ test('signed out, every pages route answers 401', async function () {
       await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'x', hideFromSearch: false }),
       await call(s, 'PUT', '/api/pages/index', { on: true }),
       await call(s, 'PUT', '/api/pages/typeface', { typeface: 'alegreya-sans' }),
-      await call(s, 'PUT', '/api/pages/name', { name: 'Bo' }),
-      await call(s, 'GET', '/api/pages/preview?draftId=d-1')
+      await call(s, 'PUT', '/api/pages/name', { name: 'Bo' })
     ];
     answers.forEach(function (res) {
       assert.equal(res.status, 401);
@@ -319,6 +318,63 @@ test('a page\'s images are copied with it and served from the same origin, by th
     assert.equal((await fetchBytes(s, '/@/images/' + '0'.repeat(64) + '.png')).status, 404);
     await call(s, 'DELETE', '/api/pages/page?draftId=d-1', undefined, { cookie: people.bo });
     assert.equal((await fetchBytes(s, src)).status, 404, 'unpublished, its images are gone at once');
+  } finally { await s.running.close(); }
+});
+
+// Q6 (docs/adr/0077): a drawing's SVG, served as an image that can run and fetch nothing even opened by itself.
+var SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4" width="8" height="8"><rect width="2" height="2" fill="#e03131"/></svg>';
+function asSvg(text) {
+  return 'data:image/svg+xml;base64,' + Buffer.from(text).toString('base64');
+}
+
+test('Q6: a drawing\'s SVG is served as an image under a policy of its own; the link preview keeps the PNG', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    var sent = Object.assign({}, WITH_IMAGE, { drawings: { 'img-1': { svg: asSvg(SVG) } } });
+    assert.equal((await call(s, 'POST', '/api/pages', sent, { cookie: people.bo })).status, 201);
+    var read = await visit(s, '/@bo/on-walking');
+    var m = /<picture class="wo-drawing"><source type="image\/svg\+xml" srcset="(\/@\/images\/[0-9a-f]{64}\.svg)"\/><img src="(\/@\/images\/[0-9a-f]{64}\.png)" alt="A cat"\/><\/picture>/.exec(read.body);
+    assert.ok(m, read.body);
+    assert.match(read.headers['content-security-policy'], /img-src 'self' data:/);
+    assert.ok(read.body.includes('<meta property="og:image" content="http://localhost:8080' + m[2] + '" />'), 'where an SVG cannot go, the PNG does');
+    var svg = await fetchBytes(s, m[1], { Cookie: people.bo });
+    assert.equal(svg.status, 200);
+    assert.equal(svg.body.toString('utf8'), SVG);
+    assert.equal(svg.headers['content-type'], 'image/svg+xml');
+    assert.equal(svg.headers['x-content-type-options'], 'nosniff');
+    assert.equal(svg.headers['content-security-policy'], "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox",
+      'opened by itself it runs no script, fetches nothing, and shows only what it holds');
+    assert.equal(svg.headers['cross-origin-resource-policy'], 'cross-origin');
+    assert.equal(svg.headers['set-cookie'], undefined);
+    assert.equal((await fetchBytes(s, m[1], { 'If-None-Match': svg.headers.etag })).status, 304);
+    assert.equal((await fetchBytes(s, m[1].replace('.svg', '.png'))).status, 404, 'only as what it is');
+    assert.equal((await fetchBytes(s, m[2].replace('.png', '.svg'))).status, 404, 'and a PNG never as an SVG');
+    await call(s, 'DELETE', '/api/pages/page?draftId=d-1', undefined, { cookie: people.bo });
+    assert.equal((await fetchBytes(s, m[1])).status, 404, 'unpublished, it is gone at once');
+  } finally { await s.running.close(); }
+});
+
+test('security: Q6: a hostile SVG is not served from anywhere: the page is published with its PNG, and no SVG is kept', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    var hostile = ['<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>', SVG.replace('<rect', '<script>alert(1)</script><rect'),
+      SVG.replace('<rect', '<foreignObject><iframe xmlns="http://www.w3.org/1999/xhtml" src="https://example.com"/></foreignObject><rect'),
+      SVG.replace('<rect', '<image href="https://example.com/track.png"/><rect'), '<html><script>alert(1)</script></html>',
+      SVG.replace('<rect', '<metadata><!-- payload-type:application/vnd.excalidraw+json --><!-- payload-start -->c2NlbmU=<!-- payload-end --></metadata><rect')];
+    for (var i = 0; i < hostile.length; i += 1) {
+      var res = await call(s, 'POST', '/api/pages', Object.assign({}, WITH_IMAGE, { drawings: { 'img-1': { svg: asSvg(hostile[i]) } } }), { cookie: people.bo });
+      assert.ok(res.status === 201 || res.status === 200, hostile[i]);
+      var body = (await visit(s, '/@bo/on-walking')).body;
+      assert.doesNotMatch(body, /\.svg|<picture|<source|alert|payload/, hostile[i]);
+      assert.match(body, /<img src="\/@\/images\/[0-9a-f]{64}\.png" alt="A cat"\/>/);
+    }
+    var bad = await call(s, 'POST', '/api/pages', Object.assign({}, WITH_IMAGE, { drawings: { 'img-1': 'data:image/svg+xml;base64,AAAA' } }), { cookie: people.bo });
+    assert.equal(bad.status, 400);
+    assert.deepEqual(bad.json, { error: 'bad_image' });
+    var asImage = await call(s, 'POST', '/api/pages', Object.assign({}, WITH_IMAGE, { images: { 'img-1': asSvg(SVG) } }), { cookie: people.bo });
+    assert.deepEqual(asImage.json, { error: 'bad_image' }, 'an SVG sent as an image is still refused');
   } finally { await s.running.close(); }
 });
 
@@ -737,31 +793,39 @@ test('HE-03: a published page carries what a link preview needs, with its own ad
   } finally { await s.running.close(); }
 });
 
-test('HE-04: the frame for a preview: the writer\'s own page, empty, in two parts; nothing of the draft is asked for', async function () {
+// Stream #259, slice Q5 (OQ-14 B; docs/adr/0054 as amended): the preview is made in the app; the server is asked nothing for it.
+test('OQ-14: there is no route for a preview: the app makes it from the shell its build carries', async function () {
   var s = await h.server();
   try {
-    var people = await h.twoPeople(s);
-    var early = await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.bo });
-    assert.equal(early.status, 200, 'before an @name too');
-    assert.deepEqual(Object.keys(early.json).sort(), ['after', 'before']);
-    assert.match(early.json.before, /<header class="wo-page-head"><span>\d+ [A-Z][a-z]+ \d{4}<\/span>/, 'no @name yet: the date alone');
-    await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }, { cookie: people.bo });
-    await setName(s, people.bo, 'Bo Marsh');
-    await call(s, 'PUT', '/api/pages/typeface', { typeface: 'ibm-plex-mono' }, { cookie: people.bo });
-    var frame = (await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.bo })).json;
-    assert.match(frame.before, /^<!DOCTYPE html>/);
-    assert.match(frame.before, /IBM Plex Mono/, 'in the writer\'s typeface');
-    assert.match(frame.before, /<span>Bo Marsh · \d+ [A-Z][a-z]+ \d{4}<\/span>/);
-    assert.match(frame.before, /<article>\n$/);
-    assert.match(frame.after, /^\n<\/article>/);
-    assert.doesNotMatch(frame.before + frame.after, /<script/i);
+    var people = await writer(s);
+    var asked = await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.bo });
+    assert.equal(asked.status, 404);
+  } finally { await s.running.close(); }
+});
+
+// OQ-13 B (docs/adr/0061 as amended): a first publish at one of the writer's own old addresses, when it says so.
+test('OQ-13: a first publish that says so takes the writer\'s own old address; readers of the old link get the new page', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
     await call(s, 'POST', '/api/pages', PAGE, { cookie: people.bo });
-    var published = (await visit(s, '/@bo/on-walking')).body;
-    var again = (await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.bo })).json;
-    assert.equal(/<header[\s\S]*<\/header>/.exec(again.before)[0], /<header[\s\S]*<\/header>/.exec(published)[0], 'the head of the page as readers have it');
-    assert.equal((await call(s, 'GET', '/api/pages/preview', undefined, { cookie: people.bo })).status, 200, 'a draft never published needs no id');
-    var other = (await call(s, 'GET', '/api/pages/preview?draftId=d-1', undefined, { cookie: people.ada })).json;
-    assert.doesNotMatch(other.before, /Bo Marsh/, 'security: each writer\'s frame is their own');
+    await call(s, 'PUT', '/api/pages/page?draftId=d-1', { slug: 'strolling', hideFromSearch: false }, { cookie: people.bo });
+    assert.equal((await visit(s, '/@bo/on-walking')).headers.location, '/@bo/strolling');
+    var fresh = Object.assign({}, PAGE, { draftId: 'd-2', title: 'Walking, again', html: '<p>Again</p>' });
+    var odd = await call(s, 'POST', '/api/pages', Object.assign({ takeOldSlug: 'yes' }, fresh), { cookie: people.bo });
+    assert.deepEqual([odd.status, odd.json], [400, { error: 'bad_page' }]);
+    var unsaid = await call(s, 'POST', '/api/pages', Object.assign({ takeOldSlug: false }, fresh), { cookie: people.bo });
+    assert.deepEqual([unsaid.status, unsaid.json], [409, { error: 'slug_taken' }]);
+    var live = await call(s, 'POST', '/api/pages', Object.assign({ takeOldSlug: true }, fresh, { slug: 'strolling' }), { cookie: people.bo });
+    assert.deepEqual([live.status, live.json], [409, { error: 'slug_taken' }], 'security: never an address a page has now');
+    var taken = await call(s, 'POST', '/api/pages', Object.assign({ takeOldSlug: true }, fresh), { cookie: people.bo });
+    assert.equal(taken.status, 201);
+    assert.equal(taken.json.page.path, '/@bo/on-walking');
+    var old = await visit(s, '/@bo/on-walking');
+    assert.equal(old.status, 200);
+    assert.match(old.body, /<p>Again<\/p>/, 'the old link now shows the new page');
+    assert.match((await visit(s, '/@bo/strolling')).body, /Steps/, 'the page that moved is where it moved to');
+    assert.deepEqual((await call(s, 'GET', '/api/pages', undefined, { cookie: people.bo })).json.oldSlugs, [], 'it is an old address no longer');
   } finally { await s.running.close(); }
 });
 

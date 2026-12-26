@@ -188,12 +188,9 @@ test('the board is one field of the draft\'s meta: read back only when it is one
   assert.equal(record.leads.d, 'seconddraft rate went from 48 to 71');
   assert.deepEqual(Board.stored({ board: record }), record);
   [null, {}, { board: 'x' }, { board: { v: 2, scene: { elements: [] }, order: [] } }, { board: { v: 1, scene: {}, order: [] } },
-    { board: { v: 1, scene: { elements: [] }, order: 'no' } }].forEach(function (meta) {
+    { board: { v: 1, scene: { elements: [] }, order: 'no' } }, { board: 3 }].forEach(function (meta) {
     assert.equal(Board.stored(meta), null);
   });
-  assert.deepEqual(Board.metaFields({ board: record }), { board: record });
-  assert.deepEqual(Board.metaFields({ board: 3 }), {});
-
   var kept = Drafts.keptThroughSource({ board: record }, {});
   assert.deepEqual(kept.board, record, 'a trip through Source keeps the board');
   assert.equal(Drafts.copiedToSibling({ board: record }).board, undefined, 'a channel copy starts without one');
@@ -214,13 +211,7 @@ test('a board over 2 MiB is not stored, and the words say so', function () {
   assert.match(Board.sizeWords(big), /^This board is 2\.0 MB, and a board can be up to 2 MB\./);
 });
 
-test('the page\'s undo puts the draft back and leaves the board as it is now', function () {
-  var now = { id: 'd1', meta: { board: { v: 1, scene: { elements: [1] }, order: [] } } };
-  var then = { id: 'd1', meta: { board: { v: 1, scene: { elements: [] }, order: [] } } };
-  assert.equal(Board.keepThroughUndo(then, now).meta.board, now.meta.board);
-  var bare = { id: 'd1', meta: {} };
-  assert.equal('board' in Board.keepThroughUndo(then, bare).meta, false, 'no board now: none after undo');
-  assert.equal(Board.keepThroughUndo(bare, undefined), bare);
+test('the place is named after its draft', function () {
   assert.equal(Board.placeTitle('Tides'), 'Board · “Tides”');
   assert.equal(Board.placeTitle(''), 'Board · “Untitled”');
 });

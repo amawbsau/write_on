@@ -61,8 +61,7 @@
   var LawWeek = globalThis.WriteOnLawWeek;
   var Notes = globalThis.WriteOnNotes;
   var Outline = globalThis.WriteOnOutline;
-  var Board = globalThis.WriteOnBoard;
-  var SourceCards = globalThis.WriteOnSourceCards;
+  var SourceText = globalThis.WriteOnSourceText;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
@@ -126,10 +125,9 @@
     walkthroughLabel: '',
     earState: { active: false, playing: false, speed: 1.0, cues: [], currentIndex: 0, stumbles: [], timerId: null },
     timelapse: null, // the Time-Lapse bar, while open: { docId, shown, index }; the draft's blocks are never touched
-    // Compare with an earlier snapshot (writing help item 8, ADR 0009): each draft's archive of
-    // older snapshots as read (a promise), one archive write at a time, the storage warnings
-    // given this session, the drafts with a Start of session snapshot, and whether Compare is on.
-    snapshotArchives: {},
+    // Compare with an earlier snapshot (writing help item 8, ADR 0009): one change to an archive of
+    // older snapshots at a time, the storage warnings given this session, the drafts with a Start of
+    // session snapshot, and whether Compare is on.
     snapshotQueue: Promise.resolve(),
     storageWarned: {},
     sessionStarted: {},
@@ -244,6 +242,9 @@
     setTimeout(dismiss, ms || (action ? TOAST_ACTION_MS : 2400));
   }
 
+  // This device's database (src/device-db.js): a read that fails rejects, so nothing unread is written over (ADR 0080).
+  var device = globalThis.WriteOnDeviceDb.create(typeof indexedDB === 'undefined' ? null : indexedDB);
+
   /**
    * The app context each UI part is installed with (docs/adr/0037-a-ui-part-per-place.md): the
    * shared state and the few things every place needs. A member that serves one part names what
@@ -299,6 +300,13 @@
     toggleDraftsSidebar: toggleDraftsSidebar,
     renderLawWeekLine: function () { return starterUi.renderLawWeekLine(); },
     startersKey: STORAGE_STARTERS_KEY,
+    // What Time-Lapse and the snapshot history (src/timelapse-ui.js) use of app.js: this device's database.
+    device: device,
+    // What the recovery copy at boot (src/recovery-ui.js) uses of app.js.
+    docsKey: STORAGE_DOCS_KEY,
+    rememberDraftTexts: rememberDraftTexts,
+    recoveryRead: offerOnFirstRun,
+    openWhereLeftOff: function () { keepWriting.openWhereLeftOff(); },
     // What the Lab's places (src/lab-ui.js) still use of app.js: the Lab drawer and its finding cards, the
     // plain paragraphs the checks read, the AI calls, and the page's marks and history.
     aiAttempt: aiAttempt,
@@ -308,11 +316,12 @@
     findBlock: findBlock,
     labFindingCard: function (f) { return labFindingsUi.labFindingCard(f); },
     labWorthALook: function () { return labFindingsUi.labWorthALook(); },
-    markSessionActivity: markSessionActivity,
     markShownWords: function (f, target) { return labFindingsUi.markShownWords(f, target); },
     phraseListIds: phraseListIds,
     plainParagraphs: function (doc) { return labFindingsUi.plainParagraphs(doc); },
     pushUndoSnapshot: pushUndoSnapshot,
+    noteStepsLeft: noteStepsLeft,
+    stepsAfterSync: stepsAfterSync,
     renderLabDrawer: function () { return labDrawerUi.renderLabDrawer(); },
     renderSingleBlock: renderSingleBlock,
     showMeButton: function (label, show) { return labFindingsUi.showMeButton(label, show); },
@@ -323,7 +332,6 @@
     syncSettingsModalFields: syncSettingsModalFields,
     writeClipboard: writeClipboard,
     keepADraftShown: keepADraftShown,
-    forgetSnapshotArchive: forgetSnapshotArchive,
     purgeDeletedDrafts: purgeDeletedDrafts,
     afterShelfChange: afterShelfChange,
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
@@ -347,13 +355,10 @@
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
     applySettingsToDom: applySettingsToDom,
     normalizeGoalSettings: normalizeGoalSettings,
-    closeTimelapse: closeTimelapse,
     // What the drawing place (src/drawing-ui.js) uses of app.js: leaving Source, and a draft's images.
     toggleSourceMode: toggleSourceMode,
-    insertImageDataUri: insertImageDataUri,
-    openImagePopover: openImagePopover,
+    replaceDraftText: replaceDraftText,
     performUndo: performUndo, // the Board's Undo after Apply (src/board-ui.js)
-    recordHistorySnapshot: recordHistorySnapshot,
     // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
     // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
     shownThemeHas: shownThemeHas,
@@ -385,90 +390,42 @@
     findBlockIndex: findBlockIndex
   };
 
+  // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js), installed first: later parts are handed these.
+  var timelapseUi = globalThis.WriteOnTimelapseUi.install(appContext);
+  var recoveryUi = globalThis.WriteOnRecoveryUi.install(appContext);
+  var recordHistorySnapshot = timelapseUi.recordHistorySnapshot;
+  var markSessionActivity = timelapseUi.markSessionActivity;
+  var ensureStartOfDay = timelapseUi.ensureStartOfDay;
+  var todaysInkBlocks = timelapseUi.todaysInkBlocks;
+  var warnOnce = timelapseUi.warnOnce;
+  var checkStorageSpace = timelapseUi.checkStorageSpace;
+  var applySnapshotLimit = timelapseUi.applySnapshotLimit;
+  var forgetSnapshotArchive = timelapseUi.forgetSnapshotArchive;
+  var openTimelapse = timelapseUi.openTimelapse;
+  var openRevisionPass = timelapseUi.openRevisionPass;
+  var previewTimelapseAt = timelapseUi.previewTimelapseAt;
+  var startRevisionPass = timelapseUi.startRevisionPass;
+  var restoreTimelapseState = timelapseUi.restoreTimelapseState;
+  var closeTimelapse = timelapseUi.closeTimelapse;
+  var setTimelapseCompare = timelapseUi.setTimelapseCompare;
+  Object.assign(appContext, {
+    closeTimelapse: closeTimelapse,
+    forgetSnapshotArchive: forgetSnapshotArchive,
+    markSessionActivity: markSessionActivity,
+    recordHistorySnapshot: recordHistorySnapshot
+  });
+
   /* --------------------------------------------------------------------------
    * Storage & Settings Persistence
    * ------------------------------------------------------------------------*/
 
-  var IDB_NAME = 'writeon_idb_v1';
-  var IDB_STORE = 'kv';
-  // Boot state for reconcileWithRecoveryStore (docs/adr/0002-boot-from-the-newer-stored-copy.md).
+  // Boot state for the recovery copy (src/recovery-ui.js, docs/adr/0002-boot-from-the-newer-stored-copy.md).
   var bootLocalDocsRaw = null;
-  var bootNeedsFirstSave = false;
   var bootFromScriptable = false; // Scriptable's own store is authoritative on the iPad
   // A first run (FW-01, ADR 0067): this boot made the drafts, so the tour and the sample are offered.
   var firstRun = { made: false, sampleId: null };
   // The journeys written on the sample draft open on it, in Review, with nothing offered (tests/helpers/sample-first.js).
   var sampleFirst = typeof window !== 'undefined' && window.__WRITE_ON_SAMPLE_FIRST__ === true;
-  var idbConnection = null;
-
-  // One connection, opened on first use and reused; dropped if the browser closes it.
-  function openIdb() {
-    if (idbConnection) return idbConnection;
-    idbConnection = new Promise(function (resolve, reject) {
-      if (typeof indexedDB === 'undefined') {
-        reject(new Error('IndexedDB unavailable'));
-        return;
-      }
-      var req = indexedDB.open(IDB_NAME, 1);
-      req.onupgradeneeded = function () {
-        var db = req.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) {
-          db.createObjectStore(IDB_STORE);
-        }
-      };
-      req.onsuccess = function () {
-        var db = req.result;
-        db.onclose = function () { idbConnection = null; };
-        db.onversionchange = function () { db.close(); idbConnection = null; };
-        resolve(db);
-      };
-      req.onerror = function () {
-        reject(req.error || new Error('IndexedDB open failed'));
-      };
-    });
-    idbConnection.catch(function () { idbConnection = null; });
-    return idbConnection;
-  }
-
-  function idbPut(key, val) {
-    if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
-    return openIdb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(val, key);
-        tx.oncomplete = function () { resolve(true); };
-        tx.onerror = function () { reject(tx.error || new Error('IndexedDB write failed')); };
-        tx.onabort = function () { reject(tx.error || new Error('IndexedDB write aborted')); };
-      });
-    });
-  }
-
-  function idbGet(key) {
-    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-    return openIdb().then(function (db) {
-      return new Promise(function (resolve) {
-        var tx = db.transaction(IDB_STORE, 'readonly');
-        var req = tx.objectStore(IDB_STORE).get(key);
-        req.onsuccess = function () { resolve(req.result || null); };
-        req.onerror = function () { resolve(null); };
-      });
-    }).catch(function () {
-      return null;
-    });
-  }
-
-  function idbDelete(key) {
-    if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
-    return openIdb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).delete(key);
-        tx.oncomplete = function () { resolve(true); };
-        tx.onerror = function () { reject(tx.error || new Error('IndexedDB delete failed')); };
-      });
-    });
-  }
-
   /** What is stored of the settings: never a credential (src/settings.js). */
   function settingsForPersistence() {
     return Settings.forStorage(state.settings);
@@ -610,12 +567,24 @@
     renderSaveStatus();
   }
 
+  /** The recovery copy written, unless it is still unread and may hold words not seen yet (ADR 0080). True once it is. */
+  async function storeRecoveryCopy(payload) {
+    if (recoveryUi.isUnread()) return false;
+    try {
+      return await device.put(STORAGE_DOCS_KEY, payload);
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function saveToStorage() {
+    finishUi.guard(); // nothing writes a change to a finished draft's text (OQ-09, ADR 0065)
     var doc = activeDoc();
     if (doc) {
       noteDraftEdit(doc);
       doc.updatedAt = Date.now();
     }
+    if (recoveryUi.isUnread()) recoveryUi.hold();
     var payload;
     try {
       payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
@@ -627,22 +596,18 @@
     warnOnce('drafts', Snapshots.fullWarning(Snapshots.fullness(payload.length, Snapshots.LOCAL_LIMIT), 'drafts'));
 
     var localOk = false;
-    var idbOk = false;
     try {
       localStorage.setItem(STORAGE_DOCS_KEY, payload);
       localOk = true;
     } catch (_) {}
-    try {
-      await idbPut(STORAGE_DOCS_KEY, payload);
-      idbOk = true;
-    } catch (_) {}
+    var idbOk = await storeRecoveryCopy(payload);
 
     if (localOk || idbOk) {
       state.saveFailed = false;
       // The file the draft is kept in, and whether it holds these words (slice U10; EL-02, src/file-ui.js).
       var kept = fileUi.saved(doc);
       showSave(localOk ? 'saved' : 'recovery', kept.file || (localOk ? 'Saved locally' : 'Saved on this device'),
-        localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
+        localOk ? recoveryUi.note() : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
       syncScriptableState();
       accountUi.syncSoon();
       noteDraftsSaved();
@@ -726,7 +691,8 @@
    */
   function saveBeforeLeaving() {
     setAsideHeld(el('altPopover'));
-    if (!state.dirtySaveTimer) return;
+    var typed = state.sourceMode && takeSource(); // Source stays open: the page may come back
+    if (!state.dirtySaveTimer && !typed) return;
     clearTimeout(state.dirtySaveTimer);
     state.dirtySaveTimer = null;
     saveToStorage();
@@ -829,42 +795,12 @@
       return;
     }
 
-    // Not saved yet: the recovery store may still hold the drafts (reconcileWithRecoveryStore).
+    // Not saved yet: the recovery store may still hold the drafts (src/recovery-ui.js).
     // A first launch: an empty draft to write in, the sample kept in the Library (FW-01).
     var first = Starting.firstDrafts(blankDraft(), Welcome.createWelcomeDocument(), sampleFirst);
     state.docs = first.docs;
     state.activeDocId = first.activeDocId;
-    bootNeedsFirstSave = true;
     firstRun = { made: true, sampleId: first.sampleId };
-  }
-
-  // Once booted, read the recovery copy; switch to it if it holds newer edits than the copy the
-  // app booted from, as long as nothing has been edited yet. A fresh Welcome draft is saved
-  // only after this, so it can never overwrite a recovery copy it has not read.
-  function reconcileWithRecoveryStore() {
-    return idbGet(STORAGE_DOCS_KEY).then(function (recoveryRaw) {
-      var choice = StoragePolicy.chooseDocsPayload(bootLocalDocsRaw, recoveryRaw);
-      if (choice.source === 'recovery' && state.undoStack.length === 0) {
-        state.docs = choice.payload.docs;
-        state.activeDocId = choice.payload.activeDocId;
-        rememberDraftTexts();
-        bootNeedsFirstSave = false;
-        try {
-          localStorage.setItem(STORAGE_DOCS_KEY, choice.raw);
-        } catch (_) {
-          // the recovery copy stays the only full copy; the next save reports it
-        }
-        renderPageBlocks();
-        keepWriting.openWhereLeftOff();
-        showToast('Your last words are here.');
-        return 'recovery';
-      }
-      if (bootNeedsFirstSave) {
-        bootNeedsFirstSave = false;
-        saveToStorage();
-      }
-      return choice.source;
-    });
   }
 
   function loadWritingLog() {
@@ -982,6 +918,8 @@
   // The Drafts list (src/drafts-ui.js): shelves, folders, tags, a row and its menu, the page's tags line.
   var draftsUi = globalThis.WriteOnDraftsUi.install(appContext);
   var draftSpan = draftsUi.draftSpan;
+  // "Restore from a backup…" at the Library's foot (src/restore-ui.js, stream #259 slice Q4).
+  globalThis.WriteOnRestoreUi.install(appContext);
 
   // The Lab's places that read the draft (src/lab-ui.js): style guides, Echo Radar, the checks, Show me, the reader's report.
   var labUi = globalThis.WriteOnLabUi.install(appContext);
@@ -1267,6 +1205,17 @@
   var sweepSelectionOrBlockToOverflow = overflowUi.sweepSelectionOrBlockToOverflow;
   var toggleOverflowDrawer = overflowUi.toggleOverflowDrawer;
 
+  // Inline images, equations and smart typography (src/media-ui.js): the right-click menu and the drawing part call them.
+  var mediaUi = globalThis.WriteOnMediaUi.install(appContext);
+  var applyLiveSmartTypographyAtCaret = mediaUi.applyLiveSmartTypographyAtCaret;
+  var formatDocumentTypography = mediaUi.formatDocumentTypography;
+  var insertImageDataUri = mediaUi.insertImageDataUri;
+  var insertImageFiles = mediaUi.insertImageFiles;
+  var insertOrWrapMathSelection = mediaUi.insertOrWrapMathSelection;
+  var openImagePopover = mediaUi.openImagePopover;
+  var openMathPopover = mediaUi.openMathPopover;
+  Object.assign(appContext, { insertImageDataUri: insertImageDataUri, openImagePopover: openImagePopover });
+
   // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
   Object.assign(appContext, {
     touchMode: touchMode,
@@ -1311,7 +1260,7 @@
     try {
       var rawSet = JSON.stringify(settingsForPersistence());
       localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
-      idbPut(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
+      device.put(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
       syncScriptableState();
     } catch (_) {
       // ignore
@@ -1339,182 +1288,6 @@
     return Math.abs(h) % 6;
   }
 
-  /**
-   * A Time-Lapse snapshot of the draft as it is; one that
-   * matches the last is skipped unless `keepSame`. Every snapshot is kept (writing help item 8,
-   * ADR 0009): past the recent ones, the oldest move to this device's archive.
-   */
-  function recordHistorySnapshot(label, keepSame) {
-    var doc = activeDoc();
-    if (!doc) return;
-    var meta = doc.meta;
-    var live = doc.blocks;
-    var blocksJson = JSON.stringify(live);
-    var last = meta.historySnapshots.length ? meta.historySnapshots[meta.historySnapshots.length - 1] : null;
-    if (!keepSame && last && last.blocksJson === blocksJson) return;
-    meta.historySnapshots.push({
-      id: Core.nextId('hist'),
-      label: label || 'Edit milestone',
-      timestamp: Date.now(),
-      words: Core.computeDocumentStats({ blocks: live, meta: meta }).activeWords,
-      blocksJson: blocksJson
-    });
-    archiveOldSnapshots(doc);
-  }
-
-  /* Each draft's archive of older snapshots, in IndexedDB beside the recovery copy (ADR 0009). */
-
-  function snapshotArchiveRead(docId) {
-    return idbGet(Snapshots.archiveKey(docId)).then(Snapshots.parse);
-  }
-
-  /** The draft's archived snapshots, read once and then kept in memory. */
-  function loadSnapshotArchive(docId) {
-    if (!state.snapshotArchives[docId]) {
-      state.snapshotArchives[docId] = snapshotArchiveRead(docId);
-    }
-    return state.snapshotArchives[docId];
-  }
-
-  /** One archive write at a time, so two never read the same old list. */
-  function queueSnapshotWork(work) {
-    state.snapshotQueue = state.snapshotQueue.then(work, work);
-    return state.snapshotQueue;
-  }
-
-  function writeSnapshotArchive(docId, list) {
-    return idbPut(Snapshots.archiveKey(docId), Snapshots.serialize(list)).then(function () {
-      state.snapshotArchives[docId] = Promise.resolve(list);
-      return list;
-    });
-  }
-
-  /**
-   * Snapshots past the recent ones go to the archive, and leave the draft only once written there.
-   * Where the archive can't be written they stay with the draft: none is dropped, and the writer is told once.
-   */
-  function archiveOldSnapshots(doc) {
-    if (!Snapshots.overflow(doc.meta.historySnapshots).archive.length) return state.snapshotQueue;
-    return queueSnapshotWork(function () {
-      var moving = Snapshots.overflow(doc.meta.historySnapshots).archive;
-      if (!moving.length) return null;
-      return loadSnapshotArchive(doc.id).then(function (archived) {
-        return writeSnapshotArchive(doc.id, Snapshots.merge(archived, moving));
-      }).then(function () {
-        doc.meta.historySnapshots = Snapshots.without(doc.meta.historySnapshots, moving);
-        scheduleSave();
-        checkStorageSpace();
-      }, function () {
-        state.snapshotArchives[doc.id] = null;
-        warnOnce('archive', 'Older snapshots can’t be moved to this device’s database, so they stay with the draft. Nothing is dropped, but storage may fill: you can set a time limit for snapshots in Settings.');
-      });
-    });
-  }
-
-  /** Every snapshot of the draft, archived and recent, oldest first. */
-  function allSnapshotsOf(doc, archived) {
-    return Snapshots.merge(archived, doc.meta.historySnapshots);
-  }
-
-  function warnOnce(kind, message) {
-    if (!message || state.storageWarned[kind]) return;
-    state.storageWarned[kind] = true;
-    showToast(message);
-  }
-
-  /** A warning before the browser's storage for the page is full, where the browser can say how full it is. */
-  function checkStorageSpace() {
-    var storage = typeof navigator !== 'undefined' ? navigator.storage : null;
-    if (!storage || typeof storage.estimate !== 'function') return Promise.resolve(0);
-    return storage.estimate().then(function (est) {
-      var percent = Snapshots.fullness(est.usage, est.quota);
-      warnOnce('device', Snapshots.fullWarning(percent, 'device'));
-      return percent;
-    }, function () { return 0; });
-  }
-
-  /** The optional time limit (Settings): older snapshots go, from the draft and its archive; the newest stays. */
-  function applySnapshotLimit() {
-    var days = state.settings.snapshotKeepDays;
-    if (!days) return Promise.resolve(false);
-    var now = Date.now();
-    return Promise.all(state.docs.map(function (doc) {
-      return queueSnapshotWork(function () {
-        return loadSnapshotArchive(doc.id).then(function (archived) {
-          var kept = Snapshots.prune(allSnapshotsOf(doc, archived), days, now);
-          var gone = Snapshots.without(allSnapshotsOf(doc, archived), kept);
-          if (!gone.length) return false;
-          doc.meta.historySnapshots = Snapshots.without(doc.meta.historySnapshots, gone);
-          var left = Snapshots.without(archived, gone);
-          return (left.length === archived.length ? Promise.resolve() : writeSnapshotArchive(doc.id, left)).then(function () { return true; });
-        });
-      });
-    })).then(function (changed) {
-      if (changed.indexOf(true) !== -1) saveToStorage();
-      return changed.indexOf(true) !== -1;
-    });
-  }
-
-  function forgetSnapshotArchive(docId) {
-    delete state.snapshotArchives[docId];
-    return queueSnapshotWork(function () {
-      return idbDelete(Snapshots.archiveKey(docId)).catch(function () {});
-    });
-  }
-
-  /**
-   * Before the first change of a new day, a "Start of day" snapshot of the draft as it stands, so
-   * Today's Ink can tell what changed today (slice U3). Kept even when it matches the last snapshot,
-   * since typing between snapshots leaves the last one behind. Checked once per draft per day.
-   */
-  function ensureStartOfDay() {
-    var doc = activeDoc();
-    if (!doc || state.timelapse) return;
-    var day = TodaysInk.dayStart(Date.now());
-    if (state.startOfDayChecked[doc.id] === day) return;
-    state.startOfDayChecked[doc.id] = day;
-    if (TodaysInk.needsStartOfDay(doc.meta.historySnapshots, day)) {
-      recordHistorySnapshot(TodaysInk.START_LABEL, true);
-      state.sessionStarted[doc.id] = true;
-    }
-    ensureStartOfSession(doc);
-  }
-
-  /**
-   * Before the first change in each writing session (this page's life), a "Start of session"
-   * snapshot, so the session's work can be compared (writing help item 8). A Start of day taken
-   * at the same change stands for it.
-   */
-  function ensureStartOfSession(doc) {
-    if (state.sessionStarted[doc.id]) return;
-    state.sessionStarted[doc.id] = true;
-    recordHistorySnapshot(Snapshots.SESSION_LABEL, true);
-  }
-
-  /** Today's Ink: { [blockId]: true } for each paragraph of the open draft changed today. */
-  function todaysInkBlocks() {
-    var doc = activeDoc();
-    if (!doc) return {};
-    return TodaysInk.todaysInk({
-      blocks: doc.blocks,
-      createdAt: doc.createdAt,
-      snapshots: doc.meta.historySnapshots,
-      sessionTouched: state.sessionTouchedBlocks,
-      now: Date.now()
-    });
-  }
-
-  function markSessionActivity(blockId, kind) {
-    var doc = activeDoc();
-    if (!doc) return;
-    var meta = doc.meta;
-    if (kind && typeof meta.sessionStats[kind] === 'number') {
-      meta.sessionStats[kind] += 1;
-    } else if (kind) {
-      meta.sessionStats[kind] = 1;
-    }
-    if (blockId) state.sessionTouchedBlocks[blockId] = true;
-  }
 
   /** The phone layout (640 px and below) and the narrow one (960 px and below): CSS says the same widths. */
   var POINTER_MODE_WAIT_MS = 350; // longer than a tap takes to become its click (ED-17)
@@ -1704,6 +1477,7 @@
     var blockPosition = findBlockIndex(activeDoc(), block.id) + 1;
     var blockKind = BLOCK_KINDS[block.type] || 'Paragraph';
     editable.setAttribute('aria-label', blockKind + ' ' + Math.max(1, blockPosition));
+    finishUi.mark(editable);
     if (block.type === 'code') {
       makeCodeEditable(editable, block);
       return editable;
@@ -3408,113 +3182,6 @@
     }
   }
 
-  function isOffsetInsideMathOrCode(textBefore) {
-    var inCode = false;
-    var inDisplayMath = false;
-    var inInlineMath = false;
-    for (var i = 0; i < textBefore.length; i += 1) {
-      var ch = textBefore[i];
-      if (ch === '\\') {
-        i += 1;
-        continue;
-      }
-      if (!inDisplayMath && !inInlineMath && ch === '`') {
-        inCode = !inCode;
-        continue;
-      }
-      if (!inCode && ch === '$') {
-        if (!inInlineMath && textBefore[i + 1] === '$') {
-          inDisplayMath = !inDisplayMath;
-          i += 1;
-        } else if (!inDisplayMath) {
-          inInlineMath = !inInlineMath;
-        }
-      }
-    }
-    return inCode || inDisplayMath || inInlineMath;
-  }
-
-  function applyLiveSmartTypographyAtCaret(editable, block) {
-    if (!state.settings || state.settings.smartTypography === false) return;
-    var sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return;
-    var range = sel.getRangeAt(0);
-    var node = range.startContainer;
-    if (!node || node.nodeType !== 3 || !editable.contains(node)) return;
-
-    var curEl = node.parentElement;
-    while (curEl && curEl !== editable) {
-      if (
-        curEl.tagName === 'CODE' ||
-        curEl.tagName === 'PRE' ||
-        (curEl.classList &&
-          (curEl.classList.contains('wo-math') ||
-            curEl.classList.contains('wo-alt') ||
-            curEl.classList.contains('wo-ghost') ||
-            curEl.classList.contains('wo-note') ||
-            curEl.classList.contains('wo-inline-image')))
-      ) {
-        return;
-      }
-      curEl = curEl.parentElement;
-    }
-
-    var val = node.nodeValue || '';
-    var offset = range.startOffset;
-    if (offset <= 0 || offset > val.length) return;
-    var before = val.slice(0, offset);
-    var after = val.slice(offset);
-
-    if (isOffsetInsideMathOrCode(before)) return;
-    if (/https?:\/\/[^\s]*$/i.test(before)) return;
-    if (/!\[[^\]]*\]\([^)]*$/.test(before)) return;
-    if (block && block.type === 'p' && /^\s*-{1,3}$/.test(val)) return;
-
-    var nextBefore = before;
-    if (/\u2013-$/.test(before)) {
-      nextBefore = before.slice(0, -2) + '\u2014';
-    } else if (/---$/.test(before)) {
-      nextBefore = before.slice(0, -3) + '\u2014';
-    } else if (/(?:^|[^\-\u2013\u2014])--$/.test(before)) {
-      nextBefore = before.slice(0, -2) + '\u2013';
-    } else if (/\.\.\.$/.test(before)) {
-      nextBefore = before.slice(0, -3) + '\u2026';
-    } else if (/\(c\)$/i.test(before)) {
-      nextBefore = before.slice(0, -3) + '\u00a9';
-    } else if (/\(r\)$/i.test(before)) {
-      nextBefore = before.slice(0, -3) + '\u00ae';
-    } else if (/\(tm\)$/i.test(before)) {
-      nextBefore = before.slice(0, -4) + '\u2122';
-    } else if (/->$/.test(before)) {
-      nextBefore = before.slice(0, -2) + '\u2192';
-    } else if (/<-$/.test(before)) {
-      nextBefore = before.slice(0, -2) + '\u2190';
-    } else if (/\+-$/.test(before)) {
-      nextBefore = before.slice(0, -2) + '\u00b1';
-    } else if (before.endsWith('"')) {
-      var prevDbl = before.length >= 2 ? before[before.length - 2] : '';
-      var isOpenDbl = !prevDbl || /[\s([\u2014\u2013\u2018]/.test(prevDbl);
-      nextBefore = before.slice(0, -1) + (isOpenDbl ? '\u201c' : '\u201d');
-    } else if (before.endsWith("'")) {
-      var prevSgl = before.length >= 2 ? before[before.length - 2] : '';
-      var isOpenSgl = !prevSgl || /[\s([\u201c\u2014\u2013]/.test(prevSgl);
-      nextBefore = before.slice(0, -1) + (isOpenSgl ? '\u2018' : '\u2019');
-    }
-
-    if (nextBefore !== before) {
-      node.nodeValue = nextBefore + after;
-      try {
-        var nextRange = document.createRange();
-        nextRange.setStart(node, nextBefore.length);
-        nextRange.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(nextRange);
-      } catch (_) {
-        // ignore selection restore error in headless DOM
-      }
-    }
-  }
-
   /* --------------------------------------------------------------------------
    * Slice M2: code blocks, nested lists and bare addresses linked as they're typed
    * ------------------------------------------------------------------------*/
@@ -4275,307 +3942,6 @@
     toolbar.style.top = at.top + 'px';
   }
 
-  /* --------------------------------------------------------------------------
-   * Inline Images, KaTeX Equations & Smart Typography
-   * ------------------------------------------------------------------------*/
-
-  function escapeRegexLiteral(str) {
-    return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  function insertImageDataUri(dataUri, filename, altText, targetBlockId, said) {
-    var doc = activeDoc();
-    if (!doc || !dataUri) return null;
-    pushUndoSnapshot();
-
-    var imgId = Core.nextId('img');
-    var cleanName = String(filename || 'image.png').replace(/[^A-Za-z0-9._-]/g, '_');
-    var safeAlt = String(altText || '').replace(/[[\]\r\n]/g, ' ').trim();
-    doc.meta.images[imgId] = {
-      id: imgId,
-      filename: cleanName,
-      dataUri: dataUri,
-      cardWidth: 'regular',
-      alt: safeAlt
-    };
-
-    var imgRef = 'wo-img://' + imgId;
-    var mdToken = '![' + safeAlt + '](' + imgRef + ')';
-    var anchorId = targetBlockId || state.activeBlockId;
-    var anchorIdx = anchorId ? findBlockIndex(doc, anchorId) : -1;
-    var anchorBlk = anchorIdx !== -1 ? doc.blocks[anchorIdx] : null;
-    var destBlk;
-
-    if (anchorBlk && anchorBlk.type === 'p' && !(anchorBlk.variants[anchorBlk.activeVariant] || '').trim()) {
-      anchorBlk.variants[anchorBlk.activeVariant] = mdToken;
-      destBlk = anchorBlk;
-    } else {
-      destBlk = Core.createBlock('p', [mdToken]);
-      var insertIdx = anchorIdx !== -1 ? anchorIdx + 1 : doc.blocks.length;
-      doc.blocks.splice(insertIdx, 0, destBlk);
-    }
-
-    state.activeBlockId = destBlk.id;
-    state.sessionTouchedBlocks[destBlk.id] = true;
-    markSessionActivity(destBlk.id, 'drafted');
-    renderPageBlocks();
-    saveToStorage();
-    showToast(said || 'Inserted inline image');
-    return { id: imgId, ref: imgRef, blockId: destBlk.id };
-  }
-
-  function readFileAsDataUri(file) {
-    return new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onload = function () {
-        resolve(String(reader.result || ''));
-      };
-      reader.onerror = function () {
-        reject(new Error('Failed to read image file.'));
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  async function insertImageFiles(fileList, targetBlockId) {
-    var files = Array.prototype.slice.call(fileList || []).filter(function (f) {
-      return f && f.type && f.type.indexOf('image/') === 0;
-    });
-    if (files.length === 0) {
-      showToast('Choose a PNG, JPEG, GIF, or WebP image file');
-      return [];
-    }
-    var inserted = [];
-    var curAnchor = targetBlockId || state.activeBlockId;
-    for (var i = 0; i < files.length; i += 1) {
-      var dataUri = await readFileAsDataUri(files[i]);
-      var defaultAlt = String(files[i].name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim();
-      var res = insertImageDataUri(dataUri, files[i].name, defaultAlt, curAnchor);
-      if (res) {
-        inserted.push(res);
-        curAnchor = res.blockId;
-      }
-    }
-    return inserted;
-  }
-
-  function updateImageTokenInBlock(blockId, imgSrc, nextAltOrNull) {
-    var doc = activeDoc();
-    var blk = findBlock(doc, blockId);
-    if (!blk) return false;
-    var raw = blk.variants[blk.activeVariant] || '';
-    var srcEsc = escapeRegexLiteral(imgSrc);
-    var re = new RegExp('!\\[([^\\]]*)\\]\\(\\s*' + srcEsc + '\\s*\\)');
-    if (!re.test(raw)) return false;
-
-    pushUndoSnapshot();
-    if (nextAltOrNull === null) {
-      blk.variants[blk.activeVariant] = raw.replace(re, '').replace(/\s{2,}/g, ' ').trim();
-      if (blk.variants.length === 1 && !blk.variants[0] && doc.blocks.length > 1) {
-        doc.blocks.splice(findBlockIndex(doc, blockId), 1);
-        renderPageBlocks();
-      } else {
-        renderSingleBlock(blockId);
-      }
-    } else {
-      var cleanAlt = String(nextAltOrNull || '').replace(/[[\]\r\n]/g, ' ').trim();
-      blk.variants[blk.activeVariant] = raw.replace(re, '![' + cleanAlt + '](' + imgSrc + ')');
-      if (imgSrc.indexOf('wo-img://') === 0) {
-        var id = imgSrc.slice('wo-img://'.length);
-        if (doc.meta.images[id]) doc.meta.images[id].alt = cleanAlt;
-      }
-      renderSingleBlock(blockId);
-    }
-    saveToStorage();
-    return true;
-  }
-
-  function openImagePopover(blockId, imgSpan) {
-    closeAllPopoversExcept('imagePopover');
-    var doc = activeDoc();
-    if (!doc || !imgSpan) return;
-
-    var imgSrc = decodeURIComponent(imgSpan.getAttribute('data-img-src') || '');
-    var imgAlt = decodeURIComponent(imgSpan.getAttribute('data-img-alt') || '');
-    var imgId = imgSpan.getAttribute('data-img-id') || (imgSrc.indexOf('wo-img://') === 0 ? imgSrc.slice('wo-img://'.length) : '');
-    var imgMeta = imgId && doc.meta.images[imgId] ? doc.meta.images[imgId] : null;
-    var curWidth = (imgMeta && imgMeta.cardWidth) || imgSpan.getAttribute('data-card-width') || 'regular';
-
-    state.imageTarget = {
-      blockId: blockId,
-      imgSrc: imgSrc,
-      imgId: imgId
-    };
-
-    el('imgCaptionInput').value = imgAlt;
-    var widthBtns = el('imagePopover').querySelectorAll('.js-img-width');
-    for (var i = 0; i < widthBtns.length; i += 1) {
-      widthBtns[i].classList.toggle('is-current', widthBtns[i].getAttribute('data-width') === curWidth);
-    }
-    var isFeature = doc.meta.featureImageRef === imgSrc;
-    el('imgSetFeatureBtn').textContent = isFeature ? 'Feature image ✓' : 'Set as feature image';
-    drawingUi.syncFigureControls(imgMeta);
-
-    el('imagePopover').classList.remove('wo-hidden');
-    if (typeof imgSpan.getBoundingClientRect === 'function') {
-      positionFloatingElement(el('imagePopover'), imgSpan.getBoundingClientRect(), false);
-    }
-  }
-
-  function findNthMathTokenRangeInRaw(rawText, targetIndex) {
-    var str = String(rawText || '');
-    var runs = Core.parseInlineRuns(str);
-    var mathRuns = [];
-    var pos = 0;
-    for (var i = 0; i < runs.length; i += 1) {
-      var r = runs[i];
-      if (r.math) {
-        var needle = r.display ? '$$' + r.text + '$$' : '$' + r.text + '$';
-        var foundAt = str.indexOf(needle, pos);
-        if (foundAt !== -1) {
-          mathRuns.push({ start: foundAt, end: foundAt + needle.length, tex: r.text, display: Boolean(r.display) });
-          pos = foundAt + needle.length;
-        }
-      }
-    }
-    if (targetIndex >= 0 && targetIndex < mathRuns.length) return mathRuns[targetIndex];
-    return mathRuns[0] || null;
-  }
-
-  function refreshMathPreviewBox() {
-    var box = el('mathPreviewBox');
-    var input = el('mathInput');
-    var chk = el('mathDisplayCheck');
-    if (!box || !input) return;
-    var tex = input.value.trim();
-    if (!tex) {
-      box.innerHTML = '<span class="wo-setting-status">Type LaTeX to preview…</span>';
-      return;
-    }
-    box.innerHTML = Publish.renderLatex ? Publish.renderLatex(tex, Boolean(chk && chk.checked)) : tex;
-  }
-
-  function openMathPopover(blockId, mathSpan) {
-    closeAllPopoversExcept('mathPopover');
-    if (!mathSpan) return;
-    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
-    var allMath = blockEl ? Array.prototype.slice.call(blockEl.querySelectorAll('.wo-math')) : [];
-    var mathIndex = Math.max(0, allMath.indexOf(mathSpan));
-    var tex = decodeURIComponent(mathSpan.getAttribute('data-math-tex') || '');
-    var isDisplay = mathSpan.getAttribute('data-math-display') === '1';
-
-    state.mathTarget = {
-      blockId: blockId,
-      mathIndex: mathIndex
-    };
-
-    el('mathInput').value = tex;
-    el('mathDisplayCheck').checked = isDisplay;
-    refreshMathPreviewBox();
-    el('mathPopover').classList.remove('wo-hidden');
-    if (typeof mathSpan.getBoundingClientRect === 'function') {
-      positionFloatingElement(el('mathPopover'), mathSpan.getBoundingClientRect(), false);
-    }
-    el('mathInput').focus();
-  }
-
-  function applyMathPopoverChanges(removeToken) {
-    var target = state.mathTarget;
-    if (!target) return false;
-    var doc = activeDoc();
-    var blk = findBlock(doc, target.blockId);
-    if (!blk) return false;
-
-    var raw = blk.variants[blk.activeVariant] || '';
-    var tokRange = findNthMathTokenRangeInRaw(raw, target.mathIndex);
-    if (!tokRange) return false;
-
-    pushUndoSnapshot();
-    var nextTex = el('mathInput').value.trim();
-    var isDisp = Boolean(el('mathDisplayCheck').checked);
-    var replacement = removeToken || !nextTex ? '' : (isDisp ? '$$' + nextTex + '$$' : '$' + nextTex + '$');
-    blk.variants[blk.activeVariant] = (raw.slice(0, tokRange.start) + replacement + raw.slice(tokRange.end))
-      .replace(/[ \t]{2,}/g, ' ')
-      .trim();
-
-    closeAllPopoversExcept(null);
-    renderSingleBlock(target.blockId);
-    saveToStorage();
-    return true;
-  }
-
-  function insertOrWrapMathSelection(explicitBlockId, explicitSelInfo) {
-    var doc = activeDoc();
-    if (!doc) return null;
-    var selInfo =
-      explicitSelInfo ||
-      (state.selectionState && !state.selectionState.multiBlock ? state.selectionState : null) ||
-      expandCaretToWordIfCollapsed();
-
-    if (selInfo && selInfo.editable && selInfo.range && !selInfo.multiBlock && selInfo.text && selInfo.text.trim()) {
-      var blkSel = findBlock(doc, selInfo.blockId);
-      if (blkSel) {
-        var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-        var cleanTex = Core.stripMarkdownFormatting(parts.selectedMd).replace(/^\$+|\$+$/g, '').trim() || 'E = mc^2';
-        pushUndoSnapshot();
-        var priorCount = Core.parseInlineRuns(parts.beforeMd).filter(function (r) { return r.math; }).length;
-        blkSel.variants[blkSel.activeVariant] = parts.beforeMd + '$' + cleanTex + '$' + parts.afterMd;
-        el('selectionToolbar').classList.add('wo-hidden');
-        state.selectionState = null;
-        clearBrowserSelection();
-        renderSingleBlock(blkSel.id);
-        saveToStorage();
-
-        var blockElSel = el('editorContainer').querySelector('.wo-block[data-block-id="' + blkSel.id + '"]');
-        var spansSel = blockElSel ? blockElSel.querySelectorAll('.wo-math') : [];
-        var targetSpanSel = spansSel[priorCount] || spansSel[spansSel.length - 1];
-        if (targetSpanSel) openMathPopover(blkSel.id, targetSpanSel);
-        return blkSel.id;
-      }
-    }
-
-    var bid = explicitBlockId || state.activeBlockId || (doc.blocks[0] && doc.blocks[0].id);
-    var blk = findBlock(doc, bid);
-    if (!blk || isWholeBlock(blk)) {
-      blk = Core.createBlock('p', ['']);
-      doc.blocks.push(blk);
-      bid = blk.id;
-    }
-
-    pushUndoSnapshot();
-    var existing = blk.variants[blk.activeVariant] || '';
-    var prefixCount = Core.parseInlineRuns(existing).filter(function (r) { return r.math; }).length;
-    var spacer = existing && !/\s$/.test(existing) ? ' ' : '';
-    blk.variants[blk.activeVariant] = existing + spacer + '$E = mc^2$';
-    renderPageBlocks();
-    saveToStorage();
-
-    var blkNode = el('editorContainer').querySelector('.wo-block[data-block-id="' + bid + '"]');
-    var spans = blkNode ? blkNode.querySelectorAll('.wo-math') : [];
-    var newSpan = spans[prefixCount] || spans[spans.length - 1];
-    if (newSpan) openMathPopover(bid, newSpan);
-    return bid;
-  }
-
-  function formatDocumentTypography() {
-    var doc = activeDoc();
-    if (!doc || !Publish.applySmartTypography) return 0;
-    pushUndoSnapshot();
-    var changedCount = 0;
-    doc.blocks.forEach(function (blk) {
-      if (isWholeBlock(blk)) return; // a table's line of dashes is not prose
-      blk.variants = blk.variants.map(function (v) {
-        var nextV = Publish.applySmartTypography(v);
-        if (nextV !== v) changedCount += 1;
-        return nextV;
-      });
-    });
-    renderPageBlocks();
-    saveToStorage();
-    showToast(changedCount > 0 ? 'Formatted typography in ' + changedCount + ' block(s)' : 'Typography already crisp');
-    return changedCount;
-  }
-
   function expandCaretToWordIfCollapsed() {
     var sel = window.getSelection();
     if (!sel || sel.rangeCount === 0) return null;
@@ -4623,31 +3989,63 @@
   function pushUndoSnapshot() {
     var doc = activeDoc();
     if (!doc) return;
+    if (finishUi.holds()) return; // a finished draft is read-only: no step, and its guard looks once the change is made (OQ-09, ADR 0065)
     finishTakeEdit();
     ensureStartOfDay();
     var snap = JSON.stringify(doc);
     var last = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
-    if (last && last.docId === doc.id && last.json === snap) return;
+    if (last && last.docId === doc.id && last.json === snap) return void delete last.left; // the step of what comes now
     pushUndoStep(doc.id, snap);
   }
 
+  /**
+   * The draft's last Undo and Redo steps note how they left it, if they haven't. Called before the
+   * writer's notes or Overflow cards change outside a step, so that no Undo takes them (ADR 0035).
+   */
+  function noteStepsLeft(doc, json) {
+    [state.undoStack, state.redoStack].forEach(function (stack) {
+      var step = stack.filter(function (s) { return s.docId === doc.id; }).pop();
+      if (step && !step.left) step.left = json || JSON.stringify(doc);
+    });
+  }
+
+  /**
+   * A draft brought up to date from another device, `was` its JSON from before. Where its words came, its
+   * Undo and Redo steps go: they would put this device's older words over them. Else they stay, and the
+   * notes and cards that came stay through them (ADR 0035).
+   */
+  function stepsAfterSync(doc, was) {
+    if (Drafts.sameToUndo(JSON.parse(was), doc)) return noteStepsLeft(doc, was);
+    function ofOthers(step) { return step.docId !== doc.id; }
+    state.undoStack = state.undoStack.filter(ofOthers);
+    state.redoStack = state.redoStack.filter(ofOthers);
+    clearedRedo = null;
+    editedTake = null;
+  }
+
   function pushUndoStep(docId, json) {
+    noteStepsLeft({ id: docId }, json);
     state.undoStack.push({ docId: docId, json: json });
     if (state.undoStack.length > 40) state.undoStack.shift();
     clearedRedo = { step: state.undoStack[state.undoStack.length - 1], redo: state.redoStack };
     state.redoStack = [];
   }
 
-  /** A draft's JSON without what saving and Time-Lapse note in it by themselves. */
+  /** A draft's JSON without what saving notes in it by itself. */
   function undoableJson(doc) {
-    var noted = ['updatedAt', 'editedAt', 'historySnapshots'];
+    var noted = ['updatedAt', 'editedAt'];
     return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
+  }
+
+  /** The draft as a step puts it back over the draft `now`: undo is for the words (ADRs 0035, 0052, 0069). */
+  function undone(step, now) {
+    return Drafts.keptThroughUndo(JSON.parse(step.json), now, step.left && JSON.parse(step.left));
   }
 
   /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
   function dropIdleUndoStep() {
     var step = state.undoStack[state.undoStack.length - 1];
-    if (!step || undoableJson(JSON.parse(step.json)) !== undoableJson(activeDoc())) return false;
+    if (!step || undoableJson(undone(step, activeDoc())) !== undoableJson(activeDoc())) return false;
     state.undoStack.pop();
     if (clearedRedo && clearedRedo.step === step && !state.redoStack.length) state.redoStack = clearedRedo.redo;
     return true;
@@ -4666,7 +4064,7 @@
     if (!dropIdleUndoStep()) pushUndoStep(doc.id, before);
   }
 
-  /** The first change to a take's words since the writer came to them: one undo step until they leave. */
+  /** The first change to a take's words, or a picture's caption, since the writer came to them: one undo step until they leave. */
   function beginTakeEdit(input) {
     if (editedTake === input) return;
     pushUndoSnapshot();
@@ -4682,20 +4080,15 @@
 
   function restoreSnapshot(snap, targetPushStack) {
     if (!snap) return false;
-    var current = activeDoc();
-    if (current && targetPushStack) {
-      targetPushStack.push({ docId: current.id, json: JSON.stringify(current) });
+    var now = draftById(snap.docId); // not always the one shown
+    if (now) {
+      var json = JSON.stringify(now);
+      noteStepsLeft(now, json);
+      targetPushStack.push({ docId: now.id, json: json });
     }
-    var restored = JSON.parse(snap.json);
-    var replaced = false;
-    for (var i = 0; i < state.docs.length; i += 1) {
-      if (state.docs[i].id === restored.id) {
-        state.docs[i] = SourceCards.keepThroughUndo(Board.keepThroughUndo(restored, state.docs[i]), state.docs[i]); // undo is for the words (ADRs 0052, 0069)
-        replaced = true;
-        break;
-      }
-    }
-    if (!replaced) state.docs.unshift(restored);
+    var restored = undone(snap, now);
+    if (now) state.docs[state.docs.indexOf(now)] = restored;
+    else state.docs.unshift(restored);
     state.activeDocId = restored.id;
     closeAllPopoversExcept(null);
     renderPageBlocks();
@@ -4704,6 +4097,7 @@
   }
 
   function performUndo() {
+    if (finishUi.refuses()) return false;
     finishTakeEdit();
     if (state.undoStack.length === 0) return false;
     var snap = state.undoStack.pop();
@@ -4715,6 +4109,7 @@
   }
 
   function performRedo() {
+    if (finishUi.refuses()) return false;
     finishTakeEdit();
     if (state.redoStack.length === 0) return false;
     var snap = state.redoStack.pop();
@@ -5489,6 +4884,7 @@
   }
 
   function openBlockMenu(blockId, anchorEl) {
+    if (finishUi.refuses()) return; // every item of it changes the paragraph (OQ-09, ADR 0065)
     closeAllPopoversExcept('blockMenu');
     state.blockMenuId = blockId;
     var blk = findBlock(activeDoc(), blockId);
@@ -6247,18 +5643,29 @@
     }
     if (prev !== next && !quiet) showToast('View: ' + ViewMode.label(next));
     renderViewMode(next);
+    if (prev !== currentViewMode()) openLabOnReview(false);
     return next;
+  }
+
+  /**
+   * Review has been entered: the Lab opens beside the page (FW-09; OQ-03 B), by ViewMode.opensLab.
+   * `launch` is the app opening into a stored Review.
+   */
+  function openLabOnReview(launch) {
+    var where = { focus: state.settings.chrome === 'minimal', launch: launch, phone: phoneWidth() };
+    if (!state.labOpen && ViewMode.opensLab(currentViewMode(), where)) toggleLabDrawer(true);
   }
 
 
   /**
    * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
-   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it. Not
-   * in focus mode, which shows the page alone: there the Lab is opened from the dock.
+   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it, and
+   * choosing it again opens a Lab that was closed. Not in focus mode, which shows the page alone:
+   * there the Lab is opened from the dock.
    */
   function chooseViewMode(mode) {
     var next = setViewMode(mode);
-    if (next === 'review' && !state.labOpen && state.settings.chrome !== 'minimal') toggleLabDrawer(true);
+    openLabOnReview(false);
     return next;
   }
 
@@ -6481,205 +5888,56 @@
     }));
   }
 
-  function openTimelapse() {
-    var doc = activeDoc();
-    if (!doc) return false;
-    recordHistorySnapshot('Current milestone');
-    state.timelapse = { docId: doc.id, shown: null, index: -1 };
-    state.timelapseSnapshots = allSnapshotsOf(doc, []);
-    el('timelapseBar').classList.remove('wo-hidden');
-    showTimelapseSnapshots(null);
-    state.timelapseReady = loadSnapshotArchive(doc.id).then(function (archived) {
-      if (!timelapseOn(doc)) return false;
-      var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
-      state.timelapseSnapshots = allSnapshotsOf(doc, archived);
-      showTimelapseSnapshots(shown);
-      return true;
-    }, function () { return false; });
-    return true;
-  }
-
-  /** The scrubber over every snapshot, on `shown` (or the newest). */
-  function showTimelapseSnapshots(shown) {
-    var snaps = state.timelapseSnapshots;
-    var at = shown ? snaps.indexOf(shown) : -1;
-    var index = at === -1 ? snaps.length - 1 : at;
-    var range = el('timelapseRange');
-    range.min = '0';
-    range.max = String(Math.max(0, snaps.length - 1));
-    range.value = String(Math.max(0, index));
-    previewTimelapseAt(index);
-  }
-
-  /** Whether the Time-Lapse bar is open on `doc`, the draft on the page. */
-  function timelapseOn(doc) {
-    return Boolean(doc && state.timelapse && state.timelapse.docId === doc.id && activeDoc() === doc);
-  }
-
-  function previewTimelapseAt(index) {
-    var doc = activeDoc();
-    if (!timelapseOn(doc)) return false;
-    var snaps = state.timelapseSnapshots;
-    if (!snaps.length) return false;
-    var idx = Math.max(0, Math.min(Number(index) || 0, snaps.length - 1));
-    var snap = snaps[idx];
-    var shown = Snapshots.blocksOf(snap);
-    if (!shown) return false;
-    state.timelapse = { docId: doc.id, shown: shown, index: idx };
-    el('timelapseRange').value = String(idx);
-    el('timelapseLabel').textContent = Snapshots.caption(snap, idx, snaps.length, Date.now());
-    renderPageBlocks();
-    if (state.timelapseCompare) renderTimelapseCompare();
-    return true;
-  }
-
-  /** The measures the then-and-now table shows, of the draft with `blocks`. */
-  function draftMeasures(doc, blocks) {
-    var draft = { id: doc.id, blocks: blocks, meta: doc.meta, overflow: [] };
-    var stats = Core.computeDocumentStats(draft);
-    var reading = Readability.measure(bodyParagraphs(draft));
-    return {
-      words: stats.activeWords,
-      sentences: reading.sentences,
-      average: reading.average,
-      ease: reading.sentences ? reading.ease : null,
-      findings: Lab.analyzeLab(draft).findings.length
-    };
-  }
-
-  /** A paragraph's text as it reads: its shown take, alternatives settled, ghosts and notes left out. */
-  function compareText(block) {
-    return Core.stripMarkdownFormatting(Core.resolveInlineClean(Snapshots.shownText(block)));
-  }
-
-  /**
-   * Compare (writing help item 8): the snapshot shown against the draft now, a then-and-now table
-   * and each paragraph word by word, words taken out struck through and words put in marked.
-   */
-  function renderTimelapseCompare() {
-    var doc = activeDoc();
-    var then = state.timelapse.shown;
-    var now = doc.blocks;
-    var rows = Snapshots.compareBlocks(then, now, compareText);
-    el('timelapseCompareSummary').textContent = Snapshots.summary(rows);
-    var body = el('timelapseCompareTable');
-    body.innerHTML = '';
-    Snapshots.thenAndNow(draftMeasures(doc, then), draftMeasures(doc, now)).forEach(function (r) {
-      var tr = document.createElement('tr');
-      var th = document.createElement('th');
-      th.scope = 'row';
-      th.textContent = r.label;
-      tr.appendChild(th);
-      [r.then, r.now, r.change].forEach(function (text) {
-        var td = document.createElement('td');
-        td.textContent = text;
-        tr.appendChild(td);
-      });
-      body.appendChild(tr);
-    });
-    var list = el('timelapseCompareText');
-    list.innerHTML = '';
-    var tags = { same: 'span', del: 'del', add: 'ins' };
-    rows.filter(function (r) { return r.status !== 'same'; }).forEach(function (r) {
-      var p = document.createElement('p');
-      p.className = 'wo-compare-' + r.status;
-      r.parts.forEach(function (part, i) {
-        if (i) p.appendChild(document.createTextNode(' '));
-        var node = document.createElement(tags[part.type]);
-        node.textContent = part.text;
-        p.appendChild(node);
-      });
-      list.appendChild(p);
-    });
-  }
-
-  function setTimelapseCompare(on) {
-    state.timelapseCompare = Boolean(on);
-    el('timelapseCompareBtn').setAttribute('aria-pressed', String(state.timelapseCompare));
-    el('timelapseCompare').classList.toggle('wo-hidden', !state.timelapseCompare);
-    if (state.timelapseCompare && state.timelapse && state.timelapse.shown) renderTimelapseCompare();
-  }
-
-  /** A revision pass starts with a named snapshot of the draft as it is now (writing help item 8). */
-  function openRevisionPass() {
-    if (!state.timelapse && !openTimelapse()) return false;
-    el('timelapseNameForm').classList.remove('wo-hidden');
-    el('timelapseNameInput').value = '';
-    el('timelapseNameInput').focus();
-    return true;
-  }
-
-  function startRevisionPass(name) {
-    var doc = activeDoc();
-    if (!doc) return false;
-    recordHistorySnapshot(Snapshots.revisionLabel(name), true);
-    el('timelapseNameForm').classList.add('wo-hidden');
-    saveToStorage();
-    if (state.timelapse) {
-      var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
-      state.timelapseSnapshots = allSnapshotsOf(doc, state.timelapseSnapshots);
-      showTimelapseSnapshots(shown);
-    }
-    showToast('Snapshot kept: ' + Snapshots.revisionLabel(name));
-    return true;
-  }
-
-  /** The snapshot on show becomes the draft (a fresh copy of it); with none on show, nothing changes. */
-  function restoreTimelapseState() {
-    var doc = activeDoc();
-    if (!doc) return false;
-    if (timelapseOn(doc) && state.timelapse.shown) doc.blocks = Snapshots.blocksOf(state.timelapseSnapshots[state.timelapse.index]);
-    state.timelapse = null;
-    hideTimelapseBar();
-    recordHistorySnapshot('Restored snapshot');
-    renderPageBlocks();
-    saveToStorage();
-    showToast('Restored draft snapshot');
-    return true;
-  }
-
-  function hideTimelapseBar() {
-    el('timelapseBar').classList.add('wo-hidden');
-    el('timelapseNameForm').classList.add('wo-hidden');
-  }
-
-  /** Closing just stops showing the snapshot: the draft was never touched. */
-  function closeTimelapse() {
-    state.timelapse = null;
-    hideTimelapseBar();
-    renderPageBlocks();
-  }
 
   /* --------------------------------------------------------------------------
    * Raw Source View & Multi-Draft Management
    * ------------------------------------------------------------------------*/
 
+  var sourceShown = null; // what Source shows, and of which draft (SourceText.shown), while it is open
+
+  /** A draft's words replaced by a text's (Source, or its file loaded): one undo step, and Time-Lapse has the draft from before. */
+  function replaceDraftText(doc, before, parsed, label) {
+    state.activeDocId = doc.id;
+    pushUndoSnapshot();
+    recordHistorySnapshot(label);
+    SourceText.replace(doc, before, parsed);
+  }
+
+  /** What was typed in Source, into the draft it shows; into a new one if that has gone. False when nothing was. */
+  function takeSource() {
+    var text = el('sourceTextarea').value;
+    if (text === sourceShown.text) return false;
+    var parsed = Core.parseWorkingMarkdown(text);
+    var doc = draftById(sourceShown.docId);
+    if (doc) {
+      replaceDraftText(doc, sourceShown, parsed, 'Before an edit in Source');
+    } else {
+      doc = parsed;
+      state.docs.unshift(doc);
+      state.activeDocId = doc.id;
+    }
+    sourceShown = SourceText.shown(doc, text);
+    return true;
+  }
+
   function toggleSourceMode() {
     var doc = activeDoc();
     if (!doc) return;
-    state.sourceMode = !state.sourceMode;
+    var on = !state.sourceMode;
+    var changed = !on && takeSource();
+    state.sourceMode = on;
     closeAllPopoversExcept(null);
+    el('pageView').classList.toggle('wo-hidden', on);
+    el('sourceView').classList.toggle('wo-hidden', !on);
+    el('sourceToggleBtn').classList.toggle('is-active', on);
 
-    if (state.sourceMode) {
-      el('sourceTextarea').value = Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true });
-      el('pageView').classList.add('wo-hidden');
-      el('sourceView').classList.remove('wo-hidden');
-      el('sourceToggleBtn').classList.add('is-active');
+    if (on) {
+      el('sourceTextarea').value = SourceText.textOf(doc);
+      sourceShown = SourceText.shown(doc, el('sourceTextarea').value); // as the text area has it: its own line breaks
       el('sourceTextarea').focus();
     } else {
-      var rawMd = el('sourceTextarea').value;
-      var parsed = Core.parseWorkingMarkdown(rawMd, {
-        id: doc.id,
-        filePath: doc.filePath
-      });
-      if (doc.meta) parsed.meta = Drafts.keptThroughSource(doc.meta, parsed.meta);
-      var idx = state.docs.indexOf(doc);
-      if (idx !== -1) state.docs[idx] = parsed;
-      el('sourceView').classList.add('wo-hidden');
-      el('pageView').classList.remove('wo-hidden');
-      el('sourceToggleBtn').classList.remove('is-active');
       renderPageBlocks();
-      saveToStorage();
+      if (changed) saveToStorage();
     }
   }
 
@@ -6765,6 +6023,7 @@
   function markDraftFinished(docId) {
     var doc = draftById(docId);
     if (!doc) return;
+    if (state.sourceMode && docId === state.activeDocId) takeSource(); // what was typed in Source is in the piece that is finished
     Finish.mark(doc, Date.now());
     afterShelfChange();
   }
@@ -6801,6 +6060,7 @@
 
   /** Drafts deleted 30 days ago or more go for good, and so do deleted Overflow cards. True if any went. */
   function purgeDeletedDrafts() {
+    if (recoveryUi.isUnread()) return false; // the unread copy may have one restored (ADR 0080)
     var cardsWent = purgeDeletedCards();
     var out = DraftLists.purge(state.docs, Date.now());
     if (!out.gone.length) return cardsWent;
@@ -6891,7 +6151,7 @@
     var blk = findBlock(activeDoc(), blockId || state.activeBlockId);
     if (!blk || isWholeBlock(blk)) return null;
     var parts = notePlace(blk, range);
-    var lead = parts.beforeMd.replace(/\s+$/, '');
+    var lead = parts.beforeMd.replace(/[ \t]+$/, ''); // a line break before the note stays
     var gap = lead !== parts.beforeMd && /^[\p{L}\p{N}]/u.test(parts.afterMd) ? ' ' : '';
     pushUndoSnapshot();
     blk.variants[blk.activeVariant] = lead + Notes.markup(style, Notes.clean(parts.selectedMd)) + gap + parts.afterMd;
@@ -7112,6 +6372,7 @@
     draftTags: draftsUi.openPageTags,
     undo: performUndo,
     redo: performRedo,
+    publishBlog: function () { openPublishModal('ghost'); },
     inlineAlt: function () {
       var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
       if (selInfo) makeInlineAltFromSelection(selInfo);
@@ -7167,6 +6428,7 @@
       switchDraft(cmd.draftId);
       return;
     }
+    if (Commands.changesText(cmd) && finishUi.refuses()) return;
     if (cmd.run) {
       commandActions[cmd.run]();
       return;
@@ -7253,6 +6515,19 @@
     return phoneWidth() && el('settingsModal').getAttribute('data-face') === 'list';
   }
 
+  /** Back from a section to the list of sections, the focus on the row it came from. */
+  function backToSettingsList() {
+    showSettingsFace('back');
+    el('settingsSections').querySelector('[aria-selected="true"]').focus();
+  }
+
+  /** Esc in a section of Settings on a phone goes back to the list first (OQ-20 B). Whether it did. */
+  function escapeSettingsSection() {
+    var inSection = activeModalContext && activeModalContext.id === 'settingsModal' && phoneWidth() && el('settingsModal').getAttribute('data-face') === 'section';
+    if (inSection) backToSettingsList();
+    return Boolean(inSection);
+  }
+
   /** On a phone the tabs are one row that scrolls sideways (DR12): the selected one is kept in view. */
   function showSelectedSettingsTab() {
     var list = el('settingsSections');
@@ -7282,10 +6557,7 @@
       showSettingsSection(tab);
       if (phoneWidth()) el('settingsBackBtn').focus(); // the list has gone: the way back takes the focus
     });
-    el('settingsBackBtn').addEventListener('click', function () {
-      showSettingsFace('back');
-      list.querySelector('[aria-selected="true"]').focus();
-    });
+    el('settingsBackBtn').addEventListener('click', backToSettingsList);
     list.addEventListener('keydown', function (ev) {
       var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
       var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
@@ -7868,6 +7140,7 @@
     input.setAttribute('aria-label', 'Note for paragraph ' + row.number);
     input.addEventListener('change', function () {
       var doc = activeDoc();
+      noteStepsLeft(doc);
       storeParagraphNotes(doc, Outline.setNote(doc.meta.paragraphNotes, row, input.value));
       input.value = Outline.cleanNote(input.value);
     });
@@ -7915,6 +7188,7 @@
     drop.setAttribute('aria-label', 'Remove the note “' + note.note + '”');
     drop.addEventListener('click', function () {
       var doc = activeDoc();
+      noteStepsLeft(doc);
       storeParagraphNotes(doc, Outline.removeNote(doc.meta.paragraphNotes, note));
       renderOutlinePanel();
     });
@@ -8206,86 +7480,11 @@
   }
 
   function bindImageMathAndPublishUi() {
-    // Inline Image Popover
-    if (el('imgCloseBtn')) {
-      el('imgCloseBtn').addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-      });
-    }
-    if (el('imgCaptionInput')) {
-      el('imgCaptionInput').addEventListener('input', function (e) {
-        var t = state.imageTarget;
-        if (!t) return;
-        updateImageTokenInBlock(t.blockId, t.imgSrc, e.target.value);
-      });
-    }
-    var widthBtns = document.querySelectorAll('.js-img-width');
-    for (var w = 0; w < widthBtns.length; w += 1) {
-      widthBtns[w].addEventListener('click', function () {
-        var t = state.imageTarget;
-        var nextW = this.getAttribute('data-width') || 'regular';
-        if (!t || !t.imgId) return;
-        var doc = activeDoc();
-        if (!doc.meta.images[t.imgId]) return;
-        doc.meta.images[t.imgId].cardWidth = nextW;
-        for (var j = 0; j < widthBtns.length; j += 1) {
-          widthBtns[j].classList.toggle('is-current', widthBtns[j].getAttribute('data-width') === nextW);
-        }
-        renderSingleBlock(t.blockId);
-        saveToStorage();
-      });
-    }
-    if (el('imgSetFeatureBtn')) {
-      el('imgSetFeatureBtn').addEventListener('click', function () {
-        var t = state.imageTarget;
-        if (!t) return;
-        var doc = activeDoc();
-        doc.meta.featureImageRef = doc.meta.featureImageRef === t.imgSrc ? '' : t.imgSrc;
-        el('imgSetFeatureBtn').textContent = doc.meta.featureImageRef === t.imgSrc ? 'Feature image ✓' : 'Set as feature image';
-        saveToStorage();
-        showToast(doc.meta.featureImageRef ? 'Set as Ghost feature image' : 'Cleared Ghost feature image');
-      });
-    }
-    if (el('imgDeleteBtn')) {
-      el('imgDeleteBtn').addEventListener('click', function () {
-        var t = state.imageTarget;
-        if (!t) return;
-        updateImageTokenInBlock(t.blockId, t.imgSrc, null);
-        closeAllPopoversExcept(null);
-        showToast('Removed inline image');
-      });
-    }
+    mediaUi.bindImage();
 
     linksUi.bindLinkBox();
 
-    // LaTeX Math Popover
-    if (el('mathCloseBtn')) {
-      el('mathCloseBtn').addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-      });
-    }
-    if (el('mathInput')) {
-      el('mathInput').addEventListener('input', refreshMathPreviewBox);
-      el('mathInput').addEventListener('keydown', function (ev) {
-        if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
-          ev.preventDefault();
-          applyMathPopoverChanges(false);
-        }
-      });
-    }
-    if (el('mathDisplayCheck')) {
-      el('mathDisplayCheck').addEventListener('change', refreshMathPreviewBox);
-    }
-    if (el('mathApplyBtn')) {
-      el('mathApplyBtn').addEventListener('click', function () {
-        applyMathPopoverChanges(false);
-      });
-    }
-    if (el('mathDeleteBtn')) {
-      el('mathDeleteBtn').addEventListener('click', function () {
-        applyMathPopoverChanges(true);
-      });
-    }
+    mediaUi.bindMath();
 
     // Publish Studio
     pagesUi.bind();
@@ -8370,7 +7569,7 @@
         if (first) first.focus();
       }
     });
-    if (el('mobileOverflowBtn')) el('mobileOverflowBtn').addEventListener('click', function () { closeMobileActions(); toggleOverflowDrawer(true); });
+    if (el('mobileOverflowBtn')) el('mobileOverflowBtn').addEventListener('click', function () { closeMobileActions(); sourceCardsUi.toggle(null, true); });
     if (el('mobileLabBtn')) el('mobileLabBtn').addEventListener('click', function () { closeMobileActions(); toggleLabDrawer(true); });
     if (el('mobileSourceBtn')) el('mobileSourceBtn').addEventListener('click', function () { closeMobileActions(); toggleSourceMode(); });
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
@@ -8572,6 +7771,10 @@
     el('docTitleInput').addEventListener('input', function () {
       var doc = activeDoc();
       if (!doc) return;
+      if (finishUi.refuses()) {
+        el('docTitleInput').value = doc.title;
+        return;
+      }
       doc.title = el('docTitleInput').value;
       document.title = DraftLists.windowTitle(doc.title);
       draftsUi.renderDraftsList();
@@ -9004,21 +8207,7 @@
     fillVoiceSelects();
     if (el('earStopBtn')) el('earStopBtn').addEventListener('click', function () { stopEarPass(false); });
 
-    // Time-Lapse controls
-    if (el('timelapseRange')) {
-      el('timelapseRange').addEventListener('input', function (e) {
-        previewTimelapseAt(Number(e.target.value));
-      });
-    }
-    if (el('timelapseRestoreBtn')) el('timelapseRestoreBtn').addEventListener('click', restoreTimelapseState);
-    if (el('timelapseCloseBtn')) el('timelapseCloseBtn').addEventListener('click', closeTimelapse);
-    el('timelapseCompareBtn').addEventListener('click', function () { setTimelapseCompare(!state.timelapseCompare); });
-    el('timelapseNameBtn').addEventListener('click', openRevisionPass);
-    el('timelapseNameForm').addEventListener('submit', function (e) {
-      e.preventDefault();
-      startRevisionPass(el('timelapseNameInput').value);
-    });
-    el('timelapseNameCancel').addEventListener('click', function () { el('timelapseNameForm').classList.add('wo-hidden'); });
+    timelapseUi.bind();
 
     // Floating Selection Toolbar actions. Cancelling mousedown and touchstart keeps the selection
     // (on iPad a tap would otherwise clear it), but cancelling touchstart also cancels the tap's
@@ -9324,6 +8513,7 @@
         // A popover that closed under the focus leaves it nowhere: back to the caret (FW-03; P5's takes list).
         if (popoverWasOpen && !activeModalContext) startingUi.backIfLost();
         clearMultiBlockSelection();
+        if (escapeSettingsSection()) return;
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
         if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
         if (el('blindSettleModal') && !activeModalContext) el('blindSettleModal').classList.add('wo-hidden');
@@ -9446,7 +8636,7 @@
   var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
-  Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again, carryStart: startingUi.carry });
+  Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
@@ -9746,6 +8936,7 @@
   function offerOnFirstRun(source) {
     var boot = { firstRun: firstRun.made, sampleId: firstRun.sampleId, source: source, edited: state.undoStack.length > 0, sampleFirst: sampleFirst };
     arrivalUi.settled(source);
+    startingUi.owe(boot); // a first launch's line is owed until it is answered, on this device (ADR 0067, amended)
     accountUi.afterInvitation(function () { startingUi.offer(boot, arrivalUi.offering()); }); // a sprint offered has the foot: the line is held for after it (ADR 0072)
   }
 
@@ -9772,6 +8963,7 @@
     el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
+    if (!bootFromScriptable) recoveryUi.begin(bootLocalDocsRaw, firstRun.made);
     arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
     // is stored with the settings below, at every launch, so a new writer is never taken for one.
@@ -9782,7 +8974,7 @@
     try {
       var sanitizedBootSettings = JSON.stringify(settingsForPersistence());
       localStorage.setItem(STORAGE_SETTINGS_KEY, sanitizedBootSettings);
-      idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
+      device.put(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
     } catch (_) {}
     applySettingsToDom();
     renderBackupLine();
@@ -9824,12 +9016,13 @@
     if (firstRun.made && !sampleFirst) focusBlock(activeDoc().blocks[0].id, false);
     else keepWriting.openWhereLeftOff();
     recordHistorySnapshot('Initial draft');
-    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review as it was: no panel opens
+    if (state.settings.viewMode === 'review') openLabOnReview(true); // a launch into a stored Review opens the Lab, as choosing it does (OQ-03 B)
+    if (writeNews) startingUi.tellOfWrite(function () { setViewMode('review', true); }); // Review, as choosing it: the Lab opens too (OQ-04 B)
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 
     if (!bootFromScriptable) {
-      state.recoveryReady = reconcileWithRecoveryStore();
+      state.recoveryReady = recoveryUi.read();
       state.recoveryReady.then(offerOnFirstRun, function () {});
     }
     state.snapshotsReady = Promise.resolve(state.recoveryReady).then(applySnapshotLimit, applySnapshotLimit);
@@ -9867,6 +9060,7 @@
       return state;
     },
     getDoc: activeDoc,
+    saveNow: saveToStorage,
     runCommand: runCommand,
     showLabFinding: showLabFinding,
     askReadersReport: askReadersReport,

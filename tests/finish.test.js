@@ -71,6 +71,7 @@ test('the finished page says when, how long and where it went', function () {
 test('a draft finished before there was a date says how long alone, and one from a later version only what is understood', function () {
   assert.equal(Finish.line(draft({ finished: true }), 342), '· 342 words');
   assert.equal(Finish.line(draft({ finished: true, finishedAt: 'yesterday', wayOut: 'hologram' }), 0), '· 0 words');
+  assert.equal(Finish.line(draft({ finished: true, finishedAt: 0, wayOut: 7 }), 0), '· 0 words', 'no date and no way out in either');
   assert.equal(Finish.line({ id: 'bare' }, 3), '· 3 words');
 });
 
@@ -94,19 +95,100 @@ test('"Mark as finished" is offered only for a draft on the Drafts list', functi
   assert.equal(Finish.offered(null), false);
 });
 
-test('both fields are kept through Source, and only as what they are', function () {
-  assert.deepEqual(Finish.metaFields({ finishedAt: CHRISTMAS_EVE, wayOut: 'docx', other: 1 }), { finishedAt: CHRISTMAS_EVE, wayOut: 'docx' });
-  assert.deepEqual(Finish.metaFields({ finishedAt: '2026', wayOut: 7 }), {});
-  assert.deepEqual(Finish.metaFields({ finishedAt: 0, wayOut: '' }), {});
-  assert.deepEqual(Finish.metaFields({ wayOut: 'hologram' }), { wayOut: 'hologram' }, 'a later version\'s way out is kept, though not said');
-  assert.deepEqual(Finish.metaFields({ wayOut: new Array(60).join('x') }), {}, 'a kind is a short word');
-  assert.deepEqual(Finish.metaFields(null), {});
-  var kept = Drafts.keptThroughSource({ finished: true, finishedAt: CHRISTMAS_EVE, wayOut: 'page' }, {});
+test('both fields are kept through Source, a later version\'s way out included, though not said', function () {
+  var kept = Drafts.keptThroughSource({ finished: true, finishedAt: CHRISTMAS_EVE, wayOut: 'hologram' }, {});
   assert.equal(kept.finishedAt, CHRISTMAS_EVE);
-  assert.equal(kept.wayOut, 'page');
+  assert.equal(kept.wayOut, 'hologram');
   assert.equal(kept.finished, true);
+  assert.equal(Finish.where(kept.wayOut), '');
 });
 
 test('a channel copy starts unfinished, with no way out of its own', function () {
   assert.deepEqual(Drafts.copiedToSibling({ finished: true, finishedAt: CHRISTMAS_EVE, wayOut: 'page' }), {});
+});
+
+// Read-only while finished (OQ-09 B; ADR 0065, amended 25 December 2026).
+
+function piece(meta) {
+  return { id: 'doc-a', title: 'The slow walk', blocks: [{ id: 'b1', type: 'p', variants: ['Most mornings.'], activeVariant: 0 }], overflow: [], meta: meta || {} };
+}
+
+test('a finished draft is locked; a draft on Drafts, a deleted one and none are not', function () {
+  var doc = piece();
+  assert.equal(Finish.locked(doc), false);
+  Finish.mark(doc, CHRISTMAS_EVE);
+  assert.equal(Finish.locked(doc), true);
+  doc.meta.deletedAt = CHRISTMAS_EVE;
+  assert.equal(Finish.locked(doc), false, 'a deleted draft is on no page');
+  assert.equal(Finish.locked(null), false);
+  assert.match(Finish.READ_ONLY.text, /^This piece is finished\. Move back to Drafts to change it\.$/);
+  assert.equal(Finish.READ_ONLY.back, 'Move back to Drafts');
+});
+
+test('the piece is its title, its paragraphs, its figures and its references: a change to any is a change', function () {
+  var doc = piece({ finished: true, images: { i1: { dataUri: 'a' } }, references: [{ key: 'solnit' }] });
+  var was = Finish.kept(doc);
+  assert.equal(Finish.changed(was, doc), false);
+  [
+    function (d) { d.title = 'Another'; },
+    function (d) { d.blocks[0].variants[0] = 'Most evenings.'; },
+    function (d) { d.blocks.push({ id: 'b2', type: 'p', variants: [''], activeVariant: 0 }); },
+    function (d) { d.meta.images.i1.dataUri = 'b'; },
+    function (d) { d.meta.references = []; }
+  ].forEach(function (change) {
+    var copy = JSON.parse(JSON.stringify(doc));
+    change(copy);
+    assert.equal(Finish.changed(was, copy), true);
+  });
+});
+
+test('where it went, its cards, its plan and what was set aside are not the piece', function () {
+  var doc = piece({ finished: true });
+  var was = Finish.kept(doc);
+  doc.meta.wayOut = 'docx';
+  doc.meta.sourceCards = [{ id: 'c1' }];
+  doc.meta.board = { cards: [] };
+  doc.overflow.push({ id: 'o1', text: 'Set aside.' });
+  doc.updatedAt = CHRISTMAS_EVE;
+  assert.equal(Finish.changed(was, doc), false);
+});
+
+test('nothing kept, no draft or another draft: nothing has changed', function () {
+  var doc = piece({ finished: true });
+  assert.equal(Finish.changed(null, doc), false);
+  assert.equal(Finish.changed(Finish.kept(doc), null), false);
+  var other = piece({ finished: true });
+  other.id = 'doc-b';
+  other.title = 'Other';
+  assert.equal(Finish.changed(Finish.kept(doc), other), false);
+});
+
+test('a changed piece is put back whole, in the same object: what changed with the text goes back with it', function () {
+  var doc = piece({ finished: true, sourceCards: [{ id: 'c1' }] });
+  var was = Finish.kept(doc);
+  doc.blocks.push({ id: 'b2', type: 'quote', variants: ['Quoted.'], activeVariant: 0 });
+  doc.meta.sourceCards[0].quoted = true;
+  doc.stray = 1;
+  var back = Finish.putBack(was, doc);
+  assert.equal(back, doc);
+  assert.equal(doc.blocks.length, 1);
+  assert.deepEqual(doc.meta.sourceCards, [{ id: 'c1' }]);
+  assert.equal('stray' in doc, false);
+  assert.equal(Finish.changed(was, doc), false);
+});
+
+test('in a finished page a key that types or deletes is refused, Tab moves on, and reading keys and shortcuts are left alone', function () {
+  function key(name, mods) { return Object.assign({ key: name }, mods || {}); }
+  ['a', ' ', 'É', 'Enter', 'Backspace', 'Delete'].forEach(function (name) {
+    assert.equal(Finish.keyIn(key(name)), 'refused', name);
+  });
+  assert.equal(Finish.keyIn(key('Enter', { shiftKey: true })), 'refused');
+  assert.equal(Finish.keyIn(key('Tab')), 'tab');
+  ['ArrowDown', 'ArrowLeft', 'Home', 'End', 'PageDown', 'Escape', 'Shift', 'F5'].forEach(function (name) {
+    assert.equal(Finish.keyIn(key(name)), '', name);
+  });
+  assert.equal(Finish.keyIn(key('c', { ctrlKey: true })), '', 'copy');
+  assert.equal(Finish.keyIn(key('f', { metaKey: true })), '', 'find');
+  assert.equal(Finish.keyIn(key('Enter', { altKey: true })), '', 'a shortcut is answered where shortcuts are');
+  assert.equal(Finish.keyIn({}), '', 'a key with no name (an input method\'s) is left to the input that follows');
 });

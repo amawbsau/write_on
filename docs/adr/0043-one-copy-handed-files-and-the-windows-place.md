@@ -67,3 +67,7 @@ Consequences:
 ## Amendment, 24 December 2026: a handed file that is already a draft (owner decision in stream #259)
 
 A file handed over by a launch, as one chosen in File › Open or Open Recent, goes to the draft that already has it rather than opening a second draft of it; when its words differ from the draft's, the writer is asked ([ADR 0058](0058-a-file-opened-twice-the-save-on-the-way-out-and-esc-in-full-screen.md), EL-05 A). What main does for a handed file is unchanged. The window whose bounds this ADR remembers is now made hidden and shown, maximised if it was, once its page has drawn (EL-19 A).
+
+## Amendment, 25 December 2026: the mark is the file's, not the words' (stream #188, `undo-saved`)
+
+Undo and Redo keep the draft's `filePath` and `fileMark` as they are now ([ADR 0035](0035-a-drafts-meta-fields-kept-by-one-list.md)), so the status, the title's mark and "changed outside" stay true of the file; undone back to exactly what the file holds, the draft is saved to it again. A save marks the draft with the words that were written, not with what the draft holds by the time main answers.

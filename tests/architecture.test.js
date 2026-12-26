@@ -24,6 +24,7 @@ var LOGIC_MODULES = {
   'src/publishing.js': [], // the network is transport.js
   'src/spellcheck.js': [],
   'src/storage-policy.js': [],
+  'src/device-db.js': [], // the page passes in its IndexedDB
   'src/file-status.js': [],
   'src/lab.js': [],
   'src/welcome.js': [],
@@ -109,6 +110,7 @@ var LOGIC_MODULES = {
   'src/sync.js': [], // the API client is passed in (the hosted app's drafts sync, ADR 0006)
   'src/shelf-sync.js': [], // the API client is passed in (the shelves' sync, ADR 0015)
   'src/history.js': [], // the API client is passed in (the hosted app's history, ADR 0006)
+  'src/source-text.js': [],
   'src/snapshots.js': [],
   'src/outline.js': [],
   'src/feedback-only.js': [],
@@ -210,6 +212,20 @@ test('the committed write_on.html is a fresh build of src/ (run npm run build:ht
   assert.ok(read('write_on.html') === build.buildHtmlString(), 'write_on.html is stale: run npm run build:html and commit it');
 });
 
+// The published pages' shell (docs/adr/0054 as amended, stream #259 Q5): one source, the server's file. The build
+// copies it whole, so the preview before publishing is made in the browser by the code the server makes pages with.
+test('the built page carries the server\'s own pages shell, byte for byte, and nothing else of the server\'s', function () {
+  var html = read('write_on.html');
+  var shell = read('server/lib/page-shell.js');
+  assert.equal(html.split(shell).length - 1, 1, 'server/lib/page-shell.js, whole, once: run npm run build:html after changing it');
+  assert.doesNotMatch(shell, /\brequire\(/, 'it stands alone: a copy of it runs in the page');
+  var build_ = read('scripts/build-single-html.js');
+  assert.deepEqual(build_.match(/'server'[^)]*\)/g), ["'server', 'lib', 'page-shell.js')"], 'the build reads that one file of the server\'s');
+  fs.readdirSync(path.join(ROOT, 'src')).filter(function (n) { return n.endsWith('.js'); }).forEach(function (name) {
+    assert.doesNotMatch(read('src/' + name), /require\([^)]*server/, name + ' never requires the server: the shell is passed in');
+  });
+});
+
 test('the built page loads nothing from the network', function () {
   var html = read('write_on.html');
   assert.doesNotMatch(html, /<script[^>]+src\s*=/i);
@@ -264,6 +280,12 @@ test('the Electron window keeps the renderer isolated and its navigation limited
   assert.equal(main.split('shell.showItemInFolder(').length, 2, 'one place shows a file in its folder');
   assert.match(main, /shell\.showItemInFolder\(filePath\)/);
   assert.doesNotMatch(main, /ipcMain\.handle\('writeon:[^']*[Rr]ecent/, 'no channel reads or changes Open Recent');
+  // ADR 0057's amendment of 25 December 2026: a listed path is trusted for reading, by main's own list, and never approved for Save by being read.
+  assert.match(main, /diskCheck\.createKnownFiles\(fs, function \(filePath\) \{\s*return recentFiles\.entry\(recentList\(\), filePath, FOLDS_CASE\);\s*\}\)/, 'what is listed is asked of main\'s own stored list');
+  assert.match(main, /if \(!readingOnly\) \{\s*approvedPaths\.approve\(filePath\);\s*noteFile\(filePath, content\);\s*\}/, 'a file read for reading only is not approved, and not noted as given');
+  assert.equal(main.split('approvedPaths.approve(').length, 3, 'a path is approved in two places: a read at the writer\'s choice, and the Save dialog');
+  assert.match(main, /readForPage\(changed\.filePath, !changed\.given\)/, 'Load of a listed file is for reading only');
+  assert.equal(main.split('readingOnly').length, 4, 'and nothing else decides it');
   // ADR 0060: the page's menu bar reaches main as data, checked before it is drawn; main runs nothing of the page's.
   assert.doesNotMatch(main, /require\(['"]\.\.\/src\//, 'main requires nothing from src/');
   assert.match(main, /ipcMain\.handle\('writeon:setMenu', function \(_ev, menu\) \{\s*pageMenu = appMenu\.clean\(menu\);/, 'the page\'s menu is cleaned as it arrives');

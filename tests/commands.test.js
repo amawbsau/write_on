@@ -289,3 +289,35 @@ test('zoom is in the palette only in the desktop window; the palette command and
   ['help.about', 'help.shortcuts', 'file.print'].forEach(function (id) { assert.ok(off.indexOf(id) !== -1, id); });
   assert.equal(off.indexOf('tools.palette'), -1, 'the palette does not list itself');
 });
+
+test('"Publish…" opens the dialog and keeps its shortcut and its place in the menus; "Publish to your blog" is a command of its own (OQ-11 A)', function () {
+  var byId = {};
+  Commands.COMMANDS.forEach(function (c) { byId[c.id] = c; });
+  assert.equal(byId['publish.ghost'].label, 'Publish…');
+  assert.equal(byId['publish.ghost'].keys, 'Mod+Shift+B');
+  assert.deepEqual(byId['publish.ghost'].controls, ['publishModalBtn']);
+  assert.equal(Commands.menuLabel(byId['publish.ghost']), 'Publish…');
+  assert.equal(byId['publish.blog'].label, 'Publish to your blog');
+  assert.equal(byId['publish.blog'].run, 'publishBlog');
+  assert.equal(byId['publish.blog'].keys, undefined, 'the shortcut stays on Publish…');
+  var found = Commands.flatten(Commands.search(Commands.COMMANDS, 'publish')).map(function (c) { return c.label; });
+  assert.ok(found.indexOf('Publish…') !== -1 && found.indexOf('Publish to your blog') !== -1, found.join(' | '));
+});
+
+test('the commands that change the text are known, with their controls: a finished draft refuses them (OQ-09 B)', function () {
+  var changing = Commands.COMMANDS.filter(Commands.changesText).map(function (c) { return c.id; });
+  ['insert.image', 'insert.drawing', 'insert.table', 'insert.citation', 'insert.equation', 'notes.side', 'notes.margin', 'notes.fullwidth',
+    'alt.inline', 'alt.paragraph', 'alt.settle', 'alt.previous', 'alt.next', 'format.bold', 'format.italic', 'format.quote', 'format.link',
+    'block.menu', 'edit.replace', 'edit.undo', 'edit.redo', 'edit.ghost', 'edit.sweep', 'tools.typography'].forEach(function (id) {
+    assert.ok(changing.indexOf(id) !== -1, id);
+  });
+  ['edit.find', 'file.print', 'file.save', 'export.md', 'export.copy', 'tools.readAloud', 'view.source', 'publish.ghost', 'drafts.new', 'tools.timelapse'].forEach(function (id) {
+    assert.equal(changing.indexOf(id), -1, id + ' reads, or leaves the text as it is');
+  });
+  var controls = Commands.changingControls();
+  ['insertTableBtn', 'insertImageBtn', 'menuReplace', 'ctxAddAltBtn', 'blkAddAltBtn'].forEach(function (id) {
+    assert.ok(controls.indexOf(id) !== -1, id);
+  });
+  assert.equal(controls.indexOf('menuFind'), -1);
+  assert.deepEqual(Commands.changingControls([{ id: 'format.x', controls: ['a'], labels: ['b'] }, { id: 'view.x', controls: ['c'] }]), ['a', 'b']);
+});

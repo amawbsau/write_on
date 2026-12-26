@@ -449,3 +449,12 @@ test('what is still waiting to reach the server: a draft never sent, one changed
   assert.equal(Sync.waiting(b, []), true, 'a deletion not yet sent');
   assert.equal(Sync.waiting(null, []), false);
 });
+
+test('a draft\'s meta from the server is taken as it is, with what only this device holds put back (stream #188, sync-keeps)', function () {
+  var sent = { brief: 1, fileMark: 'theirs' };
+  var here = { brief: 2, tags: ['a'], historySnapshots: [1], sessionStats: { drafted: 1 }, fileMark: 'mine' };
+  assert.deepEqual(Sync.metaHere(sent, here), { brief: 1, historySnapshots: [1], sessionStats: { drafted: 1 }, fileMark: 'mine' });
+  assert.deepEqual(Sync.metaHere({ brief: 1 }, {}), { brief: 1 }, 'nothing is made up');
+  assert.deepEqual(Sync.metaHere({ brief: 1 }, undefined), { brief: 1 }, 'a draft new here');
+  assert.deepEqual(sent, { brief: 1, fileMark: 'theirs' }, 'neither is changed');
+});

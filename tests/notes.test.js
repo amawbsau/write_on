@@ -252,7 +252,7 @@ test('Word export turns notes into real footnotes, and leaves a draft without no
 });
 
 test('kept notes survive copy-as-Markdown style resolution of a block', function () {
-  assert.equal(Core.resolveInlineClean('a ^[x]  b', { keepNotes: true }), 'a ^[x] b');
+  assert.equal(Core.resolveInlineClean('a ^[x]  b', { keepNotes: true }), 'a ^[x]  b');
 });
 
 test('clean keeps a note on one line and its brackets balanced, so the syntax stays whole', function () {

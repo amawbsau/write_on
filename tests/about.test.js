@@ -18,11 +18,11 @@ function readFrom(files) {
   };
 }
 
-test('About is told the name, the version and where new versions are published', function () {
+test('About is told the name and the version; where new versions are published is empty while they are published nowhere (OQ-28 C)', function () {
   var info = A.aboutInfo('1.2.3', readFrom({}));
   assert.equal(info.name, 'Write_On');
   assert.equal(info.version, '1.2.3');
-  assert.equal(info.releases, 'https://github.com/amawbsau/write_on/releases');
+  assert.equal(info.releases, '', 'naming a place in about.js puts the line back');
 });
 
 test('the licences of the drawing bundle and of the dictionaries are read from the shipped files', function () {

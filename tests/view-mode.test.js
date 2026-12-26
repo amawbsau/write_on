@@ -135,3 +135,14 @@ test('focus mode’s dots: one per mode offered, 8.5 apart, and the box as wide 
     dots: [{ mode: 'write', cx: 4.5 }, { mode: 'edits', cx: 13 }, { mode: 'review', cx: 21.5 }, { mode: 'skim', cx: 30 }]
   });
 });
+
+test('Review opens the Lab wherever it is entered, but not in focus mode and not at a launch on a phone (OQ-03 B, OQ-08 A)', function () {
+  assert.equal(Mode.opensLab('review'), true);
+  assert.equal(Mode.opensLab('review', { launch: true }), true, 'a launch into a stored Review');
+  assert.equal(Mode.opensLab('review', { phone: true }), true, 'chosen by hand on a phone');
+  assert.equal(Mode.opensLab('review', { launch: true, phone: true }), false, 'the Lab would cover the page the writer came to');
+  assert.equal(Mode.opensLab('review', { focus: true }), false, 'focus mode is the page alone');
+  ['write', 'edits', 'skim'].forEach(function (mode) {
+    assert.equal(Mode.opensLab(mode, {}), false, mode);
+  });
+});

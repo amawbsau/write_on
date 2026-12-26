@@ -8,17 +8,17 @@
 //
 //   GET    /api/pages                               -> { handle, name, index, typeface, pages, oldSlugs, site? }   handle null until claimed;
 //                                                      site and each page's address with writers' subdomains on; oldSlugs the addresses
-//                                                      their pages had before, which a new page can't take (ADR 0061)
+//                                                      their pages had before, which a new page takes only by saying so (ADR 0061)
 //   PUT    /api/pages/handle  { handle }            -> { handle, site? }   claims it, or changes it (old one redirects)
-//   POST   /api/pages  { draftId, title, slug, html, images?, hideFromSearch? }
+//   POST   /api/pages  { draftId, title, slug, html, images?, drawings?, hideFromSearch?, takeOldSlug? }
 //                                                   -> 201 { page } new, at the slug asked for (400 bad_slug, 409 slug_taken: one a page of
-//                                                      theirs has or had); 200 { page } published again, where it is
+//                                                      theirs has, or had unless takeOldSlug is true: the old address then leads to this
+//                                                      page, no longer to the one that moved); 200 { page } published again, where it is
 //   PUT    /api/pages/page?draftId=  { slug, hideFromSearch } -> { page }   400 bad_slug, 409 slug_taken
 //   DELETE /api/pages/page?draftId=                 -> { page }   state 'gone': the address answers 410
 //   PUT    /api/pages/index  { on }                 -> { index }   the writer's index on or off; 409 no_handle
 //   PUT    /api/pages/typeface  { typeface }        -> { typeface }   every page's and the index's; 409 no_handle
 //   PUT    /api/pages/name  { name }                -> { name }   the name on every page and the index ('' for the @name); 409 no_handle
-//   GET    /api/pages/preview?draftId=              -> { before, after }   the writer's page with no article, for a preview in the app (ADR 0054)
 //   GET    /@handle                                 -> the index while on; 301 from an old @name; 404 while off
 //   GET    /@handle/feed.xml, /@handle/sitemap.xml  -> its RSS feed and sitemap, likewise
 //   GET    /@handle/slug                            -> the page; 301 from an old address; 410 once unpublished; 404
@@ -55,6 +55,9 @@ var INDEX_PATH = /^\/@([a-z0-9-]+)(\/feed\.xml|\/sitemap\.xml)?$/;
 // An image, a feed or a sitemap answers only as itself, and never as a page of its own.
 var FILES = '/@/';
 var FILE_CSP = "default-src 'none'; sandbox";
+// A drawing's SVG (docs/adr/0077), should a reader open it by itself: still no script and nothing fetched; only its own
+// styling and the pictures and faces held inside it, which is all the allowlist let it carry (page-drawings.js).
+var SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox";
 // Where it is served (`at`): on the main host, { origin } alone; on a writer's subdomain, its home (''), site and canonical address too.
 var INDEX_FILES = {
   '': function (index, at) {
@@ -123,7 +126,7 @@ function imageAt(req, res, wanted, image) {
   var found = image(wanted.hash, wanted.ext);
   if (!found) throw new HttpError(404, 'not_found');
   var etag = '"' + wanted.hash + '"';
-  res.setHeader('Content-Security-Policy', FILE_CSP);
+  res.setHeader('Content-Security-Policy', wanted.ext === 'svg' ? SVG_CSP : FILE_CSP);
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   noindex(res, found.hideFromSearch);
   if (req.headers['if-none-match'] === etag) {
@@ -250,7 +253,6 @@ function pagesRoutes(options) {
   var pages = options.pages;
   var sessions = options.sessions;
   var on = options.pagesDomain || null;
-  var clock = options.clock || Date.now;
   // Only the public reads go in: nothing here can reach a session or another store.
   var reads = {
     published: pages.published, listed: pages.listed, image: pages.image, index: pages.index, site: pages.site, namesInUse: pages.namesInUse,
@@ -260,15 +262,6 @@ function pagesRoutes(options) {
   /** A page as the app is given it: with its address on the writer's subdomain, when that is on. */
   function shown(page) {
     return on ? Object.assign({ address: pagesHost.addressOf(page.path, on, options.origin) }, page) : page;
-  }
-
-  /** The person's own page with no article (HE-04): as a draft's page would be headed if published now. */
-  function frameFor(userId, draftId) {
-    var handle = pages.handle(userId);
-    var now = clock();
-    var first = draftId === null ? null : pages.publishedAt(userId, draftId);
-    return pageHtml.frame({ handle: handle, name: pages.name(userId), index: pages.indexOn(userId), typeface: pages.typeface(userId),
-      home: handle && on ? pagesHost.homeOf(handle, on) : undefined, publishedAt: first === null ? now : first, updatedAt: now });
   }
 
   /** The person's pages, @name, the name on them, index and typeface; with their site's address, when writers' subdomains are on. */
@@ -333,11 +326,6 @@ function pagesRoutes(options) {
           var userId = changer(req);
           var body = http.fields(await http.readJson(req, NAME_LIMIT), BODIES.name, 'bad_name');
           return { json: { name: pages.setName(userId, body.name) } };
-        }
-      },
-      '/api/pages/preview': {
-        GET: function (req) {
-          return { json: frameFor(who(req), http.query(req, 'draftId')) };
         }
       },
       '/api/pages/typeface': {

@@ -489,11 +489,6 @@
     return Object.assign({}, board, { leads: board.leads || {} });
   }
 
-  /** What a draft keeps through Source (ADR 0035): the board, whole. */
-  function metaFields(meta) {
-    return isRecord(meta.board) ? { board: meta.board } : {};
-  }
-
   function bytesOf(board) {
     return Bytes.utf8(JSON.stringify(board)).length;
   }
@@ -505,14 +500,6 @@
   function sizeWords(board) {
     var mb = (bytesOf(board) / (1024 * 1024)).toFixed(1);
     return 'This board is ' + mb + ' MB, and a board can be up to 2 MB. It is not being stored: take a picture off it or clear some of it.';
-  }
-
-  /** A draft put back by the page's undo (`restored`) with the board the draft has now: undo is for the words. */
-  function keepThroughUndo(restored, current) {
-    if (!current || !current.meta || !restored.meta) return restored;
-    if (current.meta.board) restored.meta.board = current.meta.board;
-    else delete restored.meta.board;
-    return restored;
   }
 
   function placeTitle(docTitle) {
@@ -542,10 +529,8 @@
     reorder: reorder,
     record: record,
     stored: stored,
-    metaFields: metaFields,
     tooLarge: tooLarge,
     sizeWords: sizeWords,
-    keepThroughUndo: keepThroughUndo,
     placeTitle: placeTitle
   };
 

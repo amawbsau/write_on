@@ -3,6 +3,7 @@
 // File › Open Recent (EE-01, ADR 0057): the last eight files main itself opened or saved, kept in
 // window-prefs.json as `recentFiles`. Main adds a path only after reading or writing it at the
 // writer's choice (a dialog, a launch, this menu); the page can neither add to the list nor read it.
+// After a restart a listed path is trusted for reading (`entry`), never for writing.
 
 var path = require('path');
 
@@ -44,6 +45,17 @@ function remove(recent, filePath, foldCase) {
   return isFullPath(filePath) ? without(kept, filePath, foldCase) : kept;
 }
 
+/**
+ * The list's own entry for `filePath`, or '' when it is not listed (ADR 0057's amendment of 25
+ * December 2026). What the page names is only ever compared, as every path here is; the path main
+ * then reads or shows is the one it stored itself.
+ */
+function entry(recent, filePath, foldCase) {
+  if (!isFullPath(filePath)) return '';
+  var wanted = key(filePath, foldCase);
+  return list({ recentFiles: recent }, foldCase).filter(function (p) { return key(p, foldCase) === wanted; })[0] || '';
+}
+
 /** True when main's refusal (ipc-guard.js fileFailure) says the file is no longer there. */
 function isGone(reply) {
   return Boolean(reply) && reply.ok === false && reply.reason === 'ENOENT';
@@ -61,6 +73,7 @@ module.exports = {
   list: list,
   add: add,
   remove: remove,
+  entry: entry,
   isGone: isGone,
   menuItems: menuItems
 };

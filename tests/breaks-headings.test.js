@@ -97,7 +97,7 @@ test('a break is its own run, never words, and shows as a line in the clean text
     { text: 'next' }
   ], 'a line read the old flat way breaks too');
   assert.equal(Core.stripMarkdownFormatting('a\\\nb'), 'a\nb');
-  assert.equal(Core.resolveInlineClean('One line,\\\n and the next.'), 'One line,\\\nand the next.');
+  assert.equal(Core.resolveInlineClean('One line,\\\n and the next.'), 'One line,\\\n and the next.', 'as written');
   assert.equal(Core.resolveInlineClean('Ends\\\n, oddly'), 'Ends\\\n, oddly', 'a break is never tidied into the punctuation after it');
 });
 
@@ -129,4 +129,9 @@ test('spaced rules (- - -, * * *, _ _ _) are rules, not bullet items', function 
   ]);
   assert.deepEqual(shapes('Text.\n- - -'), [['p', 'Text.'], ['hr', '---']]);
   assert.deepEqual(shapes('- - x'), [['ul', '- x']], 'a bullet whose text starts with a dash stays a bullet');
+});
+
+test('a LinkedIn post keeps the line break beside a picture it leaves out', function () {
+  var doc = Core.parseWorkingMarkdown('# T\n\nRoses ![r](https://a.test/r.png)\\\n![v](https://a.test/v.png) violets ![v](https://a.test/v.png) blue.');
+  assert.match(Publish.formatDraftForLinkedin(doc).text, /Roses\nviolets blue\./);
 });

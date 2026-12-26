@@ -154,7 +154,7 @@
 
     /** Open the place on a new figure ({ blockId }) or a stored one ({ blockId, imgId, svg }). */
     function begin(at) {
-      if (drawing || !app.activeDoc()) return Promise.resolve();
+      if (drawing || !app.activeDoc() || app.finishUi.refuses()) return Promise.resolve(); // nothing is drawn into a finished draft (OQ-09)
       if (state.sourceMode) app.toggleSourceMode();
       app.modal.closePopovers();
       drawing = at;

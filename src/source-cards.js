@@ -381,14 +381,6 @@
     return at + 1;
   }
 
-  /** A draft put back by the page's undo (`restored`) with the cards the draft has now: undo is for the words, as with the Board. */
-  function keepThroughUndo(restored, current) {
-    if (!current || !current.meta || !restored.meta) return restored;
-    if (current.meta.sourceCards) restored.meta.sourceCards = current.meta.sourceCards;
-    else delete restored.meta.sourceCards;
-    return restored;
-  }
-
   /* Back in from a backup (slice C1b) ----------------------------------------------------------- */
 
   var MOST = { text: 2000000, items: 2000 }; // a file from outside: its characters, and its cards or sources
@@ -447,11 +439,6 @@
     }).length;
   }
 
-  /** The field, as the draft keeps it (kept whole through Source, ADR 0035). */
-  function metaFields(meta) {
-    return isRecord(meta.sourceCards) ? { sourceCards: meta.sourceCards } : {};
-  }
-
   var WriteOnSourceCards = {
     LIMITS: LIMITS,
     read: read,
@@ -470,9 +457,7 @@
     quote: quote,
     unquote: unquote,
     inEssay: inEssay,
-    placeAfter: placeAfter,
-    keepThroughUndo: keepThroughUndo,
-    metaFields: metaFields
+    placeAfter: placeAfter
   };
 
   root.WriteOnSourceCards = WriteOnSourceCards;

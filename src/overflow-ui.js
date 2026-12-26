@@ -86,7 +86,7 @@
       if (!stays.trim()) return { kept: blk, left: null };
       var kept = OverflowCards.part(blk, parts.selectedMd.trim() ? parts.selectedMd : fallback);
       if (blk.type === 'code') return { kept: kept, left: (parts.beforeMd + parts.afterMd).replace(/\n$/, '') };
-      return { kept: kept, left: Core.joinMarkdownSegments(parts.beforeMd, parts.afterMd).replace(/[ \t]{2,}/g, ' ').trim() };
+      return { kept: kept, left: Core.closeGap(parts.beforeMd, parts.afterMd) };
     }
 
     /** What a selection covers of each paragraph it reaches, first to last; nothing when one has gone from the draft. */
@@ -191,10 +191,12 @@
 
     /** A card's Delete (ED-02): it waits in Recently deleted, and "Card deleted · Undo" puts it back where it was. */
     function deleteOverflowCard(doc, cardId) {
+      app.noteStepsLeft(doc);
       var at = OverflowBin.remove(doc, cardId, Date.now());
       if (at === -1) return;
       afterOverflowChange();
       showToast('Card deleted', { label: 'Undo', run: function () {
+        app.noteStepsLeft(doc);
         if (OverflowBin.restore(doc, cardId, at)) afterOverflowChange();
       } });
     }
@@ -220,9 +222,11 @@
       var actions = document.createElement('div');
       actions.className = 'wo-card-actions';
       actions.appendChild(deletedCardButton('Restore', 'Restore card: ' + name, function () {
+        app.noteStepsLeft(doc);
         if (OverflowBin.restore(doc, card.id)) afterOverflowChange();
       }));
       var deleteNow = deletedCardButton('Delete now', 'Delete now, card: ' + name, function () {
+        app.noteStepsLeft(doc);
         if (OverflowBin.deleteNow(doc, card.id)) afterOverflowChange();
       });
       deleteNow.classList.add('wo-card-delete');
@@ -314,6 +318,7 @@
         if (done) return;
         done = true;
         var nextVal = ta.value.trim();
+        app.noteStepsLeft(activeDoc());
         if (keep && nextVal) card.text = OverflowCards.edited(card.text, nextVal);
         renderOverflowDrawer();
         refreshStatsAndLabIndicators();
@@ -394,6 +399,7 @@
       var input = el('overflowInput');
       var txt = input.value.trim();
       if (!txt) return false;
+      app.noteStepsLeft(activeDoc());
       activeDoc().overflow.unshift({ id: Core.nextId('ov'), text: txt, createdAt: Date.now() });
       input.value = '';
       fitOverflowInput();
@@ -453,6 +459,7 @@
       if (el('overflowScratchpad')) {
         el('overflowScratchpad').addEventListener('input', function (e) {
           var meta = activeMeta();
+          app.noteStepsLeft(activeDoc());
           meta.overflowNotes = e.target.value;
           scheduleSave();
         });

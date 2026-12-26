@@ -283,7 +283,11 @@ test('the board is stored as it changes, kept across a close, in no file, and a 
   assert.deepEqual(here(ctx.bridge.extra.pop()), { note: 'ask Priya for the chart' });
 });
 
-test('a card finds its paragraph again after a trip through Source, and a ghosted paragraph\'s card is faded', async function () {
+function cardIdIn(doc, id) {
+  return doc.blocks.some(function (b) { return b.id === id; });
+}
+
+test('the board is kept through Source; a card finds its paragraph again when its id is new, and a ghosted paragraph\'s card is faded', async function () {
   var ctx = await open();
   await openBoard(ctx);
   var nets = cardId(ctx, 'Nets');
@@ -292,6 +296,8 @@ test('a card finds its paragraph again after a trip through Source, and a ghoste
   ctx.App.toggleSourceMode();
   ctx.App.toggleSourceMode();
   assert.equal(draft(ctx).meta.board.v, 1, 'the board is kept through Source');
+  assert.equal(cardIdIn(draft(ctx), nets), true, 'and so are the paragraphs\' ids');
+  draft(ctx).blocks.forEach(function (b) { b.id += '-elsewhere'; }); // as another device's copy of the draft has them
   var block = draft(ctx).blocks.filter(function (b) { return /Nets/.test(words(ctx, b)); })[0];
   block.ghosted = true;
   ctx.App.toggleSourceMode();

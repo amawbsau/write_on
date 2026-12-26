@@ -5,7 +5,8 @@
 // review walked: a first launch (an empty page, the caret in its title, typing lands with no click,
 // the line at the foot goes at the first key), the counts in Write, a return (the caret and the
 // scroll where they were), + New and a chosen draft from the Library (it closes on every width and
-// what is typed is in sight), and the Library closed by × and Esc (the caret back where it was).
+// what is typed is in sight), and the Library closed by × and Esc (the caret back where it was); and
+// T6: the line typed past is offered again at the reload and in a new window on the same storage.
 // These pages are real first launches: the kit's flag is not set. Branches: december-f3.e2e.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -64,6 +65,7 @@ function lineLook(page) {
     var bar = document.getElementById('mobileBar');
     var barTop = bar && bar.getClientRects().length ? bar.getBoundingClientRect().top : window.innerHeight;
     var title = document.querySelector('#editorContainer .wo-editable').getBoundingClientRect();
+    var note = document.getElementById('leftOffNote');
     var buttons = Array.prototype.map.call(document.querySelectorAll('#startOffer button'), function (b) {
       var box = b.getBoundingClientRect();
       return Math.floor(Math.min(box.width, box.height));
@@ -73,6 +75,7 @@ function lineLook(page) {
       belowTitle: line.top > title.bottom,
       oneLine: line.height < 60,
       smallest: Math.min.apply(null, buttons),
+      clearOfNote: !note.getClientRects().length || note.getBoundingClientRect().bottom <= line.top || note.getBoundingClientRect().top >= line.bottom,
       sideways: document.documentElement.scrollWidth > window.innerWidth
     };
   });
@@ -143,9 +146,14 @@ async function journey(width, height, opts) {
     await page.waitForSelector('#leftOffNote:not(.wo-hidden)');
     var back = await caret(page);
     assert.deepEqual([back.n, back.offset, back.inSight], [9, before.offset, true], 'the caret is where it was, in sight, with no click');
-    assert.equal(await shown(page, '#startOffer'), false, 'a return is offered nothing');
+    // The line was typed past and never answered: it is offered again (T6), clear of "You left off at", and goes at the next word.
+    await page.waitForSelector('#startOffer:not(.wo-hidden)');
+    var again = await lineLook(page);
+    assert.deepEqual([again.inWindow, again.oneLine, again.sideways, again.clearOfNote], [true, true, false, true], 'the line on a return: ' + JSON.stringify(again));
+    assert.equal(await uncovered(page, 9), true, 'and nothing lies over the line being written');
     await page.keyboard.type(' And on.');
     assert.match(await text(page, 9), /Left here\. And on\./, 'typing carries on there');
+    assert.equal(await shown(page, '#startOffer'), false, 'gone at the first word of this opening too');
     var kept = await caret(page);
 
     // + New from the Library: it closes, and the title typed is in sight.
@@ -177,6 +185,27 @@ async function journey(width, height, opts) {
     assert.deepEqual([afterEsc.n, afterEsc.offset], [9, chosen.offset], 'after Esc');
     await page.keyboard.type(' Still here.');
     assert.match(await text(page, 9), /And on\. Still here\./);
+    await saved(page, 'Still here.');
+
+    // Another day, a new window on the same storage (T6): the line a third time, in the window; × answers it for good.
+    var store = await s.context.storageState();
+    var later = await app.browser.newContext({ viewport: { width: width, height: height }, hasTouch: Boolean(opts.touch), isMobile: Boolean(opts.touch), storageState: store });
+    try {
+      var next = await later.newPage();
+      await next.goto(app.baseUrl);
+      await next.waitForSelector('#startOffer:not(.wo-hidden)');
+      var third = await lineLook(next);
+      assert.deepEqual([third.inWindow, third.oneLine, third.sideways, third.clearOfNote], [true, true, false, true], 'the line at a later opening: ' + JSON.stringify(third));
+      assert.ok(third.smallest >= (opts.touch ? 44 : 24));
+      await next.click('#startOfferCloseBtn');
+      assert.equal(await shown(next, '#startOffer'), false);
+      await next.reload();
+      await next.waitForSelector('#leftOffNote:not(.wo-hidden)');
+      await next.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; }); // the line is decided once the recovery copy is read
+      assert.equal(await shown(next, '#startOffer'), false, 'answered: a return is offered nothing');
+    } finally {
+      await later.close();
+    }
 
     assert.deepEqual(s.problems, []);
   } finally {

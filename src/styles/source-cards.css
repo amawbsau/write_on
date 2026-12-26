@@ -147,12 +147,6 @@ html.wo-mode-write .wo-panel-tab-count {
   justify-content: flex-end;
 }
 
-/* Under the list: a backup's cards back into this draft. */
-.wo-sources-back {
-  margin: 4px 0 0;
-  text-align: right;
-}
-
 /* The cards, grouped by source. */
 .wo-source-group-head {
   display: flex;
@@ -282,7 +276,6 @@ html.wo-mode-write .wo-panel-tab-count {
 /* By touch: 44 px targets, and 16 px in the fields so the page is not zoomed. */
 html[data-pointer="touch"] .wo-source-card-actions .wo-btn,
 html[data-pointer="touch"] .wo-source-group-top .wo-btn,
-html[data-pointer="touch"] .wo-sources-back .wo-btn,
 html[data-pointer="touch"] .wo-sources-panel > div > .wo-btn,
 html[data-pointer="touch"] .wo-source-form-actions .wo-btn,
 html[data-pointer="touch"] .wo-panel-tab {
@@ -320,7 +313,7 @@ html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
 }
 
 html[data-theme="jason-midnight"] #sourceCardsList .wo-source-card-text {
-  font-size: 15px;
+  font-size: max(15px, calc(14px + var(--wo-chrome-step)));
   line-height: 22.5px;
 }
 

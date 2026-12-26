@@ -1096,8 +1096,17 @@ test('resolveInlineClean: the space before an inline image or link stays', funct
   assert.equal(Core.computeDocumentStats(Core.parseWorkingMarkdown('A cat [x](y) sleeps')).activeWords, 4);
 });
 
-test('resolveInlineClean: a space before closing punctuation is still dropped', function () {
-  assert.equal(Core.resolveInlineClean('Wait ! Really ?'), 'Wait! Really?');
+test('resolveInlineClean: only the gap beside something left out is tidied; all else is as written', function () {
+  [
+    ['Wait {~~now~~}! Really^[n] ?', 'Wait! Really ?'], ['Attends ! ( 1 , 2 )', 'Attends ! ( 1 , 2 )'],
+    ['one  two', 'one  two'], ['Run `a  b ( 1 , 2 )` {~~gone~~} now', 'Run `a  b ( 1 , 2 )` now'], ['` a ` b', '` a ` b'],
+    ['**old **way with ` a `', '**old** way with ` a `'], ['`  ` **x **y', '`  ` **x** y'],
+    ['a {~~b~~} {~~c~~} d', 'a d'], ['a {~~b~~}^[c] d', 'a d'], ['{~~b~~} d', 'd'], ['a {~~b~~}', 'a'], ['a { || b} c', 'a c'], ['', ''],
+    ['one\\\n{~~b~~} {~~c~~} two', 'one\\\ntwo'], ['one {~~b~~} {~~c~~}\\\ntwo', 'one\\\ntwo'], ['one\\\n{~~b~~} {~~c~~}\\\ntwo', 'one\\\ntwo'],
+    ['one  \ntwo', 'one  \ntwo'], ['ends\\\n', 'ends'], ['see ({~~b~~} c) ({~~d~~})', 'see (c) ()'], ['a {~~b~~} ![p](q)', 'a ![p](q)'],
+    ['a {~~b~~}![p](q)', 'a ![p](q)'], ['**bold {~~b~~}** next', '**bold** next'], ['**bold {~~b~~}**, next', '**bold**, next'],
+    ['**bold **{~~b~~}, next', '**bold**, next'], ['*a *{~~b~~}* c*', '*a c*'], ['a **{~~b~~} c**', 'a **c**']
+  ].forEach(function (c) { assert.equal(Core.resolveInlineClean(c[0]), c[1], JSON.stringify(c[0])); });
 });
 
 // Stream #187, core-split: the document model's edges (nulls, odd inputs, underscore runs) are pinned
@@ -1192,4 +1201,14 @@ test('computeDocumentStats counts a ghosted block\'s words and its alternatives 
   assert.equal(stats.activeWords, 2);
   assert.equal(stats.ghostedWords, 4);
   assert.equal(Core.computeDocumentStats(null).activeWords, 0);
+});
+
+test('closeGap: a piece taken out leaves one space, no line of its own, and all else as written', function () {
+  [
+    ['one ', ' two', 'one two'], ['one', ' two', 'one two'], ['one', 'two', 'onetwo'], ['one  ', ' two', 'one  two'],
+    ['', ' two  three', 'two  three'], ['one  two ', '', 'one  two'], ['', '', ''], [' ', ' ', ''],
+    ['one  \n', ' two', 'one  \ntwo'], ['one ', '  \ntwo', 'one  \ntwo'], ['one ', '\\\ntwo', 'one\\\ntwo'],
+    ['one\\\n', '\\\ntwo', 'one\\\ntwo'], ['one\\\n\\\n', ' ', 'one'], ['one  \n', '', 'one'], ['one\\\\\n', '', 'one\\\\'],
+    ['', '\\\ntwo', 'two'], ['one ', ', two', 'one, two'], ['one ', ' , two', 'one , two'], ['`a  b` ', ' `c  d`', '`a  b` `c  d`'], ['**a**', '**b**', '**ab**']
+  ].forEach(function (c) { assert.equal(Core.closeGap(c[0], c[1]), c[2], JSON.stringify(c)); });
 });

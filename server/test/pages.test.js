@@ -107,6 +107,71 @@ test('a page\'s images are kept with it, only those it shows, once each, and rea
   s.db.close();
 });
 
+// Q6 (docs/adr/0077): a drawing's SVG is kept beside its PNG, so the page can turn it for a dark page.
+var SVG_NS = 'http://www.w3.org/2000/svg';
+function svgUri(inside) {
+  return 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="' + SVG_NS + '" viewBox="0 0 4 4" width="8" height="8">' + inside + '</svg>').toString('base64');
+}
+
+test('Q6: a drawing is kept as its PNG and its SVG, and the page shows the SVG with the PNG inside it', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p><img src="wo-img://d" alt="Figure 1"><img src="wo-img://p"></p>',
+    images: { d: PNG, p: GIF }, drawings: { d: { svg: svgUri('<rect width="2" height="2"/>') }, unused: { svg: svgUri('<rect/>') }, p2: { svg: svgUri('<g/>') } } });
+  var page = s.pages.published('ada', 't');
+  var m = /<picture class="wo-drawing"><source type="image\/svg\+xml" srcset="\/@\/images\/([0-9a-f]{64})\.svg"\/><img src="(\/@\/images\/[0-9a-f]{64}\.png)" alt="Figure 1"\/><\/picture><img src="\/@\/images\/[0-9a-f]{64}\.gif"\/>/.exec(page.html);
+  assert.ok(m, page.html);
+  assert.equal(page.image, m[2], 'a link preview still gets the PNG (HE-03)');
+  assert.equal(count(s, 'SELECT COUNT(*) AS n FROM page_images'), 3, 'the PNG, the GIF and the one SVG shown');
+  var kept = s.pages.image(m[1], 'svg');
+  assert.equal(kept.type, 'image/svg+xml');
+  assert.match(kept.data.toString('utf8'), /^<svg xmlns=.*<rect width="2" height="2"\/><\/svg>$/);
+  assert.equal(s.pages.image(m[1], 'png'), null);
+  assert.equal(Array.from(s.pages.exported('u1').pages)[0].images.filter(function (i) { return i.type === 'image/svg+xml' && /^data:image\/svg\+xml;base64,/.test(i.data); }).length, 1, 'it goes with the account\'s export');
+  s.pages.unpublish('u1', 'd1');
+  assert.equal(count(s, 'SELECT COUNT(*) AS n FROM page_images'), 0);
+  s.db.close();
+});
+
+test('Q6: a drawing that holds a picture has a second SVG, for a dark page', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<img src="wo-img://d">', images: { d: PNG },
+    drawings: { d: { svg: svgUri('<use href="#image-a"/>'), dark: svgUri('<use href="#image-a" filter="invert(100%) hue-rotate(180deg) saturate(1.25)"/>') } } });
+  var html = s.pages.published('ada', 't').html;
+  var files = html.match(/srcset="\/@\/images\/[0-9a-f]{64}\.svg"/g);
+  assert.equal(files.length, 2);
+  assert.notEqual(files[0], files[1]);
+  assert.match(html, /wo-drawing-light.*wo-drawing-dark/);
+  assert.equal(count(s, 'SELECT COUNT(*) AS n FROM page_images'), 3);
+  s.db.close();
+});
+
+test('security: Q6: a hostile SVG is never kept: its page is published with the PNG alone, as before', function () {
+  var s = withPeople();
+  ['<script>alert(1)</script>', '<rect onload="alert(1)"/>', '<foreignObject><b xmlns="http://www.w3.org/1999/xhtml">x</b></foreignObject>',
+    '<image href="https://example.com/a.png"/>', '<style>@font-face { font-family: X; src: url(https://example.com/x.woff2); }</style>',
+    '<use href="https://example.com/a.svg#b"/>', '<text>&x;</text>', '<metadata><!-- payload-type:application/vnd.excalidraw+json --></metadata>'
+  ].forEach(function (inside, i) {
+    s.pages.publish('u1', { draftId: 'd' + i, title: 'T', slug: 't' + i, html: '<img src="wo-img://d" alt="F">', images: { d: PNG }, drawings: { d: { svg: svgUri(inside) } } });
+    assert.match(s.pages.published('ada', 't' + i).html, /^<img src="\/@\/images\/[0-9a-f]{64}\.png" alt="F"\/>$/, inside);
+  });
+  assert.equal(count(s, "SELECT COUNT(*) AS n FROM page_images WHERE type <> 'image/png'"), 0);
+  s.db.close();
+});
+
+test('security: Q6: drawings count in a page\'s 15 MiB, a drawing without its PNG is not shown, and the field is checked', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<img src="wo-img://d">', drawings: { d: { svg: svgUri('<g/>') } } });
+  assert.equal(s.pages.published('ada', 't').html, '', 'no PNG, no image at all');
+  assert.equal(count(s, 'SELECT COUNT(*) AS n FROM page_images'), 0);
+  assert.throws(function () { s.pages.publish('u1', { draftId: 'd2', title: 'T', slug: 't2', html: '', drawings: 'x' }); }, { status: 400, code: 'bad_image' });
+  var big = Buffer.concat([Buffer.from(PNG.split(',')[1], 'base64'), Buffer.alloc(5 * 1024 * 1024 - 200, 1)]).toString('base64');
+  var images = { a: 'data:image/png;base64,' + big, b: 'data:image/png;base64,' + big.slice(0, -4) + 'AAAA', c: 'data:image/png;base64,' + big.slice(0, -4) + 'BBBB' };
+  var text = '<text>' + 'x'.repeat(1024 * 1024) + '</text>';
+  assert.throws(function () { s.pages.publish('u1', { draftId: 'd3', title: 'T', slug: 't3', html: '', images: images, drawings: { a: { svg: svgUri(text) } } }); },
+    { status: 413, code: 'images_too_large' });
+  s.db.close();
+});
+
 test('publishing again replaces the images; unpublishing deletes them at once', function () {
   var s = withPeople();
   s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<img src="wo-img://a">', images: { a: PNG } });
@@ -436,11 +501,42 @@ test('HE-03: the public read gives the page\'s opening line and its first image\
   s.db.close();
 });
 
-test('HE-04: what a preview\'s frame needs of a draft: when its page was first published, null before', function () {
+// Stream #259, slice Q5 (OQ-13 B; docs/adr/0061 as amended): a first publish may take one of the writer's own old addresses, knowingly.
+test('OQ-13: a first publish takes one of the writer\'s own old addresses only when it says so; the old link then leads to the new page', function () {
   var s = withPeople();
-  assert.equal(s.pages.publishedAt('u1', 'd1'), null);
-  var page = s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '' }).page;
-  assert.equal(s.pages.publishedAt('u1', 'd1'), page.publishedAt);
-  assert.equal(s.pages.publishedAt('u2', 'd1'), null, 'only the writer\'s own');
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 'first', html: '<p>one</p>' });
+  s.pages.change('u1', 'd1', { slug: 'second', hideFromSearch: false });
+  s.pages.change('u1', 'd1', { slug: 'third', hideFromSearch: false });
+  var fresh = { draftId: 'd2', title: 'New', slug: 'first', html: '<p>new</p>' };
+  [undefined, false].forEach(function (flag) {
+    assert.throws(function () { s.pages.publish('u1', Object.assign({ takeOldSlug: flag }, fresh)); }, { status: 409, code: 'slug_taken' }, 'not without saying so: ' + flag);
+  });
+  ['yes', 1, null].forEach(function (flag) {
+    assert.throws(function () { s.pages.publish('u1', Object.assign({ takeOldSlug: flag }, fresh)); }, { status: 400, code: 'bad_page' }, 'true or false, nothing else: ' + flag);
+  });
+  assert.deepEqual(s.pages.published('ada', 'first'), { moved: '/@ada/third' }, 'a refusal changes nothing');
+  var made = s.pages.publish('u1', Object.assign({ takeOldSlug: true }, fresh));
+  assert.equal(made.created, true);
+  assert.equal(made.page.path, '/@ada/first');
+  assert.equal(s.pages.published('ada', 'first').html, '<p>new</p>', 'a reader following the old link gets the new page');
+  assert.equal(s.pages.published('ada', 'third').html, '<p>one</p>', 'the page it used to lead to keeps its address');
+  assert.deepEqual(s.pages.published('ada', 'second'), { moved: '/@ada/third' }, 'and its other old addresses');
+  assert.deepEqual(s.pages.oldSlugs('u1'), ['second']);
+  assert.throws(function () { s.pages.publish('u1', { draftId: 'd3', title: 'X', slug: 'third', html: '', takeOldSlug: true }); }, { status: 409, code: 'slug_taken' },
+    'security: saying so never takes an address a page has now');
+  assert.throws(function () { s.pages.publish('u1', { draftId: 'd3', title: 'X', slug: 'first', html: '', takeOldSlug: true }); }, { status: 409, code: 'slug_taken' });
+  assert.equal(s.pages.publish('u1', { draftId: 'd3', title: 'X', slug: 'free', html: '', takeOldSlug: true }).page.slug, 'free', 'an address never used needs no saying, and takes none amiss');
+  assert.equal(s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 'second', html: '<p>one</p>', takeOldSlug: true }).page.slug, 'third', 'a page published again stays where it is');
+  s.db.close();
+});
+
+test('OQ-13: security: one writer\'s old addresses are no one else\'s: saying so takes only your own', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 'first', html: '<p>ada</p>' });
+  s.pages.change('u1', 'd1', { slug: 'second', hideFromSearch: false });
+  s.pages.claim('u2', 'bo');
+  s.pages.publish('u2', { draftId: 'e1', title: 'T', slug: 'first', html: '<p>theirs</p>', takeOldSlug: true });
+  assert.deepEqual(s.pages.published('ada', 'first'), { moved: '/@ada/second' }, 'the other writer\'s old address still leads on');
+  assert.deepEqual(s.pages.oldSlugs('u1'), ['first']);
   s.db.close();
 });

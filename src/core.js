@@ -169,6 +169,35 @@
     return run ? a.slice(0, -run[2]) + b.slice(run[2]) : a + b;
   }
 
+  /**
+   * What is left of a paragraph when the piece between `before` and `after` goes: one space where it left
+   * two, none where it began or ended a line, before the punctuation that touched it or after an opening
+   * bracket, and no line it had to itself. All else stays as written.
+   */
+  function closeGap(before, after) {
+    var began = /(?:^|\n)[ \t]*$/.test(before);
+    var ended = /^[ \t]*(?:\\?\n|$)/.test(after);
+    var left = ended ? before.replace(/[ \t]+$/, '') : before;
+    var right = began ? after.replace(/^[ \t]+/, '') : closeSpaces(left, after);
+    if (began && ended) right = right.replace(/^\\?\n/, '');
+    if (!began && PUNCTUATED.test(after)) left = left.replace(/[ \t]+$/, '').replace(SPACED_RUN, '$1$2$1');
+    if (!right) left = left.replace(/(?<!\\)((?:\\\\)*)(?:\\?\n[ \t]*)+$/, '$1').trimEnd();
+    return joinMarkdownSegments(left, right);
+  }
+
+  /** Text that starts with closing punctuation, inside marks or not; `![` opens an image. */
+  var PUNCTUATED = /^[*_]*(?:[,.;:?)]|!(?!\[))/;
+  /** A closed run of bold or italic with spaces inside its end: its marks and its words. */
+  var SPACED_RUN = /(?<![*_])([*_]{1,3})([^\s*_][^*_]*?)[ \t]+\1$/;
+
+  /** `after` without its first spaces, inside marks or not, when `before` already ends in one or in an opening bracket. */
+  function closeSpaces(before, after) {
+    return /(?:[ \t]|\()[*_]*$/.test(before) ? after.replace(/^([*_]*)[ \t]+/, '$1') : after;
+  }
+
+  /** Stands for the words still to come, while one gap of several is closed. */
+  var MORE = '\uE004';
+
   function mergeAdjacentTextTokens(tokens) {
     if (!Array.isArray(tokens)) return [];
     var merged = [];
@@ -265,30 +294,37 @@
 
   function resolveInlineClean(rawVariantStr, opts) {
     var keepNotes = Boolean(opts && opts.keepNotes);
-    var tokens = parseInlineTokens(rawVariantStr);
-    var out = '';
-    for (var i = 0; i < tokens.length; i += 1) {
-      var tok = tokens[i];
-      if (tok.kind === 'note' || tok.kind === 'newthought') {
-        out = joinMarkdownSegments(out, resolveNoteToken(tok, keepNotes));
-      } else if (tok.kind === 'text') {
-        out = joinMarkdownSegments(out, tok.value);
-      } else if (tok.kind === 'alt') {
-        var idx = Math.max(0, Math.min(tok.active || 0, tok.options.length - 1));
-        var chosen = tok.options[idx] != null ? tok.options[idx] : '';
-        out = joinMarkdownSegments(out, chosen);
-      } else if (tok.kind === 'ghost') {
-        // Omit ghosted span completely
-      }
-    }
-    out = moveSpacesOutOfMarks(out)
-      .replace(/[ \t]{2,}/g, ' ')
-      .replace(/\n[ \t]+/g, '\n')
-      .replace(/[ \t]+([,.;:!?])(?!\[)/g, '$1') // `![` opens an image, not punctuation
-      .replace(/\([ \t]+/g, '(')
-      .replace(/[ \t]+\)/g, ')')
-      .trim();
-    return out;
+    return moveSpacesOutOfMarks(joinPieces(parseInlineTokens(rawVariantStr).map(function (tok) { return cleanToken(tok, keepNotes); }))).trim();
+  }
+
+  /** What an inline token leaves in the settled text: '' for one left out. */
+  function cleanToken(tok, keepNotes) {
+    if (tok.kind === 'text') return tok.value;
+    if (tok.kind === 'alt') return shownOption(tok);
+    return tok.kind === 'ghost' ? '' : resolveNoteToken(tok, keepNotes);
+  }
+
+  function shownOption(tok) {
+    return tok.options[Math.max(0, Math.min(tok.active || 0, tok.options.length - 1))] || '';
+  }
+
+  /**
+   * A paragraph's pieces as one text: the gap an empty piece leaves is closed (closeGap), and a line
+   * break with nothing after it goes. All else is as written: double spaces and code included.
+   * `join` puts two pieces that touch together, as Markdown unless given.
+   */
+  function joinPieces(pieces, join) {
+    var joined = join || joinMarkdownSegments;
+    var parts = pieces.reduce(function (kept, piece) {
+      if (piece) kept[kept.length - 1] = joined(kept[kept.length - 1], piece);
+      else kept.push('');
+      return kept;
+    }, ['']);
+    var text = parts.reduce(function (before, part, i) {
+      if (i === parts.length - 1) return closeGap(before, part);
+      return closeGap(before, part + MORE).slice(0, -1); // the line goes on after this part
+    });
+    return closeGap(text, '');
   }
 
   /**
@@ -299,7 +335,7 @@
     if (!readInline(text).flat) return text;
     return text.replace(createInlineRunRegex(), function (match) {
       var delim = getInlineRunDelimiter(match);
-      if (!delim) return match;
+      if (!delim || delim === '`') return match; // code's spaces are its own
       var inner = match.slice(delim.length, match.length - delim.length);
       if (inner.trim() === inner) return match;
       if (!inner.trim()) return inner;
@@ -1090,6 +1126,8 @@
     storedDraft: storedDraft,
     parseInlineTokens: parseInlineTokens,
     joinMarkdownSegments: joinMarkdownSegments,
+    closeGap: closeGap,
+    joinPieces: joinPieces,
     mergeAdjacentTextTokens: mergeAdjacentTextTokens,
     serializeInlineTokens: serializeInlineTokens,
     takeHolds: takeHolds,

@@ -42,6 +42,10 @@ test('an empty take makes an insertion or a deletion, and two identical takes no
   assert.equal(critic('A {big || >big} plan.\n'), 'A big plan.\n');
 });
 
+test('what is not left out goes as written: code, double spaces and line breaks', function () {
+  assert.equal(critic('Run `a  b`  ( x ) {~~ ~~} now.\\\nThen^[] on.\n'), 'Run `a  b`  ( x ) now.\\\nThen on.\n');
+});
+
 test('ghosted words are a deletion', function () {
   assert.equal(critic('It is {~~very~~} cheap.\n'), 'It is {--very--} cheap.\n');
   assert.equal(critic('It is {~~ ~~} cheap.\n'), 'It is cheap.\n');

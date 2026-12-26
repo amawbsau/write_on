@@ -1,7 +1,7 @@
 /*
  * Write_On: starting (focused writing review FW-01 to FW-04; docs/adr/0067). The rules of the first
  * launch and of coming back: a first launch opens an empty draft with the sample kept in the
- * Library, and offers the tour and the sample in one line; "Where you left off" is on until the
+ * Library, and offers the tour and the sample in one line, owed until it is answered; "Where you left off" is on until the
  * writer says otherwise; and the place the caret was in, so that a place that closes can put it
  * back. Pure: the page draws and keeps focus (src/starting-ui.js).
  */
@@ -37,34 +37,52 @@
     return { docs: [blank, sample], activeDocId: blank.id, sampleId: sample.id };
   }
 
+  /** The recovery copy brought the drafts back, or couldn't be read: not a new writer, as far as can be told (ADR 0080). */
+  function hasDrafts(boot) {
+    return boot.source === 'recovery' || boot.source === 'unread';
+  }
+
   /**
-   * Whether the line is offered: on a first launch (`boot.firstRun`) or while this tab still owes it
-   * (`boot.owed`), not over a recovered copy, not once anything has been written, and not in the
+   * Whether the line is offered: on a first launch (`boot.firstRun`) or while this device still owes
+   * it (`boot.owed`), not over a recovered copy, not once anything has been written, and not in the
    * journeys' kit.
    */
   function offers(boot) {
-    return Boolean(boot && (boot.firstRun || boot.owed)) && boot.source !== 'recovery' && !boot.edited && !boot.sampleFirst;
+    return Boolean(boot && (boot.firstRun || boot.owed)) && !hasDrafts(boot) && !boot.edited && !boot.sampleFirst;
   }
 
   /**
-   * The line held back for a session that came by a link (ADR 0072), or still showing when a link
-   * reloads the page, is owed. That is kept in the tab's history entry, which a reload keeps and a
-   * new tab does not have: `true`, or the id of the sample to offer with it. Never in storage.
+   * The line is owed from a first launch until it is answered: the tour started, the sample opened
+   * from it, or × pressed (T6, ADR 0067 as amended). That is kept in the settings record, on this
+   * device only, as `startOwed`: the openings it may still be offered at, and the sample to offer
+   * with it. A copy stored before this has none and owes nothing: a writer already at work is never
+   * offered it. Typing past it is no answer, so it is offered at no more than OPENINGS openings.
    */
-  var OWED = 'woStartOwed';
+  var OPENINGS = 3;
+  var ANSWERED = Object.freeze({ startOwed: Object.freeze({ left: 0, sample: '' }) });
 
-  /** What the entry says is owed: the sample's id, true, or false. Anything else is not believed. */
-  function owedIn(entry) {
-    var mark = entry && typeof entry === 'object' ? entry[OWED] : false;
-    return mark === true || (typeof mark === 'string' && mark !== '') ? mark : false;
+  /** Whether this launch is one that owes the line: a first launch, not one whose drafts the recovery copy brought back. */
+  function owes(boot) {
+    return Boolean(boot && boot.firstRun) && !hasDrafts(boot) && !boot.sampleFirst;
   }
 
-  /** The entry with the mark set (`true` or a sample's id) or taken away; whatever else it holds is kept. */
-  function withOwed(entry, mark) {
-    var next = Object.assign({}, entry && typeof entry === 'object' ? entry : null);
-    if (mark) next[OWED] = mark;
-    else delete next[OWED];
-    return next;
+  /** What the settings say is owed: `{ left, sample }`. Anything but a count from 1 to OPENINGS owes nothing. */
+  function owed(settings) {
+    var mark = settings && settings.startOwed;
+    var left = mark && !Array.isArray(mark) ? mark.left : 0;
+    if (!Number.isInteger(left) || left < 1 || left > OPENINGS) return { left: 0, sample: '' };
+    return { left: left, sample: typeof mark.sample === 'string' ? mark.sample : '' };
+  }
+
+  /** The setting at a first launch: owed, with the sample that launch made. */
+  function owing(sampleId) {
+    return { startOwed: { left: OPENINGS, sample: sampleId || '' } };
+  }
+
+  /** The setting once the line has been shown at one more opening; after the last, nothing is kept. */
+  function shownOnce(settings) {
+    var mark = owed(settings);
+    return mark.left > 1 ? { startOwed: { left: mark.left - 1, sample: mark.sample } } : { startOwed: { left: 0, sample: '' } };
   }
 
   /** The sample, while it is still among the drafts and not deleted: what "Open the sample draft" opens. */
@@ -99,9 +117,10 @@
 
   /**
    * The note a writer who never chose a view gets once (F6, ADR 0067): their theme showed Review,
-   * and the view is now Write. "Showing Write · Review", the button going back to Review.
+   * and the view is now Write. "Showing Write · Review ×", the button going back to Review. It
+   * stays until it is answered: Review, its close, or the first word typed (OQ-04 B).
    */
-  var WRITE_NOTE = { text: 'Showing Write', back: 'Review', ms: 12000 };
+  var WRITE_NOTE = { text: 'Showing Write', back: 'Review', close: 'Close this note' };
 
   /**
    * Whether this launch says so: drafts were stored (a return, so not a new writer), no view was
@@ -130,8 +149,12 @@
     blankDraft: blankDraft,
     firstDrafts: firstDrafts,
     offers: offers,
-    owedIn: owedIn,
-    withOwed: withOwed,
+    OPENINGS: OPENINGS,
+    ANSWERED: ANSWERED,
+    owes: owes,
+    owed: owed,
+    owing: owing,
+    shownOnce: shownOnce,
     sampleIn: sampleIn,
     leftOff: leftOff,
     chooseLeftOff: chooseLeftOff,

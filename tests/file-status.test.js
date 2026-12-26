@@ -56,9 +56,12 @@ test('written makes a meta for a draft without one, and leaves the rest of it al
 });
 
 test('the mark is the draft\'s own meta field, kept through Source view', function () {
-  assert.deepEqual(FileStatus.metaFields({ fileMark: 'abc', other: 1 }), { fileMark: 'abc' });
-  assert.deepEqual(FileStatus.metaFields({ fileMark: 7 }), {});
-  assert.deepEqual(FileStatus.metaFields(null), {});
+  var doc = draft('/x/a.md', {});
+  FileStatus.written(doc, 'abc');
+  var kept = require('../src/drafts.js').keptThroughSource(doc.meta, {});
+  assert.equal(kept.fileMark, doc.meta.fileMark);
+  assert.equal(FileStatus.holds({ meta: kept }, 'abc'), true);
+  assert.equal(FileStatus.holds({ meta: { fileMark: 7 } }, 'abc'), false);
 });
 
 test('the window title carries a mark while the file is behind, and loses it after', function () {

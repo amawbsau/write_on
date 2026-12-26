@@ -6,7 +6,7 @@
 // kept, with the images it shows (page-images.js). One page per draft: publishing again replaces it and
 // its images at the same address; unpublishing empties it, deletes its images and leaves the address
 // answering 410 Gone. A first publish goes out at the address it asks for, or is refused (stream #259 H5,
-// docs/adr/0061). Changing a page's address or the @name keeps the old ones leading to it, and no
+// docs/adr/0061); at one of the writer's own old addresses only when the publish says so (Q5). Changing a page's address or the @name keeps the old ones leading to it, and no
 // one else can take them. A writer may turn on an index of their published pages at /@name (PP3); it is
 // off until they do. Their pages and index are set in the typeface they choose (PP5), the reader's own
 // serif until then, and carry the name they give for them (stream #259 H3, docs/adr/0054), their @name until
@@ -14,6 +14,7 @@
 var http = require('./http.js');
 var pageHtml = require('./page-html.js');
 var pageImages = require('./page-images.js');
+var pageDrawings = require('./page-drawings.js');
 var pageIndex = require('./page-index.js');
 var pageFonts = require('./page-fonts.js');
 var pagesHost = require('./pages-host.js');
@@ -36,7 +37,7 @@ var FIRST_IMAGE = /<img src="(\/@\/images\/[0-9a-f]{64}\.[a-z]+)"/;
 var HttpError = http.HttpError;
 // A publish's fields and a change of a page's settings: these and nothing else.
 var BODIES = {
-  publish: { required: ['draftId', 'title', 'slug', 'html'], optional: ['images', 'hideFromSearch'] },
+  publish: { required: ['draftId', 'title', 'slug', 'html'], optional: ['images', 'drawings', 'hideFromSearch', 'takeOldSlug'] },
   change: { required: ['slug', 'hideFromSearch'] }
 };
 
@@ -58,8 +59,8 @@ var SQL = {
   dropOldName: 'DELETE FROM handle_redirects WHERE handle = ? AND user_id = ?',
   list: 'SELECT * FROM pages WHERE user_id = ? ORDER BY updated_at DESC, slug',
   ofDraft: 'SELECT * FROM pages WHERE user_id = ? AND draft_id = ?',
-  slugTaken: 'SELECT 1 FROM pages WHERE user_id = $user AND slug = $slug UNION ALL SELECT 1 FROM slug_redirects WHERE user_id = $user AND slug = $slug',
-  slugHeld: 'SELECT 1 FROM pages WHERE user_id = ? AND slug = ? AND draft_id <> ?',
+  slugHeld: 'SELECT 1 FROM pages WHERE user_id = ? AND slug = ?',
+  slugOld: 'SELECT 1 FROM slug_redirects WHERE user_id = ? AND slug = ?',
   insert: 'INSERT INTO pages (user_id, handle, slug, draft_id, title, html, hide_from_search, published_at, updated_at, state) ' +
     "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'published')",
   republish: "UPDATE pages SET title = ?, html = ?, hide_from_search = COALESCE(?, hide_from_search), published_at = COALESCE(published_at, ?), updated_at = ?, state = 'published' WHERE user_id = ? AND draft_id = ?",
@@ -76,7 +77,6 @@ var SQL = {
   setTypeface: 'UPDATE handles SET typeface = ? WHERE user_id = ?',
   name: 'SELECT display_name FROM handles WHERE user_id = ?',
   setName: 'UPDATE handles SET display_name = ? WHERE user_id = ?',
-  publishedAt: 'SELECT published_at FROM pages WHERE user_id = ? AND draft_id = ?',
   // A writer by their @name or an old one, with their @name now, whether their index is on and their typeface.
   writer: 'SELECT h.user_id, h.handle, h.index_on, h.typeface, h.display_name FROM handles h WHERE h.handle = $name UNION ALL ' +
     'SELECT h.user_id, h.handle, h.index_on, h.typeface, h.display_name FROM handle_redirects r JOIN handles h ON h.user_id = r.user_id WHERE r.handle = $name LIMIT 1',
@@ -142,15 +142,15 @@ function isOptionalFlag(value) {
   return value === undefined || typeof value === 'boolean';
 }
 
-/** A publish's fields, checked: { draftId, title, slug, html, images?, hideFromSearch? }, nothing else. */
+/** A publish's fields, checked: { draftId, title, slug, html, images?, drawings?, hideFromSearch?, takeOldSlug? }, nothing else. */
 function publishOf(body) {
   http.fields(body, BODIES.publish, 'bad_page');
   if (!isSlug(body.slug)) throw bad('bad_slug');
   var ok = isText(body.draftId, 100) && DRAFT_ID.test(body.draftId) &&
-    isText(body.title, TITLE_MAX) && typeof body.html === 'string' && isOptionalFlag(body.hideFromSearch);
+    isText(body.title, TITLE_MAX) && typeof body.html === 'string' && isOptionalFlag(body.hideFromSearch) && isOptionalFlag(body.takeOldSlug);
   if (!ok) throw bad('bad_page');
   if (body.html.length > HTML_MAX) throw new HttpError(413, 'too_large');
-  return { draftId: body.draftId, slug: body.slug, title: body.title.trim() || 'Untitled', html: body.html, hideFromSearch: body.hideFromSearch };
+  return { draftId: body.draftId, slug: body.slug, title: body.title.trim() || 'Untitled', html: body.html, hideFromSearch: body.hideFromSearch, takeOldSlug: body.takeOldSlug === true };
 }
 
 /** A change to a page's settings, checked: { slug, hideFromSearch }, both, nothing else. */
@@ -182,16 +182,31 @@ function toListed(row) {
   return { handle: row.handle, name: row.display_name, typeface: pageFonts.faceOf(row.typeface) };
 }
 
-/** The images a page shows: its fragment rebuilt with their addresses, and each one once. */
+/** Each drawing's SVGs by the address of its PNG, for the allowlist to write: a drawing sent without its PNG is none. */
+function picturesOf(drawings, srcs) {
+  var pictures = {};
+  drawings.forEach(function (d) {
+    if (srcs[d.ref]) pictures[srcs[d.ref]] = { svg: d.svg.path, dark: d.dark && d.dark.path };
+  });
+  return pictures;
+}
+
+/**
+ * The images a page shows: its fragment rebuilt with their addresses, and each one once. A drawing's SVG (and its
+ * second, for a dark page) is kept beside its PNG as one more file, within the same 15 MiB (docs/adr/0077).
+ */
 function withImages(page) {
   var images = pageImages.imagesOf(page.images);
+  var drawings = pageDrawings.drawingsOf(page.drawings);
+  var size = images.reduce(function (sum, image) { return sum + image.data.length; }, pageDrawings.bytesOf(drawings));
+  if (size > pageImages.PAGE_MAX) throw new HttpError(413, 'images_too_large');
   var srcs = {};
   images.forEach(function (image) { srcs[image.ref] = image.path; });
-  var html = pageHtml.sanitise(page.html, srcs);
+  var html = pageHtml.sanitise(page.html, srcs, picturesOf(drawings, srcs));
   var seen = {};
-  var shown = images.filter(function (image) {
-    var keep = !seen[image.hash] && html.indexOf('src="' + image.path + '"') !== -1;
-    seen[image.hash] = true;
+  var shown = images.concat(pageDrawings.filesOf(drawings)).filter(function (image) {
+    var keep = !seen[image.hash + image.ext] && html.indexOf('="' + image.path + '"') !== -1;
+    seen[image.hash + image.ext] = true;
     return keep;
   });
   return { html: html, images: shown };
@@ -214,9 +229,17 @@ function createPages(options) {
     return row ? row.handle : null;
   }
 
-  /** A new page's address, as asked (HO-13): refused if a page of theirs has it, or one had it and its readers are still sent on. */
-  function freeSlug(userId, wanted) {
-    if (q.slugTaken.get({ user: userId, slug: wanted })) throw new HttpError(409, 'slug_taken');
+  /**
+   * An address for one of the person's pages, as asked (HO-13), or refused (409 slug_taken): never one a page of
+   * theirs has. One a page of theirs had, whose readers are still sent on, only when it is taken knowingly
+   * (`takeOld`: changing a page's address always is, ADR 0024; a first publish says so, `takeOldSlug`, ADR 0061 as
+   * amended): the old address then stops leading to the page that moved, which keeps the address it has now.
+   */
+  function takeSlug(userId, wanted, takeOld) {
+    if (q.slugHeld.get(userId, wanted)) throw new HttpError(409, 'slug_taken');
+    if (!q.slugOld.get(userId, wanted)) return wanted;
+    if (!takeOld) throw new HttpError(409, 'slug_taken');
+    q.dropOldSlug.run(userId, wanted);
     return wanted;
   }
 
@@ -252,7 +275,7 @@ function createPages(options) {
 
   function publish(userId, request) {
     var page = publishOf(request);
-    var built = withImages(Object.assign({}, page, { images: request.images }));
+    var built = withImages(Object.assign({}, page, { images: request.images, drawings: request.drawings }));
     var name = handle(userId);
     if (!name) throw new HttpError(409, 'no_handle');
     var now = clock();
@@ -260,7 +283,7 @@ function createPages(options) {
     return db.transaction(function () {
       var existing = q.ofDraft.get(userId, page.draftId);
       if (existing) q.republish.run(page.title, built.html, hide, now, now, userId, page.draftId);
-      else q.insert.run(userId, name, freeSlug(userId, page.slug), page.draftId, page.title, built.html, hide || 0, now, now);
+      else q.insert.run(userId, name, takeSlug(userId, page.slug, page.takeOldSlug), page.draftId, page.title, built.html, hide || 0, now, now);
       keepImages(userId, page.draftId, built.images);
       return { created: !existing, page: toPage(q.ofDraft.get(userId, page.draftId)) };
     });
@@ -273,8 +296,7 @@ function createPages(options) {
       var row = q.ofDraft.get(userId, String(draftId));
       if (!row) throw new HttpError(404, 'not_found');
       if (wanted.slug !== row.slug) {
-        if (q.slugHeld.get(userId, wanted.slug, row.draft_id)) throw new HttpError(409, 'slug_taken');
-        q.dropOldSlug.run(userId, wanted.slug);
+        takeSlug(userId, wanted.slug, true);
         q.keepOldSlug.run(userId, row.slug, row.draft_id, clock());
       }
       q.move.run(wanted.slug, Number(wanted.hideFromSearch), userId, row.draft_id);
@@ -410,12 +432,7 @@ function createPages(options) {
     setTypeface: setTypeface,
     name: name,
     setName: setName,
-    /** When the person's page of a draft was first published, or null before it has been (a preview's frame, HE-04). */
-    publishedAt: function (userId, draftId) {
-      var row = q.publishedAt.get(userId, String(draftId));
-      return row ? row.published_at : null;
-    },
-    /** The person's old addresses, each still leading to one of their pages: a new page can't take one (HO-13). */
+    /** The person's old addresses, each still leading to one of their pages: a new page takes one only knowingly (HO-13). */
     oldSlugs: function (userId) { return q.allOldSlugs.all(userId).map(function (row) { return row.slug; }); },
     published: published,
     listed: listed,

@@ -12,7 +12,9 @@
  * to this app's own server. Slice H5 (docs/adr/0061): Publish opens on this tab for a draft that has a page,
  * or a writer with an @name and no blog (HO-12); before a draft's first publish the tab says where its
  * page will be, its last part the writer's to change (HO-13); and a draft is synced once before its first
- * publish, so its page is kept under the id every device knows it by. Opened as a file, as the desktop app or signed out, the tab doesn't show
+ * publish, so its page is kept under the id every device knows it by. Slice Q5: the preview asks the server nothing
+ * (the pages' shell is in the build, WriteOnPageShell: OQ-14), and a first publish at one of the writer's own old
+ * addresses is asked about first (OQ-13). Opened as a file, as the desktop app or signed out, the tab doesn't show
  * and nothing is asked. A UI part (docs/adr/0037): app.js calls install(app) once, then bind().
  */
 (function (root) {
@@ -20,6 +22,7 @@
 
   var Pages = root.WriteOnPages;
   var Notes = root.WriteOnNotes;
+  var Drawings = root.WriteOnDrawings;
   var Core = root.WriteOnCore;
   var Publish = root.WriteOnPublish;
   var DraftLists = root.WriteOnDraftLists;
@@ -104,16 +107,24 @@
       el('pagePreviewStage').replaceChildren.apply(el('pagePreviewStage'), on ? [previewFrame(html)] : []);
     }
 
+    /** The app's own stylesheet, which embeds the typefaces a page may be set in. */
+    function appCss() {
+      return Array.prototype.map.call(document.querySelectorAll('head style'), function (style) { return style.textContent; }).join('\n');
+    }
+
     /**
-     * The draft as its page (HE-04): the server's own page with no article, asked for by the draft's id alone,
-     * around the article made here, its images from the draft (a drawing as the PNG its page would carry).
+     * The draft as its page (HE-04, OQ-14): the pages' own shell, which the build carries (WriteOnPageShell), headed
+     * from what the server last said of my pages, around the article made here, its images from the draft (a drawing
+     * as its page would carry it: the SVG the page turns for a dark page, around its PNG; Q6, ADR 0077) and its
+     * typeface from the app's own files. Nothing is asked of the server.
      */
     async function openPreview() {
       var doc = app.activeDoc();
-      var frame = await Pages.frame(account().api, pageDraftId(doc));
-      if (!frame.ok) return app.accountUi.serverFailed(frame, onPagePanel);
       var shown = await app.exportDoc('page', doc);
-      showPreview(Pages.previewDoc(frame, Notes.article(shown, Core, Publish.renderHtmlRuns)));
+      var made = Pages.previewDoc(root.WriteOnPageShell, pagesKept, { page: activePage(), origin: location.origin, now: Date.now(), css: appCss(),
+        images: (shown.meta || {}).images, pictures: Drawings.pagePictures(doc) }, Notes.article(shown, Core, Publish.renderHtmlRuns));
+      showPreview(made.html);
+      el('pagePreviewFaceNote').classList.toggle('wo-hidden', made.faceShown);
       return el('pagePreviewHeading').focus();
     }
 
@@ -244,8 +255,22 @@
       el('pageNewSlugInput').setAttribute('aria-invalid', String(Boolean(message)));
     }
 
+    /** The question before a first publish at one of my own old addresses (OQ-13); '' takes it away. */
+    function askOldAddress(question) {
+      el('pageOldAddressQuestion').textContent = question;
+      el('pageOldAddressAsk').classList.toggle('wo-hidden', !question);
+      if (question) el('pageOldAddressNoBtn').focus();
+    }
+
+    /** Another address, then: the question goes and the field takes the focus. */
+    function keepOldAddress() {
+      askOldAddress('');
+      el('pageNewSlugInput').focus();
+    }
+
     /** The address a new page will have (HO-13): shown until the draft has a page, its last part as typed or as its title gives. */
     function renderNewAddress(page) {
+      askOldAddress('');
       ['pageNewAddressRow', 'pageNewSlugNote'].forEach(function (id) { el(id).classList.toggle('wo-hidden', Boolean(page)); });
       if (page) return showAddressProblem('');
       var v = addressShown();
@@ -348,6 +373,7 @@
     }
 
     function keepPage(page, message) {
+      pagesKept.oldSlugs = Pages.oldSlugsAfter(pagesKept, page);
       pagesKept.pages = [page].concat(pagesKept.pages.filter(function (p) { return p.draftId !== page.draftId; }));
       renderPagePanel();
       pageResult(message);
@@ -383,26 +409,34 @@
       return addressRefused(res.message);
     }
 
-    /** Publishes `draft`, hidden from search engines or not, at `slug` if it is its first publish (a page stays where it is). */
-    async function publishPage(draft, hide, slug) {
+    /**
+     * Publishes `draft`, hidden from search engines or not, at `slug` if it is its first publish (a page stays where it
+     * is); `takeOld` when the writer has said that one of their own old addresses is to lead here now (OQ-13).
+     */
+    async function publishPage(draft, hide, slug, takeOld) {
       if (!draft || !(await claimHandleFirst())) return;
       var doc = await syncedFirst(draft);
       var sent = await app.exportDoc('page', doc);
       var article = Notes.article(sent, Core, Publish.renderHtmlRuns, { keepImageRefs: true });
-      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide, slug: slug }));
+      var res = await Pages.publish(account().api, Pages.body(sent, article, pageDraftId(doc), { hideFromSearch: hide, slug: slug, takeOld: takeOld, drawings: Drawings.pagePictures(doc) }));
       if (!res.ok) return publishFailed(res);
       chosen = { docId: null, slug: null };
-      await published(doc);
+      // Undo may have replaced the draft's object while the publish was away (stream #188): the one now among the drafts is marked.
+      await published(app.draftById(doc.id) || doc);
       keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
       if (doc.id === app.state.activeDocId) app.wentOut({ kind: 'page' }); // the end is offered after a publish (FW-15, ADR 0065)
     }
 
-    /** The open draft: at the address shown for a first publish, which is checked before anything is sent, the @name included. */
-    function publishOpenDraft() {
+    /**
+     * The open draft: at the address shown for a first publish, which is checked before anything is sent, the @name
+     * included. One of my own old addresses is asked about first (OQ-13), and taken only once `agreed`.
+     */
+    function publishOpenDraft(agreed) {
       var page = activePage();
-      var shown = page ? { slug: page.slug, problem: '' } : addressShown();
+      var shown = page ? { slug: page.slug, problem: '', old: '' } : addressShown();
       if (shown.problem) return addressRefused(shown.problem);
-      return publishPage(app.activeDoc(), el('pageHideCheck').checked, shown.slug);
+      if (shown.old && agreed !== true) return askOldAddress(shown.old);
+      return publishPage(app.activeDoc(), el('pageHideCheck').checked, shown.slug, Boolean(shown.old));
     }
 
     async function unpublishPage(draftId) {
@@ -507,6 +541,8 @@
       el('pagePreviewDeskBtn').addEventListener('click', function () { previewAs(false); });
       el('pagePreviewPhoneBtn').addEventListener('click', function () { previewAs(true); });
       el('pageNewSlugInput').addEventListener('input', onNewSlugTyped);
+      el('pageOldAddressNoBtn').addEventListener('click', keepOldAddress);
+      el('pageOldAddressYesBtn').addEventListener('click', pageAction(function () { return publishOpenDraft(true); }));
       el('pageHandleInput').addEventListener('input', function () { renderNewAddress(activePage()); });
     }
 

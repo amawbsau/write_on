@@ -54,7 +54,7 @@
   }
 
   function inline(raw, Core) {
-    return Core.parseInlineTokens(raw).map(tokenText).join('').replace(/[ \t]{2,}/g, ' ').trim();
+    return Core.joinPieces(Core.parseInlineTokens(raw).map(tokenText)).trim();
   }
 
   /** A table's shown take, each cell's own takes, ghosts and notes marked; a ghosted table is left out, as code is. */

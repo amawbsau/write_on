@@ -15,6 +15,7 @@
   var Account = root.WriteOnAccount;
   var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
+  var SourceText = root.WriteOnSourceText;
   var ShelfSync = root.WriteOnShelfSync;
   var Shelves = root.WriteOnShelves;
   var ProblemLog = root.WriteOnProblemLog;
@@ -855,19 +856,23 @@
       });
     }
 
-    /** The page's draft from the server's; an existing one keeps its id, file and this device's Time-Lapse. */
+    /** The page's draft from the server's: `old` itself brought up to date, all that only this device holds kept, or a new one. */
     function draftFromServer(draft, old) {
-      var meta = Object.assign({}, draft.meta);
-      if (old) {
-        meta.historySnapshots = old.meta.historySnapshots;
-        meta.sessionStats = old.meta.sessionStats;
-      }
-      var doc = Core.storedDraft(Core.parseWorkingMarkdown(draft.text, { id: old ? old.id : undefined, title: draft.title, filePath: old ? old.filePath : null, meta: meta }));
-      doc.title = draft.title;
+      var fresh = Core.storedDraft(Core.parseWorkingMarkdown(draft.text, { title: draft.title, meta: Sync.metaHere(draft.meta, old && old.meta) }));
+      fresh.title = draft.title;
+      var doc = old ? SourceText.takeIn(old, fresh) : fresh;
       doc.updatedAt = draft.updatedAt || Date.now();
       doc.editedAt = doc.updatedAt;
       // Words written on another device aren't today's words here.
       state.seenDrafts[doc.id] = { text: Core.serializeWorkingMarkdown(doc, { forComparing: true }), at: doc.editedAt };
+      return doc;
+    }
+
+    /** The same for a sync: another device's words are in no Undo step here (ADR 0035). */
+    function draftFromSync(draft, old) {
+      var was = old && JSON.stringify(old);
+      var doc = draftFromServer(draft, old);
+      if (old) app.stepsAfterSync(doc, was);
       return doc;
     }
 
@@ -920,7 +925,8 @@
 
     function afterSyncPass(run) {
       var book = syncBooks()[account.user.id];
-      var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromServer });
+      if (state.sourceMode) run.changes = []; // Source was opened meanwhile and shows the text from before: the next pass fetches them again
+      var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
       keepSyncBooks();
       showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
       if (applied.touched.length || applied.dropped.length) {
@@ -930,6 +936,7 @@
           forgetSnapshotArchive(id);
         });
         keepADraftShown();
+        app.finishUi.arrived(); // a finished draft changed on another device is taken as it comes (OQ-09, ADR 0065)
         renderPageBlocks();
         saveToStorage();
       }

@@ -28,14 +28,14 @@
 
 .wo-tour-title {
   margin: 0 0 6px;
-  font-size: 16px;
+  font-size: calc(16px + var(--wo-chrome-step));
   font-weight: 600;
   color: var(--wo-ink);
 }
 
 .wo-tour-text {
   margin: 0 0 12px;
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
 }
@@ -54,7 +54,7 @@
 
 .wo-tour-count {
   margin-right: auto;
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   color: var(--wo-ink-soft);
 }
 

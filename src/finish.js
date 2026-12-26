@@ -7,6 +7,11 @@
  *   meta.wayOut:     the kind of the last save, copy or publish ('docx', 'clean-md-copy',
  *                    'linkedin'…: WAYS below, and 'share-' before a file's kind for the share sheet)
  * Neither is in the working .md. Pure: src/finish-ui.js draws the page's line and the message.
+ *
+ * A finished draft is read-only until it is moved back to Drafts (OQ-09 B, ADR 0065's amendment of
+ * 25 December 2026): `locked` is the one question every way of changing the text asks, and `kept`,
+ * `changed` and `putBack` are the guard at the save: the piece as it was, whether it still is, and
+ * the draft put back as it was when something changed it all the same.
  */
 (function (root) {
   'use strict';
@@ -15,7 +20,6 @@
   var DraftLists = root.WriteOnDraftLists || require('./draft-lists.js');
 
   var SHARE = 'share-';
-  var KIND_MAX = 40;
 
   // Every way out: [what the message leads with before a name, where the finished page says it went].
   var WAYS = {
@@ -34,6 +38,12 @@
     ghost: ['Published to', 'published to your blog'],
     page: ['Published as', 'published as a Write_On page']
   };
+
+  // What a refused change says, and the way to change the piece that it offers.
+  var READ_ONLY = { text: 'This piece is finished. Move back to Drafts to change it.', back: 'Move back to Drafts' };
+
+  // The keys that would change the text where the caret is; with Ctrl, Cmd or Alt a key is a shortcut, answered elsewhere.
+  var CHANGING_KEYS = ['Enter', 'Backspace', 'Delete'];
 
   function metaOf(doc) {
     return (doc && doc.meta) || {};
@@ -116,13 +126,39 @@
     return Boolean(doc) && DraftLists.listOf(doc) === 'drafts';
   }
 
-  /** The two fields, as the draft keeps them (kept through Source, ADR 0035). */
-  function metaFields(meta) {
-    var m = meta || {};
-    var out = {};
-    if (finishedAt(m)) out.finishedAt = m.finishedAt;
-    if (typeof m.wayOut === 'string' && m.wayOut && m.wayOut.length <= KIND_MAX) out.wayOut = m.wayOut;
-    return out;
+  /** Whether the draft's text cannot be changed: it is finished (and not deleted). */
+  function locked(doc) {
+    return Boolean(doc) && DraftLists.listOf(doc) === 'finished';
+  }
+
+  /** The piece itself: what a reader gets. Its notes, cards, plan and where it went are not it. */
+  function piece(doc) {
+    var meta = metaOf(doc);
+    return JSON.stringify([doc.title, doc.blocks, meta.images, meta.references]);
+  }
+
+  /** A finished draft as it is now, to hold later changes against. */
+  function kept(doc) {
+    return { id: doc.id, piece: piece(doc), all: JSON.stringify(doc) };
+  }
+
+  /** Whether the piece `was` holds is no longer what `doc` says. A draft it does not hold has not changed. */
+  function changed(was, doc) {
+    return Boolean(was && doc) && was.id === doc.id && was.piece !== piece(doc);
+  }
+
+  /** The draft as it was kept, whole, in the same object: what was changed with the text goes back with it. */
+  function putBack(was, doc) {
+    Object.keys(doc).forEach(function (name) { delete doc[name]; });
+    return Object.assign(doc, JSON.parse(was.all));
+  }
+
+  /** What a key pressed in a finished page's text is: 'refused' (it would change it), 'tab' (it moves on, as anywhere) or '' (reading). */
+  function keyIn(ev) {
+    var key = String(ev.key || '');
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return '';
+    if (key === 'Tab') return 'tab';
+    return key.length === 1 || CHANGING_KEYS.indexOf(key) !== -1 ? 'refused' : '';
   }
 
   var WriteOnFinish = {
@@ -133,7 +169,12 @@
     line: line,
     said: said,
     offered: offered,
-    metaFields: metaFields
+    READ_ONLY: READ_ONLY,
+    locked: locked,
+    kept: kept,
+    changed: changed,
+    putBack: putBack,
+    keyIn: keyIn
   };
 
   root.WriteOnFinish = WriteOnFinish;

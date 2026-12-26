@@ -21,7 +21,7 @@
 .wo-cite-reference {
   margin: 0 0 0.5rem;
   min-height: 1.3em;
-  font-size: 0.86rem;
+  font-size: calc(0.86rem + var(--wo-chrome-step));
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -29,14 +29,14 @@
   display: grid;
   gap: 0.2rem;
   margin-bottom: 0.5rem;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem + var(--wo-chrome-step));
 }
 .wo-cite-field input {
   width: 100%;
   min-height: 2rem;
   box-sizing: border-box;
   font: inherit;
-  font-size: 0.9rem;
+  font-size: calc(0.9rem + var(--wo-chrome-step));
 }
 .wo-cite-results {
   display: grid;
@@ -53,7 +53,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.84rem;
+  font-size: calc(0.84rem + var(--wo-chrome-step));
   text-align: left;
   cursor: pointer;
   overflow-wrap: anywhere;
@@ -63,25 +63,25 @@
 }
 .wo-cite-results-note {
   margin: 0 0 0.5rem;
-  font-size: 0.8rem;
+  font-size: calc(0.8rem + var(--wo-chrome-step));
   opacity: 0.85;
 }
 .wo-cite-results-note:empty { display: none; }
 .wo-references-modal { width: min(46rem, calc(100vw - 1.5rem)); }
-.wo-references-hint { margin: 0 0 0.6rem; font-size: 0.9rem; }
+.wo-references-hint { margin: 0 0 0.6rem; font-size: calc(0.9rem + var(--wo-chrome-step)); }
 #referencesInput {
   width: 100%;
   box-sizing: border-box;
   min-height: 14rem;
   font-family: var(--wo-font-mono);
-  font-size: 0.82rem;
+  font-size: calc(0.82rem + var(--wo-chrome-step));
   line-height: 1.45;
   resize: vertical;
 }
 .wo-references-unread {
   margin: 0.5rem 0 0;
   padding-left: 1.1rem;
-  font-size: 0.82rem;
+  font-size: calc(0.82rem + var(--wo-chrome-step));
   overflow-wrap: anywhere;
 }
 .wo-references-unread:empty { display: none; }

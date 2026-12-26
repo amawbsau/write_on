@@ -22,7 +22,7 @@ html.wo-mode-skim .wo-page-footer-actions {
 .wo-skim-one {
   margin: 0 0 6px;
   font-family: var(--wo-font-sans);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   font-weight: 600;
 }
 
@@ -73,7 +73,7 @@ html.wo-mode-skim .wo-page-footer-actions {
 .wo-skim-label {
   margin-right: 8px;
   font-family: var(--wo-font-sans);
-  font-size: 12px;
+  font-size: calc(12px + var(--wo-chrome-step));
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -87,7 +87,7 @@ html.wo-mode-skim .wo-page-footer-actions {
 .wo-skim-empty {
   margin: 2px 0 6px 8px;
   font-family: var(--wo-font-sans);
-  font-size: 13px;
+  font-size: calc(13px + var(--wo-chrome-step));
   line-height: 1.45;
   color: var(--wo-ink);
 }

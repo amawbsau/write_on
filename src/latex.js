@@ -89,7 +89,7 @@
   /** A run's escaped words in its style: code, bold, italic or both, struck through (ulem's \\sout) or not. */
   function latexStyled(r, esc) {
     if (r.strike) return '\\sout{' + latexStyled(Object.assign({}, r, { strike: false }), esc) + '}';
-    if (r.code) return '\\texttt{' + esc + '}';
+    if (r.code) return '\\texttt{' + esc.replace(/ {2,}/g, function (run) { return '\\ '.repeat(run.length); }) + '}'; // TeX makes one of plain spaces
     if (r.bold && r.italic) return '\\textbf{\\emph{' + esc + '}}';
     if (r.bold) return '\\textbf{' + esc + '}';
     if (r.italic) return '\\emph{' + esc + '}';

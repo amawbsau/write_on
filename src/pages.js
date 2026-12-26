@@ -12,7 +12,9 @@
  * in the draft's meta of what its page was published from (meta.pageMark), so the tab can say when the page is behind
  * the draft; and a preview made here, in the server's own page, before anything is sent. Stream #259, H5 (docs/adr/0061):
  * where Publish opens, and the address a new page will have, shown before its first publish with its last part the
- * writer's to change. Pure: the page passes in the API client (WriteOnAccount.client).
+ * writer's to change. Q5: that address may be one of the writer's own old ones, once they say so (OQ-13); and the
+ * preview asks the server nothing: the pages' shell is in the build (WriteOnPageShell, the server's own file, copied by
+ * scripts/build-single-html.js) and is passed in here (OQ-14). Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
   'use strict';
@@ -27,6 +29,7 @@
   var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var IMAGE_REF = /<img src="wo-img:\/\/([^"]+)"/g;
+  var IMAGE_TAG = /<img src="([^"]*)"[^>]*>/g;
 
   // The typefaces a writer's pages may be set in, in the server's order (server/lib/page-fonts.js): the
   // reader's own serif first, the default, then the app's embedded faces that suit reading (src/fonts.css).
@@ -64,8 +67,11 @@
   var OFFLINE = 'Can’t reach Write_On’s server just now. Nothing was changed.';
   var SIGNED_OUT = 'You’ve been signed out. Sign in again to publish.';
   var FAILED = 'The page couldn’t be changed just now. Try again.';
-  // A new page can't take an address one of the writer's pages has or had (the server's rule, docs/adr/0061).
+  // A new page can't take an address one of the writer's pages has, nor one it had unless they say so (the server's rule, docs/adr/0061).
   var SLUG_USED = 'One of your pages has that address, or had it before. Try another.';
+  var OLD_ASK = 'This address used to point at another page of yours. Use it here? Readers who follow the old link will then get this page; the other page keeps the address it has now.';
+  // A typeface's rule for one of its files, as the pages' stylesheet asks the server for it (server/lib/page-shell.js).
+  var FACE_FILE = /@font-face\{[^}]*url\(\/@\/fonts\/([a-z0-9.-]+)\)[^}]*\}\n?/g;
   // What a refused publish says of the address, which the tab says under its field.
   var ABOUT_ADDRESS = ['slug_taken', 'bad_slug'];
   var ADDRESS_NOTE = 'The last part is yours to change before you publish. Afterwards it can still be changed: the old address then sends readers to the new one.';
@@ -116,18 +122,26 @@
     return slug;
   }
 
+  /** What to ask before a first publish at `slug` (OQ-13): the question when it is one of the writer's own old addresses, else ''. */
+  function oldAsk(oldSlugs, slug) {
+    return (oldSlugs || []).indexOf(slugOf(slug)) !== -1 ? OLD_ASK : '';
+  }
+
   /**
    * Before a draft's first publish (HO-13): where its page will be. `kept` is what the server says of my pages
    * ({ handle, site, pages, oldSlugs }); `o.typed` the @name being typed before one is claimed, `o.chosen` the last
-   * part as the writer has typed it (null until they do). Gives { prefix, slug, problem, note }.
+   * part as the writer has typed it (null until they do). Gives { prefix, slug, problem, note, old }: `old` is the
+   * question to ask before publishing at one of their own old addresses (OQ-13), '' for any other.
    */
   function newAddress(kept, doc, o) {
     var title = String((doc && doc.title) || '').trim();
     var chosen = typeof o.chosen === 'string';
     var name = kept.handle || handleOf(o.typed) || 'yourname';
+    var slug = chosen ? o.chosen : freeSlug(slugFor(title), kept.pages, kept.oldSlugs);
     return {
       prefix: (kept.site || o.origin + '/@' + name) + '/',
-      slug: chosen ? o.chosen : freeSlug(slugFor(title), kept.pages, kept.oldSlugs),
+      slug: slug,
+      old: oldAsk(kept.oldSlugs, slug),
       problem: chosen ? slugProblem(o.chosen) : '',
       note: (title ? '' : UNTITLED_NOTE) + ADDRESS_NOTE
     };
@@ -160,20 +174,35 @@
     return images;
   }
 
+  /** The drawings among the images sent, each as its page shows it ({ id: { svg, dark? } }, WriteOnDrawings.pagePictures), or null for none. */
+  function drawingsOf(images, pictures) {
+    var ids = Object.keys(pictures || {}).filter(function (id) { return Object.prototype.hasOwnProperty.call(images, id); });
+    if (!ids.length) return null;
+    var drawings = {};
+    ids.forEach(function (id) { drawings[id] = pictures[id]; });
+    return drawings;
+  }
+
   /**
    * What a publish sends: the draft's id (the server's, once synced, so every device publishes it at
    * the same address; else this device's), its title, the address chosen for it (`options.slug`, HO-13; the one
    * its title gives when none was; a page already published stays where it is), the article (its
    * images as the draft's wo-img://id: WriteOnNotes.article with keepImageRefs), the images it shows,
-   * and whether search engines may list it.
+   * and whether search engines may list it; and, only when the writer has said so (`options.takeOld`, OQ-13),
+   * that the address is one of their own old ones, to be taken for this page. A drawing it shows goes twice (Q6,
+   * docs/adr/0077): in `images` as its PNG, as before, and in `drawings` as the SVG the page shows (`options.drawings`).
    */
   function body(doc, article, draftId, options) {
+    var o = options || {};
     var title = String((doc && doc.title) || '').trim() || 'Untitled';
-    var chosen = options && typeof options.slug === 'string';
-    return {
-      draftId: String(draftId || doc.id), title: title, slug: chosen ? slugOf(options.slug) : slugFor(title), html: article.html,
-      images: imagesOf(doc, article.html), hideFromSearch: Boolean(options && options.hideFromSearch)
+    var sent = {
+      draftId: String(draftId || doc.id), title: title, slug: typeof o.slug === 'string' ? slugOf(o.slug) : slugFor(title), html: article.html,
+      images: imagesOf(doc, article.html), hideFromSearch: Boolean(o.hideFromSearch)
     };
+    var drawings = drawingsOf(sent.images, o.drawings);
+    if (drawings) sent.drawings = drawings;
+    if (o.takeOld) sent.takeOldSlug = true;
+    return sent;
   }
 
   var failure = Account.failureWith({ offline: OFFLINE, signedOut: SIGNED_OUT, codes: MESSAGES, other: FAILED });
@@ -257,20 +286,57 @@
   }
 
   /**
-   * The writer's own page with no article, from the server (HE-04): { ok, before, after }, for a preview made
-   * here. Only the draft's id is sent, so the page's first date shows; nothing of the draft's words.
+   * The typefaces' files in a page's head, from the app's own (OQ-14): each rule that asks the server for a file
+   * (/@/fonts/…) is given that file as the app's stylesheet (`css`) embeds it, so the frame asks for nothing; a
+   * rule whose file the app doesn't hold is left out. Gives { html, all }: `all` false when any was left out.
    */
-  function frame(api, draftId) {
-    return api.get(ROUTE + '/preview?draftId=' + encodeURIComponent(draftId)).then(function (result) {
-      var a = Account.answer(result, [200]);
-      if (!a.ok || typeof a.json.before !== 'string' || typeof a.json.after !== 'string') return failure(result);
-      return { ok: true, before: a.json.before, after: a.json.after };
+  function withFaces(shell, before, css) {
+    var from = before.indexOf('<style>');
+    var to = before.indexOf('</style>', from);
+    var held = shell.embedded(css);
+    var all = true;
+    var style = before.slice(from, to).replace(FACE_FILE, function (rule, name) {
+      var has = Object.prototype.hasOwnProperty.call(held, name);
+      if (!has) all = false;
+      return has ? rule.replace('/@/fonts/' + name, 'data:font/woff2;base64,' + held[name]) : '';
+    });
+    return { html: before.slice(0, from) + style + before.slice(to), all: all };
+  }
+
+  /** Where a writer's pages link home, as the server has it: '' at the root of their own subdomain, else under /@name. */
+  function homeOf(kept, origin) {
+    return kept.site && kept.site !== origin + '/@' + kept.handle ? '' : undefined;
+  }
+
+  /**
+   * An article with each drawing written as its page will show it (Q6, docs/adr/0077): the shell's own picture, as the
+   * server writes it, around the image whose data is the drawing's PNG (`images`: the draft as exported for a page).
+   */
+  function withDrawings(shell, html, images, pictures) {
+    var byPng = {};
+    Object.keys(pictures || {}).forEach(function (id) {
+      if (images[id]) byPng[images[id].dataUri] = pictures[id];
+    });
+    return html.replace(IMAGE_TAG, function (tag, src) {
+      var has = Object.prototype.hasOwnProperty.call(byPng, src);
+      return has ? shell.drawing(tag, byPng[src].svg, byPng[src].dark) : tag;
     });
   }
 
-  /** The preview's whole document: the server's page around the draft's article (WriteOnNotes.article, images embedded). */
-  function previewDoc(parts, article) {
-    return parts.before + article.html + parts.after;
+  /**
+   * The preview's whole document (HE-04, OQ-14): the pages' own shell (`shell`: WriteOnPageShell, the server's file
+   * as the build carries it) around the draft's article (WriteOnNotes.article, images embedded), headed as the
+   * server would head it from what it last said of my pages (`kept`), with nothing asked of it. `o` is
+   * { page: the draft's page if it has one, origin, now, css: the app's stylesheet, for its typefaces, and, for its
+   * drawings (Q6), images: the exported draft's, and pictures: WriteOnDrawings.pagePictures }.
+   * Gives { html, faceShown }: `faceShown` false when the page's typeface isn't in the app to show.
+   */
+  function previewDoc(shell, kept, o, article) {
+    var first = o.page && o.page.publishedAt;
+    var parts = shell.frame({ handle: kept.handle, name: kept.name, index: kept.index, typeface: kept.typeface, home: homeOf(kept, o.origin),
+      publishedAt: first || o.now, updatedAt: o.now });
+    var head = withFaces(shell, parts.before, o.css);
+    return { html: head.html + withDrawings(shell, article.html, o.images || {}, o.pictures) + parts.after, faceShown: head.all };
   }
 
   /** Turns the index of my pages on or off: whether it now is, or why not. */
@@ -325,6 +391,16 @@
    */
   function idFor(pages, synced, local) {
     return !pageOf(pages, synced) && pageOf(pages, local) ? local : synced;
+  }
+
+  /**
+   * My old addresses once `page` is as the server now has it (OQ-13): the address it has is old no longer, and the
+   * one it had before, if it moved, now is. So the tab knows which to ask about without asking the server again.
+   */
+  function oldSlugsAfter(kept, page) {
+    var was = pageOf(kept.pages, page.draftId);
+    var moved = was && was.slug !== page.slug ? [was.slug] : [];
+    return (kept.oldSlugs || []).concat(moved).filter(function (slug) { return slug !== page.slug; });
   }
 
   function pageOf(pages, draftId) {
@@ -416,7 +492,6 @@
     sent: sent,
     behind: behind,
     metaFields: metaFields,
-    frame: frame,
     previewDoc: previewDoc,
     claim: claim,
     publish: publish,
@@ -424,6 +499,7 @@
     change: change,
     pageOf: pageOf,
     idFor: idFor,
+    oldSlugsAfter: oldSlugsAfter,
     view: view,
     unpublishedLine: unpublishedLine,
     listView: listView

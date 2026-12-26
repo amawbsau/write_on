@@ -45,7 +45,7 @@ kbd {
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font-family: var(--wo-font-sans);
-  font-size: 14px;
+  font-size: calc(14px + var(--wo-chrome-step));
   font-weight: 600;
   transform: translateY(calc(-100% - 16px));
 }
