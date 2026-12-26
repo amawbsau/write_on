@@ -205,14 +205,28 @@
     return null;
   }
 
-  /** The paragraph with the picture's caption, or null when it would not read back as typed with all else as it was. */
-  function withCaption(place, caption) {
-    function captioned(words) { return place.before + pieceMd(place.run, words) + place.after; }
-    var wanted = shownRuns(captioned(MARK)).map(function (run) {
-      return run.alt === MARK ? Object.assign({}, run, { text: caption, alt: caption }) : run;
+  /** The paragraph with `words` as the caption or the LaTeX of the piece at `place`, or null when it would not read back as typed with all else as it was. */
+  function withWords(place, words) {
+    function written(as) { return place.before + pieceMd(place.run, as) + place.after; }
+    var wanted = shownRuns(written(MARK)).map(function (run) {
+      if (run.text !== MARK) return run;
+      return Object.assign({}, run, run.math ? { text: words } : { text: words, alt: words });
     });
-    var holds = plainAlt(caption) === caption && JSON.stringify(shownRuns(captioned(caption))) === JSON.stringify(wanted);
-    return holds ? captioned(caption) : null;
+    return JSON.stringify(shownRuns(written(words))) === JSON.stringify(wanted) ? written(words) : null;
+  }
+
+  function withCaption(place, caption) {
+    return plainAlt(caption) === caption ? withWords(place, caption) : null;
+  }
+
+  var REFUSED_EQUATION = 'The draft can’t keep this equation as typed, so nothing has changed. Usually it is a $ (write \\$), a || (write \\|), ' +
+    'a line break (put it on one line), or a number right after it.';
+
+  /** Whether a saved file gives the equation back whole: a blank line, or a line that starts as a list item does, would cut it. */
+  function staysWhole(equation) {
+    if (equation.indexOf('\n') === -1) return true;
+    var blocks = Core.parseWorkingMarkdown(equation).blocks;
+    return blocks.length === 1 && blocks[0].variants[0] === equation.replace(/\s*\n\s*/g, ' ');
   }
 
   function refusedCaption(kept) {
@@ -519,18 +533,20 @@
       };
 
       el('mathInput').value = tex;
+      el('mathInput').removeAttribute('aria-invalid');
       el('mathDisplayCheck').checked = isDisplay;
       refreshMathPreviewBox();
       showPopover('mathPopover', mathSpan);
       el('mathInput').focus();
     }
 
-    /** The equation the editor holds, as Markdown; nothing when it is removed or emptied. */
-    function editedEquation(removeToken) {
-      var nextTex = el('mathInput').value.trim();
-      var isDisp = Boolean(el('mathDisplayCheck').checked);
-      if (removeToken || !nextTex) return '';
-      return mathMd(nextTex, isDisp);
+    /** The paragraph with the equation as the editor holds it, or without one removed or emptied; null when the draft can't keep it. */
+    function withEditedEquation(place, removeToken) {
+      var tex = el('mathInput').value.trim();
+      if (removeToken || !tex) return Core.closeGap(place.before, place.after);
+      var display = Boolean(el('mathDisplayCheck').checked);
+      if (!staysWhole(mathMd(tex, display))) return null;
+      return withWords(Object.assign({}, place, { run: { math: true, display: display } }), tex);
     }
 
     function applyMathPopoverChanges(removeToken) {
@@ -542,9 +558,14 @@
       var place = pieceAt(blk.variants[blk.activeVariant] || '', 'math', target.mathIndex);
       if (!place) return false;
 
+      var next = withEditedEquation(place, removeToken);
+      if (next === null) {
+        el('mathInput').setAttribute('aria-invalid', 'true');
+        showToast(REFUSED_EQUATION);
+        return false;
+      }
       pushUndoSnapshot();
-      var equation = editedEquation(removeToken);
-      blk.variants[blk.activeVariant] = equation ? place.before + equation + place.after : Core.closeGap(place.before, place.after);
+      blk.variants[blk.activeVariant] = next;
 
       closeAllPopoversExcept(null);
       renderSingleBlock(target.blockId);
@@ -562,9 +583,14 @@
     function wrapAsMath(blk, selInfo) {
       var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
       var cleanTex = Core.stripMarkdownFormatting(parts.selectedMd).replace(/^\$+|\$+$/g, '').trim() || 'E = mc^2';
+      var next = withWords({ before: parts.beforeMd, after: parts.afterMd, run: { math: true, display: false } }, cleanTex);
+      if (next === null) {
+        showToast(REFUSED_EQUATION);
+        return null;
+      }
       pushUndoSnapshot();
       var priorCount = piecesOf(parts.beforeMd, 'math').length;
-      blk.variants[blk.activeVariant] = parts.beforeMd + '$' + cleanTex + '$' + parts.afterMd;
+      blk.variants[blk.activeVariant] = next;
       el('selectionToolbar').classList.add('wo-hidden');
       state.selectionState = null;
       clearBrowserSelection();
@@ -614,7 +640,10 @@
       on('mathCloseBtn', 'click', function () {
         closeAllPopoversExcept(null);
       });
-      on('mathInput', 'input', refreshMathPreviewBox);
+      on('mathInput', 'input', function () {
+        el('mathInput').removeAttribute('aria-invalid');
+        refreshMathPreviewBox();
+      });
       on('mathInput', 'keydown', function (ev) {
         if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
           ev.preventDefault();
