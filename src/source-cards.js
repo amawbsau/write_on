@@ -439,11 +439,6 @@
     }).length;
   }
 
-  /** The field, as the draft keeps it (kept whole through Source, ADR 0035). */
-  function metaFields(meta) {
-    return isRecord(meta.sourceCards) ? { sourceCards: meta.sourceCards } : {};
-  }
-
   var WriteOnSourceCards = {
     LIMITS: LIMITS,
     read: read,
@@ -462,8 +457,7 @@
     quote: quote,
     unquote: unquote,
     inEssay: inEssay,
-    placeAfter: placeAfter,
-    metaFields: metaFields
+    placeAfter: placeAfter
   };
 
   root.WriteOnSourceCards = WriteOnSourceCards;

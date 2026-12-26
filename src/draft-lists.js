@@ -115,15 +115,6 @@
     return first ? first.id : null;
   }
 
-  /** The two fields, as the draft keeps them (its metaFields: kept through Source, ADR 0035). */
-  function metaFields(meta) {
-    var m = meta || {};
-    var out = {};
-    if (m.finished === true) out.finished = true;
-    if (typeof m.deletedAt === 'number') out.deletedAt = m.deletedAt;
-    return out;
-  }
-
   function isUntitled(title) {
     var t = String(title || '').trim();
     return !t || t === OLD_UNTITLED || t === NO_TITLE;
@@ -167,7 +158,6 @@
     daysLeft: daysLeft,
     goneIn: goneIn,
     fallback: fallback,
-    metaFields: metaFields,
     isUntitled: isUntitled,
     title: title,
     windowTitle: windowTitle,

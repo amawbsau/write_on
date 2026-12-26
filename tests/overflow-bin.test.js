@@ -108,9 +108,6 @@ test('what is stored is tidied: only cards with words and a deletion date are li
 test('the list is one of the draft\'s meta fields, kept through Source (ADR 0035)', function () {
   var doc = draft();
   Bin.remove(doc, 'ov-a', NOW);
-  assert.deepEqual(Bin.metaFields(doc.meta), { deletedCards: doc.meta.deletedCards });
-  assert.deepEqual(Bin.metaFields({}), {});
-  assert.deepEqual(Bin.metaFields(null), {});
   assert.deepEqual(Drafts.keptThroughSource(doc.meta, {}).deletedCards, doc.meta.deletedCards);
   assert.equal('deletedCards' in Drafts.copiedToSibling(doc.meta), false, 'a channel copy starts with none');
 });

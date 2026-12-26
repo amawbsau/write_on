@@ -123,8 +123,8 @@ test('the cards stay with the draft through Source view, whole, with what later 
   s.doc.meta.sourceCards.cards[0].inEssay = true;
   var kept = Drafts.keptThroughSource(s.doc.meta, { title: 'T' });
   assert.deepEqual(kept.sourceCards, s.doc.meta.sourceCards);
-  assert.deepEqual(Cards.metaFields({ sourceCards: [] }), {});
-  assert.deepEqual(Cards.metaFields({}), {});
+  assert.equal(Cards.count({ meta: { sourceCards: [] } }), 0);
+  assert.equal(Cards.count({ meta: {} }), 0);
 });
 
 /* Slice C2: a card into the essay -------------------------------------------------------------- */

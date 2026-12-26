@@ -28659,11 +28659,6 @@ module.exports = {
     return { file: baseName(doc.filePath), fileBehind: holds(doc, text) ? '' : 'not updated' };
   }
 
-  /** The field this module keeps in a draft's meta (kept through Source view, src/drafts.js). */
-  function metaFields(meta) {
-    return meta && typeof meta.fileMark === 'string' ? { fileMark: meta.fileMark } : {};
-  }
-
   /** The window's title, with the mark for unsaved changes before it while the file is behind. */
   function windowTitle(title, behind) {
     var plain = String(title || '');
@@ -28720,7 +28715,6 @@ module.exports = {
     baseName: baseName,
     written: written,
     status: status,
-    metaFields: metaFields,
     windowTitle: windowTitle,
     stale: stale,
     holds: holds,
@@ -29215,15 +29209,6 @@ module.exports = {
     return first ? first.id : null;
   }
 
-  /** The two fields, as the draft keeps them (its metaFields: kept through Source, ADR 0035). */
-  function metaFields(meta) {
-    var m = meta || {};
-    var out = {};
-    if (m.finished === true) out.finished = true;
-    if (typeof m.deletedAt === 'number') out.deletedAt = m.deletedAt;
-    return out;
-  }
-
   function isUntitled(title) {
     var t = String(title || '').trim();
     return !t || t === OLD_UNTITLED || t === NO_TITLE;
@@ -29267,7 +29252,6 @@ module.exports = {
     daysLeft: daysLeft,
     goneIn: goneIn,
     fallback: fallback,
-    metaFields: metaFields,
     isUntitled: isUntitled,
     title: title,
     windowTitle: windowTitle,
@@ -29303,7 +29287,6 @@ module.exports = {
   var DraftLists = root.WriteOnDraftLists || require('./draft-lists.js');
 
   var SHARE = 'share-';
-  var KIND_MAX = 40;
 
   // Every way out: [what the message leads with before a name, where the finished page says it went].
   var WAYS = {
@@ -29445,15 +29428,6 @@ module.exports = {
     return key.length === 1 || CHANGING_KEYS.indexOf(key) !== -1 ? 'refused' : '';
   }
 
-  /** The two fields, as the draft keeps them (kept through Source, ADR 0035). */
-  function metaFields(meta) {
-    var m = meta || {};
-    var out = {};
-    if (finishedAt(m)) out.finishedAt = m.finishedAt;
-    if (typeof m.wayOut === 'string' && m.wayOut && m.wayOut.length <= KIND_MAX) out.wayOut = m.wayOut;
-    return out;
-  }
-
   var WriteOnFinish = {
     mark: mark,
     moveBack: moveBack,
@@ -29467,8 +29441,7 @@ module.exports = {
     kept: kept,
     changed: changed,
     putBack: putBack,
-    keyIn: keyIn,
-    metaFields: metaFields
+    keyIn: keyIn
   };
 
   root.WriteOnFinish = WriteOnFinish;
@@ -29575,12 +29548,6 @@ module.exports = {
     return words.length > NAME_WORDS ? words.slice(0, NAME_WORDS).join(' ') + '…' : words.join(' ');
   }
 
-  /** The field, as the draft keeps it (its metaFields: kept through Source, ADR 0035). */
-  function metaFields(meta) {
-    var cards = list({ meta: meta });
-    return cards.length ? { deletedCards: cards } : {};
-  }
-
   var WriteOnOverflowBin = {
     list: list,
     remove: remove,
@@ -29588,8 +29555,7 @@ module.exports = {
     deleteNow: deleteNow,
     purge: purge,
     goneIn: goneIn,
-    name: name,
-    metaFields: metaFields
+    name: name
   };
 
   root.WriteOnOverflowBin = WriteOnOverflowBin;
@@ -30210,11 +30176,6 @@ module.exports = {
     }).length;
   }
 
-  /** The field, as the draft keeps it (kept whole through Source, ADR 0035). */
-  function metaFields(meta) {
-    return isRecord(meta.sourceCards) ? { sourceCards: meta.sourceCards } : {};
-  }
-
   var WriteOnSourceCards = {
     LIMITS: LIMITS,
     read: read,
@@ -30233,8 +30194,7 @@ module.exports = {
     quote: quote,
     unquote: unquote,
     inEssay: inEssay,
-    placeAfter: placeAfter,
-    metaFields: metaFields
+    placeAfter: placeAfter
   };
 
   root.WriteOnSourceCards = WriteOnSourceCards;
@@ -43781,12 +43741,6 @@ module.exports = {
     return { group: s.group, channel: isChannel(s.channel) ? s.channel : '' };
   }
 
-  /** What the draft stores: the link only when it has one. */
-  function metaFields(meta) {
-    var link = linkOf(meta);
-    return link ? { sibling: link } : {};
-  }
-
   /** The group a draft's new sibling joins: its own, or one named after it. */
   function groupFor(doc) {
     var link = linkOf(doc && doc.meta);
@@ -43974,7 +43928,6 @@ module.exports = {
     ORIGINAL: ORIGINAL,
     channelOf: channelOf,
     linkOf: linkOf,
-    metaFields: metaFields,
     groupFor: groupFor,
     offered: offered,
     members: members,
@@ -46461,11 +46414,6 @@ module.exports = {
     return Object.assign({}, board, { leads: board.leads || {} });
   }
 
-  /** What a draft keeps through Source (ADR 0035): the board, whole. */
-  function metaFields(meta) {
-    return isRecord(meta.board) ? { board: meta.board } : {};
-  }
-
   function bytesOf(board) {
     return Bytes.utf8(JSON.stringify(board)).length;
   }
@@ -46506,7 +46454,6 @@ module.exports = {
     reorder: reorder,
     record: record,
     stored: stored,
-    metaFields: metaFields,
     tooLarge: tooLarge,
     sizeWords: sizeWords,
     placeTitle: placeTitle

@@ -82,11 +82,6 @@
     return { file: baseName(doc.filePath), fileBehind: holds(doc, text) ? '' : 'not updated' };
   }
 
-  /** The field this module keeps in a draft's meta (kept through Source view, src/drafts.js). */
-  function metaFields(meta) {
-    return meta && typeof meta.fileMark === 'string' ? { fileMark: meta.fileMark } : {};
-  }
-
   /** The window's title, with the mark for unsaved changes before it while the file is behind. */
   function windowTitle(title, behind) {
     var plain = String(title || '');
@@ -143,7 +138,6 @@
     baseName: baseName,
     written: written,
     status: status,
-    metaFields: metaFields,
     windowTitle: windowTitle,
     stale: stale,
     holds: holds,

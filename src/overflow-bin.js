@@ -95,12 +95,6 @@
     return words.length > NAME_WORDS ? words.slice(0, NAME_WORDS).join(' ') + '…' : words.join(' ');
   }
 
-  /** The field, as the draft keeps it (its metaFields: kept through Source, ADR 0035). */
-  function metaFields(meta) {
-    var cards = list({ meta: meta });
-    return cards.length ? { deletedCards: cards } : {};
-  }
-
   var WriteOnOverflowBin = {
     list: list,
     remove: remove,
@@ -108,8 +102,7 @@
     deleteNow: deleteNow,
     purge: purge,
     goneIn: goneIn,
-    name: name,
-    metaFields: metaFields
+    name: name
   };
 
   root.WriteOnOverflowBin = WriteOnOverflowBin;
