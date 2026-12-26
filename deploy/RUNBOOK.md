@@ -313,7 +313,7 @@ server's side: there it is read-only. In
    snapshots are of the whole box, MUAM's folder among it).
 2. **Snapshots** at the top, then **Enable automatic snapshots**.
 3. Choose every day, at a time after the nightly backup (04:00 UTC, say), and at most 7 kept: the
-   oldest goes when a new one is made. The plan sets how many there can be (10 on a BX11). If MUAM
+   oldest goes when a new one is made. The plan sets how many there can be. If MUAM
    already has them on, leave its settings.
 4. The next day, check that one is listed, and that the box still has room.
 
