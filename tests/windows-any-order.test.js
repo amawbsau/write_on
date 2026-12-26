@@ -126,3 +126,4 @@ test('one writer going from window to window never finds a draft kept twice', as
 // window took the later of two versions written five milliseconds apart by windows that then closed.
 test('seed 20013, late: three windows that never settled', function () { return anyOrder(20013, { lag: 12 }); });
 test('seed 20290, late and closed: two windows closed at once, a third left', function () { return anyOrder(20290, { lag: 12, closes: true }); });
+test('seed 500421, late and closed: a version kept apart by one window while its own window wrote on', function () { return anyOrder(500421, { lag: 12, closes: true }); });

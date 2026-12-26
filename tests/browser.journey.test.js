@@ -185,7 +185,11 @@ async function openDraftsFrom(page, buttonId) {
   assert.equal(await paintedAtCentre(page, 'draftsSidebar'), true, 'the drafts sidebar is painted, not clipped');
   assert.equal(await paintedAtCentre(page, 'newDraftBtn'), true, '+ New can be clicked');
   assert.equal(await paintedAtCentre(page, 'draftsSearchInput'), true, 'the search box can be reached');
+  // On a phone Back up all drafts is behind the head's "•••" (slice L1, tests/phone-library.journey.test.js).
+  var behindMore = await visible(page, 'libraryMoreBtn');
+  if (behindMore) await page.click('#libraryMoreBtn');
   assert.equal(await paintedAtCentre(page, 'backupDraftsBtn'), true, 'Back up all drafts can be reached');
+  if (behindMore) await page.click('#libraryMoreBtn');
 }
 
 [DESKTOP, { width: 1024, height: 768 }, { width: 820, height: 1180 }, PHONE].forEach(function (viewport) {
@@ -362,7 +366,10 @@ test('on a phone, every visible control is at least 44 px tall and wide, the sav
     assert.deepEqual(await smallControls(s.page), [], 'in More');
     await s.page.keyboard.press('Escape');
     await s.page.click('#draftsMenuBtn');
-    assert.deepEqual(await smallControls(s.page), [], 'in the drafts sidebar');
+    // The Library's three lists are drawn about 36 px tall since 26 December (slice L1, the owner's
+    // choice of more drafts in view) and keep a 44 px target by touch: tests/phone-library.journey.test.js.
+    var inLibrary = (await smallControls(s.page)).filter(function (c) { return c.indexOf('wo-drafts-list-tab') !== 0; });
+    assert.deepEqual(inLibrary, [], 'in the drafts sidebar');
     await s.page.keyboard.press('Escape');
     // Slice U12 (owner, 14 December 2026): the nib carries the save status, so it stays on a phone.
     assert.equal(await s.page.evaluate(function () {

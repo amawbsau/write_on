@@ -168,7 +168,8 @@
     var gap = ageOver('editedAt', sides);
     if (TEXT.indexOf(key) === -1 || gap < 0 || gap > MOMENT_MS) return false;
     var before = sides.seen.filter(function (was) { return !same(was[key], sides.base[key]); });
-    return before.length > 0 && !before.some(function (was) { return holds(was, sides.base, sides.there); });
+    if (!before.length) return gap > 0; // the earlier was there when this window opened
+    return !before.some(function (was) { return holds(was, sides.base, sides.there); });
   }
 
   /** Who changed a field: 'none', 'here', 'there' or 'both'. */
@@ -301,20 +302,32 @@
     return gone ? { draft: null, lacks: true } : { draft: sides.there, taken: true };
   }
 
-  function joinOne(sides, exists, ways) {
+  function joinOne(sides, drafts, ways) {
     if (!sides.there) return onlyHere(sides);
     if (!sides.here) return onlyThere(sides);
     sides.base = sides.base || {};
     sides.seen = sides.seen.filter(Boolean);
     sides.writes = sides.writes.filter(function (w) { return w.was && w.now && !saw(w, sides.there); });
-    return differ(sides.here, sides.there) && settled(sides, exists, ways) || onBoth(sides, ways);
+    return differ(sides.here, sides.there) && settled(sides, drafts, ways) || onBoth(sides, ways);
+  }
+
+  /** What this window stored last was kept apart by another, and its words went on since: they go on in that draft. */
+  function goesOn(sides, drafts, ways) {
+    if (!sides.base.id || !wordsDiffer(sides.here, sides.base) || !differ(sides.base, sides.there)) return null;
+    var id = ways.copyId(versionText(sides.base));
+    var copy = drafts.there[id];
+    if (!copy || drafts.here[id] || differ(copy, apart(sides.base, id))) return null;
+    return { draft: sides.there, copy: apart(sides.here, id), on: true, moved: true, taken: true, lacks: true };
   }
 
   /**
    * Two versions already made two drafts, here or in another window: that stands. Taken up again, the
    * windows would go on undoing it for one another.
    */
-  function settled(sides, exists, ways) {
+  function settled(sides, drafts, ways) {
+    function exists(id) { return Boolean(drafts.here[id] || drafts.there[id]); }
+    var on = goesOn(sides, drafts, ways);
+    if (on) return on;
     var hereId = ways.copyId(versionText(sides.here));
     var there = exists(ways.copyId(versionText(sides.there)));
     if (exists(hereId) && !(there && hereIsFirst(sides))) return keptApart(sides, hereId);
@@ -342,7 +355,6 @@
     var writes = known.writes.map(function (w) { return { was: byId(w.was), now: byId(w.now), at: w.at }; });
     var waited = known.held || {};
     Object.keys(waited).forEach(function (id) { base[id] = waited[id] ? fieldsOf(waited[id]) : undefined; });
-    function exists(id) { return Boolean(here[id] || there[id]); }
     var out = { docs: [], taken: [], gone: [], moved: {}, both: [], apart: [], waiting: {}, lacks: false };
 
     function wait(id, row) {
@@ -370,7 +382,8 @@
         out.apart.push(row.copy.id);
       }
       if (row.moved) out.moved[id] = row.copy.id;
-      if (!here[row.copy.id] && !there[row.copy.id]) out.docs.push(draftOf(row.copy));
+      if (row.on) out.docs = out.docs.filter(function (doc) { return doc.id !== row.copy.id; }); // as it was stored: this has more
+      if (row.on || (!here[row.copy.id] && !there[row.copy.id])) out.docs.push(draftOf(row.copy));
     }
 
     var ids = Object.keys(there).filter(function (id) { return !here[id]; }).concat(Object.keys(here));
@@ -379,7 +392,7 @@
         here: here[id], there: there[id], base: base[id],
         seen: seen.map(function (p) { return p[id]; }),
         writes: writes.map(function (w) { return { was: w.was[id], now: w.now[id], at: w.at }; })
-      }, exists, ways));
+      }, { here: here, there: there }, ways));
     });
     return out;
   }

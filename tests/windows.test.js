@@ -23,7 +23,7 @@ function texts(out) { return out.docs.map(text); }
 function join(ours, stored, base, more) {
   var m = more || {};
   return Windows.join(ours, stored, {
-    base: base, seen: m.seen || m.past || [], writes: (m.past || []).map(function (was) { return { was: was, now: base, at: 9 }; }), held: m.held
+    base: base, seen: m.seen || m.past || [], writes: (m.past || []).map(function (was) { return { was: was, now: base, at: 900 }; }), held: m.held
   }, {
     copyId: function (version) { return 'copy' + version.length; },
     holds: m.holds || function () { return false; }
@@ -34,13 +34,13 @@ var H0 = draft('H', 'zero');
 var Q0 = draft('Q', 'zero');
 
 test('different drafts changed in two windows: both kept, and what is stored lacks this one’s', function () {
-  var out = join([draft('H', 'here', { editedAt: 9 }), Q0], [H0, draft('Q', 'there', { editedAt: 8 })], [H0, Q0]);
+  var out = join([draft('H', 'here', { editedAt: 900 }), Q0], [H0, draft('Q', 'there', { editedAt: 800 })], [H0, Q0]);
   assert.deepEqual(texts(out), ['H: here', 'Q: there']);
   assert.deepEqual([out.taken, out.both, out.lacks], [['Q'], [], true]);
 });
 
 test('nothing changed here: the stored drafts are taken, and nothing needs storing', function () {
-  var out = join([H0, Q0], [draft('N', 'new'), draft('H', 'there', { editedAt: 8 })], [H0, Q0]);
+  var out = join([H0, Q0], [draft('N', 'new'), draft('H', 'there', { editedAt: 800 })], [H0, Q0]);
   assert.deepEqual(texts(out), ['N: new', 'H: there']);
   assert.deepEqual([out.gone, out.taken, out.lacks], [['Q'], ['N', 'H'], false]);
 });
@@ -57,8 +57,8 @@ test('a date, a snapshot and the order of a value’s keys are no change', funct
 });
 
 test('the same draft changed in both: the first edited keeps its id, whichever window asks, and the other is a draft with no file', function () {
-  var first = draft('H', 'first', { editedAt: 8, filePath: '/w/h.md' });
-  var second = marked('H', 'second', { fileMark: 'x' }, { editedAt: 9, filePath: '/w/h.md' });
+  var first = draft('H', 'first', { editedAt: 800, filePath: '/w/h.md' });
+  var second = marked('H', 'second', { fileMark: 'x' }, { editedAt: 900, filePath: '/w/h.md' });
   var a = join([first], [second], [H0]);
   var b = join([second], [first], [H0]);
   assert.equal(a.docs[0].blocks[1].variants[0], 'first');
@@ -73,8 +73,8 @@ test('the same draft changed in both: the first edited keeps its id, whichever w
 
 test('two versions made two drafts stay so, whichever of them another window still has', function () {
   var ways = { copyId: function (version) { return 'copy' + version.length; }, holds: function () { return false; } };
-  var first = draft('H', 'one', { editedAt: 8 });
-  var second = draft('H', 'other', { editedAt: 9 });
+  var first = draft('H', 'one', { editedAt: 800 });
+  var second = draft('H', 'other', { editedAt: 900 });
   var both = join([first], [second], [H0]).docs;
   function again(ours, stored) { return Windows.join(ours, stored, { base: ours, seen: [[H0]], writes: [] }, ways); }
   var kept = again(both, [second]); // later dated, but already kept apart
@@ -83,19 +83,29 @@ test('two versions made two drafts stay so, whichever of them another window sti
   assert.deepEqual([texts(gave).sort(), gave.lacks], [texts({ docs: both }).sort(), false]);
 });
 
+test('a version kept apart by another window goes on in that draft with the words written since', function () {
+  var ways = { copyId: function (version) { return 'copy' + version.length; }, holds: function () { return false; } };
+  var first = draft('H', 'one', { editedAt: 800 });
+  var mine = draft('H', 'other', { editedAt: 900 });
+  var both = join([first], [mine], [H0]).docs;
+  var out = Windows.join([draft('H', 'other, and on', { editedAt: 1900 })], both, { base: [mine], seen: [[first]], writes: [] }, ways);
+  assert.deepEqual(texts(out).sort(), ['H: one', both[1].id + ': other, and on'].sort());
+  assert.deepEqual(out.moved, { H: both[1].id });
+});
+
 test('edited in the same moment, both windows still choose the same one', function () {
-  var x = draft('H', 'x', { editedAt: 9 });
-  var y = draft('H', 'y', { editedAt: 9 });
+  var x = draft('H', 'x', { editedAt: 900 });
+  var y = draft('H', 'y', { editedAt: 900 });
   assert.deepEqual(texts(join([x], [y], [H0])), texts(join([y], [x], [H0])));
   assert.deepEqual(join([x], [x], [H0]).both, [], 'the same words typed in both are one draft');
 });
 
 test('a mark made in one window joins words written in the other', function () {
   var filed = marked('H', 'zero', { folder: 'Book', tags: ['a'] });
-  var out = join([draft('H', 'here', { editedAt: 9 })], [filed], [H0]);
+  var out = join([draft('H', 'here', { editedAt: 900 })], [filed], [H0]);
   assert.deepEqual([texts(out), out.docs[0].meta.folder, out.both], [['H: here'], 'Book', []]);
   // Changed in both, the same one stands in each.
-  var other = marked('H', 'zero', { folder: 'Shed' }, { editedAt: 7 });
+  var other = marked('H', 'zero', { folder: 'Shed' }, { editedAt: 700 });
   assert.equal(join([filed], [other], [H0]).docs[0].meta.folder, 'Shed');
   assert.equal(join([other], [filed], [H0]).docs[0].meta.folder, 'Shed');
   // And one taken back stays taken back.
@@ -104,7 +114,7 @@ test('a mark made in one window joins words written in the other', function () {
 
 test('a piece finished in one window isn’t changed by words from the other: they are a draft of their own', function () {
   var done = marked('H', 'zero', { finished: true, finishedAt: 9 });
-  var written = draft('H', 'more', { editedAt: 9 });
+  var written = draft('H', 'more', { editedAt: 900 });
   [join([written], [done], [H0]), join([done], [written], [H0])].forEach(function (out) {
     assert.deepEqual(out.docs.map(function (d) { return [d.blocks[1].variants[0], d.meta.finished]; }), [['zero', true], ['more', undefined]]);
   });
@@ -114,7 +124,7 @@ test('a piece finished in one window isn’t changed by words from the other: th
 
 test('a deletion stands, but gives way to words written meanwhile', function () {
   var binned = marked('H', 'zero', { deletedAt: 9 });
-  var written = draft('H', 'more', { editedAt: 9 });
+  var written = draft('H', 'more', { editedAt: 900 });
   assert.equal(join([H0], [binned], [H0]).docs[0].meta.deletedAt, 9);
   assert.equal(join([H0], [binned], [binned]).docs[0].meta.deletedAt, undefined, 'restored here');
   [join([written], [binned], [H0]), join([binned], [written], [H0])].forEach(function (out) {
@@ -132,7 +142,7 @@ test('deleted for good in one window: gone in both, unless the other wrote in it
 
 /* A write the other window hadn't seen --------------------------------------------------------- */
 
-var H1 = draft('H', 'one', { updatedAt: 9, editedAt: 9 });
+var H1 = draft('H', 'one', { updatedAt: 900, editedAt: 900 });
 
 test('what another window stored without seeing this one’s last write doesn’t take that write back', function () {
   var out = join([H1, Q0], [H0, draft('Q', 'there')], [H1, Q0], { past: [[H0, Q0]] });
@@ -144,32 +154,32 @@ test('what another window stored without seeing this one’s last write doesn’
 });
 
 test('both wrote in one draft unseen: both versions are kept', function () {
-  var out = join([H1], [draft('H', 'two', { updatedAt: 10, editedAt: 10 })], [H1], { past: [[H0]] });
+  var out = join([H1], [draft('H', 'two', { updatedAt: 910, editedAt: 910 })], [H1], { past: [[H0]] });
   assert.deepEqual(out.docs.map(function (d) { return d.blocks[1].variants[0]; }), ['one', 'two']);
 });
 
 test('one that had seen the last write goes on from it', function () {
   var on = JSON.parse(JSON.stringify(H1));
-  on.editedAt = 20;
+  on.editedAt = 920;
   on.blocks.push({ id: 'H-2', type: 'p', variants: ['and on'], activeVariant: 0 });
   assert.equal(join([H1], [on], [H1], { past: [[H0]] }).docs.length, 1, 'the paragraph says it was seen');
-  assert.deepEqual(texts(join([H1], [draft('H', 'two', { updatedAt: 500, editedAt: 500 })], [H1], { past: [[H0]] })), ['H: two'], 'or its date');
+  assert.deepEqual(texts(join([H1], [draft('H', 'two', { updatedAt: 1300, editedAt: 1300 })], [H1], { past: [[H0]] })), ['H: two'], 'or its date');
 });
 
 test('the same paragraph written on in the other window is one draft; written in unseen, two', function () {
-  function after(words) { return join([H1], [draft('H', words, { updatedAt: 20, editedAt: 20 })], [H1], { past: [[H0]] }).docs.length; }
+  function after(words) { return join([H1], [draft('H', words, { updatedAt: 920, editedAt: 920 })], [H1], { past: [[H0]] }).docs.length; }
   assert.deepEqual([after('one, and on'), after('Before one'), after('two')], [1, 1, 2]);
 });
 
 test('between two other windows: an older version that comes late is no news, a later one is, though its words were known', function () {
   function when(words, at) { return draft('H', words, { updatedAt: at, editedAt: at }); }
-  assert.deepEqual(texts(join([H1], [when('late', 7)], [H1], { seen: [[H0]] })), ['H: one']);
-  assert.deepEqual(texts(join([H1], [when('zero', 400)], [H1], { seen: [[H0]] })), ['H: zero'], 'undone there');
-  assert.deepEqual(join([H1], [when('two', 20)], [H1], { seen: [[H0]] }).docs.length, 2, 'too soon after to have been written knowing it');
-  assert.deepEqual(texts(join([H1], [when('one, two', 20)], [H1], { seen: [[H0]] })), ['H: one, two'], 'unless it shows that it was');
-  var filed = marked('H', 'zero', { folder: 'Coast' }, { updatedAt: 9 });
+  assert.deepEqual(texts(join([H1], [when('late', 700)], [H1], { seen: [[H0]] })), ['H: one']);
+  assert.deepEqual(texts(join([H1], [when('zero', 1300)], [H1], { seen: [[H0]] })), ['H: zero'], 'undone there');
+  assert.deepEqual(join([H1], [when('two', 920)], [H1], { seen: [[H0]] }).docs.length, 2, 'too soon after to have been written knowing it');
+  assert.deepEqual(texts(join([H1], [when('one, two', 920)], [H1], { seen: [[H0]] })), ['H: one, two'], 'unless it shows that it was');
+  var filed = marked('H', 'zero', { folder: 'Coast' }, { updatedAt: 900 });
   assert.equal(join([filed], [H0], [filed], { seen: [[H0]] }).docs[0].meta.folder, 'Coast');
-  assert.equal(join([filed], [draft('H', 'zero', { updatedAt: 12 })], [filed], { seen: [[H0]] }).docs[0].meta.folder, undefined);
+  assert.equal(join([filed], [draft('H', 'zero', { updatedAt: 1200 })], [filed], { seen: [[H0]] }).docs[0].meta.folder, undefined);
 });
 
 test('snapshots: those taken in either are kept, those moved to the archive stay out', function () {
@@ -183,12 +193,12 @@ test('snapshots: those taken in either are kept, those moved to the archive stay
 
 test('a draft held stays as it is here, with what it is to become; let go, it becomes it; changed, both are kept', function () {
   function holds(id) { return id === 'H'; }
-  var there = [draft('H', 'there', { editedAt: 8 })];
+  var there = [draft('H', 'there', { editedAt: 800 })];
   var out = join([H0], there, [H0], { holds: holds });
   assert.deepEqual([texts(out), text(out.waiting.H.draft), out.taken], [['H: zero'], 'H: there', []]);
   var held = { H: out.waiting.H.base };
   assert.deepEqual(texts(join([H0], there, there, { held: held })), ['H: there']);
-  assert.equal(join([draft('H', 'here', { editedAt: 9 })], there, there, { held: held, holds: holds }).docs.length, 2);
+  assert.equal(join([draft('H', 'here', { editedAt: 900 })], there, there, { held: held, holds: holds }).docs.length, 2);
   var gone = join([H0], [Q0], [H0, Q0], { holds: holds });
   assert.equal(gone.waiting.H.draft, null);
   assert.deepEqual(join([H0], [Q0], [Q0], { held: { H: gone.waiting.H.base } }).gone, ['H']);

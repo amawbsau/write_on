@@ -299,6 +299,7 @@
     narrowWidth: narrowWidth,
     toggleDraftsSidebar: toggleDraftsSidebar,
     renderLawWeekLine: function () { return starterUi.renderLawWeekLine(); },
+    openLawWeek: function (opener) { starterUi.openLawWeek(opener); },
     startersKey: STORAGE_STARTERS_KEY,
     // What Time-Lapse and the snapshot history (src/timelapse-ui.js) use of app.js: this device's database.
     device: device,
@@ -655,6 +656,7 @@
       el(id).title = Backups.title(record, now);
       el(id).classList.toggle('is-due', due);
     });
+    libraryMenu.setDue(due);
   }
 
   /** A backup was made: say so beside the buttons, and owe no nudge. */
@@ -1069,6 +1071,8 @@
     phoneWidth: phoneWidth,
     positionAltPopover: positionAltPopover
   });
+  // A phone's "•••" in the Library's head (src/library-menu-ui.js, stream #259 slice L1).
+  var libraryMenu = globalThis.WriteOnLibraryMenuUi.install(appContext);
   var labFindingsUi = globalThis.WriteOnLabFindingsUi.install(appContext);
   var labFoldUi = globalThis.WriteOnLabFoldUi.install(appContext);
   var shorterTakeUi = globalThis.WriteOnShorterTakeUi.install(appContext);
@@ -2478,6 +2482,7 @@
     el('draftsSidebar').classList.toggle('wo-hidden', !state.draftsOpen);
     el('draftsMenuBtn').setAttribute('aria-expanded', state.draftsOpen ? 'true' : 'false');
     el('draftsMenuBtn').classList.toggle('is-active', state.draftsOpen);
+    libraryMenu.refresh();
     if (state.draftsOpen) renderBackupLine();
     if (el('minDraftsBtn')) el('minDraftsBtn').classList.toggle('is-active', state.draftsOpen);
     draftsUi.renderDraftsList();

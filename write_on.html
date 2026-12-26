@@ -11310,7 +11310,6 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #restoreBackupBtn,
   .wo-draft-row .wo-icon-btn,
   .wo-draft-row .wo-draft-act,
-  .wo-drafts-list-tab,
   .wo-drafts-search,
   #newFolderBtn,
   .wo-new-folder .wo-btn,
@@ -11483,17 +11482,16 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 
 /* ED-10 (the owner's choice of 24 December 2026). On a phone, by touch, the rows a thumb works
  * along are 44 px tall as drawn, by padding and in the type they had: the Lab's and Overflow's card
- * actions and the other quiet buttons, the Library's three lists, the takes' Word / Sentence /
- * Paragraph and a paragraph's handle with its badge. (Wider, they stay drawn small over a 44 px
- * target, as U11c and DR9 left them.) */
+ * actions and the other quiet buttons, the takes' Word / Sentence / Paragraph and a paragraph's
+ * handle with its badge. (Wider, they stay drawn small over a 44 px target, as U11c and DR9 left
+ * them.) The Library's three lists were among them until 26 December, when the owner chose more
+ * drafts in view (slice L1): they are drawn about 36 px tall over a 44 px target, with the room the
+ * target needs above and below (library-phone.css). */
 @media (max-width: 640px) {
   html[data-pointer="touch"] .wo-btn.wo-btn-quiet,
-  html[data-pointer="touch"] .wo-drafts-list-tab,
   html[data-pointer="touch"] .wo-alt-scope-tabs .wo-alt-tab,
   html[data-pointer="touch"] .wo-gutter-btn.has-badge { min-height: var(--wo-touch); }
   html[data-pointer="touch"] .wo-alt-scope-tabs .wo-alt-tab { min-width: var(--wo-touch); }
-  /* The lists' row no longer needs room round a small drawing of itself. */
-  html[data-pointer="touch"] .wo-drafts-shelves { margin-block: 0; }
 }
 
 /* And by touch at every width nothing pressed is under 24 px either way (WCAG 2.2, 2.5.8;
@@ -11514,6 +11512,175 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 :where(html[data-pointer="touch"]) .wo-type-chip { min-height: var(--wo-touch); }
 :where(html[data-pointer="touch"]) .wo-type-chip { min-width: var(--wo-touch); }
 :where(html[data-pointer="touch"]) .wo-lab-sources > summary { padding-block: 13px; }
+
+/* The Library on a phone (stream #259, slice L1; the owner's request of 26 December 2026: a phone
+ * in Midnight blue showed two drafts of fourteen). At 640 px and under, by touch or by a mouse:
+ *   - the head is one line: Library, the search, + New, the folder button as an icon, "•••", ×;
+ *   - the three lists are drawn about 36 px tall and, by touch, keep their 44 px target (phone.css);
+ *   - the weekly line is not shown (the week's law opens from "•••");
+ *   - the backup block is not at the foot: it is the menu "•••" opens (src/library-menu-ui.js);
+ *   - a row is its title and one line; its first line and the time of day are not shown.
+ * Wider than a phone nothing here applies but the three rules that keep the phone's parts away. */
+.wo-library-more,
+.wo-library-folder-icon,
+.wo-library-week {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* The head's parts and the search share one row of a grid; the rows under it are named, so a
+   * part that is not shown leaves no gap, and the list takes what is left. */
+  #draftsSidebar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0;
+    padding: 10px 8px 0;
+    overflow: hidden;
+  }
+  #draftsSidebar > * { grid-column: 1 / -1; }
+  #draftsSidebar .wo-drawer-header,
+  #draftsSidebar .wo-drafts-head-actions { display: contents; }
+  #draftsSidebar .wo-drawer-header h2 { grid-area: 1 / 1; margin-right: 4px; white-space: nowrap; }
+  #draftsSearchInput { grid-area: 1 / 2; min-width: 0; padding-inline: 6px; text-overflow: ellipsis; }
+  /* Chromium keeps room for a search field's clear button while there is nothing to clear. */
+  #draftsSearchInput:placeholder-shown::-webkit-search-cancel-button { display: none; }
+  #newDraftBtn { grid-area: 1 / 3; margin-inline: 6px 2px; }
+  #newFolderBtn { grid-area: 1 / 4; }
+  #libraryMoreBtn { grid-area: 1 / 5; }
+  #closeDraftsBtn { grid-area: 1 / 6; }
+  #draftsLists { grid-row: 2; margin-block: 8px 0; }
+  #draftTagChips { grid-row: 3; margin-top: 6px; }
+  #newFolderForm { grid-row: 4; margin-top: 8px; }
+  #draftsList { grid-row: 5; align-self: stretch; margin-top: 8px; padding-bottom: 10px; }
+  #lawWeekLine { display: none; }
+
+  /* The folder button is its icon, a 44 px square; its words stay its name. "•••" beside it. */
+  #newFolderBtn {
+    position: relative;
+    justify-content: center;
+    min-width: var(--wo-touch);
+    min-height: var(--wo-touch);
+    padding: 0;
+  }
+  .wo-library-folder-icon { display: block; width: 19px; height: 19px; }
+  .wo-library-folder-words {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .wo-library-more {
+    position: relative;
+    display: inline-flex;
+    min-width: var(--wo-touch);
+    min-height: var(--wo-touch);
+  }
+  /* A backup is due: a dot on "•••" (and its name says so), ringed so it reads on any theme. */
+  .wo-library-more.is-due::after {
+    content: "";
+    position: absolute;
+    top: 9px;
+    right: 7px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--wo-accent);
+    box-shadow: 0 0 0 2px var(--wo-chrome);
+  }
+  .wo-library-more[aria-expanded="true"] { background: var(--wo-accent-wash); color: var(--wo-ink); }
+
+  /* The three lists: about 36 px as drawn (the switch's edge and 2 px round a 30 px tab), each
+   * over a 44 px target whatever the pointer last used (a phone's width is a thumb's); the 8 px
+   * above and below the switch are the room that target needs. */
+  #draftsLists .wo-drafts-list-tab { position: relative; min-width: 0; min-height: 30px; }
+  #draftsLists .wo-drafts-list-tab::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, var(--wo-touch));
+    height: var(--wo-touch);
+    transform: translate(-50%, -50%);
+  }
+
+  /* The backup block as the menu under "•••", in the menus' own look. */
+  #draftsBackup { display: none; }
+  #draftsBackup.is-open {
+    position: absolute;
+    top: 58px;
+    right: 8px;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+    min-width: 250px;
+    max-width: calc(100vw - 16px);
+    padding: 6px;
+    background: var(--wo-popover-bg, var(--wo-sheet));
+    border: 1px solid var(--wo-border-strong);
+    border-radius: var(--wo-radius-menu);
+    box-shadow: var(--wo-shadow-lg);
+  }
+  #draftsBackup.is-open .wo-btn {
+    justify-content: flex-start;
+    min-height: var(--wo-touch);
+    padding: 10px 12px;
+    border: 0;
+    border-radius: var(--wo-radius);
+    background: transparent;
+    color: var(--wo-ink);
+    font-size: calc(14px + var(--wo-chrome-step));
+    text-align: left;
+    white-space: normal;
+  }
+  #draftsBackup.is-open .wo-library-week:not(.wo-hidden) { display: inline-flex; }
+  #draftsBackup.is-open .wo-backup-when {
+    flex-basis: auto;
+    margin-top: 5px;
+    padding: 10px 12px 6px;
+    border-top: 1px solid var(--wo-border);
+  }
+
+  /* A row: the title (two lines at most, the row then taller) and one line under it; 4 px of air
+   * between rows, each of which is one target 44 px tall or more. */
+  #draftsList { gap: 4px; }
+  #draftsList .wo-draft-row { padding: 0; }
+  #draftsList .wo-draft-select { padding: 4px 8px; }
+  #draftsList .wo-draft-first-line,
+  #draftsList .wo-draft-clock { display: none; }
+  #draftsList .wo-folder .wo-draft-row { margin-top: 4px; }
+
+  /* A small phone (under 375 px): the head keeps its one line by drawing "+ New" as "+" (its
+   * name is still "+ New") and giving the search what the tighter edges leave. */
+  @media (max-width: 374px) {
+    #draftsSidebar .wo-drawer-header h2 { margin-right: 2px; }
+    #draftsSearchInput { padding-inline: 5px; }
+    #newDraftBtn { justify-content: center; min-width: var(--wo-touch); margin-inline: 4px 0; padding-inline: 0; }
+    .wo-library-new-word {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* By touch the row's "…" is at the row's middle, and the title and the line both end before it. */
+  html[data-pointer="touch"] #draftsList .wo-draft-row > .wo-draft-more {
+    top: 50%;
+    right: 0;
+    transform: translateY(-50%);
+  }
+  html[data-pointer="touch"] #draftsList .wo-draft-row:has(> .wo-draft-more) .wo-draft-select { padding-right: 46px; }
+  html[data-pointer="touch"] #draftsList .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-title { margin-right: 0; }
+}
 
 /* The draft on paper (F5 of stream #259; the owner, 24 December 2026). Print prints the piece as
    Write shows it, whatever view, theme or panel is on the screen: every page of it, black on white,
@@ -13899,8 +14066,10 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
         <div class="wo-drawer-header">
           <h2>Library</h2>
           <div class="wo-drafts-head-actions">
-            <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+ New</button>
-            <button id="newFolderBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="A folder to put drafts in" aria-controls="newFolderForm" aria-expanded="false">+ Folder</button>
+            <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+<span class="wo-library-new-word"> New</span></button>
+            <button id="newFolderBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="A folder to put drafts in" aria-controls="newFolderForm" aria-expanded="false"><svg class="wo-icon wo-library-folder-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.25a1 1 0 0 1 1-1h3.1l1.4 1.5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H2.75a1 1 0 0 1-1-1zM8 7v3.5M6.25 8.75h3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="wo-library-folder-words">+ Folder</span></button>
+            <!-- L1: on a phone, the backup block below opens from here (src/library-menu-ui.js); the dot says a backup is due -->
+            <button id="libraryMoreBtn" class="wo-icon-btn wo-library-more" type="button" title="Back up, restore" aria-label="Library options" aria-controls="draftsBackup" aria-expanded="false"><svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.35" fill="currentColor"/><circle cx="8" cy="8" r="1.35" fill="currentColor"/><circle cx="13" cy="8" r="1.35" fill="currentColor"/></svg></button>
             <button id="closeDraftsBtn" class="wo-icon-btn" type="button" title="Close Library" aria-label="Close Library">×</button>
           </div>
         </div>
@@ -13924,11 +14093,14 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
         <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
-        <div class="wo-drafts-backup">
+        <!-- L1: on a phone this block is the menu "•••" opens, so the list runs to the phone's bar -->
+        <div id="draftsBackup" class="wo-drafts-backup" role="group" aria-label="Library options">
           <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Every draft as its working .md, in one .zip" aria-describedby="backupLastLine">Back up all drafts (.zip)</button>
           <!-- OQ-25: the way back in, beside the way out (src/restore-ui.js): drafts and their source cards, as new drafts -->
           <button id="restoreBackupBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Bring back drafts with their source cards: choose a backup's .zip, or a draft's .md and its .sources.json together. Nothing here is replaced: a restored draft is a new draft.">Restore from a backup…</button>
           <input id="restoreBackupInput" type="file" multiple accept=".zip,.md,.json,application/zip,text/markdown,application/json" class="wo-hidden" aria-label="A backup's .zip, or a draft's .md and its .sources.json" />
+          <!-- L1: the week's law, on a phone, where the Library's weekly line is not shown -->
+          <button id="lawWeekMenuBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-library-week wo-hidden" type="button" aria-haspopup="dialog" aria-controls="lawWeekModal"></button>
           <span id="backupLastLine" class="wo-backup-when" role="status"></span>
         </div>
       </aside>
@@ -28475,7 +28647,8 @@ module.exports = {
     var gap = ageOver('editedAt', sides);
     if (TEXT.indexOf(key) === -1 || gap < 0 || gap > MOMENT_MS) return false;
     var before = sides.seen.filter(function (was) { return !same(was[key], sides.base[key]); });
-    return before.length > 0 && !before.some(function (was) { return holds(was, sides.base, sides.there); });
+    if (!before.length) return gap > 0; // the earlier was there when this window opened
+    return !before.some(function (was) { return holds(was, sides.base, sides.there); });
   }
 
   /** Who changed a field: 'none', 'here', 'there' or 'both'. */
@@ -28608,20 +28781,32 @@ module.exports = {
     return gone ? { draft: null, lacks: true } : { draft: sides.there, taken: true };
   }
 
-  function joinOne(sides, exists, ways) {
+  function joinOne(sides, drafts, ways) {
     if (!sides.there) return onlyHere(sides);
     if (!sides.here) return onlyThere(sides);
     sides.base = sides.base || {};
     sides.seen = sides.seen.filter(Boolean);
     sides.writes = sides.writes.filter(function (w) { return w.was && w.now && !saw(w, sides.there); });
-    return differ(sides.here, sides.there) && settled(sides, exists, ways) || onBoth(sides, ways);
+    return differ(sides.here, sides.there) && settled(sides, drafts, ways) || onBoth(sides, ways);
+  }
+
+  /** What this window stored last was kept apart by another, and its words went on since: they go on in that draft. */
+  function goesOn(sides, drafts, ways) {
+    if (!sides.base.id || !wordsDiffer(sides.here, sides.base) || !differ(sides.base, sides.there)) return null;
+    var id = ways.copyId(versionText(sides.base));
+    var copy = drafts.there[id];
+    if (!copy || drafts.here[id] || differ(copy, apart(sides.base, id))) return null;
+    return { draft: sides.there, copy: apart(sides.here, id), on: true, moved: true, taken: true, lacks: true };
   }
 
   /**
    * Two versions already made two drafts, here or in another window: that stands. Taken up again, the
    * windows would go on undoing it for one another.
    */
-  function settled(sides, exists, ways) {
+  function settled(sides, drafts, ways) {
+    function exists(id) { return Boolean(drafts.here[id] || drafts.there[id]); }
+    var on = goesOn(sides, drafts, ways);
+    if (on) return on;
     var hereId = ways.copyId(versionText(sides.here));
     var there = exists(ways.copyId(versionText(sides.there)));
     if (exists(hereId) && !(there && hereIsFirst(sides))) return keptApart(sides, hereId);
@@ -28649,7 +28834,6 @@ module.exports = {
     var writes = known.writes.map(function (w) { return { was: byId(w.was), now: byId(w.now), at: w.at }; });
     var waited = known.held || {};
     Object.keys(waited).forEach(function (id) { base[id] = waited[id] ? fieldsOf(waited[id]) : undefined; });
-    function exists(id) { return Boolean(here[id] || there[id]); }
     var out = { docs: [], taken: [], gone: [], moved: {}, both: [], apart: [], waiting: {}, lacks: false };
 
     function wait(id, row) {
@@ -28677,7 +28861,8 @@ module.exports = {
         out.apart.push(row.copy.id);
       }
       if (row.moved) out.moved[id] = row.copy.id;
-      if (!here[row.copy.id] && !there[row.copy.id]) out.docs.push(draftOf(row.copy));
+      if (row.on) out.docs = out.docs.filter(function (doc) { return doc.id !== row.copy.id; }); // as it was stored: this has more
+      if (row.on || (!here[row.copy.id] && !there[row.copy.id])) out.docs.push(draftOf(row.copy));
     }
 
     var ids = Object.keys(there).filter(function (id) { return !here[id]; }).concat(Object.keys(here));
@@ -28686,7 +28871,7 @@ module.exports = {
         here: here[id], there: there[id], base: base[id],
         seen: seen.map(function (p) { return p[id]; }),
         writes: writes.map(function (w) { return { was: w.was[id], now: w.now[id], at: w.at }; })
-      }, exists, ways));
+      }, { here: here, there: there }, ways));
     });
     return out;
   }
@@ -50311,16 +50496,19 @@ module.exports = {
       app.showToast(message);
     }
 
+    /** The week's law, opened from the Library's line or, on a phone, from its "•••" (src/library-menu-ui.js). */
+    function openLawWeek(opener) {
+      renderLawWeekModal();
+      app.modal.open('lawWeekModal', opener);
+    }
+
     function bindLawWeek() {
       el('lawWeekCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In Write_On’s own words.';
       el('settingLawWeek').addEventListener('change', function (e) {
         var list = state.settings.lawWeek;
         setLawWeek(e.target.checked ? LawWeek.begin(list, new Date()) : LawWeek.stop(list));
       });
-      el('lawWeekLine').addEventListener('click', function () {
-        renderLawWeekModal();
-        app.modal.open('lawWeekModal', el('lawWeekLine'));
-      });
+      el('lawWeekLine').addEventListener('click', function () { openLawWeek(el('lawWeekLine')); });
       el('closeLawWeekBtn').addEventListener('click', function () { app.modal.close('lawWeekModal'); });
       el('lawWeekNote').addEventListener('input', function (e) {
         var now = lawWeekNow();
@@ -50370,6 +50558,7 @@ module.exports = {
       renderEntryPoints: renderStarterEntryPoints,
       putAway: putStarterAway,
       renderLawWeekLine: renderLawWeekLine,
+      openLawWeek: openLawWeek,
       renderLabLawWeek: renderLabLawWeek,
       renderLawWeek: renderLawWeek,
       syncSettingsFields: function () {
@@ -50943,7 +51132,10 @@ module.exports = {
     /** The line under a row's title (DR2): words and when edited, its marks, then its tags. */
     function draftRowLine(r) {
       var line = draftSpan('wo-draft-select-line', '');
-      line.appendChild(draftSpan('wo-draft-select-meta', r.words + (r.edited ? ' · ' + r.edited : '')));
+      var at = r.edited.indexOf(' at '); // "21 Dec at 21:28": a phone's row says the day alone (L1; src/styles/library-phone.css)
+      var day = at === -1 ? r.edited : r.edited.slice(0, at);
+      var meta = line.appendChild(draftSpan('wo-draft-select-meta', r.words + (day ? ' · ' + day : '')));
+      if (at !== -1) meta.appendChild(draftSpan('wo-draft-clock', r.edited.slice(at)));
       if (r.alternatives) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-alt', '⇄ ' + r.alternatives)).title = 'Open takes';
       if (r.ghosts) line.appendChild(draftSpan('wo-draft-mark wo-draft-mark-ghost', 'ghosts')).title = 'Has ghosted text';
       var tags = Tags.tagsOf(r.doc);
@@ -51188,6 +51380,108 @@ module.exports = {
   }
 
   root.WriteOnRestoreUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On: a phone's "•••" in the Library's head (stream #259, slice L1; the owner's request of
+ * 26 December 2026, "more drafts on a phone's Library"). On a phone the Library's foot ("Back up
+ * all drafts", "Restore from a backup…" and when the drafts were last backed up) is not drawn under
+ * the list: the same block, with the same buttons, opens as a small menu from "•••", so the list
+ * runs to the phone's bar (src/styles/library-phone.css draws it; wider than a phone the block is
+ * the foot it was and "•••" is not shown). Two things the menu adds: "•••" carries a dot and says
+ * "backup due" when one is, and the week's law (a law a week, src/law-week.js) is opened from here,
+ * because the Library's weekly line is not shown on a phone. A UI part
+ * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var LawWeek = root.WriteOnLawWeek;
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+    var more = el('libraryMoreBtn');
+    var box = el('draftsBackup');
+
+    function isOpen() {
+      return box.classList.contains('is-open');
+    }
+
+    /** The menu's entry for the week's law: "This week: Category…", or the course's last line once it is done. */
+    function renderWeek() {
+      var now = LawWeek.current(state.settings.lawWeek, new Date());
+      var words = '';
+      if (now) words = now.finished ? now.line : 'This week: ' + now.law.title + '…';
+      el('lawWeekMenuBtn').classList.toggle('wo-hidden', !now);
+      el('lawWeekMenuBtn').textContent = words;
+    }
+
+    function show(open) {
+      box.classList.toggle('is-open', open);
+      more.setAttribute('aria-expanded', open ? 'true' : 'false');
+      document[open ? 'addEventListener' : 'removeEventListener']('pointerdown', pressedOutside, true);
+    }
+
+    function open() {
+      renderWeek();
+      show(true);
+      el('backupDraftsBtn').focus();
+    }
+
+    /** Closed; with `refocus`, the focus back on "•••" (Esc, and an entry chosen: its button is no longer shown). */
+    function close(refocus) {
+      if (!isOpen()) return;
+      show(false);
+      if (refocus) more.focus();
+    }
+
+    function pressedOutside(ev) {
+      if (!box.contains(ev.target) && !more.contains(ev.target)) close(false);
+    }
+
+    /** Esc closes the menu and not the Library with it. */
+    function escape(ev) {
+      if (ev.key !== 'Escape' || !isOpen()) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      close(true);
+    }
+
+    /** An entry pressed: the menu closes, and the week's law opens with "•••" to go back to. */
+    function chosen(ev) {
+      var entry = ev.target.closest('button');
+      if (!entry || !isOpen()) return;
+      close(true);
+      if (entry.id === 'lawWeekMenuBtn') app.openLawWeek(more);
+    }
+
+    /** A backup is due, or no longer: the dot on "•••", and its name for a screen reader. */
+    function setDue(due) {
+      more.classList.toggle('is-due', due);
+      more.setAttribute('aria-label', due ? 'Library options, backup due' : 'Library options');
+    }
+
+    /** The Library opened or closed, or the window resized: the menu shut, the search's hint the width's. */
+    function refresh() {
+      close(false);
+      el('draftsSearchInput').placeholder = app.phoneWidth() ? 'Search…' : 'Search drafts…';
+    }
+
+    more.addEventListener('click', function () {
+      if (isOpen()) close(true);
+      else open();
+    });
+    more.addEventListener('keydown', escape);
+    box.addEventListener('keydown', escape);
+    box.addEventListener('click', chosen);
+    root.addEventListener('resize', refresh);
+
+    return { setDue: setDue, refresh: refresh };
+  }
+
+  root.WriteOnLibraryMenuUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -68791,6 +69085,7 @@ module.exports = {
     narrowWidth: narrowWidth,
     toggleDraftsSidebar: toggleDraftsSidebar,
     renderLawWeekLine: function () { return starterUi.renderLawWeekLine(); },
+    openLawWeek: function (opener) { starterUi.openLawWeek(opener); },
     startersKey: STORAGE_STARTERS_KEY,
     // What Time-Lapse and the snapshot history (src/timelapse-ui.js) use of app.js: this device's database.
     device: device,
@@ -69147,6 +69442,7 @@ module.exports = {
       el(id).title = Backups.title(record, now);
       el(id).classList.toggle('is-due', due);
     });
+    libraryMenu.setDue(due);
   }
 
   /** A backup was made: say so beside the buttons, and owe no nudge. */
@@ -69561,6 +69857,8 @@ module.exports = {
     phoneWidth: phoneWidth,
     positionAltPopover: positionAltPopover
   });
+  // A phone's "•••" in the Library's head (src/library-menu-ui.js, stream #259 slice L1).
+  var libraryMenu = globalThis.WriteOnLibraryMenuUi.install(appContext);
   var labFindingsUi = globalThis.WriteOnLabFindingsUi.install(appContext);
   var labFoldUi = globalThis.WriteOnLabFoldUi.install(appContext);
   var shorterTakeUi = globalThis.WriteOnShorterTakeUi.install(appContext);
@@ -70970,6 +71268,7 @@ module.exports = {
     el('draftsSidebar').classList.toggle('wo-hidden', !state.draftsOpen);
     el('draftsMenuBtn').setAttribute('aria-expanded', state.draftsOpen ? 'true' : 'false');
     el('draftsMenuBtn').classList.toggle('is-active', state.draftsOpen);
+    libraryMenu.refresh();
     if (state.draftsOpen) renderBackupLine();
     if (el('minDraftsBtn')) el('minDraftsBtn').classList.toggle('is-active', state.draftsOpen);
     draftsUi.renderDraftsList();

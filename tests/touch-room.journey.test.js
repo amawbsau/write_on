@@ -6,7 +6,7 @@
 // nothing. By touch the Drafts list's chips, + New, + Folder, the shelf switch, the top bar's word
 // count, the gutter's takes badge and the takes popover's radios are drawn small (under 36 px tall)
 // and keep a 44 x 44 target as an invisible ::after; no two targets overlap. A Drafts row is its three
-// lines, its `…` on the title's line. The rules are checked in jsdom (tests/tags.e2e.test.js).
+// lines (on a phone its title and one line, slice L1), its `…` on the title's line. The rules are checked in jsdom (tests/tags.e2e.test.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
@@ -134,9 +134,11 @@ var TARGETS = function (selectors) {
   return out;
 };
 
-// On a phone the Library's three lists and the gutter's takes badge are 44 px tall as drawn (ED-10 B,
-// stream #259, the owner's choice of 24 December 2026); wider they stay drawn small, as below.
-var DRAWN_TALL_ON_A_PHONE = ['.wo-drafts-list-tab', '.wo-gutter-btn.has-badge'];
+// On a phone the gutter's takes badge is 44 px tall as drawn (ED-10 B, stream #259, the owner's
+// choice of 24 December 2026); wider it stays drawn small, as below. The Library's three lists were
+// drawn tall with it until 26 December (slice L1, the owner's choice of more drafts in view): they
+// are drawn small again at every width. And on a phone the folder button is an icon, a 44 px square.
+var DRAWN_TALL_ON_A_PHONE = ['#newFolderBtn', '.wo-gutter-btn.has-badge'];
 
 function checkTargets(found, where, expected, phone) {
   var sels = found.map(function (f) { return f.sel; });
@@ -184,7 +186,7 @@ test('by touch the controls are drawn small and keep 44 x 44 targets that never 
   }
 });
 
-test('by touch a Drafts row is its three lines, its `…` on the title\'s line', async function () {
+test('by touch a Drafts row is its three lines (two on a phone, slice L1), its `…` on the title\'s line', async function () {
   var sizes = SIZES.filter(function (s) { return s.width === 390 || s.width === 820; });
   for (var s = 0; s < sizes.length; s += 1) {
     for (var t = 0; t < THEMES.length; t += 1) {
@@ -199,7 +201,7 @@ test('by touch a Drafts row is its three lines, its `…` on the title\'s line',
           return {
             title: row.querySelector('.wo-draft-select-title').textContent,
             height: row.getBoundingClientRect().height,
-            lines: row.querySelectorAll('.wo-draft-select-title, .wo-draft-select-line, .wo-draft-first-line').length,
+            lines: Array.prototype.filter.call(row.querySelectorAll('.wo-draft-select-title, .wo-draft-select-line, .wo-draft-first-line'), function (n) { return n.getClientRects().length > 0; }).length,
             titleTop: title.top,
             titleRight: title.right,
             more: { top: more.top, left: more.left, width: more.width, height: more.height }
@@ -209,8 +211,13 @@ test('by touch a Drafts row is its three lines, its `…` on the title\'s line',
       assert.ok(rows.length >= 2, where + ': rows shown');
       rows.forEach(function (r) {
         var at = where + ', "' + r.title + '"';
-        assert.equal(r.lines, 3, at + ': title, line and first line');
-        assert.ok(r.height < 90, at + ': under 90 px tall (' + r.height + ')');
+        if (sizes[s].width <= 640) {
+          assert.equal(r.lines, 2, at + ': on a phone, the title and one line');
+          assert.ok(r.height >= 44 && r.height <= 68, at + ': 44 px or more to tap (' + r.height + ')');
+        } else {
+          assert.equal(r.lines, 3, at + ': title, line and first line');
+          assert.ok(r.height < 90, at + ': under 90 px tall (' + r.height + ')');
+        }
         assert.ok(r.more.top <= r.titleTop + 4, at + ': `…` on the title\'s line');
         assert.ok(r.more.left >= r.titleRight - 0.5, at + ': `…` after the title, not over it');
         assert.ok(r.more.width >= 44 && r.more.height >= 44, at + ': `…` a 44 px target');
