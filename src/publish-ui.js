@@ -898,6 +898,7 @@
     }
 
     function bind() {
+      app.fields.whenListsCome(renderMentionChips);
       bindStudio();
       bindFileTab();
       bindGhost();
