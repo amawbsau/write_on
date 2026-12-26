@@ -3,8 +3,8 @@
 // The drafts' queries (docs/adr/0006, decisions 5 and 6; tables in db.js, migration 2). Every
 // query that reaches a person's drafts takes their user id and matches it on the row itself, so
 // an id guessed or copied from another person finds nothing. Version text arrives here sealed
-// (encryption.js). The one exception is resealing after a key rotation, which is maintenance
-// across every row and never returns text to a person.
+// (encryption.js). The exceptions are resealing after a key rotation and rewriting how versions keep
+// their pictures (server/pictures.js): maintenance across every row, never text to a person.
 
 var SQL = {
   insertDraft: 'INSERT INTO drafts (id, user_id, head, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
@@ -23,6 +23,9 @@ var SQL = {
   setRetention: 'INSERT INTO history_settings (user_id, retention_days) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET retention_days = excluded.retention_days',
   notUnder: 'SELECT id, draft_id, user_id, scheme, key_id, body FROM versions WHERE key_id != ? ORDER BY rowid LIMIT ?',
   countNotUnder: 'SELECT COUNT(*) AS n FROM versions WHERE key_id != ?',
+  used: 'SELECT (SELECT TOTAL(length(body)) FROM versions WHERE user_id = ?1) + (SELECT TOTAL(length(body)) FROM pictures WHERE user_id = ?1) AS bytes',
+  after: 'SELECT rowid, * FROM versions WHERE rowid > ? ORDER BY rowid LIMIT 1',
+  repeated: 'SELECT TOTAL(length(p.body)) AS bytes FROM version_pictures v JOIN pictures p ON p.id = v.picture_id',
   reseal: 'UPDATE versions SET scheme = ?, key_id = ?, body = ? WHERE id = ?'
 };
 
@@ -68,6 +71,14 @@ function createDraftsDb(db) {
       return row ? row.retention_days : null;
     },
     setRetention: function (userId, days) { q.setRetention.run(userId, days); },
+    /** How many bytes a person's versions and pictures take, sealed. */
+    used: function (userId) { return q.used.get(userId).bytes; },
+    /** Maintenance: every version, one at a time, in the order they were stored. */
+    eachVersion: function (fn) {
+      for (var row = q.after.get(0); row; row = q.after.get(row.rowid)) fn(toVersion(row));
+    },
+    /** Maintenance: how many bytes every version's pictures would take, held by each version again. */
+    repeatedBytes: function () { return q.repeated.get().bytes; },
     /** Maintenance: up to `limit` versions sealed under any key but `keyId`. */
     notUnder: function (keyId, limit) { return q.notUnder.all(keyId, limit).map(toVersion); },
     countNotUnder: function (keyId) { return q.countNotUnder.get(keyId).n; },

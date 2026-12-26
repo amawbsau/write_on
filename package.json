@@ -39,7 +39,7 @@
     "alternative-control",
     "write-on"
   ],
-  "license": "MIT",
+  "license": "UNLICENSED",
   "devDependencies": {
     "@electron/fuses": "^2.1.3",
     "@electron/packager": "^20.3.1",

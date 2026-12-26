@@ -39,6 +39,7 @@ server/lib/encryption.js
 server/lib/goals-routes.js
 server/lib/goals.js
 server/lib/headers.js
+server/lib/health-routes.js
 server/lib/http.js
 server/lib/latex-run.js
 server/lib/latex.js
@@ -54,6 +55,7 @@ server/lib/pages-routes.js
 server/lib/pages.js
 server/lib/pdf-routes.js
 server/lib/pdf-worker.js
+server/lib/pictures.js
 server/lib/provider-oidc.js
 server/lib/provider-passkey.js
 server/lib/providers.js
@@ -69,6 +71,7 @@ server/lib/writing-logs.js
 server/lib/zip.js
 server/main.js
 server/pdf-worker.js
+server/pictures.js
 server/rekey.js
 server/restore.js
 src/account-ui.js

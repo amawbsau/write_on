@@ -314,3 +314,12 @@ test('the Electron window keeps the renderer isolated and its navigation limited
   assert.doesNotMatch(preload, /recent/i, 'the bridge has no way to Open Recent');
   assert.match(preload, /invoke\('writeon:showInFolder'\)/, 'and passes no path to Show in folder');
 });
+
+test('Write_On\'s own packages grant no licence, and each lockfile says what its package file does', function () {
+  ['', 'server/'].forEach(function (dir) {
+    var own = JSON.parse(read(dir + 'package.json'));
+    var locked = JSON.parse(read(dir + 'package-lock.json')).packages[''];
+    assert.equal(own.license, 'UNLICENSED', dir + 'package.json');
+    assert.equal(locked.license, own.license, dir + 'package-lock.json');
+  });
+});

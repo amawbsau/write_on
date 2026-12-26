@@ -88,6 +88,19 @@ function Test-FromWriteOn {
   return $true
 }
 
+# What a browser gets when it asks for a service worker's script: one that takes over from the worker it had,
+# leaves, and loads its windows again from this server (the same script as in scripts/serve-ipad.js)
+$leavingWorker = @'
+self.addEventListener("install", function () { self.skipWaiting(); });
+self.addEventListener("activate", function (event) {
+  event.waitUntil(self.registration.unregister().then(function () {
+    return self.clients.matchAll({ type: "window" });
+  }).then(function (windows) {
+    return Promise.all(windows.map(function (w) { return w.navigate(w.url.split("#")[0]).catch(function () {}); }));
+  }));
+});
+'@
+
 # The relay's every answer: text, never a page or a script, whatever the other end calls it
 function Send-Relay {
   param([System.IO.Stream]$Stream, [int]$StatusCode, [byte[]]$BodyBytes, [string]$Text, [string]$PostId)
@@ -270,6 +283,15 @@ try {
       $qIdx = $rawTarget.IndexOf('?')
       $reqPath = if ($qIdx -ge 0) { $rawTarget.Substring(0, $qIdx) } else { $rawTarget }
       $reqQuery = if ($qIdx -ge 0) { $rawTarget.Substring($qIdx + 1) } else { '' }
+
+      if ($reqHeaders['service-worker'] -eq 'script') {
+        if ("localhost:$port", "127.0.0.1:$port" -notcontains $reqHeaders['host']) {
+          Send-Relay -Stream $stream -StatusCode 403 -Text 'The relay answers only Write_On'
+          continue
+        }
+        Send-HttpResponse -Stream $stream -StatusCode 200 -ReasonPhrase 'OK' -Headers @{ 'Content-Type' = 'application/javascript; charset=utf-8'; 'Cache-Control' = 'no-store'; 'X-Content-Type-Options' = 'nosniff' } -BodyBytes ([System.Text.Encoding]::UTF8.GetBytes($leavingWorker.Replace("`r`n", "`n")))
+        continue
+      }
 
       if ($reqPath -eq '/__writeon_ping') {
         Send-HttpResponse -Stream $stream -StatusCode 200 -ReasonPhrase 'OK' -Headers @{ 'Content-Type' = 'text/plain; charset=utf-8'; 'Cache-Control' = 'no-store' } -BodyBytes ([System.Text.Encoding]::UTF8.GetBytes('ok'))
