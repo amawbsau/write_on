@@ -7,7 +7,7 @@
 ## Quick Start
 
 ### 1. Standalone Web App (Zero Dependencies)
-Open `write_on.html` directly in any modern browser on Windows, macOS, or Linux (double-click or `File -> Open`). Drafts auto-save in browser storage, with a second recovery copy in IndexedDB: if the browser clears or fills localStorage, the newer copy is restored at the next start.
+Open `write_on.html` directly in any modern browser on Windows, macOS, or Linux (double-click or `File -> Open`). Drafts auto-save in browser storage, with a second recovery copy in IndexedDB: if the browser clears or fills localStorage, the newer copy is restored at the next start. If something stored is damaged and can't all be read (the drafts, the settings, the writing log), a copy of it is kept as it was found before anything is saved over it: you are told once, and Settings › Library & backup lists it, to save as a file or delete. It stays on your device.
 
 ### 2. Windows Desktop App (`.exe`)
 A pre-packaged Windows x64 Electron build lives in:

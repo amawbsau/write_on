@@ -2498,6 +2498,11 @@
               <button id="settingsRestoreBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Bring back drafts with their source cards: choose a backup's .zip, or a draft's .md and its .sources.json together. Nothing here is replaced: a restored draft is a new draft.">Restore from a backup…</button>
               <span id="settingsBackupLast" class="wo-setting-status wo-backup-when"></span>
             </div>
+            <!-- Stored values found damaged, each kept as it was found (docs/adr/0082, src/damaged-ui.js); not shown while there are none -->
+            <div id="damagedCopies" class="wo-hidden" role="group" aria-labelledby="damagedNote">
+              <p id="damagedNote" class="wo-setting-note wo-damaged-note">Damaged copies: what Write_On had stored on this device and couldn’t all read, kept as it was found. They stay on this device and are not part of a backup.</p>
+              <ul id="damagedList" class="wo-damaged-list"></ul>
+            </div>
           </section>
           <!-- The hosted app's account (docs/adr/0006, W4a, W8p), in place in its tab (U11c): sign in, register from an invitation, recovery codes, invitations, account settings -->
           <section id="settingsPanel-account" class="wo-settings-group wo-account-body wo-hidden" role="tabpanel" aria-labelledby="settingsTab-account">

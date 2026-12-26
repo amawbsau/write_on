@@ -96,6 +96,8 @@ src/consistency.js
 src/context-menu-ui.js
 src/core.js
 src/critic-markup.js
+src/damaged-ui.js
+src/damaged.js
 src/days.js
 src/desktop-ui.js
 src/device-db.js

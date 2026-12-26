@@ -12,7 +12,7 @@ var Core = require('../../src/core.js');
 var Drafts = require('../../src/drafts.js');
 
 var DOCS = 'writeon_docs_v1';
-var MODULES = ['DraftLists:draft-lists', 'StoragePolicy:storage-policy', 'Settings:settings', 'Sync:sync', 'Windows:windows'];
+var MODULES = ['DraftLists:draft-lists', 'StoragePolicy:storage-policy', 'Settings:settings', 'Sync:sync', 'Windows:windows', 'Damaged:damaged'];
 var SOURCE = new vm.Script(fs.readFileSync(path.resolve(__dirname, '../../src/windows-ui.js'), 'utf8'), { filename: 'windows-ui.js' });
 
 /** Numbers from a seed. */
@@ -112,6 +112,18 @@ function simulate(drafts, options) {
       showToast: function (text) { win.told.push(text); },
       stepsAfterSync: function () {}, renderPageBlocks: function () {}, renderDraftsList: function () {},
       finishUi: { arrived: function () {} }, recoveryUi: { isUnread: function () { return false; } },
+      // Nothing here is ever damaged: that is in damaged.e2e.
+      damagedUi: {
+        clear: function () { return true; }, draftsFoundSince: function () { return false; },
+        write: function (key, value) {
+          try {
+            write(value);
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }
+      },
       device: {
         get: function () { return inTurn(1, function () { return sim.db; }); },
         update: function (key, change) { return inTurn(1 + lag(), function () { 

@@ -306,6 +306,7 @@
     // What the recovery copy at boot (src/recovery-ui.js) uses of app.js.
     docsKey: STORAGE_DOCS_KEY,
     rememberDraftTexts: rememberDraftTexts,
+    logKey: STORAGE_LOG_KEY,
     // What several windows on the same drafts (src/windows-ui.js) use of app.js.
     settingsKey: STORAGE_SETTINGS_KEY,
     anyPopoverOpen: anyPopoverOpen,
@@ -397,6 +398,9 @@
 
   // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js), installed first: later parts are handed these.
   var timelapseUi = globalThis.WriteOnTimelapseUi.install(appContext);
+  // What is stored in localStorage, and the damaged values set aside before they are written over (ADR 0082).
+  var damagedUi = globalThis.WriteOnDamagedUi.install(appContext);
+  appContext.damagedUi = damagedUi;
   var windowsUi = globalThis.WriteOnWindowsUi.install(appContext);
   appContext.windowsUi = windowsUi;
   var recoveryUi = globalThis.WriteOnRecoveryUi.install(appContext);
@@ -756,6 +760,7 @@
   }
 
   function loadFromStorage() {
+    damagedUi.look();
     var scriptBoot =
       typeof window !== 'undefined' &&
       window.__WRITE_ON_SCRIPTABLE_BOOT__ &&
@@ -807,19 +812,11 @@
   }
 
   function loadWritingLog() {
-    try {
-      state.writingLog = WritingLog.parse(localStorage.getItem(STORAGE_LOG_KEY));
-    } catch (_) {
-      state.writingLog = WritingLog.empty();
-    }
+    state.writingLog = WritingLog.parse(damagedUi.read(STORAGE_LOG_KEY));
   }
 
   function saveWritingLog() {
-    try {
-      localStorage.setItem(STORAGE_LOG_KEY, WritingLog.serialize(state.writingLog));
-    } catch (_) {
-      // the day's words stay in this tab; the next save tries again
-    }
+    damagedUi.write(STORAGE_LOG_KEY, WritingLog.serialize(state.writingLog)); // full: the day's words stay in this tab
   }
 
   /** The log shown: this device's, with every other signed-in device's added up (W12b; src/log-sync.js). */
@@ -898,6 +895,7 @@
   var shareAndSay = exportUi.shareAndSay;
   var triggerBrowserDownload = exportUi.triggerBrowserDownload;
   Object.assign(appContext, {
+    shareAndSay: shareAndSay, // a damaged copy as a file (src/damaged-ui.js)
     saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
     loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
     parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
@@ -1264,9 +1262,7 @@
   function writeSettings() {
     var rawSet = windowsUi.settingsToStore(settingsForPersistence());
     device.put(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
-    try {
-      localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
-    } catch (_) { /* full or blocked: the settings stay in this window, and in Scriptable's store */ }
+    damagedUi.write(STORAGE_SETTINGS_KEY, rawSet); // full or blocked: they stay in this window, and in Scriptable's store
   }
 
   /** Store the settings and nothing more: for what is kept on this device only and changes nothing on the page (the backup record, ADR 0049). */
@@ -6530,6 +6526,7 @@
       el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
     }
     if (tab.id === 'settingsTab-account') accountUi.refreshAccountTab();
+    if (tab.id === 'settingsTab-drafts') damagedUi.render();
     showSettingsFace('choose');
   }
 

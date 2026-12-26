@@ -26,6 +26,7 @@ var LOGIC_MODULES = {
   'src/storage-policy.js': [],
   'src/windows.js': [],
   'src/device-db.js': [], // the page passes in its IndexedDB
+  'src/damaged.js': [],
   'src/file-status.js': [],
   'src/lab.js': [],
   'src/welcome.js': [],

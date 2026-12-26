@@ -97,6 +97,14 @@
       app.showToast(broughtBack(joined), null, joined.kept.length ? TOLD_MS : undefined);
     }
 
+    /** Drafts that the first copy has only damaged, whole here though older: they join the others. */
+    function bringBack(drafts) {
+      state.docs = state.docs.concat(drafts);
+      app.rememberDraftTexts();
+      app.renderDraftsList();
+      needsSave = true;
+    }
+
     function holds(id) {
       return state.docs.some(function (d) { return d.id === id; });
     }
@@ -120,8 +128,8 @@
       return source;
     }
 
-    function take(raw) {
-      if (Policy.unreadable(raw)) {
+    async function take(raw) {
+      if (Policy.unreadable(raw) || !await app.damagedUi.keepCopy(raw)) { // a copy damaged in part is set aside (ADR 0082)
         tell(SAY.damaged, { label: 'Use these drafts', run: function () { done('local'); } });
         return 'unread';
       }
@@ -129,6 +137,7 @@
       var choice = Policy.chooseDocsPayload(bootRaw, raw);
       app.windowsUi.recoveryRead(raw, choice.source === 'recovery');
       if (choice.source === 'recovery') bring(choice);
+      else if (choice.source === 'local' && choice.back.length) bringBack(choice.back);
       return done(choice.source);
     }
 

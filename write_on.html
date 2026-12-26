@@ -4144,6 +4144,11 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
   color: var(--wo-ink);
 }
 
+/* Damaged copies (ADR 0082): each one's words, then its two buttons, under them where there is no room. Ink, as above. */
+.wo-setting-note.wo-damaged-note { margin-top: 14px; color: var(--wo-ink); }
+.wo-damaged-list { margin: 0; padding: 0; list-style: none; }
+.wo-damaged-list .wo-setting-status { color: var(--wo-ink); }
+
 /* What a field is for, under its label (ED-15): there while typing, as a placeholder is not. Ink,
    as muted ink falls short of 4.5:1 in jason-midnight. */
 .wo-field-label {
@@ -5000,7 +5005,7 @@ input[aria-invalid="true"] {
   font-size: calc(12.5px + var(--wo-chrome-step));
   font-weight: 600;
   padding: 7px 14px;
-  border-radius: var(--wo-radius-pill);
+  border-radius: var(--wo-radius-sheet); /* not a pill: a long message's first letters stay inside its corners on a phone (ADR 0082) */
   box-shadow: var(--wo-shadow-lg);
   /* The toasts' box is half the window wide: a short message and its button stay on one line on a
      phone at the largest text, and a long one wraps inside the window (F6). */
@@ -16259,6 +16264,11 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
               <!-- The Library's "Restore from a backup…", a second way in (src/restore-ui.js; slice Q8): the same picker, message and Undo -->
               <button id="settingsRestoreBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Bring back drafts with their source cards: choose a backup's .zip, or a draft's .md and its .sources.json together. Nothing here is replaced: a restored draft is a new draft.">Restore from a backup…</button>
               <span id="settingsBackupLast" class="wo-setting-status wo-backup-when"></span>
+            </div>
+            <!-- Stored values found damaged, each kept as it was found (docs/adr/0082, src/damaged-ui.js); not shown while there are none -->
+            <div id="damagedCopies" class="wo-hidden" role="group" aria-labelledby="damagedNote">
+              <p id="damagedNote" class="wo-setting-note wo-damaged-note">Damaged copies: what Write_On had stored on this device and couldn’t all read, kept as it was found. They stay on this device and are not part of a backup.</p>
+              <ul id="damagedList" class="wo-damaged-list"></ul>
             </div>
           </section>
           <!-- The hosted app's account (docs/adr/0006, W4a, W8p), in place in its tab (U11c): sign in, register from an invitation, recovery codes, invitations, account settings -->
@@ -28371,7 +28381,25 @@ module.exports = {
 
   var Core = root.WriteOnCore || require('./core.js');
 
-  /** The drafts in a stored payload, each read once (Core.storedDraft), or null when it holds none. */
+  function isObject(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function isWords(value) {
+    return !value || typeof value === 'string';
+  }
+
+  /** Whether a stored draft can be opened: its paragraphs and Overflow cards are what the page takes them for. One that can't would stop the launch (ADR 0082). */
+  function soundDraft(doc) {
+    return isObject(doc) && isWords(doc.title) && Array.isArray(doc.blocks) &&
+      doc.blocks.every(function (block) { return isObject(block) && Array.isArray(block.variants); }) &&
+      (!doc.overflow || (Array.isArray(doc.overflow) && doc.overflow.every(isObject)));
+  }
+
+  /**
+   * The drafts in a stored payload that can be opened, each read once (Core.storedDraft), or null when it
+   * holds none. `lost` has those that can't: the value is set aside before it is written over (ADR 0082).
+   */
   function parseDocsPayload(raw) {
     if (typeof raw !== 'string' || !raw) return null;
     var parsed;
@@ -28380,8 +28408,14 @@ module.exports = {
     } catch (_) {
       return null;
     }
-    if (!parsed || !Array.isArray(parsed.docs) || parsed.docs.length === 0) return null;
-    return { activeDocId: parsed.activeDocId || parsed.docs[0].id, docs: parsed.docs.map(Core.storedDraft) };
+    if (!parsed || !Array.isArray(parsed.docs)) return null;
+    var docs = parsed.docs.filter(soundDraft);
+    if (!docs.length) return null;
+    return {
+      activeDocId: parsed.activeDocId || docs[0].id,
+      docs: docs.map(Core.storedDraft),
+      lost: parsed.docs.filter(function (doc) { return !soundDraft(doc); })
+    };
   }
 
   /** The time of the latest edit to any draft in a parsed payload (0 when none is dated). */
@@ -28395,17 +28429,31 @@ module.exports = {
     return newest;
   }
 
+  /** Whether the recovery copy holds newer edits than the local one, or as new and every draft whole where that has lost one. */
+  function isBetter(recovery, local) {
+    var ahead = newestEdit(recovery) - newestEdit(local);
+    return ahead > 0 || (ahead === 0 && local.lost.length > recovery.lost.length);
+  }
+
+  /** The recovery copy's drafts that the local copy has only damaged. */
+  function heldBy(recovery, local) {
+    return (recovery ? recovery.docs : []).filter(function (doc) {
+      return local.lost.some(function (bad) { return isObject(bad) && bad.id === doc.id; });
+    });
+  }
+
   /**
    * Which stored copy to boot from: the local copy unless the recovery copy holds newer
-   * edits, or is the only copy left. `source` is 'local', 'recovery' or 'none'.
+   * edits, or is the only copy left. `source` is 'local', 'recovery' or 'none'; `back` has the
+   * recovery copy's drafts that the local copy, though newer, holds only damaged.
    */
   function chooseDocsPayload(localRaw, recoveryRaw) {
     var local = parseDocsPayload(localRaw);
     var recovery = parseDocsPayload(recoveryRaw);
-    if (recovery && (!local || newestEdit(recovery) > newestEdit(local))) {
+    if (recovery && (!local || isBetter(recovery, local))) {
       return { source: 'recovery', payload: recovery, raw: recoveryRaw };
     }
-    if (local) return { source: 'local', payload: local, raw: localRaw };
+    if (local) return { source: 'local', payload: local, raw: localRaw, back: heldBy(recovery, local) };
     return { source: 'none', payload: null, raw: null };
   }
 
@@ -28483,6 +28531,7 @@ module.exports = {
   }
 
   var WriteOnStoragePolicy = {
+    soundDraft: soundDraft,
     unreadable: unreadable,
     savedDates: savedDates,
     holdDates: holdDates,
@@ -48687,6 +48736,245 @@ module.exports = {
 
 ;
 /*
+ * Write_On: stored values that are damaged, and the copies kept of them (docs/adr/0082). A value is
+ * damaged when something in it wouldn't be there once the app had read it and stored it again: it
+ * can't be parsed, isn't the right shape, or holds a part that isn't. A copy is
+ *   { id, of: 'docs' | 'settings' | 'log' | 'starters' | 'place', at, raw, cleared? }
+ * with the value as it was found; `cleared` when a key or a password was taken out of it first. The
+ * copies are one list, `LIMIT` at most, on this device only. Pure: src/damaged-ui.js reads, stores and says.
+ */
+(function (root) {
+  'use strict';
+
+  /** A module of the page's, or the file itself in Node. */
+  function part(name, file) {
+    return root[name] || require(file);
+  }
+
+  var Core = part('WriteOnCore', './core.js');
+  var Jargon = part('WriteOnJargon', './jargon.js');
+  var LawWeek = part('WriteOnLawWeek', './law-week.js');
+  var LeftOff = part('WriteOnLeftOff', './left-off.js');
+  var Policy = part('WriteOnStoragePolicy', './storage-policy.js');
+  var Positioning = part('WriteOnPositioning', './positioning.js');
+  var ProblemLog = part('WriteOnProblemLog', './problem-log.js');
+  var Shelves = part('WriteOnShelves', './shelves.js');
+  var Starter = part('WriteOnStarter', './starter.js');
+  var Sync = part('WriteOnSync', './sync.js');
+  var WritingLog = part('WriteOnWritingLog', './writing-log.js');
+
+  var KEY = 'writeon_damaged_v1';
+  var LIMIT = 10;
+
+  var NAMES = { docs: 'your drafts', settings: 'your settings', log: 'your writing log', starters: 'the starters you kept', place: 'where you left off' };
+  var FILES = { docs: 'drafts', settings: 'settings', log: 'writing-log', starters: 'starters', place: 'where-you-left-off' };
+
+  /* What is damaged ------------------------------------------------------------------------------ */
+
+  function isObject(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  /** Whether there is anything in a value to lose. */
+  function holds(value) {
+    if (value && typeof value === 'object') return Object.keys(value).some(function (key) { return holds(value[key]); });
+    return typeof value === 'string' ? value.trim() !== '' : Boolean(value);
+  }
+
+  /** A part that should be an object (or a list, by `right`) and holds something as another kind. */
+  function wrong(value, right) {
+    return holds(value) && !(right || isObject)(value);
+  }
+
+  function entries(list) {
+    return Array.isArray(list) ? list.filter(holds) : [];
+  }
+
+  /** Whether any part of an object, by name, is lost: `loses(part, name)`. */
+  function somePart(object, loses) {
+    return Object.keys(object || {}).some(function (name) { return holds(object[name]) && loses(object[name], name); });
+  }
+
+  function draftLoses(draft) {
+    if (!Policy.soundDraft(draft) || wrong(draft.meta)) return true;
+    var read = Core.storedDraft(draft).meta;
+    return somePart(draft.meta, function (part, name) { return read[name] !== part; });
+  }
+
+  function docsLose(stored) {
+    return wrong(stored.docs, Array.isArray) || !('docs' in stored) || entries(stored.docs).some(draftLoses);
+  }
+
+  function words(list) {
+    return list.filter(function (item) { return typeof item === 'string'; });
+  }
+
+  // The settings that hold the writer's own words, each with its reader; an entry its reader drops is lost.
+  var LISTS = {
+    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
+    problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list, jargonGlossary: Jargon.stored,
+    draftFolders: words, phraseWatchList: words, phraseNeverCheck: words, customDictionary: words,
+    linkedinContacts: function (list) { return list.filter(isObject); }
+  };
+
+  function settingsLose(stored) {
+    return wrong(stored.ghost) || wrong(stored.linkedin) || Object.keys(LISTS).some(function (name) {
+      var list = stored[name];
+      if (wrong(list, Array.isArray)) return true;
+      return entries(list).some(function (entry) { return !LISTS[name]([entry]).length; });
+    });
+  }
+
+  function dayLoses(day, read) {
+    if (!read || wrong(day.drafts) || wrong(day.sprints, Array.isArray)) return true;
+    return (holds(day.words) && read.words !== day.words) || entries(day.sprints).length > (read.sprints || []).length ||
+      somePart(day.drafts, function (count, id) { return read.drafts[id] !== count; });
+  }
+
+  function logLoses(stored, raw) {
+    if (wrong(stored.days)) return true;
+    var read = WritingLog.parse(raw).days;
+    return somePart(stored.days, function (day, key) { return dayLoses(day, read[key]); });
+  }
+
+  function startersLose(stored, raw) {
+    return wrong(stored.kept, Array.isArray) || entries(stored.kept).length > Starter.parse(raw).kept.length;
+  }
+
+  function placesLose(stored, raw) {
+    if (wrong(stored.places)) return true;
+    var read = LeftOff.parse(raw).places;
+    return somePart(stored.places, function (place, id) { return !read[id]; });
+  }
+
+  var LOSES = { docs: docsLose, settings: settingsLose, log: logLoses, starters: startersLose, place: placesLose };
+
+  /** Whether the value `raw`, stored as `of`, holds something the app would lose by reading it and storing it again. */
+  function isDamaged(of, raw) {
+    if (!holds(raw)) return false;
+    var stored;
+    try {
+      stored = JSON.parse(raw);
+    } catch (_) {
+      return true;
+    }
+    if (!holds(stored)) return false;
+    return !isObject(stored) || LOSES[of](stored, raw);
+  }
+
+  /* Credentials ---------------------------------------------------------------------------------- */
+
+  // Settings never hold a credential (src/settings.js), but a damaged value is only text, and might be from
+  // before that was so. A value is known by its name, however escaped and though the text ends in it…
+  var NAMED = /((?:key|secret|token|password)[\w-]{0,40}\\*["']\s*:\s*\\*["'])((?:(?!\\*["'])[^])+)/gi;
+  // …or, where its name is damaged too, by its look: a known start, Ghost's two halves, or letters and digits too long for a word.
+  var KEY_LIKE = /\b(?:(?:sk|gsk|xai)[-_][\w-]{16,}|AQ[\w-]{40,}|AIza[\w-]{30,}|[0-9a-f]{24}:[0-9a-f]{32,}|(?=\w*\d)(?=\w*[a-z])\w{32,})/gi;
+
+  /** A settings value with every credential in it taken out; any other value as it is. */
+  function safe(of, raw) {
+    return of === 'settings' ? raw.replace(NAMED, '$1').replace(KEY_LIKE, '') : raw;
+  }
+
+  /* The list of copies --------------------------------------------------------------------------- */
+
+  /** The copy of `raw`, found at `at`. */
+  function copyOf(of, raw, at) {
+    var text = safe(of, raw);
+    var copy = { id: of + '-' + Sync.sum(text), of: of, at: at, raw: text }; // the same value has the same id, whenever it is found
+    if (text !== raw) copy.cleared = true;
+    return copy;
+  }
+
+  /** The stored list. One that is damaged itself throws: it is never written over. */
+  function read(text) {
+    if (!text) return [];
+    var list = JSON.parse(text);
+    if (!Array.isArray(list)) throw new Error('not a list of copies');
+    return list;
+  }
+
+  /**
+   * The list with `copies`, each kept once: { list, added: those that are new, full: whether one had
+   * no room }. One already there is never replaced, and none goes to make room.
+   */
+  function add(list, copies) {
+    var out = { list: list.slice(), added: [], full: false };
+    copies.forEach(function (copy) {
+      if (out.list.some(function (kept) { return kept.id === copy.id; })) return;
+      if (out.list.length >= LIMIT) {
+        out.full = true;
+        return;
+      }
+      out.list.push(copy);
+      out.added.push(copy);
+    });
+    return out;
+  }
+
+  /** The copies without their text: what localStorage says of those kept in the database. */
+  function index(list) {
+    return list.map(function (copy) { return { id: copy.id, of: copy.of, at: copy.at }; });
+  }
+
+  /** Whether a damaged value `of` was found after `at`, by any window. */
+  function foundSince(list, of, at) {
+    return list.some(function (copy) { return copy.of === of && copy.at > at; });
+  }
+
+  /* Words ---------------------------------------------------------------------------------------- */
+
+  /** "your drafts, your settings and your writing log": each once. */
+  function names(ofs) {
+    var list = Object.keys(NAMES).filter(function (of) { return ofs.indexOf(of) !== -1; }).map(function (of) { return NAMES[of]; });
+    return list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0];
+  }
+
+  /** What the writer is told of values whose copies were kept, or of values left as they are because none could be. */
+  function message(ofs, held) {
+    var found = 'Something Write_On had stored on this device was damaged and couldn’t all be read: ' + names(ofs) + '. ';
+    return found + (held
+      ? 'There was no room to put a copy aside, so it is left as it is and nothing is saved over it until you choose, in Settings, what to do with it.'
+      : 'A copy is kept as it was found. You can save it as a file, or delete it, in Settings.');
+  }
+
+  function fileName(copy, day) {
+    return 'write_on-damaged-' + FILES[copy.of] + '-' + day + '.txt';
+  }
+
+  function size(copy) {
+    var kb = copy.raw.length / 1000;
+    return kb < 1000 ? Math.ceil(kb) + ' KB' : (kb / 1000).toFixed(1) + ' MB';
+  }
+
+  /** A copy's line in Settings, `when` being the moment it was found, in words. */
+  function line(copy, when) {
+    var name = NAMES[copy.of];
+    return name.charAt(0).toUpperCase() + name.slice(1) + ', found ' + when + ' (' + size(copy) + ')' + (copy.cleared ? '. A key or password in it was taken out.' : '');
+  }
+
+  var WriteOnDamaged = {
+    KEY: KEY,
+    LIMIT: LIMIT,
+    isDamaged: isDamaged,
+    safe: safe,
+    copyOf: copyOf,
+    read: read,
+    add: add,
+    index: index,
+    foundSince: foundSince,
+    message: message,
+    fileName: fileName,
+    line: line
+  };
+
+  root.WriteOnDamaged = WriteOnDamaged;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnDamaged;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Tactile Audio Engine
  * Zero-asset Web Audio synthesizer for subtle mechanical clicks when flipping
  * alternatives, settling phrasing, or sweeping cuts to Overflow.
@@ -49945,21 +50233,13 @@ module.exports = {
     // Where you left off (slice K5): the caret goes back to the last edit, with the last line written.
 
     function loadPlaces() {
-      try {
-        return LeftOff.parse(localStorage.getItem(app.placeKey));
-      } catch (_) {
-        return LeftOff.parse(null);
-      }
+      return LeftOff.parse(app.damagedUi.read(app.placeKey));
     }
 
     /** Writes the book when it changed (`next` is not `book`). */
     function keepPlaces(book, next) {
       if (next === book) return;
-      try {
-        localStorage.setItem(app.placeKey, LeftOff.serialize(next));
-      } catch (_) {
-        // the place is a convenience: without storage, drafts open as before
-      }
+      app.damagedUi.write(app.placeKey, LeftOff.serialize(next)); // a convenience: without storage, drafts open as before
     }
 
     /** An edit in the page: the draft's place is kept, and the last line put away. */
@@ -50070,11 +50350,7 @@ module.exports = {
     function forgetLeftOffWhenOff() {
       if (state.settings.leftOff) return;
       hideLeftOffNote();
-      try {
-        localStorage.removeItem(app.placeKey);
-      } catch (_) {
-        // nothing kept to forget
-      }
+      app.damagedUi.remove(app.placeKey);
     }
 
     /** Settings › Goals & habits: the daily goal, the bar and the confetti. */
@@ -50182,20 +50458,11 @@ module.exports = {
     }
 
     function loadKeptStarters() {
-      try {
-        return Starter.parse(localStorage.getItem(app.startersKey));
-      } catch (_) {
-        return Starter.parse(null);
-      }
+      return Starter.parse(app.damagedUi.read(app.startersKey));
     }
 
     function saveKeptStarters(book) {
-      try {
-        localStorage.setItem(app.startersKey, Starter.serialize(book));
-        return true;
-      } catch (_) {
-        return false;
-      }
+      return app.damagedUi.write(app.startersKey, Starter.serialize(book));
     }
 
     function blockText(b) {
@@ -66861,6 +67128,345 @@ module.exports = {
 
 ;
 /*
+ * Write_On: what is stored in localStorage under the app's own keys, and the damaged values set aside
+ * (docs/adr/0082). Nothing is written over a value that can't all be read until a copy of it is kept:
+ * in localStorage where there is room, moved from there to the database, which has more; and where
+ * there is none, in the database alone, nothing being written over the value meanwhile. With no room
+ * in either, or `Damaged.LIMIT` copies kept already, the value is held as it is until the writer
+ * chooses. The writer is told once, and the copies are listed in Settings › Library & backup.
+ * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var Damaged = root.WriteOnDamaged;
+  var Days = root.WriteOnDays;
+
+  var TOLD_MS = 20000;
+  var NO_ANSWER_MS = 10000;
+
+  function install(app) {
+    var el = app.el;
+    var OF = {};
+    OF[app.docsKey] = 'docs';
+    OF[app.settingsKey] = 'settings';
+    OF[app.logKey] = 'log';
+    OF[app.startersKey] = 'starters';
+    OF[app.placeKey] = 'place';
+
+    var seen = {}; // each value as last looked at: whole, or set aside, so it may be written over
+    var held = {}; // { key: the copy of a value not set aside yet, which nothing is written over }
+    var waiting = {}; // { key: what was to be written over it }
+    var fresh = []; // the copies this window kept in localStorage and hasn't told of
+    var news = []; // what the writer is still to be told of: { of, held }
+    var work = Promise.resolve();
+
+    function get(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function put(key, value) {
+      try {
+        localStorage.setItem(key, value);
+        return true;
+      } catch (_) {
+        return false; // full, or refused
+      }
+    }
+
+    /* Keeping a copy ----------------------------------------------------------------------------- */
+
+    /** The list in localStorage: the copies kept here, and the names of those in the database. None if it can't be read. */
+    function listHere() {
+      try {
+        return Damaged.read(get(Damaged.KEY));
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function hasText(copy) {
+      return typeof copy.raw === 'string';
+    }
+
+    /** Change the list in localStorage. False when there is no room, or it is damaged itself: then it is left alone. */
+    function changeHere(change) {
+      try {
+        localStorage.setItem(Damaged.KEY, JSON.stringify(change(Damaged.read(get(Damaged.KEY)))));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    /** The copy kept in localStorage: true if it is, or was already. */
+    function keepHere(copy) {
+      var out;
+      var stored = changeHere(function (list) {
+        out = Damaged.add(list.filter(function (kept) { return hasText(kept) || kept.id !== copy.id; }), [copy]); // a name alone is no copy
+        return out.list;
+      });
+      if (stored) fresh = fresh.concat(out.added);
+      return stored && !out.full;
+    }
+
+    /** The copies put into the database's list, in one change: resolves to those that are new there. Rejects if they can't all be. */
+    async function keepThere(copies) {
+      var out;
+      var none = new Promise(function (resolve, reject) { setTimeout(reject, NO_ANSWER_MS); });
+      await Promise.race([app.device.update(Damaged.KEY, function (stored) {
+        out = Damaged.add(Damaged.read(stored), copies);
+        if (out.full) throw new Error('no room for another copy');
+        return out.added.length ? JSON.stringify(out.list) : null;
+      }), none]);
+      // localStorage has only the names of those, so that any window can ask what was found and when.
+      changeHere(function (here) {
+        return Damaged.index(out.list).concat(here.filter(function (copy) { return hasText(copy) && !isIn(out.list, copy); }));
+      });
+      return out.added;
+    }
+
+    function isIn(list, copy) {
+      return list.some(function (other) { return other.id === copy.id; });
+    }
+
+    /** The copies here moved to the database. The writer is told of one by the window that adds it there. */
+    async function moveThere() {
+      var here = listHere().filter(hasText);
+      var added = fresh;
+      try {
+        if (here.length) added = await keepThere(here);
+      } catch (_) { /* no database, or no room in it: they stay here */ }
+      fresh.forEach(function (copy) { if (isIn(added, copy)) news.push({ of: copy.of }); });
+      fresh = [];
+    }
+
+    /** One thing after another; once all is done the writer is told, and Settings drawn again if it shows them. */
+    function next(job) {
+      work = work.then(job).catch(function () {});
+      var mine = work;
+      mine.then(function () { if (work === mine) tell(); });
+      return mine;
+    }
+
+    /** The value may be written over now, and what waited is written. */
+    function release(key, raw) {
+      delete held[key];
+      seen[key] = raw;
+      if (!(key in waiting)) return;
+      var value = waiting[key];
+      delete waiting[key];
+      if (key === app.docsKey) app.saveToStorage(); // all that was written since, and the save status with it
+      else if (value === null) remove(key);
+      else write(key, value);
+    }
+
+    /** A value that only the database has room for a copy of: resolves to whether it is kept. */
+    async function keepLarge(copy) {
+      try {
+        if ((await keepThere([copy])).length) news.push({ of: copy.of });
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    /** Each value held, tried again: it may be written over once its copy is kept. */
+    async function tryHeld() {
+      var keys = Object.keys(held);
+      for (var i = 0; i < keys.length; i += 1) {
+        var copy = held[keys[i]];
+        if (await keepLarge(copy)) release(keys[i], copy.raw);
+        else news.push({ of: copy.of, held: true });
+      }
+    }
+
+    /** A damaged value set aside. Whether it may be written over at once. */
+    function setAside(key, raw) {
+      var copy = Damaged.copyOf(OF[key], raw, Date.now());
+      if (copy.cleared) put(key, copy.raw); // a key or a password never waits
+      if (keepHere(copy)) {
+        next(moveThere);
+        seen[key] = copy.raw;
+        return true;
+      }
+      held[key] = copy;
+      next(tryHeld);
+      return false;
+    }
+
+    /** Whether the value stored under `key` may be written over: it is whole, or set aside. */
+    function clear(key) {
+      var raw = get(key);
+      if (held[key] && raw === held[key].raw) return false;
+      delete held[key]; // another window has dealt with it
+      delete waiting[key];
+      if (raw === seen[key]) return true;
+      if (Damaged.isDamaged(OF[key], raw)) return setAside(key, raw);
+      seen[key] = raw;
+      return true;
+    }
+
+    /** The recovery copy of the drafts, `raw`, set aside if parts of it are damaged: resolves to whether it may be written over. */
+    async function keepCopy(raw) {
+      if (raw === seen[app.docsKey] || !Damaged.isDamaged('docs', raw)) return true;
+      var kept = false;
+      await next(async function () { kept = await keepLarge(Damaged.copyOf('docs', raw, Date.now())); });
+      return kept;
+    }
+
+    /* Reading and writing ------------------------------------------------------------------------ */
+
+    /** What is stored; while a damaged value is held, what was to be written over it. */
+    function read(key) {
+      return held[key] ? waiting[key] || null : get(key);
+    }
+
+    /** Store a value. False when it couldn't be, or must wait. */
+    function write(key, value) {
+      if (!clear(key)) {
+        waiting[key] = value;
+        return false;
+      }
+      if (!put(key, value)) return false;
+      seen[key] = value;
+      return true;
+    }
+
+    function remove(key) {
+      if (!clear(key)) waiting[key] = null;
+      else {
+        try {
+          localStorage.removeItem(key);
+        } catch (_) { /* nothing kept */ }
+      }
+    }
+
+    /** At launch, before anything is written: every value looked at. */
+    function look() {
+      Object.keys(OF).forEach(clear);
+      next(moveThere); // one kept here because the database couldn't be reached then
+    }
+
+    /** Whether any window has found the stored drafts damaged since `at`: a draft missing from what it stored next wasn't deleted. */
+    function draftsFoundSince(at) {
+      return Damaged.foundSince(listHere(), 'docs', at);
+    }
+
+    /* Telling the writer, and Settings ------------------------------------------------------------ */
+
+    function tell() {
+      [false, true].forEach(function (isHeld) {
+        var ofs = news.filter(function (n) { return Boolean(n.held) === isHeld; }).map(function (n) { return n.of; });
+        if (ofs.length) app.showToast(Damaged.message(ofs, isHeld), { label: 'Show in Settings', run: show }, TOLD_MS);
+      });
+      if (news.length) render();
+      news = [];
+    }
+
+    function show() {
+      if (el('settingsModal').classList.contains('wo-hidden')) {
+        app.modal.closePopovers();
+        app.syncSettingsModalFields();
+        app.modal.open('settingsModal', document.activeElement);
+      }
+      app.showSettingsSection(el('settingsTab-drafts'));
+      render().then(function () {
+        var first = el('damagedList').querySelector('button');
+        if (first) first.focus();
+      });
+    }
+
+    /** Every copy: the database's, those only here, and the values held. */
+    async function copies() {
+      var there = [];
+      try {
+        there = Damaged.read(await app.device.get(Damaged.KEY));
+      } catch (_) { /* what is here is listed */ }
+      var kept = there.concat(listHere().filter(function (copy) {
+        return hasText(copy) && !isIn(there, copy);
+      }));
+      return Object.keys(held).map(function (key) { return Object.assign({ key: key }, held[key]); }).concat(kept);
+    }
+
+    async function render() {
+      var shown = await copies();
+      el('damagedCopies').classList.toggle('wo-hidden', !shown.length);
+      el('damagedList').textContent = '';
+      shown.forEach(function (copy) { el('damagedList').appendChild(rowOf(copy)); });
+    }
+
+    function button(label, name, run) {
+      var node = document.createElement('button');
+      node.type = 'button';
+      node.className = 'wo-btn wo-btn-outline wo-btn-xs';
+      node.textContent = label;
+      node.setAttribute('aria-describedby', name);
+      node.addEventListener('click', run);
+      return node;
+    }
+
+    function rowOf(copy) {
+      var row = document.createElement('li');
+      row.className = 'wo-setting-row';
+      var said = document.createElement('span');
+      said.className = 'wo-setting-status';
+      said.id = 'damaged-' + copy.id;
+      said.textContent = Damaged.line(copy, Days.when(copy.at, Date.now(), 'moment')) + (copy.key ? ' Not set aside: nothing is saved over it yet.' : '');
+      row.appendChild(said);
+      row.appendChild(button('Save as a file', said.id, function () {
+        app.shareAndSay(Damaged.fileName(copy, Days.dayKey(new Date(copy.at))), copy.raw, 'text/plain;charset=utf-8', 'Downloaded the damaged copy');
+      }));
+      row.appendChild(button(copy.key ? 'Let it be replaced' : 'Delete', said.id, function () { return drop(copy); }));
+      return row;
+    }
+
+    /** A copy goes, with Undo, and a value held for want of room has it; or a held value is given up. */
+    async function drop(copy) {
+      if (copy.key) giveUp(copy);
+      else if (!await forget(copy)) return app.showToast('The damaged copy couldn’t be deleted just now. Try again.');
+      else await next(tryHeld);
+      await render();
+      (el('damagedList').querySelector('button') || el('settingsBackupBtn')).focus();
+      if (!copy.key) app.showToast('Damaged copy deleted', { label: 'Undo', run: function () { return bringBack(copy); } });
+    }
+
+    function giveUp(copy) {
+      if (!(copy.key in waiting)) waiting[copy.key] = null; // nothing to put in its place: it goes
+      release(copy.key, copy.raw);
+    }
+
+    /** Deleted from both places. Whether it is. */
+    async function forget(copy) {
+      function others(list) { return list.filter(function (kept) { return kept.id !== copy.id; }); }
+      var there = await app.device.update(Damaged.KEY, function (stored) {
+        var list = Damaged.read(stored);
+        return isIn(list, copy) ? JSON.stringify(others(list)) : null;
+      }).then(function () { return true; }, function () { return false; });
+      if (!there && !isIn(listHere().filter(hasText), copy)) return false;
+      return changeHere(others) || there;
+    }
+
+    async function bringBack(copy) {
+      if (!keepHere(copy) && !await keepLarge(copy)) app.showToast('There is no room to put the damaged copy back.');
+      fresh = []; // the writer knows of it
+      news = [];
+      await next(moveThere);
+      return render();
+    }
+
+    return { clear: clear, draftsFoundSince: draftsFoundSince, keepCopy: keepCopy, look: look, read: read, remove: remove, render: render, write: write };
+  }
+
+  root.WriteOnDamagedUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On open in several windows or tabs at once (docs/adr/0081; the rules are src/windows.js).
  * Before every save what another window stored is joined with what is here, so no save writes over
  * another's words; and a window left alone follows what another stored, without moving the writer.
@@ -66872,6 +67478,7 @@ module.exports = {
   'use strict';
 
   var Core = root.WriteOnCore;
+  var Damaged = root.WriteOnDamaged;
   var DraftLists = root.WriteOnDraftLists;
   var Policy = root.WriteOnStoragePolicy;
   var Settings = root.WriteOnSettings;
@@ -66891,6 +67498,7 @@ module.exports = {
     var el = app.el;
     // The stored drafts as text: as this window last knew them, and each copy as it last saw it.
     var last = null;
+    var knownAt = 0; // when
     var local = null;
     var recovery = null;
     var past = []; // of the last moment, [{ raw, now, at }]: what `last` was, and what this window then wrote (null: another did)
@@ -66950,6 +67558,7 @@ module.exports = {
       dropOld();
       past.push({ raw: last, now: own ? raw : null, at: Date.now() });
       last = raw;
+      knownAt = Date.now();
       forgetSoon();
     }
 
@@ -66978,13 +67587,13 @@ module.exports = {
      */
     function meet(raw, write) {
       var stored = Policy.parseDocsPayload(raw);
-      if (!stored) return { lacks: false, brought: false }; // damaged, or nothing: there is nothing to join
+      if (!stored) return { lacks: raw === local && Damaged.isDamaged('docs', raw), brought: false }; // nothing to join; what is damaged lacks all of this
       noteEdits();
       dropOld();
       var docsIn = reader();
       var lately = past.concat(write || []);
       var out = Windows.join(state.docs, stored.docs, {
-        base: docsIn(last),
+        base: baseFor(docsIn(last), stored.docs),
         seen: lately.map(function (p) { return docsIn(p.raw); }),
         writes: lately.filter(function (p) { return p.now; }).map(function (p) { return { was: docsIn(p.raw), now: docsIn(p.now), at: p.at }; }),
         held: waiting,
@@ -66998,6 +67607,15 @@ module.exports = {
       out.made.forEach(function (doc) { made[doc.id] = JSON.parse(JSON.stringify(doc)); });
       take(out);
       return { lacks: out.lacks, brought: out.taken.length + out.both.length + out.gone.length > 0 };
+    }
+
+    /**
+     * The drafts last known stored, to join `stored` with. Once a damaged value has been found since then, a
+     * draft missing from it wasn't deleted: a window that couldn't read it stored without it (ADR 0082).
+     */
+    function baseFor(known, stored) {
+      if (!app.damagedUi.draftsFoundSince(knownAt)) return known;
+      return known.filter(function (doc) { return stored.some(function (other) { return other.id === doc.id; }); });
     }
 
     /** How each draft is marked now; one marked otherwise here since is `dated`. */
@@ -67023,6 +67641,7 @@ module.exports = {
     /** What localStorage holds now, joined if another window stored it, before every save. Whether it lacks something of what is here. */
     function meetStored() {
       if (!unmet()) return holding() && meet(last).lacks;
+      app.damagedUi.clear(app.docsKey); // set aside if it is damaged, before this window's save replaces it
       var raw = local = read(app.docsKey);
       awaited = heard.some(function (h) { return h.raw === raw; }) ? null : raw;
       return meet(raw).lacks;
@@ -67207,16 +67826,11 @@ module.exports = {
       return JSON.stringify({ activeDocId: state.activeDocId, docs: docs.filter(Boolean) });
     }
 
-    /** Write localStorage's copy. False when it is full or missing. */
+    /** Write localStorage's copy. False when it is full or missing, or holds a damaged value not set aside yet. */
     function storeLocal(raw) {
       before = { last: last, local: local };
-      try {
-        localStorage.setItem(app.docsKey, raw);
-        local = raw;
-        localHolds = true;
-      } catch (_) {
-        localHolds = false;
-      }
+      localHolds = app.damagedUi.write(app.docsKey, raw);
+      if (localHolds) local = raw;
       nowStored(raw, true);
       return localHolds;
     }
@@ -67263,6 +67877,7 @@ module.exports = {
     /** What this launch found in localStorage; with Scriptable's own store (`own`) what is there is only what the next save replaces. */
     function begin(found, own) {
       last = local = own ? read(app.docsKey) : found;
+      knownAt = Date.now();
       alone = own;
       open = state.activeDocId;
     }
@@ -67278,7 +67893,8 @@ module.exports = {
 
     function storedSettings() {
       try {
-        return JSON.parse(read(app.settingsKey));
+        var stored = JSON.parse(read(app.settingsKey));
+        return Array.isArray(stored) || typeof stored !== 'object' ? null : stored;
       } catch (_) {
         return null;
       }
@@ -67287,7 +67903,7 @@ module.exports = {
     /** The settings to store, `own` joined with what is stored. The lists (shelves, folders, words) are taken here too. */
     function settingsToStore(own) {
       var stored = storedSettings();
-      var out = stored && typeof stored === 'object' ? Windows.joinSettings(stored, settings, own) : own;
+      var out = stored ? Windows.joinSettings(stored, settings, own) : own;
       settings = own;
       Object.keys(own).forEach(function (name) {
         if (!Array.isArray(own[name]) || !Array.isArray(out[name]) || Windows.same(own[name], out[name])) return;
@@ -67458,6 +68074,14 @@ module.exports = {
       app.showToast(broughtBack(joined), null, joined.kept.length ? TOLD_MS : undefined);
     }
 
+    /** Drafts that the first copy has only damaged, whole here though older: they join the others. */
+    function bringBack(drafts) {
+      state.docs = state.docs.concat(drafts);
+      app.rememberDraftTexts();
+      app.renderDraftsList();
+      needsSave = true;
+    }
+
     function holds(id) {
       return state.docs.some(function (d) { return d.id === id; });
     }
@@ -67481,8 +68105,8 @@ module.exports = {
       return source;
     }
 
-    function take(raw) {
-      if (Policy.unreadable(raw)) {
+    async function take(raw) {
+      if (Policy.unreadable(raw) || !await app.damagedUi.keepCopy(raw)) { // a copy damaged in part is set aside (ADR 0082)
         tell(SAY.damaged, { label: 'Use these drafts', run: function () { done('local'); } });
         return 'unread';
       }
@@ -67490,6 +68114,7 @@ module.exports = {
       var choice = Policy.chooseDocsPayload(bootRaw, raw);
       app.windowsUi.recoveryRead(raw, choice.source === 'recovery');
       if (choice.source === 'recovery') bring(choice);
+      else if (choice.source === 'local' && choice.back.length) bringBack(choice.back);
       return done(choice.source);
     }
 
@@ -69173,6 +69798,7 @@ module.exports = {
     // What the recovery copy at boot (src/recovery-ui.js) uses of app.js.
     docsKey: STORAGE_DOCS_KEY,
     rememberDraftTexts: rememberDraftTexts,
+    logKey: STORAGE_LOG_KEY,
     // What several windows on the same drafts (src/windows-ui.js) use of app.js.
     settingsKey: STORAGE_SETTINGS_KEY,
     anyPopoverOpen: anyPopoverOpen,
@@ -69264,6 +69890,9 @@ module.exports = {
 
   // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js), installed first: later parts are handed these.
   var timelapseUi = globalThis.WriteOnTimelapseUi.install(appContext);
+  // What is stored in localStorage, and the damaged values set aside before they are written over (ADR 0082).
+  var damagedUi = globalThis.WriteOnDamagedUi.install(appContext);
+  appContext.damagedUi = damagedUi;
   var windowsUi = globalThis.WriteOnWindowsUi.install(appContext);
   appContext.windowsUi = windowsUi;
   var recoveryUi = globalThis.WriteOnRecoveryUi.install(appContext);
@@ -69623,6 +70252,7 @@ module.exports = {
   }
 
   function loadFromStorage() {
+    damagedUi.look();
     var scriptBoot =
       typeof window !== 'undefined' &&
       window.__WRITE_ON_SCRIPTABLE_BOOT__ &&
@@ -69674,19 +70304,11 @@ module.exports = {
   }
 
   function loadWritingLog() {
-    try {
-      state.writingLog = WritingLog.parse(localStorage.getItem(STORAGE_LOG_KEY));
-    } catch (_) {
-      state.writingLog = WritingLog.empty();
-    }
+    state.writingLog = WritingLog.parse(damagedUi.read(STORAGE_LOG_KEY));
   }
 
   function saveWritingLog() {
-    try {
-      localStorage.setItem(STORAGE_LOG_KEY, WritingLog.serialize(state.writingLog));
-    } catch (_) {
-      // the day's words stay in this tab; the next save tries again
-    }
+    damagedUi.write(STORAGE_LOG_KEY, WritingLog.serialize(state.writingLog)); // full: the day's words stay in this tab
   }
 
   /** The log shown: this device's, with every other signed-in device's added up (W12b; src/log-sync.js). */
@@ -69765,6 +70387,7 @@ module.exports = {
   var shareAndSay = exportUi.shareAndSay;
   var triggerBrowserDownload = exportUi.triggerBrowserDownload;
   Object.assign(appContext, {
+    shareAndSay: shareAndSay, // a damaged copy as a file (src/damaged-ui.js)
     saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
     loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
     parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
@@ -70131,9 +70754,7 @@ module.exports = {
   function writeSettings() {
     var rawSet = windowsUi.settingsToStore(settingsForPersistence());
     device.put(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
-    try {
-      localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
-    } catch (_) { /* full or blocked: the settings stay in this window, and in Scriptable's store */ }
+    damagedUi.write(STORAGE_SETTINGS_KEY, rawSet); // full or blocked: they stay in this window, and in Scriptable's store
   }
 
   /** Store the settings and nothing more: for what is kept on this device only and changes nothing on the page (the backup record, ADR 0049). */
@@ -75397,6 +76018,7 @@ module.exports = {
       el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
     }
     if (tab.id === 'settingsTab-account') accountUi.refreshAccountTab();
+    if (tab.id === 'settingsTab-drafts') damagedUi.render();
     showSettingsFace('choose');
   }
 
