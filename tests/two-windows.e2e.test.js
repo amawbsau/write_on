@@ -333,6 +333,49 @@ test('Source open in one window: the other’s words are stored and wait; left u
   await close(w.at);
 });
 
+test('read aloud in one window: the other’s words wait while it reads, and come in once it stops', async function () {
+  var w = await two();
+  w.b.App.startEarPass();
+  await write(w.a, 'From A.');
+  await pause(FOLLOWED);
+  assert.match(page(w.b), /The boats\./);
+  w.b.App.stopEarPass();
+  await pause(1200);
+  assert.match(page(w.b), /From A\./);
+  await close(w.at);
+});
+
+test('read aloud goes on where the draft it reads only takes a new id, its stumbles with it', async function () {
+  var w = await two();
+  w.b.App.startEarPass();
+  w.b.App.dropEarStumble();
+  type(w.b, 'From B.');
+  await write(w.a, 'From A.');
+  await w.b.App.saveNow();
+  var id = w.b.state.activeDocId;
+  assert.notEqual(id, 'Harbour', 'B’s version is kept apart');
+  assert.equal(w.b.state.earState.active, true);
+  assert.equal(w.b.state.earState.docId, id);
+  assert.deepEqual(Object.keys(w.b.state.keptStumbles), [id]);
+  w.b.App.stopEarPass();
+  await close(w.at);
+});
+
+test('read aloud: the draft deleted in the other window waits too, and another is shown once it stops', async function () {
+  var w = await two();
+  w.b.App.startEarPass();
+  w.a.App.switchDraft('Quay');
+  w.a.state.docs.filter(function (d) { return d.id === 'Harbour'; })[0].meta.deletedAt = Date.now();
+  await w.a.App.saveNow();
+  await pause(FOLLOWED);
+  assert.equal(w.b.state.activeDocId, 'Harbour');
+  w.b.App.stopEarPass();
+  await pause(1200);
+  assert.equal(w.b.state.activeDocId, 'Quay');
+  assert.equal(w.b.state.earState.active, false);
+  await close(w.at);
+});
+
 /* Settings, the log and the account ------------------------------------------------------------- */
 
 test('settings: each window stores what was changed in it; a folder and a shelf added in both are kept', async function () {

@@ -240,6 +240,7 @@ test('the writer is warned before storage is full: the device’s, and the draft
   ctx.App.formatDocumentTypography();
   await settle();
   assert.match(toasts(ctx).join('\n'), /The drafts’ storage is \d+ % full/);
+  await ctx.App.saveNow(); // 4 MB takes longer to save than close() waits, and must not land in a closed window
   await close(ctx);
 });
 

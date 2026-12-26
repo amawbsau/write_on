@@ -434,6 +434,7 @@
     wrapPhraseMatchesInEditable: wrapPhraseMatchesInEditable
   });
   var earPassUi = globalThis.WriteOnEarPassUi.install(appContext);
+  appContext.earPassUi = earPassUi;
   var startEarPass = earPassUi.startEarPass;
   var readFromHere = earPassUi.readFromHere;
   var toggleEarPlayPause = earPassUi.toggleEarPlayPause;
@@ -2583,6 +2584,7 @@
   function renderPageBlocks() {
     var live = activeDoc();
     if (!live) return;
+    earPassUi.keepToPage();
     var doc = pageDraft(live);
 
     if (state.craftAbstract && Guides.analyzeAbstraction) state.abstractReport = Guides.analyzeAbstraction(doc);
@@ -3940,10 +3942,14 @@
       if (step.left) step.left = renamed(step.left);
     });
     if (state.activeDocId === from) state.activeDocId = to;
-    [sourceShown, state.timelapse].forEach(function (place) {
+    [sourceShown, state.timelapse, state.earState].forEach(function (place) {
       if (place && place.docId === from) place.docId = to;
     });
     state.seenDrafts[to] = state.seenDrafts[from];
+    if (state.keptStumbles[from]) {
+      state.keptStumbles[to] = state.keptStumbles[from];
+      delete state.keptStumbles[from];
+    }
   }
 
   function pushUndoStep(docId, json) {
@@ -5446,6 +5452,7 @@
     if (on) {
       el('sourceTextarea').value = SourceText.textOf(doc);
       sourceShown = SourceText.shown(doc, el('sourceTextarea').value); // as the text area has it: its own line breaks
+      earPassUi.stopIfReading(); // the page it marks isn't shown (whatever opened Source)
       el('sourceTextarea').focus();
     } else {
       renderPageBlocks();
@@ -5923,16 +5930,25 @@
   // About, Print and the desktop window's zoom (src/desktop-ui.js, ADR 0060).
   Object.assign(commandActions, desktopUi.actions);
 
-  /**
-   * Esc leaves focus mode when there is nothing else for it to close: no dialog, menu, popover,
-   * selection toolbar or blocks selected.
-   */
-  function escapeLeavesFocus() {
-    if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
+  /** Whether Esc has nothing to close: no dialog, menu, popover, selection toolbar or blocks selected. */
+  function nothingForEscape() {
+    if (activeModalContext || state.multiBlockSelection) return false;
     var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
+  }
+
+  /** Esc leaves focus mode when there is nothing else for it to close. */
+  function escapeLeavesFocus() {
+    return state.settings.chrome === 'minimal' && nothingForEscape();
+  }
+
+  /** Esc stops Read aloud when nothing else took it and there is nothing else to close. Whether it did. */
+  function escapeStopsReading(ev) {
+    if (ev.defaultPrevented || !nothingForEscape() || !earPassUi.stopIfReading()) return false;
+    startingUi.backIfLost(); // the bar's button that had the focus went with the bar
+    return true;
   }
 
   /** Run a command: open its draft, run its action, or click each of its controls in turn. */
@@ -7929,10 +7945,11 @@
       if (ev.key === 'Escape') {
         if (!activeModalContext && (starterUi.putAway() || escapeShownWords())) return;
         if (escapeLeavesFocus()) {
-          toggleMinimalChrome(false);
+          if (!escapeStopsReading(ev)) toggleMinimalChrome(false);
           return;
         }
         if (!activeModalContext && escapeHandInk()) return;
+        if (escapeStopsReading(ev)) return;
         dropUntouchedTake();
         var popoverWasOpen = anyPopoverOpen();
         closeAllPopoversExcept(null);

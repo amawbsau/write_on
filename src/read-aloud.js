@@ -69,6 +69,23 @@
     return -1;
   }
 
+  /**
+   * Where the pass goes on in `cues`, the draft as it is now, from the `index`th of `was`, as it was
+   * read: at that sentence, or `step` 1 at the one after it. A paragraph gone is passed over, to the
+   * next one left; cues.length when nothing is left to read.
+   */
+  function goOn(was, index, cues, step) {
+    var cue = was[index];
+    function firstOf(blockId, from) {
+      return cues.findIndex(function (c) { return c.blockId === blockId && c.sentenceIndex >= from; });
+    }
+    var at = firstOf(cue.blockId, cue.sentenceIndex + step);
+    for (var i = index + 1; at === -1 && i < was.length; i += 1) {
+      if (was[i].blockId !== cue.blockId) at = firstOf(was[i].blockId, 0);
+    }
+    return at === -1 ? cues.length : at;
+  }
+
   function sameStumble(a, b) {
     return a.blockId === b.blockId && a.text === b.text;
   }
@@ -106,6 +123,7 @@
     pickVoice: pickVoice,
     storedVoice: storedVoice,
     startAt: startAt,
+    goOn: goOn,
     withStumble: withStumble,
     stillThere: stillThere,
     status: status,

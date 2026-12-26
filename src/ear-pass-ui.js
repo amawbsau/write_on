@@ -45,11 +45,21 @@
       el('earStumbleCount').textContent = ReadAloud.stumbleCount(state.earState.stumbles.length);
     }
 
+    /**
+     * The cues made again from the draft as it is now, the pass at the sentence it was at, or `step`
+     * 1 past it: words may have been edited or a paragraph deleted since.
+     */
+    function goOnFrom(step) {
+      var pass = state.earState;
+      var cues = Guides.buildEarScript(app.activeDoc());
+      pass.currentIndex = ReadAloud.goOn(pass.cues, pass.currentIndex, cues, step);
+      pass.cues = cues;
+      scheduleEarCueStep();
+    }
+
     /** On to the next cue, unless the pass has been paused or stopped since. */
     function nextCue() {
-      if (!reading()) return;
-      state.earState.currentIndex += 1;
-      scheduleEarCueStep();
+      if (reading()) goOnFrom(1);
     }
 
     function canSpeak() {
@@ -107,7 +117,14 @@
       return Number(speed) || Number(el('earSpeedSelect').value) || 1.0;
     }
 
+    /** The page shown, where Source or Time-Lapse is in its place: the pass marks what it reads there. */
+    function showPage() {
+      if (state.sourceMode) app.toggleSourceMode();
+      if (state.timelapse) app.closeTimelapse();
+    }
+
     function startEarPass(speed, fromBlockId) {
+      showPage();
       var doc = app.activeDoc();
       if (!doc) return false;
       var cues = Guides.buildEarScript(doc);
@@ -123,6 +140,7 @@
         speed: chosenSpeed(speed),
         cues: cues,
         currentIndex: startIndex,
+        docId: doc.id,
         stumbles: [],
         timerId: null
       };
@@ -137,7 +155,7 @@
       if (!state.earState.active) return false;
       state.earState.playing = !state.earState.playing;
       if (state.earState.playing) {
-        scheduleEarCueStep();
+        goOnFrom(0);
       } else {
         clearEarTimerAndSpeech();
         updateEarPassUi();
@@ -159,8 +177,8 @@
       var cue = state.earState.cues[state.earState.currentIndex] || state.earState.cues[0];
       if (!cue) return false;
       noteStumble(cue);
-      var doc = app.activeDoc();
-      state.keptStumbles[doc.id] = ReadAloud.withStumble(state.keptStumbles[doc.id], cue);
+      var id = state.earState.docId;
+      state.keptStumbles[id] = ReadAloud.withStumble(state.keptStumbles[id], cue);
       if (Audio) Audio.playTick(2);
       updateEarPassUi();
       app.renderSingleBlock(cue.blockId);
@@ -174,12 +192,23 @@
       return marked ? 'Ear Pass complete (' + marked + ' stumble ticks marked)' : 'Ear Pass complete';
     }
 
-    function stopEarPass(finishedNaturally) {
+    /** The timer, the speech and the bar end. */
+    function halt() {
       clearEarTimerAndSpeech();
       state.earState.active = false;
       state.earState.playing = false;
       el('earPassBar').classList.add('wo-hidden');
       app.applySettingsToDom();
+    }
+
+    /** As the page is drawn: the pass ends, saying nothing, once the page no longer shows the draft it reads. */
+    function keepToPage() {
+      if (!state.earState.active) return;
+      if (state.sourceMode || state.timelapse || app.activeDoc().id !== state.earState.docId) halt();
+    }
+
+    function stopEarPass(finishedNaturally) {
+      halt();
       app.renderPageBlocks();
       if (finishedNaturally) app.showToast(completeWords());
       return true;
@@ -189,6 +218,13 @@
     function startOrStop() {
       if (state.earState.active) stopEarPass();
       else startEarPass();
+    }
+
+    /** Stop, saying nothing, a pass that is on: Esc, Source, the Board, the page going. Whether one was. */
+    function stopIfReading() {
+      if (!state.earState.active) return false;
+      stopEarPass();
+      return true;
     }
 
     /** Space marks a stumble while the pass is on, except in a field. Whether it was the pass's key. */
@@ -211,6 +247,8 @@
     function renderStumbleBadge(gutter, blockId) {
       var old = gutter.querySelector('.wo-ear-stumble-badge');
       if (old) old.parentNode.removeChild(old);
+      // Another draft may hold a paragraph of the same id, as a copy does.
+      if (app.activeDoc().id !== state.earState.docId) return;
       if (!state.earState.stumbles.some(function (s) { return s.blockId === blockId; })) return;
       var badge = document.createElement('button');
       badge.type = 'button';
@@ -291,12 +329,15 @@
       el('readFromHereBtn').addEventListener('click', readFromHere);
       bindVoicePickers();
       el('earStopBtn').addEventListener('click', function () { stopEarPass(false); });
+      // A browser goes on speaking after its page has gone, or been loaded again.
+      window.addEventListener('pagehide', stopIfReading);
     }
 
     return {
       bind: bind,
       dropEarStumble: dropEarStumble,
       fillVoiceSelects: fillVoiceSelects,
+      keepToPage: keepToPage,
       markCue: markCue,
       readFromHere: readFromHere,
       renderStumbleBadge: renderStumbleBadge,
@@ -304,6 +345,7 @@
       startOrStop: startOrStop,
       stopEarPass: stopEarPass,
       stumblesFound: stumblesFound,
+      stopIfReading: stopIfReading,
       takeSpace: takeSpace,
       toggleEarPlayPause: toggleEarPlayPause
     };
