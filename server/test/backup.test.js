@@ -294,3 +294,15 @@ test('a large database is backed up, checked and restored in a fraction of its s
   peaks.forEach(function (mb) { assert.ok(mb < 200, 'peak memory in MB: ' + peaks.join(', ')); });
   fs.rmSync(root, { recursive: true });
 });
+
+// After a rollback the server is older than its database: the nightly backup must carry on.
+test('a database newer than the server is still backed up; only restoring it waits for the newer server', function () {
+  var dir = tempDir();
+  seed(dir, 'Ada');
+  var raw = new DatabaseSync(path.join(dir, 'write_on.sqlite'));
+  raw.exec('PRAGMA user_version = ' + (db.MIGRATIONS.length + 1));
+  raw.close();
+  var keys = parseKeys(newKey('b1'));
+  var made = backup.make({ config: config(dir), keys: keys, dir: tempDir(), now: new Date() });
+  assert.throws(function () { backup.verify({ config: config(dir), keys: keys, file: made.file }); }, /made by a newer server/);
+});

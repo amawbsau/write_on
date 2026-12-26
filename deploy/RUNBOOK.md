@@ -459,6 +459,29 @@ A rollback leaves the checkout on that commit rather than on `main`; the next up
 `main` by itself. It prints the restore commands with the newest backup's name, in case the
 database must go back too.
 
+### After a rollback: go forward again soon
+
+A rollback is for hours, not days. The database keeps the newer version's changes, and the older
+server runs on it, but `deploy.sh backup` and `deploy.sh upgrade` then stop at "The new backup
+doesn't open: The backup was made by a newer server". The backup itself is good: only the older
+server refuses to open it, so nothing on that server can check it or restore it. The nightly
+backup still runs, unchecked, and `deploy.sh status` still shows its age.
+
+To go forward from there, once the version you want is on `main`, by hand:
+
+```bash
+sudo sh /opt/write_on/deploy/backup.sh         # "Backed up to …": it can't be checked yet
+cd /opt/write_on
+sudo git checkout main                         # a rollback leaves the checkout off main
+sudo git pull --ff-only
+cd deploy && sudo docker compose up -d --build
+sudo sh deploy.sh status                       # the site and the containers
+sudo sh deploy.sh backup                       # the newer server makes a backup and checks it
+```
+
+If `backup.sh` says "File size … is greater than 2 GiB", copy the database first instead ("If
+something breaks", the same words).
+
 ### By hand
 
 If `deploy.sh upgrade` can't run (it stops at step 1 when the server isn't healthy, for instance),

@@ -223,8 +223,8 @@ function prune(dir, keep) {
   return old;
 }
 
-/** Throws unless `file` is a sound database this server's migrations can bring up to date. */
-function check(file) {
+/** The schema of the database `file`; throws unless it is sound. */
+function soundSchema(file) {
   var conn = new DatabaseSync(file);
   var result;
   try {
@@ -235,9 +235,15 @@ function check(file) {
     conn.close();
   }
   if (result.ok !== 'ok') throw new Error('The backup is not a sound database: ' + result.ok);
-  var known = db.MIGRATIONS.length;
-  if (result.schema > known) throw new Error('The backup was made by a newer server (schema ' + result.schema + ', this one knows ' + known + '): upgrade first');
   return result.schema;
+}
+
+/** Throws unless `file` is a sound database this server's migrations can bring up to date; its schema. */
+function check(file) {
+  var schema = soundSchema(file);
+  var known = db.MIGRATIONS.length;
+  if (schema > known) throw new Error('The backup was made by a newer server (schema ' + schema + ', this one knows ' + known + '): upgrade first');
+  return schema;
 }
 
 /**
@@ -255,7 +261,8 @@ function make(opts) {
   clearLeftovers(opts.config.dataDir, Date.now());
   try {
     snapshot(source, plain);
-    check(plain);
+    // Sound is enough: after a rollback the database is newer than this server, and still needs its backup.
+    soundSchema(plain);
     seal(plain, part, opts.keys);
     open(part, null, opts.keys);
     fs.renameSync(part, file);
