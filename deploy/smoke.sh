@@ -44,6 +44,20 @@ sh "$here/make-secrets.sh" "$WRITE_ON_SECRETS" >/dev/null
 mkdir -m 700 "$WRITE_ON_BACKUPS"
 chown 1000:1000 "$WRITE_ON_BACKUPS" 2>/dev/null || sudo chown 1000:1000 "$WRITE_ON_BACKUPS"
 
+# A writer's limits (limits.env; RUNBOOK.md, "Limits for each writer"): deploy/.env's, else the
+# secrets file's, behind Caddy and Traefik alike. `config` starts nothing; the shell stands in for .env.
+cp "$WRITE_ON_SECRETS" "$work/limits-secrets.env"
+printf 'WRITE_ON_SAVES_PER_MINUTE=88\nWRITE_ON_WRITER_STORAGE_MB=99\n' >>"$work/limits-secrets.env"
+# The server's setting $1 is $2 as Compose would start it, with the overlays $3 (a compose function).
+limit_is() { WRITE_ON_SECRETS="$work/limits-secrets.env" "$3" config | grep -q "$1: \"$2\"" || { echo "smoke: $3 doesn't give the server $1=$2" >&2; exit 1; }; }
+for stack in compose behind_traefik; do
+  limit_is WRITE_ON_SAVES_PER_MINUTE 88 "$stack"
+  limit_is WRITE_ON_WRITER_STORAGE_MB 99 "$stack"
+  WRITE_ON_SAVES_PER_MINUTE=77 limit_is WRITE_ON_SAVES_PER_MINUTE 77 "$stack"
+  WRITE_ON_WRITER_STORAGE_MB=66 limit_is WRITE_ON_WRITER_STORAGE_MB 66 "$stack"
+done
+echo "smoke: a writer's limits reach the server from deploy/.env, else from the secrets file"
+
 # A LaTeX source (or, with `zip`, the page's zip export) on stdin, compiled by the worker through
 # its socket, as the server sends it: prints the status and, for a PDF, its first five bytes,
 # else the JSON answer.
@@ -227,7 +241,6 @@ echo "smoke: a forged X-Forwarded-For gets round no rate limit behind Caddy"
 compose down -v --remove-orphans
 export WRITE_ON_TRAEFIK_NETWORK=write_on_smoke_default WRITE_ON_CERTRESOLVER=smoke
 behind_traefik config --quiet
-WRITE_ON_SAVES_PER_MINUTE=77 behind_traefik config | grep -q 'WRITE_ON_SAVES_PER_MINUTE: "77"' || { echo "smoke: a writer's limit in deploy/.env doesn't reach the server" >&2; exit 1; }
 [ "$(behind_traefik config --services | sort | tr '\n' ' ')" = "pdf server " ] || { echo "smoke: the Traefik overlay still starts Caddy" >&2; exit 1; }
 if behind_traefik config --format json | grep -q '"published"'; then echo "smoke: the Traefik overlay publishes a port" >&2; exit 1; fi
 echo "smoke: the Traefik overlay runs the server and the compile worker without Caddy, and publishes nothing"

@@ -386,13 +386,15 @@ A writer may save drafts 240 times a minute (typing without a stop makes at most
 MB of drafts, history and pictures: about ten years of an hour's writing a day, with pictures. Past
 either, the server refuses the save and deletes nothing: the words stay on the writer's device, the
 page says they weren't saved to the server, and it tries again. Deleting a draft, or a draft's
-history, makes room. To change them, add to `deploy/.env` and run `sudo docker compose up -d`
-(on a server of your own, add them to `/etc/write_on/secrets.env` instead):
+history, makes room. To change them, add to `deploy/.env` and run `sudo docker compose up -d`:
 
 ```
 WRITE_ON_SAVES_PER_MINUTE=240
 WRITE_ON_WRITER_STORAGE_MB=5120
 ```
+
+A limit already in `/etc/write_on/secrets.env` (where a server of your own was once told to put it)
+still counts, but the same one in `deploy/.env` wins over it.
 
 ## 11. Restoring
 
