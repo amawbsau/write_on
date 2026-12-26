@@ -444,6 +444,7 @@
     function meetRecovery(stored, than, write) {
       if (stored === recovery || known(stored) || !notOlder(stored, than)) return false;
       meet(stored, write);
+      meetStored(); // another window may have stored since the save
       storeLocal(joinedNow());
       return true;
     }

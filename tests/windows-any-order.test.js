@@ -91,6 +91,7 @@ test('seed 8002298, late and closed: a window closed before its recovery copy wa
 // Found by `windows-seeds`: a word lost about once in 12,000 runs, and more often with marks beside the words.
 test('seed 8850609, closed: a draft held while another window’s words were kept apart', function () { return anyOrder(8850609, { closes: true }); });
 test('seed 8830957, full now and then: a launch between two copies as new, one without a draft', function () { return anyOrder(8830957, { full: true }); });
+test('seed 70109464, late and closed: words from the recovery copy stored over another window’s, not looked at', function () { return anyOrder(70109464, { lag: 12, closes: true }); });
 [
   [1066, 'a window that closed as another marked and renamed its draft'],
   [1169, 'one draft filed in two windows at once, and filed again for ever'],
