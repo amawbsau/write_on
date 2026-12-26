@@ -5,6 +5,40 @@ var path = require('path');
 var execFileSync = require('child_process').execFileSync;
 var icons = require('./generate-icons.js');
 
+// These four go into the script as they are written here (Function.toString), so they use nothing outside
+// themselves and nothing Scriptable's JavaScript lacks (it has no URL).
+
+/** A value as JavaScript that can stand in an inline script: no `<`, and no line separator, as itself. */
+function asScript(value) {
+  return JSON.stringify(value === undefined ? null : value).replace(/[<\u2028\u2029]/g, function (c) {
+    return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4);
+  });
+}
+
+/** The page with `tag` at the end of its head, both as they were written ($ means nothing here). */
+function withInHead(page, tag) {
+  var at = page.indexOf('</head>');
+  return at === -1 ? tag + page : page.slice(0, at) + tag + '\n' + page.slice(at);
+}
+
+/** Why the script won't fetch an address for the page, or '': electron/ipc-guard.js's rules, read without URL. */
+function fetchRefusal(url) {
+  var parts = /^https:\/\/([^/?#\\\s]+)(?:[/?#]|$)/i.exec(String(url));
+  if (!parts) return 'Only https is allowed.';
+  if (parts[1].indexOf('@') !== -1) return 'A URL with a name or password in it is refused.';
+  var host = parts[1].normalize('NFKC').replace(/\u3002/g, '.').toLowerCase().replace(/:\d*$/, '').replace(/\.$/, '');
+  if (/[%:[\]/@?#\\]/.test(host)) return 'Only a host\u2019s name is allowed, or an address like 192.0.2.1.';
+  var isNumber = /(^|\.)(0x[0-9a-f]*|\d+)$/.test(host);
+  if (isNumber && !/^(0|[1-9]\d{0,2})(\.(0|[1-9]\d{0,2})){3}$/.test(host)) return 'Only a host\u2019s name is allowed, or an address like 192.0.2.1.';
+  if (/^169\.254\./.test(host) || host === 'metadata' || host === 'metadata.google.internal') return 'Link-local and metadata addresses are refused.';
+  return '';
+}
+
+/** Whether a link may be handed to Safari: electron/navigation.js's kinds. */
+function mayOpen(url) {
+  return /^(https?:\/\/|mailto:)/i.test(String(url));
+}
+
 function buildScriptableScriptSource() {
   return [
     '// Write_On — Offline Serverless iPad Wrapper for Scriptable (https://scriptable.app)',
@@ -19,6 +53,11 @@ function buildScriptableScriptSource() {
     '    return FileManager.local();',
     '  }',
     '}',
+    '',
+    asScript.toString(),
+    withInHead.toString(),
+    fetchRefusal.toString(),
+    mayOpen.toString(),
     '',
     'function delay(seconds) {',
     '  return new Promise(function (resolve) {',
@@ -80,7 +119,7 @@ function buildScriptableScriptSource() {
     '  }',
     '',
     '  var bridgeJs = [',
-    '    "window.__WRITE_ON_SCRIPTABLE_BOOT__ = " + JSON.stringify(bootState) + ";",',
+    '    "window.__WRITE_ON_SCRIPTABLE_BOOT__ = " + asScript(bootState) + ";",',
     '    "(function(){",',
     '    "  var q = []; var seq = 0; var pending = {};",',
     '    "  function callNative(type, payload){",',
@@ -111,11 +150,13 @@ function buildScriptableScriptSource() {
     '',
     '  var rawHtml = fm.readString(htmlPath);',
     '  var injectedTag = "<sc" + "ript>\\n" + bridgeJs + "\\n<" + "/script>";',
-    '  var headClose = "<" + "/head>";',
-    '  var html = rawHtml.indexOf(headClose) !== -1 ? rawHtml.replace(headClose, injectedTag + "\\n" + headClose) : (injectedTag + rawHtml);',
+    '  var html = withInHead(rawHtml, injectedTag);',
     '',
     '  var wv = new WebView();',
     '  await wv.loadHTML(html);',
+    '  function answer(id, ok, value) {',
+    '    return wv.evaluateJavaScript("window.__woScriptableResolve(" + asScript(id) + ", " + ok + ", " + asScript(JSON.stringify(value)) + ")", false);',
+    '  }',
     '  var active = true;',
     '  wv.present(true).then(function () {',
     '    active = false;',
@@ -130,22 +171,27 @@ function buildScriptableScriptSource() {
     '        try {',
     '          if (msg.type === "saveState") {',
     '            fm.writeString(statePath, JSON.stringify(msg.payload));',
-    '            await wv.evaluateJavaScript("window.__woScriptableResolve(" + JSON.stringify(msg.id) + ", true, \\"true\\")", false);',
+    '            await answer(msg.id, true, true);',
     '          } else if (msg.type === "openExternal") {',
+    '            if (!mayOpen(msg.payload.url)) throw new Error("Only web and mail links open.");',
     '            Safari.open(msg.payload.url);',
-    '            await wv.evaluateJavaScript("window.__woScriptableResolve(" + JSON.stringify(msg.id) + ", true, \\"true\\")", false);',
+    '            await answer(msg.id, true, true);',
     '          } else if (msg.type === "exportFile") {',
     '            var p = msg.payload || {};',
-    '            var tmpPath = fm.joinPath(fm.temporaryDirectory(), p.defaultName || "export.txt");',
+    '            var tmpPath = fm.joinPath(fm.temporaryDirectory(), String(p.defaultName || "export.txt").replace(/[\\/\\\\]/g, "-"));',
     '            if (Array.isArray(p.bytes)) {',
     '              fm.write(tmpPath, Data.fromBytes(p.bytes));',
     '            } else {',
     '              fm.writeString(tmpPath, String(p.content || ""));',
     '            }',
     '            await ShareSheet.present([tmpPath]);',
-    '            await wv.evaluateJavaScript("window.__woScriptableResolve(" + JSON.stringify(msg.id) + ", true, \\"true\\")", false);',
+    '            await answer(msg.id, true, true);',
     '          } else if (msg.type === "httpRequest") {',
+    '            var refused = fetchRefusal(msg.payload.url);',
+    '            if (refused) throw new Error(refused);',
     '            var hReq = new Request(msg.payload.url);',
+    '            var moved = false; // a redirect is not followed, and an answer from beyond one not given',
+    '            hReq.onRedirect = function () { moved = true; return null; };',
     '            var opts = msg.payload.options || {};',
     '            hReq.method = (opts.method || "GET").toUpperCase();',
     '            hReq.headers = opts.headers || {};',
@@ -157,17 +203,18 @@ function buildScriptableScriptSource() {
     '            var respText = await hReq.loadString();',
     '            var respMeta = hReq.response || {};',
     '            var status = Number(respMeta.statusCode || 200);',
+    '            if (moved && (status < 300 || status > 399)) throw new Error("A redirect is not followed.");',
     '            var resObj = {',
     '              ok: status >= 200 && status < 300,',
     '              status: status,',
     '              text: respText,',
     '              headers: respMeta.headers || {}',
     '            };',
-    '            await wv.evaluateJavaScript("window.__woScriptableResolve(" + JSON.stringify(msg.id) + ", true, " + JSON.stringify(JSON.stringify(resObj)) + ")", false);',
+    '            await answer(msg.id, true, resObj);',
     '          }',
     '        } catch (opErr) {',
     '          var errObj = { message: opErr && opErr.message ? opErr.message : String(opErr) };',
-    '          await wv.evaluateJavaScript("window.__woScriptableResolve(" + JSON.stringify(msg.id) + ", false, " + JSON.stringify(JSON.stringify(errObj)) + ")", false);',
+    '          await answer(msg.id, false, errObj);',
     '        }',
     '      }',
     '    } catch (_) {',
@@ -199,6 +246,8 @@ function buildReadmeContent() {
     '4. *(Optional Home Screen App Icon)*: Inside Scriptable, tap `...` on **Write_On** -> **Share -> Add to Home Screen** (choose **`Write_On-icon.png`** from this folder as the Home Screen icon).',
     '',
     'From then on, tapping **Write_On** on your iPad Home Screen launches Write_On full-screen offline forever — no computer, no terminal, and no web server required.',
+    '',
+    '**Updating:** replace both `Write_On.scriptable` (import it again) and `write_on.html`. Publishing goes only to `https://` addresses, and a redirect is not followed.',
     ''
   ].join('\n');
 }

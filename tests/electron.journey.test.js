@@ -1266,20 +1266,31 @@ test('the spelling languages are chosen in Settings, kept for the next start, an
 });
 
 // EL-12: Help › About Write_On says which version this is and the licences of what is shipped; the
-// version is at the foot of Settings too. Where new versions are published is not said while they
-// are published nowhere (OQ-28 C): electron/about.js names no place.
-test('Help › About Write_On shows the version and the licences, and no line about new versions; the version is at the foot of Settings (EL-12, OQ-28)', { skip: needsDisplay && 'no display' }, async function () {
-  var s = await launch();
+// version is at the foot of Settings too. It names where new versions are published (the Releases
+// page): the link goes to the default browser when clicked, and nothing is fetched before or after.
+test('Help › About Write_On shows the version, the licences and where new versions are published; the version is at the foot of Settings (EL-12)', { skip: needsDisplay && 'no display' }, async function () {
+  var proxy = await refusingProxy();
+  var s = await launch(null, null, [proxy.arg]);
   try {
     var version = require('../package.json').version;
+    var releases = 'https://github.com/amawbsau/write_on/releases';
+    var appUrl = s.win.url();
+    await s.app.evaluate(function (electron) {
+      globalThis.__opened = [];
+      electron.shell.openExternal = function (url) { globalThis.__opened.push(url); return Promise.resolve(); };
+    });
     var help = (await menuBar(s.app)).bar.Help.map(function (item) { return item.label || item; });
     assert.deepEqual(help, ['Tour of the controls', 'Tutorial draft', 'Shortcuts', '-', 'About Write_On']);
     await chooseMenu(s.app, ['Help', 'About Write_On']);
     await s.win.waitForSelector('#aboutModal:not(.wo-hidden)');
     assert.equal(await s.win.textContent('#aboutVersion'), 'Version ' + version);
-    assert.equal(await s.win.isVisible('#aboutReleases'), false, 'no place is named, so the line is not drawn');
-    assert.doesNotMatch(await s.win.locator('#aboutModal').innerText(), /New versions|github\.com\/amawbsau/);
-    assert.equal(await s.win.locator('#aboutModal a[href^="http"]').count(), 0, 'and About links nowhere');
+    assert.equal(await s.win.innerText('#aboutReleases'), 'New versions are published at github.com/amawbsau/write_on/releases. Write_On never looks for them itself.');
+    assert.equal(await s.win.getAttribute('#aboutReleasesLink', 'href'), releases);
+    assert.deepEqual(await s.app.evaluate(function () { return globalThis.__opened; }), [], 'opening About opens nothing');
+    await s.win.click('#aboutReleasesLink');
+    await pause(500);
+    assert.deepEqual(await s.app.evaluate(function () { return globalThis.__opened; }), [releases], 'the link went to the default browser');
+    assert.equal(s.win.url(), appUrl);
     assert.match(await s.win.textContent('#aboutFonts'), /Alegreya Sans[\s\S]*Inter: Copyright 2020 The Inter Project Authors[\s\S]*SIL OPEN FONT LICENSE/);
     var folds = await s.win.locator('#aboutShipped details').evaluateAll(function (all) {
       return all.map(function (d) { return [d.querySelector('summary').textContent, d.querySelector('pre').textContent.length > 500]; });
@@ -1293,9 +1304,11 @@ test('Help › About Write_On shows the version and the licences, and no line ab
     assert.equal(await s.win.textContent('#settingsVersion'), 'Write_On ' + version);
     await s.win.click('#aboutBtn');
     await s.win.waitForSelector('#aboutModal:not(.wo-hidden)');
+    assert.deepEqual(proxy.asked, [], 'nothing was asked of the network');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
+    proxy.close();
   }
 });
 

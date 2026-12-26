@@ -13,7 +13,7 @@ var appDom = require('./helpers/app-dom.js');
 var ABOUT = {
   name: 'Write_On',
   version: '1.2.3',
-  releases: '',
+  releases: require('../electron/about.js').aboutInfo('', function () { return ''; }).releases,
   licences: [{ title: 'The drawing bundle', text: 'MIT words' }, { title: 'The spelling dictionaries', text: 'Dictionary words' }]
 };
 var OFFERED = [{ code: 'en-US', name: 'English (United States)' }, { code: 'en-GB', name: 'English (United Kingdom)' }];
@@ -127,17 +127,16 @@ test('Esc and Close leave About alone, and the Settings under it stays open', as
   await appDom.closeApp(ctx.dom);
 });
 
-test('in the desktop app, Help › About says the version and the shipped files\' licences, and nothing of new versions while they are published nowhere (EL-12, OQ-28 C)', async function () {
+test('in the desktop app, Help › About says the version and the shipped files\' licences, and where new versions are published (EL-12)', async function () {
   var desk = {};
   var ctx = desktop(desk);
   await wait();
   desk.menu('about');
   assert.ok(appDom.shown(ctx, 'aboutModal'));
   assert.equal(text(ctx, 'aboutVersion'), 'Version 1.2.3');
-  assert.ok(!appDom.shown(ctx, 'aboutReleases'), 'no line about new versions');
-  assert.doesNotMatch(ctx.doc.getElementById('aboutModal').textContent, /github\.com\/amawbsau/);
-  assert.equal(text(ctx, 'aboutReleasesLink'), '');
-  assert.equal(ctx.doc.getElementById('aboutReleasesLink').getAttribute('href'), '#', 'and no address behind it');
+  assert.ok(appDom.shown(ctx, 'aboutReleases'));
+  assert.equal(text(ctx, 'aboutReleasesLink'), 'github.com/amawbsau/write_on/releases');
+  assert.equal(ctx.doc.getElementById('aboutReleasesLink').href, 'https://github.com/amawbsau/write_on/releases');
   var folds = ctx.doc.querySelectorAll('#aboutShipped details');
   assert.deepEqual(Array.prototype.map.call(folds, function (f) { return f.querySelector('summary').textContent; }), ['The drawing bundle', 'The spelling dictionaries']);
   assert.equal(folds[1].querySelector('pre').textContent, 'Dictionary words');
@@ -158,7 +157,7 @@ test('when the desktop app names where new versions are published, About says so
   assert.equal(text(ctx, 'aboutReleases'), 'New versions are published at example.org/write_on/releases. Write_On never looks for them itself.');
   assert.equal(ctx.doc.getElementById('aboutReleasesLink').href, 'https://example.org/write_on/releases');
   await appDom.closeApp(ctx.dom);
-  for (var bad of ['javascript:alert(1)', 'file:///etc/passwd', 'http://example.org', 7, null, undefined]) {
+  for (var bad of ['', 'javascript:alert(1)', 'file:///etc/passwd', 'http://example.org', 7, null, undefined]) {
     var other = desktop({ about: { releases: bad } });
     await wait();
     assert.ok(!appDom.shown(other, 'aboutReleases'), String(bad));
