@@ -88,7 +88,8 @@ test('opened on localhost, the page removes a service worker that isn’t Write_
   });
   var page = await context.newPage();
   var loads = 0;
-  page.on('load', function () { loads += 1; });
+  // Each document opened, not each `load`: the page may be loaded again before its first `load`.
+  page.on('framenavigated', function (frame) { if (frame === page.mainFrame()) loads += 1; });
   await page.goto(home + 'index.html');
   await page.waitForFunction(async function () {
     var own = await navigator.serviceWorker.getRegistrations();
