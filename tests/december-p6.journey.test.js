@@ -230,7 +230,13 @@ test('ED-10: at 390 px by touch the rows the review lists are 44 px tall, in the
 
     await page.tap('#draftsMenuBtn');
     await page.waitForSelector('#draftsSidebar:not(.wo-hidden) .wo-drafts-list-tab');
-    tall(await drawn(page, '.wo-drafts-list-tab'), 'the Library\'s lists', 3);
+    // The Library's three lists were among these until 26 December 2026, when the owner chose more
+    // drafts in view (slice L1): drawn about 36 px tall, over a 44 px target.
+    var lists = await drawn(page, '.wo-drafts-list-tab');
+    assert.equal(lists.length, 3, 'the Library\'s lists');
+    lists.forEach(function (f) { assert.ok(f.height <= 38, 'the Library\'s lists, "' + f.name + '" is drawn ' + f.height + ' px tall'); });
+    var listTargets = await page.$$eval('.wo-drafts-list-tab', function (tabs) { return tabs.map(function (t) { return getComputedStyle(t, '::after').height; }); });
+    assert.deepEqual(listTargets, ['44px', '44px', '44px'], 'each a 44 px target');
     await page.tap('#closeDraftsBtn');
 
     await page.tap('#mobileBarLabBtn');

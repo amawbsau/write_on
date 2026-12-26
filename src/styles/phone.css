@@ -152,7 +152,6 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #restoreBackupBtn,
   .wo-draft-row .wo-icon-btn,
   .wo-draft-row .wo-draft-act,
-  .wo-drafts-list-tab,
   .wo-drafts-search,
   #newFolderBtn,
   .wo-new-folder .wo-btn,
@@ -325,17 +324,16 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 
 /* ED-10 (the owner's choice of 24 December 2026). On a phone, by touch, the rows a thumb works
  * along are 44 px tall as drawn, by padding and in the type they had: the Lab's and Overflow's card
- * actions and the other quiet buttons, the Library's three lists, the takes' Word / Sentence /
- * Paragraph and a paragraph's handle with its badge. (Wider, they stay drawn small over a 44 px
- * target, as U11c and DR9 left them.) */
+ * actions and the other quiet buttons, the takes' Word / Sentence / Paragraph and a paragraph's
+ * handle with its badge. (Wider, they stay drawn small over a 44 px target, as U11c and DR9 left
+ * them.) The Library's three lists were among them until 26 December, when the owner chose more
+ * drafts in view (slice L1): they are drawn about 36 px tall over a 44 px target, with the room the
+ * target needs above and below (library-phone.css). */
 @media (max-width: 640px) {
   html[data-pointer="touch"] .wo-btn.wo-btn-quiet,
-  html[data-pointer="touch"] .wo-drafts-list-tab,
   html[data-pointer="touch"] .wo-alt-scope-tabs .wo-alt-tab,
   html[data-pointer="touch"] .wo-gutter-btn.has-badge { min-height: var(--wo-touch); }
   html[data-pointer="touch"] .wo-alt-scope-tabs .wo-alt-tab { min-width: var(--wo-touch); }
-  /* The lists' row no longer needs room round a small drawing of itself. */
-  html[data-pointer="touch"] .wo-drafts-shelves { margin-block: 0; }
 }
 
 /* And by touch at every width nothing pressed is under 24 px either way (WCAG 2.2, 2.5.8;

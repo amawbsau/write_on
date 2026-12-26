@@ -175,7 +175,10 @@ test('the chips keep to one row that scrolls sideways; the lists are one switch 
       assert.equal(m.chipsScroll, 'auto', where + ': the row scrolls sideways');
       assert.ok(m.shelves.top >= m.search.bottom - 0.5, where + ': the switch under the search');
       assert.ok(m.list.top >= m.shelves.bottom, where + ': the list under the switch');
-      assert.ok(m.backup.top >= m.list.bottom - 0.5, where + ': Back up all drafts at the foot');
+      // On a phone the backup is behind the head's "•••" and the search is in the head (slice L1,
+      // tests/phone-library.journey.test.js); wider, it is at the foot.
+      if (SIZES[s].width > 640) assert.ok(m.backup.top >= m.list.bottom - 0.5, where + ': Back up all drafts at the foot');
+      else assert.equal(m.backup.height, 0, where + ': no backup block under the list');
       m.shelfButtons.forEach(function (b) {
         assert.ok(Math.abs(b.box.top - m.shelfButtons[0].box.top) < 1, where + ': the switch is one row');
         assert.ok(b.fits, where + ': each list\'s name fits its segment');
