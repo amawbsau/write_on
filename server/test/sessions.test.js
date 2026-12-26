@@ -73,3 +73,28 @@ test('defaults to the real clock', function () {
   var cookie = cookieHeader(sessions.start('u1').cookie);
   assert.equal(sessions.user({ headers: { cookie: cookie } }).id, 'u1');
 });
+
+test('expired sessions are deleted when the server starts and whenever a session does (ADR 0083)', function () {
+  var s = setup();
+  var rows = s.db.prepare('SELECT COUNT(*) AS n FROM sessions');
+  s.sessions.start('u1');
+  s.now.t += 10 * DAY;
+  var cookie = cookieHeader(s.sessions.start('u1').cookie);
+  assert.equal(rows.get().n, 2);
+  s.now.t += 20 * DAY;
+  s.sessions.start('u1');
+  assert.equal(rows.get().n, 2, 'the first is gone, thirty days on');
+  assert.equal(s.sessions.user({ headers: { cookie: cookie } }).id, 'u1');
+  s.now.t += 30 * DAY;
+  sessionsModule.createSessions({ db: s.db, clock: function () { return s.now.t; } });
+  assert.equal(rows.get().n, 0);
+});
+
+test('a session that has ended meanwhile is never one that was just checked', function () {
+  var s = setup();
+  var req = { headers: { cookie: cookieHeader(s.sessions.start('u1').cookie) } };
+  s.sessions.needCheck(req);
+  s.now.t += 10 * 60000;
+  s.sessions.end(req);
+  assert.throws(function () { s.sessions.needCheck(req, true); }, { status: 403, code: 'check_again' });
+});

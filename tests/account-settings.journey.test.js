@@ -12,6 +12,8 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
+var path = require('node:path');
+var DatabaseSync = require('node:sqlite').DatabaseSync;
 var kit = require('./helpers/chromium.js');
 var runInvite = require('../server/invite.js').run;
 
@@ -33,6 +35,26 @@ async function newAuthenticator(p) {
     options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true }
   });
   p.authenticator = added.authenticatorId;
+}
+
+/** As if every session's last passkey had been an hour ago (docs/adr/0083). */
+function hourAgo() {
+  var store = new DatabaseSync(path.join(app.env.WRITE_ON_DATA_DIR, 'write_on.sqlite'));
+  store.prepare('UPDATE sessions SET checked_at = ?').run(Date.now() - 3600000);
+  store.close();
+}
+
+/** Another device of the same person's, signed in with the passkey they hold now. */
+async function signedInCopy(p) {
+  var other = await person();
+  var held = (await p.cdp.send('WebAuthn.getCredentials', { authenticatorId: p.authenticator })).credentials[0];
+  await newAuthenticator(other);
+  await other.cdp.send('WebAuthn.addCredential', { authenticatorId: other.authenticator, credential: held });
+  await openAt(other, app.origin + '/');
+  await openAccountFromSettings(other.page);
+  await other.page.click('#accountSignInBtn');
+  await other.page.waitForSelector('[data-account-view="signedIn"]:not(.wo-hidden)');
+  return other;
 }
 
 async function openAt(p, url) {
@@ -240,17 +262,29 @@ test('a writer adds a passkey from another authenticator, signs in with it and r
   await openSettings(writer.page);
   await writer.page.waitForFunction(function () { return /last used/.test(document.querySelectorAll('#accountPasskeys li')[1].textContent); });
 
+  // Another device, signed in too, and this one's last passkey an hour ago (ADR 0083): new codes ask for it, and then are made.
+  var phone = await signedInCopy(writer);
+  hourAgo();
+  await writer.page.click('#accountNewCodesBtn');
+  await writer.page.click('#accountConfirmBtn');
+  await writer.page.waitForSelector('[data-account-view="codes"]:not(.wo-hidden)');
+  assert.equal(await writer.page.$$eval('#accountCodesList li', function (l) { return l.length; }), 10);
+  await writer.page.click('#accountCodesDoneBtn');
+  await openSettings(writer.page);
+
   // The first passkey, on the device that's gone, is removed; the new one is then the only one.
   await writer.page.click('#accountPasskeys li:first-child [data-remove-passkey]');
   assert.match(await writer.page.textContent('#accountConfirmText'), /^Remove “Old laptop”\?/, 'the question names the passkey it removes (HO-09)');
   await writer.page.click('#accountConfirmBtn');
-  await statusMatches(writer.page, /Passkey removed/, 'accountPasskeysStatus');
+  await statusMatches(writer.page, /Passkey removed.*Every other device is signed out; this one stays/, 'accountPasskeysStatus');
+  await openAt(phone, app.origin + '/');
+  assert.equal(await phone.page.textContent('#settingsAccountWho'), 'No one is signed in on this device.', 'the other device is signed out (ADR 0083)');
   assert.equal(await inView(writer.page, 'accountPasskeysStatus'), true);
   assert.equal(await writer.page.evaluate(function () { return document.activeElement.id; }), 'accountAddPasskeyBtn', 'focus goes back to the passkeys');
   await writer.page.waitForFunction(function () { return document.querySelectorAll('#accountPasskeys li').length === 1; });
   assert.equal(await writer.page.$$eval('[data-remove-passkey]', function (l) { return l.length; }), 0);
 
   assert.deepEqual(writer.seen.elsewhere, []);
-  assert.deepEqual(writer.seen.problems, []);
-  await writer.context.close();
+  assert.deepEqual(writer.seen.problems.filter(function (m) { return !/status of 403/.test(m); }), [], 'only the changes that asked for the passkey again');
+  await Promise.all([writer.context.close(), phone.context.close()]);
 });

@@ -304,6 +304,24 @@ Then run `sudo sh /opt/write_on/deploy/backup.sh` once more: it ends with "Copie
 off-site copy keeps every backup (nothing is deleted there); once in a while, delete the
 oldest by hand.
 
+**Turn on the Storage Box's snapshots.** The server holds a key that can write to the box, so a
+mistake on the server could change the copies there too. A snapshot can't be changed from the
+server's side: there it is read-only. In
+[Hetzner's console](https://console.hetzner.com) (a label may have moved since December 2026;
+[Hetzner's guide](https://docs.hetzner.com/storage/storage-box/getting-started/creating-snapshots/)):
+
+1. Open the project, **Storage Boxes** on the left, then the box itself (not the sub-account:
+   snapshots are of the whole box, MUAM's folder among it).
+2. **Snapshots** at the top, then **Enable automatic snapshots**.
+3. Choose every day, at a time after the nightly backup (04:00 UTC, say), and at most 7 kept: the
+   oldest goes when a new one is made. The plan sets how many there can be. If MUAM
+   already has them on, leave its settings.
+4. The next day, check that one is listed, and that the box still has room.
+
+To get a file back, **copy it out** of the read-only folder of snapshots, `/home/.zfs/snapshot`
+over SSH on port 23 as the box's main user. **Don't press Restore**: it takes the whole box back,
+MUAM's files too, and deletes everything made since.
+
 ### Hearing about a failure
 
 `https://keepwriti.ng/api/health/backup` answers 200 while a good backup was made in the last 26
@@ -335,7 +353,8 @@ copy), run `sudo sh /opt/write_on/deploy/deploy.sh backup`; cron keeps running `
 When someone deletes their account in the app, everything of it goes from the live database at
 once: drafts, every version, passkeys, recovery codes and sessions. **It is still in the backups
 made before**: the newest 14 on the server age out within two weeks, but the off-site copies keep
-it until you delete them. If someone asks for their data to be gone everywhere, delete the
+it until you delete them, and the Storage Box's snapshots keep what you delete there until they
+are replaced in turn (a week, with 7 daily ones). If someone asks for their data to be gone everywhere, delete the
 off-site backups older than their deletion (or wait until you prune them), and don't restore a
 backup made before it without telling them: a restore brings their account back.
 
@@ -393,6 +412,16 @@ sudo docker compose start server
 `restore.js` checks the backup opens and is a sound database before it touches anything. With
 `--replace`, the database it replaces is kept beside it as `write_on.sqlite.replaced-<time>`, so
 a restore can itself be undone. Without `--replace` it refuses to overwrite.
+
+**Then delete the replaced database.** It is a whole copy of everyone's account and drafts, and
+nothing deletes it for you: an account deleted later would still be in it. Once you have signed in
+and seen that the drafts are right (a day or two, no more):
+
+```bash
+cd /opt/write_on/deploy
+sudo docker compose exec server sh -c 'ls -l /data/*.replaced-*'      # look first: only replaced copies are listed
+sudo docker compose exec server sh -c 'rm -i /data/*.replaced-*'      # asks before each one
+```
 
 **From an off-site copy**, first bring the file back into `/var/backups/write_on`
 (`sudo rsync -a -e 'ssh -p 23' <sub>@<main>.your-storagebox.de:backups/<file> /var/backups/write_on/`
@@ -507,6 +536,32 @@ the repository, made and proved like any other (`docker buildx imagetools inspec
 node:<version>-bookworm-slim` gives the digest). TeX Live comes from the Debian release of the
 Node image (bookworm), so a rebuild picks up Debian's security fixes to it and nothing else. The KVM4's own updates, and Traefik's, are
 MUAM's to look after (step 2).
+
+### Protect `main`
+
+An upgrade runs whatever `main` holds, so what gets into `main` is what runs on your server. A
+ruleset makes GitHub refuse a change that hasn't been through a pull request and its checks. Once,
+as an owner of the repository (a label may have moved since December 2026;
+[GitHub's guide](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository)):
+
+1. On github.com open `amawbsau/write_on`, **Settings**, then on the left **Rules**, **Rulesets**.
+2. **New ruleset**, **New branch ruleset**. Name it `main`, and set **Enforcement status** to
+   **Active**.
+3. Leave the **Bypass list** empty, so it holds for you and for Claude's sessions alike.
+4. **Target branches**, **Add target**, **Include default branch**.
+5. Under the rules, tick:
+   - **Restrict deletions**;
+   - **Require a pull request before merging**, with **Required approvals** at **0** (the
+     orchestrating session merges; docs/WORKFLOW.md);
+   - **Require status checks to pass**, then **Add checks** and add `checks`, `journeys`, `deploy`
+     and `proof`, each from **GitHub Actions**. Leave **Require branches to be up to date before
+     merging** off: the proof already covers the merge with `main` (ADR 0018). Don't add `land`: it is
+     advice;
+   - **Block force pushes**.
+6. **Create**.
+
+To check it: the ruleset is listed as Active, and an open pull request whose checks haven't
+finished can't be merged.
 
 ## 13. Rotating keys
 
@@ -903,7 +958,7 @@ and whether off-site copies are set up. It ends with "All well." or the number o
 | The `listening` line doesn't say `"drafts":"sealed"` and `"ai":"sealed"` | Stop the server and check `secrets.env` (step 8) |
 | A draft won't open; the log says a draft "needs key …" | A drafts key was removed too soon: put it back (after the current one) from your password manager and recreate the server |
 | Passkey sign-in fails for everyone | The domain in `deploy/.env` must be exactly the one in the browser, with no `www.` |
-| You lost your passkey | Sign in with one of your recovery codes, add a new passkey, then remove the lost one in your account settings. If the codes are gone too, `node invite.js --admin` makes a new admin account (the old account's drafts stay with it) |
+| You lost your passkey | Sign in with one of your recovery codes and add a new passkey. Then, in your account settings, remove the lost one and press **Sign out everywhere**: that ends the session on the lost device, and yours, so sign in again with the new passkey. Removing a passkey signs every other device out too, but do both. Make new recovery codes if the old ones were kept on the lost device. If the codes are gone too, `node invite.js --admin` makes a new admin account (the old account's drafts stay with it) |
 | The off-site copy fails: "Permission denied" or a password prompt | `sudo ssh <main>.your-storagebox.de ls` shows why. Check the `Host` entry in `/root/.ssh/config`, that the sub-account has SSH support and External reachability on, and install the key again with `ssh-copy-id -s` (step 10) |
 | The off-site copy fails: "Host key verification failed" or "REMOTE HOST IDENTIFICATION HAS CHANGED" | Don't accept it blindly: compare the fingerprint with Hetzner's published ED25519 one (step 10). Only if they match, `sudo ssh-keygen -R '[<main>.your-storagebox.de]:23'` and connect again |
 | A backup, or `deploy.sh upgrade` at step 2, says "File size … is greater than 2 GiB" | The running server is from before December 2026 and can't back up a database that size; this version can. Get it by hand, keeping a plain copy (root's alone) until its first backup: `cd /opt/write_on/deploy && sudo docker compose stop server && sudo install -d -m 700 /root/write_on-before && sudo docker compose cp server:/data /root/write_on-before/`, then `sudo git -C /opt/write_on pull --ff-only && sudo docker compose up -d --build && sudo sh deploy.sh backup`. Once that says "Backup complete", `sudo rm -r /root/write_on-before` |

@@ -25,6 +25,12 @@ function stubPasskeys(win, passkey) {
         passkey.asked.push(options);
         if (passkey.fail) return Promise.reject(Object.assign(new Error('x'), { name: passkey.fail }));
         return Promise.resolve({ toJSON: function () { return { made: true }; } });
+      },
+      get: function () {
+        passkey.used = (passkey.used || 0) + 1;
+        if (passkey.waiting) passkey.waiting();
+        if (passkey.getFails) return Promise.reject(Object.assign(new Error('x'), { name: passkey.getFails }));
+        return Promise.resolve({ toJSON: function () { return { used: true }; } });
       }
     }
   });
@@ -144,7 +150,7 @@ test('a passkey is removed only after asking, and the last one can\'t be', async
   await settle();
   await click(ctx, 'accountConfirmBtn');
   assert.deepEqual(server.passkeys.map(function (p) { return p.id; }), ['cred-one']);
-  assert.match(line(ctx, 'accountPasskeysStatus'), /Passkey removed/, 'said beside the passkeys (HO-02)');
+  assert.equal(line(ctx, 'accountPasskeysStatus'), 'Passkey removed: it no longer signs you in. Every other device is signed out; this one stays.', 'said beside the passkeys (HO-02, ADR 0083)');
   assert.equal(status(ctx), '');
   assert.equal(hidden(ctx, 'accountConfirm'), true);
   assert.equal(ctx.doc.activeElement, $(ctx, 'accountAddPasskeyBtn'), 'focus goes back to the passkeys');
@@ -317,5 +323,43 @@ test('HO-02: a session the server ended during a confirmation is said at the top
   assert.deepEqual(view(ctx), ['signedOut']);
   assert.match(status(ctx), /signed out/);
   assert.equal(hidden(ctx, 'accountConfirm'), true);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('ADR 0083: asked for the passkey again, the page says so where the change was asked, and makes it once it is used', async function () {
+  var server = fakeServer(WRITER);
+  var passkey = { asked: [], fail: null };
+  var ctx = open(server, null, passkey);
+  await ready(ctx);
+  await openSettings(ctx);
+  var said = [];
+
+  server.checkAgain = true;
+  passkey.waiting = function () { said.push(line(ctx, 'accountPasskeysStatus')); };
+  await click(ctx, 'accountAddPasskeyBtn');
+  assert.equal(server.passkeys.length, 3);
+  assert.match(line(ctx, 'accountPasskeysStatus'), /Passkey added/);
+
+  server.checkAgain = true;
+  passkey.waiting = function () { said.push(line(ctx, 'accountConfirmStatus')); };
+  passkey.getFails = 'NotAllowedError';
+  await click(ctx, 'accountNewCodesBtn');
+  await click(ctx, 'accountConfirmBtn');
+  assert.equal(hidden(ctx, 'accountConfirm'), false, 'the question stays open');
+  assert.match(line(ctx, 'accountConfirmStatus'), /^Nothing was changed/);
+  assert.deepEqual(view(ctx), ['signedIn'], 'still signed in');
+  passkey.getFails = null;
+  await click(ctx, 'accountConfirmBtn');
+  assert.deepEqual(view(ctx), ['codes']);
+  await click(ctx, 'accountCodesDoneBtn');
+
+  server.checkAgain = true;
+  await click(ctx, 'accountDeleteBtn');
+  $(ctx, 'accountConfirmName').value = 'Writer';
+  $(ctx, 'accountConfirmName').dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  await click(ctx, 'accountConfirmBtn');
+  assert.equal(server.deleted, true);
+  assert.equal(passkey.used, 4);
+  assert.deepEqual(said, Array(4).fill('Use your passkey once more, to show it’s you…'));
   await appDom.closeApp(ctx.dom);
 });
