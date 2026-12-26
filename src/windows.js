@@ -437,23 +437,41 @@
 
   /* The settings -------------------------------------------------------------------------------- */
 
-  /** A list changed in both windows: the stored one less what went here, then what was added here. */
-  function joinList(stored, last, ours) {
-    function has(list, item) { return list.some(function (other) { return same(other, item); }); }
-    return stored.filter(function (item) { return has(ours, item) || !has(last, item); })
-      .concat(ours.filter(function (item) { return !has(last, item) && !has(stored, item); }));
+  /**
+   * A list changed on both sides since `last`: `ours` in its order, less what only went from `stored`, with
+   * what was added or changed there, each after the entry it follows there. `keyOf` says which entries
+   * are one, so none is kept twice (without it, those that are the same); one changed on both sides is ours.
+   */
+  function joinList(stored, last, ours, keyOf) {
+    function at(list, item) {
+      return list.findIndex(function (other) { return keyOf ? keyOf(other) === keyOf(item) : same(other, item); });
+    }
+    function changed(item) { return !same(last[at(last, item)], item); }
+    var out = ours.filter(function (item) { return at(stored, item) !== -1 || changed(item); })
+      .map(function (item) { return changed(item) ? item : stored[at(stored, item)]; });
+    stored.forEach(function (item, i) {
+      if (at(ours, item) !== -1 || !changed(item)) return;
+      var before = stored.slice(0, i).reverse().filter(function (other) { return at(out, other) !== -1; })[0];
+      out.splice(before === undefined ? 0 : at(out, before) + 1, 0, item);
+    });
+    return out;
   }
 
-  function joinSetting(stored, last, ours) {
+  function joinSetting(stored, last, ours, keyOf) {
     if (same(ours, last)) return stored;
     if (same(stored, last)) return ours;
-    return [stored, last, ours].every(Array.isArray) ? joinList(stored, last, ours) : ours;
+    var all = [stored, last, ours];
+    if (all.every(Array.isArray)) return joinList(stored, last, ours, keyOf);
+    return all.every(isObject) && !all.some(Array.isArray) ? joinSettings(stored, last, ours) : ours;
   }
 
-  /** The settings to store: those `stored` now with what changed in this window (`ours`) since it last read or wrote (`last`). */
-  function joinSettings(stored, last, ours) {
+  /**
+   * The settings to store: those `stored` now with what changed in this window (`ours`) since it last read or
+   * wrote (`last`). `keys`: { a list's name: what makes two of its entries one }.
+   */
+  function joinSettings(stored, last, ours, keys) {
     var out = Object.assign({}, stored, ours);
-    Object.keys(stored).forEach(function (key) { out[key] = joinSetting(stored[key], last[key], ours[key]); });
+    Object.keys(stored).forEach(function (key) { out[key] = joinSetting(stored[key], last[key], ours[key], keys && keys[key]); });
     return out;
   }
 
@@ -461,6 +479,7 @@
     same: same,
     join: join,
     marksOf: marksOf,
+    joinList: joinList,
     joinSettings: joinSettings
   };
 

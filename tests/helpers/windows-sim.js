@@ -12,7 +12,8 @@ var Core = require('../../src/core.js');
 var Drafts = require('../../src/drafts.js');
 
 var DOCS = 'writeon_docs_v1';
-var MODULES = ['DraftLists:draft-lists', 'StoragePolicy:storage-policy', 'Settings:settings', 'Sync:sync', 'Windows:windows', 'Damaged:damaged'];
+var MODULES = ['DraftLists:draft-lists', 'StoragePolicy:storage-policy', 'Settings:settings', 'Sync:sync', 'Windows:windows', 'Damaged:damaged',
+  'ShelfSync:shelf-sync', 'Positioning:positioning', 'WatchList:watch-list', 'Jargon:jargon'];
 var SOURCE = new vm.Script(fs.readFileSync(path.resolve(__dirname, '../../src/windows-ui.js'), 'utf8'), { filename: 'windows-ui.js' });
 
 /** Numbers from a seed. */
@@ -108,7 +109,8 @@ function simulate(drafts, options) {
         state.seenDrafts[to] = state.seenDrafts[from];
       },
       keepADraftShown: function () { state.activeDocId = (byId(state.activeDocId) || state.docs[0]).id; },
-      anyPopoverOpen: function () { return Boolean(win.busy); },
+      anyPopoverOpen: function () { return Boolean(win.busy); }, refreshBrief: function () {},
+      fields: { inUse: function () { return false; }, keeping: function (id, draw) { draw(); }, listsCame: function () {} },
       showToast: function (text) { win.told.push(text); },
       stepsAfterSync: function () {}, renderPageBlocks: function () {}, renderDraftsList: function () {},
       // Everything here is one person's: two people taking turns are in whose-drafts.e2e.

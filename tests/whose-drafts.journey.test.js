@@ -1,6 +1,6 @@
 'use strict';
 
-// Two people on one browser against a running server (ADR 0083), in real Chromium: they join, write
+// Two people on one browser against a running server (ADR 0086), in real Chromium: they join, write
 // offline, delete for good, sign out and sign in by turns. Each account holds its own drafts and no
 // other's, each finds their own as they left them, and a person who takes theirs off the device
 // leaves nothing of them in what the browser stores.

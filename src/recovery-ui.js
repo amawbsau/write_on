@@ -74,19 +74,22 @@
     function bring(choice) {
       state.docs.forEach(app.noteDraftEdit);
       var open = app.activeDoc();
+      var copies = []; // the ids of the drafts kept twice, as `both` has their titles
       var joined = Policy.joinDrafts(app.whoseUi.all(), choice.payload.docs, {
         untouched: untouched,
         same: function (a, b) { return textOf(a) === textOf(b); },
         copyId: function (id) {
           var copy = Core.nextId('doc');
           app.whoseUi.copied(id, copy);
+          copies.push(copy);
           return copy;
         }
       });
       app.whoseUi.brought(choice.payload.docs.map(function (doc) { return doc.id; }));
       state.docs = joined.docs;
       state.apart = [];
-      app.whoseUi.part(); // each account's own (ADR 0083)
+      app.whoseUi.part(); // each account's own (ADR 0086), and only their titles said
+      joined.both = joined.both.filter(function (title, i) { return holds(copies[i]); });
       state.undoStack = state.undoStack.filter(kept);
       state.redoStack = state.redoStack.filter(kept);
       function kept(step) { return joined.kept.indexOf(step.docId) !== -1; }

@@ -77,7 +77,7 @@
     return b;
   }
 
-  /** A draft deleted for good here by `userId`: the copy in that account, if it has one, is to be deleted too. No other account's is (ADR 0083). */
+  /** A draft deleted for good here by `userId`: the copy in that account, if it has one, is to be deleted too. No other account's is (ADR 0086). */
   function forget(books, localId, userId) {
     var b = book(books, userId);
     var entry = b.map[localId];

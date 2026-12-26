@@ -45,8 +45,7 @@
     var purgeDeletedDrafts = app.purgeDeletedDrafts;
     var afterShelfChange = app.afterShelfChange;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
-    var renderIdeas = app.renderIdeas;
-    var whoseUi = app.whoseUi; // whose turn it is, and the sync books (src/whose-ui.js, ADR 0083)
+    var whoseUi = app.whoseUi; // whose turn it is, and the sync books (src/whose-ui.js, ADR 0086)
 
     /* --------------------------------------------------------------------------
      * The hosted app: sign-in, registration from an invitation, recovery codes,
@@ -238,7 +237,7 @@
 
     /** Signed in (by passkey, registration or a code): the button and the view follow. */
     function becomeSignedIn(user, view) {
-      whoseUi.arrive(user); // first: nothing of another account's is here when anything is sent (ADR 0083)
+      whoseUi.arrive(user); // first: nothing of another account's is here when anything is sent (ADR 0086)
       account.user = user;
       renderAccountButton();
       showAccountView(view || 'signedIn');
@@ -383,7 +382,7 @@
       showAccountView('signedOut');
     }
 
-    /** Another window signed someone in or out: this one is signed in as whoever it is now, or no one (ADR 0083). */
+    /** Another window signed someone in or out: this one is signed in as whoever it is now, or no one (ADR 0086). */
     function followSession() {
       if (!account.hosted) return Promise.resolve(null);
       nobodySignedIn();
@@ -964,9 +963,14 @@
       return state.sourceMode || app.windowsUi.holding();
     }
 
+    /** Whether Source, or a form of the draft's own, was opened meanwhile and shows the draft from before what came in. */
+    function showsOlder() {
+      return cannotTake() || app.windowsUi.midForm();
+    }
+
     function afterSyncPass(user, run) {
       var book = syncBooks()[user.id];
-      if (cannotTake()) run.changes = []; // Source was opened meanwhile and shows the text from before: the next pass fetches them again
+      if (showsOlder()) run.changes = []; // the next pass fetches them again
       var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
       whoseUi.keep(user.id);
       showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
@@ -979,6 +983,7 @@
         keepADraftShown();
         app.finishUi.arrived(); // a finished draft changed on another device is taken as it comes (OQ-09, ADR 0065)
         renderPageBlocks();
+        app.refreshBrief();
         saveToStorage();
       }
       if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
@@ -1008,8 +1013,7 @@
       ShelfSync.NAMES.forEach(function (name) { state.settings[name] = SHELF_SETTINGS[name](next[name]); });
       saveSettings();
       refreshStatsAndLabIndicators();
-      renderIdeas();
-      app.renderLawWeek();
+      app.fields.listsCame();
     }
 
     function syncShelves(api, user, run) {

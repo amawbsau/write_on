@@ -1,6 +1,6 @@
 'use strict';
 
-// Each account keeps its own drafts on a browser two people use (ADR 0083), in jsdom: one localStorage
+// Each account keeps its own drafts on a browser two people use (ADR 0086), in jsdom: one localStorage
 // and one IndexedDB, and a stand-in server with an account each. Whoever is signed in sees and syncs
 // their own work and what was written while nobody was; the other's waits on the device, whole. In any
 // order, at random, at the end. Real tabs and the real server: tests/whose-drafts.journey.test.js.
@@ -277,11 +277,17 @@ test('a second window follows when another person signs in in the first, and sen
   b.App.createNewDraft();
   await pause(20);
   b.App.getDoc().blocks[1].variants[0] = 'Ann, not saved yet in the other window.';
+  // And words typed in a field of the settings there, not kept.
+  var field = el(b, 'settingPhraseWatchList');
+  el(b, 'settingsBtn').click();
+  field.focus();
+  field.value = 'Ann typed this';
   await signOut(a);
   await signIn(a, 'Ben');
   await b.App.syncNow();
   await pause(300);
   assert.equal(el(b, 'accountUserName').textContent, 'Ben');
+  assert.equal(/Ann/.test(field.value + at.shared.data[KEYS.settings]), false);
   await a.App.syncNow();
   assert.deepEqual([seen(a), seen(b), inAccount(at, 'Ben')], [[], [], []]);
   await signOut(b);

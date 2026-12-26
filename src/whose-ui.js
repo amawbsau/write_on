@@ -1,5 +1,5 @@
 /*
- * Write_On on a browser two people use (docs/adr/0083; the rules are src/whose.js): whose turn it is,
+ * Write_On on a browser two people use (docs/adr/0086; the rules are src/whose.js): whose turn it is,
  * and the drafts shown for it. The other account's drafts stay in what is stored, and in `state.apart`,
  * out of every list; a line in the Library says they are here. The sync books are read and kept here,
  * and no call goes to the server for an account whose turn it isn't, in whichever window.
@@ -128,10 +128,9 @@
       app.keepADraftShown();
       app.modal.closePopovers();
       app.renderPageBlocks();
-      app.renderIdeas();
-      app.renderLawWeek();
       app.refreshStatsAndLabIndicators();
       app.syncSettingsModalFields();
+      app.fields.listsCame();
       app.keepWriting.renderGoalBar();
     }
 
@@ -166,6 +165,8 @@
       Object.assign(state, { internalClipboard: '', sprintResult: '', draftTagFilter: [], trimProposals: [], keptStumbles: {}, readerReport: null, aiReaders: null, lastExport: null });
       app.keepWriting.hideLeftOffNote();
       app.starterUi.putAway();
+      app.fields.drop();
+      if (app.openModalId() && app.openModalId() !== 'settingsModal') app.modal.close(app.openModalId()); // a form of the last draft's
       el('recapCard').classList.add('wo-hidden');
       el('leftOffBtn').removeAttribute('aria-label');
       ['leftOffLine', 'toastContainer'].forEach(function (id) { el(id).textContent = ''; });

@@ -162,11 +162,15 @@
       });
     }
 
+    function syncRestDays() {
+      document.querySelectorAll('[data-rest-day]').forEach(function (box) {
+        box.checked = state.settings.chainRestDays.indexOf(restDayOf(box)) !== -1;
+      });
+    }
+
     function syncChainSettingsFields() {
       el('settingChainCalendar').checked = state.settings.chainCalendar;
-      document.querySelectorAll('[data-rest-day]').forEach(function (box) {
-        box.checked = state.settings.chainRestDays.indexOf(Number(box.getAttribute('data-rest-day'))) !== -1;
-      });
+      syncRestDays();
       el('settingChainFreezes').value = String(state.settings.chainFreezes);
       el('settingChainBy').value = state.settings.chainBy;
       el('settingChainWeekDays').value = String(state.settings.chainWeekDays);
@@ -180,10 +184,14 @@
       app.saveSettings();
     }
 
-    function restDaysChecked() {
-      return Array.prototype.filter.call(document.querySelectorAll('[data-rest-day]'), function (box) {
-        return box.checked;
-      }).map(function (box) { return Number(box.getAttribute('data-rest-day')); });
+    function restDayOf(box) {
+      return Number(box.getAttribute('data-rest-day'));
+    }
+
+    /** The rest days with the box's own day put in or taken out. */
+    function restDaysWith(box) {
+      var others = state.settings.chainRestDays.filter(function (day) { return day !== restDayOf(box); });
+      return box.checked ? others.concat(restDayOf(box)) : others;
     }
 
     function bindChainCalendar() {
@@ -192,8 +200,9 @@
         app.saveSettings();
       });
       document.querySelectorAll('[data-rest-day]').forEach(function (box) {
-        box.addEventListener('change', function () { changeChainSetting('chainRestDays', restDaysChecked()); });
+        box.addEventListener('change', function () { changeChainSetting('chainRestDays', restDaysWith(box)); });
       });
+      app.fields.whenListsCome(syncRestDays);
       el('settingChainFreezes').addEventListener('change', function (e) { changeChainSetting('chainFreezes', e.target.value); });
       el('settingChainBy').addEventListener('change', function (e) { changeChainSetting('chainBy', e.target.value); });
       el('settingChainWeekDays').addEventListener('change', function (e) { changeChainSetting('chainWeekDays', e.target.value); });

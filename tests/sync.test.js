@@ -135,7 +135,7 @@ test('the books: one per person, read safely from storage, and a deleted draft i
   books.u3.map.d1 = { id: 'S9', head: 'v1', sum: 's' };
   assert.equal(Sync.forget(books, 'd1', 'u1'), true);
   assert.deepEqual(books.u1, { map: {}, gone: ['S1'] });
-  assert.deepEqual([books.u3.map.d1.id, books.u3.gone], ['S9', []], 'another account’s copy stays (ADR 0083)');
+  assert.deepEqual([books.u3.map.d1.id, books.u3.gone], ['S9', []], 'another account’s copy stays (ADR 0086)');
   assert.equal(Sync.mapped(books.u1, 'S1'), true, 'a draft on its way out is still known');
 });
 

@@ -13,6 +13,7 @@
   var DraftLists = root.WriteOnDraftLists;
   var Folders = root.WriteOnFolders;
   var Tags = root.WriteOnTags;
+  var Windows = root.WriteOnWindows;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the list drawn, the page's
@@ -165,7 +166,7 @@
       app.showToast('Folder deleted', {
         label: 'Undo',
         run: function () {
-          state.settings.draftFolders = before;
+          state.settings.draftFolders = Windows.joinList(state.settings.draftFolders, out.folders, before);
           out.moved.forEach(function (id) {
             var doc = app.draftById(id);
             if (doc) Folders.moveTo(doc, name);

@@ -159,7 +159,7 @@
     /** A damaged value set aside. Whether it may be written over at once. */
     function setAside(key, raw) {
       var copy = Damaged.copyOf(OF[key], raw, Date.now());
-      if (app.whoseUi.userId()) copy.who = app.whoseUi.userId(); // listed for that account alone (ADR 0083)
+      if (app.whoseUi.userId()) copy.who = app.whoseUi.userId(); // listed for that account alone (ADR 0086)
       if (copy.cleared) put(key, copy.raw); // a key or a password never waits
       if (keepHere(copy)) {
         next(moveThere);

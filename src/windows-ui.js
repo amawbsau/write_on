@@ -12,10 +12,19 @@
   var Core = root.WriteOnCore;
   var Damaged = root.WriteOnDamaged;
   var DraftLists = root.WriteOnDraftLists;
+  var Jargon = root.WriteOnJargon;
   var Policy = root.WriteOnStoragePolicy;
+  var Positioning = root.WriteOnPositioning;
   var Settings = root.WriteOnSettings;
+  var ShelfSync = root.WriteOnShelfSync;
   var Sync = root.WriteOnSync;
+  var WatchList = root.WriteOnWatchList;
   var Windows = root.WriteOnWindows;
+
+  // What makes two entries of a list one; in the other lists, those that are the same.
+  var LIST_KEYS = Object.assign({}, ShelfSync.KEYS, {
+    positioning: Positioning.placeOf, jargonGlossary: Jargon.keyOf, phraseWatchList: WatchList.keyOf, phraseNeverCheck: WatchList.keyOf
+  });
 
   var MOMENT_MS = 2000; // longer than another process takes to see what this one stored
   var FOLLOW_MS = 400; // another window's saves come with its typing: followed once they pause
@@ -49,6 +58,7 @@
     var timer = null;
     var forgetting = null;
     var settings = {}; // the settings as this window last read or stored them
+    var brought = false; // lists taken from another window and not drawn yet
 
     function read(key) {
       try {
@@ -101,6 +111,12 @@
 
     function holding() {
       return Object.keys(waiting).length > 0;
+    }
+
+    /** Whether the writer is in a field of the draft's own that goes on from what it shows: the brief's, or Overflow's note. */
+    function midForm() {
+      var field = document.activeElement;
+      return app.fields.inUse(field) && Boolean(field.closest('#briefForm, #overflowScratchpad'));
     }
 
     /** Whether the page is in the middle of something a redraw would take away: Source, Time-Lapse, an open popover, a field. */
@@ -172,7 +188,7 @@
 
     /** What localStorage holds now, joined if another window stored it, before every save. Whether it lacks something of what is here. */
     function meetStored() {
-      app.whoseUi.follow(); // whose drafts are shown, if another window signed someone in or out (ADR 0083)
+      app.whoseUi.follow(); // whose drafts are shown, if another window signed someone in or out (ADR 0086)
       if (!unmet()) return holding() && meet(last).lacks;
       app.damagedUi.clear(app.docsKey); // set aside if it is damaged, before this window's save replaces it
       var raw = local = read(app.docsKey);
@@ -237,6 +253,7 @@
       var scroller = el('pageContainer');
       var top = scroller.scrollTop;
       app.renderPageBlocks();
+      app.refreshBrief();
       var editable = place && el('editorContainer').querySelector('.wo-block[data-block-id="' + place.id + '"] .wo-editable');
       if (editable) {
         editable.focus({ preventScroll: true });
@@ -247,12 +264,7 @@
 
     /** `draw`, which makes the Library's rows again, with the keyboard left on the same control of the same row. */
     function keepingRow(draw) {
-      function nameOf(control) { return control.tagName + (control.getAttribute('aria-label') || control.textContent); }
-      var list = el('draftsList');
-      var name = list.contains(document.activeElement) && nameOf(document.activeElement);
-      draw();
-      var again = name && Array.from(list.querySelectorAll('button, select, input, a, [tabindex]')).filter(function (c) { return nameOf(c) === name; })[0];
-      if (again) again.focus({ preventScroll: true });
+      app.fields.keeping('draftsList', draw);
     }
 
     /** The page as the joined drafts have it: the draft shown stays, unless another window deleted it. */
@@ -440,10 +452,11 @@
     /** The settings to store, `own` joined with what is stored. The lists (shelves, folders, words) are taken here too. */
     function settingsToStore(own) {
       var stored = storedSettings();
-      var out = stored ? Windows.joinSettings(stored, settings, own) : own;
+      var out = stored ? Windows.joinSettings(stored, settings, own, LIST_KEYS) : own;
       settings = own;
       Object.keys(own).forEach(function (name) {
         if (!Array.isArray(own[name]) || !Array.isArray(out[name]) || Windows.same(own[name], out[name])) return;
+        brought = true;
         own[name] = out[name];
         state.settings[name] = JSON.parse(JSON.stringify(out[name]));
       });
@@ -452,11 +465,13 @@
 
     function followSettings() {
       settingsToStore(Settings.forStorage(state.settings));
+      if (!brought) return;
+      brought = false;
       keepingRow(app.renderDraftsList);
-      app.renderIdeas();
+      app.fields.listsCame();
     }
 
-    /** The settings `names` as stored now, taken here: those of the account whose turn it has become (ADR 0083). */
+    /** The settings `names` as stored now, taken here: those of the account whose turn it has become (ADR 0086). */
     function takeSettings(names) {
       var stored = storedSettings() || {};
       var own = Settings.forStorage(state.settings);
@@ -507,6 +522,7 @@
       holding: holding,
       look: look,
       meetStored: meetStored,
+      midForm: midForm,
       noteEdits: noteEdits,
       notStored: notStored,
       oneAtATime: oneAtATime,

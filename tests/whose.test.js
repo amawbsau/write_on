@@ -1,6 +1,6 @@
 'use strict';
 
-// The rules of whose the drafts on a device are (ADR 0083; src/whose.js): from the sync books, one per
+// The rules of whose the drafts on a device are (ADR 0086; src/whose.js): from the sync books, one per
 // account, and the one record in each of what the books don't say. The page: whose-drafts.e2e.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -113,7 +113,7 @@ test('taken off the device: the drafts and the shelves the account has; what onl
   var next = Whose.arrive(books, 'ben', things({}, log({ '2026-12-01': day(3) })), []);
   assert.equal(next.log.days['2026-12-01'].words, 3, 'what nobody wrote since is whole');
   var back = Whose.arrive(books, 'ann', things(), []);
-  assert.deepEqual([back.settings.customerWords, back.settings.draftFolders, back.settings.dailyGoal, back.log.days['2026-12-01'].words], [[], ['F'], 0, 5]);
+  assert.deepEqual([back.settings.customerWords, back.settings.draftFolders, back.settings.dailyGoal, back.log.days['2026-12-01'].words], [[], ['F'], 5, 5]);
 });
 
 /** Books of two accounts with no turn noted yet. */

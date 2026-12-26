@@ -1,5 +1,5 @@
 /*
- * Write_On: whose the drafts on this device are (docs/adr/0083). A browser two people use keeps each
+ * Write_On: whose the drafts on this device are (docs/adr/0086). A browser two people use keeps each
  * account's own drafts and lists: they are shown and synced only while it is that account's turn, from
  * its sign-in until another account signs in. A draft is an account's when its sync book (src/sync.js)
  * has it; one in no book is nobody's, and goes to the next account to sign in. What no book said is in
@@ -294,14 +294,14 @@
 
   /**
    * The signed-out account's drafts `ids` taken off this device, all of them being in the account, and with
-   * them what else is there: its shelves and its goals. Gives the things left here, nobody's.
+   * them its shelves, which are there too. What only this device may have stays in the book. Gives the things left here, nobody's.
    */
   function takeAway(books, userId, ids, now) {
     var own = hereOf(books, userId);
     var left = minus(now, own.things);
     ids.forEach(function (id) { delete books[userId].map[id]; });
     delete books[userId].shelves;
-    ShelfSync.NAMES.concat(Goals.FIELDS).forEach(function (name) { delete own.things.settings[name]; });
+    ShelfSync.NAMES.forEach(function (name) { delete own.things.settings[name]; });
     Object.assign(own, { turn: 'away', drafts: own.drafts.concat(ids) }); // still its own, should another window store one again
     return left;
   }

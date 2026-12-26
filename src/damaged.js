@@ -4,7 +4,7 @@
  * can't be parsed, isn't the right shape, or holds a part that isn't. A copy is
  *   { id, of: 'docs' | 'settings' | 'log' | 'starters' | 'place', at, raw, cleared?, who? }
  * with the value as it was found; `cleared` when a key or a password was taken out of it first; `who`,
- * the account whose turn it was, which alone is shown it (docs/adr/0083). The copies are one list, `LIMIT` at most, on this device only. Pure: src/damaged-ui.js reads, stores and says.
+ * the account whose turn it was, which alone is shown it (docs/adr/0086). The copies are one list, `LIMIT` at most, on this device only. Pure: src/damaged-ui.js reads, stores and says.
  */
 (function (root) {
   'use strict';
