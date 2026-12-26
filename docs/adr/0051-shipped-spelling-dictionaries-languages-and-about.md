@@ -51,6 +51,7 @@ Help › About Write_On (a new Help menu) and a button at the foot of Settings o
 - **It is the page's own dialog (D3)**, not Electron's About panel, which can't hold a licence. So it also opens where there is no menu, and the fonts are credited in the browser and on the iPad too.
 - **Where new versions are published (D3):** `https://github.com/amawbsau/write_on/releases`. The link opens in the default browser, as every link does (ADR 0003). Write_On never looks there itself (EL-12 B was not chosen).
 - **Amended 25 December 2026 (owner decision OQ-28 C, slice Q7): desktop releases are published nowhere yet, so the line leaves About.** That Releases page has none. `RELEASES` in `electron/about.js` is `''`, `about()` answers `releases: ''`, and the page draws "New versions are published at …" and its link only for an https address (`src/desktop-ui.js`, `showReleases`); the markup carries no address of its own. When the owner names a place, giving `RELEASES` that address puts the line and link back: one value. The version, the fonts' licences and the shipped files' licences stay. The Help menu and the foot of Settings never said it.
+- **Amended 26 December 2026 (owner decision, issue #188): the Windows app is published on this repository's Releases page.** It replaces OQ-28 C. `RELEASES` is `https://github.com/amawbsau/write_on/releases` again, so About says it and links there. How a release is made and numbered: `docs/RELEASING.md`.
 
 ### 5. Words for where it runs, and the forgotten key (EL-14 A)
 
