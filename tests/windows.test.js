@@ -173,7 +173,8 @@ test('the same paragraph written on in the other window is one draft; written in
 
 test('between two other windows: an older version that comes late is no news, a later one is, though its words were known', function () {
   function when(words, at) { return draft('H', words, { updatedAt: at, editedAt: at }); }
-  assert.deepEqual(texts(join([H1], [when('late', 700)], [H1], { seen: [[H0]] })), ['H: one']);
+  var late = join([H1], [when('late', 700)], [H1], { seen: [[H0]] });
+  assert.deepEqual([texts(late), late.lacks], [['H: one'], true], 'and the later is stored again');
   assert.deepEqual(texts(join([H1], [when('zero', 1300)], [H1], { seen: [[H0]] })), ['H: zero'], 'undone there');
   assert.deepEqual(join([H1], [when('two', 920)], [H1], { seen: [[H0]] }).docs.length, 2, 'too soon after to have been written knowing it');
   assert.deepEqual(texts(join([H1], [when('one, two', 920)], [H1], { seen: [[H0]] })), ['H: one, two'], 'unless it shows that it was');
@@ -196,12 +197,23 @@ test('a draft held stays as it is here, with what it is to become; let go, it be
   var there = [draft('H', 'there', { editedAt: 800 })];
   var out = join([H0], there, [H0], { holds: holds });
   assert.deepEqual([texts(out), text(out.waiting.H.draft), out.taken], [['H: zero'], 'H: there', []]);
-  var held = { H: out.waiting.H.base };
+  var held = out.waiting;
   assert.deepEqual(texts(join([H0], there, there, { held: held })), ['H: there']);
   assert.equal(join([draft('H', 'here', { editedAt: 900 })], there, there, { held: held, holds: holds }).docs.length, 2);
   var gone = join([H0], [Q0], [H0, Q0], { holds: holds });
   assert.equal(gone.waiting.H.draft, null);
-  assert.deepEqual(join([H0], [Q0], [Q0], { held: { H: gone.waiting.H.base } }).gone, ['H']);
+  assert.deepEqual(join([H0], [Q0], [Q0], { held: gone.waiting }).gone, ['H']);
+});
+
+test('an older version that comes late doesn’t replace what a held draft is to become; words stored since join it', function () {
+  function holds() { return true; }
+  var newer = draft('H', 'one, and two', { editedAt: 900 });
+  var held = join([H0], [newer], [H0], { holds: holds }).waiting;
+  var late = join([H0], [draft('H', 'one', { editedAt: 700 })], [newer], { holds: holds, held: held });
+  assert.deepEqual([late.waiting.H.draft.blocks[1].variants[0], late.lacks], ['one, and two', true]);
+  var on = join([H0], [draft('H', 'one, and two, three', { editedAt: 1900 })], [newer], { holds: holds, held: held });
+  assert.equal(on.waiting.H.draft.blocks[1].variants[0], 'one, and two, three');
+  assert.deepEqual(texts(join([H0], [draft('H', 'one', { editedAt: 700 })], [newer], { held: held })), ['H: one, and two'], 'let go in the meantime');
 });
 
 test('nothing given is changed', function () {

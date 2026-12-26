@@ -28737,11 +28737,14 @@ module.exports = {
 
   /**
    * Whether what is stored lacks something this window has to store again: what was changed here, or a
-   * draft undeleted for its words. What a third window wrote is for that window to keep.
+   * draft undeleted for its words, or later words than those stored. Other marks and notes that a third
+   * window wrote are for that window to keep.
    */
-  function lacking(draft, there, values) {
+  function lacking(draft, sides, values) {
+    var later = ageOver('editedAt', sides) < 0;
     return Object.keys(values).some(function (key) {
-      return !BOOKS[key] && !same(draft[key], there[key]) && (values[key].own || key === 'meta.deletedAt');
+      if (BOOKS[key] || same(draft[key], sides.there[key])) return false;
+      return values[key].own || key === 'meta.deletedAt' || (later && TEXT.indexOf(key) !== -1);
     });
   }
 
@@ -28749,7 +28752,7 @@ module.exports = {
     var found = compare(sides);
     if (!clash(sides, found.by)) {
       var draft = merged(sides, found);
-      return { draft: draft, taken: differ(draft, sides.here), lacks: lacking(draft, sides.there, found.values) };
+      return { draft: draft, taken: differ(draft, sides.here), lacks: lacking(draft, sides, found.values) };
     }
     var stays = hereIsFirst(sides);
     var second = stays ? sides.there : sides.here;
@@ -28816,10 +28819,9 @@ module.exports = {
   /**
    * The drafts here (`ours`) with those `stored` now. `known`: { base: the drafts this window last
    * knew stored; of the last moment, seen: those it knew stored before that, a list each time, and
-   * writes: what it wrote itself, [{ was, now, at }], the drafts before and after and when; held: { id: a draft's
-   * own base, null for none } }. `ways`: { copyId(text), the id of a
-   * version kept apart, always the same for the same text; holds(id): whether the draft
-   * can't be changed here just now }. Nothing given is changed. Gives
+   * writes: what it wrote itself, [{ was, now, at }], the drafts before and after and when; held:
+   * the last join's `waiting` }. `ways`: { copyId(text), the id of a version kept apart, always the
+   * same for the same text; holds(id): whether the draft can't be changed here just now }. Nothing given is changed. Gives
    * { docs (each as it now is; those that only came first, a copy after its draft), taken (ids whose
    * words or marks changed from ours), gone (ids no longer stored), moved ({ id: the id that what
    * was here now has }), both (the titles kept twice), apart (the ids of
@@ -28833,7 +28835,6 @@ module.exports = {
     var seen = known.seen.map(byId);
     var writes = known.writes.map(function (w) { return { was: byId(w.was), now: byId(w.now), at: w.at }; });
     var waited = known.held || {};
-    Object.keys(waited).forEach(function (id) { base[id] = waited[id] ? fieldsOf(waited[id]) : undefined; });
     var out = { docs: [], taken: [], gone: [], moved: {}, both: [], apart: [], waiting: {}, lacks: false };
 
     function wait(id, row) {
@@ -28865,13 +28866,28 @@ module.exports = {
       if (row.on || (!here[row.copy.id] && !there[row.copy.id])) out.docs.push(draftOf(row.copy));
     }
 
-    var ids = Object.keys(there).filter(function (id) { return !here[id]; }).concat(Object.keys(here));
-    ids.forEach(function (id) {
-      put(id, joinOne({
-        here: here[id], there: there[id], base: base[id],
+    function sidesOf(id, mine) {
+      return {
+        here: mine, there: there[id], base: base[id],
         seen: seen.map(function (p) { return p[id]; }),
         writes: writes.map(function (w) { return { was: w.was[id], now: w.now[id], at: w.at }; })
-      }, { here: here, there: there }, ways));
+      };
+    }
+    /** What a held draft is to become is joined with what is stored first; the draft here is then held against that. */
+    function meetWaiting(id) {
+      var row = waited[id].draft ? joinOne(sidesOf(id, fieldsOf(waited[id].draft)), { here: here, there: there }, ways) : null;
+      if (row) {
+        out.lacks = out.lacks || Boolean(row.lacks);
+        if (row.copy) putCopy(id, Object.assign({}, row, { moved: false }));
+        there[id] = row.draft || undefined;
+      }
+      base[id] = waited[id].base ? fieldsOf(waited[id].base) : undefined;
+    }
+
+    var ids = Object.keys(there).filter(function (id) { return !here[id]; }).concat(Object.keys(here));
+    ids.forEach(function (id) {
+      if (waited[id]) meetWaiting(id);
+      put(id, joinOne(sidesOf(id, here[id]), { here: here, there: there }, ways));
     });
     return out;
   }
@@ -66925,13 +66941,11 @@ module.exports = {
       dropOld();
       var docsIn = reader();
       var lately = past.concat(write || []);
-      var held = {};
-      Object.keys(waiting).forEach(function (id) { held[id] = waiting[id].base; });
       var out = Windows.join(state.docs, stored.docs, {
         base: docsIn(last),
         seen: lately.map(function (p) { return docsIn(p.raw); }),
         writes: lately.filter(function (p) { return p.now; }).map(function (p) { return { was: docsIn(p.raw), now: docsIn(p.now), at: p.at }; }),
-        held: held
+        held: waiting
       }, {
         copyId: function (text) { return 'doc_' + Sync.sum(text).replace(/\./g, '_'); },
         holds: function (id) { return id === state.activeDocId && busy(); }

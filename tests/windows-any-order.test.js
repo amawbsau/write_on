@@ -128,3 +128,7 @@ test('seed 20013, late: three windows that never settled', function () { return 
 test('seed 20290, late and closed: two windows closed at once, a third left', function () { return anyOrder(20290, { lag: 12, closes: true }); });
 test('seed 500421, late and closed: a version kept apart by one window while its own window wrote on', function () { return anyOrder(500421, { lag: 12, closes: true }); });
 test('seed 700895, late: words in the first draft shown, left before any save', function () { return anyOrder(700895, { lag: 12 }); });
+test('seeds 2004269 and 2004712, late and closed: an older version after a newer one, while the draft shown waits', async function () {
+  await anyOrder(2004269, { lag: 12, closes: true });
+  await anyOrder(2004712, { lag: 12, closes: true });
+});

@@ -120,13 +120,11 @@
       dropOld();
       var docsIn = reader();
       var lately = past.concat(write || []);
-      var held = {};
-      Object.keys(waiting).forEach(function (id) { held[id] = waiting[id].base; });
       var out = Windows.join(state.docs, stored.docs, {
         base: docsIn(last),
         seen: lately.map(function (p) { return docsIn(p.raw); }),
         writes: lately.filter(function (p) { return p.now; }).map(function (p) { return { was: docsIn(p.raw), now: docsIn(p.now), at: p.at }; }),
-        held: held
+        held: waiting
       }, {
         copyId: function (text) { return 'doc_' + Sync.sum(text).replace(/\./g, '_'); },
         holds: function (id) { return id === state.activeDocId && busy(); }
