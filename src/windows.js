@@ -310,7 +310,8 @@
     if (!sides.here) return onlyThere(sides);
     sides.base = sides.base || {};
     sides.seen = sides.seen.filter(Boolean);
-    sides.writes = sides.writes.filter(function (w) { return w.was && w.now && !saw(w, sides.there); });
+    // This window's own writes that the draft still holds (words since moved to a copy are safe there) and the other may not have seen.
+    sides.writes = sides.writes.filter(function (w) { return w.was && w.now && holds(w.was, w.now, sides.base) && !saw(w, sides.there); });
     return differ(sides.here, sides.there) && settled(sides, drafts, ways) || onBoth(sides, ways);
   }
 

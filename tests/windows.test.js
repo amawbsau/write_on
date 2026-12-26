@@ -216,6 +216,15 @@ test('an older version that comes late doesn’t replace what a held draft is to
   assert.deepEqual(texts(join([H0], [draft('H', 'one', { editedAt: 700 })], [newer], { held: held })), ['H: one, and two'], 'let go in the meantime');
 });
 
+test('once this window’s words have moved to a copy, the other goes on in the draft it kept with no more copies', function () {
+  var first = draft('H', 'Words of A.', { editedAt: 800 });
+  var mine = draft('H', 'Words of B.', { editedAt: 801 });
+  var out = Windows.join([first], [draft('H', 'Words of A. More.', { updatedAt: 1050, editedAt: 1050 })], {
+    base: [first], seen: [[H0], [mine]], writes: [{ was: [H0], now: [mine], at: 802 }, { was: [mine], now: [first], at: 804 }]
+  }, { copyId: function () { return 'copy'; }, holds: function () { return false; } });
+  assert.deepEqual([texts(out), out.both], [['H: Words of A. More.'], []]);
+});
+
 test('nothing given is changed', function () {
   var ours = [draft('H', 'here')];
   var was = JSON.stringify(ours);
