@@ -327,8 +327,10 @@
         <div class="wo-drawer-header">
           <h2>Library</h2>
           <div class="wo-drafts-head-actions">
-            <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+ New</button>
-            <button id="newFolderBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="A folder to put drafts in" aria-controls="newFolderForm" aria-expanded="false">+ Folder</button>
+            <button id="newDraftBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">+<span class="wo-library-new-word"> New</span></button>
+            <button id="newFolderBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="A folder to put drafts in" aria-controls="newFolderForm" aria-expanded="false"><svg class="wo-icon wo-library-folder-icon" viewBox="0 0 16 16" aria-hidden="true"><path d="M1.75 4.25a1 1 0 0 1 1-1h3.1l1.4 1.5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H2.75a1 1 0 0 1-1-1zM8 7v3.5M6.25 8.75h3.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="wo-library-folder-words">+ Folder</span></button>
+            <!-- L1: on a phone, the backup block below opens from here (src/library-menu-ui.js); the dot says a backup is due -->
+            <button id="libraryMoreBtn" class="wo-icon-btn wo-library-more" type="button" title="Back up, restore" aria-label="Library options" aria-controls="draftsBackup" aria-expanded="false"><svg class="wo-icon" viewBox="0 0 16 16" aria-hidden="true"><circle cx="3" cy="8" r="1.35" fill="currentColor"/><circle cx="8" cy="8" r="1.35" fill="currentColor"/><circle cx="13" cy="8" r="1.35" fill="currentColor"/></svg></button>
             <button id="closeDraftsBtn" class="wo-icon-btn" type="button" title="Close Library" aria-label="Close Library">×</button>
           </div>
         </div>
@@ -352,11 +354,14 @@
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
         <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
-        <div class="wo-drafts-backup">
+        <!-- L1: on a phone this block is the menu "•••" opens, so the list runs to the phone's bar -->
+        <div id="draftsBackup" class="wo-drafts-backup" role="group" aria-label="Library options">
           <button id="backupDraftsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" title="Every draft as its working .md, in one .zip" aria-describedby="backupLastLine">Back up all drafts (.zip)</button>
           <!-- OQ-25: the way back in, beside the way out (src/restore-ui.js): drafts and their source cards, as new drafts -->
           <button id="restoreBackupBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Bring back drafts with their source cards: choose a backup's .zip, or a draft's .md and its .sources.json together. Nothing here is replaced: a restored draft is a new draft.">Restore from a backup…</button>
           <input id="restoreBackupInput" type="file" multiple accept=".zip,.md,.json,application/zip,text/markdown,application/json" class="wo-hidden" aria-label="A backup's .zip, or a draft's .md and its .sources.json" />
+          <!-- L1: the week's law, on a phone, where the Library's weekly line is not shown -->
+          <button id="lawWeekMenuBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-library-week wo-hidden" type="button" aria-haspopup="dialog" aria-controls="lawWeekModal"></button>
           <span id="backupLastLine" class="wo-backup-when" role="status"></span>
         </div>
       </aside>
