@@ -63,7 +63,7 @@ test('the account shows its passkeys and recovery codes left; a passkey is remov
     assert.deepEqual(last.json, { error: 'last_passkey' });
     assert.deepEqual((await addPasskey(s, bo)).json, { passkeys: 2 });
     var removed = await call(s, 'DELETE', q('/api/account/passkey', s.device.credentials[1].id), undefined, { cookie: bo });
-    assert.deepEqual(removed.json, { passkeys: 1 });
+    assert.deepEqual(removed.json, { passkeys: 1, signedOut: 0 });
     assert.equal((await signIn(s, s.device.credentials[1])).status, 401, 'the removed passkey no longer signs in');
     assert.equal((await signIn(s, s.device.credentials[2])).status, 200, 'the other still does');
     assert.equal((await call(s, 'DELETE', q('/api/account/passkey', s.device.credentials[1].id), undefined, { cookie: bo })).status, 404);
@@ -438,5 +438,97 @@ test('security: a passkey is renamed only by its signed-in owner, from this app;
     assert.equal((await call(s, 'PUT', q('/api/account/passkey', 'no such id!'), { label: 'x' }, { cookie: people.bo })).status, 404);
     assert.equal((await call(s, 'PUT', q('/api/account/passkey', bos), { label: 'Mine now' }, { cookie: people.bo, crossSite: true })).status, 403);
     assert.deepEqual((await call(s, 'GET', '/api/account', undefined, { cookie: people.bo })).json.passkeys.map(function (p) { return p.label; }), ['']);
+  } finally { await s.running.close(); }
+});
+
+/** As if the last passkey used in every session had been `minutes` ago. */
+function lastChecked(s, minutes) {
+  var store = new DatabaseSync(s.dbFile);
+  store.prepare('UPDATE sessions SET checked_at = ?').run(Date.now() - minutes * 60000);
+  store.close();
+}
+
+/** Shows a session its person again, with a passkey: the finish's answer. */
+async function checkAgain(s, cookie, credential) {
+  var begun = await call(s, 'POST', '/api/auth/check/begin', undefined, { cookie: cookie });
+  return call(s, 'POST', '/api/auth/check/finish', { ceremony: begun.json.ceremony, response: s.device.signIn(begun.json.options, { credential: credential }) }, { cookie: cookie });
+}
+
+test('security: removing a passkey ends the person\'s other sessions; the one asking and other people\'s stay (ADR 0083)', async function () {
+  var s = await h.server();
+  try {
+    var people = await h.twoPeople(s);
+    await addPasskey(s, people.bo);
+    var laptop = (await signIn(s, s.device.credentials[1])).cookie;
+    var phone = (await signIn(s, s.device.credentials[2])).cookie;
+    var removed = await call(s, 'DELETE', q('/api/account/passkey', s.device.credentials[2].id), undefined, { cookie: laptop });
+    assert.deepEqual(removed.json, { passkeys: 1, signedOut: 2 });
+    var still = async function (cookie) { return (await call(s, 'GET', '/api/me', undefined, { cookie: cookie })).status; };
+    assert.deepEqual([await still(laptop), await still(phone), await still(people.bo), await still(people.ada)], [200, 401, 401, 200]);
+    // A removal that is refused ends nothing.
+    var other = (await signIn(s, s.device.credentials[1])).cookie;
+    assert.equal((await call(s, 'DELETE', q('/api/account/passkey', s.device.credentials[1].id), undefined, { cookie: laptop })).status, 409);
+    assert.equal(await still(other), 200);
+  } finally { await s.running.close(); }
+});
+
+test('security: a new passkey, new recovery codes and deleting the account need a passkey used in the last five minutes (ADR 0083)', async function () {
+  var s = await h.server();
+  try {
+    var bo = (await h.twoPeople(s)).bo;
+    var asks = [['POST', '/api/auth/passkeys/begin', {}], ['POST', '/api/account/recovery-codes', undefined], ['DELETE', '/api/account', { confirm: 'Writer' }]];
+    lastChecked(s, 5);
+    for (var i = 0; i < asks.length; i += 1) {
+      var refused = await call(s, asks[i][0], asks[i][1], asks[i][2], { cookie: bo });
+      assert.deepEqual([refused.status, refused.json], [403, { error: 'check_again' }], asks[i].join(' '));
+    }
+    assert.equal((await call(s, 'GET', '/api/account', undefined, { cookie: bo })).json.recoveryCodesLeft, 10, 'nothing changed');
+    lastChecked(s, 4);
+    assert.equal((await call(s, 'POST', '/api/account/recovery-codes', undefined, { cookie: bo })).status, 200, 'within the five minutes');
+    lastChecked(s, 60);
+    assert.deepEqual((await checkAgain(s, bo, s.device.credentials[1])).json, { checked: true });
+    assert.deepEqual((await addPasskey(s, bo)).json, { passkeys: 2 });
+    assert.equal((await call(s, 'DELETE', '/api/account', { confirm: 'Writer' }, { cookie: bo })).status, 200);
+  } finally { await s.running.close(); }
+});
+
+test('security: the check takes only the person\'s own passkey, in their own session, and a refusal doesn\'t read as signed out', async function () {
+  var s = await h.server();
+  try {
+    var people = await h.twoPeople(s);
+    var bo = people.bo;
+    assert.equal((await call(s, 'POST', '/api/auth/check/begin')).status, 401);
+    assert.equal((await call(s, 'POST', '/api/auth/check/finish', {})).status, 401);
+    lastChecked(s, 60);
+    var begun = await call(s, 'POST', '/api/auth/check/begin', undefined, { cookie: bo });
+    assert.deepEqual(begun.json.options.allowCredentials.map(function (c) { return c.id; }), [s.device.credentials[1].id], 'only theirs are asked for');
+    var refused = await checkAgain(s, bo, s.device.credentials[0]);
+    assert.deepEqual([refused.status, refused.json], [403, { error: 'check_failed' }], 'another person\'s passkey');
+    var theirs = await call(s, 'POST', '/api/auth/check/finish', { ceremony: begun.json.ceremony, response: s.device.signIn(begun.json.options, { credential: s.device.credentials[1] }) }, { cookie: people.ada });
+    assert.deepEqual([theirs.status, theirs.json], [403, { error: 'check_failed' }], 'another person\'s session');
+    var forged = await call(s, 'POST', '/api/auth/check/begin', undefined, { cookie: bo });
+    assert.equal((await call(s, 'POST', '/api/auth/check/finish', { ceremony: forged.json.ceremony, response: s.device.signIn(forged.json.options, { credential: s.device.credentials[1], challenge: 'AAAA' }) }, { cookie: bo })).status, 403);
+    assert.equal((await call(s, 'POST', '/api/account/recovery-codes', undefined, { cookie: bo })).status, 403, 'still to be shown');
+    assert.equal((await call(s, 'GET', '/api/me', undefined, { cookie: bo })).status, 200);
+    // An authenticator told which passkeys will do may answer without the user handle.
+    var bare = await call(s, 'POST', '/api/auth/check/begin', undefined, { cookie: bo });
+    var answer = s.device.signIn(bare.json.options, { credential: s.device.credentials[1] });
+    answer.response.userHandle = null;
+    assert.equal((await call(s, 'POST', '/api/auth/check/finish', { ceremony: bare.json.ceremony, response: answer }, { cookie: bo })).status, 200);
+  } finally { await s.running.close(); }
+});
+
+test('signed in with a recovery code, a writer can add a passkey whenever they do, and it then counts as shown', async function () {
+  var s = await h.server();
+  try {
+    var bo = (await h.twoPeople(s)).bo;
+    var codes = (await call(s, 'POST', '/api/account/recovery-codes', undefined, { cookie: bo })).json.recoveryCodes;
+    var back = (await call(s, 'POST', '/api/auth/recover', { code: codes[0] })).cookie;
+    lastChecked(s, 600);
+    assert.equal((await call(s, 'POST', '/api/account/recovery-codes', undefined, { cookie: back })).status, 403, 'new codes wait for a passkey');
+    assert.deepEqual((await addPasskey(s, back)).json, { passkeys: 2 });
+    assert.equal((await call(s, 'POST', '/api/account/recovery-codes', undefined, { cookie: back })).status, 200);
+    lastChecked(s, 600);
+    assert.equal((await call(s, 'POST', '/api/auth/passkeys/begin', {}, { cookie: back })).status, 403, 'once a passkey is in use, it is asked for');
   } finally { await s.running.close(); }
 });

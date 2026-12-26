@@ -6,10 +6,10 @@
 // app.js's CSRF check.
 //
 //   GET    /api/account                    -> { user, passkeys, recoveryCodesLeft }
-//   DELETE /api/account  { confirm: name } -> { deleted: true }, signed out; 409 last_admin
+//   DELETE /api/account  { confirm: name } -> { deleted: true }, signed out; 409 last_admin; 403 check_again (ADR 0083)
 //   PUT    /api/account/passkey?id=  { label } -> { passkey: { id, label } }; 400 bad_label (ADR 0050)
-//   DELETE /api/account/passkey?id=        -> { passkeys: n }; 409 last_passkey
-//   POST   /api/account/recovery-codes     -> { recoveryCodes }   shown once, the old ones gone
+//   DELETE /api/account/passkey?id=        -> { passkeys: n, signedOut: n }, every other session ended; 409 last_passkey
+//   POST   /api/account/recovery-codes     -> { recoveryCodes }   shown once, the old ones gone; 403 check_again
 //   POST   /api/account/signout-everywhere -> { signedOut: n }, this session too
 //   GET    /api/account/export             -> every draft and version, one JSON download
 //   GET    /api/invitations                (admin) -> { invitations }   never a token
@@ -66,6 +66,7 @@ function accountRoutes(options) {
       DELETE: async function (req) {
         var user = signedIn(req);
         var request = http.fields(await http.readJson(req, BODY_LIMIT), BODIES.deleteAccount, 'confirm_required');
+        sessions.needCheck(req);
         var done = account.deleteAccount(user, request);
         return { json: done, cookie: sessions.end(req) };
       }
@@ -75,10 +76,14 @@ function accountRoutes(options) {
         var user = signedIn(req);
         return { json: account.renamePasskey(user, http.query(req, 'id'), await http.readJson(req, BODY_LIMIT)) };
       },
-      DELETE: function (req) { return { json: account.removePasskey(signedIn(req), http.query(req, 'id')) }; }
+      DELETE: function (req) { return { json: account.removePasskey(signedIn(req), http.query(req, 'id'), sessions.idOf(req)) }; }
     },
     '/api/account/recovery-codes': {
-      POST: function (req) { return { json: account.newRecoveryCodes(signedIn(req)) }; }
+      POST: function (req) {
+        var user = signedIn(req);
+        sessions.needCheck(req);
+        return { json: account.newRecoveryCodes(user) };
+      }
     },
     '/api/account/signout-everywhere': {
       POST: function (req) {
