@@ -94,6 +94,7 @@ html.wo-mica .wo-topbar {
 /* On a phone the bar is taller and every control a 44 px target. */
 @media (max-width: 640px) {
   .wo-topbar {
+    gap: 0; /* nothing follows the title here: Publish is in More's sheet */
     overflow: visible;
     height: calc(58px + env(safe-area-inset-top, 0px));
     padding-left: max(10px, env(safe-area-inset-left, 0px));

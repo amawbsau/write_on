@@ -7,10 +7,10 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   html:not([data-booted]) .wo-topbar #draftsMenuBtn,
   html:not([data-booted]) .wo-topbar #mobileMoreBtn { display: none !important; }
   html:not([data-booted]) .wo-mobile-bar > .wo-phone-slot {
-    display: block;
-    flex: 1 1 0;
-    min-width: var(--wo-touch);
-    max-width: 96px;
-    min-height: var(--wo-touch);
+    display: inline-flex;
+    visibility: hidden;
   }
+  /* The width of the word that comes (phone.css shares the room left between the words). */
+  .wo-phone-slot[data-phone-slot="draftsMenuBtn"]::before { content: "Library"; }
+  .wo-phone-slot[data-phone-slot="mobileMoreBtn"]::before { content: "More"; }
 }
