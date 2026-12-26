@@ -28635,10 +28635,10 @@ module.exports = {
     return known && (isWords(key) || ageOver('updatedAt', sides) <= 0);
   }
 
-  /** Whether the words stored are this window's own of lately, of the same edit: what is here went on from them. */
+  /** Whether the words stored are this window's own of lately, of the same edit, and what is here went on from them. */
   function wroteIt(key, sides) {
-    return TEXT.indexOf(key) !== -1 && sides.wrote.some(function (now) {
-      return same(now[key], sides.there[key]) && now.editedAt === sides.there.editedAt;
+    return TEXT.indexOf(key) !== -1 && sides.wrote.some(function (w) {
+      return same(w.now[key], sides.there[key]) && w.now.editedAt === sides.there.editedAt && holds(w.was, w.now, sides.here);
     });
   }
 
@@ -28797,7 +28797,7 @@ module.exports = {
     if (!sides.here) return onlyThere(sides);
     sides.base = sides.base || {};
     sides.seen = sides.seen.filter(Boolean);
-    sides.wrote = sides.writes.map(function (w) { return w.now; }).filter(Boolean);
+    sides.wrote = sides.writes.filter(function (w) { return w.was && w.now; });
     // This window's own writes that the draft still holds (words since moved to a copy are safe there) and the other may not have seen.
     sides.writes = sides.writes.filter(function (w) { return w.was && w.now && holds(w.was, w.now, sides.base) && !saw(w, sides.there); });
     return differ(sides.here, sides.there) && settled(sides, drafts, ways) || onBoth(sides, ways);
@@ -28845,7 +28845,9 @@ module.exports = {
     var seen = known.seen.map(byId);
     var writes = known.writes.map(function (w) { return { was: byId(w.was), now: byId(w.now), at: w.at }; });
     var made = byId(known.made || []);
-    Object.keys(made).forEach(function (id) { base[id] = base[id] || made[id]; }); // the other window makes the same: it isn't news
+    Object.keys(made).forEach(function (id) {
+      if (here[id] && there[id]) base[id] = base[id] || made[id]; // the other window makes the same: it isn't news
+    });
     var waited = known.held || {};
     var out = { docs: [], taken: [], gone: [], moved: {}, both: [], apart: [], made: [], waiting: {}, lacks: false };
 

@@ -132,3 +132,4 @@ test('seeds 2004269 and 2004712, late and closed: an older version after a newer
   await anyOrder(2004269, { lag: 12, closes: true });
   await anyOrder(2004712, { lag: 12, closes: true });
 });
+test('seed 7000008, late and closed: a copy made here, not stored by the other, is not taken for a deleted one', function () { return anyOrder(7000008, { lag: 12, closes: true }); });
