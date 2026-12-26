@@ -104,6 +104,18 @@ function parseProvider(env, problems) {
   return { name: name, oidc: oidc };
 }
 
+/** A whole number of at least 1 from the setting `name`; unset or empty (as Compose passes an unset one), `usual`. */
+function parseCount(env, name, usual, problems) {
+  var text = env[name] ? String(env[name]) : String(usual);
+  if (!/^[1-9]\d{0,8}$/.test(text)) problems.push(name + ' must be a whole number from 1, not "' + text + '"');
+  return Number(text);
+}
+
+/** Where backup.js puts backups, and /api/health/backup looks for them: beside the data directory unless set. */
+function backupDir(env, dataDir) {
+  return env.WRITE_ON_BACKUP_DIR ? path.resolve(env.WRITE_ON_BACKUP_DIR) : path.join(path.dirname(dataDir), 'backups');
+}
+
 var DOMAIN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 var TRAEFIK_NAME = /^[A-Za-z0-9][A-Za-z0-9_.@-]*$/;
 var PAGES_NAMES = [['entrypoint', 'WRITE_ON_PAGES_ENTRYPOINT', 'websecure'], ['resolver', 'WRITE_ON_PAGES_RESOLVER', 'letsencrypt'],
@@ -155,6 +167,7 @@ function loadConfig(env) {
   var provider = parseProvider(env, problems);
   var draftKeys = parseDraftKeys(env.WRITE_ON_DRAFT_KEYS, production, problems);
   var pages = parsePages(env, origin, problems);
+  var dataDir = parseDataDir(env.WRITE_ON_DATA_DIR, production, problems);
   var config = {
     port: port,
     host: env.HOST || '127.0.0.1',
@@ -163,7 +176,11 @@ function loadConfig(env) {
     page: env.WRITE_ON_PAGE || DEFAULT_PAGE,
     // The drawing bundle's folder (docs/adr/0044, drawing-files.js); absent, drawings can't be edited here.
     drawing: path.resolve(env.WRITE_ON_DRAWING || DEFAULT_DRAWING),
-    dataDir: parseDataDir(env.WRITE_ON_DATA_DIR, production, problems),
+    dataDir: dataDir,
+    backupDir: backupDir(env, dataDir),
+    // What one writer may send and store (docs/adr/0083): saves of drafts a minute, and bytes of drafts, history and pictures.
+    savesPerMinute: parseCount(env, 'WRITE_ON_SAVES_PER_MINUTE', 240, problems),
+    writerStorage: parseCount(env, 'WRITE_ON_WRITER_STORAGE_MB', 5120, problems) * 1048576,
     authProvider: provider.name,
     oidc: provider.oidc,
     trustProxy: env.WRITE_ON_TRUST_PROXY === '1',

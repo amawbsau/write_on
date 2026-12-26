@@ -68,6 +68,36 @@ newest_backup() {
   find "$backups" -maxdepth 1 -type f -name 'write_on-*.wob' 2>/dev/null | sort | tail -n 1
 }
 
+hours_old() { echo $((($(date +%s) - $(stat -c %Y "$1")) / 3600)); }
+
+# Whether the nightly backups are working: the newest backup, then the newest off-site copy if they
+# are set up. Prints ✓, or ✗ and what to do through `bad`; `late` says what is wrong, or nothing.
+check_backups() {
+  late=""
+  newest=$(newest_backup)
+  if [ -z "$newest" ]; then
+    late="there is no backup in $backups"
+    bad "No backup in $backups." "Make one: $me backup. The nightly one is RUNBOOK.md, step 10."
+  elif [ "$(hours_old "$newest")" -lt "$stale_hours" ]; then
+    ok "Newest backup: $(basename "$newest") ($(size_of "$newest") bytes, $(hours_old "$newest") hours old)"
+  else
+    late="the newest backup was $(hours_old "$newest") hours old"
+    bad "The newest backup, $(basename "$newest"), is $(hours_old "$newest") hours old: the nightly one hasn't run." "tail -50 /var/log/write_on-backup.log says why; $me backup makes one now."
+  fi
+  offsite=$(OFFSITE=""; if [ -r "$conf" ]; then . "$conf"; fi; printf '%s' "$OFFSITE")
+  if [ -z "$offsite" ]; then
+    note "Off-site copies: not set up (OFFSITE in $conf; RUNBOOK.md, step 10)"
+  elif [ ! -e "$backups/.last-offsite" ]; then
+    # Backups from before this check say nothing of their copies.
+    note "Off-site copies: set up (${offsite%%:*} to ${offsite#*:}); none has finished since this check was added: $me backup makes one now"
+  elif [ "$(hours_old "$backups/.last-offsite")" -lt "$stale_hours" ]; then
+    ok "Off-site copies: set up (${offsite%%:*} to ${offsite#*:}), the last $(hours_old "$backups/.last-offsite") hours ago"
+  else
+    late="${late:+$late, and }the last off-site copy was $(hours_old "$backups/.last-offsite") hours old"
+    bad "The last off-site copy is $(hours_old "$backups/.last-offsite") hours old." "tail -50 /var/log/write_on-backup.log says why; $me backup tries again now."
+  fi
+}
+
 check_root() {
   [ "$(id -u)" = 0 ] || fail "Not run as root." "Run it as: $me $command"
   ok "Run as root"
@@ -208,6 +238,8 @@ step_checks() {
   if [ -n "$branch" ]; then where="branch $branch"; else where="not on a branch, as a rollback leaves it"; fi
   ok "Now at $(commit_line "$old") ($where)"
   ok "Domain: $domain"
+  # Said, not stopped at: the next step makes a backup and stops the upgrade if it can't.
+  check_backups
 }
 
 step_backup() {
@@ -304,7 +336,29 @@ restore_lines() {
     "  sudo docker compose start server"
 }
 
+# Whether commit $1's server can read versions that share their pictures (docs/adr/0083).
+reads_pictures() { git -C "$repo" cat-file -e "$1:server/pictures.js" 2>/dev/null; }
+
+# Before going back to a server that can't: stops this one and puts the pictures back in each version.
+# The image may itself be from before (a rebuild that failed), and then there is nothing to put back.
+step_pictures() {
+  if reads_pictures "$target"; then return; fi
+  note "That server is from before pictures were kept once per draft: putting them back in each version first"
+  compose stop server || fail "Couldn't stop the server (above)." "Nothing else has changed."
+  if ! undone=$(compose run --rm --no-deps -T server sh -c 'test ! -e pictures.js || node pictures.js --undo' 2>&1); then
+    compose start server || true
+    fail "The pictures couldn't be put back: $undone" "The code hasn't changed, and the server is started again. RUNBOOK.md, \"Pictures kept once\"."
+  fi
+  ok "Every version can be read by that server${undone:+: $undone}"
+}
+
 rollback_lines() {
+  if ! reads_pictures "$old"; then
+    printf '%s\n' "To go back to $(commit_line "$old"):" "  $me rollback $old" \
+      "(never by hand: that server is from before pictures were kept once per draft; RUNBOOK.md, \"Pictures kept once\")"
+    if [ -n "${name:-}" ]; then restore_lines "$name" "the backup just made"; fi
+    return
+  fi
   printf '%s\n' "To go back to $(commit_line "$old"):" \
     "  sudo git -C $repo checkout $old" \
     "  cd $here && sudo docker compose up -d --build" \
@@ -361,6 +415,7 @@ upgrade() {
   say "Summary"
   say "   Code:   $(git -C "$repo" rev-parse --short "$old") → $(commit_line "$new")"
   say "   Backup: $backup ($(size_of "$backup") bytes)"
+  if [ -n "$late" ]; then say "   ✗ Before this upgrade $late: the nightly backup needs looking at (RUNBOOK.md, \"If something breaks\")."; fi
   say "Upgrade complete."
 }
 
@@ -383,6 +438,7 @@ rollback() {
   target=$(git -C "$repo" rev-parse --verify --quiet "$1^{commit}") || fail "No commit $1 in $repo." "sudo git -C $repo log --oneline -20 lists the recent ones."
   ok "Going back to $(commit_line "$target")"
   heading 2 "Check out $(git -C "$repo" rev-parse --short "$target")"
+  step_pictures
   git -C "$repo" checkout -q "$target" || fail "git checkout $target failed (above)."
   ok "The code is at $(commit_line "$target")"
   step_rebuild 3
@@ -390,12 +446,14 @@ rollback() {
   say ""
   say "Rolled back to $(commit_line "$target"). The database is as it was."
   newest=$(newest_backup)
-  if [ -n "$newest" ]; then restore_lines "$(basename "$newest")" "the newest backup" | sed 's/^/   /'; fi
+  if ! reads_pictures "$target"; then
+    note "That server can't open backups made since pictures were kept once (docs/adr/0083): come forward again before restoring one."
+  elif [ -n "$newest" ]; then restore_lines "$(basename "$newest")" "the newest backup" | sed 's/^/   /'; fi
   say "The next upgrade ($me upgrade) brings the checkout back to its branch."
   exit 0
 }
 
-# A ✗ that status reports and carries on from.
+# A ✗ that is reported and carried on from.
 bad() {
   printf '   ✗ %s\n' "$1"
   shift
@@ -405,7 +463,6 @@ bad() {
 
 status() {
   [ $# = 0 ] || { usage; exit 2; }
-  failed=0
   say "Write_On on this server: checking, changing nothing."
   heading 1 "Code"
   check_root
@@ -442,24 +499,9 @@ status() {
   fi
 
   heading 4 "Backups"
-  newest=$(newest_backup)
-  if [ -z "$newest" ]; then
-    bad "No backup in $backups." "Make one: $me backup. The nightly one is RUNBOOK.md, step 10."
-  else
-    age=$((($(date +%s) - $(stat -c %Y "$newest")) / 3600))
-    if [ "$age" -lt "$stale_hours" ]; then
-      ok "Newest backup: $(basename "$newest") ($(size_of "$newest") bytes, $age hours old)"
-    else
-      bad "The newest backup, $(basename "$newest"), is $age hours old: the nightly one hasn't run." "tail -50 /var/log/write_on-backup.log says why; $me backup makes one now."
-    fi
-  fi
+  check_backups
   free=$(df -Pk "$backups" 2>/dev/null | awk 'NR == 2 { printf "%.1f GB free of %.1f GB", $4 / 1048576, $2 / 1048576 }')
   if [ -n "$free" ]; then ok "Disk: $free (the backups' file system)"; else bad "Couldn't read the free space where $backups is."; fi
-  offsite=$(OFFSITE=""; if [ -r "$conf" ]; then . "$conf"; fi; printf '%s' "$OFFSITE")
-  case "$offsite" in
-    "") note "Off-site copies: not set up (OFFSITE in $conf; RUNBOOK.md, step 10)" ;;
-    *) ok "Off-site copies: set up (${offsite%%:*} to ${offsite#*:})" ;;
-  esac
 
   say ""
   if [ "$failed" = 0 ]; then say "All well."; else say "$failed problem(s) above."; exit 1; fi
@@ -473,6 +515,7 @@ logs() {
 }
 
 main() {
+  failed=0
   command=${1:-help}
   [ $# = 0 ] || shift
   domain=$(setting WRITE_ON_DOMAIN "")

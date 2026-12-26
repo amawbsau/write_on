@@ -87,7 +87,8 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 4. Nothing to open: ports 80 and 443 are already open for Traefik, and Write_On publishes no
    port of its own. The KVM4's own updates and firewall stay MUAM's to look after.
 5. (Optional, your choice.) Uptime Kuma on the KVM2 can watch Write_On: an HTTP(s) – Keyword
-   monitor on `https://keepwriti.ng/api/health` with the keyword `"ok"`, once step 7 is done.
+   monitor on `https://keepwriti.ng/api/health` with the keyword `"ok"`, once step 7 is done, and
+   a second one for the backups (step 10, "Hearing about a failure").
 
 ## 3. Point the domain at the server
 
@@ -303,6 +304,26 @@ Then run `sudo sh /opt/write_on/deploy/backup.sh` once more: it ends with "Copie
 off-site copy keeps every backup (nothing is deleted there); once in a while, delete the
 oldest by hand.
 
+### Hearing about a failure
+
+`https://keepwriti.ng/api/health/backup` answers 200 while a good backup was made in the last 26
+hours, and 503 otherwise. A backup counts only once the server has read it back whole. The address
+is open to anyone and says nothing more; `/api/health` never depends on the backups.
+
+In Uptime Kuma on the KVM2 (step 2), **Add New Monitor**: type **HTTP(s)**, that address, heartbeat
+interval **3600** seconds, retries **1**, accepted status codes **200-299**, and the notification your
+other monitors use. Until the first backup it says "down", which is right.
+
+It doesn't see the off-site copies. `deploy.sh status` and `deploy.sh upgrade` do: both say ✗ when
+the newest backup or the last off-site copy is more than 26 hours old.
+
+### Room on the disk
+
+While a backup is made or checked, the disk needs room for one more copy of the database, and the
+14 kept take 14 times a backup's size: `deploy.sh status` says how much is free. Memory doesn't
+matter: a database of 2.35 GB took 10 seconds to back up, 5 to check and 5 to restore, in under
+100 MB (docs/adr/0083).
+
 **Check now and then** that last night's backup is there: `sudo sh /opt/write_on/deploy/deploy.sh
 status` names the newest backup and its age (a ✗ if it is more than 26 hours old), the disk space
 left and whether off-site copies are set up; `tail /var/log/write_on-backup.log` says why a night
@@ -317,6 +338,42 @@ made before**: the newest 14 on the server age out within two weeks, but the off
 it until you delete them. If someone asks for their data to be gone everywhere, delete the
 off-site backups older than their deletion (or wait until you prune them), and don't restore a
 backup made before it without telling them: a restore brings their account back.
+
+### Pictures kept once
+
+From December 2026 the server stores each picture once per draft, not again with every save
+(docs/adr/0083). An upgrade to that version rewrites nothing already stored. **Once, after it**, let
+the versions saved before share their pictures too; it takes about 15 seconds for 2 GB:
+
+```bash
+cd /opt/write_on/deploy
+sudo sh deploy.sh backup
+sudo docker compose stop server
+sudo docker compose run --rm --no-deps server node pictures.js --pack
+sudo docker compose start server
+```
+
+The database file keeps its size and fills the room again as people write; backups are small at once.
+
+A server from before that version can't read what this one saves. `deploy.sh rollback <commit>`
+puts the pictures back in every version first (`pictures.js --undo`), losing nothing, and stops
+without changing anything if the disk hasn't the room. Going back by hand, do the same between
+stopping the server and `git checkout`. Such a server can't open this one's backups either: come
+forward again before restoring one. This version opens every older backup.
+
+### Limits for each writer
+
+A writer may save drafts 240 times a minute (typing without a stop makes at most 20) and keep 5120
+MB of drafts, history and pictures: about ten years of an hour's writing a day, with pictures. Past
+either, the server refuses the save and deletes nothing: the words stay on the writer's device, the
+page says they weren't saved to the server, and it tries again. Deleting a draft, or a draft's
+history, makes room. To change them, add to `deploy/.env` and run `sudo docker compose up -d`
+(on a server of your own, add them to `/etc/write_on/secrets.env` instead):
+
+```
+WRITE_ON_SAVES_PER_MINUTE=240
+WRITE_ON_WRITER_STORAGE_MB=5120
+```
 
 ## 11. Restoring
 
@@ -371,7 +428,8 @@ sudo sh /opt/write_on/deploy/deploy.sh upgrade
 It works in six numbered steps and ends each with a ✓ line saying what it confirmed:
 
 1. **Checks**: it runs as root, `/opt/write_on` has no local changes (if it has, it lists them and
-   stops), the server is running and healthy now; it notes the current commit and the domain.
+   stops), the server is running and healthy now; it notes the current commit and the domain, and
+   says ✗ (without stopping) if the nightly backup or its off-site copy is late.
 2. **Back up**: runs `backup.sh`, confirms a new, non-empty backup is in `/var/backups/write_on`
    (its name and size), says whether the off-site copy ran or isn't set up, and checks the backup
    opens (`node restore.js <backup> --check`, which replaces nothing).
@@ -415,7 +473,8 @@ sudo docker compose logs server | grep '"listening"' | tail -1
 sudo docker image prune -f                     # remove the old image
 ```
 
-If the new version misbehaves, go back: `sudo git checkout <previous commit>`, `sudo docker
+If the new version misbehaves, go back with `deploy.sh rollback <previous commit>`. By hand, for a
+commit from before pictures were kept once, first see step 10, "Pictures kept once"; then `sudo git checkout <previous commit>`, `sudo docker
 compose up -d --build`, and if its database changes must be undone too, restore the backup you
 just made (step 11).
 
@@ -824,12 +883,14 @@ and whether off-site copies are set up. It ends with "All well." or the number o
 | You lost your passkey | Sign in with one of your recovery codes, add a new passkey, then remove the lost one in your account settings. If the codes are gone too, `node invite.js --admin` makes a new admin account (the old account's drafts stay with it) |
 | The off-site copy fails: "Permission denied" or a password prompt | `sudo ssh <main>.your-storagebox.de ls` shows why. Check the `Host` entry in `/root/.ssh/config`, that the sub-account has SSH support and External reachability on, and install the key again with `ssh-copy-id -s` (step 10) |
 | The off-site copy fails: "Host key verification failed" or "REMOTE HOST IDENTIFICATION HAS CHANGED" | Don't accept it blindly: compare the fingerprint with Hetzner's published ED25519 one (step 10). Only if they match, `sudo ssh-keygen -R '[<main>.your-storagebox.de]:23'` and connect again |
+| A backup, or `deploy.sh upgrade` at step 2, says "File size … is greater than 2 GiB" | The running server is from before December 2026 and can't back up a database that size; this version can. Get it by hand, keeping a plain copy (root's alone) until its first backup: `cd /opt/write_on/deploy && sudo docker compose stop server && sudo install -d -m 700 /root/write_on-before && sudo docker compose cp server:/data /root/write_on-before/`, then `sudo git -C /opt/write_on pull --ff-only && sudo docker compose up -d --build && sudo sh deploy.sh backup`. Once that says "Backup complete", `sudo rm -r /root/write_on-before` |
+| The monitor says `/api/health/backup` is down, or `deploy.sh` says a backup or an off-site copy is late | The next row |
 | The nightly backup failed | `tail -50 /var/log/write_on-backup.log`; run `sudo sh /opt/write_on/deploy/backup.sh` by hand to see the error |
 | `deploy.sh` or `backup.sh` says: compose file "compose.yaml" set by COMPOSE_FILE environment variable is invalid: stat /opt/write_on/compose.yaml (or /root/compose.yaml) | A version of the scripts from before they worked from any folder: Compose looked for `COMPOSE_FILE`'s files in the folder you ran it from. Upgrade, from `deploy/` until then: `cd /opt/write_on/deploy && sudo sh deploy.sh upgrade`. Then check the nightly backups (step 10, "Nightly") |
 | `deploy.sh upgrade` stops at step 4: "pdf isn't running the image just built" (or server), though nothing was recreated | Before slice W10c (December 2026) a false alarm: Docker gave a rebuild that changed nothing new image ids, and the script compared ids, not content. Nothing is broken: `sudo sh /opt/write_on/deploy/deploy.sh status` confirms the site. Upgrade again once W10c is merged. From W10c on the script recreates a container left on an older image once; if it still says so, `sudo docker compose ps` and `deploy.sh logs` say why |
 | A restore says the backup was "made by a newer server" | Upgrade first (step 12), then restore |
 | A restore says it "could not be opened" | The backup key that sealed it is not in `WRITE_ON_BACKUP_KEYS`: add the old one from your password manager after the current one |
-| The disk is full | `df -h`; `sudo docker image prune -f` and `sudo docker builder prune -f` free space; the database and backups are small |
+| The disk is full | `df -h`; `sudo docker image prune -f` and `sudo docker builder prune -f` free space; `deploy.sh status` says how large the newest backup is, and step 10, "Room on the disk" and "Pictures kept once", what to do about it |
 | You think the server was broken into | Take Write_On offline (`sudo docker compose down`) and follow MUAM's own runbook for the KVM4; then set Write_On up again from step 2 on a clean machine (the KVM4 once it is clean, or a server of your own) with **new** keys, restore the last good backup (with the old keys), then rotate both keys (step 13) and invite people to add new passkeys |
 
 What is tested before each change merges: the server's own tests restore a backup into a fresh

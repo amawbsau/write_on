@@ -27,6 +27,9 @@ services:
       WRITE_ON_PAGES_ENTRYPOINT: ${WRITE_ON_PAGES_ENTRYPOINT:-${WRITE_ON_ENTRYPOINT:-websecure}}
       WRITE_ON_PAGES_RESOLVER: ${WRITE_ON_PAGES_RESOLVER:-${WRITE_ON_CERTRESOLVER:-letsencrypt}}
       WRITE_ON_PROVIDER_PORT: ${WRITE_ON_PAGES_DOMAIN:+8081}
+      # What one writer may send and store (docs/adr/0083); unset, the server's own defaults.
+      WRITE_ON_SAVES_PER_MINUTE: ${WRITE_ON_SAVES_PER_MINUTE:-}
+      WRITE_ON_WRITER_STORAGE_MB: ${WRITE_ON_WRITER_STORAGE_MB:-}
     expose:
       - "8081"
     labels:

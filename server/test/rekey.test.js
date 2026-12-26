@@ -29,6 +29,7 @@ test('run as a program it reports what it resealed, or says what is wrong and ex
   var ok = await exec({ WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: key });
   assert.equal(ok.code, 0);
   assert.equal(ok.out, 'Resealed 0 versions under key "k1"; none is left under an older key.\n' +
+    'Resealed 0 pictures under key "k1"; none is left under an older key.\n' +
     'Resealed 0 sets of shelves under key "k1"; none is left under an older key.\n' +
     'Resealed 0 sets of goals under key "k1"; none is left under an older key.\n' +
     'Resealed 0 writing logs under key "k1"; none is left under an older key.\n' +
@@ -44,7 +45,7 @@ test('without WRITE_ON_DRAFT_KEYS, locally, it uses the keys kept beside the dat
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-rekey-'));
   var out = [];
   var done = run({ WRITE_ON_DATA_DIR: dir }, function (t) { out.push(t); });
-  assert.deepEqual(done, { resealed: 0, keyId: 'local', shelves: 0, goals: 0, writingLogs: 0, aiKeys: { resealed: 0, keyId: 'local-ai' }, readwise: { resealed: 0, keyId: 'local-ai' } });
+  assert.deepEqual(done, { resealed: 0, keyId: 'local', pictures: 0, shelves: 0, goals: 0, writingLogs: 0, aiKeys: { resealed: 0, keyId: 'local-ai' }, readwise: { resealed: 0, keyId: 'local-ai' } });
   assert.ok(fs.existsSync(path.join(dir, encryption.LOCAL_KEYS_FILE)));
   assert.ok(fs.existsSync(path.join(dir, encryption.LOCAL_AI_KEYS_FILE)));
 });
@@ -64,6 +65,7 @@ test('after a rotation of WRITE_ON_AI_KEYS it reseals every stored AI key, and p
   var done = run({ WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: drafts, WRITE_ON_AI_KEYS: newAi + ',' + oldAi }, function (t) { out.push(t); });
   assert.deepEqual(done.aiKeys, { resealed: 1, keyId: 'a2' });
   assert.equal(out.join(''), 'Resealed 0 versions under key "k1"; none is left under an older key.\n' +
+    'Resealed 0 pictures under key "k1"; none is left under an older key.\n' +
     'Resealed 0 sets of shelves under key "k1"; none is left under an older key.\n' +
     'Resealed 0 sets of goals under key "k1"; none is left under an older key.\n' +
     'Resealed 0 writing logs under key "k1"; none is left under an older key.\n' +
@@ -97,7 +99,7 @@ test('after a rotation of WRITE_ON_DRAFT_KEYS it reseals the shelves with the dr
   var out = [];
   var done = run({ WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: newer + ',' + oldKey }, function (t) { out.push(t); });
   assert.equal(done.shelves, 1);
-  assert.equal(out[1], 'Resealed 1 set of shelves under key "k2"; none is left under an older key.\n');
+  assert.equal(out[2], 'Resealed 1 set of shelves under key "k2"; none is left under an older key.\n');
   assert.equal(out.join('').indexOf('cold floors'), -1);
   var again = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
   try {
@@ -117,7 +119,7 @@ test('after a rotation of WRITE_ON_DRAFT_KEYS it reseals the goals with the draf
   var out = [];
   var done = run({ WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: newer + ',' + oldKey }, function (t) { out.push(t); });
   assert.equal(done.goals, 1);
-  assert.equal(out[2], 'Resealed 1 set of goals under key "k2"; none is left under an older key.\n');
+  assert.equal(out[3], 'Resealed 1 set of goals under key "k2"; none is left under an older key.\n');
   assert.equal(out.join('').indexOf('54321'), -1);
   var again = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
   try {
@@ -138,7 +140,7 @@ test('after a rotation of WRITE_ON_DRAFT_KEYS it reseals the writing logs with t
   var out = [];
   var done = run({ WRITE_ON_DATA_DIR: dir, WRITE_ON_DRAFT_KEYS: newer + ',' + oldKey }, function (t) { out.push(t); });
   assert.equal(done.writingLogs, 1);
-  assert.equal(out[3], 'Resealed 1 writing log under key "k2"; none is left under an older key.\n');
+  assert.equal(out[4], 'Resealed 1 writing log under key "k2"; none is left under an older key.\n');
   assert.equal(out.join('').indexOf('54321'), -1);
   var again = require('../lib/db.js').openDatabase(path.join(dir, 'write_on.sqlite'));
   try {
