@@ -245,6 +245,67 @@ test('this window’s own words coming back are no news, whatever it met in betw
   assert.deepEqual([texts(out), out.both], [['H: Words of A. More.'], []]);
 });
 
+/* Found by the seeds of windows-any-order.test.js, each shrunk to the last join that lost a word ------ */
+
+test('a held draft takes the version that kept its id, though that was edited before the words it held', function () {
+  function holds(id) { return id === 'H'; }
+  // This window shows B's words while a third window wrote on from them; A's words, written first, then keep the id.
+  var shown = draft('H', 'B', { editedAt: 60 });
+  var next = draft('H', 'B, and C', { editedAt: 117 });
+  var held = join([shown], [next], [shown], { holds: holds }).waiting;
+  var settled = join([draft('H', 'A', { editedAt: 2 })], [next], [H0]).docs;
+  assert.equal(settled.length, 2);
+  var out = join([shown], settled, [next], { seen: [[H0], [shown]], held: held, holds: holds });
+  assert.equal(out.waiting.H.draft.blocks[1].variants[0], 'A');
+  var go = join(out.docs, settled, settled, { seen: [[next]], held: out.waiting });
+  assert.deepEqual([texts(go).sort(), go.both], [texts({ docs: settled }).sort(), []]);
+});
+
+test('a held draft whose words were written on here keeps them, whatever it was to become', function () {
+  var next = draft('H', 'there', { editedAt: 117 });
+  var held = join([H0], [next], [H0], { holds: function () { return true; } }).waiting;
+  var out = join([draft('H', 'here', { editedAt: 90 })], [next], [next], { held: held });
+  assert.deepEqual(out.docs.map(function (d) { return d.blocks[1].variants[0]; }).sort(), ['here', 'there']);
+});
+
+test('words a window met and did not take are not words it went on from: the copy that has them stays', function () {
+  var theirs = draft('H', 'zero, A', { editedAt: 800 });
+  var done = marked('H', 'zero', { finished: true }, { editedAt: 5 });
+  var both = join([theirs], [done], [H0]).docs; // the other window keeps its words in a draft of their own
+  var mine = draft('H', 'zero', { title: 'New', editedAt: 810 });
+  var out = join([mine], both, [theirs], { seen: [[H0], [done], [mine]] });
+  assert.ok(out.docs.some(function (d) { return d.blocks[1].variants[0] === 'zero, A'; }));
+  assert.ok(out.docs.some(function (d) { return d.title === 'New'; }));
+});
+
+test('two windows’ words of one moment are both kept, whichever a third window hears of first', function () {
+  var first = draft('H', 'zero, A', { editedAt: 900 });
+  var second = draft('H', 'zero', { title: 'New', editedAt: 901 });
+  [[first, second], [second, first]].forEach(function (order) {
+    var out = join([order[0]], [order[1]], [order[0]], { seen: [[H0]] });
+    assert.deepEqual(out.docs.map(function (d) { return [d.title, d.blocks[1].variants[0]]; }).sort(), [['H', 'zero, A'], ['New', 'zero']]);
+  });
+  // An older one that the later was written on from is no news.
+  var on = draft('H', 'zero, A, and on', { editedAt: 920 });
+  assert.deepEqual(texts(join([on], [first], [on], { seen: [[H0]] })), ['H: zero, A, and on']);
+});
+
+test('marked in two windows at once, both choose the same mark, so neither puts it back for ever', function () {
+  var coast = marked('H', 'zero', { folder: 'Coast' }, { updatedAt: 900 });
+  var shed = marked('H', 'zero', { folder: 'Shed' }, { updatedAt: 900 });
+  function chosen(mine, theirs) { return join([mine], [theirs], [mine], { seen: [[H0], [theirs]] }).docs[0].meta.folder; }
+  assert.equal(chosen(coast, shed), chosen(shed, coast));
+});
+
+test('a mark or a title that was there before doesn’t show that this window’s words were seen', function () {
+  var filed = marked('H', 'zero, C', { folder: 'Coast' }, { updatedAt: 952, editedAt: 952 });
+  var mine = draft('H', 'zero, B', { updatedAt: 952, editedAt: 900 });
+  var theirs = draft('H', 'zero, A', { updatedAt: 1010, editedAt: 1010 });
+  var filedAs = [filed];
+  var out = join([mine], [theirs], [mine], { seen: [[H0], filedAs], writes: [{ was: filedAs, now: [mine], at: 952 }] });
+  assert.deepEqual(out.docs.map(function (d) { return d.blocks[1].variants[0]; }).sort(), ['zero, A', 'zero, B']);
+});
+
 test('nothing given is changed', function () {
   var ours = [draft('H', 'here')];
   var was = JSON.stringify(ours);

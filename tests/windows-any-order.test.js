@@ -2,80 +2,30 @@
 
 // Windows writing, saving, following and closing in any order (ADR 0081): no written word is ever lost,
 // and once they are left alone every window and both stored copies hold the same drafts, and nothing
-// more is written. A failure names its seed: WRITE_ON_SEED=<seed> WRITE_ON_SEEDS=1 runs it alone.
+// more is written. A failure names its seed: WRITE_ON_SEED=<seed> WRITE_ON_SEEDS=1 runs it alone, and
+// `node tests/helpers/windows-shrink.js` finds the shortest order of events that still fails.
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var core = require('../src/core.js');
 var sim = require('./helpers/windows-sim.js');
+var runs = require('./helpers/windows-runs.js');
 
 var FROM = Number(process.env.WRITE_ON_SEED) || 1;
 var SEEDS = Number(process.env.WRITE_ON_SEEDS) || 150;
 
-function draft(id) {
-  return core.createDocument({ id: id, title: id, updatedAt: 5, blocks: [{ id: id + '-0', type: 'h1', variants: [id], activeVariant: 0 }, { id: id + '-1', type: 'p', variants: ['Start.'], activeVariant: 0 }] });
-}
-
-function text(doc) { return doc.blocks.map(function (b) { return b.variants[0]; }).join(' | '); }
-function texts(docs) { return Array.from(docs, text).sort(); }
-function textsIn(raw) { return texts(JSON.parse(raw).docs); }
-
+/** Every draft is asserted on after the windows are left alone, and the seed named. */
 async function anyOrder(seed, options) {
+  var name = 'seed ' + seed + ': ';
+  var out;
   try {
-    return await run(seed, options);
+    out = await runs.run(seed, options);
   } catch (err) {
-    if (err.message.indexOf('seed ') !== 0) err.message = 'seed ' + seed + ': ' + err.message;
+    err.message = name + err.message;
     throw err;
   }
-}
-
-async function run(seed, options) {
-  var opts = options || {};
-  var pick = sim.random(seed);
-  var world = sim.simulate([draft('Harbour'), draft('Quay')], {
-    lag: function () { return opts.lag ? pick(opts.lag) : 0; },
-    limit: opts.full ? function () { return opts.full === 'always' || pick(2) ? 1100 : Infinity; } : null
-  });
-  var words = [];
-  function open() { return world.windows.filter(function (w) { return !w.closed; }); }
-  function type(win) {
-    var word = 'w' + words.length + 'x';
-    var block = win.app.activeDoc().blocks[1];
-    var at = pick(3) ? block.variants[0].length : 0; // mostly at the end, now and then at the start
-    block.variants[0] = block.variants[0].slice(0, at) + ' ' + word + ' ' + block.variants[0].slice(at);
-    words.push(word);
-  }
-  var moves = {
-    type: type,
-    typeAndSave: function (win) { type(win); win.app.saveToStorage(); },
-    save: function (win) { win.app.saveToStorage(); },
-    come: function (win) { win.hear('focus'); },
-    go: function (win) { win.state.activeDocId = win.state.docs[pick(win.state.docs.length)].id; win.app.saveToStorage(); },
-    busy: function (win) { win.busy = !win.busy; },
-    open: function () { if (open().length < 3) world.open(); },
-    close: function (win) { if (opts.closes && open().length > 1) world.close(win); },
-    wait: function () {},
-    rest: function () { return world.run(1500); }
-  };
-  var bag = ['type', 'type', 'typeAndSave', 'typeAndSave', 'save', 'come', 'go', 'busy', 'open', 'close', 'wait', 'rest'];
-  world.open();
-  world.open();
-  for (var i = 0; i < 60; i += 1) {
-    await moves[bag[pick(bag.length)]](open()[pick(open().length)]);
-    await world.run(pick(opts.pause || 60));
-  }
-  open().forEach(function (win) { win.busy = false; win.app.saveToStorage(); });
-  await world.run(5000);
-  open().forEach(function (win) { win.hear('focus'); });
-  await world.run(5000);
-  var writes = world.writes;
-  await world.run(60000);
-  var name = 'seed ' + seed + ': ';
-  assert.equal(world.writes, writes, name + 'the windows go on writing');
-  var end = opts.full ? textsIn(world.db) : textsIn(world.local);
-  assert.deepEqual(words.filter(function (w) { return !end.some(function (t) { return t.split(' ').indexOf(w) !== -1; }); }), [], name + 'words lost');
-  assert.deepEqual(textsIn(world.db), end, name + 'the recovery copy holds others');
-  open().forEach(function (win) { assert.deepEqual(texts(win.state.docs), end, name + 'a window holds others'); });
-  return { drafts: end.length, told: world.windows.reduce(function (n, win) { return n + win.told.length; }, 0) };
+  assert.equal(out.writesAfter, 0, name + 'the windows go on writing');
+  assert.deepEqual(out.lost, [], name + 'words lost');
+  assert.deepEqual(out.recovery, out.end, name + 'the recovery copy holds others');
+  out.windows.forEach(function (held) { assert.deepEqual(held, out.end, name + 'a window holds others'); });
 }
 
 /**
@@ -84,7 +34,7 @@ async function run(seed, options) {
  */
 async function oneWriter(seed) {
   var pick = sim.random(seed);
-  var world = sim.simulate([draft('Harbour'), draft('Quay')], { lag: function () { return pick(12); } });
+  var world = sim.simulate([runs.draft('Harbour'), runs.draft('Quay')], { lag: function () { return pick(12); } });
   world.open();
   world.open();
   var at = 0;
@@ -105,8 +55,8 @@ async function oneWriter(seed) {
   }
   await world.run(3000);
   var name = 'seed ' + seed + ': ';
-  assert.deepEqual(textsIn(world.local), ['Harbour | ' + words.join(' '), 'Quay | Start.'], name + 'a draft was kept twice, or older words came back');
-  world.windows.forEach(function (w) { assert.deepEqual([w.told, texts(w.state.docs)], [[], textsIn(world.local)], name); });
+  assert.deepEqual(runs.textsIn(world.local), ['Harbour | ' + words.join(' '), 'Quay | Start.'], name + 'a draft was kept twice, or older words came back');
+  world.windows.forEach(function (w) { assert.deepEqual([w.told, runs.texts(w.state.docs)], [[], runs.textsIn(world.local)], name); });
 }
 
 async function all(options) {
@@ -118,6 +68,9 @@ test('windows whose writes reach each other a moment late', function () { return
 test('localStorage full now and then', function () { return all({ full: true }); });
 test('localStorage full throughout', function () { return all({ full: 'always' }); });
 test('late, and closed in the middle of it', function () { return all({ lag: 12, closes: true }); });
+test('any number of windows, pauses and lateness, with drafts filed, finished, deleted and renamed beside the words', async function () {
+  for (var seed = FROM; seed < FROM + SEEDS; seed += 1) await anyOrder(seed, runs.varied(seed));
+});
 test('one writer going from window to window never finds a draft kept twice', async function () {
   for (var seed = FROM; seed < FROM + SEEDS; seed += 1) await oneWriter(seed);
 });
@@ -134,3 +87,20 @@ test('seeds 2004269 and 2004712, late and closed: an older version after a newer
 });
 test('seed 7000008, late and closed: a copy made here, not stored by the other, is not taken for a deleted one', function () { return anyOrder(7000008, { lag: 12, closes: true }); });
 test('seed 8002298, late and closed: a window closed before its recovery copy was written', function () { return anyOrder(8002298, { lag: 12, closes: true }); });
+
+// Found by `windows-seeds`: a word lost about once in 12,000 runs, and more often with marks beside the words.
+test('seed 8850609, closed: a draft held while another window’s words were kept apart', function () { return anyOrder(8850609, { closes: true }); });
+test('seed 8830957, full now and then: a launch between two copies as new, one without a draft', function () { return anyOrder(8830957, { full: true }); });
+[
+  [1066, 'a window that closed as another marked and renamed its draft'],
+  [1169, 'one draft filed in two windows at once, and filed again for ever'],
+  [9500608, 'two windows’ words, taken for seen by a folder that neither had'],
+  [9520394, 'a write overtaken while the draft shown was held'],
+  [9520768, 'localStorage full: words that only the recovery copy had, written over by a window that followed'],
+  [60009400, 'localStorage full: joined words in the recovery copy, stored in the millisecond of the other copy'],
+  [20002868, 'two writes heard at once, the first kept in one window and stored by none'],
+  [20003899, 'a held draft given an earlier version, dated as the later one'],
+  [20002734, 'words taken for seen by a title that both windows had before']
+].forEach(function (found) {
+  test('seed ' + found[0] + ', as its seed has it: ' + found[1], function () { return anyOrder(found[0], runs.varied(found[0])); });
+});

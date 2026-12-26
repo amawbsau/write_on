@@ -131,7 +131,7 @@
     /**
      * `raw`, stored by another window, joined with the drafts here; `write` is a write of this one's
      * that was still on its way. Gives { lacks: whether `raw` lacks something of what is here, brought:
-     * whether it brought anything }.
+     * whether it brought anything, for a draft that can't be changed just now too }.
      */
     function meet(raw, write) {
       var stored = Policy.parseDocsPayload(raw);
@@ -151,10 +151,11 @@
         holds: function (id) { return id === state.activeDocId && busy(); }
       });
       if (raw !== last) nowStored(raw, false);
+      var held = Object.keys(out.waiting).some(function (id) { return !Windows.same(out.waiting[id], waiting[id]); });
       waiting = out.waiting;
       out.made.forEach(function (doc) { made[doc.id] = JSON.parse(JSON.stringify(doc)); });
       take(out);
-      return { lacks: out.lacks, brought: out.taken.length + out.both.length + out.gone.length > 0 };
+      return { lacks: out.lacks, brought: held || out.taken.length + out.both.length + out.gone.length > 0 };
     }
 
     /**
@@ -298,30 +299,46 @@
       app.saveToStorage();
     }
 
-    /** The recovery copy brought up to what localStorage holds, if the window that stored it closed before it could. */
-    function keepRecovery() {
+    /**
+     * The recovery copy brought up to what localStorage holds, if the window that stored it closed before it
+     * could. `than`: what this window knew there before.
+     */
+    function keepRecovery(than) {
       if (alone || app.recoveryUi.isUnread()) return;
       app.device.update(app.docsKey, function (stored) {
         var raw = read(app.docsKey);
-        if (!raw || stored === raw || notOlder(stored, raw)) return null;
+        if (!raw || stored === raw) return null;
+        if (meetRecovery(stored, than)) return toRecover();
+        if (notOlder(stored, raw)) return null;
         recovery = raw;
         return raw;
-      }).catch(function () { /* the next save writes it */ });
+      }).then(sayStored).catch(function () { /* the next save writes it */ });
     }
 
     /** Take what another window stored; store again only if it lacks something of what is here. */
     function follow() {
       clearTimeout(timer);
+      var than = local;
       var news = unmet() || (holding() && !busy());
       if ((news && meetStored()) || owed) answer();
-      else if (news) keepRecovery();
+      else if (news) keepRecovery(than);
       if (holding()) followSoon(HELD_MS);
     }
 
-    /** The value heard just before `event`, not looked at yet: two so close are from two windows, and the later may not know the earlier. */
+    /** The value heard just before `event`, not looked at yet: two so close are from two windows, and the later may not know the earlier. Whether it brought anything. */
     function meetPassed(event) {
       var before = heard[heard.length - 1];
-      if (before && !awaited && before.raw !== event && Date.now() - before.at < CLOSE_MS && !known(before.raw)) meet(before.raw);
+      return Boolean(before) && !awaited && before.raw !== event && Date.now() - before.at < CLOSE_MS && !known(before.raw) && meet(before.raw).brought;
+    }
+
+    /** Whether the value of a storage event was written over before this window looked at it. */
+    function overtaken(event) {
+      return !awaited && !known(event) && event !== read(app.docsKey);
+    }
+
+    /** Whether what is stored now lacks something of what is here, looked at again though it was met before. */
+    function storedLacks() {
+      return unmet() ? meetStored() : meet(local).lacks;
     }
 
     /** Another window stored. A value already written over, perhaps by a window that hadn't seen it, is joined from the event itself. */
@@ -329,12 +346,13 @@
       if (ev.key === app.settingsKey) return followSettings();
       if (ev.key !== app.docsKey || !ev.newValue) return;
       var event = ev.newValue;
-      meetPassed(event);
+      var passed = meetPassed(event);
       heard.push({ raw: event, at: Date.now() });
       forgetSoon();
-      var overtaken = !awaited && !known(event) && event !== read(app.docsKey);
+      var late = overtaken(event);
       if (awaited === event) awaited = null;
-      if (overtaken && meet(event).brought) answer();
+      if (late && meet(event).brought) answer();
+      else if (passed && storedLacks()) answer();
       else followSoon(FOLLOW_MS);
     }
 
@@ -387,14 +405,25 @@
 
     /** Whether `raw` was stored no earlier than `than`: it may hold words that `than` hasn't. */
     function notOlder(raw, than) {
-      return Policy.newestEdit(Policy.parseDocsPayload(raw)) >= Policy.newestEdit(Policy.parseDocsPayload(than));
+      return newestIn(raw) >= newestIn(than);
+    }
+
+    function newestIn(raw) {
+      return Policy.newestEdit(Policy.parseDocsPayload(raw));
+    }
+
+    /** The drafts joined since the save, to store: dated later than localStorage's, or a launch could take those, without them, for as new (ADR 0002). */
+    function joinedNow() {
+      app.activeDoc().updatedAt = Math.max(Date.now(), newestIn(read(app.docsKey)) + 1);
+      return payload();
     }
 
     /** The drafts as they are by now: a save that waited its turn may be from before another window's words were joined. */
     function ownNow() {
       noteEdits();
-      var raw = payload();
-      if (raw !== last) nowStored(raw, true);
+      if (payload() === last && newestIn(last) > newestIn(read(app.docsKey))) return last;
+      var raw = joinedNow();
+      nowStored(raw, true);
       return raw;
     }
 
@@ -406,16 +435,28 @@
     function storeRecovery(raw) {
       var from = { raw: before.last, now: raw, at: Date.now(), local: before.local };
       return app.device.update(app.docsKey, function (stored) {
-        if (!alone && stored !== recovery && !known(stored) && notOlder(stored, from.local)) {
-          meet(stored, from);
-          storeLocal(payload());
-        }
-        recovery = (localHolds && read(app.docsKey)) || ownNow();
-        return recovery;
-      }).then(function (wrote) {
-        if (!localHolds && channel) channel.postMessage('stored'); // no storage event says so
-        return wrote;
-      });
+        if (!alone) meetRecovery(stored, from.local, from);
+        return toRecover();
+      }).then(sayStored);
+    }
+
+    /** Join words that only the recovery copy has, unless it is from before `than`, and store them in localStorage too. Whether it had any. */
+    function meetRecovery(stored, than, write) {
+      if (stored === recovery || known(stored) || !notOlder(stored, than)) return false;
+      meet(stored, write);
+      storeLocal(joinedNow());
+      return true;
+    }
+
+    /** What the recovery copy is to hold: what localStorage does, or the drafts here where it is full. */
+    function toRecover() {
+      recovery = (localHolds && read(app.docsKey)) || ownNow();
+      return recovery;
+    }
+
+    function sayStored(wrote) {
+      if (wrote && !localHolds && channel) channel.postMessage('stored'); // no storage event says so
+      return wrote;
     }
 
     /** What this launch found in localStorage; with Scriptable's own store (`own`) what is there is only what the next save replaces. */
