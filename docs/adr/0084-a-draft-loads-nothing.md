@@ -21,11 +21,11 @@ The page's own files ask for nothing, but a draft could name a picture at any ad
    | `font-src` | `data:` | Every typeface is embedded |
    | `worker-src` | `'self'`, `blob:` | The iPad app's offline worker; the canvas's, for a large picture |
    | `manifest-src` | `'self'` | The iPad app's manifest |
-   | `connect-src` | `'self'`, `https:`, `http:` | Below |
+   | `connect-src` | `https:`, `http:` | Below |
    | `form-action`, `base-uri` | `'none'` | No form leaves the page |
 
    The iPad home-screen build adds `'self'` to `img-src`, for the icons beside it: a browser may hold icons to it, which couldn't be tried on an iPad here.
-4. **`connect-src` stays open.** The writer chooses where the page calls: a Ghost blog at its own address, Ollama on this computer or another on the network (often `http:`), an Azure resource, a relay. A policy is fixed when the page is built and can't follow a setting. Only the app's own script can call, only its transport (`src/transport.js`) does, and nothing in a draft reaches it.
+4. **`connect-src` stays open.** The writer chooses where the page calls: a Ghost blog at its own address, Ollama on this computer or another on the network (often `http:`), an Azure resource, a relay. A policy is fixed when the page is built and can't follow a setting. Only the app's own script can call, only its transport (`src/transport.js`) does, and nothing in a draft reaches it. Only web addresses are named, which cover the app's own server and the relay, so the page asks for no file in any shape; `'self'` is left out because it would allow one.
 5. **The script runs by hash, not `'unsafe-inline'`.** The build knows its one script, so this was a line. It holds on the hosted app too, whose header still says `'unsafe-inline'`. The cost is a copy edited by hand (ADR 0004): it runs once the policy's line is taken out, which the line itself says, and the import puts it back.
 6. **The policy stands between `</head>` and `<body>`**, where the browser reads it into the head. The Scriptable copy already on people's iPads puts a script of its own before the first `</head>`; a policy above it would have stopped that script, and with it the drafts kept in iCloud, for anyone who replaced only `write_on.html`.
 7. **A drawing or a board shows no other page.** As a scene is read, `iframe`, `embeddable` and `magicframe` elements and picture files that aren't data are left out; everything else is kept, and a shape that was in one or tied to one is let go. The bundle never puts up a frame, so one pasted or dropped onto the canvas shows nothing either, and isn't stored. A message that passes says that something was left out. Opening and Cancel write nothing; Done, or a change to the board, stores the scene as seen.

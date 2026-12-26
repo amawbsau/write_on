@@ -27,6 +27,7 @@ test('the built page says what it may load, and starts from nothing', function (
   assert.deepEqual(policy['default-src'], ["'none'"]);
   assert.deepEqual(policy['img-src'], ['data:', 'blob:'], 'a picture is data the page holds');
   assert.deepEqual(policy['font-src'], ['data:']);
+  assert.deepEqual(policy['connect-src'], ['https:', 'http:'], 'the web, at an address the writer chooses, and no file');
   assert.deepEqual(policy['form-action'], ["'none'"]);
   assert.deepEqual(policy['base-uri'], ["'none'"]);
   assert.equal(policy['frame-src'], undefined, 'no frame may show another page');

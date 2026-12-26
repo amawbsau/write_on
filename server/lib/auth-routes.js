@@ -12,7 +12,9 @@
 //   POST /api/auth/signin/finish      { ceremony, response }    -> { user } + session
 //   POST /api/auth/recover            { code }                  -> { user, codesLeft } + session
 //   POST /api/auth/signout                                      -> session ended
-//   POST /api/auth/passkeys/begin     (signed in) { label? }    -> { ceremony, options }; 400 bad_label
+//   POST /api/auth/check/begin        (signed in)               -> { ceremony, options }, of the person's own passkeys (ADR 0083)
+//   POST /api/auth/check/finish       (signed in) { ceremony, response } -> { checked: true }; 403 check_failed
+//   POST /api/auth/passkeys/begin     (signed in) { label? }    -> { ceremony, options }; 400 bad_label, 403 check_again
 //   POST /api/auth/passkeys/finish    (signed in) { ceremony, response } -> { passkeys }
 //   POST /api/invitations             (admin) { admin }         -> { id, url, admin, expiresAt }
 //   POST /api/invitations/check       { invitation }            -> { live }   (ADR 0050)
@@ -67,9 +69,9 @@ function authRoutes(options) {
   }
 
   /** A result that signs the browser in as `userId`, ending any session it had. */
-  function withSession(req, userId, json, status) {
+  function withSession(req, userId, json, status, recovered) {
     sessions.end(req);
-    return { status: status || 200, json: json, cookie: sessions.start(userId).cookie };
+    return { status: status || 200, json: json, cookie: sessions.start(userId, recovered).cookie };
   }
 
   return {
@@ -112,22 +114,35 @@ function authRoutes(options) {
       POST: async function (req) {
         limited(limits.recover, req);
         var recovered = accounts.recover(await read(req, BODIES.recovery));
-        return withSession(req, recovered.user.id, { user: publicUser(recovered.user), codesLeft: recovered.codesLeft });
+        return withSession(req, recovered.user.id, { user: publicUser(recovered.user), codesLeft: recovered.codesLeft }, 200, true);
       }
     },
     '/api/auth/signout': {
       POST: function (req) { return { json: { signedOut: true }, cookie: sessions.end(req) }; }
     },
+    '/api/auth/check/begin': {
+      POST: async function (req) { return { json: await accounts.beginCheck(signedIn(req)) }; }
+    },
+    '/api/auth/check/finish': {
+      POST: async function (req) {
+        var done = await accounts.finishCheck(signedIn(req), await read(req, BODIES.ceremony));
+        sessions.checked(req);
+        return { json: done };
+      }
+    },
     '/api/auth/passkeys/begin': {
       POST: async function (req) {
         var user = signedIn(req);
+        sessions.needCheck(req, true);
         return { json: await accounts.beginAddPasskey(user, await read(req, BODIES.passkey)) };
       }
     },
     '/api/auth/passkeys/finish': {
       POST: async function (req) {
         var user = signedIn(req);
-        return { json: await accounts.finishAddPasskey(user, await read(req, BODIES.ceremony)) };
+        var added = await accounts.finishAddPasskey(user, await read(req, BODIES.ceremony));
+        sessions.checked(req);
+        return { json: added };
       }
     },
     '/api/invitations/check': {

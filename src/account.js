@@ -37,6 +37,11 @@
     confirm_required: 'Type your name exactly as it shows here to delete the account.',
     invitation_damaged: 'This invitation link is incomplete. Ask for it again.',
     bad_label: 'A passkey’s name is one line of up to 40 characters.',
+    // A change that needs the passkey again (docs/adr/0083).
+    check_again: 'Show it’s you with your passkey, then try again.',
+    check_failed: 'Nothing was changed: that passkey isn’t one of this account’s.',
+    check_cancelled: 'Nothing was changed: your passkey wasn’t used. If you signed in with a recovery code, add a passkey first.',
+    press_again: 'That’s you. Press “Add a passkey” once more to make the new one.',
     NotAllowedError: 'The passkey was cancelled or timed out.',
     InvalidStateError: 'This device already has a passkey for this account.',
     NotSupportedError: 'This browser can’t use passkeys here.',
@@ -396,7 +401,26 @@
     var r = outcome(result, want);
     if (r.ok) return r;
     r.signedOut = result.status === 401;
+    if (result.json && result.json.error === 'check_again') r.checkAgain = true;
     return r;
+  }
+
+  function checkKeyFailure(err) {
+    return passkeyFailure(err, FAILURES.check_cancelled);
+  }
+
+  /**
+   * A change the server may ask a passkey for again (docs/adr/0083: one last used in this session more than five
+   * minutes ago): `change` is tried and, if it is asked for, tried once more when the passkey has been used.
+   */
+  function shown(api, keys, change) {
+    return change().then(function (r) {
+      if (!r.checkAgain) return r;
+      return ceremony(api, '/api/auth/check', {}, keys.get, 200, checkKeyFailure).then(function (check) {
+        if (!check.ok) return Object.assign({ signedOut: false }, check);
+        return change().then(function (after) { return Object.assign(after, after.cancelled && { message: FAILURES.press_again }); });
+      });
+    });
   }
 
   /** { ok, user, passkeys: [{ id, createdAt, usedAt }], recoveryCodesLeft }. */
@@ -404,14 +428,16 @@
     return api.get('/api/account').then(function (r) { return settled(r, 200); });
   }
 
-  /** Removes one passkey: { ok, passkeys } (how many are left); never the last. */
+  /** Removes one passkey, which signs every other device out: { ok, passkeys (how many are left), signedOut (how many sessions ended) }; never the last. */
   function removePasskey(api, id) {
     return api.del('/api/account/passkey?id=' + encodeURIComponent(id)).then(function (r) { return settled(r, 200); });
   }
 
   /** Ten new codes, the old ones gone: { ok, recoveryCodes }, shown once and never kept. */
-  function newRecoveryCodes(api) {
-    return api.post('/api/account/recovery-codes').then(function (r) { return settled(r, 200); });
+  function newRecoveryCodes(api, keys) {
+    return shown(api, keys, function () {
+      return api.post('/api/account/recovery-codes').then(function (r) { return settled(r, 200); });
+    });
   }
 
   /** Ends every session of the person, this one too: { ok, signedOut }. */
@@ -420,10 +446,12 @@
   }
 
   /** Deletes the account and its drafts on the server, confirmed by the account's name: { ok, deleted }. */
-  function deleteAccount(api, name) {
+  function deleteAccount(api, name, keys) {
     var trimmed = String(name || '').trim();
     if (!trimmed) return Promise.resolve(Object.assign(failed(FAILURES.confirm_required), { signedOut: false }));
-    return api.del('/api/account', { confirm: trimmed }).then(function (r) { return settled(r, 200); });
+    return shown(api, keys, function () {
+      return api.del('/api/account', { confirm: trimmed }).then(function (r) { return settled(r, 200); });
+    });
   }
 
   /** What a browser failure while adding a passkey says; a cancel by the person says nothing. */
@@ -444,8 +472,8 @@
     return api.put('/api/account/passkey?id=' + encodeURIComponent(id), { label: String(label || '').trim() }).then(function (r) { return settled(r, 200); });
   }
 
-  /** Another passkey on this device or password manager (W8q), with the name its writer gave it (HO-09): { ok, passkeys } (how many there are now). */
-  function addPasskey(api, keys, label) {
+  /** The ceremony that makes another passkey. */
+  function makePasskey(api, keys, label) {
     return api.post('/api/auth/passkeys/begin', labelBody(label)).then(function (begun) {
       if (begun.status !== 200 || !begun.json) return settled(begun, 200);
       return keys.create(begun.json.options).then(function (credential) {
@@ -453,6 +481,11 @@
           .then(function (finished) { return settled(finished, 200); });
       }, addFailed);
     });
+  }
+
+  /** Another passkey on this device or password manager (W8q), with the name its writer gave it (HO-09): { ok, passkeys } (how many there are now). */
+  function addPasskey(api, keys, label) {
+    return shown(api, keys, function () { return makePasskey(api, keys, label); });
   }
 
   /** Whether what was typed names the account, so deleting it may go ahead. */
@@ -500,7 +533,7 @@
   /** What Remove asks of one row, naming the passkey so the writer knows which goes (HO-09). */
   function removePasskeyQuestion(row) {
     var which = row.name ? '“' + row.name + '”' : row.label + ' (' + row.detail + ')';
-    return 'Remove ' + which + '? The device or password manager that holds it won’t sign you in any more.';
+    return 'Remove ' + which + '? The device or password manager that holds it won’t sign you in any more, and every device but this one is signed out.';
   }
 
   function codesLeftText(n) {

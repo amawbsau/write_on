@@ -352,3 +352,37 @@ test('security: Q6: an article can\'t write a picture, a source or an SVG of its
   var pictures = { constructor: { svg: 'x' }, toString: { svg: 'y' } };
   assert.equal(pageHtml.sanitise('<img src="wo-img://d"/>', srcs, pictures), '<img src="/@/images/' + 'f'.repeat(64) + '.png"/>');
 });
+
+// Bounded work (docs/adr/0083): the reading is one pass whatever a body's shape, so one at the size limit is quick.
+var LIMIT = 1000000;
+
+function filled(piece) {
+  return piece.repeat(Math.floor(LIMIT / piece.length));
+}
+
+test('a body at the size limit is read well under a second, whatever its shape', function () {
+  var half = LIMIT / 10;
+  var shapes = {
+    'closing tags with nothing of theirs open': '<p>'.repeat(half) + '</h1>'.repeat(half),
+    'elements opened and never closed': filled('<div>'),
+    'closing tags alone': filled('</em>'),
+    'pairs across one another': filled('<em><p></em></p>'),
+    'attributes': '<span' + ' class="a"'.repeat(LIMIT / 10 - 1) + '>',
+    'quotes in and out of tags': filled('<a b="\' c=\'<i d="'),
+    'spaces in a tag': '<p' + ' '.repeat(LIMIT - 2),
+    'stray signs': filled('<&>')
+  };
+  Object.keys(shapes).forEach(function (name) {
+    var started = Date.now();
+    clean(shapes[name]);
+    var ms = Date.now() - started;
+    assert.ok(ms < 900, name + ' took ' + ms + ' ms');
+  });
+});
+
+test('elements nest five hundred deep at most: past that a tag is left out, its text and its closing tag\'s place kept', function () {
+  var deep = '<div>'.repeat(499) + '<p>in</p>' + '<p><em><s>on</s></em>ly</p>' + '</div>'.repeat(499);
+  assert.equal(clean(deep), '<div>'.repeat(499) + '<p>in</p><p>only</p>' + '</div>'.repeat(499));
+  assert.equal(clean('<div>'.repeat(5000) + 'x').match(/<div>/g).length, 500);
+  assert.equal(clean('<div>'.repeat(5000) + 'x' + '</div>'.repeat(5000) + '<p>after</p>'), '<div>'.repeat(500) + 'x' + '</div>'.repeat(500) + '<p>after</p>');
+});

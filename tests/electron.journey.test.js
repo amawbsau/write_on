@@ -2309,6 +2309,17 @@ test('a draft loads nothing in the desktop app: pictures and pages kept elsewher
     }, ear.origin);
     assert.deepEqual(ear.asked, []);
     assert.equal(said.filter(function (words) { return /Content Security Policy/.test(words); }).length, 2);
+    // The page asks for no file, its own included, by either of the ways a page has.
+    assert.deepEqual(await s.win.evaluate(async function () {
+      var fetched = await fetch(location.href).then(function () { return 'read'; }, function () { return 'refused'; });
+      var requested = await new Promise(function (resolve) {
+        var req = new XMLHttpRequest();
+        req.onload = function () { resolve('read'); };
+        req.onerror = function () { resolve('refused'); };
+        try { req.open('GET', location.href); req.send(); } catch (_) { resolve('refused'); }
+      });
+      return [fetched, requested];
+    }), ['refused', 'refused']);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();

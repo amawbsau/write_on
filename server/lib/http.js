@@ -5,6 +5,8 @@
 // parameter. A body holds only the fields its route reads: one it doesn't know is refused, never
 // ignored (stream #186, the owner's decision Q2), so a misspelt field is a 400, not a silent no-op.
 
+var net = require('node:net');
+
 /** An error the client may see: its status and a short code, never the details. */
 class HttpError extends Error {
   constructor(status, code, retryAfter) {
@@ -65,10 +67,29 @@ function fields(body, spec, code) {
   return body;
 }
 
-/** The client's address: the socket's, or behind a trusted proxy the address it forwarded. */
+/** An IPv6 address's eight groups, written out: `::` filled in, each without leading zeros. */
+function groupsOf(address) {
+  var halves = new URL('http://[' + address + ']').hostname.slice(1, -1).split('::').map(function (half) { return half ? half.split(':') : []; });
+  if (halves.length === 1) return halves[0];
+  return halves[0].concat(Array(8 - halves[0].length - halves[1].length).fill('0'), halves[1]);
+}
+
+/**
+ * The address a rate limit counts by (docs/adr/0083): an IPv6 one as its /64, the block one home or machine is given
+ * and may use any address of; an IPv4 one as it is, also when it comes written as IPv6 (::ffff:192.0.2.1).
+ */
+function networkOf(address) {
+  var plain = address.split('%')[0];
+  if (!net.isIPv6(plain)) return address;
+  var groups = groupsOf(plain);
+  if (groups.slice(0, 6).join(':') !== '0:0:0:0:0:ffff') return groups.slice(0, 4).join(':') + '::/64';
+  return groups.slice(6).map(function (g) { return parseInt(g, 16); }).map(function (n) { return (n >> 8) + '.' + (n & 255); }).join('.');
+}
+
+/** The client's address as rate limits count it: the socket's, or behind a trusted proxy the address it forwarded. */
 function clientAddress(req, trustProxy) {
   var forwarded = trustProxy ? String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() : '';
-  return forwarded || req.socket.remoteAddress || 'unknown';
+  return networkOf(forwarded || req.socket.remoteAddress || 'unknown');
 }
 
 /** The signed-in person (the user row), or 401 not_signed_in. */
