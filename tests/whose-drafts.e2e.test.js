@@ -493,7 +493,8 @@ async function anyOrder(seed) {
   var ctx = await open(at);
   var words = {}; // word: whose it is, null while nobody's
   var deleted = {};
-  var who = null;
+  var who = null; // signed in, by the server
+  var turn = null; // signed in as far as the page can know: opened offline, it goes by whom it last had
   var n = 0;
   var trail = [];
   function mine() { return ctx.state.docs.filter(function (d) { return !d.meta.deletedAt && /\bw\d+x\b/.test(wordsOf(d)); }); }
@@ -502,7 +503,7 @@ async function anyOrder(seed) {
     var word = 'w' + (n += 1) + 'x';
     // A draft belongs to whoever has it; words put in it while signed out go with it.
     var had = (wordsOf(doc).match(/w\d+x/g) || []).map(function (w) { return words[w]; }).filter(Boolean)[0];
-    words[word] = who || had || null;
+    words[word] = turn || had || null;
     edit(ctx, doc, (doc.blocks[1].variants[0] + ' ' + word).trim());
   }
   var moves = {
@@ -514,23 +515,27 @@ async function anyOrder(seed) {
     deleteNow: async function () {
       var d = one();
       if (!d || mine().length < 2) return;
-      if (who) (wordsOf(d).match(/w\d+x/g) || []).forEach(function (w) { deleted[w] = true; });
-      if (!who) (wordsOf(d).match(/w\d+x/g) || []).forEach(function (w) { if (!words[w]) deleted[w] = true; });
+      (wordsOf(d).match(/w\d+x/g) || []).forEach(function (w) { if (turn || !words[w]) deleted[w] = true; });
       ctx.App.deleteDraft(d.id);
     },
     out: async function () {
       if (!who || at.server.down) return;
       await signOut(ctx, !pick(3));
-      if (!at.server.who) who = null;
+      if (!at.server.who) who = turn = null;
     },
-    ended: async function () { if (who && !at.server.down) { at.server.who = null; await ctx.App.syncNow(); who = null; } },
+    ended: async function () {
+      if (!who || at.server.down) return;
+      at.server.who = who = null;
+      if (el(ctx, 'accountUserName').textContent) turn = null;
+      await ctx.App.syncNow();
+    },
     in: async function () {
       if (who || at.server.down) return;
-      who = pick(2) ? 'Ann' : 'Ben';
+      who = turn = pick(2) ? 'Ann' : 'Ben';
       Object.keys(words).forEach(function (w) { if (!words[w]) words[w] = who; });
       await signIn(ctx, who);
     },
-    reload: async function () { await close(ctx); ctx = await open(at); }
+    reload: async function () { await close(ctx); ctx = await open(at); if (!at.server.down) turn = who; }
   };
   var bag = ['write', 'write', 'edit', 'edit', 'edit', 'sync', 'line', 'remove', 'deleteNow', 'out', 'out', 'ended', 'in', 'in', 'in', 'in', 'reload'];
   function check(final) {
