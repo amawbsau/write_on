@@ -149,7 +149,6 @@
 
     /** What localStorage holds now, joined if another window stored it, before every save. Whether it lacks something of what is here. */
     function meetStored() {
-      noteEdits();
       if (!unmet()) return holding() && meet(last).lacks;
       var raw = local = read(app.docsKey);
       awaited = raw === event ? null : raw;
@@ -414,6 +413,7 @@
       holding: holding,
       look: look,
       meetStored: meetStored,
+      noteEdits: noteEdits,
       notStored: notStored,
       oneAtATime: oneAtATime,
       payload: payload,

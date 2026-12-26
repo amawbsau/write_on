@@ -114,6 +114,7 @@ function simulate(drafts, options) {
       },
       // As app.js saves.
       saveToStorage: function () {
+        ui.noteEdits();
         ui.meetStored();
         app.activeDoc().updatedAt = now;
         var raw = ui.payload();

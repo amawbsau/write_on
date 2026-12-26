@@ -586,6 +586,7 @@
 
   async function saveToStorage() {
     finishUi.guard(); // nothing writes a change to a finished draft's text (OQ-09, ADR 0065)
+    windowsUi.noteEdits();
     windowsUi.meetStored(); // what another window stored since is joined, not written over (ADR 0081)
     var doc = activeDoc();
     if (doc) doc.updatedAt = Date.now();
