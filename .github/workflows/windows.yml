@@ -21,7 +21,7 @@ on:
       - .github/workflows/windows.yml
       - tests/windows-*.journey.test.js
   push:
-    branches: [main]
+    branches: [main, claude/windows-check-with-365]
     paths: *about
 
 concurrency:
