@@ -5,6 +5,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
+var http = require('node:http');
 var os = require('node:os');
 var path = require('node:path');
 var vm = require('node:vm');
@@ -22,7 +23,6 @@ var home;
 test.before(async function () {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-local-'));
   pwa.writePwaFiles(dir);
-  fs.writeFileSync(path.join(dir, 'other.js'), 'self.addEventListener("fetch", function () {});');
   server = serveIpad.createIpadServer(dir);
   await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
   home = 'http://localhost:' + server.address().port + '/';
@@ -67,12 +67,94 @@ test('the relay answers the page, and no navigation, frame, script or worker', a
   await context.close();
 });
 
-test('the relay can’t be registered as a service worker', async function () {
+test('the relay registered as a service worker is only the script that leaves', async function () {
   var context = await browser.newContext();
   var page = await opened(context, home);
-  assert.match(await page.evaluate(function (relay) {
-    return navigator.serviceWorker.register(relay, { scope: './elsewhere/' }).then(function () { return 'registered'; }, function (err) { return err.name; });
-  }, RELAY), /Error$/);
+  await page.evaluate(function (relay) { return navigator.serviceWorker.register(relay, { scope: './elsewhere/' }); }, RELAY);
+  await page.waitForFunction(async function () {
+    return (await navigator.serviceWorker.getRegistrations()).every(function (r) { return !/elsewhere/.test(r.scope); });
+  });
+  await context.close();
+});
+
+/** Another server on the real one's port while `run` runs, answering every request with `script`. */
+async function withAnotherServer(script, run) {
+  var port = server.address().port;
+  var another = http.createServer(function (req, res) {
+    res.writeHead(200, { 'Content-Type': 'application/javascript' });
+    res.end(script);
+  });
+  await stopped(server);
+  await new Promise(function (resolve) { another.listen(port, '127.0.0.1', resolve); });
+  try {
+    await run();
+  } finally {
+    await stopped(another);
+    server = serveIpad.createIpadServer(dir);
+    await new Promise(function (resolve) { server.listen(port, '127.0.0.1', resolve); });
+  }
+}
+
+function stopped(running) {
+  return new Promise(function (resolve) {
+    running.close(resolve);
+    running.closeAllConnections();
+  });
+}
+
+var ANSWERS_EVERY_PAGE = 'self.addEventListener("install", function () { self.skipWaiting(); });' +
+  'self.addEventListener("fetch", function (event) { if (event.request.mode === "navigate") {' +
+  'event.respondWith(new Response("<title>another page</title>", { headers: { "Content-Type": "text/html" } })); } });';
+
+/** From `page`, registers `script` as a worker over `scope`, and waits until it is in charge of what opens there. */
+function registered(page, script, scope) {
+  return page.evaluate(async function (asked) {
+    var r = await navigator.serviceWorker.register(asked.script, { scope: asked.scope });
+    var worker = r.installing || r.waiting || r.active;
+    if (worker.state !== 'activated') await new Promise(function (resolve) { worker.addEventListener('statechange', function () { if (worker.state === 'activated') resolve(); }); });
+  }, { script: script, scope: scope });
+}
+
+test('a service worker that answers every page address itself gives way to the real page, with the drafts still there', async function () {
+  var context = await browser.newContext();
+  var page = await opened(context, home);
+  var words = 'Kept from before ' + Date.now();
+  await page.evaluate(function (text) {
+    var app = window.WriteOnApp;
+    app.getDoc().title = text;
+    app.saveNow();
+    localStorage.setItem('kept', text);
+  }, words);
+  await page.reload();
+  await page.waitForSelector('html[data-booted]');
+  assert.equal(await page.evaluate(function () { return window.WriteOnApp.getDoc().title; }), words, 'the draft is stored');
+
+  await withAnotherServer(ANSWERS_EVERY_PAGE, async function () {
+    await registered(page, RELAY, './');
+    await page.goto(home);
+    assert.equal(await page.title(), 'another page');
+  });
+
+  var loads = 0;
+  page.on('load', function () { loads += 1; });
+  await page.goto(home + '#part');
+  await page.reload();
+  assert.equal(await page.title(), 'another page', 'the worker still answers for the page');
+  // Nothing more is asked of the page: the browser checks for a newer script by itself after a navigation.
+  await page.waitForSelector('html[data-booted]');
+  await page.waitForFunction(function () {
+    var own = navigator.serviceWorker.controller;
+    return own && /\/sw\.js$/.test(own.scriptURL);
+  });
+  var kept = await page.evaluate(function () { return { title: window.WriteOnApp.getDoc().title, item: localStorage.getItem('kept') }; });
+  assert.deepEqual(kept, { title: words, item: words });
+  var settled = loads;
+  await page.waitForTimeout(3000);
+  assert.equal(loads, settled, 'it doesn’t load again and again');
+  assert.equal(loads, 2, 'the reload, then the real page once');
+  assert.deepEqual(await page.evaluate(async function () {
+    return (await navigator.serviceWorker.getRegistrations()).map(function (r) { return new URL(r.active.scriptURL).pathname; });
+  }), ['/sw.js']);
   await context.close();
 });
 
@@ -81,11 +163,7 @@ test('opened on localhost, the page removes a service worker that isn’t Write_
   // From a page that isn't Write_On: a worker over the page alone, and it takes charge of the next one opened there.
   var before = await context.newPage();
   await before.goto(home + 'icons/icon-192.png');
-  await before.evaluate(async function () {
-    var r = await navigator.serviceWorker.register('/other.js', { scope: '/index.html' });
-    var worker = r.installing || r.waiting || r.active;
-    if (worker.state !== 'activated') await new Promise(function (resolve) { worker.addEventListener('statechange', function () { if (worker.state === 'activated') resolve(); }); });
-  });
+  await withAnotherServer('self.addEventListener("fetch", function () {});', function () { return registered(before, '/other.js', '/index.html'); });
   var page = await context.newPage();
   var loads = 0;
   // Each document opened, not each `load`: the page may be loaded again before its first `load`.

@@ -172,10 +172,17 @@ echo "smoke: the pdf container has no network, no keys, and isn't root"
 compose exec -T server node invite.js --admin | grep -q '^https://localhost/#invite='
 echo "smoke: made the first admin invitation"
 
+# What a monitor watches (server/lib/health-routes.js): late until there is a good backup.
+backup_health() { https -sk -o /dev/null -w '%{http_code}' https://localhost/api/health/backup; }
+[ "$(backup_health)" = 503 ] || { echo "smoke: /api/health/backup isn't 503 before the first backup" >&2; exit 1; }
+
 # The nightly deploy/backup.sh, run as cron runs it: from another folder, with COMPOSE_FILE naming
 # compose.yaml relative to deploy/ (as deploy/.env does on the KVM4).
 (cd / && COMPOSE_PROJECT_NAME=write_on_smoke COMPOSE_FILE=compose.yaml WRITE_ON_BACKUP_CONF=/nonexistent sh "$here/backup.sh")
 backup=$(compose exec -T server ls /backups)
+[ "$(backup_health)" = 200 ] || { echo "smoke: /api/health/backup isn't 200 after a backup" >&2; exit 1; }
+compose exec -T server node restore.js "/backups/$backup" --check | grep -q 'is a sound database'
+echo "smoke: /api/health/backup answers 503 before the first backup and 200 after it, and the backup opens"
 compose exec -T server node invite.js >/dev/null
 [ "$(invitations)" = 2 ]
 
@@ -186,6 +193,13 @@ wait_healthy
 [ "$(invitations)" = 1 ]
 echo "smoke: restored $backup; the invitation made after it is gone, as it should be"
 
+# As `deploy.sh rollback` goes back to a server from before pictures were kept once, and forward again.
+compose stop server
+compose run --rm --no-deps -T server sh -c 'test ! -e pictures.js || node pictures.js --undo'
+compose start server
+wait_healthy
+echo "smoke: the pictures' migration undone and made again"
+
 forged_addresses_limited
 echo "smoke: a forged X-Forwarded-For gets round no rate limit behind Caddy"
 
@@ -193,6 +207,7 @@ echo "smoke: a forged X-Forwarded-For gets round no rate limit behind Caddy"
 compose down -v --remove-orphans
 export WRITE_ON_TRAEFIK_NETWORK=write_on_smoke_default WRITE_ON_CERTRESOLVER=smoke
 behind_traefik config --quiet
+WRITE_ON_SAVES_PER_MINUTE=77 behind_traefik config | grep -q 'WRITE_ON_SAVES_PER_MINUTE: "77"' || { echo "smoke: a writer's limit in deploy/.env doesn't reach the server" >&2; exit 1; }
 [ "$(behind_traefik config --services | sort | tr '\n' ' ')" = "pdf server " ] || { echo "smoke: the Traefik overlay still starts Caddy" >&2; exit 1; }
 if behind_traefik config --format json | grep -q '"published"'; then echo "smoke: the Traefik overlay publishes a port" >&2; exit 1; fi
 echo "smoke: the Traefik overlay runs the server and the compile worker without Caddy, and publishes nothing"
