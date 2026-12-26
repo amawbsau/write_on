@@ -191,6 +191,7 @@ src/repeats.js
 src/restore-ui.js
 src/review-ink.js
 src/rhythm.js
+src/settings-ui.js
 src/settings-view.js
 src/settings.js
 src/shelf-sync.js
