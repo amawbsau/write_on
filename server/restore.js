@@ -12,8 +12,8 @@ var path = require('node:path');
 var loadConfig = require('./lib/config.js').loadConfig;
 var backup = require('./lib/backup.js');
 
-function checkOnly(keys, file, write) {
-  var checked = backup.verify({ keys: keys, file: path.resolve(file) });
+function checkOnly(config, keys, file, write) {
+  var checked = backup.verify({ config: config, keys: keys, file: path.resolve(file) });
   write(path.basename(file) + ' opens with backup key "' + checked.keyId + '" and is a sound database (schema ' + checked.schema + '). Nothing was replaced.\n');
   return checked;
 }
@@ -23,7 +23,7 @@ function run(env, args, write, now) {
   if (!file) throw new Error('Usage: node restore.js <backup file> [--replace] (stop the server first), or <backup file> --check to check it opens');
   var config = loadConfig(env);
   var keys = backup.backupKeys(env.WRITE_ON_BACKUP_KEYS, config.draftKeys, config.aiKeys);
-  if (args.indexOf('--check') !== -1) return checkOnly(keys, file, write);
+  if (args.indexOf('--check') !== -1) return checkOnly(config, keys, file, write);
   var done = backup.restore({ config: config, keys: keys, file: path.resolve(file), replace: args.indexOf('--replace') !== -1, now: now || new Date() });
   var kept = done.replaced ? '; the database it replaced is kept as ' + path.basename(done.replaced) : '';
   write('Restored ' + done.file + ' from ' + path.basename(file) + kept + '. Start the server with the same drafts keys.\n');

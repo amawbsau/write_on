@@ -158,8 +158,8 @@ test('migrations: a version 1 database (accounts only) gains drafts, AI keys, th
   assert.equal(v2.user('u1').name, 'Ada');
   v2.close();
   var after = inspect();
-  assert.equal(after.version, 16);
-  ['drafts', 'versions', 'history_settings', 'ai_keys', 'shelves', 'ai_choice', 'goals', 'writing_logs', 'handles', 'pages', 'page_images', 'slug_redirects', 'handle_redirects'].forEach(function (t) { assert.ok(after.tables.indexOf(t) !== -1, t); });
+  assert.equal(after.version, 18);
+  ['drafts', 'versions', 'history_settings', 'ai_keys', 'shelves', 'ai_choice', 'goals', 'writing_logs', 'handles', 'pages', 'page_images', 'slug_redirects', 'handle_redirects', 'pictures', 'version_pictures'].forEach(function (t) { assert.ok(after.tables.indexOf(t) !== -1, t); });
   var columns = new DatabaseSync(file);
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('handles')").all().some(function (c) { return c.name === 'index_on'; }), 'the index setting (PP3)');
   var azure = columns.prepare("SELECT name FROM pragma_table_info('ai_choice')").all().map(function (c) { return c.name; });
@@ -167,7 +167,9 @@ test('migrations: a version 1 database (accounts only) gains drafts, AI keys, th
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('passkeys')").all().some(function (c) { return c.name === 'label'; }), 'a passkey\'s label (HO-09)');
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('ai_keys')").all().some(function (c) { return c.name === 'tried'; }), 'how a stored key\'s try went (HO-15)');
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('handles')").all().some(function (c) { return c.name === 'display_name'; }), 'the name on a writer\'s pages (HE-02)');
+  assert.deepEqual(columns.prepare("SELECT name, dflt_value FROM pragma_table_info('sessions')").all().slice(-2).map(function (c) { return [c.name, c.dflt_value]; }),
+    [['checked_at', '0'], ['recovered', '0']], 'when a session was last checked (ADR 0083)');
   columns.close();
   openDatabase(file).close();
-  assert.equal(inspect().version, 16, 'opening again changes nothing');
+  assert.equal(inspect().version, 18, 'opening again changes nothing');
 });

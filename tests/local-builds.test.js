@@ -12,6 +12,7 @@ var http = require('node:http');
 var https = require('node:https');
 var os = require('node:os');
 var path = require('node:path');
+var vm = require('node:vm');
 var { PassThrough } = require('node:stream');
 
 var serveIpad = require('../scripts/serve-ipad.js');
@@ -62,7 +63,7 @@ function refusals(port) {
     'a script': { 'Sec-Fetch-Dest': 'script' },
     'a worker': { 'Sec-Fetch-Dest': 'worker' },
     'a serviceworker': { 'Sec-Fetch-Dest': 'serviceworker' },
-    'a Service-Worker header': { 'Service-Worker': 'script' }
+    'a Service-Worker header that asks for no script': { 'Service-Worker': 'other' }
   };
 }
 
@@ -75,6 +76,20 @@ async function assertRefusals(port) {
     assert.equal(res.status, 403, name);
     assert.equal(res.text, 'The relay answers only Write_On', name);
     assertSafe(res, name);
+  }
+}
+
+/** A browser asking again for a service worker's script gets the one that leaves, wherever it asks; under another name, nothing. */
+async function assertLeavingWorker(port) {
+  var worker = { 'Service-Worker': 'script', 'Sec-Fetch-Dest': 'serviceworker' };
+  for (var where of [RELAY + encodeURIComponent('https://blog.example/a.js'), '/', '/other.js', '/__writeon_ping']) {
+    var res = await ask(port, where, Object.assign({ Host: 'localhost:' + port }, worker));
+    assert.equal(res.status, 200, where);
+    assert.equal(res.text, serveIpad.LEAVING_WORKER, where);
+    assert.equal(res.headers['content-type'], 'application/javascript; charset=utf-8', where);
+    assert.equal(res.headers['x-content-type-options'], 'nosniff', where);
+    assert.equal(res.headers['cache-control'], 'no-store', where);
+    assert.equal((await ask(port, where, Object.assign({ Host: 'elsewhere.example:' + port }, worker))).status, 403, where);
   }
 }
 
@@ -108,7 +123,7 @@ async function served(names, answer, run) {
   var server = serveIpad.createIpadServer(dir);
   await new Promise(function (resolve) { server.listen(0, '127.0.0.1', resolve); });
   try {
-    await run(server.address().port, seen);
+    await run(server.address().port, seen, dir);
   } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });
@@ -124,6 +139,37 @@ test('serve-ipad’s relay refuses whatever Write_On’s own page doesn’t send
     await assertRefusals(port);
     assert.equal(seen.length, 0, 'nothing went out');
   });
+});
+
+test('serve-ipad answers a request for a service worker’s script with one that leaves, and its own sw.js as it is', async function () {
+  await served({ 'blog.example': ['93.184.216.34'] }, HTML_ANSWER, async function (port, seen, dir) {
+    await assertLeavingWorker(port);
+    assert.equal(seen.length, 0, 'nothing went out');
+    fs.writeFileSync(path.join(dir, 'sw.js'), '// its own');
+    assert.equal((await ask(port, '/sw.js', { 'Service-Worker': 'script' })).text, '// its own');
+  });
+});
+
+test('the worker that leaves takes over, unregisters itself and loads its windows again, and touches nothing stored', async function () {
+  var listeners = {};
+  var did = [];
+  var windows = ['http://localhost:8765/#a', 'http://localhost:8765/write_on.html'].map(function (url) {
+    return { url: url, navigate: async function (to) { did.push(to); throw new Error('closed'); } };
+  });
+  // Nothing else is given: a use of caches or of indexedDB would throw.
+  vm.runInNewContext(serveIpad.LEAVING_WORKER, { self: {
+    addEventListener: function (type, fn) { listeners[type] = fn; },
+    skipWaiting: function () { did.push('takes over'); },
+    registration: { unregister: async function () { did.push('unregisters'); return true; } },
+    clients: { matchAll: async function (asked) { assert.equal(asked.type, 'window'); return windows; } }
+  } });
+  assert.deepEqual(Object.keys(listeners).sort(), ['activate', 'install'], 'it answers for no request');
+  listeners.install({});
+  var done;
+  listeners.activate({ waitUntil: function (p) { done = p; } });
+  await done;
+  // Without its fragment, or the browser would only move within the page it already shows.
+  assert.deepEqual(did, ['takes over', 'unregisters', 'http://localhost:8765/', 'http://localhost:8765/write_on.html']);
 });
 
 test('serve-ipad’s relay answers the page as plain text with only the headers it reads, from the address it checked', async function () {
@@ -202,6 +248,12 @@ test('the Windows launcher’s relay has the same rules, and serves no worker', 
   assert.match(BAT, /TcpListener\]::new\(\[System\.Net\.IPAddress\]::Loopback, \$port\)/, 'only this computer reaches it');
 });
 
+test('the Windows launcher sends the same leaving worker as serve-ipad, before it looks at the path', function () {
+  var script = /\$leavingWorker = @'\r\n([\s\S]*?)\r\n'@/.exec(BAT);
+  assert.equal(script[1].replace(/\r\n/g, '\n'), serveIpad.LEAVING_WORKER);
+  assert.ok(BAT.indexOf("$reqHeaders['service-worker'] -eq 'script'") < BAT.indexOf("if ($reqPath -eq '/__writeon_ping')"));
+});
+
 var PWSH = process.env.WRITE_ON_PWSH || ['pwsh', 'powershell'].find(function (name) {
   return childProcess.spawnSync(name, ['-NoProfile', '-Command', 'exit 0']).status === 0;
 });
@@ -220,6 +272,7 @@ test('the Windows launcher, run in PowerShell, refuses what the page doesn’t s
       up = await ask(port, '/__writeon_ping', {}).catch(function () { return new Promise(function (r) { setTimeout(r, 200, null); }); });
     }
     await assertRefusals(port);
+    await assertLeavingWorker(port);
     for (var url of ['https://127.0.0.1/', 'https://[::ffff:10.0.0.1]/', 'https://[64:ff9b::a9fe:a9fe]/', 'https://[2002:a00:1::]/', 'https://localhost/', 'https://a:b@blog.example/', 'http://blog.example/']) {
       var res = await ask(port, RELAY + encodeURIComponent(url), Object.assign({ Host: 'localhost:' + port }, PAGE));
       assert.equal(res.status, 403, url);

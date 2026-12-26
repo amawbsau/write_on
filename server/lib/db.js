@@ -126,7 +126,30 @@ var V16_READWISE = [
   'CREATE INDEX readwise_tokens_key ON readwise_tokens (key_id)'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE];
+// When the person last showed a session that it is them (sessions.js, ADR 0083): 0 in one from before, which asks at the
+// first change that needs it; and whether it began with a recovery code and no passkey has been used in it since.
+var V17_SESSION_CHECKS = [
+  'ALTER TABLE sessions ADD COLUMN checked_at INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE sessions ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0'
+];
+
+// Pictures kept once per draft (pictures.js, ADR 0085), sealed under the drafts keys, and which versions
+// show each: one goes when the last version that shows it does. Nothing stored is rewritten here, so an
+// upgrade takes no longer than before; server/pictures.js does that, both ways. The two size indexes answer
+// how much a writer stores without reading any of it. dropPictures undoes this migration: keep them together.
+var V18_PICTURES = [
+  'CREATE TABLE pictures (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, draft_id TEXT NOT NULL REFERENCES drafts(id) ON DELETE CASCADE, name TEXT NOT NULL, scheme TEXT NOT NULL, key_id TEXT NOT NULL, body BLOB NOT NULL)',
+  'CREATE INDEX pictures_name ON pictures (draft_id, name)',
+  'CREATE INDEX pictures_key ON pictures (key_id)',
+  'CREATE INDEX pictures_size ON pictures (user_id, length(body))',
+  'CREATE INDEX versions_size ON versions (user_id, length(body))',
+  'CREATE TABLE version_pictures (version_id TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE, picture_id TEXT NOT NULL REFERENCES pictures(id), PRIMARY KEY (version_id, picture_id)) WITHOUT ROWID',
+  'CREATE INDEX version_pictures_picture ON version_pictures (picture_id)',
+  'CREATE TRIGGER pictures_unused AFTER DELETE ON version_pictures WHEN NOT EXISTS (SELECT 1 FROM version_pictures WHERE picture_id = OLD.picture_id) BEGIN DELETE FROM pictures WHERE id = OLD.picture_id; END'
+];
+var DROP_PICTURES = ['DROP TABLE version_pictures', 'DROP TABLE pictures', 'DROP INDEX versions_size'];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE, V17_SESSION_CHECKS, V18_PICTURES];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;
@@ -153,6 +176,21 @@ function migrate(db, migrations) {
     statements.forEach(function (sql) { db.exec(sql); });
     db.exec('PRAGMA user_version = ' + (at + i + 1));
     db.exec('COMMIT');
+  });
+}
+
+/** Throws unless the pictures' migration is the last this database has run: undoing it under a later one would run that one twice. */
+function checkPicturesLast(db) {
+  var at = db.prepare('PRAGMA user_version').get().user_version;
+  var own = MIGRATIONS.indexOf(V18_PICTURES) + 1;
+  if (at !== own) throw new Error('This database has changed since pictures were kept once (its schema is ' + at + ' and the undo is for ' + own + '): nothing was changed');
+}
+
+/** Takes the database back to the server before pictures.js, once no version names a picture. */
+function dropPictures(db) {
+  checkPicturesLast(db);
+  db.transaction(function () {
+    DROP_PICTURES.concat('PRAGMA user_version = ' + MIGRATIONS.indexOf(V18_PICTURES)).forEach(function (sql) { db.prepare(sql).run(); });
   });
 }
 
@@ -184,9 +222,12 @@ function openDatabase(file, migrations) {
     createInvitation: q('INSERT INTO invitations (token_hash, admin, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?)'),
     invitation: q('SELECT * FROM invitations WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?'),
     useInvitation: q('UPDATE invitations SET used_at = ?, used_by = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?'),
-    createSession: q('INSERT INTO sessions (id_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'),
+    createSession: q('INSERT INTO sessions (id_hash, user_id, created_at, expires_at, checked_at, recovered) VALUES (?, ?, ?, ?, ?, ?)'),
     sessionUser: q('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?'),
-    endSession: q('DELETE FROM sessions WHERE id_hash = ?')
+    sessionCheck: q('SELECT checked_at, recovered FROM sessions WHERE id_hash = ?'),
+    checkSession: q('UPDATE sessions SET checked_at = ?, recovered = 0 WHERE id_hash = ?'),
+    endSession: q('DELETE FROM sessions WHERE id_hash = ?'),
+    endExpired: q('DELETE FROM sessions WHERE expires_at <= ?')
   };
 
   // One transaction at a time; one started inside another joins it.
@@ -244,10 +285,17 @@ function openDatabase(file, migrations) {
       return row ? { admin: row.admin === 1, createdBy: row.created_by, expiresAt: row.expires_at } : null;
     },
     useInvitation: function (tokenHash, userId, now) { return stmts.useInvitation.run(now, userId, tokenHash, now).changes === 1; },
-    createSession: function (s) { stmts.createSession.run(s.idHash, s.userId, s.now, s.expiresAt); },
+    createSession: function (s) { stmts.createSession.run(s.idHash, s.userId, s.now, s.expiresAt, s.now, s.recovered ? 1 : 0); },
     sessionUser: function (idHash, now) { return toUser(stmts.sessionUser.get(idHash, now)); },
-    endSession: function (idHash) { stmts.endSession.run(idHash); }
+    /** When a session was last checked and whether it is a recovery code's: { at, recovered }; never, for one that has ended. */
+    sessionCheck: function (idHash) {
+      var row = stmts.sessionCheck.get(idHash) || { checked_at: 0, recovered: 0 };
+      return { at: row.checked_at, recovered: row.recovered === 1 };
+    },
+    checkSession: function (idHash, now) { stmts.checkSession.run(now, idHash); },
+    endSession: function (idHash) { stmts.endSession.run(idHash); },
+    endExpiredSessions: function (now) { stmts.endExpired.run(now); }
   };
 }
 
-module.exports = { openDatabase: openDatabase, databaseFile: databaseFile, MIGRATIONS: MIGRATIONS };
+module.exports = { openDatabase: openDatabase, databaseFile: databaseFile, checkPicturesLast: checkPicturesLast, dropPictures: dropPictures, MIGRATIONS: MIGRATIONS };

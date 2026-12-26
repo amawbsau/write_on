@@ -653,8 +653,8 @@ test('a named passkey is listed by its name, an unnamed one by its number; the q
     { id: 'c', createdAt: day, usedAt: null }
   ]);
   assert.deepEqual(rows.map(function (r) { return [r.label, r.name]; }), [['MacBook', 'MacBook'], ['Passkey 2', ''], ['Passkey 3', '']]);
-  assert.equal(Account.removePasskeyQuestion(rows[0]), 'Remove “MacBook”? The device or password manager that holds it won’t sign you in any more.');
-  assert.equal(Account.removePasskeyQuestion(rows[1]), 'Remove Passkey 2 (made 12 Dec 2026; not used yet)? The device or password manager that holds it won’t sign you in any more.');
+  assert.equal(Account.removePasskeyQuestion(rows[0]), 'Remove “MacBook”? The device or password manager that holds it won’t sign you in any more, and every device but this one is signed out.');
+  assert.equal(Account.removePasskeyQuestion(rows[1]), 'Remove Passkey 2 (made 12 Dec 2026; not used yet)? The device or password manager that holds it won’t sign you in any more, and every device but this one is signed out.');
 });
 
 test('signed out on the hosted app, a saved draft\'s line says it is on this device only, and offers to sign in (HO-05)', function () {
@@ -726,4 +726,59 @@ test('deleting the account says the published pages, their index, feed and @name
   assert.equal(Account.deleteQuestion({ handle: null, pages: [] }), start + '. This can’t be undone.', 'no @name: nothing was published');
   assert.match(Account.deleteQuestion(null), /, and any published pages with their index, feed and @name: their addresses stop working at once\. This can’t be undone\.$/, 'not known yet: said without a count');
   assert.match(Account.DELETED, /with its drafts and published pages on the server/);
+});
+
+/** An API that asks for a passkey again (ADR 0083) until one is used; `finish` is what the check answers. */
+function asking(finish) {
+  var s = { shown: false, calls: [] };
+  s.api = Account.client(function (route, init) {
+    s.calls.push(init.method + ' ' + route);
+    var made = route === '/api/auth/passkeys/begin' ? { ceremony: 'a1', options: {} } : { done: true };
+    var a = s.shown ? [200, made] : [403, { error: 'check_again' }];
+    if (route === '/api/auth/check/begin') a = [200, { ceremony: 'c1', options: { challenge: 'x' } }];
+    if (route === '/api/auth/check/finish') {
+      a = finish || [200, { checked: true }];
+      s.shown = a[0] === 200;
+    }
+    return Promise.resolve({ status: a[0], text: function () { return Promise.resolve(JSON.stringify(a[1])); } });
+  });
+  return s;
+}
+
+function keysThat(get, create) {
+  var answer = function (name) { return function () { return name ? Promise.reject(Object.assign(new Error('x'), { name: name })) : Promise.resolve({ id: 'k' }); }; };
+  return { get: answer(get), create: answer(create) };
+}
+
+test('ADR 0083: asked for a passkey again, a change is made once it is used', async function () {
+  var changes = [
+    ['DELETE /api/account', function (api) { return Account.deleteAccount(api, 'Ann', keysThat()); }],
+    ['POST /api/account/recovery-codes', function (api) { return Account.newRecoveryCodes(api, keysThat()); }],
+    ['POST /api/auth/passkeys/begin', function (api) { return Account.addPasskey(api, keysThat()); }]
+  ];
+  for (var i = 0; i < changes.length; i += 1) {
+    var s = asking();
+    assert.equal((await changes[i][1](s.api)).ok, true, changes[i][0]);
+    assert.deepEqual(s.calls.slice(0, 4), [changes[i][0], 'POST /api/auth/check/begin', 'POST /api/auth/check/finish', changes[i][0]]);
+  }
+});
+
+test('ADR 0083: with no passkey used, or one that isn\'t theirs, nothing is changed and the words say so', async function () {
+  var cancelled = asking();
+  var r = await Account.newRecoveryCodes(cancelled.api, keysThat('NotAllowedError'));
+  assert.deepEqual([r.ok, r.signedOut], [false, false]);
+  assert.match(r.message, /^Nothing was changed: .*recovery code, add a passkey first/);
+  assert.deepEqual(cancelled.calls, ['POST /api/account/recovery-codes', 'POST /api/auth/check/begin'], 'not tried again');
+  var wrong = await Account.deleteAccount(asking([403, { error: 'check_failed' }]).api, 'Ann', keysThat());
+  assert.deepEqual([wrong.ok, wrong.signedOut], [false, false]);
+  assert.match(wrong.message, /isn’t one of this account’s/);
+});
+
+test('ADR 0083: a browser that wants a press for each passkey sheet is given one: the new passkey is a press away', async function () {
+  var r = await Account.addPasskey(asking().api, keysThat(null, 'NotAllowedError'));
+  assert.equal(r.ok, false);
+  assert.match(r.message, /Press “Add a passkey” once more/);
+  var plain = asking();
+  plain.shown = true;
+  assert.equal((await Account.addPasskey(plain.api, keysThat(null, 'NotAllowedError'))).message, '', 'a cancel on its own says nothing, as before');
 });
