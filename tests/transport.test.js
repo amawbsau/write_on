@@ -144,8 +144,52 @@ test('served over http or https, a blocked request goes through the local relay 
     });
     assert.deepEqual(reply, { ok: true, status: 200, text: '{"relayed":true}', headers: { 'x-writeon-proxy': '1' } });
     assert.deepEqual(seen.map(function (s) { return s.url; }), [GHOST, '/__writeon_proxy?url=' + encodeURIComponent(GHOST)]);
-    assert.deepEqual(seen[1].options, { method: 'GET', headers: { Authorization: 'Ghost t' } });
+    assert.deepEqual(seen[0].options.headers, { Authorization: 'Ghost t' }, 'the blog itself never gets the relay\u2019s header');
+    assert.deepEqual(seen[1].options, { method: 'GET', headers: { Authorization: 'Ghost t', 'X-WriteOn-Relay': '1' } });
   }
+});
+
+/** The browser's workers: each of `list` is { scope, script, state }; removed gets the scopes unregistered. */
+function workersWith(list, controller, removed) {
+  return {
+    controller: controller ? { scriptURL: controller } : null,
+    getRegistrations: async function () {
+      return list.map(function (w) {
+        var r = { scope: w.scope, unregister: async function () { removed.push(w.scope); return true; } };
+        r[w.state || 'active'] = { scriptURL: w.script };
+        return r;
+      });
+    }
+  };
+}
+
+test('on this computer, a service worker over the page that isn\u2019t Write_On\u2019s own is removed, and the page it was in charge of is loaded again', async function () {
+  var home = 'http://localhost:8080/';
+  var own = home + 'sw.js';
+  var other = home + '__writeon_proxy?url=x';
+  var cases = [
+    ['another\u2019s, in charge', [{ scope: home, script: other }], other, [home], true],
+    ['another\u2019s, waiting', [{ scope: home, script: home + 'app.js', state: 'waiting' }], null, [home], false],
+    ['the relay\u2019s, elsewhere on the address', [{ scope: home + 'x/', script: other }], null, [home + 'x/'], false],
+    ['our own', [{ scope: home, script: own }], own, [], false],
+    ['our own being installed', [{ scope: home, script: own, state: 'installing' }], null, [], false],
+    ['another app\u2019s, elsewhere on the address', [{ scope: home + 'app/', script: home + 'app/sw.js' }], null, [], false],
+    ['ours in charge, another\u2019s beside it', [{ scope: home, script: own }, { scope: home + 'index', script: other }], own, [home + 'index'], false]
+  ];
+  for (var c of cases) {
+    var removed = [];
+    var again = await Transport.removeOtherWorkers(workersWith(c[1], c[2], removed), { hostname: 'localhost', href: home + 'index.html#a' });
+    assert.deepEqual(removed, c[3], c[0]);
+    assert.equal(again, c[4], c[0]);
+  }
+});
+
+test('anywhere else, or where the browser has no service workers, none is looked for', async function () {
+  var removed = [];
+  var other = 'https://write.example/other.js';
+  assert.equal(await Transport.removeOtherWorkers(workersWith([{ scope: 'https://write.example/', script: other }], other, removed), { hostname: 'write.example', href: 'https://write.example/' }), false);
+  assert.equal(await Transport.removeOtherWorkers(undefined, { hostname: 'localhost', href: 'http://localhost/' }), false);
+  assert.deepEqual(removed, []);
 });
 
 var CORS_HELP = 'Failed to fetch (Browsers block cross-origin requests unless CORS is enabled on the destination, served via Start_Write_On_Browser.bat / http://localhost:8765, or via Write_On.exe.)';

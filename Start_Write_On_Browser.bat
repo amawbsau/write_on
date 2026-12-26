@@ -36,11 +36,15 @@ function Test-BlockedIp {
     if ($b[0] -eq 100 -and $b[1] -ge 64 -and $b[1] -le 127) { return $true }
     if ($b[0] -eq 169 -and $b[1] -eq 254) { return $true }
     if ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) { return $true }
-    if ($b[0] -eq 192 -and $b[1] -eq 168) { return $true }
+    if ($b[0] -eq 192 -and ($b[1] -eq 168 -or ($b[1] -eq 0 -and $b[2] -eq 0))) { return $true }
+    if ($b[0] -eq 198 -and ($b[1] -eq 18 -or $b[1] -eq 19)) { return $true }
     if ($b[0] -ge 224) { return $true }
     return $false
   }
   $v6 = $Ip.GetAddressBytes()
+  $lead = [System.BitConverter]::ToString($v6, 0, 12)
+  if ($lead -eq '00-64-FF-9B-00-00-00-00-00-00-00-00') { return Test-BlockedIp ([System.Net.IPAddress]::new([byte[]]$v6[12..15])) }
+  if ($lead -eq '00-00-00-00-00-00-00-00-00-00-00-00' -or $lead.StartsWith('20-02-')) { return $true }
   if (($v6[0] -band 0xFE) -eq 0xFC) { return $true }
   if ($Ip.IsIPv6LinkLocal -or $Ip.IsIPv6Multicast -or $Ip.IsIPv6SiteLocal) { return $true }
   if ($Ip.Equals([System.Net.IPAddress]::IPv6None) -or $Ip.Equals([System.Net.IPAddress]::IPv6Any)) { return $true }
@@ -73,6 +77,100 @@ function Send-HttpResponse {
   $Stream.Flush()
 }
 
+# Whether Write_On's own page asked, with src/transport.js (the same rules as scripts/serve-ipad.js)
+function Test-FromWriteOn {
+  param([hashtable]$H)
+  if ($H['x-writeon-relay'] -ne '1' -or $H.ContainsKey('service-worker')) { return $false }
+  if ("localhost:$port", "127.0.0.1:$port" -notcontains $H['host']) { return $false }
+  if ($H.ContainsKey('origin') -and $H['origin'] -ne "http://$($H['host'])") { return $false }
+  if ($H.ContainsKey('sec-fetch-site') -and $H['sec-fetch-site'] -ne 'same-origin') { return $false }
+  if ($H.ContainsKey('sec-fetch-dest') -and $H['sec-fetch-dest'] -ne 'empty') { return $false }
+  return $true
+}
+
+# The relay's every answer: text, never a page or a script, whatever the other end calls it
+function Send-Relay {
+  param([System.IO.Stream]$Stream, [int]$StatusCode, [byte[]]$BodyBytes, [string]$Text, [string]$PostId)
+  $headers = @{
+    'Content-Type' = 'text/plain; charset=utf-8'
+    'X-Content-Type-Options' = 'nosniff'
+    'Content-Security-Policy' = "sandbox; default-src 'none'"
+    'Cross-Origin-Resource-Policy' = 'same-origin'
+    'X-WriteOn-Proxy' = '1'
+    'Cache-Control' = 'no-store'
+  }
+  if ($PostId) { $headers['X-Restli-Id'] = $PostId }
+  if ($Text) { $BodyBytes = [System.Text.Encoding]::UTF8.GetBytes($Text) }
+  Send-HttpResponse -Stream $Stream -StatusCode $StatusCode -ReasonPhrase 'Relay' -Headers $headers -BodyBytes $BodyBytes
+}
+
+# One https request to the first of these addresses that answers: they are already looked up and allowed, so
+# the name is not looked up again. The certificate must be the name's. A redirect is handed back, not followed.
+function Send-ToAddress {
+  param([System.Net.IPAddress[]]$Addresses, [System.Uri]$Uri, [string]$HostName, [string]$Method, [hashtable]$Headers, [byte[]]$Body)
+  $tcp = $null
+  foreach ($address in $Addresses) {
+    $tcp = [System.Net.Sockets.TcpClient]::new($address.AddressFamily)
+    try {
+      if ($tcp.ConnectAsync($address, $Uri.Port).Wait(10000)) { break }
+    } catch {
+      # Try the next address
+    }
+    $tcp.Close()
+    $tcp = $null
+  }
+  if ($null -eq $tcp) { throw 'could not connect' }
+  try {
+    $tcp.ReceiveTimeout = 45000
+    $tcp.SendTimeout = 45000
+    $tls = [System.Net.Security.SslStream]::new($tcp.GetStream())
+    $tls.AuthenticateAsClient($HostName, $null, [System.Security.Authentication.SslProtocols]::Tls12, $false)
+    $named = if ($Uri.IsDefaultPort) { $HostName } else { "${HostName}:$($Uri.Port)" }
+    $head = "$Method $($Uri.PathAndQuery) HTTP/1.1`r`nHost: $named`r`nConnection: close`r`nAccept-Encoding: identity`r`n"
+    foreach ($k in $Headers.Keys) { $head += "${k}: $($Headers[$k] -replace '[\r\n]', ' ')`r`n" }
+    if ($Method -ne 'GET' -and $Method -ne 'HEAD') { $head += "Content-Length: $($Body.Length)`r`n" } else { $Body = [byte[]]@() }
+    $headBytes = [System.Text.Encoding]::ASCII.GetBytes($head + "`r`n")
+    $tls.Write($headBytes, 0, $headBytes.Length)
+    $tls.Write($Body, 0, $Body.Length)
+    $tls.Flush()
+    $all = [System.IO.MemoryStream]::new()
+    $tls.CopyTo($all)
+  } finally {
+    $tcp.Close()
+  }
+  return Read-Answer $all.ToArray() $Method
+}
+
+# An HTTP answer read whole: its status, its x-restli-id and its body, put together when sent in chunks
+function Read-Answer {
+  param([byte[]]$Bytes, [string]$Method)
+  $latin = [System.Text.Encoding]::GetEncoding(28591)
+  $raw = $latin.GetString($Bytes)
+  $end = $raw.IndexOf("`r`n`r`n")
+  if ($end -lt 0 -or $raw -notmatch '^HTTP/1\.[01] (\d{3})') { throw 'no answer' }
+  $status = [int]$matches[1]
+  $head = $raw.Substring(0, $end)
+  $body = $raw.Substring($end + 4)
+  if ($head -match '(?im)^transfer-encoding:.*chunked') {
+    $whole = [System.Text.StringBuilder]::new()
+    $at = 0
+    while ($true) {
+      $line = $body.IndexOf("`r`n", $at)
+      if ($line -lt 0) { throw 'the answer was cut short' }
+      $size = [System.Convert]::ToInt32($body.Substring($at, $line - $at).Split(';')[0].Trim(), 16)
+      if ($size -eq 0) { break }
+      if ($line + 2 + $size -gt $body.Length) { throw 'the answer was cut short' }
+      [void]$whole.Append($body, $line + 2, $size)
+      $at = $line + 4 + $size
+    }
+    $body = $whole.ToString()
+  } elseif ($Method -ne 'HEAD' -and $head -match '(?im)^content-length:\s*(\d+)' -and $body.Length -lt [long]$matches[1]) {
+    throw 'the answer was cut short'
+  }
+  $postId = if ($head -match '(?im)^x-restli-id:[ \t]*([^\r\n]*)') { $matches[1] } else { '' }
+  return @{ Status = $status; Body = $latin.GetBytes($body); PostId = $postId }
+}
+
 $pingHandler = [System.Net.Http.HttpClientHandler]::new()
 $pingClient = [System.Net.Http.HttpClient]::new($pingHandler)
 $pingClient.Timeout = [TimeSpan]::FromMilliseconds(800)
@@ -85,11 +183,6 @@ try {
 } catch {
   # Not already running; start listener below
 }
-
-$proxyHandler = [System.Net.Http.HttpClientHandler]::new()
-$proxyHandler.AllowAutoRedirect = $false
-$proxyClient = [System.Net.Http.HttpClient]::new($proxyHandler)
-$proxyClient.Timeout = [TimeSpan]::FromSeconds(45)
 
 $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $port)
 $listener.Start()
@@ -185,11 +278,15 @@ try {
 
       if ($reqPath -eq '/' -or $reqPath -eq '/write_on.html') {
         $pageBytes = [System.IO.File]::ReadAllBytes($htmlPath)
-        Send-HttpResponse -Stream $stream -StatusCode 200 -ReasonPhrase 'OK' -Headers @{ 'Content-Type' = 'text/html; charset=utf-8'; 'Cache-Control' = 'no-cache' } -BodyBytes $pageBytes
+        Send-HttpResponse -Stream $stream -StatusCode 200 -ReasonPhrase 'OK' -Headers @{ 'Content-Type' = 'text/html; charset=utf-8'; 'Cache-Control' = 'no-cache'; 'X-Content-Type-Options' = 'nosniff'; 'Referrer-Policy' = 'no-referrer'; 'Content-Security-Policy' = "script-src 'self' 'unsafe-inline'; worker-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'" } -BodyBytes $pageBytes
         continue
       }
 
       if ($reqPath -eq '/__writeon_proxy') {
+        if (-not (Test-FromWriteOn $reqHeaders)) {
+          Send-Relay -Stream $stream -StatusCode 403 -Text 'The relay answers only Write_On'
+          continue
+        }
         $targetParam = ''
         foreach ($pair in ($reqQuery -split '&')) {
           if ($pair -match '^url=(.*)$') {
@@ -198,50 +295,35 @@ try {
           }
         }
         $targetUri = $null
-        if (-not [System.Uri]::TryCreate($targetParam, [System.UriKind]::Absolute, [ref]$targetUri) -or $targetUri.Scheme -ne 'https') {
-          Send-HttpResponse -Stream $stream -StatusCode 403 -ReasonPhrase 'Forbidden' -Headers @{ 'Content-Type' = 'text/plain; charset=utf-8'; 'X-WriteOn-Proxy' = '1' } -BodyBytes ([System.Text.Encoding]::UTF8.GetBytes('Proxy allows https:// URLs only'))
+        if (-not [System.Uri]::TryCreate($targetParam, [System.UriKind]::Absolute, [ref]$targetUri) -or $targetUri.Scheme -ne 'https' -or $targetUri.UserInfo) {
+          Send-Relay -Stream $stream -StatusCode 403 -Text 'Proxy allows https:// URLs only, with no name or password'
           continue
         }
-        $uHost = $targetUri.DnsSafeHost.ToLowerInvariant()
+        $uHost = if ($targetUri.HostNameType -eq 'Dns') { $targetUri.IdnHost.ToLowerInvariant() } else { $targetUri.DnsSafeHost }
         if ([string]::IsNullOrWhiteSpace($uHost) -or $uHost -eq 'localhost' -or $uHost.EndsWith('.localhost') -or $uHost.EndsWith('.local') -or $uHost.EndsWith('.internal')) {
-          Send-HttpResponse -Stream $stream -StatusCode 403 -ReasonPhrase 'Forbidden' -Headers @{ 'Content-Type' = 'text/plain; charset=utf-8'; 'X-WriteOn-Proxy' = '1' } -BodyBytes ([System.Text.Encoding]::UTF8.GetBytes('Blocked local target'))
+          Send-Relay -Stream $stream -StatusCode 403 -Text 'Blocked local target'
           continue
         }
         try {
           $addrs = [System.Net.Dns]::GetHostAddresses($uHost)
-          $blocked = $false
-          foreach ($a in $addrs) {
-            if (Test-BlockedIp $a) { $blocked = $true; break }
-          }
-          if ($addrs.Length -eq 0 -or $blocked) {
-            Send-HttpResponse -Stream $stream -StatusCode 403 -ReasonPhrase 'Forbidden' -Headers @{ 'Content-Type' = 'text/plain; charset=utf-8'; 'X-WriteOn-Proxy' = '1' } -BodyBytes ([System.Text.Encoding]::UTF8.GetBytes('Blocked private IP target'))
-            continue
-          }
         } catch {
-          Send-HttpResponse -Stream $stream -StatusCode 502 -ReasonPhrase 'Bad Gateway' -Headers @{ 'Content-Type' = 'text/plain; charset=utf-8'; 'X-WriteOn-Proxy' = '1' } -BodyBytes ([System.Text.Encoding]::UTF8.GetBytes('DNS lookup failed'))
+          Send-Relay -Stream $stream -StatusCode 502 -Text 'DNS lookup failed'
+          continue
+        }
+        if ($addrs.Length -eq 0 -or @($addrs | Where-Object { Test-BlockedIp $_ }).Count -gt 0) {
+          Send-Relay -Stream $stream -StatusCode 403 -Text 'Blocked private IP target'
           continue
         }
 
-        $outMsg = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($method), $targetUri)
-        foreach ($allowed in @('authorization', 'accept', 'accept-version', 'linkedin-version', 'x-restli-protocol-version')) {
-          if ($reqHeaders.ContainsKey($allowed)) {
-            [void]$outMsg.Headers.TryAddWithoutValidation($allowed, $reqHeaders[$allowed])
-          }
-        }
-        if ($method -ne 'GET' -and $method -ne 'HEAD' -and $reqBodyBytes.Length -gt 0) {
-          $outContent = [System.Net.Http.ByteArrayContent]::new($reqBodyBytes)
-          if ($reqHeaders.ContainsKey('content-type')) {
-            [void]$outContent.Headers.TryAddWithoutValidation('Content-Type', $reqHeaders['content-type'])
-          }
-          $outMsg.Content = $outContent
+        $outHeaders = @{}
+        foreach ($allowed in @('authorization', 'content-type', 'accept', 'accept-version', 'linkedin-version', 'x-restli-protocol-version')) {
+          if ($reqHeaders.ContainsKey($allowed)) { $outHeaders[$allowed] = $reqHeaders[$allowed] }
         }
         try {
-          $upResp = $proxyClient.SendAsync($outMsg).GetAwaiter().GetResult()
-          $upBytes = $upResp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
-          $ct = if ($upResp.Content.Headers.ContentType) { $upResp.Content.Headers.ContentType.ToString() } else { 'application/octet-stream' }
-          Send-HttpResponse -Stream $stream -StatusCode ([int]$upResp.StatusCode) -ReasonPhrase 'OK' -Headers @{ 'Content-Type' = $ct; 'X-WriteOn-Proxy' = '1'; 'Cache-Control' = 'no-store' } -BodyBytes $upBytes
+          $answer = Send-ToAddress -Addresses $addrs -Uri $targetUri -HostName $uHost -Method $method -Headers $outHeaders -Body $reqBodyBytes
+          Send-Relay -Stream $stream -StatusCode $answer.Status -BodyBytes $answer.Body -PostId $answer.PostId
         } catch {
-          Send-HttpResponse -Stream $stream -StatusCode 502 -ReasonPhrase 'Bad Gateway' -Headers @{ 'Content-Type' = 'text/plain; charset=utf-8'; 'X-WriteOn-Proxy' = '1' } -BodyBytes ([System.Text.Encoding]::UTF8.GetBytes($_.Exception.Message))
+          Send-Relay -Stream $stream -StatusCode 502 -Text "Upstream relay failed: $($_.Exception.Message)"
         }
         continue
       }

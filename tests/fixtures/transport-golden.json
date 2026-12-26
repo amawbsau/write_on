@@ -2903,7 +2903,8 @@
     "options": {
      "method": "GET",
      "headers": {
-      "Authorization": "Ghost t"
+      "Authorization": "Ghost t",
+      "X-WriteOn-Relay": "1"
      }
     }
    }
@@ -2936,7 +2937,8 @@
     "options": {
      "method": "GET",
      "headers": {
-      "Authorization": "Ghost t"
+      "Authorization": "Ghost t",
+      "X-WriteOn-Relay": "1"
      }
     }
    }
@@ -2969,7 +2971,8 @@
     "options": {
      "method": "GET",
      "headers": {
-      "Authorization": "Ghost t"
+      "Authorization": "Ghost t",
+      "X-WriteOn-Relay": "1"
      }
     }
    }
@@ -3061,7 +3064,9 @@
     "fetch": "/__writeon_proxy?url=https%3A%2F%2Fblog.example%2Fx",
     "options": {
      "method": "GET",
-     "headers": {}
+     "headers": {
+      "X-WriteOn-Relay": "1"
+     }
     }
    }
   ],
