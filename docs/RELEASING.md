@@ -39,16 +39,18 @@ Then it makes a draft release `v<version>` on that commit, uploads the zip as `W
 
 ### If it refuses
 
-Nothing is public. Do what the summary says, then start again from step 1.
+Under **Not released** in the summary, nothing was made and nothing is public. Do what it says, then start again from step 1. Under **The release failed**, GitHub didn't answer as it should: the last two rows.
 
 | It says | Do this |
 |---|---|
 | Checks, or the Windows run, hasn't finished | Wait for it. |
 | Checks didn't pass, or never ran for this commit on `main` | Release the newest commit of `main`, or have the fault fixed first. |
 | The app hasn't been tested on Windows at this commit, or the Windows run no longer has its zip | **Actions**, **Windows**, **Run workflow**: the branch `main`, and the commit's full id in the box. The Windows run starts by itself only when a file it is about changes. |
+| The newest Windows run didn't pass | Have the fault fixed first. If the run was cancelled, start another as in the row above. |
 | The version is already published | Raise the version ("The version", above). |
 | There is already a draft release | On the [Releases page](https://github.com/amawbsau/write_on/releases), delete the draft. |
 | The notes are missing, or have no place for the SHA-256 | Have them written and merged. That makes a new commit, which needs its own Windows run. |
+| GitHub answered with an error | Start again. If it happens twice, have it looked at. |
 | The release wasn't finished | Look at the Releases page. If the release says **Draft**, delete it. If it doesn't, it is published. |
 
 ## The notes
