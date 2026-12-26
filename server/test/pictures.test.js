@@ -1,6 +1,6 @@
 'use strict';
 
-// Pictures kept once per draft (server/lib/pictures.js, docs/adr/0083): a version keeps its own
+// Pictures kept once per draft (server/lib/pictures.js, docs/adr/0085): a version keeps its own
 // words and names its pictures, which are sealed beside it; every version reads back as it was
 // saved, byte for byte; a picture goes when the last version that shows it does; and what was
 // stored before reads as before, can be packed, and can be put back as it was.
@@ -159,11 +159,14 @@ test('after a key rotation pictures are found again, resealed, and read with the
   s.db.close();
 });
 
-/** A database as the server before this one made it: schema 16, every version whole. */
+// The migrations before the pictures' own, wherever others put it in the list.
+var BEFORE = db.MIGRATIONS.slice(0, db.MIGRATIONS.findIndex(function (m) { return /^CREATE TABLE pictures /.test(m[0]); }));
+
+/** A database as the server before pictures.js made it: every version whole. */
 function oldDatabase(key) {
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-pictures-'));
   var file = path.join(dir, 'write_on.sqlite');
-  var store = db.openDatabase(file, db.MIGRATIONS.slice(0, 16));
+  var store = db.openDatabase(file, BEFORE);
   store.createUser({ id: 'ada', name: 'ada', admin: false, now: 1 });
   store.createUser({ id: 'bo', name: 'bo', admin: false, now: 1 });
   var sealer = encryption.createSealer(encryption.parseKeys(key));
@@ -204,6 +207,7 @@ test('a database from the server before reads as it was, is packed, and can be p
   var env = { WRITE_ON_DATA_DIR: old.dir, WRITE_ON_DRAFT_KEYS: key };
   var before = whole(old);
   var schemaBefore = schema(old.file);
+  assert.equal(schemaBefore.version, BEFORE.length);
   function reads(note) {
     var s = setup(old.file, key);
     Object.keys(old.kinds).forEach(function (title, i) {
@@ -229,6 +233,22 @@ test('a database from the server before reads as it was, is packed, and can be p
   assert.deepEqual(schema(old.file), schemaBefore, 'and the database as the server before made it');
   assert.equal(program.run(env, ['--undo'], say).changed, 0, 'undone twice does nothing');
   reads('upgraded again');
+});
+
+test('undo leaves the schema alone once a later migration has run, so upgrading again repeats none', function () {
+  var key = newKey('k1');
+  var old = oldDatabase(key);
+  var later = db.MIGRATIONS.concat([['ALTER TABLE users ADD COLUMN later INTEGER NOT NULL DEFAULT 0']]);
+  db.openDatabase(old.file, later).close();
+  var store = db.openDatabase(old.file, later);
+  db.dropPictures(store);
+  store.close();
+  assert.equal(schema(old.file).version, later.length);
+  db.openDatabase(old.file, later).close();
+  var s = setup(old.file, key);
+  s.drafts.save('ada', { text: 'still works', meta: { images: { a: image('a', picture()) } } });
+  assert.equal(count(s.db, 'pictures'), 1);
+  s.db.close();
 });
 
 test('undo refuses when the disk has no room for the pictures again, and changes nothing', function () {

@@ -126,11 +126,11 @@ var V16_READWISE = [
   'CREATE INDEX readwise_tokens_key ON readwise_tokens (key_id)'
 ];
 
-// Pictures kept once per draft (pictures.js, ADR 0083), sealed under the drafts keys, and which versions
+// Pictures kept once per draft (pictures.js, ADR 0085), sealed under the drafts keys, and which versions
 // show each: one goes when the last version that shows it does. Nothing stored is rewritten here, so an
 // upgrade takes no longer than before; server/pictures.js does that, both ways. The two size indexes answer
-// how much a writer stores without reading any of it. dropPictures undoes this migration: keep them together.
-var V17_PICTURES = [
+// how much a writer stores without reading any of it. dropPictures undoes this migration, wherever it is in the list: keep them together.
+var PICTURES = [
   'CREATE TABLE pictures (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, draft_id TEXT NOT NULL REFERENCES drafts(id) ON DELETE CASCADE, name TEXT NOT NULL, scheme TEXT NOT NULL, key_id TEXT NOT NULL, body BLOB NOT NULL)',
   'CREATE INDEX pictures_name ON pictures (draft_id, name)',
   'CREATE INDEX pictures_key ON pictures (key_id)',
@@ -140,9 +140,9 @@ var V17_PICTURES = [
   'CREATE INDEX version_pictures_picture ON version_pictures (picture_id)',
   'CREATE TRIGGER pictures_unused AFTER DELETE ON version_pictures WHEN NOT EXISTS (SELECT 1 FROM version_pictures WHERE picture_id = OLD.picture_id) BEGIN DELETE FROM pictures WHERE id = OLD.picture_id; END'
 ];
-var DROP_PICTURES = ['DROP TABLE version_pictures', 'DROP TABLE pictures', 'DROP INDEX versions_size', 'PRAGMA user_version = 16'];
+var DROP_PICTURES = ['DROP TABLE version_pictures', 'DROP TABLE pictures', 'DROP INDEX versions_size'];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE, V17_PICTURES];
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE, PICTURES];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;
@@ -172,9 +172,17 @@ function migrate(db, migrations) {
   });
 }
 
-/** Takes the database back to the server before pictures.js, once no version names a picture. */
+/**
+ * Takes the database back to the server before pictures.js, once no version names a picture. If a
+ * later migration has run, the empty tables stay: that server doesn't mind them, and taking the
+ * version back past the later one would run it twice.
+ */
 function dropPictures(db) {
-  db.transaction(function () { DROP_PICTURES.forEach(function (sql) { db.prepare(sql).run(); }); });
+  var before = MIGRATIONS.indexOf(PICTURES);
+  if (db.prepare('PRAGMA user_version').get().user_version !== before + 1) return;
+  db.transaction(function () {
+    DROP_PICTURES.concat('PRAGMA user_version = ' + before).forEach(function (sql) { db.prepare(sql).run(); });
+  });
 }
 
 /** Opens (and if need be creates) the database at `file`, or ':memory:' for tests. */

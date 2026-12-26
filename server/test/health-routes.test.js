@@ -1,6 +1,6 @@
 'use strict';
 
-// GET /api/health/backup (server/lib/health-routes.js, docs/adr/0083): a monitor learns from the
+// GET /api/health/backup (server/lib/health-routes.js, docs/adr/0085): a monitor learns from the
 // status alone that no good backup was made lately, and a stranger learns no more than that.
 var test = require('node:test');
 var assert = require('node:assert/strict');

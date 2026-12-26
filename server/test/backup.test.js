@@ -267,7 +267,7 @@ test('newest is when the last finished backup was made, or null', function () {
 });
 
 // Memory stays bounded whatever the database's size: here one several times the limit, made,
-// checked and restored by the programs as they run on the server. ADR 0083 has the run over 2 GiB.
+// checked and restored by the programs as they run on the server. ADR 0085 has the run over 2 GiB.
 test('a large database is backed up, checked and restored in a fraction of its size in memory', function () {
   var MiB = 1024 * 1024;
   var root = tempDir();

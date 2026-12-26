@@ -1,6 +1,6 @@
 'use strict';
 
-// Pictures kept once per draft (docs/adr/0083). A save carries every picture of its draft, and
+// Pictures kept once per draft (docs/adr/0085). A save carries every picture of its draft, and
 // every save is a version, so a version's text is stored without its large pictures: each is
 // sealed once in `pictures`, bound to its writer and draft, and the versions that show it name it
 // (`version_pictures`; the database drops a picture with the last version that does, db.js).

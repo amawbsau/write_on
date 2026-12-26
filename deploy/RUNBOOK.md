@@ -322,7 +322,7 @@ the newest backup or the last off-site copy is more than 26 hours old.
 While a backup is made or checked, the disk needs room for one more copy of the database, and the
 14 kept take 14 times a backup's size: `deploy.sh status` says how much is free. Memory doesn't
 matter: a database of 2.35 GB took 10 seconds to back up, 5 to check and 5 to restore, in under
-100 MB (docs/adr/0083).
+100 MB (docs/adr/0085).
 
 **Check now and then** that last night's backup is there: `sudo sh /opt/write_on/deploy/deploy.sh
 status` names the newest backup and its age (a ✗ if it is more than 26 hours old), the disk space
@@ -342,7 +342,7 @@ backup made before it without telling them: a restore brings their account back.
 ### Pictures kept once
 
 From December 2026 the server stores each picture once per draft, not again with every save
-(docs/adr/0083). An upgrade to that version rewrites nothing already stored. **Once, after it**, let
+(docs/adr/0085). An upgrade to that version rewrites nothing already stored. **Once, after it**, let
 the versions saved before share their pictures too; it takes about 15 seconds for 2 GB:
 
 ```bash

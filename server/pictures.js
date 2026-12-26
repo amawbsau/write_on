@@ -1,6 +1,6 @@
 'use strict';
 
-// Rewrites how the versions already stored keep their pictures (docs/adr/0083; deploy/RUNBOOK.md,
+// Rewrites how the versions already stored keep their pictures (docs/adr/0085; deploy/RUNBOOK.md,
 // "Pictures kept once"). Stop the server first. It reads the server's settings, rewrites one
 // version at a time, each its own transaction, so it can be stopped and run again, and prints
 // counts alone:

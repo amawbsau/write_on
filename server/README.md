@@ -140,7 +140,7 @@ A save past the writer's limits (`WRITE_ON_SAVES_PER_MINUTE`, `WRITE_ON_WRITER_S
 reading and deleting still work. The page keeps the words on the device, says so and tries again.
 
 Large pictures (data URLs of 1 KB or more) are stored once per draft, beside the versions that show
-them (`lib/pictures.js`, [ADR 0083](../docs/adr/0083-backups-of-any-size-pictures-kept-once-and-limits.md));
+them (`lib/pictures.js`, [ADR 0085](../docs/adr/0085-backups-of-any-size-pictures-kept-once-and-limits.md));
 the API is the same, and every version reads back byte for byte. `node server/pictures.js --pack`
 does the same for versions stored before, `--undo` puts them all back for the server before; stop
 the server for either. Every save is a version, so to wind back the page saves an old version's text and meta as a new

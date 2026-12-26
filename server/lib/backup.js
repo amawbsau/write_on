@@ -8,7 +8,7 @@
 // never lost, and the plain copy lives only in the data directory, only until it is sealed.
 //
 // A backup is made, checked and restored a piece at a time, so its size is bounded by the disk and
-// never by memory (docs/adr/0083). A backup file, format 2:
+// never by memory (docs/adr/0085). A backup file, format 2:
 //   MAGIC | key id length (1 byte) | key id | salt (32) | pieces
 // The salt and the backup key give this file a key of its own (HKDF-SHA-256, with the header before
 // the salt bound in). Each piece is CHUNK bytes of the database (the last may be fewer) and its tag

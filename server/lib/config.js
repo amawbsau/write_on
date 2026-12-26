@@ -178,7 +178,7 @@ function loadConfig(env) {
     drawing: path.resolve(env.WRITE_ON_DRAWING || DEFAULT_DRAWING),
     dataDir: dataDir,
     backupDir: backupDir(env, dataDir),
-    // What one writer may send and store (docs/adr/0083): saves of drafts a minute, and bytes of drafts, history and pictures.
+    // What one writer may send and store (docs/adr/0085): saves of drafts a minute, and bytes of drafts, history and pictures.
     savesPerMinute: parseCount(env, 'WRITE_ON_SAVES_PER_MINUTE', 240, problems),
     writerStorage: parseCount(env, 'WRITE_ON_WRITER_STORAGE_MB', 5120, problems) * 1048576,
     authProvider: provider.name,

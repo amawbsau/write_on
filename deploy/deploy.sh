@@ -336,7 +336,7 @@ restore_lines() {
     "  sudo docker compose start server"
 }
 
-# Whether commit $1's server can read versions that share their pictures (docs/adr/0083).
+# Whether commit $1's server can read versions that share their pictures (docs/adr/0085).
 reads_pictures() { git -C "$repo" cat-file -e "$1:server/pictures.js" 2>/dev/null; }
 
 # Before going back to a server that can't: stops this one and puts the pictures back in each version.
@@ -447,7 +447,7 @@ rollback() {
   say "Rolled back to $(commit_line "$target"). The database is as it was."
   newest=$(newest_backup)
   if ! reads_pictures "$target"; then
-    note "That server can't open backups made since pictures were kept once (docs/adr/0083): come forward again before restoring one."
+    note "That server can't open backups made since pictures were kept once (docs/adr/0085): come forward again before restoring one."
   elif [ -n "$newest" ]; then restore_lines "$(basename "$newest")" "the newest backup" | sed 's/^/   /'; fi
   say "The next upgrade ($me upgrade) brings the checkout back to its branch."
   exit 0
