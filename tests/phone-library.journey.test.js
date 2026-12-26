@@ -21,6 +21,9 @@ var OWNER = { width: 384, height: 685 }; // the owner's phone, in CSS px of page
 var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark'];
 var WIDTHS = [360, 384, 412];
 var DAY = 24 * 3600 * 1000;
+// Room the search keeps beyond its placeholder, in every theme and size: another machine's or a
+// phone's text is a few px wider than this one's (GitHub's runner measured 3.3 px less room).
+var SEARCH_SPARE = 8;
 var ROWS_FLOOR = 8; // 9 are in view as built, in Midnight blue and in light; today's Library showed 2
 
 var TITLES = [
@@ -313,7 +316,7 @@ THEMES.forEach(function (theme) {
             for (var b2 = a + 1; b2 < row.length; b2 += 1) assert.ok(!overlap(row[a].target, row[b2].target), where + ': the targets of ' + names[a] + ' and ' + names[b2] + ' don\'t overlap');
           }
           assert.equal(lib.placeholder, 'Search…', where);
-          assert.ok(lib.placeholderRoom >= 0 && lib.search.width >= 64, where + ': the search (' + lib.search.width + ' px) has room for its word, ' + lib.placeholderRoom.toFixed(1) + ' px to spare');
+          assert.ok(lib.placeholderRoom >= SEARCH_SPARE && lib.search.width >= 64, where + ': the search (' + lib.search.width + ' px) has room for its word, ' + lib.placeholderRoom.toFixed(1) + ' px to spare');
           assert.equal(lib.newName, '+ New', where + ': + New keeps its name');
           assert.equal(lib.searchName, 'Search drafts by title and text', where);
           assert.equal(lib.folderName, '+ Folder', where + ': the folder button keeps its name');
