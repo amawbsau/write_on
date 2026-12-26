@@ -720,11 +720,11 @@ test('deleting the account: the name to type is in the label, and a wrong one sa
 test('deleting the account says the published pages, their index, feed and @name go too (HO-11)', function () {
   var start = 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version';
   assert.equal(Account.deleteQuestion({ handle: 'hazel', pages: [{}, {}, {}] }),
-    start + ', and your 3 published pages, your index, its feed and your @name, @hazel: their addresses stop working at once. This can’t be undone.');
+    start + ', and your 3 published pages, your index, its feed and your @name, @hazel: their addresses stop working at once, and no one, you included, can claim the @name again. This can’t be undone.');
   assert.match(Account.deleteQuestion({ handle: 'hazel', pages: [{}] }), /, and your published page, your index, its feed and your @name, @hazel: /);
-  assert.match(Account.deleteQuestion({ handle: 'hazel', pages: [] }), /every draft and version, and your index, its feed and your @name, @hazel: their addresses stop working at once\./);
+  assert.match(Account.deleteQuestion({ handle: 'hazel', pages: [] }), /every draft and version, and your index, its feed and your @name, @hazel: their addresses stop working at once, and no one, you included, can claim the @name again\./);
   assert.equal(Account.deleteQuestion({ handle: null, pages: [] }), start + '. This can’t be undone.', 'no @name: nothing was published');
-  assert.match(Account.deleteQuestion(null), /, and any published pages with their index, feed and @name: their addresses stop working at once\. This can’t be undone\.$/, 'not known yet: said without a count');
+  assert.match(Account.deleteQuestion(null), /, and any published pages with their index, feed and @name: their addresses stop working at once, and no one, you included, can claim the @name again\. This can’t be undone\.$/, 'not known yet: said without a count');
   assert.match(Account.DELETED, /with its drafts and published pages on the server/);
 });
 
@@ -753,6 +753,7 @@ function keysThat(get, create) {
 test('ADR 0083: asked for a passkey again, a change is made once it is used', async function () {
   var changes = [
     ['DELETE /api/account', function (api) { return Account.deleteAccount(api, 'Ann', keysThat()); }],
+    ['DELETE /api/account/passkey?id=p1', function (api) { return Account.removePasskey(api, 'p1', keysThat()); }],
     ['POST /api/account/recovery-codes', function (api) { return Account.newRecoveryCodes(api, keysThat()); }],
     ['POST /api/auth/passkeys/begin', function (api) { return Account.addPasskey(api, keysThat()); }]
   ];

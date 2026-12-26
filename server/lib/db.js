@@ -149,7 +149,17 @@ var V18_PICTURES = [
 ];
 var DROP_PICTURES = ['DROP TABLE version_pictures', 'DROP TABLE pictures', 'DROP INDEX versions_size'];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE, V17_SESSION_CHECKS, V18_PICTURES];
+// The @names of writers whose accounts are deleted, the current one and the old: no one's again (pages.js, ADR 0088).
+// The name alone, in the alphabet's order: not whose it was, or when. The database keeps them itself as the person's row
+// goes, whatever deletes it. Safe to run twice, as going back to the server before the pictures and forward again does (AGAIN).
+var V19_RESERVED_HANDLES = [
+  'CREATE TABLE IF NOT EXISTS reserved_handles (handle TEXT PRIMARY KEY) WITHOUT ROWID',
+  'CREATE TRIGGER IF NOT EXISTS users_reserve_handles BEFORE DELETE ON users BEGIN INSERT OR IGNORE INTO reserved_handles SELECT handle FROM handles WHERE user_id = OLD.id UNION SELECT handle FROM handle_redirects WHERE user_id = OLD.id; END'
+];
+
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE, V17_SESSION_CHECKS, V18_PICTURES, V19_RESERVED_HANDLES];
+// Migrations later than the pictures' that may run twice: those can be undone under them, and what these made stays.
+var AGAIN = [V19_RESERVED_HANDLES];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;
@@ -179,11 +189,12 @@ function migrate(db, migrations) {
   });
 }
 
-/** Throws unless the pictures' migration is the last this database has run: undoing it under a later one would run that one twice. */
+/** Throws unless every migration this database has run since the pictures' may run again (AGAIN): undoing it under any other would run that one twice. */
 function checkPicturesLast(db) {
   var at = db.prepare('PRAGMA user_version').get().user_version;
   var own = MIGRATIONS.indexOf(V18_PICTURES) + 1;
-  if (at !== own) throw new Error('This database has changed since pictures were kept once (its schema is ' + at + ' and the undo is for ' + own + '): nothing was changed');
+  var known = at >= own && at <= MIGRATIONS.length;
+  if (!known || !MIGRATIONS.slice(own, at).every(function (m) { return AGAIN.indexOf(m) !== -1; })) throw new Error('This database has changed since pictures were kept once (its schema is ' + at + ' and the undo is for ' + own + '): nothing was changed');
 }
 
 /** Takes the database back to the server before pictures.js, once no version names a picture. */

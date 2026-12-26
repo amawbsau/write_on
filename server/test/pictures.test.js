@@ -230,18 +230,21 @@ test('a database from the server before reads as it was, is packed, and can be p
   assert.equal(program.run(env, ['--pack'], say).changed, 0, 'again changes nothing');
   assert.equal(program.run(env, ['--undo'], say).changed, 12);
   assert.deepEqual(whole(old), before, 'every version as it was, byte for byte');
-  assert.deepEqual(schema(old.file), schemaBefore, 'and the database as the server before made it');
+  // The @names no one may have again (ADR 0088) stay: that server doesn't read them, and coming forward keeps them.
+  var after = schema(old.file);
+  after.made = after.made.filter(function (made) { return !/reserve/.test(made.name); });
+  assert.deepEqual(after, schemaBefore, 'and the rest of the database as the server before made it');
   assert.equal(program.run(env, ['--undo'], say).changed, 0, 'undone twice does nothing');
   reads('upgraded again');
 });
 
-test('undo refuses, changing nothing, unless its migration is the last to have run', function () {
+test('undo refuses, changing nothing, after a migration it doesn\'t know can be run twice', function () {
   var key = newKey('k1');
   var old = oldDatabase(key);
   var env = { WRITE_ON_DATA_DIR: old.dir, WRITE_ON_DRAFT_KEYS: key };
   program.run(env, ['--pack'], function () {});
   var raw = new DatabaseSync(old.file);
-  raw.exec('PRAGMA user_version = ' + (BEFORE.length + 2));
+  raw.exec('PRAGMA user_version = ' + (db.MIGRATIONS.length + 1));
   raw.close();
   var before = [whole(old), schema(old.file)];
   assert.throws(function () { program.run(env, ['--undo'], function () {}); }, /its schema is \d+ and the undo is for \d+\): nothing was changed/);

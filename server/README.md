@@ -93,7 +93,7 @@ The rules, each held by a test named `security: ...`:
 - **Sessions** are 256 random bits in a `__Host-write_on` cookie: `Secure`, `HttpOnly`,
   `SameSite=Lax`, `Path=/`, no `Domain`, thirty days. A new session ends the one the browser had. Expired ones are
   deleted when the server starts and whenever a session does.
-- **Asked again** (ADR 0083): adding a passkey, making new recovery codes and deleting the account need a
+- **Asked again** (ADR 0083, 0088): adding or removing a passkey, making new recovery codes and deleting the account need a
   passkey used in the session within the last five minutes, or answer 403 `check_again`. A recovery code
   counts for its five minutes, and a session begun with one may add a passkey at any time, until it has.
 - **CSRF**: every request other than GET and HEAD must carry `Origin: <WRITE_ON_ORIGIN>` and
@@ -273,7 +273,7 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 |---|---|---|
 | `GET /api/account` | | `{ user, passkeys: [{ id, label, createdAt, usedAt }], recoveryCodesLeft }`; `label` is the name the writer gave the passkey, `''` until they do |
 | `PUT /api/account/passkey?id=` | `{ label }` | `{ passkey: { id, label } }`: named, or with `''` back to its number; 400 `bad_label` unless one line of at most 40 characters, or for any other field |
-| `DELETE /api/account/passkey?id=` | | `{ passkeys: n, signedOut: n }`: how many are left, and how many of the person's other sessions ended with it (ADR 0083); 409 `last_passkey` for the only one |
+| `DELETE /api/account/passkey?id=` | | `{ passkeys: n, signedOut: n }`: how many are left, and how many of the person's other sessions ended with it (ADR 0083); 409 `last_passkey` for the only one; 403 `check_again` |
 | `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working; 403 `check_again` |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
 | `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice, goals, writingLog }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null`; `goals` is `{ goals, updatedAt }` ("Goals & habits"), or `null`; `writingLog` is every device's `{ device, log, updatedAt }` ("The writing log"), or `[]`; `pages` (PP4) is `{ handle, oldHandles, index, pages: [{ draftId, handle, slug, path, oldSlugs, title, state, hideFromSearch, publishedAt, updatedAt, html, images: [{ path, type, data }] }] }`, the latest changed first: `handle` is `null` before an @name is claimed, `html` is `null` for a page that's gone, and each image's `data` is a data URI of its bytes |
@@ -485,7 +485,8 @@ a Unix socket; in the deploy the worker runs in a container of its own (`deploy/
 | Wall | How |
 |---|---|
 | No shell | `-no-shell-escape`, and `shell_escape=f` in the environment; `MKTEX*=0`, so pdfTeX starts no font makers either |
-| No file outside its folder | Each compile gets a fresh temporary folder, deleted afterwards whatever happens. `openin_any=p` and `openout_any=p` (kpathsea's paranoid mode): no absolute paths, no `..`, no dot files, for reading (`\input`, `\pdffiledump`, `\pdfximage`) and writing (`\openout`). Only the folder and the TeX tree can be read |
+| No file outside its folder | Each compile gets a fresh temporary folder, deleted afterwards whatever happens. `openin_any=p` and `openout_any=p` (kpathsea's paranoid mode): no absolute paths, no `..`, no dot files, for reading (`\input`, `\pdffiledump`, `\pdfximage`) and writing (`\openout`) |
+| Nothing else in the container | Landlock (`lib/latex-walls.pl`, [ADR 0088](../docs/adr/0088-names-kept-containers-measured-and-a-compile-in-its-folder.md)): the kernel lets the compile open its own folder, to read and write, and the machine's programs, libraries and TeX files (`latex.TEX_READS`), to read; not the app, `/proc`, `/etc/passwd` or another compile's folder. Nothing in its folder can be run. Without Landlock (Linux before 5.13) nothing compiles: 503 `pdf_unavailable` |
 | Nothing of the worker's | The compile's environment is built from nothing (`latex.texEnv`); the worker's container holds no keys, no data volume and no settings beyond the socket |
 | No network | The worker's container has `network_mode: none`: only loopback. TeX has no network primitives, and with no shell nothing could open one |
 | Not root | The container runs as `node`; a worker started as root (only in a test) hands each compile to `nobody` |
@@ -525,7 +526,7 @@ own @name and pages; changes are thirty a minute per person (429 `too_many_reque
 | `PUT /api/pages/index` | `{ on }` | `{ index }`: the writer's index on or off, at once. 409 `no_handle`; 400 `bad_index` |
 | `PUT /api/pages/typeface` | `{ typeface }` | `{ typeface }`: `serif`, `alegreya-sans` or `ibm-plex-mono`, for every page and the index at once. 409 `no_handle`; 400 `bad_typeface` |
 | `PUT /api/pages/name` | `{ name }` | `{ name }` as kept: one line, trimmed, its spaces closed up, at most 60 characters, `''` to show the @name again; in every page's byline and author, the index's heading and the feed's title at once ([ADR 0054](../docs/adr/0054-pages-for-readers-and-writers.md)). 409 `no_handle`; 400 `bad_name` (not text, too long, or holding control or direction marks) |
-| `PUT /api/pages/handle` | `{ handle }` | `{ handle }` as kept: trimmed, no `@`, lower case; 2 to 30 letters, digits and hyphens. Claims it, or changes it: every page moves, the old name answers 301 and stays the writer's. 400 `bad_handle`, `reserved_handle`; 409 `handle_taken` (someone's name, now or before) |
+| `PUT /api/pages/handle` | `{ handle }` | `{ handle }` as kept: trimmed, no `@`, lower case; 2 to 30 letters, digits and hyphens. Claims it, or changes it: every page moves, the old name answers 301 and stays the writer's. 400 `bad_handle`, `reserved_handle`; 409 `handle_taken` (someone's name, now or before, or a deleted writer's), `old_names_kept` (three old names already lead to their pages; one of their own may always be taken back); 429 `too_many_names` (three new ones in a week) ([ADR 0088](../docs/adr/0088-names-kept-containers-measured-and-a-compile-in-its-folder.md)) |
 | `POST /api/pages` | `{ draftId, title, slug, html, images?, drawings?, hideFromSearch?, takeOldSlug? }` | 201 `{ page }` the first time, at the `slug` asked for (ADR 0061: 400 `bad_slug` if it isn't one, 409 `slug_taken` if a page of theirs has it, or had it and `takeOldSlug` isn't `true`; with it, their own old address becomes this page's and no longer sends readers to the page that moved, which stays where it is); 200 `{ page }` again (same address, whatever `slug` says, new content and images); `images` is `{ id: data URI }` for each `wo-img://id` the HTML shows; `drawings` is `{ id: { svg, dark? } }`, each a `data:image/svg+xml;base64,…`, for the images among them that are drawings ([ADR 0077](../docs/adr/0077-a-drawing-on-a-published-page-follows-the-readers-dark-mode.md)): the SVG is kept beside the PNG and the page shows it in a `<picture>`, turned on a dark page, only if it is wholly what Write_On's export of a drawing writes; one that is not is left out and the PNG stands (a malformed field is 400 `bad_image`, an SVG over 2 MiB 413 `image_too_large`, and SVGs count in the page's 15 MiB). 409 `no_handle`; 400 `bad_page`, `bad_image` (not PNG, JPEG, GIF or WebP by its bytes); 413 `too_large`, `image_too_large` (over 5 MiB), `images_too_large` (over 15 MiB or 40) |
 | `PUT /api/pages/page?draftId=` | `{ slug, hideFromSearch }` | `{ page }`: a new address (the old one answers 301) and whether search engines may list it. 400 `bad_slug`, `bad_page`; 404; 409 `slug_taken` (another page has it; an old address may be taken back) |
 | `DELETE /api/pages/page?draftId=` | | `{ page }` with `state: 'gone'`: its title and HTML deleted, its address kept |
@@ -542,7 +543,8 @@ its one inline stylesheet allowed by hash (one per typeface), `sandbox`, no scri
 needs (description, author, canonical, `og:` and `twitter:` tags, `og:image` from its first image, the feed's link while
 the index is on; ADR 0054); it follows the reader's light or
 dark setting, with a three-way switch that needs no script. `@handle` alone is 404 until the writer
-turns their index on. Handles, pages, their images, old addresses and old @names are deleted with the account. Tests named `security: ...` in
+turns their index on. Handles, pages, their images, old addresses and old @names are deleted with the account; each @name it had is kept in
+`reserved_handles`, the name alone, so that no one can claim it again (ADR 0088). Tests named `security: ...` in
 `test/page-html.test.js` and `test/pages-routes.test.js` hold the allowlist, the policy and that no
 one publishes, lists or unpublishes as another.
 
@@ -648,7 +650,7 @@ id it needs (never a key).
 | `lib/readwise.js`, `lib/readwise-routes.js` | Readwise: a writer's token, sealed; the reads of their library from readwise.io with it, the list kept in memory and searched; its API |
 | `lib/pdf-routes.js` | `/api/pdf`: a signed-in person's LaTeX to the compile worker and the PDF back |
 | `pdf-worker.js`, `lib/pdf-worker.js` | The compile worker: HTTP on a Unix socket, one compile at a time |
-| `lib/latex-run.js`, `lib/latex.js` | One compile inside its walls; the job's checks, the walls' settings, the error lines, the queue |
+| `lib/latex-run.js`, `lib/latex.js`, `lib/latex-walls.pl` | One compile inside its walls; the job's checks, the walls' settings, the error lines, the queue |
 | `lib/pages.js`, `lib/pages-routes.js`, `lib/page-html.js`, `lib/page-shell.js`, `lib/page-images.js`, `lib/page-drawings.js`, `lib/page-index.js`, `lib/page-fonts.js` | Published pages: @names, pages, their images and old addresses; their API and the public `/@name/slug`, `/@name`, `/@/images/` and `/@/fonts/`; the allowlist and the page around it (`page-shell.js`: the page's shell, stylesheet and typefaces' rules, which stands alone because the app's build copies it into `write_on.html` for the preview before publishing, ADR 0054: change how a page looks there, then run `npm run build:html` at the repository's root); images checked by their bytes; the index, its feed and sitemap; the typefaces and their files |
 | `lib/zip.js` | Reads a zip in memory, refusing zip-slip, links, bombs and the rest before anything is written |
 | `invite.js` | Makes an invitation from the command line |

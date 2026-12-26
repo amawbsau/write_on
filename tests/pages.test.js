@@ -110,6 +110,10 @@ test('claim: the @name as kept, or why not', async function () {
   assert.match(taken.message, /taken/);
   var reserved = await Pages.claim(fakeApi({ 'PUT /api/pages/handle': { status: 400, json: { error: 'reserved_handle' } } }), 'admin');
   assert.match(reserved.message, /kept for the site/);
+  var full = await Pages.claim(fakeApi({ 'PUT /api/pages/handle': { status: 409, json: { error: 'old_names_kept' } } }), 'ada-five');
+  assert.match(full.message, /three old @names .*go back to one of them/);
+  var soon = await Pages.claim(fakeApi({ 'PUT /api/pages/handle': { status: 429, json: { error: 'too_many_names' } } }), 'ada-five');
+  assert.match(soon.message, /three times in a week/);
   var badForm = fakeApi({});
   var bad = await Pages.claim(badForm, 'a');
   assert.match(bad.message, /2 to 30/);

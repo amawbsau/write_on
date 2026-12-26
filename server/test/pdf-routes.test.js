@@ -20,14 +20,14 @@ var makeZip = require('./helpers/zip.js').makeZip;
 
 var call = h.call;
 var PDF = '/api/pdf';
-var FAKE = [process.execPath, path.join(__dirname, 'helpers', 'fake-tex.js')];
+var FAKE = require('./helpers/tex-stand-in.js');
 
 async function withWorker(compiler) {
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-pdf-route-'));
   var socket = path.join(dir, 'pdf.sock');
   var lines = [];
   var log = { info: function (m, f) { lines.push(JSON.stringify(Object.assign({ msg: m }, f))); }, error: function (m, f) { lines.push(JSON.stringify(Object.assign({ msg: m }, f))); } };
-  var server = await worker.listen(worker.createWorker({ compiler: compiler || createCompiler({ command: FAKE, timeoutMs: 500 }), queue: latex.createQueue({ waiting: 3 }), log: log }), socket);
+  var server = await worker.listen(worker.createWorker({ compiler: compiler || createCompiler(Object.assign({}, FAKE, { timeoutMs: 500 })), queue: latex.createQueue({ waiting: 3 }), log: log }), socket);
   return { socket: socket, lines: lines, close: function () { return new Promise(function (r) { server.close(r); }); } };
 }
 

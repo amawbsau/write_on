@@ -272,7 +272,8 @@ test('a writer adds a passkey from another authenticator, signs in with it and r
   await writer.page.click('#accountCodesDoneBtn');
   await openSettings(writer.page);
 
-  // The first passkey, on the device that's gone, is removed; the new one is then the only one.
+  // The first passkey, on the device that's gone, is removed, once the new one is used again (ADR 0088); the new one is then the only one.
+  hourAgo();
   await writer.page.click('#accountPasskeys li:first-child [data-remove-passkey]');
   assert.match(await writer.page.textContent('#accountConfirmText'), /^Remove “Old laptop”\?/, 'the question names the passkey it removes (HO-09)');
   await writer.page.click('#accountConfirmBtn');
