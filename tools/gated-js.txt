@@ -147,6 +147,7 @@ src/marketing-laws.js
 src/md-formats.js
 src/md-import.js
 src/md-sections.js
+src/media-ui.js
 src/menu-bar.js
 src/milestones.js
 src/notes.js

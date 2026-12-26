@@ -367,6 +367,8 @@ test('a drawing goes to Ghost as a PNG, and the draft keeps its SVG and its Ghos
     await ready(ctx);
     var Drawings = withDrawing(ctx);
     var uploads = [];
+    // The upload's boundary is random: held here to one that ends in "svg", as a run of CI's once did.
+    ctx.win.Math.random = function () { return (parseInt('yaasvg', 36) + 0.5) / Math.pow(36, 6); };
     await ctx.App.publishCurrentDraftToBlog({ siteUrl: 'https://blog.example', adminApiKey: 'kid:0011223344556677', title: 'On walking', status: 'draft' }, async function (url, init) {
       if (url.includes('/images/upload/')) {
         uploads.push(Buffer.from(init.bodyBytes).toString('latin1'));
@@ -377,7 +379,10 @@ test('a drawing goes to Ghost as a PNG, and the draft keeps its SVG and its Ghos
     assert.equal(uploads.length, 1);
     assert.match(uploads[0], /filename="drawing-1\.png"/);
     assert.match(uploads[0], /Content-Type: image\/png/);
-    assert.doesNotMatch(uploads[0], /svg/i);
+    // Each part's headers and content are read, not the boundary between them, which is random.
+    var parts = uploads[0].split(uploads[0].slice(0, uploads[0].indexOf('\r\n'))).slice(1, -1);
+    assert.ok(parts.some(function (part) { return part.indexOf('filename="drawing-1.png"') !== -1; }), 'the file is one of the parts read');
+    parts.forEach(function (part) { assert.doesNotMatch(part, /svg/i); });
     assert.equal(Drawings.svgOf(ctx.App.getDoc().meta.images.img_1.dataUri), DRAWN, 'the draft keeps its SVG');
     assert.equal(ctx.App.getDoc().meta.ghostPost.id, 'g1', 'and its post is noted on the draft itself');
   } finally { await appDom.closeApp(ctx.dom); }
