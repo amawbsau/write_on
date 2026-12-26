@@ -64623,6 +64623,601 @@ module.exports = {
 
 ;
 /*
+ * Write_On's inline images, equations and smart typography (ADR 0037; stream #188, app-split step 6
+ * part 18): pictures put into the draft and the card that captions, sizes and removes them, the
+ * equation editor, typography as it is typed and across the whole draft.
+ * A UI part: app.js builds the app context and calls install(app) once, before the right-click menu's.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var Publish = root.WriteOnPublish;
+
+  /* The pieces typed text is left alone inside. */
+  var UNTOUCHED = ['wo-math', 'wo-alt', 'wo-ghost', 'wo-note', 'wo-inline-image'];
+
+  /* What the end of the typed text becomes: the first rule that matches takes `cut` characters for `put`. */
+  var TYPED = [
+    { end: /\u2013-$/, cut: 2, put: '\u2014' },
+    { end: /---$/, cut: 3, put: '\u2014' },
+    { end: /(?:^|[^\-\u2013\u2014])--$/, cut: 2, put: '\u2013' },
+    { end: /\.\.\.$/, cut: 3, put: '\u2026' },
+    { end: /\(c\)$/i, cut: 3, put: '\u00a9' },
+    { end: /\(r\)$/i, cut: 3, put: '\u00ae' },
+    { end: /\(tm\)$/i, cut: 4, put: '\u2122' },
+    { end: /->$/, cut: 2, put: '\u2192' },
+    { end: /<-$/, cut: 2, put: '\u2190' },
+    { end: /\+-$/, cut: 2, put: '\u00b1' }
+  ];
+
+  /* A straight quote just typed opens after nothing or one of `after`, and closes otherwise. */
+  var QUOTES = {
+    '"': { after: /[\s([\u2014\u2013\u2018]/, open: '\u201c', close: '\u201d' },
+    "'": { after: /[\s([\u201c\u2014\u2013]/, open: '\u2018', close: '\u2019' }
+  };
+
+  /** What the `$` at `i` opens or closes; returns the last character it used. */
+  function dollar(text, i, inside) {
+    if (!inside.inline && text[i + 1] === '$') {
+      inside.display = !inside.display;
+      return i + 1;
+    }
+    if (!inside.display) inside.inline = !inside.inline;
+    return i;
+  }
+
+  /** Reads the character at `i` into `inside`; returns the last character used. */
+  function readMark(text, i, inside) {
+    var ch = text[i];
+    if (ch === '\\') return i + 1;
+    if (ch === '`' && !inside.display && !inside.inline) inside.code = !inside.code;
+    else if (ch === '$' && !inside.code) return dollar(text, i, inside);
+    return i;
+  }
+
+  function isOffsetInsideMathOrCode(textBefore) {
+    var inside = { code: false, display: false, inline: false };
+    for (var i = 0; i < textBefore.length; i += 1) i = readMark(textBefore, i, inside);
+    return inside.code || inside.display || inside.inline;
+  }
+
+  function isUntouchedElement(node) {
+    if (node.tagName === 'CODE' || node.tagName === 'PRE') return true;
+    return Boolean(node.classList) && UNTOUCHED.some(function (name) { return node.classList.contains(name); });
+  }
+
+  function insideUntouched(node, editable) {
+    for (var cur = node.parentElement; cur && cur !== editable; cur = cur.parentElement) {
+      if (isUntouchedElement(cur)) return true;
+    }
+    return false;
+  }
+
+  function isTypedText(node, editable) {
+    return Boolean(node) && node.nodeType === 3 && editable.contains(node) && !insideUntouched(node, editable);
+  }
+
+  /** The caret in the editable's words, when it stands alone in a text node typography may change. */
+  function typingCaret(editable) {
+    var sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return null;
+    var range = sel.getRangeAt(0);
+    var node = range.startContainer;
+    if (!isTypedText(node, editable)) return null;
+    var val = node.nodeValue || '';
+    var offset = range.startOffset;
+    if (offset <= 0 || offset > val.length) return null;
+    return { sel: sel, node: node, val: val, before: val.slice(0, offset), after: val.slice(offset) };
+  }
+
+  /** Code, maths, an address, a picture's link and a paragraph's `---` rule are left as typed. */
+  function leftAsTyped(caret, block) {
+    var before = caret.before;
+    if (isOffsetInsideMathOrCode(before)) return true;
+    if (/https?:\/\/[^\s]*$/i.test(before)) return true;
+    if (/!\[[^\]]*\]\([^)]*$/.test(before)) return true;
+    return Boolean(block) && block.type === 'p' && /^\s*-{1,3}$/.test(caret.val);
+  }
+
+  function curledQuote(before) {
+    var quote = QUOTES[before.slice(-1)];
+    if (!quote) return before;
+    var prev = before.length >= 2 ? before[before.length - 2] : '';
+    var opens = !prev || quote.after.test(prev);
+    return before.slice(0, -1) + (opens ? quote.open : quote.close);
+  }
+
+  function typeset(before) {
+    var rule = TYPED.find(function (r) { return r.end.test(before); });
+    return rule ? before.slice(0, -rule.cut) + rule.put : curledQuote(before);
+  }
+
+  function replaceBeforeCaret(caret, nextBefore) {
+    caret.node.nodeValue = nextBefore + caret.after;
+    try {
+      var nextRange = document.createRange();
+      nextRange.setStart(caret.node, nextBefore.length);
+      nextRange.collapse(true);
+      caret.sel.removeAllRanges();
+      caret.sel.addRange(nextRange);
+    } catch (_) {
+      // ignore selection restore error in headless DOM
+    }
+  }
+
+  function escapeRegexLiteral(str) {
+    return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function plainAlt(text) {
+    return String(text || '').replace(/[[\]\r\n]/g, ' ').trim();
+  }
+
+  function readFileAsDataUri(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () {
+        resolve(String(reader.result || ''));
+      };
+      reader.onerror = function () {
+        reject(new Error('Failed to read image file.'));
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function isImageFile(f) {
+    return Boolean(f && f.type) && f.type.indexOf('image/') === 0;
+  }
+
+  function mathRunsOf(str) {
+    var mathRuns = [];
+    var pos = 0;
+    Core.parseInlineRuns(str).forEach(function (r) {
+      if (!r.math) return;
+      var needle = r.display ? '$$' + r.text + '$$' : '$' + r.text + '$';
+      var foundAt = str.indexOf(needle, pos);
+      if (foundAt === -1) return;
+      mathRuns.push({ start: foundAt, end: foundAt + needle.length, tex: r.text, display: Boolean(r.display) });
+      pos = foundAt + needle.length;
+    });
+    return mathRuns;
+  }
+
+  function findNthMathTokenRangeInRaw(rawText, targetIndex) {
+    var mathRuns = mathRunsOf(String(rawText || ''));
+    if (targetIndex >= 0 && targetIndex < mathRuns.length) return mathRuns[targetIndex];
+    return mathRuns[0] || null;
+  }
+
+  function mathCount(md) {
+    return Core.parseInlineRuns(md).filter(function (r) { return r.math; }).length;
+  }
+
+  /** The words chosen in one paragraph, if they can be made an equation. */
+  function hasWords(selInfo) {
+    return Boolean(selInfo && selInfo.editable && selInfo.range && !selInfo.multiBlock && selInfo.text && selInfo.text.trim());
+  }
+
+  /** The part, wired to the app context. Returns what app.js calls. */
+  function install(app) {
+    var el = app.el;
+    var state = app.state;
+    var activeDoc = app.activeDoc;
+    var clearBrowserSelection = app.clearBrowserSelection;
+    var closeAllPopoversExcept = app.closeAllPopoversExcept;
+    var expandCaretToWordIfCollapsed = app.expandCaretToWordIfCollapsed;
+    var findBlock = app.findBlock;
+    var findBlockIndex = app.findBlockIndex;
+    var isWholeBlock = app.isWholeBlock;
+    var markSessionActivity = app.markSessionActivity;
+    var positionFloatingElement = app.positionFloatingElement;
+    var pushUndoSnapshot = app.pushUndoSnapshot;
+    var renderPageBlocks = app.renderPageBlocks;
+    var renderSingleBlock = app.renderSingleBlock;
+    var saveToStorage = app.saveToStorage;
+    var showToast = app.showToast;
+    var splitEditableSelectionMarkdown = app.splitEditableSelectionMarkdown;
+
+    function on(id, type, listener) {
+      var node = el(id);
+      if (node) node.addEventListener(type, listener);
+    }
+
+    /* Smart typography */
+
+    function applyLiveSmartTypographyAtCaret(editable, block) {
+      if (!state.settings || state.settings.smartTypography === false) return;
+      var caret = typingCaret(editable);
+      if (!caret || leftAsTyped(caret, block)) return;
+      var nextBefore = typeset(caret.before);
+      if (nextBefore !== caret.before) replaceBeforeCaret(caret, nextBefore);
+    }
+
+    function formatDocumentTypography() {
+      var doc = activeDoc();
+      if (!doc || !Publish.applySmartTypography) return 0;
+      pushUndoSnapshot();
+      var changedCount = 0;
+      doc.blocks.forEach(function (blk) {
+        if (isWholeBlock(blk)) return; // a table's line of dashes is not prose
+        blk.variants = blk.variants.map(function (v) {
+          var nextV = Publish.applySmartTypography(v);
+          if (nextV !== v) changedCount += 1;
+          return nextV;
+        });
+      });
+      renderPageBlocks();
+      saveToStorage();
+      showToast(changedCount > 0 ? 'Formatted typography in ' + changedCount + ' block(s)' : 'Typography already crisp');
+      return changedCount;
+    }
+
+    /* Inline images */
+
+    /** The paragraph the picture goes in: the anchor if it is empty, or else a new one after it. */
+    function placeImage(doc, mdToken, anchorId) {
+      var anchorIdx = anchorId ? findBlockIndex(doc, anchorId) : -1;
+      var anchorBlk = anchorIdx !== -1 ? doc.blocks[anchorIdx] : null;
+      if (anchorBlk && anchorBlk.type === 'p' && !(anchorBlk.variants[anchorBlk.activeVariant] || '').trim()) {
+        anchorBlk.variants[anchorBlk.activeVariant] = mdToken;
+        return anchorBlk;
+      }
+      var destBlk = Core.createBlock('p', [mdToken]);
+      var insertIdx = anchorIdx !== -1 ? anchorIdx + 1 : doc.blocks.length;
+      doc.blocks.splice(insertIdx, 0, destBlk);
+      return destBlk;
+    }
+
+    function insertImageDataUri(dataUri, filename, altText, targetBlockId, said) {
+      var doc = activeDoc();
+      if (!doc || !dataUri) return null;
+      pushUndoSnapshot();
+
+      var imgId = Core.nextId('img');
+      var cleanName = String(filename || 'image.png').replace(/[^A-Za-z0-9._-]/g, '_');
+      var safeAlt = plainAlt(altText);
+      doc.meta.images[imgId] = {
+        id: imgId,
+        filename: cleanName,
+        dataUri: dataUri,
+        cardWidth: 'regular',
+        alt: safeAlt
+      };
+
+      var imgRef = 'wo-img://' + imgId;
+      var destBlk = placeImage(doc, '![' + safeAlt + '](' + imgRef + ')', targetBlockId || state.activeBlockId);
+
+      state.activeBlockId = destBlk.id;
+      state.sessionTouchedBlocks[destBlk.id] = true;
+      markSessionActivity(destBlk.id, 'drafted');
+      renderPageBlocks();
+      saveToStorage();
+      showToast(said || 'Inserted inline image');
+      return { id: imgId, ref: imgRef, blockId: destBlk.id };
+    }
+
+    async function insertImageFiles(fileList, targetBlockId) {
+      var files = Array.prototype.slice.call(fileList || []).filter(isImageFile);
+      if (files.length === 0) {
+        showToast('Choose a PNG, JPEG, GIF, or WebP image file');
+        return [];
+      }
+      var inserted = [];
+      var curAnchor = targetBlockId || state.activeBlockId;
+      for (var i = 0; i < files.length; i += 1) {
+        var dataUri = await readFileAsDataUri(files[i]);
+        var defaultAlt = String(files[i].name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim();
+        var res = insertImageDataUri(dataUri, files[i].name, defaultAlt, curAnchor);
+        if (res) {
+          inserted.push(res);
+          curAnchor = res.blockId;
+        }
+      }
+      return inserted;
+    }
+
+    /** The picture taken out of its paragraph; a paragraph it leaves empty goes too, unless it is the only one. */
+    function removeImage(doc, blk, blockId, re) {
+      blk.variants[blk.activeVariant] = blk.variants[blk.activeVariant].replace(re, '').replace(/\s{2,}/g, ' ').trim();
+      if (blk.variants.length === 1 && !blk.variants[0] && doc.blocks.length > 1) {
+        doc.blocks.splice(findBlockIndex(doc, blockId), 1);
+        renderPageBlocks();
+      } else {
+        renderSingleBlock(blockId);
+      }
+    }
+
+    function captionImage(doc, blk, blockId, re, imgSrc, alt) {
+      var cleanAlt = plainAlt(alt);
+      blk.variants[blk.activeVariant] = blk.variants[blk.activeVariant].replace(re, '![' + cleanAlt + '](' + imgSrc + ')');
+      if (imgSrc.indexOf('wo-img://') === 0) {
+        var id = imgSrc.slice('wo-img://'.length);
+        if (doc.meta.images[id]) doc.meta.images[id].alt = cleanAlt;
+      }
+      renderSingleBlock(blockId);
+    }
+
+    function updateImageTokenInBlock(blockId, imgSrc, nextAltOrNull) {
+      var doc = activeDoc();
+      var blk = findBlock(doc, blockId);
+      if (!blk) return false;
+      var re = new RegExp('!\\[([^\\]]*)\\]\\(\\s*' + escapeRegexLiteral(imgSrc) + '\\s*\\)');
+      if (!re.test(blk.variants[blk.activeVariant] || '')) return false;
+
+      pushUndoSnapshot();
+      if (nextAltOrNull === null) removeImage(doc, blk, blockId, re);
+      else captionImage(doc, blk, blockId, re, imgSrc, nextAltOrNull);
+      saveToStorage();
+      return true;
+    }
+
+    /** The picture a span on the page shows: its link, caption, id and what the draft keeps of it. */
+    function shownImage(doc, imgSpan) {
+      var src = decodeURIComponent(imgSpan.getAttribute('data-img-src') || '');
+      var id = imgSpan.getAttribute('data-img-id') || (src.indexOf('wo-img://') === 0 ? src.slice('wo-img://'.length) : '');
+      var meta = id && doc.meta.images[id] ? doc.meta.images[id] : null;
+      return {
+        src: src,
+        alt: decodeURIComponent(imgSpan.getAttribute('data-img-alt') || ''),
+        id: id,
+        meta: meta,
+        width: (meta && meta.cardWidth) || imgSpan.getAttribute('data-card-width') || 'regular'
+      };
+    }
+
+    function markWidth(buttons, width) {
+      for (var i = 0; i < buttons.length; i += 1) {
+        buttons[i].classList.toggle('is-current', buttons[i].getAttribute('data-width') === width);
+      }
+    }
+
+    function sayFeature(isFeature) {
+      el('imgSetFeatureBtn').textContent = isFeature ? 'Feature image ✓' : 'Set as feature image';
+    }
+
+    function showPopover(id, span) {
+      el(id).classList.remove('wo-hidden');
+      if (typeof span.getBoundingClientRect === 'function') {
+        positionFloatingElement(el(id), span.getBoundingClientRect(), false);
+      }
+    }
+
+    function openImagePopover(blockId, imgSpan) {
+      closeAllPopoversExcept('imagePopover');
+      var doc = activeDoc();
+      if (!doc || !imgSpan) return;
+
+      var image = shownImage(doc, imgSpan);
+      state.imageTarget = {
+        blockId: blockId,
+        imgSrc: image.src,
+        imgId: image.id
+      };
+
+      el('imgCaptionInput').value = image.alt;
+      markWidth(el('imagePopover').querySelectorAll('.js-img-width'), image.width);
+      sayFeature(doc.meta.featureImageRef === image.src);
+      app.drawingUi.syncFigureControls(image.meta); // the drawing part is installed later
+
+      showPopover('imagePopover', imgSpan);
+    }
+
+    function chooseWidth(button, widthBtns) {
+      var t = state.imageTarget;
+      var nextW = button.getAttribute('data-width') || 'regular';
+      if (!t || !t.imgId) return;
+      var img = activeDoc().meta.images[t.imgId];
+      if (!img || img.cardWidth === nextW) return;
+      pushUndoSnapshot(); // a step of its own, as its caption is: no other step's Undo takes it
+      img.cardWidth = nextW;
+      markWidth(widthBtns, nextW);
+      renderSingleBlock(t.blockId);
+      saveToStorage();
+    }
+
+    function toggleFeatureImage() {
+      var t = state.imageTarget;
+      if (!t) return;
+      var doc = activeDoc();
+      doc.meta.featureImageRef = doc.meta.featureImageRef === t.imgSrc ? '' : t.imgSrc;
+      sayFeature(doc.meta.featureImageRef === t.imgSrc);
+      saveToStorage();
+      showToast(doc.meta.featureImageRef ? 'Set as Ghost feature image' : 'Cleared Ghost feature image');
+    }
+
+    function deleteImage() {
+      var t = state.imageTarget;
+      if (!t) return;
+      updateImageTokenInBlock(t.blockId, t.imgSrc, null);
+      closeAllPopoversExcept(null);
+      showToast('Removed inline image');
+    }
+
+    /** The inline image card's controls. */
+    function bindImage() {
+      on('imgCloseBtn', 'click', function () {
+        closeAllPopoversExcept(null);
+      });
+      on('imgCaptionInput', 'input', function (e) {
+        var t = state.imageTarget;
+        if (!t) return;
+        updateImageTokenInBlock(t.blockId, t.imgSrc, e.target.value);
+      });
+      var widthBtns = document.querySelectorAll('.js-img-width');
+      for (var w = 0; w < widthBtns.length; w += 1) {
+        widthBtns[w].addEventListener('click', function () { chooseWidth(this, widthBtns); });
+      }
+      on('imgSetFeatureBtn', 'click', toggleFeatureImage);
+      on('imgDeleteBtn', 'click', deleteImage);
+    }
+
+    /* Equations */
+
+    function refreshMathPreviewBox() {
+      var box = el('mathPreviewBox');
+      var input = el('mathInput');
+      var chk = el('mathDisplayCheck');
+      if (!box || !input) return;
+      var tex = input.value.trim();
+      if (!tex) {
+        box.innerHTML = '<span class="wo-setting-status">Type LaTeX to preview…</span>';
+        return;
+      }
+      box.innerHTML = Publish.renderLatex ? Publish.renderLatex(tex, Boolean(chk && chk.checked)) : tex;
+    }
+
+    /** The equations shown in a paragraph, in order. */
+    function mathSpans(blockId) {
+      var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+      return blockEl ? Array.prototype.slice.call(blockEl.querySelectorAll('.wo-math')) : [];
+    }
+
+    function openMathPopover(blockId, mathSpan) {
+      closeAllPopoversExcept('mathPopover');
+      if (!mathSpan) return;
+      var mathIndex = Math.max(0, mathSpans(blockId).indexOf(mathSpan));
+      var tex = decodeURIComponent(mathSpan.getAttribute('data-math-tex') || '');
+      var isDisplay = mathSpan.getAttribute('data-math-display') === '1';
+
+      state.mathTarget = {
+        blockId: blockId,
+        mathIndex: mathIndex
+      };
+
+      el('mathInput').value = tex;
+      el('mathDisplayCheck').checked = isDisplay;
+      refreshMathPreviewBox();
+      showPopover('mathPopover', mathSpan);
+      el('mathInput').focus();
+    }
+
+    /** The equation the editor holds, as Markdown; nothing when it is removed or emptied. */
+    function editedEquation(removeToken) {
+      var nextTex = el('mathInput').value.trim();
+      var isDisp = Boolean(el('mathDisplayCheck').checked);
+      if (removeToken || !nextTex) return '';
+      return isDisp ? '$$' + nextTex + '$$' : '$' + nextTex + '$';
+    }
+
+    function applyMathPopoverChanges(removeToken) {
+      var target = state.mathTarget;
+      if (!target) return false;
+      var blk = findBlock(activeDoc(), target.blockId);
+      if (!blk) return false;
+
+      var raw = blk.variants[blk.activeVariant] || '';
+      var tokRange = findNthMathTokenRangeInRaw(raw, target.mathIndex);
+      if (!tokRange) return false;
+
+      pushUndoSnapshot();
+      blk.variants[blk.activeVariant] = (raw.slice(0, tokRange.start) + editedEquation(removeToken) + raw.slice(tokRange.end))
+        .replace(/[ \t]{2,}/g, ' ')
+        .trim();
+
+      closeAllPopoversExcept(null);
+      renderSingleBlock(target.blockId);
+      saveToStorage();
+      return true;
+    }
+
+    /** The editor, opened on the paragraph's equation at `index` (its last, if there are fewer). */
+    function openNewMath(blockId, index) {
+      var spans = mathSpans(blockId);
+      var span = spans[index] || spans[spans.length - 1];
+      if (span) openMathPopover(blockId, span);
+    }
+
+    function wrapAsMath(blk, selInfo) {
+      var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
+      var cleanTex = Core.stripMarkdownFormatting(parts.selectedMd).replace(/^\$+|\$+$/g, '').trim() || 'E = mc^2';
+      pushUndoSnapshot();
+      var priorCount = mathCount(parts.beforeMd);
+      blk.variants[blk.activeVariant] = parts.beforeMd + '$' + cleanTex + '$' + parts.afterMd;
+      el('selectionToolbar').classList.add('wo-hidden');
+      state.selectionState = null;
+      clearBrowserSelection();
+      renderSingleBlock(blk.id);
+      saveToStorage();
+      openNewMath(blk.id, priorCount);
+      return blk.id;
+    }
+
+    /** A new equation at the end of the paragraph asked for, or of a new one where that can't take it. */
+    function appendMath(doc, explicitBlockId) {
+      var bid = explicitBlockId || state.activeBlockId || (doc.blocks[0] && doc.blocks[0].id);
+      var blk = findBlock(doc, bid);
+      if (!blk || isWholeBlock(blk)) {
+        blk = Core.createBlock('p', ['']);
+        doc.blocks.push(blk);
+        bid = blk.id;
+      }
+
+      pushUndoSnapshot();
+      var existing = blk.variants[blk.activeVariant] || '';
+      var prefixCount = mathCount(existing);
+      var spacer = existing && !/\s$/.test(existing) ? ' ' : '';
+      blk.variants[blk.activeVariant] = existing + spacer + '$E = mc^2$';
+      renderPageBlocks();
+      saveToStorage();
+      openNewMath(bid, prefixCount);
+      return bid;
+    }
+
+    function chosenSelection(explicitSelInfo) {
+      var held = state.selectionState && !state.selectionState.multiBlock ? state.selectionState : null;
+      return explicitSelInfo || held || expandCaretToWordIfCollapsed();
+    }
+
+    function insertOrWrapMathSelection(explicitBlockId, explicitSelInfo) {
+      var doc = activeDoc();
+      if (!doc) return null;
+      var selInfo = chosenSelection(explicitSelInfo);
+      var blkSel = hasWords(selInfo) ? findBlock(doc, selInfo.blockId) : null;
+      if (blkSel) return wrapAsMath(blkSel, selInfo);
+      return appendMath(doc, explicitBlockId);
+    }
+
+    /** The equation editor's controls. */
+    function bindMath() {
+      on('mathCloseBtn', 'click', function () {
+        closeAllPopoversExcept(null);
+      });
+      on('mathInput', 'input', refreshMathPreviewBox);
+      on('mathInput', 'keydown', function (ev) {
+        if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+          ev.preventDefault();
+          applyMathPopoverChanges(false);
+        }
+      });
+      on('mathDisplayCheck', 'change', refreshMathPreviewBox);
+      on('mathApplyBtn', 'click', function () {
+        applyMathPopoverChanges(false);
+      });
+      on('mathDeleteBtn', 'click', function () {
+        applyMathPopoverChanges(true);
+      });
+    }
+
+    return {
+      applyLiveSmartTypographyAtCaret: applyLiveSmartTypographyAtCaret,
+      bindImage: bindImage,
+      bindMath: bindMath,
+      formatDocumentTypography: formatDocumentTypography,
+      insertImageDataUri: insertImageDataUri,
+      insertImageFiles: insertImageFiles,
+      insertOrWrapMathSelection: insertOrWrapMathSelection,
+      openImagePopover: openImagePopover,
+      openMathPopover: openMathPopover
+    };
+  }
+
+  root.WriteOnMediaUi = { install: install };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+;
+/*
  * Write_On's right-click menu (ADR 0037; stream #188, app-split step 6 parts 12 and 13): opening it,
  * where its words come from (a selection, several paragraphs, the pointer or the caret), which of its
  * actions fit there, its buttons with Cut, Copy and Paste, and its spelling section.
@@ -66309,8 +66904,6 @@ module.exports = {
     // What the drawing place (src/drawing-ui.js) uses of app.js: leaving Source, and a draft's images.
     toggleSourceMode: toggleSourceMode,
     replaceDraftText: replaceDraftText,
-    insertImageDataUri: insertImageDataUri,
-    openImagePopover: openImagePopover,
     performUndo: performUndo, // the Board's Undo after Apply (src/board-ui.js)
     recordHistorySnapshot: recordHistorySnapshot,
     // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
@@ -67229,6 +67822,17 @@ module.exports = {
   var sweepBlockToOverflow = overflowUi.sweepBlockToOverflow;
   var sweepSelectionOrBlockToOverflow = overflowUi.sweepSelectionOrBlockToOverflow;
   var toggleOverflowDrawer = overflowUi.toggleOverflowDrawer;
+
+  // Inline images, equations and smart typography (src/media-ui.js): the right-click menu and the drawing part call them.
+  var mediaUi = globalThis.WriteOnMediaUi.install(appContext);
+  var applyLiveSmartTypographyAtCaret = mediaUi.applyLiveSmartTypographyAtCaret;
+  var formatDocumentTypography = mediaUi.formatDocumentTypography;
+  var insertImageDataUri = mediaUi.insertImageDataUri;
+  var insertImageFiles = mediaUi.insertImageFiles;
+  var insertOrWrapMathSelection = mediaUi.insertOrWrapMathSelection;
+  var openImagePopover = mediaUi.openImagePopover;
+  var openMathPopover = mediaUi.openMathPopover;
+  Object.assign(appContext, { insertImageDataUri: insertImageDataUri, openImagePopover: openImagePopover });
 
   // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
   Object.assign(appContext, {
@@ -69372,113 +69976,6 @@ module.exports = {
     }
   }
 
-  function isOffsetInsideMathOrCode(textBefore) {
-    var inCode = false;
-    var inDisplayMath = false;
-    var inInlineMath = false;
-    for (var i = 0; i < textBefore.length; i += 1) {
-      var ch = textBefore[i];
-      if (ch === '\\') {
-        i += 1;
-        continue;
-      }
-      if (!inDisplayMath && !inInlineMath && ch === '`') {
-        inCode = !inCode;
-        continue;
-      }
-      if (!inCode && ch === '$') {
-        if (!inInlineMath && textBefore[i + 1] === '$') {
-          inDisplayMath = !inDisplayMath;
-          i += 1;
-        } else if (!inDisplayMath) {
-          inInlineMath = !inInlineMath;
-        }
-      }
-    }
-    return inCode || inDisplayMath || inInlineMath;
-  }
-
-  function applyLiveSmartTypographyAtCaret(editable, block) {
-    if (!state.settings || state.settings.smartTypography === false) return;
-    var sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || !sel.isCollapsed) return;
-    var range = sel.getRangeAt(0);
-    var node = range.startContainer;
-    if (!node || node.nodeType !== 3 || !editable.contains(node)) return;
-
-    var curEl = node.parentElement;
-    while (curEl && curEl !== editable) {
-      if (
-        curEl.tagName === 'CODE' ||
-        curEl.tagName === 'PRE' ||
-        (curEl.classList &&
-          (curEl.classList.contains('wo-math') ||
-            curEl.classList.contains('wo-alt') ||
-            curEl.classList.contains('wo-ghost') ||
-            curEl.classList.contains('wo-note') ||
-            curEl.classList.contains('wo-inline-image')))
-      ) {
-        return;
-      }
-      curEl = curEl.parentElement;
-    }
-
-    var val = node.nodeValue || '';
-    var offset = range.startOffset;
-    if (offset <= 0 || offset > val.length) return;
-    var before = val.slice(0, offset);
-    var after = val.slice(offset);
-
-    if (isOffsetInsideMathOrCode(before)) return;
-    if (/https?:\/\/[^\s]*$/i.test(before)) return;
-    if (/!\[[^\]]*\]\([^)]*$/.test(before)) return;
-    if (block && block.type === 'p' && /^\s*-{1,3}$/.test(val)) return;
-
-    var nextBefore = before;
-    if (/\u2013-$/.test(before)) {
-      nextBefore = before.slice(0, -2) + '\u2014';
-    } else if (/---$/.test(before)) {
-      nextBefore = before.slice(0, -3) + '\u2014';
-    } else if (/(?:^|[^\-\u2013\u2014])--$/.test(before)) {
-      nextBefore = before.slice(0, -2) + '\u2013';
-    } else if (/\.\.\.$/.test(before)) {
-      nextBefore = before.slice(0, -3) + '\u2026';
-    } else if (/\(c\)$/i.test(before)) {
-      nextBefore = before.slice(0, -3) + '\u00a9';
-    } else if (/\(r\)$/i.test(before)) {
-      nextBefore = before.slice(0, -3) + '\u00ae';
-    } else if (/\(tm\)$/i.test(before)) {
-      nextBefore = before.slice(0, -4) + '\u2122';
-    } else if (/->$/.test(before)) {
-      nextBefore = before.slice(0, -2) + '\u2192';
-    } else if (/<-$/.test(before)) {
-      nextBefore = before.slice(0, -2) + '\u2190';
-    } else if (/\+-$/.test(before)) {
-      nextBefore = before.slice(0, -2) + '\u00b1';
-    } else if (before.endsWith('"')) {
-      var prevDbl = before.length >= 2 ? before[before.length - 2] : '';
-      var isOpenDbl = !prevDbl || /[\s([\u2014\u2013\u2018]/.test(prevDbl);
-      nextBefore = before.slice(0, -1) + (isOpenDbl ? '\u201c' : '\u201d');
-    } else if (before.endsWith("'")) {
-      var prevSgl = before.length >= 2 ? before[before.length - 2] : '';
-      var isOpenSgl = !prevSgl || /[\s([\u201c\u2014\u2013]/.test(prevSgl);
-      nextBefore = before.slice(0, -1) + (isOpenSgl ? '\u2018' : '\u2019');
-    }
-
-    if (nextBefore !== before) {
-      node.nodeValue = nextBefore + after;
-      try {
-        var nextRange = document.createRange();
-        nextRange.setStart(node, nextBefore.length);
-        nextRange.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(nextRange);
-      } catch (_) {
-        // ignore selection restore error in headless DOM
-      }
-    }
-  }
-
   /* --------------------------------------------------------------------------
    * Slice M2: code blocks, nested lists and bare addresses linked as they're typed
    * ------------------------------------------------------------------------*/
@@ -70237,307 +70734,6 @@ module.exports = {
     var at = Toolbar.touchPosition(rect, { width: toolbar.offsetWidth, height: toolbar.offsetHeight }, view);
     toolbar.style.left = at.left + 'px';
     toolbar.style.top = at.top + 'px';
-  }
-
-  /* --------------------------------------------------------------------------
-   * Inline Images, KaTeX Equations & Smart Typography
-   * ------------------------------------------------------------------------*/
-
-  function escapeRegexLiteral(str) {
-    return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
-  function insertImageDataUri(dataUri, filename, altText, targetBlockId, said) {
-    var doc = activeDoc();
-    if (!doc || !dataUri) return null;
-    pushUndoSnapshot();
-
-    var imgId = Core.nextId('img');
-    var cleanName = String(filename || 'image.png').replace(/[^A-Za-z0-9._-]/g, '_');
-    var safeAlt = String(altText || '').replace(/[[\]\r\n]/g, ' ').trim();
-    doc.meta.images[imgId] = {
-      id: imgId,
-      filename: cleanName,
-      dataUri: dataUri,
-      cardWidth: 'regular',
-      alt: safeAlt
-    };
-
-    var imgRef = 'wo-img://' + imgId;
-    var mdToken = '![' + safeAlt + '](' + imgRef + ')';
-    var anchorId = targetBlockId || state.activeBlockId;
-    var anchorIdx = anchorId ? findBlockIndex(doc, anchorId) : -1;
-    var anchorBlk = anchorIdx !== -1 ? doc.blocks[anchorIdx] : null;
-    var destBlk;
-
-    if (anchorBlk && anchorBlk.type === 'p' && !(anchorBlk.variants[anchorBlk.activeVariant] || '').trim()) {
-      anchorBlk.variants[anchorBlk.activeVariant] = mdToken;
-      destBlk = anchorBlk;
-    } else {
-      destBlk = Core.createBlock('p', [mdToken]);
-      var insertIdx = anchorIdx !== -1 ? anchorIdx + 1 : doc.blocks.length;
-      doc.blocks.splice(insertIdx, 0, destBlk);
-    }
-
-    state.activeBlockId = destBlk.id;
-    state.sessionTouchedBlocks[destBlk.id] = true;
-    markSessionActivity(destBlk.id, 'drafted');
-    renderPageBlocks();
-    saveToStorage();
-    showToast(said || 'Inserted inline image');
-    return { id: imgId, ref: imgRef, blockId: destBlk.id };
-  }
-
-  function readFileAsDataUri(file) {
-    return new Promise(function (resolve, reject) {
-      var reader = new FileReader();
-      reader.onload = function () {
-        resolve(String(reader.result || ''));
-      };
-      reader.onerror = function () {
-        reject(new Error('Failed to read image file.'));
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  async function insertImageFiles(fileList, targetBlockId) {
-    var files = Array.prototype.slice.call(fileList || []).filter(function (f) {
-      return f && f.type && f.type.indexOf('image/') === 0;
-    });
-    if (files.length === 0) {
-      showToast('Choose a PNG, JPEG, GIF, or WebP image file');
-      return [];
-    }
-    var inserted = [];
-    var curAnchor = targetBlockId || state.activeBlockId;
-    for (var i = 0; i < files.length; i += 1) {
-      var dataUri = await readFileAsDataUri(files[i]);
-      var defaultAlt = String(files[i].name || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim();
-      var res = insertImageDataUri(dataUri, files[i].name, defaultAlt, curAnchor);
-      if (res) {
-        inserted.push(res);
-        curAnchor = res.blockId;
-      }
-    }
-    return inserted;
-  }
-
-  function updateImageTokenInBlock(blockId, imgSrc, nextAltOrNull) {
-    var doc = activeDoc();
-    var blk = findBlock(doc, blockId);
-    if (!blk) return false;
-    var raw = blk.variants[blk.activeVariant] || '';
-    var srcEsc = escapeRegexLiteral(imgSrc);
-    var re = new RegExp('!\\[([^\\]]*)\\]\\(\\s*' + srcEsc + '\\s*\\)');
-    if (!re.test(raw)) return false;
-
-    pushUndoSnapshot();
-    if (nextAltOrNull === null) {
-      blk.variants[blk.activeVariant] = raw.replace(re, '').replace(/\s{2,}/g, ' ').trim();
-      if (blk.variants.length === 1 && !blk.variants[0] && doc.blocks.length > 1) {
-        doc.blocks.splice(findBlockIndex(doc, blockId), 1);
-        renderPageBlocks();
-      } else {
-        renderSingleBlock(blockId);
-      }
-    } else {
-      var cleanAlt = String(nextAltOrNull || '').replace(/[[\]\r\n]/g, ' ').trim();
-      blk.variants[blk.activeVariant] = raw.replace(re, '![' + cleanAlt + '](' + imgSrc + ')');
-      if (imgSrc.indexOf('wo-img://') === 0) {
-        var id = imgSrc.slice('wo-img://'.length);
-        if (doc.meta.images[id]) doc.meta.images[id].alt = cleanAlt;
-      }
-      renderSingleBlock(blockId);
-    }
-    saveToStorage();
-    return true;
-  }
-
-  function openImagePopover(blockId, imgSpan) {
-    closeAllPopoversExcept('imagePopover');
-    var doc = activeDoc();
-    if (!doc || !imgSpan) return;
-
-    var imgSrc = decodeURIComponent(imgSpan.getAttribute('data-img-src') || '');
-    var imgAlt = decodeURIComponent(imgSpan.getAttribute('data-img-alt') || '');
-    var imgId = imgSpan.getAttribute('data-img-id') || (imgSrc.indexOf('wo-img://') === 0 ? imgSrc.slice('wo-img://'.length) : '');
-    var imgMeta = imgId && doc.meta.images[imgId] ? doc.meta.images[imgId] : null;
-    var curWidth = (imgMeta && imgMeta.cardWidth) || imgSpan.getAttribute('data-card-width') || 'regular';
-
-    state.imageTarget = {
-      blockId: blockId,
-      imgSrc: imgSrc,
-      imgId: imgId
-    };
-
-    el('imgCaptionInput').value = imgAlt;
-    var widthBtns = el('imagePopover').querySelectorAll('.js-img-width');
-    for (var i = 0; i < widthBtns.length; i += 1) {
-      widthBtns[i].classList.toggle('is-current', widthBtns[i].getAttribute('data-width') === curWidth);
-    }
-    var isFeature = doc.meta.featureImageRef === imgSrc;
-    el('imgSetFeatureBtn').textContent = isFeature ? 'Feature image ✓' : 'Set as feature image';
-    drawingUi.syncFigureControls(imgMeta);
-
-    el('imagePopover').classList.remove('wo-hidden');
-    if (typeof imgSpan.getBoundingClientRect === 'function') {
-      positionFloatingElement(el('imagePopover'), imgSpan.getBoundingClientRect(), false);
-    }
-  }
-
-  function findNthMathTokenRangeInRaw(rawText, targetIndex) {
-    var str = String(rawText || '');
-    var runs = Core.parseInlineRuns(str);
-    var mathRuns = [];
-    var pos = 0;
-    for (var i = 0; i < runs.length; i += 1) {
-      var r = runs[i];
-      if (r.math) {
-        var needle = r.display ? '$$' + r.text + '$$' : '$' + r.text + '$';
-        var foundAt = str.indexOf(needle, pos);
-        if (foundAt !== -1) {
-          mathRuns.push({ start: foundAt, end: foundAt + needle.length, tex: r.text, display: Boolean(r.display) });
-          pos = foundAt + needle.length;
-        }
-      }
-    }
-    if (targetIndex >= 0 && targetIndex < mathRuns.length) return mathRuns[targetIndex];
-    return mathRuns[0] || null;
-  }
-
-  function refreshMathPreviewBox() {
-    var box = el('mathPreviewBox');
-    var input = el('mathInput');
-    var chk = el('mathDisplayCheck');
-    if (!box || !input) return;
-    var tex = input.value.trim();
-    if (!tex) {
-      box.innerHTML = '<span class="wo-setting-status">Type LaTeX to preview…</span>';
-      return;
-    }
-    box.innerHTML = Publish.renderLatex ? Publish.renderLatex(tex, Boolean(chk && chk.checked)) : tex;
-  }
-
-  function openMathPopover(blockId, mathSpan) {
-    closeAllPopoversExcept('mathPopover');
-    if (!mathSpan) return;
-    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
-    var allMath = blockEl ? Array.prototype.slice.call(blockEl.querySelectorAll('.wo-math')) : [];
-    var mathIndex = Math.max(0, allMath.indexOf(mathSpan));
-    var tex = decodeURIComponent(mathSpan.getAttribute('data-math-tex') || '');
-    var isDisplay = mathSpan.getAttribute('data-math-display') === '1';
-
-    state.mathTarget = {
-      blockId: blockId,
-      mathIndex: mathIndex
-    };
-
-    el('mathInput').value = tex;
-    el('mathDisplayCheck').checked = isDisplay;
-    refreshMathPreviewBox();
-    el('mathPopover').classList.remove('wo-hidden');
-    if (typeof mathSpan.getBoundingClientRect === 'function') {
-      positionFloatingElement(el('mathPopover'), mathSpan.getBoundingClientRect(), false);
-    }
-    el('mathInput').focus();
-  }
-
-  function applyMathPopoverChanges(removeToken) {
-    var target = state.mathTarget;
-    if (!target) return false;
-    var doc = activeDoc();
-    var blk = findBlock(doc, target.blockId);
-    if (!blk) return false;
-
-    var raw = blk.variants[blk.activeVariant] || '';
-    var tokRange = findNthMathTokenRangeInRaw(raw, target.mathIndex);
-    if (!tokRange) return false;
-
-    pushUndoSnapshot();
-    var nextTex = el('mathInput').value.trim();
-    var isDisp = Boolean(el('mathDisplayCheck').checked);
-    var replacement = removeToken || !nextTex ? '' : (isDisp ? '$$' + nextTex + '$$' : '$' + nextTex + '$');
-    blk.variants[blk.activeVariant] = (raw.slice(0, tokRange.start) + replacement + raw.slice(tokRange.end))
-      .replace(/[ \t]{2,}/g, ' ')
-      .trim();
-
-    closeAllPopoversExcept(null);
-    renderSingleBlock(target.blockId);
-    saveToStorage();
-    return true;
-  }
-
-  function insertOrWrapMathSelection(explicitBlockId, explicitSelInfo) {
-    var doc = activeDoc();
-    if (!doc) return null;
-    var selInfo =
-      explicitSelInfo ||
-      (state.selectionState && !state.selectionState.multiBlock ? state.selectionState : null) ||
-      expandCaretToWordIfCollapsed();
-
-    if (selInfo && selInfo.editable && selInfo.range && !selInfo.multiBlock && selInfo.text && selInfo.text.trim()) {
-      var blkSel = findBlock(doc, selInfo.blockId);
-      if (blkSel) {
-        var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-        var cleanTex = Core.stripMarkdownFormatting(parts.selectedMd).replace(/^\$+|\$+$/g, '').trim() || 'E = mc^2';
-        pushUndoSnapshot();
-        var priorCount = Core.parseInlineRuns(parts.beforeMd).filter(function (r) { return r.math; }).length;
-        blkSel.variants[blkSel.activeVariant] = parts.beforeMd + '$' + cleanTex + '$' + parts.afterMd;
-        el('selectionToolbar').classList.add('wo-hidden');
-        state.selectionState = null;
-        clearBrowserSelection();
-        renderSingleBlock(blkSel.id);
-        saveToStorage();
-
-        var blockElSel = el('editorContainer').querySelector('.wo-block[data-block-id="' + blkSel.id + '"]');
-        var spansSel = blockElSel ? blockElSel.querySelectorAll('.wo-math') : [];
-        var targetSpanSel = spansSel[priorCount] || spansSel[spansSel.length - 1];
-        if (targetSpanSel) openMathPopover(blkSel.id, targetSpanSel);
-        return blkSel.id;
-      }
-    }
-
-    var bid = explicitBlockId || state.activeBlockId || (doc.blocks[0] && doc.blocks[0].id);
-    var blk = findBlock(doc, bid);
-    if (!blk || isWholeBlock(blk)) {
-      blk = Core.createBlock('p', ['']);
-      doc.blocks.push(blk);
-      bid = blk.id;
-    }
-
-    pushUndoSnapshot();
-    var existing = blk.variants[blk.activeVariant] || '';
-    var prefixCount = Core.parseInlineRuns(existing).filter(function (r) { return r.math; }).length;
-    var spacer = existing && !/\s$/.test(existing) ? ' ' : '';
-    blk.variants[blk.activeVariant] = existing + spacer + '$E = mc^2$';
-    renderPageBlocks();
-    saveToStorage();
-
-    var blkNode = el('editorContainer').querySelector('.wo-block[data-block-id="' + bid + '"]');
-    var spans = blkNode ? blkNode.querySelectorAll('.wo-math') : [];
-    var newSpan = spans[prefixCount] || spans[spans.length - 1];
-    if (newSpan) openMathPopover(bid, newSpan);
-    return bid;
-  }
-
-  function formatDocumentTypography() {
-    var doc = activeDoc();
-    if (!doc || !Publish.applySmartTypography) return 0;
-    pushUndoSnapshot();
-    var changedCount = 0;
-    doc.blocks.forEach(function (blk) {
-      if (isWholeBlock(blk)) return; // a table's line of dashes is not prose
-      blk.variants = blk.variants.map(function (v) {
-        var nextV = Publish.applySmartTypography(v);
-        if (nextV !== v) changedCount += 1;
-        return nextV;
-      });
-    });
-    renderPageBlocks();
-    saveToStorage();
-    showToast(changedCount > 0 ? 'Formatted typography in ' + changedCount + ' block(s)' : 'Typography already crisp');
-    return changedCount;
   }
 
   function expandCaretToWordIfCollapsed() {
@@ -74245,88 +74441,11 @@ module.exports = {
   }
 
   function bindImageMathAndPublishUi() {
-    // Inline Image Popover
-    if (el('imgCloseBtn')) {
-      el('imgCloseBtn').addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-      });
-    }
-    if (el('imgCaptionInput')) {
-      el('imgCaptionInput').addEventListener('input', function (e) {
-        var t = state.imageTarget;
-        if (!t) return;
-        updateImageTokenInBlock(t.blockId, t.imgSrc, e.target.value);
-      });
-    }
-    var widthBtns = document.querySelectorAll('.js-img-width');
-    for (var w = 0; w < widthBtns.length; w += 1) {
-      widthBtns[w].addEventListener('click', function () {
-        var t = state.imageTarget;
-        var nextW = this.getAttribute('data-width') || 'regular';
-        if (!t || !t.imgId) return;
-        var doc = activeDoc();
-        var img = doc.meta.images[t.imgId];
-        if (!img || img.cardWidth === nextW) return;
-        pushUndoSnapshot(); // a step of its own, as its caption is: no other step's Undo takes it
-        img.cardWidth = nextW;
-        for (var j = 0; j < widthBtns.length; j += 1) {
-          widthBtns[j].classList.toggle('is-current', widthBtns[j].getAttribute('data-width') === nextW);
-        }
-        renderSingleBlock(t.blockId);
-        saveToStorage();
-      });
-    }
-    if (el('imgSetFeatureBtn')) {
-      el('imgSetFeatureBtn').addEventListener('click', function () {
-        var t = state.imageTarget;
-        if (!t) return;
-        var doc = activeDoc();
-        doc.meta.featureImageRef = doc.meta.featureImageRef === t.imgSrc ? '' : t.imgSrc;
-        el('imgSetFeatureBtn').textContent = doc.meta.featureImageRef === t.imgSrc ? 'Feature image ✓' : 'Set as feature image';
-        saveToStorage();
-        showToast(doc.meta.featureImageRef ? 'Set as Ghost feature image' : 'Cleared Ghost feature image');
-      });
-    }
-    if (el('imgDeleteBtn')) {
-      el('imgDeleteBtn').addEventListener('click', function () {
-        var t = state.imageTarget;
-        if (!t) return;
-        updateImageTokenInBlock(t.blockId, t.imgSrc, null);
-        closeAllPopoversExcept(null);
-        showToast('Removed inline image');
-      });
-    }
+    mediaUi.bindImage();
 
     linksUi.bindLinkBox();
 
-    // LaTeX Math Popover
-    if (el('mathCloseBtn')) {
-      el('mathCloseBtn').addEventListener('click', function () {
-        closeAllPopoversExcept(null);
-      });
-    }
-    if (el('mathInput')) {
-      el('mathInput').addEventListener('input', refreshMathPreviewBox);
-      el('mathInput').addEventListener('keydown', function (ev) {
-        if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
-          ev.preventDefault();
-          applyMathPopoverChanges(false);
-        }
-      });
-    }
-    if (el('mathDisplayCheck')) {
-      el('mathDisplayCheck').addEventListener('change', refreshMathPreviewBox);
-    }
-    if (el('mathApplyBtn')) {
-      el('mathApplyBtn').addEventListener('click', function () {
-        applyMathPopoverChanges(false);
-      });
-    }
-    if (el('mathDeleteBtn')) {
-      el('mathDeleteBtn').addEventListener('click', function () {
-        applyMathPopoverChanges(true);
-      });
-    }
+    mediaUi.bindMath();
 
     // Publish Studio
     pagesUi.bind();
