@@ -1,7 +1,7 @@
 'use strict';
 
 // `node scripts/run-tests.js <kind> [<kind>...]`: node --test over the files scripts/test-lists.js
-// names for each kind (unit, dom, browser, electron, package, visual).
+// names for each kind (unit, dom, browser, electron, package, visual, windows).
 var path = require('path');
 var spawnSync = require('child_process').spawnSync;
 var lists = require('./test-lists.js');

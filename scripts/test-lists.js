@@ -24,7 +24,9 @@ var SMOKE = ['tests/built-page.smoke.test.js'];
 var ELECTRON = ['tests/electron.journey.test.js'];
 var PACKAGE = ['tests/package.test.js'];
 var VISUAL = ['tests/visual.playwright.test.js'];
-var SINGLES = SMOKE.concat(ELECTRON, PACKAGE, VISUAL);
+// The zips people download, on Windows itself (.github/workflows/windows.yml).
+var WINDOWS = inDir('tests', /^windows-.*\.journey\.test\.js$/);
+var SINGLES = SMOKE.concat(ELECTRON, PACKAGE, VISUAL, WINDOWS);
 
 function isSingle(file) { return SINGLES.indexOf(file) !== -1; }
 function isNotSingle(file) { return !isSingle(file); }
@@ -47,5 +49,6 @@ module.exports = {
   BROWSER: BROWSER,
   ELECTRON: ELECTRON,
   PACKAGE: PACKAGE,
-  VISUAL: VISUAL
+  VISUAL: VISUAL,
+  WINDOWS: WINDOWS
 };

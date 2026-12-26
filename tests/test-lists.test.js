@@ -23,7 +23,7 @@ function onDisk() {
 }
 
 test('every test file on disk falls in exactly one kind', function () {
-  var kinds = ['UNIT', 'DOM', 'SMOKE', 'BROWSER', 'ELECTRON', 'PACKAGE', 'VISUAL'];
+  var kinds = ['UNIT', 'DOM', 'SMOKE', 'BROWSER', 'ELECTRON', 'PACKAGE', 'VISUAL', 'WINDOWS'];
   kinds.forEach(function (kind) {
     assert.ok(Array.isArray(lists[kind]) && lists[kind].length > 0, kind + ' lists files');
   });
@@ -114,4 +114,15 @@ test('the two Checks jobs run side by side, and neither can skip or forgive a st
     assert.match(text, /uses: actions\/checkout@/, name + ' checks out');
     assert.match(text, /uses: actions\/setup-node@[^\n]*\n\s*with:\n\s*node-version-file: \.node-version/, name + ' sets up Node');
   });
+});
+
+test('the Windows workflow reads the code and nothing else, runs its steps on every head it is about, and forgives none', function () {
+  var yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'windows.yml'), 'utf8');
+  assert.match(yml, /\npermissions:\n {2}contents: read\n\njobs:/);
+  assert.doesNotMatch(yml, /secrets\.|continue-on-error|pull_request_target/);
+  assert.match(yml, /runs-on: windows-latest\n {4}timeout-minutes: \d+/);
+  ['electron/**', 'scripts/build-win.js', 'scripts/fuses.js', 'Start_Write_On_Browser.bat', 'package.json', 'package-lock.json', '.github/workflows/windows.yml'].forEach(function (file) {
+    assert.ok(yml.includes('\n      - ' + file + '\n'), file);
+  });
+  ['build:all', 'run-tests.js windows', 'run-tests.js package', 'run-tests.js electron', 'local-builds.test.js'].forEach(function (run) { assert.ok(yml.includes(run), run); });
 });

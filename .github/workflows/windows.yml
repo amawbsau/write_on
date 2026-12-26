@@ -1,0 +1,99 @@
+name: Windows
+
+# The packaged Windows app and the browser launcher on real Windows (docs/RELEASING.md): the proof
+# and Checks run on Linux, where Write_On.exe and Windows PowerShell can't. Not a required check: it
+# runs when a file it is about changes, and by hand on any branch, tag or commit that has it.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch, tag or commit to check (the one chosen above, if left empty)
+        required: false
+        type: string
+  pull_request:
+    paths: &about
+      - electron/**
+      - scripts/build-win.js
+      - scripts/fuses.js
+      - Start_Write_On_Browser.bat
+      - package.json
+      - package-lock.json
+      - .github/workflows/windows.yml
+      - tests/windows-*.journey.test.js
+  push:
+    branches: [main]
+    paths: *about
+
+concurrency:
+  group: ${{ github.workflow }}-${{ inputs.ref || github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: cmd # as a person's own window: PowerShell 7 would hand its modules to Windows PowerShell
+    steps:
+      - name: Files as they are committed, line endings included
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm ci
+      - name: Every build, the Windows zip among them
+        run: npm run build:all
+      - name: The build is the commit's
+        run: git diff --exit-code --stat
+
+      # From here every step runs, whatever the one before it said, so one run shows all that Windows does.
+      - name: A place the launcher's relay may reach, on this computer alone
+        if: ${{ !cancelled() }}
+        shell: powershell
+        run: ./scripts/windows-relay-target.ps1
+      - name: Write_On.exe from the zip, and the launcher as a double click runs it
+        if: ${{ !cancelled() }}
+        run: node scripts/run-tests.js windows
+      - name: The launcher's rules in Windows PowerShell 5.1
+        if: ${{ !cancelled() }}
+        env:
+          WRITE_ON_PWSH: powershell.exe
+        run: node --test tests/local-builds.test.js
+      - name: The builds' own checks
+        if: ${{ !cancelled() }}
+        run: node scripts/run-tests.js package
+      - name: Electron journeys on the packaged app.asar
+        if: ${{ !cancelled() }}
+        env:
+          WRITE_ON_ELECTRON_APP: dist/Write_On-win32-x64/resources/app.asar
+        run: node scripts/run-tests.js electron
+
+      # Only when all of it passed: the file that was tested can be the file that is published.
+      - name: The zip's SHA-256
+        shell: pwsh
+        run: |
+          $zip = Get-FileHash dist/Write_On-win32-x64.zip -Algorithm SHA256
+          @"
+          ### Write_On-win32-x64.zip, tested on Windows
+
+          | | |
+          |---|---|
+          | Version | $((Get-Content package.json | ConvertFrom-Json).version) |
+          | Commit | ``$(git rev-parse HEAD)`` |
+          | SHA-256 | ``$($zip.Hash.ToLower())`` |
+          "@ >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/Write_On-win32-x64.zip
+          archive: false # the zip itself, so its SHA-256 is the one above
+          if-no-files-found: error
+          retention-days: 14

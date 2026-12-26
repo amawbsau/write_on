@@ -177,8 +177,8 @@ test('the desktop app boots the editor with its bridge and no page errors', { sk
     assert.equal(await s.win.evaluate(function () { return typeof window.electronAPI.saveFile; }), 'function');
     var state = await s.win.evaluate(function () { return window.electronAPI.windowAction('getWindowState'); });
     assert.equal(state.frameless, false);
-    assert.deepEqual(state.look, { windows: false, titleBarOverlay: false, mica: false }, 'away from Windows, the window is as before');
-    assert.equal(await s.win.evaluate(function () { return document.documentElement.classList.contains('wo-look-windows'); }), false);
+    assert.deepEqual(state.look, require('../electron/window-options.js').windowLook(process.platform, os.release()), 'away from Windows, the window is as before');
+    assert.equal(await s.win.evaluate(function () { return document.documentElement.classList.contains('wo-look-windows'); }), process.platform === 'win32');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
