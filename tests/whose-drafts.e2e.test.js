@@ -526,7 +526,7 @@ async function anyOrder(seed) {
     ended: async function () {
       if (!who || at.server.down) return;
       at.server.who = who = null;
-      if (el(ctx, 'accountUserName').textContent) turn = null;
+      if (!el(ctx, 'settingsTab-account').classList.contains('wo-hidden')) turn = null; // opened with the server there, the page hears of it
       await ctx.App.syncNow();
     },
     in: async function () {
