@@ -235,20 +235,17 @@ test('a database from the server before reads as it was, is packed, and can be p
   reads('upgraded again');
 });
 
-test('undo leaves the schema alone once a later migration has run, so upgrading again repeats none', function () {
+test('undo refuses, changing nothing, unless its migration is the last to have run', function () {
   var key = newKey('k1');
   var old = oldDatabase(key);
-  var later = db.MIGRATIONS.concat([['ALTER TABLE users ADD COLUMN later INTEGER NOT NULL DEFAULT 0']]);
-  db.openDatabase(old.file, later).close();
-  var store = db.openDatabase(old.file, later);
-  db.dropPictures(store);
-  store.close();
-  assert.equal(schema(old.file).version, later.length);
-  db.openDatabase(old.file, later).close();
-  var s = setup(old.file, key);
-  s.drafts.save('ada', { text: 'still works', meta: { images: { a: image('a', picture()) } } });
-  assert.equal(count(s.db, 'pictures'), 1);
-  s.db.close();
+  var env = { WRITE_ON_DATA_DIR: old.dir, WRITE_ON_DRAFT_KEYS: key };
+  program.run(env, ['--pack'], function () {});
+  var raw = new DatabaseSync(old.file);
+  raw.exec('PRAGMA user_version = ' + (BEFORE.length + 2));
+  raw.close();
+  var before = [whole(old), schema(old.file)];
+  assert.throws(function () { program.run(env, ['--undo'], function () {}); }, /its schema is \d+ and the undo is for \d+: nothing was changed/);
+  assert.deepEqual([whole(old), schema(old.file)], before);
 });
 
 test('undo refuses when the disk has no room for the pictures again, and changes nothing', function () {

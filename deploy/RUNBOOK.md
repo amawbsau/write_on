@@ -357,7 +357,7 @@ The database file keeps its size and fills the room again as people write; backu
 
 A server from before that version can't read what this one saves. `deploy.sh rollback <commit>`
 puts the pictures back in every version first (`pictures.js --undo`), losing nothing, and stops
-without changing anything if the disk hasn't the room. Going back by hand, do the same between
+without changing anything if the disk hasn't the room, or the database has moved on since. Going back by hand, do the same between
 stopping the server and `git checkout`. Such a server can't open this one's backups either: come
 forward again before restoring one. This version opens every older backup.
 

@@ -172,16 +172,18 @@ function migrate(db, migrations) {
   });
 }
 
-/**
- * Takes the database back to the server before pictures.js, once no version names a picture. If a
- * later migration has run, the empty tables stay: that server doesn't mind them, and taking the
- * version back past the later one would run it twice.
- */
+/** Throws unless the pictures' migration is the last this database has run: undoing it under a later one would run that one twice. */
+function checkPicturesLast(db) {
+  var at = db.prepare('PRAGMA user_version').get().user_version;
+  var own = MIGRATIONS.indexOf(PICTURES) + 1;
+  if (at !== own) throw new Error('This database has changed since pictures were kept once (its schema is ' + at + ' and the undo is for ' + own + '): nothing was changed');
+}
+
+/** Takes the database back to the server before pictures.js, once no version names a picture. */
 function dropPictures(db) {
-  var before = MIGRATIONS.indexOf(PICTURES);
-  if (db.prepare('PRAGMA user_version').get().user_version !== before + 1) return;
+  checkPicturesLast(db);
   db.transaction(function () {
-    DROP_PICTURES.concat('PRAGMA user_version = ' + before).forEach(function (sql) { db.prepare(sql).run(); });
+    DROP_PICTURES.concat('PRAGMA user_version = ' + MIGRATIONS.indexOf(PICTURES)).forEach(function (sql) { db.prepare(sql).run(); });
   });
 }
 
@@ -279,4 +281,4 @@ function openDatabase(file, migrations) {
   };
 }
 
-module.exports = { openDatabase: openDatabase, databaseFile: databaseFile, dropPictures: dropPictures, MIGRATIONS: MIGRATIONS };
+module.exports = { openDatabase: openDatabase, databaseFile: databaseFile, checkPicturesLast: checkPicturesLast, dropPictures: dropPictures, MIGRATIONS: MIGRATIONS };

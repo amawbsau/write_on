@@ -34,6 +34,7 @@ function run(env, args, write, free) {
   var store = db.openDatabase(db.databaseFile(config));
   try {
     var drafts = createDrafts({ db: store, keys: encryption.keysFor(config) });
+    if (!pack) db.checkPicturesLast(store);
     if (!pack) checkRoom(1.1 * drafts.repeatedBytes(), (free || freeBytes)(config.dataDir));
     var changed = drafts.repack(pack);
     if (!pack) db.dropPictures(store);
