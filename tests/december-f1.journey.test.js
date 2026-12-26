@@ -192,7 +192,8 @@ test('390 px: the first tab stacks and fits, the message fits, and the finished 
   var at = await open(390, 844);
   var page = at.page;
   try {
-    await page.click('#publishModalBtn');
+    await page.click('#mobileMoreBtn');
+    await page.click('#mobilePublishBtn'); // a phone's Publish is in More (slice phone-bar)
     assert.equal(await page.isVisible('#pubPanelFile'), true);
     var stacked = await page.evaluate(function () {
       var row = document.querySelector('#pubPanelFile .wo-out-row');
