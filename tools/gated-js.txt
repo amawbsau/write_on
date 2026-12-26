@@ -146,6 +146,7 @@ src/line-nav.js
 src/links-ui.js
 src/links.js
 src/log-sync.js
+src/look-ui.js
 src/marketing-checks.js
 src/marketing-laws.js
 src/md-formats.js
@@ -228,6 +229,7 @@ src/tutorial.js
 src/typewriter.js
 src/typing-pause.js
 src/view-mode.js
+src/view-modes-ui.js
 src/watch-list.js
 src/welcome.js
 src/windows-ui.js
