@@ -4,10 +4,15 @@ var path = require('path');
 var os = require('os');
 var fs = require('fs');
 var http = require('http');
+var https = require('https');
+var dns = require('dns');
 var electron = require('electron');
 var navigation = require('./navigation.js');
 var windowOptions = require('./window-options.js');
 var ipcGuard = require('./ipc-guard.js');
+var bridgeCalls = require('./bridge-calls.js');
+var netRequest = require('./net-request.js');
+var oauthCallback = require('./oauth-callback.js');
 var launch = require('./launch.js');
 var spelling = require('./spelling.js');
 var about = require('./about.js');
@@ -40,6 +45,7 @@ var nativeTheme = electron.nativeTheme;
 var mainWindow = null;
 var APP_ROOT = path.join(__dirname, '..');
 var APP_PAGE = path.join(APP_ROOT, 'write_on.html');
+var APP_URL = require('url').pathToFileURL(APP_PAGE).href;
 
 // Journeys against Electron (tests/electron.journey.test.js) keep their settings out of the user's.
 if (process.env.WRITE_ON_USER_DATA) {
@@ -161,6 +167,8 @@ function createWindow(explicitBounds) {
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
+      sandbox: true,
+      webviewTag: false,
       preload: path.join(__dirname, 'preload.js')
     }
   });
@@ -290,16 +298,33 @@ function watchWindowKeys(win, noMenuBar) {
 
 // The window shows only the app's page; web links open in the default browser (navigation.js).
 function limitNavigation(win) {
-  var appUrl = require('url').pathToFileURL(APP_PAGE).href;
-  win.webContents.setWindowOpenHandler(function (details) {
-    if (navigation.navigationAction(details.url, appUrl) === 'external') shell.openExternal(details.url);
+  win.webContents.setWindowOpenHandler(function (details) { // from any frame in the page
+    if (navigation.navigationAction(details.url, APP_URL) === 'external') shell.openExternal(details.url);
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', function (ev, url) {
-    var action = navigation.navigationAction(url, appUrl);
+    var action = navigation.navigationAction(url, APP_URL);
     if (action === 'allow') return;
     ev.preventDefault();
     if (action === 'external') shell.openExternal(url);
+  });
+  // The page's one frame is written into it (the preview of a published page), so no frame goes anywhere.
+  win.webContents.on('will-frame-navigate', function (ev) {
+    if (!ev.isMainFrame) ev.preventDefault();
+  });
+  win.webContents.on('will-attach-webview', function (ev) { ev.preventDefault(); });
+}
+
+/** The permissions the page has and the downloads it may start (navigation.js decides both, ADR 0083). */
+function limitSession(ses) {
+  ses.setPermissionRequestHandler(function (_wc, permission, done, details) {
+    done(navigation.permissionAllowed(permission, details.isMainFrame));
+  });
+  ses.setPermissionCheckHandler(function (_wc, permission, _origin, details) {
+    return navigation.permissionAllowed(permission, details.isMainFrame);
+  });
+  ses.on('will-download', function (ev, item) {
+    if (!navigation.downloadAllowed(item.getURL())) ev.preventDefault();
   });
 }
 
@@ -327,8 +352,26 @@ function zoomBy(direction) {
   return { zoom: percent };
 }
 
+/** Answers a call the page makes, once bridge-calls.js has said who asks and with what. The one place main takes calls. */
+function answerPage(channel, answer) {
+  ipcMain.handle(channel, function (ev, payload) {
+    var refused = bridgeCalls.refusal(channel, ev.senderFrame, payload, APP_URL);
+    if (refused) throw new Error(refused);
+    return answer(ev, payload);
+  });
+}
+
+/** Sends a request the page asked for, if its URL is allowed: { ok, status, text, headers }. */
+async function requestForPage(payload) {
+  var options = Object.assign({}, payload.options);
+  var allowed = ipcGuard.checkFetchUrl(payload.url);
+  if (!allowed.ok) return { ok: false, status: 0, text: allowed.reason, headers: {} };
+  if (options.bodyBase64) options.body = Buffer.from(options.bodyBase64, 'base64');
+  return netRequest.send({ http: http, https: https, lookup: dns.lookup }, payload.url, options);
+}
+
 function registerIpcHandlers() {
-  ipcMain.handle('writeon:openFile', async function () {
+  answerPage('writeon:openFile', async function () {
     if (handedFile) {
       var handed = handedFile;
       handedFile = null;
@@ -348,14 +391,14 @@ function registerIpcHandlers() {
     return readForPage(result.filePaths[0]);
   });
 
-  ipcMain.handle('writeon:saveFile', async function (_ev, payload) {
+  answerPage('writeon:saveFile', async function (_ev, payload) {
     var p = payload || {};
     var targetPath = approvedPaths.allows(p.filePath) ? p.filePath : null;
     if (!targetPath) {
       var res = await dialog.showSaveDialog(mainWindow, {
         title: 'Save Working Markdown File',
         // On the draft's own file when it has one (EL-04): the dialog still asks, once a session.
-        defaultPath: ipcGuard.saveDialogPath(p),
+        defaultPath: ipcGuard.saveDialogPath(p, function (filePath) { return recentFiles.entry(recentList(), filePath, FOLDS_CASE); }),
         filters: [{ name: 'Markdown Files', extensions: ['md'] }]
       });
       if (res.canceled || !res.filePath) {
@@ -373,12 +416,12 @@ function registerIpcHandlers() {
 
   // The page says which file the draft shown is kept in (ADR 0057). Main keeps it only when it is a
   // file main read or wrote this session, or one still in Open Recent's list, and answers whether it is.
-  ipcMain.handle('writeon:activeFile', function (_ev, filePath) {
+  answerPage('writeon:activeFile', function (_ev, filePath) {
     return { known: knownFiles.setActive(filePath) };
   });
 
   // Show in folder (EE-02): no path is taken from the page. The active file, or nothing.
-  ipcMain.handle('writeon:showInFolder', function () {
+  answerPage('writeon:showInFolder', function () {
     var filePath = knownFiles.active();
     if (!filePath) return false;
     shell.showItemInFolder(filePath);
@@ -386,12 +429,12 @@ function registerIpcHandlers() {
   });
 
   // Load (EE-03): the words of the file main itself noticed had changed, once; else nothing is read.
-  ipcMain.handle('writeon:loadChangedFile', function () {
+  answerPage('writeon:loadChangedFile', function () {
     var changed = knownFiles.takeChanged();
     return changed ? readForPage(changed.filePath, !changed.given) : { canceled: true };
   });
 
-  ipcMain.handle('writeon:exportFile', async function (_ev, payload) {
+  answerPage('writeon:exportFile', async function (_ev, payload) {
     var p = payload || {};
     var filters = [{ name: 'All Files', extensions: ['*'] }];
     if (p.format === 'docx') {
@@ -404,7 +447,7 @@ function registerIpcHandlers() {
 
     var res = await dialog.showSaveDialog(mainWindow, {
       title: 'Export Clean Document',
-      defaultPath: p.defaultName || 'export.' + (p.format || 'md'),
+      defaultPath: ipcGuard.fileName(p.defaultName, 'export.' + (p.format || 'md')),
       filters: filters
     });
 
@@ -416,37 +459,16 @@ function registerIpcHandlers() {
     return writeForPage(res.filePath, data) || { ok: true, canceled: false, filePath: res.filePath, exported: true };
   });
 
-  ipcMain.handle('writeon:aiRequest', async function (_ev, payload) {
-    var url = payload && payload.url;
-    var options = (payload && payload.options) || {};
-    var allowed = ipcGuard.checkFetchUrl(url);
-    if (!allowed.ok) return { ok: false, status: 0, text: allowed.reason };
-    var res = await fetch(url, ipcGuard.guardedOptions(options));
-    var text = await res.text();
-    return { ok: res.ok, status: res.status, text: text };
+  answerPage('writeon:aiRequest', async function (_ev, payload) {
+    var res = await requestForPage(payload);
+    return { ok: res.ok, status: res.status, text: res.text };
   });
 
-  ipcMain.handle('writeon:httpRequest', async function (_ev, payload) {
-    var url = payload && payload.url;
-    var options = Object.assign({}, (payload && payload.options) || {});
-    if (options.bodyBase64) {
-      options.body = Buffer.from(options.bodyBase64, 'base64');
-      delete options.bodyBase64;
-    }
-    var allowed = ipcGuard.checkFetchUrl(url);
-    if (!allowed.ok) return { ok: false, status: 0, text: allowed.reason, headers: {} };
-    var res = await fetch(url, ipcGuard.guardedOptions(options));
-    var text = await res.text();
-    var headersObj = {};
-    if (res.headers && typeof res.headers.forEach === 'function') {
-      res.headers.forEach(function (val, key) {
-        headersObj[String(key).toLowerCase()] = String(val);
-      });
-    }
-    return { ok: res.ok, status: res.status, text: text, headers: headersObj };
+  answerPage('writeon:httpRequest', function (_ev, payload) {
+    return requestForPage(payload);
   });
 
-  ipcMain.handle('writeon:openExternal', async function (_ev, url) {
+  answerPage('writeon:openExternal', async function (_ev, url) {
     if (navigation.isExternalUrl(url)) {
       await shell.openExternal(url);
       return true;
@@ -454,10 +476,10 @@ function registerIpcHandlers() {
     return false;
   });
 
-  ipcMain.handle('writeon:startLinkedinOAuth', function (_ev, payload) {
-    var p = payload || {};
-    var authUrl = String(p.authUrl || '');
-    if (!/^https:\/\/www\.linkedin\.com\/oauth\//i.test(authUrl)) {
+  answerPage('writeon:startLinkedinOAuth', function (_ev, payload) {
+    var authUrl = payload.authUrl;
+    var state = oauthCallback.stateOf(authUrl);
+    if (!state) {
       return Promise.reject(new Error('Invalid LinkedIn authorization URL.'));
     }
     if (pendingOAuthServer) {
@@ -469,23 +491,10 @@ function registerIpcHandlers() {
       var settled = false;
       var timerId = null;
       var server = http.createServer(function (req, res) {
-        var reqUrl = new URL(req.url, 'http://127.0.0.1:43821');
-        if (reqUrl.pathname !== '/linkedin/callback') {
-          res.writeHead(404, { 'Content-Type': 'text/plain' });
-          res.end('Not found');
-          return;
-        }
-        var code = reqUrl.searchParams.get('code') || '';
-        var oauthState = reqUrl.searchParams.get('state') || '';
-        var errParam = reqUrl.searchParams.get('error_description') || reqUrl.searchParams.get('error') || '';
-
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(
-          '<!doctype html><html><body style="font-family:Georgia,serif;background:#faf8f5;color:#1c1b18;padding:48px;text-align:center;">' +
-          '<h2>' + (errParam ? 'LinkedIn Authorization Cancelled' : 'Write_On Connected to LinkedIn') + '</h2>' +
-          '<p>' + (errParam ? String(errParam).replace(/</g, '&lt;') : 'You can close this browser tab and return to Write_On.') + '</p>' +
-          '</body></html>'
-        );
+        var said = oauthCallback.answer(req.url, state);
+        res.writeHead(said.status, { 'Content-Type': said.type });
+        res.end(said.body);
+        if (!said.result && !said.error) return; // not this sign-in's return: the wait goes on
 
         settled = true;
         if (timerId) clearTimeout(timerId);
@@ -494,17 +503,8 @@ function registerIpcHandlers() {
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.focus();
         }
-        if (errParam) {
-          reject(new Error('LinkedIn OAuth error: ' + errParam));
-        } else if (!code) {
-          reject(new Error('LinkedIn callback did not contain an authorization code.'));
-        } else {
-          resolve({
-            code: code,
-            state: oauthState,
-            redirectUri: 'http://127.0.0.1:43821/linkedin/callback'
-          });
-        }
+        if (said.error) reject(new Error(said.error));
+        else resolve(said.result);
       });
 
       pendingOAuthServer = server;
@@ -529,16 +529,16 @@ function registerIpcHandlers() {
     });
   });
 
-  ipcMain.handle('writeon:readClipboardText', function () {
+  answerPage('writeon:readClipboardText', function () {
     return clipboard.readText();
   });
 
-  ipcMain.handle('writeon:writeClipboardText', function (_ev, text) {
+  answerPage('writeon:writeClipboardText', function (_ev, text) {
     clipboard.writeText(String(text == null ? '' : text));
     return true;
   });
 
-  ipcMain.handle('writeon:showNativeContextMenu', function (_ev, payload) {
+  answerPage('writeon:showNativeContextMenu', function (_ev, payload) {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     var p = Object.assign({}, lastContextMenuParams || {}, payload || {});
     var menu = Menu.buildFromTemplate(buildNativeContextMenuTemplate(p));
@@ -550,7 +550,7 @@ function registerIpcHandlers() {
     return true;
   });
 
-  ipcMain.handle('writeon:addSpellWord', function (_ev, word) {
+  answerPage('writeon:addSpellWord', function (_ev, word) {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     var clean = String(word || '').trim();
     if (!clean || !mainWindow.webContents.session || typeof mainWindow.webContents.session.addWordToSpellCheckerDictionary !== 'function') {
@@ -559,7 +559,7 @@ function registerIpcHandlers() {
     return mainWindow.webContents.session.addWordToSpellCheckerDictionary(clean);
   });
 
-  ipcMain.handle('writeon:setSpellcheck', function (_ev, enabled) {
+  answerPage('writeon:setSpellcheck', function (_ev, enabled) {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     var next = Boolean(enabled);
     writeWindowPrefs({ spellcheck: next });
@@ -570,18 +570,18 @@ function registerIpcHandlers() {
   });
 
   // The languages offered are the shipped dictionaries'; the choice is kept in window-prefs.json (EE-04).
-  ipcMain.handle('writeon:spelling', function () {
+  answerPage('writeon:spelling', function () {
     return { offered: spelling.offered(dictionaries), chosen: spelling.chosen(readWindowPrefs(), app.getLocale(), dictionaries) };
   });
 
-  ipcMain.handle('writeon:setSpellLanguages', function (_ev, codes) {
+  answerPage('writeon:setSpellLanguages', function (_ev, codes) {
     var next = spelling.clean(codes, dictionaries);
     if (next.length) writeWindowPrefs({ spellLanguages: next });
     return applySpellLanguages();
   });
 
   // Help › About Write_On (EL-12): the version and the licences of the files shipped beside the page.
-  ipcMain.handle('writeon:about', function () {
+  answerPage('writeon:about', function () {
     return about.aboutInfo(app.getVersion(), function (file) {
       return fs.readFileSync(path.join(APP_ROOT, file), 'utf8');
     });
@@ -589,13 +589,13 @@ function registerIpcHandlers() {
 
   // The page's menu bar (EL-11, ADR 0060): labels, shortcuts, command ids and ticks, kept only as
   // far as they are that (app-menu.js). Nothing in it is run: a command chosen goes back by its id.
-  ipcMain.handle('writeon:setMenu', function (_ev, menu) {
+  answerPage('writeon:setMenu', function (_ev, menu) {
     pageMenu = appMenu.clean(menu);
     buildAppMenu();
     return Boolean(pageMenu);
   });
 
-  ipcMain.handle('writeon:windowAction', function (_ev, req) {
+  answerPage('writeon:windowAction', function (_ev, req) {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     var action = req && req.action;
     var p = (req && req.payload) || {};
@@ -670,6 +670,7 @@ function systemAccent() {
 }
 
 function start() {
+  limitSession(electron.session.defaultSession);
   applySpellLanguages();
   buildAppMenu();
   registerIpcHandlers();

@@ -33,7 +33,24 @@ function navigationAction(url, appUrl) {
   return isExternalUrl(url) ? 'external' : 'deny';
 }
 
+// What the page itself uses, by Electron's names: the clipboard (copying from the page, and pasting
+// in the drawing canvas) and asking that the drafts are not cleared under storage pressure. The
+// rest (camera, microphone, geolocation, notifications, devices, screen capture…) is refused.
+var PERMISSIONS = ['clipboard-read', 'clipboard-sanitized-write', 'persistent-storage'];
+
+/** Whether a permission is given: only one the app uses, and never to a frame inside the page. */
+function permissionAllowed(permission, isMainFrame) {
+  return isMainFrame !== false && PERMISSIONS.indexOf(permission) !== -1;
+}
+
+/** Whether a download may go on: only a file the page made itself (export-ui.js), never one from an address. */
+function downloadAllowed(url) {
+  return /^blob:file:\/\/\//.test(String(url));
+}
+
 module.exports = {
+  permissionAllowed: permissionAllowed,
+  downloadAllowed: downloadAllowed,
   isExternalUrl: isExternalUrl,
   navigationAction: navigationAction
 };

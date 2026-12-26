@@ -100,7 +100,7 @@ test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, 
     return p.replace(/\\/g, '/');
   });
   var stray = shipped.filter(function (p) {
-    return !/^\/(electron(\/(main|preload|navigation|window-options|ipc-guard|launch|spelling|about|recent-files|disk-check|app-menu)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|dictionaries(\/([a-z]{2,3}(-[A-Za-z]+)*-\d+-\d+\.bdic|LICENSES\.txt|manifest\.json))?|package\.json)$/.test(p);
+    return !/^\/(electron(\/(main|preload|navigation|window-options|ipc-guard|bridge-calls|net-request|oauth-callback|launch|spelling|about|recent-files|disk-check|app-menu)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|dictionaries(\/([a-z]{2,3}(-[A-Za-z]+)*-\d+-\d+\.bdic|LICENSES\.txt|manifest\.json))?|package\.json)$/.test(p);
   });
   assert.deepEqual(stray, [], 'app.asar holds only electron/, write_on.html, drawing/, dictionaries/ and package.json');
   // The spelling dictionaries ship in the package (docs/adr/0051): each file the manifest lists, as committed, with their licences.
@@ -120,6 +120,43 @@ test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, 
 
   // Verify zip archive integrity using Python zipfile -t
   execFileSync('python3', ['-m', 'zipfile', '-t', zipPath], { stdio: 'pipe' });
+});
+
+// ADR 0083: the fuses, read from the built Write_On.exe itself: after this mark, the wire's version, how many
+// there are, then one character each in Electron's order ('1' on, '0' off).
+test('Write_On.exe ships this Electron with its fuses set, and app.asar\'s own hash to check it against', function () {
+  var dir = path.join(ROOT, 'dist', 'Write_On-win32-x64');
+  var exe = fs.readFileSync(path.join(dir, 'Write_On.exe'));
+  var mark = Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX');
+  var at = exe.indexOf(mark);
+  assert.ok(at !== -1 && exe.indexOf(mark, at + 1) === -1, 'one fuse wire');
+  var wire = exe.subarray(at + mark.length);
+  assert.equal(wire[0], 1, 'the wire this test reads');
+  assert.deepEqual(wire.subarray(2, 2 + wire[1]).toString('latin1').split(''), [
+    '0', // run as Node
+    '1', // cookies encrypted
+    '0', // NODE_OPTIONS
+    '0', // --inspect
+    '1', // app.asar checked against the hash in the .exe
+    '1', // the app only from app.asar
+    '0', // a V8 snapshot of the browser process's own
+    '1', // file: as it was: without it the page may not use localStorage, where the drafts are
+    '1' // WebAssembly's trap handlers
+  ]);
+
+  assert.equal(fs.readFileSync(path.join(dir, 'version'), 'utf8').trim(), require('electron/package.json').version, 'the Electron the journeys ran on');
+  assert.ok(exe.includes('Electron/' + require('electron/package.json').version), 'and the .exe is that one');
+
+  // What Electron compares on Windows: SHA-256 of the archive's header, held as a resource of the .exe.
+  var header = require('@electron/asar').getRawHeader(path.join(dir, 'resources', 'app.asar')).headerString;
+  var resources = require('resedit').NtExecutableResource.from(require('resedit').NtExecutable.from(exe)).entries;
+  var integrity = resources.filter(function (r) { return r.type === 'INTEGRITY' && r.id === 'ELECTRONASAR'; });
+  assert.equal(integrity.length, 1);
+  assert.deepEqual(JSON.parse(Buffer.from(integrity[0].bin).toString('utf8')), [{
+    file: 'resources\\app.asar',
+    alg: 'SHA256',
+    value: require('node:crypto').createHash('sha256').update(header).digest('hex')
+  }]);
 });
 
 test('the committed drawing bundle is what a build from the pinned packages gives, byte for byte', async function () {

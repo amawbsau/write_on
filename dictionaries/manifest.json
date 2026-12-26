@@ -1,7 +1,7 @@
 {
-  "electron": "45.7.0",
-  "archive": "https://github.com/electron/electron/releases/download/v45.7.0/hunspell_dictionaries.zip",
-  "archiveSha256": "2f6af2fe042bba83c399f0d74a8655d69e1f5f5490eb9e5a337e1edd81af646d",
+  "electron": "45.8.2",
+  "archive": "https://github.com/electron/electron/releases/download/v45.8.2/hunspell_dictionaries.zip",
+  "archiveSha256": "f8153bb27830f754281a78c9cb5c90bc218a108c49bf04c8f1f6dc8138b65f9c",
   "regional": {
     "en": "en-GB"
   },
