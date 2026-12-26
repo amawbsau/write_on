@@ -578,6 +578,7 @@
       showConfetti: showConfetti,
       maybeShowRecap: maybeShowRecap,
       openWhereLeftOff: openWhereLeftOff,
+      hideLeftOffNote: hideLeftOffNote,
       forgetPlace: forgetPlace,
       forgetLeftOffWhenOff: forgetLeftOffWhenOff
     };

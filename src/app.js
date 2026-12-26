@@ -65,6 +65,7 @@
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
   var Starting = globalThis.WriteOnStarting;
+  var Whose = globalThis.WriteOnWhose;
   var TypingPause = globalThis.WriteOnTypingPause;
   var Days = globalThis.WriteOnDays;
   var Backups = globalThis.WriteOnBackups;
@@ -461,6 +462,8 @@
   // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js): later parts are handed these.
   var timelapseUi = globalThis.WriteOnTimelapseUi.install(appContext);
   // What is stored in localStorage, and the damaged values set aside before they are written over (ADR 0082).
+  var whoseUi = globalThis.WriteOnWhoseUi.install(appContext); // whose the drafts are, on a browser two people use (ADR 0083)
+  appContext.whoseUi = whoseUi;
   var damagedUi = globalThis.WriteOnDamagedUi.install(appContext);
   appContext.damagedUi = damagedUi;
   var windowsUi = globalThis.WriteOnWindowsUi.install(appContext);
@@ -2448,17 +2451,17 @@
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
       var res = await fileUi.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
       if (res && !res.canceled) {
-        showToast('Backed up ' + state.docs.length + ' drafts');
+        showToast(Whose.backedUp(state.docs.length, 0));
         noteBackedUp();
       }
       return bytes;
     }
     var went = true;
     if (isStandaloneWebApp()) {
-      went = await shareAndSay(filename, bytes, 'application/zip', 'Backed up ' + state.docs.length + ' drafts (' + filename + ')');
+      went = await shareAndSay(filename, bytes, 'application/zip', Whose.backedUp(state.docs.length, state.apart.length, filename));
     } else {
       triggerBrowserDownload(filename, bytes, 'application/zip');
-      showToast('Backed up ' + state.docs.length + ' drafts (' + filename + ')');
+      showToast(Whose.backedUp(state.docs.length, state.apart.length, filename));
     }
     if (went) noteBackedUp();
     return bytes;
@@ -5548,11 +5551,12 @@
     afterShelfChange();
   }
 
-  /** Gone for good: its snapshots, its place and, signed in, the account's copy go with it. */
+  /** Gone for good, with its snapshots, its place and, signed in, the account's copy: true. Signed out, one an account has waits for it (ADR 0083). */
   function forgetDraftForGood(docId) {
-    accountUi.forgetSyncedDraft(docId);
+    if (!whoseUi.letGo(docId)) return false;
     keepWriting.forgetPlace(docId);
     forgetSnapshotArchive(docId);
+    return true;
   }
 
   /** Always a draft to show: one not deleted, made afresh if every draft was deleted elsewhere. */
@@ -5595,7 +5599,7 @@
     var doc = draftById(docId);
     if (!doc) return;
     if (DraftLists.listOf(doc) !== 'deleted' && !DraftLists.canDelete(state.docs, docId)) return;
-    forgetDraftForGood(docId);
+    if (!forgetDraftForGood(docId)) showToast('Taken out of this list. It is still in the account it belongs to: sign in to delete it there.');
     state.docs = state.docs.filter(function (d) {
       return d.id !== docId;
     });
@@ -7965,6 +7969,7 @@
     lookUi.buildAppearanceChoices();
     loadFromStorage();
     windowsUi.begin(bootLocalDocsRaw, bootFromScriptable);
+    whoseUi.begin();
     if (!bootFromScriptable) recoveryUi.begin(bootLocalDocsRaw, firstRun.made);
     arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag

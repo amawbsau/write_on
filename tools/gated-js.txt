@@ -234,6 +234,8 @@ src/view-mode.js
 src/view-modes-ui.js
 src/watch-list.js
 src/welcome.js
+src/whose-ui.js
+src/whose.js
 src/windows-ui.js
 src/windows.js
 src/words.js

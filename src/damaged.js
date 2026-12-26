@@ -2,9 +2,9 @@
  * Write_On: stored values that are damaged, and the copies kept of them (docs/adr/0082). A value is
  * damaged when something in it wouldn't be there once the app had read it and stored it again: it
  * can't be parsed, isn't the right shape, or holds a part that isn't. A copy is
- *   { id, of: 'docs' | 'settings' | 'log' | 'starters' | 'place', at, raw, cleared? }
- * with the value as it was found; `cleared` when a key or a password was taken out of it first. The
- * copies are one list, `LIMIT` at most, on this device only. Pure: src/damaged-ui.js reads, stores and says.
+ *   { id, of: 'docs' | 'settings' | 'log' | 'starters' | 'place', at, raw, cleared?, who? }
+ * with the value as it was found; `cleared` when a key or a password was taken out of it first; `who`,
+ * the account whose turn it was, which alone is shown it (docs/adr/0083). The copies are one list, `LIMIT` at most, on this device only. Pure: src/damaged-ui.js reads, stores and says.
  */
 (function (root) {
   'use strict';

@@ -159,6 +159,7 @@
     /** A damaged value set aside. Whether it may be written over at once. */
     function setAside(key, raw) {
       var copy = Damaged.copyOf(OF[key], raw, Date.now());
+      if (app.whoseUi.userId()) copy.who = app.whoseUi.userId(); // listed for that account alone (ADR 0083)
       if (copy.cleared) put(key, copy.raw); // a key or a password never waits
       if (keepHere(copy)) {
         next(moveThere);
@@ -265,8 +266,11 @@
     }
 
     async function render() {
-      var shown = await copies();
-      el('damagedCopies').classList.toggle('wo-hidden', !shown.length);
+      var kept = await copies();
+      var shown = kept.filter(function (copy) { return copy.key || app.whoseUi.readable(copy) !== null; });
+      var others = kept.length - shown.length;
+      el('damagedOthers').textContent = others ? others + (others === 1 ? ' damaged copy is' : ' damaged copies are') + ' kept on this device for another account.' : '';
+      el('damagedCopies').classList.toggle('wo-hidden', !kept.length);
       el('damagedList').textContent = '';
       shown.forEach(function (copy) { el('damagedList').appendChild(rowOf(copy)); });
     }
@@ -282,17 +286,20 @@
     }
 
     function rowOf(copy) {
+      var own = app.whoseUi.readable(copy);
+      var mixed = own !== null && own !== copy.raw;
       var row = document.createElement('li');
       row.className = 'wo-setting-row';
       var said = document.createElement('span');
       said.className = 'wo-setting-status';
       said.id = 'damaged-' + copy.id;
-      said.textContent = Damaged.line(copy, Days.when(copy.at, Date.now(), 'moment')) + (copy.key ? ' Not set aside: nothing is saved over it yet.' : '');
+      said.textContent = Damaged.line(copy, Days.when(copy.at, Date.now(), 'moment')) + (copy.key ? ' Not set aside: nothing is saved over it yet.' : '') +
+        (mixed ? ' It has another account’s drafts in it too: the file holds yours alone, and the copy stays.' : '');
       row.appendChild(said);
-      row.appendChild(button('Save as a file', said.id, function () {
-        app.shareAndSay(Damaged.fileName(copy, Days.dayKey(new Date(copy.at))), copy.raw, 'text/plain;charset=utf-8', 'Downloaded the damaged copy');
+      if (own !== null) row.appendChild(button('Save as a file', said.id, function () {
+        app.shareAndSay(Damaged.fileName(copy, Days.dayKey(new Date(copy.at))), own, 'text/plain;charset=utf-8', 'Downloaded the damaged copy');
       }));
-      row.appendChild(button(copy.key ? 'Let it be replaced' : 'Delete', said.id, function () { return drop(copy); }));
+      if (!mixed || copy.key) row.appendChild(button(copy.key ? 'Let it be replaced' : 'Delete', said.id, function () { return drop(copy); }));
       return row;
     }
 

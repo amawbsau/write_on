@@ -77,18 +77,14 @@
     return b;
   }
 
-  /** A draft deleted here: in every book that maps it, the server's copy is to be deleted. */
-  function forget(books, localId) {
-    var changed = false;
-    Object.keys(books).forEach(function (userId) {
-      var b = book(books, userId);
-      var entry = b.map[localId];
-      if (!entry) return;
-      delete b.map[localId];
-      b.gone.push(entry.id);
-      changed = true;
-    });
-    return changed;
+  /** A draft deleted for good here by `userId`: the copy in that account, if it has one, is to be deleted too. No other account's is (ADR 0083). */
+  function forget(books, localId, userId) {
+    var b = book(books, userId);
+    var entry = b.map[localId];
+    if (!entry) return false;
+    delete b.map[localId];
+    b.gone.push(entry.id);
+    return true;
   }
 
   /** What another window forgot (`stored`, the books it left in storage) while this one's pass had its own in hand. */

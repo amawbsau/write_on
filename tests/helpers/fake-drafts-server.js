@@ -449,4 +449,30 @@ function fakeServer(user) {
   return s;
 }
 
-module.exports = { fakeServer: fakeServer };
+/**
+ * Several accounts on one server, each a fakeServer of its own (`of[name]`), for a browser that more
+ * than one person uses: `who` is the one signed in, or null. In the page a person signs in with the
+ * recovery code CODE-<name>; `down` takes the whole server away.
+ */
+function fakeAccounts(names) {
+  var a = { who: null, of: {}, down: false };
+  var nobody = fakeServer(null);
+  names.forEach(function (name) {
+    a.of[name] = fakeServer({ id: 'id-' + name, name: name, admin: false });
+    a.of[name].person = a.of[name].user;
+    a.of[name].recoveryCode = 'CODE-' + name;
+  });
+  a.fetch = function (route, init) {
+    var key = init.method + ' ' + route.split('?')[0];
+    if (a.down) return Promise.reject(new TypeError('Failed to fetch'));
+    if (key === 'POST /api/auth/recover') a.who = names.filter(function (n) { return JSON.parse(init.body).code === 'CODE-' + n; })[0] || null;
+    var server = a.who ? a.of[a.who] : nobody;
+    if (a.who) server.user = server.person;
+    var answer = server.fetch(route, init);
+    if (['POST /api/auth/signout', 'POST /api/account/signout-everywhere', 'DELETE /api/account'].indexOf(key) !== -1) a.who = null;
+    return answer;
+  };
+  return a;
+}
+
+module.exports = { fakeServer: fakeServer, fakeAccounts: fakeAccounts };

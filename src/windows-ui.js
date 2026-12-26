@@ -124,7 +124,7 @@
       dropOld();
       var docsIn = reader();
       var lately = past.concat(write || []);
-      var out = Windows.join(state.docs, stored.docs, {
+      var out = Windows.join(app.whoseUi.all(), stored.docs, {
         base: baseFor(docsIn(last), stored.docs),
         seen: lately.map(function (p) { return docsIn(p.raw); }),
         writes: lately.filter(function (p) { return p.now; }).map(function (p) { return { was: docsIn(p.raw), now: docsIn(p.now), at: p.at }; }),
@@ -172,6 +172,7 @@
 
     /** What localStorage holds now, joined if another window stored it, before every save. Whether it lacks something of what is here. */
     function meetStored() {
+      app.whoseUi.follow(); // whose drafts are shown, if another window signed someone in or out (ADR 0083)
       if (!unmet()) return holding() && meet(last).lacks;
       app.damagedUi.clear(app.docsKey); // set aside if it is damaged, before this window's save replaces it
       var raw = local = read(app.docsKey);
@@ -198,7 +199,7 @@
       var live = {};
       var was = {};
       var shown = state.activeDocId;
-      state.docs.forEach(function (doc) { live[doc.id] = doc; });
+      app.whoseUi.all().forEach(function (doc) { live[doc.id] = doc; });
       Object.keys(out.moved).forEach(function (id) {
         var copy = out.moved[id];
         live[copy] = live[copy] || live[id];
@@ -208,12 +209,15 @@
       out.taken.forEach(function (id) { if (live[id]) was[id] = JSON.stringify(live[id]); });
       open = state.activeDocId;
       state.docs = out.docs.map(function (doc) { return live[doc.id] ? bring(live[doc.id], doc) : doc; });
+      state.apart = [];
+      Object.keys(out.from).forEach(function (copy) { app.whoseUi.copied(out.from[copy], copy); });
       out.taken.forEach(function (id) {
         var doc = app.draftById(id);
         see(doc);
         if (was[id]) app.stepsAfterSync(doc, was[id]);
       });
       noteMarks(false);
+      app.whoseUi.part();
       ['undoStack', 'redoStack'].forEach(function (name) {
         state[name] = state[name].filter(function (step) { return out.gone.indexOf(step.docId) === -1; });
       });
@@ -262,13 +266,14 @@
         keepingRow(app.renderDraftsList);
       }
       if (!stays) app.showToast('The draft shown here was deleted in another window.');
-      if (out.apart.some(function (id) { return !told[id]; })) app.showToast(keptTwice(out, shown), null, TOLD_MS);
+      var both = out.both.filter(function (title, i) { return Boolean(app.draftById(out.apart[i])); }); // another account's titles aren't said
+      if (both.length && out.apart.some(function (id) { return !told[id]; })) app.showToast(keptTwice(both, out.moved[shown]), null, TOLD_MS);
       out.apart.forEach(function (id) { told[id] = true; });
     }
 
-    function keptTwice(out, shown) {
-      return 'Changed in two windows, so both versions are in the Library: ' + out.both.map(DraftLists.title).join(', ') + '.' +
-        (out.moved[shown] ? ' You are writing in your own.' : '');
+    function keptTwice(titles, moved) {
+      return 'Changed in two windows, so both versions are in the Library: ' + titles.map(DraftLists.title).join(', ') + '.' +
+        (moved ? ' You are writing in your own.' : '');
     }
 
     /* Following --------------------------------------------------------------------------------- */
@@ -354,7 +359,7 @@
 
     /** The drafts to store: a draft that can't be changed here just now as the other window left it. */
     function payload() {
-      var docs = state.docs.map(function (doc) { return waiting[doc.id] ? waiting[doc.id].draft : doc; });
+      var docs = app.whoseUi.all().map(function (doc) { return waiting[doc.id] ? waiting[doc.id].draft : doc; });
       return JSON.stringify({ activeDocId: state.activeDocId, docs: docs.filter(Boolean) });
     }
 
@@ -451,6 +456,17 @@
       app.renderIdeas();
     }
 
+    /** The settings `names` as stored now, taken here: those of the account whose turn it has become (ADR 0083). */
+    function takeSettings(names) {
+      var stored = storedSettings() || {};
+      var own = Settings.forStorage(state.settings);
+      names.forEach(function (name) {
+        if (!(name in stored) || Windows.same(own[name], stored[name])) return;
+        settings[name] = stored[name];
+        state.settings[name] = JSON.parse(JSON.stringify(stored[name]));
+      });
+    }
+
     function beginSettings() {
       settings = storedSettings() || {};
     }
@@ -499,6 +515,7 @@
       settingsToStore: settingsToStore,
       storeLocal: storeLocal,
       storeRecovery: storeRecovery,
+      takeSettings: takeSettings,
       unmet: unmet
     };
   }
