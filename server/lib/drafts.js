@@ -9,10 +9,15 @@
 // not found, whoever owns it. A save may carry the draft's own data, `meta` (the page's doc.meta:
 // brief, clear-writing switch, backed claims, images), sealed with its title and text in the same
 // version; absent, it is {}, so older pages and versions stored before it read back unchanged.
+// Its large pictures are stored once per draft, beside the versions that show them (pictures.js).
+// What one person's drafts and history may take is capped (`storageMax`): a save past it is refused
+// whole, with 507 storage_full, and deleting a draft or its history makes room. Nothing is ever
+// deleted to make room for a save.
 var tokens = require('./tokens.js');
 var http = require('./http.js');
 var encryption = require('./encryption.js');
 var createDraftsDb = require('./drafts-db.js').createDraftsDb;
+var pictures = require('./pictures.js');
 
 var DAY_MS = 86400000;
 var TITLE_MAX = 1000;
@@ -20,7 +25,8 @@ var MiB = 1024 * 1024;
 var TEXT_MAX = 8 * MiB;
 var META_MAX = 24 * MiB;
 var RETENTION_MAX_DAYS = 36500;
-var RESEAL_BATCH = 500;
+// Versions stored whole may hold their pictures: a reseal holds only this many at a time.
+var RESEAL_BATCH = 25;
 var ID = /^[A-Za-z0-9_-]{1,64}$/;
 var HttpError = http.HttpError;
 // A save's fields: a new draft's, or with `id` and `base` a new version's; nothing else.
@@ -71,13 +77,20 @@ function createDrafts(options) {
   var store = createDraftsDb(options.db);
   var sealer = encryption.createSealer(options.keys);
   var clock = options.clock || Date.now;
+  var storageMax = options.storageMax || Infinity;
+  var kept = pictures.createPictures(options);
 
   function context(userId, draftId, versionId) {
     return userId + '/' + draftId + '/' + versionId;
   }
 
+  /** A version's title, text and meta, as they were saved. */
   function open(userId, draftId, versionId, sealed) {
-    return JSON.parse(sealer.open(sealed, context(userId, draftId, versionId)));
+    return JSON.parse(kept.unpack(userId, draftId, sealer.open(sealed, context(userId, draftId, versionId))));
+  }
+
+  function titleOf(userId, draft) {
+    return JSON.parse(pictures.withoutPictures(sealer.open(draft.sealed, context(userId, draft.id, draft.head)))).title;
   }
 
   function ownDraft(userId, id) {
@@ -86,11 +99,11 @@ function createDrafts(options) {
     return draft;
   }
 
-  function addVersion(userId, draftId, parent, content, now) {
-    var id = newId();
-    var sealed = sealer.seal(JSON.stringify(content), context(userId, draftId, id));
+  function addVersion(userId, draftId, id, parent, content, now) {
+    var packed = kept.pack(userId, draftId, JSON.stringify(content));
+    var sealed = sealer.seal(packed.stored, context(userId, draftId, id));
     store.insertVersion(userId, { id: id, draftId: draftId, parent: parent, now: now, chars: content.text.length, sealed: sealed });
-    return id;
+    kept.link(id, packed.ids);
   }
 
   function prune(userId, now) {
@@ -101,9 +114,8 @@ function createDrafts(options) {
   function create(userId, content, now) {
     var draftId = newId();
     var head = newId();
-    var sealed = sealer.seal(JSON.stringify(content), context(userId, draftId, head));
     store.insertDraft(userId, { id: draftId, head: head, now: now });
-    store.insertVersion(userId, { id: head, draftId: draftId, parent: null, now: now, chars: content.text.length, sealed: sealed });
+    addVersion(userId, draftId, head, null, content, now);
     return { created: true, draft: store.draft(userId, draftId) };
   }
 
@@ -111,8 +123,23 @@ function createDrafts(options) {
     var draft = ownDraft(userId, request.id);
     if (typeof request.base !== 'string') throw new HttpError(400, 'base_required');
     if (request.base !== draft.head) return { conflict: true, draft: draft };
-    store.setHead(userId, draft.id, addVersion(userId, draft.id, draft.head, content, now), now);
+    var head = newId();
+    addVersion(userId, draft.id, head, draft.head, content, now);
+    store.setHead(userId, draft.id, head, now);
     return { created: false, draft: store.draft(userId, draft.id) };
+  }
+
+  /** Rewrites one stored version with its pictures kept once (`pack`), or whole: 1 when that changed it. */
+  function repackVersion(v, pack) {
+    var ctx = context(v.userId, v.draftId, v.id);
+    var stored = sealer.open(v.sealed, ctx);
+    if (pictures.isPacked(stored) === pack) return 0;
+    var whole = kept.unpack(v.userId, v.draftId, stored);
+    var next = pack ? kept.pack(v.userId, v.draftId, whole) : { stored: whole, ids: [] };
+    if (next.stored === stored) return 0;
+    store.reseal(v.id, sealer.seal(next.stored, ctx));
+    kept.link(v.id, next.ids);
+    return 1;
   }
 
   return {
@@ -123,13 +150,15 @@ function createDrafts(options) {
       return store.transaction(function () {
         var result = request.id === undefined ? create(userId, content, now) : update(userId, request, content, now);
         prune(userId, now);
+        // Thrown inside the transaction, so a save that doesn't fit leaves everything as it was.
+        if (!result.conflict && store.used(userId) > storageMax) throw new HttpError(507, 'storage_full');
         return result;
       });
     },
     /** A person's drafts, newest first: id, title, current version and times, no text. */
     list: function (userId) {
       return store.heads(userId).map(function (d) {
-        return { id: d.id, title: open(userId, d.id, d.head, d.sealed).title, head: d.head, createdAt: d.createdAt, updatedAt: d.updatedAt };
+        return { id: d.id, title: titleOf(userId, d), head: d.head, createdAt: d.createdAt, updatedAt: d.updatedAt };
       });
     },
     /** A draft with its current text and meta. */
@@ -178,6 +207,16 @@ function createDrafts(options) {
       });
       return { retentionDays: checked };
     },
+    /** How many bytes a person's drafts, their history and pictures take, as stored. */
+    used: store.used,
+    /** Maintenance (server/pictures.js): every version with its pictures kept once, or whole again; how many changed. */
+    repack: function (pack) {
+      var changed = 0;
+      store.eachVersion(function (v) { changed += store.transaction(function () { return repackVersion(v, pack); }); });
+      return changed;
+    },
+    /** Maintenance: the bytes `repack(false)` would add. */
+    repeatedBytes: store.repeatedBytes,
     /** After a key rotation: reseals up to `limit` versions under the current key. */
     reseal: function (limit) {
       var rows = store.notUnder(sealer.current, limit || RESEAL_BATCH);

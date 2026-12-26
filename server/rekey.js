@@ -1,6 +1,6 @@
 'use strict';
 
-// Reseals every draft version, every person's shelves, goals and writing logs under the current drafts key, and every
+// Reseals every draft version and its pictures, every person's shelves, goals and writing logs under the current drafts key, and every
 // stored AI key and Readwise token under the current AI keys key, after a rotation (server/README.md, "Rotating the drafts key"):
 //   WRITE_ON_DRAFT_KEYS="<new id>:<new key>,<old id>:<old key>" node server/rekey.js
 // It reads the same settings as the server, works in batches (each its own transaction, so it
@@ -11,6 +11,7 @@ var loadConfig = require('./lib/config.js').loadConfig;
 var db = require('./lib/db.js');
 var encryption = require('./lib/encryption.js');
 var createDrafts = require('./lib/drafts.js').createDrafts;
+var createPictures = require('./lib/pictures.js').createPictures;
 var createAiKeys = require('./lib/ai-keys.js').createAiKeys;
 var createReadwise = require('./lib/readwise.js').createReadwise;
 var createShelves = require('./lib/shelves.js').createShelves;
@@ -36,6 +37,7 @@ function plural(n, one, many) {
 // them in words, and which keys seal them. A new sealed store is listed here and nowhere else.
 var STORES = [
   { name: 'resealed', make: createDrafts, one: 'version', many: 'versions', aiKeys: false },
+  { name: 'pictures', make: createPictures, one: 'picture', many: 'pictures', aiKeys: false },
   { name: 'shelves', make: createShelves, one: 'set of shelves', many: 'sets of shelves', aiKeys: false },
   { name: 'goals', make: createGoals, one: 'set of goals', many: 'sets of goals', aiKeys: false },
   { name: 'writingLogs', make: createWritingLogs, one: 'writing log', many: 'writing logs', aiKeys: false },

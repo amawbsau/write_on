@@ -167,13 +167,16 @@ test('a picture in a take, opened as a new drawing is, keeps the take’s other 
   });
 });
 
-test('a picture in a table cell shows there and opens no card', async function () {
-  var table = '| a |\n| --- |\n| ' + PIC + ' |';
-  await withApp(block(table, 'table'), function (ctx) {
-    click(ctx, ctx.doc.querySelector('[data-block-id="b0"] img'));
-    assert.ok(byId(ctx, 'imagePopover').classList.contains('wo-hidden'));
-    assert.equal(words(ctx), table);
-  });
+test('a picture in a table cell shows there and opens no card; one the draft does not hold is said in words (ADR 0084)', async function () {
+  var cases = [['![a](data:image/png;base64,iVBORw0KGgo=)', 'img'], [PIC, '.wo-inline-image-missing']];
+  for (var one of cases) {
+    var table = '| a |\n| --- |\n| ' + one[0] + ' |';
+    await withApp(block(table, 'table'), function (ctx) {
+      click(ctx, ctx.doc.querySelector('[data-block-id="b0"] ' + one[1]));
+      assert.ok(byId(ctx, 'imagePopover').classList.contains('wo-hidden'));
+      assert.equal(words(ctx), table);
+    });
+  }
 });
 
 /* What is left when a piece goes */

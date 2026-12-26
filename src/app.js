@@ -15,6 +15,7 @@
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
   var Links = globalThis.WriteOnLinks;
+  var Shown = globalThis.WriteOnShownImages;
   var Formats = globalThis.WriteOnFormats;
   var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
@@ -1576,8 +1577,7 @@
       var rawAlt = String(r.alt || '');
       var imgId = rawSrc.indexOf('wo-img://') === 0 ? rawSrc.slice('wo-img://'.length) : '';
       var imgMeta = imgId && imgs[imgId] ? imgs[imgId] : null;
-      var resolvedImgUrl =
-        (imgMeta && imgMeta.dataUri) || (rawSrc && rawSrc.indexOf('wo-img://') !== 0 ? rawSrc : '');
+      var shown = Shown.of((imgMeta && imgMeta.dataUri) || rawSrc); // only a picture the draft holds is drawn (ADR 0084)
       var iSpan = document.createElement('span');
       iSpan.className = 'wo-inline-image';
       iSpan.setAttribute('contenteditable', 'false');
@@ -1585,9 +1585,9 @@
       iSpan.setAttribute('data-img-alt', encodeURIComponent(rawAlt));
       iSpan.setAttribute('data-img-id', imgId);
       iSpan.setAttribute('data-card-width', (imgMeta && imgMeta.cardWidth) || 'regular');
-      if (resolvedImgUrl) {
+      if (shown.uri) {
         var imgEl = document.createElement('img');
-        imgEl.src = resolvedImgUrl;
+        imgEl.src = shown.uri;
         imgEl.alt = rawAlt;
         imgEl.draggable = false;
         iSpan.appendChild(imgEl);
@@ -1595,7 +1595,7 @@
       } else {
         var miss = document.createElement('span');
         miss.className = 'wo-inline-image-missing';
-        miss.textContent = 'Missing image (' + rawSrc + ')';
+        miss.textContent = shown.words;
         iSpan.appendChild(miss);
       }
       if (rawAlt.trim()) {

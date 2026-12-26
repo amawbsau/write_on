@@ -49,6 +49,10 @@ test('each source says what it is, at which version, under which licence, with i
   assert.match(byId.proselint.notice, /Jordan Suchow[\s\S]*Redistribution and use in source and binary forms/);
   assert.equal(byId['too-wordy'].licence, 'MIT');
   assert.equal(byId.proselint.licence, 'BSD-3-Clause');
+  // Write_On's own lists grant no licence; the third-party ones keep theirs (#188, no-licence-label).
+  assert.equal(byId['write-on'].licence, 'All rights reserved');
+  assert.equal(byId['write-on'].notice, 'Hedges, weasel attributions, zombie nouns and some redundancies, written for Write_On. ' +
+    'No licence is granted for reuse; all rights reserved.');
 });
 
 test('a wordy phrase asks whether the plainer words would do', function () {
