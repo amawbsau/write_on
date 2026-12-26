@@ -418,3 +418,9 @@ test('the AI prompt sends none of the customer’s words', function () {
     assert.equal((p.system + p.user).indexOf(theirs), -1, theirs + ' is not sent');
   });
 });
+
+test('an answer or a saved phrase with a $ in it is kept as given in the title', function () {
+  var asked = Starter.QUESTIONS.filter(function (q) { return q.rule === 'asked'; })[0];
+  assert.equal(Starter.fromAnswer(asked, 'Is it $$5 or $& more?').title, '“Is it $$5 or $& more?” The short answer, and why');
+  assert.equal(Starter.customerWords(['Is it $$5 or $& more?'])[0].title, '“Is it $$5 or $& more?” The short answer, and why');
+});

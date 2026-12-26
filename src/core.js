@@ -169,6 +169,20 @@
     return run ? a.slice(0, -run[2]) + b.slice(run[2]) : a + b;
   }
 
+  /**
+   * What is left of a paragraph when the piece between `before` and `after` goes: one space where it left
+   * two, none where it began or ended a line, and no line it had to itself. All else stays as written.
+   */
+  function closeGap(before, after) {
+    var began = /(?:^|\n)[ \t]*$/.test(before);
+    var ended = /^[ \t]*(?:\\?\n|$)/.test(after);
+    var left = ended ? before.replace(/[ \t]+$/, '') : before;
+    var right = began || /[ \t]$/.test(left) ? after.replace(/^[ \t]+/, '') : after;
+    if (began && ended) right = right.replace(/^\\?\n/, '');
+    if (!right) left = left.replace(/(?<!\\)((?:\\\\)*)(?:\\?\n[ \t]*)+$/, '$1').trimEnd();
+    return joinMarkdownSegments(left, right);
+  }
+
   function mergeAdjacentTextTokens(tokens) {
     if (!Array.isArray(tokens)) return [];
     var merged = [];
@@ -1090,6 +1104,7 @@
     storedDraft: storedDraft,
     parseInlineTokens: parseInlineTokens,
     joinMarkdownSegments: joinMarkdownSegments,
+    closeGap: closeGap,
     mergeAdjacentTextTokens: mergeAdjacentTextTokens,
     serializeInlineTokens: serializeInlineTokens,
     takeHolds: takeHolds,

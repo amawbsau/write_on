@@ -675,3 +675,14 @@ test('where a browser says only that its media is now print, the list is drawn t
   listeners[0]();
   assert.equal(printed(ctx).length, 3);
 });
+
+test('a citation put in at the start of a line leaves the line break before it', async function () {
+  var ctx = await open('# T\n\nOne\\\ntwo.\n' + SECTION);
+  var node = Array.from(editable(ctx, 1).childNodes).pop();
+  ctx.win.getSelection().collapse(node, 0);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+  byId(ctx, 'insertCitationBtn').click();
+  setValue(ctx, 'citeKey', 'doe2019');
+  byId(ctx, 'citeApplyBtn').click();
+  assert.equal(raw(ctx, 1), 'One\\\n[@doe2019] two.');
+});

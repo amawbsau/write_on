@@ -972,7 +972,7 @@
         }
         textParts.push(r.link ? linkedinLinkText(Core.stripMarkdownFormatting(r.text), r.href) : r.text || '');
       });
-      var cleanText = textParts.join('').replace(/\s{2,}/g, ' ').trim();
+      var cleanText = textParts.join('').replace(/[ \t]*\n[ \t]*/g, '\n').replace(/[ \t]{2,}/g, ' ').trim();
       if (!cleanText) continue;
 
       lines.push(linkedinLine(b, cleanText, nums[i]));

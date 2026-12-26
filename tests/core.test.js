@@ -1193,3 +1193,13 @@ test('computeDocumentStats counts a ghosted block\'s words and its alternatives 
   assert.equal(stats.ghostedWords, 4);
   assert.equal(Core.computeDocumentStats(null).activeWords, 0);
 });
+
+test('closeGap: a piece taken out leaves one space, no line of its own, and all else as written', function () {
+  [
+    ['one ', ' two', 'one two'], ['one', ' two', 'one two'], ['one', 'two', 'onetwo'], ['one  ', ' two', 'one  two'],
+    ['', ' two  three', 'two  three'], ['one  two ', '', 'one  two'], ['', '', ''], [' ', ' ', ''],
+    ['one  \n', ' two', 'one  \ntwo'], ['one ', '  \ntwo', 'one  \ntwo'], ['one ', '\\\ntwo', 'one\\\ntwo'],
+    ['one\\\n', '\\\ntwo', 'one\\\ntwo'], ['one\\\n\\\n', ' ', 'one'], ['one  \n', '', 'one'], ['one\\\\\n', '', 'one\\\\'],
+    ['', '\\\ntwo', 'two'], ['`a  b` ', ' `c  d`', '`a  b` `c  d`'], ['**a**', '**b**', '**ab**']
+  ].forEach(function (c) { assert.equal(Core.closeGap(c[0], c[1]), c[2], JSON.stringify(c)); });
+});

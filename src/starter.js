@@ -137,7 +137,7 @@
     var r = RULES[q.rule];
     var given = typeof answer === 'string' ? answer.trim() : '';
     if (!r || !given) return null;
-    var title = r.title.replace('%s', r.shapeAnswer(given));
+    var title = r.title.replace('%s', function () { return r.shapeAnswer(given); }) /* words, not a pattern */;
     return {
       id: 'a-' + q.rule + '-' + slug(given),
       source: 'answer',
@@ -272,7 +272,7 @@
       var q = asQuestion(phrase);
       return card('customer', 'Your writing', id, asked.kind, {
         tag: 'Your writing · a customer’s question', becomes: asked.becomes,
-        title: asked.title.replace('%s', q),
+        title: asked.title.replace('%s', function () { return q; }),
         topic: 'A customer asked: ' + q + ' Answer it once, properly.',
         why: 'If one customer asked it, others are wondering.',
         angle: asked.angle, first: asked.first, shape: asked.shape

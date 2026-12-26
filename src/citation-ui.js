@@ -233,10 +233,10 @@
     function addNew(cite) {
       var block = app.findBlock(app.activeDoc(), target.blockId);
       var parts = placeOf(block, target.range);
-      var lead = (parts.beforeMd + parts.selectedMd).replace(/\s+$/, '');
+      var lead = (parts.beforeMd + parts.selectedMd).replace(/[ \t]+$/, '');
       var tail = parts.afterMd.replace(/^\s+/, '');
       var gap = tail && /^[\p{L}\p{N}([]/u.test(tail) ? ' ' : '';
-      block.variants[block.activeVariant] = lead + (lead ? ' ' : '') + Citations.write(cite) + gap + tail;
+      block.variants[block.activeVariant] = lead + (/[^\n]$/.test(lead) ? ' ' : '') + Citations.write(cite) + gap + tail;
       app.renderSingleBlock(block.id);
       app.saveToStorage();
     }

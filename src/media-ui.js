@@ -122,10 +122,6 @@
     }
   }
 
-  function escapeRegexLiteral(str) {
-    return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  }
-
   function plainAlt(text) {
     return String(text || '').replace(/[[\]\r\n]/g, ' ').trim();
   }
@@ -147,28 +143,81 @@
     return Boolean(f && f.type) && f.type.indexOf('image/') === 0;
   }
 
-  function mathRunsOf(str) {
-    var mathRuns = [];
-    var pos = 0;
-    Core.parseInlineRuns(str).forEach(function (r) {
-      if (!r.math) return;
-      var needle = r.display ? '$$' + r.text + '$$' : '$' + r.text + '$';
-      var foundAt = str.indexOf(needle, pos);
-      if (foundAt === -1) return;
-      mathRuns.push({ start: foundAt, end: foundAt + needle.length, tex: r.text, display: Boolean(r.display) });
-      pos = foundAt + needle.length;
+  /* Stands for a picture's or an equation's words, to see where they are read. */
+  var MARK = '\uE003';
+
+  function marked(what, words, runs) { return [{ what: what, words: words }].concat(runs); }
+
+  /** What the page shows of each kind of token: its runs, and a mark of its own for a take, ghost or note. */
+  var SHOWN = {
+    text: function (tok) { return Core.parseInlineRuns(tok.value); },
+    newthought: function (tok) { return marked('newthought', '', Core.parseInlineRuns(tok.text)); },
+    note: function (tok) { return marked(tok.style, '', Core.parseInlineRuns(tok.text)); },
+    ghost: function (tok) { return marked('ghost', '', shownRuns(tok.text)); },
+    alt: function (tok) {
+      var hidden = tok.options.map(function (o, i) { return i === tok.active ? '' : o; });
+      return marked('alt', hidden, Core.parseInlineRuns(tok.options[tok.active]));
+    }
+  };
+
+  function shownRuns(md) {
+    return Core.parseInlineTokens(md).reduce(function (runs, tok) { return runs.concat(SHOWN[tok.kind](tok)); }, []);
+  }
+
+  /** The paragraph's pictures (kind 'image') or equations ('math'), in the order the page shows them. */
+  function piecesOf(md, kind) {
+    return shownRuns(md).filter(function (run) { return run[kind]; });
+  }
+
+  function mathMd(tex, display) {
+    return display ? '$$' + tex + '$$' : '$' + tex + '$';
+  }
+
+  function imageMd(alt, src) {
+    return '![' + alt + '](' + src + ')';
+  }
+
+  function pieceMd(run, words) {
+    return run.math ? mathMd(words, run.display) : imageMd(words, run.src);
+  }
+
+  /** Where `run`, if it is written at `at`, ends; a picture's address may have spaces around it. */
+  function endOf(raw, run, at) {
+    if (run.math) return at + pieceMd(run, run.text).length;
+    var from = at + imageMd(run.alt, '').length - 1;
+    var end = raw.indexOf(')', from);
+    return raw.slice(from, end).trim() === run.src ? end + 1 : -1;
+  }
+
+  /**
+   * Where the `index`th picture or equation on the page stands in the Markdown, or null. The same
+   * characters may stand in code, a take not showing or beside it too: the one meant is the one that,
+   * changed, changes that piece.
+   */
+  function pieceAt(raw, kind, index) {
+    var run = piecesOf(raw, kind)[index];
+    var opening = run && (run.math ? pieceMd(run, run.text) : '![' + run.alt + '](');
+    for (var at = run ? raw.indexOf(opening) : -1; at !== -1; at = raw.indexOf(opening, at + 1)) {
+      var end = endOf(raw, run, at);
+      var now = end === -1 ? null : piecesOf(raw.slice(0, at) + pieceMd(run, MARK) + raw.slice(end), kind)[index];
+      if (now && now.text === MARK) return { before: raw.slice(0, at), after: raw.slice(end), run: run };
+    }
+    return null;
+  }
+
+  /** The paragraph with the picture's caption, or null when it would not read back as typed with all else as it was. */
+  function withCaption(place, caption) {
+    function captioned(words) { return place.before + pieceMd(place.run, words) + place.after; }
+    var wanted = shownRuns(captioned(MARK)).map(function (run) {
+      return run.alt === MARK ? Object.assign({}, run, { text: caption, alt: caption }) : run;
     });
-    return mathRuns;
+    var holds = plainAlt(caption) === caption && JSON.stringify(shownRuns(captioned(caption))) === JSON.stringify(wanted);
+    return holds ? captioned(caption) : null;
   }
 
-  function findNthMathTokenRangeInRaw(rawText, targetIndex) {
-    var mathRuns = mathRunsOf(String(rawText || ''));
-    if (targetIndex >= 0 && targetIndex < mathRuns.length) return mathRuns[targetIndex];
-    return mathRuns[0] || null;
-  }
-
-  function mathCount(md) {
-    return Core.parseInlineRuns(md).filter(function (r) { return r.math; }).length;
+  function refusedCaption(kept) {
+    return 'The draft can’t keep this caption. It still has ' + (kept ? '“' + kept + '”' : 'none') +
+      '. Usually it is a [ or ], ||, or a {, $ or ` without its pair.';
   }
 
   /** The words chosen in one paragraph, if they can be made an equation. */
@@ -295,38 +344,52 @@
     }
 
     /** The picture taken out of its paragraph; a paragraph it leaves empty goes too, unless it is the only one. */
-    function removeImage(doc, blk, blockId, re) {
-      blk.variants[blk.activeVariant] = blk.variants[blk.activeVariant].replace(re, '').replace(/\s{2,}/g, ' ').trim();
+    function removeImage(doc, blk, place) {
+      pushUndoSnapshot();
+      blk.variants[blk.activeVariant] = Core.closeGap(place.before, place.after);
       if (blk.variants.length === 1 && !blk.variants[0] && doc.blocks.length > 1) {
-        doc.blocks.splice(findBlockIndex(doc, blockId), 1);
+        doc.blocks.splice(findBlockIndex(doc, blk.id), 1);
         renderPageBlocks();
       } else {
-        renderSingleBlock(blockId);
+        renderSingleBlock(blk.id);
       }
-    }
-
-    function captionImage(doc, blk, blockId, re, imgSrc, alt) {
-      var cleanAlt = plainAlt(alt);
-      blk.variants[blk.activeVariant] = blk.variants[blk.activeVariant].replace(re, '![' + cleanAlt + '](' + imgSrc + ')');
-      if (imgSrc.indexOf('wo-img://') === 0) {
-        var id = imgSrc.slice('wo-img://'.length);
-        if (doc.meta.images[id]) doc.meta.images[id].alt = cleanAlt;
-      }
-      renderSingleBlock(blockId);
-    }
-
-    function updateImageTokenInBlock(blockId, imgSrc, nextAltOrNull) {
-      var doc = activeDoc();
-      var blk = findBlock(doc, blockId);
-      if (!blk) return false;
-      var re = new RegExp('!\\[([^\\]]*)\\]\\(\\s*' + escapeRegexLiteral(imgSrc) + '\\s*\\)');
-      if (!re.test(blk.variants[blk.activeVariant] || '')) return false;
-
-      pushUndoSnapshot();
-      if (nextAltOrNull === null) removeImage(doc, blk, blockId, re);
-      else captionImage(doc, blk, blockId, re, imgSrc, nextAltOrNull);
       saveToStorage();
-      return true;
+    }
+
+    /** The caption as typed: one Undo until the writer leaves it. One the draft can't keep stays in the field, marked, and is said. */
+    function captionImage(doc, blk, place) {
+      var input = el('imgCaptionInput');
+      var caption = input.value.trim();
+      var next = withCaption(place, caption);
+      var refusedBefore = input.hasAttribute('aria-invalid');
+      if (next === null) {
+        input.setAttribute('aria-invalid', 'true');
+        if (!refusedBefore) showToast(refusedCaption(place.run.alt));
+        return;
+      }
+      input.removeAttribute('aria-invalid');
+      if (next === blk.variants[blk.activeVariant]) return;
+      app.beginTakeEdit(input);
+      blk.variants[blk.activeVariant] = next;
+      var image = doc.meta.images[state.imageTarget.imgId];
+      if (image) image.alt = caption;
+      renderSingleBlock(blk.id);
+      saveToStorage();
+    }
+
+    /** `change`, given the open card's paragraph and the picture's place in it, if it is still there. */
+    function changeImage(change) {
+      var t = state.imageTarget;
+      var doc = activeDoc();
+      var blk = t ? findBlock(doc, t.blockId) : null;
+      var place = blk ? pieceAt(blk.variants[blk.activeVariant] || '', 'image', t.index) : null;
+      if (place && place.run.src === t.imgSrc) change(doc, blk, place);
+    }
+
+    /** The paragraph's elements on the page that match, in order. */
+    function shownPieces(blockId, selector) {
+      var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
+      return blockEl ? Array.from(blockEl.querySelectorAll(selector)) : [];
     }
 
     /** The picture a span on the page shows: its link, caption, id and what the draft keeps of it. */
@@ -361,6 +424,7 @@
     }
 
     function openImagePopover(blockId, imgSpan) {
+      app.finishTakeEdit(); // the caption of the picture open until now
       closeAllPopoversExcept('imagePopover');
       var doc = activeDoc();
       if (!doc || !imgSpan) return;
@@ -369,10 +433,12 @@
       state.imageTarget = {
         blockId: blockId,
         imgSrc: image.src,
-        imgId: image.id
+        imgId: image.id,
+        index: shownPieces(blockId, '.wo-inline-image').indexOf(imgSpan)
       };
 
       el('imgCaptionInput').value = image.alt;
+      el('imgCaptionInput').removeAttribute('aria-invalid');
       markWidth(el('imagePopover').querySelectorAll('.js-img-width'), image.width);
       sayFeature(doc.meta.featureImageRef === image.src);
       app.drawingUi.syncFigureControls(image.meta); // the drawing part is installed later
@@ -404,9 +470,8 @@
     }
 
     function deleteImage() {
-      var t = state.imageTarget;
-      if (!t) return;
-      updateImageTokenInBlock(t.blockId, t.imgSrc, null);
+      if (!state.imageTarget) return;
+      changeImage(removeImage);
       closeAllPopoversExcept(null);
       showToast('Removed inline image');
     }
@@ -416,11 +481,8 @@
       on('imgCloseBtn', 'click', function () {
         closeAllPopoversExcept(null);
       });
-      on('imgCaptionInput', 'input', function (e) {
-        var t = state.imageTarget;
-        if (!t) return;
-        updateImageTokenInBlock(t.blockId, t.imgSrc, e.target.value);
-      });
+      on('imgCaptionInput', 'input', function () { changeImage(captionImage); });
+      on('imgCaptionInput', 'blur', app.finishTakeEdit);
       var widthBtns = document.querySelectorAll('.js-img-width');
       for (var w = 0; w < widthBtns.length; w += 1) {
         widthBtns[w].addEventListener('click', function () { chooseWidth(this, widthBtns); });
@@ -444,16 +506,10 @@
       box.innerHTML = Publish.renderLatex ? Publish.renderLatex(tex, Boolean(chk && chk.checked)) : tex;
     }
 
-    /** The equations shown in a paragraph, in order. */
-    function mathSpans(blockId) {
-      var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
-      return blockEl ? Array.prototype.slice.call(blockEl.querySelectorAll('.wo-math')) : [];
-    }
-
     function openMathPopover(blockId, mathSpan) {
       closeAllPopoversExcept('mathPopover');
       if (!mathSpan) return;
-      var mathIndex = Math.max(0, mathSpans(blockId).indexOf(mathSpan));
+      var mathIndex = Math.max(0, shownPieces(blockId, '.wo-math').indexOf(mathSpan));
       var tex = decodeURIComponent(mathSpan.getAttribute('data-math-tex') || '');
       var isDisplay = mathSpan.getAttribute('data-math-display') === '1';
 
@@ -474,7 +530,7 @@
       var nextTex = el('mathInput').value.trim();
       var isDisp = Boolean(el('mathDisplayCheck').checked);
       if (removeToken || !nextTex) return '';
-      return isDisp ? '$$' + nextTex + '$$' : '$' + nextTex + '$';
+      return mathMd(nextTex, isDisp);
     }
 
     function applyMathPopoverChanges(removeToken) {
@@ -483,14 +539,12 @@
       var blk = findBlock(activeDoc(), target.blockId);
       if (!blk) return false;
 
-      var raw = blk.variants[blk.activeVariant] || '';
-      var tokRange = findNthMathTokenRangeInRaw(raw, target.mathIndex);
-      if (!tokRange) return false;
+      var place = pieceAt(blk.variants[blk.activeVariant] || '', 'math', target.mathIndex);
+      if (!place) return false;
 
       pushUndoSnapshot();
-      blk.variants[blk.activeVariant] = (raw.slice(0, tokRange.start) + editedEquation(removeToken) + raw.slice(tokRange.end))
-        .replace(/[ \t]{2,}/g, ' ')
-        .trim();
+      var equation = editedEquation(removeToken);
+      blk.variants[blk.activeVariant] = equation ? place.before + equation + place.after : Core.closeGap(place.before, place.after);
 
       closeAllPopoversExcept(null);
       renderSingleBlock(target.blockId);
@@ -500,7 +554,7 @@
 
     /** The editor, opened on the paragraph's equation at `index` (its last, if there are fewer). */
     function openNewMath(blockId, index) {
-      var spans = mathSpans(blockId);
+      var spans = shownPieces(blockId, '.wo-math');
       var span = spans[index] || spans[spans.length - 1];
       if (span) openMathPopover(blockId, span);
     }
@@ -509,7 +563,7 @@
       var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
       var cleanTex = Core.stripMarkdownFormatting(parts.selectedMd).replace(/^\$+|\$+$/g, '').trim() || 'E = mc^2';
       pushUndoSnapshot();
-      var priorCount = mathCount(parts.beforeMd);
+      var priorCount = piecesOf(parts.beforeMd, 'math').length;
       blk.variants[blk.activeVariant] = parts.beforeMd + '$' + cleanTex + '$' + parts.afterMd;
       el('selectionToolbar').classList.add('wo-hidden');
       state.selectionState = null;
@@ -532,7 +586,7 @@
 
       pushUndoSnapshot();
       var existing = blk.variants[blk.activeVariant] || '';
-      var prefixCount = mathCount(existing);
+      var prefixCount = piecesOf(existing, 'math').length;
       var spacer = existing && !/\s$/.test(existing) ? ' ' : '';
       blk.variants[blk.activeVariant] = existing + spacer + '$E = mc^2$';
       renderPageBlocks();
