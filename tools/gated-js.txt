@@ -5,10 +5,13 @@
 # in the pull request that brings it within the gates; once listed, it stays within them.
 electron/about.js
 electron/app-menu.js
+electron/bridge-calls.js
 electron/disk-check.js
 electron/ipc-guard.js
 electron/launch.js
 electron/navigation.js
+electron/net-request.js
+electron/oauth-callback.js
 electron/recent-files.js
 electron/spelling.js
 electron/window-options.js
