@@ -238,7 +238,9 @@ test('LinkedIn\'s return is taken only in the sign-in\'s own state; without it t
 /** This platform's Electron as it is shipped: its executable a copy with the package's fuses, the app its own app.asar. */
 async function fusedApp() {
   var dist = path.dirname(require('electron'));
-  var dir = tempDir('fused');
+  // In a folder whose name Node and Chromium could write differently in an address: the page is still the app's own.
+  var dir = path.join(tempDir('fused'), 'Zoë\'s 100% [new] {a} ^b #1');
+  fs.mkdirSync(dir);
   fs.readdirSync(dist).forEach(function (name) {
     if (name !== 'resources' && name !== path.basename(require('electron'))) fs.symlinkSync(path.join(dist, name), path.join(dir, name));
   });
@@ -249,7 +251,7 @@ async function fusedApp() {
   if (/\.asar$/.test(APP)) {
     fs.copyFileSync(APP, archive);
   } else {
-    var staged = path.join(dir, 'staged');
+    var staged = tempDir('staged'); // the archiver reads brackets in a path as a pattern
     ['electron', 'drawing', 'dictionaries', 'write_on.html', 'package.json'].forEach(function (name) { fs.cpSync(path.join(ROOT, name), path.join(staged, name), { recursive: true }); });
     await require('@electron/asar').createPackage(staged, archive);
   }
@@ -283,7 +285,7 @@ test('with the fuses it ships with, the app starts as itself, with its drafts, f
 
   var fused = await fusedApp();
   var marker = path.join(fused.dir, 'node-options-ran');
-  var hook = path.join(fused.dir, 'hook.js');
+  var hook = path.join(tempDir('hook'), 'hook.js'); // NODE_OPTIONS splits at spaces
   fs.writeFileSync(hook, 'require("fs").writeFileSync(' + JSON.stringify(marker) + ', "")');
   var child = spawn(fused.executable, ROOT_ARGS.concat(['--inspect=127.0.0.1:43999', '--remote-debugging-port=0']), {
     env: Object.assign({}, process.env, { WRITE_ON_USER_DATA: userData, ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--require ' + hook })
@@ -325,9 +327,11 @@ test('with the fuses it ships with, the app starts as itself, with its drafts, f
     await assert.rejects(fetch('http://127.0.0.1:43999/json/version'), 'nothing listens for --inspect');
   } finally {
     child.removeAllListeners('exit');
-    var ended = new Promise(function (resolve) { child.on('exit', resolve); });
-    child.kill();
-    await ended;
+    if (child.exitCode === null && child.signalCode === null) {
+      var ended = new Promise(function (resolve) { child.on('exit', resolve); });
+      child.kill();
+      await ended;
+    }
     fs.rmSync(fused.dir, { recursive: true, force: true });
   }
 });

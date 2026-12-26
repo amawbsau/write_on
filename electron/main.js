@@ -202,7 +202,7 @@ function createWindow(explicitBounds) {
     if (changed && !win.isDestroyed()) win.webContents.send('writeon:file-changed', { filePath: changed });
   });
 
-  mainWindow.loadFile(APP_PAGE);
+  mainWindow.loadURL(APP_URL); // the address navigation.js and bridge-calls.js know the page by
 
   mainWindow.webContents.on('context-menu', function (_ev, params) {
     if (!mainWindow || mainWindow.isDestroyed()) return;

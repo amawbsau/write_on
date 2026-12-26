@@ -14,6 +14,13 @@ test('the app page itself, with any hash or query, stays in the window', functio
   assert.equal(Nav.navigationAction(APP + '?x=1', APP), 'allow');
 });
 
+test('the app page is known in a folder whose name is written differently in an address', function () {
+  var page = 'file:///C:/Zo%C3%AB%27s%20100%25%20%5Bnew%5D%20%5Eb%20%231/write_on.html';
+  assert.equal(Nav.navigationAction("file:///C:/Zoë's 100%25 [new] ^b %231/write_on.html", page), 'allow');
+  assert.equal(Nav.navigationAction('file:///C:/100%/write_on.html', 'file:///C:/100%/write_on.html'), 'allow', 'an address that is not well encoded is compared as it is');
+  assert.equal(Nav.navigationAction('file:///C:/a%2Fwrite_on.html', 'file:///C:/a/write_on.html'), 'deny');
+});
+
 test('web links open in the default browser, never in the window', function () {
   assert.equal(Nav.navigationAction('https://gwilym.blog/post', APP), 'external');
   assert.equal(Nav.navigationAction('http://localhost:11434/', APP), 'external');

@@ -20,8 +20,17 @@ function isExternalUrl(url) {
   return Boolean(parsed) && EXTERNAL_PROTOCOLS.indexOf(parsed.protocol) !== -1;
 }
 
+/** A path as it reads, however its characters were written: Node and Chromium encode a few differently (^, [, '). */
+function pathOf(url) {
+  try {
+    return decodeURI(url.pathname);
+  } catch (_) {
+    return url.pathname;
+  }
+}
+
 function samePage(a, b) {
-  return a.protocol === b.protocol && a.host === b.host && a.pathname === b.pathname;
+  return a.protocol === b.protocol && a.host === b.host && pathOf(a) === pathOf(b);
 }
 
 /** 'allow' (the app's own page), 'external' (open in the default app) or 'deny'. */
