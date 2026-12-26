@@ -61,11 +61,6 @@ function defaultPwaHead() {
   ].join('\n');
 }
 
-/** What stands between the template's script tags: the marker and the space around it, which the policy's hash covers. */
-function inlineScript(template) {
-  return /<script>([^<]*)<\/script>/.exec(template)[1];
-}
-
 /**
  * The standalone page. With options.omitScripts the inline script is left empty, so tests can
  * run each source file under its own name and coverage maps back to src/ (tests/helpers/app-dom.js).
@@ -106,7 +101,7 @@ function buildHtmlString(pwaHeadHtml, options) {
   var html = template
     .split('<!--__PWA_HEAD__-->').join(pwaBlock)
     .split('/*__INLINE_CSS__*/').join(css)
-    .split(pagePolicy.MARKER).join(pagePolicy.meta(inlineScript(template).split('/*__INLINE_JS__*/').join(combinedJs), Boolean(options && options.ownIcons)))
+    .split(pagePolicy.MARKER).join(pagePolicy.meta(Boolean(options && options.ownIcons)))
     .split('/*__INLINE_JS__*/').join(combinedJs);
 
   if (/<script[^>]+src\s*=|<link[^>]+href\s*=\s*["']https?:/i.test(html)) {

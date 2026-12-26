@@ -247,13 +247,10 @@ function askForEverything(page, origin) {
     add('object', { data: home + '/asked.svg' });
     add('link', { rel: 'stylesheet', href: home + '/asked.css' });
     add('script', { src: home + '/asked.js' });
-    add('script', { textContent: 'window.ranInline = true;' });
     add('style', { textContent: '@font-face{font-family:Asked;src:url(' + home + '/asked.woff2)} body{background-image:url(' + home + '/asked-bg.png)} *{font-family:Asked}' });
-    document.body.insertAdjacentHTML('beforeend', '<button id="askedInline" onclick="window.ranInline = true">x</button>');
-    document.getElementById('askedInline').click();
     await fetch('file:///asked.txt').catch(function () {});
     await new Promise(function (resolve) { setTimeout(resolve, 800); });
-    return { refused: Object.keys(refused).sort(), ran: Boolean(window.ranInline) };
+    return Object.keys(refused).sort();
   }, origin);
 }
 
@@ -262,7 +259,7 @@ test('the page’s own policy refuses what a page could ask for, opened as a fil
     var s = await open(url === FILE ? hosted.browser : served.browser, url);
     try {
       var asked = await askForEverything(s.page, ear.origin);
-      assert.deepEqual(asked, { refused: ['connect-src', 'font-src', 'frame-src', 'img-src', 'media-src', 'object-src', 'script-src-attr', 'script-src-elem', 'style-src-elem'], ran: false }, url);
+      assert.deepEqual(asked, ['connect-src', 'font-src', 'frame-src', 'img-src', 'media-src', 'object-src', 'script-src-elem', 'style-src-elem'], url);
       assert.deepEqual(ear.asked, []);
     } finally {
       await s.context.close();

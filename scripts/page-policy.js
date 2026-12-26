@@ -3,24 +3,17 @@
 // The Content Security Policy the page carries in a meta tag (docs/adr/0084), so that the page
 // opened as a file, the desktop app and the iPad builds are held to what CLAUDE.md says of it: it
 // loads nothing. The hosted app sends a header of its own (server/lib/headers.js) and both apply.
-var crypto = require('crypto');
 
 var MARKER = '<!--__CSP__-->';
 var META = /<!-- What this page may load[^>]*-->\n<meta http-equiv="Content-Security-Policy" content="([^"]*)" \/>/;
 
-function hashOf(script) {
-  return "'sha256-" + crypto.createHash('sha256').update(script, 'utf8').digest('base64') + "'";
-}
-
-/**
- * The policy for a page whose one inline script is `script`. `ownIcons`: the page has icons beside
- * it (the iPad home-screen app), which a browser may hold to img-src.
- */
-function policy(script, ownIcons) {
+/** The page's policy. `ownIcons`: it has icons beside it (the iPad home-screen app), which a browser may hold to img-src. */
+function policy(ownIcons) {
   return [
     "default-src 'none'",
-    // The build's own script, and the drawing bundle beside the page ('self' does not cover a page opened as a file).
-    'script-src ' + hashOf(script) + " 'self' file:",
+    // The page's one script, and the drawing bundle beside the page. Not the script's hash: two branches that
+    // each changed src/ would merge into a page whose hash is neither's, and which would not start.
+    "script-src 'self' 'unsafe-inline' file:",
     "style-src 'unsafe-inline'",
     // blob: a picture put into a drawing is made smaller as one, in a worker.
     'img-src ' + (ownIcons ? "'self' " : '') + 'data: blob:',
@@ -36,9 +29,9 @@ function policy(script, ownIcons) {
 }
 
 /** The policy's lines in the page. */
-function meta(script, ownIcons) {
-  return '<!-- What this page may load (docs/adr/0084). The script runs only as it was built: to run an edited copy, take out the next line. -->\n' +
-    '<meta http-equiv="Content-Security-Policy" content="' + policy(script, ownIcons) + '" />';
+function meta(ownIcons) {
+  return '<!-- What this page may load (docs/adr/0084). -->\n' +
+    '<meta http-equiv="Content-Security-Policy" content="' + policy(ownIcons) + '" />';
 }
 
 module.exports = { MARKER: MARKER, META: META, policy: policy, meta: meta };

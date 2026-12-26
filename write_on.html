@@ -13800,8 +13800,8 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
 @page { @bottom-center { content: counter(page); font: 9pt Georgia, 'Times New Roman', serif; color: #000; } }
   </style>
 </head>
-<!-- What this page may load (docs/adr/0084). The script runs only as it was built: to run an edited copy, take out the next line. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Z9XzNiwFAp3eR/B4x2JhTBIEdQ6JOTubkxZtaxn11Zo=' 'self' file:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src 'self' blob:; manifest-src 'self'; connect-src https: http:; form-action 'none'; base-uri 'none'" />
+<!-- What this page may load (docs/adr/0084). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src 'self' blob:; manifest-src 'self'; connect-src https: http:; form-action 'none'; base-uri 'none'" />
 <body>
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
