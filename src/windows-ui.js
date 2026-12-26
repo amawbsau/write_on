@@ -247,8 +247,8 @@
     /** Take what another window stored; store again only if it lacks something of what is here. */
     function follow() {
       clearTimeout(timer);
-      var idle = holding() && busy() && !unmet();
-      if (!idle && meetStored()) app.saveToStorage();
+      var news = unmet() || (holding() && !busy());
+      if (news && meetStored()) app.saveToStorage();
       if (holding()) followSoon(HELD_MS);
     }
 

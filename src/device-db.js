@@ -43,22 +43,26 @@
       return connection;
     }
 
-    /** One transaction: `work(store, tx)` asks for what it needs; resolves to what `result()` gives once it is done. */
+    /** One transaction: `work(store, fail)` asks for what it needs; resolves to what `result()` gives once it is done. */
     function run(mode, work, result) {
       return open().then(function (db) {
         return new Promise(function (resolve, reject) {
           var tx;
+          var thrown = null;
           try {
             tx = db.transaction(STORE, mode);
           } catch (err) { // a connection the browser has lost: the next try opens another
             connection = null;
             throw err;
           }
-          function failed() { reject(tx.error || new Error('IndexedDB ' + mode + ' failed')); }
+          function failed() { reject(thrown || tx.error || new Error('IndexedDB ' + mode + ' failed')); }
           tx.oncomplete = function () { resolve(result()); };
           tx.onerror = failed;
           tx.onabort = failed;
-          work(tx.objectStore(STORE));
+          work(tx.objectStore(STORE), function (err) { // an error in an answer's own work: nothing is written
+            thrown = err;
+            tx.abort();
+          });
         });
       });
     }
@@ -84,13 +88,17 @@
     function update(key, change) {
       if (!factory) return change(null) === null ? Promise.resolve(false) : none();
       var wrote = false;
-      return run('readwrite', function (store) {
+      return run('readwrite', function (store, fail) {
         var req = store.get(key);
         req.onsuccess = function () {
-          var next = change(valueOf(req));
-          if (next === null) return;
-          wrote = true;
-          store.put(next, key);
+          try {
+            var next = change(valueOf(req));
+            if (next === null) return;
+            store.put(next, key);
+            wrote = true;
+          } catch (err) {
+            fail(err);
+          }
         };
       }, function () { return wrote; });
     }

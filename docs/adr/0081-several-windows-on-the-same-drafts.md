@@ -24,7 +24,7 @@ Web Locks alone, around every save, were not enough: a save on the way out can't
 
 ## Consequences
 
-- With one window open, a save costs one more comparison of two texts. Measured in Chromium with 80 drafts of 3.8 million characters, a save held the page for about 40 ms, and 90 to 140 ms when it had another window's save to join. An idle window's joining is done in the idle window.
+- With one window open, a save costs one more comparison of two texts. Measured in Chromium with 80 drafts of 3.8 million characters, a save held the page for 22 to 39 ms (24 ms before this change), and 90 to 140 ms when it had another window's save to join. An idle window's joining is done in the idle window.
 - A browser without the `storage` event, `BroadcastChannel` or Web Locks still saves safely, since each save looks first. Without Web Locks (Safari before 15.4), two visible windows that sync in the same moment can still send a new draft twice.
 - Known limit: with three windows, two of them closed within the same few milliseconds with different unsaved words in one draft, one of the two versions can be lost. The third has only one of them to go on.
 - An idle window takes in a paragraph changed elsewhere as a whole draft; two windows writing in different paragraphs of one draft in the same moment get two drafts, not one merged.
