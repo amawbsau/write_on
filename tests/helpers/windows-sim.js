@@ -95,7 +95,7 @@ function simulate(drafts, options) {
     function byId(id) { return state.docs.filter(function (d) { return d.id === id; })[0] || null; }
     var app = {
       state: state, docsKey: DOCS, settingsKey: 'settings',
-      el: function () { return { scrollTop: 0, querySelector: function () { return null; } }; },
+      el: function () { return { scrollTop: 0, contains: function () { return false; }, querySelector: function () { return null; } }; },
       activeDoc: function () { return byId(state.activeDocId) || state.docs[0]; },
       draftById: byId,
       noteDraftEdit: function (doc) {

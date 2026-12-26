@@ -67032,15 +67032,25 @@ module.exports = {
       scroller.scrollTop = top;
     }
 
+    /** `draw`, which makes the Library's rows again, with the keyboard left on the same control of the same row. */
+    function keepingRow(draw) {
+      function nameOf(control) { return control.tagName + (control.getAttribute('aria-label') || control.textContent); }
+      var list = el('draftsList');
+      var name = list.contains(document.activeElement) && nameOf(document.activeElement);
+      draw();
+      var again = name && Array.from(list.querySelectorAll('button, select, input, a, [tabindex]')).filter(function (c) { return nameOf(c) === name; })[0];
+      if (again) again.focus({ preventScroll: true });
+    }
+
     /** The page as the joined drafts have it: the draft shown stays, unless another window deleted it. */
     function show(shown, out) {
       app.keepADraftShown();
       var stays = state.activeDocId === (out.moved[shown] || shown);
       if (!stays || (out.taken.indexOf(shown) !== -1 && !out.moved[shown])) {
         app.finishUi.arrived(); // a finished draft is taken as it comes (ADR 0065)
-        redraw();
+        keepingRow(redraw);
       } else {
-        app.renderDraftsList();
+        keepingRow(app.renderDraftsList);
       }
       if (!stays) app.showToast('The draft shown here was deleted in another window.');
       if (out.apart.some(function (id) { return !told[id]; })) app.showToast(keptTwice(out, shown), null, TOLD_MS);
@@ -67219,7 +67229,7 @@ module.exports = {
 
     function followSettings() {
       settingsToStore(Settings.forStorage(state.settings));
-      app.renderDraftsList();
+      keepingRow(app.renderDraftsList);
       app.renderIdeas();
     }
 

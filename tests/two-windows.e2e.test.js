@@ -247,6 +247,25 @@ test('an idle window shows what the other saved, keeps its draft, focus and care
   await close(w.at);
 });
 
+test('a phone’s Library menu stays open, and the keyboard stays on a draft’s row, while another window’s words come in', async function () {
+  var w = await two();
+  var d = w.b.doc;
+  d.getElementById('draftsMenuBtn').click();
+  d.getElementById('libraryMoreBtn').click();
+  var entry = d.activeElement;
+  assert.equal(entry.id, 'backupDraftsBtn');
+  await write(w.a, 'From A.');
+  await pause(FOLLOWED);
+  assert.match(page(w.b), /From A\./);
+  assert.ok(d.getElementById('draftsBackup').classList.contains('is-open'));
+  assert.equal(d.activeElement, entry, 'the same button, not drawn again');
+  d.querySelector('[aria-label="Delete draft Quay"]').focus();
+  await write(w.a, 'From A, more.');
+  await pause(FOLLOWED);
+  assert.equal(d.activeElement.getAttribute('aria-label'), 'Delete draft Quay');
+  await close(w.at);
+});
+
 test('Undo in a window that followed doesn’t bring its older draft back over the other’s words', async function () {
   var w = await two();
   await write(w.b, 'The boats, from B.');
