@@ -132,6 +132,14 @@
     return netErr;
   }
 
+  // Whether Write_On's own server serves the page (docs/adr/0083): there is then no relay beside it to ask.
+  var served = false;
+
+  /** Said once account-ui.js knows (Account.detect). */
+  function servedByWriteOn(yes) {
+    served = Boolean(yes);
+  }
+
   async function viaFetch(url, opts, request, hasBodyBytes) {
     var targetUrl = opts.proxyUrl ? applyProxyPrefix(url, opts.proxyUrl) : url;
     var fetchOpts = { method: request.method, headers: request.headers };
@@ -141,7 +149,7 @@
       return await fetched(await fetch(targetUrl, fetchOpts));
     } catch (err) {
       var proto = pageProtocol();
-      var relayed = !opts.proxyUrl && (proto === 'http:' || proto === 'https:') ? await viaRelay(url, fetchOpts) : null;
+      var relayed = !served && !opts.proxyUrl && (proto === 'http:' || proto === 'https:') ? await viaRelay(url, fetchOpts) : null;
       if (relayed) return relayed;
       throw networkError(err, proto);
     }
@@ -183,7 +191,8 @@
     httpRequest: httpRequest,
     removeOtherWorkers: removeOtherWorkers,
     normalizeHeadersMap: normalizeHeadersMap,
-    applyProxyPrefix: applyProxyPrefix
+    applyProxyPrefix: applyProxyPrefix,
+    servedByWriteOn: servedByWriteOn
   };
 
   root.WriteOnTransport = WriteOnTransport;

@@ -34,6 +34,8 @@ var NAME_MAX = 60;
 var NOT_IN_NAME = /[\u0000-\u001F\u007F-\u009F\u200B-\u200F\u2028-\u202E\u2060-\u2069\uFEFF]/;
 // A kept page's first image: the allowlist writes an <img> only so (page-html.js), at an address page-images.js made.
 var FIRST_IMAGE = /<img src="(\/@\/images\/[0-9a-f]{64}\.[a-z]+)"/;
+// Every image a kept page shows, a drawing's SVGs among them.
+var IMAGES_USED = /="\/@\/images\/[0-9a-f]{64}\.[a-z]+"/g;
 var HttpError = http.HttpError;
 // A publish's fields and a change of a page's settings: these and nothing else.
 var BODIES = {
@@ -203,12 +205,9 @@ function withImages(page) {
   var srcs = {};
   images.forEach(function (image) { srcs[image.ref] = image.path; });
   var html = pageHtml.sanitise(page.html, srcs, picturesOf(drawings, srcs));
-  var seen = {};
-  var shown = images.concat(pageDrawings.filesOf(drawings)).filter(function (image) {
-    var keep = !seen[image.hash + image.ext] && html.indexOf('="' + image.path + '"') !== -1;
-    seen[image.hash + image.ext] = true;
-    return keep;
-  });
+  // The addresses in the page, read in one pass (docs/adr/0083); each file is taken out as it is kept, so once.
+  var used = new Set(html.match(IMAGES_USED));
+  var shown = images.concat(pageDrawings.filesOf(drawings)).filter(function (image) { return used.delete('="' + image.path + '"'); });
   return { html: html, images: shown };
 }
 
