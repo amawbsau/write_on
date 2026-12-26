@@ -92,20 +92,13 @@
         app.renderPageBlocks();
         app.openWhereLeftOff();
       }
-      needsSave = joined.kept.length > 0;
-      if (!needsSave) storeFirstCopy(choice.raw);
+      needsSave = joined.kept.length > 0 || app.windowsUi.unmet(); // another window may have stored since
+      if (!needsSave) app.windowsUi.storeLocal(choice.raw); // where it is full, the recovery copy stays the only whole one
       app.showToast(broughtBack(joined), null, joined.kept.length ? TOLD_MS : undefined);
     }
 
     function holds(id) {
       return state.docs.some(function (d) { return d.id === id; });
-    }
-
-    /** The first copy brought up to date. Where it is full the recovery copy stays the only whole one, and the next save says so. */
-    function storeFirstCopy(raw) {
-      try {
-        localStorage.setItem(app.docsKey, raw);
-      } catch (_) { /* as above */ }
     }
 
     function broughtBack(joined) {
@@ -134,6 +127,7 @@
       }
       if (state.sourceMode || state.timelapse) return tryLater(); // the page shows the words from before
       var choice = Policy.chooseDocsPayload(bootRaw, raw);
+      app.windowsUi.recoveryRead(raw, choice.source === 'recovery');
       if (choice.source === 'recovery') bring(choice);
       return done(choice.source);
     }

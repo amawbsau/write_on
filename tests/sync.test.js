@@ -458,3 +458,11 @@ test('a draft\'s meta from the server is taken as it is, with what only this dev
   assert.deepEqual(Sync.metaHere({ brief: 1 }, undefined), { brief: 1 }, 'a draft new here');
   assert.deepEqual(sent, { brief: 1, fileMark: 'theirs' }, 'neither is changed');
 });
+
+test('a draft deleted for good in another window while a pass runs here is forgotten here too (ADR 0081)', function () {
+  var books = { u1: { map: { a: { id: 'S1', head: 1, sum: 'x' }, b: { id: 'S2', head: 1, sum: 'y' } }, gone: ['S3'] } };
+  Sync.takeForgotten(books, { u1: { map: { b: { id: 'S2' } }, gone: ['S1', 'S4'] }, u2: { map: {}, gone: ['S9'] } });
+  assert.deepEqual(Object.keys(books.u1.map), ['b']);
+  assert.deepEqual(books.u1.gone, ['S3', 'S1'], 'and one this pass has already deleted is not asked for again');
+  assert.deepEqual(Object.keys(books), ['u1']);
+});
