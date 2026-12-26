@@ -244,7 +244,7 @@ test('undo refuses, changing nothing, unless its migration is the last to have r
   raw.exec('PRAGMA user_version = ' + (BEFORE.length + 2));
   raw.close();
   var before = [whole(old), schema(old.file)];
-  assert.throws(function () { program.run(env, ['--undo'], function () {}); }, /its schema is \d+ and the undo is for \d+: nothing was changed/);
+  assert.throws(function () { program.run(env, ['--undo'], function () {}); }, /its schema is \d+ and the undo is for \d+\): nothing was changed/);
   assert.deepEqual([whole(old), schema(old.file)], before);
 });
 
