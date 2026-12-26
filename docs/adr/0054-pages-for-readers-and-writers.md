@@ -4,6 +4,8 @@
 
 **Amended 25 December 2026 (slice Q5 of stream #259): the preview sends nothing at all.** Decision 4's route is gone; the pages' shell is in the build. See "Amended, 25 December 2026" at the end, which replaces what decision 4 says of the stylesheet and of what is sent, and the consequence that the preview needs the server.
 
+**Amended 25 December 2026 (slice Q6; [ADR 0077](0077-a-drawing-on-a-published-page-follows-the-readers-dark-mode.md)):** the preview shows a drawing as its page will, the SVG the page turns for a dark page around its PNG; the link preview's image is still the page's first `<img>`, which for a drawing is the PNG inside its picture.
+
 ## Context
 
 The review's last hosted findings were ideas, not faults:

@@ -10,7 +10,7 @@
 //                                                      site and each page's address with writers' subdomains on; oldSlugs the addresses
 //                                                      their pages had before, which a new page takes only by saying so (ADR 0061)
 //   PUT    /api/pages/handle  { handle }            -> { handle, site? }   claims it, or changes it (old one redirects)
-//   POST   /api/pages  { draftId, title, slug, html, images?, hideFromSearch?, takeOldSlug? }
+//   POST   /api/pages  { draftId, title, slug, html, images?, drawings?, hideFromSearch?, takeOldSlug? }
 //                                                   -> 201 { page } new, at the slug asked for (400 bad_slug, 409 slug_taken: one a page of
 //                                                      theirs has, or had unless takeOldSlug is true: the old address then leads to this
 //                                                      page, no longer to the one that moved); 200 { page } published again, where it is
@@ -55,6 +55,9 @@ var INDEX_PATH = /^\/@([a-z0-9-]+)(\/feed\.xml|\/sitemap\.xml)?$/;
 // An image, a feed or a sitemap answers only as itself, and never as a page of its own.
 var FILES = '/@/';
 var FILE_CSP = "default-src 'none'; sandbox";
+// A drawing's SVG (docs/adr/0077), should a reader open it by itself: still no script and nothing fetched; only its own
+// styling and the pictures and faces held inside it, which is all the allowlist let it carry (page-drawings.js).
+var SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox";
 // Where it is served (`at`): on the main host, { origin } alone; on a writer's subdomain, its home (''), site and canonical address too.
 var INDEX_FILES = {
   '': function (index, at) {
@@ -123,7 +126,7 @@ function imageAt(req, res, wanted, image) {
   var found = image(wanted.hash, wanted.ext);
   if (!found) throw new HttpError(404, 'not_found');
   var etag = '"' + wanted.hash + '"';
-  res.setHeader('Content-Security-Policy', FILE_CSP);
+  res.setHeader('Content-Security-Policy', wanted.ext === 'svg' ? SVG_CSP : FILE_CSP);
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   noindex(res, found.hideFromSearch);
   if (req.headers['if-none-match'] === etag) {

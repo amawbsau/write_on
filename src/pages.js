@@ -29,6 +29,7 @@
   var HANDLE = /^[a-z0-9][a-z0-9-]{0,28}[a-z0-9]$/;
   var SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
   var IMAGE_REF = /<img src="wo-img:\/\/([^"]+)"/g;
+  var IMAGE_TAG = /<img src="([^"]*)"[^>]*>/g;
 
   // The typefaces a writer's pages may be set in, in the server's order (server/lib/page-fonts.js): the
   // reader's own serif first, the default, then the app's embedded faces that suit reading (src/fonts.css).
@@ -173,13 +174,23 @@
     return images;
   }
 
+  /** The drawings among the images sent, each as its page shows it ({ id: { svg, dark? } }, WriteOnDrawings.pagePictures), or null for none. */
+  function drawingsOf(images, pictures) {
+    var ids = Object.keys(pictures || {}).filter(function (id) { return Object.prototype.hasOwnProperty.call(images, id); });
+    if (!ids.length) return null;
+    var drawings = {};
+    ids.forEach(function (id) { drawings[id] = pictures[id]; });
+    return drawings;
+  }
+
   /**
    * What a publish sends: the draft's id (the server's, once synced, so every device publishes it at
    * the same address; else this device's), its title, the address chosen for it (`options.slug`, HO-13; the one
    * its title gives when none was; a page already published stays where it is), the article (its
    * images as the draft's wo-img://id: WriteOnNotes.article with keepImageRefs), the images it shows,
    * and whether search engines may list it; and, only when the writer has said so (`options.takeOld`, OQ-13),
-   * that the address is one of their own old ones, to be taken for this page.
+   * that the address is one of their own old ones, to be taken for this page. A drawing it shows goes twice (Q6,
+   * docs/adr/0077): in `images` as its PNG, as before, and in `drawings` as the SVG the page shows (`options.drawings`).
    */
   function body(doc, article, draftId, options) {
     var o = options || {};
@@ -188,6 +199,8 @@
       draftId: String(draftId || doc.id), title: title, slug: typeof o.slug === 'string' ? slugOf(o.slug) : slugFor(title), html: article.html,
       images: imagesOf(doc, article.html), hideFromSearch: Boolean(o.hideFromSearch)
     };
+    var drawings = drawingsOf(sent.images, o.drawings);
+    if (drawings) sent.drawings = drawings;
     if (o.takeOld) sent.takeOldSlug = true;
     return sent;
   }
@@ -296,10 +309,26 @@
   }
 
   /**
+   * An article with each drawing written as its page will show it (Q6, docs/adr/0077): the shell's own picture, as the
+   * server writes it, around the image whose data is the drawing's PNG (`images`: the draft as exported for a page).
+   */
+  function withDrawings(shell, html, images, pictures) {
+    var byPng = {};
+    Object.keys(pictures || {}).forEach(function (id) {
+      if (images[id]) byPng[images[id].dataUri] = pictures[id];
+    });
+    return html.replace(IMAGE_TAG, function (tag, src) {
+      var has = Object.prototype.hasOwnProperty.call(byPng, src);
+      return has ? shell.drawing(tag, byPng[src].svg, byPng[src].dark) : tag;
+    });
+  }
+
+  /**
    * The preview's whole document (HE-04, OQ-14): the pages' own shell (`shell`: WriteOnPageShell, the server's file
    * as the build carries it) around the draft's article (WriteOnNotes.article, images embedded), headed as the
    * server would head it from what it last said of my pages (`kept`), with nothing asked of it. `o` is
-   * { page: the draft's page if it has one, origin, now, css: the app's stylesheet, for its typefaces }.
+   * { page: the draft's page if it has one, origin, now, css: the app's stylesheet, for its typefaces, and, for its
+   * drawings (Q6), images: the exported draft's, and pictures: WriteOnDrawings.pagePictures }.
    * Gives { html, faceShown }: `faceShown` false when the page's typeface isn't in the app to show.
    */
   function previewDoc(shell, kept, o, article) {
@@ -307,7 +336,7 @@
     var parts = shell.frame({ handle: kept.handle, name: kept.name, index: kept.index, typeface: kept.typeface, home: homeOf(kept, o.origin),
       publishedAt: first || o.now, updatedAt: o.now });
     var head = withFaces(shell, parts.before, o.css);
-    return { html: head.html + article.html + parts.after, faceShown: head.all };
+    return { html: head.html + withDrawings(shell, article.html, o.images || {}, o.pictures) + parts.after, faceShown: head.all };
   }
 
   /** Turns the index of my pages on or off: whether it now is, or why not. */

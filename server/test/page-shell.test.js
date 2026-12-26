@@ -56,3 +56,28 @@ test('the faces a page\'s stylesheet holds are found by family, style, weight an
   assert.deepEqual(pageShell.embedded(''), {});
   assert.deepEqual(pageShell.embedded(rule('Alegreya Sans', 700, 'data:font/woff2;base64,QUJD')), held, 'read afresh each time');
 });
+
+// Q6 (docs/adr/0077): a drawing on a page follows the reader's light or dark.
+test('Q6: a drawing is a picture: its SVG for a browser that shows one, its PNG inside for everything else', function () {
+  var img = '<img src="/@/images/p.png" alt="Figure 1" loading="lazy"/>';
+  assert.equal(pageShell.drawing(img, '/@/images/s.svg'),
+    '<picture class="wo-drawing"><source type="image/svg+xml" srcset="/@/images/s.svg"/>' + img + '</picture>');
+  assert.equal(pageShell.drawing(img, '/@/images/s.svg', '/@/images/d.svg'),
+    '<picture class="wo-drawing wo-drawing-light"><source type="image/svg+xml" srcset="/@/images/s.svg"/>' + img + '</picture>' +
+    '<picture class="wo-drawing wo-drawing-dark"><source type="image/svg+xml" srcset="/@/images/d.svg"/>' + img + '</picture>',
+    'one that holds a picture: a second, for a dark page, its picture turned back');
+  assert.match(pageShell.drawing(img, 'a"b<c'), /srcset="a&quot;b&lt;c"/);
+});
+
+test('Q6: on a dark page a drawing is turned as the canvas\'s dark mode turns it, by the reader\'s setting or the switch', function () {
+  var css = pageShell.styleFor('serif');
+  var light = '--draw:none;--draw-light:inline;--draw-dark:none';
+  var dark = '--draw:invert(93%) hue-rotate(180deg);--draw-light:none;--draw-dark:inline';
+  assert.ok(css.includes(':root{--bg:#fffff8;') && css.includes(light + ';color-scheme:light}'), 'light as it comes');
+  assert.ok(css.includes('@media (prefers-color-scheme: dark){:root{--bg:#18191b;') && css.includes(dark + ';color-scheme:dark}}'), 'the reader\'s dark');
+  assert.match(css, /:root:has\(#wo-theme-light:checked\)\{[^}]*--draw:none;--draw-light:inline;--draw-dark:none;color-scheme:light\}/);
+  assert.match(css, /:root:has\(#wo-theme-dark:checked\)\{[^}]*--draw:invert\(93%\) hue-rotate\(180deg\);--draw-light:none;--draw-dark:inline;color-scheme:dark\}/);
+  assert.ok(css.includes('.wo-drawing img{filter:var(--draw)}'));
+  assert.ok(css.includes('.wo-drawing-light{display:var(--draw-light)}'));
+  assert.ok(css.includes('.wo-drawing-dark{display:var(--draw-dark)}'));
+});

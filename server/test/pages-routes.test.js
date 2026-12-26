@@ -321,6 +321,63 @@ test('a page\'s images are copied with it and served from the same origin, by th
   } finally { await s.running.close(); }
 });
 
+// Q6 (docs/adr/0077): a drawing's SVG, served as an image that can run and fetch nothing even opened by itself.
+var SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 4" width="8" height="8"><rect width="2" height="2" fill="#e03131"/></svg>';
+function asSvg(text) {
+  return 'data:image/svg+xml;base64,' + Buffer.from(text).toString('base64');
+}
+
+test('Q6: a drawing\'s SVG is served as an image under a policy of its own; the link preview keeps the PNG', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    var sent = Object.assign({}, WITH_IMAGE, { drawings: { 'img-1': { svg: asSvg(SVG) } } });
+    assert.equal((await call(s, 'POST', '/api/pages', sent, { cookie: people.bo })).status, 201);
+    var read = await visit(s, '/@bo/on-walking');
+    var m = /<picture class="wo-drawing"><source type="image\/svg\+xml" srcset="(\/@\/images\/[0-9a-f]{64}\.svg)"\/><img src="(\/@\/images\/[0-9a-f]{64}\.png)" alt="A cat"\/><\/picture>/.exec(read.body);
+    assert.ok(m, read.body);
+    assert.match(read.headers['content-security-policy'], /img-src 'self' data:/);
+    assert.ok(read.body.includes('<meta property="og:image" content="http://localhost:8080' + m[2] + '" />'), 'where an SVG cannot go, the PNG does');
+    var svg = await fetchBytes(s, m[1], { Cookie: people.bo });
+    assert.equal(svg.status, 200);
+    assert.equal(svg.body.toString('utf8'), SVG);
+    assert.equal(svg.headers['content-type'], 'image/svg+xml');
+    assert.equal(svg.headers['x-content-type-options'], 'nosniff');
+    assert.equal(svg.headers['content-security-policy'], "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; sandbox",
+      'opened by itself it runs no script, fetches nothing, and shows only what it holds');
+    assert.equal(svg.headers['cross-origin-resource-policy'], 'cross-origin');
+    assert.equal(svg.headers['set-cookie'], undefined);
+    assert.equal((await fetchBytes(s, m[1], { 'If-None-Match': svg.headers.etag })).status, 304);
+    assert.equal((await fetchBytes(s, m[1].replace('.svg', '.png'))).status, 404, 'only as what it is');
+    assert.equal((await fetchBytes(s, m[2].replace('.png', '.svg'))).status, 404, 'and a PNG never as an SVG');
+    await call(s, 'DELETE', '/api/pages/page?draftId=d-1', undefined, { cookie: people.bo });
+    assert.equal((await fetchBytes(s, m[1])).status, 404, 'unpublished, it is gone at once');
+  } finally { await s.running.close(); }
+});
+
+test('security: Q6: a hostile SVG is not served from anywhere: the page is published with its PNG, and no SVG is kept', async function () {
+  var s = await h.server();
+  try {
+    var people = await writer(s);
+    var hostile = ['<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>', SVG.replace('<rect', '<script>alert(1)</script><rect'),
+      SVG.replace('<rect', '<foreignObject><iframe xmlns="http://www.w3.org/1999/xhtml" src="https://example.com"/></foreignObject><rect'),
+      SVG.replace('<rect', '<image href="https://example.com/track.png"/><rect'), '<html><script>alert(1)</script></html>',
+      SVG.replace('<rect', '<metadata><!-- payload-type:application/vnd.excalidraw+json --><!-- payload-start -->c2NlbmU=<!-- payload-end --></metadata><rect')];
+    for (var i = 0; i < hostile.length; i += 1) {
+      var res = await call(s, 'POST', '/api/pages', Object.assign({}, WITH_IMAGE, { drawings: { 'img-1': { svg: asSvg(hostile[i]) } } }), { cookie: people.bo });
+      assert.ok(res.status === 201 || res.status === 200, hostile[i]);
+      var body = (await visit(s, '/@bo/on-walking')).body;
+      assert.doesNotMatch(body, /\.svg|<picture|<source|alert|payload/, hostile[i]);
+      assert.match(body, /<img src="\/@\/images\/[0-9a-f]{64}\.png" alt="A cat"\/>/);
+    }
+    var bad = await call(s, 'POST', '/api/pages', Object.assign({}, WITH_IMAGE, { drawings: { 'img-1': 'data:image/svg+xml;base64,AAAA' } }), { cookie: people.bo });
+    assert.equal(bad.status, 400);
+    assert.deepEqual(bad.json, { error: 'bad_image' });
+    var asImage = await call(s, 'POST', '/api/pages', Object.assign({}, WITH_IMAGE, { images: { 'img-1': asSvg(SVG) } }), { cookie: people.bo });
+    assert.deepEqual(asImage.json, { error: 'bad_image' }, 'an SVG sent as an image is still refused');
+  } finally { await s.running.close(); }
+});
+
 test('security: an image is checked by its bytes and its size, whatever it is called', async function () {
   var s = await h.server();
   try {

@@ -6,7 +6,9 @@
  * image is a drawing, how large one may be, what it is called and captioned, where the canvas is
  * asked for, and the copy of a draft given to an export that takes no SVG (Word, LaTeX and
  * published pages take the PNG), and how a drawing is shown on the page: on the theme's paper,
- * the stored SVG untouched (docs/adr/0071). Pure: text and drafts in, text and drafts out.
+ * the stored SVG untouched (docs/adr/0071); and what a published page is sent of one beside its
+ * PNG: the picture alone, for the page to turn on a dark page (docs/adr/0077). Pure: text and drafts
+ * in, text and drafts out.
  */
 (function (root) {
   'use strict';
@@ -34,6 +36,10 @@
   var PICTURE_FILTER = 'invert(100%) hue-rotate(180deg) saturate(1.25)';
   var SVG_PICTURE = /<symbol id="(image-[^"]+)"><image href="data:image\/svg\+xml/g;
   var PICTURE_USE = /<use href="#(image-[^"]+)"/g;
+
+  // The scene a drawing carries (ADR 0044) and every comment, the mark among them: the writer's working data.
+  var SCENE = /<metadata>[\s\S]*?<\/metadata>|<!--[\s\S]*?-->/g;
+  var ROOT_SIZE = /^(<svg\b[^>]*?) width="([0-9.]+)" height="([0-9.]+)"/;
 
   /** Whether an SVG carries a scene the canvas can open again. */
   function isDrawingSvg(svg) {
@@ -134,6 +140,37 @@
     return { ground: ground(svg), uri: shown === svg ? image.dataUri : dataUri(shown) };
   }
 
+  /**
+   * A drawing as a published page is sent it, beside its PNG (docs/adr/0077): the picture only, so
+   * no scene and no comment; as large as the PNG, so the page is laid out the same whichever the
+   * reader's browser shows; on the page's paper unless the canvas was given a colour; and, in the
+   * one for a dark page, its pictures turned back, since the page inverts the whole figure there.
+   */
+  function pageSvg(svg, dark) {
+    var picture = shownSvg(svg, dark).replace(SCENE, '');
+    return picture.replace(ROOT_SIZE, function (all, start, width, height) {
+      var size = rasterSize(Number(width), Number(height));
+      return start + ' width="' + size.width + '" height="' + size.height + '"';
+    });
+  }
+
+  /** What a page is sent of a stored image if it is a drawing: { svg, dark? } as data URLs (`dark` only when it holds a picture); else null. */
+  function forPage(image) {
+    if (!isDrawing(image)) return null;
+    var stored = svgOf(image.dataUri);
+    var light = pageSvg(stored, false);
+    var dark = pageSvg(stored, true);
+    return dark === light ? { svg: dataUri(light) } : { svg: dataUri(light), dark: dataUri(dark) };
+  }
+
+  /** Each of a draft's drawings as its page is sent it: { id: { svg, dark? } }. */
+  function pagePictures(doc) {
+    var images = imagesOf(doc);
+    var pictures = {};
+    idsIn(doc).forEach(function (id) { pictures[id] = forPage(images[id]); });
+    return pictures;
+  }
+
   function theme(scheme) {
     return scheme === 'dark' ? 'dark' : 'light';
   }
@@ -189,6 +226,9 @@
     ground: ground,
     shownSvg: shownSvg,
     look: look,
+    pageSvg: pageSvg,
+    forPage: forPage,
+    pagePictures: pagePictures,
     theme: theme,
     placeTitle: placeTitle,
     labels: labels,

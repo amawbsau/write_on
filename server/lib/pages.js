@@ -14,6 +14,7 @@
 var http = require('./http.js');
 var pageHtml = require('./page-html.js');
 var pageImages = require('./page-images.js');
+var pageDrawings = require('./page-drawings.js');
 var pageIndex = require('./page-index.js');
 var pageFonts = require('./page-fonts.js');
 var pagesHost = require('./pages-host.js');
@@ -36,7 +37,7 @@ var FIRST_IMAGE = /<img src="(\/@\/images\/[0-9a-f]{64}\.[a-z]+)"/;
 var HttpError = http.HttpError;
 // A publish's fields and a change of a page's settings: these and nothing else.
 var BODIES = {
-  publish: { required: ['draftId', 'title', 'slug', 'html'], optional: ['images', 'hideFromSearch', 'takeOldSlug'] },
+  publish: { required: ['draftId', 'title', 'slug', 'html'], optional: ['images', 'drawings', 'hideFromSearch', 'takeOldSlug'] },
   change: { required: ['slug', 'hideFromSearch'] }
 };
 
@@ -141,7 +142,7 @@ function isOptionalFlag(value) {
   return value === undefined || typeof value === 'boolean';
 }
 
-/** A publish's fields, checked: { draftId, title, slug, html, images?, hideFromSearch?, takeOldSlug? }, nothing else. */
+/** A publish's fields, checked: { draftId, title, slug, html, images?, drawings?, hideFromSearch?, takeOldSlug? }, nothing else. */
 function publishOf(body) {
   http.fields(body, BODIES.publish, 'bad_page');
   if (!isSlug(body.slug)) throw bad('bad_slug');
@@ -181,16 +182,31 @@ function toListed(row) {
   return { handle: row.handle, name: row.display_name, typeface: pageFonts.faceOf(row.typeface) };
 }
 
-/** The images a page shows: its fragment rebuilt with their addresses, and each one once. */
+/** Each drawing's SVGs by the address of its PNG, for the allowlist to write: a drawing sent without its PNG is none. */
+function picturesOf(drawings, srcs) {
+  var pictures = {};
+  drawings.forEach(function (d) {
+    if (srcs[d.ref]) pictures[srcs[d.ref]] = { svg: d.svg.path, dark: d.dark && d.dark.path };
+  });
+  return pictures;
+}
+
+/**
+ * The images a page shows: its fragment rebuilt with their addresses, and each one once. A drawing's SVG (and its
+ * second, for a dark page) is kept beside its PNG as one more file, within the same 15 MiB (docs/adr/0077).
+ */
 function withImages(page) {
   var images = pageImages.imagesOf(page.images);
+  var drawings = pageDrawings.drawingsOf(page.drawings);
+  var size = images.reduce(function (sum, image) { return sum + image.data.length; }, pageDrawings.bytesOf(drawings));
+  if (size > pageImages.PAGE_MAX) throw new HttpError(413, 'images_too_large');
   var srcs = {};
   images.forEach(function (image) { srcs[image.ref] = image.path; });
-  var html = pageHtml.sanitise(page.html, srcs);
+  var html = pageHtml.sanitise(page.html, srcs, picturesOf(drawings, srcs));
   var seen = {};
-  var shown = images.filter(function (image) {
-    var keep = !seen[image.hash] && html.indexOf('src="' + image.path + '"') !== -1;
-    seen[image.hash] = true;
+  var shown = images.concat(pageDrawings.filesOf(drawings)).filter(function (image) {
+    var keep = !seen[image.hash + image.ext] && html.indexOf('="' + image.path + '"') !== -1;
+    seen[image.hash + image.ext] = true;
     return keep;
   });
   return { html: html, images: shown };
@@ -259,7 +275,7 @@ function createPages(options) {
 
   function publish(userId, request) {
     var page = publishOf(request);
-    var built = withImages(Object.assign({}, page, { images: request.images }));
+    var built = withImages(Object.assign({}, page, { images: request.images, drawings: request.drawings }));
     var name = handle(userId);
     if (!name) throw new HttpError(409, 'no_handle');
     var now = clock();
