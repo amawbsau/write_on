@@ -49858,7 +49858,7 @@ module.exports = {
       return fold;
     }
 
-    /** Where new versions are published: said only when the desktop app names a place (OQ-28 C: for now it names none). */
+    /** Where new versions are published: said only when the desktop app gives an https address (this repository's Releases page, ADR 0051). */
     function showReleases(address) {
       el('aboutReleasesLink').href = address || '#';
       el('aboutReleasesLink').textContent = address.replace(/^https:\/\//, '');

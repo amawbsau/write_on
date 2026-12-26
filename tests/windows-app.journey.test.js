@@ -66,15 +66,7 @@ test('unzipped and started, Write_On opens its page; a word typed is saved and t
   });
 });
 
-/** Whether the .exe checks app.asar (docs/adr/0087): the fifth switch after this mark and two more bytes. */
-function checksItsArchive() {
-  var exe = fs.readFileSync(path.join(folder, 'Write_On.exe'));
-  var mark = Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX');
-  return String.fromCharCode(exe[exe.indexOf(mark) + mark.length + 2 + 4]) === '1';
-}
-
-test('with one letter of a comment in app.asar changed, Write_On doesn\'t start', OPTIONS, async function (t) {
-  if (!checksItsArchive()) return t.skip('this build doesn\'t check its archive: it has no fuses set');
+test('with one letter of a comment in app.asar changed, Write_On doesn\'t start', OPTIONS, async function () {
   var archive = path.join(folder, 'resources', 'app.asar');
   var bytes = fs.readFileSync(archive);
   var main = fs.readFileSync(path.join(ROOT, 'electron', 'main.js'));

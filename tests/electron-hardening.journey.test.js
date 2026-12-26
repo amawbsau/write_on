@@ -10,7 +10,7 @@ var fs = require('node:fs');
 var http = require('node:http');
 var os = require('node:os');
 var path = require('node:path');
-var spawn = require('node:child_process').spawn;
+var debugPort = require('./helpers/debug-port.js');
 var starting = require('./helpers/start-app.js');
 
 var ROOT = path.resolve(__dirname, '..');
@@ -260,20 +260,6 @@ async function fusedApp() {
   return { dir: dir, executable: executable };
 }
 
-/** Evaluates in the app's page over Chromium's own debugging port: Playwright needs --inspect, which a fuse turns off. */
-async function inPage(address, expression) {
-  var pages = await (await fetch('http://' + address + '/json/list')).json();
-  var socket = new WebSocket(pages.filter(function (p) { return p.type === 'page'; })[0].webSocketDebuggerUrl);
-  await new Promise(function (resolve, reject) { socket.onopen = resolve; socket.onerror = reject; });
-  var reply = await new Promise(function (resolve) {
-    socket.onmessage = function (m) { resolve(JSON.parse(m.data)); };
-    socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: expression, awaitPromise: true, returnByValue: true } }));
-  });
-  socket.close();
-  if (reply.result.exceptionDetails) throw new Error(JSON.stringify(reply.result.exceptionDetails));
-  return reply.result.result.value;
-}
-
 test('with the fuses it ships with, the app starts as itself, with its drafts, fonts and drawing bundle', Object.assign({}, OPTIONS, OPTIONS.skip || process.platform !== 'linux' ? { skip: 'Linux with a display' } : {}), async function () {
   // A draft kept by the app as it was before the fuses.
   var userData = tempDir('fused-profile');
@@ -288,23 +274,14 @@ test('with the fuses it ships with, the app starts as itself, with its drafts, f
   var marker = path.join(fused.dir, 'node-options-ran');
   var hook = path.join(tempDir('hook'), 'hook.js'); // NODE_OPTIONS splits at spaces
   fs.writeFileSync(hook, 'require("fs").writeFileSync(' + JSON.stringify(marker) + ', "")');
-  var child = spawn(fused.executable, ROOT_ARGS.concat(['--inspect=127.0.0.1:43999', '--remote-debugging-port=0']), {
-    env: Object.assign({}, process.env, { WRITE_ON_USER_DATA: userData, ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--require ' + hook })
-  });
+  var running;
   try {
-    var said = '';
-    var address = await starting.within(30000, 'the fused app\'s start', new Promise(function (resolve, reject) {
-      child.on('exit', function (code) { reject(new Error('the app ended (' + code + '): ' + said)); });
-      child.stderr.on('data', function (d) {
-        said += d;
-        var found = /DevTools listening on ws:\/\/([^/]+)\//.exec(said);
-        if (found) resolve(found[1]);
-      });
-    }));
+    running = await debugPort.start(fused.executable, ROOT_ARGS.concat(['--inspect=127.0.0.1:43999']),
+      { WRITE_ON_USER_DATA: userData, ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: '--require ' + hook }, 30000);
     var out;
     for (var i = 0; i < 100 && !out; i += 1) {
       await new Promise(function (resolve) { setTimeout(resolve, 100); });
-      out = await inPage(address, '(' + async function () {
+      out = await debugPort.inPage(running.address, '(' + async function () {
         if (!window.WriteOnApp || !document.querySelector('.wo-editable')) return null;
         var bundle = await new Promise(function (resolve) {
           var script = document.createElement('script');
@@ -327,11 +304,9 @@ test('with the fuses it ships with, the app starts as itself, with its drafts, f
     assert.ok(!fs.existsSync(marker), 'NODE_OPTIONS is not read');
     await assert.rejects(fetch('http://127.0.0.1:43999/json/version'), 'nothing listens for --inspect');
   } finally {
-    child.removeAllListeners('exit');
-    if (child.exitCode === null && child.signalCode === null) {
-      var ended = new Promise(function (resolve) { child.on('exit', resolve); });
-      child.kill();
-      await ended;
+    if (running && running.child.exitCode === null && running.child.signalCode === null) {
+      running.child.kill();
+      await running.ended;
     }
     fs.rmSync(fused.dir, { recursive: true, force: true });
   }
