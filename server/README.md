@@ -142,7 +142,9 @@ URLs: 24 MiB holds a draft's worth of screenshots and photos the page has insert
 without `meta` stores `{}` for that version, so a page that keeps meta sends it with every save.
 A save past the writer's limits (`WRITE_ON_SAVES_PER_MINUTE`, `WRITE_ON_WRITER_STORAGE_MB`) is 429
 `too_many_requests` or 507 `storage_full`: nothing changes, nothing is deleted to make room, and
-reading and deleting still work. The page keeps the words on the device, says so and tries again.
+reading and deleting still work. The page keeps the words on the device and says why: after a 429
+it sends nothing until `Retry-After` has passed; after a 507 it leaves that draft until it changes,
+something is deleted, or ten minutes have passed.
 
 Large pictures (data URLs of 1 KB or more) are stored once per draft, beside the versions that show
 them (`lib/pictures.js`, [ADR 0085](../docs/adr/0085-backups-of-any-size-pictures-kept-once-and-limits.md));

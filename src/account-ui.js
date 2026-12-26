@@ -839,7 +839,7 @@
       bindSaveTip();
       hosted.bindHistory();
       hosted.bindAiKeys();
-      account.api = whoseUi.apiFor(function () { return account.user; });
+      account.api = makingRoom(whoseUi.apiFor(function () { return account.user; }));
       return Account.detect(account.api, location.protocol).then(function (found) {
         account.hosted = found.hosted;
         Transport.servedByWriteOn(found.hosted);
@@ -880,7 +880,7 @@
 
     var SYNC_AFTER_SAVE_MS = 3000;
     var SYNC_EVERY_MS = 60000;
-    var sync = { running: null, again: false, soon: null, every: null, welcome: null, blank: null };
+    var sync = { running: null, again: false, soon: null, every: null, retry: null, limits: Sync.limits(), welcome: null, blank: null };
 
     function syncBody(doc) {
       return Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true }));
@@ -991,12 +991,19 @@
       return cannotTake() || app.windowsUi.midForm();
     }
 
+    /** The pass under the name; the time beside it is the last pass that sent everything. */
+    function sayPass(run) {
+      var all = run.status === 'ok' && !run.full && !run.busy;
+      showSyncStatus(Sync.message(run), all ? Sync.syncedAt(new Date()) : undefined);
+      sendAgainAfter(run);
+    }
+
     function afterSyncPass(user, run) {
       var book = syncBooks()[user.id];
       if (showsOlder()) run.changes = []; // the next pass fetches them again
       var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
       whoseUi.keep(user.id);
-      showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
+      sayPass(run);
       if (applied.touched.length || applied.dropped.length) {
         state.docs = applied.docs;
         applied.dropped.forEach(function (id) {
@@ -1011,11 +1018,35 @@
       }
       if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
       var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
-      noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date() });
+      noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date(), full: run.full > 0, busy: run.busy });
       if (run.status === 'signedOut') {
         serverSignedOut();
         showToast(Sync.message(run, new Date()));
       }
+    }
+
+    /** Saves waiting out the server's 429 go by themselves once its Retry-After has passed (ADR 0085). */
+    function sendAgainAfter(run) {
+      clearTimeout(sync.retry);
+      if (run.busy) sync.retry = setTimeout(syncNow, Math.max(0, sync.limits.until - Date.now()));
+    }
+
+    /** `api`, telling the sync when something was deleted through it (a version, a draft's history, or older ones by a shorter retention), so a full account is tried again. */
+    function makingRoom(api) {
+      function watch(call) {
+        return function (route, body) {
+          return call(route, body).then(function (r) {
+            if (r.status === 200) Sync.release(sync.limits);
+            return r;
+          });
+        };
+      }
+      var del = watch(api.del);
+      var put = watch(api.put);
+      return Object.assign({}, api, {
+        del: del,
+        put: function (route, body) { return route === '/api/settings/history' ? put(route, body) : api.put(route, body); }
+      });
     }
 
     /*
@@ -1075,7 +1106,7 @@
       var book = Sync.book(syncBooks(), user.id);
       var api = whoseUi.apiFor(function () { return user; }); // this pass's, whoever signs in while it runs
       whoseUi.begun();
-      return Sync.pass(api, book, syncItems()).then(function (run) {
+      return Sync.pass(api, book, syncItems(), sync.limits, Date.now()).then(function (run) {
         return run.status === 'ok' && account.user === user ? syncShelves(api, user, run) : run;
       }).then(function (run) {
         return run.status === 'ok' && account.user === user ? hosted.syncLog(user, run) : run;
@@ -1109,6 +1140,8 @@
     function stopSync() {
       clearInterval(sync.every);
       clearTimeout(sync.soon);
+      clearTimeout(sync.retry);
+      sync.limits = Sync.limits();
       sync.every = null;
       window.removeEventListener('online', syncNow);
       window.removeEventListener('focus', syncWhenBack);

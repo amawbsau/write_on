@@ -426,6 +426,119 @@ test('a draft that can\'t be fetched is counted, and tried again next pass', asy
   assert.equal((await Sync.pass(s.api, { map: {}, gone: [] }, [])).status, 'signedOut');
 });
 
+var FULL = { status: 507, json: { error: 'storage_full' } };
+function slow(wait) { return { status: 429, json: { error: 'too_many_requests' }, retryAfter: wait }; }
+function posts(s) { return s.calls.filter(function (k) { return k === 'POST /api/drafts'; }).length; }
+
+test('a full account: the pass stops saving, still fetches and deletes, and doesn\'t send the refused draft again', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: ['old'] };
+  var limits = Sync.limits();
+  await Sync.pass(s.api, { map: {}, gone: [] }, local([doc('p1', 'Phone')]));
+  s.refuse('POST /api/drafts', FULL);
+  var before = posts(s);
+  var run = await Sync.pass(s.api, book, local([doc('d1', 'x'), doc('d2', 'y')]), limits, 1000);
+  assert.equal(run.status, 'ok');
+  assert.equal(run.full, 2, 'both are unsaved');
+  assert.equal(run.failed, 0, 'and said as full, not as failed');
+  assert.equal(posts(s), before + 1, 'no more saves once one found no room');
+  assert.equal(run.changes.length, 1, 'the other device\'s draft still comes');
+  assert.deepEqual(book.gone, [], 'and the deletion is sent');
+});
+
+test('a full account: the next passes leave the refused draft alone, try the others, then itself again after a while', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  var limits = Sync.limits();
+  var items = local([doc('d1', 'big'), doc('d2', 'small')]);
+  var api = Object.assign({}, s.api, {
+    post: function (route, body) { return body.text === 'big' ? (s.calls.push('big'), Promise.resolve(FULL)) : s.api.post(route, body); }
+  });
+  function sent() { return s.calls.filter(function (k) { return k === 'big'; }).length; }
+  await Sync.pass(api, book, items, limits, 1000);
+  var run = await Sync.pass(api, book, items, limits, 61000);
+  assert.equal(sent(), 1, 'not sent again a minute later');
+  assert.equal(run.saved, 1, 'the draft behind it gets its turn');
+  assert.equal(run.full, 1);
+  await Sync.pass(api, book, local([doc('d1', 'big')]), limits, 1000 + Sync.HELD_MS);
+  assert.equal(sent(), 2, 'tried again later: room may have been made on another device');
+});
+
+test('a full account: a refused draft is sent again once it changes, something is deleted, or history is cleared', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  var limits = Sync.limits();
+  s.refuse('POST /api/drafts', FULL);
+  async function tries(items) {
+    var before = posts(s);
+    await Sync.pass(s.api, book, items, limits, 1000);
+    return posts(s) - before;
+  }
+  assert.equal(await tries(local([doc('d1', 'one')])), 1);
+  assert.equal(await tries(local([doc('d1', 'one')])), 0);
+  assert.equal(await tries(local([doc('d1', 'two')])), 1, 'edited');
+  Sync.release(limits);
+  assert.equal(await tries(local([doc('d1', 'two')])), 1, 'history cleared');
+  book.gone.push('already-gone');
+  assert.equal(await tries(local([doc('d1', 'two')])), 1, 'a draft deleted');
+});
+
+test('a full account: a draft deleted on another device makes room, so the refused one is tried again', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  var limits = Sync.limits();
+  await Sync.pass(s.api, book, local([doc('d1', 'old')]));
+  s.refuse('POST /api/drafts', FULL);
+  await Sync.pass(s.api, book, local([doc('d1', 'old'), doc('d2', 'new')]), limits, 1000);
+  delete s.drafts[book.map.d1.id];
+  var before = posts(s);
+  await Sync.pass(s.api, book, local([doc('d1', 'old', { deletedAt: 1 }), doc('d2', 'new')]), limits, 2000);
+  assert.equal(posts(s), before + 1);
+});
+
+test('saving too fast: no more saves until Retry-After has passed, then they go by themselves', async function () {
+  var s = fakeServer();
+  var book = { map: {}, gone: [] };
+  var limits = Sync.limits();
+  var items = local([doc('d1', 'x'), doc('d2', 'y')]);
+  s.refuse('POST /api/drafts', slow('30'));
+  var run = await Sync.pass(s.api, book, items, limits, 1000);
+  assert.equal(run.status, 'ok');
+  assert.equal(run.busy, true);
+  assert.equal(run.failed, 0);
+  assert.equal(posts(s), 1, 'the second isn\'t tried');
+  assert.equal(limits.until, 31000);
+  s.refuse('POST /api/drafts', null);
+  run = await Sync.pass(s.api, book, items, limits, 30999);
+  assert.equal(posts(s), 1, 'still waiting');
+  assert.equal(run.busy, true);
+  run = await Sync.pass(s.api, book, items, limits, 31000);
+  assert.equal(run.saved, 2);
+  assert.equal(run.busy, false);
+});
+
+test('a Retry-After that is missing or odd waits a minute, and none waits more than an hour', async function () {
+  var waits = [undefined, 'soon', '0', '999999'];
+  var expected = [60000, 60000, 1000, 3600000];
+  for (var i = 0; i < waits.length; i += 1) {
+    var s = fakeServer();
+    var limits = Sync.limits();
+    s.refuse('POST /api/drafts', slow(waits[i]));
+    await Sync.pass(s.api, { map: {}, gone: [] }, local([doc('d1', 'x')]), limits, 0);
+    assert.equal(limits.until, expected[i], String(waits[i]));
+  }
+});
+
+test('what the account says when the server refuses saves', function () {
+  assert.equal(Sync.message({ status: 'ok', failed: 0, full: 1 }),
+    'Your account on the server is full, so 1 draft couldn’t be saved there. Nothing is lost: it’s on this device. Deleting drafts or old history in your account makes room.');
+  assert.equal(Sync.message({ status: 'ok', failed: 0, full: 2 }),
+    'Your account on the server is full, so 2 drafts couldn’t be saved there. Nothing is lost: they’re on this device. Deleting drafts or old history in your account makes room.');
+  assert.equal(Sync.message({ status: 'ok', failed: 0, busy: true }),
+    'The server is getting saves too quickly. Your writing is safe on this device and will be sent again by itself shortly.');
+  assert.match(Sync.message({ status: 'ok', failed: 1, full: 1 }), /is full.*1 couldn’t be saved/);
+});
+
 test('what the account says after a pass', function () {
   var at = new Date(2026, 11, 13, 9, 5);
   // When it synced goes beside the person's name (DR3: "Signed in as Writer · synced at 09:05"); the line under it is for what needs saying.
