@@ -595,8 +595,10 @@
       });
     }
 
-    /** What Ghost answered, kept with the draft for the next send. */
-    function keepGhostPost(doc, res, fields) {
+    /** What Ghost answered, kept with the draft for the next send: the draft as it is now, as Undo may have replaced its object. */
+    function keepGhostPost(docId, res, fields) {
+      var doc = app.draftById(docId);
+      if (!doc) return;
       doc.meta.ghostPost = {
         id: res.id,
         updatedAt: res.updatedAt,
@@ -622,7 +624,7 @@
       var fields = postFields(o);
       var sent = await app.exportDoc('ghost', doc); // a drawing as its PNG; the draft keeps its SVG (ADR 0048)
       var res = await Publish.publishToBlog(blogRequest(o, doc, sent, fields, existing), transportFn);
-      keepGhostPost(doc, res, fields);
+      keepGhostPost(doc.id, res, fields);
       return res;
     }
 

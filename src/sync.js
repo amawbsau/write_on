@@ -30,6 +30,15 @@
     return { title: String(doc.title || '').slice(0, TITLE_LIMIT), text: text, meta: meta };
   }
 
+  /** A draft's meta as the server has it, with what stays on this device as `own`, the draft's meta here, has it. */
+  function metaHere(meta, own) {
+    var out = Object.assign({}, meta);
+    LOCAL_ONLY.forEach(function (key) {
+      if (own && key in own) out[key] = own[key];
+    });
+    return out;
+  }
+
   function hash(text, seed, factor) {
     var h = seed;
     for (var i = 0; i < text.length; i += 1) {
@@ -264,8 +273,8 @@
 
   /**
    * What a pass fetched, applied to the drafts here (a new array; the page swaps it in).
-   * `helpers.make(draft, old)` makes the page's draft from the server's (keeping `old`'s id and
-   * what stays on this device); `helpers.sumOf(doc)` is the sum of what a draft would send.
+   * `helpers.make(draft, old)` makes the page's draft from the server's (`old` itself, brought up
+   * to date, where there is one); `helpers.sumOf(doc)` is the sum of what a draft would send.
    * A draft edited here since the pass began is never overwritten: both are kept. A draft deleted
    * here meanwhile is not brought back. Gives { docs, touched (ids), kept (titles kept twice),
    * dropped (ids gone for good elsewhere while in Recently deleted here) }.
@@ -314,6 +323,7 @@
   var WriteOnSync = {
     STORAGE_KEY: STORAGE_KEY,
     body: body,
+    metaHere: metaHere,
     sum: sum,
     readBooks: readBooks,
     book: book,

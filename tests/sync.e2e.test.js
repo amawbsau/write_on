@@ -445,3 +445,165 @@ test('online, a refused account request still says so in the account\'s status',
   server.down = false;
   await appDom.closeApp(ctx.dom);
 });
+
+/* What only this device holds stays through a sync (stream #188, `sync-keeps`) */
+
+function here(value) { return JSON.parse(JSON.stringify(value)); }
+function draftOf(ctx, id) { return ctx.App.getState().docs.filter(function (d) { return d.id === id; })[0]; }
+function wordsOf(doc) { return doc.blocks.map(function (b) { return b.variants[0]; }).join('|'); }
+function posts(server) { return server.calls.filter(function (c) { return c.key === 'POST /api/drafts'; }).length; }
+
+/** The other device saves the draft: its text through `edit`, its meta with `meta` over it. */
+function editThere(server, edit, meta) {
+  var d = server.drafts.S1;
+  server.save({ id: 'S1', base: d.head, title: d.title, text: edit ? edit(d.text) : d.text, meta: Object.assign({}, d.meta, meta) });
+}
+function swap(from, to) {
+  return function (text) {
+    assert.ok(text.indexOf(from) !== -1, 'the server\'s text has ' + from);
+    return text.replace(from, to);
+  };
+}
+
+/** A page signed in with a synced draft: `run(ctx, server, doc)`. */
+async function synced(run, meta) {
+  var server = fakeServer(WRITER);
+  var para = function (id, text) { return { id: id, type: 'p', ghosted: false, variants: [text], activeVariant: 0 }; };
+  var walk = {
+    id: 'walk', title: 'Walk', createdAt: 1000, updatedAt: 2000, editedAt: 2000, filePath: '/work/walk.md',
+    blocks: [para('p1', 'One.'), para('p2', 'Two.'), para('p3', 'Three.')],
+    overflow: [{ id: 'k1', text: 'A gull.', createdAt: 1 }, { id: 'k2', text: 'A rope.', createdAt: 1 }],
+    meta: Object.assign({ fileMark: 'mark', overflowNotes: 'Ring.', paragraphNotes: [{ blockId: 'p2', lead: 'Two.', note: 'Why?' }] }, meta)
+  };
+  var ctx = appDom.open({ drafts: [walk], beforeParse: function (win) { win.fetch = server.fetch; } });
+  try {
+    await ready(ctx);
+    assert.equal(server.texts().length, 1);
+    await run(ctx, server, ctx.App.getDoc());
+  } finally {
+    await appDom.closeApp(ctx.dom);
+  }
+}
+
+/** An edit made here in Source, which is one Undo step. */
+function editHere(ctx, from, to) {
+  var box = ctx.doc.getElementById('sourceTextarea');
+  ctx.doc.getElementById('sourceToggleBtn').click();
+  box.value = swap(from, to)(box.value);
+  ctx.doc.getElementById('sourceToggleBtn').click();
+}
+
+test('a draft changed on another device takes its words and meta, and keeps its creation date, ids and file mark', async function () {
+  await synced(async function (ctx, server) {
+    editThere(server, function (t) { return swap('Two.', 'Two, there.')(swap('A gull.', 'A tern.')(t)); }, { tags: ['harbour'], overflowNotes: 'Rung.' });
+    var before = posts(server);
+    await ctx.App.syncNow();
+    var doc = draftOf(ctx, 'walk');
+    assert.equal(wordsOf(doc), 'One.|Two, there.|Three.');
+    assert.deepEqual(here(doc.blocks.map(function (b) { return b.id; })), ['p1', 'p2', 'p3']);
+    assert.deepEqual(here(doc.overflow.map(function (c) { return [c.id, c.text]; })), [['k1', 'A tern.'], ['k2', 'A rope.']]);
+    assert.deepEqual([doc.createdAt, doc.filePath, doc.meta.fileMark, doc.meta.overflowNotes], [1000, '/work/walk.md', 'mark', 'Rung.']);
+    assert.deepEqual(here(doc.meta.tags), ['harbour']);
+    assert.equal(doc.meta.paragraphNotes[0].blockId, 'p2', 'the note is on its paragraph');
+    await ctx.App.syncNow();
+    await ctx.App.syncNow();
+    assert.equal(posts(server), before, 'a draft just taken is not sent back');
+    assert.equal('fileMark' in server.drafts.S1.meta, false);
+  });
+});
+
+test('Undo and Redo after words came from another device never put this device\'s older words over them', async function () {
+  await synced(async function (ctx, server) {
+    editHere(ctx, 'One.', 'One, here.');
+    editHere(ctx, 'One, here.', 'One, here again.');
+    ctx.App.performUndo();
+    await ctx.App.syncNow();
+    editThere(server, swap('Three.', 'Three, there.'));
+    await ctx.App.syncNow();
+    ctx.App.performUndo();
+    ctx.App.performRedo();
+    assert.equal(wordsOf(ctx.App.getDoc()), 'One, here.|Two.|Three, there.');
+    await ctx.App.syncNow();
+    assert.match(server.drafts.S1.text, /One, here\.[^]*Three, there\./);
+
+    // An edit made since is undone as ever, and goes no further back.
+    editHere(ctx, 'Two.', 'Two, here.');
+    ctx.App.performUndo();
+    assert.equal(ctx.App.performUndo(), false);
+    assert.equal(wordsOf(ctx.App.getDoc()), 'One, here.|Two.|Three, there.');
+  });
+});
+
+test('Undo after only tags, notes or cards came keeps them, and takes back the edit made here', async function () {
+  await synced(async function (ctx, server) {
+    editHere(ctx, 'One.', 'One, here.');
+    await ctx.App.syncNow();
+    editThere(server, swap('A gull.', 'A gull.\n\n<!-- card -->\n\nA card from there.'), { tags: ['harbour'], overflowNotes: 'Ring. And from there.' });
+    await ctx.App.syncNow();
+    var cards = function () { return cardTexts(ctx.App.getDoc()).sort(); };
+    var came = cards();
+    assert.ok(came.indexOf('A card from there.') !== -1, came.join('|'));
+    assert.equal(ctx.App.performUndo(), true);
+    var doc = ctx.App.getDoc();
+    assert.equal(wordsOf(doc), 'One.|Two.|Three.');
+    assert.deepEqual(cards(), came);
+    assert.equal(doc.meta.overflowNotes, 'Ring. And from there.');
+    assert.deepEqual(here(doc.meta.tags), ['harbour']);
+    ctx.App.performRedo();
+    assert.equal(wordsOf(ctx.App.getDoc()), 'One, here.|Two.|Three.');
+    assert.deepEqual(cards(), came);
+    await ctx.App.syncNow();
+    assert.match(server.drafts.S1.text, /One, here\.[^]*A card from there\./);
+  });
+});
+
+test('Undo steps of another draft stay when words come for this one', async function () {
+  await synced(async function (ctx, server) {
+    var mine = write(ctx, 'Mine.');
+    editHere(ctx, 'Mine.', 'Mine, edited.');
+    editThere(server, swap('One.', 'One, there.'));
+    await ctx.App.syncNow();
+    assert.equal(ctx.App.performUndo(), true);
+    assert.equal(ctx.App.getDoc().id, mine.id);
+    assert.equal(ctx.App.getDoc().blocks[1].variants[0], 'Mine.');
+    assert.match(wordsOf(draftOf(ctx, 'walk')), /One, there\./);
+  });
+});
+
+test('a finished draft takes another device\'s words whole; moved back, Undo does not reach the words from before them', async function () {
+  await synced(async function (ctx, server) {
+    editHere(ctx, 'One.', 'One, here.');
+    ctx.App.markDraftFinished('walk');
+    ctx.App.switchDraft('walk');
+    await ctx.App.syncNow();
+    editThere(server, swap('Two.', 'Two, there.'));
+    await ctx.App.syncNow();
+    await settle();
+    assert.equal(wordsOf(ctx.App.getDoc()), 'One, here.|Two, there.|Three.');
+    assert.equal(ctx.App.getDoc().blocks[1].id, 'p2');
+    assert.equal(ctx.App.performUndo(), false, 'read-only');
+    ctx.App.moveDraftBack('walk');
+    ctx.App.performUndo();
+    assert.equal(wordsOf(ctx.App.getDoc()), 'One, here.|Two, there.|Three.');
+    await ctx.App.syncNow();
+    assert.match(server.drafts.S1.text, /Two, there\./);
+  });
+});
+
+test('Source opened while a pass runs: what came waits, and Source\'s old text never goes over it', async function () {
+  await synced(async function (ctx, server) {
+    editThere(server, swap('Two.', 'Two, there.'));
+    var pass = ctx.App.syncNow();
+    ctx.doc.getElementById('sourceToggleBtn').click();
+    var box = ctx.doc.getElementById('sourceTextarea');
+    await pass;
+    assert.match(box.value, /Two\./);
+    box.value = box.value.replace('One.', 'One, in Source.');
+    ctx.doc.getElementById('sourceToggleBtn').click();
+    await ctx.App.syncNow();
+    var texts = ctx.App.getState().docs.map(wordsOf);
+    assert.ok(texts.some(function (t) { return /One, in Source\./.test(t); }), texts.join(' / '));
+    assert.ok(texts.some(function (t) { return /Two, there\./.test(t); }), texts.join(' / '));
+    assert.match(ctx.doc.getElementById('toastContainer').textContent, /both kept/);
+  });
+});

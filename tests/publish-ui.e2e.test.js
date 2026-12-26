@@ -368,3 +368,25 @@ test('the Ghost tab works without the fields it looks for first, and with no dra
     await assert.rejects(ctx.App.publishCurrentDraftToBlog(), /No active draft/);
   });
 });
+
+test('Undo while a post is on its way to Ghost: the draft still knows its post (stream #188, sync-keeps)', async function () {
+  await using(open(), async function (ctx) {
+    var answer;
+    ctx.win.WriteOnPublish.publishToBlog = function () { return new Promise(function (resolve) { answer = resolve; }); };
+    byId(ctx, 'sourceToggleBtn').click(); // an edit in Source: one Undo step
+    byId(ctx, 'sourceTextarea').value += '\nChanged.\n';
+    byId(ctx, 'sourceToggleBtn').click();
+    var sending = ctx.App.publishCurrentDraftToBlog({ siteUrl: 'https://blog.example', adminApiKey: 'k' });
+    await new Promise(function (resolve) { setTimeout(resolve, 20); });
+    assert.equal(ctx.App.performUndo(), true);
+    answer(GHOST_ANSWER);
+    await sending;
+    assert.equal(ctx.App.getDoc().meta.ghostPost.id, 'g1');
+    // Its draft gone for good meanwhile: nothing to keep it on, and nothing fails.
+    sending = ctx.App.publishCurrentDraftToBlog({});
+    await new Promise(function (resolve) { setTimeout(resolve, 20); });
+    ctx.App.getState().docs.length = 0;
+    answer(GHOST_ANSWER);
+    assert.equal((await sending).id, 'g1');
+  });
+});

@@ -1,7 +1,7 @@
 /*
  * Write_On Source text
  * A draft brought up to date from its text: edited in Source view, or loaded from its file, changed
- * outside (stream #188, source-keeps; ADR 0035's amendment). The working .md says a draft's title,
+ * outside (stream #188, source-keeps; ADR 0035's amendments), or from the server (`takeIn`). The working .md says a draft's title,
  * paragraphs, Overflow cards, overflow notes, references and pictures, and nothing else, so only
  * those are replaced, and only where the text changed. The rest of the draft stays: a paragraph or
  * card whose text is the same is the same one, id and all, and one edited in place keeps its id.
@@ -185,10 +185,22 @@
     return doc;
   }
 
+  /**
+   * The draft (changed in place) with the title, words and meta of `fresh`, the same draft read from the server
+   * (stream #188, sync-keeps). What the server doesn't say stays: ids, its creation date, its file.
+   */
+  function takeIn(doc, fresh) {
+    replace(doc, shown(doc, textOf(doc)), fresh);
+    doc.title = fresh.title;
+    doc.meta = fresh.meta;
+    return doc;
+  }
+
   var WriteOnSourceText = {
     shown: shown,
     textOf: textOf,
-    replace: replace
+    replace: replace,
+    takeIn: takeIn
   };
 
   root.WriteOnSourceText = WriteOnSourceText;

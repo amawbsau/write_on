@@ -28904,6 +28904,19 @@ module.exports = {
    */
   var UNDONE_META = SAID_META.concat('images', 'botOptions', 'paragraphNotes', 'deletedCards', 'deletedAt');
 
+  /** Of those, the writer's notes and cards, which Undo tells one by one (withNotesTyped). */
+  var TYPED_META = ['overflowNotes', 'paragraphNotes', 'deletedCards'];
+
+  /** Whether two states of a draft are the same in all that Undo puts back whole: all but the notes and cards. */
+  function sameToUndo(a, b) {
+    function whole(doc) {
+      return JSON.stringify([doc.title, doc.blocks].concat(UNDONE_META.map(function (key) {
+        return TYPED_META.indexOf(key) === -1 ? doc.meta[key] : null;
+      })));
+    }
+    return whole(a) === whole(b);
+  }
+
   /** What tells one Overflow card, and one paragraph's note, from another, and where its words are. */
   var CARD = { id: 'id', words: 'text' };
   var NOTE = { id: 'blockId', words: 'note' };
@@ -29007,6 +29020,7 @@ module.exports = {
     restoredWords: restoredWords,
     keptThroughSource: keptThroughSource,
     keptThroughUndo: keptThroughUndo,
+    sameToUndo: sameToUndo,
     copiedToSibling: copiedToSibling
   };
 
@@ -41494,6 +41508,15 @@ module.exports = {
     return { title: String(doc.title || '').slice(0, TITLE_LIMIT), text: text, meta: meta };
   }
 
+  /** A draft's meta as the server has it, with what stays on this device as `own`, the draft's meta here, has it. */
+  function metaHere(meta, own) {
+    var out = Object.assign({}, meta);
+    LOCAL_ONLY.forEach(function (key) {
+      if (own && key in own) out[key] = own[key];
+    });
+    return out;
+  }
+
   function hash(text, seed, factor) {
     var h = seed;
     for (var i = 0; i < text.length; i += 1) {
@@ -41728,8 +41751,8 @@ module.exports = {
 
   /**
    * What a pass fetched, applied to the drafts here (a new array; the page swaps it in).
-   * `helpers.make(draft, old)` makes the page's draft from the server's (keeping `old`'s id and
-   * what stays on this device); `helpers.sumOf(doc)` is the sum of what a draft would send.
+   * `helpers.make(draft, old)` makes the page's draft from the server's (`old` itself, brought up
+   * to date, where there is one); `helpers.sumOf(doc)` is the sum of what a draft would send.
    * A draft edited here since the pass began is never overwritten: both are kept. A draft deleted
    * here meanwhile is not brought back. Gives { docs, touched (ids), kept (titles kept twice),
    * dropped (ids gone for good elsewhere while in Recently deleted here) }.
@@ -41778,6 +41801,7 @@ module.exports = {
   var WriteOnSync = {
     STORAGE_KEY: STORAGE_KEY,
     body: body,
+    metaHere: metaHere,
     sum: sum,
     readBooks: readBooks,
     book: book,
@@ -42155,7 +42179,7 @@ module.exports = {
 /*
  * Write_On Source text
  * A draft brought up to date from its text: edited in Source view, or loaded from its file, changed
- * outside (stream #188, source-keeps; ADR 0035's amendment). The working .md says a draft's title,
+ * outside (stream #188, source-keeps; ADR 0035's amendments), or from the server (`takeIn`). The working .md says a draft's title,
  * paragraphs, Overflow cards, overflow notes, references and pictures, and nothing else, so only
  * those are replaced, and only where the text changed. The rest of the draft stays: a paragraph or
  * card whose text is the same is the same one, id and all, and one edited in place keeps its id.
@@ -42339,10 +42363,22 @@ module.exports = {
     return doc;
   }
 
+  /**
+   * The draft (changed in place) with the title, words and meta of `fresh`, the same draft read from the server
+   * (stream #188, sync-keeps). What the server doesn't say stays: ids, its creation date, its file.
+   */
+  function takeIn(doc, fresh) {
+    replace(doc, shown(doc, textOf(doc)), fresh);
+    doc.title = fresh.title;
+    doc.meta = fresh.meta;
+    return doc;
+  }
+
   var WriteOnSourceText = {
     shown: shown,
     textOf: textOf,
-    replace: replace
+    replace: replace,
+    takeIn: takeIn
   };
 
   root.WriteOnSourceText = WriteOnSourceText;
@@ -50413,6 +50449,7 @@ module.exports = {
   var Account = root.WriteOnAccount;
   var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
+  var SourceText = root.WriteOnSourceText;
   var ShelfSync = root.WriteOnShelfSync;
   var Shelves = root.WriteOnShelves;
   var ProblemLog = root.WriteOnProblemLog;
@@ -51253,19 +51290,23 @@ module.exports = {
       });
     }
 
-    /** The page's draft from the server's; an existing one keeps its id, file and this device's Time-Lapse. */
+    /** The page's draft from the server's: `old` itself brought up to date, all that only this device holds kept, or a new one. */
     function draftFromServer(draft, old) {
-      var meta = Object.assign({}, draft.meta);
-      if (old) {
-        meta.historySnapshots = old.meta.historySnapshots;
-        meta.sessionStats = old.meta.sessionStats;
-      }
-      var doc = Core.storedDraft(Core.parseWorkingMarkdown(draft.text, { id: old ? old.id : undefined, title: draft.title, filePath: old ? old.filePath : null, meta: meta }));
-      doc.title = draft.title;
+      var fresh = Core.storedDraft(Core.parseWorkingMarkdown(draft.text, { title: draft.title, meta: Sync.metaHere(draft.meta, old && old.meta) }));
+      fresh.title = draft.title;
+      var doc = old ? SourceText.takeIn(old, fresh) : fresh;
       doc.updatedAt = draft.updatedAt || Date.now();
       doc.editedAt = doc.updatedAt;
       // Words written on another device aren't today's words here.
       state.seenDrafts[doc.id] = { text: Core.serializeWorkingMarkdown(doc, { forComparing: true }), at: doc.editedAt };
+      return doc;
+    }
+
+    /** The same for a sync: another device's words are in no Undo step here (ADR 0035). */
+    function draftFromSync(draft, old) {
+      var was = old && JSON.stringify(old);
+      var doc = draftFromServer(draft, old);
+      if (old) app.stepsAfterSync(doc, was);
       return doc;
     }
 
@@ -51318,7 +51359,8 @@ module.exports = {
 
     function afterSyncPass(run) {
       var book = syncBooks()[account.user.id];
-      var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromServer });
+      if (state.sourceMode) run.changes = []; // Source was opened meanwhile and shows the text from before: the next pass fetches them again
+      var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
       keepSyncBooks();
       showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
       if (applied.touched.length || applied.dropped.length) {
@@ -51574,6 +51616,7 @@ module.exports = {
     }
 
     function openServerHistory() {
+      if (state.sourceMode) app.toggleSourceMode(); // what was typed there is synced, and not put over a version restored
       closeTimelapse();
       var doc = activeDoc();
       el('historyDraftTitle').textContent = doc ? doc.title : '';
@@ -51636,9 +51679,9 @@ module.exports = {
       var v = serverHistory.version;
       var doc = activeDoc();
       if (!v || !doc || doc.id !== serverHistory.localId || app.finishUi.refuses()) return Promise.resolve(false); // a finished draft is read-only (OQ-09)
+      app.pushUndoSnapshot();
       recordHistorySnapshot('Before restoring a server version');
-      var restored = accountUi.draftFromServer({ title: v.title, text: v.text, meta: v.meta, updatedAt: Date.now() }, doc);
-      state.docs = state.docs.map(function (d) { return d.id === doc.id ? restored : d; });
+      accountUi.draftFromServer({ title: v.title, text: v.text, meta: v.meta, updatedAt: Date.now() }, doc);
       renderPageBlocks();
       saveToStorage();
       return historyWork(accountUi.syncNow().then(loadServerVersions).then(function (ok) {
@@ -63373,8 +63416,10 @@ module.exports = {
       });
     }
 
-    /** What Ghost answered, kept with the draft for the next send. */
-    function keepGhostPost(doc, res, fields) {
+    /** What Ghost answered, kept with the draft for the next send: the draft as it is now, as Undo may have replaced its object. */
+    function keepGhostPost(docId, res, fields) {
+      var doc = app.draftById(docId);
+      if (!doc) return;
       doc.meta.ghostPost = {
         id: res.id,
         updatedAt: res.updatedAt,
@@ -63400,7 +63445,7 @@ module.exports = {
       var fields = postFields(o);
       var sent = await app.exportDoc('ghost', doc); // a drawing as its PNG; the draft keeps its SVG (ADR 0048)
       var res = await Publish.publishToBlog(blogRequest(o, doc, sent, fields, existing), transportFn);
-      keepGhostPost(doc, res, fields);
+      keepGhostPost(doc.id, res, fields);
       return res;
     }
 
@@ -66225,6 +66270,7 @@ module.exports = {
     plainParagraphs: function (doc) { return labFindingsUi.plainParagraphs(doc); },
     pushUndoSnapshot: pushUndoSnapshot,
     noteStepsLeft: noteStepsLeft,
+    stepsAfterSync: stepsAfterSync,
     renderLabDrawer: function () { return labDrawerUi.renderLabDrawer(); },
     renderSingleBlock: renderSingleBlock,
     showMeButton: function (label, show) { return labFindingsUi.showMeButton(label, show); },
@@ -70559,6 +70605,20 @@ module.exports = {
       var step = stack.filter(function (s) { return s.docId === doc.id; }).pop();
       if (step && !step.left) step.left = json || JSON.stringify(doc);
     });
+  }
+
+  /**
+   * A draft brought up to date from another device, `was` its JSON from before. Where its words came, its
+   * Undo and Redo steps go: they would put this device's older words over them. Else they stay, and the
+   * notes and cards that came stay through them (ADR 0035).
+   */
+  function stepsAfterSync(doc, was) {
+    if (Drafts.sameToUndo(JSON.parse(was), doc)) return noteStepsLeft(doc, was);
+    function ofOthers(step) { return step.docId !== doc.id; }
+    state.undoStack = state.undoStack.filter(ofOthers);
+    state.redoStack = state.redoStack.filter(ofOthers);
+    clearedRedo = null;
+    editedTake = null;
   }
 
   function pushUndoStep(docId, json) {

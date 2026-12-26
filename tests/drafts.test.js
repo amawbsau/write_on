@@ -312,3 +312,17 @@ test('a restore says what it took and what it made', function () {
   assert.equal(words({ unread: 2 }), 'Nothing was restored \u00b7 2 files could not be read');
   assert.equal(words({ unread: 4, compressed: true }), 'Nothing was restored \u00b7 That .zip was compressed by another program: unzip it and choose the files inside');
 });
+
+test('sameToUndo: whether what Undo puts back is as it was, the writer\'s notes and cards aside (stream #188, sync-keeps)', function () {
+  function doc(more, meta) {
+    return Object.assign({ title: 'T', blocks: [{ id: 'a', variants: ['One.'] }], overflow: [], meta: Object.assign({ images: {} }, meta) }, more);
+  }
+  [[{ overflow: [{ id: 'k', text: 'x' }] }], [{ createdAt: 4 }], [{}, { tags: ['a'] }], [{}, { overflowNotes: 'n' }],
+    [{}, { paragraphNotes: [{ blockId: 'a', note: 'n' }] }], [{}, { deletedCards: [{ id: 'k' }] }]].forEach(function (c) {
+    assert.equal(Drafts.sameToUndo(doc(), doc(c[0], c[1])), true, JSON.stringify(c));
+  });
+  [[{ title: 'U' }], [{ blocks: [{ id: 'a', variants: ['Two.'] }] }], [{ blocks: [{ id: 'b', variants: ['One.'] }] }], [{}, { images: { p: {} } }],
+    [{}, { references: 'r' }], [{}, { deletedAt: 3 }]].forEach(function (c) {
+    assert.equal(Drafts.sameToUndo(doc(), doc(c[0], c[1])), false, JSON.stringify(c));
+  });
+});
