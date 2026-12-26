@@ -24,7 +24,7 @@ async function anyOrder(seed, options) {
   var pick = sim.random(seed);
   var world = sim.simulate([draft('Harbour'), draft('Quay')], {
     lag: function () { return opts.lag ? pick(opts.lag) : 0; },
-    limit: opts.full ? function () { return pick(2) ? 1100 : Infinity; } : null
+    limit: opts.full ? function () { return opts.full === 'always' || pick(2) ? 1100 : Infinity; } : null
   });
   var words = [];
   function open() { return world.windows.filter(function (w) { return !w.closed; }); }
@@ -107,6 +107,7 @@ async function all(options) {
 test('windows that see each other’s writes at once', function () { return all({ closes: true }); });
 test('windows whose writes reach each other a moment late', function () { return all({ lag: 12 }); });
 test('localStorage full now and then', function () { return all({ full: true }); });
+test('localStorage full throughout', function () { return all({ full: 'always' }); });
 test('late, and closed in the middle of it', function () { return all({ lag: 12, closes: true }); });
 test('one writer going from window to window never finds a draft kept twice', async function () {
   for (var seed = FROM; seed < FROM + SEEDS; seed += 1) await oneWriter(seed);

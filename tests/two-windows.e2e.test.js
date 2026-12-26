@@ -218,6 +218,16 @@ test('without IndexedDB, localStorage alone keeps both windows’ words', async 
   await close(at);
 });
 
+test('the writer goes to the other window straight after a word: it is saved at once, and is there before they type', async function () {
+  var w = await two();
+  type(w.a, 'The boats, from A.');
+  w.a.win.dispatchEvent(new w.a.win.Event('blur'));
+  w.b.win.dispatchEvent(new w.b.win.Event('focus'));
+  assert.match(page(w.b), /from A/);
+  w.a.win.dispatchEvent(new w.a.win.Event('blur'));
+  await close(w.at);
+});
+
 /* An idle window follows ------------------------------------------------------------------------ */
 
 test('an idle window shows what the other saved, keeps its draft, focus and caret, and saves nothing itself', async function () {

@@ -279,6 +279,14 @@
       if (document.visibilityState !== 'hidden') look();
     }
 
+    /** The writer goes to another window: a save still waiting is made now, so that the other has the words before they type there. */
+    function saveOnTheWay() {
+      if (!state.dirtySaveTimer) return;
+      clearTimeout(state.dirtySaveTimer);
+      state.dirtySaveTimer = null;
+      app.saveToStorage();
+    }
+
     /* Storing ------------------------------------------------------------------------------------ */
 
     /** The drafts to store: a draft that can't be changed here just now as the other window left it. */
@@ -312,6 +320,14 @@
       return Policy.newestEdit(Policy.parseDocsPayload(raw)) >= Policy.newestEdit(Policy.parseDocsPayload(than));
     }
 
+    /** The drafts as they are by now: a save that waited its turn may be from before another window's words were joined. */
+    function ownNow() {
+      noteEdits();
+      var raw = payload();
+      if (raw !== last) nowStored(raw, true);
+      return raw;
+    }
+
     /**
      * Write the recovery copy: what localStorage holds by then, so an older save that lands late
      * never stands. Words that only the recovery copy has (another window's localStorage was full)
@@ -322,10 +338,9 @@
       return app.device.update(app.docsKey, function (stored) {
         if (!alone && stored !== recovery && !known(stored) && notOlder(stored, from.local)) {
           meet(stored, from);
-          raw = payload();
-          storeLocal(raw);
+          storeLocal(payload());
         }
-        recovery = (localHolds && read(app.docsKey)) || raw;
+        recovery = (localHolds && read(app.docsKey)) || ownNow();
         return recovery;
       }).then(function (wrote) {
         if (!localHolds && channel) channel.postMessage('stored'); // no storage event says so
@@ -390,6 +405,7 @@
     if (channel) channel.onmessage = look;
     window.addEventListener('storage', onStorage);
     window.addEventListener('focus', lookWhenBack);
+    window.addEventListener('blur', saveOnTheWay);
     document.addEventListener('visibilitychange', lookWhenBack);
 
     return {
