@@ -27,5 +27,5 @@ The page's one way of reading IndexedDB answered null both for "nothing stored" 
 - A draft deleted while the recovery copy was unread can come back with it. Losing nothing was put first.
 - While it is unread there is one copy of the new words, not two; if `localStorage` is full as well, the save says it failed.
 - A browser that never lets the page open its database shows the message at every launch.
-- Two windows' **drafts** are joined, not written over, since [ADR 0081](0081-several-windows-on-the-same-drafts.md). Not settled: a `localStorage` value that is there but damaged (drafts, settings, the writing log, starters, the sync's books) is still replaced, since keeping it needs a new key.
+- Two windows' **drafts** are joined, not written over, since [ADR 0081](0081-several-windows-on-the-same-drafts.md). A `localStorage` value that is there but damaged is set aside before it is replaced, since [ADR 0082](0082-a-damaged-stored-value-is-set-aside.md); the sync's books are not.
 - Tested by `tests/device-db.test.js`, `tests/storage-policy.test.js`, `tests/snapshots.test.js`, `tests/failed-reads.e2e.test.js`, `tests/scriptable-script.test.js`, and with Chromium's own IndexedDB by `tests/failed-reads.journey.test.js`.

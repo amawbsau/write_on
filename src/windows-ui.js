@@ -10,6 +10,7 @@
   'use strict';
 
   var Core = root.WriteOnCore;
+  var Damaged = root.WriteOnDamaged;
   var DraftLists = root.WriteOnDraftLists;
   var Policy = root.WriteOnStoragePolicy;
   var Settings = root.WriteOnSettings;
@@ -29,6 +30,7 @@
     var el = app.el;
     // The stored drafts as text: as this window last knew them, and each copy as it last saw it.
     var last = null;
+    var knownAt = 0; // when
     var local = null;
     var recovery = null;
     var past = []; // of the last moment, [{ raw, now, at }]: what `last` was, and what this window then wrote (null: another did)
@@ -88,6 +90,7 @@
       dropOld();
       past.push({ raw: last, now: own ? raw : null, at: Date.now() });
       last = raw;
+      knownAt = Date.now();
       forgetSoon();
     }
 
@@ -116,13 +119,13 @@
      */
     function meet(raw, write) {
       var stored = Policy.parseDocsPayload(raw);
-      if (!stored) return { lacks: false, brought: false }; // damaged, or nothing: there is nothing to join
+      if (!stored) return { lacks: raw === local && Damaged.isDamaged('docs', raw), brought: false }; // nothing to join; what is damaged lacks all of this
       noteEdits();
       dropOld();
       var docsIn = reader();
       var lately = past.concat(write || []);
       var out = Windows.join(state.docs, stored.docs, {
-        base: docsIn(last),
+        base: baseFor(docsIn(last), stored.docs),
         seen: lately.map(function (p) { return docsIn(p.raw); }),
         writes: lately.filter(function (p) { return p.now; }).map(function (p) { return { was: docsIn(p.raw), now: docsIn(p.now), at: p.at }; }),
         held: waiting,
@@ -136,6 +139,15 @@
       out.made.forEach(function (doc) { made[doc.id] = JSON.parse(JSON.stringify(doc)); });
       take(out);
       return { lacks: out.lacks, brought: out.taken.length + out.both.length + out.gone.length > 0 };
+    }
+
+    /**
+     * The drafts last known stored, to join `stored` with. Once a damaged value has been found since then, a
+     * draft missing from it wasn't deleted: a window that couldn't read it stored without it (ADR 0082).
+     */
+    function baseFor(known, stored) {
+      if (!app.damagedUi.draftsFoundSince(knownAt)) return known;
+      return known.filter(function (doc) { return stored.some(function (other) { return other.id === doc.id; }); });
     }
 
     /** How each draft is marked now; one marked otherwise here since is `dated`. */
@@ -161,6 +173,7 @@
     /** What localStorage holds now, joined if another window stored it, before every save. Whether it lacks something of what is here. */
     function meetStored() {
       if (!unmet()) return holding() && meet(last).lacks;
+      app.damagedUi.clear(app.docsKey); // set aside if it is damaged, before this window's save replaces it
       var raw = local = read(app.docsKey);
       awaited = heard.some(function (h) { return h.raw === raw; }) ? null : raw;
       return meet(raw).lacks;
@@ -345,16 +358,11 @@
       return JSON.stringify({ activeDocId: state.activeDocId, docs: docs.filter(Boolean) });
     }
 
-    /** Write localStorage's copy. False when it is full or missing. */
+    /** Write localStorage's copy. False when it is full or missing, or holds a damaged value not set aside yet. */
     function storeLocal(raw) {
       before = { last: last, local: local };
-      try {
-        localStorage.setItem(app.docsKey, raw);
-        local = raw;
-        localHolds = true;
-      } catch (_) {
-        localHolds = false;
-      }
+      localHolds = app.damagedUi.write(app.docsKey, raw);
+      if (localHolds) local = raw;
       nowStored(raw, true);
       return localHolds;
     }
@@ -401,6 +409,7 @@
     /** What this launch found in localStorage; with Scriptable's own store (`own`) what is there is only what the next save replaces. */
     function begin(found, own) {
       last = local = own ? read(app.docsKey) : found;
+      knownAt = Date.now();
       alone = own;
       open = state.activeDocId;
     }
@@ -416,7 +425,8 @@
 
     function storedSettings() {
       try {
-        return JSON.parse(read(app.settingsKey));
+        var stored = JSON.parse(read(app.settingsKey));
+        return Array.isArray(stored) || typeof stored !== 'object' ? null : stored;
       } catch (_) {
         return null;
       }
@@ -425,7 +435,7 @@
     /** The settings to store, `own` joined with what is stored. The lists (shelves, folders, words) are taken here too. */
     function settingsToStore(own) {
       var stored = storedSettings();
-      var out = stored && typeof stored === 'object' ? Windows.joinSettings(stored, settings, own) : own;
+      var out = stored ? Windows.joinSettings(stored, settings, own) : own;
       settings = own;
       Object.keys(own).forEach(function (name) {
         if (!Array.isArray(own[name]) || !Array.isArray(out[name]) || Windows.same(own[name], out[name])) return;

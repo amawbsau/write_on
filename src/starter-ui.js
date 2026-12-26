@@ -36,20 +36,11 @@
     }
 
     function loadKeptStarters() {
-      try {
-        return Starter.parse(localStorage.getItem(app.startersKey));
-      } catch (_) {
-        return Starter.parse(null);
-      }
+      return Starter.parse(app.damagedUi.read(app.startersKey));
     }
 
     function saveKeptStarters(book) {
-      try {
-        localStorage.setItem(app.startersKey, Starter.serialize(book));
-        return true;
-      } catch (_) {
-        return false;
-      }
+      return app.damagedUi.write(app.startersKey, Starter.serialize(book));
     }
 
     function blockText(b) {

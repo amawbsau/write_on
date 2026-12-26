@@ -400,21 +400,13 @@
     // Where you left off (slice K5): the caret goes back to the last edit, with the last line written.
 
     function loadPlaces() {
-      try {
-        return LeftOff.parse(localStorage.getItem(app.placeKey));
-      } catch (_) {
-        return LeftOff.parse(null);
-      }
+      return LeftOff.parse(app.damagedUi.read(app.placeKey));
     }
 
     /** Writes the book when it changed (`next` is not `book`). */
     function keepPlaces(book, next) {
       if (next === book) return;
-      try {
-        localStorage.setItem(app.placeKey, LeftOff.serialize(next));
-      } catch (_) {
-        // the place is a convenience: without storage, drafts open as before
-      }
+      app.damagedUi.write(app.placeKey, LeftOff.serialize(next)); // a convenience: without storage, drafts open as before
     }
 
     /** An edit in the page: the draft's place is kept, and the last line put away. */
@@ -525,11 +517,7 @@
     function forgetLeftOffWhenOff() {
       if (state.settings.leftOff) return;
       hideLeftOffNote();
-      try {
-        localStorage.removeItem(app.placeKey);
-      } catch (_) {
-        // nothing kept to forget
-      }
+      app.damagedUi.remove(app.placeKey);
     }
 
     /** Settings › Goals & habits: the daily goal, the bar and the confetti. */

@@ -10,7 +10,25 @@
 
   var Core = root.WriteOnCore || require('./core.js');
 
-  /** The drafts in a stored payload, each read once (Core.storedDraft), or null when it holds none. */
+  function isObject(value) {
+    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+  }
+
+  function isWords(value) {
+    return !value || typeof value === 'string';
+  }
+
+  /** Whether a stored draft can be opened: its paragraphs and Overflow cards are what the page takes them for. One that can't would stop the launch (ADR 0082). */
+  function soundDraft(doc) {
+    return isObject(doc) && isWords(doc.title) && Array.isArray(doc.blocks) &&
+      doc.blocks.every(function (block) { return isObject(block) && Array.isArray(block.variants); }) &&
+      (!doc.overflow || (Array.isArray(doc.overflow) && doc.overflow.every(isObject)));
+  }
+
+  /**
+   * The drafts in a stored payload that can be opened, each read once (Core.storedDraft), or null when it
+   * holds none. `lost` has those that can't: the value is set aside before it is written over (ADR 0082).
+   */
   function parseDocsPayload(raw) {
     if (typeof raw !== 'string' || !raw) return null;
     var parsed;
@@ -19,8 +37,14 @@
     } catch (_) {
       return null;
     }
-    if (!parsed || !Array.isArray(parsed.docs) || parsed.docs.length === 0) return null;
-    return { activeDocId: parsed.activeDocId || parsed.docs[0].id, docs: parsed.docs.map(Core.storedDraft) };
+    if (!parsed || !Array.isArray(parsed.docs)) return null;
+    var docs = parsed.docs.filter(soundDraft);
+    if (!docs.length) return null;
+    return {
+      activeDocId: parsed.activeDocId || docs[0].id,
+      docs: docs.map(Core.storedDraft),
+      lost: parsed.docs.filter(function (doc) { return !soundDraft(doc); })
+    };
   }
 
   /** The time of the latest edit to any draft in a parsed payload (0 when none is dated). */
@@ -34,17 +58,31 @@
     return newest;
   }
 
+  /** Whether the recovery copy holds newer edits than the local one, or as new and every draft whole where that has lost one. */
+  function isBetter(recovery, local) {
+    var ahead = newestEdit(recovery) - newestEdit(local);
+    return ahead > 0 || (ahead === 0 && local.lost.length > recovery.lost.length);
+  }
+
+  /** The recovery copy's drafts that the local copy has only damaged. */
+  function heldBy(recovery, local) {
+    return (recovery ? recovery.docs : []).filter(function (doc) {
+      return local.lost.some(function (bad) { return isObject(bad) && bad.id === doc.id; });
+    });
+  }
+
   /**
    * Which stored copy to boot from: the local copy unless the recovery copy holds newer
-   * edits, or is the only copy left. `source` is 'local', 'recovery' or 'none'.
+   * edits, or is the only copy left. `source` is 'local', 'recovery' or 'none'; `back` has the
+   * recovery copy's drafts that the local copy, though newer, holds only damaged.
    */
   function chooseDocsPayload(localRaw, recoveryRaw) {
     var local = parseDocsPayload(localRaw);
     var recovery = parseDocsPayload(recoveryRaw);
-    if (recovery && (!local || newestEdit(recovery) > newestEdit(local))) {
+    if (recovery && (!local || isBetter(recovery, local))) {
       return { source: 'recovery', payload: recovery, raw: recoveryRaw };
     }
-    if (local) return { source: 'local', payload: local, raw: localRaw };
+    if (local) return { source: 'local', payload: local, raw: localRaw, back: heldBy(recovery, local) };
     return { source: 'none', payload: null, raw: null };
   }
 
@@ -122,6 +160,7 @@
   }
 
   var WriteOnStoragePolicy = {
+    soundDraft: soundDraft,
     unreadable: unreadable,
     savedDates: savedDates,
     holdDates: holdDates,
