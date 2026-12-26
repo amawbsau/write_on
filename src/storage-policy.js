@@ -137,7 +137,7 @@
    * The newer recovery copy's drafts (`stored`), with the drafts here (`docs`) that were written in
    * without having seen them. One in both stays under its id where it changed only here; where both
    * changed, the stored version follows it as a draft of its own, with no file, since one draft
-   * keeps a file. `ways`: { untouched(doc), same(a, b), copyId() }. Gives { docs, kept (the ids kept
+   * keeps a file. `ways`: { untouched(doc), same(a, b), copyId(id) }. Gives { docs, kept (the ids kept
    * from here), both (the titles kept twice) }.
    */
   function joinDrafts(docs, stored, ways) {
@@ -153,7 +153,7 @@
       if (!ours || ways.same(ours, theirs)) return void out.docs.push(theirs);
       keep(ours);
       if (dateOf(theirs.updatedAt) <= dateOf(ours.updatedAt)) return; // ours was written on from it
-      out.docs.push(Object.assign({}, theirs, { id: ways.copyId(), filePath: null }));
+      out.docs.push(Object.assign({}, theirs, { id: ways.copyId(theirs.id), filePath: null }));
       out.both.push(theirs.title || 'Untitled');
     });
     return out;

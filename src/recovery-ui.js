@@ -52,7 +52,7 @@
     function hold() {
       needsSave = true;
       state.docs.forEach(app.noteDraftEdit);
-      Policy.holdDates(state.docs, dates);
+      Policy.holdDates(app.whoseUi.all(), dates);
     }
 
     function tell(message, action) {
@@ -82,12 +82,22 @@
     function bring(choice) {
       state.docs.forEach(app.noteDraftEdit);
       var open = app.activeDoc();
-      var joined = Policy.joinDrafts(state.docs, choice.payload.docs, {
+      var copies = []; // the ids of the drafts kept twice, as `both` has their titles
+      var joined = Policy.joinDrafts(app.whoseUi.all(), choice.payload.docs, {
         untouched: untouched,
         same: function (a, b) { return textOf(a) === textOf(b); },
-        copyId: function () { return Core.nextId('doc'); }
+        copyId: function (id) {
+          var copy = Core.nextId('doc');
+          app.whoseUi.copied(id, copy);
+          copies.push(copy);
+          return copy;
+        }
       });
+      app.whoseUi.brought(choice.payload.docs.map(function (doc) { return doc.id; }));
       state.docs = joined.docs;
+      state.apart = [];
+      app.whoseUi.part(); // each account's own (ADR 0086), and only their titles said
+      joined.both = joined.both.filter(function (title, i) { return holds(copies[i]); });
       state.undoStack = state.undoStack.filter(kept);
       state.redoStack = state.redoStack.filter(kept);
       function kept(step) { return joined.kept.indexOf(step.docId) !== -1; }
@@ -96,6 +106,7 @@
         app.renderDraftsList();
       } else {
         if (!told || !holds(state.activeDocId)) state.activeDocId = choice.payload.activeDocId;
+        app.keepADraftShown();
         app.rememberDraftTexts();
         app.renderPageBlocks();
         app.openWhereLeftOff();
@@ -108,6 +119,7 @@
     /** Drafts that the first copy has only damaged, whole here though older: they join the others. */
     function bringBack(drafts) {
       state.docs = state.docs.concat(drafts);
+      app.whoseUi.part();
       app.rememberDraftTexts();
       app.renderDraftsList();
       needsSave = true;
@@ -126,7 +138,7 @@
     function done(source) {
       unread = false;
       if (told) toldNoMore();
-      var released = Policy.releaseDates(state.docs);
+      var released = Policy.releaseDates(app.whoseUi.all());
       if (app.purgeDeletedDrafts()) {
         needsSave = true;
         app.renderPageBlocks();

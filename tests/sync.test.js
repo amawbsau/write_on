@@ -131,9 +131,11 @@ test('the books: one per person, read safely from storage, and a deleted draft i
   assert.equal(Sync.book(books, 'u1').map.d1.id, 'S1');
   assert.deepEqual(Sync.book(books, 'u2'), { map: {}, gone: [] }, 'a damaged book starts again');
   assert.equal(Sync.book(books, 'u3'), books.u3, 'a new person gets a book of their own');
-  assert.equal(Sync.forget(books, 'nope'), false, 'nothing to forget: nothing changes');
-  assert.equal(Sync.forget(books, 'd1'), true);
+  assert.equal(Sync.forget(books, 'nope', 'u1'), false, 'nothing to forget: nothing changes');
+  books.u3.map.d1 = { id: 'S9', head: 'v1', sum: 's' };
+  assert.equal(Sync.forget(books, 'd1', 'u1'), true);
   assert.deepEqual(books.u1, { map: {}, gone: ['S1'] });
+  assert.deepEqual([books.u3.map.d1.id, books.u3.gone], ['S9', []], 'another account’s copy stays (ADR 0086)');
   assert.equal(Sync.mapped(books.u1, 'S1'), true, 'a draft on its way out is still known');
 });
 
@@ -237,7 +239,7 @@ test('a draft fetched for a draft deleted here meanwhile is not brought back', a
   await Sync.pass(s.api, book, local([doc('d1', 'Base')]));
   s.edit(book.map.d1.id, 'Phone');
   var run = await Sync.pass(s.api, book, local([doc('d1', 'Base')]));
-  Sync.forget({ u: book }, 'd1');
+  Sync.forget({ u: book }, 'd1', 'u');
   var out = Sync.apply(book, [], run.changes, helpers);
   assert.deepEqual(out.docs, []);
 });
@@ -344,7 +346,7 @@ test('a draft deleted here is deleted on the server, even when that waits for th
   var s = fakeServer();
   var book = { map: {}, gone: [] };
   await Sync.pass(s.api, book, local([doc('d1', 'Bin me'), doc('d2', 'Keep')]));
-  Sync.forget({ me: book }, 'd1');
+  Sync.forget({ me: book }, 'd1', 'me');
   s.setDown(true);
   var run = await Sync.pass(s.api, book, local([doc('d2', 'Keep')]));
   assert.equal(run.status, 'offline');
@@ -445,7 +447,7 @@ test('what is still waiting to reach the server: a draft never sent, one changed
   await Sync.pass(s.api, b, items);
   assert.equal(Sync.waiting(b, items), false, 'all sent; an untouched Welcome never waits');
   assert.equal(Sync.waiting(b, local([doc('a', 'Alpha, edited')])), true, 'changed since');
-  Sync.forget({ me: b }, 'a');
+  Sync.forget({ me: b }, 'a', 'me');
   assert.equal(Sync.waiting(b, []), true, 'a deletion not yet sent');
   assert.equal(Sync.waiting(null, []), false);
 });

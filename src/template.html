@@ -354,6 +354,8 @@
           <button id="newFolderCancelBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Cancel</button>
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
+        <!-- ADR 0086: drafts of another account on this device, out of the list until it signs in; nobody is named (src/whose-ui.js) -->
+        <p id="draftsApart" class="wo-drawer-sub wo-drafts-apart wo-hidden"></p>
         <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
         <!-- L1: on a phone this block is the menu "•••" opens, so the list runs to the phone's bar -->
         <div id="draftsBackup" class="wo-drafts-backup" role="group" aria-label="Library options">
@@ -2503,6 +2505,7 @@
             <div id="damagedCopies" class="wo-hidden" role="group" aria-labelledby="damagedNote">
               <p id="damagedNote" class="wo-setting-note wo-damaged-note">Damaged copies: what Write_On had stored on this device and couldn’t all read, kept as it was found. They stay on this device and are not part of a backup.</p>
               <ul id="damagedList" class="wo-damaged-list"></ul>
+              <p id="damagedOthers" class="wo-setting-note"></p>
             </div>
           </section>
           <!-- The hosted app's account (docs/adr/0006, W4a, W8p), in place in its tab (U11c): sign in, register from an invitation, recovery codes, invitations, account settings -->
@@ -2554,8 +2557,9 @@
               <p id="accountSyncStatus" class="wo-account-sync" role="status" aria-live="polite"></p>
               <div class="wo-account-actions">
                 <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-describedby="accountSignOutNote">Sign out</button>
-                <span id="accountSignOutNote" class="wo-setting-note">Signing out leaves your drafts on this device.</span>
               </div>
+              <label class="wo-account-remove"><input id="accountSignOutRemove" type="checkbox" aria-describedby="accountSignOutNote" /> Remove my drafts from this device too, once they are all in my account</label>
+              <p id="accountSignOutNote" class="wo-setting-note">Unless you tick this, signing out leaves your drafts on this device, where anyone who uses this browser can read them until another account signs in. Their Time-Lapse is only on this device: removed with them, it doesn’t come back.</p>
             </section>
 
             <!-- Account settings (W8p): passkeys (adding one, W8q), new recovery codes, the export, signing out everywhere, deleting the account; shown with the signed-in view, in place (U11c) -->

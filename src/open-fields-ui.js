@@ -62,6 +62,13 @@
       Array.from(waiting.values()).forEach(function (group) { follow(group.fields, group.texts); });
     }
 
+    /** The page passes to another account (ADR 0086): what the last one typed and didn't keep is dropped, so every field is drawn again. */
+    function drop() {
+      drawn.forEach(function (last, field) { field.value = last.value; }); // before the blur, which would keep it
+      waiting.clear();
+      if (drawn.has(document.activeElement)) document.activeElement.blur();
+    }
+
     function nameOf(control) {
       return control.tagName + (control.getAttribute('aria-label') || control.textContent);
     }
@@ -100,6 +107,7 @@
 
     return {
       draw: draw,
+      drop: drop,
       edited: edited,
       follow: follow,
       inUse: inUse,
