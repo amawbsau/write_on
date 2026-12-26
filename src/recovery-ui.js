@@ -3,7 +3,7 @@
  * and taken where it holds the newer words. Until it has been read nothing is written over it: saves
  * go to the first copy (localStorage) alone, dated so that the next launch still knows the recovery
  * copy is unread; the read is tried again, and the writer is told. Once read, what was written
- * meanwhile and what was stored are both kept.
+ * meanwhile and what was stored are both kept. It also clears a service worker that isn't Write_On's.
  * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
  */
 (function (root) {
@@ -25,7 +25,15 @@
     damaged: 'The second copy of your drafts on this device is damaged and can’t be read. It is left as it is, and what you write is saved in the first copy, until you choose to use these drafts for both.'
   };
 
+  /** Served from this computer, the page runs under no service worker but Write_On's own (transport.js). */
+  function dropOtherWorkers() {
+    root.WriteOnTransport.removeOtherWorkers(navigator.serviceWorker, location).then(function (loadAgain) {
+      if (loadAgain) location.reload();
+    }).catch(function () {}); // a browser that won't list its workers: nothing to remove
+  }
+
   function install(app) {
+    dropOtherWorkers();
     var state = app.state;
     var unread = false;
     var bootRaw = null; // localStorage's drafts as this launch found them
