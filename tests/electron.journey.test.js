@@ -1475,6 +1475,7 @@ test('the save status\'s popout says where the file is; Show in folder shows tha
     assert.equal(await s.win.textContent('#saveStatusTip .wo-save-tip-path'), file);
     var button = s.win.locator('#saveStatusTip button');
     assert.equal(await button.textContent(), 'Show in folder');
+    await button.hover(); // the popout may be drawn again as the draft is saved: on to it once it is still
     var size = await button.boundingBox();
     assert.ok(size.height >= 24, 'a target of ' + size.height + ' px');
     var tipBox = await s.win.locator('#saveStatusTip').boundingBox();
