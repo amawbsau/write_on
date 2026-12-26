@@ -10,7 +10,7 @@ var fs = require('node:fs');
 var os = require('node:os');
 var path = require('node:path');
 var spawn = require('node:child_process').spawn;
-var electronDriver = require('playwright')._electron;
+var startApp = require('./helpers/start-app.js').startApp;
 
 var APP = path.resolve(__dirname, '..', process.env.WRITE_ON_ELECTRON_APP || '.');
 var needsDisplay = process.platform === 'linux' && !process.env.DISPLAY;
@@ -19,17 +19,18 @@ var BASE_ARGS = (process.getuid && process.getuid() === 0 ? ['--no-sandbox'] : [
 
 async function launch(existingUserData, extraEnv, extraArgs) {
   var userData = existingUserData || fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-electron-'));
-  var app = await electronDriver.launch({
+  return startApp({
     args: BASE_ARGS.concat(extraArgs || []),
     env: Object.assign({}, process.env, { WRITE_ON_USER_DATA: userData }, extraEnv || {})
+  }, async function (app) {
+    var win = await app.firstWindow();
+    var errors = [];
+    win.on('pageerror', function (err) { errors.push(err.message); });
+    await win.waitForSelector('.wo-editable');
+    await windowShown(app);
+    await pageMenuDrawn(app);
+    return { app: app, win: win, errors: errors, userData: userData };
   });
-  var win = await app.firstWindow();
-  var errors = [];
-  win.on('pageerror', function (err) { errors.push(err.message); });
-  await win.waitForSelector('.wo-editable');
-  await windowShown(app);
-  await pageMenuDrawn(app);
-  return { app: app, win: win, errors: errors, userData: userData };
 }
 
 /**
@@ -177,8 +178,8 @@ test('the desktop app boots the editor with its bridge and no page errors', { sk
     assert.equal(await s.win.evaluate(function () { return typeof window.electronAPI.saveFile; }), 'function');
     var state = await s.win.evaluate(function () { return window.electronAPI.windowAction('getWindowState'); });
     assert.equal(state.frameless, false);
-    assert.deepEqual(state.look, { windows: false, titleBarOverlay: false, mica: false }, 'away from Windows, the window is as before');
-    assert.equal(await s.win.evaluate(function () { return document.documentElement.classList.contains('wo-look-windows'); }), false);
+    assert.deepEqual(state.look, require('../electron/window-options.js').windowLook(process.platform, os.release()), 'away from Windows, the window is as before');
+    assert.equal(await s.win.evaluate(function () { return document.documentElement.classList.contains('wo-look-windows'); }), process.platform === 'win32');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
@@ -395,7 +396,7 @@ test('hiding the window frame and menu bar leaves only the page, every menu acti
   var s = await launch();
   var userData = s.userData;
   try {
-    assert.equal((await windowFacts(s.app)).menuBarVisible, true, 'a standard window shows its menu bar');
+    assert.equal((await windowFacts(s.app)).menuBarVisible, process.platform !== 'win32', 'a standard window shows its menu bar, but on Windows, where the toolbar is the title bar');
     var next = s.app.waitForEvent('window');
     // The window that asks is the one that closes, so its own click may never return.
     s.win.evaluate(function () {
@@ -1114,6 +1115,7 @@ function refusingProxy() {
       socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
     });
   });
+  server.unref(); // a journey that fails before it closes this still lets the run end
   return new Promise(function (resolve) {
     server.listen(0, '127.0.0.1', function () {
       resolve({ asked: asked, arg: '--proxy-server=http://127.0.0.1:' + server.address().port, close: function () { server.close(); } });
@@ -1165,11 +1167,24 @@ async function spellingOf(s, word) {
   return s.app.evaluate(function () { return globalThis.woSpelling; });
 }
 
-/** The spellchecker reads its dictionary a moment after the first words: ask until it has an answer. */
+/**
+ * The spellchecker reads its dictionary a moment after the first words: ask until it has an answer.
+ * On Windows, where American English is checked by Windows' own speller, the first words after a start
+ * can miss their check, and are marked a moment after the next word (measured over 48 starts on
+ * windows-latest, 26 December 2026): so there, type on and give it a second, as a writer does.
+ */
 async function waitForMisspelt(s, word) {
   var said = { word: '' };
   for (var i = 0; i < 40 && said.word !== word; i += 1) {
     await pause(250);
+    if (process.platform === 'win32') {
+      await s.win.evaluate(function () {
+        window.getSelection().selectAllChildren(document.getElementById('woSpellingProbe'));
+        window.getSelection().collapseToEnd();
+      });
+      await s.win.keyboard.type('a ');
+      await pause(1000);
+    }
     said = await spellingOf(s, word);
   }
   return said;
@@ -1474,10 +1489,14 @@ test('the save status\'s popout says where the file is; Show in folder shows tha
     assert.equal(await s.win.textContent('#saveStatusTip .wo-save-tip-path'), file);
     var button = s.win.locator('#saveStatusTip button');
     assert.equal(await button.textContent(), 'Show in folder');
-    var size = await button.boundingBox();
-    assert.ok(size.height >= 24, 'a target of ' + size.height + ' px');
-    var tipBox = await s.win.locator('#saveStatusTip').boundingBox();
-    assert.ok(tipBox.x >= 0 && tipBox.x + tipBox.width <= (await s.win.evaluate(function () { return window.innerWidth; })), 'the popout, a long path in it, is on screen');
+    // Measured in one step: the popout is drawn again at every save, a new button in place of the old.
+    var box = await s.win.evaluate(function () {
+      var tip = document.getElementById('saveStatusTip');
+      var all = tip.getBoundingClientRect();
+      return { button: tip.querySelector('button').getBoundingClientRect().height, left: all.left, right: all.right, page: window.innerWidth };
+    });
+    assert.ok(box.button >= 24, 'a target of ' + box.button + ' px');
+    assert.ok(box.left >= 0 && box.right > box.left && box.right <= box.page, 'the popout, a long path in it, is on screen');
     await button.click();
     await s.win.waitForFunction(function () { return true; });
     assert.deepEqual(await s.app.evaluate(function () { return global.woShown; }), [file]);
@@ -2278,5 +2297,51 @@ test('the desktop app prints every page of the piece, black on white, whatever t
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
+  }
+});
+
+test('a draft loads nothing in the desktop app: pictures and pages kept elsewhere are said in words, and the page\'s policy refuses the rest (ADR 0084)', async function (t) {
+  if (needsDisplay) return t.skip('needs a display (xvfb-run)');
+  var elsewhere = require('./helpers/elsewhere-draft.js');
+  var ear = await elsewhere.listener();
+  var s = await launch();
+  try {
+    var said = [];
+    var asked = [];
+    s.win.on('console', function (msg) { if (msg.type() === 'error') said.push(msg.text()); });
+    s.win.on('request', function (req) { if (!/^(data|blob|about):/.test(req.url())) asked.push(req.url().replace(/^.*\/(?=drawing\/)/, '')); });
+    await elsewhere.seed(s.win, ear.origin);
+    for (var view of ['write', 'edits', 'review', 'skim']) await s.win.evaluate(function (mode) { window.WriteOnApp.setViewMode(mode); }, view);
+    await s.win.evaluate(function () { window.WriteOnApp.setViewMode('review'); });
+    assert.ok(await s.win.locator('.wo-inline-image-missing').count() > 25);
+    await s.app.evaluate(function (electron) { return electron.BrowserWindow.getAllWindows()[0].webContents.printToPDF({}).then(function (made) { return made.length; }); });
+    await s.win.evaluate(function () { document.querySelector('.wo-inline-image[data-img-id="drawn"]').click(); document.getElementById('imgEditDrawingBtn').click(); });
+    await s.win.waitForSelector('#drawingHost canvas.interactive');
+    await s.win.locator('.wo-toast', { hasText: /left out/ }).waitFor({ state: 'visible' });
+    await s.win.click('#drawingHost [data-wo-drawing="cancel"]');
+    assert.deepEqual(asked, ['drawing/write-on-drawing.js'], 'one file of the app\'s own');
+    assert.deepEqual(ear.asked, []);
+    assert.deepEqual(said, [], 'nothing was refused, because nothing was asked for');
+    await s.win.evaluate(function (origin) {
+      document.body.insertAdjacentHTML('beforeend', '<img src="' + origin + '/a.png"><iframe src="' + origin + '/b"></iframe>');
+      return new Promise(function (resolve) { setTimeout(resolve, 500); });
+    }, ear.origin);
+    assert.deepEqual(ear.asked, []);
+    assert.equal(said.filter(function (words) { return /Content Security Policy/.test(words); }).length, 2);
+    // The page asks for no file, its own included, by either of the ways a page has.
+    assert.deepEqual(await s.win.evaluate(async function () {
+      var fetched = await fetch(location.href).then(function () { return 'read'; }, function () { return 'refused'; });
+      var requested = await new Promise(function (resolve) {
+        var req = new XMLHttpRequest();
+        req.onload = function () { resolve('read'); };
+        req.onerror = function () { resolve('refused'); };
+        try { req.open('GET', location.href); req.send(); } catch (_) { resolve('refused'); }
+      });
+      return [fetched, requested];
+    }), ['refused', 'refused']);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+    ear.close();
   }
 });

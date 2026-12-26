@@ -35,6 +35,10 @@ var FONTS_LEFT_OUT = {
   Liberation: 'the file is Liberation Sans 1.05, older than the OFL release, and says only "the license agreement under which you accepted" it',
   Xiaolai: '13 MB of CJK glyphs'
 };
+// Packages that declare the MIT licence and ship no copy of it: the copyright line of the LICENSE in
+// each one's repository (github.com/excalidraw/excalidraw, github.com/radix-ui/primitives), read on
+// 26 December 2026.
+var COPYRIGHTS = { '@excalidraw': 'Copyright (c) 2020 Excalidraw', '@radix-ui': 'Copyright (c) 2022 WorkOS' };
 var ALLOWED_LICENCES = ['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2.0', '0BSD', 'CC0-1.0', '(MIT AND Zlib)'];
 
 var FONT_URL = /\.\/fonts\/([A-Za-z]+)\/([A-Za-z0-9_.-]+\.woff2)/g;
@@ -64,7 +68,9 @@ var PATCHES = [
   // Font subsetting stays on the main thread (and is replaced by drawing-src/no-subset.js).
   { name: 'the subsetting worker', find: 'typeof Worker<"u"', put: 'false' },
   // Browsers are retiring `unload` and the hosted app's headers refuse it; `pagehide` is its successor.
-  { name: 'the unload listener', find: 'window,"unload"', put: 'window,"pagehide"' }
+  { name: 'the unload listener', find: 'window,"unload"', put: 'window,"pagehide"' },
+  // A drawing shows no other page: the frames of embedded pages are never put up (docs/adr/0084).
+  { name: 'the embedded frames', find: 'this.renderEmbeddables()', put: 'null' }
 ];
 
 /** Excalidraw's code with its fonts inside it and the patches above; `counts` tallies each patch. */
@@ -136,9 +142,17 @@ function bundledPackages(metafile) {
       name: pkg.name,
       version: pkg.version,
       licence: declaredLicence(pkg),
-      text: file ? fs.readFileSync(path.join(dir, file), 'utf8').replace(/\r\n/g, '\n').trim() : ''
+      text: file ? fs.readFileSync(path.join(dir, file), 'utf8').replace(/\r\n/g, '\n').trim() : publishedLicence(pkg)
     };
   }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.version < b.version ? -1 : 1; });
+}
+
+/** The licence of a package that ships no copy: the MIT text with its project's copyright line, or '' for one not looked up. */
+function publishedLicence(pkg) {
+  var copyright = COPYRIGHTS[pkg.name.split('/')[0]];
+  if (!copyright || pkg.license !== 'MIT') return '';
+  var react = fs.readFileSync(path.join(ROOT, 'node_modules', 'react', 'LICENSE'), 'utf8').replace(/\r\n/g, '\n');
+  return ['MIT License', copyright, react.slice(react.indexOf('Permission is hereby granted')).trim()].join('\n\n');
 }
 
 /** The licence a package.json declares: `license`, or the older `licenses` list. */

@@ -7,13 +7,12 @@ name: Proof
 # change the check that judges it (the pull request's own copy only until main has one). A proof
 # of the head merged with main (docs/adr/0018) holds while the main commit it merged is on the
 # base branch: the pull request is checked out with full history, so that can be seen.
+# It has no concurrency group: two events within seconds (the proof pasted in, the pull request
+# marked ready) could leave the cancelled run as the newest on the head, and this check is required
+# to merge. Each run judges its own event's head and description, so all may run to their end.
 on:
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 
 permissions:
   contents: read

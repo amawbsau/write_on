@@ -5,6 +5,11 @@ body.wo-drawing-open #appRoot {
   visibility: hidden;
 }
 
+/* What the app says in passing is still said over the place (ADR 0084). */
+body.wo-drawing-open #toastContainer {
+  visibility: visible;
+}
+
 .wo-drawing-view {
   position: fixed;
   inset: 0;

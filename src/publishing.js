@@ -10,6 +10,7 @@
 
   var Core = root.WriteOnCore || require('./core.js');
   var Links = root.WriteOnLinks || require('./links.js');
+  var Shown = root.WriteOnShownImages || require('./shown-images.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var Bytes = root.WriteOnBytes || require('./bytes.js');
   var Tables = root.WriteOnTables || require('./tables.js');
@@ -514,6 +515,22 @@
     return content;
   }
 
+  function imageTag(src, alt) {
+    return '<img src="' + escapeHtml(src) + '" alt="' + alt + '" loading="lazy" />';
+  }
+
+  /** A picture on the app's own screen: drawn when the draft holds it, else where it is and its caption in words (docs/adr/0084). */
+  function imageOnScreen(src, alt) {
+    var shown = Shown.of(src);
+    if (shown.uri) return imageTag(shown.uri, alt);
+    return '<span class="wo-inline-image-missing">' + escapeHtml(shown.words) + (alt ? ' (' + alt + ')' : '') + '</span>';
+  }
+
+  /** The same HTML for the app's own screen, which draws only the pictures the draft holds; an export's keeps every address. */
+  function renderScreenRuns(text, opts) {
+    return renderHtmlRunsForGhost(text, Object.assign({}, opts, { onScreen: true }));
+  }
+
   function renderHtmlRunsForGhost(text, opts) {
     var o = opts || {};
     var imageUrlMap = o.imageUrlMap || {};
@@ -526,7 +543,7 @@
         if (r.image) {
           var resolvedSrc = imageUrlMap[r.src] || r.src || '';
           var altEsc = escapeHtml(r.alt || '');
-          return '<img src="' + escapeHtml(resolvedSrc) + '" alt="' + altEsc + '" loading="lazy" />';
+          return o.onScreen ? imageOnScreen(resolvedSrc, altEsc) : imageTag(resolvedSrc, altEsc);
         }
         if (r.math) {
           containsMath = true;
@@ -996,12 +1013,33 @@
     };
   }
 
+  /** A sign-in's state: 32 random bytes as hex. LinkedIn hands it back with the code, so the return can be told to be this sign-in's. */
+  function newLinkedinState() {
+    return Array.from(root.crypto.getRandomValues(new Uint8Array(32)), function (b) {
+      return b.toString(16).padStart(2, '0');
+    }).join('');
+  }
+
+  /**
+   * The code in the address LinkedIn sent the browser to, once its state is the one this sign-in
+   * was started with. Anything else is refused in words, a code on its own too.
+   */
+  function linkedinCodeFrom(address, state) {
+    var pasted = String(address || '').trim();
+    if (!pasted) throw new Error('Paste the address LinkedIn sent your browser to first.');
+    var query = new URLSearchParams(pasted.slice(pasted.indexOf('?') + 1).replace(/#.*$/, ''));
+    if (!query.get('state')) throw new Error('Paste the whole address, from http:// to its end, not only the code.');
+    if (!state || query.get('state') !== state) throw new Error('That address isn’t from the sign-in you started here. Click Authorize LinkedIn and sign in again.');
+    if (!query.get('code')) throw new Error('LinkedIn sent no code: ' + (query.get('error_description') || query.get('error') || 'sign in again') + '.');
+    return query.get('code');
+  }
+
   function buildLinkedinOAuthUrl(opts) {
     var o = opts || {};
     var clientId = String(o.clientId || '').trim();
     if (!clientId) throw new Error('Enter your LinkedIn Client ID first.');
     var redirectUri = o.redirectUri || 'http://127.0.0.1:43821/linkedin/callback';
-    var state = o.state || 'wo_' + Math.random().toString(36).slice(2, 10);
+    var state = o.state || newLinkedinState();
     var scope = o.scope || 'openid profile w_member_social';
     var params = [
       'response_type=code',
@@ -1231,6 +1269,7 @@
     testBlogConnection: testBlogConnection,
     buildGhostPostHtml: buildGhostPostHtml,
     renderHtmlRuns: renderHtmlRunsForGhost,
+    renderScreenRuns: renderScreenRuns,
     publishToBlog: publishToBlog,
     getGhostCorsConfigSnippet: getGhostCorsConfigSnippet,
     blogHelpPlaces: blogHelpPlaces,
@@ -1239,6 +1278,8 @@
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,
     formatDraftForLinkedin: formatDraftForLinkedin,
+    newLinkedinState: newLinkedinState,
+    linkedinCodeFrom: linkedinCodeFrom,
     buildLinkedinOAuthUrl: buildLinkedinOAuthUrl,
     exchangeLinkedinAuthCode: exchangeLinkedinAuthCode,
     fetchLinkedinMemberProfile: fetchLinkedinMemberProfile,

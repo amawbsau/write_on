@@ -155,3 +155,8 @@ npm run test:electron  # Electron journeys
 npm run prove          # everything, the Windows package included, with a proof block
 ```
 
+---
+
+## Licence
+
+Write_On's own code has no licence for reuse at present: all rights reserved. The third-party parts keep their own licences, named in [`licences/`](licences/), [`drawing/THIRD-PARTY-LICENSES.txt`](drawing/THIRD-PARTY-LICENSES.txt), [`dictionaries/LICENSES.txt`](dictionaries/LICENSES.txt), in the app (the fonts in About, the phrase lists and synonyms in the Lab) and, for npm packages, in their lockfile entries and the packages themselves.

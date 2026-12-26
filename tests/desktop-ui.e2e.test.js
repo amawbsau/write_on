@@ -98,6 +98,13 @@ test('About credits every font family the page embeds', function () {
   families.forEach(function (family) { assert.ok(credits.includes(family), family + ' is credited in About'); });
 });
 
+test('About gives KaTeX\'s licence, whole, as the page ships it', function () {
+  var ctx = appDom.open({ width: 1400 });
+  var licence = fs.readFileSync(path.join(__dirname, '..', 'node_modules', 'katex', 'LICENSE'), 'utf8').trim();
+  assert.equal(ctx.doc.querySelector('#aboutKatex pre').textContent, licence);
+  return appDom.closeApp(ctx.dom);
+});
+
 test('Esc and Close leave About alone, and the Settings under it stays open', async function () {
   var ctx = appDom.open({ width: 1400 });
   openSettings(ctx);
