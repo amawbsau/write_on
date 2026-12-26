@@ -104,3 +104,17 @@ test('the bar’s line: where the reading is and how many stumbles', function ()
   assert.equal(ReadAloud.stumbleCount(0), '0 stumbles');
   assert.equal(ReadAloud.stumbleCount(3), '3 stumbles');
 });
+
+test('goOn finds the pass’s place in the draft as it is now', function () {
+  function cue(blockId, sentenceIndex) { return { blockId: blockId, sentenceIndex: sentenceIndex }; }
+  var was = [cue('a', 0), cue('a', 1), cue('b', 0), cue('c', 0)];
+  assert.equal(ReadAloud.goOn(was, 0, was, 0), 0);
+  assert.equal(ReadAloud.goOn(was, 0, was, 1), 1);
+  assert.equal(ReadAloud.goOn(was, 1, was, 1), 2);
+  assert.equal(ReadAloud.goOn(was, 3, was, 1), 4, 'nothing left');
+  // The sentence after it in the same paragraph is gone: on to the next paragraph.
+  assert.equal(ReadAloud.goOn(was, 0, [cue('a', 0), cue('b', 0)], 1), 1);
+  // The paragraph being read is gone, and the one after it: the next one left.
+  assert.equal(ReadAloud.goOn(was, 1, [cue('c', 0)], 0), 0);
+  assert.equal(ReadAloud.goOn(was, 1, [cue('z', 0)], 1), 1);
+});
