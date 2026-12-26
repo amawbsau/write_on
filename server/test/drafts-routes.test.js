@@ -263,3 +263,23 @@ test('an unknown field in a save or the history setting is refused with the rout
     assert.deepEqual((await call(s, 'GET', '/api/settings/history', undefined, { cookie: c })).json, { retentionDays: null });
   } finally { await s.running.close(); }
 });
+
+test('a writer\'s saves are limited, and what they may store: each refusal has its own answer, and changes nothing', async function () {
+  var s = await h.server({ env: { WRITE_ON_SAVES_PER_MINUTE: '3', WRITE_ON_WRITER_STORAGE_MB: '1' } });
+  try {
+    var people = await h.twoPeople(s);
+    var big = 'A'.repeat(1200000);
+    var d = (await call(s, 'POST', '/api/drafts', { text: 'kept' }, { cookie: people.bo })).json.draft;
+    var full = await call(s, 'POST', '/api/drafts', { id: d.id, base: d.head, text: big }, { cookie: people.bo });
+    assert.deepEqual([full.status, full.json], [507, { error: 'storage_full' }]);
+    assert.equal((await call(s, 'POST', '/api/drafts', { id: d.id, base: d.head, text: 'still saved' }, { cookie: people.bo })).status, 200);
+    var over = await call(s, 'POST', '/api/drafts', { text: big }, { cookie: people.bo });
+    assert.deepEqual([over.status, over.json], [429, { error: 'too_many_requests' }]);
+    assert.ok(Number(over.headers['retry-after']) > 0 && Number(over.headers['retry-after']) <= 60);
+    var list = await call(s, 'GET', '/api/drafts', undefined, { cookie: people.bo });
+    assert.equal(list.json.drafts.length, 1, 'reading is not limited');
+    assert.equal((await call(s, 'GET', q('/api/drafts/draft', d.id), undefined, { cookie: people.bo })).json.draft.text, 'still saved');
+    assert.equal((await call(s, 'POST', '/api/drafts', { text: 'mine' }, { cookie: people.ada })).status, 201, 'each writer has a limit of their own');
+    assert.equal((await call(s, 'DELETE', q('/api/drafts/draft', d.id), undefined, { cookie: people.bo })).status, 200, 'deleting to make room is not limited');
+  } finally { await s.running.close(); }
+});

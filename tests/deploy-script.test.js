@@ -37,6 +37,8 @@ function fixture() {
   ['deploy.sh', 'backup.sh'].forEach(function (name) { fs.copyFileSync(path.join(ROOT, 'deploy', name), path.join(fx.seed, 'deploy', name)); });
   ['compose.yaml', 'compose.traefik.yml'].forEach(function (name) { fs.writeFileSync(path.join(fx.seed, 'deploy', name), 'services: {}\n'); });
   fs.writeFileSync(path.join(fx.seed, '.gitignore'), 'deploy/.env\n');
+  fs.mkdirSync(path.join(fx.seed, 'server'));
+  fs.writeFileSync(path.join(fx.seed, 'server', 'pictures.js'), '// a server that reads versions sharing their pictures\n');
   fs.writeFileSync(path.join(fx.seed, 'write_on.html'), '<!doctype html><title>Write_On</title>first\n');
   git(fx.seed, ['add', '-A']);
   git(fx.seed, ['commit', '-qm', 'The first version']);
@@ -233,6 +235,7 @@ test('a cached rebuild with new image ids and the same content, recreating nothi
   // the tags no longer named the containers' images, and Compose rightly recreated nothing.
   var fx = fixture();
   newCommit(fx, 'Read aloud', 'second\n');
+  fs.writeFileSync(path.join(fx.backups, 'write_on-20261213T031700Z.wob'), 'last night\'s');
   var run = upgrade(fx, [], { STUB_IMAGES: 'rebuilt' });
   assert.equal(run.code, 0, run.out);
   assert.match(run.out, /✓ pdf is running the current build \(unchanged since the last start\)/);
@@ -315,6 +318,7 @@ test('status checks everything and changes nothing, saying all is well', functio
   fs.writeFileSync(backup, 'sealed backup');
   fx.conf = path.join(fx.root, 'backup.conf');
   fs.writeFileSync(fx.conf, 'OFFSITE="rsync:u1-sub1@u1.your-storagebox.de:backups/"\n');
+  fs.writeFileSync(path.join(fx.backups, '.last-offsite'), '');
   var run = deploy(fx, ['status'], { STUB_CADDY: '1' });
   assert.equal(run.code, 0, run.out);
   [/^1\. Code$/m, new RegExp('✓ Checked out: ' + fx.first.slice(0, 7) + ' The first version \\(branch main\\)'),
@@ -323,12 +327,12 @@ test('status checks everything and changes nothing, saying all is well', functio
     /^3\. The site$/m, /✓ https:\/\/write\.example\/api\/health answers ok/, /✓ The page at https:\/\/write\.example\/ is the committed write_on\.html/,
     /✓ https:\/\/write\.example\/api\/session answers 200/,
     /^4\. Backups$/m, /✓ Newest backup: write_on-20261213T031700Z\.wob \(13 bytes, 0 hours old\)/, /✓ Disk: [\d.]+ GB free of [\d.]+ GB/,
-    /✓ Off-site copies: set up \(rsync to u1-sub1@u1\.your-storagebox\.de:backups\/\)/, /All well\.\n$/].forEach(function (line) {
+    /✓ Off-site copies: set up \(rsync to u1-sub1@u1\.your-storagebox\.de:backups\/\), the last 0 hours ago/, /All well\.\n$/].forEach(function (line) {
     assert.match(run.out, line);
   });
   assert.equal(head(fx), fx.first, 'the code is not pulled');
   assert.doesNotMatch(run.calls, /backup\.js|up -d|prune|restart|stop|rsync/, 'nothing is changed');
-  assert.deepEqual(fs.readdirSync(fx.backups), ['write_on-20261213T031700Z.wob']);
+  assert.deepEqual(fs.readdirSync(fx.backups), ['.last-offsite', 'write_on-20261213T031700Z.wob']);
 });
 
 test('status reports each problem and carries on, then exits 1', function () {
@@ -360,8 +364,9 @@ test('backup backs up on its own and confirms it, the off-site copy included', f
   fs.writeFileSync(fx.conf, 'OFFSITE="rsync:u1-sub1@u1.your-storagebox.de:backups/"\n');
   var run = deploy(fx, ['backup']);
   assert.equal(run.code, 0, run.out);
-  var made = fs.readdirSync(fx.backups);
+  var made = fs.readdirSync(fx.backups).filter(function (n) { return /\.wob$/.test(n); });
   assert.equal(made.length, 1);
+  assert.ok(fs.existsSync(path.join(fx.backups, '.last-offsite')), 'when the copy finished is noted');
   [/✓ Run as root/, new RegExp('✓ New backup: ' + made[0].replace('.', '\\.') + ' \\(13 bytes\\)'),
     /✓ Off-site copy: u1-sub1@u1\.your-storagebox\.de:backups\//, /opens with backup key "b1"/, /Backup complete: /].forEach(function (line) {
     assert.match(run.out, line);
@@ -422,4 +427,66 @@ test('status, upgrade, backup and the nightly backup.sh work from any folder, wi
     assert.equal(nightly.code, 0, nightly.out);
     assert.match(nightly.out, /Backed up to \/backups\/write_on-\S+\.wob/);
   });
+});
+
+test('status and upgrade say plainly that the nightly backup or its off-site copy has stopped', function () {
+  var fx = fixture();
+  newCommit(fx, 'Read aloud', 'second\n');
+  fx.conf = path.join(fx.root, 'backup.conf');
+  fs.writeFileSync(fx.conf, 'OFFSITE="rsync:u1-sub1@u1.your-storagebox.de:backups/"\n');
+  var backup = path.join(fx.backups, 'write_on-20261210T031700Z.wob');
+  fs.writeFileSync(backup, 'sealed backup');
+  var unknown = deploy(fx, ['status']);
+  assert.equal(unknown.code, 0, unknown.out);
+  assert.match(unknown.out, /• Off-site copies: set up \(.*\); none has finished since this check was added/);
+  var copied = path.join(fx.backups, '.last-offsite');
+  fs.writeFileSync(copied, '');
+  [[backup, 50], [copied, 74]].forEach(function (f) {
+    var at = new Date(Date.now() - f[1] * 3600 * 1000);
+    fs.utimesSync(f[0], at, at);
+  });
+  var status = deploy(fx, ['status']);
+  assert.equal(status.code, 1);
+  assert.match(status.out, /✗ The newest backup, \S+, is 50 hours old/);
+  assert.match(status.out, /✗ The last off-site copy is 74 hours old\./);
+  assert.match(status.out, /2 problem\(s\) above/);
+  var run = upgrade(fx, []);
+  assert.equal(run.code, 0, run.out);
+  assert.match(run.out, /^1\. Checks$[\s\S]*✗ The newest backup, \S+, is 50 hours old[\s\S]*^2\. Back up$/m);
+  assert.match(run.out, /✗ Before this upgrade the newest backup was 50 hours old, and the last off-site copy was 74 hours old: the nightly backup needs looking at.*\nUpgrade complete\./);
+  var well = deploy(fx, ['status']);
+  assert.equal(well.code, 0, well.out);
+});
+
+test('going back to a server from before pictures were kept once puts them back first, or changes nothing', function () {
+  var fx = fixture();
+  git(fx.seed, ['rm', '-q', 'server/pictures.js']);
+  git(fx.seed, ['commit', '-qm', 'As the server before']);
+  git(fx.seed, ['push', '-q', 'origin', 'main']);
+  assert.equal(upgrade(fx, []).code, 0);
+  var before = head(fx);
+  fs.mkdirSync(path.join(fx.seed, 'server'), { recursive: true });
+  fs.writeFileSync(path.join(fx.seed, 'server', 'pictures.js'), '//\n');
+  git(fx.seed, ['add', '-A']);
+  newCommit(fx, 'Pictures kept once', 'second\n');
+  var failing = upgrade(fx, [], { STUB_HEALTH: 'fail' });
+  assert.match(failing.out, new RegExp('To go back to [^\\n]*\\n\\s+sudo sh \\S+/deploy\\.sh rollback ' + before));
+  assert.doesNotMatch(failing.out, /sudo git -C \S+ checkout/, 'going back by hand would skip a step');
+  var now = head(fx);
+  assert.notEqual(now, before);
+  var refused = deploy(fx, ['rollback', before], { STUB_UNDO: 'fail' });
+  assert.equal(refused.code, 1);
+  assert.match(refused.out, /✗ The pictures couldn't be put back: .*9000 MB free/);
+  assert.match(refused.calls, /start server$/m);
+  assert.doesNotMatch(refused.calls, /up -d/);
+  assert.equal(head(fx), now, 'the code is not changed');
+  var back = deploy(fx, ['rollback', before]);
+  assert.equal(back.code, 0, back.out);
+  assert.match(back.calls, /stop server\n[\s\S]*pictures\.js --undo\n[\s\S]*up -d --build/);
+  assert.equal(head(fx), before);
+  assert.match(back.out, /That server can't open backups made since pictures were kept once/);
+  assert.doesNotMatch(back.out, /restore the newest backup/);
+  var onward = upgrade(fx, []);
+  assert.equal(onward.code, 0, onward.out);
+  assert.doesNotMatch(deploy(fx, ['rollback', now]).calls, /pictures\.js/, 'a server that reads them needs nothing');
 });

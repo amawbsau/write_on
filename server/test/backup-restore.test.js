@@ -150,12 +150,12 @@ test('--check says why a backup does not open, and leaves no plain copy behind',
   var notBackup = await exec(RESTORE, [junk, '--check'], Object.assign({ TMPDIR: tmp }, env));
   assert.equal(notBackup.code, 1);
   assert.match(notBackup.err, /not a Write_On backup/);
-  var bytes = fs.readFileSync(made.file);
-  var unsound = require('../lib/backup.js').seal(Buffer.from('SQLite format 3\0 but nothing more'), require('../lib/encryption.js').parseKeys(env.WRITE_ON_BACKUP_KEYS, 'x'));
-  fs.writeFileSync(junk, unsound);
+  var plain = path.join(root, 'plain');
+  fs.writeFileSync(plain, 'SQLite format 3\0 but nothing more');
+  require('../lib/backup.js').seal(plain, junk, require('../lib/encryption.js').parseKeys(env.WRITE_ON_BACKUP_KEYS, 'x'));
   var damaged = await exec(RESTORE, [junk, '--check'], Object.assign({ TMPDIR: tmp }, env));
   assert.equal(damaged.code, 1);
   assert.match(damaged.err, /not a sound database/);
-  assert.deepEqual(fs.readdirSync(tmp), [], 'no plain copy is left in the temporary folder');
-  assert.ok(bytes.length > 0);
+  assert.deepEqual(fs.readdirSync(tmp), [], 'the temporary folder, which is memory in the container, is never used');
+  assert.deepEqual(fs.readdirSync(dir), ['write_on.sqlite'], 'no plain copy is left beside the database');
 });
