@@ -1,5 +1,5 @@
 /*
- * Write_On's shown pictures (docs/adr/0083)
+ * Write_On's shown pictures (docs/adr/0084)
  * Which pictures of a draft the app draws. A draft is a file, and a picture in it can be named by
  * any address; the page loads nothing (CLAUDE.md, "Boundaries"), so it draws only the pictures the
  * draft holds as data. For any other it says in words where the picture is, with its address. The

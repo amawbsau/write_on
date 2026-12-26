@@ -610,11 +610,11 @@ test('Tab stays in the Board: from its last control to its first, and Shift+Tab 
   await appDom.closeApp(ctx.dom);
 });
 
-test('a board opened without something it held says so, stores nothing by opening, and gives a shape\'s link to the app (ADR 0083)', async function () {
+test('a board opened without something it held says so, stores nothing by opening, and gives a shape\'s link to the app (ADR 0084)', async function () {
   var ctx = await open();
   ctx.bridge.leftOut = true;
   await openBoard(ctx);
-  assert.equal(byId(ctx, 'boardNote').textContent, Board.LEFT_OUT);
+  assert.ok(toasts(ctx).includes(Board.LEFT_OUT));
   assert.equal(draft(ctx).meta.board, undefined);
   var went = [];
   ctx.win.open = function (url) { went.push(url); };

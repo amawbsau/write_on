@@ -23,7 +23,7 @@ var sampleFirst = require('./sample-first.js').sampleFirst;
 
 var HTML = path.resolve(__dirname, '..', '..', 'write_on.html');
 
-// What a page's policy refused in any journey (docs/adr/0083): the app asks for nothing its policy
+// What a page's policy refused in any journey (docs/adr/0084): the app asks for nothing its policy
 // refuses, so this stays empty.
 var refused = [];
 

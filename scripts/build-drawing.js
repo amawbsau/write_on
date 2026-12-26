@@ -69,7 +69,7 @@ var PATCHES = [
   { name: 'the subsetting worker', find: 'typeof Worker<"u"', put: 'false' },
   // Browsers are retiring `unload` and the hosted app's headers refuse it; `pagehide` is its successor.
   { name: 'the unload listener', find: 'window,"unload"', put: 'window,"pagehide"' },
-  // A drawing shows no other page: the frames of embedded pages are never put up (docs/adr/0083).
+  // A drawing shows no other page: the frames of embedded pages are never put up (docs/adr/0084).
   { name: 'the embedded frames', find: 'this.renderEmbeddables()', put: 'null' }
 ];
 

@@ -1,7 +1,7 @@
 'use strict';
 
 // A draft that names pictures and pages kept elsewhere, in every place a draft can hold one, for
-// tests/draft-loads-nothing.journey.test.js and the Electron journey (docs/adr/0083). `origin` is a
+// tests/draft-loads-nothing.journey.test.js and the Electron journey (docs/adr/0084). `origin` is a
 // server of the test's own, which must hear nothing.
 var http = require('node:http');
 

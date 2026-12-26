@@ -2,7 +2,7 @@
   "bundle": "write-on-drawing.js",
   "bytes": 2016077,
   "sha256": "eb5381e0379909af7dbb18a6c738d53ebe7a0ec77e018d654c9d6411efb2e9b7",
-  "inputs": "ef6cdfc8802f2e71e4dd16f7eee6670f4aaf55bbb3c9d41306c196b108edc608",
+  "inputs": "5c87de97a5f3df533372ea98cff369b48146ae1bf9713e07b840793b2886b56e",
   "engine": {
     "name": "@excalidraw/excalidraw",
     "version": "0.18.1"

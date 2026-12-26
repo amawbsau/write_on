@@ -1,6 +1,6 @@
 'use strict';
 
-// What the page draws of a draft that names pictures kept elsewhere, in jsdom (docs/adr/0083): on the
+// What the page draws of a draft that names pictures kept elsewhere, in jsdom (docs/adr/0084): on the
 // page and in table cells, words in each one's place with its address and caption, and the picture
 // itself only when the draft holds it. The journey in Chromium holds that nothing is asked for.
 var test = require('node:test');

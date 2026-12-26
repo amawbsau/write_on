@@ -145,7 +145,7 @@
         labels: Drawings.labels(),
         confirmCancel: confirmLeave,
         openLink: openLink,
-        onLeftOut: function () { setNote(Drawings.LEFT_OUT, false); }
+        onLeftOut: function () { app.showToast(Drawings.LEFT_OUT, null, Drawings.LEFT_OUT_MS); }
       }).then(function (result) { return finish(canvas, result); });
     }
 

@@ -22,8 +22,9 @@
   var MAX_BYTES = 2 * 1024 * 1024;
   var BUNDLE = 'drawing/write-on-drawing.js';
   var WHERE = 'Drawings are made and changed in the desktop app, the hosted app and the iPad home-screen app. This copy of Write_On shows them as they are.';
-  // Said once when a drawing opens without something it held (docs/adr/0083).
+  // Said once when a drawing opens without something it held (docs/adr/0084).
   var LEFT_OUT = 'This drawing held another page, or a picture that is not in the draft. Write_On loads neither, so it is left out here. Cancel keeps the drawing as it was; Done keeps it as you see it.';
+  var LEFT_OUT_MS = 12000;
   // The exports that take PNG and JPEG only, a published page (ADR 0024), and a post sent to Ghost or LinkedIn,
   // neither of which takes an SVG as an image (stream #259, H3).
   var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page', 'ghost', 'linkedin'];
@@ -216,6 +217,7 @@
     PNG_SCALE: PNG_SCALE,
     WHERE: WHERE,
     LEFT_OUT: LEFT_OUT,
+    LEFT_OUT_MS: LEFT_OUT_MS,
     isDrawingSvg: isDrawingSvg,
     dataUri: dataUri,
     svgOf: svgOf,

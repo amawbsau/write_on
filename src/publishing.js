@@ -519,7 +519,7 @@
     return '<img src="' + escapeHtml(src) + '" alt="' + alt + '" loading="lazy" />';
   }
 
-  /** A picture on the app's own screen: drawn when the draft holds it, else where it is and its caption in words (docs/adr/0083). */
+  /** A picture on the app's own screen: drawn when the draft holds it, else where it is and its caption in words (docs/adr/0084). */
   function imageOnScreen(src, alt) {
     var shown = Shown.of(src);
     if (shown.uri) return imageTag(shown.uri, alt);

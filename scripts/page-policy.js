@@ -1,6 +1,6 @@
 'use strict';
 
-// The Content Security Policy the page carries in a meta tag (docs/adr/0083), so that the page
+// The Content Security Policy the page carries in a meta tag (docs/adr/0084), so that the page
 // opened as a file, the desktop app and the iPad builds are held to what CLAUDE.md says of it: it
 // loads nothing. The hosted app sends a header of its own (server/lib/headers.js) and both apply.
 var crypto = require('crypto');
@@ -36,7 +36,7 @@ function policy(script, ownIcons) {
 
 /** The policy's lines in the page. */
 function meta(script, ownIcons) {
-  return '<!-- What this page may load (docs/adr/0083). The script runs only as it was built: to run an edited copy, take out the next line. -->\n' +
+  return '<!-- What this page may load (docs/adr/0084). The script runs only as it was built: to run an edited copy, take out the next line. -->\n' +
     '<meta http-equiv="Content-Security-Policy" content="' + policy(script, ownIcons) + '" />';
 }
 

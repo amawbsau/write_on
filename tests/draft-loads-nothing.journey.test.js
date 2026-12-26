@@ -1,6 +1,6 @@
 'use strict';
 
-// A draft loads nothing, in real Chromium (docs/adr/0083). A draft that names pictures kept elsewhere
+// A draft loads nothing, in real Chromium (docs/adr/0084). A draft that names pictures kept elsewhere
 // by every form of address, in every place a draft can hold one, with a drawing and a board that hold
 // other pages, is opened, shown in every view, previewed, printed and exported; nothing but the app's
 // own files is asked for, a server that waits to be asked hears nothing, and no policy refuses
@@ -20,7 +20,7 @@ var hosted = kit.hostedApp();
 var served = kit.staticPage();
 var PAGE = path.resolve(__dirname, '..', 'write_on.html');
 var FILE = pathToFileURL(PAGE).href;
-var LEFT_OUT = /^This (drawing|board) held another page, or a picture that is not in the draft\./;
+var LEFT_OUT = /^This drawing held another page, or a picture that is not in the draft\./;
 var ear;
 
 test.before(async function () { ear = await elsewhere.listener(); });
@@ -91,7 +91,7 @@ async function openPlaces(page) {
   await page.evaluate(function () { document.querySelector('.wo-inline-image[data-img-id="drawn"]').click(); });
   await click(page, 'imgEditDrawingBtn');
   await page.waitForSelector('#drawingHost canvas.interactive');
-  assert.match(await page.textContent('#drawingNote'), LEFT_OUT);
+  await page.locator('.wo-toast', { hasText: LEFT_OUT }).waitFor({ state: 'visible' });
   assert.equal(await page.locator('iframe').count(), 0);
   await page.click('#drawingHost [data-wo-drawing="cancel"]');
   await page.waitForSelector('#drawingView', { state: 'hidden' });
@@ -104,8 +104,7 @@ async function openPlaces(page) {
 
   await click(page, 'boardBtn');
   await page.waitForSelector('#boardHost .wo-drawing[data-wo-view]');
-  await page.waitForFunction(function () { return /left out/.test(document.getElementById('boardNote').textContent); });
-  assert.match(await page.textContent('#boardNote'), LEFT_OUT);
+  await page.locator('.wo-toast', { hasText: /^This board held/ }).waitFor({ state: 'visible' });
   assert.equal(await page.locator('iframe').count(), 0);
   await page.waitForTimeout(1800); // past the moment a changed board is stored
   await page.click('#boardCloseBtn');

@@ -2268,7 +2268,7 @@ test('the desktop app prints every page of the piece, black on white, whatever t
   }
 });
 
-test('a draft loads nothing in the desktop app: pictures and pages kept elsewhere are said in words, and the page\'s policy refuses the rest (ADR 0083)', async function (t) {
+test('a draft loads nothing in the desktop app: pictures and pages kept elsewhere are said in words, and the page\'s policy refuses the rest (ADR 0084)', async function (t) {
   if (needsDisplay) return t.skip('needs a display (xvfb-run)');
   var elsewhere = require('./helpers/elsewhere-draft.js');
   var ear = await elsewhere.listener();
@@ -2285,7 +2285,7 @@ test('a draft loads nothing in the desktop app: pictures and pages kept elsewher
     await s.app.evaluate(function (electron) { return electron.BrowserWindow.getAllWindows()[0].webContents.printToPDF({}).then(function (made) { return made.length; }); });
     await s.win.evaluate(function () { document.querySelector('.wo-inline-image[data-img-id="drawn"]').click(); document.getElementById('imgEditDrawingBtn').click(); });
     await s.win.waitForSelector('#drawingHost canvas.interactive');
-    assert.match(await s.win.textContent('#drawingNote'), /left out/);
+    await s.win.locator('.wo-toast', { hasText: /left out/ }).waitFor({ state: 'visible' });
     await s.win.click('#drawingHost [data-wo-drawing="cancel"]');
     assert.deepEqual(asked, ['drawing/write-on-drawing.js'], 'one file of the app\'s own');
     assert.deepEqual(ear.asked, []);

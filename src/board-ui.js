@@ -383,7 +383,8 @@
       }).then(function (canvas) {
         if (board !== mine) return canvas.close();
         mine.canvas = canvas;
-        setNote(canvas.leftOut ? Board.LEFT_OUT : '', false);
+        setNote('', false);
+        if (canvas.leftOut) app.showToast(Board.LEFT_OUT, null, Drawings.LEFT_OUT_MS);
         sync(mine.plan.inStep);
         if (!stored) canvas.fit();
       });

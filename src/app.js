@@ -1574,7 +1574,7 @@
       var rawAlt = String(r.alt || '');
       var imgId = rawSrc.indexOf('wo-img://') === 0 ? rawSrc.slice('wo-img://'.length) : '';
       var imgMeta = imgId && imgs[imgId] ? imgs[imgId] : null;
-      var shown = Shown.of((imgMeta && imgMeta.dataUri) || rawSrc); // only a picture the draft holds is drawn (ADR 0083)
+      var shown = Shown.of((imgMeta && imgMeta.dataUri) || rawSrc); // only a picture the draft holds is drawn (ADR 0084)
       var iSpan = document.createElement('span');
       iSpan.className = 'wo-inline-image';
       iSpan.setAttribute('contenteditable', 'false');

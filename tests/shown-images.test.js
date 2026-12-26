@@ -1,6 +1,6 @@
 'use strict';
 
-// Which pictures of a draft the page draws (ADR 0083): the data the draft itself holds, and nothing
+// Which pictures of a draft the page draws (ADR 0084): the data the draft itself holds, and nothing
 // that would have to be asked for. Anything else is said in words, with its address.
 var test = require('node:test');
 var assert = require('node:assert/strict');

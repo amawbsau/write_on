@@ -8,7 +8,7 @@
 //     (a drawing whose canvas has no colour of its own is drawn on what is behind the canvas, the
 //     page's paper, and stored on white: docs/adr/0071)
 //     (openLink(href) is asked to open a shape's link; onLeftOut() is called if the drawing held
-//     something that would load from elsewhere, which is left out of it: docs/adr/0083)
+//     something that would load from elsewhere, which is left out of it: docs/adr/0084)
 //   WriteOnDrawing.toPng(svg, { scale }) -> Promise of a PNG Blob (for Word and LaTeX)
 //   WriteOnDrawing.sceneOf(svg) -> Promise of the scene the SVG carries ({ elements, files, appState })
 //   WriteOnDrawing.isDrawing(svg) -> whether the SVG carries a scene
@@ -57,7 +57,7 @@ function svgBlob(svg) {
   return new Blob([svg], { type: 'image/svg+xml' });
 }
 
-// The elements that show another page in a frame. None is opened, kept or drawn (docs/adr/0083).
+// The elements that show another page in a frame. None is opened, kept or drawn (docs/adr/0084).
 var EMBEDS = ['iframe', 'embeddable', 'magicframe'];
 
 function isEmbed(element) {

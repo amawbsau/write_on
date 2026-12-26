@@ -31,7 +31,7 @@
   // A card of the writer's that is no paragraph yet: its id on the canvas starts with NEW.
   var NEW = 'wo-board-new-';
   var NEW_TAG = 'new · not written yet';
-  // Said once when a board opens without something it held (docs/adr/0083).
+  // Said once when a board opens without something it held (docs/adr/0084).
   var LEFT_OUT = 'This board held another page, or a picture that is not in the draft. Write_On loads neither, so it is left out here. The stored board stays as it was until you change it.';
   var WHERE = 'The Board opens in the desktop app, the hosted app and the iPad home-screen app. In this copy of Write_On, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
 

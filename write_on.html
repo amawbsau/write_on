@@ -6175,6 +6175,15 @@ html[data-scheme="dark"] .wo-inline-image[data-drawing] img {
   font-family: var(--wo-font-sans);
   font-size: 12.5px;
   color: var(--wo-ink-muted);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+/* In a cell the words are among the row's own, with no card round them. */
+.wo-cell .wo-inline-image-missing {
+  padding: 0;
 }
 
 /* The drawing place (ADR 0048, src/drawing-ui.js): the draft steps aside and the canvas has the
@@ -6182,6 +6191,11 @@ html[data-scheme="dark"] .wo-inline-image[data-drawing] img {
    title sits at the left of that bar, and its note under it. */
 body.wo-drawing-open #appRoot {
   visibility: hidden;
+}
+
+/* What the app says in passing is still said over the place (ADR 0084). */
+body.wo-drawing-open #toastContainer {
+  visibility: visible;
 }
 
 .wo-drawing-view {
@@ -13786,8 +13800,8 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
 @page { @bottom-center { content: counter(page); font: 9pt Georgia, 'Times New Roman', serif; color: #000; } }
   </style>
 </head>
-<!-- What this page may load (docs/adr/0083). The script runs only as it was built: to run an edited copy, take out the next line. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WtRtoZ/Vej9Y4CyBOuuvBw5PIoS4BdX91Mq4EqAgB9U=' 'self' file:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https: http:; form-action 'none'; base-uri 'none'" />
+<!-- What this page may load (docs/adr/0084). The script runs only as it was built: to run an edited copy, take out the next line. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YhHyQ3p4LKlZOhhIvoJikICSOzU5+8FU1ZUcK541/F0=' 'self' file:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src 'self' blob:; manifest-src 'self'; connect-src 'self' https: http:; form-action 'none'; base-uri 'none'" />
 <body>
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
@@ -22624,7 +22638,7 @@ module.exports = {
 
 ;
 /*
- * Write_On's shown pictures (docs/adr/0083)
+ * Write_On's shown pictures (docs/adr/0084)
  * Which pictures of a draft the app draws. A draft is a file, and a picture in it can be named by
  * any address; the page loads nothing (CLAUDE.md, "Boundaries"), so it draws only the pictures the
  * draft holds as data. For any other it says in words where the picture is, with its address. The
@@ -27715,7 +27729,7 @@ module.exports = {
     return '<img src="' + escapeHtml(src) + '" alt="' + alt + '" loading="lazy" />';
   }
 
-  /** A picture on the app's own screen: drawn when the draft holds it, else where it is and its caption in words (docs/adr/0083). */
+  /** A picture on the app's own screen: drawn when the draft holds it, else where it is and its caption in words (docs/adr/0084). */
   function imageOnScreen(src, alt) {
     var shown = Shown.of(src);
     if (shown.uri) return imageTag(shown.uri, alt);
@@ -46811,8 +46825,9 @@ module.exports = {
   var MAX_BYTES = 2 * 1024 * 1024;
   var BUNDLE = 'drawing/write-on-drawing.js';
   var WHERE = 'Drawings are made and changed in the desktop app, the hosted app and the iPad home-screen app. This copy of Write_On shows them as they are.';
-  // Said once when a drawing opens without something it held (docs/adr/0083).
+  // Said once when a drawing opens without something it held (docs/adr/0084).
   var LEFT_OUT = 'This drawing held another page, or a picture that is not in the draft. Write_On loads neither, so it is left out here. Cancel keeps the drawing as it was; Done keeps it as you see it.';
+  var LEFT_OUT_MS = 12000;
   // The exports that take PNG and JPEG only, a published page (ADR 0024), and a post sent to Ghost or LinkedIn,
   // neither of which takes an SVG as an image (stream #259, H3).
   var PNG_ONLY = ['export-docx', 'export-tex', 'export-tufte-book', 'export-tufte-handout', 'page', 'ghost', 'linkedin'];
@@ -47005,6 +47020,7 @@ module.exports = {
     PNG_SCALE: PNG_SCALE,
     WHERE: WHERE,
     LEFT_OUT: LEFT_OUT,
+    LEFT_OUT_MS: LEFT_OUT_MS,
     isDrawingSvg: isDrawingSvg,
     dataUri: dataUri,
     svgOf: svgOf,
@@ -47070,7 +47086,7 @@ module.exports = {
   // A card of the writer's that is no paragraph yet: its id on the canvas starts with NEW.
   var NEW = 'wo-board-new-';
   var NEW_TAG = 'new · not written yet';
-  // Said once when a board opens without something it held (docs/adr/0083).
+  // Said once when a board opens without something it held (docs/adr/0084).
   var LEFT_OUT = 'This board held another page, or a picture that is not in the draft. Write_On loads neither, so it is left out here. The stored board stays as it was until you change it.';
   var WHERE = 'The Board opens in the desktop app, the hosted app and the iPad home-screen app. In this copy of Write_On, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
 
@@ -60408,7 +60424,7 @@ module.exports = {
         labels: Drawings.labels(),
         confirmCancel: confirmLeave,
         openLink: openLink,
-        onLeftOut: function () { setNote(Drawings.LEFT_OUT, false); }
+        onLeftOut: function () { app.showToast(Drawings.LEFT_OUT, null, Drawings.LEFT_OUT_MS); }
       }).then(function (result) { return finish(canvas, result); });
     }
 
@@ -60973,7 +60989,8 @@ module.exports = {
       }).then(function (canvas) {
         if (board !== mine) return canvas.close();
         mine.canvas = canvas;
-        setNote(canvas.leftOut ? Board.LEFT_OUT : '', false);
+        setNote('', false);
+        if (canvas.leftOut) app.showToast(Board.LEFT_OUT, null, Drawings.LEFT_OUT_MS);
         sync(mine.plan.inStep);
         if (!stored) canvas.fit();
       });
@@ -72854,7 +72871,7 @@ module.exports = {
       var rawAlt = String(r.alt || '');
       var imgId = rawSrc.indexOf('wo-img://') === 0 ? rawSrc.slice('wo-img://'.length) : '';
       var imgMeta = imgId && imgs[imgId] ? imgs[imgId] : null;
-      var shown = Shown.of((imgMeta && imgMeta.dataUri) || rawSrc); // only a picture the draft holds is drawn (ADR 0083)
+      var shown = Shown.of((imgMeta && imgMeta.dataUri) || rawSrc); // only a picture the draft holds is drawn (ADR 0084)
       var iSpan = document.createElement('span');
       iSpan.className = 'wo-inline-image';
       iSpan.setAttribute('contenteditable', 'false');
