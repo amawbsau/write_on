@@ -173,6 +173,7 @@ test('opened on localhost, the page removes a service worker that isn’t Write_
     return own.length === 1 && own[0].active && /\/sw\.js$/.test(own[0].active.scriptURL) &&
       navigator.serviceWorker.controller && /\/sw\.js$/.test(navigator.serviceWorker.controller.scriptURL);
   });
+  await page.waitForLoadState('load'); // the worker can be in charge before the page has finished loading
   assert.equal(loads, 2, 'loaded again once, from under the other worker');
   await page.reload();
   await page.waitForSelector('html[data-booted]');
