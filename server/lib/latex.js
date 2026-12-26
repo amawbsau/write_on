@@ -85,6 +85,18 @@ function texEnv(dir) {
   };
 }
 
+/**
+ * What a compile may open besides its own folder, to read and run (docs/adr/0088): the machine's programs and
+ * libraries, and TeX Live's own files as Debian lays them out. Not the app, its settings, /proc, /etc/passwd or /tmp.
+ */
+var TEX_READS = ['/usr/bin', '/usr/lib', '/usr/lib64', '/lib', '/lib64', '/etc/ld.so.cache', '/etc/texmf', '/var/lib/texmf',
+  '/usr/share/texlive', '/usr/share/texmf', '/usr/share/fonts', '/usr/local/share/texmf'];
+
+/** The command that raises the walls round a compile in the folder it starts in and then becomes `command` (latex-walls.pl is `program`). */
+function walled(program, reads, command) {
+  return ['setpriv', '--no-new-privs', '--', 'perl', '-e', program, '--'].concat(reads, '--', command);
+}
+
 /** One error line: its line number when it is in the draft itself, and the message alone. */
 function errorOf(text) {
   var at = FILE_LINE.exec(text);
@@ -146,6 +158,8 @@ module.exports = {
   jobFromFiles: jobFromFiles,
   texArgs: texArgs,
   texEnv: texEnv,
+  TEX_READS: TEX_READS,
+  walled: walled,
   errorLines: errorLines,
   needsRerun: needsRerun,
   compileUser: compileUser,

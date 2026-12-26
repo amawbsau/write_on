@@ -4,7 +4,8 @@
 // checks). It reads main.tex from the folder it runs in and does what a line `%FAKE <what>`
 // says: ok, rerun (asks for a second pass once), fail, nolog (fails before writing a log), empty (no pages), loop (never ends),
 // huge (writes past the size limit), images (prints the images it was given), env (prints its environment and who it runs as into the
-// PDF), args (prints its arguments).
+// PDF), args (prints its arguments), open (tries each path in the file `paths`: what reading, listing and
+// writing it came to).
 var fs = require('node:fs');
 
 var tex = fs.readFileSync('main.tex', 'utf8');
@@ -37,6 +38,12 @@ var actions = {
   env: function () { pdf(JSON.stringify({ env: process.env, uid: process.getuid() })); },
   images: function () {
     pdf(JSON.stringify(fs.readdirSync('images').map(function (n) { return [n, fs.readFileSync('images/' + n, 'utf8'), fs.statSync('images/' + n).mode & 0o777]; })));
+  },
+  open: function () {
+    var attempt = function (what) { try { what(); return 'done'; } catch (err) { return err.code; } };
+    pdf(JSON.stringify(fs.readFileSync('images/paths.png', 'utf8').split('\n').map(function (file) {
+      return [attempt(function () { fs.readFileSync(file); }), attempt(function () { fs.readdirSync(file); }), attempt(function () { fs.appendFileSync(file, 'x'); })];
+    })));
   },
   args: function () { pdf(JSON.stringify(process.argv.slice(2))); }
 };

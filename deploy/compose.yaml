@@ -35,6 +35,12 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
+    # So that a fault here can't crowd out what else the machine runs. Three times what four writers' largest
+    # publishes, saves and exports at once, during a backup, were measured to need (docs/adr/0088). Not `cpus: 3`:
+    # Compose won't start a service allowed more CPUs than the machine has.
+    mem_limit: 3g
+    cpus: 2
+    pids_limit: 256
     expose:
       - "8080"
 
@@ -43,7 +49,8 @@ services:
   # data volume and no keys (no env_file); it runs as `node`, read-only, with no capabilities, a
   # 256 MB /tmp for its compiles' folders, and caps on memory, CPU and processes, so a compile
   # can't crowd out the server or anything else on the machine. Each compile is walled off
-  # again inside it (server/lib/latex-run.js): one at a time, 30 s, 32 MB per file.
+  # again inside it (server/lib/latex-run.js): it opens its own folder and TeX's files alone
+  # (docs/adr/0088), one at a time, 30 s, 32 MB per file.
   pdf:
     build:
       context: ..
