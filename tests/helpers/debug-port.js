@@ -4,19 +4,26 @@
 // --inspect, which the packaged app's fuses turn off (docs/adr/0087).
 var spawn = require('node:child_process').spawn;
 
-/** Start `executable`; resolves with { child, address, ended } once it listens, or rejects with what it said if it ends first. */
-function start(executable, args, env) {
+/** Start `executable`; resolves with { child, address, ended } once it listens, or rejects with what it said if it ends first, or (killing it) isn't listening after `limit` ms. */
+function start(executable, args, env, limit) {
   var child = spawn(executable, (args || []).concat(['--remote-debugging-port=0']), { env: Object.assign({}, process.env, env) });
   var said = '';
   var ended = new Promise(function (resolve) { child.on('exit', resolve); });
   return new Promise(function (resolve, reject) {
+    var late = limit && setTimeout(function () {
+      child.kill();
+      reject(new Error('the app was not listening after ' + limit + ' ms: ' + said));
+    }, limit);
+    child.on('exit', function () { clearTimeout(late); });
     child.on('error', reject);
     child.on('exit', function (code) { reject(Object.assign(new Error('the app ended (' + code + '): ' + said), { code: code, said: said })); });
     child.stdout.resume();
     child.stderr.on('data', function (d) {
       said += d;
       var found = /DevTools listening on ws:\/\/([^/]+)\//.exec(said);
-      if (found) resolve({ child: child, address: found[1], ended: ended });
+      if (!found) return;
+      clearTimeout(late);
+      resolve({ child: child, address: found[1], ended: ended });
     });
   });
 }
