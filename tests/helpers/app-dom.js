@@ -10,6 +10,7 @@
 var fs = require('node:fs');
 var path = require('node:path');
 var vm = require('node:vm');
+require('./selector-cache.js'); // before jsdom
 var JSDOM = require('jsdom').JSDOM;
 var VirtualConsole = require('jsdom').VirtualConsole;
 var build = require('../../scripts/build-single-html.js');
@@ -39,10 +40,27 @@ function sourceScripts() {
   }));
 }
 
-function pageHtml() {
-  if (!sourceMode()) return fs.readFileSync(HTML_PATH, 'utf8');
-  if (!cachedSourcePage) cachedSourcePage = build.buildHtmlString(undefined, { omitScripts: true });
+/**
+ * The page without its script, in two pieces: the markup with its first style element empty, and
+ * that element's text. jsdom's HTML parser reads text a character at a time and adds it to the node
+ * a word at a time, so the 600 KB stylesheet was a third of the time every window took to open.
+ */
+function sourcePage() {
+  if (cachedSourcePage) return cachedSourcePage;
+  var html = build.buildHtmlString(undefined, { omitScripts: true });
+  var from = html.indexOf('<style>') + '<style>'.length;
+  var to = html.indexOf('</style>', from);
+  cachedSourcePage = { html: html, markup: html.slice(0, from) + html.slice(to), css: html.slice(from, to) };
   return cachedSourcePage;
+}
+
+function pageHtml() {
+  return sourceMode() ? sourcePage().markup : fs.readFileSync(HTML_PATH, 'utf8');
+}
+
+/** Put the stylesheet back whole, before any script runs: the same document as parsing it in place. */
+function restoreStylesheet(document) {
+  document.querySelector('style').textContent = sourcePage().css;
 }
 
 /**
@@ -94,6 +112,7 @@ function openApp(options) {
   });
   opened.push(dom);
   if (sourceMode()) {
+    restoreStylesheet(dom.window.document);
     var context = dom.getInternalVMContext();
     sourceScripts().forEach(function (file, i) {
       new vm.Script(fs.readFileSync(file, 'utf8'), { filename: file }).runInContext(context);
@@ -199,6 +218,8 @@ async function settle(ctx) {
 }
 
 module.exports = {
+  sourcePage: sourcePage,
+  restoreStylesheet: restoreStylesheet,
   KEYS: KEYS,
   open: open,
   byId: byId,

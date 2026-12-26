@@ -54,6 +54,27 @@ and the Lab and Settings open ([ADR 0007](adr/0007-run-each-check-once.md)).
 The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` and
 `npm run baseline` read it, so run coverage first.
 
+### How long it takes
+
+The jsdom journeys are nearly all of it, and opening the page is most of a journey. Three things
+keep that cheap, with the same page, tests and figures:
+
+- `tests/helpers/app-dom.js` gives jsdom the stylesheet as text once the markup is parsed. Its HTML
+  parser reads 600 KB of CSS a character at a time.
+- `tests/helpers/selector-cache.js` lets jsdom keep every selector it has compiled. It keeps 1000,
+  and the stylesheet has over 1600, so each `getComputedStyle` compiled them all again.
+- `scripts/coverage.js` runs half as many files again as there are cores (six on four, in about
+  4 GB), as a journey spends about a third of its time waiting for the app's own timers.
+
+### Coverage in parts
+
+`npm run coverage -- --part 2/3` runs one part of the test files and leaves what V8 recorded in
+`coverage/part-2/`; `npm run coverage -- --merge` makes the one report from every part. CI runs the
+parts as jobs side by side and `checks` merges and judges them; the proof runs the whole on one
+machine. `scripts/coverage-parts.js` deals the files out by size, so a new test file is in a part
+without being listed, and the merge is refused unless every file ran, and passed, in exactly one
+part. The report is made from the same recordings either way, so what is judged is the same.
+
 ## Architecture
 
 `tests/architecture.test.js`:
@@ -78,7 +99,7 @@ The report is `coverage/coverage-final.json` (istanbul format); `npm run gates` 
 | Command | Runs | Where |
 |---|---|---|
 | `npm run lint` | ESLint recommended rules on all code; complexity ≤ 10 on gated modules | CI, proof |
-| `npm run coverage` | unit, tool and jsdom tests, source files, under c8 | CI, proof |
+| `npm run coverage` | unit, tool and jsdom tests, source files, under V8's coverage, reported by c8 | CI (in parts), proof |
 | `npm run gates` | `tools/crap.mjs` on the gated list | CI, proof |
 | `npm run baseline` | `tools/quality-baseline.mjs` on every module | CI, proof |
 | `npm run test:dom` | the smoke set on the built `write_on.html` (the journeys ran under coverage) | CI, proof |

@@ -17,15 +17,47 @@ permissions:
   contents: read
 
 jobs:
-  # Two jobs run side by side, neither waiting on the other, and a merge needs both green
-  # (docs/WORKFLOW.md, "CI"): the checks on the source, and the journeys in real browsers.
-  # tests/test-lists.test.js holds that each step runs in exactly one of them.
+  # Coverage and the journeys in real browsers run side by side, none waiting on another; `checks`
+  # waits for coverage and judges it. A merge needs `checks`, `journeys` and `deploy` green
+  # (docs/WORKFLOW.md, "CI"). tests/test-lists.test.js holds that each step runs in exactly one job.
+
+  # The unit, tool and jsdom tests, a third of the files on each runner (scripts/coverage-parts.js
+  # says which), each leaving what V8 recorded for `checks` to bring together.
+  coverage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false # one part's failure doesn't hide another's
+      matrix:
+        part: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+      # Installs the server's dependencies too (postinstall).
+      - run: npm ci
+      - name: Unit, tool and jsdom tests with coverage (source files), one part
+        run: npm run coverage -- --part ${{ matrix.part }}/${{ strategy.job-total }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-part-${{ matrix.part }}
+          path: coverage/
+          if-no-files-found: error
+          retention-days: 1
+
   checks:
     runs-on: ubuntu-latest
-    # 30 minutes since 23 December 2026: the suites grew with stream #259 and a slow runner took
-    # coverage alone to 15 minutes, so three passing runs in one evening were cut off at 20.
-    timeout-minutes: 30
+    timeout-minutes: 10
+    needs: coverage
+    # Always: a job skipped because a part failed or was cancelled would count as passed, and this
+    # check is required to merge. It runs whatever became of the parts, and its first step fails
+    # unless every one of them passed.
+    if: ${{ always() }}
     steps:
+      - name: Every part of coverage passed
+        run: test '${{ needs.coverage.result }}' = success
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -36,8 +68,13 @@ jobs:
         run: npm ci --prefix server && npm audit --prefix server --audit-level=moderate
       - name: Lint
         run: npm run lint
-      - name: Unit, tool and jsdom tests with coverage (source files)
-        run: npm run coverage
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: coverage-part-*
+          path: coverage/
+          merge-multiple: true
+      - name: The parts' coverage as one report; refused unless every test file ran in exactly one part
+        run: npm run coverage -- --merge
       - name: Gates for the listed modules (tools/gated-js.txt)
         run: npm run gates
       - name: The legacy modules' floors (tools/quality-baseline.json)

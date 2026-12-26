@@ -84,14 +84,19 @@ function checksJobs() {
   return jobs;
 }
 
-test('Checks splits into two jobs, and each command still runs in exactly one of them', function () {
+test('each command of Checks runs in exactly one job', function () {
   var jobs = checksJobs();
   // Each job installs for itself; everything else runs once, in this order.
+  assert.deepEqual(jobs.coverage.runs, [
+    'npm ci',
+    'npm run coverage -- --part ${{ matrix.part }}/${{ strategy.job-total }}'
+  ]);
   assert.deepEqual(jobs.checks.runs, [
+    "test '${{ needs.coverage.result }}' = success",
     'npm ci',
     'npm ci --prefix server && npm audit --prefix server --audit-level=moderate',
     'npm run lint',
-    'npm run coverage',
+    'npm run coverage -- --merge',
     'npm run gates',
     'npm run baseline',
     'npm run test:dom'
@@ -103,14 +108,28 @@ test('Checks splits into two jobs, and each command still runs in exactly one of
     'sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0',
     'npm run test:electron'
   ]);
-  assert.deepEqual(Object.keys(jobs), ['checks', 'journeys', 'deploy']);
+  assert.deepEqual(Object.keys(jobs), ['coverage', 'checks', 'journeys', 'deploy']);
 });
 
-test('the two Checks jobs run side by side, and neither can skip or forgive a step', function () {
+test('coverage runs as every part of the whole, and checks fails, never skips, unless each part passed', function () {
   var jobs = checksJobs();
-  ['checks', 'journeys'].forEach(function (name) {
+  // Parts 1 to n, the matrix alone: strategy.job-total is then n, and the merge refuses any other whole.
+  assert.match(jobs.coverage.text, /\n {6}matrix:\n {8}part: \[1, 2, 3\]\n {4}steps:/);
+  assert.match(jobs.coverage.text, /name: coverage-part-\$\{\{ matrix\.part \}\}\n\s*path: coverage\/\n\s*if-no-files-found: error/);
+  // A skipped job counts as a passed check on GitHub, so this one always runs and says it itself, first.
+  assert.match(jobs.checks.text, /\n {4}needs: coverage\n(.*\n)?.*if: \$\{\{ always\(\) \}\}\n {4}steps:\n {6}- name: [^\n]*\n {8}run: test '\$\{\{ needs\.coverage\.result \}\}' = success\n/);
+  assert.equal(jobs.checks.text.match(/\bif:/g).length, 1, 'no step of it is conditional');
+  assert.equal(jobs.checks.text.match(/\bneeds:/g).length, 1);
+});
+
+test('the Checks jobs run side by side, and none can skip or forgive a step', function () {
+  var jobs = checksJobs();
+  ['coverage', 'journeys', 'deploy'].forEach(function (name) {
+    assert.doesNotMatch(jobs[name].text, /^\s*(?:- )?(needs|if):/m, name);
+  });
+  ['coverage', 'checks', 'journeys'].forEach(function (name) {
     var text = jobs[name].text;
-    assert.doesNotMatch(text, /^\s*(?:- )?(needs|if|continue-on-error):/m, name);
+    assert.doesNotMatch(text, /continue-on-error/, name);
     assert.match(text, /uses: actions\/checkout@/, name + ' checks out');
     assert.match(text, /uses: actions\/setup-node@[^\n]*\n\s*with:\n\s*node-version-file: \.node-version/, name + ' sets up Node');
   });
