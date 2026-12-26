@@ -964,12 +964,11 @@
       return state.sourceMode || app.windowsUi.holding();
     }
 
-    function afterSyncPass(run) {
-      var book = syncBooks()[account.user.id];
-      app.windowsUi.meetStored(); // what another window wrote meanwhile is no draft the server's may be written over
+    function afterSyncPass(user, run) {
+      var book = syncBooks()[user.id];
       if (cannotTake()) run.changes = []; // Source was opened meanwhile and shows the text from before: the next pass fetches them again
       var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
-      whoseUi.keep(account.user.id);
+      whoseUi.keep(user.id);
       showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
       if (applied.touched.length || applied.dropped.length) {
         state.docs = applied.docs;
@@ -1054,7 +1053,8 @@
       }).then(function (run) {
         return run.status === 'ok' && account.user === user ? hosted.syncLog(user, run) : run;
       }).then(function (run) {
-        if (account.user === user) afterSyncPass(run);
+        app.windowsUi.meetStored(); // what another window wrote meanwhile is no draft the server's may be written over; nor is this one's turn, if that window signed them out
+        if (account.user === user) afterSyncPass(user, run);
         return run;
       }).finally(function () { whoseUi.ended(user.id); });
     }

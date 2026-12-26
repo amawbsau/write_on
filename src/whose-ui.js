@@ -165,6 +165,8 @@
       Object.assign(state.settings, Settings.withoutCredentials(state.settings));
       Object.assign(state, { internalClipboard: '', sprintResult: '', draftTagFilter: [], trimProposals: [], keptStumbles: {}, readerReport: null, aiReaders: null, lastExport: null });
       app.keepWriting.hideLeftOffNote();
+      app.starterUi.putAway();
+      el('recapCard').classList.add('wo-hidden');
       el('leftOffBtn').removeAttribute('aria-label');
       ['leftOffLine', 'toastContainer'].forEach(function (id) { el(id).textContent = ''; });
       ['draftsSearchInput', 'findInput'].forEach(function (id) { el(id).value = ''; });
