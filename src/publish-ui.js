@@ -240,6 +240,10 @@
       liAuthorUrnInput: 'authorUrn'
     };
 
+    // The sign-in under way, for this session only: the state it was started with, and a code the
+    // desktop app has already taken for it.
+    var signIn = { state: '', code: '' };
+
     function hasToken() {
       return Boolean((state.settings.linkedin || {}).accessToken);
     }
@@ -349,7 +353,9 @@
       var clientSecret = cfg.clientSecret;
       say('liConnStatus', 'Waiting for browser LinkedIn authorization…');
       var callbackRes = await window.electronAPI.startLinkedinOAuth({ authUrl: authUrl });
+      if (callbackRes.state !== signIn.state) throw new Error('That return isn’t from the sign-in you started here. Sign in again.');
       if (!clientSecret) {
+        signIn.code = callbackRes.code || '';
         fill('liAuthCodeInput', callbackRes.code || '');
         throw new Error('Authorized code received — enter the client secret and click Exchange code.');
       }
@@ -367,12 +373,13 @@
 
     async function startSignIn() {
       readFields();
-      var authUrl = Publish.buildLinkedinOAuthUrl({ clientId: state.settings.linkedin.clientId });
+      signIn = { state: Publish.newLinkedinState(), code: '' };
+      var authUrl = Publish.buildLinkedinOAuthUrl({ clientId: state.settings.linkedin.clientId, state: signIn.state });
       if (window.electronAPI && typeof window.electronAPI.startLinkedinOAuth === 'function') {
         return signInOnDesktop(authUrl);
       }
       app.openExternalUrl(authUrl);
-      say('liConnStatus', 'Sign in on LinkedIn tab, then copy ?code= from the redirect URL and click Exchange code.');
+      say('liConnStatus', 'Sign in on LinkedIn tab, then paste the whole address it sends your browser to and click Exchange code.');
       var code = el('liAuthCodeInput');
       if (code) code.focus();
       return { opened: true, authUrl: authUrl };
@@ -388,9 +395,9 @@
 
     async function exchangeCode() {
       readFields();
-      var code = trimmed('liAuthCodeInput');
-      if (!code) return say('liConnStatus', 'Paste the ?code= value first.');
+      var pasted = trimmed('liAuthCodeInput');
       try {
+        var code = pasted && pasted === signIn.code ? pasted : Publish.linkedinCodeFrom(pasted, signIn.state);
         say('liConnStatus', 'Exchanging code…');
         var proxyUrl = state.settings.ghost.proxyUrl;
         var tok = await Publish.exchangeLinkedinAuthCode({
@@ -399,6 +406,7 @@
           clientSecret: state.settings.linkedin.clientSecret,
           proxyUrl: proxyUrl
         });
+        signIn = { state: '', code: '' };
         await connectWithToken(tok.accessToken, { proxyUrl: proxyUrl });
       } catch (err) {
         say('liConnStatus', why(err, 'Exchange failed'));

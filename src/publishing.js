@@ -1013,12 +1013,33 @@
     };
   }
 
+  /** A sign-in's state: 32 random bytes as hex. LinkedIn hands it back with the code, so the return can be told to be this sign-in's. */
+  function newLinkedinState() {
+    return Array.from(root.crypto.getRandomValues(new Uint8Array(32)), function (b) {
+      return b.toString(16).padStart(2, '0');
+    }).join('');
+  }
+
+  /**
+   * The code in the address LinkedIn sent the browser to, once its state is the one this sign-in
+   * was started with. Anything else is refused in words, a code on its own too.
+   */
+  function linkedinCodeFrom(address, state) {
+    var pasted = String(address || '').trim();
+    if (!pasted) throw new Error('Paste the address LinkedIn sent your browser to first.');
+    var query = new URLSearchParams(pasted.slice(pasted.indexOf('?') + 1).replace(/#.*$/, ''));
+    if (!query.get('state')) throw new Error('Paste the whole address, from http:// to its end, not only the code.');
+    if (!state || query.get('state') !== state) throw new Error('That address isn’t from the sign-in you started here. Click Authorize LinkedIn and sign in again.');
+    if (!query.get('code')) throw new Error('LinkedIn sent no code: ' + (query.get('error_description') || query.get('error') || 'sign in again') + '.');
+    return query.get('code');
+  }
+
   function buildLinkedinOAuthUrl(opts) {
     var o = opts || {};
     var clientId = String(o.clientId || '').trim();
     if (!clientId) throw new Error('Enter your LinkedIn Client ID first.');
     var redirectUri = o.redirectUri || 'http://127.0.0.1:43821/linkedin/callback';
-    var state = o.state || 'wo_' + Math.random().toString(36).slice(2, 10);
+    var state = o.state || newLinkedinState();
     var scope = o.scope || 'openid profile w_member_social';
     var params = [
       'response_type=code',
@@ -1257,6 +1278,8 @@
     escapeLinkedinCommentary: escapeLinkedinCommentary,
     stripLinkedinMentionsForClipboard: stripLinkedinMentionsForClipboard,
     formatDraftForLinkedin: formatDraftForLinkedin,
+    newLinkedinState: newLinkedinState,
+    linkedinCodeFrom: linkedinCodeFrom,
     buildLinkedinOAuthUrl: buildLinkedinOAuthUrl,
     exchangeLinkedinAuthCode: exchangeLinkedinAuthCode,
     fetchLinkedinMemberProfile: fetchLinkedinMemberProfile,
