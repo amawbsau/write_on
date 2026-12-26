@@ -379,6 +379,7 @@
     function begin(found, own) {
       last = local = own ? read(app.docsKey) : found;
       alone = own;
+      open = state.activeDocId;
     }
 
     /** The recovery copy has been read, and `taken` if the drafts are now its. */

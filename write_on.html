@@ -67184,6 +67184,7 @@ module.exports = {
     function begin(found, own) {
       last = local = own ? read(app.docsKey) : found;
       alone = own;
+      open = state.activeDocId;
     }
 
     /** The recovery copy has been read, and `taken` if the drafts are now its. */
@@ -74785,6 +74786,7 @@ module.exports = {
 
   function switchDraft(docId) {
     settleTyping();
+    windowsUi.noteEdits(); // words not saved yet are dated before the draft is left
     closeTimelapse(); // Time-Lapse is of one draft
     if (state.sourceMode) toggleSourceMode();
     state.activeDocId = docId;

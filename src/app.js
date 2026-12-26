@@ -5999,6 +5999,7 @@
 
   function switchDraft(docId) {
     settleTyping();
+    windowsUi.noteEdits(); // words not saved yet are dated before the draft is left
     closeTimelapse(); // Time-Lapse is of one draft
     if (state.sourceMode) toggleSourceMode();
     state.activeDocId = docId;
