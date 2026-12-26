@@ -211,7 +211,8 @@ wait on a second run of the same tree), in two jobs that run side by side:
 A third job, `deploy`, builds and runs the hosted app's deploy (`deploy/smoke.sh`). The Windows
 package and the visual suite run only in the proof. A workflow of its own, `windows.yml`, runs the
 packaged app and the browser launcher on Windows when a file they are made from changes; it isn't
-a required check ([RELEASING.md](RELEASING.md)). If CI fails, reproduce it locally, fix it,
+a required check ([RELEASING.md](RELEASING.md)). `release.yml` publishes the Windows app; only the
+owner starts it. If CI fails, reproduce it locally, fix it,
 push the fix once. Re-run a job only after an infrastructure failure, and only once.
 
 Open pull requests as drafts; a session has one. Never wait on a timed check-in. Once it has

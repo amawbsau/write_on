@@ -1,0 +1,40 @@
+name: Release
+
+# Publishes the Windows app on the Releases page (docs/RELEASING.md): the zip the Windows workflow
+# tested, never a new build. By hand only, from main only; scripts/release.js checks everything
+# before it publishes and says in the run's summary why it refuses. It installs nothing: the job
+# may write to the repository, so it runs this repository's own script and `gh`, and no dependency.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The full id of a commit on main (the newest, if left empty)
+        required: false
+        type: string
+
+concurrency:
+  group: release # one at a time, and a running release is never cancelled
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write # the release and its tag
+      actions: read # the runs, their jobs and the tested zip
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # to know what is on main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - name: Check, then publish the zip Windows tested
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ inputs.commit }}
+        run: node scripts/release.js
