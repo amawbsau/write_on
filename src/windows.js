@@ -151,8 +151,16 @@
    */
   function old(key, v, sides) {
     var known = v.seen.some(function (was) { return same(was, v.there); });
+    if (wroteIt(key, sides)) return true;
     if (TEXT.indexOf(key) !== -1) return ageOver('editedAt', sides) < 0 && (known || !v.own);
     return known && (isWords(key) || ageOver('updatedAt', sides) <= 0);
+  }
+
+  /** Whether the words stored are this window's own of lately, of the same edit: what is here went on from them. */
+  function wroteIt(key, sides) {
+    return TEXT.indexOf(key) !== -1 && sides.wrote.some(function (now) {
+      return same(now[key], sides.there[key]) && now.editedAt === sides.there.editedAt;
+    });
   }
 
   /** How much later the version stored is than the one this window knew, by one of its dates. */
@@ -310,6 +318,7 @@
     if (!sides.here) return onlyThere(sides);
     sides.base = sides.base || {};
     sides.seen = sides.seen.filter(Boolean);
+    sides.wrote = sides.writes.map(function (w) { return w.now; }).filter(Boolean);
     // This window's own writes that the draft still holds (words since moved to a copy are safe there) and the other may not have seen.
     sides.writes = sides.writes.filter(function (w) { return w.was && w.now && holds(w.was, w.now, sides.base) && !saw(w, sides.there); });
     return differ(sides.here, sides.there) && settled(sides, drafts, ways) || onBoth(sides, ways);
@@ -342,12 +351,12 @@
    * The drafts here (`ours`) with those `stored` now. `known`: { base: the drafts this window last
    * knew stored; of the last moment, seen: those it knew stored before that, a list each time, and
    * writes: what it wrote itself, [{ was, now, at }], the drafts before and after and when; held:
-   * the last join's `waiting` }. `ways`: { copyId(text), the id of a version kept apart, always the
+   * the last join's `waiting`; made: the copies past joins made here, as they were made }. `ways`: { copyId(text), the id of a version kept apart, always the
    * same for the same text; holds(id): whether the draft can't be changed here just now }. Nothing given is changed. Gives
    * { docs (each as it now is; those that only came first, a copy after its draft), taken (ids whose
    * words or marks changed from ours), gone (ids no longer stored), moved ({ id: the id that what
    * was here now has }), both (the titles kept twice), apart (the ids of
-   * the drafts that made), waiting ({ id: { base, draft } }, what a held
+   * the drafts that made), made (those drafts as first made), waiting ({ id: { base, draft } }, what a held
    * draft is to become, null for gone), lacks (whether what is stored lacks something of this) }.
    */
   function join(ours, stored, known, ways) {
@@ -356,8 +365,10 @@
     var base = byId(known.base);
     var seen = known.seen.map(byId);
     var writes = known.writes.map(function (w) { return { was: byId(w.was), now: byId(w.now), at: w.at }; });
+    var made = byId(known.made || []);
+    Object.keys(made).forEach(function (id) { base[id] = base[id] || made[id]; }); // the other window makes the same: it isn't news
     var waited = known.held || {};
-    var out = { docs: [], taken: [], gone: [], moved: {}, both: [], apart: [], waiting: {}, lacks: false };
+    var out = { docs: [], taken: [], gone: [], moved: {}, both: [], apart: [], made: [], waiting: {}, lacks: false };
 
     function wait(id, row) {
       out.waiting[id] = { base: base[id] ? draftOf(base[id]) : null, draft: row.draft && draftOf(row.draft) };
@@ -386,6 +397,7 @@
       if (row.moved) out.moved[id] = row.copy.id;
       if (row.on) out.docs = out.docs.filter(function (doc) { return doc.id !== row.copy.id; }); // as it was stored: this has more
       if (row.on || (!here[row.copy.id] && !there[row.copy.id])) out.docs.push(draftOf(row.copy));
+      if (!row.on) out.made.push(draftOf(row.copy));
     }
 
     function sidesOf(id, mine) {

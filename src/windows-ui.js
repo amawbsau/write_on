@@ -36,6 +36,7 @@
     var waiting = {}; // what a draft that can't be changed here just now is to become (Windows.join)
     var heard = []; // [{ raw, at }]: the storage events' values of the last moment
     var awaited = null; // a value read before its event came: the events until then are of older ones
+    var made = {}; // { id: the draft kept apart here, as it was made }, until the page closes
     var told = {}; // { id: true }: the drafts kept apart that the writer has been told of
     var owed = false; // a save another window's makes necessary, put off
     var answered = 0; // when the last such save was made
@@ -124,13 +125,15 @@
         base: docsIn(last),
         seen: lately.map(function (p) { return docsIn(p.raw); }),
         writes: lately.filter(function (p) { return p.now; }).map(function (p) { return { was: docsIn(p.raw), now: docsIn(p.now), at: p.at }; }),
-        held: waiting
+        held: waiting,
+        made: Object.keys(made).map(function (id) { return made[id]; })
       }, {
         copyId: function (text) { return 'doc_' + Sync.sum(text).replace(/\./g, '_'); },
         holds: function (id) { return id === state.activeDocId && busy(); }
       });
       if (raw !== last) nowStored(raw, false);
       waiting = out.waiting;
+      out.made.forEach(function (doc) { made[doc.id] = JSON.parse(JSON.stringify(doc)); });
       take(out);
       return { lacks: out.lacks, brought: out.taken.length + out.both.length + out.gone.length > 0 };
     }

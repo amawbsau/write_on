@@ -23,7 +23,7 @@ function texts(out) { return out.docs.map(text); }
 function join(ours, stored, base, more) {
   var m = more || {};
   return Windows.join(ours, stored, {
-    base: base, seen: m.seen || m.past || [], writes: (m.past || []).map(function (was) { return { was: was, now: base, at: 900 }; }), held: m.held
+    base: base, seen: m.seen || m.past || [], writes: m.writes || (m.past || []).map(function (was) { return { was: was, now: base, at: 900 }; }), held: m.held
   }, {
     copyId: function (version) { return 'copy' + version.length; },
     holds: m.holds || function () { return false; }
@@ -222,6 +222,26 @@ test('once this window’s words have moved to a copy, the other goes on in the 
   var out = Windows.join([first], [draft('H', 'Words of A. More.', { updatedAt: 1050, editedAt: 1050 })], {
     base: [first], seen: [[H0], [mine]], writes: [{ was: [H0], now: [mine], at: 802 }, { was: [mine], now: [first], at: 804 }]
   }, { copyId: function () { return 'copy'; }, holds: function () { return false; } });
+  assert.deepEqual([texts(out), out.both], [['H: Words of A. More.'], []]);
+});
+
+test('a copy made in both windows is one draft, though this one has written on in it', function () {
+  var ways = { copyId: function (version) { return 'copy' + version.length; }, holds: function () { return false; } };
+  var first = draft('H', 'Words of A.', { editedAt: 800 });
+  var mine = draft('H', 'Words of B.', { editedAt: 800 });
+  var out = Windows.join([mine], [first], { base: [mine], seen: [[H0]], writes: [{ was: [H0], now: [mine], at: 800 }] }, ways);
+  assert.deepEqual(out.made.map(function (d) { return d.blocks[1].variants[0]; }), ['Words of B.']);
+  var on = draft(out.made[0].id, 'Words of B. More.', { editedAt: 1200, title: 'H', filePath: null });
+  on.blocks[0] = out.made[0].blocks[0];
+  on.blocks[1].id = out.made[0].blocks[1].id;
+  var next = Windows.join([first, on], [first, out.made[0]], { base: [first], seen: [[mine]], writes: [], made: out.made }, ways);
+  assert.deepEqual([texts(next), next.both, next.lacks], [['H: Words of A.', out.made[0].id + ': Words of B. More.'], [], true]);
+});
+
+test('this window’s own words coming back are no news, whatever it met in between', function () {
+  var mine = draft('H', 'Words of A.', { editedAt: 800 });
+  var theirs = draft('H', 'Words of B.', { editedAt: 800 });
+  var out = join([draft('H', 'Words of A. More.', { editedAt: 1200 })], [mine], [theirs], { seen: [[H0], [mine]], writes: [{ was: [H0], now: [mine], at: 800 }] });
   assert.deepEqual([texts(out), out.both], [['H: Words of A. More.'], []]);
 });
 
