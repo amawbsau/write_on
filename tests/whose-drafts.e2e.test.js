@@ -570,7 +570,14 @@ async function anyOrder(seed) {
   await close(ctx);
 }
 
-test('two people taking turns in any order: nothing of one’s reaches the other, and nothing is lost', { timeout: 600000 }, async function () {
-  for (var seed = FROM; seed < FROM + SEEDS; seed += 1) await anyOrder(seed);
+test('two people taking turns in any order: nothing of one’s reaches the other, and nothing is lost', { timeout: 60000 + 40000 * SEEDS }, async function () {
+  for (var seed = FROM; seed < FROM + SEEDS; seed += 1) {
+    try {
+      await anyOrder(seed);
+    } catch (err) {
+      if (err.message.indexOf('seed ') !== 0) err.message = 'seed ' + seed + ': ' + err.message;
+      throw err;
+    }
+  }
 });
 test('seed 302: a draft taken out of the Library while signed out, its account back before the other', function () { return anyOrder(302); });
