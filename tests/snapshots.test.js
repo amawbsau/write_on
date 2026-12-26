@@ -119,10 +119,21 @@ test('the archive is stored as JSON under the draft id, and read back safely', f
   assert.equal(Snap.archiveKey('doc_1'), 'writeon_snapshots_v1:doc_1');
   var stored = Snap.serialize([snap('s1', 1)]);
   assert.deepEqual(Snap.parse(stored).map(function (s) { return s.id; }), ['s1']);
-  assert.deepEqual(Snap.parse('not json'), []);
-  assert.deepEqual(Snap.parse(null), []);
-  assert.deepEqual(Snap.parse('{"a":1}'), []);
-  assert.deepEqual(Snap.parse('[1, {"id":"ok","timestamp":1,"blocksJson":"[]"}, {"id":"x"}]').map(function (s) { return s.id; }), ['ok']);
+  [null, undefined, '', '[]'].forEach(function (raw) { assert.deepEqual(Snap.parse(raw), [], 'nothing stored'); });
+});
+
+test('what is damaged in an archive is kept in it, once, never shown and never dropped (ADR 0080)', function () {
+  function texts(list) { return list.map(function (s) { return s.blocksJson; }); }
+  assert.deepEqual(texts(Snap.parse('not json')), ['not json']);
+  assert.deepEqual(texts(Snap.parse('{"a":1}')), ['{"a":1}']);
+  assert.deepEqual(texts(Snap.parse({ a: 1 })), ['{"a":1}']);
+  var list = Snap.parse('[1, {"id":"ok","timestamp":1,"blocksJson":"[]"}, {"id":"x"}, "half"]');
+  assert.deepEqual(texts(list), ['1', '[]', '{"id":"x"}', 'half']);
+  assert.deepEqual(Snap.readable(list).map(function (s) { return s.id; }), ['ok']);
+  var again = Snap.parse(Snap.serialize(Snap.merge(list, [snap('new', NOW)])));
+  assert.deepEqual(texts(again).slice(0, 3), ['1', '{"id":"x"}', 'half'], 'first in the list, as they were');
+  assert.equal(again.length, 5);
+  assert.deepEqual(texts(Snap.prune(again, 7, NOW)), ['1', '{"id":"x"}', 'half', texts([snap('new', NOW)])[0]]);
 });
 
 test('every snapshot is kept by default; a time limit drops older ones but never the newest', function () {

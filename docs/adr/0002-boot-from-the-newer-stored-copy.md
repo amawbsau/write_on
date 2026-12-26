@@ -11,7 +11,7 @@ Rev_04 keeps two copies of the drafts in the browser: localStorage (the primary 
 
 1. **Boot compares the two copies** (`src/storage-policy.js`, `chooseDocsPayload`): it takes the recovery copy when it holds a draft edited later than any in the local copy, or when it is the only copy; otherwise the local copy.
 2. **A Welcome draft is saved only after the recovery copy is read**, so it never overwrites drafts it hasn't seen.
-3. **The switch happens only before the first edit.** If someone types before IndexedDB answers (a few milliseconds), their session stands and is saved as usual.
+3. **The switch happens only before the first edit.** If someone types before IndexedDB answers (a few milliseconds), their session stands and is saved as usual. *(Replaced by [ADR 0080](0080-nothing-stored-is-written-over-unread.md): both are kept.)*
 4. **One IndexedDB connection is reused** for the page's life, not one per save.
 
 ## Consequences

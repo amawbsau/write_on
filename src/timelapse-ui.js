@@ -16,6 +16,9 @@
   var Snapshots = root.WriteOnSnapshots;
   var TodaysInk = root.WriteOnTodaysInk;
 
+  var UNREAD = 'The older snapshots couldn’t be read just now. They are still stored: open Time-Lapse again to try once more.';
+  var DAMAGED = 'Some older snapshots are damaged and can’t be shown. They are kept as they are.';
+
   function install(app) {
     var state = app.state;
     var el = app.el;
@@ -24,9 +27,7 @@
     var activeDoc = app.activeDoc;
     var saveToStorage = app.saveToStorage;
     var renderPageBlocks = app.renderPageBlocks;
-    var idbGet = app.idbGet;
-    var idbPut = app.idbPut;
-    var idbDelete = app.idbDelete;
+    var device = app.device;
 
     /**
      * A Time-Lapse snapshot of the draft as it is; one that
@@ -51,50 +52,42 @@
       archiveOldSnapshots(doc);
     }
 
-    /* Each draft's archive of older snapshots, in IndexedDB beside the recovery copy (ADR 0009). */
+    /*
+     * Each draft's archive of older snapshots, in IndexedDB beside the recovery copy (ADR 0009). A
+     * change reads it and writes it in one transaction, so an archive that can't be read is never
+     * written over, nor one another window has added to since (ADR 0080).
+     */
 
-    function snapshotArchiveRead(docId) {
-      return idbGet(Snapshots.archiveKey(docId)).then(Snapshots.parse);
-    }
-
-    /** The draft's archived snapshots, read once and then kept in memory. */
-    function loadSnapshotArchive(docId) {
-      if (!state.snapshotArchives[docId]) {
-        state.snapshotArchives[docId] = snapshotArchiveRead(docId);
-      }
-      return state.snapshotArchives[docId];
-    }
-
-    /** One archive write at a time, so two never read the same old list. */
+    /** One archive change at a time. */
     function queueSnapshotWork(work) {
       state.snapshotQueue = state.snapshotQueue.then(work, work);
       return state.snapshotQueue;
     }
 
-    function writeSnapshotArchive(docId, list) {
-      return idbPut(Snapshots.archiveKey(docId), Snapshots.serialize(list)).then(function () {
-        state.snapshotArchives[docId] = Promise.resolve(list);
-        return list;
+    /** `change(archived)` gives the archive's new list, or null to leave it as it is. */
+    function changeSnapshotArchive(docId, change) {
+      return device.update(Snapshots.archiveKey(docId), function (raw) {
+        var list = change(Snapshots.parse(raw));
+        return list && Snapshots.serialize(list);
       });
     }
 
     /**
      * Snapshots past the recent ones go to the archive, and leave the draft only once written there.
-     * Where the archive can't be written they stay with the draft: none is dropped, and the writer is told once.
+     * Where the archive can't be read or written they stay with the draft: none is dropped, and the writer is told once.
      */
     function archiveOldSnapshots(doc) {
       if (!Snapshots.overflow(doc.meta.historySnapshots).archive.length) return state.snapshotQueue;
       return queueSnapshotWork(function () {
         var moving = Snapshots.overflow(doc.meta.historySnapshots).archive;
         if (!moving.length) return null;
-        return loadSnapshotArchive(doc.id).then(function (archived) {
-          return writeSnapshotArchive(doc.id, Snapshots.merge(archived, moving));
+        return changeSnapshotArchive(doc.id, function (archived) {
+          return Snapshots.merge(archived, moving);
         }).then(function () {
           doc.meta.historySnapshots = Snapshots.without(doc.meta.historySnapshots, moving);
           scheduleSave();
           checkStorageSpace();
         }, function () {
-          state.snapshotArchives[doc.id] = null;
           warnOnce('archive', 'Older snapshots can’t be moved to this device’s database, so they stay with the draft. Nothing is dropped, but storage may fill: you can set a time limit for snapshots in Settings.');
         });
       });
@@ -129,14 +122,16 @@
       var now = Date.now();
       return Promise.all(state.docs.map(function (doc) {
         return queueSnapshotWork(function () {
-          return loadSnapshotArchive(doc.id).then(function (archived) {
-            var kept = Snapshots.prune(allSnapshotsOf(doc, archived), days, now);
-            var gone = Snapshots.without(allSnapshotsOf(doc, archived), kept);
-            if (!gone.length) return false;
-            doc.meta.historySnapshots = Snapshots.without(doc.meta.historySnapshots, gone);
+          var gone = [];
+          return changeSnapshotArchive(doc.id, function (archived) {
+            var all = allSnapshotsOf(doc, archived);
+            gone = Snapshots.without(all, Snapshots.prune(all, days, now));
             var left = Snapshots.without(archived, gone);
-            return (left.length === archived.length ? Promise.resolve() : writeSnapshotArchive(doc.id, left)).then(function () { return true; });
-          });
+            return left.length === archived.length ? null : left;
+          }).then(function () {
+            doc.meta.historySnapshots = Snapshots.without(doc.meta.historySnapshots, gone);
+            return gone.length > 0;
+          }, function () { return false; }); // not read or not written: at the next launch
         });
       })).then(function (changed) {
         if (changed.indexOf(true) !== -1) saveToStorage();
@@ -145,9 +140,8 @@
     }
 
     function forgetSnapshotArchive(docId) {
-      delete state.snapshotArchives[docId];
       return queueSnapshotWork(function () {
-        return idbDelete(Snapshots.archiveKey(docId)).catch(function () {});
+        return device.remove(Snapshots.archiveKey(docId)).catch(function () {});
       });
     }
 
@@ -213,14 +207,28 @@
       state.timelapseSnapshots = allSnapshotsOf(doc, []);
       el('timelapseBar').classList.remove('wo-hidden');
       showTimelapseSnapshots(null);
-      state.timelapseReady = loadSnapshotArchive(doc.id).then(function (archived) {
+      sayUnread('');
+      state.timelapseReady = device.get(Snapshots.archiveKey(doc.id)).then(function (raw) {
         if (!timelapseOn(doc)) return false;
+        var archived = Snapshots.parse(raw);
+        var older = Snapshots.readable(archived);
         var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
-        state.timelapseSnapshots = allSnapshotsOf(doc, archived);
+        // With those on show already: one of them may have moved to the archive since it was read.
+        state.timelapseSnapshots = allSnapshotsOf(doc, Snapshots.merge(older, state.timelapseSnapshots));
         showTimelapseSnapshots(shown);
+        if (older.length < archived.length) sayUnread(DAMAGED);
         return true;
-      }, function () { return false; });
+      }, function () {
+        if (timelapseOn(doc)) sayUnread(UNREAD);
+        return false;
+      });
       return true;
+    }
+
+    /** Beside the scrubber, that there are older snapshots it doesn't show; '' for nothing to say. */
+    function sayUnread(message) {
+      el('timelapseUnread').textContent = message;
+      el('timelapseUnread').classList.toggle('wo-hidden', !message);
     }
 
     /** The scrubber over every snapshot, on `shown` (or the newest). */

@@ -5678,6 +5678,13 @@ html:is(.wo-mode-write, .wo-mode-edits) .wo-abstract-pill {
   max-width: 100%;
 }
 
+.wo-timelapse-unread {
+  flex-basis: 100%;
+  order: 1;
+  margin: 0;
+  font-size: calc(12px + var(--wo-chrome-step));
+}
+
 /* Compare with an earlier snapshot (writing help item 8): naming a revision pass, and the comparison */
 .wo-timelapse-name {
   flex-basis: 100%;
@@ -14100,6 +14107,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           <div class="wo-walk-info">
             <strong id="timelapseLabel">Snapshot</strong>
           </div>
+          <p id="timelapseUnread" class="wo-timelapse-unread wo-hidden" role="status"></p>
           <div class="wo-walk-actions wo-timelapse-controls">
             <input id="timelapseRange" type="range" aria-label="Draft history snapshot" min="0" max="0" value="0" />
             <button id="timelapseRestoreBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Restore this snapshot</button>
@@ -28206,7 +28214,85 @@ module.exports = {
     return { source: 'none', payload: null, raw: null };
   }
 
+  /** Whether something is stored that isn't a payload of drafts: damaged, so not to be written over unasked. */
+  function unreadable(raw) {
+    if (raw === null || raw === undefined || raw === '') return false;
+    try {
+      return !Array.isArray(JSON.parse(raw).docs);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /*
+   * While the recovery copy can't be read (ADR 0080) the local copy is stored alone, each draft with
+   * the updatedAt it had when the page opened, and a draft made since with none; editedAt moves on as
+   * ever. So the next launch still finds the recovery copy the newer, and knows by a draft's
+   * editedAt being after its updatedAt that it was written in meanwhile.
+   */
+
+  function dateOf(value) {
+    var at = Number(value);
+    return at > 0 ? at : 0;
+  }
+
+  /** When each draft was saved: { id: updatedAt }. */
+  function savedDates(docs) {
+    var dates = {};
+    docs.forEach(function (doc) { dates[doc.id] = dateOf(doc.updatedAt); });
+    return dates;
+  }
+
+  function holdDates(docs, dates) {
+    docs.forEach(function (doc) {
+      if (dates[doc.id]) doc.updatedAt = dates[doc.id];
+      else delete doc.updatedAt;
+    });
+  }
+
+  function writtenMeanwhile(doc) {
+    return dateOf(doc.editedAt) > dateOf(doc.updatedAt);
+  }
+
+  /** Once the recovery copy is read, held drafts are dated by their last edit again. True if any was held. */
+  function releaseDates(docs) {
+    var held = docs.filter(writtenMeanwhile);
+    held.forEach(function (doc) { doc.updatedAt = doc.editedAt; });
+    return held.length > 0;
+  }
+
+  /**
+   * The newer recovery copy's drafts (`stored`), with the drafts here (`docs`) that were written in
+   * without having seen them. One in both stays under its id where it changed only here; where both
+   * changed, the stored version follows it as a draft of its own, with no file, since one draft
+   * keeps a file. `ways`: { untouched(doc), same(a, b), copyId() }. Gives { docs, kept (the ids kept
+   * from here), both (the titles kept twice) }.
+   */
+  function joinDrafts(docs, stored, ways) {
+    var written = docs.filter(function (doc) { return writtenMeanwhile(doc) && !ways.untouched(doc); });
+    var out = { docs: [], kept: [], both: [] };
+    function keep(doc) {
+      out.docs.push(doc);
+      out.kept.push(doc.id);
+    }
+    written.filter(function (doc) { return !stored.some(function (s) { return s.id === doc.id; }); }).forEach(keep);
+    stored.forEach(function (theirs) {
+      var ours = written.filter(function (doc) { return doc.id === theirs.id; })[0];
+      if (!ours || ways.same(ours, theirs)) return void out.docs.push(theirs);
+      keep(ours);
+      if (dateOf(theirs.updatedAt) <= dateOf(ours.updatedAt)) return; // ours was written on from it
+      out.docs.push(Object.assign({}, theirs, { id: ways.copyId(), filePath: null }));
+      out.both.push(theirs.title || 'Untitled');
+    });
+    return out;
+  }
+
   var WriteOnStoragePolicy = {
+    unreadable: unreadable,
+    savedDates: savedDates,
+    holdDates: holdDates,
+    releaseDates: releaseDates,
+    joinDrafts: joinDrafts,
     parseDocsPayload: parseDocsPayload,
     newestEdit: newestEdit,
     chooseDocsPayload: chooseDocsPayload
@@ -28215,6 +28301,115 @@ module.exports = {
   root.WriteOnStoragePolicy = WriteOnStoragePolicy;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnStoragePolicy;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's database on this device: one IndexedDB store of values by key (ADR 0002, ADR 0009). It
+ * says "nothing stored" (null) only when it has looked: an open or a read that fails rejects, so
+ * nothing is ever written over a value that couldn't be read (ADR 0080). `update` reads and writes
+ * in one transaction, so two windows can't write over each other's changes.
+ * The page passes in the browser's IndexedDB; without one there is nothing stored and nothing can be.
+ */
+(function (root) {
+  'use strict';
+
+  var NAME = 'writeon_idb_v1';
+  var STORE = 'kv';
+
+  function none() {
+    return Promise.reject(new Error('IndexedDB unavailable'));
+  }
+
+  function valueOf(req) {
+    return req.result === undefined ? null : req.result;
+  }
+
+  function create(factory) {
+    var connection = null;
+
+    // One connection, opened on first use and reused; dropped if the browser closes it or it fails.
+    function open() {
+      if (connection) return connection;
+      connection = new Promise(function (resolve, reject) {
+        var req = factory.open(NAME, 1);
+        req.onupgradeneeded = function () {
+          var db = req.result;
+          if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+        };
+        req.onsuccess = function () {
+          var db = req.result;
+          db.onclose = function () { connection = null; };
+          db.onversionchange = function () { db.close(); connection = null; };
+          resolve(db);
+        };
+        req.onerror = function () { reject(req.error || new Error('IndexedDB open failed')); };
+      });
+      connection.catch(function () { connection = null; });
+      return connection;
+    }
+
+    /** One transaction: `work(store, tx)` asks for what it needs; resolves to what `result()` gives once it is done. */
+    function run(mode, work, result) {
+      return open().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx;
+          try {
+            tx = db.transaction(STORE, mode);
+          } catch (err) { // a connection the browser has lost: the next try opens another
+            connection = null;
+            throw err;
+          }
+          function failed() { reject(tx.error || new Error('IndexedDB ' + mode + ' failed')); }
+          tx.oncomplete = function () { resolve(result()); };
+          tx.onerror = failed;
+          tx.onabort = failed;
+          work(tx.objectStore(STORE));
+        });
+      });
+    }
+
+    /** What is stored under `key`, or null when nothing is. Rejects when it can't be read. */
+    function get(key) {
+      if (!factory) return Promise.resolve(null);
+      var req;
+      return run('readonly', function (store) { req = store.get(key); }, function () { return valueOf(req); });
+    }
+
+    function put(key, value) {
+      if (!factory) return none();
+      return run('readwrite', function (store) { store.put(value, key); }, function () { return true; });
+    }
+
+    function remove(key) {
+      if (!factory) return none();
+      return run('readwrite', function (store) { store.delete(key); }, function () { return true; });
+    }
+
+    /** `change(value)` gives what to store in its place, or null to leave it; read and written in one transaction. */
+    function update(key, change) {
+      if (!factory) return change(null) === null ? Promise.resolve(false) : none();
+      var wrote = false;
+      return run('readwrite', function (store) {
+        var req = store.get(key);
+        req.onsuccess = function () {
+          var next = change(valueOf(req));
+          if (next === null) return;
+          wrote = true;
+          store.put(next, key);
+        };
+      }, function () { return wrote; });
+    }
+
+    return { get: get, put: put, remove: remove, update: update };
+  }
+
+  var WriteOnDeviceDb = { create: create };
+
+  root.WriteOnDeviceDb = WriteOnDeviceDb;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnDeviceDb;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -28511,7 +28706,7 @@ module.exports = {
     if (s.state === 'failed') return needs(s.text, s.title, 'retry');
     if (s.state === 'recovery') return needs(s.text, s.title, null);
     var text = s.state === 'saved' ? savedLine(s, sync, Number(now) || Date.now()) : (s.text || '');
-    return syncNeeds(sync) || { tone: 'calm', text: text, title: s.title || '', act: null, detail: [text].filter(Boolean) };
+    return syncNeeds(sync) || { tone: 'calm', text: text, title: s.title || '', act: null, detail: [text, s.title].filter(Boolean) };
   }
 
   /**
@@ -40086,13 +40281,18 @@ module.exports = {
     return { docs: [blank, sample], activeDocId: blank.id, sampleId: sample.id };
   }
 
+  /** The recovery copy brought the drafts back, or couldn't be read: not a new writer, as far as can be told (ADR 0080). */
+  function hasDrafts(boot) {
+    return boot.source === 'recovery' || boot.source === 'unread';
+  }
+
   /**
    * Whether the line is offered: on a first launch (`boot.firstRun`) or while this device still owes
    * it (`boot.owed`), not over a recovered copy, not once anything has been written, and not in the
    * journeys' kit.
    */
   function offers(boot) {
-    return Boolean(boot && (boot.firstRun || boot.owed)) && boot.source !== 'recovery' && !boot.edited && !boot.sampleFirst;
+    return Boolean(boot && (boot.firstRun || boot.owed)) && !hasDrafts(boot) && !boot.edited && !boot.sampleFirst;
   }
 
   /**
@@ -40107,7 +40307,7 @@ module.exports = {
 
   /** Whether this launch is one that owes the line: a first launch, not one whose drafts the recovery copy brought back. */
   function owes(boot) {
-    return Boolean(boot && boot.firstRun) && boot.source !== 'recovery' && !boot.sampleFirst;
+    return Boolean(boot && boot.firstRun) && !hasDrafts(boot) && !boot.sampleFirst;
   }
 
   /** What the settings say is owed: `{ left, sample }`. Anything but a count from 1 to OPENINGS owes nothing. */
@@ -42435,6 +42635,7 @@ module.exports = {
   var SESSION_LABEL = 'Start of session';
   var REVISION_LABEL = 'Revision pass';
   var NAME_MAX = 80;
+  var DAMAGED = 'damaged';
   var ARCHIVE_PREFIX = 'writeon_snapshots_v1:';
   var DAY = 24 * 60 * 60 * 1000;
   var FULL_AT = 80;
@@ -42640,23 +42841,47 @@ module.exports = {
     return Boolean(s) && typeof s.id === 'string' && typeof s.timestamp === 'number' && typeof s.blocksJson === 'string';
   }
 
-  /** An archive read back: its snapshots, or none when it can't be read. */
+  /*
+   * What is stored in an archive but can't be read is kept in it, never written over (ADR 0080): as
+   * an entry of the same shape, first in the list, its blocksJson the text as it was found. It is no
+   * snapshot to show, and a time limit leaves it.
+   */
+  function damaged(text) {
+    return { id: Core.nextId(DAMAGED), label: 'Couldn’t be read', timestamp: 0, words: 0, blocksJson: text };
+  }
+
+  function isDamaged(s) {
+    return s.id.indexOf(DAMAGED + '_') === 0;
+  }
+
+  function textOf(value) {
+    return typeof value === 'string' ? value : JSON.stringify(value);
+  }
+
+  /** An archive read back, whole: its snapshots, and an entry for anything in it that can't be read. */
   function parse(raw) {
+    if (raw === null || raw === undefined || raw === '') return [];
     var list;
     try {
       list = JSON.parse(raw);
     } catch (_) {
-      return [];
+      list = null;
     }
-    return Array.isArray(list) ? list.filter(isSnapshot) : [];
+    if (!Array.isArray(list)) return [damaged(textOf(raw))];
+    return list.map(function (s) { return isSnapshot(s) ? s : damaged(textOf(s)); });
   }
 
-  /** The snapshots within the last `days` (0 keeps every one); the newest is always kept. */
+  /** The snapshots Time-Lapse can show. */
+  function readable(list) {
+    return list.filter(function (s) { return !isDamaged(s); });
+  }
+
+  /** The snapshots within the last `days` (0 keeps every one); the newest is always kept, and what couldn't be read. */
   function prune(list, days, now) {
     if (!days || !list.length) return list;
     var since = now - days * DAY;
     var newest = list[list.length - 1];
-    return list.filter(function (s) { return s.timestamp >= since || s === newest; });
+    return list.filter(function (s) { return s.timestamp >= since || s === newest || isDamaged(s); });
   }
 
   /** A stored time limit: one of the choices' days, else 0 (keep every snapshot). */
@@ -42698,6 +42923,7 @@ module.exports = {
     archiveKey: archiveKey,
     serialize: serialize,
     parse: parse,
+    readable: readable,
     prune: prune,
     storedKeepDays: storedKeepDays,
     fullness: fullness,
@@ -65404,6 +65630,9 @@ module.exports = {
   var Snapshots = root.WriteOnSnapshots;
   var TodaysInk = root.WriteOnTodaysInk;
 
+  var UNREAD = 'The older snapshots couldn’t be read just now. They are still stored: open Time-Lapse again to try once more.';
+  var DAMAGED = 'Some older snapshots are damaged and can’t be shown. They are kept as they are.';
+
   function install(app) {
     var state = app.state;
     var el = app.el;
@@ -65412,9 +65641,7 @@ module.exports = {
     var activeDoc = app.activeDoc;
     var saveToStorage = app.saveToStorage;
     var renderPageBlocks = app.renderPageBlocks;
-    var idbGet = app.idbGet;
-    var idbPut = app.idbPut;
-    var idbDelete = app.idbDelete;
+    var device = app.device;
 
     /**
      * A Time-Lapse snapshot of the draft as it is; one that
@@ -65439,50 +65666,42 @@ module.exports = {
       archiveOldSnapshots(doc);
     }
 
-    /* Each draft's archive of older snapshots, in IndexedDB beside the recovery copy (ADR 0009). */
+    /*
+     * Each draft's archive of older snapshots, in IndexedDB beside the recovery copy (ADR 0009). A
+     * change reads it and writes it in one transaction, so an archive that can't be read is never
+     * written over, nor one another window has added to since (ADR 0080).
+     */
 
-    function snapshotArchiveRead(docId) {
-      return idbGet(Snapshots.archiveKey(docId)).then(Snapshots.parse);
-    }
-
-    /** The draft's archived snapshots, read once and then kept in memory. */
-    function loadSnapshotArchive(docId) {
-      if (!state.snapshotArchives[docId]) {
-        state.snapshotArchives[docId] = snapshotArchiveRead(docId);
-      }
-      return state.snapshotArchives[docId];
-    }
-
-    /** One archive write at a time, so two never read the same old list. */
+    /** One archive change at a time. */
     function queueSnapshotWork(work) {
       state.snapshotQueue = state.snapshotQueue.then(work, work);
       return state.snapshotQueue;
     }
 
-    function writeSnapshotArchive(docId, list) {
-      return idbPut(Snapshots.archiveKey(docId), Snapshots.serialize(list)).then(function () {
-        state.snapshotArchives[docId] = Promise.resolve(list);
-        return list;
+    /** `change(archived)` gives the archive's new list, or null to leave it as it is. */
+    function changeSnapshotArchive(docId, change) {
+      return device.update(Snapshots.archiveKey(docId), function (raw) {
+        var list = change(Snapshots.parse(raw));
+        return list && Snapshots.serialize(list);
       });
     }
 
     /**
      * Snapshots past the recent ones go to the archive, and leave the draft only once written there.
-     * Where the archive can't be written they stay with the draft: none is dropped, and the writer is told once.
+     * Where the archive can't be read or written they stay with the draft: none is dropped, and the writer is told once.
      */
     function archiveOldSnapshots(doc) {
       if (!Snapshots.overflow(doc.meta.historySnapshots).archive.length) return state.snapshotQueue;
       return queueSnapshotWork(function () {
         var moving = Snapshots.overflow(doc.meta.historySnapshots).archive;
         if (!moving.length) return null;
-        return loadSnapshotArchive(doc.id).then(function (archived) {
-          return writeSnapshotArchive(doc.id, Snapshots.merge(archived, moving));
+        return changeSnapshotArchive(doc.id, function (archived) {
+          return Snapshots.merge(archived, moving);
         }).then(function () {
           doc.meta.historySnapshots = Snapshots.without(doc.meta.historySnapshots, moving);
           scheduleSave();
           checkStorageSpace();
         }, function () {
-          state.snapshotArchives[doc.id] = null;
           warnOnce('archive', 'Older snapshots can’t be moved to this device’s database, so they stay with the draft. Nothing is dropped, but storage may fill: you can set a time limit for snapshots in Settings.');
         });
       });
@@ -65517,14 +65736,16 @@ module.exports = {
       var now = Date.now();
       return Promise.all(state.docs.map(function (doc) {
         return queueSnapshotWork(function () {
-          return loadSnapshotArchive(doc.id).then(function (archived) {
-            var kept = Snapshots.prune(allSnapshotsOf(doc, archived), days, now);
-            var gone = Snapshots.without(allSnapshotsOf(doc, archived), kept);
-            if (!gone.length) return false;
-            doc.meta.historySnapshots = Snapshots.without(doc.meta.historySnapshots, gone);
+          var gone = [];
+          return changeSnapshotArchive(doc.id, function (archived) {
+            var all = allSnapshotsOf(doc, archived);
+            gone = Snapshots.without(all, Snapshots.prune(all, days, now));
             var left = Snapshots.without(archived, gone);
-            return (left.length === archived.length ? Promise.resolve() : writeSnapshotArchive(doc.id, left)).then(function () { return true; });
-          });
+            return left.length === archived.length ? null : left;
+          }).then(function () {
+            doc.meta.historySnapshots = Snapshots.without(doc.meta.historySnapshots, gone);
+            return gone.length > 0;
+          }, function () { return false; }); // not read or not written: at the next launch
         });
       })).then(function (changed) {
         if (changed.indexOf(true) !== -1) saveToStorage();
@@ -65533,9 +65754,8 @@ module.exports = {
     }
 
     function forgetSnapshotArchive(docId) {
-      delete state.snapshotArchives[docId];
       return queueSnapshotWork(function () {
-        return idbDelete(Snapshots.archiveKey(docId)).catch(function () {});
+        return device.remove(Snapshots.archiveKey(docId)).catch(function () {});
       });
     }
 
@@ -65601,14 +65821,28 @@ module.exports = {
       state.timelapseSnapshots = allSnapshotsOf(doc, []);
       el('timelapseBar').classList.remove('wo-hidden');
       showTimelapseSnapshots(null);
-      state.timelapseReady = loadSnapshotArchive(doc.id).then(function (archived) {
+      sayUnread('');
+      state.timelapseReady = device.get(Snapshots.archiveKey(doc.id)).then(function (raw) {
         if (!timelapseOn(doc)) return false;
+        var archived = Snapshots.parse(raw);
+        var older = Snapshots.readable(archived);
         var shown = state.timelapseSnapshots[Number(el('timelapseRange').value)];
-        state.timelapseSnapshots = allSnapshotsOf(doc, archived);
+        // With those on show already: one of them may have moved to the archive since it was read.
+        state.timelapseSnapshots = allSnapshotsOf(doc, Snapshots.merge(older, state.timelapseSnapshots));
         showTimelapseSnapshots(shown);
+        if (older.length < archived.length) sayUnread(DAMAGED);
         return true;
-      }, function () { return false; });
+      }, function () {
+        if (timelapseOn(doc)) sayUnread(UNREAD);
+        return false;
+      });
       return true;
+    }
+
+    /** Beside the scrubber, that there are older snapshots it doesn't show; '' for nothing to say. */
+    function sayUnread(message) {
+      el('timelapseUnread').textContent = message;
+      el('timelapseUnread').classList.toggle('wo-hidden', !message);
     }
 
     /** The scrubber over every snapshot, on `shown` (or the newest). */
@@ -65799,6 +66033,185 @@ module.exports = {
   }
 
   root.WriteOnTimelapseUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's recovery copy of the drafts at boot (ADR 0002, ADR 0080): read once the page is drawn,
+ * and taken where it holds the newer words. Until it has been read nothing is written over it: saves
+ * go to the first copy (localStorage) alone, dated so that the next launch still knows the recovery
+ * copy is unread; the read is tried again, and the writer is told. Once read, what was written
+ * meanwhile and what was stored are both kept.
+ * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var Policy = root.WriteOnStoragePolicy;
+  var Starting = root.WriteOnStarting;
+  var Welcome = root.WriteOnWelcome;
+
+  var FIRST_TRY_AGAIN_MS = 1000; // and twice as long each time, up to a minute
+  var LAST_TRY_AGAIN_MS = 60000;
+  var NO_ANSWER_MS = 10000;
+  var TOLD_MS = 20000;
+
+  var SAY = {
+    only: 'The drafts stored on this device couldn’t be read just now. Nothing will be written over them. You can write: your words are kept beside them, and Write_On keeps trying.',
+    second: 'The second copy of your drafts on this device couldn’t be read just now, and it may hold newer words than these. Nothing will be written over it. You can write: your words are kept beside it, and Write_On keeps trying.',
+    damaged: 'The second copy of your drafts on this device is damaged and can’t be read. It is left as it is, and what you write is saved in the first copy, until you choose to use these drafts for both.'
+  };
+
+  function install(app) {
+    var state = app.state;
+    var unread = false;
+    var bootRaw = null; // localStorage's drafts as this launch found them
+    var dates = {}; // and when each was saved
+    var needsSave = false; // a first launch's drafts, or a save that left the recovery copy alone
+    var told = '';
+    var wait = FIRST_TRY_AGAIN_MS;
+
+    /** Whether the recovery copy is still to be read: nothing may be written over it, and nothing deleted for good. */
+    function isUnread() { return unread; }
+
+    /** What a save's status adds while it is so. */
+    function note() { return told; }
+
+    /** Before a save while it is unread: every draft's edit noted, and each dated as this launch found it. */
+    function hold() {
+      needsSave = true;
+      state.docs.forEach(app.noteDraftEdit);
+      Policy.holdDates(state.docs, dates);
+    }
+
+    function tell(message, action) {
+      if (told === message) return;
+      told = message;
+      state.saveShown = Object.assign({}, state.saveShown, { title: message });
+      app.renderSaveStatus();
+      app.showToast(message, action, TOLD_MS);
+    }
+
+    function toldNoMore() {
+      told = '';
+      state.saveShown = Object.assign({}, state.saveShown, { title: '' });
+      app.renderSaveStatus();
+    }
+
+    /** A first launch's own drafts, not written in: not worth keeping beside the drafts that came back. */
+    function untouched(doc) {
+      return [Welcome.createWelcomeDocument(), Starting.blankDraft()].some(function (own) { return textOf(own) === textOf(doc); });
+    }
+
+    function textOf(doc) {
+      return Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true, forComparing: true });
+    }
+
+    /** The recovery copy holds the newer drafts: they come in, beside what was written since without them. */
+    function bring(choice) {
+      state.docs.forEach(app.noteDraftEdit);
+      var open = app.activeDoc();
+      var joined = Policy.joinDrafts(state.docs, choice.payload.docs, {
+        untouched: untouched,
+        same: function (a, b) { return textOf(a) === textOf(b); },
+        copyId: function () { return Core.nextId('doc'); }
+      });
+      state.docs = joined.docs;
+      state.undoStack = state.undoStack.filter(kept);
+      state.redoStack = state.redoStack.filter(kept);
+      function kept(step) { return joined.kept.indexOf(step.docId) !== -1; }
+      if (state.docs.indexOf(open) !== -1) {
+        app.rememberDraftTexts();
+        app.renderDraftsList();
+      } else {
+        if (!told || !holds(state.activeDocId)) state.activeDocId = choice.payload.activeDocId;
+        app.rememberDraftTexts();
+        app.renderPageBlocks();
+        app.openWhereLeftOff();
+      }
+      needsSave = joined.kept.length > 0;
+      if (!needsSave) storeFirstCopy(choice.raw);
+      app.showToast(broughtBack(joined), null, joined.kept.length ? TOLD_MS : undefined);
+    }
+
+    function holds(id) {
+      return state.docs.some(function (d) { return d.id === id; });
+    }
+
+    /** The first copy brought up to date. Where it is full the recovery copy stays the only whole one, and the next save says so. */
+    function storeFirstCopy(raw) {
+      try {
+        localStorage.setItem(app.docsKey, raw);
+      } catch (_) { /* as above */ }
+    }
+
+    function broughtBack(joined) {
+      if (joined.both.length) return 'Your stored drafts are back. Changed in both copies, so both versions are in the Library: ' + joined.both.join(', ') + '.';
+      return joined.kept.length ? 'Your stored drafts are back, beside what you wrote.' : 'Your last words are here.';
+    }
+
+    /** The recovery copy is read, or the writer chose these drafts: both copies are kept as ever again. */
+    function done(source) {
+      unread = false;
+      if (told) toldNoMore();
+      var released = Policy.releaseDates(state.docs);
+      if (app.purgeDeletedDrafts()) {
+        needsSave = true;
+        app.renderPageBlocks();
+      }
+      if (needsSave || released) app.saveToStorage();
+      needsSave = false;
+      return source;
+    }
+
+    function take(raw) {
+      if (Policy.unreadable(raw)) {
+        tell(SAY.damaged, { label: 'Use these drafts', run: function () { done('local'); } });
+        return 'unread';
+      }
+      if (state.sourceMode || state.timelapse) return tryLater(); // the page shows the words from before
+      var choice = Policy.chooseDocsPayload(bootRaw, raw);
+      if (choice.source === 'recovery') bring(choice);
+      return done(choice.source);
+    }
+
+    function tryLater() {
+      setTimeout(function () {
+        // No drafts came back: a first launch may be offered its line after all. Else the writer stays where they are.
+        read().then(function (source) { if (source === 'none' || source === 'local') app.recoveryRead(source); });
+      }, wait);
+      wait = Math.min(wait * 2, LAST_TRY_AGAIN_MS);
+      return 'unread';
+    }
+
+    function failed() {
+      tell(Policy.parseDocsPayload(bootRaw) ? SAY.second : SAY.only);
+      return tryLater();
+    }
+
+    /** Read it: resolves to the copy the drafts are from ('local', 'recovery' or 'none'), or 'unread' while it can't be read. */
+    function read() {
+      var none = new Promise(function (resolve, reject) { setTimeout(reject, NO_ANSWER_MS); });
+      return Promise.race([app.device.get(app.docsKey), none]).then(take, failed);
+    }
+
+    /**
+     * From here until it is read, saves leave the recovery copy alone. `raw` is localStorage's drafts as
+     * this launch found them, `firstRun` whether it made its own, to be stored once the copy is read.
+     */
+    function begin(raw, firstRun) {
+      unread = true;
+      bootRaw = raw;
+      needsSave = firstRun;
+      var local = Policy.parseDocsPayload(raw);
+      dates = Policy.savedDates(local ? local.docs : []);
+    }
+
+    return { begin: begin, read: read, isUnread: isUnread, note: note, hold: hold };
+  }
+
+  root.WriteOnRecoveryUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -67262,10 +67675,9 @@ module.exports = {
     walkthroughLabel: '',
     earState: { active: false, playing: false, speed: 1.0, cues: [], currentIndex: 0, stumbles: [], timerId: null },
     timelapse: null, // the Time-Lapse bar, while open: { docId, shown, index }; the draft's blocks are never touched
-    // Compare with an earlier snapshot (writing help item 8, ADR 0009): each draft's archive of
-    // older snapshots as read (a promise), one archive write at a time, the storage warnings
-    // given this session, the drafts with a Start of session snapshot, and whether Compare is on.
-    snapshotArchives: {},
+    // Compare with an earlier snapshot (writing help item 8, ADR 0009): one change to an archive of
+    // older snapshots at a time, the storage warnings given this session, the drafts with a Start of
+    // session snapshot, and whether Compare is on.
     snapshotQueue: Promise.resolve(),
     storageWarned: {},
     sessionStarted: {},
@@ -67380,6 +67792,9 @@ module.exports = {
     setTimeout(dismiss, ms || (action ? TOAST_ACTION_MS : 2400));
   }
 
+  // This device's database (src/device-db.js): a read that fails rejects, so nothing unread is written over (ADR 0080).
+  var device = globalThis.WriteOnDeviceDb.create(typeof indexedDB === 'undefined' ? null : indexedDB);
+
   /**
    * The app context each UI part is installed with (docs/adr/0037-a-ui-part-per-place.md): the
    * shared state and the few things every place needs. A member that serves one part names what
@@ -67436,9 +67851,12 @@ module.exports = {
     renderLawWeekLine: function () { return starterUi.renderLawWeekLine(); },
     startersKey: STORAGE_STARTERS_KEY,
     // What Time-Lapse and the snapshot history (src/timelapse-ui.js) use of app.js: this device's database.
-    idbGet: idbGet,
-    idbPut: idbPut,
-    idbDelete: idbDelete,
+    device: device,
+    // What the recovery copy at boot (src/recovery-ui.js) uses of app.js.
+    docsKey: STORAGE_DOCS_KEY,
+    rememberDraftTexts: rememberDraftTexts,
+    recoveryRead: offerOnFirstRun,
+    openWhereLeftOff: function () { keepWriting.openWhereLeftOff(); },
     // What the Lab's places (src/lab-ui.js) still use of app.js: the Lab drawer and its finding cards, the
     // plain paragraphs the checks read, the AI calls, and the page's marks and history.
     aiAttempt: aiAttempt,
@@ -67524,6 +67942,7 @@ module.exports = {
 
   // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js), installed first: later parts are handed these.
   var timelapseUi = globalThis.WriteOnTimelapseUi.install(appContext);
+  var recoveryUi = globalThis.WriteOnRecoveryUi.install(appContext);
   var recordHistorySnapshot = timelapseUi.recordHistorySnapshot;
   var markSessionActivity = timelapseUi.markSessionActivity;
   var ensureStartOfDay = timelapseUi.ensureStartOfDay;
@@ -67550,86 +67969,13 @@ module.exports = {
    * Storage & Settings Persistence
    * ------------------------------------------------------------------------*/
 
-  var IDB_NAME = 'writeon_idb_v1';
-  var IDB_STORE = 'kv';
-  // Boot state for reconcileWithRecoveryStore (docs/adr/0002-boot-from-the-newer-stored-copy.md).
+  // Boot state for the recovery copy (src/recovery-ui.js, docs/adr/0002-boot-from-the-newer-stored-copy.md).
   var bootLocalDocsRaw = null;
-  var bootNeedsFirstSave = false;
   var bootFromScriptable = false; // Scriptable's own store is authoritative on the iPad
   // A first run (FW-01, ADR 0067): this boot made the drafts, so the tour and the sample are offered.
   var firstRun = { made: false, sampleId: null };
   // The journeys written on the sample draft open on it, in Review, with nothing offered (tests/helpers/sample-first.js).
   var sampleFirst = typeof window !== 'undefined' && window.__WRITE_ON_SAMPLE_FIRST__ === true;
-  var idbConnection = null;
-
-  // One connection, opened on first use and reused; dropped if the browser closes it.
-  function openIdb() {
-    if (idbConnection) return idbConnection;
-    idbConnection = new Promise(function (resolve, reject) {
-      if (typeof indexedDB === 'undefined') {
-        reject(new Error('IndexedDB unavailable'));
-        return;
-      }
-      var req = indexedDB.open(IDB_NAME, 1);
-      req.onupgradeneeded = function () {
-        var db = req.result;
-        if (!db.objectStoreNames.contains(IDB_STORE)) {
-          db.createObjectStore(IDB_STORE);
-        }
-      };
-      req.onsuccess = function () {
-        var db = req.result;
-        db.onclose = function () { idbConnection = null; };
-        db.onversionchange = function () { db.close(); idbConnection = null; };
-        resolve(db);
-      };
-      req.onerror = function () {
-        reject(req.error || new Error('IndexedDB open failed'));
-      };
-    });
-    idbConnection.catch(function () { idbConnection = null; });
-    return idbConnection;
-  }
-
-  function idbPut(key, val) {
-    if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
-    return openIdb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).put(val, key);
-        tx.oncomplete = function () { resolve(true); };
-        tx.onerror = function () { reject(tx.error || new Error('IndexedDB write failed')); };
-        tx.onabort = function () { reject(tx.error || new Error('IndexedDB write aborted')); };
-      });
-    });
-  }
-
-  function idbGet(key) {
-    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
-    return openIdb().then(function (db) {
-      return new Promise(function (resolve) {
-        var tx = db.transaction(IDB_STORE, 'readonly');
-        var req = tx.objectStore(IDB_STORE).get(key);
-        req.onsuccess = function () { resolve(req.result || null); };
-        req.onerror = function () { resolve(null); };
-      });
-    }).catch(function () {
-      return null;
-    });
-  }
-
-  function idbDelete(key) {
-    if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unavailable'));
-    return openIdb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx = db.transaction(IDB_STORE, 'readwrite');
-        tx.objectStore(IDB_STORE).delete(key);
-        tx.oncomplete = function () { resolve(true); };
-        tx.onerror = function () { reject(tx.error || new Error('IndexedDB delete failed')); };
-      });
-    });
-  }
-
   /** What is stored of the settings: never a credential (src/settings.js). */
   function settingsForPersistence() {
     return Settings.forStorage(state.settings);
@@ -67771,6 +68117,16 @@ module.exports = {
     renderSaveStatus();
   }
 
+  /** The recovery copy written, unless it is still unread and may hold words not seen yet (ADR 0080). True once it is. */
+  async function storeRecoveryCopy(payload) {
+    if (recoveryUi.isUnread()) return false;
+    try {
+      return await device.put(STORAGE_DOCS_KEY, payload);
+    } catch (_) {
+      return false;
+    }
+  }
+
   async function saveToStorage() {
     finishUi.guard(); // nothing writes a change to a finished draft's text (OQ-09, ADR 0065)
     var doc = activeDoc();
@@ -67778,6 +68134,7 @@ module.exports = {
       noteDraftEdit(doc);
       doc.updatedAt = Date.now();
     }
+    if (recoveryUi.isUnread()) recoveryUi.hold();
     var payload;
     try {
       payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
@@ -67789,22 +68146,18 @@ module.exports = {
     warnOnce('drafts', Snapshots.fullWarning(Snapshots.fullness(payload.length, Snapshots.LOCAL_LIMIT), 'drafts'));
 
     var localOk = false;
-    var idbOk = false;
     try {
       localStorage.setItem(STORAGE_DOCS_KEY, payload);
       localOk = true;
     } catch (_) {}
-    try {
-      await idbPut(STORAGE_DOCS_KEY, payload);
-      idbOk = true;
-    } catch (_) {}
+    var idbOk = await storeRecoveryCopy(payload);
 
     if (localOk || idbOk) {
       state.saveFailed = false;
       // The file the draft is kept in, and whether it holds these words (slice U10; EL-02, src/file-ui.js).
       var kept = fileUi.saved(doc);
       showSave(localOk ? 'saved' : 'recovery', kept.file || (localOk ? 'Saved locally' : 'Saved on this device'),
-        localOk ? '' : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
+        localOk ? recoveryUi.note() : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
       syncScriptableState();
       accountUi.syncSoon();
       noteDraftsSaved();
@@ -67992,42 +68345,12 @@ module.exports = {
       return;
     }
 
-    // Not saved yet: the recovery store may still hold the drafts (reconcileWithRecoveryStore).
+    // Not saved yet: the recovery store may still hold the drafts (src/recovery-ui.js).
     // A first launch: an empty draft to write in, the sample kept in the Library (FW-01).
     var first = Starting.firstDrafts(blankDraft(), Welcome.createWelcomeDocument(), sampleFirst);
     state.docs = first.docs;
     state.activeDocId = first.activeDocId;
-    bootNeedsFirstSave = true;
     firstRun = { made: true, sampleId: first.sampleId };
-  }
-
-  // Once booted, read the recovery copy; switch to it if it holds newer edits than the copy the
-  // app booted from, as long as nothing has been edited yet. A fresh Welcome draft is saved
-  // only after this, so it can never overwrite a recovery copy it has not read.
-  function reconcileWithRecoveryStore() {
-    return idbGet(STORAGE_DOCS_KEY).then(function (recoveryRaw) {
-      var choice = StoragePolicy.chooseDocsPayload(bootLocalDocsRaw, recoveryRaw);
-      if (choice.source === 'recovery' && state.undoStack.length === 0) {
-        state.docs = choice.payload.docs;
-        state.activeDocId = choice.payload.activeDocId;
-        rememberDraftTexts();
-        bootNeedsFirstSave = false;
-        try {
-          localStorage.setItem(STORAGE_DOCS_KEY, choice.raw);
-        } catch (_) {
-          // the recovery copy stays the only full copy; the next save reports it
-        }
-        renderPageBlocks();
-        keepWriting.openWhereLeftOff();
-        showToast('Your last words are here.');
-        return 'recovery';
-      }
-      if (bootNeedsFirstSave) {
-        bootNeedsFirstSave = false;
-        saveToStorage();
-      }
-      return choice.source;
-    });
   }
 
   function loadWritingLog() {
@@ -68487,7 +68810,7 @@ module.exports = {
     try {
       var rawSet = JSON.stringify(settingsForPersistence());
       localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
-      idbPut(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
+      device.put(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
       syncScriptableState();
     } catch (_) {
       // ignore
@@ -73287,6 +73610,7 @@ module.exports = {
 
   /** Drafts deleted 30 days ago or more go for good, and so do deleted Overflow cards. True if any went. */
   function purgeDeletedDrafts() {
+    if (recoveryUi.isUnread()) return false; // the unread copy may have one restored (ADR 0080)
     var cardsWent = purgeDeletedCards();
     var out = DraftLists.purge(state.docs, Date.now());
     if (!out.gone.length) return cardsWent;
@@ -76189,6 +76513,7 @@ module.exports = {
     el('skipToPage').addEventListener('click', skipToPage);
     buildAppearanceChoices();
     loadFromStorage();
+    if (!bootFromScriptable) recoveryUi.begin(bootLocalDocsRaw, firstRun.made);
     arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
     // is stored with the settings below, at every launch, so a new writer is never taken for one.
@@ -76199,7 +76524,7 @@ module.exports = {
     try {
       var sanitizedBootSettings = JSON.stringify(settingsForPersistence());
       localStorage.setItem(STORAGE_SETTINGS_KEY, sanitizedBootSettings);
-      idbPut(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
+      device.put(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
     } catch (_) {}
     applySettingsToDom();
     renderBackupLine();
@@ -76247,7 +76572,7 @@ module.exports = {
     document.documentElement.setAttribute('data-booted', 'true');
 
     if (!bootFromScriptable) {
-      state.recoveryReady = reconcileWithRecoveryStore();
+      state.recoveryReady = recoveryUi.read();
       state.recoveryReady.then(offerOnFirstRun, function () {});
     }
     state.snapshotsReady = Promise.resolve(state.recoveryReady).then(applySnapshotLimit, applySnapshotLimit);

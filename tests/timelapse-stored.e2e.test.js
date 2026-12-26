@@ -10,6 +10,7 @@ var fs = require('node:fs');
 var path = require('node:path');
 var appDom = require('./helpers/app-dom.js');
 var byId = appDom.byId;
+var memoryIdb = require('./helpers/memory-idb.js').memoryIdb;
 
 var NOW = 1800000000000;
 var DAY = 24 * 60 * 60 * 1000;
@@ -24,53 +25,6 @@ function asKept(name, actual) {
     fs.writeFileSync(KEPT, JSON.stringify(kept, null, 1) + '\n');
   }
   assert.equal(actual, kept[name], name);
-}
-
-/**
- * An IndexedDB in memory whose writes can be held back or made to fail: `hold` keeps a write
- * unfinished until release(); `failWrites` ends each write in an error. `log` is every write and delete.
- */
-function memoryIdb(win) {
-  var idb = { data: new Map(), log: [], hold: false, failWrites: false, held: [] };
-  function later(fn) { setTimeout(fn, 0); }
-  function transaction() {
-    var tx = {};
-    var work = null;
-    function finish() {
-      if (idb.failWrites) { if (tx.onerror) tx.onerror(); return; }
-      if (work) work();
-      if (tx.oncomplete) tx.oncomplete();
-    }
-    tx.objectStore = function () {
-      return {
-        put: function (val, key) { work = function () { idb.data.set(key, val); idb.log.push('put ' + key); }; },
-        delete: function (key) { work = function () { idb.data.delete(key); idb.log.push('delete ' + key); }; },
-        get: function (key) {
-          var req = {};
-          later(function () { req.result = idb.data.get(key); if (req.onsuccess) req.onsuccess(); });
-          return req;
-        }
-      };
-    };
-    later(function () {
-      if (work && idb.hold) idb.held.push(finish);
-      else finish();
-    });
-    return tx;
-  }
-  var db = { objectStoreNames: { contains: function () { return true; } }, createObjectStore: function () {}, transaction: transaction, close: function () {} };
-  win.indexedDB = {
-    open: function () {
-      var req = { result: db };
-      later(function () { req.onsuccess(); });
-      return req;
-    }
-  };
-  idb.release = function () {
-    idb.hold = false;
-    idb.held.splice(0).forEach(function (f) { f(); });
-  };
-  return idb;
 }
 
 function block(id, type, text) { return { id: id, type: type, variants: [text], activeVariant: 0 }; }
@@ -111,7 +65,8 @@ async function open(drafts, options) {
     settings: opts.settings,
     beforeParse: function (win) {
       win.Date.now = function () { return NOW; };
-      idb = memoryIdb(win);
+      idb = memoryIdb();
+      idb.install(win);
       if (opts.idb) opts.idb(idb);
       if (opts.beforeParse) opts.beforeParse(win);
     }
