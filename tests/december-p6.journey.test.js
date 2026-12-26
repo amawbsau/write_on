@@ -174,7 +174,8 @@ async function visitPlaces(page, look) {
   }
   await page.tap('#closeSettingsBtn');
 
-  await page.tap('#publishModalBtn');
+  await page.tap('#mobileMoreBtn');
+  await page.tap('#mobilePublishBtn'); // a phone's Publish is in More (slice phone-bar)
   await page.waitForSelector('#publishModal:not(.wo-hidden)');
   var tabs = await page.evaluate(function () {
     return Array.prototype.filter.call(document.querySelectorAll('#publishModal .wo-pub-tabs button'), function (t) { return t.getClientRects().length > 0; }).map(function (t) { return t.id; });
