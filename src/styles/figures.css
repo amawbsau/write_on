@@ -58,4 +58,13 @@ html[data-scheme="dark"] .wo-inline-image[data-drawing] img {
   font-family: var(--wo-font-sans);
   font-size: 12.5px;
   color: var(--wo-ink-muted);
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+}
+
+/* In a cell the words are among the row's own, with no card round them. */
+.wo-cell .wo-inline-image-missing {
+  padding: 0;
 }
