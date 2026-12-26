@@ -133,15 +133,33 @@ var V17_SESSION_CHECKS = [
   'ALTER TABLE sessions ADD COLUMN recovered INTEGER NOT NULL DEFAULT 0'
 ];
 
+// Pictures kept once per draft (pictures.js, ADR 0085), sealed under the drafts keys, and which versions
+// show each: one goes when the last version that shows it does. Nothing stored is rewritten here, so an
+// upgrade takes no longer than before; server/pictures.js does that, both ways. The two size indexes answer
+// how much a writer stores without reading any of it. dropPictures undoes this migration: keep them together.
+var V18_PICTURES = [
+  'CREATE TABLE pictures (id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, draft_id TEXT NOT NULL REFERENCES drafts(id) ON DELETE CASCADE, name TEXT NOT NULL, scheme TEXT NOT NULL, key_id TEXT NOT NULL, body BLOB NOT NULL)',
+  'CREATE INDEX pictures_name ON pictures (draft_id, name)',
+  'CREATE INDEX pictures_key ON pictures (key_id)',
+  'CREATE INDEX pictures_size ON pictures (user_id, length(body))',
+  'CREATE INDEX versions_size ON versions (user_id, length(body))',
+  'CREATE TABLE version_pictures (version_id TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE, picture_id TEXT NOT NULL REFERENCES pictures(id), PRIMARY KEY (version_id, picture_id)) WITHOUT ROWID',
+  'CREATE INDEX version_pictures_picture ON version_pictures (picture_id)',
+  'CREATE TRIGGER pictures_unused AFTER DELETE ON version_pictures WHEN NOT EXISTS (SELECT 1 FROM version_pictures WHERE picture_id = OLD.picture_id) BEGIN DELETE FROM pictures WHERE id = OLD.picture_id; END'
+];
+var DROP_PICTURES = ['DROP TABLE version_pictures', 'DROP TABLE pictures', 'DROP INDEX versions_size'];
+
 // The @names of writers whose accounts are deleted, the current one and the old: no one's again (pages.js, ADR 0088).
 // The name alone, in the alphabet's order: not whose it was, or when. The database keeps them itself as the person's row
-// goes, whatever deletes it. Safe to run twice.
-var RESERVED_HANDLES = [
+// goes, whatever deletes it. Safe to run twice, as going back to the server before the pictures and forward again does (AGAIN).
+var V19_RESERVED_HANDLES = [
   'CREATE TABLE IF NOT EXISTS reserved_handles (handle TEXT PRIMARY KEY) WITHOUT ROWID',
   'CREATE TRIGGER IF NOT EXISTS users_reserve_handles BEFORE DELETE ON users BEGIN INSERT OR IGNORE INTO reserved_handles SELECT handle FROM handles WHERE user_id = OLD.id UNION SELECT handle FROM handle_redirects WHERE user_id = OLD.id; END'
 ];
 
-var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE, V17_SESSION_CHECKS, RESERVED_HANDLES];
+var MIGRATIONS = [V1_ACCOUNTS, V2_DRAFTS, V3_AI_KEYS, V4_SHELVES, V5_AI_CHOICE, V6_GOALS, V7_WRITING_LOGS, V8_PAGES, V9_PAGE_IMAGES_AND_REDIRECTS, V10_PAGE_INDEX, V11_PAGE_TYPEFACE, V12_AI_CHOICE_AZURE, V13_PASSKEY_LABELS, V14_AI_KEY_TRIED, V15_PAGE_NAME, V16_READWISE, V17_SESSION_CHECKS, V18_PICTURES, V19_RESERVED_HANDLES];
+// Migrations later than the pictures' that may run twice: those can be undone under them, and what these made stays.
+var AGAIN = [V19_RESERVED_HANDLES];
 
 function toUser(row) {
   return row ? { id: row.id, name: row.name, admin: row.admin === 1, createdAt: row.created_at } : null;
@@ -168,6 +186,22 @@ function migrate(db, migrations) {
     statements.forEach(function (sql) { db.exec(sql); });
     db.exec('PRAGMA user_version = ' + (at + i + 1));
     db.exec('COMMIT');
+  });
+}
+
+/** Throws unless every migration this database has run since the pictures' may run again (AGAIN): undoing it under any other would run that one twice. */
+function checkPicturesLast(db) {
+  var at = db.prepare('PRAGMA user_version').get().user_version;
+  var own = MIGRATIONS.indexOf(V18_PICTURES) + 1;
+  var known = at >= own && at <= MIGRATIONS.length;
+  if (!known || !MIGRATIONS.slice(own, at).every(function (m) { return AGAIN.indexOf(m) !== -1; })) throw new Error('This database has changed since pictures were kept once (its schema is ' + at + ' and the undo is for ' + own + '): nothing was changed');
+}
+
+/** Takes the database back to the server before pictures.js, once no version names a picture. */
+function dropPictures(db) {
+  checkPicturesLast(db);
+  db.transaction(function () {
+    DROP_PICTURES.concat('PRAGMA user_version = ' + MIGRATIONS.indexOf(V18_PICTURES)).forEach(function (sql) { db.prepare(sql).run(); });
   });
 }
 
@@ -275,4 +309,4 @@ function openDatabase(file, migrations) {
   };
 }
 
-module.exports = { openDatabase: openDatabase, databaseFile: databaseFile, MIGRATIONS: MIGRATIONS };
+module.exports = { openDatabase: openDatabase, databaseFile: databaseFile, checkPicturesLast: checkPicturesLast, dropPictures: dropPictures, MIGRATIONS: MIGRATIONS };

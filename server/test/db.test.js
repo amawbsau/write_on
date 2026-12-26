@@ -158,8 +158,8 @@ test('migrations: a version 1 database (accounts only) gains drafts, AI keys, th
   assert.equal(v2.user('u1').name, 'Ada');
   v2.close();
   var after = inspect();
-  assert.equal(after.version, 18);
-  ['drafts', 'versions', 'history_settings', 'ai_keys', 'shelves', 'ai_choice', 'goals', 'writing_logs', 'handles', 'pages', 'page_images', 'slug_redirects', 'handle_redirects'].forEach(function (t) { assert.ok(after.tables.indexOf(t) !== -1, t); });
+  assert.equal(after.version, 19);
+  ['drafts', 'versions', 'history_settings', 'ai_keys', 'shelves', 'ai_choice', 'goals', 'writing_logs', 'handles', 'pages', 'page_images', 'slug_redirects', 'handle_redirects', 'pictures', 'version_pictures', 'reserved_handles'].forEach(function (t) { assert.ok(after.tables.indexOf(t) !== -1, t); });
   var columns = new DatabaseSync(file);
   assert.ok(columns.prepare("SELECT name FROM pragma_table_info('handles')").all().some(function (c) { return c.name === 'index_on'; }), 'the index setting (PP3)');
   var azure = columns.prepare("SELECT name FROM pragma_table_info('ai_choice')").all().map(function (c) { return c.name; });
@@ -172,5 +172,5 @@ test('migrations: a version 1 database (accounts only) gains drafts, AI keys, th
   assert.deepEqual(columns.prepare("SELECT name FROM pragma_table_info('reserved_handles')").all().map(function (c) { return c.name; }), ['handle'], 'the @names no one may have again, and nothing else (ADR 0088)');
   columns.close();
   openDatabase(file).close();
-  assert.equal(inspect().version, 18, 'opening again changes nothing');
+  assert.equal(inspect().version, 19, 'opening again changes nothing');
 });

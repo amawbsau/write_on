@@ -15,6 +15,7 @@ var createSessions = require('./lib/sessions.js').createSessions;
 var createRateLimiter = require('./lib/rate-limit.js').createRateLimiter;
 var authRoutes = require('./lib/auth-routes.js').authRoutes;
 var draftsRoutes = require('./lib/drafts-routes.js').draftsRoutes;
+var healthRoutes = require('./lib/health-routes.js').healthRoutes;
 var accountRoutes = require('./lib/account-routes.js').accountRoutes;
 var aiKeysRoutes = require('./lib/ai-keys-routes.js').aiKeysRoutes;
 var createAiKeys = require('./lib/ai-keys.js').createAiKeys;
@@ -40,7 +41,7 @@ var drawingFiles = require('./lib/drawing-files.js');
 var encryption = require('./lib/encryption.js');
 var version = require('./package.json').version;
 
-// Every rate limit, one row each: how many uses in how long a window.
+// Every rate limit, one row each: how many uses in how long a window. Saves of drafts are a setting (config.js).
 var LIMITS = {
   // Per client: ten sign-in or registration attempts a minute.
   signin: { max: 10, windowMs: 60000 },
@@ -78,10 +79,10 @@ function combine(tables) {
 
 /** The routes, and the prefix routes (the public pages, given only the pages store and the faces in the page). */
 function routesFor(config, store, log, opts, page) {
-  var limits = Object.assign({}, LIMITS, opts.limits);
+  var limits = Object.assign({ saves: { max: config.savesPerMinute, windowMs: 60000 } }, LIMITS, opts.limits);
   var sessions = createSessions({ db: store });
   var draftKeys = encryption.keysFor(config);
-  var drafts = createDrafts({ db: store, keys: draftKeys });
+  var drafts = createDrafts({ db: store, keys: draftKeys, storageMax: config.writerStorage });
   var shelves = createShelves({ db: store, keys: draftKeys });
   var aiChoice = createAiChoice({ db: store });
   var goals = createGoals({ db: store, keys: draftKeys });
@@ -97,7 +98,7 @@ function routesFor(config, store, log, opts, page) {
     sessions: sessions,
     limits: { signin: createRateLimiter(limits.signin), recover: createRateLimiter(limits.recover), invitation: createRateLimiter(limits.invitation) },
     trustProxy: config.trustProxy
-  }), draftsRoutes({ drafts: drafts, sessions: sessions }),
+  }), draftsRoutes({ drafts: drafts, sessions: sessions, limit: createRateLimiter(limits.saves) }), healthRoutes({ dir: config.backupDir }),
   shelvesRoutes({ shelves: shelves, sessions: sessions }),
   accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, aiChoice: aiChoice, goals: goals, writingLogs: writingLogs, pages: pageStore, log: log, forget: readwise.forget }), sessions: sessions }),
   aiChoiceRoutes({ aiChoice: aiChoice, sessions: sessions, limit: createRateLimiter(limits.aiChoice) }),

@@ -14,6 +14,21 @@ var DEFAULT_DIR = path.resolve(__dirname, '..', 'dist', 'Write_On-ipad-pwa');
 // so what it connects to is left open. It is framed by nobody, and only this server's own worker may run.
 var PAGE_CSP = "script-src 'self' 'unsafe-inline'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
+// What a browser gets when it asks for a service worker's script anywhere but at sw.js: one that takes over
+// from the worker it had, leaves, and loads its windows again from this server. It touches nothing stored.
+// A fragment is left off, or the window would only move within the page it shows. The same script is in
+// Start_Write_On_Browser.bat.
+var LEAVING_WORKER = [
+  'self.addEventListener("install", function () { self.skipWaiting(); });',
+  'self.addEventListener("activate", function (event) {',
+  '  event.waitUntil(self.registration.unregister().then(function () {',
+  '    return self.clients.matchAll({ type: "window" });',
+  '  }).then(function (windows) {',
+  '    return Promise.all(windows.map(function (w) { return w.navigate(w.url.split("#")[0]).catch(function () {}); }));',
+  '  }));',
+  '});'
+].join('\n');
+
 var RELAY_TIMEOUT_MS = 45000;
 
 var MIME_TYPES = {
@@ -238,10 +253,24 @@ async function handleProxyRequest(req, res) {
   }
 }
 
+/** Answers a browser's request for a worker's script, asked by this server's own name. */
+function sendLeavingWorker(req, res) {
+  if (!isOwnHost(req)) {
+    sendProxyResponse(res, 403, 'The relay answers only Write_On');
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': MIME_TYPES['.js'], 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
+  res.end(LEAVING_WORKER);
+}
+
 function handleIpadRequest(serveRoot, req, res) {
   var rootResolved = path.resolve(serveRoot || DEFAULT_DIR);
   var rootWithSep = rootResolved.endsWith(path.sep) ? rootResolved : rootResolved + path.sep;
   var reqUrl = String((req && req.url) || '/').split('?')[0];
+  if (((req && req.headers) || {})['service-worker'] === 'script' && reqUrl !== '/sw.js') {
+    sendLeavingWorker(req, res);
+    return;
+  }
   if (reqUrl === '/__writeon_proxy') {
     return handleProxyRequest(req, res).catch(function (err) {
       sendProxyResponse(res, 500, err && err.message ? err.message : 'Proxy error');
@@ -315,6 +344,7 @@ if (require.main === module) {
 
 module.exports = {
   DEFAULT_DIR: DEFAULT_DIR,
+  LEAVING_WORKER: LEAVING_WORKER,
   createIpadServer: createIpadServer,
   handleIpadRequest: handleIpadRequest,
   getLanUrls: getLanUrls
