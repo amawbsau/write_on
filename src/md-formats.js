@@ -374,7 +374,6 @@
   function onOwnLine(tagName) { return IS_LINE_TAG[tagName] === true; }
 
   var WriteOnFormats = {
-    LINE_TAGS: LINE_TAGS,
     onOwnLine: onOwnLine,
     MAX_LEVEL: MAX_LEVEL,
     isItem: isItem,

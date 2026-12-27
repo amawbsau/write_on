@@ -177,7 +177,19 @@
    * types, and is nothing.
    */
 
-  var PARTS = Formats.LINE_TAGS.concat(['br:not(.wo-br)']).join(',');
+  /** Whether a node is an element that parts words: one on a line of its own, or a browser's own br. */
+  function partsWords(node) {
+    return node.tagName === 'BR' ? !has(node, 'wo-br') : Formats.onOwnLine(node.tagName);
+  }
+
+  /** Whether there is any such element in the paragraph. Asked at every letter typed: a selector of all their names takes three times as long. */
+  function holdsParting(editable) {
+    var all = editable.getElementsByTagName('*');
+    for (var i = 0; i < all.length; i += 1) {
+      if (partsWords(all[i])) return true;
+    }
+    return false;
+  }
 
   /** Put a space at each place in `rootNode` where only such an element parts two words. The spaces put in. */
   function partWords(rootNode) {
@@ -229,7 +241,7 @@
 
   /** The element, or, when a browser has parted words in it, a copy of it with them spaced. */
   function spacedCopy(editable) {
-    if (!editable.querySelector(PARTS)) return editable;
+    if (!holdsParting(editable)) return editable;
     var copy = editable.cloneNode(true);
     partWords(copy);
     return copy;
@@ -399,7 +411,7 @@
      */
     function splitEditableSelectionMarkdown(editable, range, apart) {
       var whole = roundPieces(range, editable);
-      if (!editable.querySelector(PARTS)) return cutAt(editable, whole, apart);
+      if (!holdsParting(editable)) return cutAt(editable, whole, apart);
       var from = [whole.startContainer, whole.startOffset];
       var to = [whole.endContainer, whole.endOffset];
       var spaces = partWords(editable);
