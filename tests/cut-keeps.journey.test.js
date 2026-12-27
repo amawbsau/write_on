@@ -2,7 +2,7 @@
 
 // Words cut and copied with the real keys, the right-click menu and the browser's own clipboard (stream
 // #188, cut-keeps; docs/adr/0089): pasted in the app they are as they were written, with every take, note,
-// link and picture; another app gets the words that show, and nothing a writer hasn't shown.
+// link and picture; another app gets the words that show.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var app = require('./helpers/chromium.js').staticPage();
@@ -351,9 +351,9 @@ test('several paragraphs keep their other takes, their ghosted text and all in t
 
 test('other apps get the words that show, and nothing else', async function (t) {
   var page = await open();
-  var SECRETS = /SECRET|HIDDEN|%7B|data-|\|\||~~/;
-  await t.test('one paragraph: the words and their look, no unused take, ghosted text or note in any form', async function () {
-    await show(page, [['p', 'Say **bold** {one || SECRET} now {~~HIDDEN~~} side^[SECRET note] $x^2$ [link](https://example.com/) end.']]);
+  var ELSE = /UNSHOWN|GHOSTED|%7B|data-|\|\||~~/;
+  await t.test('one paragraph: the words and their look, and only what shows', async function () {
+    await show(page, [['p', 'Say **bold** {one || UNSHOWN} now {~~GHOSTED~~} side^[NOTE words] $x^2$ [link](https://example.com/) end.']]);
     for (var key of ['Control+c', 'Control+x']) {
       await caret(page, 0);
       await page.evaluate(function () { window.WriteOnApp.setViewMode && window.WriteOnApp.setViewMode('write'); });
@@ -362,8 +362,8 @@ test('other apps get the words that show, and nothing else', async function (t) 
       var held = await clipboard(page);
       assert.deepEqual(Object.keys(held).sort(), ['text/html', 'text/plain']);
       assert.match(held['text/plain'], /^Say bold one now side/);
-      assert.doesNotMatch(held['text/html'], /%22|data-|title=/, 'no attribute of the page\'s');
-      assert.doesNotMatch(JSON.stringify(held).replace(/SECRET note/g, ''), SECRETS);
+      assert.doesNotMatch(held['text/html'], /%22|data-|title=/, 'the look of the words, and no more');
+      assert.doesNotMatch(JSON.stringify(held), ELSE);
       assert.match(held['text/html'], /<strong[^>]*>bold<\/strong>/);
       assert.match(held['text/html'], /<a href="https:\/\/example.com\/"[^>]*>link<\/a>/);
     }
@@ -389,8 +389,8 @@ test('other apps get the words that show, and nothing else', async function (t) 
       assert.equal((await clipboard(page))['text/plain'], TEXTS[md]);
     }
   });
-  await t.test('and the right-click menu gives the same words, with no ghosted text that Write view hides', async function () {
-    await show(page, [['p', 'One {two || SECRET} and {~~HIDDEN~~} three.']]);
+  await t.test('and the right-click menu gives the same words, as each view shows them', async function () {
+    await show(page, [['p', 'One {two || UNSHOWN} and {~~GHOSTED~~} three.']]);
     await page.evaluate(function () { window.WriteOnApp.setViewMode('write'); });
     for (var id of ['#ctxCopyBtn', '#ctxCutBtn']) {
       await caret(page, 0);
@@ -399,18 +399,18 @@ test('other apps get the words that show, and nothing else', async function (t) 
       assert.equal((await clipboard(page))['text/plain'].replace(/ +/g, ' '), 'One two and three.');
     }
     await keys(page, 'Control+v');
-    assert.deepEqual(await blocks(page), ['p:One {two || SECRET} and {~~HIDDEN~~} three.']);
+    assert.deepEqual(await blocks(page), ['p:One {two || UNSHOWN} and {~~GHOSTED~~} three.']);
     await page.evaluate(function () { window.WriteOnApp.setViewMode('edits'); });
   });
   await t.test('several paragraphs: the Markdown that shows', async function () {
-    await show(page, [['p', 'One {two || SECRET}.'], { type: 'p', variants: ['Shown.', 'SECRET.'] }, ['p', 'End.']]);
+    await show(page, [['p', 'One {two || UNSHOWN}.'], { type: 'p', variants: ['Shown.', 'UNSHOWN.'] }, ['p', 'End.']]);
     await caret(page, 0);
     await keys(page, 'Shift+ArrowDown');
     await keys(page, 'Control+c');
     await page.waitForTimeout(50);
     var held = await clipboard(page);
     assert.equal(held['text/plain'], 'One two.\n\nShown.');
-    assert.doesNotMatch(JSON.stringify(held), SECRETS);
+    assert.doesNotMatch(JSON.stringify(held), ELSE);
   });
   await t.test('a later copy elsewhere wins', async function () {
     await show(page, [['p', 'One {two || too} three.'], ['p', 'End.']]);

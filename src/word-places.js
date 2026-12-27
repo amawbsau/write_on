@@ -82,8 +82,8 @@
     return Boolean(range.cloneContents().querySelector(PIECES + ', a'));
   }
 
-  /** Whether the words hold something that isn't shown, which only the page's own attributes have: unused takes, ghosted words, a note. */
-  function holdsPrivate(range) {
+  /** Whether the words hold a take, ghosted words or a note: another app is then given the HTML of what shows (shownHtml). */
+  function holdsMoreThanShows(range) {
     return Boolean(range.cloneContents().querySelector('.wo-alt, .wo-ghost, .wo-note'));
   }
 
@@ -105,7 +105,7 @@
 
   /* ---- A selection as HTML for other apps ---- */
 
-  /** What may stand on an element given to another app: nothing of the page's own, whose attributes hold unused takes and ghosted text. */
+  /** What may stand on an element given to another app: what shows, and nothing of the page's own. */
   var GIVEN = /^(?:href|src|alt|xmlns)$/;
   var LOOKS = ['color', 'background-color', 'font-family', 'font-size', 'font-style', 'font-weight', 'text-decoration-line', 'vertical-align', 'white-space'];
 
@@ -161,7 +161,7 @@
 
   root.WriteOnWordPlaces = {
     holdsPieces: holdsPieces,
-    holdsPrivate: holdsPrivate,
+    holdsMoreThanShows: holdsMoreThanShows,
     isCell: isCell,
     isCode: isCode,
     isField: isField,

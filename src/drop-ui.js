@@ -91,13 +91,21 @@
       return { box: box, range: range.cloneRange(), text: range.toString() };
     }
 
+    /** Another app is given what shows of the words, as Copy gives it (ADR 0089). */
+    function giveShown(ev) {
+      if (!ev.dataTransfer || !dragged.box || !Places.holdsMoreThanShows(takenBy(dragged.box, dragged.range))) return;
+      ev.dataTransfer.setData('text/html', Places.shownHtml(dragged.box, dragged.range));
+    }
+
     function onDragStart(ev) {
       dragged = null;
       leaving = false;
       state.pointerMouseIsDown = false; // the browser says nothing of the mouse until the drop, nor of its release
       if (ev.defaultPrevented || state.draggedOverflowId) return;
       dragged = fieldWords(ev.target) || pageWords(ev.target);
-      if (dragged) dragged.clip = ev.dataTransfer ? ev.dataTransfer.getData('text/plain') : '';
+      if (!dragged) return;
+      dragged.clip = ev.dataTransfer ? ev.dataTransfer.getData('text/plain') : '';
+      giveShown(ev);
     }
 
     function onDragEnd() {

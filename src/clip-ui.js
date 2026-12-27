@@ -140,11 +140,11 @@
     }
 
     /**
-     * Where the words hold unused takes, ghosted words or a note, the clipboard is given what shows of them
-     * here: the browser's own HTML has the page's attributes, and all that in them. The HTML given; null when the browser copies.
+     * Where the words hold a take, ghosted words or a note, the clipboard is given what shows of them here.
+     * The HTML given; null when the browser copies.
      */
     function giveShown(ev, at, clip) {
-      if (!ev.clipboardData || !Places.holdsPrivate(Places.takenBy(at.box, at.range))) return null;
+      if (!ev.clipboardData || !Places.holdsMoreThanShows(Places.takenBy(at.box, at.range))) return null;
       var html = Places.shownHtml(at.box, at.range);
       ev.preventDefault();
       ev.clipboardData.setData('text/plain', clip);
@@ -210,7 +210,7 @@
       asHtml(given);
     }
 
-    /** The browser has copied words with nothing out of sight, and is about to delete them: they go as others do. */
+    /** The browser has copied the words, and is about to delete them: they go as others do. */
     function onDeleteByCut(ev) {
       var at = ev.inputType === 'deleteByCut' && !app.finishUi.holds() ? chosen() : null;
       if (!at || isPlain(at.box)) return;
@@ -220,7 +220,7 @@
       asHtml(null);
     }
 
-    /** The words that show of what the right-click menu was opened on (`info`, a selection's): `info.text` has a take's count and ghosted words out of sight. */
+    /** The words that show of what the right-click menu was opened on (`info`, a selection's), as the keys copy them. */
     function wordsOf(info) {
       if (!info.range) return info.text;
       window.getSelection().removeAllRanges();

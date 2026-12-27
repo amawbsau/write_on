@@ -299,7 +299,7 @@ test('a word out of a take is a word; a take all of whose words are chosen is th
   });
 });
 
-test('a finished draft can be copied from, words only and none out of sight, and not cut or pasted in', async function () {
+test('a finished draft can be copied from, words only, and not cut or pasted in', async function () {
   await withBlocks([['p', 'One ' + HELD + '.'], ['p', 'Two']], async function (ctx) {
     ctx.App.markDraftFinished(ctx.App.getDoc().id);
     var was = stored(ctx);
@@ -353,7 +353,7 @@ test('the menu\'s Cut, Copy and Paste by the desktop\'s clipboard, and where a b
   });
 });
 
-test('a note alone, whose words are out of sight, is known by the HTML the page gave', async function () {
+test('a note\'s mark alone is known by the HTML the page gave', async function () {
   await withBlocks([['p', 'One ^[Aside.] two'], ['p', 'End']], async function (ctx) {
     var note = boxes(ctx)[0].querySelector('.wo-note');
     note.querySelector('.wo-note-body').style.display = 'none'; // a browser's selection then has none of its words

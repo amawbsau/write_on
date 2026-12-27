@@ -31112,8 +31112,8 @@ module.exports = {
     return Boolean(range.cloneContents().querySelector(PIECES + ', a'));
   }
 
-  /** Whether the words hold something that isn't shown, which only the page's own attributes have: unused takes, ghosted words, a note. */
-  function holdsPrivate(range) {
+  /** Whether the words hold a take, ghosted words or a note: another app is then given the HTML of what shows (shownHtml). */
+  function holdsMoreThanShows(range) {
     return Boolean(range.cloneContents().querySelector('.wo-alt, .wo-ghost, .wo-note'));
   }
 
@@ -31135,7 +31135,7 @@ module.exports = {
 
   /* ---- A selection as HTML for other apps ---- */
 
-  /** What may stand on an element given to another app: nothing of the page's own, whose attributes hold unused takes and ghosted text. */
+  /** What may stand on an element given to another app: what shows, and nothing of the page's own. */
   var GIVEN = /^(?:href|src|alt|xmlns)$/;
   var LOOKS = ['color', 'background-color', 'font-family', 'font-size', 'font-style', 'font-weight', 'text-decoration-line', 'vertical-align', 'white-space'];
 
@@ -31191,7 +31191,7 @@ module.exports = {
 
   root.WriteOnWordPlaces = {
     holdsPieces: holdsPieces,
-    holdsPrivate: holdsPrivate,
+    holdsMoreThanShows: holdsMoreThanShows,
     isCell: isCell,
     isCode: isCode,
     isField: isField,
@@ -67499,13 +67499,21 @@ module.exports = {
       return { box: box, range: range.cloneRange(), text: range.toString() };
     }
 
+    /** Another app is given what shows of the words, as Copy gives it (ADR 0089). */
+    function giveShown(ev) {
+      if (!ev.dataTransfer || !dragged.box || !Places.holdsMoreThanShows(takenBy(dragged.box, dragged.range))) return;
+      ev.dataTransfer.setData('text/html', Places.shownHtml(dragged.box, dragged.range));
+    }
+
     function onDragStart(ev) {
       dragged = null;
       leaving = false;
       state.pointerMouseIsDown = false; // the browser says nothing of the mouse until the drop, nor of its release
       if (ev.defaultPrevented || state.draggedOverflowId) return;
       dragged = fieldWords(ev.target) || pageWords(ev.target);
-      if (dragged) dragged.clip = ev.dataTransfer ? ev.dataTransfer.getData('text/plain') : '';
+      if (!dragged) return;
+      dragged.clip = ev.dataTransfer ? ev.dataTransfer.getData('text/plain') : '';
+      giveShown(ev);
     }
 
     function onDragEnd() {
@@ -67924,11 +67932,11 @@ module.exports = {
     }
 
     /**
-     * Where the words hold unused takes, ghosted words or a note, the clipboard is given what shows of them
-     * here: the browser's own HTML has the page's attributes, and all that in them. The HTML given; null when the browser copies.
+     * Where the words hold a take, ghosted words or a note, the clipboard is given what shows of them here.
+     * The HTML given; null when the browser copies.
      */
     function giveShown(ev, at, clip) {
-      if (!ev.clipboardData || !Places.holdsPrivate(Places.takenBy(at.box, at.range))) return null;
+      if (!ev.clipboardData || !Places.holdsMoreThanShows(Places.takenBy(at.box, at.range))) return null;
       var html = Places.shownHtml(at.box, at.range);
       ev.preventDefault();
       ev.clipboardData.setData('text/plain', clip);
@@ -67994,7 +68002,7 @@ module.exports = {
       asHtml(given);
     }
 
-    /** The browser has copied words with nothing out of sight, and is about to delete them: they go as others do. */
+    /** The browser has copied the words, and is about to delete them: they go as others do. */
     function onDeleteByCut(ev) {
       var at = ev.inputType === 'deleteByCut' && !app.finishUi.holds() ? chosen() : null;
       if (!at || isPlain(at.box)) return;
@@ -68004,7 +68012,7 @@ module.exports = {
       asHtml(null);
     }
 
-    /** The words that show of what the right-click menu was opened on (`info`, a selection's): `info.text` has a take's count and ghosted words out of sight. */
+    /** The words that show of what the right-click menu was opened on (`info`, a selection's), as the keys copy them. */
     function wordsOf(info) {
       if (!info.range) return info.text;
       window.getSelection().removeAllRanges();

@@ -6,13 +6,11 @@
 
 Words cut or copied on the page went on the clipboard as the words that show. That is right for other apps, but pasted back in the draft they had lost their takes, notes, links, ghosted words, citations, equations and pictures. A paragraph moved with Ctrl+X and Ctrl+V lost work without a word; dragged, the same paragraph kept everything.
 
-The clipboard is no place for what doesn't show. Unused takes, ghosted words and notes are the writer's own, and any app or web page they paste into can read every form of what the clipboard holds, a custom type included.
-
-It was already leaking. Where a browser copied part of a paragraph itself, the HTML it wrote carried the page's attributes, and in them each take's other options, the ghosted words and the notes.
+What else the words hold is the writer's own, so it doesn't go on the clipboard in any form. The clipboard and a drag are given only what shows.
 
 ## Decisions
 
-1. **The clipboard is given only what shows.** The plain text the keys copy is what it was, to the letter; the right-click menu now copies the same, where it had added ghosted words out of sight and a take's count. Where the words hold a take, ghosted text or a note, the page writes the HTML itself (`shownHtml` in `src/word-places.js`): the words, links and pictures as they look, and none of the page's attributes. That holds for a finished draft too. Other words are still copied by the browser.
+1. **The clipboard and a drag are given only what shows.** The keys and the right-click menu copy the same plain text, the browser's own. Where the words hold a take, ghosted text or a note, the page writes the HTML itself (`shownHtml` in `src/word-places.js`): the words, links and pictures as they look. That holds for a finished draft and for words dragged out of the page too. Other words are given by the browser.
 2. **What was cut or copied is kept in the page's memory, as it was written** (`kept` in `src/clip-ui.js`), never in the browser's storage, the draft or the app's state. It ends with a reload, with a copy made anywhere else in the page, and when the drafts become another person's (ADR 0086).
 3. **It is tied to the clipboard's own words.** A paste has what was kept only if the clipboard's text is still those words; spaces and line ends are compared loosely, because browsers and systems write them their own way. A picture, or a note's mark, with no words round it is known by the clipboard's HTML instead. So a later copy in another app wins. Another window, or the page after a reload, gets the words that show, as before.
 4. **The keys, the right-click menu and the desktop's Edit menu do the same.** "Paste as plain text" (Ctrl+Shift+V) gives the words alone.
@@ -23,7 +21,7 @@ It was already leaking. Where a browser copied part of a paragraph itself, the H
 
 ## Considered
 
-- *A custom clipboard type, or a mark in the HTML.* It would work across windows, but every page the writer pastes into could read it.
+- *A custom clipboard type, or a mark in the HTML.* It would work across windows, but the clipboard is given only what shows.
 - *Keeping it in the browser's storage, for other windows.* Cut words would then outlive the draft they were deleted from.
 - *Marking the clipboard so the page knows its own copy for certain.* That changes what other apps get. The words are enough: if they match, what was kept is those words.
 
@@ -31,5 +29,4 @@ It was already leaking. Where a browser copied part of a paragraph itself, the H
 
 - The same words copied later in another app paste as the ones kept, takes included. They read the same.
 - A citation pasted in another draft needs its reference there; until then it shows as one with no reference, as a typed one does.
-- Words dragged out of the page to another app still carry the browser's own HTML, attributes included. That is the next thing to close.
-- Tested by `tests/cut-keeps.journey.test.js` (Chromium's keys, menu and clipboard), `tests/clip-ui.e2e.test.js` (the seldom paths, and made-up cuts that must lose nothing) and `tests/clips.test.js`.
+- Tested by `tests/cut-keeps.journey.test.js` (Chromium's keys, menu and clipboard), `tests/drag-out.journey.test.js` (what a drag gives another page), `tests/clip-ui.e2e.test.js` (the seldom paths, and made-up cuts that must lose nothing) and `tests/clips.test.js`.
