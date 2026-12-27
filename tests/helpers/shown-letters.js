@@ -50,6 +50,8 @@ function shownLetters(root, range) {
     if (node.tagName === 'BR' && node.classList.contains('wo-br')) return void add(node, 'break', false, false);
     Array.from(node.childNodes).forEach(walk);
   })(root);
+  // A line break nothing comes after isn't stored, whatever is done to the paragraph (serializeEditable).
+  while (out.length && out[out.length - 1].at === 'break') out.pop();
   // The punctuation after a quote's closing mark takes no format: the mark, not drawn from the text, would go after it.
   var tail = (root.getAttribute('data-quote-tail') || '').replace(/\s/g, '').length;
   for (var i = out.length - tail; i < out.length; i += 1) out[i].word = false;
