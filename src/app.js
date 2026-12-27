@@ -1344,6 +1344,9 @@
     triggerSuggestForCurrentAlt: triggerSuggestForCurrentAlt
   });
   var contextMenuUi = globalThis.WriteOnContextMenuUi.install(appContext);
+  // Side and margin notes (src/notes-ui.js): a note on the page, its editor, and adding one.
+  Object.assign(appContext, { clearBrowserSelection: clearBrowserSelection, closeAllPopoversExcept: closeAllPopoversExcept });
+  var notesUi = globalThis.WriteOnNotesUi.install(appContext);
 
   /** Whether an AI provider is set up to be asked: a provider with a key, or a local Ollama. */
   function aiReady() {
@@ -1771,7 +1774,7 @@
         editable.appendChild(gSpan);
         if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
       } else if (tok.kind === 'note') {
-        editable.appendChild(noteSpan(tok));
+        editable.appendChild(notesUi.noteSpan(tok));
         if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
       } else if (tok.kind === 'newthought') {
         var nt = document.createElement('span');
@@ -1803,28 +1806,6 @@
       next.nodeValue = next.nodeValue.slice(1);
       ghost.parentNode.insertBefore(gap, next);
     }
-  }
-
-  /**
-   * A side note (numbered) or margin note on the page (writing help 14): one piece the caret steps
-   * over, its words shown in the right margin, or inline under the line on a narrow screen. The
-   * numbers are CSS counters, so they follow the page's order. Clicking it opens the note's editor.
-   */
-  function noteSpan(tok) {
-    var span = document.createElement('span');
-    span.className = 'wo-note wo-note-' + tok.style;
-    span.setAttribute('contenteditable', 'false');
-    span.setAttribute('data-note-style', tok.style);
-    span.setAttribute('data-note-text', encodeURIComponent(tok.text));
-    span.title = (tok.style === 'side' ? 'Side note' : 'Margin note') + ': click to edit';
-    var ref = document.createElement('sup');
-    ref.className = 'wo-note-ref';
-    var body = document.createElement('span');
-    body.className = 'wo-note-body';
-    appendFormattedRuns(body, tok.text);
-    span.appendChild(ref);
-    span.appendChild(body);
-    return span;
   }
 
   /**
@@ -3530,7 +3511,7 @@
       var noteEl = ev.target && ev.target.closest ? ev.target.closest('.wo-note') : null;
       if (noteEl) {
         ev.stopPropagation();
-        openNotePopover(blockId, Array.prototype.indexOf.call(editable.querySelectorAll('.wo-note'), noteEl));
+        notesUi.openNotePopover(blockId, Array.prototype.indexOf.call(editable.querySelectorAll('.wo-note'), noteEl));
         return;
       }
 
@@ -5441,89 +5422,9 @@
     saveToStorage();
   }
 
-  /* Side and margin notes (writing help 14) ------------------------------------------------- */
-
-  function isNoteToken(t) {
-    return t.kind === 'note';
-  }
-
-  /** The notes in a block's showing take, in order, each with where it sits in the raw text. */
-  function noteTokensOf(blk) {
-    return Core.parseInlineTokens(blk.variants[blk.activeVariant] || '').filter(isNoteToken);
-  }
-
-  function noteSpansOf(blockId) {
-    return el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blockId + '"] .wo-editable .wo-note');
-  }
-
-  function openNotePopover(blockId, index) {
-    var blk = findBlock(activeDoc(), blockId);
-    var tok = blk ? noteTokensOf(blk)[index] : null;
-    if (!tok) return;
-    closeAllPopoversExcept('notePopover');
-    state.noteTarget = { blockId: blockId, index: index };
-    el('noteInput').value = tok.text;
-    el('noteMarginCheck').checked = tok.style === 'margin';
-    el('notePopover').classList.remove('wo-hidden');
-    var span = noteSpansOf(blockId)[index];
-    if (span) positionFloatingElement(el('notePopover'), span.getBoundingClientRect(), false);
-    el('noteInput').focus();
-  }
-
-  /** The note editor's words and kind written back into the draft, or the note taken out (remove). */
-  function applyNotePopover(remove) {
-    var target = state.noteTarget;
-    var blk = target ? findBlock(activeDoc(), target.blockId) : null;
-    var tok = blk ? noteTokensOf(blk)[target.index] : null;
-    if (!tok) return false;
-    var raw = blk.variants[blk.activeVariant] || '';
-    var note = remove ? '' : Notes.markup(el('noteMarginCheck').checked ? 'margin' : 'side', Notes.clean(el('noteInput').value));
-    pushUndoSnapshot();
-    blk.variants[blk.activeVariant] = raw.slice(0, tok.start) + note + raw.slice(tok.end);
-    closeAllPopoversExcept(null);
-    renderSingleBlock(blk.id);
-    saveToStorage();
-    return true;
-  }
-
-  /** The block, the words before and after, and the words selected, where a note goes. */
-  function notePlace(blk, range) {
-    var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + blk.id + '"] .wo-editable');
-    if (editable && range && editable.contains(range.startContainer)) return splitEditableSelectionMarkdown(editable, range);
-    return { beforeMd: blk.variants[blk.activeVariant] || '', selectedMd: '', afterMd: '' };
-  }
-
-  /**
-   * A side or margin note around the selected words, or an empty one at the caret (else at the
-   * paragraph's end), straight after the word before it; its editor opens.
-   */
-  function addNote(style, blockId, range) {
-    var blk = findBlock(activeDoc(), blockId || state.activeBlockId);
-    if (!blk || isWholeBlock(blk)) return null;
-    var parts = notePlace(blk, range);
-    var lead = parts.beforeMd.replace(/[ \t]+$/, ''); // a line break before the note stays
-    var gap = lead !== parts.beforeMd && /^[\p{L}\p{N}]/u.test(parts.afterMd) ? ' ' : '';
-    pushUndoSnapshot();
-    blk.variants[blk.activeVariant] = lead + Notes.markup(style, Notes.clean(parts.selectedMd)) + gap + parts.afterMd;
-    el('selectionToolbar').classList.add('wo-hidden');
-    state.selectionState = null;
-    clearBrowserSelection();
-    renderSingleBlock(blk.id);
-    saveToStorage();
-    openNotePopover(blk.id, Core.parseInlineTokens(lead).filter(isNoteToken).length);
-    return blk.id;
-  }
-
   function liveRange() {
     var sel = window.getSelection();
     return sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-  }
-
-  function addNoteFromContext(style) {
-    var t = state.contextTarget || {};
-    var range = t.selectionInfo && !t.selectionInfo.multiBlock ? t.selectionInfo.range : t.caretRange;
-    closeAllPopoversExcept(null);
-    addNote(style, t.blockId, range);
   }
 
   /** A block set full width (the Tufte layouts' wide block) or back. */
@@ -5748,8 +5649,8 @@
     labGuide: function () { openLabGuideOverlay(true); },
     overflowExtras: function () { openOverflowExtras(true); },
     sources: function () { sourceCardsUi.toggle('sources'); },
-    sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
-    marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
+    sideNote: function () { notesUi.addNote('side', state.activeBlockId, liveRange()); },
+    marginNote: function () { notesUi.addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },
     blockMenu: function () { pageKeysUi.openMenu(); },
     revisionPass: openRevisionPass,
@@ -6904,11 +6805,7 @@
     [['menuPdfArticle', 'article'], ['menuPdfTufteBook', 'book'], ['menuPdfTufteHandout', 'handout']].forEach(function (pair) {
       el(pair[0]).addEventListener('click', exportAfterCheck(function () { return exportPdfFile(pair[1]); }));
     });
-    el('noteApplyBtn').addEventListener('click', function () { applyNotePopover(false); });
-    el('noteDeleteBtn').addEventListener('click', function () { applyNotePopover(true); });
-    el('noteCloseBtn').addEventListener('click', function () { closeAllPopoversExcept(null); });
-    el('ctxSideNoteBtn').addEventListener('click', function () { addNoteFromContext('side'); });
-    el('ctxMarginNoteBtn').addEventListener('click', function () { addNoteFromContext('margin'); });
+    notesUi.bind();
     el('preflightGoBtn').addEventListener('click', exportAnyway);
     el('closePreflightBtn').addEventListener('click', function () { closeAccessibleModal('preflightModal'); });
     if (el('menuFormatTypography')) {

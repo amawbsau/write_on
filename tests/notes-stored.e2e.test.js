@@ -195,3 +195,34 @@ test('a block that takes no note, and an editor with no note, store nothing', as
   assert.equal(await stored(ctx), before);
   await close(ctx);
 });
+
+test('a note in an empty paragraph stores these bytes', async function () {
+  var ctx = await open(draft(''));
+  ctx.state.activeBlockId = 'p';
+  ctx.win.getSelection().removeAllRanges();
+  command(ctx, 'notes.side');
+  asKept('note in an empty paragraph', await stored(ctx));
+  await close(ctx);
+});
+
+test('a note or a paragraph that has gone, and no paragraph chosen, store nothing', async function () {
+  var ctx = await open(draft('Words^[first].'));
+  var before = await stored(ctx);
+  var span = editable(ctx).querySelector('.wo-note');
+  var blocks = ctx.App.getDoc().blocks;
+  blocks[1].variants[0] = '';
+  span.click();
+  assert.equal(appDom.shown(ctx, 'notePopover'), false, 'the note has gone from the take');
+  var paragraph = blocks.splice(1, 1)[0];
+  span.click();
+  assert.equal(appDom.shown(ctx, 'notePopover'), false, 'the paragraph has gone');
+  paragraph.variants[0] = 'Words^[first].';
+  blocks.push(paragraph);
+  ctx.state.activeBlockId = null;
+  command(ctx, 'notes.side');
+  ctx.state.contextTarget = null;
+  byId(ctx, 'ctxSideNoteBtn').click();
+  assert.equal(await stored(ctx), before);
+  assert.equal(ctx.state.undoStack.length, 0);
+  await close(ctx);
+});
