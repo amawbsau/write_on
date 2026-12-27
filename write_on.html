@@ -24343,13 +24343,16 @@ module.exports = {
     });
   }
 
-  /** A piece's Markdown with no ghost in it: ghosted words are words again, in a take or a note too. */
+  /** A piece's Markdown with no ghost in it: ghosted words are words again, in a take or a note too. As it was where it would be no take without them: one can't begin with ~~. */
   function withoutGhosts(tok) {
+    var was = Core.serializeInlineTokens([tok]);
+    if (was.indexOf('{~~') === -1) return was;
     if (tok.kind === 'ghost') return pieces(tok.text).join('');
     var own = Object.assign({}, tok);
     if (tok.options) own.options = tok.options.map(function (words) { return pieces(words).join(''); });
     else if (tok.kind === 'note') own.text = pieces(tok.text).join('');
-    return Core.serializeInlineTokens([own]);
+    var md = Core.serializeInlineTokens([own]);
+    return Core.parseInlineTokens(md)[0].kind === tok.kind ? md : was;
   }
 
   function pieces(md) { return Core.parseInlineTokens(md).map(withoutGhosts); }
@@ -33968,7 +33971,7 @@ module.exports = {
 
   /** Said of words that can't be ghosted (Core.newGhostHolds). */
   function notGhostedNote(words) {
-    return '“' + clipTake(words) + '” can’t be ghosted: a {~~ or ~~} in this paragraph would be read as a mark of the ghosted words.';
+    return '“' + clipTake(words) + '” can’t be ghosted. Usually it is a {, {~~ or ~~} in this paragraph, which would be read with the ghost’s own marks.';
   }
 
   function movedNote(wordings) {

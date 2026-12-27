@@ -244,10 +244,11 @@ function inWords(ctx, r, given) {
   ROADS[road](ctx, what);
   assert.deepEqual(blocksNow(ctx).filter(function (b) { return b.id !== id && others.some(function (o) { return o.id === b.id; }); }), others, 'another paragraph was changed: ' + given());
   var now = blockOf(ctx, id);
-  if (whole(ctx) === stored) {
+  if (whole(ctx) === stored || (ctx.state.altTarget && ctx.state.altTarget.mode === 'block')) {
+    assert.ok(same(letters(ctx.app.blockEditable(id)), before), given()); // opening a paragraph's takes may set them out as takes of the whole
     var kept = what === 'take' ? 'opened a list, or refused' : 'refused';
     if (what !== 'take') assert.ok(ctx.doc.querySelector('.wo-toast'), 'refused without a word: ' + given());
-    if (what === 'ghost') assert.match(was.variants[was.activeVariant], /\{~~|~~\}/, 'nothing there would end the ghost: ' + given());
+    if (what === 'ghost') assert.match(was.variants[was.activeVariant], /\{|~~\}/, 'nothing there would end the ghost: ' + given());
     return what + ' ' + kept;
   }
   if (what === 'sweep') {

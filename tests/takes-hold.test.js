@@ -114,5 +114,5 @@ test('a ghost holds its words unless a ghost\'s marks in the paragraph would end
   [['See ', '`a ~~} b`', ''], ['A {~~ never closed, ', 'b', ' c'], ['', 'x {~~y~~} z', ''], ['{a || b ', 'c', '}']].forEach(function (p) {
     assert.equal(Core.newGhostHolds(p[0], p[1], p[2]), false, p.join('|'));
   });
-  assert.match(Alternatives.notGhostedNote('`a ~~} b`'), /^“.*” can’t be ghosted: /);
+  assert.match(Alternatives.notGhostedNote('`a ~~} b`'), /^“.*” can’t be ghosted\. /);
 });

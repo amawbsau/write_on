@@ -82,7 +82,7 @@ test('in Source the marks go round the selection, or come off from round it or i
 
 test('ghosted words are words again, in a take and a note too, reading as they did', function () {
   [['a {~~b~~} c', 'a b c'], ['{~~a {~~b~~} c', 'a {~~b c'], ['{x {~~y~~} || >z} ^[n {~~m~~}]', '{x y || >z} ^[n m]'], ['no ghost', 'no ghost'],
-    ['{~~__one__~~}two', '**one**two'], ['{~~2 *~~}3* 4', '2 \\*3\\* 4']].forEach(function (row) {
+    ['{a || \u00a0 || b} ^[{a || \u00a0}]', '{a ||  || b} ^[{a || \u00a0}]'], ['{{~~~~y~~~~} || z}', '{{~~~~y~~~~} || z}'], ['{~~__one__~~}two', '**one**two'], ['{~~2 *~~}3* 4', '2 \\*3\\* 4']].forEach(function (row) {
     assert.equal(Marks.unghosted(row[0]), row[1], row[0]);
   });
   assert.equal(Marks.unghosted('`{~~a~~}`'), '\\`a\\`', 'two marks with no pair until then');

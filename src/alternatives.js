@@ -306,7 +306,7 @@
 
   /** Said of words that can't be ghosted (Core.newGhostHolds). */
   function notGhostedNote(words) {
-    return '“' + clipTake(words) + '” can’t be ghosted: a {~~ or ~~} in this paragraph would be read as a mark of the ghosted words.';
+    return '“' + clipTake(words) + '” can’t be ghosted. Usually it is a {, {~~ or ~~} in this paragraph, which would be read with the ghost’s own marks.';
   }
 
   function movedNote(wordings) {
