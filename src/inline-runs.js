@@ -87,6 +87,13 @@
     return imgM ? { text: imgM[1], image: true, alt: imgM[1], src: imgM[2].trim() } : { text: token };
   }
 
+  /** A link's words as runs { text, bold, italic, strike, code }, each with the formats it has inside the link. */
+  function linkRuns(link) {
+    return parseInlineRuns(link.text).map(function (r) {
+      return Object.assign({}, r, { text: r.image ? r.alt : r.text });
+    });
+  }
+
   /** The run with the bold and italic of the emphasis around it added. */
   function withEmphasis(run, style) {
     if (style.bold) run.bold = true;
@@ -210,6 +217,7 @@
     createInlineRunRegex: createInlineRunRegex,
     getInlineRunDelimiter: getInlineRunDelimiter,
     parseInlineRuns: parseInlineRuns,
+    linkRuns: linkRuns,
     readInline: readInline
   };
 

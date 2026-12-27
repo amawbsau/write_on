@@ -11,6 +11,7 @@
 
   var Core = root.WriteOnCore;
   var Links = root.WriteOnLinks;
+  var Notes = root.WriteOnNotes;
   var Shown = root.WriteOnShownImages;
   var Formats = root.WriteOnFormats;
   var LabView = root.WriteOnLabView;
@@ -322,8 +323,21 @@
           appendFormattedRuns(parent, tok.options[tok.active] || '');
         } else if (tok.kind === 'ghost') {
           appendFormattedRuns(parent, tok.text);
+        } else if (tok.kind === 'newthought') {
+          parent.appendChild(thoughtElement(tok));
         }
       }
+    }
+
+    /** A take's words: part of a new thought is still one there (part-of-a-link). */
+    function appendTakeRuns(parent, md) {
+      var rest = Notes.split(md).reduce(function (before, seg) {
+        if (seg.kind !== 'newthought') return before + (seg.kind === 'text' ? seg.value : Notes.serialize(seg));
+        appendFormattedRuns(parent, before);
+        parent.appendChild(thoughtElement(seg));
+        return '';
+      }, '');
+      appendFormattedRuns(parent, rest);
     }
 
     function renderRawVariantIntoElement(editable, rawVariant) {
@@ -353,6 +367,10 @@
       if (tok.kind === 'alt') return takeElement(tokens, i);
       if (tok.kind === 'ghost') return ghostElement(tok);
       if (tok.kind === 'note') return app.notesUi.noteSpan(tok);
+      return thoughtElement(tok);
+    }
+
+    function thoughtElement(tok) {
       var nt = document.createElement('span');
       nt.className = 'wo-newthought';
       appendFormattedRuns(nt, tok.text);
@@ -378,7 +396,7 @@
       var displayOpt = Guides.adaptOptionCaseForContext
         ? Guides.adaptOptionCaseForContext(tokens, i, tok.options[tok.active] || '')
         : tok.options[tok.active] || '';
-      appendFormattedRuns(label, displayOpt);
+      appendTakeRuns(label, displayOpt);
 
       var plainOpt = Core.stripMarkdownFormatting(displayOpt).trim();
       if (plainOpt && !/\s/.test(plainOpt)) {

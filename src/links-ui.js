@@ -94,13 +94,29 @@
       return true;
     }
 
+    /** Whether two elements that touch are one run: the same format, the same address. */
+    function alike(one, other) {
+      if (!one || !other || one.nodeType !== 1 || one.tagName !== other.tagName) return false;
+      return /^(?:STRONG|EM|S|CODE)$/.test(one.tagName) || (one.tagName === 'A' && one.getAttribute('data-href') === other.getAttribute('data-href'));
+    }
+
+    /** What `from` holds, after what `into` holds; a run the two were cut from is one again, and so is one inside it. */
+    function joinOnto(into, from) {
+      var first = from.firstChild;
+      if (alike(into.lastChild, first)) {
+        joinOnto(into.lastChild, first);
+        first.remove();
+      }
+      into.append.apply(into, Array.from(from.childNodes));
+    }
+
     /** Markdown that stands side by side as one text, joined as the page shows it: marks that would touch, and be read as others, are written once. */
     function asOne(texts) {
       var line = document.createElement('div');
       texts.forEach(function (md) {
         var part = document.createElement('div');
         renderRawVariantIntoElement(part, md);
-        line.append.apply(line, Array.from(part.childNodes));
+        joinOnto(line, part);
       });
       return serializeDomNodes(line, true);
     }
@@ -112,8 +128,8 @@
      */
     function putWords(blk, parts, kind, text) {
       if (kind === 'blocks') return void pasteBlocks(blk, parts, text);
-      var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
-      blk.variants[blk.activeVariant] = kind === 'written' ? asOne([parts.beforeMd, md, parts.afterMd]) : parts.beforeMd + md + parts.afterMd;
+      if (kind === 'link') blk.variants[blk.activeVariant] = textWithNewLink(parts, Links.normalizeUrl(text));
+      else blk.variants[blk.activeVariant] = kind === 'written' ? asOne([parts.beforeMd, text, parts.afterMd]) : parts.beforeMd + text + parts.afterMd;
       renderSingleBlock(blk.id);
       caretBeforeTail(blk.id, parts.afterMd);
       app.nameFromHeading(blk);
@@ -259,8 +275,9 @@
       openLinkPopover(target, rect && rect.width ? rect : info.editable.getBoundingClientRect(), true);
     }
 
-    /** The block's text with the new link in it: the selected words linked, or the address itself at the caret. */
+    /** The block's text with the new link in it: the selected words linked, out of any link they were in, or the address itself at the caret. */
     function textWithNewLink(parts, url) {
+      if (parts.format) return parts.format.link(url);
       var spacer = !parts.selectedMd && /\S$/.test(parts.beforeMd) ? ' ' : '';
       return parts.beforeMd + spacer + Links.markdown(parts.selectedMd, url) + parts.afterMd;
     }

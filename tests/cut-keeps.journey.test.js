@@ -159,12 +159,21 @@ test('words cut or copied and pasted keep all they hold', async function (t) {
       assert.deepEqual(await blocks(page), ['p:Zero ' + held + ' words end.']);
     }
   });
-  await t.test('part of a link in bold words: the marks still read as bold', async function () {
-    await show(page, [['p', 'Zero **bold [the *tide*](https://example.com/) b** end.']]);
-    await select(page, 0, 'tide', ' b');
-    await keys(page, 'Control+x');
-    await keys(page, 'Control+v');
-    assert.equal(await page.locator(EDITABLE).first().evaluate(function (box) { return box.textContent; }), 'Zero bold the tide b end.');
+  await t.test('part of a link: both parts keep the address, and put back it is one link', async function () {
+    var WHOLE = ['Zero [the long tide](https://example.com/) end.', 'Zero **bold [the *long* tide](https://example.com/) b** end.', 'Zero ~~[the long tide](https://example.com/) b~~ end.'];
+    for (var md of WHOLE) {
+      for (var words of ['long', 'the ', ' tide']) {
+        await show(page, [['p', md], ['p', 'End.']]);
+        await select(page, 0, words);
+        await keys(page, 'Control+x');
+        assert.match((await blocks(page))[0], /\]\(https:\/\/example\.com\/\)/, 'what stays: ' + words);
+        await keys(page, 'Control+v');
+        assert.equal((await blocks(page))[0], 'p:' + md, 'put back: ' + words);
+        await caret(page, 1, 'End');
+        await keys(page, 'Control+v');
+        assert.match((await blocks(page))[1], new RegExp('\\[.*' + words.trim() + '.*\\]\\(https://example\\.com/\\)'), 'elsewhere: ' + words);
+      }
+    }
   });
   await t.test('all of a paragraph, typed on from after a cut', async function () {
     await show(page, [['p', PIECES], ['p', 'Four']]);

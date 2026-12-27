@@ -14,6 +14,7 @@
   var Core = root.WriteOnCore;
   var FeedbackOnly = root.WriteOnFeedbackOnly;
   var Guides = root.WriteOnGuides;
+  var Links = root.WriteOnLinks;
   var OfflineTakes = root.WriteOnOfflineTakes;
 
   /** The part, wired to the app context. Returns the actions app.js's buttons, menus and keys run. */
@@ -88,8 +89,18 @@
       }, there).slice(there.length);
     }
 
+    /** What a take of linked words is given, linked as they are, so that choosing it keeps their address. */
+    function linkedAs(read) {
+      var href = read.ctx ? Links.wholeHref(read.takes[0]) : '';
+      return function (take) {
+        var words = String(take == null ? '' : take).trim();
+        return href && words && !/[[\]~]/.test(words) ? Links.markdown(words, href) : take;
+      };
+    }
+
     /** The new takes the open list takes: none it has already, and none a word's list can't hold. */
-    function acceptedTakes(newItems, read, source) {
+    function acceptedTakes(items, read, source) {
+      var newItems = items.map(linkedAs(read));
       var fresh = source
         ? OfflineTakes.filterDistinctAlternatives(newItems, read.current, read.takes, newItems.length)
         : newTypedTakes(newItems, read.takes);

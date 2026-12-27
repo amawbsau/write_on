@@ -226,7 +226,11 @@
 
     /** A new citation's place in its paragraph: the words before the caret and after it. */
     function placeOf(block, range) {
-      if (range) return app.splitEditable(editableOf(block.id), range);
+      if (range) {
+        var end = range.cloneRange();
+        end.collapse(false); // after what is selected, which so stays whole
+        return app.splitEditable(editableOf(block.id), end);
+      }
       return { beforeMd: Core.shownVariant(block), selectedMd: '', afterMd: '' };
     }
 

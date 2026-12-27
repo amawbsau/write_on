@@ -202,6 +202,25 @@ test('all the words of a link take its address with them, whether the browser se
   });
 });
 
+test('part of a link dragged keeps its address, and so do part of struck words and of a new thought their marks', async function () {
+  var u = '](https://e.com/)';
+  async function drags(md, words, to, want) {
+    await withBlocks([['p', md], ['p', 'Three.']], async function (ctx) {
+      var box = boxes(ctx)[0];
+      var at = box.textContent.indexOf(words);
+      select(ctx, box, at, at + words.length);
+      dragSelection(ctx, boxes(ctx)[to[0]], to[1]);
+      assert.deepEqual(stored(ctx), want.map(function (text) { return 'p:' + text; }));
+      ctx.App.performUndo();
+      assert.deepEqual(stored(ctx), ['p:' + md, 'p:Three.']);
+    });
+  }
+  await drags('See the [long blue link' + u + ' now.', 'blue', [1, 0], ['See the [long link' + u + ' now.', '[blue' + u + ' Three.']);
+  await drags('See the [long blue link' + u + ' now.', 'long', [0, 0], ['[long' + u + ' See the [blue link' + u + ' now.', 'Three.']);
+  await drags('See the ~~struck old words~~ now.', 'old', [1, 0], ['See the ~~struck words~~ now.', '~~old~~ Three.']);
+  await drags('[A new thought]{.newthought} here.', 'new', [1, 0], ['[A thought]{.newthought} here.', '[new]{.newthought} Three.']);
+});
+
 /** What the browser does at a drop in a text field: tells the page it takes the words out, then that it puts them in. */
 function dropInField(ctx, field, at, effect) {
   var sel = ctx.win.getSelection();
