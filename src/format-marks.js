@@ -230,7 +230,7 @@
   }
 
   /** Source with the marker put round the selection, or taken off from round it or inside it: { text, start, end }, the selection on the same words. */
-  function inSource(text, start, end, marker) {
+  function onWords(text, start, end, marker) {
     var size = marker.length;
     var before = text.slice(0, start);
     var selected = text.slice(start, end);
@@ -243,6 +243,79 @@
     if (inner !== null) return { text: before + inner + after, start: start, end: start + inner.length };
     var marked = withMarks(selected, marker);
     return { text: before + marked + after, start: start + size, end: start + marked.length - size };
+  }
+
+  /** Whether the words from `at.start` to `at.end` are in the marker already: `onWords` would take it off. */
+  function stands(text, at, marker) {
+    var stars = Math.min(starsAtEnd(text.slice(0, at.start)), starsAtStart(text.slice(at.end)));
+    return standRound(stars, marker) || (stars === 0 && withoutMarks(text.slice(at.start, at.end), marker) !== null);
+  }
+
+  /** Whether the Markdown, read by itself, shows a star as a letter: a mark whose pair is outside it. */
+  function showsStar(md) {
+    return read(md).some(function (leaf) { return leaf.kind === '' && leaf.text.indexOf('*') !== -1; });
+  }
+
+  /**
+   * The selection without half a pair of marks at its edge (fq-40): stars against its first or last
+   * word whose pair is outside it are marks, not words, and stand outside what is chosen.
+   */
+  function wholePairs(text, start, end) {
+    var selected = text.slice(start, end);
+    if (!showsStar(selected)) return { start: start, end: end };
+    var lead = /^\*+(?=\S)/.exec(selected);
+    if (lead && !showsStar(selected.slice(lead[0].length))) return { start: start + lead[0].length, end: end };
+    var trail = /(?<=[^\s\\])\*+$/.exec(selected);
+    if (trail && !showsStar(selected.slice(0, trail.index))) return { start: start, end: end - trail[0].length };
+    return { start: start, end: end };
+  }
+
+  /** A line of Source with no words to format: a rule, a table's row, a fence, or a frame of the working text. */
+  var NOT_WORDS = /^\s*(?:(?:```|~~~|:::|\|).*|([-*_])(?:\s*\1){2,}\s*)$/;
+  var FENCE = /^\s*(?:```|~~~)/gm;
+  /** What stands before a line's words: a heading's, a quote's or a list item's mark. */
+  var LINE_MARK = /^\s*(?:(?:#{1,6}|>|[-+*]|\d+[.)])\s+)*/;
+
+  /** The words of each line the selection reaches: [{ start, end }], without the line's own mark and the spaces round them. */
+  function wordsByLine(text, start, end) {
+    var out = [];
+    var at = text.lastIndexOf('\n', start - 1) + 1;
+    var code = (text.slice(0, at).match(FENCE) || []).length % 2 === 1; // whether the line is inside a fence
+    while (at < end) {
+      var stop = text.indexOf('\n', at) === -1 ? text.length : text.indexOf('\n', at);
+      var line = text.slice(at, stop);
+      var fence = /^\s*(?:```|~~~)/.test(line);
+      var from = Math.max(start, at + LINE_MARK.exec(line)[0].length);
+      var words = code || NOT_WORDS.test(line) ? '' : text.slice(from, Math.max(from, Math.min(end, stop)));
+      if (fence) code = !code;
+      if (words.trim()) out.push(wholePairs(text, from + words.length - words.trimStart().length, from + words.trimEnd().length));
+      at = stop + 1;
+    }
+    return out;
+  }
+
+  /**
+   * A selection over several lines of Source (fq-40): the marker on each line's own words that haven't
+   * it, or off them all when they all have, so no mark stands across a line's end or round a heading's
+   * or a list item's mark, where it would show. The selection still holds all of them.
+   */
+  function onLines(text, start, end, marker) {
+    var lines = wordsByLine(text, start, end);
+    var lacking = lines.filter(function (at) { return !stands(text, at, marker); });
+    var todo = lacking.length ? lacking : lines;
+    var out = { text: text, start: start };
+    for (var i = todo.length - 1; i >= 0; i -= 1) out = onWords(out.text, todo[i].start, todo[i].end, marker);
+    return { text: out.text, start: Math.min(start, out.start), end: end + out.text.length - text.length };
+  }
+
+  /**
+   * Source with the marker put round the selection, or taken off from round it or inside it: { text,
+   * start, end }, the selection on the same words. Over several lines, each line's words by themselves.
+   */
+  function inSource(text, start, end, marker) {
+    if (text.slice(start, end).indexOf('\n') !== -1) return onLines(text, start, end, marker);
+    var at = wholePairs(text, start, end);
+    return onWords(text, at.start, at.end, marker);
   }
 
   var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, tailApart: tailApart, nearly: nearly, inSource: inSource };

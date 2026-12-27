@@ -12,6 +12,7 @@
   var Tables = root.WriteOnTables;
   var Core = root.WriteOnCore;
   var Publish = root.WriteOnPublish;
+  var FormatMarks = root.WriteOnFormatMarks;
 
   /** What each of the block menu's table tools does to the table at cell `at`: the new table and where the caret goes. */
   var OPS = {
@@ -235,18 +236,36 @@
       pasteInCell(blockId, ev.clipboardData ? String(ev.clipboardData.getData('text/plain') || '') : '');
     }
 
-    /** Bold and italic (Ctrl+B, Ctrl+I) put their Markdown marks round the selected words; a cell takes no other formatting from the browser. */
+    /** The selection when it has words and is this cell's: { start, end } in the cell's text; else null. */
+    function chosenIn(box) {
+      var sel = window.getSelection();
+      var range = sel.rangeCount ? sel.getRangeAt(0) : null;
+      if (!range || !box.contains(range.commonAncestorContainer) || !range.toString().trim()) return null;
+      var before = document.createRange();
+      before.selectNodeContents(box);
+      before.setEnd(range.startContainer, range.startOffset);
+      var start = before.toString().length;
+      return { start: start, end: start + range.toString().length };
+    }
+
+    /**
+     * Bold and italic (Ctrl+B, Ctrl+I) put their Markdown marks round the selected words, or take them
+     * off when the words have them (fq-40; the rule is Source's, FormatMarks.inSource): the same words
+     * stay selected, so the key again undoes it. A cell takes no other formatting from the browser.
+     */
     function format(ev, box, blockId, r, c) {
       var mark = FORMAT_MARKS[ev.inputType];
       if (String(ev.inputType).indexOf('format') !== 0) return;
       ev.preventDefault();
-      var sel = window.getSelection();
-      var words = sel.rangeCount ? sel.getRangeAt(0).toString() : '';
-      if (!mark || !words.trim()) return;
-      var range = sel.getRangeAt(0);
-      range.deleteContents();
-      range.insertNode(document.createTextNode(mark + words + mark));
-      range.collapse(false);
+      var words = mark ? chosenIn(box) : null;
+      if (!words) return;
+      var next = FormatMarks.inSource(box.textContent, words.start, words.end, mark);
+      box.textContent = next.text;
+      var range = document.createRange();
+      range.setStart(box.firstChild, next.start);
+      range.setEnd(box.firstChild, next.end);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
       typed(box, blockId, r, c);
     }
 
