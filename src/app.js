@@ -317,8 +317,6 @@
     markCaretBlock: markCaretBlock,
     typeInBlock: typeInBlock,
     blockChanged: blockChanged,
-    // What a citation (src/citation-ui.js) uses of app.js: where a popover goes.
-    positionFloatingElement: positionFloatingElement,
     refreshBrief: function () { labPlacesUi.refreshBrief(); },
     // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
     hosted: {
@@ -362,7 +360,33 @@
   var renderSingleBlock = pageBlocksUi.renderSingleBlock;
   Object.assign(appContext, { renderPageBlocks: renderPageBlocks, renderSingleBlock: renderSingleBlock });
 
-  // Cut, Copy and Paste (src/clip-ui.js), installed next: many parts copy.
+  // The selection (src/selection-ui.js), installed next: many parts keep these too.
+  var selectionUi = globalThis.WriteOnSelectionUi.install(appContext);
+  var clearMultiBlockSelection = selectionUi.clearMultiBlockSelection;
+  var deleteMultiSelectedBlocks = selectionUi.deleteMultiSelectedBlocks;
+  var expandCaretToWordIfCollapsed = selectionUi.expandCaretToWordIfCollapsed;
+  var makeInlineAltFromSelection = selectionUi.makeInlineAltFromSelection;
+  var positionFloatingElement = selectionUi.positionFloatingElement;
+  var toggleGhostBlock = selectionUi.toggleGhostBlock;
+  var updateSelectionToolbar = selectionUi.updateSelectionToolbar;
+  Object.assign(appContext, {
+    clearBrowserSelection: selectionUi.clearBrowserSelection,
+    clearMultiBlockSelection: clearMultiBlockSelection,
+    deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
+    expandCaretToWordIfCollapsed: expandCaretToWordIfCollapsed,
+    getMultiSelectedBlockRange: selectionUi.getMultiSelectedBlockRange,
+    getMultiSelectedText: selectionUi.getMultiSelectedText,
+    ghostInlineSelection: selectionUi.ghostInlineSelection,
+    ghostSelectionOrActiveBlock: selectionUi.ghostSelectionOrActiveBlock,
+    makeInlineAltFromSelection: makeInlineAltFromSelection,
+    positionFloatingElement: positionFloatingElement,
+    refreshMultiBlockSelectionClasses: selectionUi.refreshMultiBlockSelectionClasses,
+    setMultiBlockSelection: selectionUi.setMultiBlockSelection,
+    toggleGhostBlock: toggleGhostBlock,
+    updateSelectionToolbar: updateSelectionToolbar
+  });
+
+  // Cut, Copy and Paste (src/clip-ui.js), installed then: many parts copy.
   var clipUi = globalThis.WriteOnClipUi.install(appContext);
   Object.assign(appContext, { clipUi: clipUi, copyToClipboard: clipUi.copyToClipboard, readClipboard: clipUi.readClipboard, writeClipboard: clipUi.writeClipboard });
 
@@ -393,7 +417,6 @@
   });
 
   // A paragraph read back (src/inline-read-ui.js), installed before what draws one and every part that is handed one of these.
-  appContext.updateSelectionToolbar = updateSelectionToolbar;
   var inlineReadUi = globalThis.WriteOnInlineReadUi.install(appContext);
   var insertHardBreak = inlineReadUi.insertHardBreak;
   var measureVisibleOffsetAtBoundary = inlineReadUi.measureVisibleOffsetAtBoundary;
@@ -1319,9 +1342,6 @@
   // Links and pasting (src/links-ui.js): the text paste, the link box and bare addresses. It and the right-click menu need each other.
   Object.assign(appContext, {
     blockEditable: blockEditable,
-    clearMultiBlockSelection: clearMultiBlockSelection,
-    expandCaretToWordIfCollapsed: expandCaretToWordIfCollapsed,
-    getMultiSelectedBlockRange: getMultiSelectedBlockRange,
     isWholeBlock: isWholeBlock,
     linkElement: linkElement,
     liveRange: liveRange,
@@ -1334,7 +1354,6 @@
 
   // Overflow (src/overflow-ui.js): the drawer and the sweeps. It shares the Sources panel, installed later.
   Object.assign(appContext, {
-    clearBrowserSelection: clearBrowserSelection,
     appendGhostDisplayRuns: appendGhostDisplayRuns,
     onlyPanelWhenNarrow: onlyPanelWhenNarrow,
     syncOpenDrawersLayout: syncOpenDrawersLayout,
@@ -1365,8 +1384,7 @@
   // Formats (src/format-ui.js): bold, italic, strikethrough, quote and the kinds of block. The right-click menu is handed strikethrough.
   Object.assign(appContext, {
     measureVisibleOffsetAtBoundary: measureVisibleOffsetAtBoundary,
-    selectPlainOffsetRangeInEditable: selectPlainOffsetRangeInEditable,
-    setMultiBlockSelection: setMultiBlockSelection
+    selectPlainOffsetRangeInEditable: selectPlainOffsetRangeInEditable
   });
   var formatUi = globalThis.WriteOnFormatUi.install(appContext);
   var toggleFormatOnSelection = formatUi.toggleFormatOnSelection;
@@ -1374,20 +1392,17 @@
   // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
   Object.assign(appContext, {
     touchMode: touchMode,
-    getMultiSelectedText: getMultiSelectedText,
     // What the menu's buttons call: the takes, the ghost and Overflow actions, the clipboard and full screen.
     clearBotAlternatives: clearBotAlternatives,
     cycleInlineAlt: cycleInlineAlt,
-    deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
-    ghostInlineSelection: ghostInlineSelection,
-    ghostSelectionOrActiveBlock: ghostSelectionOrActiveBlock,
     insertOrWrapMathSelection: insertOrWrapMathSelection,
     linkInlineChords: linkInlineChords,
-    makeInlineAltFromSelection: makeInlineAltFromSelection,
     pasteAt: linksUi.pasteAt,
     pasteInCell: function (blockId, text) { return tableUi.pasteInCell(blockId, text); }, // the table part is installed later
     pasteOverBlocks: linksUi.pasteOverBlocks,
     pastedWords: linksUi.pastedWords,
+    startLink: linksUi.startLink,
+    openContextMenu: function (at) { contextMenuUi.open(at); }, // the toolbar's •••: installed next
     resolveGhostAction: resolveGhostAction,
     runOnTakes: runOnTakes,
     settleActiveAlt: settleActiveAlt,
@@ -1395,13 +1410,11 @@
     sweepBlockToOverflow: sweepBlockToOverflow,
     sweepSelectionOrBlockToOverflow: sweepSelectionOrBlockToOverflow,
     toggleFullScreen: toggleFullScreen,
-    toggleGhostBlock: toggleGhostBlock,
     toggleStrike: formatUi.toggleStrike,
     triggerSuggestForCurrentAlt: triggerSuggestForCurrentAlt
   });
   var contextMenuUi = globalThis.WriteOnContextMenuUi.install(appContext);
   // Side and margin notes (src/notes-ui.js): a note on the page, its editor, and adding one.
-  appContext.clearBrowserSelection = clearBrowserSelection;
   var notesUi = globalThis.WriteOnNotesUi.install(appContext);
   appContext.notesUi = notesUi;
 
@@ -2380,7 +2393,7 @@
 
       if (state.multiBlockSelection && (ev.key === 'Backspace' || ev.key === 'Delete')) {
         ev.preventDefault();
-        if (typeof deleteMultiSelectedBlocks === 'function') deleteMultiSelectedBlocks();
+        deleteMultiSelectedBlocks();
         return;
       }
 
@@ -2392,11 +2405,9 @@
           (deltaStep < 0 && isCaretAtStart(editable)) ||
           caretOnEdgeLine(editable, idx, deltaStep)
         ) {
-          if (typeof extendMultiBlockSelectionByStep === 'function') {
-            ev.preventDefault();
-            extendMultiBlockSelectionByStep(blockId, deltaStep);
-            return;
-          }
+          ev.preventDefault();
+          selectionUi.extendMultiBlockSelectionByStep(blockId, deltaStep);
+          return;
         }
       }
 
@@ -2626,268 +2637,6 @@
     });
   }
 
-  /* --------------------------------------------------------------------------
-   * Selection Toolbar & Text Range Helpers
-   * ------------------------------------------------------------------------*/
-
-  function positionFloatingElement(node, rect, preferAbove) {
-    if (!node || !rect) return;
-    // Measured from the left edge: a fixed node's shrink-to-fit width narrows where it was last put.
-    node.style.left = '0px';
-    var size = { width: node.offsetWidth, height: node.offsetHeight };
-    var view = { width: window.innerWidth, height: window.innerHeight };
-    var at = Toolbar.floatingPosition(rect, size, view, preferAbove);
-    node.style.left = at.left + 'px';
-    node.style.top = at.top + 'px';
-  }
-
-  function isRangeEndAtStartOfEditable(editable, range) {
-    try {
-      var probe = document.createRange();
-      probe.selectNodeContents(editable);
-      probe.setEnd(range.endContainer, range.endOffset);
-      return probe.toString().replace(/\u200B/g, '').length === 0;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function getMultiSelectedBlockRange() {
-    if (!state.multiBlockSelection) return null;
-    var doc = activeDoc();
-    if (!doc) return null;
-    var aIdx = findBlockIndex(doc, state.multiBlockSelection.anchorBlockId);
-    var fIdx = findBlockIndex(doc, state.multiBlockSelection.focusBlockId);
-    if (aIdx === -1 || fIdx === -1) return null;
-    var lo = Math.min(aIdx, fIdx);
-    var hi = Math.max(aIdx, fIdx);
-    return {
-      lo: lo,
-      hi: hi,
-      blocks: doc.blocks.slice(lo, hi + 1)
-    };
-  }
-
-  function refreshMultiBlockSelectionClasses() {
-    var container = el('editorContainer');
-    if (!container) return;
-    var mb = getMultiSelectedBlockRange();
-    var selectedSet = {};
-    if (mb) {
-      for (var i = 0; i < mb.blocks.length; i += 1) {
-        selectedSet[mb.blocks[i].id] = true;
-      }
-    }
-    var nodes = container.querySelectorAll('.wo-block');
-    for (var n = 0; n < nodes.length; n += 1) {
-      var bid = nodes[n].getAttribute('data-block-id');
-      nodes[n].classList.toggle('is-multi-selected', Boolean(selectedSet[bid]));
-    }
-  }
-
-  function getMultiSelectedText(asMarkdown) {
-    var mb = getMultiSelectedBlockRange();
-    if (!mb || mb.blocks.length === 0) return '';
-    var parts = [];
-    var nums = Formats.numbers(mb.blocks);
-    for (var i = 0; i < mb.blocks.length; i += 1) {
-      var b = mb.blocks[i];
-      if (b.type === 'hr' || b.type === 'code') {
-        var code = b.variants[b.activeVariant] || '';
-        parts.push({ line: b.type === 'hr' ? '---' : (asMarkdown ? Formats.fence(code, b.lang) : code), isList: false });
-        continue;
-      }
-      var clean = Core.resolveInlineClean(b.variants[b.activeVariant] || '', { keepNotes: asMarkdown }).trim();
-      if (!asMarkdown) {
-        clean = Core.stripMarkdownFormatting(clean);
-      } else {
-        if (/^h[1-6]$/.test(b.type)) clean = '#'.repeat(Number(b.type[1])) + ' ' + clean;
-        else if (b.type === 'quote') clean = '> ' + clean;
-        else if (b.type === 'ul') clean = Formats.indentText(Formats.levelOf(b)) + '- ' + clean;
-        else if (b.type === 'ol') clean = Formats.indentText(Formats.levelOf(b)) + nums[i] + '. ' + clean;
-      }
-      parts.push({ line: clean, isList: b.type === 'ul' || b.type === 'ol' });
-    }
-    var out = '';
-    for (var j = 0; j < parts.length; j += 1) {
-      if (j === 0) {
-        out = parts[j].line;
-      } else {
-        var sep = parts[j - 1].isList && parts[j].isList ? '\n' : '\n\n';
-        out += sep + parts[j].line;
-      }
-    }
-    return out;
-  }
-
-  function clearMultiBlockSelection() {
-    var had = Boolean(state.multiBlockSelection);
-    state.multiBlockSelection = null;
-    refreshMultiBlockSelectionClasses();
-    if (had) {
-      state.selectionState = null;
-      if (el('selectionToolbar')) el('selectionToolbar').classList.add('wo-hidden');
-    }
-  }
-
-  function setMultiBlockSelection(anchorBlockId, focusBlockId) {
-    var doc = activeDoc();
-    if (!doc) return null;
-    var aIdx = findBlockIndex(doc, anchorBlockId);
-    var fIdx = findBlockIndex(doc, focusBlockId);
-    if (aIdx === -1 || fIdx === -1) return null;
-    if (aIdx === fIdx) {
-      clearMultiBlockSelection();
-      return null;
-    }
-    state.multiBlockSelection = {
-      anchorBlockId: doc.blocks[aIdx].id,
-      focusBlockId: doc.blocks[fIdx].id
-    };
-    state.activeBlockId = doc.blocks[fIdx].id;
-    clearBrowserSelection();
-    refreshMultiBlockSelectionClasses();
-    updateSelectionToolbar();
-    return getMultiSelectedBlockRange();
-  }
-
-  function extendMultiBlockSelectionByStep(fromBlockId, delta) {
-    var doc = activeDoc();
-    if (!doc) return null;
-    var anchorId = state.multiBlockSelection ? state.multiBlockSelection.anchorBlockId : fromBlockId;
-    var curFocusId = state.multiBlockSelection ? state.multiBlockSelection.focusBlockId : fromBlockId;
-    var focusIdx = findBlockIndex(doc, curFocusId);
-    if (focusIdx === -1) return null;
-    var nextIdx = Math.max(0, Math.min(doc.blocks.length - 1, focusIdx + (delta >= 0 ? 1 : -1)));
-    if (nextIdx === focusIdx) return null;
-    return setMultiBlockSelection(anchorId, doc.blocks[nextIdx].id);
-  }
-
-  function deleteMultiSelectedBlocks() {
-    var mb = getMultiSelectedBlockRange();
-    if (!mb) return false;
-    var doc = activeDoc();
-    pushUndoSnapshot();
-    doc.blocks.splice(mb.lo, mb.blocks.length);
-    if (doc.blocks.length === 0) {
-      doc.blocks.push(Core.createBlock('p', ['']));
-    }
-    var focusIdx = Math.min(mb.lo, doc.blocks.length - 1);
-    var nextFocusId = doc.blocks[focusIdx].id;
-    clearMultiBlockSelection();
-    renderPageBlocks();
-    focusBlock(nextFocusId, false);
-    saveToStorage();
-    showToast('Deleted ' + mb.blocks.length + ' selected blocks');
-    return true;
-  }
-
-  function updateSelectionToolbar() {
-    var toolbar = el('selectionToolbar');
-    if (state.sourceMode) {
-      toolbar.classList.add('wo-hidden');
-      return;
-    }
-    var sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
-      if (state.multiBlockSelection) {
-        var mbRange = getMultiSelectedBlockRange();
-        if (mbRange && mbRange.blocks.length >= 2) {
-          var mbText = getMultiSelectedText(true);
-          var firstBlkEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + mbRange.blocks[0].id + '"]');
-          var firstEditableEl = firstBlkEl ? firstBlkEl.querySelector('.wo-editable') : null;
-          state.selectionState = {
-            multiBlock: true,
-            blockId: mbRange.blocks[0].id,
-            startBlockId: mbRange.blocks[0].id,
-            endBlockId: mbRange.blocks[mbRange.blocks.length - 1].id,
-            text: mbText,
-            range: null,
-            editable: firstEditableEl
-          };
-          toolbar.classList.remove('wo-hidden');
-          if (firstBlkEl) {
-            var mbRect = firstBlkEl.getBoundingClientRect ? firstBlkEl.getBoundingClientRect() : null;
-            if (mbRect) placeSelectionToolbar(toolbar, mbRect);
-          }
-          return;
-        }
-      }
-      toolbar.classList.add('wo-hidden');
-      state.selectionState = null;
-      return;
-    }
-    var rawRange = sel.getRangeAt(0);
-    var text = rawRange.toString();
-    if (!text.trim()) {
-      toolbar.classList.add('wo-hidden');
-      state.selectionState = null;
-      return;
-    }
-
-    var startEl = rawRange.startContainer.nodeType === 1
-      ? rawRange.startContainer
-      : rawRange.startContainer.parentElement;
-    var endEl = rawRange.endContainer.nodeType === 1
-      ? rawRange.endContainer
-      : rawRange.endContainer.parentElement;
-    var startEditable = startEl && startEl.closest ? startEl.closest('.wo-editable') : null;
-    var endEditable = endEl && endEl.closest ? endEl.closest('.wo-editable') : null;
-
-    var range = rawRange.cloneRange();
-    var editable = null;
-    var multiBlock = false;
-    var startBlockId = null;
-    var endBlockId = null;
-
-    if (startEditable && (!endEditable || startEditable === endEditable)) {
-      editable = startEditable;
-    } else if (startEditable && endEditable && startEditable !== endEditable) {
-      if (isRangeEndAtStartOfEditable(endEditable, rawRange)) {
-        try {
-          range.setEnd(startEditable, startEditable.childNodes.length);
-        } catch (_) {
-          // keep original end
-        }
-        editable = startEditable;
-        text = range.toString();
-      } else {
-        multiBlock = true;
-        editable = startEditable;
-        startBlockId = startEditable.getAttribute('data-block-id');
-        endBlockId = endEditable.getAttribute('data-block-id');
-      }
-    }
-
-    if (!editable || (!multiBlock && editable.classList.contains('wo-code'))) {
-      toolbar.classList.add('wo-hidden'); // code is code: no formats inside it
-      return;
-    }
-
-    if (!multiBlock && state.multiBlockSelection) {
-      state.multiBlockSelection = null;
-      refreshMultiBlockSelectionClasses();
-    }
-
-    var blockId = editable.getAttribute('data-block-id');
-    state.selectionState = {
-      multiBlock: multiBlock,
-      blockId: blockId,
-      startBlockId: startBlockId || blockId,
-      endBlockId: endBlockId || blockId,
-      text: text,
-      range: range,
-      editable: editable
-    };
-
-    el('selSuggestBtn').classList.toggle('wo-hidden', !multiBlock && !suggestOffered(text));
-    toolbar.classList.remove('wo-hidden');
-    var rect = typeof rawRange.getBoundingClientRect === 'function'
-      ? rawRange.getBoundingClientRect()
-      : editable.getBoundingClientRect();
-    placeSelectionToolbar(toolbar, rect.width ? rect : editable.getBoundingClientRect());
-  }
-
   /** Was the last touch, click or pen a finger? Before any, whether the device is a touch one. */
   function touchMode() {
     return state.lastPointerType ? state.lastPointerType === 'touch' : isTouchDevice();
@@ -2898,222 +2647,6 @@
     var mode = touchMode() ? 'touch' : 'fine';
     // Asked on every click (ED-17): written only when it changes, so nothing watching the attribute is woken for nothing.
     if (document.documentElement.getAttribute('data-pointer') !== mode) document.documentElement.setAttribute('data-pointer', mode);
-  }
-
-  /**
-   * Show the selection toolbar by the selection. By touch (slice M1) it is the compact one, formats
-   * first, above the selection (below when there is no room) inside what the keyboard leaves.
-   */
-  function placeSelectionToolbar(toolbar, rect) {
-    var touch = touchMode();
-    toolbar.classList.toggle('is-touch', touch);
-    if (!touch) {
-      positionFloatingElement(toolbar, rect, true);
-      return;
-    }
-    toolbar.style.left = '0px';
-    var vv = window.visualViewport;
-    var view = vv ? { width: vv.width, height: vv.height, top: vv.offsetTop } : { width: window.innerWidth, height: window.innerHeight, top: 0 };
-    var at = Toolbar.touchPosition(rect, { width: toolbar.offsetWidth, height: toolbar.offsetHeight }, view);
-    toolbar.style.left = at.left + 'px';
-    toolbar.style.top = at.top + 'px';
-  }
-
-  function expandCaretToWordIfCollapsed() {
-    var sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return null;
-    var range = sel.getRangeAt(0);
-    var node = range.startContainer;
-    var editable = (node.nodeType === 1 ? node : node.parentElement).closest('.wo-editable');
-    if (!editable) return null;
-
-    if (!range.collapsed && range.toString().trim()) {
-      return {
-        blockId: editable.getAttribute('data-block-id'),
-        text: range.toString(),
-        range: range.cloneRange(),
-        editable: editable
-      };
-    }
-
-    if (node.nodeType === 3) {
-      var val = node.nodeValue || '';
-      var pos = range.startOffset;
-      var left = pos;
-      var right = pos;
-      while (left > 0 && /[A-Za-z0-9'\u2019-]/.test(val[left - 1])) left -= 1;
-      while (right < val.length && /[A-Za-z0-9'\u2019-]/.test(val[right])) right += 1;
-      while (left < right && /['\u2019-]/.test(val[left])) left += 1;
-      while (right > left && /['\u2019-]/.test(val[right - 1])) right -= 1;
-      if (right > left) {
-        var wordRange = document.createRange();
-        wordRange.setStart(node, left);
-        wordRange.setEnd(node, right);
-        return {
-          blockId: editable.getAttribute('data-block-id'),
-          text: wordRange.toString(),
-          range: wordRange,
-          editable: editable
-        };
-      }
-    }
-    return null;
-  }
-
-  function clearBrowserSelection() {
-    try {
-      var curSel = window.getSelection();
-      if (curSel && curSel.removeAllRanges) curSel.removeAllRanges();
-    } catch (_) {
-      // ignore
-    }
-  }
-
-  /** The first take the selection is on, in or reaches into (its span), or null. */
-  function takeUnderSelection(selInfo) {
-    var spans = selInfo.editable.querySelectorAll('.wo-alt');
-    for (var i = 0; i < spans.length; i += 1) {
-      if (selInfo.range.intersectsNode(spans[i])) return spans[i];
-    }
-    return null;
-  }
-
-  /** + Take on a take (ED-01): its list opens with the box for a new take focused; nothing is wrapped. */
-  function openTakeUnderSelection(selInfo) {
-    var span = takeUnderSelection(selInfo);
-    if (!span) return false;
-    el('selectionToolbar').classList.add('wo-hidden');
-    state.selectionState = null;
-    clearBrowserSelection();
-    openInlineAltPopover(selInfo.blockId, span.getAttribute('data-alt-id'), span);
-    el('altNewInput').focus();
-    return true;
-  }
-
-  function makeInlineAltFromSelection(selInfo, initialOptions) {
-    if (!selInfo || !selInfo.editable || !selInfo.range) return;
-    var doc = activeDoc();
-    var blk = findBlock(doc, selInfo.blockId);
-    if (!blk) return;
-    if (openTakeUnderSelection(selInfo)) return;
-
-    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-    // {~~ opens a ghost, so a take can't begin with struck words: struck words alone are taken unstruck.
-    var wsMatch = parts.selectedMd.replace(/^~~([^~\n]+)~~$/, '$1').match(/^(\s*)([\s\S]*?)(\s*)$/);
-    var leadWs = wsMatch ? wsMatch[1] : '';
-    var coreMd = wsMatch ? wsMatch[2] : parts.selectedMd.trim();
-    var trailWs = wsMatch ? wsMatch[3] : '';
-    if (!coreMd) return;
-
-    // Full-paragraph selection promotes cleanly to Paragraph Alternatives instead of nesting whole-block inline takes
-    if (
-      !Array.isArray(initialOptions) &&
-      !parts.beforeMd.trim() &&
-      !parts.afterMd.trim() &&
-      (blk.variants.length > 1 || Core.countWords(coreMd) >= 10)
-    ) {
-      el('selectionToolbar').classList.add('wo-hidden');
-      state.selectionState = null;
-      clearBrowserSelection();
-      openBlockAltPopover(selInfo.blockId);
-      el('altNewInput').focus();
-      return;
-    }
-
-    var priorAltCount = Core.parseInlineTokens(parts.beforeMd).filter(function (t) {
-      return t.kind === 'alt';
-    }).length;
-
-    var opts = Array.isArray(initialOptions) && initialOptions.length >= 2
-      ? initialOptions
-      : [coreMd, coreMd];
-    if (!Core.newTakesHold([
-      { kind: 'text', value: parts.beforeMd + leadWs }, { kind: 'alt', options: opts, active: 0 }, { kind: 'text', value: trailWs + parts.afterMd }
-    ])) {
-      showToast(Alternatives.refusedNote(coreMd));
-      return;
-    }
-
-    pushUndoSnapshot();
-    blk.variants[blk.activeVariant] =
-      parts.beforeMd +
-      leadWs +
-      Core.serializeInlineTokens([{ kind: 'alt', options: opts, active: 0 }]) +
-      trailWs +
-      parts.afterMd;
-    renderSingleBlock(selInfo.blockId);
-    el('selectionToolbar').classList.add('wo-hidden');
-    state.selectionState = null;
-    clearBrowserSelection();
-    scheduleSave();
-
-    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + selInfo.blockId + '"]');
-    var spans = blockEl ? blockEl.querySelectorAll('.wo-alt') : [];
-    var targetSpan =
-      priorAltCount >= 0 && spans[priorAltCount]
-        ? spans[priorAltCount]
-        : (spans.length ? spans[spans.length - 1] : null);
-    if (targetSpan) {
-      openInlineAltPopover(selInfo.blockId, targetSpan.getAttribute('data-alt-id'), targetSpan);
-      el('altNewInput').focus();
-    }
-  }
-
-  function ghostInlineSelection(selInfo) {
-    if (!selInfo || !selInfo.editable || !selInfo.range) return false;
-    var doc = activeDoc();
-    var blk = findBlock(doc, selInfo.blockId);
-    if (!blk) return false;
-
-    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-    if (!parts.selectedMd.trim()) return false;
-
-    pushUndoSnapshot();
-    var innerGhost = parts.selectedMd.replace(/\{~~([\s\S]*?)~~\}/g, '$1');
-    blk.variants[blk.activeVariant] = parts.beforeMd + '{~~' + innerGhost + '~~}' + parts.afterMd;
-    markSessionActivity(selInfo.blockId, 'ghosted');
-    recordHistorySnapshot('Ghosted selection');
-    renderSingleBlock(selInfo.blockId);
-    el('selectionToolbar').classList.add('wo-hidden');
-    state.selectionState = null;
-    clearBrowserSelection();
-    if (Audio) Audio.playSweep();
-    saveToStorage();
-    showToast('Ghosted selection (excluded from word count & exports)');
-    return true;
-  }
-
-  function ghostSelectionOrActiveBlock() {
-    var selInfo = state.selectionState;
-    if (selInfo && selInfo.multiBlock) {
-      var doc = activeDoc();
-      var startIdx = findBlockIndex(doc, selInfo.startBlockId);
-      var endIdx = findBlockIndex(doc, selInfo.endBlockId);
-      if (startIdx !== -1 && endIdx !== -1) {
-        pushUndoSnapshot();
-        var lo = Math.min(startIdx, endIdx);
-        var hi = Math.max(startIdx, endIdx);
-        for (var i = lo; i <= hi; i += 1) {
-          doc.blocks[i].ghosted = true;
-        }
-        if (typeof clearMultiBlockSelection === 'function') clearMultiBlockSelection();
-        renderPageBlocks();
-        el('selectionToolbar').classList.add('wo-hidden');
-        state.selectionState = null;
-        clearBrowserSelection();
-        if (Audio) Audio.playSweep();
-        saveToStorage();
-        showToast('Ghosted selected blocks');
-        return true;
-      }
-    }
-    if (selInfo && selInfo.text.trim()) {
-      if (ghostInlineSelection(selInfo)) return true;
-    }
-    if (state.activeBlockId) {
-      return toggleGhostBlock(state.activeBlockId);
-    }
-    return false;
   }
 
   /* --------------------------------------------------------------------------
@@ -3247,21 +2780,6 @@
     if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
       positionFloatingElement(menu, anchorEl.getBoundingClientRect(), false);
     }
-  }
-
-  function toggleGhostBlock(blockId) {
-    var doc = activeDoc();
-    var blk = findBlock(doc, blockId);
-    if (!blk) return false;
-    pushUndoSnapshot();
-    blk.ghosted = !blk.ghosted;
-    if (blk.ghosted) markSessionActivity(blockId, 'ghosted');
-    recordHistorySnapshot(blk.ghosted ? 'Ghosted paragraph' : 'Restored paragraph');
-    renderSingleBlock(blockId);
-    if (Audio) Audio.playSweep();
-    saveToStorage();
-    showToast(blk.ghosted ? 'Paragraph ghosted (excluded from exports)' : 'Paragraph restored');
-    return true;
   }
 
   /** Azure OpenAI's resource and API version (W15), for every AI call: used only when Azure is the provider. */
@@ -3968,7 +3486,7 @@
     paragraphAlt: function () {
       if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
     },
-    ghost: ghostSelectionOrActiveBlock,
+    ghost: selectionUi.ghostSelectionOrActiveBlock,
     sweep: function () { sweepSelectionOrBlockToOverflow(); },
     bold: function () { toggleFormatOnSelection('**'); },
     italic: function () { toggleFormatOnSelection('*'); },
@@ -4697,73 +4215,6 @@
     }
   }
 
-  function findBlockIdAtPointer(ev) {
-    var direct = ev && ev.target && ev.target.closest ? ev.target.closest('.wo-block[data-block-id]') : null;
-    if (direct) return direct.getAttribute('data-block-id');
-    var container = el('editorContainer');
-    if (!container || typeof ev.clientY !== 'number' || ev.clientY === 0) return null;
-    var blocks = container.querySelectorAll('.wo-block[data-block-id]');
-    for (var i = 0; i < blocks.length; i += 1) {
-      if (typeof blocks[i].getBoundingClientRect !== 'function') continue;
-      var r = blocks[i].getBoundingClientRect();
-      if (ev.clientY >= r.top - 10 && ev.clientY <= r.bottom + 10) {
-        return blocks[i].getAttribute('data-block-id');
-      }
-    }
-    return null;
-  }
-
-  function bindMultiBlockSelectionEvents() {
-    var container = el('editorContainer');
-    if (!container) return;
-
-    container.addEventListener('mousedown', function (ev) {
-      if (ev.button !== 0) return;
-      if (
-        ev.target &&
-        ev.target.closest &&
-        ev.target.closest('button, input, select, textarea, .wo-gutter-btn, .wo-alt, .wo-ghost, .wo-math, .wo-inline-image, .wo-spine-controls')
-      ) {
-        return;
-      }
-      var blockEl = ev.target && ev.target.closest ? ev.target.closest('.wo-block[data-block-id]') : null;
-      if (!blockEl) {
-        clearMultiBlockSelection();
-        return;
-      }
-      var bid = blockEl.getAttribute('data-block-id');
-      if (ev.shiftKey && state.activeBlockId && state.activeBlockId !== bid) {
-        ev.preventDefault();
-        setMultiBlockSelection(state.activeBlockId, bid);
-        state.pointerMouseIsDown = false;
-        state.pointerDragAnchorBlockId = null;
-        return;
-      }
-      clearMultiBlockSelection();
-      state.pointerMouseIsDown = true;
-      state.pointerDragAnchorBlockId = bid;
-      state.activeBlockId = bid;
-    });
-
-    document.addEventListener('mousemove', function (ev) {
-      if (!state.pointerMouseIsDown || !state.pointerDragAnchorBlockId) return;
-      var overBlockId = findBlockIdAtPointer(ev);
-      if (!overBlockId) return;
-      if (overBlockId !== state.pointerDragAnchorBlockId || state.multiBlockSelection) {
-        setMultiBlockSelection(state.pointerDragAnchorBlockId, overBlockId);
-      }
-    });
-
-    var endPointerDrag = function () {
-      state.pointerMouseIsDown = false;
-      state.pointerDragAnchorBlockId = null;
-    };
-    document.addEventListener('mouseup', endPointerDrag);
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('blur', endPointerDrag);
-    }
-  }
-
   function bindImageMathAndPublishUi() {
     mediaUi.bindImage();
 
@@ -4776,31 +4227,6 @@
     publishUi.bind();
     finishUi.bind();
     sourceCardsUi.bind();
-  }
-
-  /** The whole text of the paragraph with the caret, when the caret is not on a word. */
-  function activeParagraphSelection() {
-    var editable = state.activeBlockId
-      ? el('editorContainer').querySelector('.wo-editable[data-block-id="' + state.activeBlockId + '"]')
-      : null;
-    if (!editable || !editable.textContent.trim()) return null;
-    var range = document.createRange();
-    range.selectNodeContents(editable);
-    return { range: range };
-  }
-
-  /** Format, on a phone: the selection toolbar (bold, italic, ghost, alternative) for the words at the caret. */
-  function openFormatAtCaret() {
-    closeAllPopoversExcept(null);
-    var info = expandCaretToWordIfCollapsed() || activeParagraphSelection();
-    if (!info) {
-      showToast('Put the caret in a paragraph to format it');
-      return;
-    }
-    var sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(info.range);
-    updateSelectionToolbar();
   }
 
   function bindUi() {
@@ -4854,7 +4280,7 @@
     el('mobileBarOverflowBtn').addEventListener('click', function () { closeAllPopoversExcept(null); sourceCardsUi.toggle(null, !state.overflowOpen); });
     el('mobileBarLabBtn').addEventListener('click', function () { closeAllPopoversExcept(null); toggleLabDrawer(); });
     el('mobileFormatBtn').addEventListener('mousedown', function (ev) { ev.preventDefault(); });
-    el('mobileFormatBtn').addEventListener('click', openFormatAtCaret);
+    el('mobileFormatBtn').addEventListener('click', selectionUi.openFormatAtCaret);
     lookUi.bindPhoneBar(PHONE_QUERY);
     el('draftsMenuBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
@@ -5225,85 +4651,8 @@
 
     timelapseUi.bind();
 
-    // Floating Selection Toolbar actions. Cancelling mousedown and touchstart keeps the selection
-    // (on iPad a tap would otherwise clear it), but cancelling touchstart also cancels the tap's
-    // click, so a tap that ends on the button runs it here; cancelling touchend stops any later
-    // click, so a tap runs the action once.
-    function preventSelectionBlur(btn) {
-      if (!btn) return;
-      btn.addEventListener('mousedown', function (ev) {
-        ev.preventDefault();
-      });
-      btn.addEventListener('touchstart', function (ev) {
-        ev.preventDefault();
-      }, { passive: false });
-      btn.addEventListener('touchend', function (ev) {
-        ev.preventDefault();
-        var touch = ev.changedTouches && ev.changedTouches[0];
-        var under = touch ? document.elementFromPoint(touch.clientX, touch.clientY) : btn;
-        if (under && btn.contains(under)) btn.click();
-      }, { passive: false });
-    }
-
-    preventSelectionBlur(el('selAltBtn'));
-    el('selAltBtn').addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
-      if (selInfo && !selInfo.multiBlock) makeInlineAltFromSelection(selInfo);
-    });
-
-    preventSelectionBlur(el('selSuggestBtn'));
-    el('selSuggestBtn').addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
-      if (!selInfo || selInfo.multiBlock) return;
-      makeInlineAltFromSelection(selInfo);
-      triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: true });
-    });
-
-    preventSelectionBlur(el('selGhostBtn'));
-    el('selGhostBtn').addEventListener('click', function () {
-      ghostSelectionOrActiveBlock();
-    });
-
-    preventSelectionBlur(el('selOverflowBtn'));
-    el('selOverflowBtn').addEventListener('click', function () {
-      sweepSelectionOrBlockToOverflow();
-    });
-
-    formatUi.bind(preventSelectionBlur);
-
-    preventSelectionBlur(el('selLinkBtn'));
-    el('selLinkBtn').addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      linksUi.startLink();
-    });
-
-    if (el('selMathBtn')) {
-      preventSelectionBlur(el('selMathBtn'));
-      el('selMathBtn').addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        insertOrWrapMathSelection();
-      });
-    }
-
-    if (el('selMoreBtn')) {
-      preventSelectionBlur(el('selMoreBtn'));
-      el('selMoreBtn').addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        var rect = el('selMoreBtn').getBoundingClientRect();
-        var targetNode = state.selectionState && state.selectionState.editable
-          ? state.selectionState.editable
-          : el('editorContainer');
-        contextMenuUi.open({
-          fromMore: true,
-          preventDefault: function () {},
-          target: targetNode,
-          clientX: rect && rect.left ? rect.left : 140,
-          clientY: rect && rect.bottom ? rect.bottom + 6 : 140
-        });
-      });
-    }
+    selectionUi.bind();
+    formatUi.bind(selectionUi.keepSelection);
 
     takesPopoverUi.bind(takesUi, takesListUi);
 
@@ -5371,7 +4720,7 @@
 
     contextMenuUi.bind();
     clipUi.bind();
-    bindMultiBlockSelectionEvents();
+    selectionUi.bindChoosing();
     bindImageMathAndPublishUi();
     dropUi.bind();
 
@@ -5651,7 +5000,6 @@
     bindParagraphHover: bindParagraphHover,
     createEditableContent: createEditableContent,
     insertOverflowCard: insertOverflowCard,
-    refreshMultiBlockSelectionClasses: refreshMultiBlockSelectionClasses,
     refreshSkimIfShown: refreshSkimIfShown,
     renderBlockText: renderBlockText,
     renderCodeInto: renderCodeInto,
@@ -6129,9 +5477,9 @@
     performUndo: performUndo,
     performRedo: performRedo,
     openContextMenu: contextMenuUi.open,
-    setMultiBlockSelection: setMultiBlockSelection,
+    setMultiBlockSelection: selectionUi.setMultiBlockSelection,
     clearMultiBlockSelection: clearMultiBlockSelection,
-    getMultiSelectedText: getMultiSelectedText,
+    getMultiSelectedText: selectionUi.getMultiSelectedText,
     deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
     insertImageDataUri: insertImageDataUri,
     openImagePopover: openImagePopover,
