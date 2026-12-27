@@ -454,3 +454,52 @@ test('the caret moved, typed at and helped each way stores and shows what it did
     });
   });
 });
+
+test('a title over a ghosted paragraph or one with takes, a press of no kind, a caret with two boxes, code with no caret in it, and a paragraph below arrived at', async function () {
+  var ctx = await open();
+  function put(blocks) { pin.show(ctx, { blocks: blocks, meta: {} }, 1, false); }
+  function types() { return ctx.App.getDoc().blocks.map(function (b) { return b.id; }).length; }
+  function enterAtTheEndOf(row) {
+    var on = editables(ctx)[row];
+    on.focus();
+    caret(ctx, last(on));
+    pin.press(ctx, 'Enter');
+  }
+
+  put([block('t', 'h1', 'Harbour'), block('u', 'p', '')]);
+  enterAtTheEndOf(0);
+  assert.deepEqual([types(), ctx.state.activeBlockId], [2, 'u']); // into the empty paragraph waiting there
+  put([block('t', 'h1', 'Harbour'), Object.assign(block('u', 'p', ''), { ghosted: true })]);
+  enterAtTheEndOf(0);
+  assert.equal(types(), 3);
+  put([block('t', 'h1', 'Harbour'), Object.assign(block('u', 'p', ''), { variants: ['', 'Another take.'] })]);
+  enterAtTheEndOf(0);
+  assert.equal(types(), 3);
+
+  ['touch', ''].forEach(function (kind) { // some browsers' made-up presses say no kind: the finger is still the last
+    var ev = new ctx.win.Event('pointerdown', { bubbles: true });
+    ev.pointerType = kind;
+    ctx.doc.body.dispatchEvent(ev);
+    assert.equal(ctx.app.touchMode(), true);
+  });
+
+  put([block('a', 'p', 'One.'), block('b', 'p', 'Two.'), block('c', 'code', 'end()')]);
+  var two = [{ top: 1, bottom: 2 }, { top: 21, bottom: 22 }]; // where a line wraps: the caret is on the second
+  assert.equal(ctx.app.caretRect({ getRangeAt: function () { return { cloneRange: function () { return { collapse: function () {}, getClientRects: function () { return two; } }; } }; } }), two[1]);
+
+  ctx.win.getSelection().removeAllRanges(); // Enter comes to the code with no caret in it: the line goes at its end
+  editables(ctx)[2].dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, shiftKey: true }));
+  assert.equal(ctx.App.getDoc().blocks[2].variants[0], 'end()\n');
+
+  put([block('a', 'p', 'One.'), block('b', 'p', 'Two.')]);
+  ctx.doc.caretRangeFromPoint = ctx.layout.caretRangeFromPoint;
+  editables(ctx)[0].focus();
+  caret(ctx, letter(editables(ctx)[0], 2));
+  var asked = [];
+  var below = editables(ctx)[1];
+  below.focus = function (how) { asked.push(how); };
+  pin.press(ctx, 'ArrowDown');
+  assert.equal(asked.length === 1 && asked[0].preventScroll, true); // the line is brought into view, not the whole paragraph
+  ctx.soon();
+  await pin.close(ctx);
+});
