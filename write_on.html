@@ -6538,6 +6538,12 @@ body.wo-drawing-open #toastContainer {
   font: inherit;
 }
 
+/* A column the arrow keys passed, waiting for Enter (fq-32). */
+.wo-board-to[data-held] {
+  border-color: var(--wo-accent);
+  font-weight: 600;
+}
+
 .wo-board-row :focus-visible,
 .wo-board-cards summary:focus-visible {
   outline: 2px solid var(--wo-accent);
@@ -16645,7 +16651,7 @@ SOFTWARE.</pre>
       <!-- The same cards as a list (slice G4): the canvas is opaque to the keyboard and a screen reader. -->
       <details id="boardCards" class="wo-board-cards" open>
         <summary id="boardCardsSummary">Cards</summary>
-        <p class="wo-board-cards-hint">The same cards as a list. Move one here and the canvas follows.</p>
+        <p class="wo-board-cards-hint">The same cards as a list. Move one here and the canvas follows. With the arrow keys on “To column…”, Enter moves the card.</p>
         <div id="boardList" class="wo-board-list"></div>
       </details>
       <p id="boardSaid" class="wo-sr-only" role="status"></p>
@@ -48749,17 +48755,55 @@ module.exports = {
   }
 
   /**
+   * An order's cards by column, of the ids `both` has: { cols: { column id: [card ids] }, lost:
+   * { column id: true } where an id the other lacks was }. `heads` says which ids are columns.
+   */
+  function columnsOf(order, heads, both) {
+    var cols = {};
+    var lost = {};
+    var own = TOP;
+    order.forEach(function (id) {
+      if (heads[id]) { own = id; cols[own] = []; } else if (both[id]) (cols[own] = cols[own] || []).push(id);
+      else lost[own] = true;
+    });
+    return { cols: cols, lost: lost };
+  }
+
+  /**
+   * The columns whose cards are as they were when the board was stored (`was`: the draft's order
+   * then): { column id: whether }. A paragraph written since changes no order (its card is new);
+   * what has gone since gives its column back to the draft, as a heading that went takes its
+   * cards elsewhere. None when the headings are not in the order they had.
+   */
+  function keptColumns(list, was) {
+    var heads = {};
+    var here = {};
+    var then = {};
+    var now = realIds(list);
+    list.forEach(function (item) { here[item.id] = true; if (isHeading(item)) heads[item.id] = true; });
+    was.forEach(function (id) { then[id] = true; });
+    function isHead(id) { return heads[id]; }
+    if (!same(now.filter(isHead), was.filter(isHead))) return {};
+    var before = columnsOf(was, heads, here);
+    var after = columnsOf(now, heads, then).cols;
+    var kept = {};
+    Object.keys(after).forEach(function (col) { kept[col] = !before.lost[col] && same(before.cols[col] || [], after[col]); });
+    return kept;
+  }
+
+  /**
    * The board for this draft: { items, order (the draft's headings and cards by id), renames (a
    * stored card's old block id to its new one), inStep (the draft's order is what it was when the
-   * board was stored, so the writer's arrangement is kept as it is) }.
+   * board was stored, so the writer's arrangement is kept as it is), kept (the columns whose cards
+   * the draft has left in the order they had then: { column id: true }, for `arrange`) }.
    */
   function plan(blocks, stored, notes) {
     var list = items(blocks, notes);
     var order = realIds(list);
-    if (!stored) return { items: list, order: order, renames: {}, inStep: false };
+    if (!stored) return { items: list, order: order, renames: {}, inStep: false, kept: {} };
     var renames = renamesFor(list, stored);
     var was = stored.order.map(function (id) { return renames[id] || id; });
-    return { items: list, order: order, renames: renames, inStep: same(was, order) };
+    return { items: list, order: order, renames: renames, inStep: same(was, order), kept: keptColumns(list, was) };
   }
 
   function centre(p) {
@@ -48824,7 +48868,9 @@ module.exports = {
    * column it is nearest. With no heading at all they get the "Opening" column.
    */
   function withNew(list, places) {
-    var fresh = places.filter(function (p) { return p.kind === 'new'; }).sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+    var has = {};
+    list.forEach(function (item) { has[item.id] = true; });
+    var fresh = places.filter(function (p) { return p.kind === 'new' && !has[p.id]; }).sort(function (a, b) { return a.y - b.y || a.x - b.x; });
     if (!fresh.length) return list;
     var out = list.some(isHeading) ? list.slice() : [heading(TOP, 'Opening', '')].concat(list);
     var at = {};
@@ -48953,29 +48999,53 @@ module.exports = {
   }
 
   /**
+   * The columns to stack again: one with a card just made, or whose cards (those the draft has)
+   * sit in another order than the draft's, unless it is `held` as the writer arranged it.
+   */
+  function toStack(cols, at, seats, held) {
+    return Object.keys(cols.whole).filter(function (col) {
+      if (!at[col]) return false;
+      if (cols.whole[col].length !== cols.wanted[col].length) return true;
+      return !held[col] && !same((seats[col] || []).filter(function (id) { return cols.known[id]; }), cols.wanted[col]);
+    });
+  }
+
+  /**
+   * What sits in a column that the draft does not have there: a new card, or a card whose move
+   * waits and whose own column is left as it is. Stacked at the column's foot, clear of the others.
+   */
+  function guests(seats, cols, again) {
+    var own = {};
+    Object.keys(cols.whole).forEach(function (col) { cols.whole[col].forEach(function (id) { own[id] = col; }); });
+    return function (col) {
+      return (seats[col] || []).filter(function (id) { return own[id] !== col && again.indexOf(own[id]) === -1; });
+    };
+  }
+
+  /**
    * Where things must go for the board to agree with the draft: [{ id, x, y }]. `places` are the
    * canvas's cards and headings ([{ id, kind, x, y, width, height, fresh }], fresh when just made).
    * New headings go to the right; a column whose cards are not in the draft's order, or that has a
-   * new card, is stacked again under its heading. With `keep` (the draft's order is as it was) and
-   * nothing new, nothing moves: the writer's arrangement stays, applied or not.
+   * card just made, is stacked again under its heading, what else sits there (a card not written
+   * yet, a card whose move waits) at its foot. With `keep` true (the draft's order is as it was)
+   * and nothing new, nothing moves: the writer's arrangement stays, applied or not. `keep` may be
+   * the columns to leave so ({ column id: true }, `plan().kept`) when the draft changed in others.
    */
   function arrange(list, places, keep) {
     var at = {};
     var fresh = {};
     places.forEach(function (p) { at[p.id] = p; if (p.fresh) fresh[p.id] = true; });
-    if (keep && !Object.keys(fresh).length) return [];
+    if (keep === true && !Object.keys(fresh).length) return [];
     var moves = [];
     placeHeadings(list, at, moves);
     var settled = places.filter(function (p) { return !fresh[p.id] || p.kind === 'heading'; })
       .map(function (p) { return at[p.id]; });
-    var seats = seated(list, settled, false);
-    var wanted = draftColumns(list, fresh);
-    var whole = draftColumns(list, {});
-    Object.keys(whole).forEach(function (col) {
-      var hasNew = whole[col].some(function (id) { return fresh[id]; });
-      if (!at[col] || (!hasNew && same(seats[col] || [], wanted[col]))) return;
-      stack(at[col], whole[col], at, moves);
-    });
+    var seats = seated(withNew(list, settled), settled, false);
+    var cols = { wanted: draftColumns(list, fresh), whole: draftColumns(list, {}), known: {} };
+    list.forEach(function (item) { cols.known[item.id] = true; });
+    var again = toStack(cols, at, seats, keep && keep !== true ? keep : {});
+    var extra = guests(seats, cols, again);
+    again.forEach(function (col) { stack(at[col], cols.whole[col].concat(extra(col)), at, moves); });
     return moves;
   }
 
@@ -62544,7 +62614,10 @@ module.exports = {
       }, DRESS_AFTER_MS);
     }
 
-    /** The cards the draft has now, where the board has them; where the two disagree the draft wins unless `keep`. */
+    /**
+     * The cards the draft has now, where the board has them; where the two disagree the draft wins
+     * unless `keep` (true, or the columns the draft has left as they were: a move there still waits).
+     */
     function sync(keep) {
       var places = board.canvas.setCards(items());
       board.dressKey = '';
@@ -62616,11 +62689,56 @@ module.exports = {
       else moveCard(cardOf(btn), move, move);
     }
 
+    function cardName(pick) {
+      return pick.getAttribute('aria-label').replace(/^Move | to column…$/g, '');
+    }
+
+    /** A column the arrows passed is let go: the list says "To column…" again. */
+    function letGo(pick) {
+      pick.removeAttribute('data-held');
+      pick.value = '';
+    }
+
+    /**
+     * "To column…" changed. From the open list, the choice is the move. An arrow on the closed list
+     * changes it at each press (Chromium on Windows and Linux): that column is held, and Enter moves.
+     */
+    function onColumn(pick) {
+      if (!pick.value) return letGo(pick);
+      if (board.keyed !== pick) return moveCard(cardOf(pick), pick.value, 'column');
+      pick.setAttribute('data-held', 'true');
+      say(pick.options[pick.selectedIndex].textContent + ': press Enter to move ' + cardName(pick) + ' there, Esc to leave it.');
+    }
+
     /** "To column…" chosen, or a new card's line typed: the list stays as it is under the writer's hands. */
     function onListChange(ev) {
-      var id = cardOf(ev.target);
-      if (ev.target.matches('select')) return ev.target.value ? moveCard(id, ev.target.value, 'column') : null;
-      touched(board.canvas.setWords(id, Board.newText(Board.intent(ev.target.value))), true);
+      if (ev.target.matches('select')) return onColumn(ev.target);
+      touched(board.canvas.setWords(cardOf(ev.target), Board.newText(Board.intent(ev.target.value))), true);
+    }
+
+    /** A key on "To column…": Enter moves the card to the column showing, Esc lets a held one go; any other may change it. */
+    function onListKeydown(ev) {
+      var pick = ev.target.closest('select[data-move]');
+      if (!pick) return;
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        if (pick.value) moveCard(cardOf(pick), pick.value, 'column');
+      } else if (ev.key === 'Escape') {
+        if (!pick.hasAttribute('data-held')) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        letGo(pick);
+        say(cardName(pick) + ' stays where it is.');
+      } else {
+        // A change this key makes comes before the next turn; one from an open list comes later.
+        board.keyed = pick;
+        setTimeout(function () { if (board && board.keyed === pick) board.keyed = null; }, 0);
+      }
+    }
+
+    /** Left with a column held and no Enter: nothing was chosen. */
+    function onListFocusout(ev) {
+      if (ev.target.matches('select[data-held]')) letGo(ev.target);
     }
 
     function storeNotes(doc, notes) {
@@ -62683,7 +62801,7 @@ module.exports = {
         mine.canvas = canvas;
         setNote('', false);
         if (canvas.leftOut) app.showToast(Board.LEFT_OUT, null, Drawings.LEFT_OUT_MS);
-        sync(mine.plan.inStep);
+        sync(mine.plan.inStep || mine.plan.kept);
         if (!stored) canvas.fit();
       });
     }
@@ -62717,6 +62835,8 @@ module.exports = {
       el('boardNewBtn').addEventListener('click', newCard);
       el('boardList').addEventListener('click', onListClick);
       el('boardList').addEventListener('change', onListChange);
+      el('boardList').addEventListener('keydown', onListKeydown);
+      el('boardList').addEventListener('focusout', onListFocusout);
       el('boardCloseBtn').addEventListener('click', close);
       el('boardApplyBtn').addEventListener('click', apply);
       el('boardUndoBtn').addEventListener('click', undo);

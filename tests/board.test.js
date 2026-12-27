@@ -355,3 +355,81 @@ test('while one move waits its card is dressed as moved, with the number it will
   assert.equal(Board.dressed(items, Board.pending(items, several)), items, 'several moves: no card is singled out');
   assert.equal(Board.dressed(items, null), items);
 });
+
+// Stream #259 slice K4, fq-32: the Board's three smaller faults (two of them are rules).
+test('a column stacked again keeps a new card clear of the others: it goes to the foot (fq-32)', function () {
+  var draft = blocks();
+  draft.splice(6, 0, { id: 'since', type: 'p', text: 'Written since the board was last open.' });
+  var items = Board.items(draft);
+  var old = tidyPlaces(Board.items(blocks()));
+  // A new card sits at the foot of "What we tried", just where the paragraph written since would be stacked.
+  var places = old.concat([
+    { id: Board.NEW + '1', kind: 'new', x: 300, y: 300, width: 260, height: 80, text: Board.newText('Why it failed') },
+    { id: 'since', kind: 'card', x: 0, y: 0, width: 260, height: 80, fresh: true }
+  ]);
+  var at = {};
+  Board.arrange(items, places, false).forEach(function (m) { at[m.id] = [m.x, m.y]; });
+  var third = 80 + Board.GAP_Y + 2 * (80 + Board.GAP_Y);
+  assert.deepEqual(at.since, [300, third], 'the paragraph written since is third under its heading');
+  assert.deepEqual(at[Board.NEW + '1'], [300, third + 80 + Board.GAP_Y], 'and the new card is below it, not under it');
+  // A column that is not stacked again leaves its new card where the writer put it.
+  var calm = old.concat([{ id: Board.NEW + '1', kind: 'new', x: 300, y: 150, width: 260, height: 80, text: Board.newText('') }]);
+  assert.deepEqual(Board.arrange(Board.items(blocks()), calm, false), []);
+});
+
+test('a draft changed elsewhere keeps the columns it did not change as the writer arranged them (fq-32)', function () {
+  var items = Board.items(blocks());
+  // d was dragged from "What changed" to the top of "Why we rebuilt onboarding": a move not yet applied.
+  var places = place(tidyPlaces(items), 'd', { x: 10, y: 40 });
+  var record = Board.record({ elements: [] }, items);
+  var draft = blocks();
+  draft.splice(4, 0, { id: 'since', type: 'p', text: 'Written since, under What we tried.' });
+  var plan = Board.plan(draft, record);
+  assert.equal(plan.inStep, false);
+  assert.deepEqual(plan.kept, { t: true, h1: true, h2: true }, 'no column of the draft\'s is in another order (the one with a new paragraph is stacked for that)');
+  var now = places.concat([{ id: 'since', kind: 'card', x: 0, y: 0, width: 260, height: 80, fresh: true }]);
+  var moved = ids(Board.arrange(plan.items, now, plan.kept)).sort();
+  assert.deepEqual(moved, ['b', 'c', 'since'], 'only the changed column is stacked again; d waits where it was put');
+  assert.equal(Board.pending(plan.items, place(now, 'since', { x: 300, y: 150, fresh: false })).moved, 1, 'so its move still waits');
+  assert.deepEqual(ids(Board.arrange(plan.items, now, false)).sort(), ['a', 'b', 'c', 'd', 'since'], 'without that, the draft wins everywhere');
+});
+
+test('which columns are kept: not one the draft reordered, nor any when the headings changed (fq-32)', function () {
+  var items = Board.items(blocks());
+  var record = Board.record({ elements: [] }, items);
+  assert.deepEqual(Board.plan(blocks(), record).kept, { t: true, h1: true, h2: true });
+  assert.deepEqual(Board.plan(blocks(), null).kept, {}, 'no stored board: nothing to keep');
+  var swapped = blocks();
+  swapped.splice(3, 0, swapped.splice(5, 1)[0]);
+  assert.deepEqual(Board.plan(swapped, record).kept, { t: true, h1: false, h2: true });
+  var gone = blocks().filter(function (b) { return b.id !== 'c'; });
+  assert.deepEqual(Board.plan(gone, record).kept, { t: true, h1: false, h2: true }, 'what has gone gives its column back to the draft');
+  var headless = blocks().filter(function (b) { return b.id !== 'h1'; });
+  assert.deepEqual(Board.plan(headless, record).kept, { t: false, h2: true }, 'a heading that went: its cards are the column before\'s');
+  var across = blocks();
+  across.push(across.splice(3, 1)[0]);
+  assert.deepEqual(Board.plan(across, record).kept, { t: true, h1: false, h2: false });
+  var headed = blocks().concat([{ id: 'h3', type: 'h2', text: 'Next' }]);
+  assert.deepEqual(Board.plan(headed, record).kept, {}, 'a new heading: the draft wins');
+  var opening = [{ id: 'x', type: 'p', text: 'No title yet.' }, { id: 'y', type: 'p', text: 'Nor here.' }];
+  var plain = Board.record({ elements: [] }, Board.items(opening));
+  var kept = {};
+  kept[Board.TOP] = true;
+  assert.deepEqual(Board.plan(opening.concat([{ id: 'z', type: 'p', text: 'Added.' }]), plain).kept, kept);
+});
+
+test('a card waiting in a column that is stacked again is put at its foot, not under the others (fq-32)', function () {
+  var items = Board.items(blocks());
+  // d waits at the foot of "What we tried"; the draft then gains a paragraph there.
+  var places = place(tidyPlaces(items), 'd', { x: 300, y: 300 });
+  var record = Board.record({ elements: [] }, items);
+  var draft = blocks();
+  draft.splice(6, 0, { id: 'since', type: 'p', text: 'Written since.' });
+  var plan = Board.plan(draft, record);
+  var at = {};
+  Board.arrange(plan.items, places.concat([{ id: 'since', kind: 'card', x: 0, y: 0, width: 260, height: 80, fresh: true }]), plan.kept)
+    .forEach(function (m) { at[m.id] = [m.x, m.y]; });
+  var third = 80 + Board.GAP_Y + 2 * (80 + Board.GAP_Y);
+  assert.deepEqual(at.since, [300, third]);
+  assert.deepEqual(at.d, [300, third + 80 + Board.GAP_Y], 'still in the column it was moved to, below the new paragraph\'s card');
+});
