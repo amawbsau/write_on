@@ -18,6 +18,7 @@
 // Published pages (PP1): `pages` is { handle, index, typeface, list } (the @name, null until claimed, whether the
 // index is on (PP3; `indexFails` makes setting it fail), the pages' typeface (PP5; `typefaceFails` likewise), and each page as the server answers it); 'taken' is an @name someone else has, and an address another page has;
 // `oldSlugs` the addresses the writer's pages had before (H5, ADR 0061): a first publish at another page's, or at one of these without `takeOldSlug` (Q5), is 409 slug_taken
+// `siteFor` ({ before, after }) turns writers' subdomains on (ADR 0029), and `plainDrawings` is how many drawings a publish then says went as the PNG alone (ADR 0077)
 // (server/README.md, "Published pages"). Every body is read with the server's own field lists (`FIELDS`
 // below, stream #186): one with a field the server doesn't read is refused with the route's code, as there.
 // Registration, sign-in and recovery (server/README.md, "Signing in") answer signed out, as there: a
@@ -321,7 +322,10 @@ function fakeServer(user) {
       return [201, { id: 'inv-' + s.next, url: 'https://write-on.example/#invite=FAKE-' + s.next++, admin: body.admin === true, expiresAt: '2026-12-27T00:00:00.000Z' }];
     },
     'GET /api/pages': function () {
-      return [200, { handle: s.pages.handle, name: s.pages.name, index: s.pages.index, typeface: s.pages.typeface, pages: s.pages.list.slice(), oldSlugs: s.pages.oldSlugs.slice() }];
+      var mine = { handle: s.pages.handle, name: s.pages.name, index: s.pages.index, typeface: s.pages.typeface, pages: s.pages.list.slice(), oldSlugs: s.pages.oldSlugs.slice() };
+      if (s.pages.siteFor) mine.site = s.pages.handle ? siteOf(s.pages.handle) : null;
+      if (s.pages.siteFor && !s.pages.handle) mine.siteFor = s.pages.siteFor;
+      return [200, mine];
     },
     'PUT /api/pages/name': function (body) {
       if (!s.pages.handle) return [409, { error: 'no_handle' }];
@@ -345,7 +349,7 @@ function fakeServer(user) {
       if (body.handle === 'taken') return [409, { error: 'handle_taken' }];
       s.pages.handle = body.handle;
       s.pages.list.forEach(function (p) { p.path = '/@' + body.handle + '/' + p.slug; });
-      return [200, { handle: body.handle }];
+      return [200, s.pages.siteFor ? { handle: body.handle, site: siteOf(body.handle) } : { handle: body.handle }];
     },
     'PUT /api/pages/page': function (body, route) {
       var page = pageOf(param(route, 'draftId'));
@@ -366,7 +370,7 @@ function fakeServer(user) {
       var page = had || { draftId: body.draftId, slug: body.slug, path: '/@' + s.pages.handle + '/' + body.slug, publishedAt: s.clock };
       Object.assign(page, { title: body.title, state: 'published', updatedAt: s.clock, html: body.html, hideFromSearch: Boolean(body.hideFromSearch) });
       if (!had) s.pages.list.push(page);
-      return [had ? 200 : 201, { page: page }];
+      return [had ? 200 : 201, s.pages.plainDrawings ? { page: page, plainDrawings: s.pages.plainDrawings } : { page: page }];
     },
     'DELETE /api/pages/page': function (body, route) {
       var page = pageOf(param(route, 'draftId'));
@@ -433,6 +437,11 @@ function fakeServer(user) {
       return [200, { deleted: true }];
     }
   };
+  /** A writer's subdomain, as the server writes it around their @name. */
+  function siteOf(name) {
+    return s.pages.siteFor.before + name + s.pages.siteFor.after;
+  }
+
   /** One of Readwise's two reads: refused while not connected, failing as `readwiseReadFails` says. */
   function readwiseRead(answer) {
     if (!s.readwise.connected) return [409, { error: 'not_connected' }];

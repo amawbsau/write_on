@@ -660,6 +660,7 @@
       renderPasskeys([]);
       el('accountCodesLeft').textContent = '';
       hosted.loadPages();
+      hosted.renderHolds();
       return loadAccountSettings();
     }
 
@@ -848,6 +849,7 @@
         account.user = found.user;
         renderAccountButton();
         if (found.user) startSync();
+        if (found.hosted) window.addEventListener('hashchange', arriveByNewLink);
         if (found.hosted) return arriveAtAccount(found);
         letTourStart();
         return found;
@@ -869,6 +871,13 @@
         holdTourWhileSettingsOpen();
         return found;
       });
+    }
+
+    /** An invitation link pasted into a tab that already shows the app (fq-41): only the address's end changes, so nothing reloads, and it is read here. */
+    function arriveByNewLink() {
+      if (Account.invitationLink(location.hash) === 'none') return;
+      app.endTour(false); // the tour never shows over Settings
+      arriveAtAccount(null);
     }
 
     /* --------------------------------------------------------------------------
@@ -1019,6 +1028,7 @@
       if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
       var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
       noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date(), full: run.full > 0, busy: run.busy });
+      hosted.renderHolds();
       if (run.status === 'signedOut') {
         serverSignedOut();
         showToast(Sync.message(run, new Date()));

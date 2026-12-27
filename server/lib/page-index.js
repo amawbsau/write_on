@@ -90,10 +90,24 @@ function item(home, p) {
     (p.opening ? '<p>' + esc(p.opening) + '</p>' : '') + '</li>';
 }
 
+/** What the index and its feed say they are. */
+function about(o) {
+  return 'Pieces by ' + pageHtml.writerOf(o) + ', published with Write_On.';
+}
+
+/** What a link preview of the index is made from, as a page's is (HE-03; fq-42, docs/adr/0054): every value escaped, nothing fetched. */
+function previewMeta(o) {
+  var meta = pageHtml.meta;
+  var name = pageHtml.writerOf(o);
+  return meta('name', 'description', about(o)) + meta('name', 'author', name) + pageHtml.canonicalOf(o.canonical) +
+    meta('property', 'og:type', 'website') + meta('property', 'og:title', name) + meta('property', 'og:description', about(o)) +
+    meta('property', 'og:url', o.canonical) + meta('name', 'twitter:card', 'summary');
+}
+
 /**
  * The index page: { handle, name, typeface, pages: [{ slug, title, publishedAt, hideFromSearch, opening }] }, newest
  * first. Pages hidden from search engines are left off it (the owner, PP5): they stay readable by their links.
- * On a writer's subdomain (issue #175), home is '' and canonical its address; otherwise its links are under /@name.
+ * canonical is its whole address. On a writer's subdomain (issue #175) home is ''; otherwise its links are under /@name.
  */
 function indexPage(o) {
   var name = pageHtml.writerOf(o);
@@ -107,7 +121,7 @@ function indexPage(o) {
     typeface: o.typeface,
     title: name,
     noindex: indexHidden(shown),
-    head: pageHtml.canonicalOf(o.canonical) + '<link rel="alternate" type="application/rss+xml" title="' + pageHtml.escapeAttr(name) + '" href="' + feedPath + '" />\n',
+    head: previewMeta(o) + '<link rel="alternate" type="application/rss+xml" title="' + pageHtml.escapeAttr(name) + '" href="' + feedPath + '" />\n',
     byline: pageHtml.escapeText(name),
     body: '<main class="wo-index">\n<h1>' + pageHtml.escapeText(name) + '</h1>\n' + list + '\n</main>',
     foot: 'Published with Write_On. <a href="' + feedPath + '">RSS feed</a>'
@@ -136,7 +150,7 @@ function feed(o) {
   var base = siteOf(o);
   return '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">\n<channel>\n' +
     '<title>' + xmlText(pageHtml.writerOf(o)) + '</title>\n<link>' + xmlText(base) + '</link>\n' +
-    '<description>' + xmlText('Pieces by ' + pageHtml.writerOf(o) + ', published with Write_On.') + '</description>\n' +
+    '<description>' + xmlText(about(o)) + '</description>\n' +
     '<atom:link href="' + xmlText(base + '/feed.xml') + '" rel="self" type="application/rss+xml" />\n' +
     listed(o.pages).slice(0, FEED_MAX).map(function (p) { return feedItem(base, p); }).join('') +
     '</channel>\n</rss>\n';

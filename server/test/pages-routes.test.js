@@ -365,6 +365,7 @@ test('security: Q6: a hostile SVG is not served from anywhere: the page is publi
       SVG.replace('<rect', '<metadata><!-- payload-type:application/vnd.excalidraw+json --><!-- payload-start -->c2NlbmU=<!-- payload-end --></metadata><rect')];
     for (var i = 0; i < hostile.length; i += 1) {
       var res = await call(s, 'POST', '/api/pages', Object.assign({}, WITH_IMAGE, { drawings: { 'img-1': { svg: asSvg(hostile[i]) } } }), { cookie: people.bo });
+      assert.equal(res.json.plainDrawings, 1, 'and the writer is told');
       assert.ok(res.status === 201 || res.status === 200, hostile[i]);
       var body = (await visit(s, '/@bo/on-walking')).body;
       assert.doesNotMatch(body, /\.svg|<picture|<source|alert|payload/, hostile[i]);

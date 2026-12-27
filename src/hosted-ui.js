@@ -285,7 +285,7 @@
      * ------------------------------------------------------------------------*/
 
     var AiKeys = globalThis.WriteOnAiKeys;
-    var aiKeys = { userId: null, keys: [], replacing: null, removing: null };
+    var aiKeys = { userId: null, loaded: false, keys: [], replacing: null, removing: null };
     var StorageWords = globalThis.WriteOnStorageWords;
 
     /** Is the chosen provider's key kept on the server, for the person signed in here? */
@@ -353,10 +353,12 @@
       return AiKeys.list(account.api).then(function (r) {
         if (!r.ok) return accountUi.serverFailed(r, onKeysLine);
         aiKeys.keys = r.keys;
+        aiKeys.loaded = true;
         aiKeys.replacing = null;
         aiKeys.removing = null;
         renderStoredAiKeys();
         applySettingsToDom(); // the Lab names the provider it will use
+        app.hosted.renderHolds();
         return true;
       });
     }
@@ -379,6 +381,7 @@
       if (userId === aiKeys.userId) return renderStoredAiKeys();
       aiKeys.userId = userId;
       aiKeys.keys = [];
+      aiKeys.loaded = false;
       aiKeys.replacing = null;
       aiKeys.removing = null;
       aiChoice.forget(userId);
@@ -748,6 +751,8 @@
       aiKeyParam: aiKeyParam,
       aiTransport: aiTransport,
       renderStoredAiKeys: renderStoredAiKeys,
+      /** The account's kept keys as the server listed them (which providers', never a key), or null before it has. */
+      keysHeld: function () { return aiKeys.loaded ? aiKeys.keys : null; },
       forAccount: {
         renderHistoryButton: renderServerHistoryButton,
         renderAiKeys: renderAiKeysForAccount,

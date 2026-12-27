@@ -38,6 +38,25 @@
   display: none;
 }
 
+/* What the account holds (HE-06): each kind beside its count, or above it where there is no room. */
+.wo-account-holds {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 14px;
+  width: 100%;
+  margin: 0;
+  font-size: calc(0.85rem + var(--wo-chrome-step));
+}
+
+.wo-account-holds dt {
+  color: var(--wo-ink-muted);
+}
+
+.wo-account-holds dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .wo-account-recover summary {
   cursor: pointer;
 }
@@ -134,6 +153,8 @@
 
 @media (max-width: 640px) {
   .wo-account-codes { columns: 1; }
+  .wo-account-holds { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .wo-account-holds dd + dt { margin-top: 6px; }
 }
 
 /* A passkey's name being typed on its row (HO-09): the box takes the room its words had. */
@@ -200,12 +221,6 @@
   margin: 0;
   font-size: calc(0.85rem + var(--wo-chrome-step));
   color: var(--wo-ink);
-}
-
-/* A button that can't be pressed yet looks it (HO-10: the last Delete kept its full colour and a pointer). */
-.wo-account-body .wo-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
 }
 
 /* A link in the account's own words (HO-11: the export, inside the confirmation). */

@@ -158,6 +158,21 @@ test('security: Q6: a hostile SVG is never kept: its page is published with the 
   s.db.close();
 });
 
+test('K3: a publish says how many of the drawings it shows went as the plain PNG, their SVG not kept', function () {
+  var s = withPeople();
+  var bad = { svg: svgUri('<script>1</script>') };
+  function plain(html, drawings) {
+    return s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: html, images: { a: PNG, b: GIF }, drawings: drawings }).plainDrawings;
+  }
+  var both = '<img src="wo-img://a"><img src="wo-img://b">';
+  assert.equal(plain(both, { a: { svg: svgUri('<g/>') }, b: { svg: svgUri('<g/>') } }), 0);
+  assert.equal(plain(both, { a: bad, b: { svg: svgUri('<g/>') } }), 1);
+  assert.equal(plain(both, { a: bad, b: bad }), 2);
+  assert.equal(plain('<img src="wo-img://a">', { a: bad, b: bad, c: bad }), 1, 'only one the page shows counts');
+  assert.equal(plain(both), 0, 'an image that is no drawing is no loss');
+  s.db.close();
+});
+
 test('security: Q6: drawings count in a page\'s 15 MiB, a drawing without its PNG is not shown, and the field is checked', function () {
   var s = withPeople();
   s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<img src="wo-img://d">', drawings: { d: { svg: svgUri('<g/>') } } });
