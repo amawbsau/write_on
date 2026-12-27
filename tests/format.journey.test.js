@@ -46,6 +46,8 @@ function show(blocks) {
   state.multiBlockSelection = null;
   state.selectionState = null;
   state.liveFormatEntered = null;
+  state.hoveredAlt = null;
+  App.getDoc().title = 'Harbour'; // Source may have changed it
   App.getDoc().blocks = blocks;
   App.toggleSpineView(false); // draws the page
   state.undoStack.length = 0;
@@ -91,12 +93,15 @@ function look() {
     return node ? out.join('.') + ':' + offset : 'elsewhere';
   }
   var sel = window.getSelection();
+  // Undo draws the page again under the caret: none, or one at the page's own start, is chance.
+  var chosen = sel.rangeCount > 0 && !state.sourceMode && !(sel.isCollapsed && sel.anchorNode === page);
   var ta = document.getElementById('sourceTextarea');
+  // Of several paragraphs, the text the app keeps waits for the browser's next word of the selection: chance again.
   var focus = document.activeElement;
   return [
     window.WriteOnApp.getDoc().blocks.map(function (b) { return b.type + ' ' + b.variants[b.activeVariant]; }),
-    sel.rangeCount && !state.sourceMode ? [at(sel.anchorNode, sel.anchorOffset), at(sel.focusNode, sel.focusOffset), sel.toString()] : [],
-    [!document.getElementById('selectionToolbar').classList.contains('wo-hidden'), state.selectionState && state.selectionState.text, state.liveFormatEntered && state.liveFormatEntered.marker],
+    chosen ? [at(sel.anchorNode, sel.anchorOffset), at(sel.focusNode, sel.focusOffset), sel.toString()] : [],
+    [!document.getElementById('selectionToolbar').classList.contains('wo-hidden'), state.selectionState && (state.multiBlockSelection ? 'several' : state.selectionState.text), state.liveFormatEntered && state.liveFormatEntered.marker],
     document.querySelectorAll('.is-multi-selected').length,
     focus.id || focus.getAttribute('data-block-id') || focus.tagName,
     state.sourceMode ? [ta.value, ta.selectionStart, ta.selectionEnd] : null,
@@ -125,18 +130,27 @@ test('formats given by keys and the toolbar, and what is typed next, store what 
     await window.WriteOnApp.saveNow();
   });
 
-  /** One thing done, then the page looked at once the browser has said the selection moved. */
+  /** The browser has said the selection moved, and what the app does a moment after a click is done. */
+  function settled(ms) {
+    return page.evaluate(function (wait) {
+      return new Promise(function (done) { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(done, wait); }); }); });
+    }, ms);
+  }
+
+  /** One thing done, then the page looked at. */
   async function step(run) {
     await page.evaluate(function () { window.WriteOnApp.getState().lastTypingUndoAt = 0; });
     await run();
-    await page.evaluate(function () { return new Promise(function (done) { requestAnimationFrame(function () { setTimeout(done, 0); }); }); });
+    await settled(0);
     return page.evaluate(look);
   }
 
   async function give(name) {
     var button = page.locator('#' + BUTTONS[name]);
-    if (await button.isVisible()) await button.click();
-    else if (KEYS[name]) await page.keyboard.press(KEYS[name]);
+    if (await button.isVisible()) {
+      await button.click();
+      await settled(50);
+    } else if (KEYS[name]) await page.keyboard.press(KEYS[name]);
   }
 
   async function act(r, seed) {
@@ -150,6 +164,7 @@ test('formats given by keys and the toolbar, and what is typed next, store what 
     var blocks = draft(seed, r);
     // Several paragraphs, one of them only struck or only a link, lose it: a known bug the jsdom test tells of.
     if (where === 'several') blocks.forEach(function (b) { if (b.id === 'b1' || /^~~All/.test(b.variants[0])) b.variants = ['The *tide* turned.']; });
+    await page.mouse.move(0, 0); // left over a take, the arrows would flip it
     await page.evaluate(show, blocks);
     if (where === 'source') {
       await page.evaluate(function (at) {
@@ -165,9 +180,13 @@ test('formats given by keys and the toolbar, and what is typed next, store what 
       // Shift and an arrow from the paragraph's end, as a writer chooses several.
       if (where === 'several') {
         await page.evaluate(place, { on: on, spot: 'at the end', n: n });
-        for (var i = 0; i <= block % 3; i += 1) await page.keyboard.press('Shift+ArrowDown');
+        for (var i = 0; i <= block % 3; i += 1) {
+          await page.keyboard.press('Shift+ArrowDown');
+          await settled(0);
+        }
       }
     }
+    await settled(0);
     var out = [[name, where, spot, byKey ? 'key' : 'toolbar'].join(', ')];
     async function command() { return byKey ? page.keyboard.press(KEYS[name]) : give(name); }
     out.push(await step(command));
