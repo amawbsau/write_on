@@ -230,6 +230,83 @@
 
   function isOwn(piece) { return Boolean(piece.thought) && !piece.bold && !piece.italic; }
 
+  /*
+   * HTML the page never draws, which a browser puts in by itself: what its own menu or dictation enters, a
+   * drag by touch, what its undo brings back. Words that a block element or a plain br parts are read back
+   * with a space between them. A br beside no words, or beside a space, is one browsers leave while someone
+   * types, and is nothing.
+   */
+
+  /** Whether a node is an element that parts words: one on a line of its own, or a browser's own br. */
+  function partsWords(node) {
+    return node.tagName === 'BR' ? !has(node, 'wo-br') : Formats.onOwnLine(node.tagName);
+  }
+
+  /** Whether there is any such element in the paragraph. Asked at every letter typed: a selector of all their names takes three times as long. */
+  function holdsParting(editable) {
+    var all = editable.getElementsByTagName('*');
+    for (var i = 0; i < all.length; i += 1) {
+      if (partsWords(all[i])) return true;
+    }
+    return false;
+  }
+
+  /** Put a space at each place in `rootNode` where only such an element parts two words. The spaces put in. */
+  function partWords(rootNode) {
+    var spaces = [];
+    var last = ''; // the last character before here
+    var gap = null; // where the first such element since then stands
+    function parted(parent, before) {
+      if (/\S/.test(last) && !gap) gap = { parent: parent, before: before };
+    }
+    function words(text) {
+      if (gap && /^\S/.test(text)) spaces.push(gap.parent.insertBefore(document.createTextNode(' '), gap.before));
+      gap = null;
+      last = text.slice(-1);
+    }
+    function walkChildren(node) {
+      for (var child = node.firstChild; child; child = child.nextSibling) walk(child);
+    }
+    function walkElement(node) {
+      if (hasAny(node, PIECE_CLASSES)) return words('.'); // any letter: a piece is read whole
+      if (node.tagName === 'BR') return has(node, 'wo-br') ? words('\n') : parted(node.parentNode, node);
+      var own = Formats.onOwnLine(node.tagName);
+      if (own) parted(node.parentNode, node);
+      walkChildren(node);
+      return own && parted(node.parentNode, node.nextSibling);
+    }
+    function walk(node) {
+      if (node.nodeType === 1) return void walkElement(node);
+      var text = node.nodeType === 3 ? letters(node.nodeValue) : '';
+      if (text) words(text);
+    }
+    walkChildren(rootNode);
+    return spaces;
+  }
+
+  /** The same place, [node, offset], once `spaces` are in: one put in just there comes after it. */
+  function pastSpaces(place, spaces) {
+    return spaces.reduce(function (at, space) {
+      var before = space.parentNode === at[0] && Array.prototype.indexOf.call(at[0].childNodes, space) < at[1];
+      return before ? [at[0], at[1] + 1] : at;
+    }, place);
+  }
+
+  function rangeOf(from, to) {
+    var range = document.createRange();
+    range.setStart(from[0], from[1]);
+    range.setEnd(to[0], to[1]);
+    return range;
+  }
+
+  /** The element, or, when a browser has parted words in it, a copy of it with them spaced. */
+  function spacedCopy(editable) {
+    if (!holdsParting(editable)) return editable;
+    var copy = editable.cloneNode(true);
+    partWords(copy);
+    return copy;
+  }
+
   /** The page's own piece (a take, ghosted words, a note, a citation, maths, a picture) the node is in, or null. */
   function findAtomicTokenInEditable(node, editable) {
     var cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
@@ -421,7 +498,7 @@
     /** What a block's editable holds, as it is stored. */
     function serializeEditableDom(editable) {
       if (has(editable, 'wo-code')) return app.codeText(editable);
-      var md = app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, serializeDomNodes(editable, true));
+      var md = app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, serializeDomNodes(spacedCopy(editable), true));
       return md.replace(/(\\\n)+$/, '');
     }
 
@@ -462,9 +539,9 @@
     function partFormat(editable, range) {
       var leaves = leavesOf(editable, range);
       if (!PartFormat.reaches(leaves)) return null;
+      var asWas = serializeDomNodes(editable, true);
       /** The changed leaves written, or, where they wouldn't read back with the same words ({~~word~~} is a ghost) or would show their marks, as they were. */
       function whole(next) {
-        var asWas = serializeDomNodes(editable, true);
         var md = PartFormat.write(next);
         return app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, lettersRead(md) === lettersRead(asWas) ? md : asWas);
       }
@@ -477,10 +554,23 @@
     /**
      * The paragraph's Markdown before the range, in it and after it, the range as it was cut (never inside a
      * piece), and `format` for a change that keeps the link, struck words or new thought it is in (partFormat).
+     * The three joined again are what reading it whole gives, words a browser parted included.
+     * `apart` is for parts that go to different places (src/drop-ui.js): the spaces at their edges stand outside
+     * their bold and italic, which would else not be read as such beside other words.
      */
-    function splitEditableSelectionMarkdown(editable, range) {
-      var normRange = roundPieces(range, editable);
+    function splitEditableSelectionMarkdown(editable, range, apart) {
+      var whole = roundPieces(range, editable);
+      if (!holdsParting(editable)) return cutAt(editable, whole, apart);
+      var from = [whole.startContainer, whole.startOffset];
+      var to = [whole.endContainer, whole.endOffset];
+      var spaces = partWords(editable);
+      var parts = cutAt(editable, rangeOf(pastSpaces(from, spaces), pastSpaces(to, spaces)), apart);
+      spaces.forEach(function (space) { space.remove(); });
+      parts.range = rangeOf(from, to);
+      return parts;
+    }
 
+    function cutAt(editable, normRange, apart) {
       var beforeRange = document.createRange();
       beforeRange.setStart(editable, 0);
       beforeRange.setEnd(normRange.startContainer, normRange.startOffset);
@@ -490,9 +580,9 @@
       afterRange.setEnd(editable, editable.childNodes.length);
 
       return {
-        beforeMd: app.hiddenQuoteMark(editable) + serializeDomNodes(beforeRange.cloneContents()),
-        selectedMd: serializeDomNodes(copyInStyle(normRange, editable)),
-        afterMd: app.withQuoteClosing(editable, serializeDomNodes(afterRange.cloneContents())),
+        beforeMd: app.hiddenQuoteMark(editable) + serializeDomNodes(beforeRange.cloneContents(), apart),
+        selectedMd: serializeDomNodes(copyInStyle(normRange, editable), apart),
+        afterMd: app.withQuoteClosing(editable, serializeDomNodes(afterRange.cloneContents(), apart)),
         range: normRange,
         format: partFormat(editable, normRange)
       };
@@ -526,6 +616,7 @@
       selectPlainOffsetRangeInEditable: selectPlainOffsetRangeInEditable,
       serializeDomNodes: serializeDomNodes,
       serializeEditableDom: serializeEditableDom,
+      spacedCopy: spacedCopy,
       splitEditableSelectionMarkdown: splitEditableSelectionMarkdown
     };
   }

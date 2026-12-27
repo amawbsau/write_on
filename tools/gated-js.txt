@@ -114,6 +114,8 @@ src/drafts-ui.js
 src/drafts.js
 src/drawing-ui.js
 src/drawings.js
+src/drop-ui.js
+src/drops.js
 src/ear-pass-ui.js
 src/emphasis.js
 src/estimates.js

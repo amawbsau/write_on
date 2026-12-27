@@ -274,6 +274,7 @@
     function wireOverflowCardDrag(cardEl, card) {
       cardEl.setAttribute('draggable', 'true');
       cardEl.addEventListener('dragstart', function (ev) {
+        if (ev.target !== cardEl) return; // words of its text being edited, not the card
         state.draggedOverflowId = card.id;
         cardEl.classList.add('is-dragging');
         if (ev.dataTransfer) {
@@ -291,6 +292,13 @@
         state.draggedOverflowId = null;
         cardEl.classList.remove('is-dragging');
       });
+    }
+
+    /** What a card keeps when words dragged out of it go in the page, whose undo step has them; with none left, it goes, as at Use. */
+    function dragOut(card, left) {
+      var cards = activeDoc().overflow;
+      if (left) card.text = OverflowCards.edited(card.text, left);
+      else cards.splice(cards.indexOf(card), 1);
     }
 
     /**
@@ -316,8 +324,11 @@
         if (done) return;
         done = true;
         var nextVal = ta.value.trim();
-        app.noteStepsLeft(activeDoc());
-        if (keep && nextVal) card.text = OverflowCards.edited(card.text, nextVal);
+        if (app.movingWords()) dragOut(card, nextVal);
+        else {
+          app.noteStepsLeft(activeDoc());
+          if (keep && nextVal) card.text = OverflowCards.edited(card.text, nextVal);
+        }
         renderOverflowDrawer();
         refreshStatsAndLabIndicators();
         saveToStorage();
@@ -457,7 +468,7 @@
       if (el('overflowScratchpad')) {
         el('overflowScratchpad').addEventListener('input', function (e) {
           var meta = activeMeta();
-          app.noteStepsLeft(activeDoc());
+          if (!app.movingWords()) app.noteStepsLeft(activeDoc());
           meta.overflowNotes = e.target.value;
           scheduleSave();
         });

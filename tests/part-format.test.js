@@ -104,6 +104,11 @@ test('halves of a link, of struck words and of a new thought that touch again ar
   assert.equal(read('[a]{.newthought}^[b]'), '[a]{.newthought}^[b]');
   // Words gone from the middle of a link leave one space.
   assert.equal(Core.closeGap('[long ](' + U + ')', '[ link](' + U + ')'), '[long link](' + U + ')');
+  assert.equal(Core.closeGap('the ', '[ link](' + U + ') on'), 'the [link](' + U + ') on');
+  assert.equal(Core.closeGap('', '**[ link](' + U + ')** on'), '**[link](' + U + ')** on');
+  assert.equal(Core.closeGap('~~long ~~', '~~ words~~'), '~~long words~~');
+  assert.equal(Core.closeGap('[A ]{.newthought}', '[ thought]{.newthought}'), '[A thought]{.newthought}');
+  assert.equal(Core.closeGap('to do ', '[ ] later'), 'to do [ ] later');
 });
 
 test('the words of a link, and of a new thought, wherever only words go', function () {

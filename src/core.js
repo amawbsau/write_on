@@ -223,6 +223,8 @@
     var one = joinLinks(a, b);
     if (one === null) one = joinStruck(a, b);
     if (readsAs(a, b, one)) return one;
+    var thought = joinThoughts(a, b);
+    if (thought !== a + b) return thought;
     var run = MERGEABLE_RUNS.filter(function (r) { return r[0].test(a) && r[1].test(b); })[0];
     return run ? a.slice(0, -run[2]) + b.slice(run[2]) : a + b;
   }
@@ -236,7 +238,7 @@
     var began = /(?:^|\n)[ \t]*$/.test(before);
     var ended = /^[ \t]*(?:\\?\n|$)/.test(after);
     var left = ended ? before.replace(/[ \t]+$/, '') : before;
-    var right = began ? after.replace(/^[ \t]+/, '') : closeSpaces(left, after);
+    var right = began ? after.replace(/^[ \t]+/, '').replace(HELD_SPACE, '$1') : closeSpaces(left, after);
     if (began && ended) right = right.replace(/^\\?\n/, '');
     if (!began && PUNCTUATED.test(after)) left = left.replace(/[ \t]+$/, '').replace(SPACED_RUN, '$1$2$1');
     if (!right) left = left.replace(/(?<!\\)((?:\\\\)*)(?:\\?\n[ \t]*)+$/, '$1').trimEnd();
@@ -248,10 +250,14 @@
   /** A closed run of bold or italic with spaces inside its end: its marks and its words. */
   var SPACED_RUN = /(?<![*_])([*_]{1,3})([^\s*_][^*_]*?)[ \t]+\1$/;
 
+  /** A space, or an opening bracket, at the end of a text: inside the marks, link or new thought it ends in, or not. */
+  var ENDS_SPACED = /(?:[ \t]|\()(?:[*_]|~~|\]\([^()\s]+\)|\]\{\.newthought\})*$/;
+  /** The first spaces inside the link, struck words or new thought a text starts with, after its marks (group 1). */
+  var HELD_SPACE = /^((?:[*_]|~~)*(?:\[(?=[^\]\n]*\](?:\(|\{\.newthought\}))|~~)(?:[*_]|~~)*)[ \t]+/;
+
   /** `after` without its first spaces, inside marks or not, when `before` already ends in one or in an opening bracket. */
   function closeSpaces(before, after) {
-    if (/[ \t]\]\([^()\s]+\)$/.test(before) && joinLinks(before, after)) return after.replace(/^\[[ \t]+/, '['); // both in the one link
-    return /(?:[ \t]|\()[*_]*$/.test(before) ? after.replace(/^([*_]*)[ \t]+/, '$1') : after;
+    return ENDS_SPACED.test(before) ? after.replace(HELD_SPACE, '$1').replace(/^([*_]*)[ \t]+/, '$1') : after;
   }
 
   /** Stands for the words still to come, while one gap of several is closed. */

@@ -397,6 +397,7 @@
     findAtomicTokenInEditable: inlineReadUi.findAtomicTokenInEditable,
     serializeDomNodes: inlineReadUi.serializeDomNodes,
     serializeEditable: serializeEditableDom,
+    spacedCopy: inlineReadUi.spacedCopy,
     splitEditable: splitEditableSelectionMarkdown
   });
 
@@ -1332,6 +1333,7 @@
     onlyPanelWhenNarrow: onlyPanelWhenNarrow,
     syncOpenDrawersLayout: syncOpenDrawersLayout,
     renderHandInk: renderHandInk,
+    movingWords: function () { return dropUi.moving(); }, // installed later
     toggleSidePanel: function (tab, force) { sourceCardsUi.toggle(tab, force); }
   });
   var overflowUi = globalThis.WriteOnOverflowUi.install(appContext);
@@ -2523,6 +2525,18 @@
     return true;
   }
 
+  /** The first heading's words, once changed, are the draft's title. */
+  function nameFromHeading(block) {
+    var doc = activeDoc();
+    if (block.type !== 'h1' || findBlockIndex(doc, block.id) !== 0 || block.ghosted) return;
+    // Emptied, the draft is untitled again: "Untitled draft" shows as a placeholder (WH17).
+    var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(block.variants[block.activeVariant])).trim();
+    doc.title = cleanTitle;
+    el('docTitleInput').value = cleanTitle;
+    document.title = DraftLists.windowTitle(cleanTitle);
+    state.titleTyped = true; // the Library names the draft once typing pauses (ED-04, ED-03)
+  }
+
   function wireEditableEvents(editable, blockId) {
     var dirtySinceFocus = false;
 
@@ -2649,15 +2663,7 @@
         }
       }
 
-      // Sync title if editing first H1
-      if (block.type === 'h1' && findBlockIndex(doc, blockId) === 0 && !block.ghosted) {
-        // Emptied, the draft is untitled again: "Untitled draft" shows as a placeholder (WH17).
-        var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(serialized)).trim();
-        doc.title = cleanTitle;
-        el('docTitleInput').value = cleanTitle;
-        document.title = DraftLists.windowTitle(cleanTitle);
-        state.titleTyped = true; // the Library names the draft once typing pauses (ED-04, ED-03)
-      }
+      nameFromHeading(block);
 
       typingPause.soon();
 
@@ -6163,6 +6169,7 @@
     contextMenuUi.bind();
     bindMultiBlockSelectionEvents();
     bindImageMathAndPublishUi();
+    dropUi.bind();
 
     document.addEventListener('pointerdown', draftsUi.closePageTagsOutside);
 
@@ -6419,6 +6426,16 @@
   var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
+  // Words dragged into the draft and within it (src/drop-ui.js).
+  Object.assign(appContext, {
+    blockIdOf: function (box) { return box.closest('.wo-block').getAttribute('data-block-id'); },
+    caretOutsidePiece: linksUi.caretOutsidePiece,
+    cellAt: tableUi.cellAt,
+    codeLengthTo: contextMenuUi.codeLengthTo,
+    nameFromHeading: nameFromHeading,
+    putWords: linksUi.putWords
+  });
+  var dropUi = globalThis.WriteOnDropUi.install(appContext);
   // The page for the keyboard and a screen reader: one Tab stop, named handles and their menu's key,
   // headings, the view switch's arrows (src/page-keys-ui.js, ADR 0062).
   appContext.blockKind = inlineRenderUi.blockKind;
