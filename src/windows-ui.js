@@ -353,9 +353,8 @@
       var passed = meetPassed(event);
       heard.push({ raw: event, at: Date.now() });
       forgetSoon();
-      var late = overtaken(event);
-      if (late && meet(event).brought) answer();
-      else if (passed && storedLacks()) answer();
+      var late = overtaken(event) && meet(event).brought;
+      if ((late || passed) && storedLacks()) answer();
       else followSoon(FOLLOW_MS);
     }
 
