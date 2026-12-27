@@ -20040,6 +20040,84 @@ module.exports = {
 
 ;
 /*
+ * Write_On's bold and italic marks (stream #188, app-split step 6 part 29): what a piece of Markdown becomes
+ * when one of them is put on it or taken off, and the same in Source, where the marks beside the selection
+ * count too. A `marker` is '**' (bold) or '*' (italic). Part of a link, struck words or a new thought is
+ * src/part-format.js's; the page is src/format-ui.js's. Pure.
+ */
+(function (root) {
+  'use strict';
+
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+
+  var LOOKS = { '**': 'bold', '*': 'italic' };
+  /** The marks a format is taken off with, before it goes round the whole. */
+  var OWN_MARKS = { '**': /\*\*/g, '*': /(?<!\*)\*(?!\*)/g };
+
+  /** Whether every word of the Markdown has the format. */
+  function holds(md, marker) {
+    var runs = InlineRuns.parseInlineRuns(md);
+    return runs.length > 0 && runs.every(function (run) {
+      return !String(run.text || '').trim() || Boolean(run[LOOKS[marker]]);
+    });
+  }
+
+  /** The Markdown with the format on, or off when all of it is one run that has it; the other format stays. */
+  function toggled(md, marker) {
+    var runs = InlineRuns.parseInlineRuns(md);
+    var only = runs.length === 1 ? runs[0] : {};
+    if (only.bold || only.italic) {
+      var bold = Boolean(only.bold) !== (marker === '**');
+      var italic = Boolean(only.italic) !== (marker === '*');
+      var marks = (bold ? '**' : '') + (italic ? '*' : '');
+      return marks + only.text + marks;
+    }
+    // A take, a ghost or code keeps what is in it as it is.
+    return marker + (/[{`]/.test(md) ? md : md.replace(OWN_MARKS[marker], '')) + marker;
+  }
+
+  /** How many stars stand side by side from `at`, going by `step`. */
+  function starsFrom(text, at, step) {
+    var n = 0;
+    while (text[at + n * step] === '*') n += 1;
+    return n;
+  }
+
+  /** Whether `stars` on both sides of the selection hold the marker: three are bold and italic at once. */
+  function standRound(stars, marker) {
+    return marker === '**' ? stars >= 2 : stars === 1 || stars >= 3;
+  }
+
+  /** Whether the selected text has the marker at both its ends, inside it. */
+  function standInside(selected, marker) {
+    if (selected.length >= 6 && /^\*{3}[\s\S]*\*{3}$/.test(selected)) return true;
+    return selected.length >= marker.length * 2 && selected.startsWith(marker) && selected.endsWith(marker) &&
+      (marker === '*' || !selected.startsWith('***'));
+  }
+
+  /** Source with the marker put round the selection, or taken off from round it or inside it: { text, start, end }, the selection on the same words. */
+  function inSource(text, start, end, marker) {
+    var size = marker.length;
+    var before = text.slice(0, start);
+    var selected = text.slice(start, end);
+    var after = text.slice(end);
+    var stars = Math.min(starsFrom(text, start - 1, -1), starsFrom(text, end, 1));
+    if (standRound(stars, marker)) {
+      return { text: before.slice(0, -size) + selected + after.slice(size), start: start - size, end: end - size };
+    }
+    if (stars === 0 && standInside(selected, marker)) {
+      return { text: before + selected.slice(size, -size) + after, start: start, end: end - size * 2 };
+    }
+    return { text: before + marker + selected + marker + after, start: start + size, end: end + size };
+  }
+
+  var api = { holds: holds, toggled: toggled, inSource: inSource };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.WriteOnFormatMarks = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On words
  * What the app means by a word and a sentence in plain text, and how a replacement takes the case
  * of the word it replaces: one definition the word count (src/core.js), the style guides
@@ -71293,6 +71371,285 @@ module.exports = {
 
 ;
 /*
+ * Write_On's formats on the page (ADR 0037; stream #188, app-split step 6 part 29): bold, italic and
+ * strikethrough on the selection, the word at the caret or what is typed next, on several paragraphs and in
+ * Source; and quote and the kinds of block. What the marks become is src/format-marks.js's, and on part of a
+ * link, struck words or a new thought src/part-format.js's. It asks the app context for what it uses when it runs.
+ * A UI part: app.js builds the app context and calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var FormatMarks = root.WriteOnFormatMarks;
+  var Formats = root.WriteOnFormats;
+  var Toolbar = root.WriteOnToolbar;
+
+  /** Each marker's format, as src/part-format.js names it, and its elements on the page: the app's own first, then a browser's. */
+  var FORMATS = {
+    '**': { name: 'bold', tags: ['STRONG', 'B'] },
+    '*': { name: 'italic', tags: ['EM', 'I'] }
+  };
+  var NO_WIDTH = /[\u200B\u2060]/g; // the places the page makes for the caret
+
+  function elementOf(node) { return node.nodeType === 1 ? node : node.parentElement; }
+
+  /** The format's element round a node in the paragraph, or null. */
+  function formatRound(node, editable, marker) {
+    for (var at = elementOf(node); at && at !== editable; at = at.parentElement) {
+      if (FORMATS[marker].tags.indexOf(at.tagName) !== -1) return at;
+    }
+    return null;
+  }
+
+  function endsAtCaret(format, range) {
+    var rest = range.cloneRange();
+    rest.selectNodeContents(format);
+    rest.setStart(range.endContainer, range.endOffset);
+    return rest.toString().replace(NO_WIDTH, '').length === 0;
+  }
+
+  function putCaret(node, offset) {
+    var range = document.createRange();
+    range.setStart(node, offset);
+    range.collapse(true);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  function shownWords(block) { return String(block.variants[block.activeVariant] || ''); }
+
+  /** Whether there are words in one paragraph to put a format on. */
+  function holdsWords(selInfo) {
+    return Boolean(selInfo && !selInfo.multiBlock && selInfo.editable && selInfo.range && selInfo.text.trim());
+  }
+
+  function install(app) {
+    var state = app.state;
+    var el = app.el;
+
+    function toggleInSource(marker) {
+      var field = el('sourceTextarea');
+      var next = FormatMarks.inSource(field.value, field.selectionStart, field.selectionEnd, marker);
+      field.value = next.text;
+      field.focus();
+      field.setSelectionRange(next.start, next.end);
+      app.scheduleSave();
+    }
+
+    /** Several paragraphs selected: the format on each that hasn't it, or off them all when they all have. */
+    function toggleOnBlocks(marker) {
+      var chosen = app.getMultiSelectedBlockRange();
+      if (!chosen) return;
+      var withWords = chosen.blocks.filter(function (b) { return b.type !== 'hr' && shownWords(b).trim(); });
+      if (!withWords.length) return;
+      function has(block) { return FormatMarks.holds(shownWords(block), marker); }
+      var off = withWords.every(has);
+      app.pushUndoSnapshot();
+      withWords.forEach(function (b) {
+        if (off || !has(b)) b.variants[b.activeVariant] = FormatMarks.toggled(shownWords(b), marker);
+      });
+      app.renderPageBlocks();
+      app.setMultiBlockSelection(chosen.blocks[0].id, chosen.blocks[chosen.blocks.length - 1].id);
+      app.scheduleSave();
+    }
+
+    /** The caret in a paragraph with nothing selected: { range, editable }, or null. */
+    function caretAlone() {
+      var sel = window.getSelection();
+      if (state.selectionState || !sel || !sel.rangeCount) return null;
+      var range = sel.getRangeAt(0);
+      var editable = range.collapsed ? elementOf(range.startContainer).closest('.wo-editable') : null;
+      return editable && { range: range, editable: editable };
+    }
+
+    /** What is typed next is, or no longer is, in a format the caret went into. */
+    function nowTyping(live) {
+      state.liveFormatEntered = live;
+      app.updateSelectionToolbar();
+    }
+
+    /** The caret out of the format it is in: an empty one goes, and one just typed in is left behind it. Whether it went out. */
+    function leaveFormat(caret, marker) {
+      var format = formatRound(caret.range.startContainer, caret.editable, marker);
+      if (!format) return false;
+      if (!format.textContent.replace(NO_WIDTH, '')) {
+        var place = document.createTextNode('');
+        format.parentNode.replaceChild(place, format);
+        putCaret(place, 0);
+        nowTyping(null);
+        return true;
+      }
+      var live = state.liveFormatEntered;
+      if (!live || live.el !== format || !endsAtCaret(format, caret.range)) return false;
+      var after = document.createTextNode('\u200B');
+      format.parentNode.insertBefore(after, format.nextSibling);
+      putCaret(after, 1);
+      nowTyping(null);
+      return true;
+    }
+
+    /** No word at the caret: the format opened there, for what is typed next. Whether it was. */
+    function enterFormat(caret, marker) {
+      if (app.expandCaretToWordIfCollapsed()) return false;
+      var format = document.createElement(FORMATS[marker].tags[0]);
+      var place = document.createTextNode('\u200B');
+      format.appendChild(place);
+      var live = state.liveFormatEntered;
+      try {
+        caret.range.cloneRange().insertNode(format);
+        putCaret(place, 1);
+        live = { el: format, marker: marker };
+      } catch (_) {
+        // the caret is where nothing can go in: a comment a browser left
+      }
+      nowTyping(live);
+      return true;
+    }
+
+    /** The chosen words cut out of their paragraph, the spaces at their edges apart, and where they stand in its letters; null when none are left. */
+    function cutOut(block, selInfo) {
+      var parts = app.splitEditable(selInfo.editable, selInfo.range);
+      var cut = /^(\s*)([\s\S]*?)(\s*)$/.exec(parts.selectedMd);
+      if (!cut[2]) return null;
+      function lettersTo(node, offset) { return app.measureVisibleOffsetAtBoundary(selInfo.editable, node, offset); }
+      return {
+        block: block,
+        parts: parts,
+        lead: cut[1],
+        words: cut[2],
+        trail: cut[3],
+        from: lettersTo(parts.range.startContainer, parts.range.startOffset),
+        to: lettersTo(parts.range.endContainer, parts.range.endOffset)
+      };
+    }
+
+    /** One undo step: the words put back as `words`, or, on part of a link, struck words or a new thought, in the format there (src/part-format.js). */
+    function putBack(cut, words, format) {
+      app.pushUndoSnapshot();
+      var parts = cut.parts;
+      var joined = Core.joinMarkdownSegments(Core.joinMarkdownSegments(parts.beforeMd, cut.lead + words + cut.trail), parts.afterMd);
+      cut.block.variants[cut.block.activeVariant] = parts.format ? parts.format.toggle(format) : joined;
+      app.renderSingleBlock(cut.block.id);
+    }
+
+    /** Bold or italic on the words, or off them; the selection stays on them, and `caret`, when given, where it was. */
+    function toggleOnWords(marker, selInfo, caret) {
+      var block = holdsWords(selInfo) ? app.findBlock(app.activeDoc(), selInfo.blockId) : null;
+      var cut = block && cutOut(block, selInfo);
+      if (!cut) return;
+      var at = caret ? app.measureVisibleOffsetAtBoundary(selInfo.editable, caret.range.startContainer, caret.range.startOffset) : -1;
+      putBack(cut, FormatMarks.toggled(cut.words, marker), FORMATS[marker].name);
+      state.liveFormatEntered = null;
+      var editable = app.blockEditable(block.id);
+      // The marks are joined by hand; stored as the editor writes it, nesting is standard (slice M3).
+      block.variants[block.activeVariant] = app.serializeEditable(editable);
+      app.scheduleSave();
+      if (caret) app.selectPlainOffsetRangeInEditable(editable, at, at);
+      else app.selectPlainOffsetRangeInEditable(editable, cut.from, cut.to);
+    }
+
+    /**
+     * Bold ('**') and italic ('*'): in Source its marks; on several paragraphs each of them; at a caret the word
+     * it is in, or what is typed next; else the selection.
+     */
+    function toggleFormatOnSelection(marker) {
+      if (state.sourceMode) return void toggleInSource(marker);
+      if (state.multiBlockSelection) return void toggleOnBlocks(marker);
+      var caret = caretAlone();
+      if (caret && (leaveFormat(caret, marker) || enterFormat(caret, marker))) return;
+      toggleOnWords(marker, state.selectionState || app.expandCaretToWordIfCollapsed(), caret);
+    }
+
+    /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
+    function toggleStrike(given) {
+      var selInfo = given && given.range ? given : state.selectionState || app.expandCaretToWordIfCollapsed();
+      if (state.sourceMode || !holdsWords(selInfo)) return;
+      var block = app.findBlock(app.activeDoc(), selInfo.blockId);
+      var cut = block && block.type !== 'code' ? cutOut(block, selInfo) : null;
+      if (!cut) return;
+      putBack(cut, Formats.toggleStrike(cut.words), 'struck');
+      app.scheduleSave();
+      app.selectPlainOffsetRangeInEditable(app.blockEditable(block.id), cut.from, cut.to);
+    }
+
+    /** The blocks a kind of block acts on: those selected, else those the selection spans, else the caret's. */
+    function chosenBlocks() {
+      var doc = app.activeDoc();
+      var several = app.getMultiSelectedBlockRange();
+      if (several && several.blocks.length >= 2) return several.blocks;
+      var s = state.selectionState || { blockId: state.activeBlockId };
+      var from = app.findBlockIndex(doc, s.multiBlock ? s.startBlockId : s.blockId);
+      var to = s.multiBlock ? app.findBlockIndex(doc, s.endBlockId) : from;
+      if (from === -1 || to === -1) return [];
+      return doc.blocks.slice(Math.min(from, to), Math.max(from, to) + 1);
+    }
+
+    /**
+     * Quote (U5), a heading or a list: the paragraphs under the caret or selection become `kind`, or, when all
+     * already are, paragraphs again. One undo step; the caret keeps its place in a single paragraph.
+     */
+    function toggleBlockType(kind) {
+      var blocks = chosenBlocks();
+      var next = Toolbar.blockToggle(blocks.map(function (b) { return b.type; }), kind);
+      if (!next) return;
+      var editable = blocks.length === 1 ? app.blockEditable(blocks[0].id) : null;
+      var offset = editable ? app.caretOffsetIn(editable) : -1;
+      app.pushUndoSnapshot();
+      blocks.forEach(function (b) { if (b.type !== 'hr') Formats.retype(b, next); });
+      Formats.settleStarts(app.activeDoc().blocks);
+      if (state.multiBlockSelection) app.clearMultiBlockSelection();
+      app.renderPageBlocks();
+      if (offset !== -1) app.placeCaretAt(app.blockEditable(blocks[0].id), offset);
+      else app.focusBlock(blocks[0].id, true);
+      app.saveToStorage();
+    }
+
+    function toggleQuote() { toggleBlockType('quote'); }
+
+    /** A kind of block chosen in the paragraph's own menu: the paragraph is it, whatever it was. */
+    function chooseBlockType(kind) {
+      var id = state.blockMenuId;
+      app.closeAllPopoversExcept(null);
+      var block = app.findBlock(app.activeDoc(), id);
+      if (!block) return;
+      app.pushUndoSnapshot();
+      Formats.retype(block, kind);
+      Formats.settleStarts(app.activeDoc().blocks);
+      app.renderPageBlocks();
+      app.focusBlock(block.id, true);
+      app.saveToStorage();
+    }
+
+    /** The toolbar's buttons and the paragraph menu's kinds. `keepSelection` makes a button leave the selection as it is when pressed. */
+    function bind(keepSelection) {
+      var buttons = {
+        selBoldBtn: function () { toggleFormatOnSelection('**'); },
+        selItalicBtn: function () { toggleFormatOnSelection('*'); },
+        selStrikeBtn: function () { toggleStrike(); },
+        selQuoteBtn: toggleQuote
+      };
+      [['selH1Btn', 'h1'], ['selH2Btn', 'h2'], ['selH3Btn', 'h3'], ['selBulletBtn', 'ul'], ['selNumberBtn', 'ol']].forEach(function (pair) {
+        buttons[pair[0]] = function () { toggleBlockType(pair[1]); };
+      });
+      Object.keys(buttons).forEach(function (id) {
+        keepSelection(el(id));
+        el(id).addEventListener('click', buttons[id]);
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('.js-blk-type'), function (chip) {
+        chip.addEventListener('click', function () { chooseBlockType(chip.getAttribute('data-type')); });
+      });
+    }
+
+    return { bind: bind, toggleFormatOnSelection: toggleFormatOnSelection, toggleQuote: toggleQuote, toggleStrike: toggleStrike };
+  }
+
+  root.WriteOnFormatUi = { install: install };
+})(globalThis);
+
+;
+/*
  * Write_On's right-click menu (ADR 0037; stream #188, app-split step 6 parts 12 and 13): opening it,
  * where its words come from (a selection, several paragraphs, the pointer or the caret), which of its
  * actions fit there, its buttons with Cut, Copy and Paste, and its spelling section.
@@ -77676,6 +78033,15 @@ module.exports = {
   var openMathPopover = mediaUi.openMathPopover;
   Object.assign(appContext, { insertImageDataUri: insertImageDataUri, openImagePopover: openImagePopover });
 
+  // Formats (src/format-ui.js): bold, italic, strikethrough, quote and the kinds of block. The right-click menu is handed strikethrough.
+  Object.assign(appContext, {
+    measureVisibleOffsetAtBoundary: measureVisibleOffsetAtBoundary,
+    selectPlainOffsetRangeInEditable: selectPlainOffsetRangeInEditable,
+    setMultiBlockSelection: setMultiBlockSelection
+  });
+  var formatUi = globalThis.WriteOnFormatUi.install(appContext);
+  var toggleFormatOnSelection = formatUi.toggleFormatOnSelection;
+
   // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
   Object.assign(appContext, {
     touchMode: touchMode,
@@ -77693,7 +78059,6 @@ module.exports = {
     pasteInCell: function (blockId, text) { return tableUi.pasteInCell(blockId, text); }, // the table part is installed later
     pasteOverBlocks: linksUi.pasteOverBlocks,
     pastedWords: linksUi.pastedWords,
-    setMultiBlockSelection: setMultiBlockSelection,
     resolveGhostAction: resolveGhostAction,
     runOnTakes: runOnTakes,
     settleActiveAlt: settleActiveAlt,
@@ -77702,7 +78067,7 @@ module.exports = {
     sweepSelectionOrBlockToOverflow: sweepSelectionOrBlockToOverflow,
     toggleFullScreen: toggleFullScreen,
     toggleGhostBlock: toggleGhostBlock,
-    toggleStrike: toggleStrike,
+    toggleStrike: formatUi.toggleStrike,
     triggerSuggestForCurrentAlt: triggerSuggestForCurrentAlt
   });
   var contextMenuUi = globalThis.WriteOnContextMenuUi.install(appContext);
@@ -79422,328 +79787,6 @@ module.exports = {
     return false;
   }
 
-  function findAncestorFormattingTag(node, editable, marker) {
-    var wantA = marker === '**' ? 'STRONG' : 'EM';
-    var wantB = marker === '**' ? 'B' : 'I';
-    var cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
-    while (cur && cur !== editable) {
-      if (cur.tagName === wantA || cur.tagName === wantB) return cur;
-      cur = cur.parentElement;
-    }
-    return null;
-  }
-
-  function isCaretAtEndOfNode(fmtEl, range) {
-    try {
-      var probe = range.cloneRange();
-      probe.selectNodeContents(fmtEl);
-      probe.setStart(range.endContainer, range.endOffset);
-      return probe.toString().replace(/[\u200B\u2060]/g, '').length === 0;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function toggleMarkerOnRawVariant(rawVariant, marker) {
-    var raw = String(rawVariant == null ? '' : rawVariant);
-    if (!raw.trim()) return raw;
-    var runs = Core.parseInlineRuns(raw);
-    if (marker === '**') {
-      if (runs.length === 1 && runs[0].bold && runs[0].italic) return '*' + runs[0].text + '*';
-      if (runs.length === 1 && runs[0].bold) return runs[0].text;
-      if (runs.length === 1 && runs[0].italic) return '***' + runs[0].text + '***';
-      return !/[{`]/.test(raw) ? '**' + raw.replace(/\*\*/g, '') + '**' : '**' + raw + '**';
-    }
-    if (runs.length === 1 && runs[0].bold && runs[0].italic) return '**' + runs[0].text + '**';
-    if (runs.length === 1 && runs[0].italic) return runs[0].text;
-    if (runs.length === 1 && runs[0].bold) return '***' + runs[0].text + '***';
-    return !/[{`]/.test(raw) ? '*' + raw.replace(/(?<!\*)\*(?!\*)/g, '') + '*' : '*' + raw + '*';
-  }
-
-  function toggleFormatInSourceMode(marker) {
-    var ta = el('sourceTextarea');
-    if (!ta) return false;
-    var val = ta.value || '';
-    var start = typeof ta.selectionStart === 'number' ? ta.selectionStart : 0;
-    var end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : start;
-    var selected = val.slice(start, end);
-    var mLen = marker.length;
-    var leftStars = 0;
-    while (start - 1 - leftStars >= 0 && val[start - 1 - leftStars] === '*') leftStars += 1;
-    var rightStars = 0;
-    while (end + rightStars < val.length && val[end + rightStars] === '*') rightStars += 1;
-    var shared = Math.min(leftStars, rightStars);
-
-    var nextVal;
-    var nextStart;
-    var nextEnd;
-
-    if (marker === '**' && shared >= 2) {
-      nextVal = val.slice(0, start - 2) + selected + val.slice(end + 2);
-      nextStart = start - 2;
-      nextEnd = end - 2;
-    } else if (marker === '*' && (shared === 1 || shared >= 3)) {
-      nextVal = val.slice(0, start - 1) + selected + val.slice(end + 1);
-      nextStart = start - 1;
-      nextEnd = end - 1;
-    } else if (shared === 0 && /^\*{3}[\s\S]*\*{3}$/.test(selected) && selected.length >= 6) {
-      var trimmed3 = selected.slice(mLen, -mLen);
-      nextVal = val.slice(0, start) + trimmed3 + val.slice(end);
-      nextStart = start;
-      nextEnd = start + trimmed3.length;
-    } else if (
-      shared === 0 &&
-      selected.length >= mLen * 2 &&
-      selected.slice(0, mLen) === marker &&
-      selected.slice(-mLen) === marker &&
-      (marker === '*' || selected.slice(0, 3) !== '***')
-    ) {
-      var inner = selected.slice(mLen, -mLen);
-      nextVal = val.slice(0, start) + inner + val.slice(end);
-      nextStart = start;
-      nextEnd = start + inner.length;
-    } else {
-      nextVal = val.slice(0, start) + marker + selected + marker + val.slice(end);
-      nextStart = start + mLen;
-      nextEnd = nextStart + selected.length;
-    }
-
-    ta.value = nextVal;
-    ta.focus();
-    if (typeof ta.setSelectionRange === 'function') {
-      ta.setSelectionRange(nextStart, nextEnd);
-    }
-    scheduleSave();
-    return true;
-  }
-
-  function toggleFormatOnMultiBlock(marker) {
-    var mb = getMultiSelectedBlockRange();
-    if (!mb || mb.blocks.length === 0) return false;
-    var nonEmptyBlocks = mb.blocks.filter(function (b) {
-      return b && b.type !== 'hr' && String(b.variants[b.activeVariant] || '').trim();
-    });
-    if (nonEmptyBlocks.length === 0) return false;
-
-    var allAlreadyFormatted = nonEmptyBlocks.every(function (b) {
-      var runs = Core.parseInlineRuns(b.variants[b.activeVariant] || '');
-      return runs.length > 0 && runs.every(function (r) {
-        return !String(r.text || '').trim() || (marker === '**' ? Boolean(r.bold) : Boolean(r.italic));
-      });
-    });
-
-    pushUndoSnapshot();
-    var anchorId = mb.blocks[0].id;
-    var focusId = mb.blocks[mb.blocks.length - 1].id;
-    nonEmptyBlocks.forEach(function (b) {
-      var raw = b.variants[b.activeVariant] || '';
-      var runs = Core.parseInlineRuns(raw);
-      if (allAlreadyFormatted) {
-        b.variants[b.activeVariant] = toggleMarkerOnRawVariant(raw, marker);
-      } else {
-        var alreadyHasMarker = runs.length > 0 && runs.every(function (r) {
-          return !String(r.text || '').trim() || (marker === '**' ? Boolean(r.bold) : Boolean(r.italic));
-        });
-        if (!alreadyHasMarker) {
-          b.variants[b.activeVariant] = toggleMarkerOnRawVariant(raw, marker);
-        }
-      }
-    });
-    renderPageBlocks();
-    setMultiBlockSelection(anchorId, focusId);
-    scheduleSave();
-    return true;
-  }
-
-  /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
-  function toggleStrike(explicitSelInfo) {
-    var selInfo = explicitSelInfo && explicitSelInfo.range ? explicitSelInfo : state.selectionState || expandCaretToWordIfCollapsed();
-    if (state.sourceMode || !selInfo || selInfo.multiBlock || !selInfo.editable || !selInfo.range || !selInfo.text.trim()) return false;
-    var blk = findBlock(activeDoc(), selInfo.blockId);
-    if (!blk || blk.type === 'code') return false;
-    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-    var ws = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
-    if (!ws[2]) return false;
-    var visStart = measureVisibleOffsetAtBoundary(selInfo.editable, parts.range.startContainer, parts.range.startOffset);
-    var visEnd = measureVisibleOffsetAtBoundary(selInfo.editable, parts.range.endContainer, parts.range.endOffset);
-    pushUndoSnapshot();
-    var combined = Core.joinMarkdownSegments(parts.beforeMd, ws[1] + Formats.toggleStrike(ws[2]) + ws[3]);
-    blk.variants[blk.activeVariant] = parts.format ? parts.format.toggle('struck') : Core.joinMarkdownSegments(combined, parts.afterMd);
-    renderSingleBlock(selInfo.blockId);
-    scheduleSave();
-    selectPlainOffsetRangeInEditable(blockEditable(selInfo.blockId), visStart, visEnd);
-    return true;
-  }
-
-  function toggleFormatOnSelection(marker, explicitSelInfo) {
-    if (state.sourceMode) {
-      return toggleFormatInSourceMode(marker);
-    }
-    var validExplicit =
-      explicitSelInfo && typeof explicitSelInfo.text === 'string' && explicitSelInfo.range
-        ? explicitSelInfo
-        : null;
-    if (!validExplicit && state.multiBlockSelection) {
-      return toggleFormatOnMultiBlock(marker);
-    }
-
-    var curSel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null;
-    var curRange = curSel && curSel.rangeCount > 0 ? curSel.getRangeAt(0) : null;
-    var curNode = curRange ? curRange.startContainer : null;
-    var curEditable = curNode
-      ? (curNode.nodeType === 1 ? curNode : curNode.parentElement).closest('.wo-editable')
-      : null;
-
-    if (!validExplicit && !state.selectionState && curRange && curRange.collapsed && curEditable) {
-      var fmtAncestor = findAncestorFormattingTag(curRange.startContainer, curEditable, marker);
-      if (fmtAncestor) {
-        var fmtPlain = (fmtAncestor.textContent || '').replace(/[\u200B\u2060]/g, '');
-        if (!fmtPlain.length) {
-          var parentAfterRemove = fmtAncestor.parentNode;
-          var nextCaretTarget = document.createTextNode('');
-          parentAfterRemove.insertBefore(nextCaretTarget, fmtAncestor);
-          parentAfterRemove.removeChild(fmtAncestor);
-          try {
-            var rmRange = document.createRange();
-            rmRange.setStart(nextCaretTarget, 0);
-            rmRange.collapse(true);
-            curSel.removeAllRanges();
-            curSel.addRange(rmRange);
-          } catch (_) {
-            // ignore
-          }
-          state.liveFormatEntered = null;
-          updateSelectionToolbar();
-          return true;
-        }
-        if (state.liveFormatEntered && state.liveFormatEntered.el === fmtAncestor && isCaretAtEndOfNode(fmtAncestor, curRange)) {
-          var zwExit = document.createTextNode('\u200B');
-          fmtAncestor.parentNode.insertBefore(zwExit, fmtAncestor.nextSibling);
-          try {
-            var exitRange = document.createRange();
-            exitRange.setStart(zwExit, 1);
-            exitRange.collapse(true);
-            curSel.removeAllRanges();
-            curSel.addRange(exitRange);
-          } catch (_) {
-            // ignore
-          }
-          state.liveFormatEntered = null;
-          updateSelectionToolbar();
-          return true;
-        }
-      }
-
-      var wordCheck = expandCaretToWordIfCollapsed();
-      if (!wordCheck) {
-        var fmtTag = document.createElement(marker === '**' ? 'strong' : 'em');
-        var zwIn = document.createTextNode('\u200B');
-        fmtTag.appendChild(zwIn);
-        try {
-          var insertR = curRange.cloneRange();
-          insertR.insertNode(fmtTag);
-          var insideR = document.createRange();
-          insideR.setStart(zwIn, 1);
-          insideR.collapse(true);
-          curSel.removeAllRanges();
-          curSel.addRange(insideR);
-          state.liveFormatEntered = { el: fmtTag, marker: marker };
-        } catch (_) {
-          // ignore
-        }
-        updateSelectionToolbar();
-        return true;
-      }
-    }
-
-    var wasCollapsedWord = Boolean(
-      !validExplicit && !state.selectionState && curRange && curRange.collapsed && curEditable
-    );
-    var selInfo = validExplicit || state.selectionState || expandCaretToWordIfCollapsed();
-    if (!selInfo || selInfo.multiBlock || !selInfo.editable || !selInfo.range || !selInfo.text.trim()) return false;
-
-    var blk = findBlock(activeDoc(), selInfo.blockId);
-    if (!blk) return false;
-
-    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-    if (!parts.selectedMd.trim()) return false;
-
-    var visStart = measureVisibleOffsetAtBoundary(
-      selInfo.editable,
-      parts.range.startContainer,
-      parts.range.startOffset
-    );
-    var visEnd = measureVisibleOffsetAtBoundary(
-      selInfo.editable,
-      parts.range.endContainer,
-      parts.range.endOffset
-    );
-    var visCaret = wasCollapsedWord
-      ? measureVisibleOffsetAtBoundary(selInfo.editable, curRange.startContainer, curRange.startOffset)
-      : visStart;
-
-    var wsMatch = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
-    var leadWs = wsMatch ? wsMatch[1] : '';
-    var core = wsMatch ? wsMatch[2] : parts.selectedMd;
-    var trailWs = wsMatch ? wsMatch[3] : '';
-    if (!core) return false;
-
-    var runs = Core.parseInlineRuns(core);
-    var nextCore = core;
-    if (marker === '**') {
-      if (runs.length === 1 && runs[0].bold && runs[0].italic) {
-        nextCore = '*' + runs[0].text + '*';
-      } else if (runs.length === 1 && runs[0].bold) {
-        nextCore = runs[0].text;
-      } else if (runs.length === 1 && runs[0].italic) {
-        nextCore = '***' + runs[0].text + '***';
-      } else if (!/[{`]/.test(core)) {
-        nextCore = '**' + core.replace(/\*\*/g, '') + '**';
-      } else {
-        nextCore = '**' + core + '**';
-      }
-    } else if (marker === '*') {
-      if (runs.length === 1 && runs[0].bold && runs[0].italic) {
-        nextCore = '**' + runs[0].text + '**';
-      } else if (runs.length === 1 && runs[0].italic) {
-        nextCore = runs[0].text;
-      } else if (runs.length === 1 && runs[0].bold) {
-        nextCore = '***' + runs[0].text + '***';
-      } else if (!/[{`]/.test(core)) {
-        nextCore = '*' + core.replace(/(?<!\*)\*(?!\*)/g, '') + '*';
-      } else {
-        nextCore = '*' + core + '*';
-      }
-    }
-
-    pushUndoSnapshot();
-    var combined = Core.joinMarkdownSegments(parts.beforeMd, leadWs + nextCore + trailWs);
-    combined = Core.joinMarkdownSegments(combined, parts.afterMd);
-    // On part of a link, struck words or a new thought, the words keep it (src/part-format.js).
-    blk.variants[blk.activeVariant] = parts.format ? parts.format.toggle(marker === '**' ? 'bold' : 'italic') : combined;
-    renderSingleBlock(selInfo.blockId);
-    state.liveFormatEntered = null;
-
-    var refreshedEditable = el('editorContainer')
-      ? el('editorContainer').querySelector('.wo-block[data-block-id="' + selInfo.blockId + '"] .wo-editable')
-      : null;
-    // The toggles join Markdown by hand; stored as the editor writes it, nesting is standard (slice M3).
-    if (refreshedEditable) blk.variants[blk.activeVariant] = serializeEditableDom(refreshedEditable);
-    scheduleSave();
-    if (refreshedEditable) {
-      if (wasCollapsedWord) {
-        selectPlainOffsetRangeInEditable(refreshedEditable, visCaret, visCaret);
-      } else {
-        selectPlainOffsetRangeInEditable(refreshedEditable, visStart, visEnd);
-      }
-    } else {
-      clearBrowserSelection();
-      if (el('selectionToolbar')) el('selectionToolbar').classList.add('wo-hidden');
-      state.selectionState = null;
-    }
-    return true;
-  }
-
   /* --------------------------------------------------------------------------
    * Inline & Paragraph Alternative Control
    * ------------------------------------------------------------------------*/
@@ -80538,46 +80581,6 @@ module.exports = {
     return Boolean(state.sourceMode || state.multiBlockSelection || inPageText(ae));
   }
 
-  /**
-   * The blocks Quote acts on: those selected, else those `where` spans ({ blockId } or a
-   * selection's { multiBlock, startBlockId, endBlockId }), else the caret's.
-   */
-  function quoteTargets(where) {
-    var doc = activeDoc();
-    var mb = getMultiSelectedBlockRange();
-    if (mb && mb.blocks.length >= 2) return mb.blocks;
-    var s = where || state.selectionState || { blockId: state.activeBlockId };
-    var lo = findBlockIndex(doc, s.multiBlock ? s.startBlockId : s.blockId);
-    var hi = s.multiBlock ? findBlockIndex(doc, s.endBlockId) : lo;
-    if (lo === -1 || hi === -1) return [];
-    return doc.blocks.slice(Math.min(lo, hi), Math.max(lo, hi) + 1);
-  }
-
-  /**
-   * Quote (U5): the paragraphs under the caret or selection become quotes, or, when all already
-   * are, paragraphs again. One undo step; the caret keeps its place in a single paragraph.
-   */
-  function toggleQuote(where) {
-    toggleBlockType('quote', where);
-  }
-
-  /** Quote, Bulleted list and Numbered list: the paragraphs under the caret or selection become `kind`, or paragraphs when all already are. */
-  function toggleBlockType(kind, where) {
-    var blocks = quoteTargets(where);
-    var next = Toolbar.blockToggle(blocks.map(function (b) { return b.type; }), kind);
-    if (!next) return;
-    var editable = blocks.length === 1 ? blockEditable(blocks[0].id) : null;
-    var offset = editable ? caretOffsetIn(editable) : -1;
-    pushUndoSnapshot();
-    blocks.forEach(function (b) { if (b.type !== 'hr') Formats.retype(b, next); });
-    Formats.settleStarts(activeDoc().blocks);
-    if (state.multiBlockSelection) clearMultiBlockSelection();
-    renderPageBlocks();
-    if (offset !== -1) placeCaretAt(blockEditable(blocks[0].id), offset);
-    else focusBlock(blocks[0].id, true);
-    saveToStorage();
-  }
-
   function blockEditable(blockId) {
     return el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
   }
@@ -80640,7 +80643,7 @@ module.exports = {
     sweep: function () { sweepSelectionOrBlockToOverflow(); },
     bold: function () { toggleFormatOnSelection('**'); },
     italic: function () { toggleFormatOnSelection('*'); },
-    quote: function () { toggleQuote(); },
+    quote: function () { formatUi.toggleQuote(); },
     link: function () { linksUi.startLink(); },
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
@@ -81939,43 +81942,12 @@ module.exports = {
       sweepSelectionOrBlockToOverflow();
     });
 
-    preventSelectionBlur(el('selBoldBtn'));
-    el('selBoldBtn').addEventListener('click', function () {
-      toggleFormatOnSelection('**');
-    });
-
-    preventSelectionBlur(el('selItalicBtn'));
-    el('selItalicBtn').addEventListener('click', function () {
-      toggleFormatOnSelection('*');
-    });
-
-    preventSelectionBlur(el('selQuoteBtn'));
-    el('selQuoteBtn').addEventListener('click', function () {
-      toggleQuote();
-    });
-
-    preventSelectionBlur(el('selStrikeBtn'));
-    el('selStrikeBtn').addEventListener('click', function () {
-      toggleStrike();
-    });
+    formatUi.bind(preventSelectionBlur);
 
     preventSelectionBlur(el('selLinkBtn'));
     el('selLinkBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
       linksUi.startLink();
-    });
-    ['h1', 'h2', 'h3'].forEach(function (kind) {
-      var btn = el('sel' + kind.toUpperCase() + 'Btn');
-      preventSelectionBlur(btn);
-      btn.addEventListener('click', function () { toggleBlockType(kind); });
-    });
-    preventSelectionBlur(el('selBulletBtn'));
-    el('selBulletBtn').addEventListener('click', function () {
-      toggleBlockType('ul');
-    });
-    preventSelectionBlur(el('selNumberBtn'));
-    el('selNumberBtn').addEventListener('click', function () {
-      toggleBlockType('ol');
     });
 
     if (el('selMathBtn')) {
@@ -82067,24 +82039,6 @@ module.exports = {
         saveToStorage();
       }
     });
-
-    var typeChips = document.querySelectorAll('.js-blk-type');
-    for (var tc = 0; tc < typeChips.length; tc += 1) {
-      typeChips[tc].addEventListener('click', function () {
-        var bid = state.blockMenuId;
-        var nextType = this.getAttribute('data-type');
-        closeAllPopoversExcept(null);
-        var blk = findBlock(activeDoc(), bid);
-        if (blk && nextType) {
-          pushUndoSnapshot();
-          Formats.retype(blk, nextType);
-          Formats.settleStarts(activeDoc().blocks);
-          renderPageBlocks();
-          focusBlock(blk.id, true);
-          saveToStorage();
-        }
-      });
-    }
 
     contextMenuUi.bind();
     clipUi.bind();

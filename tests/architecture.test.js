@@ -40,6 +40,7 @@ var LOGIC_MODULES = {
   'src/days.js': [],
   'src/inline-runs.js': [],
   'src/part-format.js': [],
+  'src/format-marks.js': [],
   'src/phrase-pattern.js': [],
   'src/toolbar.js': [],
   'src/drafts.js': [],
