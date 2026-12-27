@@ -379,19 +379,26 @@
 
     /* ---- Into a text field: the browser puts the words in, once they have left the page ---- */
 
-    function losesPieces(from, field) {
-      if (isCell(from.box) || isCode(from.box) || field.matches(MARKDOWN_FIELDS)) return false;
-      return holdsPieces(takenBy(from.box, from.range));
+    /** Why a field can't be given the words moved to it, which would lose some of them there; '' when it can. */
+    function refusal(from, field) {
+      if (field.matches(MARKDOWN_FIELDS)) return '';
+      if (!isCell(from.box) && !isCode(from.box) && holdsPieces(takenBy(from.box, from.range))) {
+        return 'Not moved: that field holds only words, and these have a take, a note, a link or a picture';
+      }
+      var room = field.maxLength >= 0 ? field.maxLength - field.value.length : Infinity;
+      return !/^(textarea|text|search|url)$/.test(field.type) || from.text.length + 1 > room ? 'Not moved: that field has no room for these words' : '';
     }
 
-    /** A field that would lose what the words moved to it hold is given none of them. */
+    /** The page's words are about to go in a field: not when it would lose any. */
     function onFieldDrop(ev) {
       if (!isField(ev.target) || !ev.dataTransfer) return;
       var from = wordsOf(ev);
       dragged = from && from.box && stillThere(from) ? from : null;
-      if (!dragged || copies(ev) || app.finishUi.holds() || !losesPieces(dragged, ev.target)) return;
+      if (!dragged || copies(ev) || app.finishUi.holds()) return;
+      var why = refusal(dragged, ev.target);
+      if (!why) return;
       ev.preventDefault();
-      app.showToast('Not moved: that field holds only words, and these have a take, a note, a link or a picture');
+      app.showToast(why);
     }
 
     /** The browser is about to take the words out of the page: the page does it, whole pieces and spaces kept right, as one undo step. */

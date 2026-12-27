@@ -254,6 +254,24 @@ test('a take is refused by the title, moves to an Overflow note as it is written
   });
 });
 
+test('a field with no room for the words, or for words at all, is given none of them', async function () {
+  await withBlocks([['p', 'One two three.']], async function (ctx) {
+    var folder = ctx.doc.getElementById('newFolderInput');
+    folder.value = 'x'.repeat(folder.maxLength - 3);
+    ['newFolderInput', 'targetWordsInput'].forEach(function (id) {
+      select(ctx, boxes(ctx)[0], 4, 7);
+      assert.equal(dropInField(ctx, ctx.doc.getElementById(id), 0), 'refused', id);
+    });
+    assert.match(ctx.doc.getElementById('toastContainer').textContent, /has no room for these words/);
+    assert.deepEqual(stored(ctx), ['p:One two three.']);
+    folder.value = '';
+    select(ctx, boxes(ctx)[0], 4, 7);
+    assert.deepEqual(dropInField(ctx, folder, 0), [true, true]);
+    assert.deepEqual([folder.value].concat(stored(ctx)), ['two', 'p:One three.']);
+    folder.value = '';
+  });
+});
+
 test('scratch notes dragged to the page leave the notes, and one Undo gives them back', async function () {
   await withBlocks([['p', 'One.']], async function (ctx) {
     var notes = ctx.doc.getElementById('overflowScratchpad');
