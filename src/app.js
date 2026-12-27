@@ -4950,6 +4950,8 @@
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
   Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
+  // A link's draft looked for again after the account's sync, and a sign-in that brings drafts ends the tour's offer (K1).
+  Object.assign(appContext, { syncNow: function () { return accountUi.syncNow(); }, account: function () { return accountUi.account; }, tourAnswered: startingUi.answered });
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,

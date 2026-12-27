@@ -437,3 +437,20 @@ test('a draft\'s own link, copied from the palette, opens that draft', async fun
   assert.deepEqual(person.seen.problems, []);
   await person.context.close();
 });
+
+WIDTHS.forEach(function (width) {
+  test(width.name + ': the sprint line’s Start and × are 44 px targets, by mouse and by touch (K1)', async function () {
+    var person = await open(width);
+    await arrive(person, '#session=90&back=' + encodeURIComponent(BACK));
+    var sizes = await person.page.evaluate(function () {
+      return ['arrivalStartBtn', 'arrivalCloseBtn', 'arrivalBackLink'].map(function (id) {
+        var r = document.getElementById(id).getBoundingClientRect();
+        return { id: id, width: r.width, height: r.height, bottom: r.bottom };
+      });
+    });
+    sizes.forEach(function (s) {
+      assert.ok(s.height >= 44 && s.width >= 44 && s.bottom <= width.context.viewport.height, JSON.stringify(s));
+    });
+    await person.context.close();
+  });
+});
