@@ -657,3 +657,40 @@ test('M4: Shift+Enter breaks the line in place: the caret and the typing go on t
   await s.context.close();
 });
 
+
+test('a word of a link double-clicked and made bold, then typed beside, stays in the one link; so with struck words', async function () {
+  var s = await openApp(DESKTOP, 'See the [long blue link](https://example.com/a) now.\n\nCut ~~these struck words~~ here.');
+  async function boldWord(paragraphWith, word) {
+    var at = await s.page.evaluate(function (w) {
+      var walker = document.createTreeWalker(document.getElementById('editorContainer'), NodeFilter.SHOW_TEXT);
+      for (var n = walker.nextNode(); n; n = walker.nextNode()) {
+        var i = n.nodeValue.indexOf(w);
+        if (i === -1) continue;
+        var r = document.createRange();
+        r.setStart(n, i);
+        r.setEnd(n, i + w.length);
+        var box = r.getBoundingClientRect();
+        return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+      }
+      return null;
+    }, word);
+    await s.page.mouse.dblclick(at.x, at.y);
+    assert.equal((await selectedText(s.page)).trim(), word);
+    await s.page.keyboard.press('ControlOrMeta+b');
+    return (await blockText(s.page, paragraphWith)).text;
+  }
+  assert.equal(await boldWord('See the', 'blue'), 'See the [long **blue** link](https://example.com/a) now.');
+  await s.page.keyboard.press('ControlOrMeta+b');
+  assert.equal((await blockText(s.page, 'See the')).text, 'See the [long blue link](https://example.com/a) now.');
+  await s.page.keyboard.press('ControlOrMeta+b');
+  await s.page.keyboard.press('End');
+  await s.page.keyboard.type(' Yes.');
+  assert.equal((await blockText(s.page, 'See the')).text, 'See the [long **blue** link](https://example.com/a) now. Yes.');
+  await s.page.keyboard.press('Escape'); // the link's box, which the double click opened, is over the next paragraph
+  assert.equal(await boldWord('Cut', 'struck'), 'Cut ~~these **struck** words~~ here.');
+  await s.page.keyboard.press('End');
+  await s.page.keyboard.type(' Yes.');
+  assert.equal((await blockText(s.page, 'Cut')).text, 'Cut ~~these **struck** words~~ here. Yes.');
+  assert.deepEqual(s.errors, []);
+  await s.context.close();
+});

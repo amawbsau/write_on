@@ -114,6 +114,14 @@
     return out;
   }
 
+  /** The address of words that are all one link, whatever marks are round it; '' for any others. */
+  function wholeHref(raw) {
+    var str = String(raw == null ? '' : raw).trim();
+    var links = find(str);
+    var rest = links.length === 1 ? str.slice(0, links[0].start) + str.slice(links[0].end) : ' ';
+    return /^[*_]*$/.test(rest) ? links[0].href : '';
+  }
+
   /** The raw text with its nth link's [words](address) replaced by what `make` returns for it. */
   function rewrite(raw, n, make) {
     var str = String(raw == null ? '' : raw);
@@ -178,6 +186,7 @@
     replace: replace,
     unlink: unlink,
     nth: nth,
+    wholeHref: wholeHref,
     pasteKind: pasteKind,
     bareBefore: bareBefore
   };

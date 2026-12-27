@@ -98,7 +98,7 @@
 
   /** A link run in LaTeX: \\href to a safe address (its \\, %, # and braces escaped), else its words. */
   function latexLink(r) {
-    var words = escapeLatex(Core.stripMarkdownFormatting(r.text));
+    var words = Core.linkRuns(r).map(function (w) { return latexStyled(w, escapeLatex(w.text)); }).join('');
     if (r.bold) words = '\\textbf{' + words + '}';
     if (r.italic) words = '\\emph{' + words + '}';
     if (r.strike) words = '\\sout{' + words + '}';

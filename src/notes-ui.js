@@ -108,7 +108,7 @@
       var lead = parts.beforeMd.replace(/[ \t]+$/, ''); // a line break before the note stays
       var gap = lead !== parts.beforeMd && /^[\p{L}\p{N}]/u.test(parts.afterMd) ? ' ' : '';
       pushUndoSnapshot();
-      blk.variants[blk.activeVariant] = lead + Notes.markup(style, Notes.clean(parts.selectedMd)) + gap + parts.afterMd;
+      blk.variants[blk.activeVariant] = lead + Notes.markup(style, Notes.clean(Notes.withoutThoughts(parts.selectedMd))) + gap + parts.afterMd;
       el('selectionToolbar').classList.add('wo-hidden');
       state.selectionState = null;
       clearBrowserSelection();

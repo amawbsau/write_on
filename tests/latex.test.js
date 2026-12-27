@@ -31,7 +31,7 @@ test('formatLatexRuns sets inline math as $…$, display math as \\[…\\], and 
 });
 
 test('a link is an \\href to its safe address with the special characters escaped, else its words', function () {
-  assert.equal(Latex.formatLatexRuns('[**the** 50%](https://a.b/c#d%20e)'), '\\href{https://a.b/c\\#d\\%20e}{the 50\\%}');
+  assert.equal(Latex.formatLatexRuns('[**the** 50%](https://a.b/c#d%20e)'), '\\href{https://a.b/c\\#d\\%20e}{\\textbf{the} 50\\%}'); // bold inside the link's words is kept (part-of-a-link)
   assert.equal(Latex.formatLatexRuns('[words](ftp://a.b/c)'), 'words');
   assert.equal(Latex.formatLatexRuns('**[w](https://a.b)**'), '\\href{https://a.b}{\\textbf{w}}');
   assert.equal(Latex.formatLatexRuns('*[w](ftp://a.b)*'), '\\emph{w}');

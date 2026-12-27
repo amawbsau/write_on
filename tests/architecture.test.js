@@ -39,6 +39,7 @@ var LOGIC_MODULES = {
   'src/words.js': [],
   'src/days.js': [],
   'src/inline-runs.js': [],
+  'src/part-format.js': [],
   'src/phrase-pattern.js': [],
   'src/toolbar.js': [],
   'src/drafts.js': [],
