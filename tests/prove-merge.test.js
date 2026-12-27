@@ -9,6 +9,7 @@ var os = require('node:os');
 var path = require('node:path');
 var spawnSync = require('node:child_process').spawnSync;
 var Prove = require('../scripts/prove.js');
+var serverDeps = require('../scripts/server-deps.js');
 
 function sh(dir, args) {
   var r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false'].concat(args),
@@ -80,4 +81,47 @@ test('a conflict aborts the merge, names the files and leaves no worktree', func
   assert.deepEqual(m.conflicts, ['a.txt']);
   assert.equal(m.dir, undefined);
   assert.equal(sh(dir, ['worktree', 'list']).split('\n').length, 1, 'no worktree left behind');
+});
+
+/* The merged worktree borrows the checkout's installed dependencies --------------------------------- */
+
+/** A repository behind main whose checkout has the server's dependencies, installed `age` seconds after its lockfile. */
+function installedRepo(age) {
+  var dir = repo();
+  write(dir, 'server/package-lock.json', '{}\n');
+  sh(dir, ['add', 'server/package-lock.json']);
+  sh(dir, ['commit', '-q', '-m', 'a server']);
+  onMain(dir, 'b.txt', 'main\n');
+  write(dir, 'server/node_modules/.package-lock.json', '{}\n');
+  var locked = new Date(Date.now() - 3600 * 1000); // long before the merged copy's files are written
+  var installed = new Date(locked.getTime() + age * 1000);
+  fs.utimesSync(path.join(dir, 'server/package-lock.json'), locked, locked);
+  fs.utimesSync(path.join(dir, 'server/node_modules/.package-lock.json'), installed, installed);
+  return dir;
+}
+
+test('the merged worktree takes the checkout\'s server install as current, so no check reinstalls it through the link', function () {
+  var dir = installedRepo(60);
+  var m = Prove.mergeMain(dir, 'main');
+  try {
+    assert.equal(Prove.install(m.dir, dir), true);
+    assert.equal(fs.realpathSync(path.join(m.dir, 'server/node_modules')), fs.realpathSync(path.join(dir, 'server/node_modules')));
+    assert.equal(serverDeps.stale(path.join(m.dir, 'server')), false, '`npm ci` here would empty the checkout\'s server/node_modules');
+    assert.equal(sh(m.dir, ['diff', '--name-only']), '', 'only the lockfile\'s date changed');
+  } finally {
+    Prove.removeWorktree(dir, m.dir);
+  }
+  assert.equal(fs.existsSync(path.join(dir, 'server/node_modules/.package-lock.json')), true, 'the checkout keeps its install');
+});
+
+test('a server install older than the checkout\'s lockfile is not borrowed: the worktree installs its own', function () {
+  var dir = installedRepo(-60);
+  var m = Prove.mergeMain(dir, 'main');
+  try {
+    Prove.install(m.dir, dir);
+    assert.equal(fs.existsSync(path.join(m.dir, 'server/node_modules')), false);
+    assert.equal(serverDeps.stale(path.join(m.dir, 'server')), true);
+  } finally {
+    Prove.removeWorktree(dir, m.dir);
+  }
 });
