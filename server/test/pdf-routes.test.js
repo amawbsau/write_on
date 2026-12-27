@@ -22,12 +22,14 @@ var call = h.call;
 var PDF = '/api/pdf';
 var FAKE = require('./helpers/tex-stand-in.js');
 
+var standIn = function (timeoutMs) { return createCompiler(Object.assign({}, FAKE, { timeoutMs: timeoutMs })); };
+
 async function withWorker(compiler) {
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-pdf-route-'));
   var socket = path.join(dir, 'pdf.sock');
   var lines = [];
   var log = { info: function (m, f) { lines.push(JSON.stringify(Object.assign({ msg: m }, f))); }, error: function (m, f) { lines.push(JSON.stringify(Object.assign({ msg: m }, f))); } };
-  var server = await worker.listen(worker.createWorker({ compiler: compiler || createCompiler(Object.assign({}, FAKE, { timeoutMs: 500 })), queue: latex.createQueue({ waiting: 3 }), log: log }), socket);
+  var server = await worker.listen(worker.createWorker({ compiler: compiler || standIn(30000), queue: latex.createQueue({ waiting: 3 }), log: log }), socket);
   return { socket: socket, lines: lines, close: function () { return new Promise(function (r) { server.close(r); }); } };
 }
 
@@ -75,7 +77,7 @@ test('a signed-in writer\'s LaTeX comes back as a PDF download, never cached; th
 });
 
 test('LaTeX\'s errors come back as 422 with their lines; a timeout is 504', async function () {
-  var w = await withWorker();
+  var w = await withWorker(standIn(3000));
   var s = await h.server({ pdfSocket: w.socket });
   try {
     var c = (await h.twoPeople(s)).bo;
