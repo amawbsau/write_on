@@ -197,14 +197,12 @@
 
     /**
      * The details typed for a source already here: what became of its reference ('rewritten', 'kept',
-     * 'none'), or '' when the form's fields were not filled from it. The page's Undo gets a step, as
-     * for References…, when the source has a reference.
+     * 'none'), or '' when the form's fields were not filled from it. The edit is one step of the
+     * page's Undo, which puts the details back with the reference (fq-19, ADR 0069 decision 14).
      */
     function saveSource(doc, id, details) {
-      var source = sourceOf(doc, id);
-      if (!source || detailsOf !== id) return '';
-      if (source.key) app.pushUndoSnapshot();
-      return Cards.updateSource(doc, id, details).reference;
+      if (!sourceOf(doc, id) || detailsOf !== id) return '';
+      return app.sourceStep(id, function () { return Cards.updateSource(doc, id, details).reference; });
     }
 
     function submit(ev) {

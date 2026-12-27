@@ -10,6 +10,7 @@
   'use strict';
 
   var Drafts = root.WriteOnDrafts;
+  var Cards = root.WriteOnSourceCards;
 
   function install(app) {
     var state = app.state;
@@ -99,9 +100,29 @@
       return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
     }
 
-    /** The draft as a step puts it back over the draft `now`: undo is for the words (ADRs 0035, 0052, 0069). */
+    /**
+     * The draft as a step puts it back over the draft `now`: undo is for the words (ADRs 0035, 0052, 0069).
+     * A step taken for an edit to a source's details (`step.sources`) puts those back too.
+     */
     function undone(step, now) {
-      return Drafts.keptThroughUndo(JSON.parse(step.json), now, step.left && JSON.parse(step.left));
+      var older = JSON.parse(step.json);
+      var doc = Drafts.keptThroughUndo(older, now, step.left && JSON.parse(step.left));
+      return step.sources ? Cards.withDetailsOf(doc, older, step.sources) : doc;
+    }
+
+    /**
+     * An edit to the details of the source `sourceId`, made by `edit`, as one step: Undo puts the
+     * details back with the reference made from them, and Redo makes the edit again (ADR 0069,
+     * decision 14 as amended). An edit that changes nothing leaves no step. What `edit` returns.
+     */
+    function sourceStep(sourceId, edit) {
+      if (!activeDoc() || app.finishUi.holds()) return edit();
+      pushUndoSnapshot();
+      var step = state.undoStack[state.undoStack.length - 1];
+      step.sources = (step.sources || []).concat(sourceId);
+      var result = edit();
+      dropIdleUndoStep();
+      return result;
     }
 
     /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
@@ -146,7 +167,8 @@
       if (now) {
         var json = JSON.stringify(now);
         noteStepsLeft(now, json);
-        targetPushStack.push({ docId: now.id, json: json });
+        // The step back the other way puts back what this one does: a source's details too.
+        targetPushStack.push(snap.sources ? { docId: now.id, json: json, sources: snap.sources } : { docId: now.id, json: json });
       }
       var restored = undone(snap, now);
       if (now) state.docs[state.docs.indexOf(now)] = restored;
@@ -188,6 +210,7 @@
       stepsAfterSync: stepsAfterSync,
       draftMoved: draftMoved,
       takeCopyAway: takeCopyAway,
+      sourceStep: sourceStep,
       beginTakeEdit: beginTakeEdit,
       finishTakeEdit: finishTakeEdit,
       performUndo: performUndo,
