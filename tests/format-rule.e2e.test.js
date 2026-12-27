@@ -271,6 +271,20 @@ test('one paragraph: typed stars stay, and code takes no format from a key, a me
   await close(ctx);
 });
 
+test('given before the browser has said the selection moved, a format goes on the words chosen now', async function () {
+  var ctx = await open();
+  ['bold', 'italic', 'struck'].forEach(function (format) {
+    var mark = { bold: '**', italic: '*', struck: '~~' }[format];
+    given(ctx, ['The late tide', 'The gulls waited'], format, 'late'); // its words are still chosen, as far as the app was told
+    var text = ctx.app.blockEditable('b1').firstChild;
+    ctx.app.blockEditable('b1').focus();
+    ctx.win.getSelection().setBaseAndExtent(text, 4, text, 9);
+    GIVE[format](ctx);
+    assert.deepEqual(stored(ctx), ['The ' + mark + 'late' + mark + ' tide', 'The ' + mark + 'gulls' + mark + ' waited'], format);
+  });
+  await close(ctx);
+});
+
 test('a caret in a word: the command again takes the format off the word', async function () {
   var ctx = await open();
   given(ctx, ['The late tide'], 'bold', 'late');

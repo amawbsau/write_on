@@ -39,6 +39,10 @@
     return rest.toString().replace(NO_WIDTH, '').length === 0;
   }
 
+  function isSamePlace(a, b) {
+    return a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
+  }
+
   function putCaret(node, offset) {
     var range = document.createRange();
     range.setStart(node, offset);
@@ -95,6 +99,14 @@
       app.renderPageBlocks();
       app.setMultiBlockSelection(chosen.blocks[0].id, chosen.blocks[chosen.blocks.length - 1].id);
       app.scheduleSave();
+    }
+
+    /** The words chosen now. The browser says a selection moved a moment after it has, and a key can come first: then the app still holds the last. */
+    function chosenWords() {
+      var held = state.selectionState;
+      var sel = window.getSelection();
+      if (held && held.range && sel.rangeCount && !isSamePlace(held.range, sel.getRangeAt(0))) app.updateSelectionToolbar();
+      return state.selectionState || app.expandCaretToWordIfCollapsed();
     }
 
     /** The caret in a paragraph with nothing selected: { range, editable }, or null. */
@@ -215,16 +227,17 @@
       if (state.sourceMode) return void toggleInSource(marker);
       if (state.multiBlockSelection) return void toggleOnBlocks(marker);
       if (inCode()) return;
+      var words = chosenWords();
       var caret = caretAlone();
       var word = lastWordAgain(caret);
       if (word) return void toggleOnWords(marker, word, caret);
       if (caret && (leaveFormat(caret, marker) || enterFormat(caret, marker))) return;
-      toggleOnWords(marker, state.selectionState || app.expandCaretToWordIfCollapsed(), caret);
+      toggleOnWords(marker, words, caret);
     }
 
     /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
     function toggleStrike(given) {
-      var selInfo = given && given.range ? given : !inCode() && (state.selectionState || app.expandCaretToWordIfCollapsed());
+      var selInfo = given && given.range ? given : !inCode() && chosenWords();
       var done = state.sourceMode ? null : toggleIn(selInfo, 'struck');
       if (!done) return;
       app.scheduleSave();
