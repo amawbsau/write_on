@@ -93,7 +93,8 @@
     function linkedAs(read) {
       var href = read.ctx ? Links.wholeHref(read.takes[0]) : '';
       return function (take) {
-        return href && !Links.find(take).length ? Links.markdown(String(take).trim(), href) : take;
+        var words = String(take == null ? '' : take).trim();
+        return href && words && !/[[\]~]/.test(words) ? Links.markdown(words, href) : take;
       };
     }
 
