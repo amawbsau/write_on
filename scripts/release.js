@@ -12,6 +12,7 @@ var fs = require('fs');
 var os = require('os');
 var path = require('path');
 var spawnSync = require('child_process').spawnSync;
+var pagePolicy = require('./page-policy.js');
 
 var CHECKS = ['checks', 'journeys', 'deploy']; // the jobs of checks.yml a release needs
 var ARTIFACT = 'Write_On-win32-x64.zip'; // what windows.yml keeps, under the file's own name
@@ -134,12 +135,12 @@ function asarFile(asar, name) {
   return asar.subarray(start, start + entry.size);
 }
 
-/** Refuses an app that isn't this version or doesn't hold this commit's page. */
+/** Refuses an app that isn't this version or doesn't hold this commit's page as build-win.js packs it. */
 function checkApp(asar, version, page) {
   var packed = asarFile(asar, 'package.json');
   if (!packed || JSON.parse(packed.toString('utf8')).version !== version) refuse('The app in the zip isn\'t version ' + version + '.');
   var packedPage = asarFile(asar, 'write_on.html');
-  if (!packedPage || !packedPage.equals(page)) refuse('The page in the zip (write_on.html) isn\'t this commit\'s.');
+  if (!packedPage || !packedPage.equals(Buffer.from(pagePolicy.byHash(page.toString('utf8'))))) refuse('The page in the zip (write_on.html) isn\'t this commit\'s.');
 }
 
 /** Refuses an upload that didn't arrive whole. */

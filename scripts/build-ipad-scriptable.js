@@ -4,6 +4,7 @@ var fs = require('fs');
 var path = require('path');
 var execFileSync = require('child_process').execFileSync;
 var icons = require('./generate-icons.js');
+var pagePolicy = require('./page-policy.js');
 
 // These four go into the script as they are written here (Function.toString), so they use nothing outside
 // themselves and nothing Scriptable's JavaScript lacks (it has no URL).
@@ -280,7 +281,7 @@ function buildIpadScriptable() {
   fs.writeFileSync(path.join(outDir, 'Write_On.js'), scriptSource, 'utf8');
   fs.writeFileSync(path.join(outDir, 'Write_On.scriptable'), JSON.stringify(scriptableJson, null, 2) + '\n', 'utf8');
   fs.writeFileSync(path.join(outDir, 'Write_On-icon.png'), icons.generateIconPngBuffer(512));
-  fs.copyFileSync(standalonePath, path.join(outDir, 'write_on.html'));
+  pagePolicy.writeShipped(standalonePath, path.join(outDir, 'write_on.html'));
   fs.writeFileSync(path.join(outDir, 'README-iPad-Scriptable.md'), buildReadmeContent(), 'utf8');
 
   var zipPath = path.join(distDir, 'Write_On-ipad-scriptable.zip');

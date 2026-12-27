@@ -6,6 +6,7 @@ var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var path = require('node:path');
 var build = require('../scripts/build-single-html.js');
+var Policy = require('../scripts/page-policy.js');
 var Import = require('../scripts/import-build.js');
 
 var SRC = path.resolve(__dirname, '..', 'src');
@@ -42,6 +43,21 @@ test('an edit to a rule is found in the stylesheet file of its place', function 
 test('the label Office or Edge adds on save is not imported', function () {
   var html = build.buildHtmlString().replace('<head>', '<head><meta name="MSRAI_Label_x_AI_Disclosure" content="Made with AI">');
   assert.deepEqual(Import.changedParts(Import.split(html)), []);
+});
+
+test('a copy of the page as it ships comes back, its policy as it was, edited or taken out', function () {
+  var html = build.buildHtmlString();
+  var shipped = Policy.byHash(html);
+  assert.notEqual(shipped, html);
+  [
+    shipped,
+    shipped.replace(/'sha256-[^']*'/, "'unsafe-inline'"),
+    shipped.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\n/, ''),
+    shipped.replace(Policy.META, '').replace('</head>\n\n', '</head>\n')
+  ].forEach(function (copy, i) {
+    assert.deepEqual(Import.changedParts(Import.split(copy)), [], 'copy ' + i);
+    assert.ok(Import.asBuilt(copy) === html, 'a fresh build reproduces copy ' + i);
+  });
 });
 
 test('a copy built before a module existed is refused, with the git steps to merge it', function () {

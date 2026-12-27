@@ -7,6 +7,7 @@ var fs = require('node:fs');
 var os = require('node:os');
 var path = require('node:path');
 var spawn = require('node:child_process').spawn;
+var pagePolicy = require('../lib/headers.js').pagePolicy;
 var start = require('../main.js').start;
 
 var MAIN = path.resolve(__dirname, '..', 'main.js');
@@ -65,6 +66,29 @@ test('start serves the drawing bundle beside the page under the same headers, an
   assert.match(withBundle.csp, /script-src 'self' 'unsafe-inline'/);
   var without = await listening(path.join(dir, 'absent'));
   assert.deepEqual([without.line, without.status], ['off', 404]);
+});
+
+test('an upgrade that changes the page\'s file under a running server: the page and its policy stay a pair, before the restart and after', async function () {
+  function page(n) { return '<p>the page</p><script>start(' + n + ')</script>'; }
+  var file = tempPage(page(1));
+  var env = { PORT: '0', WRITE_ON_ORIGIN: 'http://localhost', WRITE_ON_PAGE: file, WRITE_ON_DATA_DIR: tempDir() };
+  var quiet = { log: { info: function () {}, error: function () {} } };
+  async function served(running, etag) {
+    var res = await fetch(running.url + '/', { headers: etag ? { 'If-None-Match': etag } : {} });
+    return { status: res.status, etag: res.headers.get('etag'), csp: res.headers.get('content-security-policy'), body: await res.text() };
+  }
+  var running = await start(env, quiet);
+  var before = await served(running);
+  fs.writeFileSync(file, page(2));
+  var under = await served(running);
+  await running.close();
+  assert.deepEqual([before.body, before.csp], [page(1), pagePolicy(Buffer.from(page(1)))]);
+  assert.deepEqual(under, before, 'the running server keeps the page it started with');
+  running = await start(env, quiet);
+  var after = await served(running, before.etag);
+  await running.close();
+  assert.deepEqual([after.status, after.body, after.csp], [200, page(2), pagePolicy(Buffer.from(page(2)))], 'a copy kept from before is replaced whole, its policy too');
+  assert.notEqual(after.csp, before.csp);
 });
 
 test('start refuses bad settings before it listens', async function () {

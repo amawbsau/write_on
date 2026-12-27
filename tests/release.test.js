@@ -9,12 +9,14 @@ var os = require('node:os');
 var path = require('node:path');
 var crypto = require('node:crypto');
 var spawnSync = require('node:child_process').spawnSync;
+var Policy = require('../scripts/page-policy.js');
 var Release = require('../scripts/release.js');
 
 var ROOT = path.resolve(__dirname, '..');
 var COMMIT = 'a'.repeat(64);
 var OTHER = 'b'.repeat(64);
-var PAGE = Buffer.from('<!doctype html><title>Write_On é</title>');
+var PAGE = Buffer.from('<!doctype html><title>Write_On é</title>' + Policy.meta() + '<script>start();</script>');
+var PACKED = Buffer.from(Policy.byHash(PAGE.toString('utf8'))); // the page as scripts/build-win.js packs it
 var NOTES = 'Get it.\n\n```\n@SHA256@\n```\n';
 var ZIP = Buffer.from('the zip');
 
@@ -86,7 +88,7 @@ function standIn(asar, over) {
 function releaseWith(edge) { return Release.release('', 'refs/heads/main', COMMIT, edge); }
 
 test('with everything in order: a draft on the commit, the tested zip under its release name, then published', async function (t) {
-  var edge = standIn(await asarOf(t, '1.0.0', PAGE));
+  var edge = standIn(await asarOf(t, '1.0.0', PACKED));
   var done = releaseWith(edge);
   assert.deepEqual(edge.calls, [
     { url: 'releases', method: 'POST', body: { tag_name: 'v1.0.0', target_commitish: COMMIT, name: 'Write_On 1.0.0', body: NOTES.replace('@SHA256@', sha256(ZIP)), draft: true } },
@@ -97,7 +99,7 @@ test('with everything in order: a draft on the commit, the tested zip under its 
 });
 
 test('an upload that fails or arrives broken is never published, and the message says a draft is left', async function (t) {
-  var asar = await asarOf(t, '1.0.0', PAGE);
+  var asar = await asarOf(t, '1.0.0', PACKED);
   [function () { throw new Error('cut off'); },
     function () { return { state: 'uploaded', digest: 'sha256:' + sha256('other') }; },
     function () { return { state: 'starter', digest: 'sha256:' + sha256(ZIP) }; }].forEach(function (upload) {
@@ -108,7 +110,7 @@ test('an upload that fails or arrives broken is never published, and the message
 });
 
 test('every refusal comes before anything is written to GitHub', async function (t) {
-  var good = await asarOf(t, '1.0.0', PAGE);
+  var good = await asarOf(t, '1.0.0', PACKED);
   var without = function (name) {
     return { edge: { committed: function (commit, file) { return file === name ? null : standIn(good).committed(commit, file); } } };
   };
@@ -120,6 +122,7 @@ test('every refusal comes before anything is written to GitHub', async function 
     [standIn(good, { edge: { sha256: function () { return sha256('other'); } } }), /isn't the one Windows tested/],
     [standIn(good, { edge: { unzip: function () { return null; } } }), /doesn't open/],
     [standIn(await asarOf(t, '1.0.1', PAGE)), /isn't version 1\.0\.0/],
+    [standIn(await asarOf(t, '1.0.0', PAGE)), /write_on\.html\) isn't this commit's/],
     [standIn(await asarOf(t, '1.0.0', 'another page')), /write_on\.html\) isn't this commit's/]
   ];
   cases.forEach(function (c) {
@@ -156,7 +159,7 @@ test('a version with a release, a draft or a tag is refused, each in its own wor
 });
 
 test('releases past the first hundred are looked at too', async function (t) {
-  var edge = standIn(await asarOf(t, '1.0.0', PAGE), { answers: {
+  var edge = standIn(await asarOf(t, '1.0.0', PACKED), { answers: {
     'releases?per_page=100&page=1': Array.from({ length: 100 }, function (_, i) { return { tag_name: 'v2.0.' + i }; }),
     'releases?per_page=100&page=2': [{ tag_name: 'v1.0.0' }]
   } });
@@ -221,8 +224,8 @@ test('the zip is the run\'s newest, still kept, with a SHA-256 to hold it to', f
 });
 
 test('a file is read out of an archive as Electron\'s own tool packs it', async function (t) {
-  var asar = await asarOf(t, '1.0.0', PAGE);
-  assert.deepEqual(Release.asarFile(asar, 'write_on.html'), PAGE);
+  var asar = await asarOf(t, '1.0.0', PACKED);
+  assert.deepEqual(Release.asarFile(asar, 'write_on.html'), PACKED);
   assert.equal(Release.asarFile(asar, 'missing.html'), null);
   assert.equal(Release.asarFile(asar, 'electron'), null, 'a folder');
 });
@@ -263,7 +266,7 @@ async function workflowRun(t, change) {
   run('git', ['add', '.'], repo);
   run('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'x'], repo);
   var commit = run('git', ['rev-parse', 'HEAD'], repo);
-  fs.writeFileSync(path.join(app, 'app.asar'), await asarOf(t, '1.0.0', PAGE));
+  fs.writeFileSync(path.join(app, 'app.asar'), await asarOf(t, '1.0.0', PACKED));
   run('python3', ['-m', 'zipfile', '-c', path.join(dir, 'kept.zip'), 'Write_On-win32-x64'], path.join(dir, 'kept'));
   var hash = sha256(fs.readFileSync(path.join(dir, 'kept.zip')));
   var answers = {

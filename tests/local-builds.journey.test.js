@@ -185,7 +185,7 @@ test('opened on localhost, the page removes a service worker that isn’t Write_
 /** The page as the Scriptable script opens it with `state` stored: its HTML. */
 async function openedByScriptable(state) {
   var html = null;
-  var files = { '/write_on.html': fs.readFileSync(kit.HTML, 'utf8'), '/Write_On/write_on_state.json': state };
+  var files = { '/write_on.html': kit.SHIPPED, '/Write_On/write_on_state.json': state };
   var fm = {
     documentsDirectory: function () { return ''; },
     joinPath: function (a, b) { return a + '/' + b; },

@@ -6,6 +6,8 @@ var fs = require('node:fs');
 var path = require('node:path');
 var execFileSync = require('node:child_process').execFileSync;
 
+var Policy = require('../scripts/page-policy.js');
+
 var ROOT = path.resolve(__dirname, '..');
 
 test('Standalone write_on.html has zero external dependencies, embedded Alegreya Sans fonts, and valid script balance', function () {
@@ -71,6 +73,16 @@ test('Electron and iPad build scripts pass Node syntax validation', function () 
   ].forEach(function (relPath) {
     execFileSync(process.execPath, ['--check', path.join(ROOT, relPath)]);
   });
+});
+
+test('every page a build ships is the committed one with its script allowed by hash', function () {
+  var shipped = Policy.byHash(fs.readFileSync(path.join(ROOT, 'write_on.html'), 'utf8'));
+  ['Write_On-browser', 'Write_On-ipad-pwa', 'Write_On-ipad-scriptable'].forEach(function (name) {
+    assert.ok(fs.readFileSync(path.join(ROOT, 'dist', name, 'write_on.html'), 'utf8') === shipped, name);
+  });
+  var packed = require('@electron/asar').extractFile(path.join(ROOT, 'dist', 'Write_On-win32-x64', 'resources', 'app.asar'), 'write_on.html');
+  assert.ok(packed.equals(Buffer.from(shipped)), 'app.asar');
+  assert.match(Policy.META.exec(fs.readFileSync(path.join(ROOT, 'dist', 'Write_On-ipad-pwa', 'index.html'), 'utf8'))[1], /script-src 'self' 'sha256-[^']+' file:;.*img-src 'self'/);
 });
 
 test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, and zip archive', function () {

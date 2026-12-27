@@ -72,7 +72,8 @@ test.after(function () {
 test('a double click on the launcher serves the page beside it; a second one finds the first and ends', OPTIONS, async function () {
   var page = await ask('/');
   assert.equal(page.status, 200);
-  assert.ok(page.body.equals(fs.readFileSync(path.join(ROOT, 'write_on.html'))), 'write_on.html, byte for byte');
+  assert.ok(page.body.equals(fs.readFileSync(path.join(folder, 'write_on.html'))), 'write_on.html, byte for byte');
+  assert.match(page.body.toString('utf8'), /<meta http-equiv="Content-Security-Policy" content="[^"]*script-src 'self' 'sha256-/);
   assert.match(page.headers['content-security-policy'], /worker-src 'none'/);
   assert.match(said, /running at http:\/\/localhost:8765\//);
 
