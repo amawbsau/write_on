@@ -226,4 +226,4 @@ function long(count) {
   return { blocks: blocks, meta: META };
 }
 
-module.exports = { made: made, long: long };
+module.exports = { made: made, long: long, random: random };
