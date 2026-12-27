@@ -134,7 +134,7 @@ function put(ctx, seed) {
   state.activeStyleGuides = inPage(ctx, r.chance(0.2) ? ['orwell'] : []);
   state.styleReport = null;
   state.sessionTouchedBlocks = inPage(ctx, {});
-  state.earState.active = false;
+  state.earState.active = r.chance(0.3);
   state.earState.docId = r.chance(0.85) ? doc.id : 'another';
   state.earState.stumbles = inPage(ctx, []);
   doc.blocks.forEach(function (b) {
@@ -186,7 +186,7 @@ function placeNow(ctx) {
     at ? [at.tagName, at.getAttribute('data-block-id'), at.className] : null,
     sel.rangeCount ? [pathTo(page(ctx), sel.anchorNode), sel.anchorOffset, pathTo(page(ctx), sel.focusNode), sel.focusOffset] : [],
     open,
-    target ? [target.mode, target.blockId, target.domOrder, Boolean(target.altId)] : null,
+    target ? [target.mode, target.blockId, target.domOrder, Boolean(target.altId && ctx.doc.querySelector('[data-alt-id="' + target.altId + '"]'))] : null,
     ctx.state.multiBlockSelection,
     blockNodes(ctx).map(function (n) { return [n.classList.contains('is-multi-selected'), n.classList.contains('is-caret')].join(); }),
     ctx.state.activeBlockId
@@ -244,6 +244,7 @@ function run(ctx, seed, reached) {
   ctx.App.toggleSpineView(seeded.made.spine);
   ctx.app.renderPageBlocks();
   out.push(drawn(ctx));
+  out.push(ctx.state.earState.active); // another draft's reading is stopped, and one over a snapshot
   reached.push(JSON.stringify(out[0]));
 
   // One block drawn again: only it changes, and the others are the very same nodes.
@@ -276,11 +277,16 @@ function run(ctx, seed, reached) {
     var text = walker.nextNode();
     if (text) ctx.win.getSelection().collapse(text, r.int(text.nodeValue.length + 1));
     if (r.chance(0.5)) {
-      var kind = r.int(3);
+      var kind = r.int(2);
       if (kind === 0) ctx.App.openBlockAltPopover(id, blockNode(ctx, id).querySelector('.wo-gutter-btn'));
       if (kind === 1) fire(ctx, blockNode(ctx, id).querySelector('.wo-gutter-btn'), 'click', { shiftKey: true });
-      var span = blockNode(ctx, id).querySelector('[data-alt-id]');
-      if (kind === 2 && span) ctx.state.altTarget = inPage(ctx, { mode: 'inline', blockId: id, altId: 'old', domOrder: 0 });
+    }
+    // The popover over a word, aimed by an id from an earlier draw.
+    var choices = blockNodes(ctx).filter(function (n) { return n.querySelector('.wo-editable [data-alt-id]'); });
+    if (choices.length && r.chance(0.6)) {
+      var chosen = r.pick(choices);
+      id = chosen.getAttribute('data-block-id');
+      ctx.state.altTarget = inPage(ctx, { mode: 'inline', blockId: id, altId: 'old', domOrder: 0 });
     }
     var other = r.pick(doc.blocks);
     ctx.app.renderSingleBlock(other.id);
@@ -312,6 +318,11 @@ function run(ctx, seed, reached) {
   out.push(drawn(ctx));
 
   // The gutter: a take's dot, the handle with and without Shift, the pointer over a paragraph.
+  var heard = [];
+  var travelled = 0;
+  function travel() { travelled += 1; }
+  ctx.win.WriteOnAudio.playTick = function (at) { heard.push(at); };
+  page(ctx).addEventListener('click', travel);
   for (var c = 0; c < 6; c += 1) {
     var dots = Array.from(page(ctx).querySelectorAll('.wo-para-rail-dot'));
     var handles = Array.from(page(ctx).querySelectorAll('.wo-gutter-btn'));
@@ -328,10 +339,11 @@ function run(ctx, seed, reached) {
     } else {
       fire(ctx, r.pick(handles), 'click', { shiftKey: r.chance(0.4) });
     }
-    out.push([placeNow(ctx), blockNodes(ctx).map(htmlOf), storedNow(ctx)]);
+    out.push([placeNow(ctx), blockNodes(ctx).map(htmlOf), storedNow(ctx), heard.slice(), travelled]);
     ctx.app.modal.closePopovers();
     ctx.state.altTarget = null;
   }
+  page(ctx).removeEventListener('click', travel);
   var over = r.pick(blockNodes(ctx));
   fire(ctx, over, 'mouseover');
   var hovered = ctx.state.hoveredPara;
