@@ -24274,13 +24274,24 @@ module.exports = {
   /** Whether two texts read alike: the same words and pieces, in the same looks. */
   function sameLooks(a, b) { return shown(read(a)) === shown(read(b)); }
 
-  /** The leaves with each star, tilde and backtick among their words written as itself, for where it would else be read as a mark. */
+  /** The text as leaves like `leaf`, each star, tilde and backtick one of its own, written as itself. */
+  function marksApart(leaf, text) {
+    return text.split(/([*~`])/).filter(Boolean).map(function (part) {
+      return Object.assign({}, leaf, { text: part, kind: /[*~`]/.test(part) ? 'mark' : '' });
+    });
+  }
+
+  function isChosen(leaf) { return Boolean(leaf) && leaf.chosen; }
+
+  /** The leaves with the marks shown in the chosen words, and in a word that touches them, written as themselves, where they would else be read as marks. The rest is as written. */
   function marksKept(leaves) {
-    return leaves.reduce(function (out, leaf) {
+    return leaves.reduce(function (out, leaf, i) {
       if (leaf.kind !== '') return out.concat(leaf);
-      return out.concat(leaf.text.split(/([*~`])/).filter(Boolean).map(function (text) {
-        return Object.assign({}, leaf, { text: text, kind: /[*~`]/.test(text) ? 'mark' : '' });
-      }));
+      if (leaf.chosen) return out.concat(marksApart(leaf, leaf.text));
+      var from = isChosen(leaves[i - 1]) ? /^\S*/.exec(leaf.text)[0].length : 0;
+      var to = isChosen(leaves[i + 1]) ? Math.max(from, /\S*$/.exec(leaf.text).index) : leaf.text.length;
+      var between = to > from ? Object.assign({}, leaf, { text: leaf.text.slice(from, to) }) : [];
+      return out.concat(marksApart(leaf, leaf.text.slice(0, from)), between, marksApart(leaf, leaf.text.slice(to)));
     }, []);
   }
 
