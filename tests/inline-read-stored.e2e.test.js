@@ -240,6 +240,7 @@ function readSeed(ctx, seed) {
     var threw = said(function () { DOES[act](ctx, editable); return ''; });
     out.push([act, threw, blocksNow(ctx), selection(ctx)]);
   }
+  ctx.win.getSelection().removeAllRanges(); // else jsdom reads a long paragraph's selection over and over
   return out;
 }
 
