@@ -5,12 +5,13 @@
 // caret or the selection is, on made-up paragraphs (tests/helpers/made-up-paragraphs.js), some of them
 // changed as browsers change them (tests/helpers/browser-changes.js). For each: what is stored, where
 // the selection goes, what the toolbar shows, a letter typed next, the same command again, and Undo.
-// Written on the code as it stood in app.js, before the move. The fixture keeps short hashes, by seed.
+// Written on the code as it stood in app.js, before the move; what broke the rule for formats (tests/format-rule.e2e.test.js)
+// was recorded again when it was mended (format-words). The fixture keeps short hashes, by seed.
 //
 //   PIN_FORMAT=1       rewrites the fixture, only ever on code whose behaviour is the reference
-//   FORMAT_SEEDS=2000  runs that many seeds, from FORMAT_FROM (1); FORMAT_OUT=<file> writes their hashes,
-//                      the known bugs (leftOut) included, to compare two checkouts' files; FORMAT_WORDS=<file>
-//                      writes what the committed seeds' acts were and gave, in words
+//   FORMAT_SEEDS=2000  runs that many seeds, from FORMAT_FROM (1); FORMAT_OUT=<file> writes their hashes, to
+//                      compare two checkouts' files; FORMAT_WORDS=<file> writes what the committed seeds' acts
+//                      were and gave, in words
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var crypto = require('node:crypto');
@@ -445,23 +446,6 @@ async function step(ctx, run) {
   return [threw, now(ctx)];
 }
 
-/**
- * Bugs of main's found by this pin, to be fixed in slices of their own, so not held by its fixture: over
- * several paragraphs, bold and italic lose the address of a paragraph that is only a link, take the strike
- * off one that is only struck words, and put their marks inside code and round a table's own Markdown.
- */
-function leftOut(ctx, command) {
-  if (command !== 'bold' && command !== 'italic') return false;
-  var chosen = ctx.state.multiBlockSelection;
-  if (!chosen || ctx.state.sourceMode) return false;
-  var blocks = ctx.App.getDoc().blocks;
-  var ends = [chosen.anchorBlockId, chosen.focusBlockId].map(function (id) { return blocks.findIndex(function (b) { return b.id === id; }); });
-  return blocks.slice(Math.min(ends[0], ends[1]), Math.max(ends[0], ends[1]) + 1).some(function (b) {
-    var runs = ctx.Core.parseInlineRuns(b.variants[b.activeVariant] || '');
-    return b.type === 'code' || b.type === 'table' || (runs.length === 1 && Boolean(runs[0].link || runs[0].strike));
-  });
-}
-
 /** One command given twice from one place, with a letter typed between or after, then undone and done again. */
 async function act(ctx, r, seed, i, reached) {
   var name = r.pick(OFTEN);
@@ -476,7 +460,6 @@ async function act(ctx, r, seed, i, reached) {
   show(ctx, draft(seed, r), seed, finished);
   var on = PLACES[where](ctx, r);
   var out = [[name, way, where, finished], now(ctx)];
-  var left = leftOut(ctx, name);
   var typedFirst = r.chance(0.35);
   function run() { COMMANDS[name][way](ctx, on.isConnected ? on : ctx.doc.activeElement); }
   out.push(await step(ctx, run));
@@ -487,7 +470,7 @@ async function act(ctx, r, seed, i, reached) {
   for (var u = 0; u < 3; u += 1) out.push(await step(ctx, function () { ctx.App.runCommand({ run: 'undo' }); }));
   out.push(await step(ctx, function () { ctx.App.runCommand({ run: 'redo' }); }));
   [name, name + ' by ' + way, where].concat(finished ? ['finished'] : []).forEach(function (what) { reached[what] = (reached[what] || 0) + 1; });
-  return left && !OUT ? ['left out'] : out;
+  return out;
 }
 
 test('each format, by each way it is given and from each place, stores and shows what it did', { timeout: 30 * 60 * 1000 }, async function () {
@@ -532,6 +515,8 @@ test('a caret in a comment a browser left takes no format, and nothing is stored
   show(ctx, { blocks: [{ id: 'a', type: 'p', variants: ['The boats came.'], activeVariant: 0 }], meta: {} }, 1, false);
   var on = editables(ctx)[0];
   var comment = ctx.doc.createComment('StartFragment');
+  var threw = [];
+  ctx.win.addEventListener('error', function (ev) { threw.push(ev.message); });
   on.appendChild(comment);
   on.focus();
   ctx.win.getSelection().collapse(comment, 0);
@@ -541,7 +526,8 @@ test('a caret in a comment a browser left takes no format, and nothing is stored
   assert.equal(ctx.state.liveFormatEntered, null);
   assert.equal(ctx.state.undoStack.length, 0);
   assert.equal(JSON.stringify(stored(ctx)), before);
-  ctx.win.getSelection().removeAllRanges(); // before the browser says so: src/citation-ui.js throws at a caret in a comment
+  heard(ctx); // the browser says where the caret is: src/citation-ui.js keeps the place
+  assert.deepEqual(threw, []);
   await close(ctx);
 });
 

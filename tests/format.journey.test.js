@@ -4,7 +4,8 @@
 // typing: bold, italic, strikethrough, quote and the kinds of block from a caret, a word, part of one, across
 // formats, a whole paragraph, several paragraphs, a table's cell, code and Source; the letters typed next, the
 // same command again, and Undo. tests/format-stored.e2e.test.js holds many more, in jsdom, which has no typing
-// or focus of its own. Written on the code as it stood in app.js, before the move. The fixture keeps short hashes, by seed.
+// or focus of its own. Written on the code as it stood in app.js, before the move, and recorded again
+// where format-words mended it. The fixture keeps short hashes, by seed.
 //
 //   PIN_FORMAT=1       rewrites the fixture, only ever on code whose behaviour is the reference
 //   FORMAT_SEEDS=300   runs that many seeds, from FORMAT_FROM (1); FORMAT_OUT=<file> writes what each did,
@@ -162,8 +163,6 @@ test('formats given by keys and the toolbar, and what is typed next, store what 
     var typedFirst = r.chance(0.5);
     var block = r.int(4);
     var blocks = draft(seed, r);
-    // Several paragraphs, one of them only struck or only a link, lose it: a known bug the jsdom test tells of.
-    if (where === 'several') blocks.forEach(function (b) { if (b.id === 'b1' || /^~~All/.test(b.variants[0])) b.variants = ['The *tide* turned.']; });
     await page.mouse.move(0, 0); // left over a take, the arrows would flip it
     await page.evaluate(show, blocks);
     if (where === 'source') {

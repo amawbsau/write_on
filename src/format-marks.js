@@ -1,57 +1,232 @@
 /*
- * Write_On's bold and italic marks (stream #188, app-split step 6 part 29): what a piece of Markdown becomes
- * when one of them is put on it or taken off, and the same in Source, where the marks beside the selection
- * count too. A `marker` is '**' (bold) or '*' (italic). Part of a link, struck words or a new thought is
- * src/part-format.js's; the page is src/format-ui.js's. Pure.
+ * Write_On's bold, italic and struck words (stream #188, app-split step 6 part 29 and format-words): a
+ * paragraph's Markdown once a format ('bold', 'italic' or 'struck') is put on what is chosen in it, or taken
+ * off; and the same in Source, where the marks beside the selection count too, a `marker` being '**' or '*'.
+ * Nothing is given back that doesn't read as the paragraph did but for the format: the same letters and
+ * marks, addresses, equations, code and takes. The page is src/format-ui.js's, and the paragraph as leaves
+ * src/part-format.js's. Pure.
  */
 (function (root) {
   'use strict';
 
   var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+  var Core = root.WriteOnCore || require('./core.js');
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
+  var PartFormat = root.WriteOnPartFormat || require('./part-format.js');
 
-  var LOOKS = { '**': 'bold', '*': 'italic' };
-  /** The marks a format is taken off with, before it goes round the whole. */
-  var OWN_MARKS = { '**': /\*\*/g, '*': /(?<!\*)\*(?!\*)/g };
+  var PLAIN = { kind: '', chosen: true, bold: false, italic: false, struck: false, link: null, thought: null, code: null };
 
-  /** Whether every word of the Markdown has the format. */
-  function holds(md, marker) {
-    var runs = InlineRuns.parseInlineRuns(md);
-    return runs.length > 0 && runs.every(function (run) {
-      return !String(run.text || '').trim() || Boolean(run[LOOKS[marker]]);
+  /* A paragraph's Markdown read into leaves, all of them chosen, as the page shows it. */
+
+  /** What a run that isn't words is kept whole as; undefined for words. */
+  function wholeOf(run) {
+    if (run.math) return { kind: 'atom', md: run.display ? '$$' + run.text + '$$' : '$' + run.text + '$' };
+    if (run.image) return { kind: 'atom', md: '![' + run.alt + '](' + run.src + ')' };
+    return run.hardBreak ? { kind: 'break', md: '\\\n' } : undefined;
+  }
+
+  function leavesOfRun(run, style) {
+    var own = Object.assign({}, style, {
+      bold: style.bold || Boolean(run.bold), italic: style.italic || Boolean(run.italic), struck: style.struck || Boolean(run.strike)
+    });
+    var whole = wholeOf(run);
+    if (whole) return [Object.assign(own, whole)];
+    if (run.link) return leavesOfRuns(run.text, Object.assign(own, { link: { id: run, href: run.href, bold: own.bold, italic: own.italic } }));
+    if (run.code) return [Object.assign(own, { kind: 'code', code: { id: run }, text: run.text })];
+    return [Object.assign(own, { kind: run.escaped ? 'mark' : '', text: run.text })];
+  }
+
+  function leavesOfRuns(md, style) {
+    return InlineRuns.parseInlineRuns(md).reduce(function (out, run) { return out.concat(leavesOfRun(run, style)); }, []);
+  }
+
+  function read(md) {
+    return Core.parseInlineTokens(md).reduce(function (out, tok) {
+      if (tok.kind === 'text') return out.concat(leavesOfRuns(tok.value, PLAIN));
+      if (tok.kind === 'newthought') return out.concat(leavesOfRuns(tok.text, Object.assign({}, PLAIN, { thought: { id: tok } })));
+      return out.concat(Object.assign({}, PLAIN, { kind: 'token', md: Core.serializeInlineTokens([tok]) }));
+    }, []);
+  }
+
+  /* What leaves show, to hold two against each other: each letter with its looks, and each piece kept whole. */
+
+  /** Whether bold and italic show on it: not on code, an equation or a picture, but in a link they are the link's. */
+  function takesLooks(leaf) { return Boolean(leaf.link) || (leaf.kind !== 'code' && !/^(?:\$|!\[)/.test(leaf.md || '')); }
+
+  function looksOf(leaf) {
+    var looks = takesLooks(leaf) ? [leaf.bold, leaf.italic] : [];
+    return '|' + looks.concat(leaf.struck, leaf.kind === 'code', Boolean(leaf.thought)).map(Number).join('') + (leaf.link ? leaf.link.href : '');
+  }
+
+  function shown(leaves) {
+    return leaves.reduce(function (out, leaf, i) {
+      if (leaf.code && (i === 0 || leaves[i - 1].code !== leaf.code)) out.push('`'); // one piece of code isn't two
+      if (leaf.kind === 'token' || leaf.kind === 'break') return out.concat(leaf.md);
+      var letters = (leaf.md === undefined ? leaf.text : leaf.md).replace(/\s/g, '').split('');
+      return out.concat(letters.map(function (letter) { return letter + looksOf(leaf); }));
+    }, []).join('\n');
+  }
+
+  /** Whether two texts read alike: the same words and pieces, in the same looks. */
+  function sameLooks(a, b) { return shown(read(a)) === shown(read(b)); }
+
+  /** The text as leaves like `leaf`, each star, tilde and backtick one of its own, written as itself. */
+  function marksApart(leaf, text) {
+    return text.split(/([*~`])/).filter(Boolean).map(function (part) {
+      return Object.assign({}, leaf, { text: part, kind: /[*~`]/.test(part) ? 'mark' : '' });
     });
   }
 
-  /** The Markdown with the format on, or off when all of it is one run that has it; the other format stays. */
-  function toggled(md, marker) {
+  function isChosen(leaf) { return Boolean(leaf) && leaf.chosen; }
+
+  /** The leaves with the marks shown in the chosen words, and in a word that touches them, written as themselves, where they would else be read as marks. The rest is as written. */
+  function marksKept(leaves) {
+    return leaves.reduce(function (out, leaf, i) {
+      if (leaf.kind !== '') return out.concat(leaf);
+      if (leaf.chosen) return out.concat(marksApart(leaf, leaf.text));
+      var from = isChosen(leaves[i - 1]) ? /^\S*/.exec(leaf.text)[0].length : 0;
+      var to = isChosen(leaves[i + 1]) ? Math.max(from, /\S*$/.exec(leaf.text).index) : leaf.text.length;
+      var between = to > from ? Object.assign({}, leaf, { text: leaf.text.slice(from, to) }) : [];
+      return out.concat(marksApart(leaf, leaf.text.slice(0, from)), between, marksApart(leaf, leaf.text.slice(to)));
+    }, []);
+  }
+
+  /** The Markdown with the format on the chosen leaves, or off them, that reads so: `near` when it does. null when none does, or nothing would change. */
+  function written(leaves, format, on, near) {
+    var next = PartFormat.put(leaves, format, on);
+    var wanted = shown(next);
+    if (wanted === shown(leaves)) return null;
+    var ways = [function () { return near; }, function () { return PartFormat.write(next); }, function () { return PartFormat.write(marksKept(next)); }];
+    for (var i = 0; i < ways.length; i += 1) {
+      var md = ways[i]();
+      if (md && shown(read(md)) === wanted) return md;
+    }
+    return null;
+  }
+
+  /** The leaves whose text `holds` something cut at each space, so some of their words can take a format and others not. */
+  function wordByWord(leaves, holds) {
+    return leaves.reduce(function (out, leaf) {
+      if (!leaf.chosen || leaf.kind !== '' || leaf.text.indexOf(holds) === -1) return out.concat(leaf);
+      return out.concat(leaf.text.split(/(?<=\s)(?=\S)/).map(function (text) { return Object.assign({}, leaf, { text: text }); }));
+    }, []);
+  }
+
+  /** `done` with as many of the leaves at `places` as can have the format too: { places, md }. Halved where they can't together. */
+  function most(leaves, format, on, places, done) {
+    var all = done.places.concat(places);
+    var md = written(leaves.map(function (leaf, i) { return Object.assign({}, leaf, { chosen: all.indexOf(i) !== -1 }); }), format, on, null);
+    if (md !== null) return { places: all, md: md };
+    if (places.length < 2) return done;
+    var half = places.length >> 1;
+    return most(leaves, format, on, places.slice(half), most(leaves, format, on, places.slice(0, half), done));
+  }
+
+  /** As `written`, or, where Markdown can't write it on all that is chosen, on what it can: the rest stays as it is. */
+  function put(given, format, on, near) {
+    var leaves = format === 'struck' ? wordByWord(given, '~') : given; // no ~ can stand between ~~
+    var whole = written(leaves, format, on, near);
+    if (whole !== null || shown(PartFormat.put(leaves, format, on)) === shown(leaves)) return whole;
+    if (shown(read(PartFormat.write(leaves))) !== shown(leaves)) return null; // not even as it is: no part of it could be
+    var words = wordByWord(leaves, '');
+    var places = words.map(function (_, i) { return i; }).filter(function (i) { return words[i].chosen; });
+    return most(words, format, on, places, { places: [], md: null }).md;
+  }
+
+  /** What is chosen with the format on, or, when all its words have it, or no more can have it, off. null when nothing changes. */
+  function toggled(leaves, format, near) {
+    var on = PartFormat.holds(leaves, format) ? null : put(leaves, format, true, near);
+    return on === null ? put(leaves, format, false, near) : on;
+  }
+
+  /** The leaves with the punctuation after a quote's closing mark not chosen: in a format, the mark would go after it. */
+  function tailApart(leaves, tail) {
+    var last = leaves[leaves.length - 1];
+    if (!tail || last.kind !== '' || last.text.slice(-tail.length) !== tail) return leaves;
+    return leaves.slice(0, -1).concat(
+      Object.assign({}, last, { text: last.text.slice(0, -tail.length) }), Object.assign({}, last, { text: tail, chosen: false }));
+  }
+
+  /**
+   * Several paragraphs, each { words, tail }, `tail` the punctuation after a quote's closing mark or '': the
+   * Markdown of each one's words in the format, or, when they all are, or no more can be, out of it. null for
+   * each that stays as it is.
+   */
+  function toggledAll(paragraphs, format) {
+    var all = paragraphs.map(function (one) {
+      var near = nearly(one.words, format);
+      return {
+        leaves: tailApart(read(one.words + one.tail), one.tail), // read as the page shows them, together
+        near: /\*{4}/.test(near) ? null : near + one.tail, // bold inside bold: the marks would pile up, format by format
+        tail: one.tail
+      };
+    });
+    function each(on) {
+      return all.map(function (one) {
+        var md = put(one.leaves, format, on, one.near);
+        return md !== null && md.endsWith(one.tail) ? md.slice(0, md.length - one.tail.length) : null;
+      });
+    }
+    var next = each(true);
+    return next.some(function (md) { return md !== null; }) ? next : each(false);
+  }
+
+  /* The plainest marks for whole words, which read right for most: tried first, so what is stored for them is as it was. */
+
+  var MARKS = { bold: '**', italic: '*' };
+  /** The marks a format is taken off with, before it goes round the whole. */
+  var OWN_MARKS = { bold: /\*\*/g, italic: /(?<!\*)\*(?!\*)/g };
+
+  /** The words with the format's marks round them, or without when they are one run that has it; the other format stays. */
+  function nearly(md, format) {
+    if (format === 'struck') return Formats.toggleStrike(md);
     var runs = InlineRuns.parseInlineRuns(md);
     var only = runs.length === 1 ? runs[0] : {};
     if (only.bold || only.italic) {
-      var bold = Boolean(only.bold) !== (marker === '**');
-      var italic = Boolean(only.italic) !== (marker === '*');
+      var bold = Boolean(only.bold) !== (format === 'bold');
+      var italic = Boolean(only.italic) !== (format === 'italic');
       var marks = (bold ? '**' : '') + (italic ? '*' : '');
       return marks + only.text + marks;
     }
     // A take, a ghost or code keeps what is in it as it is.
-    return marker + (/[{`]/.test(md) ? md : md.replace(OWN_MARKS[marker], '')) + marker;
+    return MARKS[format] + (/[{`]/.test(md) ? md : md.replace(OWN_MARKS[format], '')) + MARKS[format];
   }
 
-  /** How many stars stand side by side from `at`, going by `step`. */
-  function starsFrom(text, at, step) {
-    var n = 0;
-    while (text[at + n * step] === '*') n += 1;
-    return n;
+  /* In Source. */
+
+  var NAMES = { '**': 'bold', '*': 'italic' };
+
+  /** How many stars the text ends with, less one a backslash before them makes the writer's own. */
+  function starsAtEnd(text) {
+    var m = /(\\*)(\**)$/.exec(text);
+    return m[2].length - (m[2] && m[1].length % 2);
   }
 
-  /** Whether `stars` on both sides of the selection hold the marker: three are bold and italic at once. */
+  function starsAtStart(text) { return /^\**/.exec(text)[0].length; }
+
+  /** Whether `stars` on both sides of the words hold the marker: three are bold and italic at once. */
   function standRound(stars, marker) {
     return marker === '**' ? stars >= 2 : stars === 1 || stars >= 3;
   }
 
-  /** Whether the selected text has the marker at both its ends, inside it. */
-  function standInside(selected, marker) {
-    if (selected.length >= 6 && /^\*{3}[\s\S]*\*{3}$/.test(selected)) return true;
-    return selected.length >= marker.length * 2 && selected.startsWith(marker) && selected.endsWith(marker) &&
-      (marker === '*' || !selected.startsWith('***'));
+  /** Whether Source reads as `given` does, but with the format on it, or off it. */
+  function readsWith(text, given, marker, on) {
+    return shown(read(text)) === shown(PartFormat.put(read(given), NAMES[marker], on));
+  }
+
+  /** The selected Source without the marker, when it stands at both ends of it and all of it is in the format; else null. */
+  function withoutMarks(selected, marker) {
+    var stand = standRound(Math.min(starsAtStart(selected), starsAtEnd(selected)), marker);
+    if (!stand || !PartFormat.holds(read(selected), NAMES[marker])) return null;
+    var ways = [selected.replace(OWN_MARKS[NAMES[marker]], ''), selected.slice(marker.length, -marker.length)];
+    return ways.find(function (way) { return way && readsWith(way, selected, marker, false); }) || null;
+  }
+
+  /** The selected Source in the marker; its own marks inside go only where they would run into the new ones. */
+  function withMarks(selected, marker) {
+    var round = marker + selected + marker;
+    var alone = marker + selected.replace(OWN_MARKS[NAMES[marker]], '') + marker;
+    return !readsWith(round, selected, marker, true) && readsWith(alone, selected, marker, true) ? alone : round;
   }
 
   /** Source with the marker put round the selection, or taken off from round it or inside it: { text, start, end }, the selection on the same words. */
@@ -60,17 +235,17 @@
     var before = text.slice(0, start);
     var selected = text.slice(start, end);
     var after = text.slice(end);
-    var stars = Math.min(starsFrom(text, start - 1, -1), starsFrom(text, end, 1));
+    var stars = Math.min(starsAtEnd(before), starsAtStart(after));
     if (standRound(stars, marker)) {
       return { text: before.slice(0, -size) + selected + after.slice(size), start: start - size, end: end - size };
     }
-    if (stars === 0 && standInside(selected, marker)) {
-      return { text: before + selected.slice(size, -size) + after, start: start, end: end - size * 2 };
-    }
-    return { text: before + marker + selected + marker + after, start: start + size, end: end + size };
+    var inner = stars === 0 ? withoutMarks(selected, marker) : null;
+    if (inner !== null) return { text: before + inner + after, start: start, end: start + inner.length };
+    var marked = withMarks(selected, marker);
+    return { text: before + marked + after, start: start + size, end: start + marked.length - size };
   }
 
-  var api = { holds: holds, toggled: toggled, inSource: inSource };
+  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, tailApart: tailApart, nearly: nearly, inSource: inSource };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnFormatMarks = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

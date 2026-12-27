@@ -19888,7 +19888,11 @@ module.exports = {
     return format !== 'link' || leaf.kind === '' || !/[[\]]/.test(md);
   }
 
-  function changed(leaves, format, value) {
+  /** Whether every chosen word has the format. */
+  function holds(leaves, format) { return every(leaves.filter(function (leaf) { return leaf.chosen; }), format); }
+
+  /** The chosen leaves with `value` for the format ('bold', 'italic' or 'struck'), those that can take it. */
+  function put(leaves, format, value) {
     return leaves.map(function (leaf) {
       if (!leaf.chosen || !takes(leaf, format)) return leaf;
       var next = Object.assign({}, leaf);
@@ -19897,13 +19901,8 @@ module.exports = {
     });
   }
 
-  /** The chosen leaves in the format ('bold', 'italic' or 'struck'), or out of it when all their words have it. */
-  function toggled(leaves, format) {
-    return changed(leaves, format, !every(leaves.filter(function (leaf) { return leaf.chosen; }), format));
-  }
-
   /** The chosen leaves as one new link to `href`, out of any they were in. */
-  function linked(leaves, href) { return changed(leaves, 'link', { id: 'new', href: href }); }
+  function linked(leaves, href) { return put(leaves, 'link', { id: 'new', href: href }); }
 
   /** Whether two leaves side by side, one of them chosen, are parts of what was one link, or one new thought. */
   function wereOne(a, b, name) {
@@ -20033,87 +20032,9 @@ module.exports = {
     }).join('');
   }
 
-  var api = { reaches: reaches, toggled: toggled, linked: linked, write: write };
+  var api = { reaches: reaches, holds: holds, put: put, linked: linked, write: write };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnPartFormat = api;
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On's bold and italic marks (stream #188, app-split step 6 part 29): what a piece of Markdown becomes
- * when one of them is put on it or taken off, and the same in Source, where the marks beside the selection
- * count too. A `marker` is '**' (bold) or '*' (italic). Part of a link, struck words or a new thought is
- * src/part-format.js's; the page is src/format-ui.js's. Pure.
- */
-(function (root) {
-  'use strict';
-
-  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
-
-  var LOOKS = { '**': 'bold', '*': 'italic' };
-  /** The marks a format is taken off with, before it goes round the whole. */
-  var OWN_MARKS = { '**': /\*\*/g, '*': /(?<!\*)\*(?!\*)/g };
-
-  /** Whether every word of the Markdown has the format. */
-  function holds(md, marker) {
-    var runs = InlineRuns.parseInlineRuns(md);
-    return runs.length > 0 && runs.every(function (run) {
-      return !String(run.text || '').trim() || Boolean(run[LOOKS[marker]]);
-    });
-  }
-
-  /** The Markdown with the format on, or off when all of it is one run that has it; the other format stays. */
-  function toggled(md, marker) {
-    var runs = InlineRuns.parseInlineRuns(md);
-    var only = runs.length === 1 ? runs[0] : {};
-    if (only.bold || only.italic) {
-      var bold = Boolean(only.bold) !== (marker === '**');
-      var italic = Boolean(only.italic) !== (marker === '*');
-      var marks = (bold ? '**' : '') + (italic ? '*' : '');
-      return marks + only.text + marks;
-    }
-    // A take, a ghost or code keeps what is in it as it is.
-    return marker + (/[{`]/.test(md) ? md : md.replace(OWN_MARKS[marker], '')) + marker;
-  }
-
-  /** How many stars stand side by side from `at`, going by `step`. */
-  function starsFrom(text, at, step) {
-    var n = 0;
-    while (text[at + n * step] === '*') n += 1;
-    return n;
-  }
-
-  /** Whether `stars` on both sides of the selection hold the marker: three are bold and italic at once. */
-  function standRound(stars, marker) {
-    return marker === '**' ? stars >= 2 : stars === 1 || stars >= 3;
-  }
-
-  /** Whether the selected text has the marker at both its ends, inside it. */
-  function standInside(selected, marker) {
-    if (selected.length >= 6 && /^\*{3}[\s\S]*\*{3}$/.test(selected)) return true;
-    return selected.length >= marker.length * 2 && selected.startsWith(marker) && selected.endsWith(marker) &&
-      (marker === '*' || !selected.startsWith('***'));
-  }
-
-  /** Source with the marker put round the selection, or taken off from round it or inside it: { text, start, end }, the selection on the same words. */
-  function inSource(text, start, end, marker) {
-    var size = marker.length;
-    var before = text.slice(0, start);
-    var selected = text.slice(start, end);
-    var after = text.slice(end);
-    var stars = Math.min(starsFrom(text, start - 1, -1), starsFrom(text, end, 1));
-    if (standRound(stars, marker)) {
-      return { text: before.slice(0, -size) + selected + after.slice(size), start: start - size, end: end - size };
-    }
-    if (stars === 0 && standInside(selected, marker)) {
-      return { text: before + selected.slice(size, -size) + after, start: start, end: end - size * 2 };
-    }
-    return { text: before + marker + selected + marker + after, start: start + size, end: end + size };
-  }
-
-  var api = { holds: holds, toggled: toggled, inSource: inSource };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api;
-  root.WriteOnFormatMarks = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -24277,6 +24198,259 @@ module.exports = {
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnCore;
   }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's bold, italic and struck words (stream #188, app-split step 6 part 29 and format-words): a
+ * paragraph's Markdown once a format ('bold', 'italic' or 'struck') is put on what is chosen in it, or taken
+ * off; and the same in Source, where the marks beside the selection count too, a `marker` being '**' or '*'.
+ * Nothing is given back that doesn't read as the paragraph did but for the format: the same letters and
+ * marks, addresses, equations, code and takes. The page is src/format-ui.js's, and the paragraph as leaves
+ * src/part-format.js's. Pure.
+ */
+(function (root) {
+  'use strict';
+
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+  var Core = root.WriteOnCore || require('./core.js');
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
+  var PartFormat = root.WriteOnPartFormat || require('./part-format.js');
+
+  var PLAIN = { kind: '', chosen: true, bold: false, italic: false, struck: false, link: null, thought: null, code: null };
+
+  /* A paragraph's Markdown read into leaves, all of them chosen, as the page shows it. */
+
+  /** What a run that isn't words is kept whole as; undefined for words. */
+  function wholeOf(run) {
+    if (run.math) return { kind: 'atom', md: run.display ? '$$' + run.text + '$$' : '$' + run.text + '$' };
+    if (run.image) return { kind: 'atom', md: '![' + run.alt + '](' + run.src + ')' };
+    return run.hardBreak ? { kind: 'break', md: '\\\n' } : undefined;
+  }
+
+  function leavesOfRun(run, style) {
+    var own = Object.assign({}, style, {
+      bold: style.bold || Boolean(run.bold), italic: style.italic || Boolean(run.italic), struck: style.struck || Boolean(run.strike)
+    });
+    var whole = wholeOf(run);
+    if (whole) return [Object.assign(own, whole)];
+    if (run.link) return leavesOfRuns(run.text, Object.assign(own, { link: { id: run, href: run.href, bold: own.bold, italic: own.italic } }));
+    if (run.code) return [Object.assign(own, { kind: 'code', code: { id: run }, text: run.text })];
+    return [Object.assign(own, { kind: run.escaped ? 'mark' : '', text: run.text })];
+  }
+
+  function leavesOfRuns(md, style) {
+    return InlineRuns.parseInlineRuns(md).reduce(function (out, run) { return out.concat(leavesOfRun(run, style)); }, []);
+  }
+
+  function read(md) {
+    return Core.parseInlineTokens(md).reduce(function (out, tok) {
+      if (tok.kind === 'text') return out.concat(leavesOfRuns(tok.value, PLAIN));
+      if (tok.kind === 'newthought') return out.concat(leavesOfRuns(tok.text, Object.assign({}, PLAIN, { thought: { id: tok } })));
+      return out.concat(Object.assign({}, PLAIN, { kind: 'token', md: Core.serializeInlineTokens([tok]) }));
+    }, []);
+  }
+
+  /* What leaves show, to hold two against each other: each letter with its looks, and each piece kept whole. */
+
+  /** Whether bold and italic show on it: not on code, an equation or a picture, but in a link they are the link's. */
+  function takesLooks(leaf) { return Boolean(leaf.link) || (leaf.kind !== 'code' && !/^(?:\$|!\[)/.test(leaf.md || '')); }
+
+  function looksOf(leaf) {
+    var looks = takesLooks(leaf) ? [leaf.bold, leaf.italic] : [];
+    return '|' + looks.concat(leaf.struck, leaf.kind === 'code', Boolean(leaf.thought)).map(Number).join('') + (leaf.link ? leaf.link.href : '');
+  }
+
+  function shown(leaves) {
+    return leaves.reduce(function (out, leaf, i) {
+      if (leaf.code && (i === 0 || leaves[i - 1].code !== leaf.code)) out.push('`'); // one piece of code isn't two
+      if (leaf.kind === 'token' || leaf.kind === 'break') return out.concat(leaf.md);
+      var letters = (leaf.md === undefined ? leaf.text : leaf.md).replace(/\s/g, '').split('');
+      return out.concat(letters.map(function (letter) { return letter + looksOf(leaf); }));
+    }, []).join('\n');
+  }
+
+  /** Whether two texts read alike: the same words and pieces, in the same looks. */
+  function sameLooks(a, b) { return shown(read(a)) === shown(read(b)); }
+
+  /** The text as leaves like `leaf`, each star, tilde and backtick one of its own, written as itself. */
+  function marksApart(leaf, text) {
+    return text.split(/([*~`])/).filter(Boolean).map(function (part) {
+      return Object.assign({}, leaf, { text: part, kind: /[*~`]/.test(part) ? 'mark' : '' });
+    });
+  }
+
+  function isChosen(leaf) { return Boolean(leaf) && leaf.chosen; }
+
+  /** The leaves with the marks shown in the chosen words, and in a word that touches them, written as themselves, where they would else be read as marks. The rest is as written. */
+  function marksKept(leaves) {
+    return leaves.reduce(function (out, leaf, i) {
+      if (leaf.kind !== '') return out.concat(leaf);
+      if (leaf.chosen) return out.concat(marksApart(leaf, leaf.text));
+      var from = isChosen(leaves[i - 1]) ? /^\S*/.exec(leaf.text)[0].length : 0;
+      var to = isChosen(leaves[i + 1]) ? Math.max(from, /\S*$/.exec(leaf.text).index) : leaf.text.length;
+      var between = to > from ? Object.assign({}, leaf, { text: leaf.text.slice(from, to) }) : [];
+      return out.concat(marksApart(leaf, leaf.text.slice(0, from)), between, marksApart(leaf, leaf.text.slice(to)));
+    }, []);
+  }
+
+  /** The Markdown with the format on the chosen leaves, or off them, that reads so: `near` when it does. null when none does, or nothing would change. */
+  function written(leaves, format, on, near) {
+    var next = PartFormat.put(leaves, format, on);
+    var wanted = shown(next);
+    if (wanted === shown(leaves)) return null;
+    var ways = [function () { return near; }, function () { return PartFormat.write(next); }, function () { return PartFormat.write(marksKept(next)); }];
+    for (var i = 0; i < ways.length; i += 1) {
+      var md = ways[i]();
+      if (md && shown(read(md)) === wanted) return md;
+    }
+    return null;
+  }
+
+  /** The leaves whose text `holds` something cut at each space, so some of their words can take a format and others not. */
+  function wordByWord(leaves, holds) {
+    return leaves.reduce(function (out, leaf) {
+      if (!leaf.chosen || leaf.kind !== '' || leaf.text.indexOf(holds) === -1) return out.concat(leaf);
+      return out.concat(leaf.text.split(/(?<=\s)(?=\S)/).map(function (text) { return Object.assign({}, leaf, { text: text }); }));
+    }, []);
+  }
+
+  /** `done` with as many of the leaves at `places` as can have the format too: { places, md }. Halved where they can't together. */
+  function most(leaves, format, on, places, done) {
+    var all = done.places.concat(places);
+    var md = written(leaves.map(function (leaf, i) { return Object.assign({}, leaf, { chosen: all.indexOf(i) !== -1 }); }), format, on, null);
+    if (md !== null) return { places: all, md: md };
+    if (places.length < 2) return done;
+    var half = places.length >> 1;
+    return most(leaves, format, on, places.slice(half), most(leaves, format, on, places.slice(0, half), done));
+  }
+
+  /** As `written`, or, where Markdown can't write it on all that is chosen, on what it can: the rest stays as it is. */
+  function put(given, format, on, near) {
+    var leaves = format === 'struck' ? wordByWord(given, '~') : given; // no ~ can stand between ~~
+    var whole = written(leaves, format, on, near);
+    if (whole !== null || shown(PartFormat.put(leaves, format, on)) === shown(leaves)) return whole;
+    if (shown(read(PartFormat.write(leaves))) !== shown(leaves)) return null; // not even as it is: no part of it could be
+    var words = wordByWord(leaves, '');
+    var places = words.map(function (_, i) { return i; }).filter(function (i) { return words[i].chosen; });
+    return most(words, format, on, places, { places: [], md: null }).md;
+  }
+
+  /** What is chosen with the format on, or, when all its words have it, or no more can have it, off. null when nothing changes. */
+  function toggled(leaves, format, near) {
+    var on = PartFormat.holds(leaves, format) ? null : put(leaves, format, true, near);
+    return on === null ? put(leaves, format, false, near) : on;
+  }
+
+  /** The leaves with the punctuation after a quote's closing mark not chosen: in a format, the mark would go after it. */
+  function tailApart(leaves, tail) {
+    var last = leaves[leaves.length - 1];
+    if (!tail || last.kind !== '' || last.text.slice(-tail.length) !== tail) return leaves;
+    return leaves.slice(0, -1).concat(
+      Object.assign({}, last, { text: last.text.slice(0, -tail.length) }), Object.assign({}, last, { text: tail, chosen: false }));
+  }
+
+  /**
+   * Several paragraphs, each { words, tail }, `tail` the punctuation after a quote's closing mark or '': the
+   * Markdown of each one's words in the format, or, when they all are, or no more can be, out of it. null for
+   * each that stays as it is.
+   */
+  function toggledAll(paragraphs, format) {
+    var all = paragraphs.map(function (one) {
+      var near = nearly(one.words, format);
+      return {
+        leaves: tailApart(read(one.words + one.tail), one.tail), // read as the page shows them, together
+        near: /\*{4}/.test(near) ? null : near + one.tail, // bold inside bold: the marks would pile up, format by format
+        tail: one.tail
+      };
+    });
+    function each(on) {
+      return all.map(function (one) {
+        var md = put(one.leaves, format, on, one.near);
+        return md !== null && md.endsWith(one.tail) ? md.slice(0, md.length - one.tail.length) : null;
+      });
+    }
+    var next = each(true);
+    return next.some(function (md) { return md !== null; }) ? next : each(false);
+  }
+
+  /* The plainest marks for whole words, which read right for most: tried first, so what is stored for them is as it was. */
+
+  var MARKS = { bold: '**', italic: '*' };
+  /** The marks a format is taken off with, before it goes round the whole. */
+  var OWN_MARKS = { bold: /\*\*/g, italic: /(?<!\*)\*(?!\*)/g };
+
+  /** The words with the format's marks round them, or without when they are one run that has it; the other format stays. */
+  function nearly(md, format) {
+    if (format === 'struck') return Formats.toggleStrike(md);
+    var runs = InlineRuns.parseInlineRuns(md);
+    var only = runs.length === 1 ? runs[0] : {};
+    if (only.bold || only.italic) {
+      var bold = Boolean(only.bold) !== (format === 'bold');
+      var italic = Boolean(only.italic) !== (format === 'italic');
+      var marks = (bold ? '**' : '') + (italic ? '*' : '');
+      return marks + only.text + marks;
+    }
+    // A take, a ghost or code keeps what is in it as it is.
+    return MARKS[format] + (/[{`]/.test(md) ? md : md.replace(OWN_MARKS[format], '')) + MARKS[format];
+  }
+
+  /* In Source. */
+
+  var NAMES = { '**': 'bold', '*': 'italic' };
+
+  /** How many stars the text ends with, less one a backslash before them makes the writer's own. */
+  function starsAtEnd(text) {
+    var m = /(\\*)(\**)$/.exec(text);
+    return m[2].length - (m[2] && m[1].length % 2);
+  }
+
+  function starsAtStart(text) { return /^\**/.exec(text)[0].length; }
+
+  /** Whether `stars` on both sides of the words hold the marker: three are bold and italic at once. */
+  function standRound(stars, marker) {
+    return marker === '**' ? stars >= 2 : stars === 1 || stars >= 3;
+  }
+
+  /** Whether Source reads as `given` does, but with the format on it, or off it. */
+  function readsWith(text, given, marker, on) {
+    return shown(read(text)) === shown(PartFormat.put(read(given), NAMES[marker], on));
+  }
+
+  /** The selected Source without the marker, when it stands at both ends of it and all of it is in the format; else null. */
+  function withoutMarks(selected, marker) {
+    var stand = standRound(Math.min(starsAtStart(selected), starsAtEnd(selected)), marker);
+    if (!stand || !PartFormat.holds(read(selected), NAMES[marker])) return null;
+    var ways = [selected.replace(OWN_MARKS[NAMES[marker]], ''), selected.slice(marker.length, -marker.length)];
+    return ways.find(function (way) { return way && readsWith(way, selected, marker, false); }) || null;
+  }
+
+  /** The selected Source in the marker; its own marks inside go only where they would run into the new ones. */
+  function withMarks(selected, marker) {
+    var round = marker + selected + marker;
+    var alone = marker + selected.replace(OWN_MARKS[NAMES[marker]], '') + marker;
+    return !readsWith(round, selected, marker, true) && readsWith(alone, selected, marker, true) ? alone : round;
+  }
+
+  /** Source with the marker put round the selection, or taken off from round it or inside it: { text, start, end }, the selection on the same words. */
+  function inSource(text, start, end, marker) {
+    var size = marker.length;
+    var before = text.slice(0, start);
+    var selected = text.slice(start, end);
+    var after = text.slice(end);
+    var stars = Math.min(starsAtEnd(before), starsAtStart(after));
+    if (standRound(stars, marker)) {
+      return { text: before.slice(0, -size) + selected + after.slice(size), start: start - size, end: end - size };
+    }
+    var inner = stars === 0 ? withoutMarks(selected, marker) : null;
+    if (inner !== null) return { text: before + inner + after, start: start, end: start + inner.length };
+    var marked = withMarks(selected, marker);
+    return { text: before + marked + after, start: start + size, end: start + marked.length - size };
+  }
+
+  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, tailApart: tailApart, nearly: nearly, inSource: inSource };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.WriteOnFormatMarks = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -63281,7 +63455,7 @@ module.exports = {
       var sel = root.getSelection();
       var start = sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
       if (!start || !el('editorContainer').contains(start)) return;
-      var box = (start.nodeType === 3 ? start.parentElement : start).closest('.wo-editable');
+      var box = (start.nodeType === 1 ? start : start.parentElement).closest('.wo-editable'); // it may be a comment a browser left
       if (box) caret = { blockId: blockIdOf(box), range: sel.getRangeAt(0).cloneRange() };
     }
 
@@ -71373,24 +71547,26 @@ module.exports = {
 /*
  * Write_On's formats on the page (ADR 0037; stream #188, app-split step 6 part 29): bold, italic and
  * strikethrough on the selection, the word at the caret or what is typed next, on several paragraphs and in
- * Source; and quote and the kinds of block. What the marks become is src/format-marks.js's, and on part of a
- * link, struck words or a new thought src/part-format.js's. It asks the app context for what it uses when it runs.
+ * Source; and quote and the kinds of block. What the Markdown becomes is src/format-marks.js's. It asks the app
+ * context for what it uses when it runs.
  * A UI part: app.js builds the app context and calls install(app) once.
  */
 (function (root) {
   'use strict';
 
-  var Core = root.WriteOnCore;
   var FormatMarks = root.WriteOnFormatMarks;
   var Formats = root.WriteOnFormats;
   var Toolbar = root.WriteOnToolbar;
 
-  /** Each marker's format, as src/part-format.js names it, and its elements on the page: the app's own first, then a browser's. */
+  /** Each marker's format, as src/format-marks.js names it, and its elements on the page: the app's own first, then a browser's. */
   var FORMATS = {
     '**': { name: 'bold', tags: ['STRONG', 'B'] },
     '*': { name: 'italic', tags: ['EM', 'I'] }
   };
   var NO_WIDTH = /[\u200B\u2060]/g; // the places the page makes for the caret
+
+  /** The blocks whose text isn't words to format: a table's Markdown holds its cells, and code is code. */
+  var NO_FORMATS = { hr: true, table: true, code: true };
 
   function elementOf(node) { return node.nodeType === 1 ? node : node.parentElement; }
 
@@ -71409,6 +71585,10 @@ module.exports = {
     return rest.toString().replace(NO_WIDTH, '').length === 0;
   }
 
+  function isSamePlace(a, b) {
+    return a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
+  }
+
   function putCaret(node, offset) {
     var range = document.createRange();
     range.setStart(node, offset);
@@ -71418,7 +71598,18 @@ module.exports = {
     sel.addRange(range);
   }
 
+  /** Whether the caret or the selection begins in a code block. */
+  function inCode() {
+    var at = window.getSelection().anchorNode;
+    return Boolean(at && elementOf(at) && elementOf(at).closest('.wo-code'));
+  }
+
   function shownWords(block) { return String(block.variants[block.activeVariant] || ''); }
+
+  /** A paragraph's words, and what a quote keeps apart from them and shows as its own marks: inside a format those would show as well. */
+  function wordsApart(block) {
+    return block.type === 'quote' ? Formats.quoteMarks(shownWords(block)) : { open: '', words: shownWords(block), close: '', tail: '' };
+  }
 
   /** Whether there are words in one paragraph to put a format on. */
   function holdsWords(selInfo) {
@@ -71428,6 +71619,7 @@ module.exports = {
   function install(app) {
     var state = app.state;
     var el = app.el;
+    var lastWord = null; // the word at a caret a format was last given on, and where both are: lastWordAgain
 
     function toggleInSource(marker) {
       var field = el('sourceTextarea');
@@ -71438,21 +71630,29 @@ module.exports = {
       app.scheduleSave();
     }
 
-    /** Several paragraphs selected: the format on each that hasn't it, or off them all when they all have. */
+    /** Several paragraphs selected: the format on each that hasn't it, or off them all when they all have. Code, tables and rules stay as they are. */
     function toggleOnBlocks(marker) {
       var chosen = app.getMultiSelectedBlockRange();
       if (!chosen) return;
-      var withWords = chosen.blocks.filter(function (b) { return b.type !== 'hr' && shownWords(b).trim(); });
-      if (!withWords.length) return;
-      function has(block) { return FormatMarks.holds(shownWords(block), marker); }
-      var off = withWords.every(has);
+      var blocks = chosen.blocks.filter(function (b) { return !NO_FORMATS[b.type]; });
+      var texts = blocks.map(wordsApart);
+      var next = FormatMarks.toggledAll(texts, FORMATS[marker].name);
+      if (next.every(function (md) { return md === null; })) return;
       app.pushUndoSnapshot();
-      withWords.forEach(function (b) {
-        if (off || !has(b)) b.variants[b.activeVariant] = FormatMarks.toggled(shownWords(b), marker);
+      blocks.forEach(function (b, i) {
+        if (next[i] !== null) b.variants[b.activeVariant] = texts[i].open + next[i] + texts[i].close + texts[i].tail;
       });
       app.renderPageBlocks();
       app.setMultiBlockSelection(chosen.blocks[0].id, chosen.blocks[chosen.blocks.length - 1].id);
       app.scheduleSave();
+    }
+
+    /** The words chosen now. The browser says a selection moved a moment after it has, and a key can come first: then the app still holds the last. */
+    function chosenWords() {
+      var held = state.selectionState;
+      var sel = window.getSelection();
+      if (held && held.range && sel.rangeCount && !isSamePlace(held.range, sel.getRangeAt(0))) app.updateSelectionToolbar();
+      return state.selectionState || app.expandCaretToWordIfCollapsed();
     }
 
     /** The caret in a paragraph with nothing selected: { range, editable }, or null. */
@@ -71508,46 +71708,61 @@ module.exports = {
       return true;
     }
 
-    /** The chosen words cut out of their paragraph, the spaces at their edges apart, and where they stand in its letters; null when none are left. */
-    function cutOut(block, selInfo) {
+    /**
+     * The format on the chosen words, or off them, as one undo step, the paragraph drawn again: the block and
+     * where the words stand in its letters. null when nothing changes: no words, or none that can take it.
+     */
+    function toggleIn(selInfo, format) {
+      var block = holdsWords(selInfo) ? app.findBlock(app.activeDoc(), selInfo.blockId) : null;
+      if (!block || block.type === 'code') return null;
       var parts = app.splitEditable(selInfo.editable, selInfo.range);
-      var cut = /^(\s*)([\s\S]*?)(\s*)$/.exec(parts.selectedMd);
-      if (!cut[2]) return null;
-      function lettersTo(node, offset) { return app.measureVisibleOffsetAtBoundary(selInfo.editable, node, offset); }
-      return {
-        block: block,
-        parts: parts,
-        lead: cut[1],
-        words: cut[2],
-        trail: cut[3],
-        from: lettersTo(parts.range.startContainer, parts.range.startOffset),
-        to: lettersTo(parts.range.endContainer, parts.range.endOffset)
-      };
-    }
-
-    /** One undo step: the words put back as `words`, or, on part of a link, struck words or a new thought, in the format there (src/part-format.js). */
-    function putBack(cut, words, format) {
+      var md = parts.toggle(format);
+      if (md === null) return null;
       app.pushUndoSnapshot();
-      var parts = cut.parts;
-      var joined = Core.joinMarkdownSegments(Core.joinMarkdownSegments(parts.beforeMd, cut.lead + words + cut.trail), parts.afterMd);
-      cut.block.variants[cut.block.activeVariant] = parts.format ? parts.format.toggle(format) : joined;
-      app.renderSingleBlock(cut.block.id);
+      block.variants[block.activeVariant] = md;
+      app.renderSingleBlock(block.id);
+      return { block: block, from: parts.from, to: parts.to };
     }
 
     /** Bold or italic on the words, or off them; the selection stays on them, and `caret`, when given, where it was. */
     function toggleOnWords(marker, selInfo, caret) {
-      var block = holdsWords(selInfo) ? app.findBlock(app.activeDoc(), selInfo.blockId) : null;
-      var cut = block && cutOut(block, selInfo);
-      if (!cut) return;
-      var at = caret ? app.measureVisibleOffsetAtBoundary(selInfo.editable, caret.range.startContainer, caret.range.startOffset) : -1;
-      putBack(cut, FormatMarks.toggled(cut.words, marker), FORMATS[marker].name);
+      var at = caret ? lettersBefore(caret) : -1;
+      var done = toggleIn(selInfo, FORMATS[marker].name);
+      if (!done) return;
       state.liveFormatEntered = null;
+      var block = done.block;
       var editable = app.blockEditable(block.id);
-      // The marks are joined by hand; stored as the editor writes it, nesting is standard (slice M3).
-      block.variants[block.activeVariant] = app.serializeEditable(editable);
+      // Some of the marks are joined by hand; stored as the editor writes it, nesting is standard (slice M3).
+      var standard = app.serializeEditable(editable);
+      if (FormatMarks.sameLooks(standard, shownWords(block).replace(/(\\\n)+$/, ''))) block.variants[block.activeVariant] = standard;
       app.scheduleSave();
       if (caret) app.selectPlainOffsetRangeInEditable(editable, at, at);
-      else app.selectPlainOffsetRangeInEditable(editable, cut.from, cut.to);
+      else app.selectPlainOffsetRangeInEditable(editable, done.from, done.to);
+      lastWord = caret ? { id: block.id, text: shownWords(block), at: at, from: done.from, to: done.to } : null;
+    }
+
+    function lettersBefore(caret) {
+      return app.measureVisibleOffsetAtBoundary(caret.editable, caret.range.startContainer, caret.range.startOffset);
+    }
+
+    /** Whether the caret and its paragraph are as the last format on its word left them. */
+    function isAtLastWord(caret) {
+      if (!caret || !lastWord || caret.editable.getAttribute('data-block-id') !== lastWord.id) return false;
+      var block = app.findBlock(app.activeDoc(), lastWord.id);
+      return Boolean(block) && shownWords(block) === lastWord.text && lettersBefore(caret) === lastWord.at;
+    }
+
+    /**
+     * The word the last format was given on, while the caret hasn't moved, when it is no longer the word at the
+     * caret: a caret at its start is now in the words before it, and words in one format with it have joined it.
+     */
+    function lastWordAgain(caret) {
+      if (!isAtLastWord(caret)) return null;
+      var own = app.expandCaretToWordIfCollapsed();
+      var from = own ? lettersBefore({ editable: caret.editable, range: own.range }) : -1;
+      if (from === lastWord.from && from + own.text.length === lastWord.to) return null;
+      app.selectPlainOffsetRangeInEditable(caret.editable, lastWord.from, lastWord.to);
+      return app.expandCaretToWordIfCollapsed();
     }
 
     /**
@@ -71557,21 +71772,22 @@ module.exports = {
     function toggleFormatOnSelection(marker) {
       if (state.sourceMode) return void toggleInSource(marker);
       if (state.multiBlockSelection) return void toggleOnBlocks(marker);
+      if (inCode()) return;
+      var words = chosenWords();
       var caret = caretAlone();
+      var word = lastWordAgain(caret);
+      if (word) return void toggleOnWords(marker, word, caret);
       if (caret && (leaveFormat(caret, marker) || enterFormat(caret, marker))) return;
-      toggleOnWords(marker, state.selectionState || app.expandCaretToWordIfCollapsed(), caret);
+      toggleOnWords(marker, words, caret);
     }
 
     /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
     function toggleStrike(given) {
-      var selInfo = given && given.range ? given : state.selectionState || app.expandCaretToWordIfCollapsed();
-      if (state.sourceMode || !holdsWords(selInfo)) return;
-      var block = app.findBlock(app.activeDoc(), selInfo.blockId);
-      var cut = block && block.type !== 'code' ? cutOut(block, selInfo) : null;
-      if (!cut) return;
-      putBack(cut, Formats.toggleStrike(cut.words), 'struck');
+      var selInfo = given && given.range ? given : !inCode() && chosenWords();
+      var done = state.sourceMode ? null : toggleIn(selInfo, 'struck');
+      if (!done) return;
       app.scheduleSave();
-      app.selectPlainOffsetRangeInEditable(app.blockEditable(block.id), cut.from, cut.to);
+      app.selectPlainOffsetRangeInEditable(app.blockEditable(done.block.id), done.from, done.to);
     }
 
     /** The blocks a kind of block acts on: those selected, else those the selection spans, else the caret's. */
@@ -75971,6 +76187,7 @@ module.exports = {
   var Emphasis = root.WriteOnEmphasis;
   var Formats = root.WriteOnFormats;
   var Notes = root.WriteOnNotes;
+  var FormatMarks = root.WriteOnFormatMarks;
   var PartFormat = root.WriteOnPartFormat;
 
   /** Text without the zero-width characters the page puts in for the caret. */
@@ -76337,6 +76554,11 @@ module.exports = {
       if (node === range.startContainer && at === range.startOffset) chosen = true;
       if (node === range.endContainer && at === range.endOffset) chosen = false;
     }
+    /** An end in a line break, or in a comment a browser left, which hold no words. */
+    function passIn(node) {
+      if (node === range.startContainer) chosen = true;
+      if (node === range.endContainer) chosen = false;
+    }
     function text(node, style) {
       var value = node.nodeValue || '';
       var from = 0;
@@ -76348,7 +76570,10 @@ module.exports = {
     }
     function walk(node, style) {
       if (node.nodeType === 3) return text(node, style);
-      if (node.nodeType !== 1) return undefined;
+      if (node.nodeType !== 1 || node.tagName === 'BR') passIn(node);
+      return node.nodeType === 1 && element(node, style);
+    }
+    function element(node, style) {
       var whole = node.tagName === 'BR' ? 'break' : hasAny(node, TOKENS) ? 'token' : hasAny(node, PIECE_CLASSES) ? 'atom' : '';
       if (whole) return markdownOf(node) && push(whole === 'atom' ? style : BARE, { kind: whole, md: markdownOf(node), thought: style.thought });
       return children(node, node === editable ? style : styleIn(node, style));
@@ -76481,28 +76706,35 @@ module.exports = {
       return rest.toString() === '' && !rest.cloneContents().querySelector('br, img, .wo-math, .wo-inline-image');
     }
 
-    /**
-     * What puts a format ('bold', 'italic', 'struck') or an address (`link`) on the range, and gives the
-     * paragraph's Markdown; null when the range reaches no link, struck words or new thought to keep.
-     */
-    function partFormat(editable, range) {
-      var leaves = leavesOf(editable, range);
+    /** A paragraph's Markdown with a quote's marks, which the page doesn't show, put back. */
+    function quoted(editable, md) { return app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, md); }
+
+    /** What puts an address (`link`) on the chosen leaves, and gives the paragraph's Markdown; null when they reach no link, struck words or new thought to keep. */
+    function partFormat(editable, leaves) {
       if (!PartFormat.reaches(leaves)) return null;
       var asWas = serializeDomNodes(editable, true);
-      /** The changed leaves written, or, where they wouldn't read back with the same words ({~~word~~} is a ghost) or would show their marks, as they were. */
-      function whole(next) {
-        var md = PartFormat.write(next);
-        return app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, lettersRead(md) === lettersRead(asWas) ? md : asWas);
-      }
       return {
-        toggle: function (format) { return whole(PartFormat.toggled(leaves, format)); },
-        link: function (href) { return whole(PartFormat.linked(leaves, href)); }
+        /** The changed leaves written, or, where they wouldn't read back with the same words ({~~word~~} is a ghost) or would show their marks, as they were. */
+        link: function (href) {
+          var md = PartFormat.write(PartFormat.linked(leaves, href));
+          return quoted(editable, lettersRead(md) === lettersRead(asWas) ? md : asWas);
+        }
       };
+    }
+
+    /** The paragraph's Markdown with `format` ('bold', 'italic' or 'struck') put on the chosen leaves, or taken off; null when nothing changes. */
+    function toggledPart(editable, leaves, parts, format) {
+      var cut = /^(\s*)([\s\S]*?)(\s*)$/.exec(parts[1]);
+      var words = PartFormat.reaches(leaves) || !cut[2] ? null : cut[1] + FormatMarks.nearly(cut[2], format) + cut[3];
+      var near = words && Core.joinMarkdownSegments(Core.joinMarkdownSegments(parts[0], words), parts[2]);
+      var md = FormatMarks.toggled(FormatMarks.tailApart(leaves, editable.getAttribute('data-quote-tail')), format, near);
+      return md === null ? null : quoted(editable, md);
     }
 
     /**
      * The paragraph's Markdown before the range, in it and after it, the range as it was cut (never inside a
-     * piece), and `format` for a change that keeps the link, struck words or new thought it is in (partFormat).
+     * piece), `from` and `to` its place in the letters that show, `toggle` for a format on it, and `format` for
+     * an address that keeps the link, struck words or new thought it is in (partFormat).
      * The three joined again are what reading it whole gives, words a browser parted included.
      * `apart` is for parts that go to different places (src/drop-ui.js): the spaces at their edges stand outside
      * their bold and italic, which would else not be read as such beside other words.
@@ -76528,12 +76760,19 @@ module.exports = {
       afterRange.setStart(normRange.endContainer, normRange.endOffset);
       afterRange.setEnd(editable, editable.childNodes.length);
 
+      var parts = [beforeRange.cloneContents(), copyInStyle(normRange, editable), afterRange.cloneContents()].map(function (nodes) {
+        return serializeDomNodes(nodes, apart);
+      });
+      var leaves = leavesOf(editable, normRange);
       return {
-        beforeMd: app.hiddenQuoteMark(editable) + serializeDomNodes(beforeRange.cloneContents(), apart),
-        selectedMd: serializeDomNodes(copyInStyle(normRange, editable), apart),
-        afterMd: app.withQuoteClosing(editable, serializeDomNodes(afterRange.cloneContents(), apart)),
+        beforeMd: app.hiddenQuoteMark(editable) + parts[0],
+        selectedMd: parts[1],
+        afterMd: app.withQuoteClosing(editable, parts[2]),
         range: normRange,
-        format: partFormat(editable, normRange)
+        from: measureVisibleOffsetAtBoundary(editable, normRange.startContainer, normRange.startOffset),
+        to: measureVisibleOffsetAtBoundary(editable, normRange.endContainer, normRange.endOffset),
+        toggle: function (format) { return toggledPart(editable, leaves, parts, format); },
+        format: partFormat(editable, leaves)
       };
     }
 
