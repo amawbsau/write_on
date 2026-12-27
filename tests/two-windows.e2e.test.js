@@ -239,12 +239,18 @@ test('the writer goes to the other window straight after a word: it is saved at 
 
 /* An idle window follows ------------------------------------------------------------------------ */
 
+/** The typing's own delayed save has been made: saveNow() doesn't call it off, so it may still be to come. */
+async function savedTyping(ctx) {
+  while (ctx.state.dirtySaveTimer) await pause(10);
+}
+
 test('an idle window shows what the other saved, keeps its draft, focus and caret, and saves nothing itself', async function () {
   var w = await two();
   var editable = w.b.doc.querySelectorAll('#editorContainer .wo-editable')[1];
   editable.focus();
   w.b.win.getSelection().collapse(editable.firstChild, 3);
   await write(w.a, 'The boats came in.');
+  await savedTyping(w.a); // counted below: every write of A's, so that one more is B's
   var writes = w.at.shared.writes[DOCS];
   await pause(FOLLOWED);
   assert.match(page(w.b), /The boats came in\./);
