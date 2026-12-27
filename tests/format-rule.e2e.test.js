@@ -179,6 +179,7 @@ function act(ctx, r, seed, say) {
   assert.equal(wrongIn(before, after, format, on), '', given());
   var stayed = keptIn(before, after, format, on);
 
+  if (!all.some(function (l) { return l.chosen; })) return on ? 'put on' : 'taken off'; // only a picture or an equation struck: the selection is put back by the letters that show
   GIVE[format](ctx);
   var again = stored(ctx);
   var second = look(ctx, none);
@@ -245,6 +246,10 @@ test('several paragraphs: a link, struck words, a quote, a table and code among 
   GIVE.bold(ctx);
   assert.deepEqual(stored(ctx), ['See https://e.com/x\\*\\*y', TABLE, 'a = *b*;', '\u201cThe tide\u201d.']);
 
+  // Read with the full stop after its closing mark, as the page shows it, this quote has a _ of the writer's.
+  given(ctx, [{ type: 'quote', variants: ['\u00abThe __"tide" **and**_ ***very* late**_\u00bb.'] }, 'x'], 'bold');
+  assert.equal(ctx.app.blockEditable('b0').textContent.replace(/\u200b/g, ''), 'The _"tide" and very late_.');
+
   assert.deepEqual(given(ctx, others.slice(1, 3), 'italic'), [TABLE, 'a = *b*;']);
   assert.equal(ctx.state.undoStack.length, 0);
   await close(ctx);
@@ -266,7 +271,7 @@ test('one paragraph: typed stars stay, and code takes no format from a key, a me
   await close(ctx);
 });
 
-test('a caret at the start of a word: the command again takes the format off the word', async function () {
+test('a caret in a word: the command again takes the format off the word', async function () {
   var ctx = await open();
   given(ctx, ['The late tide'], 'bold', 'late');
   GIVE.bold(ctx);
@@ -280,6 +285,14 @@ test('a caret at the start of a word: the command again takes the format off the
   assert.deepEqual(stored(ctx), ['The **late** tide']);
   GIVE.bold(ctx);
   assert.deepEqual(stored(ctx), ['The late tide']);
+
+  show(ctx, [{ id: 'b0', type: 'p', variants: ['5*km and* on'], activeVariant: 0 }]); // the word joins the italic beside it
+  text = ctx.app.blockEditable('b0').firstChild;
+  caret(1);
+  GIVE.italic(ctx);
+  assert.deepEqual(stored(ctx), ['*5km and* on']);
+  GIVE.italic(ctx);
+  assert.deepEqual(stored(ctx), ['5*km and* on']);
   await close(ctx);
 });
 

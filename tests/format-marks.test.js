@@ -5,10 +5,13 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Marks = require('../src/format-marks.js');
 
+/** Whole paragraphs with the format given. */
+function toggledAll(mds, format) { return Marks.toggledAll(mds.map(function (md) { return { words: md, tail: '' }; }), format); }
+
 /** A whole paragraph with the format given once, and given again; null where nothing changes. */
 function twice(md, format) {
-  var once = Marks.toggledAll([md], format)[0];
-  return [once, once === null ? null : Marks.toggledAll([once], format)[0]];
+  var once = toggledAll([md], format)[0];
+  return [once, once === null ? null : toggledAll([once], format)[0]];
 }
 
 function each(format, rows) {
@@ -44,9 +47,11 @@ test('what can\'t take a format stays as it is, and the rest takes it', function
   var leaves = Marks.read('one two,three').map(function (l) { return Object.assign({}, l, { text: 'one two,' }); }).concat(Marks.read('three').map(function (l) { return Object.assign({}, l, { chosen: false }); }));
   assert.equal(Marks.toggled(leaves, 'bold', null), '**one two,**three');
   // Of several, those that have it stay, until all do; one that can't have it doesn't stop it coming off.
-  assert.deepEqual(Marks.toggledAll(['**a**', 'b', '`c`'], 'bold'), [null, '**b**', null]);
-  assert.deepEqual(Marks.toggledAll(['**a**', '**b**', '`c`'], 'bold'), ['a', 'b', null]);
-  assert.deepEqual(Marks.toggledAll([], 'bold'), []);
+  assert.deepEqual(toggledAll(['**a**', 'b', '`c`'], 'bold'), [null, '**b**', null]);
+  assert.deepEqual(toggledAll(['**a**', '**b**', '`c`'], 'bold'), ['a', 'b', null]);
+  assert.deepEqual(toggledAll([], 'bold'), []);
+  // The punctuation after a quote's closing mark is read with its words, and takes no format.
+  assert.deepEqual(Marks.toggledAll([{ words: 'The tide', tail: '.' }, { words: '', tail: '.' }], 'bold'), ['**The tide**', null]);
 });
 
 test('two texts read alike by their words and looks, not by how their marks are written', function () {

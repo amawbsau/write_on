@@ -139,13 +139,34 @@
     return on === null ? put(leaves, format, false, near) : on;
   }
 
-  /** Several paragraphs' Markdown, each in the format, or, when they all are, or no more can be, out of it: null for each that stays as it is. */
+  /** The leaves with the punctuation after a quote's closing mark not chosen: in a format, the mark would go after it. */
+  function tailApart(leaves, tail) {
+    var last = leaves[leaves.length - 1];
+    if (!tail || last.kind !== '' || last.text.slice(-tail.length) !== tail) return leaves;
+    return leaves.slice(0, -1).concat(
+      Object.assign({}, last, { text: last.text.slice(0, -tail.length) }), Object.assign({}, last, { text: tail, chosen: false }));
+  }
+
+  /**
+   * Several paragraphs, each { words, tail }, `tail` the punctuation after a quote's closing mark or '': the
+   * Markdown of each one's words in the format, or, when they all are, or no more can be, out of it. null for
+   * each that stays as it is.
+   */
   function toggledAll(paragraphs, format) {
-    var all = paragraphs.map(function (md) {
-      var near = nearly(md, format);
-      return { leaves: read(md), near: /\*{4}/.test(near) ? null : near }; // bold inside bold: the marks would pile up, format by format
+    var all = paragraphs.map(function (one) {
+      var near = nearly(one.words, format);
+      return {
+        leaves: tailApart(read(one.words + one.tail), one.tail), // read as the page shows them, together
+        near: /\*{4}/.test(near) ? null : near + one.tail, // bold inside bold: the marks would pile up, format by format
+        tail: one.tail
+      };
     });
-    function each(on) { return all.map(function (one) { return put(one.leaves, format, on, one.near); }); }
+    function each(on) {
+      return all.map(function (one) {
+        var md = put(one.leaves, format, on, one.near);
+        return md !== null && md.endsWith(one.tail) ? md.slice(0, md.length - one.tail.length) : null;
+      });
+    }
     var next = each(true);
     return next.some(function (md) { return md !== null; }) ? next : each(false);
   }
@@ -224,7 +245,7 @@
     return { text: before + marked + after, start: start + size, end: start + marked.length - size };
   }
 
-  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, nearly: nearly, inSource: inSource };
+  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, tailApart: tailApart, nearly: nearly, inSource: inSource };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnFormatMarks = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -24342,13 +24342,34 @@ module.exports = {
     return on === null ? put(leaves, format, false, near) : on;
   }
 
-  /** Several paragraphs' Markdown, each in the format, or, when they all are, or no more can be, out of it: null for each that stays as it is. */
+  /** The leaves with the punctuation after a quote's closing mark not chosen: in a format, the mark would go after it. */
+  function tailApart(leaves, tail) {
+    var last = leaves[leaves.length - 1];
+    if (!tail || last.kind !== '' || last.text.slice(-tail.length) !== tail) return leaves;
+    return leaves.slice(0, -1).concat(
+      Object.assign({}, last, { text: last.text.slice(0, -tail.length) }), Object.assign({}, last, { text: tail, chosen: false }));
+  }
+
+  /**
+   * Several paragraphs, each { words, tail }, `tail` the punctuation after a quote's closing mark or '': the
+   * Markdown of each one's words in the format, or, when they all are, or no more can be, out of it. null for
+   * each that stays as it is.
+   */
   function toggledAll(paragraphs, format) {
-    var all = paragraphs.map(function (md) {
-      var near = nearly(md, format);
-      return { leaves: read(md), near: /\*{4}/.test(near) ? null : near }; // bold inside bold: the marks would pile up, format by format
+    var all = paragraphs.map(function (one) {
+      var near = nearly(one.words, format);
+      return {
+        leaves: tailApart(read(one.words + one.tail), one.tail), // read as the page shows them, together
+        near: /\*{4}/.test(near) ? null : near + one.tail, // bold inside bold: the marks would pile up, format by format
+        tail: one.tail
+      };
     });
-    function each(on) { return all.map(function (one) { return put(one.leaves, format, on, one.near); }); }
+    function each(on) {
+      return all.map(function (one) {
+        var md = put(one.leaves, format, on, one.near);
+        return md !== null && md.endsWith(one.tail) ? md.slice(0, md.length - one.tail.length) : null;
+      });
+    }
     var next = each(true);
     return next.some(function (md) { return md !== null; }) ? next : each(false);
   }
@@ -24427,7 +24448,7 @@ module.exports = {
     return { text: before + marked + after, start: start + size, end: start + marked.length - size };
   }
 
-  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, nearly: nearly, inSource: inSource };
+  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, tailApart: tailApart, nearly: nearly, inSource: inSource };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnFormatMarks = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -71594,7 +71615,7 @@ module.exports = {
   function install(app) {
     var state = app.state;
     var el = app.el;
-    var lastWord = null; // the word a format was last given on from its start, and where that is: wordAfter
+    var lastWord = null; // the word at a caret a format was last given on, and where both are: lastWordAgain
 
     function toggleInSource(marker) {
       var field = el('sourceTextarea');
@@ -71611,7 +71632,7 @@ module.exports = {
       if (!chosen) return;
       var blocks = chosen.blocks.filter(function (b) { return !NO_FORMATS[b.type]; });
       var texts = blocks.map(wordsApart);
-      var next = FormatMarks.toggledAll(texts.map(function (text) { return text.words; }), FORMATS[marker].name);
+      var next = FormatMarks.toggledAll(texts, FORMATS[marker].name);
       if (next.every(function (md) { return md === null; })) return;
       app.pushUndoSnapshot();
       blocks.forEach(function (b, i) {
@@ -71705,25 +71726,29 @@ module.exports = {
       app.scheduleSave();
       if (caret) app.selectPlainOffsetRangeInEditable(editable, at, at);
       else app.selectPlainOffsetRangeInEditable(editable, done.from, done.to);
-      lastWord = at === done.from ? { id: block.id, text: shownWords(block), from: done.from, to: done.to } : null;
+      lastWord = caret ? { id: block.id, text: shownWords(block), at: at, from: done.from, to: done.to } : null;
     }
 
     function lettersBefore(caret) {
       return app.measureVisibleOffsetAtBoundary(caret.editable, caret.range.startContainer, caret.range.startOffset);
     }
 
-    /** Whether the caret is where it was after a format on the word it began. */
+    /** Whether the caret and its paragraph are as the last format on its word left them. */
     function isAtLastWord(caret) {
       if (!caret || !lastWord || caret.editable.getAttribute('data-block-id') !== lastWord.id) return false;
       var block = app.findBlock(app.activeDoc(), lastWord.id);
-      return Boolean(block) && shownWords(block) === lastWord.text && lettersBefore(caret) === lastWord.from;
+      return Boolean(block) && shownWords(block) === lastWord.text && lettersBefore(caret) === lastWord.at;
     }
 
-    /** The word the last format was given on from its start, when the caret there is now in the words before it; else null. */
-    function wordAfter(caret) {
+    /**
+     * The word the last format was given on, while the caret hasn't moved, when it is no longer the word at the
+     * caret: a caret at its start is now in the words before it, and words in one format with it have joined it.
+     */
+    function lastWordAgain(caret) {
       if (!isAtLastWord(caret)) return null;
       var own = app.expandCaretToWordIfCollapsed();
-      if (own && lettersBefore({ editable: caret.editable, range: own.range }) === lastWord.from) return null;
+      var from = own ? lettersBefore({ editable: caret.editable, range: own.range }) : -1;
+      if (from === lastWord.from && from + own.text.length === lastWord.to) return null;
       app.selectPlainOffsetRangeInEditable(caret.editable, lastWord.from, lastWord.to);
       return app.expandCaretToWordIfCollapsed();
     }
@@ -71737,7 +71762,7 @@ module.exports = {
       if (state.multiBlockSelection) return void toggleOnBlocks(marker);
       if (inCode()) return;
       var caret = caretAlone();
-      var word = wordAfter(caret);
+      var word = lastWordAgain(caret);
       if (word) return void toggleOnWords(marker, word, caret);
       if (caret && (leaveFormat(caret, marker) || enterFormat(caret, marker))) return;
       toggleOnWords(marker, state.selectionState || app.expandCaretToWordIfCollapsed(), caret);
@@ -76136,20 +76161,12 @@ module.exports = {
       };
     }
 
-    /** The leaves with the punctuation after a quote's closing mark not chosen: in a format, the mark would go after it. */
-    function tailApart(leaves, tail) {
-      var last = leaves[leaves.length - 1];
-      if (!tail || last.kind !== '' || last.text.slice(-tail.length) !== tail) return leaves;
-      return leaves.slice(0, -1).concat(
-        Object.assign({}, last, { text: last.text.slice(0, -tail.length) }), Object.assign({}, last, { text: tail, chosen: false }));
-    }
-
     /** The paragraph's Markdown with `format` ('bold', 'italic' or 'struck') put on the chosen leaves, or taken off; null when nothing changes. */
     function toggledPart(editable, leaves, parts, format) {
       var cut = /^(\s*)([\s\S]*?)(\s*)$/.exec(parts[1]);
       var words = PartFormat.reaches(leaves) || !cut[2] ? null : cut[1] + FormatMarks.nearly(cut[2], format) + cut[3];
       var near = words && Core.joinMarkdownSegments(Core.joinMarkdownSegments(parts[0], words), parts[2]);
-      var md = FormatMarks.toggled(tailApart(leaves, editable.getAttribute('data-quote-tail')), format, near);
+      var md = FormatMarks.toggled(FormatMarks.tailApart(leaves, editable.getAttribute('data-quote-tail')), format, near);
       return md === null ? null : quoted(editable, md);
     }
 

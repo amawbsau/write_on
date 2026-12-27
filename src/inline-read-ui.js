@@ -550,20 +550,12 @@
       };
     }
 
-    /** The leaves with the punctuation after a quote's closing mark not chosen: in a format, the mark would go after it. */
-    function tailApart(leaves, tail) {
-      var last = leaves[leaves.length - 1];
-      if (!tail || last.kind !== '' || last.text.slice(-tail.length) !== tail) return leaves;
-      return leaves.slice(0, -1).concat(
-        Object.assign({}, last, { text: last.text.slice(0, -tail.length) }), Object.assign({}, last, { text: tail, chosen: false }));
-    }
-
     /** The paragraph's Markdown with `format` ('bold', 'italic' or 'struck') put on the chosen leaves, or taken off; null when nothing changes. */
     function toggledPart(editable, leaves, parts, format) {
       var cut = /^(\s*)([\s\S]*?)(\s*)$/.exec(parts[1]);
       var words = PartFormat.reaches(leaves) || !cut[2] ? null : cut[1] + FormatMarks.nearly(cut[2], format) + cut[3];
       var near = words && Core.joinMarkdownSegments(Core.joinMarkdownSegments(parts[0], words), parts[2]);
-      var md = FormatMarks.toggled(tailApart(leaves, editable.getAttribute('data-quote-tail')), format, near);
+      var md = FormatMarks.toggled(FormatMarks.tailApart(leaves, editable.getAttribute('data-quote-tail')), format, near);
       return md === null ? null : quoted(editable, md);
     }
 

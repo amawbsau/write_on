@@ -69,7 +69,7 @@
   function install(app) {
     var state = app.state;
     var el = app.el;
-    var lastWord = null; // the word a format was last given on from its start, and where that is: wordAfter
+    var lastWord = null; // the word at a caret a format was last given on, and where both are: lastWordAgain
 
     function toggleInSource(marker) {
       var field = el('sourceTextarea');
@@ -86,7 +86,7 @@
       if (!chosen) return;
       var blocks = chosen.blocks.filter(function (b) { return !NO_FORMATS[b.type]; });
       var texts = blocks.map(wordsApart);
-      var next = FormatMarks.toggledAll(texts.map(function (text) { return text.words; }), FORMATS[marker].name);
+      var next = FormatMarks.toggledAll(texts, FORMATS[marker].name);
       if (next.every(function (md) { return md === null; })) return;
       app.pushUndoSnapshot();
       blocks.forEach(function (b, i) {
@@ -180,25 +180,29 @@
       app.scheduleSave();
       if (caret) app.selectPlainOffsetRangeInEditable(editable, at, at);
       else app.selectPlainOffsetRangeInEditable(editable, done.from, done.to);
-      lastWord = at === done.from ? { id: block.id, text: shownWords(block), from: done.from, to: done.to } : null;
+      lastWord = caret ? { id: block.id, text: shownWords(block), at: at, from: done.from, to: done.to } : null;
     }
 
     function lettersBefore(caret) {
       return app.measureVisibleOffsetAtBoundary(caret.editable, caret.range.startContainer, caret.range.startOffset);
     }
 
-    /** Whether the caret is where it was after a format on the word it began. */
+    /** Whether the caret and its paragraph are as the last format on its word left them. */
     function isAtLastWord(caret) {
       if (!caret || !lastWord || caret.editable.getAttribute('data-block-id') !== lastWord.id) return false;
       var block = app.findBlock(app.activeDoc(), lastWord.id);
-      return Boolean(block) && shownWords(block) === lastWord.text && lettersBefore(caret) === lastWord.from;
+      return Boolean(block) && shownWords(block) === lastWord.text && lettersBefore(caret) === lastWord.at;
     }
 
-    /** The word the last format was given on from its start, when the caret there is now in the words before it; else null. */
-    function wordAfter(caret) {
+    /**
+     * The word the last format was given on, while the caret hasn't moved, when it is no longer the word at the
+     * caret: a caret at its start is now in the words before it, and words in one format with it have joined it.
+     */
+    function lastWordAgain(caret) {
       if (!isAtLastWord(caret)) return null;
       var own = app.expandCaretToWordIfCollapsed();
-      if (own && lettersBefore({ editable: caret.editable, range: own.range }) === lastWord.from) return null;
+      var from = own ? lettersBefore({ editable: caret.editable, range: own.range }) : -1;
+      if (from === lastWord.from && from + own.text.length === lastWord.to) return null;
       app.selectPlainOffsetRangeInEditable(caret.editable, lastWord.from, lastWord.to);
       return app.expandCaretToWordIfCollapsed();
     }
@@ -212,7 +216,7 @@
       if (state.multiBlockSelection) return void toggleOnBlocks(marker);
       if (inCode()) return;
       var caret = caretAlone();
-      var word = wordAfter(caret);
+      var word = lastWordAgain(caret);
       if (word) return void toggleOnWords(marker, word, caret);
       if (caret && (leaveFormat(caret, marker) || enterFormat(caret, marker))) return;
       toggleOnWords(marker, state.selectionState || app.expandCaretToWordIfCollapsed(), caret);
