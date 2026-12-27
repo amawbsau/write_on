@@ -148,6 +148,13 @@ test('the caret moved, typed at and kept in view by real keys, a mouse and a fin
       window.WriteOnApp.switchDraft(draft.id);
       window.WriteOnApp.setViewMode('write');
       await window.WriteOnApp.saveNow();
+      // Which letter is above which is the font's to say, and code is drawn in one of the machine's own:
+      // here everything is in one the page carries, its widths not rounded to the machine's taste, so that
+      // every machine says the same.
+      var face = new CSSStyleSheet();
+      face.replaceSync("* { font-family: 'IBM Plex Mono' !important; text-rendering: geometricPrecision !important; }");
+      document.adoptedStyleSheets = [face];
+      await Promise.all(Array.from(document.fonts).filter(function (f) { return /IBM Plex Mono/.test(f.family); }).map(function (f) { return f.load(); }));
       await document.fonts.ready;
     });
     return { kind: kind, context: context, page: page };
