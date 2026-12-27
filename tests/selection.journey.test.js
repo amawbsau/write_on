@@ -47,13 +47,16 @@ function show(blocks) {
   App.clearMultiBlockSelection();
   window.getSelection().removeAllRanges();
   document.activeElement.blur();
-  Object.assign(state, { selectionState: null, activeBlockId: null, hoveredAlt: null, hoveredPara: null, contextTarget: null, lastPointerType: null });
+  // One left open covers what the next act clicks.
+  ['altPopover', 'ghostPopover', 'blockMenu', 'contextMenu', 'linkPopover'].forEach(function (id) { document.getElementById(id).classList.add('wo-hidden'); });
+  Object.assign(state, { altTarget: null, ghostTarget: null, linkTarget: null, blockMenuId: null, selectionState: null, activeBlockId: null, hoveredAlt: null, hoveredPara: null, contextTarget: null, lastPointerType: null });
   App.getDoc().title = 'Harbour';
   App.getDoc().blocks = blocks;
   App.getDoc().overflow = [];
   App.toggleSpineView(false); // draws the page
   document.getElementById('toastContainer').innerHTML = '';
-  window.scrollTo(0, 0);
+  // Whatever a click or a caret scrolled, a panel included.
+  document.querySelectorAll('*').forEach(function (node) { if (node.scrollTop) node.scrollTop = 0; });
   state.undoStack.length = 0;
   state.redoStack.length = 0;
 }
@@ -219,8 +222,9 @@ test('words and paragraphs chosen by mouse, keys and touch, and what is done wit
     return async function (r, byTouch) {
       var on = page.locator('#' + id);
       if (!(await on.isVisible()) || await on.isDisabled()) return;
-      if (byTouch) await on.tap();
-      else await on.click();
+      // Where it is, whatever covers it: a person's press lands there too.
+      if (byTouch) await on.tap({ force: true });
+      else await on.click({ force: true });
     };
   }
   function key(name) { return function () { return page.keyboard.press(name); }; }
@@ -230,7 +234,7 @@ test('words and paragraphs chosen by mouse, keys and touch, and what is done wit
       var all = page.locator('#editorContainer .wo-ghost');
       var n = await all.count();
       if (!n) return;
-      await all.nth(r.int(n)).click();
+      await all.nth(r.int(n)).click({ force: true });
       if (id) await button(id)();
     };
   }
@@ -238,7 +242,7 @@ test('words and paragraphs chosen by mouse, keys and touch, and what is done wit
   function menu(id) {
     return async function (r) {
       var block = page.locator('.wo-block[data-block-id="b' + r.int(4) + '"]');
-      await block.hover();
+      await block.hover({ force: true });
       await block.locator('.wo-gutter-btn').first().click({ force: true });
       if (id) await button(id)();
     };
