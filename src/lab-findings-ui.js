@@ -654,7 +654,7 @@
     /** A card's remedy: Show me reads Hide while its marks show (U11c). */
     function labRemedyButton(f) {
       if (f.remedy.id === 'show') return showMeButton('Show me', function () { showLabFinding(f); });
-      return cardButton(f.remedy.label, function () { LAB_REMEDIES[f.remedy.id](f); });
+      return app.finishUi.changing(cardButton(f.remedy.label, function () { LAB_REMEDIES[f.remedy.id](f); }));
     }
 
     function cardNote(text) {

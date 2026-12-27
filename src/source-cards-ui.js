@@ -327,7 +327,7 @@
         setMenu(more, open);
         if (open) menu.firstChild.focus();
       }));
-      if (used) menu.appendChild(button('Add to essay again', 'Add this card to the essay again as a quotation', function () { addToEssay(card); }));
+      if (used) menu.appendChild(app.finishUi.changing(button('Add to essay again', 'Add this card to the essay again as a quotation', function () { addToEssay(card); })));
       menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
       menu.appendChild(button('Edit source\u2026', 'Edit the details of this card\u2019s source', function () { openSource(card.sourceId); }));
       menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
@@ -354,7 +354,7 @@
       if (card.note) item.appendChild(noteLine(card));
       var actions = node('div', 'wo-source-card-actions');
       if (used) actions.appendChild(node('span', 'wo-source-card-used', '\u2713 In the essay'));
-      else actions.appendChild(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); }));
+      else actions.appendChild(app.finishUi.changing(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); })));
       actions.appendChild(button(card.note ? 'Edit note' : 'Note', (card.note ? 'Edit the note on this card' : 'Add a note to this card'), function () { openForm(card, 'sourceCardNote'); }));
       actions.appendChild(moreMenu(card, used));
       item.appendChild(actions);

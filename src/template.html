@@ -398,6 +398,8 @@
           <div id="shownWords" class="wo-shown-words" aria-hidden="true"></div>
           <!-- WH17: a finished draft opens to be read, copied or exported, and says so -->
           <!-- FW-15 (docs/adr/0065; src/finish-ui.js): when, how long and where it went; copied or saved again from here -->
+          <!-- fq-37: what a greyed action of the Lab, Overflow or the Board is described by on a finished page -->
+          <p id="finishedWhy" class="wo-sr-only"></p>
           <p id="finishedNote" class="wo-finished-note wo-hidden" role="status" tabindex="-1">
             <span class="wo-finished-said"><span class="wo-finished-tick" aria-hidden="true">✓</span> <strong>Finished</strong> <span id="finishedLine"></span></span>
             <span class="wo-finished-acts">
@@ -510,9 +512,9 @@
           <div class="wo-walk-actions">
             <button id="trimWalkPrevBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-label="Previous trim suggestion">‹</button>
             <button id="trimWalkKeepBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep phrase</button>
-            <button id="trimWalkGhostBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost cut →</button>
+            <button id="trimWalkGhostBtn" data-changes-text class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost cut →</button>
             <button id="trimWalkNextBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-label="Next trim suggestion">›</button>
-            <button id="trimWalkMakeCutsBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Make the cuts</button>
+            <button id="trimWalkMakeCutsBtn" data-changes-text class="wo-btn wo-btn-accent wo-btn-xs" type="button">Make the cuts</button>
             <button id="trimWalkDoneBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Done</button>
           </div>
         </div>
@@ -752,7 +754,7 @@
               <div id="planEstimatesTitle" class="wo-lab-section-title">Estimate pads</div>
               <p class="wo-plan-note">A rough estimate from parts, each with a low and a high figure and where it came from (after Fermi and Hubbard). It sits in the draft as text.</p>
               <ul id="planEstimatesList" class="wo-plan-estimates" aria-label="Estimate pads in this draft"></ul>
-              <button id="planAddEstimateBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Estimate pad</button>
+              <button id="planAddEstimateBtn" data-changes-text class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Estimate pad</button>
             </div>
           </div>
         </details>
@@ -2843,7 +2845,7 @@ SOFTWARE.</pre>
           <p id="boardFreshDetail"></p>
         </div>
         <div class="wo-board-change-actions">
-          <button id="boardApplyBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Apply to the draft</button>
+          <button id="boardApplyBtn" data-changes-text class="wo-btn wo-btn-accent wo-btn-sm" type="button">Apply to the draft</button>
           <button id="boardUndoBtn" class="wo-btn wo-btn-sm" type="button">Undo</button>
         </div>
       </div>

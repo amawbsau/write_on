@@ -364,6 +364,7 @@
         useOverflowCard(card.id);
       });
       useBtn.classList.add('wo-card-use');
+      app.finishUi.changing(useBtn);
       useBtn.setAttribute('aria-label', 'Use: put this card into the page at the caret');
       actions.appendChild(useBtn);
       actions.appendChild(overflowCardButton('Edit', edit));

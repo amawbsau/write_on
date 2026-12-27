@@ -12605,6 +12605,19 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 }
 
+/* On a finished page an action of the Lab, Overflow, Sources or the Board that would change the
+ * text is greyed (fq-37): muted and flat in every theme, still a Tab stop, its reason in its title. */
+[data-changes-text][aria-disabled="true"],
+[data-changes-text][aria-disabled="true"]:hover {
+  border-color: var(--wo-border);
+  background: transparent;
+  color: var(--wo-ink-faint, var(--wo-ink-soft));
+  box-shadow: none;
+  cursor: not-allowed;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
 /* The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample,
    offered at the foot of the window. It goes at the first word typed. */
 .wo-start-offer {
@@ -14198,6 +14211,8 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           <div id="shownWords" class="wo-shown-words" aria-hidden="true"></div>
           <!-- WH17: a finished draft opens to be read, copied or exported, and says so -->
           <!-- FW-15 (docs/adr/0065; src/finish-ui.js): when, how long and where it went; copied or saved again from here -->
+          <!-- fq-37: what a greyed action of the Lab, Overflow or the Board is described by on a finished page -->
+          <p id="finishedWhy" class="wo-sr-only"></p>
           <p id="finishedNote" class="wo-finished-note wo-hidden" role="status" tabindex="-1">
             <span class="wo-finished-said"><span class="wo-finished-tick" aria-hidden="true">✓</span> <strong>Finished</strong> <span id="finishedLine"></span></span>
             <span class="wo-finished-acts">
@@ -14310,9 +14325,9 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           <div class="wo-walk-actions">
             <button id="trimWalkPrevBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-label="Previous trim suggestion">‹</button>
             <button id="trimWalkKeepBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep phrase</button>
-            <button id="trimWalkGhostBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost cut →</button>
+            <button id="trimWalkGhostBtn" data-changes-text class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost cut →</button>
             <button id="trimWalkNextBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-label="Next trim suggestion">›</button>
-            <button id="trimWalkMakeCutsBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Make the cuts</button>
+            <button id="trimWalkMakeCutsBtn" data-changes-text class="wo-btn wo-btn-accent wo-btn-xs" type="button">Make the cuts</button>
             <button id="trimWalkDoneBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Done</button>
           </div>
         </div>
@@ -14552,7 +14567,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
               <div id="planEstimatesTitle" class="wo-lab-section-title">Estimate pads</div>
               <p class="wo-plan-note">A rough estimate from parts, each with a low and a high figure and where it came from (after Fermi and Hubbard). It sits in the draft as text.</p>
               <ul id="planEstimatesList" class="wo-plan-estimates" aria-label="Estimate pads in this draft"></ul>
-              <button id="planAddEstimateBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Estimate pad</button>
+              <button id="planAddEstimateBtn" data-changes-text class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Estimate pad</button>
             </div>
           </div>
         </details>
@@ -16643,7 +16658,7 @@ SOFTWARE.</pre>
           <p id="boardFreshDetail"></p>
         </div>
         <div class="wo-board-change-actions">
-          <button id="boardApplyBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Apply to the draft</button>
+          <button id="boardApplyBtn" data-changes-text class="wo-btn wo-btn-accent wo-btn-sm" type="button">Apply to the draft</button>
           <button id="boardUndoBtn" class="wo-btn wo-btn-sm" type="button">Undo</button>
         </div>
       </div>
@@ -56066,9 +56081,9 @@ module.exports = {
         acts.className = 'wo-card-actions';
         // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
         (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
-          acts.appendChild(cardButton('+ Take: ' + syn, function () {
+          acts.appendChild(app.finishUi.changing(cardButton('+ Take: ' + syn, function () {
             applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
-          }));
+          })));
         });
         acts.appendChild(showMeButton('Show me', function () {
           showLabFinding({ kind: 'nearEcho', matches: [ec.word], blockId: ec.secondBlockId, alsoIn: [ec.firstBlockId] });
@@ -56987,6 +57002,7 @@ module.exports = {
       });
       var insert = ideaButton('Insert', 'wo-btn-outline wo-btn-sm', function () { insertScaffold(f.id); });
       insert.setAttribute('aria-label', 'Insert ' + f.label);
+      app.finishUi.changing(insert);
       [heading, list, insert].forEach(function (n) { box.appendChild(n); });
       return box;
     }
@@ -57038,6 +57054,7 @@ module.exports = {
       if (!r.showing) {
         var btn = ideaButton('Use', 'wo-btn-plain wo-btn-xs', function () { useTake(i); });
         btn.setAttribute('aria-label', 'Use take ' + (i + 1) + ' as the heading');
+        app.finishUi.changing(btn);
         use.appendChild(btn);
       }
       return tr;
@@ -58300,7 +58317,7 @@ module.exports = {
     /** A card's remedy: Show me reads Hide while its marks show (U11c). */
     function labRemedyButton(f) {
       if (f.remedy.id === 'show') return showMeButton('Show me', function () { showLabFinding(f); });
-      return cardButton(f.remedy.label, function () { LAB_REMEDIES[f.remedy.id](f); });
+      return app.finishUi.changing(cardButton(f.remedy.label, function () { LAB_REMEDIES[f.remedy.id](f); }));
     }
 
     function cardNote(text) {
@@ -64542,6 +64559,10 @@ module.exports = {
 
   var FINISHED_PAGE = 'wo-finished-page';
 
+  // The controls outside the page that would change the text, and the line that says why they are off (fq-37).
+  var CHANGES = '[data-changes-text]';
+  var WHY = 'finishedWhy';
+
   function install(app) {
     var el = app.el;
     // The message that stays, where the keyboard was when it was said, and one waiting for Publish to close.
@@ -64670,10 +64691,45 @@ module.exports = {
       sayReadOnly();
     }
 
-    /** A click on the control of a command that changes the text (Insert's items, Replace…). */
+    /** A click on the control of a command that changes the text (Insert's items, Replace…), or on one greyed (fq-37). */
     function onClick(ev) {
-      if (!locked() || !ev.target.closest(changingControls)) return;
+      if (!locked() || !ev.target.closest(changingControls + ', ' + CHANGES)) return;
       stop(ev);
+    }
+
+    /**
+     * A control outside the page that would change the text (the Lab's, Overflow's, Sources' and the
+     * Board's): while the draft is finished it is greyed and says why, by its title and, for a screen
+     * reader, the line it is described by. It stays a Tab stop, so the reason is reached; a press is
+     * refused above, with the way to change the piece. Its own title comes back with the draft.
+     */
+    function setGreyed(control, off) {
+      if (off === (control.getAttribute('aria-describedby') === WHY)) return;
+      if (off) {
+        if (control.title) control.setAttribute('data-own-title', control.title);
+        control.title = Finish.READ_ONLY.text;
+        control.setAttribute('aria-disabled', 'true');
+        control.setAttribute('aria-describedby', WHY);
+        return;
+      }
+      control.removeAttribute('aria-disabled');
+      control.removeAttribute('aria-describedby');
+      if (control.hasAttribute('data-own-title')) control.title = control.getAttribute('data-own-title');
+      else control.removeAttribute('title');
+      control.removeAttribute('data-own-title');
+    }
+
+    /** Said of a control as it is made: it would change the text. The control, greyed if the draft is finished. */
+    function changing(control) {
+      control.setAttribute('data-changes-text', '');
+      setGreyed(control, locked());
+      return control;
+    }
+
+    /** Every such control on screen, greyed or not as the draft shown is finished or not. */
+    function greyChanging() {
+      var off = locked();
+      Array.prototype.forEach.call(document.querySelectorAll(CHANGES), function (control) { setGreyed(control, off); });
     }
 
     var changingControls = Commands.changingControls().map(function (id) { return '#' + id; }).join(', ');
@@ -64698,6 +64754,7 @@ module.exports = {
       el('finishedNote').classList.toggle('wo-hidden', !finished);
       el('finishedLine').textContent = finished ? Finish.line(doc, wordsOf(doc)) : '';
       html.classList.toggle(FINISHED_PAGE, finished);
+      greyChanging();
       if (was !== finished) app.showView();
     }
 
@@ -64808,6 +64865,7 @@ module.exports = {
 
     function bind() {
       bindReadOnly();
+      el(WHY).textContent = Finish.READ_ONLY.text;
       el('finishedCopyBtn').addEventListener('click', copyText);
       el('finishedSaveBtn').addEventListener('click', function () { app.openPublish('file'); });
       new MutationObserver(sayWaiting).observe(el('publishModal'), { attributes: true, attributeFilter: ['class'] });
@@ -64823,6 +64881,7 @@ module.exports = {
       guard: guard,
       arrived: arrived,
       mark: mark,
+      changing: changing,
       wentOut: wentOut,
       saved: saved,
       copyText: copyText,
@@ -65164,7 +65223,7 @@ module.exports = {
         setMenu(more, open);
         if (open) menu.firstChild.focus();
       }));
-      if (used) menu.appendChild(button('Add to essay again', 'Add this card to the essay again as a quotation', function () { addToEssay(card); }));
+      if (used) menu.appendChild(app.finishUi.changing(button('Add to essay again', 'Add this card to the essay again as a quotation', function () { addToEssay(card); })));
       menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
       menu.appendChild(button('Edit source\u2026', 'Edit the details of this card\u2019s source', function () { openSource(card.sourceId); }));
       menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
@@ -65191,7 +65250,7 @@ module.exports = {
       if (card.note) item.appendChild(noteLine(card));
       var actions = node('div', 'wo-source-card-actions');
       if (used) actions.appendChild(node('span', 'wo-source-card-used', '\u2713 In the essay'));
-      else actions.appendChild(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); }));
+      else actions.appendChild(app.finishUi.changing(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); })));
       actions.appendChild(button(card.note ? 'Edit note' : 'Note', (card.note ? 'Edit the note on this card' : 'Add a note to this card'), function () { openForm(card, 'sourceCardNote'); }));
       actions.appendChild(moreMenu(card, used));
       item.appendChild(actions);
@@ -68980,6 +69039,7 @@ module.exports = {
         useOverflowCard(card.id);
       });
       useBtn.classList.add('wo-card-use');
+      app.finishUi.changing(useBtn);
       useBtn.setAttribute('aria-label', 'Use: put this card into the page at the caret');
       actions.appendChild(useBtn);
       actions.appendChild(overflowCardButton('Edit', edit));
