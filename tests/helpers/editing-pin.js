@@ -76,8 +76,8 @@ function layOutRanges(win, on) {
   };
 }
 
-/** One window with the app in it: { win, doc, App, Core, app (its context), state, menu }. */
-async function open() {
+/** One window with the app in it: { win, doc, App, Core, app (its context), state, menu }. `before`, if any, is given the window before the page is read. */
+async function open(before) {
   var kept = { menu: [] };
   var ctx = appDom.open({
     drafts: [{ id: 'doc-a', title: 'Harbour', createdAt: 1, updatedAt: 2, editedAt: 2, overflow: [], meta: {},
@@ -92,6 +92,7 @@ async function open() {
       // jsdom takes most of a test to work each style out.
       win.getComputedStyle = function () { return { lineHeight: '28px', getPropertyValue: function () { return ''; } }; };
       memoryIdb().install(win);
+      if (before) before(win);
     }
   });
   ctx.app = kept.app;
