@@ -163,6 +163,7 @@ src/md-sections.js
 src/media-ui.js
 src/menu-bar.js
 src/milestones.js
+src/notes-ui.js
 src/notes.js
 src/offline-takes.js
 src/open-fields-ui.js
