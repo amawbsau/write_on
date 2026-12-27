@@ -55,7 +55,13 @@ function shownLetters(root, range) {
   // The punctuation after a quote's closing mark takes no format: the mark, not drawn from the text, would go after it.
   var tail = (root.getAttribute('data-quote-tail') || '').replace(/\s/g, '').length;
   for (var i = out.length - tail; i < out.length; i += 1) out[i].word = false;
-  return out;
+  // A quote's typed marks, which the page keeps and draws as its own: no format shows on them, and they are still there.
+  function kept(name) {
+    return (root.getAttribute(name) || '').replace(/\s/g, '').split('').map(function (mark) {
+      return { at: mark, word: false, chosen: false, bold: false, italic: false, struck: false, rest: '||' };
+    });
+  }
+  return kept('data-quote-open').concat(out.slice(0, out.length - tail), kept('data-quote-close'), out.slice(out.length - tail));
 }
 
 /** How many of the chosen letters aren't as they were to be: those Markdown can't write the format on. */
