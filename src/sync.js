@@ -19,6 +19,11 @@
   // This device's Time-Lapse and session counts stay on it (the server keeps its own history), and
   // so does which words this device's file holds (fileMark, src/file-status.js, ADR 0043).
   var LOCAL_ONLY = ['historySnapshots', 'sessionStats', 'fileMark'];
+  // How long a draft the account had no room for is left before it is tried again unasked: room may
+  // have been made on another device.
+  var HELD_MS = 10 * 60 * 1000;
+  var WAIT_S = 60; // where a 429 doesn't say how long
+  var WAIT_MAX_S = 3600;
 
   /** What a draft sends: its title, its working Markdown (`text`) and its meta, less what stays here. */
   function body(doc, text) {
@@ -77,18 +82,27 @@
     return b;
   }
 
-  /** A draft deleted here: in every book that maps it, the server's copy is to be deleted. */
-  function forget(books, localId) {
-    var changed = false;
+  /** A draft deleted for good here by `userId`: the copy in that account, if it has one, is to be deleted too. No other account's is (ADR 0086). */
+  function forget(books, localId, userId) {
+    var b = book(books, userId);
+    var entry = b.map[localId];
+    if (!entry) return false;
+    delete b.map[localId];
+    b.gone.push(entry.id);
+    return true;
+  }
+
+  /** What another window forgot (`stored`, the books it left in storage) while this one's pass had its own in hand. */
+  function takeForgotten(books, stored) {
     Object.keys(books).forEach(function (userId) {
       var b = book(books, userId);
-      var entry = b.map[localId];
-      if (!entry) return;
-      delete b.map[localId];
-      b.gone.push(entry.id);
-      changed = true;
+      book(stored, userId).gone.forEach(function (serverId) {
+        var localId = Object.keys(b.map).filter(function (id) { return b.map[id].id === serverId; })[0];
+        if (!localId) return;
+        delete b.map[localId];
+        b.gone.push(serverId);
+      });
     });
-    return changed;
   }
 
   /** Is the server's draft known to this book, as a draft here or one on its way out? */
@@ -111,24 +125,74 @@
     return DRAFTS + '/draft?id=' + encodeURIComponent(id);
   }
 
-  function sendDeletion(api, b) {
+  /**
+   * What the server's limits on a writer (ADR 0085) ask of the passes to come, kept in memory only:
+   * `refused` holds the drafts the account had no room for ({ sum, at } by the page's id), `until`
+   * when saves may be sent again.
+   */
+  function limits() {
+    return { refused: {}, until: 0 };
+  }
+
+  /** Something was deleted on the server, so there may be room now. */
+  function release(kept) {
+    kept.refused = {};
+  }
+
+  function waitMs(retryAfter) {
+    var seconds = /^\d+$/.test(String(retryAfter)) ? Number(retryAfter) : WAIT_S;
+    return Math.min(Math.max(seconds, 1), WAIT_MAX_S) * 1000;
+  }
+
+  /**
+   * Whether a draft may be saved now; where not, the run says why. None once a save in this pass found
+   * no room, none before a 429's wait is over, and not the same words the account just had no room for.
+   */
+  function maySave(run, item) {
+    if (run.limits.until > run.now) {
+      run.busy = true;
+      return false;
+    }
+    var held = run.limits.refused[item.id];
+    if (!run.noRoom && !(held && held.sum === item.sum && run.now - held.at < HELD_MS)) return true;
+    run.full += 1;
+    return false;
+  }
+
+  /** A save the server didn't take: what the run says of it, and whether the pass ends. */
+  function refused(run, item, r) {
+    if (r.status === 429) {
+      run.limits.until = run.now + waitMs(r.retryAfter);
+      run.busy = true;
+    } else if (r.status === 507) {
+      run.limits.refused[item.id] = { sum: item.sum, at: run.now };
+      run.noRoom = true;
+      run.full += 1;
+    } else if (!halt(r)) {
+      run.failed += 1;
+    }
+    return halt(r);
+  }
+
+  function sendDeletion(api, b, run) {
     return function (id) {
       return api.del(draftRoute(id)).then(function (r) {
-        if (r.status === 200 || r.status === 404) b.gone.splice(b.gone.indexOf(id), 1);
+        if (r.status === 200 || r.status === 404) {
+          b.gone.splice(b.gone.indexOf(id), 1);
+          release(run.limits);
+        }
         return halt(r);
       });
     };
   }
 
   function create(api, b, item, run) {
+    if (!maySave(run, item)) return Promise.resolve(null);
     return api.post(DRAFTS, item.body).then(function (r) {
-      if (r.status === 201 && r.json && r.json.draft) {
-        b.map[item.id] = { id: r.json.draft.id, head: r.json.draft.head, sum: item.sum };
-        run.saved += 1;
-      } else if (!halt(r)) {
-        run.failed += 1;
-      }
-      return halt(r);
+      if (r.status !== 201 || !r.json || !r.json.draft) return refused(run, item, r);
+      b.map[item.id] = { id: r.json.draft.id, head: r.json.draft.head, sum: item.sum };
+      run.saved += 1;
+      return null;
     });
   }
 
@@ -151,6 +215,7 @@
   }
 
   function save(api, b, item, entry, run) {
+    if (!maySave(run, item)) return Promise.resolve(null);
     var request = Object.assign({ id: entry.id, base: entry.head }, item.body);
     return api.post(DRAFTS, request).then(function (r) {
       if (r.status === 200 && r.json && r.json.draft) {
@@ -164,8 +229,7 @@
         delete b.map[item.id];
         return create(api, b, item, run);
       }
-      if (!halt(r)) run.failed += 1;
-      return halt(r);
+      return refused(run, item, r);
     });
   }
 
@@ -175,6 +239,7 @@
     if (!entry) return item.skip ? Promise.resolve(null) : create(api, b, item, run);
     if (!Object.prototype.hasOwnProperty.call(heads, entry.id)) {
       delete b.map[item.id];
+      release(run.limits);
       // In Recently deleted here and gone for good on another device: it goes here too (WH17).
       if (item.body.meta.deletedAt) {
         run.changes.push({ type: 'drop', localId: item.id });
@@ -208,12 +273,14 @@
   /**
    * One pass. `items` are the drafts here: { id, body, sum, skip } (skip: an untouched Welcome,
    * not worth sending). Saves and deletions update the book as they land; what came from other
-   * devices is in `changes`, for `apply`. Resolves to { status, changes, saved, failed }, status
-   * 'ok', 'offline', 'signedOut' or 'failed'.
+   * devices is in `changes`, for `apply`. Resolves to { status, changes, saved, failed, full, busy },
+   * status 'ok', 'offline', 'signedOut' or 'failed'; `full` counts the drafts the account had no room
+   * for, `busy` says saves are waiting out a 429. `kept` is `limits()`, the same one from pass to
+   * pass, and `now` the time (ms).
    */
-  function pass(api, b, items) {
-    var run = { status: 'ok', changes: [], saved: 0, failed: 0 };
-    return each(b.gone.slice(), sendDeletion(api, b))
+  function pass(api, b, items, kept, now) {
+    var run = { status: 'ok', changes: [], saved: 0, failed: 0, full: 0, busy: false, limits: kept || limits(), now: now || 0 };
+    return each(b.gone.slice(), sendDeletion(api, b, run))
       .then(function (stop) { return stop || syncDrafts(api, b, items, run); })
       .then(function (stop) {
         run.status = stop || 'ok';
@@ -301,7 +368,8 @@
   var MESSAGES = {
     offline: 'Offline. Changes are saved here and will sync when you’re back.',
     failed: 'Syncing didn’t work this time; your drafts are safe on this device and it will try again.',
-    signedOut: 'You’ve been signed out, so your drafts stay on this device. Sign in again to sync them.'
+    signedOut: 'You’ve been signed out, so your drafts stay on this device. Sign in again to sync them.',
+    busy: 'The server is getting saves too quickly. Your writing is safe on this device and will be sent again by itself shortly.'
   };
 
   /**
@@ -313,11 +381,24 @@
     return 'synced at ' + Days.clock(at);
   }
 
+  function fullWords(n) {
+    var one = n === 1;
+    return 'Your account on the server is full, so ' + n + (one ? ' draft' : ' drafts') + ' couldn’t be saved there. Nothing is lost: ' +
+      (one ? 'it’s' : 'they’re') + ' on this device. Deleting drafts or old history in your account makes room.';
+  }
+
+  function failedWords(n) {
+    return n + (n === 1 ? ' couldn’t be saved to the server; it stays on this device.' : ' couldn’t be saved to the server; they stay on this device.');
+  }
+
   /** What the account says under the name after a pass: nothing when all went well. */
   function message(run) {
     if (run.status !== 'ok') return MESSAGES[run.status];
-    if (!(run.failed > 0)) return '';
-    return run.failed + (run.failed === 1 ? ' couldn’t be saved to the server; it stays on this device.' : ' couldn’t be saved to the server; they stay on this device.');
+    var said = [];
+    if (run.full > 0) said.push(fullWords(run.full));
+    if (run.busy) said.push(MESSAGES.busy);
+    if (run.failed > 0) said.push(failedWords(run.failed));
+    return said.join(' ');
   }
 
   var WriteOnSync = {
@@ -328,7 +409,11 @@
     readBooks: readBooks,
     book: book,
     forget: forget,
+    takeForgotten: takeForgotten,
     mapped: mapped,
+    HELD_MS: HELD_MS,
+    limits: limits,
+    release: release,
     pass: pass,
     apply: apply,
     waiting: waiting,

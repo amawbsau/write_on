@@ -423,7 +423,13 @@
     return out;
   }
 
+  /** An entry is known by its term, ignoring case and spacing. */
+  function keyOf(entry) {
+    return folded(entry.term);
+  }
+
   var WriteOnJargon = {
+    keyOf: keyOf,
     STARTER: STARTER,
     MAX_TERM: MAX_TERM,
     MAX_GLOSS: MAX_GLOSS,

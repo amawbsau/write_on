@@ -58,6 +58,14 @@
     return closingBracket('[' + one + ']', 0) === one.length + 1 ? one : one.replace(/\[/g, '(').replace(/\]/g, ')');
   }
 
+  /** Text with its new thoughts' words left in their place, for what can't hold one: a note, an equation. */
+  function withoutThoughts(text) {
+    return split(text).map(function (seg) {
+      if (seg.kind === 'text') return seg.value;
+      return seg.kind === 'newthought' ? seg.text : serialize(seg);
+    }).join('');
+  }
+
   function markup(style, text) {
     return style === 'margin' ? '[' + text + ']{.marginnote}' : '^[' + text + ']';
   }
@@ -424,6 +432,7 @@
     markup: markup,
     clean: clean,
     split: split,
+    withoutThoughts: withoutThoughts,
     isFenceOpen: isFenceOpen,
     collectFence: collectFence,
     codeEnd: codeEnd,

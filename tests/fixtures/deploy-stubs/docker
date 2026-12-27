@@ -43,6 +43,10 @@ if [ "$1" = compose ]; then
     "exec -T server node restore.js /backups/"*" --check")
       if [ "${STUB_CHECK:-ok}" = bad ]; then echo "The backup could not be opened (wrong key or damaged)" >&2; exit 1; fi
       echo "$(basename "$6") opens with backup key \"b1\" and is a sound database (schema 9). Nothing was replaced." ;;
+    "run --rm --no-deps -T server sh -c test ! -e pictures.js || node pictures.js --undo")
+      if [ "${STUB_UNDO:-ok}" = fail ]; then echo "Putting every picture back in every version needs about 9000 MB free" >&2; exit 1; fi
+      echo "3 versions hold their own pictures again." ;;
+    "stop server" | "start server") ;;
     "up -d --build")
       [ "${STUB_UP:-ok}" = ok ] || { echo "failed to solve: process did not complete successfully" >&2; exit 1; }
       for service in pdf server; do

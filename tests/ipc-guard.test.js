@@ -43,10 +43,35 @@ test('a refusal says why, and an allowed URL has no reason', function () {
   assert.equal(G.checkFetchUrl('https://example.com/').reason, undefined);
 });
 
-test('fetch options: a redirect is never followed on its own', function () {
-  assert.equal(G.guardedOptions({ method: 'POST', redirect: 'follow' }).redirect, 'manual');
-  assert.equal(G.guardedOptions(undefined).redirect, 'manual');
-  assert.equal(G.guardedOptions({ method: 'POST' }).method, 'POST');
+// ADR 0087. That a redirect is never followed on its own is held in tests/net-request.test.js, where requests are sent.
+test('a host is judged as the one it names, however it is written', function () {
+  [
+    'https://169.254.169.254./', 'https://2852039166/', 'https://0xa9fea9fe/', 'https://0251.0376.0251.0376/', 'https://169.254.43518/',
+    'https://METADATA.Google.Internal/', 'https://metadata.google.internal./', 'https://metadata./',
+    'https://[::ffff:a9fe:a9fe]/', 'https://[0:0:0:0:0:FFFF:169.254.169.254]/', 'https://[::169.254.169.254]/', 'https://[64:ff9b::169.254.169.254]/', 'https://[2002:a9fe:a9fe::1]/',
+    'https://[FE80::1]/', 'https://[febf::1]/', 'https://[fd00:ec2::254]/', 'https://100.100.100.200/'
+  ].forEach(function (u) { assert.equal(G.checkFetchUrl(u).ok, false, u); });
+  [
+    'http://LOCALHOST:11434/', 'http://localhost.:11434/', 'http://127.1/', 'http://2130706433/', 'http://127.0.0.1./',
+    'http://[0:0:0:0:0:0:0:1]:11434/', 'http://[::ffff:127.0.0.1]/'
+  ].forEach(function (u) { assert.equal(G.checkFetchUrl(u).ok, true, u); });
+  ['http://localhost.example/', 'http://example.localhost/', 'http://127.0.0.1.example/', 'http://0.0.0.0/', 'http://[::]/', 'http://[::ffff:192.168.1.5]/', 'http://0xc0a80105/'].forEach(function (u) {
+    assert.equal(G.checkFetchUrl(u).ok, false, u);
+  });
+  ['https://blog.example.org./', 'https://192.168.1.5/ghost/', 'https://[fd12:3456::1]/', 'https://metadata.example/'].forEach(function (u) {
+    assert.equal(G.checkFetchUrl(u).ok, true, u);
+  });
+});
+
+test('an address a name is looked up to is held to the same rule; for http it must be this computer', function () {
+  assert.equal(G.checkAddress('203.0.113.7', false).ok, true);
+  assert.equal(G.checkAddress('192.168.1.5', false).ok, true);
+  assert.match(G.checkAddress('169.254.1.1', false).reason, /Link-local/);
+  assert.match(G.checkAddress('fe80::1%eth0', false).reason, /Link-local/);
+  assert.equal(G.checkAddress('127.0.0.1', true).ok, true);
+  assert.equal(G.checkAddress('::1', true).ok, true);
+  assert.equal(G.checkAddress('203.0.113.7', true).ok, false);
+  assert.equal(G.checkAddress('not an address', true).ok, false);
 });
 
 test('a save goes only to a path the open or save dialog returned, ending in .md', function () {
@@ -82,6 +107,17 @@ test('the Save dialog opens on the draft\'s own file when it has one (EL-04)', f
   assert.equal(G.saveDialogPath({ filePath: '/home/a/report.md', defaultName: 'quarterly-report.md' }), '/home/a/report.md');
   assert.equal(G.saveDialogPath({ filePath: '/home/a/notes.txt', defaultName: 'notes.md' }), '/home/a/notes.md', 'a .txt is saved beside itself as .md');
   assert.equal(G.saveDialogPath({ filePath: '/home/a/README', defaultName: 'readme.md' }), '/home/a/README.md');
+});
+
+test('the dialog opens on another computer\'s share only when main\'s own list has the file, and a name is only a name', function () {
+  var share = '//server.example/drafts/report.md';
+  assert.equal(G.saveDialogPath({ filePath: share, defaultName: 'report.md' }), 'report.md');
+  assert.equal(G.saveDialogPath({ filePath: share, defaultName: 'report.md' }, function () { return ''; }), 'report.md');
+  assert.equal(G.saveDialogPath({ filePath: share, defaultName: 'report.md' }, function (p) { return p; }), share);
+  assert.equal(G.saveDialogPath({ defaultName: '\\\\server.example\\drafts\\a.md' }), 'a.md');
+  assert.equal(G.fileName('../../a.docx', 'export.docx'), 'a.docx');
+  assert.equal(G.fileName(undefined, 'export.docx'), 'export.docx');
+  assert.equal(G.fileName('', 'export.docx'), 'export.docx');
 });
 
 test('with no file of its own, or a name that is not a full path, the dialog offers the name from the title', function () {

@@ -36,7 +36,7 @@ and exits 1.
 | `PORT` | `8080` | Port to listen on; `0` takes any free port (the tests use it) |
 | `HOST` | `127.0.0.1` | Address to listen on; `0.0.0.0` inside a container |
 | `WRITE_ON_ORIGIN` | `http://localhost:<PORT>` | The origin people use, e.g. `https://keepwriti.ng`. Passkeys and cookies are bound to it. `https` except for `localhost`; required when `NODE_ENV=production` |
-| `WRITE_ON_PAGE` | `../write_on.html` | The built page to serve, read once at start |
+| `WRITE_ON_PAGE` | `../write_on.html` | The built page to serve, read once at start; its policy allows its script by hash, worked out then ([ADR 0084](../docs/adr/0084-a-draft-loads-nothing.md)), so a proxy in front must not rewrite the page |
 | `WRITE_ON_DRAWING` | `../drawing` | The drawing bundle's folder ([ADR 0044](../docs/adr/0044-drawings-excalidraw-as-a-bundle-beside-the-page.md)), read once at start and served at `/drawing/…`. Absent, the server starts without it and drawings can't be edited there; incomplete, it refuses to start |
 | `WRITE_ON_DATA_DIR` | `server/data` | Where the SQLite database lives (`write_on.sqlite`), created mode 700; required in production |
 | `WRITE_ON_AUTH_PROVIDER` | `passkey` | The sign-in provider: `passkey`, or `oidc` (a stub until Authentik comes in; it answers 501) |
@@ -47,6 +47,8 @@ and exits 1.
 | `WRITE_ON_BACKUP_KEYS` | | Only for `backup.js` and `restore.js`: the keys backups are sealed with, in the same form as `WRITE_ON_DRAFT_KEYS` (the first seals, the rest open older backups). Never a drafts key or an AI keys key |
 | `WRITE_ON_BACKUP_DIR` | `backups` beside the data directory | Where `backup.js` writes (`/backups` in the container) |
 | `WRITE_ON_BACKUP_KEEP` | `14` | How many backups `backup.js` keeps there; `0` keeps every one |
+| `WRITE_ON_SAVES_PER_MINUTE` | `240` | How many saves of drafts one writer may make in a minute; past it, 429 `too_many_requests` with `Retry-After` |
+| `WRITE_ON_WRITER_STORAGE_MB` | `5120` | What one writer's drafts, their history and pictures may take in the database, in MB; a save past it is 507 `storage_full` |
 | `WRITE_ON_PDF_SOCKET` | | The compile worker's Unix socket ("PDF from LaTeX"), for the server and for `pdf-worker.js`. Unset, the server offers no PDF (`GET /api/pdf` says `available: false`). The image sets `/run/write_on-pdf/pdf.sock` |
 | `WRITE_ON_PAGES_DOMAIN` | | Writers' subdomains ("Writers' subdomains" below): the domain whose subdomains are writers' sites, the origin's host or a parent of it (`keepwriti.ng`). Unset, they are off and pages stay at `/@name/…` |
 | `WRITE_ON_PAGES_MODE` | `per-host` | `per-host` (a certificate per writer's host) or `wildcard` (one `*.<domain>` certificate, by a DNS challenge) |
@@ -76,7 +78,8 @@ the fragment, so it never reaches a server log.
 | `POST /api/auth/signin/finish` | `{ ceremony, response }` | `{ user }` and a session |
 | `POST /api/auth/recover` | `{ code }` | `{ user, codesLeft }` and a session; the code is spent |
 | `POST /api/auth/signout` | | the session ended |
-| `POST /api/auth/passkeys/begin`, `.../finish` | as registration; `begin` takes `{ label }`, optional | another passkey for the signed-in user, with the name they gave it (one line, at most 40 characters; 400 `bad_label`, ADR 0050) |
+| `POST /api/auth/check/begin`, `.../finish` | as sign-in, signed in | `{ checked: true }`: the person has used one of their own passkeys again in this session ("Asked again", below); 403 `check_failed` for any other |
+| `POST /api/auth/passkeys/begin`, `.../finish` | as registration; `begin` takes `{ label }`, optional | another passkey for the signed-in user, with the name they gave it (one line, at most 40 characters; 400 `bad_label`, ADR 0050); 403 `check_again` |
 | `POST /api/invitations` | `{ admin }` | `{ id, url, admin, expiresAt }` (admins only; `id` is the invitation's in `GET /api/invitations`, never its token); 400 `bad_invitation` for any other field |
 | `POST /api/invitations/check` | `{ invitation }` | `{ live }`: whether the token is an unused, unexpired invitation's, and nothing else of it (ADR 0050). Signed out; rate-limited per client as sign-in is, on a count of its own; 400 `bad_invitation` for any other field |
 
@@ -88,13 +91,17 @@ code and uses no invitation.
 The rules, each held by a test named `security: ...`:
 
 - **Sessions** are 256 random bits in a `__Host-write_on` cookie: `Secure`, `HttpOnly`,
-  `SameSite=Lax`, `Path=/`, no `Domain`, thirty days. A new session ends the one the browser had.
+  `SameSite=Lax`, `Path=/`, no `Domain`, thirty days. A new session ends the one the browser had. Expired ones are
+  deleted when the server starts and whenever a session does.
+- **Asked again** (ADR 0083, 0088): adding or removing a passkey, making new recovery codes and deleting the account need a
+  passkey used in the session within the last five minutes, or answer 403 `check_again`. A recovery code
+  counts for its five minutes, and a session begun with one may add a passkey at any time, until it has.
 - **CSRF**: every request other than GET and HEAD must carry `Origin: <WRITE_ON_ORIGIN>` and
   `X-Write-On: 1`, or it is refused with 403 before its handler runs.
 - **Hashed**: session ids, invitation tokens and recovery codes are stored only as SHA-256 hashes
   (each has at least 80 random bits, so a slow hash would add nothing).
 - **Rate limits** per client: ten sign-in or registration attempts a minute, five recovery codes
-  a quarter hour; past them, 429 with `Retry-After`.
+  a quarter hour; past them, 429 with `Retry-After`. A client is an IPv4 address or an IPv6 /64.
 - **Nothing secret is logged** or kept in a test fixture: the tests make their passkeys
   (`test/helpers/authenticator.js`) and tokens when they run.
 
@@ -133,7 +140,17 @@ A title may be up to 1,000 characters, the text up to 8 MiB and `meta` up to 24 
 to 33 MiB, so both fit at their limits. `meta` is the larger because images live in it, as data
 URLs: 24 MiB holds a draft's worth of screenshots and photos the page has inserted. A save
 without `meta` stores `{}` for that version, so a page that keeps meta sends it with every save.
-Every save is a version, so to wind back the page saves an old version's text and meta as a new
+A save past the writer's limits (`WRITE_ON_SAVES_PER_MINUTE`, `WRITE_ON_WRITER_STORAGE_MB`) is 429
+`too_many_requests` or 507 `storage_full`: nothing changes, nothing is deleted to make room, and
+reading and deleting still work. The page keeps the words on the device and says why: after a 429
+it sends nothing until `Retry-After` has passed; after a 507 it leaves that draft until it changes,
+something is deleted, or ten minutes have passed.
+
+Large pictures (data URLs of 1 KB or more) are stored once per draft, beside the versions that show
+them (`lib/pictures.js`, [ADR 0085](../docs/adr/0085-backups-of-any-size-pictures-kept-once-and-limits.md));
+the API is the same, and every version reads back byte for byte. `node server/pictures.js --pack`
+does the same for versions stored before, `--undo` puts them all back for the server before; stop
+the server for either. Every save is a version, so to wind back the page saves an old version's text and meta as a new
 one (W5). The rules, each held by a test
 named `security: ...` in `test/drafts.test.js` and `test/drafts-routes.test.js`:
 
@@ -258,11 +275,11 @@ routes are admins' only (403 `admin_only` for anyone else). Ids go in the query 
 |---|---|---|
 | `GET /api/account` | | `{ user, passkeys: [{ id, label, createdAt, usedAt }], recoveryCodesLeft }`; `label` is the name the writer gave the passkey, `''` until they do |
 | `PUT /api/account/passkey?id=` | `{ label }` | `{ passkey: { id, label } }`: named, or with `''` back to its number; 400 `bad_label` unless one line of at most 40 characters, or for any other field |
-| `DELETE /api/account/passkey?id=` | | `{ passkeys: n }` left; 409 `last_passkey` for the only one |
-| `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working |
+| `DELETE /api/account/passkey?id=` | | `{ passkeys: n, signedOut: n }`: how many are left, and how many of the person's other sessions ended with it (ADR 0083); 409 `last_passkey` for the only one; 403 `check_again` |
+| `POST /api/account/recovery-codes` | | `{ recoveryCodes }`: ten new codes, shown once; the old ones stop working; 403 `check_again` |
 | `POST /api/account/signout-everywhere` | | `{ signedOut: n }`: every session of the person ends, this one too |
 | `GET /api/account/export` | | a download, `write_on-export-<date>.json`: `{ format: 'write_on-export', version: 1, exportedAt, user: { name }, drafts: [{ id, title, text, meta, head, createdAt, updatedAt, versions: [{ id, parent, createdAt, title, text, meta }] }], shelves, aiChoice, goals, writingLog }`, newest first; `shelves` is the author's shelves ("The shelves"), or `null`; `aiChoice` is `{ provider, model, updatedAt }` ("The AI choice"), or `null`; `goals` is `{ goals, updatedAt }` ("Goals & habits"), or `null`; `writingLog` is every device's `{ device, log, updatedAt }` ("The writing log"), or `[]`; `pages` (PP4) is `{ handle, oldHandles, index, pages: [{ draftId, handle, slug, path, oldSlugs, title, state, hideFromSearch, publishedAt, updatedAt, html, images: [{ path, type, data }] }] }`, the latest changed first: `handle` is `null` before an @name is claimed, `html` is `null` for a page that's gone, and each image's `data` is a data URI of its bytes |
-| `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name, or with any other field; 409 `last_admin` for the only admin |
+| `DELETE /api/account` | `{ confirm: <the account's name> }` | `{ deleted: true }`, signed out; 400 `confirm_required` without the name, or with any other field; 409 `last_admin` for the only admin; 403 `check_again` |
 | `GET /api/invitations` | | `{ invitations: [{ id, admin, state, createdAt, expiresAt, usedAt, createdBy, usedBy }] }`, newest first; `state` is `pending`, `used` or `expired`; `createdBy` and `usedBy` are names (or `null`) |
 | `DELETE /api/invitations/invitation?id=` | | `{ revoked: true }`: the link stops working; 409 `invitation_used` for a used one, which stays as the record of who joined |
 
@@ -470,7 +487,8 @@ a Unix socket; in the deploy the worker runs in a container of its own (`deploy/
 | Wall | How |
 |---|---|
 | No shell | `-no-shell-escape`, and `shell_escape=f` in the environment; `MKTEX*=0`, so pdfTeX starts no font makers either |
-| No file outside its folder | Each compile gets a fresh temporary folder, deleted afterwards whatever happens. `openin_any=p` and `openout_any=p` (kpathsea's paranoid mode): no absolute paths, no `..`, no dot files, for reading (`\input`, `\pdffiledump`, `\pdfximage`) and writing (`\openout`). Only the folder and the TeX tree can be read |
+| No file outside its folder | Each compile gets a fresh temporary folder, deleted afterwards whatever happens. `openin_any=p` and `openout_any=p` (kpathsea's paranoid mode): no absolute paths, no `..`, no dot files, for reading (`\input`, `\pdffiledump`, `\pdfximage`) and writing (`\openout`) |
+| Nothing else in the container | Landlock (`lib/latex-walls.pl`, [ADR 0088](../docs/adr/0088-names-kept-containers-measured-and-a-compile-in-its-folder.md)): the kernel lets the compile open its own folder, to read and write, and the machine's programs, libraries and TeX files (`latex.TEX_READS`), to read; not the app, `/proc`, `/etc/passwd` or another compile's folder. Nothing in its folder can be run. Without Landlock (Linux before 5.13) nothing compiles: 503 `pdf_unavailable` |
 | Nothing of the worker's | The compile's environment is built from nothing (`latex.texEnv`); the worker's container holds no keys, no data volume and no settings beyond the socket |
 | No network | The worker's container has `network_mode: none`: only loopback. TeX has no network primitives, and with no shell nothing could open one |
 | Not root | The container runs as `node`; a worker started as root (only in a test) hands each compile to `nobody` |
@@ -510,7 +528,7 @@ own @name and pages; changes are thirty a minute per person (429 `too_many_reque
 | `PUT /api/pages/index` | `{ on }` | `{ index }`: the writer's index on or off, at once. 409 `no_handle`; 400 `bad_index` |
 | `PUT /api/pages/typeface` | `{ typeface }` | `{ typeface }`: `serif`, `alegreya-sans` or `ibm-plex-mono`, for every page and the index at once. 409 `no_handle`; 400 `bad_typeface` |
 | `PUT /api/pages/name` | `{ name }` | `{ name }` as kept: one line, trimmed, its spaces closed up, at most 60 characters, `''` to show the @name again; in every page's byline and author, the index's heading and the feed's title at once ([ADR 0054](../docs/adr/0054-pages-for-readers-and-writers.md)). 409 `no_handle`; 400 `bad_name` (not text, too long, or holding control or direction marks) |
-| `PUT /api/pages/handle` | `{ handle }` | `{ handle }` as kept: trimmed, no `@`, lower case; 2 to 30 letters, digits and hyphens. Claims it, or changes it: every page moves, the old name answers 301 and stays the writer's. 400 `bad_handle`, `reserved_handle`; 409 `handle_taken` (someone's name, now or before) |
+| `PUT /api/pages/handle` | `{ handle }` | `{ handle }` as kept: trimmed, no `@`, lower case; 2 to 30 letters, digits and hyphens. Claims it, or changes it: every page moves, the old name answers 301 and stays the writer's. 400 `bad_handle`, `reserved_handle`; 409 `handle_taken` (someone's name, now or before, or a deleted writer's), `old_names_kept` (three old names already lead to their pages; one of their own may always be taken back); 429 `too_many_names` (three new ones in a week) ([ADR 0088](../docs/adr/0088-names-kept-containers-measured-and-a-compile-in-its-folder.md)) |
 | `POST /api/pages` | `{ draftId, title, slug, html, images?, drawings?, hideFromSearch?, takeOldSlug? }` | 201 `{ page }` the first time, at the `slug` asked for (ADR 0061: 400 `bad_slug` if it isn't one, 409 `slug_taken` if a page of theirs has it, or had it and `takeOldSlug` isn't `true`; with it, their own old address becomes this page's and no longer sends readers to the page that moved, which stays where it is); 200 `{ page }` again (same address, whatever `slug` says, new content and images); `images` is `{ id: data URI }` for each `wo-img://id` the HTML shows; `drawings` is `{ id: { svg, dark? } }`, each a `data:image/svg+xml;base64,…`, for the images among them that are drawings ([ADR 0077](../docs/adr/0077-a-drawing-on-a-published-page-follows-the-readers-dark-mode.md)): the SVG is kept beside the PNG and the page shows it in a `<picture>`, turned on a dark page, only if it is wholly what Write_On's export of a drawing writes; one that is not is left out and the PNG stands (a malformed field is 400 `bad_image`, an SVG over 2 MiB 413 `image_too_large`, and SVGs count in the page's 15 MiB). 409 `no_handle`; 400 `bad_page`, `bad_image` (not PNG, JPEG, GIF or WebP by its bytes); 413 `too_large`, `image_too_large` (over 5 MiB), `images_too_large` (over 15 MiB or 40) |
 | `PUT /api/pages/page?draftId=` | `{ slug, hideFromSearch }` | `{ page }`: a new address (the old one answers 301) and whether search engines may list it. 400 `bad_slug`, `bad_page`; 404; 409 `slug_taken` (another page has it; an old address may be taken back) |
 | `DELETE /api/pages/page?draftId=` | | `{ page }` with `state: 'gone'`: its title and HTML deleted, its address kept |
@@ -527,7 +545,8 @@ its one inline stylesheet allowed by hash (one per typeface), `sandbox`, no scri
 needs (description, author, canonical, `og:` and `twitter:` tags, `og:image` from its first image, the feed's link while
 the index is on; ADR 0054); it follows the reader's light or
 dark setting, with a three-way switch that needs no script. `@handle` alone is 404 until the writer
-turns their index on. Handles, pages, their images, old addresses and old @names are deleted with the account. Tests named `security: ...` in
+turns their index on. Handles, pages, their images, old addresses and old @names are deleted with the account; each @name it had is kept in
+`reserved_handles`, the name alone, so that no one can claim it again (ADR 0088). Tests named `security: ...` in
 `test/page-html.test.js` and `test/pages-routes.test.js` hold the allowlist, the policy and that no
 one publishes, lists or unpublishes as another.
 
@@ -572,9 +591,11 @@ Run locally without the setting, the server makes a key once in `<data dir>/loca
 ## Backups
 
 `backup.js` makes a consistent copy of the database with SQLite's `VACUUM INTO` (safe while the
-server runs; the write-ahead log is included), seals the whole file with AES-256-GCM under
-`WRITE_ON_BACKUP_KEYS` (`lib/backup.js`), writes it as `write_on-<UTC time>.wob` (mode 600) and
-keeps the newest `WRITE_ON_BACKUP_KEEP`. The plain copy exists only in the data directory, only
+server runs; the write-ahead log is included), checks it, seals it a megabyte at a time with
+AES-256-GCM under `WRITE_ON_BACKUP_KEYS` (`lib/backup.js` describes the format; backups made before
+it still open), reads it back whole, and only then names it `write_on-<UTC time>.wob` (mode 600) and
+keeps the newest `WRITE_ON_BACKUP_KEEP`. `GET /api/health/backup` answers 200 while the newest is less
+than 26 hours old, else 503. The plain copy exists only in the data directory, only
 until it is sealed. Draft text inside was already sealed under the drafts keys, so opening a
 backup's drafts needs both: the backup key, and the drafts keys in use when it was made.
 
@@ -582,7 +603,7 @@ backup's drafts needs both: the backup key, and the drafts keys in use when it w
 migrations, and moves it into place. It refuses to overwrite a database unless given
 `--replace`, and then keeps the old one as `write_on.sqlite.replaced-<time>`. Stop the server
 first. `restore.js <file> --check` only opens the backup and checks it the same way, replacing
-nothing (its plain copy lives in a private temporary folder until checked), so it may run while
+nothing (its plain copy lives in the data directory until checked), so it may run while
 the server runs: `deploy/deploy.sh` (`upgrade` and `backup`) checks each backup it makes so.
 Deploying, the nightly schedule and off-site copies are in
 [`deploy/RUNBOOK.md`](../deploy/RUNBOOK.md).
@@ -594,7 +615,7 @@ Deploying, the nightly schedule and off-site copies are in
    under the new key; old ones still open under theirs, by the key id on each row.
 2. Reseal the old rows: `node server/rekey.js` with the same settings. It works in batches of 500,
    each its own transaction, so it can be stopped and run again; it prints how many versions,
-   sets of shelves, sets of goals and writing logs it resealed.
+   pictures, sets of shelves, sets of goals and writing logs it resealed.
 3. Once it reports none left under an older key, drop the old key from the setting and restart.
    Keep the old key with the backups made before the rotation, which still need it.
 
@@ -608,7 +629,7 @@ id it needs (never a key).
 
 | Path | Holds |
 |---|---|
-| `main.js` | Starts the server from the environment; stops cleanly on SIGTERM and SIGINT |
+| `main.js` | Starts the server from the environment; stops cleanly on SIGTERM and SIGINT: requests under way get five seconds to finish, then every connection is closed |
 | `lib/config.js` | The settings, checked |
 | `lib/app.js` | The request handler: the routes and prefix routes, the error responses, the request log |
 | `lib/headers.js` | The security headers on every response |
@@ -623,17 +644,19 @@ id it needs (never a key).
 | `lib/providers.js`, `lib/provider-passkey.js`, `lib/provider-oidc.js` | The provider seam, passkeys (SimpleWebAuthn), the OIDC stub |
 | `lib/encryption.js` | The drafts and AI keys keys, sealing and opening text (AES-256-GCM) |
 | `lib/drafts-db.js`, `lib/drafts.js`, `lib/drafts-routes.js` | The drafts' queries (each by user id), drafts and history, the drafts API |
+| `lib/pictures.js`, `pictures.js` | A draft's pictures, stored once and sealed; the program that packs what was stored before, or undoes it |
+| `lib/health-routes.js` | `/api/health/backup`, for a monitor |
 | `lib/account.js`, `lib/account-routes.js` | Account settings, export and deletion; listing and revoking invitations; their API |
 | `lib/ai-keys.js`, `lib/ai-keys-routes.js` | Stored AI keys, sealed under their own key; their API |
 | `lib/ai-relay.js`, `lib/ai-relay-routes.js` | The AI relay: a person's call to their provider's fixed host with their stored key; its API |
 | `lib/readwise.js`, `lib/readwise-routes.js` | Readwise: a writer's token, sealed; the reads of their library from readwise.io with it, the list kept in memory and searched; its API |
 | `lib/pdf-routes.js` | `/api/pdf`: a signed-in person's LaTeX to the compile worker and the PDF back |
 | `pdf-worker.js`, `lib/pdf-worker.js` | The compile worker: HTTP on a Unix socket, one compile at a time |
-| `lib/latex-run.js`, `lib/latex.js` | One compile inside its walls; the job's checks, the walls' settings, the error lines, the queue |
+| `lib/latex-run.js`, `lib/latex.js`, `lib/latex-walls.pl` | One compile inside its walls; the job's checks, the walls' settings, the error lines, the queue |
 | `lib/pages.js`, `lib/pages-routes.js`, `lib/page-html.js`, `lib/page-shell.js`, `lib/page-images.js`, `lib/page-drawings.js`, `lib/page-index.js`, `lib/page-fonts.js` | Published pages: @names, pages, their images and old addresses; their API and the public `/@name/slug`, `/@name`, `/@/images/` and `/@/fonts/`; the allowlist and the page around it (`page-shell.js`: the page's shell, stylesheet and typefaces' rules, which stands alone because the app's build copies it into `write_on.html` for the preview before publishing, ADR 0054: change how a page looks there, then run `npm run build:html` at the repository's root); images checked by their bytes; the index, its feed and sitemap; the typefaces and their files |
 | `lib/zip.js` | Reads a zip in memory, refusing zip-slip, links, bombs and the rest before anything is written |
 | `invite.js` | Makes an invitation from the command line |
-| `rekey.js` | Reseals every version, and every stored AI key, under the current key, after a rotation |
+| `rekey.js` | Reseals every version and picture, and every stored AI key, under the current key, after a rotation |
 | `backup.js`, `restore.js`, `lib/backup.js` | Encrypted backups of the database, and restoring one |
 | `test/` | Its tests (`node:test`); `architecture.test.js` keeps the server standalone |
 

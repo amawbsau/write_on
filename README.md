@@ -7,7 +7,7 @@
 ## Quick Start
 
 ### 1. Standalone Web App (Zero Dependencies)
-Open `write_on.html` directly in any modern browser on Windows, macOS, or Linux (double-click or `File -> Open`). Drafts auto-save in browser storage, with a second recovery copy in IndexedDB: if the browser clears or fills localStorage, the newer copy is restored at the next start.
+Open `write_on.html` directly in any modern browser on Windows, macOS, or Linux (double-click or `File -> Open`). Drafts auto-save in browser storage, with a second recovery copy in IndexedDB: if the browser clears or fills localStorage, the newer copy is restored at the next start. If something stored is damaged and can't all be read (the drafts, the settings, the writing log), a copy of it is kept as it was found before anything is saved over it: you are told once, and Settings › Library & backup lists it, to save as a file or delete. It stays on your device.
 
 ### 2. Windows Desktop App (`.exe`)
 A pre-packaged Windows x64 Electron build lives in:
@@ -34,6 +34,8 @@ npm run build:win    # Rebuilds write_on.html + Windows x64 Electron .exe and .z
 npm run build:all    # Also the Windows browser bundle and the iPad builds
 ```
 
+`npm run serve:ipad` (after `npm run build:ipad`) serves the home-screen app to an iPad on the same network, so it listens on every address of the computer. It and `Start_Write_On_Browser.bat`, which only its own computer can reach, have a small relay for Ghost and LinkedIn that answers only Write_On's own page, opened at an address the server prints (or `localhost`), and connects only to public https addresses.
+
 `write_on.html` is built from `src/`: edit `src/`, never the built file. A copy edited by hand is brought back with `node scripts/import-build.js <copy> --write`.
 
 ---
@@ -43,6 +45,7 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 - **A blank page first.** The first time Write_On opens (no drafts stored yet, on this device) it shows an empty draft with the caret in its title, in Write view: type, and the first line names the piece. A sample draft waits in the Library. One line at the foot of the window offers both ways in, "New here? Take the tour · Open the sample draft"; it goes at the first word you type, or by its ×. Typed past and never answered, it is offered at the next two openings as well; taking the tour, opening the sample from it or pressing × ends it for good (kept on this device only). Later, a draft reopens with the caret where you left off (Settings › Writing turns that off), and every theme starts in Write, where nothing is counted or marked, until you choose Edits or Review.
 - **A quiet page while you write.** Nothing sits under the line being written: no hint line and no button (Enter makes a paragraph; a click on the empty page under the text types after it). After a couple of seconds of typing the toolbar fades to the draft's title and comes back when you move the mouse, pause, press Esc or open the palette, or, by touch, tap outside the text (Settings › Writing turns that off). Past the first screen the line you are writing keeps clear of the bottom edge. A line holds about 70 characters and follows the text size; Settings › Appearance has Narrow and Wide. Focus mode opens with no notice, shows only the page while you type and dims all but the paragraph you are in. Once there is something to read back, the foot of the draft says how long it is and offers Review, Read aloud and Outline: Review opens the Lab beside the page in one move, and the Lab's "Back to writing" closes it again ([ADR 0068](docs/adr/0068-the-quiet-page-a-resting-bar-line-length-and-review-in-one-move.md)).
 - **The text size reaches everything you read.** Raising Settings › Appearance › Text size raises the toolbar's words and, with them, the menus, the popovers, Settings, Publish…, the Library and the Lab's and Overflow's cards: 1 px larger at 20 to 21 px of page text and 2 px at 22 to 23, never smaller. Spelling is checked as you type in Write, Edits and Review, in every theme; the Spellcheck switch in Settings › Writing turns it off.
+- **A phone's two bars.** On a phone (640 px and narrower) the top bar is the logo, which is the save status, and the title. The bottom bar is Library, Overflow, Lab, Format and More, evenly spaced; the number of drafts is in the Library button's name for a screen reader. **Publish** is in More, always in view at the foot of its sheet.
 - **A phone's Library is mostly drafts.** On a phone (640 px and narrower) the Library's head is one line (Library, the search, + New, a folder button, "•••" and ×), the three lists are a slim switch under it, and each draft is two lines: its title, then its words, the day it was last edited, its takes, "ghosts" and its tags. Back up all drafts, Restore from a backup… and when you last backed up are behind "•••", which carries a dot (and says "backup due" to a screen reader) once a backup is due; while a law a week is on, the week's law opens from there too. About nine drafts show at once where two did. Wider than a phone the Library is as it was.
 - **The tour of the controls.** Taken from that line, or any time from Tools › Help, More › Help, Settings or the palette, a short tour points at each control in turn: the page and its pen nib, the three views, the Library (where your drafts are kept), the Lab, Overflow, Tools and File, Publish… and Settings, and how to find any command. Skip tour (or Esc, or a click on the page) ends it. It works by touch and by keyboard, in every theme, offline, on every build; it never opens by itself. On the hosted app a new device signed in counts as a first launch there, and an invitation link is dealt with before anything is offered.
 - **The tutorial draft, "Learn Write_On by doing".** An ordinary draft of practice text with five short lessons: takes, ghosting, Overflow, the Lab and publishing (ending in an export, so nothing is sent). Each says what to do on this device and how you'll know it worked. Opening it again opens the same draft; it is yours to change, ghost or delete. The Welcome draft stays as it is.
@@ -82,6 +85,7 @@ npm run build:all    # Also the Windows browser bundle and the iPad builds
 
 Write_On stores working state in plain, human-readable Markdown:
 - Inline alternatives: `{first phrasing || >second active phrasing || third}`. A take can't hold a `{` or `}` without its pair, a `||`, or a `>` at its start: the takes list says so by the field, the draft keeps the last words it could store, and what was typed goes to Overflow if the list is closed
+- Linked alternatives (More › Switch with other choices…): `{#1:he || >she}` and `{#1:his || >her}` switch together, by place, while they have the same number of takes. When the numbers differ (a take was removed from one, say), a choice switches only to the same words and otherwise stays as it is; removing a take never changes what the others show
 - Inline ghosted text: `{~~dimmed words~~}`
 - Paragraph alternatives: `:::alt` ... `---` ... `:::` (`:::alt [2]` when take 2 is active)
 - Ghosted paragraphs: `:::ghost` ... `:::`
@@ -152,3 +156,8 @@ npm run test:electron  # Electron journeys
 npm run prove          # everything, the Windows package included, with a proof block
 ```
 
+---
+
+## Licence
+
+Write_On's own code has no licence for reuse at present: all rights reserved. The third-party parts keep their own licences, named in [`licences/`](licences/), [`drawing/THIRD-PARTY-LICENSES.txt`](drawing/THIRD-PARTY-LICENSES.txt), [`dictionaries/LICENSES.txt`](dictionaries/LICENSES.txt), in the app (the fonts in About, the phrase lists and synonyms in the Lab) and, for npm packages, in their lockfile entries and the packages themselves.

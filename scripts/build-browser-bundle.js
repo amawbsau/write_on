@@ -3,6 +3,7 @@
 var fs = require('fs');
 var path = require('path');
 var execFileSync = require('child_process').execFileSync;
+var pagePolicy = require('./page-policy.js');
 
 function buildBrowserBundle() {
   var rootDir = path.resolve(__dirname, '..');
@@ -23,7 +24,7 @@ function buildBrowserBundle() {
   fs.writeFileSync(srcBat, batRaw, 'utf8');
 
   fs.mkdirSync(outDir, { recursive: true });
-  fs.copyFileSync(srcHtml, path.join(outDir, 'write_on.html'));
+  pagePolicy.writeShipped(srcHtml, path.join(outDir, 'write_on.html'));
   fs.writeFileSync(path.join(outDir, 'Start_Write_On_Browser.bat'), batRaw, 'utf8');
 
   var readme = [
@@ -43,7 +44,9 @@ function buildBrowserBundle() {
     'Notes:',
     '  - Zero installation and zero admin rights required (uses built-in Windows PowerShell).',
     '  - Fixed port 8765 keeps your browser drafts persisted at http://localhost:8765/.',
-    '  - Includes a local same-origin relay for LinkedIn / non-CORS APIs as well.'
+    '  - Includes a local same-origin relay for LinkedIn / non-CORS APIs as well.',
+    '    It answers only Write_On\'s own page at http://localhost:8765/. The page and the',
+    '    launcher come together: when you update, replace both files.'
   ].join('\r\n');
   fs.writeFileSync(path.join(outDir, 'README-Browser.txt'), readme, 'utf8');
 

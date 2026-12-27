@@ -7,6 +7,7 @@ var execFileSync = require('child_process').execFileSync;
 var icons = require('./generate-icons.js');
 var singleBuilder = require('./build-single-html.js');
 var drawingBuilder = require('./build-drawing.js');
+var pagePolicy = require('./page-policy.js');
 
 /**
  * The offline cache's name, from the page it holds: a new build is a new cache, so an installed
@@ -60,6 +61,7 @@ function buildServiceWorkerSource(pageHtml, drawingSha) {
     "",
     "self.addEventListener('fetch', function (event) {",
     "  if (event.request.method !== 'GET') return;",
+    "  if (new URL(event.request.url).pathname === '/__writeon_proxy') return; // the local relay's answers are never kept",
     "  event.respondWith(",
     "    caches.match(event.request).then(function (cached) {",
     "      if (cached) return cached;",
@@ -98,6 +100,8 @@ function buildReadmeContent() {
     '2. Note the local Wi-Fi address printed in the terminal (for example `http://192.168.1.42:8080`).',
     '3. Open **Safari** on your iPad and visit that address.',
     '4. Tap Safari\'s **Share** icon -> **Add to Home Screen** to launch Write_On full-screen without browser bars.',
+    '',
+    'Publishing goes through a relay on the computer that answers only Write_On opened at one of the addresses printed.',
     '',
     '---',
     '',
@@ -150,9 +154,9 @@ function writePwaFiles(outDir) {
     '  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />'
   ].join('\n');
 
-  var pwaHtml = singleBuilder.buildHtmlString(pwaHeadHtml);
+  var pwaHtml = pagePolicy.byHash(singleBuilder.buildHtmlString(pwaHeadHtml, { ownIcons: true }));
   fs.writeFileSync(path.join(outDir, 'index.html'), pwaHtml, 'utf8');
-  fs.copyFileSync(standalonePath, path.join(outDir, 'write_on.html'));
+  pagePolicy.writeShipped(standalonePath, path.join(outDir, 'write_on.html'));
 
   var manifest = {
     name: 'Write_On — Alternative Control Writing Studio',

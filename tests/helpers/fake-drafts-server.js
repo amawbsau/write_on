@@ -53,6 +53,7 @@ var FIELDS = {
   'POST /api/auth/register/finish': [Auth.BODIES.ceremony, 'bad_auth'],
   'POST /api/auth/signin/finish': [Auth.BODIES.ceremony, 'bad_auth'],
   'POST /api/auth/passkeys/finish': [Auth.BODIES.ceremony, 'bad_auth'],
+  'POST /api/auth/check/finish': [Auth.BODIES.ceremony, 'bad_auth'],
   'POST /api/auth/passkeys/begin': [Auth.BODIES.passkey, 'bad_auth'],
   'POST /api/invitations/check': [Auth.BODIES.check, 'bad_invitation'],
   'PUT /api/account/passkey': [require('../../server/lib/account.js').BODIES.label, 'bad_label'],
@@ -164,6 +165,7 @@ function fakeServer(user) {
     return s.ceremonyExtra;
   }
   var EXPIRED = [400, { error: 'ceremony_expired' }];
+  var CHECK_AGAIN = [403, { error: 'check_again' }];
   var routes = {
     'POST /api/invitations/check': function (body) {
       return [200, { live: typeof body.invitation === 'string' && s.deadInvitations.indexOf(body.invitation) === -1 }];
@@ -375,7 +377,16 @@ function fakeServer(user) {
     'GET /api/account': function () {
       return [200, { user: s.user, passkeys: s.passkeys.slice(), recoveryCodesLeft: s.codesLeft }];
     },
+    // Asking for a passkey again (ADR 0083): while `checkAgain` is on, the changes that need it are refused until one is used.
+    'POST /api/auth/check/begin': function () { return begin('check', {}); },
+    'POST /api/auth/check/finish': function (body) {
+      if (!finish('check', body)) return EXPIRED;
+      if (s.checkFails) return [403, { error: 'check_failed' }];
+      s.checkAgain = false;
+      return [200, { checked: true }];
+    },
     'POST /api/auth/passkeys/begin': function (body) {
+      if (s.checkAgain) return CHECK_AGAIN;
       if (String(body.label || '').length > 40) return [400, { error: 'bad_label' }];
       var begun = begin('add', { label: body.label || '' });
       begun[1].options.user = { id: 'dQ', name: s.user.name };
@@ -395,13 +406,15 @@ function fakeServer(user) {
       return [200, { passkey: { id: key.id, label: key.label } }];
     },
     'DELETE /api/account/passkey': function (body, route) {
+      if (s.checkAgain) return CHECK_AGAIN;
       var left = s.passkeys.filter(function (p) { return p.id !== param(route, 'id'); });
       if (left.length === s.passkeys.length) return [404, { error: 'not_found' }];
       if (!left.length) return [409, { error: 'last_passkey' }];
       s.passkeys = left;
-      return [200, { passkeys: left.length }];
+      return [200, { passkeys: left.length, signedOut: s.otherSessions || 0 }];
     },
     'POST /api/account/recovery-codes': function () {
+      if (s.checkAgain) return CHECK_AGAIN;
       s.codesLeft = 10;
       return [200, { recoveryCodes: Array.from({ length: 10 }, function (_, i) { return 'FAKE-CODE-' + (1000 + i); }) }];
     },
@@ -411,6 +424,7 @@ function fakeServer(user) {
     },
     'DELETE /api/account': function (body) {
       if (!body || body.confirm !== s.user.name) return [400, { error: 'confirm_required' }];
+      if (s.checkAgain) return CHECK_AGAIN;
       if (s.onlyAdmin) return [409, { error: 'last_admin' }];
       s.user = null;
       s.deleted = true;
@@ -435,6 +449,8 @@ function fakeServer(user) {
     if (key === 'GET /api/session') return reply(200, { user: s.user });
     if (key === 'POST /api/auth/signout') { s.user = null; return reply(200, { ok: true }); }
     if (!s.user && PUBLIC.indexOf(key) === -1) return reply(401, { error: 'not_signed_in' });
+    // A save past the writer's limits (ADR 0085): `saveRefused` is [status, code, Retry-After].
+    if (key === 'POST /api/drafts' && s.saveRefused) return reply(s.saveRefused[0], { error: s.saveRefused[1] }, s.saveRefused[2] ? { 'Retry-After': String(s.saveRefused[2]) } : {});
     var code = refused(key, body);
     var answer = code ? [400, { error: code }] : routes[key] ? routes[key](body, route) : [404, { error: 'not_found' }];
     if (s.readwiseSlow && /^GET \/api\/readwise\//.test(key)) return s.readwiseSlow.then(function () { return reply(answer[0], answer[1], answer[2]); });
@@ -449,4 +465,30 @@ function fakeServer(user) {
   return s;
 }
 
-module.exports = { fakeServer: fakeServer };
+/**
+ * Several accounts on one server, each a fakeServer of its own (`of[name]`), for a browser that more
+ * than one person uses: `who` is the one signed in, or null. In the page a person signs in with the
+ * recovery code CODE-<name>; `down` takes the whole server away.
+ */
+function fakeAccounts(names) {
+  var a = { who: null, of: {}, down: false };
+  var nobody = fakeServer(null);
+  names.forEach(function (name) {
+    a.of[name] = fakeServer({ id: 'id-' + name, name: name, admin: false });
+    a.of[name].person = a.of[name].user;
+    a.of[name].recoveryCode = 'CODE-' + name;
+  });
+  a.fetch = function (route, init) {
+    var key = init.method + ' ' + route.split('?')[0];
+    if (a.down) return Promise.reject(new TypeError('Failed to fetch'));
+    if (key === 'POST /api/auth/recover') a.who = names.filter(function (n) { return JSON.parse(init.body).code === 'CODE-' + n; })[0] || null;
+    var server = a.who ? a.of[a.who] : nobody;
+    if (a.who) server.user = server.person;
+    var answer = server.fetch(route, init);
+    if (['POST /api/auth/signout', 'POST /api/account/signout-everywhere', 'DELETE /api/account'].indexOf(key) !== -1) a.who = null;
+    return answer;
+  };
+  return a;
+}
+
+module.exports = { fakeServer: fakeServer, fakeAccounts: fakeAccounts };

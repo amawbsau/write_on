@@ -23,6 +23,8 @@ var PLAIN = /[^<>&]+/y;
 var MATHML = 'http://www.w3.org/1998/Math/MathML';
 var MATH_VALUE = /^[A-Za-z0-9 .#%+-]{0,40}$/;
 var NAME = /^[A-Za-z0-9-]{1,40}$/;
+// How deep elements may nest (docs/adr/0083): far past anything the renderer makes, and about where browsers stop.
+var DEPTH_MAX = 500;
 
 function exactly(value) {
   return function (v) { return v === value; };
@@ -136,14 +138,27 @@ function imageTag(kept, pictures) {
 function createWriter(srcs, pictures) {
   var out = [];
   var open = [];
+  // How many of each element are open, so a closing tag with none is dropped without a look through the stack
+  // (docs/adr/0083); and how many were left out for being too deep, whose closing tags are left out too.
+  var count = {};
+  var tooDeep = {};
 
-  function closeFrom(at) {
-    open.splice(at).reverse().forEach(function (name) { out.push('</' + name + '>'); });
+  function closeLast() {
+    var name = open.pop();
+    count[name] -= 1;
+    out.push('</' + name + '>');
+    return name;
   }
 
+  function opened(element) {
+    count[element] = (count[element] || 0) + 1;
+    open.push(element);
+  }
+
+  /** Closes the last one open, and whatever is open inside it: each is closed once, so the whole reading is one pass. */
   function close(element) {
-    var at = open.lastIndexOf(element);
-    if (at !== -1) closeFrom(at);
+    if (tooDeep[element]) tooDeep[element] -= 1;
+    else if (count[element]) while (closeLast() !== element);
   }
 
   function start(element, attrText, selfClosing) {
@@ -151,9 +166,13 @@ function createWriter(srcs, pictures) {
     if (!complete(element, kept)) return;
     if (element === 'img') return out.push(imageTag(kept, pictures));
     if (VOID[element]) return out.push(openTag(element, kept, true));
+    if (open.length >= DEPTH_MAX) {
+      if (!selfClosing) tooDeep[element] = (tooDeep[element] || 0) + 1;
+      return;
+    }
     out.push(openTag(element, kept, false));
     if (selfClosing) out.push('</' + element + '>');
-    else open.push(element);
+    else opened(element);
   }
 
   return {
@@ -165,7 +184,7 @@ function createWriter(srcs, pictures) {
       else start(element, m[3], m[4] === '/');
     },
     done: function () {
-      closeFrom(0);
+      while (open.length) closeLast();
       return out.join('');
     }
   };

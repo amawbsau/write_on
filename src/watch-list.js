@@ -91,6 +91,7 @@
   }
 
   var WriteOnWatchList = {
+    keyOf: folded,
     MAX_LENGTH: MAX_LENGTH,
     MAX_PHRASES: MAX_PHRASES,
     phrases: phrases,

@@ -20,8 +20,17 @@ function isExternalUrl(url) {
   return Boolean(parsed) && EXTERNAL_PROTOCOLS.indexOf(parsed.protocol) !== -1;
 }
 
+/** A path as it reads, however its characters were written: Node and Chromium encode a few differently (^, [, '). */
+function pathOf(url) {
+  try {
+    return decodeURI(url.pathname);
+  } catch (_) {
+    return url.pathname;
+  }
+}
+
 function samePage(a, b) {
-  return a.protocol === b.protocol && a.host === b.host && a.pathname === b.pathname;
+  return a.protocol === b.protocol && a.host === b.host && pathOf(a) === pathOf(b);
 }
 
 /** 'allow' (the app's own page), 'external' (open in the default app) or 'deny'. */
@@ -33,7 +42,24 @@ function navigationAction(url, appUrl) {
   return isExternalUrl(url) ? 'external' : 'deny';
 }
 
+// What the page itself uses, by Electron's names: the clipboard (copying from the page, and pasting
+// in the drawing canvas) and asking that the drafts are not cleared under storage pressure. The
+// rest (camera, microphone, geolocation, notifications, devices, screen capture…) is refused.
+var PERMISSIONS = ['clipboard-read', 'clipboard-sanitized-write', 'persistent-storage'];
+
+/** Whether a permission is given: only one the app uses, and never to a frame inside the page. */
+function permissionAllowed(permission, isMainFrame) {
+  return isMainFrame !== false && PERMISSIONS.indexOf(permission) !== -1;
+}
+
+/** Whether a download may go on: only a file the page made itself (export-ui.js), never one from an address. */
+function downloadAllowed(url) {
+  return /^blob:file:\/\/\//.test(String(url));
+}
+
 module.exports = {
+  permissionAllowed: permissionAllowed,
+  downloadAllowed: downloadAllowed,
   isExternalUrl: isExternalUrl,
   navigationAction: navigationAction
 };

@@ -14,7 +14,7 @@ var path = require('node:path');
 var spawnSync = require('node:child_process').spawnSync;
 var createCompiler = require('../lib/latex-run.js').createCompiler;
 
-var FAKE = [process.execPath, path.join(__dirname, 'helpers', 'fake-tex.js')];
+var FAKE = require('./helpers/tex-stand-in.js');
 var FIXTURES = path.join(__dirname, 'fixtures', 'latex');
 var NO_TEX = spawnSync('pdflatex', ['--version']).status === 0 ? false
   : 'pdflatex is not installed here (apt-get install texlive-latex-extra texlive-fonts-recommended lmodern cm-super-minimal); CI\'s deploy smoke runs these walls in the built image';
@@ -24,7 +24,7 @@ function tmp() {
 }
 
 function fake(opts) {
-  return createCompiler(Object.assign({ command: FAKE, tmp: tmp() }, opts));
+  return createCompiler(Object.assign({ tmp: tmp() }, FAKE, opts));
 }
 
 function leftovers(compiler) {
@@ -97,6 +97,40 @@ test('security: the compile gets only its own environment, runs in its folder an
   } finally {
     delete process.env.WRITE_ON_TEST_SECRET;
   }
+});
+
+/** What a compile that tries each of `paths` came to: [read, listed, written], 'done' or the error's code. */
+async function opening(compiler, paths) {
+  var out = await compiler.compile('%FAKE open\n', [{ name: 'paths.png', data: Buffer.from(paths.join('\n')) }]);
+  return JSON.parse(/\[\[.*\]\]/.exec(out.pdf.toString())[0]);
+}
+
+test('security: a compile opens its own folder and TeX\'s files, and nothing else on the machine (ADR 0088)', async function () {
+  var outside = tmp();
+  fs.chmodSync(outside, 0o777);
+  fs.writeFileSync(path.join(outside, 'other.txt'), 'someone else\'s', { mode: 0o666 });
+  var paths = [path.join(outside, 'other.txt'), outside, '/etc/passwd', '/proc/self/environ', '/proc/' + process.pid + '/environ',
+    path.join(__dirname, '..', 'main.js'), '/', '/tmp'];
+  var opened = await opening(fake(), paths);
+  opened.forEach(function (found, i) {
+    found.forEach(function (came) { assert.notEqual(came, 'done', paths[i]); });
+  });
+  assert.equal(opened[0][0], 'EACCES', 'refused by the wall: anyone else may read and write the file');
+  assert.equal(fs.readFileSync(path.join(outside, 'other.txt'), 'utf8'), 'someone else\'s');
+  var own = await opening(fake(), ['main.tex', '.', 'new.txt', 'images']);
+  assert.deepEqual([own[0][0], own[1][1], own[2][2], own[3][1]], ['done', 'done', 'done', 'done'], 'its own folder is its own');
+});
+
+test('security: TeX\'s files are read, never written, and nothing in the compile\'s folder is run', async function () {
+  assert.deepEqual((await opening(fake(), ['/usr/bin']))[0].slice(1, 3), ['done', 'EISDIR']);
+  var c = fake({ command: ['./main.tex'] });
+  await assert.rejects(c.compile('#!/bin/sh\n'), /The compile did not start/);
+});
+
+test('security: without its walls a compile does not run, and its folder is gone', async function () {
+  var c = fake({ walls: 'exit 125;' });
+  await assert.rejects(c.compile('%FAKE ok\n'), /The compile did not start/);
+  assert.deepEqual(leftovers(c), []);
 });
 
 test('security: pdfTeX is started with shell escape off', async function () {

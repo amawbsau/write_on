@@ -116,3 +116,9 @@ test('the Proof workflow checks out full history, so the verifier can see main',
   var yml = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '.github', 'workflows', 'proof.yml'), 'utf8');
   assert.match(yml, /path: pr\n\s+fetch-depth: 0/);
 });
+
+test('no Proof run is ever cancelled for another: a cancelled one that is the newest on a head blocks its merge', function () {
+  var yml = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '.github', 'workflows', 'proof.yml'), 'utf8');
+  assert.doesNotMatch(yml, /^\s*(concurrency|cancel-in-progress):/m);
+  assert.match(yml, /types: \[opened, synchronize, reopened, edited, ready_for_review\]/, 'and it still judges every change of the head or the description');
+});

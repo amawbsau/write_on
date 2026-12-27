@@ -6,12 +6,13 @@
 //   var app = require('./helpers/chromium.js').staticPage();
 //   ... app.browser.newContext(), app.baseUrl ...
 //
-// staticPage() serves the committed write_on.html on a free local port (extra routes by
+// staticPage() serves write_on.html as it ships, its script allowed by hash (ADR 0084), on a free local port (extra routes by
 // options.routes: { '/elsewhere': html }). hostedApp() runs the real server (server/main.js)
 // on a free port with a data directory of its own. Both open on the sample draft, in Review
 // (tests/helpers/sample-first.js), unless asked for a real first launch.
 
 var test = require('node:test');
+var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var http = require('node:http');
 var net = require('node:net');
@@ -20,10 +21,32 @@ var path = require('node:path');
 var chromium = require('playwright').chromium;
 var sampleFirst = require('./sample-first.js').sampleFirst;
 
-var HTML = path.resolve(__dirname, '..', '..', 'write_on.html');
+var byHash = require('../../scripts/page-policy.js').byHash;
 
-function launch() {
-  return chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+var HTML = path.resolve(__dirname, '..', '..', 'write_on.html');
+var SHIPPED = byHash(fs.readFileSync(HTML, 'utf8'));
+
+// What a page's policy refused in any journey (docs/adr/0084): the app asks for nothing its policy
+// refuses, so this stays empty.
+var refused = [];
+
+function noteRefusals(context) {
+  context.on('console', function (msg) {
+    if (/Content Security Policy/i.test(msg.text())) refused.push(msg.text());
+  });
+  return context;
+}
+
+test.after(function () {
+  assert.deepEqual(refused, [], 'nothing was refused by a page’s Content Security Policy');
+});
+
+/** The browser, with every context it makes watched for what its pages' policies refuse. */
+async function launch() {
+  var browser = await chromium.launch({ executablePath: process.env.WRITE_ON_CHROMIUM || undefined });
+  var newContext = browser.newContext.bind(browser);
+  browser.newContext = function (options) { return newContext(options).then(noteRefusals); };
+  return browser;
 }
 
 /** A port nothing is listening on. */
@@ -41,7 +64,7 @@ function serve(routes) {
   return http.createServer(function (req, res) {
     var route = Object.keys(routes).find(function (prefix) { return req.url.indexOf(prefix) === 0; });
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(route ? routes[route] : fs.readFileSync(HTML));
+    res.end(route ? routes[route] : SHIPPED);
   });
 }
 
@@ -140,4 +163,10 @@ async function watched(browser, origin, options) {
   return person;
 }
 
-module.exports = { staticPage: staticPage, hostedApp: hostedApp, watched: watched, freePort: freePort, launch: launch, HTML: HTML };
+/** For a journey that makes the page ask for what its policy refuses: those are taken off the list. */
+function expectRefusals() {
+  assert.ok(refused.length > 0, 'something was refused');
+  refused.length = 0;
+}
+
+module.exports = { expectRefusals: expectRefusals, staticPage: staticPage, hostedApp: hostedApp, watched: watched, freePort: freePort, launch: launch, HTML: HTML, SHIPPED: SHIPPED };

@@ -110,7 +110,7 @@ test('storedDraft leaves what it was given alone, and passes on what is not a dr
 });
 
 test('parseDocsPayload reads each stored draft through storedDraft', function () {
-  var raw = JSON.stringify({ activeDocId: 'a', docs: [{ id: 'a', updatedAt: 1, blocks: [] }, { id: 'b', meta: null }] });
+  var raw = JSON.stringify({ activeDocId: 'a', docs: [{ id: 'a', updatedAt: 1, blocks: [] }, { id: 'b', blocks: [], meta: null }] });
   var parsed = Policy.parseDocsPayload(raw);
   assert.deepEqual(parsed.docs[0].meta, metaDefaults());
   assert.deepEqual(parsed.docs[1].meta, metaDefaults());

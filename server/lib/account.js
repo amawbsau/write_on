@@ -23,6 +23,7 @@ var SQL = {
   removePasskey: 'DELETE FROM passkeys WHERE id = ? AND subject IN (' + OWN_SUBJECTS + ')',
   removePasskeys: 'DELETE FROM passkeys WHERE subject IN (' + OWN_SUBJECTS + ')',
   endSessions: 'DELETE FROM sessions WHERE user_id = ?',
+  endOtherSessions: 'DELETE FROM sessions WHERE user_id = ? AND id_hash != ?',
   otherAdmins: 'SELECT COUNT(*) AS n FROM users WHERE admin = 1 AND id != ?',
   deleteUser: 'DELETE FROM users WHERE id = ?',
   checkpoint: 'PRAGMA wal_checkpoint(TRUNCATE)',
@@ -101,15 +102,21 @@ function createAccount(options) {
     summary: function (user) {
       return { passkeys: passkeys(user.id), recoveryCodesLeft: db.recoveryCodesLeft(user.id) };
     },
-    /** Removes one of the person's passkeys; never the last, so nobody locks themselves out. */
-    removePasskey: function (user, id) {
+    /**
+     * Removes one of the person's passkeys; never the last, so nobody locks themselves out. Every other session of
+     * theirs ends with it, on whatever device (ADR 0083); `session`, the one asking, stays.
+     */
+    removePasskey: function (user, id, session) {
       var own = passkeys(user.id);
       var key = checked(id, PASSKEY_ID);
       if (!own.some(function (p) { return p.id === key; })) throw new HttpError(404, 'not_found');
       if (own.length === 1) throw new HttpError(409, 'last_passkey');
-      q.removePasskey.run(key, user.id);
-      log.info('passkey removed', { userId: user.id });
-      return { passkeys: own.length - 1 };
+      var ended = db.transaction(function () {
+        q.removePasskey.run(key, user.id);
+        return Number(q.endOtherSessions.run(user.id, session).changes);
+      });
+      log.info('passkey removed', { userId: user.id, sessions: ended });
+      return { passkeys: own.length - 1, signedOut: ended };
     },
     /** Names one of the person's passkeys (HO-09, ADR 0050): `{ label }` alone, '' to go back to its number. The label is never logged. */
     renamePasskey: function (user, id, body) {

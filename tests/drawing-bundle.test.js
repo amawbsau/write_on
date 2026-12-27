@@ -48,6 +48,13 @@ test('every package in the bundle has a licence the bundle may ship, and its tex
   });
 });
 
+test('every package’s copyright line travels too, its own or the one its project publishes', function () {
+  var texts = fs.readFileSync(path.join(DRAWING, 'THIRD-PARTY-LICENSES.txt'), 'utf8');
+  assert.doesNotMatch(texts, /ships no licence file/);
+  assert.match(texts, /-- @excalidraw\/excalidraw [^\n]+\n\nMIT License\n\nCopyright \(c\) 2020 Excalidraw\n/);
+  assert.match(texts, /-- @radix-ui\/react-popover [^\n]+\n\nMIT License\n\nCopyright \(c\) 2022 WorkOS\n/);
+});
+
 test('a package under a licence that is not on the list stops the build', function () {
   assert.deepEqual(builder.licenceProblems([{ name: 'ok', version: '1.0.0', licence: 'MIT' }]), []);
   assert.deepEqual(builder.licenceProblems([{ name: 'tldraw', version: '5.7.0', licence: 'SEE LICENSE IN LICENSE.md' }, { name: 'x', version: '1.0.0', licence: '' }]), [
@@ -74,14 +81,14 @@ test('a shipped font\'s address becomes the font itself, a font left out becomes
   assert.equal(builder.inlineFonts('var a="./fonts/Xiaolai/anything.woff2";'), 'var a="data:font/woff2;base64,";');
 });
 
-test('Excalidraw\'s CDN, its subsetting worker and its unload listener are changed as it is bundled, and a change that finds nothing stops the build', function () {
+test('Excalidraw\'s CDN, its subsetting worker, its unload listener and its embedded frames are changed as it is bundled, and a change that finds nothing stops the build', function () {
   var counts = {};
-  assert.equal(builder.localise('x("https://esm.sh/"+y);var w=typeof Worker<"u";Ae(window,"unload",f)', counts), 'x("https://fonts.invalid/"+y);var w=false;Ae(window,"pagehide",f)');
+  assert.equal(builder.localise('x("https://esm.sh/"+y);var w=typeof Worker<"u";Ae(window,"unload",f);[a,this.renderEmbeddables()]', counts), 'x("https://fonts.invalid/"+y);var w=false;Ae(window,"pagehide",f);[a,null]');
   assert.deepEqual(builder.missingPatches(counts), []);
   var none = {};
   builder.localise('nothing to change here', none);
   assert.deepEqual(builder.missingPatches(none).map(function (line) { return line.replace(/ where.*$/, ''); }),
-    ['Excalidraw no longer has the font CDN', 'Excalidraw no longer has the subsetting worker', 'Excalidraw no longer has the unload listener']);
+    ['Excalidraw no longer has the font CDN', 'Excalidraw no longer has the subsetting worker', 'Excalidraw no longer has the unload listener', 'Excalidraw no longer has the embedded frames']);
 });
 
 test('the bundle names no font file and no CDN, and stays within its size', function () {

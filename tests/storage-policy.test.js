@@ -6,8 +6,9 @@ var assert = require('node:assert/strict');
 
 var Policy = require('../src/storage-policy.js');
 
+// Each draft with paragraphs, as every stored draft has.
 function payload(docs, activeDocId) {
-  return JSON.stringify({ activeDocId: activeDocId || null, docs: docs });
+  return JSON.stringify({ activeDocId: activeDocId || null, docs: docs.map(function (doc) { return Object.assign({ blocks: [] }, doc); }) });
 }
 
 var OLD = payload([{ id: 'a', updatedAt: 100, blocks: [] }], 'a');
@@ -105,4 +106,41 @@ test('joined: the stored drafts, with those written in here beside them', functi
   assert.deepEqual(join([{ id: 'a', text: 'A2', updatedAt: 100, editedAt: 900 }], stored),
     { docs: ['a:A2', 'b:B'], kept: [], both: [] }, 'the same words: the stored one');
   assert.deepEqual(join([{ id: 'a', text: 'x', editedAt: 9 }], [{ id: 'a', text: 'y', updatedAt: 1 }]).both, ['Untitled']);
+});
+
+// A stored value with a draft that can't be opened (ADR 0082).
+
+var BAD = [null, 'words', [1], {}, { id: 'x' }, { id: 'x', blocks: {} }, { id: 'x', blocks: [null] }, { id: 'x', blocks: ['words'] },
+  { id: 'x', blocks: [{ id: 'p' }] }, { id: 'x', blocks: [{ variants: 'words' }] }, { id: 'x', title: {}, blocks: [] },
+  { id: 'x', blocks: [], overflow: {} }, { id: 'x', blocks: [], overflow: [null] }];
+
+function mixed(good, bad) { return JSON.stringify({ activeDocId: 'x', docs: [bad].concat(JSON.parse(payload(good)).docs) }); }
+
+test('a draft that can’t be opened is left out, and the others are read', function () {
+  BAD.forEach(function (bad) {
+    assert.equal(Policy.soundDraft(bad), false, JSON.stringify(bad));
+    var parsed = Policy.parseDocsPayload(mixed([{ id: 'a' }, { id: 'b' }], bad));
+    assert.deepEqual(parsed.docs.map(function (d) { return d.id; }), ['a', 'b']);
+    assert.deepEqual(parsed.lost, [bad]);
+    assert.equal(Policy.parseDocsPayload(mixed([], bad)), null, 'none can be opened');
+  });
+  assert.equal(Policy.soundDraft({ id: 'x', blocks: [{ variants: [''] }], overflow: [{ text: '' }] }), true);
+});
+
+test('of two copies as new as each other, the one with every draft whole is taken', function () {
+  var whole = payload([{ id: 'a', updatedAt: 5 }, { id: 'x', updatedAt: 3 }]);
+  var part = mixed([{ id: 'a', updatedAt: 5 }], { id: 'x', updatedAt: 3 });
+  assert.equal(Policy.chooseDocsPayload(part, whole).source, 'recovery');
+  assert.equal(Policy.chooseDocsPayload(part, part).source, 'local');
+  assert.equal(Policy.chooseDocsPayload(whole, part).source, 'local');
+});
+
+test('a newer copy that has a draft only damaged gives back the older copy’s of it, and no other', function () {
+  var part = mixed([{ id: 'a', updatedAt: 9 }], { id: 'x' });
+  var older = payload([{ id: 'a', updatedAt: 5 }, { id: 'x', updatedAt: 3 }, { id: 'deleted', updatedAt: 2 }]);
+  var choice = Policy.chooseDocsPayload(part, older);
+  assert.equal(choice.source, 'local');
+  assert.deepEqual(choice.back.map(function (d) { return d.id; }), ['x']);
+  assert.deepEqual(Policy.chooseDocsPayload(part, null).back, []);
+  assert.deepEqual(Policy.chooseDocsPayload(mixed([{ id: 'a', updatedAt: 9 }], null), older).back, [], 'nothing says which draft it was');
 });

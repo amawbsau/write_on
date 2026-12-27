@@ -257,7 +257,7 @@ test('Remove names the passkey it removes, in its button and in the question', a
   var remove = ctx.doc.querySelector('[data-remove-passkey="cred-two"]');
   assert.match(remove.getAttribute('aria-label'), /^Remove: Lost phone, made /);
   await click(ctx, remove);
-  assert.equal($(ctx, 'accountConfirmText').textContent, 'Remove “Lost phone”? The device or password manager that holds it won’t sign you in any more.');
+  assert.equal($(ctx, 'accountConfirmText').textContent, 'Remove “Lost phone”? The device or password manager that holds it won’t sign you in any more, and every device but this one is signed out.');
   await click(ctx, 'accountConfirmCancelBtn');
   await click(ctx, ctx.doc.querySelector('[data-remove-passkey="cred-one"]'));
   assert.match($(ctx, 'accountConfirmText').textContent, /^Remove Passkey 1 \(made .*\)\? The device or password manager/);

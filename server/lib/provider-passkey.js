@@ -7,7 +7,7 @@
 // Every provider has this shape (provider-oidc.js is the other):
 //   beginRegistration({ subject, userName, exclude }) -> { options, state }
 //   finishRegistration(state, answer)                 -> { subject, commit(now, label) }
-//   beginSignIn()                                     -> { options, state }
+//   beginSignIn(only)                                 -> { options, state }   only: the passkeys that will do, if not any
 //   finishSignIn(state, answer)                       -> { subject, commit(now) }
 // `options` go to the browser; `state` stays on the server; `commit` runs inside the caller's
 // transaction, so nothing is kept unless the account change it belongs to is. `label` is the name
@@ -62,14 +62,15 @@ function createPasskeyProvider(settings) {
     };
   }
 
-  async function beginSignIn() {
-    var options = await webauthn.generateAuthenticationOptions({ rpID: settings.rpId, userVerification: 'required' });
+  async function beginSignIn(only) {
+    var options = await webauthn.generateAuthenticationOptions({ rpID: settings.rpId, userVerification: 'required', allowCredentials: only });
     return { options: options, state: { challenge: options.challenge } };
   }
 
   async function finishSignIn(state, answer) {
     var key = answer && typeof answer.id === 'string' ? store.passkey(answer.id) : null;
-    var handle = key && answer.response ? answer.response.userHandle : undefined;
+    // An authenticator may leave the handle out when it was told which passkeys will do.
+    var handle = (key && answer.response && answer.response.userHandle) || undefined;
     if (!key || (handle !== undefined && handle !== key.subject)) throw new HttpError(401, 'sign_in_failed');
     var result = await verified(webauthn.verifyAuthenticationResponse, {
       response: answer,

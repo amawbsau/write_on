@@ -5,6 +5,7 @@
 // database (accounts and drafts) is opened in the data directory.
 var fs = require('node:fs');
 var http = require('node:http');
+var finished = require('node:stream').finished;
 var loadConfig = require('./lib/config.js').loadConfig;
 var createApp = require('./lib/app.js').createApp;
 var createLogger = require('./lib/log.js').createLogger;
@@ -15,6 +16,7 @@ var createSessions = require('./lib/sessions.js').createSessions;
 var createRateLimiter = require('./lib/rate-limit.js').createRateLimiter;
 var authRoutes = require('./lib/auth-routes.js').authRoutes;
 var draftsRoutes = require('./lib/drafts-routes.js').draftsRoutes;
+var healthRoutes = require('./lib/health-routes.js').healthRoutes;
 var accountRoutes = require('./lib/account-routes.js').accountRoutes;
 var aiKeysRoutes = require('./lib/ai-keys-routes.js').aiKeysRoutes;
 var createAiKeys = require('./lib/ai-keys.js').createAiKeys;
@@ -40,7 +42,7 @@ var drawingFiles = require('./lib/drawing-files.js');
 var encryption = require('./lib/encryption.js');
 var version = require('./package.json').version;
 
-// Every rate limit, one row each: how many uses in how long a window.
+// Every rate limit, one row each: how many uses in how long a window. Saves of drafts are a setting (config.js).
 var LIMITS = {
   // Per client: ten sign-in or registration attempts a minute.
   signin: { max: 10, windowMs: 60000 },
@@ -78,10 +80,10 @@ function combine(tables) {
 
 /** The routes, and the prefix routes (the public pages, given only the pages store and the faces in the page). */
 function routesFor(config, store, log, opts, page) {
-  var limits = Object.assign({}, LIMITS, opts.limits);
+  var limits = Object.assign({ saves: { max: config.savesPerMinute, windowMs: 60000 } }, LIMITS, opts.limits);
   var sessions = createSessions({ db: store });
   var draftKeys = encryption.keysFor(config);
-  var drafts = createDrafts({ db: store, keys: draftKeys });
+  var drafts = createDrafts({ db: store, keys: draftKeys, storageMax: config.writerStorage });
   var shelves = createShelves({ db: store, keys: draftKeys });
   var aiChoice = createAiChoice({ db: store });
   var goals = createGoals({ db: store, keys: draftKeys });
@@ -97,7 +99,7 @@ function routesFor(config, store, log, opts, page) {
     sessions: sessions,
     limits: { signin: createRateLimiter(limits.signin), recover: createRateLimiter(limits.recover), invitation: createRateLimiter(limits.invitation) },
     trustProxy: config.trustProxy
-  }), draftsRoutes({ drafts: drafts, sessions: sessions }),
+  }), draftsRoutes({ drafts: drafts, sessions: sessions, limit: createRateLimiter(limits.saves) }), healthRoutes({ dir: config.backupDir }),
   shelvesRoutes({ shelves: shelves, sessions: sessions }),
   accountRoutes({ account: createAccount({ db: store, drafts: drafts, shelves: shelves, aiChoice: aiChoice, goals: goals, writingLogs: writingLogs, pages: pageStore, log: log, forget: readwise.forget }), sessions: sessions }),
   aiChoiceRoutes({ aiChoice: aiChoice, sessions: sessions, limit: createRateLimiter(limits.aiChoice) }),
@@ -119,9 +121,9 @@ function listen(server, port, host) {
 
 /**
  * Traefik's HTTP provider for writers' subdomains (docs/adr/0029), on a port of its own that no public router
- * reaches: null unless a pages domain and WRITE_ON_PROVIDER_PORT are set. A failed read answers 500 and is logged.
+ * reaches, as { server, stop }: null unless a pages domain and WRITE_ON_PROVIDER_PORT are set. A failed read answers 500 and is logged.
  */
-async function startProvider(config, route, log) {
+async function startProvider(config, route, log, graceMs) {
   if (!route || config.providerPort === null) return null;
   var server = http.createServer(function (req, res) {
     try {
@@ -132,23 +134,51 @@ async function startProvider(config, route, log) {
       res.end('Server error');
     }
   });
+  var stop = stopper(server, graceMs);
   await listen(server, config.providerPort, config.host);
-  return server;
+  return { server: server, stop: stop };
 }
 
-function closed(server) {
-  return new Promise(function (resolve) {
-    if (!server) return resolve();
-    server.close(resolve);
-    server.closeIdleConnections();
+// How long a stop waits for requests under way: well inside the ten seconds Docker allows before it kills (deploy/).
+var GRACE_MS = 5000;
+
+/**
+ * How to stop a server: called before it listens, it gives the function that does. Nothing new is taken; requests
+ * under way may finish, for `graceMs` at most; then every connection left is closed. One that asked nothing (a
+ * browser opens some to spare) is not waited for, and Node's closeIdleConnections() doesn't close it.
+ */
+function stopper(server, graceMs) {
+  var underWay = 0;
+  var stopping = false;
+  function closeRest() { server.closeAllConnections(); }
+  function over() {
+    underWay -= 1;
+    if (stopping && underWay === 0) closeRest();
+  }
+  server.on('request', function (req, res) {
+    underWay += 1;
+    res.once('close', function () {
+      // Refused before all of its body came (413): the rest may still arrive, or its sender would never read why.
+      if (req.complete) over();
+      else finished(req, over);
+    });
   });
+  return function stop() {
+    return new Promise(function (resolve) {
+      var timer = setTimeout(closeRest, graceMs);
+      timer.unref();
+      stopping = true;
+      server.close(function () { clearTimeout(timer); resolve(); });
+      if (underWay === 0) closeRest();
+    });
+  };
 }
 
 function sealedWith(keys) {
   return keys ? 'sealed' : 'sealed with local keys (not for production)';
 }
 
-/** Starts the server; resolves to { server, url, close } once it listens. */
+/** Starts the server; resolves to { server, url, close } once it listens. `options.graceMs` stands in for GRACE_MS. */
 async function start(env, options) {
   var opts = options || {};
   var log = opts.log || createLogger();
@@ -158,17 +188,19 @@ async function start(env, options) {
   var store = db.openDatabase(db.databaseFile(config));
   var routes = routesFor(config, store, log, Object.assign({}, opts, { drawing: drawing }), page);
   var server = http.createServer(createApp({ config: config, page: page, version: version, log: log, routes: routes.routes, prefixes: routes.prefixes, site: routes.site }));
+  var graceMs = opts.graceMs || GRACE_MS;
+  var stop = stopper(server, graceMs);
   await listen(server, config.port, config.host);
-  var provider = await startProvider(config, routes.provider, log);
+  var provider = await startProvider(config, routes.provider, log, graceMs);
   var port = server.address().port;
   log.info('listening', { host: config.host, port: port, origin: config.origin, provider: config.authProvider, drafts: sealedWith(config.draftKeys), ai: sealedWith(config.aiKeys), pdf: config.pdfSocket ? 'on' : 'off', drawing: drawing ? 'on' : 'off',
-    pages: config.pages ? config.pages.domain + ' (' + config.pages.mode + ')' : 'off', traefik: provider ? provider.address().port : 'off', version: version });
+    pages: config.pages ? config.pages.domain + ' (' + config.pages.mode + ')' : 'off', traefik: provider ? provider.server.address().port : 'off', version: version });
   return {
     server: server,
     url: 'http://' + config.host + ':' + port,
-    providerUrl: provider ? 'http://' + config.host + ':' + provider.address().port : null,
+    providerUrl: provider ? 'http://' + config.host + ':' + provider.server.address().port : null,
     close: async function () {
-      await Promise.all([closed(server), closed(provider)]);
+      await Promise.all([stop(), provider && provider.stop()]);
       store.close();
       log.info('stopped');
     }

@@ -7,7 +7,7 @@
 # network finds the server by its labels. Both times it checks that a forged X-Forwarded-For
 # gets round no rate limit. PDF from LaTeX: the compile worker turns a real Tufte handout into a
 # PDF through the built image, refuses \write18, \input{/etc/passwd} and \openout outside its
-# folder, has no network and isn't root. Keys are made here, in a temporary folder, and removed
+# folder, opens nothing but that folder and TeX's own files, has no network and isn't root. Keys are made here, in a temporary folder, and removed
 # with it. Caddy and the throwaway Traefik listen on free high ports picked here, not the
 # runner's 80 and 443, which may be taken; every request reaches https://localhost through them,
 # so the name, the certificate and the Origin are the ones the app expects. Behind Traefik it
@@ -43,6 +43,20 @@ trap cleanup EXIT
 sh "$here/make-secrets.sh" "$WRITE_ON_SECRETS" >/dev/null
 mkdir -m 700 "$WRITE_ON_BACKUPS"
 chown 1000:1000 "$WRITE_ON_BACKUPS" 2>/dev/null || sudo chown 1000:1000 "$WRITE_ON_BACKUPS"
+
+# A writer's limits (limits.env; RUNBOOK.md, "Limits for each writer"): deploy/.env's, else the
+# secrets file's, behind Caddy and Traefik alike. `config` starts nothing; the shell stands in for .env.
+cp "$WRITE_ON_SECRETS" "$work/limits-secrets.env"
+printf 'WRITE_ON_SAVES_PER_MINUTE=88\nWRITE_ON_WRITER_STORAGE_MB=99\n' >>"$work/limits-secrets.env"
+# The server's setting $1 is $2 as Compose would start it, with the overlays $3 (a compose function).
+limit_is() { WRITE_ON_SECRETS="$work/limits-secrets.env" "$3" config | grep -q "$1: \"$2\"" || { echo "smoke: $3 doesn't give the server $1=$2" >&2; exit 1; }; }
+for stack in compose behind_traefik; do
+  limit_is WRITE_ON_SAVES_PER_MINUTE 88 "$stack"
+  limit_is WRITE_ON_WRITER_STORAGE_MB 99 "$stack"
+  WRITE_ON_SAVES_PER_MINUTE=77 limit_is WRITE_ON_SAVES_PER_MINUTE 77 "$stack"
+  WRITE_ON_WRITER_STORAGE_MB=66 limit_is WRITE_ON_WRITER_STORAGE_MB 66 "$stack"
+done
+echo "smoke: a writer's limits reach the server from deploy/.env, else from the secrets file"
 
 # A LaTeX source (or, with `zip`, the page's zip export) on stdin, compiled by the worker through
 # its socket, as the server sends it: prints the status and, for a PDF, its first five bytes,
@@ -109,6 +123,9 @@ compose logs server | grep '"msg":"listening"' | grep '"drafts":"sealed"' | grep
 echo "smoke: the listening line says sealed"
 
 compose logs server | grep '"msg":"listening"' | grep -q '"pdf":"on"'
+limits=$(docker inspect -f '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.PidsLimit}}' "$(compose ps -q server)")
+[ "$limits" = "3221225472 2000000000 256" ] || { echo "smoke: the server's container has the limits $limits" >&2; exit 1; }
+echo "smoke: the server runs within 3 GB, two CPUs and 256 processes"
 
 # A second build that changes nothing, as `deploy.sh upgrade` makes when only the scripts changed:
 # Docker's containerd image store gives it a new id and Compose recreates nothing, so deploy.sh
@@ -168,14 +185,38 @@ echo "smoke: \\write18 ran nothing, \\input{/etc/passwd} and \\openout outside w
 [ "$(compose exec -T pdf id -u)" != 0 ] || { echo "smoke: the pdf container runs as root" >&2; exit 1; }
 if compose exec -T pdf env | grep -q '^WRITE_ON_\(DRAFT\|AI\|BACKUP\)'; then echo "smoke: the pdf container holds a key" >&2; exit 1; fi
 echo "smoke: the pdf container has no network, no keys, and isn't root"
+# The walls round each compile (docs/adr/0088), with other programs in pdfTeX's place: its exit status, then what it
+# printed. 125 would say this machine's kernel can't raise them.
+walled() {
+  compose exec -T pdf node -e "
+    var latex = require('./lib/latex.js');
+    var inside = latex.walled(require('node:fs').readFileSync('lib/latex-walls.pl', 'utf8'), latex.TEX_READS, process.argv.slice(1));
+    var ran = require('node:child_process').spawnSync(inside[0], inside.slice(1), { cwd: '/tmp', env: latex.texEnv('/tmp'), encoding: 'utf8' });
+    console.log(ran.status + ' ' + ran.stdout.trim());" "$@"
+}
+found=$(walled kpsewhich article.cls)
+case "$found" in "0 /usr/share/texlive/"*/article.cls) ;; *) echo "smoke: inside a compile's walls TeX's own files aren't found: $found" >&2; exit 1 ;; esac
+for file in /app/server/main.js /etc/passwd /proc/1/environ /run/write_on-pdf; do
+  compose exec -T pdf test -r "$file" || { echo "smoke: $file isn't there to be refused" >&2; exit 1; }
+  got=$(walled cat "$file")
+  [ "$got" = "1 " ] || { echo "smoke: inside a compile's walls $file wasn't refused ($(echo "$got" | head -c 3))" >&2; exit 1; }
+done
+echo "smoke: a compile opens its own folder and TeX's files, and nothing else in the container"
 
 compose exec -T server node invite.js --admin | grep -q '^https://localhost/#invite='
 echo "smoke: made the first admin invitation"
+
+# What a monitor watches (server/lib/health-routes.js): late until there is a good backup.
+backup_health() { https -sk -o /dev/null -w '%{http_code}' https://localhost/api/health/backup; }
+[ "$(backup_health)" = 503 ] || { echo "smoke: /api/health/backup isn't 503 before the first backup" >&2; exit 1; }
 
 # The nightly deploy/backup.sh, run as cron runs it: from another folder, with COMPOSE_FILE naming
 # compose.yaml relative to deploy/ (as deploy/.env does on the KVM4).
 (cd / && COMPOSE_PROJECT_NAME=write_on_smoke COMPOSE_FILE=compose.yaml WRITE_ON_BACKUP_CONF=/nonexistent sh "$here/backup.sh")
 backup=$(compose exec -T server ls /backups)
+[ "$(backup_health)" = 200 ] || { echo "smoke: /api/health/backup isn't 200 after a backup" >&2; exit 1; }
+compose exec -T server node restore.js "/backups/$backup" --check | grep -q 'is a sound database'
+echo "smoke: /api/health/backup answers 503 before the first backup and 200 after it, and the backup opens"
 compose exec -T server node invite.js >/dev/null
 [ "$(invitations)" = 2 ]
 
@@ -185,6 +226,13 @@ compose start server
 wait_healthy
 [ "$(invitations)" = 1 ]
 echo "smoke: restored $backup; the invitation made after it is gone, as it should be"
+
+# As `deploy.sh rollback` goes back to a server from before pictures were kept once, and forward again.
+compose stop server
+compose run --rm --no-deps -T server sh -c 'test ! -e pictures.js || node pictures.js --undo'
+compose start server
+wait_healthy
+echo "smoke: the pictures' migration undone and made again"
 
 forged_addresses_limited
 echo "smoke: a forged X-Forwarded-For gets round no rate limit behind Caddy"

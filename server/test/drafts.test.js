@@ -240,3 +240,27 @@ test('key rotation: old versions stay readable under their key; reseal moves the
   assert.equal(rotated.version('ada', d.id, d.head).text, 'under k1');
   assert.equal(rotated.read('bo', e.id).text, 'also k1');
 });
+
+test('a save past what a writer may store is refused whole; deleting makes room, and nothing is deleted for them', function () {
+  var s = setup();
+  var small = createDrafts({ db: s.db, keys: s.keysUsed, clock: s.clock, storageMax: 5000 });
+  var d = small.save('ada', { title: 'Kept', text: 'x'.repeat(2000) }).draft;
+  var v2 = small.save('ada', { id: d.id, base: d.head, text: 'y'.repeat(2000) }).draft;
+  var used = small.used('ada');
+  var picture = 'data:image/png;base64,' + 'A'.repeat(3000);
+  rejects(function () { small.save('ada', { id: d.id, base: v2.head, text: 'z', meta: { images: { a: { dataUri: picture } } } }); }, 507, 'storage_full');
+  rejects(function () { small.save('ada', { text: 'n'.repeat(2000) }); }, 507, 'storage_full');
+  assert.equal(small.used('ada'), used, 'nothing of a refused save stays, its picture included');
+  assert.equal(small.read('ada', d.id).text, 'y'.repeat(2000));
+  assert.equal(small.versions('ada', d.id).length, 2, 'no history is deleted to make room');
+  assert.equal(small.save('ada', { id: d.id, base: d.head, text: 'n'.repeat(3000) }).conflict, true, 'a stale copy still hears of the conflict');
+  assert.equal(small.save('bo', { text: 'n'.repeat(2000) }).created, true, 'another writer has room of their own');
+  small.clearHistory('ada', d.id);
+  assert.equal(small.save('ada', { id: d.id, base: v2.head, text: 'n'.repeat(2000) }).created, false);
+});
+
+test('how much a writer stores is answered from an index, without reading what they stored', function () {
+  var s = setup();
+  var plan = s.db.prepare('EXPLAIN QUERY PLAN SELECT TOTAL(length(body)) FROM versions WHERE user_id = ?').all('ada').map(function (r) { return r.detail; }).join();
+  assert.match(plan, /COVERING INDEX versions_size/);
+});

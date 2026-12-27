@@ -80,10 +80,11 @@
     return { ok: res.ok, status: res.status, text: text, headers: normalizeHeadersMap(res.headers) };
   }
 
-  /** The local relay's answer, or null where there is no relay (it says so in X-WriteOn-Proxy). */
+  /** The local relay's answer, or null where there is no relay (it says so in X-WriteOn-Proxy). It answers only a request with our header. */
   async function viaRelay(url, fetchOpts) {
     try {
-      var res = await fetch('/__writeon_proxy?url=' + encodeURIComponent(url), fetchOpts);
+      var asked = Object.assign({}, fetchOpts, { headers: Object.assign({}, fetchOpts.headers, { 'X-WriteOn-Relay': '1' }) });
+      var res = await fetch('/__writeon_proxy?url=' + encodeURIComponent(url), asked);
       var headers = normalizeHeadersMap(res.headers);
       if (headers['x-writeon-proxy'] !== '1') return null;
       var text = await res.text();
@@ -91,6 +92,30 @@
     } catch (_) {
       return null; // the CORS help below says what to do
     }
+  }
+
+  var THIS_COMPUTER = ['localhost', '127.0.0.1'];
+
+  /** Whether a worker registration has a hold on the page and none of its workers is `own`. */
+  function isOther(registration, own, pageUrl) {
+    var scripts = [registration.installing, registration.waiting, registration.active].filter(Boolean)
+      .map(function (worker) { return worker.scriptURL; });
+    if (scripts.indexOf(own) !== -1) return false;
+    return pageUrl.indexOf(registration.scope) === 0 ||
+      scripts.some(function (url) { return new URL(url).pathname.toLowerCase() === '/__writeon_proxy'; });
+  }
+
+  /**
+   * Served from this computer (localhost), remove any service worker over the page that isn't Write_On's own,
+   * the home-screen app's sw.js beside it. `workers` is the browser's serviceWorker container, `page` the
+   * page's location. Resolves to whether one was in charge of this page, which is then to be loaded again.
+   */
+  async function removeOtherWorkers(workers, page) {
+    if (!workers || THIS_COMPUTER.indexOf(page.hostname) === -1) return false;
+    var own = new URL('./sw.js', page.href).href;
+    var others = (await workers.getRegistrations()).filter(function (r) { return isOther(r, own, page.href); });
+    var gone = await Promise.all(others.map(function (r) { return r.unregister(); }));
+    return gone.indexOf(true) !== -1 && Boolean(workers.controller) && workers.controller.scriptURL !== own;
   }
 
   function pageProtocol() {
@@ -107,6 +132,14 @@
     return netErr;
   }
 
+  // Whether Write_On's own server serves the page (docs/adr/0083): there is then no relay beside it to ask.
+  var served = false;
+
+  /** Said once account-ui.js knows (Account.detect). */
+  function servedByWriteOn(yes) {
+    served = Boolean(yes);
+  }
+
   async function viaFetch(url, opts, request, hasBodyBytes) {
     var targetUrl = opts.proxyUrl ? applyProxyPrefix(url, opts.proxyUrl) : url;
     var fetchOpts = { method: request.method, headers: request.headers };
@@ -116,7 +149,7 @@
       return await fetched(await fetch(targetUrl, fetchOpts));
     } catch (err) {
       var proto = pageProtocol();
-      var relayed = !opts.proxyUrl && (proto === 'http:' || proto === 'https:') ? await viaRelay(url, fetchOpts) : null;
+      var relayed = !served && !opts.proxyUrl && (proto === 'http:' || proto === 'https:') ? await viaRelay(url, fetchOpts) : null;
       if (relayed) return relayed;
       throw networkError(err, proto);
     }
@@ -156,8 +189,10 @@
   var WriteOnTransport = {
     aiRequest: aiRequest,
     httpRequest: httpRequest,
+    removeOtherWorkers: removeOtherWorkers,
     normalizeHeadersMap: normalizeHeadersMap,
-    applyProxyPrefix: applyProxyPrefix
+    applyProxyPrefix: applyProxyPrefix,
+    servedByWriteOn: servedByWriteOn
   };
 
   root.WriteOnTransport = WriteOnTransport;

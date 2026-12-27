@@ -13,6 +13,7 @@
   var Welcome = root.WriteOnWelcome;
   var Starting = root.WriteOnStarting;
   var Account = root.WriteOnAccount;
+  var Transport = root.WriteOnTransport;
   var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
   var SourceText = root.WriteOnSourceText;
@@ -45,7 +46,7 @@
     var purgeDeletedDrafts = app.purgeDeletedDrafts;
     var afterShelfChange = app.afterShelfChange;
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
-    var renderIdeas = app.renderIdeas;
+    var whoseUi = app.whoseUi; // whose turn it is, and the sync books (src/whose-ui.js, ADR 0086)
 
     /* --------------------------------------------------------------------------
      * The hosted app: sign-in, registration from an invitation, recovery codes,
@@ -63,6 +64,18 @@
       return Account.passkeys(creds, window.PublicKeyCredential);
     }
 
+    /** The same, for a change that may ask for the passkey again (docs/adr/0083): said on the change's own line, `id`, as it is asked. */
+    function accountKeysSaid(id) {
+      var keys = accountKeys();
+      return {
+        create: keys.create,
+        get: function (options) {
+          sayBeside(id, 'Use your passkey once more, to show it’s you…');
+          return keys.get(options);
+        }
+      };
+    }
+
     /*
      * Each result is said where it was asked for (HO-02, stream #259): a line beside the passkeys, the pages'
      * typeface, Sign out everywhere and the invitations, and one inside the confirmation, which stays open on a
@@ -77,6 +90,12 @@
       ACCOUNT_LINES.forEach(function (line) { el(line).textContent = ''; });
       Object.keys(ACCOUNT_FIELDS).forEach(function (name) { el(ACCOUNT_FIELDS[name].input).removeAttribute('aria-invalid'); });
       el(id).textContent = message || '';
+      if (message) inSight(id);
+    }
+
+    /** A result is seen where it is said (HO-02): on a phone its line may be just under the edge. */
+    function inSight(id) {
+      if (typeof el(id).scrollIntoView === 'function') el(id).scrollIntoView({ block: 'nearest' });
     }
 
     /**
@@ -237,6 +256,7 @@
 
     /** Signed in (by passkey, registration or a code): the button and the view follow. */
     function becomeSignedIn(user, view) {
+      whoseUi.arrive(user); // first: nothing of another account's is here when anything is sent (ADR 0086)
       account.user = user;
       renderAccountButton();
       showAccountView(view || 'signedIn');
@@ -366,21 +386,65 @@
 
     /** This page is signed out (by sign-out, sign-out everywhere, deletion or an ended session). */
     function signedOutHere(message) {
+      whoseUi.leave();
+      nobodySignedIn();
+      setAccountStatus(message);
+    }
+
+    /** The page as it is with no one signed in. */
+    function nobodySignedIn() {
       account.user = null;
       account.links = {};
       stopSync();
       renderAccountButton();
       noteSync(null);
-      setAccountStatus(message);
       showAccountView('signedOut');
     }
 
-    function signOutOfAccount() {
-      return Account.signOut(account.api).then(function (r) {
-        if (!r.ok) return serverFailed(r, onAccountLine);
-        signedOutHere('Signed out. Your drafts are still here, on this device.');
-        return true;
+    /** Another window signed someone in or out: this one is signed in as whoever it is now, or no one (ADR 0086). */
+    function followSession() {
+      if (!account.hosted) return Promise.resolve(null);
+      nobodySignedIn();
+      return account.api.get('/api/session').then(function (r) {
+        var user = r.json && r.json.user;
+        if (user && whoseUi.isTurnOf(user)) becomeSignedIn(user);
       });
+    }
+
+    function signOutOfAccount() {
+      var remove = el('accountSignOutRemove').checked;
+      return (remove ? allInAccount() : Promise.resolve(true)).then(function (ready) {
+        if (!ready) {
+          setAccountStatus(NOT_ALL_THERE);
+          return false;
+        }
+        return Account.signOut(account.api).then(function (r) { return r.ok ? signedOutOf(remove) : serverFailed(r, onAccountLine); });
+      });
+    }
+
+    /** Signed out: the drafts stay, or, asked to and nothing written since they were all sent, go from this device. */
+    function signedOutOf(remove) {
+      var user = account.user;
+      var goes = remove && !stillWaiting();
+      el('accountSignOutRemove').checked = false;
+      signedOutHere(goes ? 'Signed out. Your drafts are in your account, and no longer on this device.' : 'Signed out. Your drafts are still here, on this device.');
+      if (!goes) return true;
+      return whoseUi.takeAway(user.id).then(function () { return true; });
+    }
+
+    var NOT_ALL_THERE = 'Not everything here has reached your account yet, so nothing was removed and you’re still signed in. Try again in a moment, or untick the box to sign out and leave your drafts here.';
+
+    function stillWaiting() {
+      return Sync.waiting(syncBooks()[account.user.id], syncItems()) || app.recoveryUi.isUnread();
+    }
+
+    /** Whether all that is here is in the account, after a pass, or a second where the first found a draft changed in both places. */
+    function allInAccount() {
+      setAccountStatus('Checking that everything is in your account…');
+      app.settleTyping();
+      app.windowsUi.noteEdits();
+      function there(run) { return Boolean(run) && run.status === 'ok' && !run.failed && Boolean(account.user) && !stillWaiting(); }
+      return syncNow().then(function (run) { return there(run) || syncNow().then(there); });
     }
 
     function rowButton(label, name, attr, id) {
@@ -601,9 +665,9 @@
 
     /** Removed, the list is read again and focus goes back to the passkeys, where the result is said. */
     function removeAccountPasskey(id) {
-      return Account.removePasskey(account.api, id).then(function (r) {
+      return Account.removePasskey(account.api, id, accountKeysSaid('accountConfirmStatus')).then(function (r) {
         if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
-        sayBeside('accountPasskeysStatus', 'Passkey removed: it no longer signs you in.');
+        sayBeside('accountPasskeysStatus', 'Passkey removed: it no longer signs you in. Every other device is signed out; this one stays.');
         return loadAccountSettings().then(function () {
           el('accountAddPasskeyBtn').focus();
           return true;
@@ -617,17 +681,20 @@
       var name = el('accountPasskeyName').value.trim();
       btn.disabled = true;
       sayBeside('accountPasskeysStatus', 'Waiting for your passkey…');
-      return Account.addPasskey(account.api, accountKeys(), name).then(function (r) {
+      return Account.addPasskey(account.api, accountKeysSaid('accountPasskeysStatus'), name).then(function (r) {
         btn.disabled = false;
         if (!r.ok) return serverFailed(r, failedAt('accountPasskeysStatus'));
         el('accountPasskeyName').value = '';
         sayBeside('accountPasskeysStatus', (name ? '“' + name + '”' : 'Passkey') + ' added: it signs you in too.');
-        return loadAccountSettings();
+        return loadAccountSettings().then(function (loaded) {
+          inSight('accountPasskeysStatus'); // the list above it has a row more
+          return loaded;
+        });
       });
     }
 
     function makeNewRecoveryCodes() {
-      return Account.newRecoveryCodes(account.api).then(function (r) {
+      return Account.newRecoveryCodes(account.api, accountKeysSaid('accountConfirmStatus')).then(function (r) {
         if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
         showRecoveryCodes(r.recoveryCodes);
         setAccountStatus('Your new recovery codes: the old ones no longer work.');
@@ -647,9 +714,11 @@
     }
 
     function deleteTheAccount(name) {
-      return Account.deleteAccount(account.api, name).then(function (r) {
+      return Account.deleteAccount(account.api, name, accountKeysSaid('accountConfirmStatus')).then(function (r) {
         if (!r.ok) return serverFailed(r, failedAt('accountConfirmStatus'));
+        var gone = account.user.id;
         signedOutHere(Account.DELETED);
+        whoseUi.forgetAccount(gone);
         el('accountSignInBtn').focus();
         return true;
       });
@@ -770,9 +839,12 @@
       bindSaveTip();
       hosted.bindHistory();
       hosted.bindAiKeys();
-      account.api = Account.client(fetch.bind(window));
+      account.api = makingRoom(whoseUi.apiFor(function () { return account.user; }));
       return Account.detect(account.api, location.protocol).then(function (found) {
         account.hosted = found.hosted;
+        Transport.servedByWriteOn(found.hosted);
+        if (found.user) whoseUi.arrive(found.user);
+        else if (found.hosted) whoseUi.leave(); // the session ended while the page was closed
         account.user = found.user;
         renderAccountButton();
         if (found.user) startSync();
@@ -808,26 +880,7 @@
 
     var SYNC_AFTER_SAVE_MS = 3000;
     var SYNC_EVERY_MS = 60000;
-    var sync = { books: null, running: null, again: false, soon: null, every: null, welcome: null, blank: null };
-
-    function syncBooks() {
-      if (!sync.books) {
-        try {
-          sync.books = Sync.readBooks(localStorage.getItem(Sync.STORAGE_KEY));
-        } catch (_) {
-          sync.books = {};
-        }
-      }
-      return sync.books;
-    }
-
-    function keepSyncBooks() {
-      try {
-        localStorage.setItem(Sync.STORAGE_KEY, JSON.stringify(syncBooks()));
-      } catch (_) {
-        // the next pass finds the same drafts again; nothing is lost
-      }
-    }
+    var sync = { running: null, again: false, soon: null, every: null, retry: null, limits: Sync.limits(), welcome: null, blank: null };
 
     function syncBody(doc) {
       return Sync.body(doc, Core.serializeWorkingMarkdown(doc, { omitImagePayloads: true }));
@@ -849,6 +902,10 @@
       return text === sync.blank;
     }
 
+    function syncBooks() {
+      return whoseUi.books();
+    }
+
     function syncItems() {
       return state.docs.map(function (doc) {
         var sent = syncBody(doc);
@@ -862,7 +919,7 @@
       fresh.title = draft.title;
       var doc = old ? SourceText.takeIn(old, fresh) : fresh;
       doc.updatedAt = draft.updatedAt || Date.now();
-      doc.editedAt = doc.updatedAt;
+      doc.editedAt = Math.max(doc.updatedAt, old && old.editedAt ? old.editedAt + 1 : 0); // later than here, though the server's clock is behind: another window takes it as the newer (ADR 0081)
       // Words written on another device aren't today's words here.
       state.seenDrafts[doc.id] = { text: Core.serializeWorkingMarkdown(doc, { forComparing: true }), at: doc.editedAt };
       return doc;
@@ -897,6 +954,7 @@
      */
     function serverSignedOut() {
       if (!account.user) return;
+      whoseUi.leave();
       account.user = null;
       account.links = {};
       stopSync();
@@ -923,12 +981,29 @@
       toggleDraftsSidebar(true);
     }
 
-    function afterSyncPass(run) {
-      var book = syncBooks()[account.user.id];
-      if (state.sourceMode) run.changes = []; // Source was opened meanwhile and shows the text from before: the next pass fetches them again
+    /** Source shows the words from before, or another window's words wait for the page: nothing to send or take just now. */
+    function cannotTake() {
+      return state.sourceMode || app.windowsUi.holding();
+    }
+
+    /** Whether Source, or a form of the draft's own, was opened meanwhile and shows the draft from before what came in. */
+    function showsOlder() {
+      return cannotTake() || app.windowsUi.midForm();
+    }
+
+    /** The pass under the name; the time beside it is the last pass that sent everything. */
+    function sayPass(run) {
+      var all = run.status === 'ok' && !run.full && !run.busy;
+      showSyncStatus(Sync.message(run), all ? Sync.syncedAt(new Date()) : undefined);
+      sendAgainAfter(run);
+    }
+
+    function afterSyncPass(user, run) {
+      var book = syncBooks()[user.id];
+      if (showsOlder()) run.changes = []; // the next pass fetches them again
       var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
-      keepSyncBooks();
-      showSyncStatus(Sync.message(run), run.status === 'ok' ? Sync.syncedAt(new Date()) : undefined);
+      whoseUi.keep(user.id);
+      sayPass(run);
       if (applied.touched.length || applied.dropped.length) {
         state.docs = applied.docs;
         applied.dropped.forEach(function (id) {
@@ -938,15 +1013,40 @@
         keepADraftShown();
         app.finishUi.arrived(); // a finished draft changed on another device is taken as it comes (OQ-09, ADR 0065)
         renderPageBlocks();
+        app.refreshBrief();
         saveToStorage();
       }
       if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
       var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
-      noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date() });
+      noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date(), full: run.full > 0, busy: run.busy });
       if (run.status === 'signedOut') {
         serverSignedOut();
         showToast(Sync.message(run, new Date()));
       }
+    }
+
+    /** Saves waiting out the server's 429 go by themselves once its Retry-After has passed (ADR 0085). */
+    function sendAgainAfter(run) {
+      clearTimeout(sync.retry);
+      if (run.busy) sync.retry = setTimeout(syncNow, Math.max(0, sync.limits.until - Date.now()));
+    }
+
+    /** `api`, telling the sync when something was deleted through it (a version, a draft's history, or older ones by a shorter retention), so a full account is tried again. */
+    function makingRoom(api) {
+      function watch(call) {
+        return function (route, body) {
+          return call(route, body).then(function (r) {
+            if (r.status === 200) Sync.release(sync.limits);
+            return r;
+          });
+        };
+      }
+      var del = watch(api.del);
+      var put = watch(api.put);
+      return Object.assign({}, api, {
+        del: del,
+        put: function (route, body) { return route === '/api/settings/history' ? put(route, body) : api.put(route, body); }
+      });
     }
 
     /*
@@ -967,13 +1067,12 @@
       ShelfSync.NAMES.forEach(function (name) { state.settings[name] = SHELF_SETTINGS[name](next[name]); });
       saveSettings();
       refreshStatsAndLabIndicators();
-      renderIdeas();
-      app.renderLawWeek();
+      app.fields.listsCame();
     }
 
-    function syncShelves(user, run) {
+    function syncShelves(api, user, run) {
       var sent = ShelfSync.pick(state.settings);
-      return ShelfSync.pass(account.api, Sync.book(syncBooks(), user.id), sent).then(function (shelved) {
+      return ShelfSync.pass(api, Sync.book(syncBooks(), user.id), sent).then(function (shelved) {
         if (shelved.status === 'ok' && account.user === user) takeShelves(sent, shelved.shelves);
         run.status = shelved.status;
         return run;
@@ -988,20 +1087,34 @@
         return sync.running;
       }
       if (state.sourceMode) return Promise.resolve(null);
-      if (purgeDeletedDrafts()) afterShelfChange();
-      var user = account.user;
-      sync.running = Sync.pass(account.api, Sync.book(syncBooks(), user.id), syncItems()).then(function (run) {
-        return run.status === 'ok' && account.user === user ? syncShelves(user, run) : run;
+      // One window at a time, each from what the last one stored: no older draft is sent, and none twice (ADR 0081).
+      sync.running = app.windowsUi.oneAtATime(function () {
+        return app.windowsUi.look().then(syncPass);
       }).then(function (run) {
-        return run.status === 'ok' && account.user === user ? hosted.syncLog(user, run) : run;
-      }).then(function (run) {
-        if (account.user === user) afterSyncPass(run);
         sync.running = null;
         if (!sync.again) return run;
         sync.again = false;
         return syncNow();
       });
       return sync.running;
+    }
+
+    function syncPass() {
+      var user = account.user;
+      if (!user || cannotTake() || !whoseUi.ready(user)) return null;
+      if (purgeDeletedDrafts()) afterShelfChange();
+      var book = Sync.book(syncBooks(), user.id);
+      var api = whoseUi.apiFor(function () { return user; }); // this pass's, whoever signs in while it runs
+      whoseUi.begun();
+      return Sync.pass(api, book, syncItems(), sync.limits, Date.now()).then(function (run) {
+        return run.status === 'ok' && account.user === user ? syncShelves(api, user, run) : run;
+      }).then(function (run) {
+        return run.status === 'ok' && account.user === user ? hosted.syncLog(user, run) : run;
+      }).then(function (run) {
+        app.windowsUi.meetStored(); // what another window wrote meanwhile is no draft the server's may be written over; nor is this one's turn, if that window signed them out
+        if (account.user === user) afterSyncPass(user, run);
+        return run;
+      }).finally(function () { whoseUi.ended(user.id); });
     }
 
     /** After a save here, a pass a few seconds later (saves come with typing). */
@@ -1027,15 +1140,12 @@
     function stopSync() {
       clearInterval(sync.every);
       clearTimeout(sync.soon);
+      clearTimeout(sync.retry);
+      sync.limits = Sync.limits();
       sync.every = null;
       window.removeEventListener('online', syncNow);
       window.removeEventListener('focus', syncWhenBack);
       showSyncStatus('', '');
-    }
-
-    /** A draft deleted here goes from the server too, now or at the next pass. */
-    function forgetSyncedDraft(docId) {
-      if (Sync.forget(syncBooks(), docId)) keepSyncBooks();
     }
 
     return {
@@ -1055,8 +1165,11 @@
       syncSoon: syncSoon,
       syncBooks: syncBooks,
       syncBody: syncBody,
-      draftFromServer: draftFromServer,
-      forgetSyncedDraft: forgetSyncedDraft
+      syncItems: syncItems,
+      syncSum: syncSum,
+      followSession: followSession,
+      showSyncStatus: showSyncStatus,
+      draftFromServer: draftFromServer
     };
   }
 

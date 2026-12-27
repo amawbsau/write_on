@@ -13,6 +13,7 @@
   var DraftLists = root.WriteOnDraftLists;
   var Folders = root.WriteOnFolders;
   var Tags = root.WriteOnTags;
+  var Windows = root.WriteOnWindows;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the list drawn, the page's
@@ -43,7 +44,8 @@
       if (!list) return;
       app.renderLawWeekLine();
       var counts = DraftLists.counts(state.docs);
-      el('draftsCountLabel').textContent = 'Library (' + counts.drafts + ')';
+      // The count is a part of its own: a phone's bar draws the word alone (phone.css), its name still says both.
+      el('draftsCountLabel').innerHTML = 'Library<span class="wo-drafts-count"> (' + Number(counts.drafts) + ')</span>';
       renderListButtons(counts);
       if (!state.draftsOpen) return;
       list.innerHTML = '';
@@ -164,7 +166,7 @@
       app.showToast('Folder deleted', {
         label: 'Undo',
         run: function () {
-          state.settings.draftFolders = before;
+          state.settings.draftFolders = Windows.joinList(state.settings.draftFolders, out.folders, before);
           out.moved.forEach(function (id) {
             var doc = app.draftById(id);
             if (doc) Folders.moveTo(doc, name);

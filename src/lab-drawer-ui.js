@@ -24,6 +24,7 @@
   var Readers = root.WriteOnReaders;
   var ReviewInk = root.WriteOnReviewInk;
   var Shelves = root.WriteOnShelves;
+  var Windows = root.WriteOnWindows;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the AI options it wires and
@@ -259,14 +260,12 @@
       el('problemsWho').focus();
     }
 
-    // The card's form keeps what is typed until it is kept, even if a sync redraws the tab meanwhile.
-    var positioningEdited = false;
-
     var POSITIONING_FIELDS = {
       who: 'positioningWho', problem: 'positioningProblem', different: 'positioningDifferent',
       // Read through the laws (issue #166, ML2, option L4).
       word: 'positioningWord', firstIn: 'positioningFirstIn', rung: 'positioningRung', givenUp: 'positioningGivenUp'
     };
+    var POSITIONING_WORDS = { use: 'positioningUse', avoid: 'positioningAvoid', rivalWords: 'positioningRivalWords' };
     var POSITIONING_PROOFS = ['positioningProof1', 'positioningProof2', 'positioningProof3'];
 
     function renderPositioning() {
@@ -275,25 +274,30 @@
       renderLawAsks();
       renderWordSuggest();
       renderLadders();
-      if (positioningEdited) return;
-      var card = Positioning.card(state.settings.positioning);
-      Object.keys(POSITIONING_FIELDS).forEach(function (f) { el(POSITIONING_FIELDS[f]).value = card[f]; });
-      POSITIONING_PROOFS.forEach(function (id, i) { el(id).value = card.proofs[i] || ''; });
-      el('positioningUse').value = card.use.join(', ');
-      el('positioningAvoid').value = card.avoid.join(', ');
-      el('positioningRivalWords').value = card.rivalWords.join(', ');
+      drawPositioningForm(app.fields.follow);
     }
 
-    function readPositioningForm() {
-      var card = {
-        proofs: POSITIONING_PROOFS.map(function (id) { return el(id).value; }),
-        use: Positioning.words(el('positioningUse').value),
-        avoid: Positioning.words(el('positioningAvoid').value),
-        rivalWords: Positioning.words(el('positioningRivalWords').value),
-        ladders: Positioning.card(state.settings.positioning).ladders
-      };
-      Object.keys(POSITIONING_FIELDS).forEach(function (f) { card[f] = el(POSITIONING_FIELDS[f]).value; });
+    /** The card in its form, by `show`(fields, their texts): what is typed stays until it is kept, whatever comes in meanwhile. */
+    function drawPositioningForm(show) {
+      var card = Positioning.card(state.settings.positioning);
+      Object.keys(POSITIONING_FIELDS).forEach(function (f) { show([el(POSITIONING_FIELDS[f])], [card[f]]); });
+      show(POSITIONING_PROOFS.map(el), POSITIONING_PROOFS.map(function (id, i) { return card.proofs[i] || ''; }));
+      Object.keys(POSITIONING_WORDS).forEach(function (f) { show([el(POSITIONING_WORDS[f])], [card[f].join(', ')]); });
+    }
+
+    /** The form as a stored list, each field read by `read`; the ladders as they are. */
+    function readPositioningForm(read) {
+      var card = { proofs: POSITIONING_PROOFS.map(el).map(read), ladders: ladders() };
+      Object.keys(POSITIONING_WORDS).forEach(function (f) { card[f] = Positioning.words(read(el(POSITIONING_WORDS[f]))); });
+      Object.keys(POSITIONING_FIELDS).forEach(function (f) { card[f] = read(el(POSITIONING_FIELDS[f])); });
       return Positioning.fromCard(card);
+    }
+
+    /** The card with what was changed in its form since each field was drawn (ADR 0081). */
+    function editedPositioning() {
+      var typed = readPositioningForm(function (field) { return field.value; });
+      var joined = Windows.joinList(state.settings.positioning, readPositioningForm(app.fields.was), typed, Positioning.placeOf);
+      return Positioning.fromCard(Positioning.card(joined));
     }
 
     /* The card and the reader's ladder read through the laws (issue #166, ML2, options L4 and L7;
@@ -332,7 +336,6 @@
       words.forEach(function (w) {
         holder.appendChild(ideaButton('Use “' + w + '”', 'wo-btn-outline wo-btn-xs', function () {
           el('positioningWord').value = w;
-          positioningEdited = true;
           el('positioningWord').focus();
         }));
       });
@@ -516,15 +519,15 @@
         from.li.classList.remove('is-dragging');
         var over = (document.elementFromPoint && document.elementFromPoint(ev.clientX, ev.clientY)) || ev.target;
         var to = rungFrom(over);
-        if (to && to.ladder === from.ladder && to.rung !== from.rung) moveRung(from.ladder, from.rung, to.rung);
+        if (from.li.isConnected && to && to.ladder === from.ladder && to.rung !== from.rung) moveRung(from.ladder, from.rung, to.rung);
       });
     }
 
     /** Keep the card as a setting, for every draft; redraw the Lab, whose positioning lens reads it. Signed in, it syncs. */
     function savePositioning() {
-      state.settings.positioning = readPositioningForm();
-      positioningEdited = false;
+      state.settings.positioning = editedPositioning();
       saveSettings();
+      drawPositioningForm(function (fields, texts) { fields.forEach(function (field, i) { app.fields.draw(field, texts[i]); }); });
       refreshStatsAndLabIndicators();
       renderIdeas();
       syncSoon();
@@ -542,7 +545,6 @@
       });
       shelfForm('problems', -1);
       el('problemsNotes').addEventListener('input', renderProblemOffers);
-      el('positioningForm').addEventListener('input', function () { positioningEdited = true; });
       el('positioningForm').addEventListener('submit', function (ev) {
         ev.preventDefault();
         savePositioning();

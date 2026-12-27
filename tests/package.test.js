@@ -6,6 +6,8 @@ var fs = require('node:fs');
 var path = require('node:path');
 var execFileSync = require('node:child_process').execFileSync;
 
+var Policy = require('../scripts/page-policy.js');
+
 var ROOT = path.resolve(__dirname, '..');
 
 test('Standalone write_on.html has zero external dependencies, embedded Alegreya Sans fonts, and valid script balance', function () {
@@ -73,6 +75,16 @@ test('Electron and iPad build scripts pass Node syntax validation', function () 
   });
 });
 
+test('every page a build ships is the committed one with its script allowed by hash', function () {
+  var shipped = Policy.byHash(fs.readFileSync(path.join(ROOT, 'write_on.html'), 'utf8'));
+  ['Write_On-browser', 'Write_On-ipad-pwa', 'Write_On-ipad-scriptable'].forEach(function (name) {
+    assert.ok(fs.readFileSync(path.join(ROOT, 'dist', name, 'write_on.html'), 'utf8') === shipped, name);
+  });
+  var packed = require('@electron/asar').extractFile(path.join(ROOT, 'dist', 'Write_On-win32-x64', 'resources', 'app.asar'), 'write_on.html');
+  assert.ok(packed.equals(Buffer.from(shipped)), 'app.asar');
+  assert.match(Policy.META.exec(fs.readFileSync(path.join(ROOT, 'dist', 'Write_On-ipad-pwa', 'index.html'), 'utf8'))[1], /script-src 'self' 'sha256-[^']+' file:;.*img-src 'self'/);
+});
+
 test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, and zip archive', function () {
   var exePath = path.join(ROOT, 'dist', 'Write_On-win32-x64', 'Write_On.exe');
   var asarPath = path.join(ROOT, 'dist', 'Write_On-win32-x64', 'resources', 'app.asar');
@@ -100,9 +112,19 @@ test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, 
     return p.replace(/\\/g, '/');
   });
   var stray = shipped.filter(function (p) {
-    return !/^\/(electron(\/(main|preload|navigation|window-options|ipc-guard|launch|spelling|about|recent-files|disk-check|app-menu)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|dictionaries(\/([a-z]{2,3}(-[A-Za-z]+)*-\d+-\d+\.bdic|LICENSES\.txt|manifest\.json))?|package\.json)$/.test(p);
+    return !/^\/(electron(\/(main|preload|navigation|window-options|ipc-guard|bridge-calls|net-request|oauth-callback|launch|spelling|about|recent-files|disk-check|app-menu)\.js|\/icon\.(png|ico))?|write_on\.html|drawing(\/(write-on-drawing\.js|THIRD-PARTY-LICENSES\.txt|manifest\.json))?|dictionaries(\/([a-z]{2,3}(-[A-Za-z]+)*-\d+-\d+\.bdic|LICENSES\.txt|manifest\.json))?|package\.json)$/.test(p);
   });
   assert.deepEqual(stray, [], 'app.asar holds only electron/, write_on.html, drawing/, dictionaries/ and package.json');
+  // The package says the version package.json has: About reads it from the packed package.json
+  // (app.getVersion), and Windows reads it from the exe's version resource (docs/RELEASING.md).
+  var version = require('../package.json').version;
+  assert.equal(JSON.parse(require('@electron/asar').extractFile(asarPath, 'package.json').toString('utf8')).version, version, 'app.asar\'s package.json');
+  var exe = fs.readFileSync(exePath);
+  ['FileVersion', 'ProductVersion'].forEach(function (key) {
+    // A version resource entry: the key, its NUL, padding to four bytes, then the value.
+    var found = ['\0', '\0\0'].some(function (gap) { return exe.includes(Buffer.from(key + gap + version + '\0', 'utf16le')); });
+    assert.ok(found, 'Write_On.exe says its ' + key + ' is ' + version);
+  });
   // The spelling dictionaries ship in the package (docs/adr/0051): each file the manifest lists, as committed, with their licences.
   var spellingManifest = require('../dictionaries/manifest.json');
   spellingManifest.languages.map(function (l) { return l.file; }).concat(['LICENSES.txt', 'manifest.json']).forEach(function (name) {
@@ -120,6 +142,43 @@ test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, 
 
   // Verify zip archive integrity using Python zipfile -t
   execFileSync('python3', ['-m', 'zipfile', '-t', zipPath], { stdio: 'pipe' });
+});
+
+// ADR 0087: the fuses, read from the built Write_On.exe itself: after this mark, the wire's version, how many
+// there are, then one character each in Electron's order ('1' on, '0' off).
+test('Write_On.exe ships this Electron with its fuses set, and app.asar\'s own hash to check it against', function () {
+  var dir = path.join(ROOT, 'dist', 'Write_On-win32-x64');
+  var exe = fs.readFileSync(path.join(dir, 'Write_On.exe'));
+  var mark = Buffer.from('dL7pKGdnNz796PbbjQWNKmHXBZaB9tsX');
+  var at = exe.indexOf(mark);
+  assert.ok(at !== -1 && exe.indexOf(mark, at + 1) === -1, 'one fuse wire');
+  var wire = exe.subarray(at + mark.length);
+  assert.equal(wire[0], 1, 'the wire this test reads');
+  assert.deepEqual(wire.subarray(2, 2 + wire[1]).toString('latin1').split(''), [
+    '0', // run as Node
+    '1', // cookies encrypted
+    '0', // NODE_OPTIONS
+    '0', // --inspect
+    '1', // app.asar checked against the hash in the .exe
+    '1', // the app only from app.asar
+    '0', // a V8 snapshot of the browser process's own
+    '1', // file: as it was: without it the page may not use localStorage, where the drafts are
+    '1' // WebAssembly's trap handlers
+  ]);
+
+  assert.equal(fs.readFileSync(path.join(dir, 'version'), 'utf8').trim(), require('electron/package.json').version, 'the Electron the journeys ran on');
+  assert.ok(exe.includes('Electron/' + require('electron/package.json').version), 'and the .exe is that one');
+
+  // What Electron compares on Windows: SHA-256 of the archive's header, held as a resource of the .exe.
+  var header = require('@electron/asar').getRawHeader(path.join(dir, 'resources', 'app.asar')).headerString;
+  var resources = require('resedit').NtExecutableResource.from(require('resedit').NtExecutable.from(exe)).entries;
+  var integrity = resources.filter(function (r) { return r.type === 'INTEGRITY' && r.id === 'ELECTRONASAR'; });
+  assert.equal(integrity.length, 1);
+  assert.deepEqual(JSON.parse(Buffer.from(integrity[0].bin).toString('utf8')), [{
+    file: 'resources\\app.asar',
+    alg: 'SHA256',
+    value: require('node:crypto').createHash('sha256').update(header).digest('hex')
+  }]);
 });
 
 test('the committed drawing bundle is what a build from the pinned packages gives, byte for byte', async function () {
@@ -252,9 +311,10 @@ test('iPad PWA bundle includes valid PNG icons, manifest, offline SW, zip, and l
         writeHead: function (code, hdrs) { this.statusCode = code; this.headers = hdrs || {}; },
         end: function (data) { this.body = Buffer.isBuffer(data) ? data : Buffer.from(String(data || '')); resolve(this); }
       };
-      serveMod.handleIpadRequest(pwaDir, { url: '/__writeon_proxy?url=' + encodeURIComponent(blockedProxyTargets[p]), method: 'GET', headers: {} }, resObj);
+      serveMod.handleIpadRequest(pwaDir, { url: '/__writeon_proxy?url=' + encodeURIComponent(blockedProxyTargets[p]), method: 'GET', headers: { host: 'localhost:8080', 'x-writeon-relay': '1' }, socket: { localPort: 8080 } }, resObj);
     });
     assert.equal(bRes.statusCode, 403, 'Expected 403 for blocked proxy target: ' + blockedProxyTargets[p]);
+    assert.match(String(bRes.body), /^(Proxy allows https|Blocked)/, 'refused for its address');
     assert.equal(bRes.headers['X-WriteOn-Proxy'], '1');
   }
 

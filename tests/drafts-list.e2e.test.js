@@ -129,7 +129,9 @@ test('Drafts, Finished and Recently deleted are one switch under the search; the
   // The button and "Last backed up…" beside it share the foot (EN-01, tests/backups.e2e.test.js).
   var foot = $(ctx, '#backupDraftsBtn').parentNode;
   assert.equal(sidebar.lastElementChild, foot, 'Back up all drafts at the foot');
-  assert.equal($(ctx, '#draftsList').nextElementSibling, foot, 'the list takes the height above it');
+  var apart = $(ctx, '#draftsList').nextElementSibling;
+  assert.deepEqual([apart.id, apart.classList.contains('wo-hidden')], ['draftsApart', true], 'nothing of another account is here (ADR 0086)');
+  assert.equal(apart.nextElementSibling, foot, 'the list takes the height above it');
   shelves.querySelector('[data-list="deleted"]').click();
   assert.equal(shelves.querySelector('[data-list="deleted"]').getAttribute('aria-current'), 'true');
   await appDom.closeApp(ctx.dom);

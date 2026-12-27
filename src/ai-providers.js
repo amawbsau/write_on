@@ -128,6 +128,10 @@
     };
   }
 
+  function geminiHeaders(apiKey) {
+    return { 'x-goog-api-key': apiKey };
+  }
+
   function ollamaBase(baseUrl) {
     return (baseUrl || 'http://localhost:11434').replace(/\/+$/, '');
   }
@@ -180,10 +184,8 @@
       }
     },
     gemini: {
-      headers: noHeaders,
-      url: function (p) {
-        return 'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(p.apiKey || '');
-      },
+      headers: geminiHeaders,
+      url: function () { return 'https://generativelanguage.googleapis.com/v1beta/models'; },
       read: function (json) {
         return listOf(json.models)
           .filter(function (m) {
@@ -320,9 +322,8 @@
         url:
           'https://generativelanguage.googleapis.com/v1beta/models/' +
           encodeURIComponent(c.model) +
-          ':generateContent?key=' +
-          encodeURIComponent(c.apiKey),
-        options: jsonPost({}, {
+          ':generateContent',
+        options: jsonPost(geminiHeaders(c.apiKey), {
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents: [{ role: 'user', parts: [{ text: userPrompt }] }]
         }),

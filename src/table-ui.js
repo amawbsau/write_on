@@ -70,7 +70,7 @@
 
     /** A cell's words as they will read: its takes settled, its Markdown as an export renders it. */
     function shownHtml(source) {
-      return Publish.renderHtmlRuns(Core.citationsAsText(Core.resolveInlineClean(source), app.activeDoc()), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
+      return Publish.renderScreenRuns(Core.citationsAsText(Core.resolveInlineClean(source), app.activeDoc()), { parseInlineRuns: Core.parseInlineRuns, imageUrlMap: imageMap() }).html;
     }
 
     /** A cell's Markdown in the draft, or '' once its table has gone or changed shape. */
@@ -113,8 +113,27 @@
       var block = tableBlock(blockId);
       if (!block) return;
       app.typeInBlock(blockId, function () {
-        store(block, Tables.setCell(modelOf(block), r, c, box.textContent.replace(/\u00a0/g, ' ')));
+        store(block, Tables.setCell(modelOf(block), r, c, app.spacedCopy(box).textContent.replace(/\u00a0/g, ' ')));
       });
+    }
+
+    /** A cell of the page as a drop has it (src/drop-ui.js): its Markdown, and how to store it again, with the caret `caret` letters in when one is given. */
+    function cellAt(box) {
+      var blockId = box.closest('.wo-block').getAttribute('data-block-id');
+      var r = Number(box.getAttribute('data-r'));
+      var c = Number(box.getAttribute('data-c'));
+      return {
+        text: sourceOf(blockId, r, c),
+        put: function (text, caret) {
+          var block = tableBlock(blockId);
+          store(block, Tables.setCell(modelOf(block), r, c, text));
+          redraw(blockNode(blockId), block);
+          app.blockChanged(blockId);
+          if (caret === undefined) return;
+          focusCell(blockId, r, c);
+          app.placeCaretAt(cellBox(blockId, r, c), caret);
+        }
+      };
     }
 
     function focusCell(blockId, r, c) {
@@ -375,7 +394,7 @@
       });
     }
 
-    return { build: build, redraw: redraw, focus: focus, insert: insert, pasteInCell: pasteInCell, startFromTyped: startFromTyped, syncMenu: syncMenu, bind: bind };
+    return { build: build, cellAt: cellAt, redraw: redraw, focus: focus, insert: insert, pasteInCell: pasteInCell, startFromTyped: startFromTyped, syncMenu: syncMenu, bind: bind };
   }
 
   root.WriteOnTableUi = { install: install };

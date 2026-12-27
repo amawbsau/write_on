@@ -21,9 +21,12 @@ if [ -r "$conf" ]; then . "$conf"; fi
 # working directory, not --project-directory.
 (cd "$here" && docker compose --project-directory "$here" exec -T server node backup.js)
 
+# When the last off-site copy finished: `deploy.sh status` and `upgrade` read its age.
+copied() { touch "$backups/.last-offsite"; echo "Copied to $1"; }
+
 case "$OFFSITE" in
   "") echo "No off-site copy: set OFFSITE in $conf (RUNBOOK.md, \"Off-site copies\")." ;;
-  rsync:*) rsync -a -e "ssh -p $OFFSITE_SSH_PORT" "$backups/" "${OFFSITE#rsync:}" && echo "Copied to ${OFFSITE#rsync:}" ;;
-  rclone:*) rclone copy "$backups" "${OFFSITE#rclone:}" && echo "Copied to ${OFFSITE#rclone:}" ;;
+  rsync:*) rsync -a -e "ssh -p $OFFSITE_SSH_PORT" "$backups/" "${OFFSITE#rsync:}" && copied "${OFFSITE#rsync:}" ;;
+  rclone:*) rclone copy "$backups" "${OFFSITE#rclone:}" && copied "${OFFSITE#rclone:}" ;;
   *) echo "OFFSITE must start with rsync: or rclone:, not \"$OFFSITE\"" >&2; exit 1 ;;
 esac

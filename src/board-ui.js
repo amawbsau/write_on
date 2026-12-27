@@ -378,11 +378,13 @@
         renames: mine.plan.renames,
         theme: Drawings.theme(document.documentElement.dataset.scheme),
         labels: { name: 'Board', canvas: 'Board canvas', newCard: Board.NEW_TAG },
+        openLink: app.drawingUi.openLink,
         onChange: onChange
       }).then(function (canvas) {
         if (board !== mine) return canvas.close();
         mine.canvas = canvas;
         setNote('', false);
+        if (canvas.leftOut) app.showToast(Board.LEFT_OUT, null, Drawings.LEFT_OUT_MS);
         sync(mine.plan.inStep);
         if (!stored) canvas.fit();
       });
@@ -392,6 +394,7 @@
     function open() {
       if (board || !app.activeDoc()) return Promise.resolve();
       if (state.sourceMode) app.toggleSourceMode();
+      app.earPassUi.stopIfReading(); // the page it marks is behind the Board
       app.modal.closePopovers();
       board = { canvas: null, plan: null, places: [], pending: null, applied: false, changed: false, timer: null, dressTimer: null, dressKey: '', at: state.activeBlockId };
       showPlace();

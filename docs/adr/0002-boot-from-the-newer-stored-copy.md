@@ -17,5 +17,5 @@ Rev_04 keeps two copies of the drafts in the browser: localStorage (the primary 
 ## Consequences
 
 - After the switch the recovery copy is written back to localStorage where it fits; a toast says the drafts were restored.
-- The rule compares `updatedAt`, which only the active draft's save sets: a recovery copy that differs only in an inactive draft counts as no newer. That matches how saves happen.
+- The rule compares `updatedAt`, which the active draft's save sets (and, since [ADR 0081](0081-several-windows-on-the-same-drafts.md), a mark on any draft): a recovery copy that differs otherwise only in an inactive draft counts as no newer. That matches how saves happen.
 - Tested by `tests/storage-policy.test.js` (the rule) and `tests/browser.journey.test.js` (both cases, in Chromium with real IndexedDB).

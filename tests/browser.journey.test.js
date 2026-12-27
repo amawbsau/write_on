@@ -2076,22 +2076,26 @@ function onScreen(b) {
   return b.shown && b.left >= 0 && b.right <= b.vw && b.top >= 0 && b.bottom <= b.vh;
 }
 
-test('on a phone, the top bar shows the whole title of a short draft, the save status\'s nib and Publish', async function () {
+test('on a phone, the top bar shows the whole title of a short draft and the save status\'s nib, and Publish is in More', async function () {
   var s = await openApp(PHONE);
   try {
     await s.page.fill('#docTitleInput', 'A short essay on walking');
     await s.page.keyboard.press('Enter');
-    var b = await boxesOf(s.page, ['docTitleInput', 'saveNib', 'publishModalBtn']);
+    var b = await boxesOf(s.page, ['docTitleInput', 'saveNib']);
     b.forEach(function (x) { assert.ok(onScreen(x) && x.inTopbar && x.hit, x.id + ' is on screen in the top bar: ' + JSON.stringify(x)); });
     assert.equal(await s.page.evaluate(function () {
       var t = document.getElementById('docTitleInput');
       return t.scrollWidth <= t.clientWidth;
     }), true, 'the whole title shows');
     assert.ok(b[1].width >= 44 && b[1].height >= 44, 'the nib is a 44 px target (U12): ' + JSON.stringify(b[1]));
-    assert.ok(b[2].width >= 44 && b[2].height >= 44, 'Publish is a 44 px target');
     assert.equal(await s.page.getAttribute('#saveStatus', 'aria-live'), 'polite', 'the status still says what it means');
     assert.equal(await s.page.getAttribute('#saveNib', 'aria-labelledby'), 'saveStatus', 'and names the nib');
-    await s.page.click('#publishModalBtn');
+    assert.equal(await s.page.isVisible('#publishModalBtn'), false, 'Publish has left the top bar for More (slice phone-bar)');
+    await s.page.click('#mobileMoreBtn');
+    var publish = (await boxesOf(s.page, ['mobilePublishBtn']))[0];
+    assert.ok(onScreen(publish) && publish.hit, 'in view in the sheet: ' + JSON.stringify(publish));
+    assert.ok(publish.width >= 44 && publish.height >= 44, 'Publish is a 44 px target');
+    await s.page.click('#mobilePublishBtn');
     assert.equal(await visible(s.page, 'publishModal'), true, 'Publish opens');
     assert.deepEqual(s.errors, []);
   } finally {
@@ -2177,8 +2181,8 @@ test('on a phone, More opens a sheet in five groups (Help since T1) above the bo
     assert.ok(sheet.left >= 0 && sheet.right <= sheet.vw && sheet.top >= 0, 'the sheet fits the screen: ' + JSON.stringify(sheet));
     assert.ok(sheet.bottom <= sheet.barTop, 'the sheet sits above the bottom bar: ' + JSON.stringify(sheet));
     assert.deepEqual(sheet.items, ['write', 'edits', 'review', 'mobileBoardBtn', 'mobileStatsBtn', 'mobileSourceBtn', 'mobileSpineBtn', 'mobileEarBtn',
-      'mobileTimelapseBtn', 'mobileFocusBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileDrawingBtn', 'mobileFileBtn', 'mobileSettingsBtn', 'mobileTourBtn', 'mobileTutorialBtn'],
-    'Overflow, Lab and Publish are in the bars, not in More');
+      'mobileTimelapseBtn', 'mobileFocusBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileDrawingBtn', 'mobileFileBtn', 'mobileSettingsBtn', 'mobilePublishBtn', 'mobileTourBtn', 'mobileTutorialBtn'],
+    'Overflow and Lab are in the bar, not in More; Publish is in More (slice phone-bar)');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();

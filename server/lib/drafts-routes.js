@@ -7,6 +7,8 @@
 //   GET    /api/drafts                                  -> { drafts }   (no text)
 //   POST   /api/drafts  { title, text, meta }           -> 201 { draft }   a new draft
 //   POST   /api/drafts  { id, base, title, text, meta } -> { draft }, or 409 { error: 'conflict', draft }
+//          a save past the writer's limit    -> 429 too_many_requests, with Retry-After
+//          one past what a writer may store  -> 507 storage_full: nothing changed, nothing deleted
 //   GET    /api/drafts/draft?id=                        -> { draft }    with its current text and meta
 //   DELETE /api/drafts/draft?id=                        -> { deleted: true }   with every version
 //   GET    /api/drafts/versions?id=                     -> { versions } newest first, no text
@@ -40,6 +42,7 @@ function draftsRoutes(options) {
 
   async function save(req) {
     var userId = who(req);
+    http.limited(options.limit, userId);
     var saved = drafts.save(userId, await http.readJson(req, BODY_MAX));
     if (saved.conflict) return { status: 409, json: { error: 'conflict', draft: saved.draft } };
     return { status: saved.created ? 201 : 200, json: { draft: saved.draft } };

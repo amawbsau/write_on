@@ -122,7 +122,7 @@
       var doc = app.activeDoc();
       var shown = await app.exportDoc('page', doc);
       var made = Pages.previewDoc(root.WriteOnPageShell, pagesKept, { page: activePage(), origin: location.origin, now: Date.now(), css: appCss(),
-        images: (shown.meta || {}).images, pictures: Drawings.pagePictures(doc) }, Notes.article(shown, Core, Publish.renderHtmlRuns));
+        images: (shown.meta || {}).images, pictures: Drawings.pagePictures(doc) }, Notes.article(shown, Core, Publish.renderScreenRuns));
       showPreview(made.html);
       el('pagePreviewFaceNote').classList.toggle('wo-hidden', made.faceShown);
       return el('pagePreviewHeading').focus();
@@ -303,7 +303,9 @@
 
     /** The Publish… button says the page too, where one can be published (HO-12). */
     function renderPublishButton() {
-      el('publishModalBtn').setAttribute('title', Pages.publishTitle(Pages.available(account()), el('publishModalBtn').getAttribute('title')));
+      ['publishModalBtn', 'mobilePublishBtn'].forEach(function (id) {
+        el(id).setAttribute('title', Pages.publishTitle(Pages.available(account()), el(id).getAttribute('title')));
+      });
     }
 
     /** Hide from search engines, the address and the @name: what the page now has. */

@@ -6,8 +6,9 @@
 // goes to that route alone (`options.site`, from its Host), never to any other. Each route lists its methods; GET also answers HEAD. A request that
 // changes anything must come from the app's own origin and carry X-Write-On: 1 (CSRF): another
 // site can't add that header without a CORS preflight, which this server never grants. Every
-// response carries the security headers; each request is logged once, by path only.
+// response carries the security headers, the page's with its own script by hash; each request is logged once, by path only.
 var crypto = require('node:crypto');
+var pagePolicy = require('./headers.js').pagePolicy;
 var securityHeaders = require('./headers.js').securityHeaders;
 var HttpError = require('./http.js').HttpError;
 
@@ -48,6 +49,7 @@ function createApp(options) {
   var page = options.page;
   var origin = options.config.origin;
   var etag = '"' + crypto.createHash('sha256').update(page).digest('base64') + '"';
+  var policy = pagePolicy(page);
   var health = JSON.stringify({ status: 'ok', version: options.version });
   var headers = securityHeaders(origin);
   var log = options.log;
@@ -56,6 +58,8 @@ function createApp(options) {
   var routes = Object.assign({
     '/': {
       GET: function (req, res) {
+        // On the 304 too: a browser puts its headers in place of those it kept with its copy.
+        res.setHeader('Content-Security-Policy', policy);
         if (req.headers['if-none-match'] === etag) {
           res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' });
           res.end();

@@ -14,19 +14,14 @@
   var Audio = globalThis.WriteOnAudio;
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
-  var Links = globalThis.WriteOnLinks;
   var Formats = globalThis.WriteOnFormats;
-  var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
   var DraftLists = globalThis.WriteOnDraftLists;
-  var Finish = globalThis.WriteOnFinish;
-  var OverflowBin = globalThis.WriteOnOverflowBin;
   var Folders = globalThis.WriteOnFolders;
   var Tags = globalThis.WriteOnTags;
   var Commands = globalThis.WriteOnCommands;
   var Find = globalThis.WriteOnFind;
   var Alternatives = globalThis.WriteOnAlternatives;
-  var SettingsView = globalThis.WriteOnSettingsView;
   var Settings = globalThis.WriteOnSettings;
   var LabView = globalThis.WriteOnLabView;
   var PhraseLists = globalThis.WriteOnPhraseLists;
@@ -38,13 +33,10 @@
   var Shelves = globalThis.WriteOnShelves;
   var ProblemLog = globalThis.WriteOnProblemLog;
   var Positioning = globalThis.WriteOnPositioning;
-  var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var ReadAloud = globalThis.WriteOnReadAloud;
   var Preflight = globalThis.WriteOnPreflight;
   var Guides = globalThis.WriteOnGuides;
-  var Publish = globalThis.WriteOnPublish;
-  var Quotes = globalThis.WriteOnQuotes;
   var Lab = globalThis.WriteOnLab;
   var Welcome = globalThis.WriteOnWelcome;
   var FocusView = globalThis.WriteOnFocusView;
@@ -59,14 +51,12 @@
   var TodaysInk = globalThis.WriteOnTodaysInk;
   var Snapshots = globalThis.WriteOnSnapshots;
   var LawWeek = globalThis.WriteOnLawWeek;
-  var Notes = globalThis.WriteOnNotes;
   var Outline = globalThis.WriteOnOutline;
-  var SourceText = globalThis.WriteOnSourceText;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
   var Tour = globalThis.WriteOnTour;
   var Starting = globalThis.WriteOnStarting;
-  var FullScreen = globalThis.WriteOnFullScreen;
+  var Whose = globalThis.WriteOnWhose;
   var TypingPause = globalThis.WriteOnTypingPause;
   var Days = globalThis.WriteOnDays;
   var Backups = globalThis.WriteOnBackups;
@@ -75,7 +65,6 @@
   var Tutorial = globalThis.WriteOnTutorial;
 
   var STORAGE_DOCS_KEY = 'writeon_docs_v1';
-  var FULL_SCREEN_TIP_MS = 6000; // the iPad's full-screen tip is a sentence to read (U13)
   var TOAST_ACTION_MS = 7000; // "Draft deleted · Undo" stays for several seconds (WH17)
   var STORAGE_SETTINGS_KEY = 'writeon_settings_v1';
   // The writing log (src/writing-log.js): words written per day, on this device only (issue #26).
@@ -278,10 +267,6 @@
     aiAzure: aiAzure,
     aiTransport: aiTransport,
     focusBlock: focusBlock,
-    switchDraft: switchDraft,
-    chooseDraft: chooseDraft,
-    createNewDraft: createNewDraft,
-    renderPageBlocks: renderPageBlocks,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
     settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
@@ -291,11 +276,6 @@
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
     // the layout test, and the law-a-week line the Starter draws above the list.
     draftById: draftById,
-    deleteDraft: deleteDraft,
-    markDraftFinished: markDraftFinished,
-    moveDraftBack: moveDraftBack,
-    removeDraft: removeDraft,
-    restoreDraft: restoreDraft,
     narrowWidth: narrowWidth,
     toggleDraftsSidebar: toggleDraftsSidebar,
     renderLawWeekLine: function () { return starterUi.renderLawWeekLine(); },
@@ -306,6 +286,10 @@
     // What the recovery copy at boot (src/recovery-ui.js) uses of app.js.
     docsKey: STORAGE_DOCS_KEY,
     rememberDraftTexts: rememberDraftTexts,
+    logKey: STORAGE_LOG_KEY,
+    // What several windows on the same drafts (src/windows-ui.js) use of app.js.
+    settingsKey: STORAGE_SETTINGS_KEY,
+    anyPopoverOpen: anyPopoverOpen,
     recoveryRead: offerOnFirstRun,
     openWhereLeftOff: function () { keepWriting.openWhereLeftOff(); },
     // What the Lab's places (src/lab-ui.js) still use of app.js: the Lab drawer and its finding cards, the
@@ -320,20 +304,11 @@
     markShownWords: function (f, target) { return labFindingsUi.markShownWords(f, target); },
     phraseListIds: phraseListIds,
     plainParagraphs: function (doc) { return labFindingsUi.plainParagraphs(doc); },
-    pushUndoSnapshot: pushUndoSnapshot,
-    noteStepsLeft: noteStepsLeft,
-    stepsAfterSync: stepsAfterSync,
     renderLabDrawer: function () { return labDrawerUi.renderLabDrawer(); },
-    renderSingleBlock: renderSingleBlock,
     showMeButton: function (label, show) { return labFindingsUi.showMeButton(label, show); },
     // What the hosted app's account and sync places still use of app.js: the settings and drafts they
     // touch, and what the hosted app's server places (src/hosted-ui.js) need of it.
     renderSaveStatus: renderSaveStatus,
-    showSettingsSection: showSettingsSection,
-    syncSettingsModalFields: syncSettingsModalFields,
-    writeClipboard: writeClipboard,
-    keepADraftShown: keepADraftShown,
-    purgeDeletedDrafts: purgeDeletedDrafts,
     afterShelfChange: afterShelfChange,
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
     renderIdeas: function () { return labToolsUi.renderIdeas(); },
@@ -342,11 +317,7 @@
     markCaretBlock: markCaretBlock,
     typeInBlock: typeInBlock,
     blockChanged: blockChanged,
-    // What a citation (src/citation-ui.js) uses of app.js: a paragraph's Markdown from the page, and where a popover goes.
-    serializeEditable: serializeEditableDom,
-    splitEditable: splitEditableSelectionMarkdown,
-    positionFloatingElement: positionFloatingElement,
-    renderLawWeek: function () { starterUi.renderLawWeek(); },
+    refreshBrief: function () { labPlacesUi.refreshBrief(); },
     // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
     hosted: {
       // With the account's PDF, what the Publish… button says it can do (pages-ui.js, HO-12).
@@ -354,15 +325,10 @@
       loadPages: function () { return pagesUi.loadAccount(); }
     },
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
-    applySettingsToDom: applySettingsToDom,
     normalizeGoalSettings: normalizeGoalSettings,
-    // What the drawing place (src/drawing-ui.js) uses of app.js: leaving Source, and a draft's images.
-    toggleSourceMode: toggleSourceMode,
-    replaceDraftText: replaceDraftText,
-    performUndo: performUndo, // the Board's Undo after Apply (src/board-ui.js)
+    // What the drawing place (src/drawing-ui.js) uses of app.js: a draft's images.
     // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
     // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
-    shownThemeHas: shownThemeHas,
     updateBudgetAndSessionUi: updateBudgetAndSessionUi,
     pointFound: function (doc, oneThing) { return labFindingsUi.pointFound(doc, oneThing); },
     draftBrief: function (doc) { return labFindingsUi.draftBrief(doc); },
@@ -372,10 +338,6 @@
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
-    currentViewMode: currentViewMode,
-    renderViewMode: renderViewMode,
-    setViewMode: setViewMode,
-    viewModeForLab: viewModeForLab,
     renderChannelPreviews: function () { publishUi.renderChannelPreviews(); },
     refreshChannelPreviewsIfOpen: function () { publishUi.refreshChannelPreviewsIfOpen(); },
     renderBriefReaders: function () { labPlanUi.renderBriefReaders(); },
@@ -391,9 +353,194 @@
     findBlockIndex: findBlockIndex
   };
 
-  // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js), installed first: later parts are handed these.
+  // The page's blocks (src/page-blocks-ui.js), installed before every other part: many keep these as they are installed.
+  var pageBlocksUi = globalThis.WriteOnPageBlocksUi.install(appContext);
+  var moveBlock = pageBlocksUi.moveBlock;
+  var renderPageBlocks = pageBlocksUi.renderPageBlocks;
+  var renderSingleBlock = pageBlocksUi.renderSingleBlock;
+  Object.assign(appContext, { renderPageBlocks: renderPageBlocks, renderSingleBlock: renderSingleBlock });
+
+  // The selection (src/selection-ui.js), installed next: many parts keep these too.
+  var selectionUi = globalThis.WriteOnSelectionUi.install(appContext);
+  var clearMultiBlockSelection = selectionUi.clearMultiBlockSelection;
+  var deleteMultiSelectedBlocks = selectionUi.deleteMultiSelectedBlocks;
+  var expandCaretToWordIfCollapsed = selectionUi.expandCaretToWordIfCollapsed;
+  var makeInlineAltFromSelection = selectionUi.makeInlineAltFromSelection;
+  var positionFloatingElement = selectionUi.positionFloatingElement;
+  var toggleGhostBlock = selectionUi.toggleGhostBlock;
+  var updateSelectionToolbar = selectionUi.updateSelectionToolbar;
+  Object.assign(appContext, {
+    clearBrowserSelection: selectionUi.clearBrowserSelection,
+    clearMultiBlockSelection: clearMultiBlockSelection,
+    deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
+    expandCaretToWordIfCollapsed: expandCaretToWordIfCollapsed,
+    getMultiSelectedBlockRange: selectionUi.getMultiSelectedBlockRange,
+    getMultiSelectedText: selectionUi.getMultiSelectedText,
+    ghostInlineSelection: selectionUi.ghostInlineSelection,
+    ghostSelectionOrActiveBlock: selectionUi.ghostSelectionOrActiveBlock,
+    makeInlineAltFromSelection: makeInlineAltFromSelection,
+    positionFloatingElement: positionFloatingElement,
+    refreshMultiBlockSelectionClasses: selectionUi.refreshMultiBlockSelectionClasses,
+    setMultiBlockSelection: selectionUi.setMultiBlockSelection,
+    toggleGhostBlock: toggleGhostBlock,
+    updateSelectionToolbar: updateSelectionToolbar
+  });
+
+  // Cut, Copy and Paste (src/clip-ui.js), installed then: many parts copy.
+  var clipUi = globalThis.WriteOnClipUi.install(appContext);
+  Object.assign(appContext, { clipUi: clipUi, copyToClipboard: clipUi.copyToClipboard, readClipboard: clipUi.readClipboard, writeClipboard: clipUi.writeClipboard });
+
+  // Undo and Redo (src/undo-ui.js), installed before the parts that are handed these.
+  Object.assign(appContext, {
+    // What it uses of app.js.
+    closeAllPopoversExcept: closeAllPopoversExcept,
+    ensureStartOfDay: function () { ensureStartOfDay(); },
+    sourceShown: function () { return draftActionsUi.sourceShown(); }
+  });
+  var undoUi = globalThis.WriteOnUndoUi.install(appContext);
+  var pushUndoSnapshot = undoUi.pushUndoSnapshot;
+  var noteStepsLeft = undoUi.noteStepsLeft;
+  var takeCopyAway = undoUi.takeCopyAway;
+  var beginTakeEdit = undoUi.beginTakeEdit;
+  var finishTakeEdit = undoUi.finishTakeEdit;
+  var performUndo = undoUi.performUndo;
+  var performRedo = undoUi.performRedo;
+  Object.assign(appContext, {
+    pushUndoSnapshot: pushUndoSnapshot,
+    noteStepsLeft: noteStepsLeft,
+    stepsAfterSync: undoUi.stepsAfterSync,
+    draftMoved: undoUi.draftMoved,
+    takeCopyAway: takeCopyAway,
+    beginTakeEdit: beginTakeEdit,
+    finishTakeEdit: finishTakeEdit,
+    performUndo: performUndo // the Board's Undo after Apply (src/board-ui.js)
+  });
+
+  // A paragraph read back (src/inline-read-ui.js), installed before what draws one and every part that is handed one of these.
+  var inlineReadUi = globalThis.WriteOnInlineReadUi.install(appContext);
+  var insertHardBreak = inlineReadUi.insertHardBreak;
+  var measureVisibleOffsetAtBoundary = inlineReadUi.measureVisibleOffsetAtBoundary;
+  var selectPlainOffsetRangeInEditable = inlineReadUi.selectPlainOffsetRangeInEditable;
+  var serializeEditableDom = inlineReadUi.serializeEditableDom;
+  var splitEditableSelectionMarkdown = inlineReadUi.splitEditableSelectionMarkdown;
+  Object.assign(appContext, {
+    findAtomicTokenInEditable: inlineReadUi.findAtomicTokenInEditable,
+    serializeDomNodes: inlineReadUi.serializeDomNodes,
+    serializeEditable: serializeEditableDom,
+    spacedCopy: inlineReadUi.spacedCopy,
+    splitEditable: splitEditableSelectionMarkdown
+  });
+
+  // A paragraph drawn (src/inline-render-ui.js), installed before every part that is handed one of these.
+  appContext.isCaretAtEnd = isCaretAtEnd; // what it uses of app.js
+  var inlineRenderUi = globalThis.WriteOnInlineRenderUi.install(appContext);
+  var appendFormattedRuns = inlineRenderUi.appendFormattedRuns;
+  var appendGhostDisplayRuns = inlineRenderUi.appendGhostDisplayRuns;
+  var applyDecorativeOverlaysToBlock = inlineRenderUi.applyDecorativeOverlaysToBlock;
+  var codeText = inlineRenderUi.codeText;
+  var createEditableContent = inlineRenderUi.createEditableContent;
+  var followQuoteClosing = inlineRenderUi.followQuoteClosing;
+  var linkElement = inlineRenderUi.linkElement;
+  var renderBlockText = inlineRenderUi.renderBlockText;
+  var renderCodeInto = inlineRenderUi.renderCodeInto;
+  var renderRawVariantIntoElement = inlineRenderUi.renderRawVariantIntoElement;
+  var syncQuoteMarks = inlineRenderUi.syncQuoteMarks;
+  var wrapPhraseMatchesInEditable = inlineRenderUi.wrapPhraseMatchesInEditable;
+  Object.assign(appContext, {
+    // What reading one back asks for when it reads, and Overflow keeps (src/overflow-ui.js).
+    codeText: codeText,
+    hardBreakElement: inlineRenderUi.hardBreakElement,
+    hiddenQuoteMark: inlineRenderUi.hiddenQuoteMark,
+    withQuoteClosing: inlineRenderUi.withQuoteClosing
+  });
+
+  // The fields that show a list kept in the settings (src/open-fields-ui.js), before the parts that draw them.
+  appContext.fields = globalThis.WriteOnOpenFieldsUi.install(appContext);
+
+  // The page's look and the window's chrome (src/look-ui.js) and the view modes (src/view-modes-ui.js),
+  // installed first: later parts are handed their functions.
+  var lookUi = globalThis.WriteOnLookUi.install(appContext);
+  var viewModesUi = globalThis.WriteOnViewModesUi.install(appContext);
+  var applySettingsToDom = lookUi.applySettingsToDom;
+  var shownThemeHas = lookUi.shownThemeHas;
+  var syncOpenDrawersLayout = lookUi.syncOpenDrawersLayout;
+  var syncFaviconForColorScheme = lookUi.syncFaviconForColorScheme;
+  var toggleFullScreen = lookUi.toggleFullScreen;
+  var toggleMinimalChrome = lookUi.toggleMinimalChrome;
+  var toggleFramelessWindow = lookUi.toggleFramelessWindow;
+  var currentViewMode = viewModesUi.currentViewMode;
+  var renderViewMode = viewModesUi.renderViewMode;
+  var setViewMode = viewModesUi.setViewMode;
+  var chooseViewMode = viewModesUi.chooseViewMode;
+  var openLabOnReview = viewModesUi.openLabOnReview;
+  var viewModeForLab = viewModesUi.viewModeForLab;
+  var toggleSpineView = viewModesUi.toggleSpineView;
+  var toggleTodaysInk = viewModesUi.toggleTodaysInk;
+  Object.assign(appContext, {
+    applySettingsToDom: applySettingsToDom,
+    shownThemeHas: shownThemeHas,
+    currentViewMode: currentViewMode,
+    renderViewMode: renderViewMode,
+    setViewMode: setViewMode,
+    viewModeForLab: viewModeForLab,
+    // What those two parts use of app.js.
+    aiKeyParam: aiKeyParam,
+    applyFocusHelp: applyFocusHelp,
+    syncPointerMode: syncPointerMode,
+    keepFocusTimeTicking: keepFocusTimeTicking,
+    restoreFloatingMenusToTopbar: restoreFloatingMenusToTopbar,
+    holdWritingLine: holdWritingLine,
+    syncFocusCountTitle: syncFocusCountTitle,
+    shortcutLabel: shortcutLabel,
+    phoneWidth: phoneWidth,
+    toggleLabDrawer: toggleLabDrawer,
+    // The journeys' sample draft opens in Review (tests/helpers/sample-first.js).
+    firstView: function () { return sampleFirst ? 'review' : null; }
+  });
+  // Read aloud (src/ear-pass-ui.js): the pass, its bar and voices, and the stumbles marked while listening.
+  Object.assign(appContext, {
+    openBlockAltPopover: function (id, anchor) { openBlockAltPopover(id, anchor); },
+    wrapPhraseMatchesInEditable: wrapPhraseMatchesInEditable
+  });
+  var earPassUi = globalThis.WriteOnEarPassUi.install(appContext);
+  appContext.earPassUi = earPassUi;
+  var startEarPass = earPassUi.startEarPass;
+  var readFromHere = earPassUi.readFromHere;
+  var toggleEarPlayPause = earPassUi.toggleEarPlayPause;
+  var dropEarStumble = earPassUi.dropEarStumble;
+  var stopEarPass = earPassUi.stopEarPass;
+  var stumblesFound = earPassUi.stumblesFound;
+
+  // Settings (src/settings-ui.js): later parts are handed its fields and sections.
+  Object.assign(appContext, {
+    // What Settings uses of app.js.
+    aiTransport: aiTransport,
+    renderStoredAiKeys: renderStoredAiKeys,
+    backupAllDrafts: backupAllDrafts,
+    syncPhraseSettingsFields: syncPhraseSettingsFields,
+    openModalId: function () { return activeModalContext && activeModalContext.id; },
+    toggleMinimalChrome: toggleMinimalChrome,
+    toggleFramelessWindow: toggleFramelessWindow,
+    setSkimView: function (on) { setSkimView(on); },
+    setReviewNotes: function (notes, pen) { setReviewNotes(notes, pen); },
+    applySnapshotLimit: function () { applySnapshotLimit(); },
+    formatDocumentTypography: function () { formatDocumentTypography(); }
+  });
+  var settingsUi = globalThis.WriteOnSettingsUi.install(appContext);
+  var syncSettingsModalFields = settingsUi.syncSettingsModalFields;
+  Object.assign(appContext, { showSettingsSection: settingsUi.showSettingsSection, syncSettingsModalFields: syncSettingsModalFields });
+
+  // Time-Lapse, Compare and the snapshot history (src/timelapse-ui.js): later parts are handed these.
   var timelapseUi = globalThis.WriteOnTimelapseUi.install(appContext);
+  // What is stored in localStorage, and the damaged values set aside before they are written over (ADR 0082).
+  var whoseUi = globalThis.WriteOnWhoseUi.install(appContext); // whose the drafts are, on a browser two people use (ADR 0086)
+  appContext.whoseUi = whoseUi;
+  var damagedUi = globalThis.WriteOnDamagedUi.install(appContext);
+  appContext.damagedUi = damagedUi;
+  var windowsUi = globalThis.WriteOnWindowsUi.install(appContext);
+  appContext.windowsUi = windowsUi;
   var recoveryUi = globalThis.WriteOnRecoveryUi.install(appContext);
+  appContext.recoveryUi = recoveryUi;
   var recordHistorySnapshot = timelapseUi.recordHistorySnapshot;
   var markSessionActivity = timelapseUi.markSessionActivity;
   var ensureStartOfDay = timelapseUi.ensureStartOfDay;
@@ -416,6 +563,39 @@
     recordHistorySnapshot: recordHistorySnapshot
   });
 
+  // Source view and the draft actions (src/draft-actions-ui.js): later parts are handed these.
+  appContext.skipToPage = skipToPage; // what a chosen draft uses of app.js
+  var draftActionsUi = globalThis.WriteOnDraftActionsUi.install(appContext);
+  var replaceDraftText = draftActionsUi.replaceDraftText;
+  var takeSource = draftActionsUi.takeSource;
+  var toggleSourceMode = draftActionsUi.toggleSourceMode;
+  var blankDraft = draftActionsUi.blankDraft;
+  var createNewDraft = draftActionsUi.createNewDraft;
+  var switchDraft = draftActionsUi.switchDraft;
+  var chooseDraft = draftActionsUi.chooseDraft;
+  var removeDraft = draftActionsUi.removeDraft;
+  var restoreDraft = draftActionsUi.restoreDraft;
+  var markDraftFinished = draftActionsUi.markDraftFinished;
+  var moveDraftBack = draftActionsUi.moveDraftBack;
+  var keepADraftShown = draftActionsUi.keepADraftShown;
+  var purgeDeletedDrafts = draftActionsUi.purgeDeletedDrafts;
+  var tidyShelves = draftActionsUi.tidyShelves;
+  var deleteDraft = draftActionsUi.deleteDraft;
+  Object.assign(appContext, {
+    replaceDraftText: replaceDraftText,
+    toggleSourceMode: toggleSourceMode,
+    createNewDraft: createNewDraft,
+    switchDraft: switchDraft,
+    chooseDraft: chooseDraft,
+    removeDraft: removeDraft,
+    restoreDraft: restoreDraft,
+    markDraftFinished: markDraftFinished,
+    moveDraftBack: moveDraftBack,
+    keepADraftShown: keepADraftShown,
+    purgeDeletedDrafts: purgeDeletedDrafts,
+    deleteDraft: deleteDraft
+  });
+
   /* --------------------------------------------------------------------------
    * Storage & Settings Persistence
    * ------------------------------------------------------------------------*/
@@ -432,17 +612,14 @@
     return Settings.forStorage(state.settings);
   }
 
+  /** Scriptable's own store on the iPad, where the page runs in it. Resolves to whether it kept the drafts. */
   function syncScriptableState() {
-    if (window.scriptableAPI && typeof window.scriptableAPI.saveState === 'function') {
-      try {
-        window.scriptableAPI.saveState({
-          activeDocId: state.activeDocId,
-          docs: state.docs,
-          settings: settingsForPersistence()
-        }).catch(function () {});
-      } catch (_) {
-        // ignore bridge failures
-      }
+    if (!window.scriptableAPI || typeof window.scriptableAPI.saveState !== 'function') return Promise.resolve(false);
+    var kept = { activeDocId: state.activeDocId, docs: state.docs, settings: settingsForPersistence() };
+    try {
+      return Promise.resolve(window.scriptableAPI.saveState(kept)).then(function () { return true; }, function () { return false; });
+    } catch (_) {
+      return Promise.resolve(false); // the bridge itself failed
     }
   }
 
@@ -572,7 +749,7 @@
   async function storeRecoveryCopy(payload) {
     if (recoveryUi.isUnread()) return false;
     try {
-      return await device.put(STORAGE_DOCS_KEY, payload);
+      return await windowsUi.storeRecovery(payload);
     } catch (_) {
       return false;
     }
@@ -580,15 +757,14 @@
 
   async function saveToStorage() {
     finishUi.guard(); // nothing writes a change to a finished draft's text (OQ-09, ADR 0065)
+    windowsUi.noteEdits();
+    windowsUi.meetStored(); // what another window stored since is joined, not written over (ADR 0081)
     var doc = activeDoc();
-    if (doc) {
-      noteDraftEdit(doc);
-      doc.updatedAt = Date.now();
-    }
+    if (doc) doc.updatedAt = Date.now();
     if (recoveryUi.isUnread()) recoveryUi.hold();
     var payload;
     try {
-      payload = JSON.stringify({ activeDocId: state.activeDocId, docs: state.docs });
+      payload = windowsUi.payload();
     } catch (err) {
       state.saveFailed = true;
       showSave('failed', 'Save failed — click to retry', 'The draft could not be prepared for saving. Click to retry, or use File & Export to make a backup.');
@@ -596,12 +772,9 @@
     }
     warnOnce('drafts', Snapshots.fullWarning(Snapshots.fullness(payload.length, Snapshots.LOCAL_LIMIT), 'drafts'));
 
-    var localOk = false;
-    try {
-      localStorage.setItem(STORAGE_DOCS_KEY, payload);
-      localOk = true;
-    } catch (_) {}
-    var idbOk = await storeRecoveryCopy(payload);
+    var localOk = windowsUi.storeLocal(payload);
+    var bridge = syncScriptableState();
+    var idbOk = (await storeRecoveryCopy(payload)) || (!localOk && await bridge);
 
     if (localOk || idbOk) {
       state.saveFailed = false;
@@ -609,12 +782,12 @@
       var kept = fileUi.saved(doc);
       showSave(localOk ? 'saved' : 'recovery', kept.file || (localOk ? 'Saved locally' : 'Saved on this device'),
         localOk ? recoveryUi.note() : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
-      syncScriptableState();
       accountUi.syncSoon();
       noteDraftsSaved();
       return true;
     }
 
+    windowsUi.notStored();
     state.saveFailed = true;
     showSave('failed', 'Save failed — click to retry', 'Changes are still in this tab but were not persisted. Click to retry, or use File & Export to make a backup.');
     showToast('Save failed — export a backup or click the save status to retry');
@@ -756,6 +929,7 @@
   }
 
   function loadFromStorage() {
+    damagedUi.look();
     var scriptBoot =
       typeof window !== 'undefined' &&
       window.__WRITE_ON_SCRIPTABLE_BOOT__ &&
@@ -768,6 +942,7 @@
     }
 
     loadWritingLog();
+    windowsUi.beginSettings();
 
     try {
       var rawSettings = localStorage.getItem(STORAGE_SETTINGS_KEY);
@@ -806,19 +981,11 @@
   }
 
   function loadWritingLog() {
-    try {
-      state.writingLog = WritingLog.parse(localStorage.getItem(STORAGE_LOG_KEY));
-    } catch (_) {
-      state.writingLog = WritingLog.empty();
-    }
+    state.writingLog = WritingLog.parse(damagedUi.read(STORAGE_LOG_KEY));
   }
 
   function saveWritingLog() {
-    try {
-      localStorage.setItem(STORAGE_LOG_KEY, WritingLog.serialize(state.writingLog));
-    } catch (_) {
-      // the day's words stay in this tab; the next save tries again
-    }
+    damagedUi.write(STORAGE_LOG_KEY, WritingLog.serialize(state.writingLog)); // full: the day's words stay in this tab
   }
 
   /** The log shown: this device's, with every other signed-in device's added up (W12b; src/log-sync.js). */
@@ -897,6 +1064,7 @@
   var shareAndSay = exportUi.shareAndSay;
   var triggerBrowserDownload = exportUi.triggerBrowserDownload;
   Object.assign(appContext, {
+    shareAndSay: shareAndSay, // a damaged copy as a file (src/damaged-ui.js)
     saveWorkingMarkdown: saveWorkingMarkdown, // Save as…, from a failed save's alert (src/file-ui.js)
     loadOpenedMarkdown: loadOpenedMarkdown, // Load, for a file that changed outside Write_On (EE-03, src/file-ui.js)
     parseOpenedMarkdown: parseOpenedMarkdown, // a file opened again, beside the draft that has it (EL-05, src/file-ui.js)
@@ -916,6 +1084,7 @@
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
+  appContext.starterUi = starterUi;
 
   // The Drafts list (src/drafts-ui.js): shelves, folders, tags, a row and its menu, the page's tags line.
   var draftsUi = globalThis.WriteOnDraftsUi.install(appContext);
@@ -950,8 +1119,11 @@
 
   // The Lab's other places (src/lab-places-ui.js): Skim view, the brief and its checks, the Lab Guide and the trim walkthrough.
   var labPlacesUi = globalThis.WriteOnLabPlacesUi.install(appContext);
-  var placeSkimButtons = labPlacesUi.placeSkimButtons;
-  var renderSkimView = labPlacesUi.renderSkimView;
+  Object.assign(appContext, {
+    placeSkimButtons: labPlacesUi.placeSkimButtons,
+    renderSkimView: labPlacesUi.renderSkimView,
+    openLabGuideOverlay: labPlacesUi.openLabGuideOverlay
+  });
   var refreshSkimIfShown = labPlacesUi.refreshSkimIfShown;
   var setSkimView = labPlacesUi.setSkimView;
   var renderLabClearWriting = labPlacesUi.renderLabClearWriting;
@@ -971,6 +1143,7 @@
 
   // The Lab's tools (src/lab-tools-ui.js): the idea tools, the shelves and Review ink.
   var labToolsUi = globalThis.WriteOnLabToolsUi.install(appContext);
+  appContext.renderHandInk = labToolsUi.renderHandInk;
   var ideas = labToolsUi.ideas;
   var openIdeas = labToolsUi.openIdeas;
   var renderIdeas = labToolsUi.renderIdeas;
@@ -1003,20 +1176,17 @@
 
   // The takes popover (src/takes-popover-ui.js): opening, placing and cycling. The list's parts install later.
   Object.assign(appContext, {
-    closeAllPopoversExcept: closeAllPopoversExcept,
-    finishTakeEdit: finishTakeEdit,
     holdAltWidth: function () { takesListUi.holdAltWidth(); },
     openTakeEditor: function (row, input) { takesListUi.openTakeEditor(row, input); },
     placeCaretAt: placeCaretAt,
-    pushUndoSnapshot: pushUndoSnapshot,
     renderAltPopoverContent: function () { takesListUi.renderAltPopoverContent(); },
-    takeCopyAway: takeCopyAway,
     wireAccessibleMenu: wireAccessibleMenu
   });
   var takesPopoverUi = globalThis.WriteOnTakesPopoverUi.install(appContext);
   var syncAltTargetDomIdsForBlock = takesPopoverUi.syncAltTargetDomIdsForBlock;
   // The other takes parts and the Lab's shorter take, installed after, read and write a word's takes through these.
   Object.assign(appContext, {
+    commitChosenTake: takesPopoverUi.commitChosenTake,
     commitInlineTokens: takesPopoverUi.commitInlineTokens,
     getAltTokenContext: takesPopoverUi.getAltTokenContext
   });
@@ -1106,7 +1276,6 @@
     altAnchorEl: altAnchorEl,
     autoSizeAllAltTextareas: autoSizeAllAltTextareas,
     autoSizeAltTextarea: autoSizeAltTextarea,
-    beginTakeEdit: beginTakeEdit,
     countDistinctCleanOptions: countDistinctCleanOptions,
     makeSentenceTakes: makeSentenceTakes,
     removeAltOption: removeAltOption,
@@ -1173,31 +1342,23 @@
   // Links and pasting (src/links-ui.js): the text paste, the link box and bare addresses. It and the right-click menu need each other.
   Object.assign(appContext, {
     blockEditable: blockEditable,
-    clearMultiBlockSelection: clearMultiBlockSelection,
-    expandCaretToWordIfCollapsed: expandCaretToWordIfCollapsed,
-    findAtomicTokenInEditable: findAtomicTokenInEditable,
-    getMultiSelectedBlockRange: getMultiSelectedBlockRange,
     isWholeBlock: isWholeBlock,
     linkElement: linkElement,
     liveRange: liveRange,
     openExternalUrl: openExternalUrl,
     pasteInCode: function (blk, editable, range, clip) { return contextMenuUi.pasteInCode(blk, editable, range, clip); }, // the menu part is installed next
     renderRawVariantIntoElement: renderRawVariantIntoElement,
-    serializeDomNodes: serializeDomNodes,
     splitEditableSelectionMarkdown: splitEditableSelectionMarkdown
   });
   var linksUi = globalThis.WriteOnLinksUi.install(appContext);
 
   // Overflow (src/overflow-ui.js): the drawer and the sweeps. It shares the Sources panel, installed later.
   Object.assign(appContext, {
-    hiddenQuoteMark: hiddenQuoteMark,
-    withQuoteClosing: withQuoteClosing,
-    clearBrowserSelection: clearBrowserSelection,
     appendGhostDisplayRuns: appendGhostDisplayRuns,
-    copyToClipboard: copyToClipboard,
     onlyPanelWhenNarrow: onlyPanelWhenNarrow,
     syncOpenDrawersLayout: syncOpenDrawersLayout,
     renderHandInk: renderHandInk,
+    movingWords: function () { return dropUi.moving(); }, // installed later
     toggleSidePanel: function (tab, force) { sourceCardsUi.toggle(tab, force); }
   });
   var overflowUi = globalThis.WriteOnOverflowUi.install(appContext);
@@ -1220,26 +1381,28 @@
   var openMathPopover = mediaUi.openMathPopover;
   Object.assign(appContext, { insertImageDataUri: insertImageDataUri, openImagePopover: openImagePopover });
 
+  // Formats (src/format-ui.js): bold, italic, strikethrough, quote and the kinds of block. The right-click menu is handed strikethrough.
+  Object.assign(appContext, {
+    measureVisibleOffsetAtBoundary: measureVisibleOffsetAtBoundary,
+    selectPlainOffsetRangeInEditable: selectPlainOffsetRangeInEditable
+  });
+  var formatUi = globalThis.WriteOnFormatUi.install(appContext);
+  var toggleFormatOnSelection = formatUi.toggleFormatOnSelection;
+
   // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
   Object.assign(appContext, {
     touchMode: touchMode,
-    updateSelectionToolbar: updateSelectionToolbar,
-    getMultiSelectedText: getMultiSelectedText,
     // What the menu's buttons call: the takes, the ghost and Overflow actions, the clipboard and full screen.
     clearBotAlternatives: clearBotAlternatives,
     cycleInlineAlt: cycleInlineAlt,
-    deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
-    ghostInlineSelection: ghostInlineSelection,
-    ghostSelectionOrActiveBlock: ghostSelectionOrActiveBlock,
     insertOrWrapMathSelection: insertOrWrapMathSelection,
     linkInlineChords: linkInlineChords,
-    makeInlineAltFromSelection: makeInlineAltFromSelection,
     pasteAt: linksUi.pasteAt,
     pasteInCell: function (blockId, text) { return tableUi.pasteInCell(blockId, text); }, // the table part is installed later
     pasteOverBlocks: linksUi.pasteOverBlocks,
     pastedWords: linksUi.pastedWords,
-    setMultiBlockSelection: setMultiBlockSelection,
-    readClipboard: readClipboard,
+    startLink: linksUi.startLink,
+    openContextMenu: function (at) { contextMenuUi.open(at); }, // the toolbar's •••: installed next
     resolveGhostAction: resolveGhostAction,
     runOnTakes: runOnTakes,
     settleActiveAlt: settleActiveAlt,
@@ -1247,11 +1410,13 @@
     sweepBlockToOverflow: sweepBlockToOverflow,
     sweepSelectionOrBlockToOverflow: sweepSelectionOrBlockToOverflow,
     toggleFullScreen: toggleFullScreen,
-    toggleGhostBlock: toggleGhostBlock,
-    toggleStrike: toggleStrike,
+    toggleStrike: formatUi.toggleStrike,
     triggerSuggestForCurrentAlt: triggerSuggestForCurrentAlt
   });
   var contextMenuUi = globalThis.WriteOnContextMenuUi.install(appContext);
+  // Side and margin notes (src/notes-ui.js): a note on the page, its editor, and adding one.
+  var notesUi = globalThis.WriteOnNotesUi.install(appContext);
+  appContext.notesUi = notesUi;
 
   /** Whether an AI provider is set up to be asked: a provider with a key, or a local Ollama. */
   function aiReady() {
@@ -1259,12 +1424,17 @@
     return Boolean(s.provider && s.provider !== 'none' && (aiKeyParam() || s.provider === 'ollama'));
   }
 
+  /** What was changed in this window over what another stored since (ADR 0081). */
+  function writeSettings() {
+    var rawSet = windowsUi.settingsToStore(settingsForPersistence());
+    device.put(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
+    damagedUi.write(STORAGE_SETTINGS_KEY, rawSet); // full or blocked: they stay in this window, and in Scriptable's store
+  }
+
   /** Store the settings and nothing more: for what is kept on this device only and changes nothing on the page (the backup record, ADR 0049). */
   function storeSettings() {
     try {
-      var rawSet = JSON.stringify(settingsForPersistence());
-      localStorage.setItem(STORAGE_SETTINGS_KEY, rawSet);
-      device.put(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
+      writeSettings();
       syncScriptableState();
     } catch (_) {
       // ignore
@@ -1278,18 +1448,6 @@
       hostedUi.aiChoice.changed();
       hostedUi.goalsSync.changed();
     }
-  }
-
-  var VALID_THEMES = SettingsView.THEME_IDS;
-  var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
-
-  function hashSeed(str) {
-    var s = String(str || '');
-    var h = 0;
-    for (var i = 0; i < s.length; i += 1) {
-      h = (h * 31 + s.charCodeAt(i)) | 0;
-    }
-    return Math.abs(h) % 6;
   }
 
 
@@ -1321,136 +1479,6 @@
     return false;
   }
 
-  function syncOpenDrawersLayout() {
-    var openCount = (state.overflowOpen ? 1 : 0) + (state.labOpen ? 1 : 0) + (state.outlineOpen ? 1 : 0);
-    document.documentElement.setAttribute('data-open-drawers', String(openCount));
-    if (el('minOverflowBtn')) {
-      el('minOverflowBtn').classList.toggle('is-active', Boolean(state.overflowOpen));
-    }
-  }
-
-  function syncFaviconForColorScheme(forceDark) {
-    var fav = el('woFavicon');
-    var lightLink = el('woFaviconLight');
-    var darkLink = el('woFaviconDark');
-    if (!fav || !lightLink || !darkLink) return;
-    var hasMatchMedia = typeof window !== 'undefined' && typeof window.matchMedia === 'function';
-    if (typeof forceDark !== 'boolean' && !hasMatchMedia) return;
-    var isDark = typeof forceDark === 'boolean'
-      ? forceDark
-      : Boolean(window.matchMedia('(prefers-color-scheme: dark)').matches);
-    var targetHref = isDark ? darkLink.getAttribute('href') : lightLink.getAttribute('href');
-    if (targetHref && fav.getAttribute('href') !== targetHref) {
-      fav.setAttribute('href', targetHref);
-    }
-    fav.setAttribute('data-active-scheme', isDark ? 'dark' : 'light');
-  }
-
-  /** The system's dark: as the desktop app tells it, else as the page's media query says. */
-  function systemPrefersDark() {
-    if (typeof state.systemDark === 'boolean') return state.systemDark;
-    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  }
-
-  /** Whether the theme the page shows has one of its own behaviours (SettingsView.themeHas). */
-  function shownThemeHas(flag) {
-    return SettingsView.themeHas(document.documentElement.getAttribute('data-theme'), flag);
-  }
-
-  function applySettingsToDom() {
-    var html = document.documentElement;
-    var chosenTheme = VALID_THEMES.indexOf(state.settings.theme) !== -1 ? state.settings.theme : 'light';
-    var theme = SettingsView.resolveTheme(arrivalUi.theme() || chosenTheme, systemPrefersDark()); // a visit's theme is never the stored one (ADR 0072)
-    var font = VALID_FONTS.indexOf(state.settings.font) !== -1 ? state.settings.font : 'serif';
-    // DR7: a marker no longer offered draws as its nearest; its stored value is left as it is.
-    var hl = SettingsView.markerDrawn(state.settings.highlight);
-    if (!hl) {
-      hl = SettingsView.pairsFor(theme).highlight;
-      state.settings.highlight = hl;
-    }
-    var visitLook = arrivalUi.look(theme); // a visit's theme comes in its own face and marker, unsaved (ADR 0072)
-    var chrome = state.settings.chrome === 'minimal' ? 'minimal' : 'full';
-    var mode = currentViewMode();
-    // Spelling is checked in every view the text is typed in (F6); only Skim, which is read, has none.
-    var spellEnabled = state.settings.spellcheck !== false && ViewMode.shows(mode, 'spelling');
-
-    html.setAttribute('data-theme', theme);
-    html.setAttribute('data-scheme', SettingsView.scheme(theme));
-    html.setAttribute('data-font', visitLook ? visitLook.font : font);
-    html.setAttribute('data-hl', visitLook ? visitLook.highlight : hl);
-    checkChoice('settingTheme', chosenTheme);
-    checkChoice('settingHighlight', hl);
-    html.setAttribute('data-chrome', chrome);
-    quietUi.apply();
-    applyFocusHelp();
-    html.setAttribute('data-spellcheck', spellEnabled ? 'on' : 'off');
-    syncPointerMode();
-    renderViewMode(mode);
-    html.setAttribute('data-spine', state.spineView ? 'on' : 'off');
-    html.setAttribute('data-todays-ink', state.todaysInk ? 'on' : 'off');
-    html.style.setProperty('--wo-editor-size', (Number(state.settings.fontSize) || 19) + 'px');
-    // The bar's words follow the page's, a step at a time (ED-13).
-    html.style.setProperty('--wo-chrome-step', SettingsView.chromeStep(state.settings.fontSize) + 'px');
-    html.style.setProperty('--wo-ghost-opacity', String(Math.max(0.35, Math.min(0.8, (Number(state.settings.ghostOpacity) || Settings.DEFAULT_GHOST_OPACITY) / 100))));
-    html.setAttribute('data-high-contrast', state.settings.highContrast ? 'on' : 'off');
-    keepWriting.renderGoalBar();
-    keepWriting.renderEntryPoints();
-    starterUi.renderEntryPoints();
-    syncOpenDrawersLayout();
-
-    if (el('pageView')) {
-      el('pageView').setAttribute('spellcheck', spellEnabled ? 'true' : 'false');
-    }
-    if (el('docTitleInput')) {
-      el('docTitleInput').setAttribute('spellcheck', spellEnabled ? 'true' : 'false');
-      el('docTitleInput').spellcheck = spellEnabled;
-    }
-    if (el('editorContainer')) {
-      var editables = el('editorContainer').querySelectorAll('.wo-editable');
-      for (var ei = 0; ei < editables.length; ei += 1) {
-        editables[ei].setAttribute('spellcheck', spellEnabled ? 'true' : 'false');
-        editables[ei].spellcheck = spellEnabled;
-      }
-    }
-    if (
-      state._lastElectronSpellcheck !== spellEnabled &&
-      window.electronAPI &&
-      typeof window.electronAPI.setSpellcheck === 'function'
-    ) {
-      state._lastElectronSpellcheck = spellEnabled;
-      window.electronAPI.setSpellcheck(spellEnabled);
-    }
-
-    var themeMeta = el('themeColorMeta');
-    if (themeMeta) {
-      themeMeta.setAttribute('content', SettingsView.browserColour(theme));
-    }
-
-    var hasElectronWin = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
-    if (el('minimalHud')) el('minimalHud').classList.toggle('wo-hidden', chrome !== 'minimal');
-    keepFocusTimeTicking(chrome === 'minimal');
-    if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
-    placeWindowControls(hasElectronWin && Boolean(state.settings.frameless), chrome === 'minimal');
-    syncTitleBarColors(theme);
-
-    if (Audio) Audio.setEnabled(Boolean(state.settings.audio));
-
-    if (el('chromeToggleBtn')) {
-      el('chromeToggleBtn').classList.toggle('is-active', chrome === 'minimal');
-    }
-    if (el('spineViewBtn')) el('spineViewBtn').classList.toggle('is-active', Boolean(state.spineView));
-    if (el('earPassBtn')) el('earPassBtn').classList.toggle('is-active', Boolean(state.earState.active));
-
-    var trimTag = el('labTrimSourceTag');
-    if (trimTag) {
-      var usingAi =
-        state.settings.provider &&
-        state.settings.provider !== 'none' &&
-        (aiKeyParam() || state.settings.provider === 'ollama');
-      trimTag.textContent = usingAi ? state.settings.provider.toUpperCase() : 'Offline';
-    }
-  }
-
   function baseName(p) {
     if (!p) return '';
     return String(p).split(/[\\/]/).pop();
@@ -1462,707 +1490,6 @@
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
     return (clean || 'write-on-draft') + '.' + ext;
-  }
-
-  /* --------------------------------------------------------------------------
-   * Inline DOM Rendering & Serialization
-   * ------------------------------------------------------------------------*/
-
-  function createEditableContent(block) {
-    var spellOn = state.settings.spellcheck !== false;
-    var editable = document.createElement('div');
-    editable.className = 'wo-editable';
-    editable.setAttribute('contenteditable', 'true');
-    editable.setAttribute('spellcheck', spellOn ? 'true' : 'false');
-    editable.spellcheck = spellOn;
-    editable.setAttribute('data-block-id', block.id);
-    editable.setAttribute('role', 'textbox');
-    editable.setAttribute('aria-multiline', 'true');
-    var blockPosition = findBlockIndex(activeDoc(), block.id) + 1;
-    var blockKind = BLOCK_KINDS[block.type] || 'Paragraph';
-    editable.setAttribute('aria-label', blockKind + ' ' + Math.max(1, blockPosition));
-    finishUi.mark(editable);
-    if (block.type === 'code') {
-      makeCodeEditable(editable, block);
-      return editable;
-    }
-    if (block.type === 'h1') editable.setAttribute('data-placeholder', blockPosition === 1 ? DraftLists.UNTITLED : 'Title…');
-    else if (block.type === 'p') editable.setAttribute('data-placeholder', 'Write something…');
-
-    renderBlockText(editable, block);
-    return editable;
-  }
-
-  /**
-   * A block's text on the page. A quote's typed opening and closing marks are kept on the editable
-   * and not shown, as the page draws its own pair (U20, U22): the text, and so every export, keeps them.
-   * Punctuation after the closing mark stays on screen, before the drawn mark.
-   */
-  function renderBlockText(editable, block) {
-    var text = block.variants[block.activeVariant] || '';
-    var parts = block.type === 'quote' ? Formats.quoteMarks(text) : null;
-    keepQuoteMarks(editable, parts);
-    renderRawVariantIntoElement(editable, parts ? parts.words + parts.tail : text);
-  }
-
-  var QUOTE_MARK_ATTRS = { open: 'data-quote-open', close: 'data-quote-close', tail: 'data-quote-tail' };
-
-  function keepQuoteMarks(editable, parts) {
-    Object.keys(QUOTE_MARK_ATTRS).forEach(function (key) {
-      if (parts && parts[key]) editable.setAttribute(QUOTE_MARK_ATTRS[key], parts[key]);
-      else editable.removeAttribute(QUOTE_MARK_ATTRS[key]);
-    });
-  }
-
-  /** The opening mark a quote's editable keeps but doesn't show (U20); '' for anything else. */
-  function hiddenQuoteMark(node) {
-    return (node.getAttribute && node.getAttribute('data-quote-open')) || '';
-  }
-
-  /**
-   * The Markdown shown at the end of a quote's editable with its kept closing mark put back (U22):
-   * before the punctuation that followed it while that is still there, else after everything, as the
-   * drawn mark shows. Anything else is returned as it is.
-   */
-  function withQuoteClosing(node, md) {
-    var mark = node.getAttribute && node.getAttribute('data-quote-close');
-    if (!mark) return md;
-    var tail = node.getAttribute('data-quote-tail') || '';
-    var cut = tail && spaced(md.slice(-tail.length)) === spaced(tail) ? md.length - tail.length : md.length;
-    return md.slice(0, cut) + mark + md.slice(cut);
-  }
-
-  /**
-   * Punctuation typed at the very end of a quote with a kept closing mark goes after that mark, as
-   * the writer typed it (U22): “Gulls waited”. stays so. Words typed there go inside the marks.
-   */
-  function followQuoteClosing(editable, ev) {
-    var tail = editable.getAttribute('data-quote-tail') || '';
-    var typed = ev && ev.inputType === 'insertText' ? String(ev.data || '') : '';
-    if (!editable.hasAttribute('data-quote-close') || !/^[.,;:!?\s]+$/.test(typed) || !isCaretAtEnd(editable)) return;
-    if (spaced(serializeDomNodes(editable).slice(-(tail + typed).length)) !== spaced(tail + typed)) return;
-    editable.setAttribute('data-quote-tail', tail + typed);
-  }
-
-  /** Text with the browser's no-break spaces (a space typed at the end of an editable) as spaces. */
-  function spaced(text) {
-    return text.replace(/\u00A0/g, ' ');
-  }
-
-  /** A quote's marks, just typed or with their words just deleted, hidden or shown again; the caret keeps its place. */
-  function syncQuoteMarks(editable, text) {
-    var parts = Formats.quoteMarks(text);
-    var before = hiddenQuoteMark(editable);
-    var same = Object.keys(QUOTE_MARK_ATTRS).every(function (key) {
-      return (editable.getAttribute(QUOTE_MARK_ATTRS[key]) || '') === parts[key];
-    });
-    if (same) return;
-    keepQuoteMarks(editable, parts);
-    var shown = parts.words + parts.tail;
-    if (serializeDomNodes(editable) === shown) return;
-    var caret = caretOffsetIn(editable);
-    renderRawVariantIntoElement(editable, shown);
-    if (caret >= 0) placeCaretAt(editable, Math.max(0, caret + before.length - parts.open.length));
-  }
-
-  var BLOCK_KINDS = { h1: 'Heading', h2: 'Heading', h3: 'Heading', h4: 'Heading', h5: 'Heading', h6: 'Heading', quote: 'Quotation', code: 'Code' };
-
-  /*
-   * A code block (slice M2): its text as it is, in monospace, nothing in it read as Markdown. The
-   * text ends with one extra line break so an empty last line shows and takes the caret; codeText
-   * leaves it out again.
-   */
-  function makeCodeEditable(editable, block) {
-    editable.classList.add('wo-code');
-    editable.setAttribute('spellcheck', 'false');
-    editable.spellcheck = false;
-    if (block.lang) editable.setAttribute('data-lang', block.lang);
-    renderCodeInto(editable, block.variants[block.activeVariant] || '');
-  }
-
-  function renderCodeInto(editable, text) {
-    editable.textContent = String(text) + '\n';
-  }
-
-  /** A code block's text from the page: line breaks as the browser left them, less the extra one at the end. */
-  function codeText(editable) {
-    function walk(node, first) {
-      if (node.nodeType === 3) return node.nodeValue;
-      if (node.tagName === 'BR') return '\n';
-      var inner = Array.prototype.map.call(node.childNodes, function (c, i) { return walk(c, i === 0); }).join('');
-      return /^(DIV|P)$/.test(node.tagName) && !first ? '\n' + inner : inner;
-    }
-    var text = walk(editable, true).replace(/[\u200B\u2060]/g, '');
-    return text.slice(-1) === '\n' ? text.slice(0, -1) : text;
-  }
-
-  function appendFormattedRuns(parent, text) {
-    var runs = Core.parseInlineRuns(text);
-    var doc = activeDoc();
-    var imgs = (doc && doc.meta && doc.meta.images) || {};
-    for (var i = 0; i < runs.length; i += 1) {
-      var r = runs[i];
-      if (!r.text && !r.image && !r.math) continue;
-      if (r.strike) {
-        var struck = document.createElement('s');
-        appendRun(struck, Object.assign({}, r, { strike: false }), imgs);
-        parent.appendChild(struck);
-      } else {
-        appendRun(parent, r, imgs);
-      }
-    }
-  }
-
-  /** One run of words, a link, an equation or an image, as the page shows it. */
-  function appendRun(parent, r, imgs) {
-    if (r.math) {
-      var mSpan = document.createElement('span');
-      mSpan.className = 'wo-math' + (r.display ? ' is-display' : '');
-      mSpan.setAttribute('contenteditable', 'false');
-      mSpan.setAttribute('data-math-tex', encodeURIComponent(r.text));
-      mSpan.setAttribute('data-math-display', r.display ? '1' : '0');
-      mSpan.setAttribute(
-        'title',
-        (r.display ? '$$' + r.text + '$$' : '$' + r.text + '$') + ' — Click to edit equation'
-      );
-      mSpan.innerHTML = Publish.renderLatex ? Publish.renderLatex(r.text, Boolean(r.display)) : r.text;
-      parent.appendChild(mSpan);
-    } else if (r.image) {
-      var rawSrc = String(r.src || '').trim();
-      var rawAlt = String(r.alt || '');
-      var imgId = rawSrc.indexOf('wo-img://') === 0 ? rawSrc.slice('wo-img://'.length) : '';
-      var imgMeta = imgId && imgs[imgId] ? imgs[imgId] : null;
-      var resolvedImgUrl =
-        (imgMeta && imgMeta.dataUri) || (rawSrc && rawSrc.indexOf('wo-img://') !== 0 ? rawSrc : '');
-      var iSpan = document.createElement('span');
-      iSpan.className = 'wo-inline-image';
-      iSpan.setAttribute('contenteditable', 'false');
-      iSpan.setAttribute('data-img-src', encodeURIComponent(rawSrc));
-      iSpan.setAttribute('data-img-alt', encodeURIComponent(rawAlt));
-      iSpan.setAttribute('data-img-id', imgId);
-      iSpan.setAttribute('data-card-width', (imgMeta && imgMeta.cardWidth) || 'regular');
-      if (resolvedImgUrl) {
-        var imgEl = document.createElement('img');
-        imgEl.src = resolvedImgUrl;
-        imgEl.alt = rawAlt;
-        imgEl.draggable = false;
-        iSpan.appendChild(imgEl);
-        drawingUi.show(iSpan, imgEl, imgMeta); // a drawing is shown on the theme's paper (ADR 0071)
-      } else {
-        var miss = document.createElement('span');
-        miss.className = 'wo-inline-image-missing';
-        miss.textContent = 'Missing image (' + rawSrc + ')';
-        iSpan.appendChild(miss);
-      }
-      if (rawAlt.trim()) {
-        var cap = document.createElement('span');
-        cap.className = 'wo-inline-image-caption';
-        cap.textContent = rawAlt;
-        iSpan.appendChild(cap);
-      }
-      parent.appendChild(iSpan);
-    } else if (r.link) {
-      parent.appendChild(linkElement(r));
-    } else if (r.code) {
-      var code = document.createElement('code');
-      code.textContent = r.text;
-      parent.appendChild(code);
-    } else if (r.hardBreak) {
-      parent.appendChild(hardBreakElement());
-    } else {
-      parent.appendChild(citationUi.words(r, styledWords, parent)); // a citation among the words is (Author, year), ADR 0055
-    }
-  }
-
-  /** A hard line break on the page (slice M4): a br the writer knows from a browser's own. */
-  function hardBreakElement() {
-    var br = document.createElement('br');
-    br.className = 'wo-br';
-    return br;
-  }
-
-  /**
-   * A run's words in their style (strong around em for both). An escaped mark (slice M3) is a
-   * wo-esc span, so it is written back with its backslash.
-   */
-  function styledWords(r) {
-    var node = document.createTextNode(r.text);
-    if (r.escaped) {
-      node = wrapIn('span', node);
-      node.className = 'wo-esc';
-    }
-    if (r.italic) node = wrapIn('em', node);
-    return r.bold ? wrapIn('strong', node) : node;
-  }
-
-  /**
-   * A link on the page (slice M1): an anchor to its address when that is safe, opening in a new
-   * tab, its words formatted as in the draft. The address as written is kept in data-href.
-   */
-  function linkElement(r) {
-    var a = document.createElement('a');
-    a.className = 'wo-link';
-    a.setAttribute('data-href', r.href);
-    var href = Links.safeHref(r.href);
-    if (href) {
-      a.setAttribute('href', href);
-      a.setAttribute('target', '_blank');
-      a.setAttribute('rel', 'noopener noreferrer');
-      a.title = href;
-    }
-    appendFormattedRuns(a, r.text);
-    var node = r.italic ? wrapIn('em', a) : a;
-    return r.bold ? wrapIn('strong', node) : node;
-  }
-
-  function wrapIn(tag, child) {
-    var wrap = document.createElement(tag);
-    wrap.appendChild(child);
-    return wrap;
-  }
-
-  function appendGhostDisplayRuns(parent, rawMd) {
-    var tokens = Core.parseInlineTokens(rawMd);
-    for (var i = 0; i < tokens.length; i += 1) {
-      var tok = tokens[i];
-      if (tok.kind === 'text') {
-        appendFormattedRuns(parent, tok.value);
-      } else if (tok.kind === 'alt') {
-        appendFormattedRuns(parent, tok.options[tok.active] || '');
-      } else if (tok.kind === 'ghost') {
-        appendFormattedRuns(parent, tok.text);
-      }
-    }
-  }
-
-  function renderRawVariantIntoElement(editable, rawVariant) {
-    editable.innerHTML = '';
-    var tokens = Core.parseInlineTokens(rawVariant);
-
-    for (var i = 0; i < tokens.length; i += 1) {
-      var tok = tokens[i];
-      if (tok.kind === 'text') {
-        appendFormattedRuns(editable, tok.value);
-      } else if (tok.kind === 'alt') {
-        if (i === 0) editable.appendChild(document.createTextNode('\u200B'));
-        var span = document.createElement('span');
-        span.className = 'wo-alt';
-        span.setAttribute('contenteditable', 'false');
-        span.setAttribute('data-alt-id', tok.id);
-        span.setAttribute('data-active', String(tok.active));
-        span.setAttribute('data-seed', String(hashSeed(tok.options[0] || '')));
-        span.setAttribute('data-options', encodeURIComponent(JSON.stringify(tok.options)));
-        if (tok.chordGroup) {
-          span.setAttribute('data-chord', tok.chordGroup);
-        }
-
-        var label = document.createElement('span');
-        label.className = 'wo-alt-label';
-        var displayOpt = Guides.adaptOptionCaseForContext
-          ? Guides.adaptOptionCaseForContext(tokens, i, tok.options[tok.active] || '')
-          : tok.options[tok.active] || '';
-        appendFormattedRuns(label, displayOpt);
-
-        var plainOpt = Core.stripMarkdownFormatting(displayOpt).trim();
-        if (plainOpt && !/\s/.test(plainOpt)) {
-          span.classList.add('wo-alt-nowrap');
-        }
-
-        var badge = document.createElement('sup');
-        badge.className = 'wo-alt-badge';
-        badge.textContent = tok.active + 1 + '/' + tok.options.length;
-
-        var dotsWrap = document.createElement('span');
-        dotsWrap.className = 'wo-alt-dots';
-        dotsWrap.setAttribute('aria-hidden', 'true');
-        dotsWrap.appendChild(document.createTextNode('\u2060'));
-        for (var d = 0; d < tok.options.length; d += 1) {
-          var dot = document.createElement('i');
-          dot.className = 'wo-alt-dot';
-          if (d === tok.active) {
-            dot.classList.add('is-active');
-            if (tok.active > 0) dot.classList.add('is-variation');
-          }
-          dotsWrap.appendChild(dot);
-        }
-
-        span.appendChild(label);
-        span.appendChild(badge);
-        span.appendChild(dotsWrap);
-        if (tok.chordGroup) {
-          var cTag = document.createElement('sup');
-          cTag.className = 'wo-alt-chord-tag';
-          cTag.textContent = '#' + tok.chordGroup;
-          span.appendChild(cTag);
-        }
-        editable.appendChild(span);
-        if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
-      } else if (tok.kind === 'ghost') {
-        if (i === 0) editable.appendChild(document.createTextNode('\u200B'));
-        var gSpan = document.createElement('span');
-        gSpan.className = 'wo-ghost';
-        gSpan.setAttribute('contenteditable', 'false');
-        gSpan.setAttribute('data-ghost-id', tok.id);
-        gSpan.setAttribute('data-ghost-text', encodeURIComponent(tok.text));
-        appendGhostDisplayRuns(gSpan, tok.text);
-        editable.appendChild(gSpan);
-        if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
-      } else if (tok.kind === 'note') {
-        editable.appendChild(noteSpan(tok));
-        if (i === tokens.length - 1) editable.appendChild(document.createTextNode('\u200B'));
-      } else if (tok.kind === 'newthought') {
-        var nt = document.createElement('span');
-        nt.className = 'wo-newthought';
-        appendFormattedRuns(nt, tok.text);
-        editable.appendChild(nt);
-      }
-    }
-    Array.prototype.forEach.call(editable.querySelectorAll('.wo-ghost'), gapBesideGhost);
-  }
-
-  /**
-   * One space beside a ghost goes into its own span, which Write hides with the ghost (DR4), so
-   * "up front, {~~…~~} and" reads "up front, and" there. The page's text, and so the draft, is
-   * unchanged: the span is read back as the space it holds.
-   */
-  function gapBesideGhost(ghost) {
-    var prev = ghost.previousSibling;
-    var next = ghost.nextSibling;
-    var prevText = prev && prev.nodeType === 3 ? prev.nodeValue.replace(/\u200B/g, '') : '';
-    var nextSpace = next && next.nodeType === 3 && next.nodeValue.charAt(0) === ' ';
-    var gap = document.createElement('span');
-    gap.className = 'wo-ghost-gap';
-    gap.textContent = ' ';
-    if (/ $/.test(prevText) && (nextSpace || !next)) {
-      prev.nodeValue = prev.nodeValue.replace(/ (\u200B*)$/, '$1');
-      ghost.parentNode.insertBefore(gap, ghost);
-    } else if (!prevText && nextSpace) {
-      next.nodeValue = next.nodeValue.slice(1);
-      ghost.parentNode.insertBefore(gap, next);
-    }
-  }
-
-  /**
-   * A side note (numbered) or margin note on the page (writing help 14): one piece the caret steps
-   * over, its words shown in the right margin, or inline under the line on a narrow screen. The
-   * numbers are CSS counters, so they follow the page's order. Clicking it opens the note's editor.
-   */
-  function noteSpan(tok) {
-    var span = document.createElement('span');
-    span.className = 'wo-note wo-note-' + tok.style;
-    span.setAttribute('contenteditable', 'false');
-    span.setAttribute('data-note-style', tok.style);
-    span.setAttribute('data-note-text', encodeURIComponent(tok.text));
-    span.title = (tok.style === 'side' ? 'Side note' : 'Margin note') + ': click to edit';
-    var ref = document.createElement('sup');
-    ref.className = 'wo-note-ref';
-    var body = document.createElement('span');
-    body.className = 'wo-note-body';
-    appendFormattedRuns(body, tok.text);
-    span.appendChild(ref);
-    span.appendChild(body);
-    return span;
-  }
-
-  /**
-   * Wrap the first use of phrase in the paragraph. A check's finding (outsideQuotes) never marks
-   * words inside a quotation, which the checks leave alone.
-   */
-  function wrapPhraseMatchesInEditable(editable, phrase, className, titleText, outsideQuotes) {
-    if (!editable || !phrase || phrase.length < 2) return;
-    var textNodes = [];
-    function collect(node) {
-      if (node.nodeType === 3) {
-        if (node.nodeValue) textNodes.push(node);
-        return;
-      }
-      if (node.nodeType !== 1) return;
-      if (
-        node.classList &&
-        (node.classList.contains('wo-alt') ||
-          node.classList.contains('wo-ghost') ||
-          node.classList.contains('wo-note') ||
-          node.classList.contains('wo-math') ||
-          node.classList.contains('wo-inline-image') ||
-          node.classList.contains('wo-lens-mark') ||
-          node.classList.contains('wo-trim-dim'))
-      ) {
-        return;
-      }
-      for (var c = 0; c < node.childNodes.length; c += 1) {
-        collect(node.childNodes[c]);
-      }
-    }
-    collect(editable);
-
-    for (var i = 0; i < textNodes.length; i += 1) {
-      var tn = textNodes[i];
-      var val = tn.nodeValue || '';
-      var idx = outsideQuotes ? Quotes.unquotedIndexOf(val, phrase) : val.indexOf(phrase);
-      if (idx === -1 && !outsideQuotes) idx = val.toLowerCase().indexOf(phrase.toLowerCase());
-      if (idx !== -1 && tn.parentNode) {
-        var before = val.slice(0, idx);
-        var mid = val.slice(idx, idx + phrase.length);
-        var after = val.slice(idx + phrase.length);
-        var wrap = document.createElement('span');
-        wrap.className = className;
-        wrap.textContent = mid;
-        if (titleText) wrap.title = titleText;
-        var parent = tn.parentNode;
-        if (before) parent.insertBefore(document.createTextNode(before), tn);
-        parent.insertBefore(wrap, tn);
-        if (after) parent.insertBefore(document.createTextNode(after), tn);
-        parent.removeChild(tn);
-        return;
-      }
-    }
-  }
-
-  /** Dim each proposed cut in this block, as a ghost would be; the current one is also picked out. */
-  function dimTrimCutsInBlock(editable, blockId) {
-    state.trimProposals.forEach(function (cut, idx) {
-      if (cut.blockId !== blockId) return;
-      var current = idx === state.walkthroughIndex;
-      wrapPhraseMatchesInEditable(editable, cut.phrase, 'wo-trim-dim' + (current ? ' wo-walk-spotlight' : ''), cut.reason || '');
-    });
-  }
-
-  function applyDecorativeOverlaysToBlock(editable, block) {
-    if (!editable || !block || block.type === 'hr') return;
-
-    // 1. Spine View split (dim supporting sentences on paragraphs)
-    if (state.spineView && block.type === 'p' && !block.ghosted) {
-      var cleanPlain = Core.stripMarkdownFormatting(Core.resolveInlineClean(block.variants[block.activeVariant] || ''));
-      var sents = Core.splitSentences(cleanPlain);
-      if (sents.length >= 2 && editable.firstChild && editable.firstChild.nodeType === 3) {
-        var firstSent = sents[0];
-        var v = editable.firstChild.nodeValue || '';
-        var endIdx = v.indexOf(firstSent);
-        if (endIdx === 0 && v.length > firstSent.length) {
-          var restVal = v.slice(firstSent.length);
-          var leadSpan = document.createElement('span');
-          leadSpan.className = 'wo-spine-lead';
-          leadSpan.textContent = firstSent;
-          var bodySpan = document.createElement('span');
-          bodySpan.className = 'wo-spine-body';
-          bodySpan.textContent = restVal;
-          var origNode = editable.firstChild;
-          editable.insertBefore(leadSpan, origNode);
-          editable.insertBefore(bodySpan, origNode);
-          editable.removeChild(origNode);
-          for (var s = editable.childNodes.length - 1; s >= 0; s -= 1) {
-            var sib = editable.childNodes[s];
-            if (sib !== leadSpan && sib !== bodySpan && sib.nodeType === 3) {
-              var bodyWrap = document.createElement('span');
-              bodyWrap.className = 'wo-spine-body';
-              editable.insertBefore(bodyWrap, sib);
-              bodyWrap.appendChild(sib);
-            }
-          }
-        }
-      }
-    }
-
-    // 2. Lab Guide inline lens marks
-    if (state.activeLabLenses && state.activeLabLenses.length > 0 && state.labLensReport) {
-      state.labLensReport.findings.forEach(function (f) {
-        if (f.blockId === block.id) {
-          var lensLine = LabView.legend([f.lensId])[0];
-          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark ' + LabView.lensClass(f.lensId), lensLine ? lensLine.text + ': ' + f.message : f.message, true);
-        }
-      });
-    }
-
-    // 2b. Style Guide inline editorial marks
-    if (state.activeStyleGuides && state.activeStyleGuides.length > 0 && state.styleReport && Array.isArray(state.styleReport.findings)) {
-      state.styleReport.findings.forEach(function (f) {
-        if (f.blockId === block.id && f.phrase) {
-          var tip = (f.guideName || 'Style') + ': ' + (f.message || f.ruleLabel || '') + (f.suggestion ? ' -> ' + f.suggestion : '');
-          wrapPhraseMatchesInEditable(editable, f.phrase, 'wo-lens-mark wo-style-mark ' + LabView.lensClass('style'), tip, true);
-        }
-      });
-    }
-
-    // 3. A trim's cuts, dimmed rather than rewritten, the one being walked through picked out
-    if (state.walkthroughActive) dimTrimCutsInBlock(editable, block.id);
-
-    // 4. Spoken-Ear Pass active sentence tracker
-    if (state.earState && state.earState.active && state.earState.cues[state.earState.currentIndex]) {
-      var curCue = state.earState.cues[state.earState.currentIndex];
-      if (curCue.blockId === block.id) {
-        wrapPhraseMatchesInEditable(editable, curCue.text, 'wo-ear-active');
-      }
-    }
-  }
-
-  /**
-   * The Markdown of a paragraph's nodes, or of a piece of one. `standard` (a whole paragraph only)
-   * writes bold and italic nested the standard way with the spaces outside the marks (slice M3);
-   * a piece keeps its edge spaces inside, so pieces joined back together keep their looks.
-   */
-  function serializeDomNodes(rootNode, standard) {
-    function walk(node) {
-      if (node.nodeType === 3) {
-        return (node.nodeValue || '').replace(/[\u200B\u2060]/g, '');
-      }
-      if (node.nodeType !== 1) return '';
-      var tag = node.tagName;
-      if (node.classList && node.classList.contains('wo-alt')) {
-        var opts = [];
-        try {
-          opts = JSON.parse(decodeURIComponent(node.getAttribute('data-options') || '%5B%5D'));
-        } catch (_) {
-          opts = [];
-        }
-        var act = parseInt(node.getAttribute('data-active') || '0', 10) || 0;
-        var chordGrp = node.getAttribute('data-chord') || null;
-        var altTok = { kind: 'alt', options: opts, active: act };
-        if (chordGrp) altTok.chordGroup = chordGrp;
-        return Core.serializeInlineTokens([altTok]);
-      }
-      if (node.classList && node.classList.contains('wo-ghost')) {
-        var gText = decodeURIComponent(node.getAttribute('data-ghost-text') || '');
-        return '{~~' + gText + '~~}';
-      }
-      if (node.classList && node.classList.contains('wo-note')) {
-        return Notes.markup(node.getAttribute('data-note-style'), decodeURIComponent(node.getAttribute('data-note-text') || ''));
-      }
-      if (node.classList && node.classList.contains('wo-cite')) return decodeURIComponent(node.getAttribute('data-cite') || '');
-      if (node.classList && node.classList.contains('wo-math')) {
-        var tex = decodeURIComponent(node.getAttribute('data-math-tex') || '');
-        var isDisp = node.getAttribute('data-math-display') === '1';
-        return isDisp ? '$$' + tex + '$$' : '$' + tex + '$';
-      }
-      if (node.classList && node.classList.contains('wo-inline-image')) {
-        var imgSrc = decodeURIComponent(node.getAttribute('data-img-src') || '');
-        var imgAlt = decodeURIComponent(node.getAttribute('data-img-alt') || '').replace(/[[\]\r\n]/g, ' ').trim();
-        return '![' + imgAlt + '](' + imgSrc + ')';
-      }
-      if (tag === 'BR') return node.classList.contains('wo-br') ? '\\\n' : '';
-      if (node.classList && node.classList.contains('wo-esc')) return Formats.escapeMarks(node.textContent);
-
-      var inner = joinChildren(node);
-      if (tag === 'A') return linkMarkdown(node, inner);
-      if (tag === 'STRONG' || tag === 'B') {
-        if (!inner) return '';
-        if (!inner.trim()) return inner;
-        return '**' + inner + '**';
-      }
-      if (tag === 'EM' || tag === 'I') {
-        if (!inner) return '';
-        if (!inner.trim()) return inner;
-        return '*' + inner + '*';
-      }
-      if (tag === 'CODE') {
-        if (!inner) return '';
-        if (!inner.trim()) return inner;
-        return Formats.codeSpan(inner);
-      }
-      if (tag === 'S' || tag === 'DEL' || tag === 'STRIKE') {
-        if (!inner.trim()) return inner;
-        return '~~' + inner + '~~';
-      }
-      if (node.classList && node.classList.contains('wo-newthought') && inner.trim()) return '[' + inner + ']{.newthought}';
-      return inner;
-    }
-
-    /** A node's children's Markdown; bold (or italic) beside bold joins into one run, so a bold link in bold words stays **go [here](…)**. */
-    function joinChildren(parent) {
-      var out = '';
-      var prevTag = '';
-      for (var i = 0; i < parent.childNodes.length; i += 1) {
-        var child = parent.childNodes[i];
-        var md = walk(child);
-        var tag = child.nodeType === 1 ? RUN_TAGS[child.tagName] || '' : '';
-        var mark = tag === 'b' ? '**' : '*';
-        out = tag && tag === prevTag && runsJoin(out, md, mark) ? out.slice(0, -mark.length) + md.slice(mark.length) : out + md;
-        prevTag = tag;
-      }
-      return out;
-    }
-
-    /**
-     * The paragraph as pieces for Emphasis.write (slice M3): its words with their bold and italic,
-     * and everything else (links, code, escapes, notes, takes) as the Markdown walk writes for it.
-     * Spans that only mark words (Find, the Lab, spelling) are looked through.
-     */
-    function flatten(parent, style, pieces) {
-      for (var i = 0; i < parent.childNodes.length; i += 1) {
-        var child = parent.childNodes[i];
-        var tag = child.nodeType === 1 ? RUN_TAGS[child.tagName] : '';
-        if (child.nodeType === 3) {
-          pieces.push({ text: walk(child), bold: style.bold, italic: style.italic });
-        } else if (tag) {
-          flatten(child, { bold: style.bold || tag === 'b', italic: style.italic || tag === 'i' }, pieces);
-        } else if (child.nodeType === 1 && !keptWhole(child)) {
-          flatten(child, style, pieces);
-        } else {
-          pieces.push({ md: walk(child), bold: style.bold, italic: style.italic });
-        }
-      }
-      return pieces;
-    }
-
-    var written = standard ? Emphasis.write(flatten(rootNode, { bold: false, italic: false }, []), Core.INLINE_ATOMS) : null;
-    return written !== null ? written : joinChildren(rootNode);
-  }
-
-  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-cite', 'wo-inline-image', 'wo-esc', 'wo-newthought', 'wo-br'];
-  var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
-
-  /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
-  function keptWhole(node) {
-    return KEPT_WHOLE_TAGS[node.tagName] || KEPT_WHOLE.some(function (c) { return node.classList.contains(c); });
-  }
-
-  var RUN_TAGS = { STRONG: 'b', B: 'b', EM: 'i', I: 'i' };
-
-  /** Whether a run ending `out` and the next, `md`, both marked `mark` (and neither bold italic), join into one. */
-  function runsJoin(out, md, mark) {
-    return out.slice(-mark.length) === mark && md.slice(0, mark.length) === mark && out.slice(-3) !== '***' && md.slice(0, 3) !== '***';
-  }
-
-  /** A link's Markdown from the page: [words](address), brackets in the words escaped; its words alone when it has no address. */
-  function linkMarkdown(node, inner) {
-    var href = node.getAttribute('data-href') || node.getAttribute('href') || '';
-    if (!href || !inner.trim()) return inner;
-    return '[' + inner.replace(/([[\]])/g, '\\$1') + '](' + href + ')';
-  }
-
-  /**
-   * Shift+Enter in a paragraph or quote (slice M4): a hard line break at the caret, in place of what
-   * is selected, the caret after it. At the end, a plain br after it gives the new line its height;
-   * the writer leaves that one out. Then the paragraph is stored as any edit stores it.
-   */
-  function insertHardBreak(editable) {
-    var sel = window.getSelection();
-    var range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-    if (!range || !editable.contains(range.startContainer)) return;
-    pushUndoSnapshot();
-    range.deleteContents();
-    var br = hardBreakElement();
-    range.insertNode(br);
-    if (endsEditable(editable, br)) editable.appendChild(document.createElement('br'));
-    var after = document.createRange();
-    after.setStartAfter(br);
-    after.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(after);
-    editable.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertLineBreak' }));
-  }
-
-  /** Whether nothing that shows comes after node in the paragraph. */
-  function endsEditable(editable, node) {
-    var rest = document.createRange();
-    rest.setStartAfter(node);
-    rest.setEnd(editable, editable.childNodes.length);
-    return rest.toString() === '' && !rest.cloneContents().querySelector('br, img, .wo-math, .wo-inline-image');
-  }
-
-  function serializeEditableDom(editable) {
-    if (editable.classList && editable.classList.contains('wo-code')) return codeText(editable);
-    var md = hiddenQuoteMark(editable) + withQuoteClosing(editable, serializeDomNodes(editable, true));
-    return md.replace(/(\\\n)+$/, '');
   }
 
   /* --------------------------------------------------------------------------
@@ -2515,366 +1842,20 @@
     if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
       var res = await fileUi.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
       if (res && !res.canceled) {
-        showToast('Backed up ' + state.docs.length + ' drafts');
+        showToast(Whose.backedUp(state.docs.length, 0));
         noteBackedUp();
       }
       return bytes;
     }
     var went = true;
     if (isStandaloneWebApp()) {
-      went = await shareAndSay(filename, bytes, 'application/zip', 'Backed up ' + state.docs.length + ' drafts (' + filename + ')');
+      went = await shareAndSay(filename, bytes, 'application/zip', Whose.backedUp(state.docs.length, state.apart.length, filename));
     } else {
       triggerBrowserDownload(filename, bytes, 'application/zip');
-      showToast('Backed up ' + state.docs.length + ' drafts (' + filename + ')');
+      showToast(Whose.backedUp(state.docs.length, state.apart.length, filename));
     }
     if (went) noteBackedUp();
     return bytes;
-  }
-
-  function renderBlockGutterDecorations(gutter, block) {
-    var oldRail = gutter.querySelector('.wo-para-rail');
-    if (oldRail && oldRail.parentNode) oldRail.parentNode.removeChild(oldRail);
-    var oldStumble = gutter.querySelector('.wo-ear-stumble-badge');
-    if (oldStumble && oldStumble.parentNode) oldStumble.parentNode.removeChild(oldStumble);
-
-    if (state.earState && Array.isArray(state.earState.stumbles) && state.earState.stumbles.length > 0) {
-      var stumbleForBlk = state.earState.stumbles.find(function (s) {
-        return s.blockId === block.id;
-      });
-      if (stumbleForBlk) {
-        var stBtn = document.createElement('button');
-        stBtn.type = 'button';
-        stBtn.className = 'wo-ear-stumble-badge';
-        stBtn.textContent = 'Ear!';
-        stBtn.title = 'Ear stumble — click to open takes of the phrasing';
-        stBtn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          openBlockAltPopover(block.id, stBtn);
-        });
-        gutter.insertBefore(stBtn, gutter.firstChild);
-      }
-    }
-
-    if (block.variants.length > 1) {
-      var rail = document.createElement('div');
-      rail.className = 'wo-para-rail';
-      rail.title = 'Paragraph variation track';
-
-      var dots = document.createElement('div');
-      dots.className = 'wo-para-rail-dots';
-      for (var d = 0; d < block.variants.length; d += 1) {
-        (function (takeIdx) {
-          var dot = document.createElement('span');
-          dot.className = 'wo-para-rail-dot' + (takeIdx === block.activeVariant ? ' is-active' : '');
-          dot.title = 'Switch to paragraph take ' + (takeIdx + 1);
-          dot.addEventListener('click', function (ev) {
-            ev.stopPropagation();
-            var blk = findBlock(activeDoc(), block.id);
-            if (!blk) return;
-            blk.activeVariant = takeIdx;
-            renderSingleBlock(block.id);
-            if (state.altTarget && state.altTarget.blockId === block.id) {
-              if (state.altTarget.mode === 'block') renderAltPopoverContent();
-              else {
-                el('altPopover').classList.add('wo-hidden');
-                state.altTarget = null;
-              }
-            }
-            if (Audio) Audio.playTick(takeIdx);
-            scheduleSave();
-          });
-          dots.appendChild(dot);
-        })(d);
-      }
-
-      var bar = document.createElement('div');
-      bar.className = 'wo-para-rail-bar';
-      rail.appendChild(dots);
-      rail.appendChild(bar);
-      gutter.insertBefore(rail, gutter.firstChild);
-    }
-  }
-
-  /** What each mark on a rhythm bar means: its flag in src/rhythm.js, its class and its words. */
-  var RHYTHM_MARKS = [
-    { flag: 'shortRun', className: 'is-short-run', text: 'one of a run of short sentences' },
-    { flag: 'evenRun', className: 'is-even', text: 'one of a run of sentences much the same length' },
-    { flag: 'opener', className: 'is-opener', text: 'opens like the sentence next to it' },
-    { flag: 'longest', className: 'is-longest', text: 'the longest in the draft' }
-  ];
-
-  /** One sentence's bar on the rhythm rail: a pixel a word, its marks as classes and in its title. */
-  function rhythmBar(s, idx) {
-    var marks = RHYTHM_MARKS.filter(function (m) { return s[m.flag]; });
-    var row = document.createElement('div');
-    row.className = 'wo-cadence-bar-row';
-    row.title = ['Sentence ' + (idx + 1) + ': ' + s.words + (s.words === 1 ? ' word' : ' words')].concat(
-      marks.map(function (m) { return m.text; })).join(', ');
-    var bar = document.createElement('div');
-    bar.className = ['wo-cadence-bar'].concat(marks.map(function (m) { return m.className; })).join(' ');
-    bar.style.width = Rhythm.barWidth(s.words) + 'px';
-    var len = document.createElement('span');
-    len.className = 'wo-cadence-len';
-    len.textContent = s.words + 'w';
-    row.appendChild(bar);
-    row.appendChild(len);
-    return row;
-  }
-
-  /**
-   * The rail beside a paragraph: the rhythm view's bar per sentence (writing help item 3, built on
-   * the Cadence & Breath Map's rail, which it replaces) and the Abstraction Thermometer's pill.
-   * While the rhythm view is on every paragraph but a rule has a rail, a heading's empty, so the
-   * text lines up.
-   */
-  function renderBlockCadenceRail(blockEl, block) {
-    var old = blockEl.querySelector('.wo-cadence-rail');
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-    if (block.type === 'hr') return;
-    var rhythmOn = Boolean(state.craftCadence);
-    var absRow = null;
-    if (state.craftAbstract && Array.isArray(state.abstractReport)) {
-      absRow = state.abstractReport.find(function (a) {
-        return a.blockId === block.id;
-      });
-    }
-    if (!rhythmOn && !absRow) return;
-
-    var rail = document.createElement('div');
-    rail.className = 'wo-cadence-rail';
-    var row = rhythmOn ? Rhythm.forBlock(rhythmReport(activeDoc()), block.id) : null;
-    if (row) {
-      rail.setAttribute('aria-label', 'Sentence lengths');
-      row.sentences.forEach(function (s, idx) { rail.appendChild(rhythmBar(s, idx)); });
-    }
-
-    if (absRow) {
-      var pill = document.createElement('span');
-      pill.className = 'wo-abstract-pill' + (absRow.isAbstractHeavy ? ' is-cool' : '');
-      pill.textContent = absRow.label;
-      rail.appendChild(pill);
-    }
-
-    // Before a list item's marker, so the indent moves the text but not the rail: every block's
-    // rail stays in one column (the owner's decision of 14 December 2026, slice U11a).
-    var before = blockEl.querySelector('.wo-list-marker') || blockEl.querySelector('.wo-editable');
-    if (before) before.parentNode.insertBefore(rail, before);
-    else blockEl.appendChild(rail);
-  }
-
-  function moveBlock(blockId, delta) {
-    var doc = activeDoc();
-    var idx = findBlockIndex(doc, blockId);
-    if (idx === -1) return false;
-    var nextIdx = idx + delta;
-    if (nextIdx < 0 || nextIdx >= doc.blocks.length) return false;
-    pushUndoSnapshot();
-    var item = doc.blocks.splice(idx, 1)[0];
-    doc.blocks.splice(nextIdx, 0, item);
-    renderPageBlocks();
-    saveToStorage();
-    showToast(delta < 0 ? 'Moved paragraph up' : 'Moved paragraph down');
-    return true;
-  }
-
-  /** What the page draws: the draft, or, while Time-Lapse shows one of its snapshots, that snapshot. */
-  function pageDraft(doc) {
-    var shown = state.timelapse && state.timelapse.docId === doc.id ? state.timelapse.shown : null;
-    return shown ? Object.assign({}, doc, { blocks: shown }) : doc;
-  }
-
-  function renderPageBlocks() {
-    var live = activeDoc();
-    if (!live) return;
-    var doc = pageDraft(live);
-
-    if (state.craftAbstract && Guides.analyzeAbstraction) state.abstractReport = Guides.analyzeAbstraction(doc);
-    else state.abstractReport = [];
-    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Guides.analyzeLabGuideLenses) {
-      state.labLensReport = Guides.analyzeLabGuideLenses(doc, state.activeLabLenses);
-    } else {
-      state.labLensReport = null;
-    }
-    refreshStyleReport(doc);
-
-    el('docTitleInput').value = DraftLists.isUntitled(doc.title) ? '' : doc.title;
-    document.title = DraftLists.windowTitle(doc.title);
-    finishUi.render(doc);
-    draftsUi.renderPageTags();
-    var container = el('editorContainer');
-    container.innerHTML = '';
-    // A snapshot on show is a picture of the past, not a place to type (the draft is not touched).
-    container.toggleAttribute('inert', doc !== live);
-
-    var listNumbers = Formats.numbers(doc.blocks);
-    for (var i = 0; i < doc.blocks.length; i += 1) {
-      var block = doc.blocks[i];
-
-      var blockEl = document.createElement('div');
-      blockEl.className = 'wo-block' + (block.ghosted ? ' is-ghosted' : '') + (block.fullwidth ? ' is-fullwidth' : '');
-      if (state.sessionTouchedBlocks[block.id]) blockEl.classList.add('is-session-touched');
-      blockEl.setAttribute('data-block-id', block.id);
-      blockEl.setAttribute('data-type', block.type);
-      if (Formats.levelOf(block) > 0) blockEl.setAttribute('data-indent', String(Formats.levelOf(block)));
-
-      // Drag-drop Overflow card directly onto a draft block
-      (function (bId, bNode) {
-        bNode.addEventListener('dragover', function (ev) {
-          if (!state.draggedOverflowId) return;
-          ev.preventDefault();
-          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-        });
-        bNode.addEventListener('drop', function (ev) {
-          var ovId = state.draggedOverflowId;
-          if (!ovId && ev.dataTransfer) ovId = ev.dataTransfer.getData('text/wo-overflow-id');
-          if (!ovId) return;
-          ev.preventDefault();
-          state.draggedOverflowId = null;
-          state.activeBlockId = bId;
-          insertOverflowCard(ovId);
-        });
-      })(block.id, blockEl);
-      bindParagraphHover(block.id, blockEl);
-
-      // Left Margin Gutter
-      var gutter = document.createElement('div');
-      gutter.className = 'wo-block-gutter';
-      var gutterBtn = document.createElement('button');
-      gutterBtn.type = 'button';
-      gutterBtn.className = 'wo-gutter-btn';
-      gutterBtn.title = 'Block actions & paragraph takes';
-
-      if (block.variants.length > 1) {
-        gutterBtn.classList.add('has-badge', 'has-alts');
-        gutterBtn.textContent = block.activeVariant + 1 + '/' + block.variants.length;
-      } else {
-        gutterBtn.textContent = '⋮';
-      }
-
-      // The button is passed in: `gutterBtn` is reassigned for each block, so the click would
-      // otherwise anchor to the last block's gutter (found in slice 15f).
-      (function (bId, btn) {
-        btn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          var blk = findBlock(activeDoc(), bId);
-          if (blk && blk.variants.length > 1 && !ev.shiftKey) {
-            openBlockAltPopover(bId, btn);
-          } else {
-            openBlockMenu(bId, btn);
-          }
-        });
-      })(block.id, gutterBtn);
-
-      gutter.appendChild(gutterBtn);
-      renderBlockGutterDecorations(gutter, block);
-      blockEl.appendChild(gutter);
-
-      // Spine Reorder Controls
-      var spineCtrl = document.createElement('div');
-      spineCtrl.className = 'wo-spine-controls';
-      var upBtn = document.createElement('button');
-      upBtn.type = 'button';
-      upBtn.className = 'wo-spine-move';
-      upBtn.textContent = '↑';
-      upBtn.title = 'Move paragraph up';
-      var downBtn = document.createElement('button');
-      downBtn.type = 'button';
-      downBtn.className = 'wo-spine-move';
-      downBtn.textContent = '↓';
-      downBtn.title = 'Move paragraph down';
-      (function (bId) {
-        upBtn.addEventListener('click', function () {
-          moveBlock(bId, -1);
-        });
-        downBtn.addEventListener('click', function () {
-          moveBlock(bId, 1);
-        });
-      })(block.id);
-      spineCtrl.appendChild(upBtn);
-      spineCtrl.appendChild(downBtn);
-      blockEl.appendChild(spineCtrl);
-
-      if (Formats.isItem(block)) {
-        var marker = document.createElement('span');
-        marker.className = 'wo-list-marker';
-        marker.textContent = block.type === 'ol' ? listNumbers[i] + '.' : BULLETS[Formats.levelOf(block)];
-        blockEl.appendChild(marker);
-      }
-
-      if (block.type === 'hr') {
-        var hr = document.createElement('div');
-        hr.className = 'wo-hr-line';
-        blockEl.appendChild(hr);
-      } else if (block.type === 'table') {
-        blockEl.appendChild(tableUi.build(block));
-      } else {
-        var editable = createEditableContent(block);
-        wireEditableEvents(editable, block.id);
-        blockEl.appendChild(editable);
-        if (block.type !== 'code') applyDecorativeOverlaysToBlock(editable, block);
-      }
-
-      renderBlockCadenceRail(blockEl, block);
-      container.appendChild(blockEl);
-    }
-
-    refreshStatsAndLabIndicators();
-    if (typeof refreshMultiBlockSelectionClasses === 'function') refreshMultiBlockSelectionClasses();
-    if (state.altTarget && state.altTarget.mode === 'inline' && typeof syncAltTargetDomIdsForBlock === 'function') {
-      syncAltTargetDomIdsForBlock(state.altTarget.blockId);
-    }
-    markCaretBlock(state.activeBlockId);
-    pageKeysUi.afterRender();
-    draftsUi.renderDraftsList();
-    refreshSkimIfShown();
-  }
-
-  var BULLETS = ['\u2022', '\u25e6', '\u25aa'];
-
-  function renderSingleBlock(blockId) {
-    var doc = activeDoc();
-    var block = findBlock(doc, blockId);
-    if (!block) return;
-    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
-    if (!blockEl) {
-      renderPageBlocks();
-      return;
-    }
-
-    if (state.craftAbstract && Guides.analyzeAbstraction) state.abstractReport = Guides.analyzeAbstraction(doc);
-    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Guides.analyzeLabGuideLenses) {
-      state.labLensReport = Guides.analyzeLabGuideLenses(doc, state.activeLabLenses);
-    }
-    refreshStyleReport(doc);
-
-    var editable = blockEl.querySelector('.wo-editable');
-    if (block.type === 'table') tableUi.redraw(blockEl, block);
-    if (editable && block.type === 'code') {
-      renderCodeInto(editable, block.variants[block.activeVariant] || '');
-    } else if (editable && block.type !== 'hr') {
-      renderBlockText(editable, block);
-      applyDecorativeOverlaysToBlock(editable, block);
-    }
-    var gutter = blockEl.querySelector('.wo-block-gutter');
-    var gutterBtn = blockEl.querySelector('.wo-gutter-btn');
-    if (gutterBtn) {
-      gutterBtn.classList.remove('has-badge', 'has-alts', 'is-ghost-badge');
-      if (block.variants.length > 1) {
-        gutterBtn.classList.add('has-badge', 'has-alts');
-        gutterBtn.textContent = block.activeVariant + 1 + '/' + block.variants.length;
-      } else {
-        gutterBtn.textContent = '⋮';
-      }
-    }
-    if (gutter) renderBlockGutterDecorations(gutter, block);
-    renderBlockCadenceRail(blockEl, block);
-    blockEl.classList.toggle('is-ghosted', Boolean(block.ghosted));
-    blockEl.classList.toggle('is-fullwidth', Boolean(block.fullwidth));
-    blockEl.classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[blockId]));
-    blockEl.setAttribute('data-type', block.type);
-    pageKeysUi.afterBlock(blockEl);
-    refreshStatsAndLabIndicators();
-    if (typeof syncAltTargetDomIdsForBlock === 'function') syncAltTargetDomIdsForBlock(blockId);
   }
 
   /* --------------------------------------------------------------------------
@@ -3242,6 +2223,18 @@
     return true;
   }
 
+  /** The first heading's words, once changed, are the draft's title. */
+  function nameFromHeading(block) {
+    var doc = activeDoc();
+    if (block.type !== 'h1' || findBlockIndex(doc, block.id) !== 0 || block.ghosted) return;
+    // Emptied, the draft is untitled again: "Untitled draft" shows as a placeholder (WH17).
+    var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(block.variants[block.activeVariant])).trim();
+    doc.title = cleanTitle;
+    el('docTitleInput').value = cleanTitle;
+    document.title = DraftLists.windowTitle(cleanTitle);
+    state.titleTyped = true; // the Library names the draft once typing pauses (ED-04, ED-03)
+  }
+
   function wireEditableEvents(editable, blockId) {
     var dirtySinceFocus = false;
 
@@ -3368,15 +2361,7 @@
         }
       }
 
-      // Sync title if editing first H1
-      if (block.type === 'h1' && findBlockIndex(doc, blockId) === 0 && !block.ghosted) {
-        // Emptied, the draft is untitled again: "Untitled draft" shows as a placeholder (WH17).
-        var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(serialized)).trim();
-        doc.title = cleanTitle;
-        el('docTitleInput').value = cleanTitle;
-        document.title = DraftLists.windowTitle(cleanTitle);
-        state.titleTyped = true; // the Library names the draft once typing pauses (ED-04, ED-03)
-      }
+      nameFromHeading(block);
 
       typingPause.soon();
 
@@ -3408,7 +2393,7 @@
 
       if (state.multiBlockSelection && (ev.key === 'Backspace' || ev.key === 'Delete')) {
         ev.preventDefault();
-        if (typeof deleteMultiSelectedBlocks === 'function') deleteMultiSelectedBlocks();
+        deleteMultiSelectedBlocks();
         return;
       }
 
@@ -3420,11 +2405,9 @@
           (deltaStep < 0 && isCaretAtStart(editable)) ||
           caretOnEdgeLine(editable, idx, deltaStep)
         ) {
-          if (typeof extendMultiBlockSelectionByStep === 'function') {
-            ev.preventDefault();
-            extendMultiBlockSelectionByStep(blockId, deltaStep);
-            return;
-          }
+          ev.preventDefault();
+          selectionUi.extendMultiBlockSelectionByStep(blockId, deltaStep);
+          return;
         }
       }
 
@@ -3590,7 +2573,7 @@
       var noteEl = ev.target && ev.target.closest ? ev.target.closest('.wo-note') : null;
       if (noteEl) {
         ev.stopPropagation();
-        openNotePopover(blockId, Array.prototype.indexOf.call(editable.querySelectorAll('.wo-note'), noteEl));
+        notesUi.openNotePopover(blockId, Array.prototype.indexOf.call(editable.querySelectorAll('.wo-note'), noteEl));
         return;
       }
 
@@ -3654,268 +2637,6 @@
     });
   }
 
-  /* --------------------------------------------------------------------------
-   * Selection Toolbar & Text Range Helpers
-   * ------------------------------------------------------------------------*/
-
-  function positionFloatingElement(node, rect, preferAbove) {
-    if (!node || !rect) return;
-    // Measured from the left edge: a fixed node's shrink-to-fit width narrows where it was last put.
-    node.style.left = '0px';
-    var size = { width: node.offsetWidth, height: node.offsetHeight };
-    var view = { width: window.innerWidth, height: window.innerHeight };
-    var at = Toolbar.floatingPosition(rect, size, view, preferAbove);
-    node.style.left = at.left + 'px';
-    node.style.top = at.top + 'px';
-  }
-
-  function isRangeEndAtStartOfEditable(editable, range) {
-    try {
-      var probe = document.createRange();
-      probe.selectNodeContents(editable);
-      probe.setEnd(range.endContainer, range.endOffset);
-      return probe.toString().replace(/\u200B/g, '').length === 0;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function getMultiSelectedBlockRange() {
-    if (!state.multiBlockSelection) return null;
-    var doc = activeDoc();
-    if (!doc) return null;
-    var aIdx = findBlockIndex(doc, state.multiBlockSelection.anchorBlockId);
-    var fIdx = findBlockIndex(doc, state.multiBlockSelection.focusBlockId);
-    if (aIdx === -1 || fIdx === -1) return null;
-    var lo = Math.min(aIdx, fIdx);
-    var hi = Math.max(aIdx, fIdx);
-    return {
-      lo: lo,
-      hi: hi,
-      blocks: doc.blocks.slice(lo, hi + 1)
-    };
-  }
-
-  function refreshMultiBlockSelectionClasses() {
-    var container = el('editorContainer');
-    if (!container) return;
-    var mb = getMultiSelectedBlockRange();
-    var selectedSet = {};
-    if (mb) {
-      for (var i = 0; i < mb.blocks.length; i += 1) {
-        selectedSet[mb.blocks[i].id] = true;
-      }
-    }
-    var nodes = container.querySelectorAll('.wo-block');
-    for (var n = 0; n < nodes.length; n += 1) {
-      var bid = nodes[n].getAttribute('data-block-id');
-      nodes[n].classList.toggle('is-multi-selected', Boolean(selectedSet[bid]));
-    }
-  }
-
-  function getMultiSelectedText(asMarkdown) {
-    var mb = getMultiSelectedBlockRange();
-    if (!mb || mb.blocks.length === 0) return '';
-    var parts = [];
-    var nums = Formats.numbers(mb.blocks);
-    for (var i = 0; i < mb.blocks.length; i += 1) {
-      var b = mb.blocks[i];
-      if (b.type === 'hr' || b.type === 'code') {
-        var code = b.variants[b.activeVariant] || '';
-        parts.push({ line: b.type === 'hr' ? '---' : (asMarkdown ? Formats.fence(code, b.lang) : code), isList: false });
-        continue;
-      }
-      var clean = Core.resolveInlineClean(b.variants[b.activeVariant] || '', { keepNotes: asMarkdown }).trim();
-      if (!asMarkdown) {
-        clean = Core.stripMarkdownFormatting(clean);
-      } else {
-        if (/^h[1-6]$/.test(b.type)) clean = '#'.repeat(Number(b.type[1])) + ' ' + clean;
-        else if (b.type === 'quote') clean = '> ' + clean;
-        else if (b.type === 'ul') clean = Formats.indentText(Formats.levelOf(b)) + '- ' + clean;
-        else if (b.type === 'ol') clean = Formats.indentText(Formats.levelOf(b)) + nums[i] + '. ' + clean;
-      }
-      parts.push({ line: clean, isList: b.type === 'ul' || b.type === 'ol' });
-    }
-    var out = '';
-    for (var j = 0; j < parts.length; j += 1) {
-      if (j === 0) {
-        out = parts[j].line;
-      } else {
-        var sep = parts[j - 1].isList && parts[j].isList ? '\n' : '\n\n';
-        out += sep + parts[j].line;
-      }
-    }
-    return out;
-  }
-
-  function clearMultiBlockSelection() {
-    var had = Boolean(state.multiBlockSelection);
-    state.multiBlockSelection = null;
-    refreshMultiBlockSelectionClasses();
-    if (had) {
-      state.selectionState = null;
-      if (el('selectionToolbar')) el('selectionToolbar').classList.add('wo-hidden');
-    }
-  }
-
-  function setMultiBlockSelection(anchorBlockId, focusBlockId) {
-    var doc = activeDoc();
-    if (!doc) return null;
-    var aIdx = findBlockIndex(doc, anchorBlockId);
-    var fIdx = findBlockIndex(doc, focusBlockId);
-    if (aIdx === -1 || fIdx === -1) return null;
-    if (aIdx === fIdx) {
-      clearMultiBlockSelection();
-      return null;
-    }
-    state.multiBlockSelection = {
-      anchorBlockId: doc.blocks[aIdx].id,
-      focusBlockId: doc.blocks[fIdx].id
-    };
-    state.activeBlockId = doc.blocks[fIdx].id;
-    clearBrowserSelection();
-    refreshMultiBlockSelectionClasses();
-    updateSelectionToolbar();
-    return getMultiSelectedBlockRange();
-  }
-
-  function extendMultiBlockSelectionByStep(fromBlockId, delta) {
-    var doc = activeDoc();
-    if (!doc) return null;
-    var anchorId = state.multiBlockSelection ? state.multiBlockSelection.anchorBlockId : fromBlockId;
-    var curFocusId = state.multiBlockSelection ? state.multiBlockSelection.focusBlockId : fromBlockId;
-    var focusIdx = findBlockIndex(doc, curFocusId);
-    if (focusIdx === -1) return null;
-    var nextIdx = Math.max(0, Math.min(doc.blocks.length - 1, focusIdx + (delta >= 0 ? 1 : -1)));
-    if (nextIdx === focusIdx) return null;
-    return setMultiBlockSelection(anchorId, doc.blocks[nextIdx].id);
-  }
-
-  function deleteMultiSelectedBlocks() {
-    var mb = getMultiSelectedBlockRange();
-    if (!mb) return false;
-    var doc = activeDoc();
-    pushUndoSnapshot();
-    doc.blocks.splice(mb.lo, mb.blocks.length);
-    if (doc.blocks.length === 0) {
-      doc.blocks.push(Core.createBlock('p', ['']));
-    }
-    var focusIdx = Math.min(mb.lo, doc.blocks.length - 1);
-    var nextFocusId = doc.blocks[focusIdx].id;
-    clearMultiBlockSelection();
-    renderPageBlocks();
-    focusBlock(nextFocusId, false);
-    saveToStorage();
-    showToast('Deleted ' + mb.blocks.length + ' selected blocks');
-    return true;
-  }
-
-  function updateSelectionToolbar() {
-    var toolbar = el('selectionToolbar');
-    if (state.sourceMode) {
-      toolbar.classList.add('wo-hidden');
-      return;
-    }
-    var sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) {
-      if (state.multiBlockSelection) {
-        var mbRange = getMultiSelectedBlockRange();
-        if (mbRange && mbRange.blocks.length >= 2) {
-          var mbText = getMultiSelectedText(true);
-          var firstBlkEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + mbRange.blocks[0].id + '"]');
-          var firstEditableEl = firstBlkEl ? firstBlkEl.querySelector('.wo-editable') : null;
-          state.selectionState = {
-            multiBlock: true,
-            blockId: mbRange.blocks[0].id,
-            startBlockId: mbRange.blocks[0].id,
-            endBlockId: mbRange.blocks[mbRange.blocks.length - 1].id,
-            text: mbText,
-            range: null,
-            editable: firstEditableEl
-          };
-          toolbar.classList.remove('wo-hidden');
-          if (firstBlkEl) {
-            var mbRect = firstBlkEl.getBoundingClientRect ? firstBlkEl.getBoundingClientRect() : null;
-            if (mbRect) placeSelectionToolbar(toolbar, mbRect);
-          }
-          return;
-        }
-      }
-      toolbar.classList.add('wo-hidden');
-      state.selectionState = null;
-      return;
-    }
-    var rawRange = sel.getRangeAt(0);
-    var text = rawRange.toString();
-    if (!text.trim()) {
-      toolbar.classList.add('wo-hidden');
-      state.selectionState = null;
-      return;
-    }
-
-    var startEl = rawRange.startContainer.nodeType === 1
-      ? rawRange.startContainer
-      : rawRange.startContainer.parentElement;
-    var endEl = rawRange.endContainer.nodeType === 1
-      ? rawRange.endContainer
-      : rawRange.endContainer.parentElement;
-    var startEditable = startEl && startEl.closest ? startEl.closest('.wo-editable') : null;
-    var endEditable = endEl && endEl.closest ? endEl.closest('.wo-editable') : null;
-
-    var range = rawRange.cloneRange();
-    var editable = null;
-    var multiBlock = false;
-    var startBlockId = null;
-    var endBlockId = null;
-
-    if (startEditable && (!endEditable || startEditable === endEditable)) {
-      editable = startEditable;
-    } else if (startEditable && endEditable && startEditable !== endEditable) {
-      if (isRangeEndAtStartOfEditable(endEditable, rawRange)) {
-        try {
-          range.setEnd(startEditable, startEditable.childNodes.length);
-        } catch (_) {
-          // keep original end
-        }
-        editable = startEditable;
-        text = range.toString();
-      } else {
-        multiBlock = true;
-        editable = startEditable;
-        startBlockId = startEditable.getAttribute('data-block-id');
-        endBlockId = endEditable.getAttribute('data-block-id');
-      }
-    }
-
-    if (!editable || (!multiBlock && editable.classList.contains('wo-code'))) {
-      toolbar.classList.add('wo-hidden'); // code is code: no formats inside it
-      return;
-    }
-
-    if (!multiBlock && state.multiBlockSelection) {
-      state.multiBlockSelection = null;
-      refreshMultiBlockSelectionClasses();
-    }
-
-    var blockId = editable.getAttribute('data-block-id');
-    state.selectionState = {
-      multiBlock: multiBlock,
-      blockId: blockId,
-      startBlockId: startBlockId || blockId,
-      endBlockId: endBlockId || blockId,
-      text: text,
-      range: range,
-      editable: editable
-    };
-
-    el('selSuggestBtn').classList.toggle('wo-hidden', !multiBlock && !suggestOffered(text));
-    toolbar.classList.remove('wo-hidden');
-    var rect = typeof rawRange.getBoundingClientRect === 'function'
-      ? rawRange.getBoundingClientRect()
-      : editable.getBoundingClientRect();
-    placeSelectionToolbar(toolbar, rect.width ? rect : editable.getBoundingClientRect());
-  }
-
   /** Was the last touch, click or pen a finger? Before any, whether the device is a touch one. */
   function touchMode() {
     return state.lastPointerType ? state.lastPointerType === 'touch' : isTouchDevice();
@@ -3926,861 +2647,6 @@
     var mode = touchMode() ? 'touch' : 'fine';
     // Asked on every click (ED-17): written only when it changes, so nothing watching the attribute is woken for nothing.
     if (document.documentElement.getAttribute('data-pointer') !== mode) document.documentElement.setAttribute('data-pointer', mode);
-  }
-
-  /**
-   * Show the selection toolbar by the selection. By touch (slice M1) it is the compact one, formats
-   * first, above the selection (below when there is no room) inside what the keyboard leaves.
-   */
-  function placeSelectionToolbar(toolbar, rect) {
-    var touch = touchMode();
-    toolbar.classList.toggle('is-touch', touch);
-    if (!touch) {
-      positionFloatingElement(toolbar, rect, true);
-      return;
-    }
-    toolbar.style.left = '0px';
-    var vv = window.visualViewport;
-    var view = vv ? { width: vv.width, height: vv.height, top: vv.offsetTop } : { width: window.innerWidth, height: window.innerHeight, top: 0 };
-    var at = Toolbar.touchPosition(rect, { width: toolbar.offsetWidth, height: toolbar.offsetHeight }, view);
-    toolbar.style.left = at.left + 'px';
-    toolbar.style.top = at.top + 'px';
-  }
-
-  function expandCaretToWordIfCollapsed() {
-    var sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return null;
-    var range = sel.getRangeAt(0);
-    var node = range.startContainer;
-    var editable = (node.nodeType === 1 ? node : node.parentElement).closest('.wo-editable');
-    if (!editable) return null;
-
-    if (!range.collapsed && range.toString().trim()) {
-      return {
-        blockId: editable.getAttribute('data-block-id'),
-        text: range.toString(),
-        range: range.cloneRange(),
-        editable: editable
-      };
-    }
-
-    if (node.nodeType === 3) {
-      var val = node.nodeValue || '';
-      var pos = range.startOffset;
-      var left = pos;
-      var right = pos;
-      while (left > 0 && /[A-Za-z0-9'\u2019-]/.test(val[left - 1])) left -= 1;
-      while (right < val.length && /[A-Za-z0-9'\u2019-]/.test(val[right])) right += 1;
-      while (left < right && /['\u2019-]/.test(val[left])) left += 1;
-      while (right > left && /['\u2019-]/.test(val[right - 1])) right -= 1;
-      if (right > left) {
-        var wordRange = document.createRange();
-        wordRange.setStart(node, left);
-        wordRange.setEnd(node, right);
-        return {
-          blockId: editable.getAttribute('data-block-id'),
-          text: wordRange.toString(),
-          range: wordRange,
-          editable: editable
-        };
-      }
-    }
-    return null;
-  }
-
-  var clearedRedo = null; // { step, redo }: the Redo the last undo step cleared
-  var editedTake = null; // the field of the take being edited, whose undo step is the last
-
-  function pushUndoSnapshot() {
-    var doc = activeDoc();
-    if (!doc) return;
-    if (finishUi.holds()) return; // a finished draft is read-only: no step, and its guard looks once the change is made (OQ-09, ADR 0065)
-    finishTakeEdit();
-    ensureStartOfDay();
-    var snap = JSON.stringify(doc);
-    var last = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
-    if (last && last.docId === doc.id && last.json === snap) return void delete last.left; // the step of what comes now
-    pushUndoStep(doc.id, snap);
-  }
-
-  /**
-   * The draft's last Undo and Redo steps note how they left it, if they haven't. Called before the
-   * writer's notes or Overflow cards change outside a step, so that no Undo takes them (ADR 0035).
-   */
-  function noteStepsLeft(doc, json) {
-    [state.undoStack, state.redoStack].forEach(function (stack) {
-      var step = stack.filter(function (s) { return s.docId === doc.id; }).pop();
-      if (step && !step.left) step.left = json || JSON.stringify(doc);
-    });
-  }
-
-  /**
-   * A draft brought up to date from another device, `was` its JSON from before. Where its words came, its
-   * Undo and Redo steps go: they would put this device's older words over them. Else they stay, and the
-   * notes and cards that came stay through them (ADR 0035).
-   */
-  function stepsAfterSync(doc, was) {
-    if (Drafts.sameToUndo(JSON.parse(was), doc)) return noteStepsLeft(doc, was);
-    function ofOthers(step) { return step.docId !== doc.id; }
-    state.undoStack = state.undoStack.filter(ofOthers);
-    state.redoStack = state.redoStack.filter(ofOthers);
-    clearedRedo = null;
-    editedTake = null;
-  }
-
-  function pushUndoStep(docId, json) {
-    noteStepsLeft({ id: docId }, json);
-    state.undoStack.push({ docId: docId, json: json });
-    if (state.undoStack.length > 40) state.undoStack.shift();
-    clearedRedo = { step: state.undoStack[state.undoStack.length - 1], redo: state.redoStack };
-    state.redoStack = [];
-  }
-
-  /** A draft's JSON without what saving notes in it by itself. */
-  function undoableJson(doc) {
-    var noted = ['updatedAt', 'editedAt'];
-    return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
-  }
-
-  /** The draft as a step puts it back over the draft `now`: undo is for the words (ADRs 0035, 0052, 0069). */
-  function undone(step, now) {
-    return Drafts.keptThroughUndo(JSON.parse(step.json), now, step.left && JSON.parse(step.left));
-  }
-
-  /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
-  function dropIdleUndoStep() {
-    var step = state.undoStack[state.undoStack.length - 1];
-    if (!step || undoableJson(undone(step, activeDoc())) !== undoableJson(activeDoc())) return false;
-    state.undoStack.pop();
-    if (clearedRedo && clearedRedo.step === step && !state.redoStack.length) state.redoStack = clearedRedo.redo;
-    return true;
-  }
-
-  /**
-   * Take away an untouched copy (Alternatives.isUntouched) by running `takeAway`. One just made
-   * leaves no undo step, as if it had never been made; any other comes back with one Undo.
-   */
-  function takeCopyAway(takeAway) {
-    finishTakeEdit();
-    ensureStartOfDay();
-    var doc = activeDoc();
-    var before = JSON.stringify(doc);
-    takeAway();
-    if (!dropIdleUndoStep()) pushUndoStep(doc.id, before);
-  }
-
-  /** The first change to a take's words, or a picture's caption, since the writer came to them: one undo step until they leave. */
-  function beginTakeEdit(input) {
-    if (editedTake === input) return;
-    pushUndoSnapshot();
-    editedTake = input;
-  }
-
-  /** The writer has left the take, or is about to do or undo something else. */
-  function finishTakeEdit() {
-    if (!editedTake) return;
-    editedTake = null;
-    dropIdleUndoStep();
-  }
-
-  function restoreSnapshot(snap, targetPushStack) {
-    if (!snap) return false;
-    var now = draftById(snap.docId); // not always the one shown
-    if (now) {
-      var json = JSON.stringify(now);
-      noteStepsLeft(now, json);
-      targetPushStack.push({ docId: now.id, json: json });
-    }
-    var restored = undone(snap, now);
-    if (now) state.docs[state.docs.indexOf(now)] = restored;
-    else state.docs.unshift(restored);
-    state.activeDocId = restored.id;
-    closeAllPopoversExcept(null);
-    renderPageBlocks();
-    saveToStorage();
-    return true;
-  }
-
-  function performUndo() {
-    if (finishUi.refuses()) return false;
-    finishTakeEdit();
-    if (state.undoStack.length === 0) return false;
-    var snap = state.undoStack.pop();
-    if (restoreSnapshot(snap, state.redoStack)) {
-      showToast('Undid change');
-      return true;
-    }
-    return false;
-  }
-
-  function performRedo() {
-    if (finishUi.refuses()) return false;
-    finishTakeEdit();
-    if (state.redoStack.length === 0) return false;
-    var snap = state.redoStack.pop();
-    if (restoreSnapshot(snap, state.undoStack)) {
-      showToast('Redid change');
-      return true;
-    }
-    return false;
-  }
-
-  function findAtomicTokenInEditable(node, editable) {
-    var cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
-    while (cur && cur !== editable) {
-      if (
-        cur.classList &&
-        (cur.classList.contains('wo-alt') ||
-          cur.classList.contains('wo-ghost') ||
-          cur.classList.contains('wo-note') ||
-          cur.classList.contains('wo-math') ||
-          cur.classList.contains('wo-cite') ||
-          cur.classList.contains('wo-inline-image'))
-      ) {
-        return cur;
-      }
-      cur = cur.parentElement;
-    }
-    return null;
-  }
-
-  function splitEditableSelectionMarkdown(editable, range) {
-    var normRange = range.cloneRange();
-    var startAtom = findAtomicTokenInEditable(normRange.startContainer, editable);
-    var endAtom = findAtomicTokenInEditable(normRange.endContainer, editable);
-    if (startAtom && startAtom === endAtom) {
-      normRange.setStartBefore(startAtom);
-      normRange.setEndAfter(startAtom);
-    } else {
-      if (startAtom) normRange.setStartBefore(startAtom);
-      if (endAtom) normRange.setEndAfter(endAtom);
-    }
-
-    var beforeRange = document.createRange();
-    beforeRange.setStart(editable, 0);
-    beforeRange.setEnd(normRange.startContainer, normRange.startOffset);
-    var beforeMd = hiddenQuoteMark(editable) + serializeDomNodes(beforeRange.cloneContents());
-
-    var afterRange = document.createRange();
-    afterRange.setStart(normRange.endContainer, normRange.endOffset);
-    afterRange.setEnd(editable, editable.childNodes.length);
-    var afterMd = withQuoteClosing(editable, serializeDomNodes(afterRange.cloneContents()));
-
-    var selRoot = document.createElement('div');
-    selRoot.appendChild(normRange.cloneContents());
-    var ancestor = normRange.commonAncestorContainer.nodeType === 1
-      ? normRange.commonAncestorContainer
-      : normRange.commonAncestorContainer.parentElement;
-    while (ancestor && ancestor !== editable) {
-      var aTag = ancestor.tagName;
-      if (aTag === 'STRONG' || aTag === 'B' || aTag === 'EM' || aTag === 'I' || aTag === 'CODE') {
-        var wrap = document.createElement(aTag);
-        while (selRoot.firstChild) {
-          wrap.appendChild(selRoot.firstChild);
-        }
-        selRoot.appendChild(wrap);
-      }
-      ancestor = ancestor.parentElement;
-    }
-    var selectedMd = serializeDomNodes(selRoot);
-
-    return {
-      beforeMd: beforeMd,
-      selectedMd: selectedMd,
-      afterMd: afterMd,
-      range: normRange
-    };
-  }
-
-  function clearBrowserSelection() {
-    try {
-      var curSel = window.getSelection();
-      if (curSel && curSel.removeAllRanges) curSel.removeAllRanges();
-    } catch (_) {
-      // ignore
-    }
-  }
-
-  /** The first take the selection is on, in or reaches into (its span), or null. */
-  function takeUnderSelection(selInfo) {
-    var spans = selInfo.editable.querySelectorAll('.wo-alt');
-    for (var i = 0; i < spans.length; i += 1) {
-      if (selInfo.range.intersectsNode(spans[i])) return spans[i];
-    }
-    return null;
-  }
-
-  /** + Take on a take (ED-01): its list opens with the box for a new take focused; nothing is wrapped. */
-  function openTakeUnderSelection(selInfo) {
-    var span = takeUnderSelection(selInfo);
-    if (!span) return false;
-    el('selectionToolbar').classList.add('wo-hidden');
-    state.selectionState = null;
-    clearBrowserSelection();
-    openInlineAltPopover(selInfo.blockId, span.getAttribute('data-alt-id'), span);
-    el('altNewInput').focus();
-    return true;
-  }
-
-  function makeInlineAltFromSelection(selInfo, initialOptions) {
-    if (!selInfo || !selInfo.editable || !selInfo.range) return;
-    var doc = activeDoc();
-    var blk = findBlock(doc, selInfo.blockId);
-    if (!blk) return;
-    if (openTakeUnderSelection(selInfo)) return;
-
-    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-    var wsMatch = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
-    var leadWs = wsMatch ? wsMatch[1] : '';
-    var coreMd = wsMatch ? wsMatch[2] : parts.selectedMd.trim();
-    var trailWs = wsMatch ? wsMatch[3] : '';
-    if (!coreMd) return;
-
-    // Full-paragraph selection promotes cleanly to Paragraph Alternatives instead of nesting whole-block inline takes
-    if (
-      !Array.isArray(initialOptions) &&
-      !parts.beforeMd.trim() &&
-      !parts.afterMd.trim() &&
-      (blk.variants.length > 1 || Core.countWords(coreMd) >= 10)
-    ) {
-      el('selectionToolbar').classList.add('wo-hidden');
-      state.selectionState = null;
-      clearBrowserSelection();
-      openBlockAltPopover(selInfo.blockId);
-      el('altNewInput').focus();
-      return;
-    }
-
-    var priorAltCount = Core.parseInlineTokens(parts.beforeMd).filter(function (t) {
-      return t.kind === 'alt';
-    }).length;
-
-    var opts = Array.isArray(initialOptions) && initialOptions.length >= 2
-      ? initialOptions
-      : [coreMd, coreMd];
-    if (!Core.newTakesHold([
-      { kind: 'text', value: parts.beforeMd + leadWs }, { kind: 'alt', options: opts, active: 0 }, { kind: 'text', value: trailWs + parts.afterMd }
-    ])) {
-      showToast(Alternatives.refusedNote(coreMd));
-      return;
-    }
-
-    pushUndoSnapshot();
-    blk.variants[blk.activeVariant] =
-      parts.beforeMd +
-      leadWs +
-      Core.serializeInlineTokens([{ kind: 'alt', options: opts, active: 0 }]) +
-      trailWs +
-      parts.afterMd;
-    renderSingleBlock(selInfo.blockId);
-    el('selectionToolbar').classList.add('wo-hidden');
-    state.selectionState = null;
-    clearBrowserSelection();
-    scheduleSave();
-
-    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + selInfo.blockId + '"]');
-    var spans = blockEl ? blockEl.querySelectorAll('.wo-alt') : [];
-    var targetSpan =
-      priorAltCount >= 0 && spans[priorAltCount]
-        ? spans[priorAltCount]
-        : (spans.length ? spans[spans.length - 1] : null);
-    if (targetSpan) {
-      openInlineAltPopover(selInfo.blockId, targetSpan.getAttribute('data-alt-id'), targetSpan);
-      el('altNewInput').focus();
-    }
-  }
-
-  function ghostInlineSelection(selInfo) {
-    if (!selInfo || !selInfo.editable || !selInfo.range) return false;
-    var doc = activeDoc();
-    var blk = findBlock(doc, selInfo.blockId);
-    if (!blk) return false;
-
-    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-    if (!parts.selectedMd.trim()) return false;
-
-    pushUndoSnapshot();
-    var innerGhost = parts.selectedMd.replace(/\{~~([\s\S]*?)~~\}/g, '$1');
-    blk.variants[blk.activeVariant] = parts.beforeMd + '{~~' + innerGhost + '~~}' + parts.afterMd;
-    markSessionActivity(selInfo.blockId, 'ghosted');
-    recordHistorySnapshot('Ghosted selection');
-    renderSingleBlock(selInfo.blockId);
-    el('selectionToolbar').classList.add('wo-hidden');
-    state.selectionState = null;
-    clearBrowserSelection();
-    if (Audio) Audio.playSweep();
-    saveToStorage();
-    showToast('Ghosted selection (excluded from word count & exports)');
-    return true;
-  }
-
-  function ghostSelectionOrActiveBlock() {
-    var selInfo = state.selectionState;
-    if (selInfo && selInfo.multiBlock) {
-      var doc = activeDoc();
-      var startIdx = findBlockIndex(doc, selInfo.startBlockId);
-      var endIdx = findBlockIndex(doc, selInfo.endBlockId);
-      if (startIdx !== -1 && endIdx !== -1) {
-        pushUndoSnapshot();
-        var lo = Math.min(startIdx, endIdx);
-        var hi = Math.max(startIdx, endIdx);
-        for (var i = lo; i <= hi; i += 1) {
-          doc.blocks[i].ghosted = true;
-        }
-        if (typeof clearMultiBlockSelection === 'function') clearMultiBlockSelection();
-        renderPageBlocks();
-        el('selectionToolbar').classList.add('wo-hidden');
-        state.selectionState = null;
-        clearBrowserSelection();
-        if (Audio) Audio.playSweep();
-        saveToStorage();
-        showToast('Ghosted selected blocks');
-        return true;
-      }
-    }
-    if (selInfo && selInfo.text.trim()) {
-      if (ghostInlineSelection(selInfo)) return true;
-    }
-    if (state.activeBlockId) {
-      return toggleGhostBlock(state.activeBlockId);
-    }
-    return false;
-  }
-
-  function isIgnoredEditableChrome(node) {
-    return Boolean(
-      node &&
-        node.nodeType === 1 &&
-        node.classList &&
-        (node.classList.contains('wo-alt-badge') ||
-          node.classList.contains('wo-alt-dots') ||
-          node.classList.contains('wo-alt-chord-tag') ||
-          node.classList.contains('wo-inline-image-caption') ||
-          node.classList.contains('wo-inline-image-missing') ||
-          node.classList.contains('wo-math'))
-    );
-  }
-
-  function isVisibleTextNodeInEditable(textNode, editable) {
-    var cur = textNode ? textNode.parentElement : null;
-    while (cur && cur !== editable) {
-      if (isIgnoredEditableChrome(cur)) return false;
-      cur = cur.parentElement;
-    }
-    return true;
-  }
-
-  function measureVisibleOffsetAtBoundary(editable, targetContainer, targetOffset) {
-    var count = 0;
-    var found = false;
-    function walk(node) {
-      if (found) return;
-      if (node === targetContainer) {
-        if (node.nodeType === 3) {
-          var slice = (node.nodeValue || '').slice(0, targetOffset).replace(/[\u200B\u2060]/g, '');
-          count += slice.length;
-          found = true;
-          return;
-        }
-        for (var c = 0; c < targetOffset && c < node.childNodes.length; c += 1) {
-          walk(node.childNodes[c]);
-          if (found) return;
-        }
-        found = true;
-        return;
-      }
-      if (node.nodeType === 3) {
-        if (isVisibleTextNodeInEditable(node, editable)) {
-          count += (node.nodeValue || '').replace(/[\u200B\u2060]/g, '').length;
-        }
-        return;
-      }
-      if (node.nodeType !== 1 || isIgnoredEditableChrome(node)) return;
-      for (var i = 0; i < node.childNodes.length; i += 1) {
-        walk(node.childNodes[i]);
-        if (found) return;
-      }
-    }
-    walk(editable);
-    return count;
-  }
-
-  function resolveVisibleOffsetBoundary(editable, targetChars) {
-    var acc = 0;
-    var result = null;
-    var lastVisible = null;
-    function walk(node) {
-      if (result) return;
-      if (node.nodeType === 3) {
-        if (!isVisibleTextNodeInEditable(node, editable)) return;
-        var val = node.nodeValue || '';
-        var clean = val.replace(/[\u200B\u2060]/g, '');
-        lastVisible = { node: node, offset: val.length };
-        if (targetChars <= acc + clean.length) {
-          var want = Math.max(0, targetChars - acc);
-          var seen = 0;
-          var rawOff = 0;
-          while (rawOff < val.length && seen < want) {
-            if (val[rawOff] !== '\u200B' && val[rawOff] !== '\u2060') seen += 1;
-            rawOff += 1;
-          }
-          result = { node: node, offset: rawOff };
-          return;
-        }
-        acc += clean.length;
-        return;
-      }
-      if (node.nodeType !== 1 || isIgnoredEditableChrome(node)) return;
-      for (var i = 0; i < node.childNodes.length; i += 1) {
-        walk(node.childNodes[i]);
-        if (result) return;
-      }
-    }
-    walk(editable);
-    if (result) return result;
-    if (lastVisible) return lastVisible;
-    return { node: editable, offset: 0 };
-  }
-
-  function selectPlainOffsetRangeInEditable(editable, startChars, endChars) {
-    if (!editable) return;
-    try {
-      editable.focus();
-      var startPos = resolveVisibleOffsetBoundary(editable, startChars);
-      var endPos = endChars <= startChars ? startPos : resolveVisibleOffsetBoundary(editable, endChars);
-      var r = document.createRange();
-      r.setStart(startPos.node, startPos.offset);
-      r.setEnd(endPos.node, endPos.offset);
-      var sel = window.getSelection();
-      if (sel) {
-        sel.removeAllRanges();
-        sel.addRange(r);
-      }
-    } catch (_) {
-      // ignore in headless DOM
-    }
-    updateSelectionToolbar();
-  }
-
-  function findAncestorFormattingTag(node, editable, marker) {
-    var wantA = marker === '**' ? 'STRONG' : 'EM';
-    var wantB = marker === '**' ? 'B' : 'I';
-    var cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
-    while (cur && cur !== editable) {
-      if (cur.tagName === wantA || cur.tagName === wantB) return cur;
-      cur = cur.parentElement;
-    }
-    return null;
-  }
-
-  function isCaretAtEndOfNode(fmtEl, range) {
-    try {
-      var probe = range.cloneRange();
-      probe.selectNodeContents(fmtEl);
-      probe.setStart(range.endContainer, range.endOffset);
-      return probe.toString().replace(/[\u200B\u2060]/g, '').length === 0;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  function toggleMarkerOnRawVariant(rawVariant, marker) {
-    var raw = String(rawVariant == null ? '' : rawVariant);
-    if (!raw.trim()) return raw;
-    var runs = Core.parseInlineRuns(raw);
-    if (marker === '**') {
-      if (runs.length === 1 && runs[0].bold && runs[0].italic) return '*' + runs[0].text + '*';
-      if (runs.length === 1 && runs[0].bold) return runs[0].text;
-      if (runs.length === 1 && runs[0].italic) return '***' + runs[0].text + '***';
-      return !/[{`]/.test(raw) ? '**' + raw.replace(/\*\*/g, '') + '**' : '**' + raw + '**';
-    }
-    if (runs.length === 1 && runs[0].bold && runs[0].italic) return '**' + runs[0].text + '**';
-    if (runs.length === 1 && runs[0].italic) return runs[0].text;
-    if (runs.length === 1 && runs[0].bold) return '***' + runs[0].text + '***';
-    return !/[{`]/.test(raw) ? '*' + raw.replace(/(?<!\*)\*(?!\*)/g, '') + '*' : '*' + raw + '*';
-  }
-
-  function toggleFormatInSourceMode(marker) {
-    var ta = el('sourceTextarea');
-    if (!ta) return false;
-    var val = ta.value || '';
-    var start = typeof ta.selectionStart === 'number' ? ta.selectionStart : 0;
-    var end = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : start;
-    var selected = val.slice(start, end);
-    var mLen = marker.length;
-    var leftStars = 0;
-    while (start - 1 - leftStars >= 0 && val[start - 1 - leftStars] === '*') leftStars += 1;
-    var rightStars = 0;
-    while (end + rightStars < val.length && val[end + rightStars] === '*') rightStars += 1;
-    var shared = Math.min(leftStars, rightStars);
-
-    var nextVal;
-    var nextStart;
-    var nextEnd;
-
-    if (marker === '**' && shared >= 2) {
-      nextVal = val.slice(0, start - 2) + selected + val.slice(end + 2);
-      nextStart = start - 2;
-      nextEnd = end - 2;
-    } else if (marker === '*' && (shared === 1 || shared >= 3)) {
-      nextVal = val.slice(0, start - 1) + selected + val.slice(end + 1);
-      nextStart = start - 1;
-      nextEnd = end - 1;
-    } else if (shared === 0 && /^\*{3}[\s\S]*\*{3}$/.test(selected) && selected.length >= 6) {
-      var trimmed3 = selected.slice(mLen, -mLen);
-      nextVal = val.slice(0, start) + trimmed3 + val.slice(end);
-      nextStart = start;
-      nextEnd = start + trimmed3.length;
-    } else if (
-      shared === 0 &&
-      selected.length >= mLen * 2 &&
-      selected.slice(0, mLen) === marker &&
-      selected.slice(-mLen) === marker &&
-      (marker === '*' || selected.slice(0, 3) !== '***')
-    ) {
-      var inner = selected.slice(mLen, -mLen);
-      nextVal = val.slice(0, start) + inner + val.slice(end);
-      nextStart = start;
-      nextEnd = start + inner.length;
-    } else {
-      nextVal = val.slice(0, start) + marker + selected + marker + val.slice(end);
-      nextStart = start + mLen;
-      nextEnd = nextStart + selected.length;
-    }
-
-    ta.value = nextVal;
-    ta.focus();
-    if (typeof ta.setSelectionRange === 'function') {
-      ta.setSelectionRange(nextStart, nextEnd);
-    }
-    scheduleSave();
-    return true;
-  }
-
-  function toggleFormatOnMultiBlock(marker) {
-    var mb = getMultiSelectedBlockRange();
-    if (!mb || mb.blocks.length === 0) return false;
-    var nonEmptyBlocks = mb.blocks.filter(function (b) {
-      return b && b.type !== 'hr' && String(b.variants[b.activeVariant] || '').trim();
-    });
-    if (nonEmptyBlocks.length === 0) return false;
-
-    var allAlreadyFormatted = nonEmptyBlocks.every(function (b) {
-      var runs = Core.parseInlineRuns(b.variants[b.activeVariant] || '');
-      return runs.length > 0 && runs.every(function (r) {
-        return !String(r.text || '').trim() || (marker === '**' ? Boolean(r.bold) : Boolean(r.italic));
-      });
-    });
-
-    pushUndoSnapshot();
-    var anchorId = mb.blocks[0].id;
-    var focusId = mb.blocks[mb.blocks.length - 1].id;
-    nonEmptyBlocks.forEach(function (b) {
-      var raw = b.variants[b.activeVariant] || '';
-      var runs = Core.parseInlineRuns(raw);
-      if (allAlreadyFormatted) {
-        b.variants[b.activeVariant] = toggleMarkerOnRawVariant(raw, marker);
-      } else {
-        var alreadyHasMarker = runs.length > 0 && runs.every(function (r) {
-          return !String(r.text || '').trim() || (marker === '**' ? Boolean(r.bold) : Boolean(r.italic));
-        });
-        if (!alreadyHasMarker) {
-          b.variants[b.activeVariant] = toggleMarkerOnRawVariant(raw, marker);
-        }
-      }
-    });
-    renderPageBlocks();
-    setMultiBlockSelection(anchorId, focusId);
-    scheduleSave();
-    return true;
-  }
-
-  /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
-  function toggleStrike(explicitSelInfo) {
-    var selInfo = explicitSelInfo && explicitSelInfo.range ? explicitSelInfo : state.selectionState || expandCaretToWordIfCollapsed();
-    if (state.sourceMode || !selInfo || selInfo.multiBlock || !selInfo.editable || !selInfo.range || !selInfo.text.trim()) return false;
-    var blk = findBlock(activeDoc(), selInfo.blockId);
-    if (!blk || blk.type === 'code') return false;
-    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-    var ws = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
-    if (!ws[2]) return false;
-    var visStart = measureVisibleOffsetAtBoundary(selInfo.editable, parts.range.startContainer, parts.range.startOffset);
-    var visEnd = measureVisibleOffsetAtBoundary(selInfo.editable, parts.range.endContainer, parts.range.endOffset);
-    pushUndoSnapshot();
-    var combined = Core.joinMarkdownSegments(parts.beforeMd, ws[1] + Formats.toggleStrike(ws[2]) + ws[3]);
-    blk.variants[blk.activeVariant] = Core.joinMarkdownSegments(combined, parts.afterMd);
-    renderSingleBlock(selInfo.blockId);
-    scheduleSave();
-    selectPlainOffsetRangeInEditable(blockEditable(selInfo.blockId), visStart, visEnd);
-    return true;
-  }
-
-  function toggleFormatOnSelection(marker, explicitSelInfo) {
-    if (state.sourceMode) {
-      return toggleFormatInSourceMode(marker);
-    }
-    var validExplicit =
-      explicitSelInfo && typeof explicitSelInfo.text === 'string' && explicitSelInfo.range
-        ? explicitSelInfo
-        : null;
-    if (!validExplicit && state.multiBlockSelection) {
-      return toggleFormatOnMultiBlock(marker);
-    }
-
-    var curSel = typeof window !== 'undefined' && window.getSelection ? window.getSelection() : null;
-    var curRange = curSel && curSel.rangeCount > 0 ? curSel.getRangeAt(0) : null;
-    var curNode = curRange ? curRange.startContainer : null;
-    var curEditable = curNode
-      ? (curNode.nodeType === 1 ? curNode : curNode.parentElement).closest('.wo-editable')
-      : null;
-
-    if (!validExplicit && !state.selectionState && curRange && curRange.collapsed && curEditable) {
-      var fmtAncestor = findAncestorFormattingTag(curRange.startContainer, curEditable, marker);
-      if (fmtAncestor) {
-        var fmtPlain = (fmtAncestor.textContent || '').replace(/[\u200B\u2060]/g, '');
-        if (!fmtPlain.length) {
-          var parentAfterRemove = fmtAncestor.parentNode;
-          var nextCaretTarget = document.createTextNode('');
-          parentAfterRemove.insertBefore(nextCaretTarget, fmtAncestor);
-          parentAfterRemove.removeChild(fmtAncestor);
-          try {
-            var rmRange = document.createRange();
-            rmRange.setStart(nextCaretTarget, 0);
-            rmRange.collapse(true);
-            curSel.removeAllRanges();
-            curSel.addRange(rmRange);
-          } catch (_) {
-            // ignore
-          }
-          state.liveFormatEntered = null;
-          updateSelectionToolbar();
-          return true;
-        }
-        if (state.liveFormatEntered && state.liveFormatEntered.el === fmtAncestor && isCaretAtEndOfNode(fmtAncestor, curRange)) {
-          var zwExit = document.createTextNode('\u200B');
-          fmtAncestor.parentNode.insertBefore(zwExit, fmtAncestor.nextSibling);
-          try {
-            var exitRange = document.createRange();
-            exitRange.setStart(zwExit, 1);
-            exitRange.collapse(true);
-            curSel.removeAllRanges();
-            curSel.addRange(exitRange);
-          } catch (_) {
-            // ignore
-          }
-          state.liveFormatEntered = null;
-          updateSelectionToolbar();
-          return true;
-        }
-      }
-
-      var wordCheck = expandCaretToWordIfCollapsed();
-      if (!wordCheck) {
-        var fmtTag = document.createElement(marker === '**' ? 'strong' : 'em');
-        var zwIn = document.createTextNode('\u200B');
-        fmtTag.appendChild(zwIn);
-        try {
-          var insertR = curRange.cloneRange();
-          insertR.insertNode(fmtTag);
-          var insideR = document.createRange();
-          insideR.setStart(zwIn, 1);
-          insideR.collapse(true);
-          curSel.removeAllRanges();
-          curSel.addRange(insideR);
-          state.liveFormatEntered = { el: fmtTag, marker: marker };
-        } catch (_) {
-          // ignore
-        }
-        updateSelectionToolbar();
-        return true;
-      }
-    }
-
-    var wasCollapsedWord = Boolean(
-      !validExplicit && !state.selectionState && curRange && curRange.collapsed && curEditable
-    );
-    var selInfo = validExplicit || state.selectionState || expandCaretToWordIfCollapsed();
-    if (!selInfo || selInfo.multiBlock || !selInfo.editable || !selInfo.range || !selInfo.text.trim()) return false;
-
-    var blk = findBlock(activeDoc(), selInfo.blockId);
-    if (!blk) return false;
-
-    var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-    if (!parts.selectedMd.trim()) return false;
-
-    var visStart = measureVisibleOffsetAtBoundary(
-      selInfo.editable,
-      parts.range.startContainer,
-      parts.range.startOffset
-    );
-    var visEnd = measureVisibleOffsetAtBoundary(
-      selInfo.editable,
-      parts.range.endContainer,
-      parts.range.endOffset
-    );
-    var visCaret = wasCollapsedWord
-      ? measureVisibleOffsetAtBoundary(selInfo.editable, curRange.startContainer, curRange.startOffset)
-      : visStart;
-
-    var wsMatch = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
-    var leadWs = wsMatch ? wsMatch[1] : '';
-    var core = wsMatch ? wsMatch[2] : parts.selectedMd;
-    var trailWs = wsMatch ? wsMatch[3] : '';
-    if (!core) return false;
-
-    var runs = Core.parseInlineRuns(core);
-    var nextCore = core;
-    if (marker === '**') {
-      if (runs.length === 1 && runs[0].bold && runs[0].italic) {
-        nextCore = '*' + runs[0].text + '*';
-      } else if (runs.length === 1 && runs[0].bold) {
-        nextCore = runs[0].text;
-      } else if (runs.length === 1 && runs[0].italic) {
-        nextCore = '***' + runs[0].text + '***';
-      } else if (!/[{`]/.test(core)) {
-        nextCore = '**' + core.replace(/\*\*/g, '') + '**';
-      } else {
-        nextCore = '**' + core + '**';
-      }
-    } else if (marker === '*') {
-      if (runs.length === 1 && runs[0].bold && runs[0].italic) {
-        nextCore = '**' + runs[0].text + '**';
-      } else if (runs.length === 1 && runs[0].italic) {
-        nextCore = runs[0].text;
-      } else if (runs.length === 1 && runs[0].bold) {
-        nextCore = '***' + runs[0].text + '***';
-      } else if (!/[{`]/.test(core)) {
-        nextCore = '*' + core.replace(/(?<!\*)\*(?!\*)/g, '') + '*';
-      } else {
-        nextCore = '*' + core + '*';
-      }
-    }
-
-    pushUndoSnapshot();
-    var combined = Core.joinMarkdownSegments(parts.beforeMd, leadWs + nextCore + trailWs);
-    combined = Core.joinMarkdownSegments(combined, parts.afterMd);
-    blk.variants[blk.activeVariant] = combined;
-    renderSingleBlock(selInfo.blockId);
-    state.liveFormatEntered = null;
-
-    var refreshedEditable = el('editorContainer')
-      ? el('editorContainer').querySelector('.wo-block[data-block-id="' + selInfo.blockId + '"] .wo-editable')
-      : null;
-    // The toggles join Markdown by hand; stored as the editor writes it, nesting is standard (slice M3).
-    if (refreshedEditable) blk.variants[blk.activeVariant] = serializeEditableDom(refreshedEditable);
-    scheduleSave();
-    if (refreshedEditable) {
-      if (wasCollapsedWord) {
-        selectPlainOffsetRangeInEditable(refreshedEditable, visCaret, visCaret);
-      } else {
-        selectPlainOffsetRangeInEditable(refreshedEditable, visStart, visEnd);
-      }
-    } else {
-      clearBrowserSelection();
-      if (el('selectionToolbar')) el('selectionToolbar').classList.add('wo-hidden');
-      state.selectionState = null;
-    }
-    return true;
   }
 
   /* --------------------------------------------------------------------------
@@ -4916,39 +2782,9 @@
     }
   }
 
-  function toggleGhostBlock(blockId) {
-    var doc = activeDoc();
-    var blk = findBlock(doc, blockId);
-    if (!blk) return false;
-    pushUndoSnapshot();
-    blk.ghosted = !blk.ghosted;
-    if (blk.ghosted) markSessionActivity(blockId, 'ghosted');
-    recordHistorySnapshot(blk.ghosted ? 'Ghosted paragraph' : 'Restored paragraph');
-    renderSingleBlock(blockId);
-    if (Audio) Audio.playSweep();
-    saveToStorage();
-    showToast(blk.ghosted ? 'Paragraph ghosted (excluded from exports)' : 'Paragraph restored');
-    return true;
-  }
-
   /** Azure OpenAI's resource and API version (W15), for every AI call: used only when Azure is the provider. */
   function aiAzure() {
     return { endpoint: state.settings.azureEndpoint, apiVersion: state.settings.azureApiVersion };
-  }
-
-  /**
-   * Settings, AI with Azure OpenAI chosen (W15): its endpoint and API version, the model row named
-   * Deployment, and a line saying what is still missing before a call can be made.
-   */
-  function renderAzureRows() {
-    var azure = state.settings.provider === 'azure';
-    el('aiAzureRows').classList.toggle('wo-hidden', !azure);
-    el('aiModelLabel').textContent = azure ? 'Deployment' : 'Model';
-    el('settingModel').placeholder = azure ? 'Your deployment’s name' : 'Or type a model’s exact id';
-    el('settingAzureApiVersion').placeholder = Azure.DEFAULT_API_VERSION;
-    var missing = azure ? Azure.problem(aiAzure(), state.settings.model) : '';
-    el('aiAzureStatus').textContent = missing;
-    el('aiAzureStatus').classList.toggle('wo-hidden', !missing);
   }
 
   function aiParams(maxTokens) {
@@ -4988,17 +2824,9 @@
       acts.appendChild(cardButton('Edit the gloss of “' + words + '”', function () {
         var entry = Jargon.entryFor(words, state.settings.jargonGlossary);
         changePhraseSetting('jargonGlossary', Jargon.withTerm(state.settings.jargonGlossary, entry.term, entry.gloss));
-        openGlossarySetting();
+        settingsUi.openGlossarySetting();
       }));
     });
-  }
-
-  /** Settings, open at Checks with the glossary field focused. */
-  function openGlossarySetting() {
-    syncSettingsModalFields();
-    openAccessibleModal('settingsModal', document.activeElement);
-    showSettingsFor(el('settingJargonGlossary'));
-    el('settingJargonGlossary').focus();
   }
 
   /** On a phrase card, a button for each phrase to add it to "never check" (writing help 4b). */
@@ -5011,6 +2839,21 @@
   }
 
   /** A change to the phrase lists' settings: kept, shown in Settings as kept, and the Lab asks again. */
+  // The lists written in a field, one entry a line.
+  var PHRASE_FIELDS = [
+    { id: 'settingPhraseWatchList', name: 'phraseWatchList', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
+    { id: 'settingPhraseNeverCheck', name: 'phraseNeverCheck', text: WatchList.text, read: WatchList.phrases, keyOf: WatchList.keyOf },
+    { id: 'settingJargonGlossary', name: 'jargonGlossary', text: Jargon.text, read: Jargon.glossary, keyOf: Jargon.keyOf }
+  ];
+
+  /** What was changed in a list's field since it was drawn, joined with what the setting holds now (ADR 0081). */
+  function keepPhraseField(f) {
+    var field = el(f.id);
+    var list = globalThis.WriteOnWindows.joinList(state.settings[f.name], f.read(appContext.fields.was(field)), f.read(field.value), f.keyOf);
+    changePhraseSetting(f.name, f.read(f.text(list)));
+    appContext.fields.draw(field, f.text(state.settings[f.name]));
+  }
+
   function changePhraseSetting(name, value) {
     state.settings[name] = value;
     saveSettings();
@@ -5042,9 +2885,7 @@
 
   function syncPhraseSettingsFields() {
     renderPhraseListChecks();
-    el('settingPhraseWatchList').value = WatchList.text(state.settings.phraseWatchList);
-    el('settingPhraseNeverCheck').value = WatchList.text(state.settings.phraseNeverCheck);
-    el('settingJargonGlossary').value = Jargon.text(state.settings.jargonGlossary);
+    PHRASE_FIELDS.forEach(function (f) { appContext.fields.follow([el(f.id)], [f.text(state.settings[f.name])]); });
     phraseListChecks().forEach(function (box) {
       box.checked = state.settings.phraseListsOff.indexOf(box.getAttribute('data-phrase-list')) === -1;
     });
@@ -5052,21 +2893,13 @@
 
   function bindPhraseSettings() {
     renderPhraseListChecks();
-    el('settingPhraseWatchList').addEventListener('change', function (e) {
-      changePhraseSetting('phraseWatchList', WatchList.phrases(e.target.value));
-    });
-    el('settingPhraseNeverCheck').addEventListener('change', function (e) {
-      changePhraseSetting('phraseNeverCheck', WatchList.phrases(e.target.value));
-    });
-    el('settingJargonGlossary').addEventListener('change', function (e) {
-      changePhraseSetting('jargonGlossary', Jargon.glossary(e.target.value));
-    });
+    PHRASE_FIELDS.forEach(function (f) { el(f.id).addEventListener('change', function () { keepPhraseField(f); }); });
+    appContext.fields.whenListsCome(syncPhraseSettingsFields);
     phraseListChecks().forEach(function (box) {
       box.addEventListener('change', function () {
-        var off = phraseListChecks().filter(function (b) { return !b.checked; }).map(function (b) {
-          return b.getAttribute('data-phrase-list');
-        });
-        changePhraseSetting('phraseListsOff', off);
+        var id = box.getAttribute('data-phrase-list');
+        var off = state.settings.phraseListsOff.filter(function (other) { return other !== id; });
+        changePhraseSetting('phraseListsOff', WatchList.listsOff(box.checked ? off : off.concat(id), phraseListIds()));
       });
     });
   }
@@ -5482,522 +3315,11 @@
     });
   }
 
-  /**
-   * Without the window's frame, its minimise, maximise and close controls sit at the end of the
-   * toolbar, or of focus mode's top line, and the toolbar is where the window is dragged from.
-   */
-  function placeWindowControls(frameless, minimal) {
-    var controls = el('minWinControls');
-    if (!controls) return;
-    document.documentElement.classList.toggle('wo-frameless', frameless);
-    controls.classList.toggle('wo-hidden', !frameless);
-    var host = minimal ? document.querySelector('.wo-min-top-right') : document.querySelector('.wo-topbar-right');
-    if (host && controls.parentNode !== host) host.appendChild(controls);
-  }
 
-  /**
-   * The desktop window's look on Windows (slice 13): the system font for the chrome, the toolbar as
-   * the title bar under Windows' caption buttons, translucent over Mica, and the system accent.
-   */
-  function applyWindowLook(ws) {
-    var look = (ws && ws.look) || {};
-    var html = document.documentElement;
-    html.classList.toggle('wo-look-windows', Boolean(look.windows));
-    html.classList.toggle('wo-titlebar-overlay', Boolean(look.titleBarOverlay));
-    html.classList.toggle('wo-mica', Boolean(look.mica));
-    if (ws && ws.accent) html.style.setProperty('--wo-system-accent', ws.accent);
-    syncTitleBarColors(state.settings.theme);
-  }
-
-  /** The desktop app's word on the system's light or dark, which "System" follows. */
-  function followSystemScheme(dark) {
-    if (typeof dark === 'boolean') state.systemDark = dark;
-    applySettingsToDom();
-  }
-
-  /** Windows' caption buttons are drawn in the theme's ink, over a clear title bar. */
-  function syncTitleBarColors(themeId) {
-    if (!document.documentElement.classList.contains('wo-titlebar-overlay')) return;
-    var theme = SettingsView.THEMES.filter(function (t) { return t.id === themeId; })[0] || SettingsView.THEMES[0];
-    if (state._lastTitleBarInk === theme.ink) return;
-    state._lastTitleBarInk = theme.ink;
-    window.electronAPI.windowAction('setTitleBarColors', { color: '#00000000', symbolColor: theme.ink });
-  }
-
-  /** What the iPad full-screen tip goes by (src/full-screen.js): the browser, and which build this is. */
-  function fullScreenEnv() {
-    var standalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
-    return { navigator: window.navigator, standaloneDisplay: standalone, scriptable: Boolean(window.scriptableAPI), electron: Boolean(window.electronAPI) };
-  }
-
-  /**
-   * Full screen, as a browser's F11: the desktop window's own, or the Fullscreen API. On an iPad
-   * entering it also says how to get full screen that stays while typing (U13).
-   */
-  function toggleFullScreen() {
-    var tip = FullScreen.tip(fullScreenEnv(), !document.fullscreenElement);
-    if (tip) showToast(tip, null, FULL_SCREEN_TIP_MS);
-    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-      window.electronAPI.windowAction('toggleFullScreen');
-    } else if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen();
-    } else if (document.documentElement.requestFullscreen) {
-      document.documentElement.requestFullscreen().catch(function () {});
-    }
-  }
-
-  function toggleMinimalChrome(force) {
-    var nextMinimal = typeof force === 'boolean' ? force : state.settings.chrome !== 'minimal';
-    state.settings.chrome = nextMinimal ? 'minimal' : 'full';
-    if (!nextMinimal) restoreFloatingMenusToTopbar();
-    if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = nextMinimal;
-    saveSettings();
-    refreshStatsAndLabIndicators();
-    // Focus mode opens with no notice over the text (FW-07): "Leave focus ×" is in its corner until the first key.
-    if (!nextMinimal) showToast('Toolbar back');
-    quietUi.wake();
-    holdWritingLine();
-    return state.settings.chrome;
-  }
-
-  async function toggleFramelessWindow(force) {
-    var nextFrameless = typeof force === 'boolean' ? force : !state.settings.frameless;
-    state.settings.frameless = nextFrameless;
-    if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = nextFrameless;
-    saveSettings();
-    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-      applySettingsToDom();
-      // The window is rebuilt with or without its frame, so this window may close before it answers.
-      await window.electronAPI.windowAction('setFramelessWindow', { frameless: nextFrameless });
-    }
-    return state.settings.frameless;
-  }
-
-  /** The view mode in use (slice 16): the one the writer chose, else Write in every theme (FW-04). */
-  function currentViewMode() {
-    if (finishUi.reading()) return 'write'; // a finished draft's page is for reading (FW-15, ADR 0065)
-    return ViewMode.resolve(arrivalUi.view() || state.settings.viewMode, state.settings.skimView, sampleFirst ? 'review' : null);
-  }
-
-  /** The view modes' switches: the top bar's, and the More sheet's row (slice 15f). */
-  var VIEW_MODE_RADIOS = '#viewModeSwitch [data-mode], #mobileViewModeSwitch [data-mode]';
-
-  /** One mode class on the page's root; both switches, the three dots and the count line follow. */
-  function renderViewMode(mode) {
-    placeSkimButtons(state.settings.skimView, mode);
-    var html = document.documentElement;
-    ViewMode.ROOT_CLASSES.forEach(function (c) { html.classList.remove(c); });
-    html.classList.add(ViewMode.rootClass(mode));
-    Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
-      btn.setAttribute('aria-checked', btn.getAttribute('data-mode') === mode ? 'true' : 'false');
-    });
-    pageKeysUi.syncRadios();
-    if (mode === ViewMode.SKIM) renderSkimView();
-    renderHandInk();
-    var title = ViewMode.switchTitle(mode, state.settings.skimView);
-    var dots = el('minMarksBtn');
-    renderModeDots(dots, state.settings.skimView);
-    dots.setAttribute('data-mode', mode);
-    dots.setAttribute('aria-label', title);
-    dots.title = title + ' (' + shortcutLabel('Mod+.') + ')';
-    el('minCountText').setAttribute('data-view-title', title);
-    syncFocusCountTitle();
-  }
-
-  /**
-   * Focus mode's dots, one per mode offered (U15): Skim's fourth joins at the same spacing while
-   * Settings turns Skim view on, and the box and the line under the dots widen with it.
-   */
-  function renderModeDots(btn, skimOn) {
-    var layout = ViewMode.dots(skimOn);
-    var svg = btn.querySelector('svg');
-    var first = svg.querySelector('.wo-mid-dot');
-    var line = svg.querySelector('.wo-mid-on');
-    Array.prototype.forEach.call(svg.querySelectorAll('.wo-mid-dot'), function (c) { if (c !== first) svg.removeChild(c); });
-    layout.dots.forEach(function (d, i) {
-      var dot = i === 0 ? first : svg.insertBefore(first.cloneNode(false), line);
-      dot.setAttribute('data-dot', d.mode);
-      dot.setAttribute('cx', String(d.cx));
-    });
-    svg.setAttribute('viewBox', '0 0 ' + layout.width + ' 17');
-    line.setAttribute('width', String(layout.width));
-    btn.setAttribute('data-dots', String(layout.dots.length));
-  }
-
-  /**
-   * Switch the view mode for the whole app and store it. Write and Edits close the Lab, its menu
-   * included; entering Review recomputes the findings. Hiding never removes anything.
-   */
-  function setViewMode(mode, quiet) {
-    settleTyping();
-    var next = ViewMode.normalize(mode, state.settings.skimView);
-    if (!next) return currentViewMode();
-    var prev = currentViewMode();
-    if (next === ViewMode.SKIM && prev !== ViewMode.SKIM) state.skimFrom = prev;
-    arrivalUi.viewChosen(); // a visit's Write gives way to a view that is chosen (ADR 0072)
-    state.settings.viewMode = next;
-    if (!ViewMode.shows(next, 'lab')) {
-      openLabGuideOverlay(false);
-      if (state.labOpen) toggleLabDrawer(false);
-    }
-    saveSettings();
-    if (ViewMode.recomputes(prev, next)) {
-      state.styleReport = null;
-      renderPageBlocks();
-      refreshStatsAndLabIndicators();
-    }
-    if (prev !== next && !quiet) showToast('View: ' + ViewMode.label(next));
-    renderViewMode(next);
-    if (prev !== currentViewMode()) openLabOnReview(false);
-    return next;
-  }
-
-  /**
-   * Review has been entered: the Lab opens beside the page (FW-09; OQ-03 B), by ViewMode.opensLab.
-   * `launch` is the app opening into a stored Review.
-   */
-  function openLabOnReview(launch) {
-    var where = { focus: state.settings.chrome === 'minimal', launch: launch, phone: phoneWidth() };
-    if (!state.labOpen && ViewMode.opensLab(currentViewMode(), where)) toggleLabDrawer(true);
-  }
-
-
-  /**
-   * A view chosen by the writer (the switch, its commands, the foot of the draft): Review is one
-   * move (FW-09), so choosing it opens the Lab beside the page, as Write and Edits close it, and
-   * choosing it again opens a Lab that was closed. Not in focus mode, which shows the page alone:
-   * there the Lab is opened from the dock.
-   */
-  function chooseViewMode(mode) {
-    var next = setViewMode(mode);
-    openLabOnReview(false);
-    return next;
-  }
-
-  /** The Lab's findings show only in Review: opening it elsewhere moves there first. */
-  function viewModeForLab() {
-    var mode = currentViewMode();
-    if (ViewMode.forLab(mode) !== mode) setViewMode(ViewMode.forLab(mode));
-  }
-
-  function toggleSpineView(force) {
-    state.spineView = typeof force === 'boolean' ? force : !state.spineView;
-    closeAllPopoversExcept(null);
-    applySettingsToDom();
-    if (el('craftSpineToggle')) el('craftSpineToggle').checked = state.spineView;
-    renderPageBlocks();
-    showToast(state.spineView ? 'Outline & reorder on — opening sentences & reorder controls' : 'Outline & reorder off');
-    return state.spineView;
-  }
-
-  function toggleTodaysInk(force) {
-    state.todaysInk = typeof force === 'boolean' ? force : !state.todaysInk;
-    applySettingsToDom();
-    if (el('craftTodaysInkToggle')) el('craftTodaysInkToggle').checked = state.todaysInk;
-    renderPageBlocks();
-    showToast(state.todaysInk ? "Today's Ink highlights ON" : "Today's Ink highlights OFF");
-    return state.todaysInk;
-  }
-
-  function clearEarTimerAndSpeech() {
-    if (state.earState.timerId) {
-      clearTimeout(state.earState.timerId);
-      state.earState.timerId = null;
-    }
-    try {
-      if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.speechSynthesis.cancel === 'function') {
-        window.speechSynthesis.cancel();
-      }
-    } catch (_) {
-      // ignore
-    }
-  }
-
-  function updateEarPassUi() {
-    var bar = el('earPassBar');
-    if (!bar) return;
-    bar.classList.toggle('wo-hidden', !state.earState.active);
-    if (!state.earState.active) return;
-    if (el('earPassStatus')) {
-      el('earPassStatus').textContent = ReadAloud.status(state.earState.playing, state.earState.currentIndex, state.earState.cues.length);
-    }
-    if (el('earPlayPauseBtn')) {
-      el('earPlayPauseBtn').textContent = state.earState.playing ? 'Pause' : 'Resume';
-    }
-    if (el('earStumbleCount')) el('earStumbleCount').textContent = ReadAloud.stumbleCount(state.earState.stumbles.length);
-  }
-
-  function scheduleEarCueStep() {
-    clearEarTimerAndSpeech();
-    if (!state.earState.active || !state.earState.playing) return;
-    if (state.earState.currentIndex >= state.earState.cues.length) {
-      stopEarPass(true);
-      return;
-    }
-    var cue = state.earState.cues[state.earState.currentIndex];
-    updateEarPassUi();
-    renderPageBlocks();
-    focusAndPulseBlock(cue.blockId);
-
-    var estMs = Math.max(900, Math.round(((cue.wordCount || 6) * 340) / (state.earState.speed || 1.0)));
-    var usedSpeech = false;
-    try {
-      if (typeof window !== 'undefined' && window.speechSynthesis && typeof window.SpeechSynthesisUtterance === 'function') {
-        var utter = new window.SpeechSynthesisUtterance(cue.text);
-        utter.rate = state.earState.speed || 1.0;
-        var voice = ReadAloud.pickVoice(speechVoices(), state.settings.readAloudVoice);
-        if (voice) utter.voice = voice;
-        utter.onend = function () {
-          if (state.earState.active && state.earState.playing) {
-            state.earState.currentIndex += 1;
-            scheduleEarCueStep();
-          }
-        };
-        window.speechSynthesis.speak(utter);
-        usedSpeech = true;
-      }
-    } catch (_) {
-      usedSpeech = false;
-    }
-
-    state.earState.timerId = setTimeout(function () {
-      if (state.earState.active && state.earState.playing) {
-        state.earState.currentIndex += 1;
-        scheduleEarCueStep();
-      }
-    }, usedSpeech ? estMs + 2200 : estMs);
-  }
-
-  /** Read aloud from the paragraph the caret is in (writing help item 7). */
-  function readFromHere() {
-    return startEarPass(undefined, state.activeBlockId);
-  }
-
-  function startEarPass(speed, fromBlockId) {
-    var doc = activeDoc();
-    if (!doc || !Guides.buildEarScript) return false;
-    var cues = Guides.buildEarScript(doc);
-    var startIndex = fromBlockId ? ReadAloud.startAt(cues, doc.blocks.map(function (b) { return b.id; }), fromBlockId) : 0;
-    if (!cues.length || startIndex === -1) {
-      showToast(cues.length ? 'Nothing to read aloud from here' : 'Nothing active to read aloud');
-      return false;
-    }
-    clearEarTimerAndSpeech();
-    var nextSpeed = Number(speed) || (el('earSpeedSelect') ? Number(el('earSpeedSelect').value) : 1.0) || 1.0;
-    state.earState = {
-      active: true,
-      playing: true,
-      speed: nextSpeed,
-      cues: cues,
-      currentIndex: startIndex,
-      stumbles: [],
-      timerId: null
-    };
-    applySettingsToDom();
-    fillVoiceSelects();
-    updateEarPassUi();
-    scheduleEarCueStep();
-    return true;
-  }
-
-  function toggleEarPlayPause() {
-    if (!state.earState.active) return false;
-    state.earState.playing = !state.earState.playing;
-    if (state.earState.playing) {
-      scheduleEarCueStep();
-    } else {
-      clearEarTimerAndSpeech();
-      updateEarPassUi();
-    }
-    return state.earState.playing;
-  }
-
-  function dropEarStumble() {
-    if (!state.earState.active) return false;
-    var cue = state.earState.cues[state.earState.currentIndex] || state.earState.cues[0];
-    if (!cue) return false;
-    var exists = state.earState.stumbles.some(function (s) {
-      return s.blockId === cue.blockId && s.sentenceIndex === cue.sentenceIndex;
-    });
-    if (!exists) {
-      state.earState.stumbles.push({
-        blockId: cue.blockId,
-        sentenceIndex: cue.sentenceIndex,
-        text: cue.text
-      });
-    }
-    var doc = activeDoc();
-    state.keptStumbles[doc.id] = ReadAloud.withStumble(state.keptStumbles[doc.id], cue);
-    if (Audio) Audio.playTick(2);
-    updateEarPassUi();
-    renderSingleBlock(cue.blockId);
-    refreshStatsAndLabIndicators();
-    showToast('Dropped stumble tick — click Ear! badge later to open takes');
-    return true;
-  }
-
-  function stopEarPass(finishedNaturally) {
-    clearEarTimerAndSpeech();
-    state.earState.active = false;
-    state.earState.playing = false;
-    if (el('earPassBar')) el('earPassBar').classList.add('wo-hidden');
-    applySettingsToDom();
-    renderPageBlocks();
-    if (finishedNaturally) {
-      showToast(
-        state.earState.stumbles.length
-          ? 'Ear Pass complete (' + state.earState.stumbles.length + ' stumble ticks marked)'
-          : 'Ear Pass complete'
-      );
-    }
-    return true;
-  }
-
-  /** The browser's voices, or none where it can't speak. */
-  function speechVoices() {
-    var synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
-    return synth && typeof synth.getVoices === 'function' ? synth.getVoices() : [];
-  }
-
-  /**
-   * The voice pickers, in Settings and the Ear Pass bar: automatic, then the device's own voices
-   * only (owner decision, writing help item 7), the kept choice selected.
-   */
-  function fillVoiceSelects() {
-    var voices = ReadAloud.onDeviceVoices(speechVoices());
-    ['settingReadAloudVoice', 'earVoiceSelect'].forEach(function (id) {
-      var select = el(id);
-      select.innerHTML = '';
-      select.appendChild(new Option('Automatic (the device’s own default)', ''));
-      voices.forEach(function (v) { select.appendChild(new Option(v.label, v.id)); });
-      select.value = state.settings.readAloudVoice;
-    });
-  }
-
-  /** A voice chosen in either picker: kept as a setting, shown in both, and the sentence read again in it. */
-  function chooseReadAloudVoice(id) {
-    state.settings.readAloudVoice = ReadAloud.storedVoice(id);
-    saveSettings();
-    fillVoiceSelects();
-    if (state.earState.active && state.earState.playing) scheduleEarCueStep();
-  }
-
-  /** The sentences stumbled on in this draft while listening, while each is still as it was heard. */
-  function stumblesFound(doc) {
-    var paragraphs = {};
-    Guides.buildEarScript(doc).forEach(function (cue) {
-      paragraphs[cue.blockId] = (paragraphs[cue.blockId] ? paragraphs[cue.blockId] + ' ' : '') + cue.text;
-    });
-    return ReadAloud.stillThere(state.keptStumbles[doc.id], Object.keys(paragraphs).map(function (id) {
-      return { id: id, text: paragraphs[id] };
-    }));
-  }
-
-
-  /* --------------------------------------------------------------------------
-   * Raw Source View & Multi-Draft Management
-   * ------------------------------------------------------------------------*/
-
-  var sourceShown = null; // what Source shows, and of which draft (SourceText.shown), while it is open
-
-  /** A draft's words replaced by a text's (Source, or its file loaded): one undo step, and Time-Lapse has the draft from before. */
-  function replaceDraftText(doc, before, parsed, label) {
-    state.activeDocId = doc.id;
-    pushUndoSnapshot();
-    recordHistorySnapshot(label);
-    SourceText.replace(doc, before, parsed);
-  }
-
-  /** What was typed in Source, into the draft it shows; into a new one if that has gone. False when nothing was. */
-  function takeSource() {
-    var text = el('sourceTextarea').value;
-    if (text === sourceShown.text) return false;
-    var parsed = Core.parseWorkingMarkdown(text);
-    var doc = draftById(sourceShown.docId);
-    if (doc) {
-      replaceDraftText(doc, sourceShown, parsed, 'Before an edit in Source');
-    } else {
-      doc = parsed;
-      state.docs.unshift(doc);
-      state.activeDocId = doc.id;
-    }
-    sourceShown = SourceText.shown(doc, text);
-    return true;
-  }
-
-  function toggleSourceMode() {
-    var doc = activeDoc();
-    if (!doc) return;
-    var on = !state.sourceMode;
-    var changed = !on && takeSource();
-    state.sourceMode = on;
-    closeAllPopoversExcept(null);
-    el('pageView').classList.toggle('wo-hidden', on);
-    el('sourceView').classList.toggle('wo-hidden', !on);
-    el('sourceToggleBtn').classList.toggle('is-active', on);
-
-    if (on) {
-      el('sourceTextarea').value = SourceText.textOf(doc);
-      sourceShown = SourceText.shown(doc, el('sourceTextarea').value); // as the text area has it: its own line breaks
-      el('sourceTextarea').focus();
-    } else {
-      renderPageBlocks();
-      if (changed) saveToStorage();
-    }
-  }
-
-  /** An empty draft, made now. No title yet: "Untitled draft" is the title line's placeholder (WH17). */
-  function blankDraft() {
-    var doc = Starting.blankDraft();
-    doc.createdAt = Date.now(); // Today's Ink: a draft created today is all today's ink
-    return doc;
-  }
-
-  function createNewDraft() {
-    if (state.sourceMode) toggleSourceMode();
-    if (state.draftsOpen) toggleDraftsSidebar(false); // the page, whole and in sight, on every width (FW-03)
-    var newDoc = blankDraft();
-    state.draftsList = 'drafts';
-    state.docs.unshift(newDoc);
-    state.activeDocId = newDoc.id;
-    state.trimProposals = [];
-    // The caret starts in the title, so the first line typed names the draft (ED-04).
-    state.activeBlockId = newDoc.blocks[0].id;
-    renderPageBlocks();
-    focusBlock(newDoc.blocks[0].id, false);
-    saveToStorage();
-  }
-
-  function switchDraft(docId) {
-    settleTyping();
-    closeTimelapse(); // Time-Lapse is of one draft
-    if (state.sourceMode) toggleSourceMode();
-    state.activeDocId = docId;
-    state.trimProposals = [];
-    closeAllPopoversExcept(null);
-    renderPageBlocks();
-    saveToStorage();
-    return keepWriting.openWhereLeftOff();
-  }
-
-  /**
-   * A draft the writer chose, in the Library or from the first launch's line: the Library closes on
-   * every width, and the caret is where they left off in it, else at the start of its text (FW-03).
-   */
-  function chooseDraft(docId) {
-    if (state.draftsOpen) toggleDraftsSidebar(false);
-    if (!switchDraft(docId)) skipToPage();
-  }
+  /* A draft by its id, and the page and storage after one moved between lists ------------ */
 
   function draftById(docId) {
     return state.docs.filter(function (d) { return d.id === docId; })[0] || null;
-  }
-
-  /** Show another draft in place of one that left the page's lists. */
-  function showDraftInstead(docId) {
-    if (state.sourceMode) toggleSourceMode();
-    state.activeDocId = docId;
-    state.trimProposals = [];
   }
 
   function afterShelfChange() {
@@ -6005,180 +3327,9 @@
     saveToStorage();
   }
 
-  /** The × (WH17): to Recently deleted at once, with "Draft deleted · Undo"; the last draft not deleted stays. */
-  function removeDraft(docId) {
-    var doc = draftById(docId);
-    if (!doc || !DraftLists.canDelete(state.docs, docId)) return;
-    var wasShown = state.activeDocId === docId;
-    DraftLists.markDeleted(doc, Date.now());
-    if (wasShown) showDraftInstead(DraftLists.fallback(state.docs, docId));
-    afterShelfChange();
-    showToast('Draft deleted', { label: 'Undo', run: function () { restoreDraft(docId, wasShown); } });
-  }
-
-  /** Undo or Restore: back to the list it left, whole; `show` opens it again. */
-  function restoreDraft(docId, show) {
-    var doc = draftById(docId);
-    if (!doc) return;
-    DraftLists.restore(doc);
-    if (show) showDraftInstead(docId);
-    afterShelfChange();
-  }
-
-  function markDraftFinished(docId) {
-    var doc = draftById(docId);
-    if (!doc) return;
-    if (state.sourceMode && docId === state.activeDocId) takeSource(); // what was typed in Source is in the piece that is finished
-    Finish.mark(doc, Date.now());
-    afterShelfChange();
-  }
-
-  function moveDraftBack(docId) {
-    var doc = draftById(docId);
-    if (!doc) return;
-    Finish.moveBack(doc);
-    afterShelfChange();
-  }
-
-  /** Gone for good: its snapshots, its place and, signed in, the account's copy go with it. */
-  function forgetDraftForGood(docId) {
-    accountUi.forgetSyncedDraft(docId);
-    keepWriting.forgetPlace(docId);
-    forgetSnapshotArchive(docId);
-  }
-
-  /** Always a draft to show: one not deleted, made afresh if every draft was deleted elsewhere. */
-  function keepADraftShown() {
-    if (!DraftLists.live(state.docs).length) {
-      var fresh = Core.createDocument({ blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', [''])] });
-      fresh.title = '';
-      state.docs.unshift(fresh);
-    }
-    state.activeDocId = DraftLists.fallback(state.docs, state.activeDocId);
-  }
-
-  /** Overflow cards deleted 30 days ago or more go for good, in every draft (ADR 0045). True if any went. */
-  function purgeDeletedCards() {
-    var now = Date.now();
-    return state.docs.filter(function (d) { return OverflowBin.purge(d, now); }).length > 0;
-  }
-
-  /** Drafts deleted 30 days ago or more go for good, and so do deleted Overflow cards. True if any went. */
-  function purgeDeletedDrafts() {
-    if (recoveryUi.isUnread()) return false; // the unread copy may have one restored (ADR 0080)
-    var cardsWent = purgeDeletedCards();
-    var out = DraftLists.purge(state.docs, Date.now());
-    if (!out.gone.length) return cardsWent;
-    out.gone.forEach(forgetDraftForGood);
-    state.docs = out.docs;
-    keepADraftShown();
-    return true;
-  }
-
-  /** At boot: the old "Untitled Draft" titles become placeholders, expired drafts go, and a draft not deleted is shown. */
-  function tidyShelves() {
-    state.docs.forEach(DraftLists.untitle);
-    purgeDeletedDrafts();
-    keepADraftShown();
-  }
-
-  /** Delete now, or 30 days on (WH17): gone for good. A draft not deleted yet goes only if another stays. */
-  function deleteDraft(docId) {
-    var doc = draftById(docId);
-    if (!doc) return;
-    if (DraftLists.listOf(doc) !== 'deleted' && !DraftLists.canDelete(state.docs, docId)) return;
-    forgetDraftForGood(docId);
-    state.docs = state.docs.filter(function (d) {
-      return d.id !== docId;
-    });
-    keepADraftShown();
-    renderPageBlocks();
-    saveToStorage();
-  }
-
-  /* Side and margin notes (writing help 14) ------------------------------------------------- */
-
-  function isNoteToken(t) {
-    return t.kind === 'note';
-  }
-
-  /** The notes in a block's showing take, in order, each with where it sits in the raw text. */
-  function noteTokensOf(blk) {
-    return Core.parseInlineTokens(blk.variants[blk.activeVariant] || '').filter(isNoteToken);
-  }
-
-  function noteSpansOf(blockId) {
-    return el('editorContainer').querySelectorAll('.wo-block[data-block-id="' + blockId + '"] .wo-editable .wo-note');
-  }
-
-  function openNotePopover(blockId, index) {
-    var blk = findBlock(activeDoc(), blockId);
-    var tok = blk ? noteTokensOf(blk)[index] : null;
-    if (!tok) return;
-    closeAllPopoversExcept('notePopover');
-    state.noteTarget = { blockId: blockId, index: index };
-    el('noteInput').value = tok.text;
-    el('noteMarginCheck').checked = tok.style === 'margin';
-    el('notePopover').classList.remove('wo-hidden');
-    var span = noteSpansOf(blockId)[index];
-    if (span) positionFloatingElement(el('notePopover'), span.getBoundingClientRect(), false);
-    el('noteInput').focus();
-  }
-
-  /** The note editor's words and kind written back into the draft, or the note taken out (remove). */
-  function applyNotePopover(remove) {
-    var target = state.noteTarget;
-    var blk = target ? findBlock(activeDoc(), target.blockId) : null;
-    var tok = blk ? noteTokensOf(blk)[target.index] : null;
-    if (!tok) return false;
-    var raw = blk.variants[blk.activeVariant] || '';
-    var note = remove ? '' : Notes.markup(el('noteMarginCheck').checked ? 'margin' : 'side', Notes.clean(el('noteInput').value));
-    pushUndoSnapshot();
-    blk.variants[blk.activeVariant] = raw.slice(0, tok.start) + note + raw.slice(tok.end);
-    closeAllPopoversExcept(null);
-    renderSingleBlock(blk.id);
-    saveToStorage();
-    return true;
-  }
-
-  /** The block, the words before and after, and the words selected, where a note goes. */
-  function notePlace(blk, range) {
-    var editable = el('editorContainer').querySelector('.wo-block[data-block-id="' + blk.id + '"] .wo-editable');
-    if (editable && range && editable.contains(range.startContainer)) return splitEditableSelectionMarkdown(editable, range);
-    return { beforeMd: blk.variants[blk.activeVariant] || '', selectedMd: '', afterMd: '' };
-  }
-
-  /**
-   * A side or margin note around the selected words, or an empty one at the caret (else at the
-   * paragraph's end), straight after the word before it; its editor opens.
-   */
-  function addNote(style, blockId, range) {
-    var blk = findBlock(activeDoc(), blockId || state.activeBlockId);
-    if (!blk || isWholeBlock(blk)) return null;
-    var parts = notePlace(blk, range);
-    var lead = parts.beforeMd.replace(/[ \t]+$/, ''); // a line break before the note stays
-    var gap = lead !== parts.beforeMd && /^[\p{L}\p{N}]/u.test(parts.afterMd) ? ' ' : '';
-    pushUndoSnapshot();
-    blk.variants[blk.activeVariant] = lead + Notes.markup(style, Notes.clean(parts.selectedMd)) + gap + parts.afterMd;
-    el('selectionToolbar').classList.add('wo-hidden');
-    state.selectionState = null;
-    clearBrowserSelection();
-    renderSingleBlock(blk.id);
-    saveToStorage();
-    openNotePopover(blk.id, Core.parseInlineTokens(lead).filter(isNoteToken).length);
-    return blk.id;
-  }
-
   function liveRange() {
     var sel = window.getSelection();
     return sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-  }
-
-  function addNoteFromContext(style) {
-    var t = state.contextTarget || {};
-    var range = t.selectionInfo && !t.selectionInfo.multiBlock ? t.selectionInfo.range : t.caretRange;
-    closeAllPopoversExcept(null);
-    addNote(style, t.blockId, range);
   }
 
   /** A block set full width (the Tufte layouts' wide block) or back. */
@@ -6190,17 +3341,6 @@
     else blk.fullwidth = true;
     renderSingleBlock(blk.id);
     saveToStorage();
-  }
-
-  async function copyToClipboard(text, toastMsg) {
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(text);
-      }
-      showToast(toastMsg || 'Copied to clipboard');
-    } catch (_) {
-      showToast(toastMsg || 'Ready');
-    }
   }
 
   /* --------------------------------------------------------------------------
@@ -6229,7 +3369,7 @@
     // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
     activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
-    if (modalId === 'settingsModal') showSettingsFace('open');
+    if (modalId === 'settingsModal') settingsUi.showSettingsFace('open');
     var heading = modal.querySelector('h2');
     if (heading) {
       heading.setAttribute('tabindex', '-1');
@@ -6286,46 +3426,6 @@
     var ae = document.activeElement;
     if (inOtherFormField(ae) || (ae && ae.classList && ae.classList.contains('wo-code'))) return false;
     return Boolean(state.sourceMode || state.multiBlockSelection || inPageText(ae));
-  }
-
-  /**
-   * The blocks Quote acts on: those selected, else those `where` spans ({ blockId } or a
-   * selection's { multiBlock, startBlockId, endBlockId }), else the caret's.
-   */
-  function quoteTargets(where) {
-    var doc = activeDoc();
-    var mb = getMultiSelectedBlockRange();
-    if (mb && mb.blocks.length >= 2) return mb.blocks;
-    var s = where || state.selectionState || { blockId: state.activeBlockId };
-    var lo = findBlockIndex(doc, s.multiBlock ? s.startBlockId : s.blockId);
-    var hi = s.multiBlock ? findBlockIndex(doc, s.endBlockId) : lo;
-    if (lo === -1 || hi === -1) return [];
-    return doc.blocks.slice(Math.min(lo, hi), Math.max(lo, hi) + 1);
-  }
-
-  /**
-   * Quote (U5): the paragraphs under the caret or selection become quotes, or, when all already
-   * are, paragraphs again. One undo step; the caret keeps its place in a single paragraph.
-   */
-  function toggleQuote(where) {
-    toggleBlockType('quote', where);
-  }
-
-  /** Quote, Bulleted list and Numbered list: the paragraphs under the caret or selection become `kind`, or paragraphs when all already are. */
-  function toggleBlockType(kind, where) {
-    var blocks = quoteTargets(where);
-    var next = Toolbar.blockToggle(blocks.map(function (b) { return b.type; }), kind);
-    if (!next) return;
-    var editable = blocks.length === 1 ? blockEditable(blocks[0].id) : null;
-    var offset = editable ? caretOffsetIn(editable) : -1;
-    pushUndoSnapshot();
-    blocks.forEach(function (b) { if (b.type !== 'hr') Formats.retype(b, next); });
-    Formats.settleStarts(activeDoc().blocks);
-    if (state.multiBlockSelection) clearMultiBlockSelection();
-    renderPageBlocks();
-    if (offset !== -1) placeCaretAt(blockEditable(blocks[0].id), offset);
-    else focusBlock(blocks[0].id, true);
-    saveToStorage();
   }
 
   function blockEditable(blockId) {
@@ -6386,11 +3486,11 @@
     paragraphAlt: function () {
       if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
     },
-    ghost: ghostSelectionOrActiveBlock,
+    ghost: selectionUi.ghostSelectionOrActiveBlock,
     sweep: function () { sweepSelectionOrBlockToOverflow(); },
     bold: function () { toggleFormatOnSelection('**'); },
     italic: function () { toggleFormatOnSelection('*'); },
-    quote: function () { toggleQuote(); },
+    quote: function () { formatUi.toggleQuote(); },
     link: function () { linksUi.startLink(); },
     settle: function () { settleActiveAlt(false); },
     flipPrevious: function () { flipTake(-1); },
@@ -6403,8 +3503,8 @@
     labGuide: function () { openLabGuideOverlay(true); },
     overflowExtras: function () { openOverflowExtras(true); },
     sources: function () { sourceCardsUi.toggle('sources'); },
-    sideNote: function () { addNote('side', state.activeBlockId, liveRange()); },
-    marginNote: function () { addNote('margin', state.activeBlockId, liveRange()); },
+    sideNote: function () { notesUi.addNote('side', state.activeBlockId, liveRange()); },
+    marginNote: function () { notesUi.addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },
     blockMenu: function () { pageKeysUi.openMenu(); },
     revisionPass: openRevisionPass,
@@ -6415,16 +3515,25 @@
   // About, Print and the desktop window's zoom (src/desktop-ui.js, ADR 0060).
   Object.assign(commandActions, desktopUi.actions);
 
-  /**
-   * Esc leaves focus mode when there is nothing else for it to close: no dialog, menu, popover,
-   * selection toolbar or blocks selected.
-   */
-  function escapeLeavesFocus() {
-    if (state.settings.chrome !== 'minimal' || activeModalContext || state.multiBlockSelection) return false;
+  /** Whether Esc has nothing to close: no dialog, menu, popover, selection toolbar or blocks selected. */
+  function nothingForEscape() {
+    if (activeModalContext || state.multiBlockSelection) return false;
     var open = ['fileMenu', 'toolsMenu', 'statsPopover', 'altPopover', 'ghostPopover', 'imagePopover', 'mathPopover', 'linkPopover', 'notePopover', 'citePopover', 'blockMenu', 'contextMenu', 'labGuideOverlay', 'selectionToolbar', 'settingsModal', 'publishModal', 'blindSettleModal'].filter(function (id) {
       return el(id) && !el(id).classList.contains('wo-hidden');
     });
     return open.length === 0;
+  }
+
+  /** Esc leaves focus mode when there is nothing else for it to close. */
+  function escapeLeavesFocus() {
+    return state.settings.chrome === 'minimal' && nothingForEscape();
+  }
+
+  /** Esc stops Read aloud when nothing else took it and there is nothing else to close. Whether it did. */
+  function escapeStopsReading(ev) {
+    if (ev.defaultPrevented || !nothingForEscape() || !earPassUi.stopIfReading()) return false;
+    startingUi.backIfLost(); // the bar's button that had the focus went with the bar
+    return true;
   }
 
   /** Run a command: open its draft, run its action, or click each of its controls in turn. */
@@ -6456,7 +3565,7 @@
       var countMq = window.matchMedia(PHONE_QUERY);
       if (typeof countMq.addEventListener === 'function') countMq.addEventListener('change', syncFocusCountTitle);
     }
-    Array.prototype.forEach.call(document.querySelectorAll(VIEW_MODE_RADIOS), function (btn) {
+    Array.prototype.forEach.call(document.querySelectorAll(viewModesUi.VIEW_MODE_RADIOS), function (btn) {
       btn.addEventListener('click', function () { chooseViewMode(btn.getAttribute('data-mode')); });
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-command]'), function (btn) {
@@ -6490,115 +3599,11 @@
     });
   }
 
-  /** Show one section of Settings and mark its place in the section list. */
-  function showSettingsSection(tab) {
-    var tabs = el('settingsSections').querySelectorAll('[role="tab"]');
-    for (var i = 0; i < tabs.length; i += 1) {
-      var on = tabs[i] === tab;
-      tabs[i].setAttribute('aria-selected', on ? 'true' : 'false');
-      tabs[i].tabIndex = on ? 0 : -1;
-      el(tabs[i].getAttribute('aria-controls')).classList.toggle('wo-hidden', !on);
-    }
-    if (tab.id === 'settingsTab-account') accountUi.refreshAccountTab();
-    showSettingsFace('choose');
-  }
-
-  /**
-   * Settings on a phone (ED-12): the list of sections when it opens, the section once one is chosen
-   * (or asked for by what opened it), the list again after Back. The stylesheet shows one or the
-   * other from data-face below 641 px; wider, the list sits beside the section whatever it says.
-   */
-  function showSettingsFace(event) {
-    var chosen = el('settingsSections').querySelector('[aria-selected="true"]');
-    el('settingsModal').setAttribute('data-face', SettingsView.face(event, phoneWidth()));
-    el('settingsSectionName').textContent = chosen ? chosen.textContent : '';
-    showSelectedSettingsTab();
-  }
-
-  /** Is Settings showing only its list of sections (a phone, before one is chosen)? */
-  function settingsListAlone() {
-    return phoneWidth() && el('settingsModal').getAttribute('data-face') === 'list';
-  }
-
-  /** Back from a section to the list of sections, the focus on the row it came from. */
-  function backToSettingsList() {
-    showSettingsFace('back');
-    el('settingsSections').querySelector('[aria-selected="true"]').focus();
-  }
-
-  /** Esc in a section of Settings on a phone goes back to the list first (OQ-20 B). Whether it did. */
-  function escapeSettingsSection() {
-    var inSection = activeModalContext && activeModalContext.id === 'settingsModal' && phoneWidth() && el('settingsModal').getAttribute('data-face') === 'section';
-    if (inSection) backToSettingsList();
-    return Boolean(inSection);
-  }
-
-  /** On a phone the tabs are one row that scrolls sideways (DR12): the selected one is kept in view. */
-  function showSelectedSettingsTab() {
-    var list = el('settingsSections');
-    var tab = list.querySelector('[aria-selected="true"]');
-    if (!tab || list.scrollWidth <= list.clientWidth) return;
-    list.scrollLeft = SettingsView.scrollToShow(list.scrollLeft, list.clientWidth, tab.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft, tab.offsetWidth);
-  }
-
-  /** Show the section of Settings that holds `control`, wherever the tabs have put it (DR6). */
-  function showSettingsFor(control) {
-    var panel = control.closest('[role="tabpanel"]');
-    showSettingsSection(el(panel.getAttribute('aria-labelledby')));
-  }
-
   /** "Skip to the page": the caret at the start of the first paragraph, or of the first block if none is one. */
   function skipToPage() {
     var blocks = activeDoc().blocks;
     var first = blocks.filter(function (b) { return b.type === 'p'; })[0] || blocks[0];
     focusBlock(first.id, false);
-  }
-
-  function bindSettingsSections() {
-    var list = el('settingsSections');
-    list.addEventListener('click', function (ev) {
-      var tab = ev.target.closest('[role="tab"]');
-      if (!tab) return;
-      showSettingsSection(tab);
-      if (phoneWidth()) el('settingsBackBtn').focus(); // the list has gone: the way back takes the focus
-    });
-    el('settingsBackBtn').addEventListener('click', backToSettingsList);
-    list.addEventListener('keydown', function (ev) {
-      var tabs = Array.prototype.slice.call(list.querySelectorAll('[role="tab"]:not(.wo-hidden)'));
-      var next = SettingsView.tabAfter(tabs.indexOf(ev.target), tabs.length, ev.key);
-      if (next === -1) return;
-      ev.preventDefault();
-      if (!settingsListAlone()) showSettingsSection(tabs[next]); // in a phone's list the arrows only move along it
-      tabs[next].focus();
-    });
-    el('settingsPublishBtn').addEventListener('click', function () {
-      closeAccessibleModal('settingsModal');
-      el('publishModalBtn').click();
-    });
-    el('settingsBackupBtn').addEventListener('click', backupAllDrafts);
-  }
-
-  /** The Shortcuts list in Settings: every registered shortcut, each key once. */
-  function renderShortcutsList() {
-    var list = el('shortcutsList');
-    if (!list) return;
-    list.textContent = '';
-    Commands.shortcuts(Commands.COMMANDS).forEach(function (item) {
-      var row = document.createElement('li');
-      row.className = 'wo-shortcut-row';
-      var label = document.createElement('span');
-      label.textContent = item.label;
-      row.appendChild(label);
-      var keys = document.createElement('span');
-      keys.className = 'wo-shortcut-keys';
-      item.keys.forEach(function (k) {
-        var kbd = document.createElement('kbd');
-        kbd.textContent = shortcutLabel(k);
-        keys.appendChild(kbd);
-      });
-      row.appendChild(keys);
-      list.appendChild(row);
-    });
   }
 
   function paletteOption(cmd, n, mac) {
@@ -7026,39 +4031,6 @@
    * Custom Right-Click Context Menu (Write_On + Text + Expandable Browser Menu)
    * ------------------------------------------------------------------------*/
 
-  async function writeClipboard(text) {
-    var val = String(text == null ? '' : text);
-    state.internalClipboard = val;
-    try {
-      if (window.electronAPI && typeof window.electronAPI.writeClipboardText === 'function') {
-        await window.electronAPI.writeClipboardText(val);
-        return true;
-      }
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(val);
-        return true;
-      }
-    } catch (_) {
-      // internalClipboard fallback remains set
-    }
-    return true;
-  }
-
-  async function readClipboard() {
-    try {
-      if (window.electronAPI && typeof window.electronAPI.readClipboardText === 'function') {
-        return await window.electronAPI.readClipboardText();
-      }
-      if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
-        var txt = await navigator.clipboard.readText();
-        if (txt !== undefined && txt !== null) return txt;
-      }
-    } catch (_) {
-      // fall back to internalClipboard
-    }
-    return state.internalClipboard || '';
-  }
-
   function toggleLabDrawer(force) {
     settleTyping();
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
@@ -7223,153 +4195,6 @@
     el('outlineOrphans').classList.toggle('wo-hidden', out.orphans.length === 0);
   }
 
-  function populateModelSelect(provider) {
-    var selectEl = el('settingModelSelect');
-    if (!selectEl) return;
-    selectEl.innerHTML = '';
-
-    var list =
-      (state.fetchedModels && state.fetchedModels[provider]) ||
-      (AiProviders.PROVIDER_MODEL_PRESETS && AiProviders.PROVIDER_MODEL_PRESETS[provider]) ||
-      [];
-
-    list.forEach(function (m) {
-      var opt = document.createElement('option');
-      opt.value = m.id;
-      opt.textContent = m.label || m.id;
-      selectEl.appendChild(opt);
-    });
-
-    var customOpt = document.createElement('option');
-    customOpt.value = '__custom__';
-    customOpt.textContent = 'Custom / Manual ID…';
-    selectEl.appendChild(customOpt);
-
-    var rawModel = (state.settings.model || '').trim();
-    var normalized = AiProviders.normalizeModelAlias ? AiProviders.normalizeModelAlias(provider, rawModel) : rawModel;
-    var matched = list.some(function (m) {
-      return m.id === rawModel || m.id === normalized;
-    });
-    if (matched) {
-      selectEl.value = list.some(function (m) { return m.id === rawModel; }) ? rawModel : normalized;
-    } else if (!rawModel && list.length > 0) {
-      selectEl.value = list[0].id;
-    } else {
-      selectEl.value = '__custom__';
-    }
-  }
-
-  /** Check the radio in a Settings choice group whose value is the setting's. */
-  function checkChoice(groupId, value) {
-    var radios = el(groupId).querySelectorAll('input[type="radio"]');
-    for (var i = 0; i < radios.length; i += 1) radios[i].checked = radios[i].value === value;
-  }
-
-  /** One radio in a Settings choice group, with what it shows (a swatch, an example) and its name. */
-  function choiceRadio(group, id, picture, name) {
-    var label = document.createElement('label');
-    label.className = 'wo-choice';
-    var radio = document.createElement('input');
-    radio.type = 'radio';
-    radio.name = group;
-    radio.value = id;
-    radio.id = group + '-' + id;
-    var caption = document.createElement('span');
-    caption.className = 'wo-choice-name';
-    caption.textContent = name;
-    label.appendChild(radio);
-    label.appendChild(picture);
-    label.appendChild(caption);
-    return label;
-  }
-
-  /** A theme's swatch: its paper, with its ink and accent on it. */
-  function themeSwatch(theme) {
-    var swatch = document.createElement('span');
-    swatch.className = 'wo-swatch';
-    swatch.setAttribute('aria-hidden', 'true');
-    swatch.style.backgroundColor = theme.paper;
-    swatch.style.borderColor = theme.ink;
-    var ink = document.createElement('i');
-    ink.className = 'wo-swatch-ink';
-    ink.style.backgroundColor = theme.ink;
-    var accent = document.createElement('i');
-    accent.className = 'wo-swatch-accent';
-    accent.style.backgroundColor = theme.accent;
-    swatch.appendChild(ink);
-    swatch.appendChild(accent);
-    return swatch;
-  }
-
-  /** "the older version", with "older" marked as the page marks an alternative in this style. */
-  function markerSample(marker) {
-    var sample = document.createElement('span');
-    sample.className = 'wo-marker-sample';
-    sample.setAttribute('data-hl', marker.id);
-    sample.setAttribute('aria-hidden', 'true');
-    var alt = document.createElement('span');
-    alt.className = 'wo-alt wo-alt-nowrap';
-    alt.setAttribute('data-seed', '2');
-    alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge">1/2</sup>' +
-      '<span class="wo-alt-dots">\u2060<i class="wo-alt-dot is-active"></i><i class="wo-alt-dot"></i></span>';
-    sample.appendChild(document.createTextNode('the '));
-    sample.appendChild(alt);
-    sample.appendChild(document.createTextNode(' version'));
-    return sample;
-  }
-
-  /** Fill Appearance's theme and marker groups from the catalogue (src/settings-view.js). */
-  function buildAppearanceChoices() {
-    var desktop = Boolean(window.electronAPI && typeof window.electronAPI.windowAction === 'function');
-    (desktop ? [SettingsView.SYSTEM_THEME] : []).concat(SettingsView.THEMES).forEach(function (theme) {
-      el('settingTheme').appendChild(choiceRadio('settingTheme', theme.id, themeSwatch(theme), theme.name));
-    });
-    SettingsView.MARKERS.forEach(function (marker) {
-      el('settingHighlight').appendChild(choiceRadio('settingHighlight', marker.id, markerSample(marker), marker.name));
-    });
-  }
-
-  function syncSettingsModalFields() {
-    el('settingFont').value = state.settings.font;
-    el('settingFontSize').value = String(state.settings.fontSize || 19);
-    el('settingFontSizeVal').textContent = String(state.settings.fontSize || 19);
-    el('settingAudio').checked = Boolean(state.settings.audio);
-    if (el('settingHighContrast')) el('settingHighContrast').checked = Boolean(state.settings.highContrast);
-    if (el('settingGhostOpacity')) el('settingGhostOpacity').value = String(state.settings.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
-    if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity || Settings.DEFAULT_GHOST_OPACITY);
-    if (el('settingSmartTypography')) el('settingSmartTypography').checked = state.settings.smartTypography !== false;
-    if (el('settingSpellcheck')) el('settingSpellcheck').checked = state.settings.spellcheck !== false;
-    el('settingTypewriter').checked = state.settings.typewriter;
-    el('settingFocusDim').value = state.settings.focusDim;
-    quietUi.syncSettingsFields();
-    el('settingSnapshotKeep').value = String(state.settings.snapshotKeepDays);
-    el('settingAiFeedbackOnly').checked = state.settings.aiFeedbackOnly;
-    el('settingAiSendShelves').checked = state.settings.aiSendShelves;
-    el('settingSkimView').checked = state.settings.skimView;
-    el('settingReviewNotes').value = state.settings.reviewNotes;
-    el('settingReviewPen').value = state.settings.reviewPen;
-    keepWriting.syncSettingsFields();
-    starterUi.syncSettingsFields();
-    syncPhraseSettingsFields();
-    fillVoiceSelects();
-    if (el('settingMinimalChrome')) el('settingMinimalChrome').checked = state.settings.chrome === 'minimal';
-    if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = Boolean(state.settings.frameless);
-    el('settingProvider').value = state.settings.provider || 'none';
-    el('settingApiKey').value = state.settings.apiKey || '';
-    el('settingModel').value = state.settings.model || '';
-    el('settingBaseUrl').value = state.settings.baseUrl || 'http://localhost:11434';
-    el('settingAzureEndpoint').value = state.settings.azureEndpoint || '';
-    el('settingAzureApiVersion').value = state.settings.azureApiVersion || '';
-
-    var prov = el('settingProvider').value;
-    populateModelSelect(prov);
-    el('aiModelRow').classList.toggle('wo-hidden', prov === 'none');
-    el('aiBaseUrlRow').classList.toggle('wo-hidden', prov !== 'ollama');
-    renderAzureRows();
-    el('aiTestRow').classList.toggle('wo-hidden', prov === 'none');
-    renderStoredAiKeys();
-  }
-
   /* --------------------------------------------------------------------------
    * Publish Studio (Ghost & LinkedIn), Popovers & Edge Multi-Select
    * ------------------------------------------------------------------------*/
@@ -7390,100 +4215,6 @@
     }
   }
 
-  function findBlockIdAtPointer(ev) {
-    var direct = ev && ev.target && ev.target.closest ? ev.target.closest('.wo-block[data-block-id]') : null;
-    if (direct) return direct.getAttribute('data-block-id');
-    var container = el('editorContainer');
-    if (!container || typeof ev.clientY !== 'number' || ev.clientY === 0) return null;
-    var blocks = container.querySelectorAll('.wo-block[data-block-id]');
-    for (var i = 0; i < blocks.length; i += 1) {
-      if (typeof blocks[i].getBoundingClientRect !== 'function') continue;
-      var r = blocks[i].getBoundingClientRect();
-      if (ev.clientY >= r.top - 10 && ev.clientY <= r.bottom + 10) {
-        return blocks[i].getAttribute('data-block-id');
-      }
-    }
-    return null;
-  }
-
-  function bindMultiBlockSelectionEvents() {
-    var container = el('editorContainer');
-    if (!container) return;
-
-    container.addEventListener('mousedown', function (ev) {
-      if (ev.button !== 0) return;
-      if (
-        ev.target &&
-        ev.target.closest &&
-        ev.target.closest('button, input, select, textarea, .wo-gutter-btn, .wo-alt, .wo-ghost, .wo-math, .wo-inline-image, .wo-spine-controls')
-      ) {
-        return;
-      }
-      var blockEl = ev.target && ev.target.closest ? ev.target.closest('.wo-block[data-block-id]') : null;
-      if (!blockEl) {
-        clearMultiBlockSelection();
-        return;
-      }
-      var bid = blockEl.getAttribute('data-block-id');
-      if (ev.shiftKey && state.activeBlockId && state.activeBlockId !== bid) {
-        ev.preventDefault();
-        setMultiBlockSelection(state.activeBlockId, bid);
-        state.pointerMouseIsDown = false;
-        state.pointerDragAnchorBlockId = null;
-        return;
-      }
-      clearMultiBlockSelection();
-      state.pointerMouseIsDown = true;
-      state.pointerDragAnchorBlockId = bid;
-      state.activeBlockId = bid;
-    });
-
-    document.addEventListener('mousemove', function (ev) {
-      if (!state.pointerMouseIsDown || !state.pointerDragAnchorBlockId) return;
-      var overBlockId = findBlockIdAtPointer(ev);
-      if (!overBlockId) return;
-      if (overBlockId !== state.pointerDragAnchorBlockId || state.multiBlockSelection) {
-        setMultiBlockSelection(state.pointerDragAnchorBlockId, overBlockId);
-      }
-    });
-
-    var endPointerDrag = function () {
-      state.pointerMouseIsDown = false;
-      state.pointerDragAnchorBlockId = null;
-    };
-    document.addEventListener('mouseup', endPointerDrag);
-    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-      window.addEventListener('blur', endPointerDrag);
-    }
-
-    document.addEventListener('copy', function (ev) {
-      if (!state.multiBlockSelection) return;
-      var ae = document.activeElement;
-      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) return;
-      ev.preventDefault();
-      var copyTxt = getMultiSelectedText(true);
-      if (ev.clipboardData && typeof ev.clipboardData.setData === 'function') {
-        ev.clipboardData.setData('text/plain', copyTxt);
-      }
-      writeClipboard(copyTxt);
-      showToast('Copied selected blocks');
-    });
-
-    document.addEventListener('cut', function (ev) {
-      if (!state.multiBlockSelection) return;
-      var ae = document.activeElement;
-      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) return;
-      ev.preventDefault();
-      var cutTxt = getMultiSelectedText(true);
-      if (ev.clipboardData && typeof ev.clipboardData.setData === 'function') {
-        ev.clipboardData.setData('text/plain', cutTxt);
-      }
-      writeClipboard(cutTxt);
-      deleteMultiSelectedBlocks();
-      showToast('Cut selected blocks');
-    });
-  }
-
   function bindImageMathAndPublishUi() {
     mediaUi.bindImage();
 
@@ -7496,55 +4227,6 @@
     publishUi.bind();
     finishUi.bind();
     sourceCardsUi.bind();
-  }
-
-  /*
-   * The phone layout (640 px and below): Drafts and More leave the toolbar for the bottom bar,
-   * each just before its slot there, and go back to where they were when the window widens.
-   * The same elements move, so their ids, listeners and shortcuts stay as they are.
-   */
-  var phoneBarHomes = {};
-
-  function placeInPhoneBar(id, onPhone) {
-    var node = el(id);
-    var slot = document.querySelector('[data-phone-slot="' + id + '"]');
-    if (!phoneBarHomes[id]) {
-      phoneBarHomes[id] = document.createComment(id + ' (toolbar)');
-      node.parentNode.insertBefore(phoneBarHomes[id], node);
-    }
-    var mark = onPhone ? slot : phoneBarHomes[id];
-    mark.parentNode.insertBefore(node, mark);
-  }
-
-  function syncPhoneBar() {
-    var onPhone = typeof window.matchMedia === 'function' && window.matchMedia(PHONE_QUERY).matches;
-    placeInPhoneBar('draftsMenuBtn', onPhone);
-    placeInPhoneBar('mobileMoreBtn', onPhone);
-  }
-
-  /** The whole text of the paragraph with the caret, when the caret is not on a word. */
-  function activeParagraphSelection() {
-    var editable = state.activeBlockId
-      ? el('editorContainer').querySelector('.wo-editable[data-block-id="' + state.activeBlockId + '"]')
-      : null;
-    if (!editable || !editable.textContent.trim()) return null;
-    var range = document.createRange();
-    range.selectNodeContents(editable);
-    return { range: range };
-  }
-
-  /** Format, on a phone: the selection toolbar (bold, italic, ghost, alternative) for the words at the caret. */
-  function openFormatAtCaret() {
-    closeAllPopoversExcept(null);
-    var info = expandCaretToWordIfCollapsed() || activeParagraphSelection();
-    if (!info) {
-      showToast('Put the caret in a paragraph to format it');
-      return;
-    }
-    var sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(info.range);
-    updateSelectionToolbar();
   }
 
   function bindUi() {
@@ -7578,7 +4260,7 @@
     if (el('mobileLabBtn')) el('mobileLabBtn').addEventListener('click', function () { closeMobileActions(); toggleLabDrawer(true); });
     if (el('mobileSourceBtn')) el('mobileSourceBtn').addEventListener('click', function () { closeMobileActions(); toggleSourceMode(); });
     if (el('mobileSpineBtn')) el('mobileSpineBtn').addEventListener('click', function () { closeMobileActions(); toggleSpineView(); });
-    if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); if (state.earState.active) stopEarPass(); else startEarPass(); });
+    if (el('mobileEarBtn')) el('mobileEarBtn').addEventListener('click', function () { closeMobileActions(); earPassUi.startOrStop(); });
     el('mobileTimelapseBtn').addEventListener('click', function () { closeMobileActions(); openTimelapse(); });
     el('mobileFocusBtn').addEventListener('click', function () { closeMobileActions(); toggleMinimalChrome(true); }); // ED-11: its button left the tablet's bar
     if (el('mobileDrawingBtn')) el('mobileDrawingBtn').addEventListener('click', function () { closeMobileActions(); drawingUi.insert(); });
@@ -7589,7 +4271,7 @@
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
     // On the hosted app, the account (slice U10: the top bar's account button left for Settings).
     el('mobileAccountBtn').addEventListener('click', function () { closeMobileActions(); accountUi.openAccount(); });
-    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); openPublishModal('blog'); });
+    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); el('mobileMoreBtn').focus(); openPublishModal('blog'); }); // closing it gives More the focus: the sheet has gone
     el('mobileStatsBtn').addEventListener('click', function () {
       closeMobileActions();
       closeAllPopoversExcept('statsPopover');
@@ -7598,12 +4280,8 @@
     el('mobileBarOverflowBtn').addEventListener('click', function () { closeAllPopoversExcept(null); sourceCardsUi.toggle(null, !state.overflowOpen); });
     el('mobileBarLabBtn').addEventListener('click', function () { closeAllPopoversExcept(null); toggleLabDrawer(); });
     el('mobileFormatBtn').addEventListener('mousedown', function (ev) { ev.preventDefault(); });
-    el('mobileFormatBtn').addEventListener('click', openFormatAtCaret);
-    syncPhoneBar();
-    if (typeof window.matchMedia === 'function') {
-      var phoneMq = window.matchMedia(PHONE_QUERY);
-      if (typeof phoneMq.addEventListener === 'function') phoneMq.addEventListener('change', syncPhoneBar);
-    }
+    el('mobileFormatBtn').addEventListener('click', selectionUi.openFormatAtCaret);
+    lookUi.bindPhoneBar(PHONE_QUERY);
     el('draftsMenuBtn').addEventListener('click', function (ev) {
       ev.stopPropagation();
       pressLibraryButton();
@@ -7699,8 +4377,7 @@
     }
     if (el('earPassBtn')) {
       el('earPassBtn').addEventListener('click', function () {
-        if (state.earState.active) stopEarPass();
-        else startEarPass();
+        earPassUi.startOrStop();
       });
     }
     if (el('chromeToggleBtn')) {
@@ -7830,11 +4507,7 @@
     [['menuPdfArticle', 'article'], ['menuPdfTufteBook', 'book'], ['menuPdfTufteHandout', 'handout']].forEach(function (pair) {
       el(pair[0]).addEventListener('click', exportAfterCheck(function () { return exportPdfFile(pair[1]); }));
     });
-    el('noteApplyBtn').addEventListener('click', function () { applyNotePopover(false); });
-    el('noteDeleteBtn').addEventListener('click', function () { applyNotePopover(true); });
-    el('noteCloseBtn').addEventListener('click', function () { closeAllPopoversExcept(null); });
-    el('ctxSideNoteBtn').addEventListener('click', function () { addNoteFromContext('side'); });
-    el('ctxMarginNoteBtn').addEventListener('click', function () { addNoteFromContext('margin'); });
+    notesUi.bind();
     el('preflightGoBtn').addEventListener('click', exportAnyway);
     el('closePreflightBtn').addEventListener('click', function () { closeAccessibleModal('preflightModal'); });
     if (el('menuFormatTypography')) {
@@ -7865,92 +4538,7 @@
       ev.target.value = '';
     });
 
-    // Settings
-    el('settingsBtn').addEventListener('click', function () {
-      closeAllPopoversExcept(null);
-      syncSettingsModalFields();
-      el('testAiStatus').textContent = '';
-      openAccessibleModal('settingsModal', document.activeElement);
-    });
-
-    el('closeSettingsBtn').addEventListener('click', function () {
-      closeAccessibleModal('settingsModal');
-    });
-    window.addEventListener('resize', showSelectedSettingsTab); // zoomed or turned, the chosen tab stays in sight in the strip (HO-16)
-    el('saveSettingsBtn').addEventListener('click', function () {
-      closeAccessibleModal('settingsModal');
-    });
-
-    el('settingTheme').addEventListener('change', function (e) {
-      var prevTheme = state.settings.theme;
-      var nextTheme = e.target.value;
-      // The new theme's font, size and marker, when they differ from the last theme's (THEMES' pairs).
-      var pairs = SettingsView.pairsOnChange(prevTheme, nextTheme);
-      state.settings.theme = nextTheme;
-      if (pairs) {
-        Object.assign(state.settings, pairs);
-        syncSettingsModalFields();
-      }
-      saveSettings();
-    });
-    if (el('settingHighContrast')) el('settingHighContrast').addEventListener('change', function (e) {
-      state.settings.highContrast = Boolean(e.target.checked);
-      saveSettings();
-    });
-    if (el('settingGhostOpacity')) el('settingGhostOpacity').addEventListener('input', function (e) {
-      state.settings.ghostOpacity = Number(e.target.value) || Settings.DEFAULT_GHOST_OPACITY;
-      if (el('settingGhostOpacityVal')) el('settingGhostOpacityVal').textContent = String(state.settings.ghostOpacity);
-      saveSettings();
-    });
-    if (el('forgetCredentialsBtn')) el('forgetCredentialsBtn').addEventListener('click', function () {
-      Object.assign(state.settings, Settings.withoutCredentials(state.settings));
-      if (el('settingApiKey')) el('settingApiKey').value = '';
-      if (el('blogApiKeyInput')) el('blogApiKeyInput').value = '';
-      if (el('liClientSecretInput')) el('liClientSecretInput').value = '';
-      if (el('liAccessTokenInput')) el('liAccessTokenInput').value = '';
-      saveSettings();
-      showToast('Session credentials forgotten');
-    });
-
-    el('settingFont').addEventListener('change', function (e) {
-      state.settings.font = e.target.value;
-      saveSettings();
-    });
-    el('settingHighlight').addEventListener('change', function (e) {
-      state.settings.highlight = e.target.value;
-      saveSettings();
-    });
-    el('settingFontSize').addEventListener('input', function (e) {
-      state.settings.fontSize = Number(e.target.value) || 19;
-      el('settingFontSizeVal').textContent = String(state.settings.fontSize);
-      saveSettings();
-    });
-    el('settingAudio').addEventListener('change', function (e) {
-      state.settings.audio = e.target.checked;
-      saveSettings();
-    });
-    el('settingAiFeedbackOnly').addEventListener('change', function (e) {
-      state.settings.aiFeedbackOnly = e.target.checked;
-      saveSettings();
-    });
-    el('settingAiSendShelves').addEventListener('change', function (e) {
-      state.settings.aiSendShelves = e.target.checked;
-      saveSettings();
-    });
-    el('settingSkimView').addEventListener('change', function (e) {
-      setSkimView(Boolean(e.target.checked));
-    });
-    el('settingReviewNotes').addEventListener('change', function (e) {
-      setReviewNotes(ReviewInk.style(e.target.value), state.settings.reviewPen);
-    });
-    el('settingReviewPen').addEventListener('change', function (e) {
-      setReviewNotes(state.settings.reviewNotes, ReviewInk.pen(e.target.value));
-    });
-    el('settingSnapshotKeep').addEventListener('change', function (e) {
-      state.settings.snapshotKeepDays = Snapshots.storedKeepDays(e.target.value);
-      saveSettings();
-      applySnapshotLimit();
-    });
+    settingsUi.bind();
     keepWriting.bind();
     bindHandInk();
     bindShownWords();
@@ -7961,141 +4549,7 @@
     pageKeysUi.bind();
     citationUi.bind();
     bindPhraseSettings();
-    if (el('settingSmartTypography')) {
-      el('settingSmartTypography').addEventListener('change', function (e) {
-        state.settings.smartTypography = Boolean(e.target.checked);
-        saveSettings();
-      });
-    }
-    if (el('settingSpellcheck')) {
-      el('settingSpellcheck').addEventListener('change', function (e) {
-        state.settings.spellcheck = Boolean(e.target.checked);
-        saveSettings();
-      });
-    }
-    if (el('formatDraftTypographyBtn')) {
-      el('formatDraftTypographyBtn').addEventListener('click', function () {
-        formatDocumentTypography();
-      });
-    }
-    if (el('settingMinimalChrome')) {
-      el('settingMinimalChrome').addEventListener('change', function (e) {
-        toggleMinimalChrome(Boolean(e.target.checked));
-      });
-    }
-    if (el('settingFramelessWindow')) {
-      el('settingFramelessWindow').addEventListener('change', function (e) {
-        toggleFramelessWindow(Boolean(e.target.checked));
-      });
-    }
-    el('settingProvider').addEventListener('change', function (e) {
-      state.settings.provider = e.target.value;
-      state.settings.model = '';
-      syncSettingsModalFields();
-      saveSettings();
-    });
-    el('settingApiKey').addEventListener('input', function (e) {
-      state.settings.apiKey = e.target.value.trim();
-      saveSettings();
-    });
-    el('settingModelSelect').addEventListener('change', function (e) {
-      var val = e.target.value;
-      if (val === '__custom__') {
-        el('settingModel').focus();
-        return;
-      }
-      state.settings.model = val;
-      el('settingModel').value = val;
-      saveSettings();
-      renderAzureRows();
-    });
-    el('settingModel').addEventListener('input', function (e) {
-      state.settings.model = e.target.value.trim();
-      populateModelSelect(state.settings.provider);
-      saveSettings();
-      renderAzureRows();
-    });
-    el('settingBaseUrl').addEventListener('input', function (e) {
-      state.settings.baseUrl = e.target.value.trim();
-      saveSettings();
-    });
-    el('settingAzureEndpoint').addEventListener('input', function (e) {
-      state.settings.azureEndpoint = e.target.value.trim();
-      saveSettings();
-      renderAzureRows();
-    });
-    el('settingAzureApiVersion').addEventListener('input', function (e) {
-      state.settings.azureApiVersion = e.target.value.trim();
-      saveSettings();
-      renderAzureRows();
-    });
-
-    el('loadModelsBtn').addEventListener('click', async function () {
-      var st = el('testAiStatus');
-      var prov = state.settings.provider;
-      if (!prov || prov === 'none') return;
-      st.textContent = 'Loading models…';
-      el('loadModelsBtn').disabled = true;
-      try {
-        var models = await AiProviders.fetchProviderModels({
-          provider: prov,
-          apiKey: aiKeyParam(),
-          baseUrl: state.settings.baseUrl,
-          azure: aiAzure()
-        }, aiTransport());
-        if (!models || models.length === 0) {
-          st.textContent = 'No models returned for this account.';
-          return;
-        }
-        state.fetchedModels[prov] = models;
-        var currentHint = (state.settings.model || '').trim().toLowerCase();
-        var match = null;
-        if (currentHint) {
-          match = models.find(function (m) {
-            return m.id.toLowerCase() === currentHint || m.id.toLowerCase().indexOf(currentHint) !== -1;
-          });
-        }
-        if (match) {
-          state.settings.model = match.id;
-        } else if (!state.settings.model) {
-          state.settings.model = models[0].id;
-        }
-        el('settingModel').value = state.settings.model;
-        populateModelSelect(prov);
-        saveSettings();
-        st.textContent = 'Loaded ' + models.length + ' model' + (models.length === 1 ? '' : 's') + ' from account.';
-      } catch (err) {
-        st.textContent = 'Failed: ' + (err.message || 'Check key/URL');
-      } finally {
-        el('loadModelsBtn').disabled = false;
-      }
-    });
-
-    el('testAiBtn').addEventListener('click', async function () {
-      var st = el('testAiStatus');
-      st.textContent = 'Testing…';
-      try {
-        var r = await AiProviders.requestAiAlternatives({
-          provider: state.settings.provider,
-          apiKey: aiKeyParam(),
-          model: state.settings.model,
-          baseUrl: state.settings.baseUrl,
-          azure: aiAzure(),
-          targetText: 'clear',
-          surroundingText: 'Write a clear sentence.',
-          level: 'word'
-        }, aiTransport());
-        if (r.model && r.model !== state.settings.model) {
-          state.settings.model = r.model;
-          el('settingModel').value = r.model;
-          populateModelSelect(state.settings.provider);
-          saveSettings();
-        }
-        st.textContent = 'Connected via ' + (r.model || 'default') + ' (' + r.alternatives.join(', ') + ')';
-      } catch (err) {
-        st.textContent = 'Failed: ' + (err.message || 'Check key/URL');
-      }
-    });
+    settingsUi.bindRest();
 
     overflowUi.bind();
 
@@ -8193,137 +4647,12 @@
       });
     }
 
-    // Spoken-Ear Pass controls
-    if (el('earPlayPauseBtn')) el('earPlayPauseBtn').addEventListener('click', toggleEarPlayPause);
-    if (el('earSpeedSelect')) {
-      el('earSpeedSelect').addEventListener('change', function (e) {
-        state.earState.speed = Number(e.target.value) || 1.0;
-        if (state.earState.active && state.earState.playing) scheduleEarCueStep();
-      });
-    }
-    if (el('earStumbleBtn')) el('earStumbleBtn').addEventListener('click', dropEarStumble);
-    el('readFromHereBtn').addEventListener('click', readFromHere);
-    ['settingReadAloudVoice', 'earVoiceSelect'].forEach(function (id) {
-      el(id).addEventListener('change', function (e) { chooseReadAloudVoice(e.target.value); });
-    });
-    if (window.speechSynthesis && typeof window.speechSynthesis.addEventListener === 'function') {
-      window.speechSynthesis.addEventListener('voiceschanged', fillVoiceSelects);
-    }
-    fillVoiceSelects();
-    if (el('earStopBtn')) el('earStopBtn').addEventListener('click', function () { stopEarPass(false); });
+    earPassUi.bind();
 
     timelapseUi.bind();
 
-    // Floating Selection Toolbar actions. Cancelling mousedown and touchstart keeps the selection
-    // (on iPad a tap would otherwise clear it), but cancelling touchstart also cancels the tap's
-    // click, so a tap that ends on the button runs it here; cancelling touchend stops any later
-    // click, so a tap runs the action once.
-    function preventSelectionBlur(btn) {
-      if (!btn) return;
-      btn.addEventListener('mousedown', function (ev) {
-        ev.preventDefault();
-      });
-      btn.addEventListener('touchstart', function (ev) {
-        ev.preventDefault();
-      }, { passive: false });
-      btn.addEventListener('touchend', function (ev) {
-        ev.preventDefault();
-        var touch = ev.changedTouches && ev.changedTouches[0];
-        var under = touch ? document.elementFromPoint(touch.clientX, touch.clientY) : btn;
-        if (under && btn.contains(under)) btn.click();
-      }, { passive: false });
-    }
-
-    preventSelectionBlur(el('selAltBtn'));
-    el('selAltBtn').addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
-      if (selInfo && !selInfo.multiBlock) makeInlineAltFromSelection(selInfo);
-    });
-
-    preventSelectionBlur(el('selSuggestBtn'));
-    el('selSuggestBtn').addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
-      if (!selInfo || selInfo.multiBlock) return;
-      makeInlineAltFromSelection(selInfo);
-      triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: true });
-    });
-
-    preventSelectionBlur(el('selGhostBtn'));
-    el('selGhostBtn').addEventListener('click', function () {
-      ghostSelectionOrActiveBlock();
-    });
-
-    preventSelectionBlur(el('selOverflowBtn'));
-    el('selOverflowBtn').addEventListener('click', function () {
-      sweepSelectionOrBlockToOverflow();
-    });
-
-    preventSelectionBlur(el('selBoldBtn'));
-    el('selBoldBtn').addEventListener('click', function () {
-      toggleFormatOnSelection('**');
-    });
-
-    preventSelectionBlur(el('selItalicBtn'));
-    el('selItalicBtn').addEventListener('click', function () {
-      toggleFormatOnSelection('*');
-    });
-
-    preventSelectionBlur(el('selQuoteBtn'));
-    el('selQuoteBtn').addEventListener('click', function () {
-      toggleQuote();
-    });
-
-    preventSelectionBlur(el('selStrikeBtn'));
-    el('selStrikeBtn').addEventListener('click', function () {
-      toggleStrike();
-    });
-
-    preventSelectionBlur(el('selLinkBtn'));
-    el('selLinkBtn').addEventListener('click', function (ev) {
-      ev.stopPropagation();
-      linksUi.startLink();
-    });
-    ['h1', 'h2', 'h3'].forEach(function (kind) {
-      var btn = el('sel' + kind.toUpperCase() + 'Btn');
-      preventSelectionBlur(btn);
-      btn.addEventListener('click', function () { toggleBlockType(kind); });
-    });
-    preventSelectionBlur(el('selBulletBtn'));
-    el('selBulletBtn').addEventListener('click', function () {
-      toggleBlockType('ul');
-    });
-    preventSelectionBlur(el('selNumberBtn'));
-    el('selNumberBtn').addEventListener('click', function () {
-      toggleBlockType('ol');
-    });
-
-    if (el('selMathBtn')) {
-      preventSelectionBlur(el('selMathBtn'));
-      el('selMathBtn').addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        insertOrWrapMathSelection();
-      });
-    }
-
-    if (el('selMoreBtn')) {
-      preventSelectionBlur(el('selMoreBtn'));
-      el('selMoreBtn').addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        var rect = el('selMoreBtn').getBoundingClientRect();
-        var targetNode = state.selectionState && state.selectionState.editable
-          ? state.selectionState.editable
-          : el('editorContainer');
-        contextMenuUi.open({
-          fromMore: true,
-          preventDefault: function () {},
-          target: targetNode,
-          clientX: rect && rect.left ? rect.left : 140,
-          clientY: rect && rect.bottom ? rect.bottom + 6 : 140
-        });
-      });
-    }
+    selectionUi.bind();
+    formatUi.bind(selectionUi.keepSelection);
 
     takesPopoverUi.bind(takesUi, takesListUi);
 
@@ -8389,27 +4718,11 @@
       }
     });
 
-    var typeChips = document.querySelectorAll('.js-blk-type');
-    for (var tc = 0; tc < typeChips.length; tc += 1) {
-      typeChips[tc].addEventListener('click', function () {
-        var bid = state.blockMenuId;
-        var nextType = this.getAttribute('data-type');
-        closeAllPopoversExcept(null);
-        var blk = findBlock(activeDoc(), bid);
-        if (blk && nextType) {
-          pushUndoSnapshot();
-          Formats.retype(blk, nextType);
-          Formats.settleStarts(activeDoc().blocks);
-          renderPageBlocks();
-          focusBlock(blk.id, true);
-          saveToStorage();
-        }
-      });
-    }
-
     contextMenuUi.bind();
-    bindMultiBlockSelectionEvents();
+    clipUi.bind();
+    selectionUi.bindChoosing();
     bindImageMathAndPublishUi();
+    dropUi.bind();
 
     document.addEventListener('pointerdown', draftsUi.closePageTagsOutside);
 
@@ -8508,17 +4821,18 @@
       if (ev.key === 'Escape') {
         if (!activeModalContext && (starterUi.putAway() || escapeShownWords())) return;
         if (escapeLeavesFocus()) {
-          toggleMinimalChrome(false);
+          if (!escapeStopsReading(ev)) toggleMinimalChrome(false);
           return;
         }
         if (!activeModalContext && escapeHandInk()) return;
+        if (escapeStopsReading(ev)) return;
         dropUntouchedTake();
         var popoverWasOpen = anyPopoverOpen();
         closeAllPopoversExcept(null);
         // A popover that closed under the focus leaves it nowhere: back to the caret (FW-03; P5's takes list).
         if (popoverWasOpen && !activeModalContext) startingUi.backIfLost();
         clearMultiBlockSelection();
-        if (escapeSettingsSection()) return;
+        if (settingsUi.escapeSettingsSection()) return;
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
         if (el('settingsModal') && !activeModalContext) el('settingsModal').classList.add('wo-hidden');
         if (el('blindSettleModal') && !activeModalContext) el('blindSettleModal').classList.add('wo-hidden');
@@ -8538,15 +4852,7 @@
         }
       }
 
-      if (state.earState.active && ev.key === ' ') {
-        var activeEl = document.activeElement;
-        var inInput = activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'SELECT');
-        if (!inInput) {
-          ev.preventDefault();
-          dropEarStumble();
-          return;
-        }
-      }
+      if (earPassUi.takeSpace(ev)) return;
 
       var registered = Commands.forKey(Commands.COMMANDS, ev, commandHolds);
       if (registered) {
@@ -8566,7 +4872,7 @@
     });
 
     if (window.electronAPI && typeof window.electronAPI.onSystemScheme === 'function') {
-      window.electronAPI.onSystemScheme(function (data) { followSystemScheme(Boolean(data && data.dark)); });
+      window.electronAPI.onSystemScheme(function (data) { lookUi.followSystemScheme(Boolean(data && data.dark)); });
     }
 
     // Electron native menu IPC events
@@ -8636,9 +4942,11 @@
     typeAfterTheDraft: typeAfterTheDraft
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
+  appContext.quietUi = quietUi;
   // Arriving by a link (src/arrival-ui.js, ADR 0072): a sprint offered, a draft opened, a theme and a way back for the visit.
   Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest, isDesktop: desktopUi.isDesktop });
   var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
+  appContext.arrivalUi = arrivalUi;
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
   Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
@@ -8653,7 +4961,6 @@
     exportDoc: drawingUi.exportDoc,
     preflightItems: preflightItems,
     renderPreflightList: renderPreflightList,
-    copyToClipboard: copyToClipboard,
     openPagePanel: function () { return pagesUi.open(); },
     pageFirst: function () { return pagesUi.opensFirst(); }
   });
@@ -8671,14 +4978,40 @@
   var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
+  // Words dragged into the draft and within it (src/drop-ui.js).
+  Object.assign(appContext, {
+    blockIdOf: function (box) { return box.closest('.wo-block').getAttribute('data-block-id'); },
+    caretOutsidePiece: linksUi.caretOutsidePiece,
+    cellAt: tableUi.cellAt,
+    codeLengthTo: contextMenuUi.codeLengthTo,
+    nameFromHeading: nameFromHeading,
+    putWords: linksUi.putWords
+  });
+  var dropUi = globalThis.WriteOnDropUi.install(appContext);
   // The page for the keyboard and a screen reader: one Tab stop, named handles and their menu's key,
   // headings, the view switch's arrows (src/page-keys-ui.js, ADR 0062).
-  appContext.blockKind = function (type) { return BLOCK_KINDS[type] || 'Paragraph'; };
+  appContext.blockKind = inlineRenderUi.blockKind;
   appContext.openBlockMenu = openBlockMenu;
   var pageKeysUi = globalThis.WriteOnPageKeysUi.install(appContext);
+  appContext.pageKeysUi = pageKeysUi;
+  // What the page's blocks (src/page-blocks-ui.js) ask for when they draw, besides what is above.
+  Object.assign(appContext, {
+    applyDecorativeOverlaysToBlock: applyDecorativeOverlaysToBlock,
+    bindParagraphHover: bindParagraphHover,
+    createEditableContent: createEditableContent,
+    insertOverflowCard: insertOverflowCard,
+    refreshSkimIfShown: refreshSkimIfShown,
+    renderBlockText: renderBlockText,
+    renderCodeInto: renderCodeInto,
+    renderPageTags: draftsUi.renderPageTags,
+    rhythmReport: rhythmReport,
+    syncAltTargetDomIdsForBlock: syncAltTargetDomIdsForBlock,
+    tableUi: tableUi,
+    wireEditableEvents: wireEditableEvents
+  });
   // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
   var citationUi = globalThis.WriteOnCitationUi.install(appContext);
-  var Azure = globalThis.WriteOnAzureOpenAI;
+  appContext.citationUi = citationUi;
 
   function aiKeyParam() { return hostedUi.aiKeyParam(); }
   function aiTransport() { return hostedUi.aiTransport(); }
@@ -8964,10 +5297,12 @@
   }
 
   function init() {
-    bindSettingsSections();
+    settingsUi.bindSections();
     el('skipToPage').addEventListener('click', skipToPage);
-    buildAppearanceChoices();
+    lookUi.buildAppearanceChoices();
     loadFromStorage();
+    windowsUi.begin(bootLocalDocsRaw, bootFromScriptable);
+    whoseUi.begin();
     if (!bootFromScriptable) recoveryUi.begin(bootLocalDocsRaw, firstRun.made);
     arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
@@ -8977,9 +5312,7 @@
     tidyShelves();
     rememberDraftTexts();
     try {
-      var sanitizedBootSettings = JSON.stringify(settingsForPersistence());
-      localStorage.setItem(STORAGE_SETTINGS_KEY, sanitizedBootSettings);
-      device.put(STORAGE_SETTINGS_KEY, sanitizedBootSettings).catch(function () {});
+      writeSettings();
     } catch (_) {}
     applySettingsToDom();
     renderBackupLine();
@@ -8993,24 +5326,8 @@
     keepWriting.maybeShowRecap();
     document.addEventListener('visibilitychange', keepWriting.maybeShowRecap);
     labelShortcuts();
-    renderShortcutsList();
-    syncFaviconForColorScheme();
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      try {
-        var darkMq = window.matchMedia('(prefers-color-scheme: dark)');
-        var onSchemeChange = function (e) {
-          syncFaviconForColorScheme(Boolean(e && e.matches));
-          if (SettingsView.followsDevice(arrivalUi.theme() || state.settings.theme)) applySettingsToDom();
-        };
-        if (typeof darkMq.addEventListener === 'function') {
-          darkMq.addEventListener('change', onSchemeChange);
-        } else if (typeof darkMq.addListener === 'function') {
-          darkMq.addListener(onSchemeChange);
-        }
-      } catch (_) {
-        // ignore
-      }
-    }
+    settingsUi.renderShortcutsList();
+    lookUi.followDevice();
     bindUi();
     bindTour();
     startingUi.bind();
@@ -9049,8 +5366,8 @@
           if (ws && typeof ws.frameless === 'boolean') {
             state.settings.frameless = ws.frameless;
             if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = ws.frameless;
-            applyWindowLook(ws);
-            followSystemScheme(ws.systemDark);
+            lookUi.applyWindowLook(ws);
+            lookUi.followSystemScheme(ws.systemDark);
           }
         }).catch(function () {});
       } catch (_) {
@@ -9123,7 +5440,7 @@
     setTargetWordBudget: setTargetWordBudget,
     runBudgetTrim: runBudgetTrim,
     toggleMinimalChrome: toggleMinimalChrome,
-    openGlossarySetting: openGlossarySetting,
+    openGlossarySetting: settingsUi.openGlossarySetting,
     toggleFramelessWindow: toggleFramelessWindow,
     toggleSpineView: toggleSpineView,
     toggleOutlineDrawer: toggleOutlineDrawer,
@@ -9160,9 +5477,9 @@
     performUndo: performUndo,
     performRedo: performRedo,
     openContextMenu: contextMenuUi.open,
-    setMultiBlockSelection: setMultiBlockSelection,
+    setMultiBlockSelection: selectionUi.setMultiBlockSelection,
     clearMultiBlockSelection: clearMultiBlockSelection,
-    getMultiSelectedText: getMultiSelectedText,
+    getMultiSelectedText: selectionUi.getMultiSelectedText,
     deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
     insertImageDataUri: insertImageDataUri,
     openImagePopover: openImagePopover,

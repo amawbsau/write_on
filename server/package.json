@@ -4,7 +4,7 @@
   "private": true,
   "description": "The hosted Write_On: serves the built page and, from W2, accounts, drafts and history (docs/adr/0006).",
   "main": "main.js",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "engines": {
     "node": ">=22.13"
   },

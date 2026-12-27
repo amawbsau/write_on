@@ -19,6 +19,7 @@
 @page { @bottom-center { content: counter(page); font: 9pt Georgia, 'Times New Roman', serif; color: #000; } }
   </style>
 </head>
+<!--__CSP__-->
 <body>
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
@@ -275,7 +276,7 @@
       <button id="mobileFileBtn" class="wo-btn wo-btn-plain" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-plain" type="button">Settings</button>
       <button id="mobileAccountBtn" class="wo-btn wo-btn-plain wo-hidden" type="button" aria-haspopup="dialog" aria-controls="settingsModal">Account</button>
-      <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button">Publish</button>
+      <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button" title="Publish to your blog or LinkedIn">Publish</button>
       <div class="wo-mobile-group-label">Help</div>
       <button id="mobileTourBtn" class="wo-btn wo-btn-plain" type="button">Tour of the controls</button>
       <button id="mobileTutorialBtn" class="wo-btn wo-btn-plain" type="button">Tutorial draft</button>
@@ -353,6 +354,8 @@
           <button id="newFolderCancelBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Cancel</button>
         </form>
         <div id="draftsList" class="wo-drawer-list wo-drafts-list"></div>
+        <!-- ADR 0086: drafts of another account on this device, out of the list until it signs in; nobody is named (src/whose-ui.js) -->
+        <p id="draftsApart" class="wo-drawer-sub wo-drafts-apart wo-hidden"></p>
         <!-- EN-01: when the drafts were last backed up, beside the button (ADR 0049) -->
         <!-- L1: on a phone this block is the menu "•••" opens, so the list runs to the phone's bar -->
         <div id="draftsBackup" class="wo-drafts-backup" role="group" aria-label="Library options">
@@ -1919,10 +1922,10 @@
             </div>
             <div class="wo-setting-row">
               <button id="liOAuthConnectBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Authorize LinkedIn (1-Click)</button>
-              <span class="wo-setting-status">Or exchange manual code:</span>
+              <span class="wo-setting-status">Or, signed in through a browser:</span>
             </div>
             <div class="wo-li-inline-row">
-              <input id="liAuthCodeInput" type="text" aria-label="LinkedIn authorization code" placeholder="Paste callback code (if authorizing externally)" />
+              <input id="liAuthCodeInput" type="text" aria-label="The address LinkedIn sent your browser to" placeholder="Paste the whole address LinkedIn sent you to" />
               <button id="liExchangeCodeBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Exchange code</button>
             </div>
             <div class="wo-setting-row">
@@ -2031,7 +2034,7 @@
                 <input id="pageRenameInput" type="text" autocomplete="off" spellcheck="false" maxlength="31" aria-describedby="pageRenameNote" />
                 <button id="pageRenameBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Change @name</button>
               </div>
-              <p id="pageRenameNote" class="wo-setting-note">Every page moves to the new @name; their old addresses send readers on, and no one else can take your old @name.</p>
+              <p id="pageRenameNote" class="wo-setting-note">Every page moves to the new @name; their old addresses send readers on, and no one else can take your old @name. You can do this three times once you have a page, and go back to an old @name whenever you like.</p>
             </details>
           </section>
           <section class="wo-settings-group">
@@ -2498,6 +2501,12 @@
               <button id="settingsRestoreBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Bring back drafts with their source cards: choose a backup's .zip, or a draft's .md and its .sources.json together. Nothing here is replaced: a restored draft is a new draft.">Restore from a backup…</button>
               <span id="settingsBackupLast" class="wo-setting-status wo-backup-when"></span>
             </div>
+            <!-- Stored values found damaged, each kept as it was found (docs/adr/0082, src/damaged-ui.js); not shown while there are none -->
+            <div id="damagedCopies" class="wo-hidden" role="group" aria-labelledby="damagedNote">
+              <p id="damagedNote" class="wo-setting-note wo-damaged-note">Damaged copies: what Write_On had stored on this device and couldn’t all read, kept as it was found. They stay on this device and are not part of a backup.</p>
+              <ul id="damagedList" class="wo-damaged-list"></ul>
+              <p id="damagedOthers" class="wo-setting-note"></p>
+            </div>
           </section>
           <!-- The hosted app's account (docs/adr/0006, W4a, W8p), in place in its tab (U11c): sign in, register from an invitation, recovery codes, invitations, account settings -->
           <section id="settingsPanel-account" class="wo-settings-group wo-account-body wo-hidden" role="tabpanel" aria-labelledby="settingsTab-account">
@@ -2548,8 +2557,9 @@
               <p id="accountSyncStatus" class="wo-account-sync" role="status" aria-live="polite"></p>
               <div class="wo-account-actions">
                 <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-describedby="accountSignOutNote">Sign out</button>
-                <span id="accountSignOutNote" class="wo-setting-note">Signing out leaves your drafts on this device.</span>
               </div>
+              <label class="wo-account-remove"><input id="accountSignOutRemove" type="checkbox" aria-describedby="accountSignOutNote" /> Remove my drafts from this device too, once they are all in my account</label>
+              <p id="accountSignOutNote" class="wo-setting-note">Unless you tick this, signing out leaves your drafts on this device, where anyone who uses this browser can read them until another account signs in. Their Time-Lapse is only on this device: removed with them, it doesn’t come back.</p>
             </section>
 
             <!-- Account settings (W8p): passkeys (adding one, W8q), new recovery codes, the export, signing out everywhere, deleting the account; shown with the signed-in view, in place (U11c) -->
@@ -2584,7 +2594,7 @@
               <button id="accountSignOutEverywhereBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sign out everywhere</button>
               <p id="accountSignOutEverywhereStatus" class="wo-account-status" role="status"></p>
               <h4>Deleting the account</h4>
-              <p>Deletes your account, your passkeys and every draft and version on the server, and your published pages with their index, feed and @name: their addresses stop working at once. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
+              <p>Deletes your account, your passkeys and every draft and version on the server, and your published pages with their index, feed and @name: their addresses stop working at once, and no one, you included, can claim the @name again. Backups keep it for a while: the server’s own for up to two weeks, and copies kept elsewhere until the owner deletes them. Drafts on this device stay.</p>
               <button id="accountDeleteBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Delete the account…</button>
               <div id="accountConfirm" class="wo-account-confirm wo-hidden" role="group" aria-labelledby="accountConfirmText">
                 <p id="accountConfirmText"></p>
@@ -2735,6 +2745,31 @@ INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
 DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.</pre>
+          </details>
+          <details id="aboutKatex" class="wo-about-licence">
+            <summary>KaTeX, which sets equations</summary>
+            <p class="wo-setting-note">Part of the page, under the MIT licence:</p>
+            <pre class="wo-about-text" tabindex="0">The MIT License (MIT)
+
+Copyright (c) 2013-2020 Khan Academy and other contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre>
           </details>
           <div id="aboutShipped"></div>
         </div>

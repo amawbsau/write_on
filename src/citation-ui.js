@@ -226,7 +226,11 @@
 
     /** A new citation's place in its paragraph: the words before the caret and after it. */
     function placeOf(block, range) {
-      if (range) return app.splitEditable(editableOf(block.id), range);
+      if (range) {
+        var end = range.cloneRange();
+        end.collapse(false); // after what is selected, which so stays whole
+        return app.splitEditable(editableOf(block.id), end);
+      }
       return { beforeMd: Core.shownVariant(block), selectedMd: '', afterMd: '' };
     }
 
@@ -311,7 +315,7 @@
       var sel = root.getSelection();
       var start = sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
       if (!start || !el('editorContainer').contains(start)) return;
-      var box = (start.nodeType === 3 ? start.parentElement : start).closest('.wo-editable');
+      var box = (start.nodeType === 1 ? start : start.parentElement).closest('.wo-editable'); // it may be a comment a browser left
       if (box) caret = { blockId: blockIdOf(box), range: sel.getRangeAt(0).cloneRange() };
     }
 
@@ -374,7 +378,7 @@
       box.textContent = '';
       References.listBlocks(Core.citedKeys(app.activeDoc()).found, index()).forEach(function (b) {
         var line = document.createElement(b.type);
-        line.innerHTML = Publish.renderHtmlRuns(b.text, { parseInlineRuns: Core.parseInlineRuns }).html;
+        line.innerHTML = Publish.renderScreenRuns(b.text, { parseInlineRuns: Core.parseInlineRuns }).html;
         box.appendChild(line);
       });
     }

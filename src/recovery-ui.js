@@ -3,7 +3,7 @@
  * and taken where it holds the newer words. Until it has been read nothing is written over it: saves
  * go to the first copy (localStorage) alone, dated so that the next launch still knows the recovery
  * copy is unread; the read is tried again, and the writer is told. Once read, what was written
- * meanwhile and what was stored are both kept.
+ * meanwhile and what was stored are both kept. It also clears a service worker that isn't Write_On's.
  * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
  */
 (function (root) {
@@ -25,7 +25,15 @@
     damaged: 'The second copy of your drafts on this device is damaged and can’t be read. It is left as it is, and what you write is saved in the first copy, until you choose to use these drafts for both.'
   };
 
+  /** Served from this computer, the page runs under no service worker but Write_On's own (transport.js). */
+  function dropOtherWorkers() {
+    root.WriteOnTransport.removeOtherWorkers(navigator.serviceWorker, location).then(function (loadAgain) {
+      if (loadAgain) location.reload();
+    }).catch(function () {}); // a browser that won't list its workers: nothing to remove
+  }
+
   function install(app) {
+    dropOtherWorkers();
     var state = app.state;
     var unread = false;
     var bootRaw = null; // localStorage's drafts as this launch found them
@@ -44,7 +52,7 @@
     function hold() {
       needsSave = true;
       state.docs.forEach(app.noteDraftEdit);
-      Policy.holdDates(state.docs, dates);
+      Policy.holdDates(app.whoseUi.all(), dates);
     }
 
     function tell(message, action) {
@@ -74,12 +82,22 @@
     function bring(choice) {
       state.docs.forEach(app.noteDraftEdit);
       var open = app.activeDoc();
-      var joined = Policy.joinDrafts(state.docs, choice.payload.docs, {
+      var copies = []; // the ids of the drafts kept twice, as `both` has their titles
+      var joined = Policy.joinDrafts(app.whoseUi.all(), choice.payload.docs, {
         untouched: untouched,
         same: function (a, b) { return textOf(a) === textOf(b); },
-        copyId: function () { return Core.nextId('doc'); }
+        copyId: function (id) {
+          var copy = Core.nextId('doc');
+          app.whoseUi.copied(id, copy);
+          copies.push(copy);
+          return copy;
+        }
       });
+      app.whoseUi.brought(choice.payload.docs.map(function (doc) { return doc.id; }));
       state.docs = joined.docs;
+      state.apart = [];
+      app.whoseUi.part(); // each account's own (ADR 0086), and only their titles said
+      joined.both = joined.both.filter(function (title, i) { return holds(copies[i]); });
       state.undoStack = state.undoStack.filter(kept);
       state.redoStack = state.redoStack.filter(kept);
       function kept(step) { return joined.kept.indexOf(step.docId) !== -1; }
@@ -88,24 +106,27 @@
         app.renderDraftsList();
       } else {
         if (!told || !holds(state.activeDocId)) state.activeDocId = choice.payload.activeDocId;
+        app.keepADraftShown();
         app.rememberDraftTexts();
         app.renderPageBlocks();
         app.openWhereLeftOff();
       }
-      needsSave = joined.kept.length > 0;
-      if (!needsSave) storeFirstCopy(choice.raw);
+      needsSave = joined.kept.length > 0 || app.windowsUi.unmet(); // another window may have stored since
+      if (!needsSave) app.windowsUi.storeLocal(choice.raw); // where it is full, the recovery copy stays the only whole one
       app.showToast(broughtBack(joined), null, joined.kept.length ? TOLD_MS : undefined);
+    }
+
+    /** Drafts that the first copy has only damaged, whole here though older: they join the others. */
+    function bringBack(drafts) {
+      state.docs = state.docs.concat(drafts);
+      app.whoseUi.part();
+      app.rememberDraftTexts();
+      app.renderDraftsList();
+      needsSave = true;
     }
 
     function holds(id) {
       return state.docs.some(function (d) { return d.id === id; });
-    }
-
-    /** The first copy brought up to date. Where it is full the recovery copy stays the only whole one, and the next save says so. */
-    function storeFirstCopy(raw) {
-      try {
-        localStorage.setItem(app.docsKey, raw);
-      } catch (_) { /* as above */ }
     }
 
     function broughtBack(joined) {
@@ -117,7 +138,7 @@
     function done(source) {
       unread = false;
       if (told) toldNoMore();
-      var released = Policy.releaseDates(state.docs);
+      var released = Policy.releaseDates(app.whoseUi.all());
       if (app.purgeDeletedDrafts()) {
         needsSave = true;
         app.renderPageBlocks();
@@ -127,14 +148,16 @@
       return source;
     }
 
-    function take(raw) {
-      if (Policy.unreadable(raw)) {
+    async function take(raw) {
+      if (Policy.unreadable(raw) || !await app.damagedUi.keepCopy(raw)) { // a copy damaged in part is set aside (ADR 0082)
         tell(SAY.damaged, { label: 'Use these drafts', run: function () { done('local'); } });
         return 'unread';
       }
       if (state.sourceMode || state.timelapse) return tryLater(); // the page shows the words from before
       var choice = Policy.chooseDocsPayload(bootRaw, raw);
+      app.windowsUi.recoveryRead(raw, choice.source === 'recovery');
       if (choice.source === 'recovery') bring(choice);
+      else if (choice.source === 'local' && choice.back.length) bringBack(choice.back);
       return done(choice.source);
     }
 

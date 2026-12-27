@@ -345,9 +345,9 @@ test('drafts deleted 30 days ago don’t go for good while a copy that may have 
   await close(ctx);
 });
 
-/* Two windows and the drafts themselves: what happens today, pinned, not wished for ------------- */
+/* Two windows and the drafts themselves (ADR 0081; the rest is in tests/two-windows.e2e.test.js) -- */
 
-test('today, two windows on the same drafts: the last to save writes over the other’s words (stream #188, to be decided)', async function () {
+test('two windows on the same drafts: neither’s save writes over the other’s words, in either copy', async function () {
   var idb = memoryIdb();
   var drafts = [draft('Harbour', 'The boats.', 5), draft('Quay', 'The quay.', 4)];
   var a = await open(idb, { drafts: drafts });
@@ -357,9 +357,11 @@ test('today, two windows on the same drafts: the last to save writes over the ot
   shareLocal(a, b);
   b.App.switchDraft('Quay');
   await write(b, 'Written in B.');
-  assert.deepEqual(texts(local(b)), ['Harbour | The boats.', 'Quay | Written in B.'], 'A’s words, in another draft than B’s, are gone from localStorage');
-  assert.deepEqual(texts(idb.data.get(DOCS)), texts(local(b)), 'and from the recovery copy');
-  assert.equal(a.App.getDoc().blocks[1].variants[0], 'Written in A.', 'they are only in A, until it saves over B');
+  assert.deepEqual(texts(local(b)), ['Harbour | Written in A.', 'Quay | Written in B.']);
+  assert.deepEqual(texts(idb.data.get(DOCS)), texts(local(b)));
+  shareLocal(b, a);
+  await a.App.saveNow();
+  assert.deepEqual(here(a), ['Harbour | Written in A.', 'Quay | Written in B.']);
   await close(a);
   await close(b);
 });

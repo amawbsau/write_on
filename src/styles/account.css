@@ -70,6 +70,12 @@
   min-width: 0;
 }
 
+.wo-account-remove {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
 .wo-account-admin {
   display: flex;
   flex-direction: column;

@@ -2,17 +2,19 @@
 // `window.WriteOnDrawing`. The page is plain JavaScript and never imports React: it loads this
 // one file when a drawing is opened and talks to the bridge.
 //
-//   WriteOnDrawing.open({ host, svg, theme, labels, background, confirmCancel })
+//   WriteOnDrawing.open({ host, svg, theme, labels, background, confirmCancel, openLink, onLeftOut })
 //     -> Promise of { svg, width, height, shapes }, or null when the writer cancels
 //     (confirmCancel() is asked first when the drawing has changed; false keeps it open)
 //     (a drawing whose canvas has no colour of its own is drawn on what is behind the canvas, the
 //     page's paper, and stored on white: docs/adr/0071)
+//     (openLink(href) is asked to open a shape's link; onLeftOut() is called if the drawing held
+//     something that would load from elsewhere, which is left out of it: docs/adr/0084)
 //   WriteOnDrawing.toPng(svg, { scale }) -> Promise of a PNG Blob (for Word and LaTeX)
 //   WriteOnDrawing.sceneOf(svg) -> Promise of the scene the SVG carries ({ elements, files, appState })
 //   WriteOnDrawing.isDrawing(svg) -> whether the SVG carries a scene
 //   WriteOnDrawing.openBoard({ host, scene, renames, theme, labels, onChange })
 //     -> Promise of the Board's canvas (docs/adr/0052): { setCards, move, addCard, setWords,
-//        remove, adopt, busy, scene, fit, close }
+//        remove, adopt, busy, scene, fit, close, leftOut }
 //
 // A drawing is one SVG that carries its own scene (exportEmbedScene), so `open` needs nothing else.
 // The Board is a scene the page stores itself; its cards are the page's, made and moved here.
@@ -55,9 +57,42 @@ function svgBlob(svg) {
   return new Blob([svg], { type: 'image/svg+xml' });
 }
 
+// The elements that show another page in a frame. None is opened, kept or drawn (docs/adr/0084).
+var EMBEDS = ['iframe', 'embeddable', 'magicframe'];
+
+function isEmbed(element) {
+  return EMBEDS.indexOf(element.type) !== -1;
+}
+
+/** Whether a picture may be drawn: the page's one rule (src/shown-images.js), which is there before this bundle is. */
+function drawable(file) {
+  var rule = window.WriteOnShownImages;
+  return Boolean(rule && file) && rule.drawable(file.dataURL);
+}
+
+/** An element no longer tied to, or inside, anything in `gone`. */
+function freed(element, gone) {
+  var next = untied(element, gone);
+  return next.frameId && gone[next.frameId] ? newElementWith(next, { frameId: null }) : next;
+}
+
+/** A scene with nothing in it that would load from elsewhere, and whether anything was left out; the rest as it was. */
+function selfContained(scene) {
+  var gone = {};
+  var files = {};
+  var all = scene.files || {};
+  (scene.elements || []).forEach(function (element) { if (isEmbed(element)) gone[element.id] = true; });
+  Object.keys(all).forEach(function (id) { if (drawable(all[id])) files[id] = all[id]; });
+  return Object.assign({}, scene, {
+    elements: (scene.elements || []).filter(function (element) { return !isEmbed(element); }).map(function (element) { return freed(element, gone); }),
+    files: files,
+    leftOut: Object.keys(gone).length > 0 || Object.keys(files).length < Object.keys(all).length
+  });
+}
+
 /** The scene an SVG carries: its elements, files and the background it was drawn on. */
 function sceneOf(svg) {
-  return loadFromBlob(svgBlob(svg), null, null);
+  return loadFromBlob(svgBlob(svg), null, null).then(selfContained);
 }
 
 // The canvas as it comes is white; white, transparent or nothing is "no colour of its own"
@@ -73,7 +108,7 @@ function groundOf(scene) {
 
 function exportOptions(scene, background) {
   return {
-    elements: scene.elements.filter(function (el) { return !el.isDeleted; }),
+    elements: scene.elements.filter(function (el) { return !el.isDeleted && !isEmbed(el); }),
     files: scene.files,
     appState: {
       exportEmbedScene: true,
@@ -112,6 +147,11 @@ function focusDialog(doc) {
   if (first) first.focus();
 }
 
+/** A middle click on a link's box would open it past onLinkOpen. */
+function noNewTab(event) {
+  if (event.target.closest('a[href]')) event.preventDefault();
+}
+
 function Surface(props) {
   var apiState = useState(null);
   var api = apiState[0];
@@ -141,7 +181,11 @@ function Surface(props) {
       canvasActions: { loadScene: false, saveToActiveFile: false, export: false, saveAsImage: false, toggleTheme: false },
       tools: { image: props.bar !== false }
     },
-    onLinkOpen: function (element, event) { event.preventDefault(); }
+    // The page opens a shape's link as it opens its own; the canvas never does.
+    onLinkOpen: function (element, event) {
+      event.preventDefault();
+      if (props.openLink) props.openLink(element.link);
+    }
   },
   // A menu of our own: Excalidraw's has links to its sites and socials.
   createElement(MainMenu, null,
@@ -154,7 +198,7 @@ function Surface(props) {
     props.bar !== false && createElement('div', { className: 'wo-drawing__bar' },
       createElement('button', { type: 'button', 'data-wo-drawing': 'cancel', onClick: function () { finish(false); } }, props.labels.cancel),
       createElement('button', { type: 'button', 'data-wo-drawing': 'done', onClick: function () { finish(true); } }, props.labels.done)),
-    createElement('div', { className: 'wo-drawing__canvas', onPointerDownCapture: touched, onKeyDownCapture: touched }, canvas));
+    createElement('div', { className: 'wo-drawing__canvas', onPointerDownCapture: touched, onKeyDownCapture: touched, onAuxClickCapture: noNewTab }, canvas));
 }
 
 function labelsOf(options) {
@@ -185,6 +229,7 @@ function open(options) {
   var labels = labelsOf(options);
   var loading = options.svg ? sceneOf(options.svg) : Promise.resolve({ elements: [], files: {}, appState: {} });
   openNow = loading.then(function (scene) {
+    if (scene.leftOut && options.onLeftOut) options.onLeftOut();
     return new Promise(function (resolve, reject) {
       var el = makeHost(options);
       ensureStyle(el.ownerDocument);
@@ -217,6 +262,7 @@ function open(options) {
         theme: options.theme === 'dark' ? 'dark' : 'light',
         labels: labels,
         confirmCancel: options.confirmCancel,
+        openLink: options.openLink,
         onFinish: onFinish
       }));
     });
@@ -453,7 +499,7 @@ function renamed(scene, renames) {
     if (!data || !renames[data.block]) return element;
     return Object.assign({}, element, { customData: { woBoard: Object.assign({}, data, { block: renames[data.block] }) } });
   });
-  return { elements: elements, files: scene.files || {}, background: scene.background };
+  return selfContained({ elements: elements, files: scene.files, background: scene.background });
 }
 
 /**
@@ -469,6 +515,7 @@ function renamed(scene, renames) {
  *   scene()         -> { elements, files, background }, to store
  *   fit()           show the whole board
  *   close()
+ *   leftOut         whether something that would load from elsewhere was left out of the stored scene
  * A place is { id, kind, x, y, width, height, fresh }. onChange(places) is called when the writer
  * changes the board, not when the page does.
  */
@@ -498,6 +545,7 @@ function openBoard(options) {
       return placesOf(all(), fresh || {});
     }
     var handle = {
+      leftOut: stored.leftOut,
       setCards: function (items) {
         var next = withCards(all(), items, labels.newCard);
         return put(next.elements, next.fresh);
@@ -530,7 +578,7 @@ function openBoard(options) {
       },
       places: function () { return placesOf(all(), {}); },
       scene: function () {
-        return JSON.parse(JSON.stringify({ elements: api.getSceneElements(), files: api.getFiles(), background: api.getAppState().viewBackgroundColor }));
+        return JSON.parse(JSON.stringify({ elements: api.getSceneElements().filter(function (e) { return !isEmbed(e); }), files: api.getFiles(), background: api.getAppState().viewBackgroundColor }));
       },
       fit: function () { api.scrollToContent(api.getSceneElements(), { fitToViewport: true, viewportZoomFactor: 0.9, maxZoom: 1, animate: false }); },
       close: function () {
@@ -565,6 +613,7 @@ function openBoard(options) {
       labels: labels,
       bar: false,
       onApi: onApi,
+      openLink: options.openLink,
       onChange: onChange
     }));
   });

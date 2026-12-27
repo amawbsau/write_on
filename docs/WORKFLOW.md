@@ -202,14 +202,20 @@ that judges it.
 
 `.github/workflows/checks.yml` runs on `main` and once per pull request head (opened,
 synchronize, reopened; not again on `ready_for_review`, so marking a pull request ready doesn't
-wait on a second run of the same tree), in two jobs that run side by side:
+wait on a second run of the same tree), in two jobs that don't wait on each other:
 
-- `checks` (30 minutes at most): the server's dependencies and their audit, lint, coverage with
-  the jsdom journeys, gates, legacy floors, the smoke set on the build;
+- `checks` (10 minutes at most): the server's dependencies and their audit, lint, coverage, gates,
+  legacy floors, the smoke set on the build. The tests under coverage run before it in three
+  `coverage` jobs side by side (15 minutes at most), a third of the files each; `checks` merges what
+  they recorded ([QUALITY.md](QUALITY.md), "Coverage in parts"). It always runs, and fails at its first
+  step unless every part passed: GitHub counts a skipped check as a passed one;
 - `journeys` (20 minutes at most): the Chromium and Electron journeys.
 
 A third job, `deploy`, builds and runs the hosted app's deploy (`deploy/smoke.sh`). The Windows
-package and the visual suite run only in the proof. If CI fails, reproduce it locally, fix it,
+package and the visual suite run only in the proof. A workflow of its own, `windows.yml`, runs the
+packaged app and the browser launcher on Windows when a file they are made from changes; it isn't
+a required check ([RELEASING.md](RELEASING.md)). `release.yml` publishes the Windows app; only the
+owner starts it. If CI fails, reproduce it locally, fix it,
 push the fix once. Re-run a job only after an infrastructure failure, and only once.
 
 Open pull requests as drafts; a session has one. Never wait on a timed check-in. Once it has

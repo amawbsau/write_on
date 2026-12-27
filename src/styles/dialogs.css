@@ -219,6 +219,11 @@
   color: var(--wo-ink);
 }
 
+/* Damaged copies (ADR 0082): each one's words, then its two buttons, under them where there is no room. Ink, as above. */
+.wo-setting-note.wo-damaged-note { margin-top: 14px; color: var(--wo-ink); }
+.wo-damaged-list { margin: 0; padding: 0; list-style: none; }
+.wo-damaged-list .wo-setting-status { color: var(--wo-ink); }
+
 /* What a field is for, under its label (ED-15): there while typing, as a placeholder is not. Ink,
    as muted ink falls short of 4.5:1 in jason-midnight. */
 .wo-field-label {

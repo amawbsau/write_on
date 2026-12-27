@@ -116,3 +116,35 @@ function placed(page, id) {
     }
   });
 });
+
+test('Esc on the bar’s own button stops the pass and leaves the focus in the page; a reload cancels the speech', async function () {
+  var s = await openApp(DESKTOP);
+  try {
+    await s.page.evaluate(function () {
+      window.speechSynthesis.cancel = function () { sessionStorage.setItem('cancels', String(Number(sessionStorage.getItem('cancels') || 0) + 1)); };
+      window.WriteOnApp.startEarPass();
+    });
+    await s.page.focus('#editorContainer .wo-editable'); // the writer's caret
+    await s.page.focus('#earPlayPauseBtn');
+    await s.page.keyboard.press('Escape');
+    var after = await s.page.evaluate(function () {
+      return {
+        active: window.WriteOnApp.getState().earState.active,
+        bar: document.getElementById('earPassBar').checkVisibility(),
+        inPage: Boolean(document.activeElement.closest('#editorContainer, #docTitleInput'))
+      };
+    });
+    assert.deepEqual(after, { active: false, bar: false, inPage: true });
+
+    await s.page.evaluate(function () {
+      window.WriteOnApp.startEarPass();
+      sessionStorage.setItem('cancels', '0');
+    });
+    await s.page.reload();
+    await s.page.waitForSelector('.wo-editable');
+    assert.equal(await s.page.evaluate(function () { return sessionStorage.getItem('cancels'); }), '1');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});

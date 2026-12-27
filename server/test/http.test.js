@@ -118,3 +118,18 @@ test('a field named like an object\'s own property is still unknown', function (
   assert.equal(http.hasFields(JSON.parse('{"__proto__":1}'), { optional: ['a'] }), false);
   assert.equal(http.hasFields({ constructor: 1 }, { optional: ['a'] }), false);
 });
+
+test('security: rate limits count an IPv6 /64 as one client, and an IPv4 address the same however it is written (ADR 0083)', function () {
+  var from = function (address) { return http.clientAddress({ headers: {}, socket: { remoteAddress: address } }, false); };
+  ['2001:db8:1:2::1', '2001:0DB8:0001:0002:ffff:ffff:ffff:ffff', '2001:db8:1:2:3:4:5:6'].forEach(function (address) {
+    assert.equal(from(address), '2001:db8:1:2::/64', address);
+  });
+  assert.equal(from('2001:db8:1:3::1'), '2001:db8:1:3::/64');
+  assert.equal(from('2001:db8::1'), '2001:db8:0:0::/64');
+  assert.equal(from('::1'), '0:0:0:0::/64');
+  assert.equal(from('fe80::1%eth0'), 'fe80:0:0:0::/64');
+  assert.equal(from('::ffff:192.0.2.1'), '192.0.2.1');
+  assert.equal(from('::ffff:c000:0201'), '192.0.2.1');
+  assert.equal(from('192.0.2.1'), '192.0.2.1');
+  assert.equal(http.clientAddress({ headers: { 'x-forwarded-for': '1.1.1.1, 2001:db8:1:2::9' }, socket: {} }, true), '2001:db8:1:2::/64');
+});

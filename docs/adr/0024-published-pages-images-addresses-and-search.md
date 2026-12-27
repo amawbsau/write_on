@@ -4,6 +4,8 @@
 
 **Amended 23 December 2026 (slice H3, stream #259; [ADR 0054](0054-pages-for-readers-and-writers.md)):** a page's first image is named in its head as `og:image`, by its whole address at `/@/images/…`, so a shared link previews with it; and every page names its canonical address, under `/@name/` on the main host too. A page hidden from search engines carries both: hiding is about search engines' lists, not a link the writer shares.
 
+**Amended 26 December 2026 (stream #23; [ADR 0088](0088-names-kept-containers-measured-and-a-compile-in-its-folder.md)):** a writer keeps three old @names, and a deleted writer's names are no one's again.
+
 **Amended 24 December 2026 (slice H5, stream #259; [ADR 0061](0061-a-new-pages-address-shown-and-chosen-and-a-page-where-there-is-none.md)):** a new page's address is shown to the writer before the first publish and its last part is theirs to change; the server takes the address asked for or refuses it (400 `bad_slug`, 409 `slug_taken` for one a page of theirs has or had) and no longer adds `-2` itself (decision 6: the suggestion is the page's, from `oldSlugs` in `GET /api/pages`); and a reader's 410 and 404 are a small page of the pages' own (decision 5's "leads to its 410").
 
 **Amended 25 December 2026 (slice Q6, stream #259; [ADR 0077](0077-a-drawing-on-a-published-page-follows-the-readers-dark-mode.md)):** a drawing's SVG is kept beside its PNG, as one more file of the page at `/@/images/<sha256>.svg`. Decision 2 stands: an image sent as an image is still one of the four kinds by its bytes. An SVG comes only in the publish's `drawings` field, only for an image the article shows, is kept only if it is wholly what Write_On's export of a drawing writes, and is served under a policy of its own.

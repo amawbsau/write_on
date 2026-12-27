@@ -505,3 +505,23 @@ test('the canvas is told nothing new: it opens in the page\'s scheme and on the 
   await tick();
   assert.equal(ctx.canvas.opens[1].svg, drawnSvg('#ffffff'), 'the stored SVG, not the one shown');
 });
+
+test('a drawing opened without something it held says so once, and a shape\'s link opens only where a draft\'s link may (ADR 0084)', async function () {
+  var ctx = await open();
+  var id = await drawFigure(ctx, 'held a page');
+  ctx.doc.querySelector('.wo-inline-image[data-img-id="' + id + '"]').click();
+  byId(ctx, 'imgEditDrawingBtn').click();
+  await tick();
+  var asked = ctx.canvas.opens.pop();
+  assert.equal(byId(ctx, 'drawingNote').textContent, '');
+  asked.onLeftOut();
+  assert.ok(toasts(ctx).includes(Drawings.LEFT_OUT));
+  var went = [];
+  ctx.win.open = function (url) { went.push(url); };
+  asked.openLink('https://example.com/a');
+  asked.openLink('file:///home/me/a.txt');
+  asked.openLink('');
+  assert.deepEqual(went, ['https://example.com/a']);
+  await done(ctx, { svg: svg('kept') });
+  await appDom.closeApp(ctx.dom);
+});

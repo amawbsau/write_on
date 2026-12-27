@@ -133,8 +133,8 @@ html[data-pointer="touch"] .wo-gutter-btn {
   }
 }
 
-/* The phone (640 px and under). The top bar is the title, a saved dot and Publish; every control
- * is a 44 x 44 target. */
+/* The phone (640 px and under). The top bar is the logo, which is the save status, and the title;
+ * Publish is in More's sheet. Every control is a 44 x 44 target. */
 @media (max-width: 640px) {
   .wo-page-sheet { padding: 28px 18px 36px 52px; }
   .wo-block-gutter { left: -50px; width: 46px; top: -4px; }
@@ -172,9 +172,9 @@ html[data-pointer="touch"] .wo-gutter-btn {
   #wordTargetText,
   #fileMenuBtn,
   #chromeToggleBtn,
-  #settingsBtn { display: none !important; }
+  #settingsBtn,
+  #publishModalBtn { display: none !important; }
   .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: var(--wo-touch); }
-  #publishModalBtn { min-height: var(--wo-touch); flex-shrink: 0; }
   #mobileAccountBtn { min-height: var(--wo-touch); }
 
   /* A problem's words stay whole beside the title: while the status needs the writer the title
@@ -201,26 +201,37 @@ html[data-pointer="touch"] .wo-gutter-btn {
     bottom: var(--wo-kb-offset, 0px);
     z-index: var(--wo-z-phone-bar);
     align-items: center;
-    justify-content: space-between;
-    gap: 2px;
     height: calc(var(--wo-phone-bar-h) + env(safe-area-inset-bottom, 0px));
     padding: 0 max(6px, env(safe-area-inset-right, 0px)) env(safe-area-inset-bottom, 0px) max(6px, env(safe-area-inset-left, 0px));
     background: var(--wo-chrome);
     border-top: 1px solid var(--wo-border);
   }
   html[data-chrome="minimal"] .wo-mobile-bar { display: none; }
-  .wo-mobile-bar > button {
-    display: inline-flex;
-    flex: 1 1 0;
+  /* Each button is its word and an equal share of the room left, so the words, not the cells, are
+   * evenly spaced and the targets touch. boot.css's held places take the same shape. */
+  .wo-mobile-bar > button,
+  .wo-mobile-bar > .wo-phone-slot {
+    flex: 1 1 auto;
     align-items: center;
     justify-content: center;
     min-width: var(--wo-touch);
     min-height: var(--wo-touch);
-    max-width: 96px;
-    padding: 0 4px;
+    width: auto;
+    padding: 0 2px;
+    border-width: 0;
     font: 600 calc(12px + var(--wo-chrome-step)) var(--wo-font-sans);
   }
+  .wo-mobile-bar > button { display: inline-flex; }
   .wo-mobile-bar #draftsMenuBtn .wo-icon { display: none; }
+  /* Read aloud, not shown (as .wo-sr-only): the bar says "Library", its name "Library (15)". */
+  .wo-drafts-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: pre;
+  }
 
   /* The page's foot, the drawers and what floats at the bottom all clear the bar. */
   .wo-page-scroll { padding-bottom: calc(var(--wo-phone-bar-h) + 40px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
@@ -228,19 +239,30 @@ html[data-pointer="touch"] .wo-gutter-btn {
   .wo-lab-guide,
   .wo-walkthrough-bar { bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px)); }
 
-  /* The More sheet above the bar. */
+  /* The More sheet above the bar, and above the lines that float there ("New here?", where you left
+   * off), which would cover its foot. */
   .wo-mobile-actions {
+    z-index: var(--wo-z-callout);
     top: auto;
     left: max(8px, env(safe-area-inset-left, 0px));
     right: max(8px, env(safe-area-inset-right, 0px));
     bottom: calc(var(--wo-phone-bar-h) + 8px + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
     width: auto;
+    scroll-padding-bottom: calc(var(--wo-touch) + 16px);
     max-height: calc(100dvh - var(--wo-phone-bar-h) - 76px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   }
   .wo-mobile-group-label { display: block; }
   #mobileOverflowBtn,
-  #mobileLabBtn,
-  #mobilePublishBtn { display: none; }
+  #mobileLabBtn { display: none; }
+  /* Publish stays at the sheet's foot, nearest the thumb, while the entries scroll behind it: the
+   * sheet is taller than most phones, and this was one press from the page. Its ring of the sheet's
+   * ground keeps them off its edges, and an entry with the focus scrolls clear of it. */
+  #mobilePublishBtn {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    box-shadow: 0 0 0 8px var(--wo-sheet);
+  }
 }
 
 /* By touch, every control is a 44 x 44 target at every width. The rules above and the tablet

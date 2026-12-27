@@ -103,15 +103,21 @@
       text: 'Offline: changes waiting',
       title: 'Your changes are saved on this device and will sync when the server can be reached.',
       act: 'account'
+    },
+    full: {
+      text: 'Account full: not all synced',
+      title: 'Nothing is lost: your writing is on this device. Deleting drafts or old history in your account makes room.',
+      act: 'account'
     }
   };
+  var BUSY_TITLE = 'The server is getting saves too quickly, so this will be sent again by itself shortly.';
 
   function needs(text, title, act) {
     var detail = title && title !== text ? [text, title] : [text];
     return { tone: 'needs', text: text, title: title || '', act: act || null, detail: detail };
   }
 
-  /** What the sync asks of the writer, or null: signed out, a draft kept twice, offline with changes waiting. */
+  /** What the sync asks of the writer, or null: signed out, a draft kept twice, a full account, offline with changes waiting. */
   function syncNeeds(sync) {
     if (!sync) return null;
     var kept = sync.kept || [];
@@ -121,6 +127,7 @@
       var text = kept.length === 1 ? 'Kept twice: ' + kept[0] : kept.length + ' drafts kept twice';
       return needs(text, 'Changed here and on another device, so both versions are kept as drafts. Click to open the Library.', 'drafts');
     }
+    if (sync.full) return needs(SYNC_NEEDS.full.text, SYNC_NEEDS.full.title, SYNC_NEEDS.full.act);
     if (sync.status === 'offline' && sync.waiting) return needs(known.text, known.title, known.act);
     return null;
   }
@@ -133,7 +140,7 @@
   /** Saved here, but the sync hasn't caught up: its last pass failed (it tries again), or the save came after it. */
   function syncBehind(save, sync) {
     if (!sync || sync.status === 'offline') return false;
-    if (sync.status === 'failed') return true;
+    if (sync.status === 'failed' || sync.busy) return true;
     return Boolean(save.at && sync.at && save.at > sync.at.getTime());
   }
 
@@ -146,10 +153,19 @@
     return save.at ? where + ' ' + plainTime(save.at, now) : where;
   }
 
+  /** Why saves are waiting, when the server asked them to (ADR 0085). */
+  function busyTitle(sync) {
+    return sync && sync.busy ? BUSY_TITLE : '';
+  }
+
+  function calm(text, title) {
+    return { tone: 'calm', text: text, title: title, act: null, detail: [text, title].filter(Boolean) };
+  }
+
   /**
    * The save status beside the title (slice U1). `save` is { state: 'saving' | 'saved' |
    * 'recovery' | 'failed', text, title, at, file, fileBehind }; `sync` is the last pass, { status, waiting,
-   * kept, at }, or null; `now` is the time to say it at (ms). While all is well it is calm, one
+   * kept, at, full, busy }, or null; `now` is the time to say it at (ms). While all is well it is calm, one
    * muted state with one short line, the same in its popout (slice U10): "Saved 5 minutes ago",
    * or "Saved on this device, not yet synced". A failed save, a full store (saved only to the
    * recovery store) or what the sync asks of the writer comes forward with its own words. Gives
@@ -160,7 +176,7 @@
     if (s.state === 'failed') return needs(s.text, s.title, 'retry');
     if (s.state === 'recovery') return needs(s.text, s.title, null);
     var text = s.state === 'saved' ? savedLine(s, sync, Number(now) || Date.now()) : (s.text || '');
-    return syncNeeds(sync) || { tone: 'calm', text: text, title: s.title || '', act: null, detail: [text, s.title].filter(Boolean) };
+    return syncNeeds(sync) || calm(text, busyTitle(sync) || s.title || '');
   }
 
   /**

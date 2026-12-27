@@ -55,6 +55,9 @@ test('reads each setting from its variable', function () {
     page: '/srv/write_on.html',
     drawing: '/srv/drawing',
     dataDir: '/var/lib/write_on',
+    backupDir: '/var/lib/backups',
+    savesPerMinute: 240,
+    writerStorage: 5120 * 1048576,
     authProvider: 'passkey',
     oidc: { issuer: '', clientId: '' },
     trustProxy: true,
@@ -64,6 +67,16 @@ test('reads each setting from its variable', function () {
     pdfSocket: '/run/write_on-pdf/pdf.sock',
     pages: { domain: 'keepwriti.ng', mode: 'per-host', entrypoint: 'websecure', resolver: 'letsencrypt', service: 'write_on@docker' },
     providerPort: 8081
+  });
+});
+
+test('what one writer may send and store are settings, whole numbers with safe defaults', function () {
+  var set = loadConfig({ WRITE_ON_SAVES_PER_MINUTE: '60', WRITE_ON_WRITER_STORAGE_MB: '1', WRITE_ON_BACKUP_DIR: '/backups' });
+  assert.deepEqual([set.savesPerMinute, set.writerStorage, set.backupDir], [60, 1048576, '/backups']);
+  assert.equal(loadConfig({ WRITE_ON_SAVES_PER_MINUTE: '' }).savesPerMinute, 240, 'empty, as Compose passes an unset one');
+  ['0', '-1', '1.5', 'lots'].forEach(function (bad) {
+    assert.throws(function () { loadConfig({ WRITE_ON_SAVES_PER_MINUTE: bad }); }, /WRITE_ON_SAVES_PER_MINUTE must be a whole number from 1/);
+    assert.throws(function () { loadConfig({ WRITE_ON_WRITER_STORAGE_MB: bad }); }, /WRITE_ON_WRITER_STORAGE_MB must be a whole number from 1/);
   });
 });
 

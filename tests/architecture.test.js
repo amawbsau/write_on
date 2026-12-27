@@ -20,11 +20,14 @@ var BROWSER_GLOBALS = ['document', 'window', 'navigator', 'localStorage', 'sessi
 var LOGIC_MODULES = {
   'src/transport.js': ['window', 'fetch', 'location'], // AI providers, Ghost and LinkedIn (and its local relay)
   'src/core.js': [],
+  'src/shown-images.js': [],
   'src/ai-providers.js': [], // the network is transport.js
   'src/publishing.js': [], // the network is transport.js
   'src/spellcheck.js': [],
   'src/storage-policy.js': [],
+  'src/windows.js': [],
   'src/device-db.js': [], // the page passes in its IndexedDB
+  'src/damaged.js': [],
   'src/file-status.js': [],
   'src/lab.js': [],
   'src/welcome.js': [],
@@ -36,11 +39,16 @@ var LOGIC_MODULES = {
   'src/words.js': [],
   'src/days.js': [],
   'src/inline-runs.js': [],
+  'src/part-format.js': [],
+  'src/format-marks.js': [],
   'src/phrase-pattern.js': [],
   'src/toolbar.js': [],
   'src/drafts.js': [],
   'src/draft-lists.js': [],
   'src/finish.js': [],
+  'src/drops.js': [],
+  'src/clips.js': [],
+  'src/word-places.js': [], // the page's nodes are passed in
   'src/overflow-bin.js': [],
   'src/overflow-cards.js': [],
   'src/source-cards.js': [],
@@ -121,6 +129,7 @@ var LOGIC_MODULES = {
   'src/ai-choice.js': [], // the API client is passed in (the AI choice kept with the account, ADR 0016)
   'src/azure-openai.js': [], // Azure OpenAI's URLs and endpoint rule (W15); ai-providers.js and ai-keys.js call it
   'src/goals-sync.js': [], // the API client is passed in (Goals & habits kept with the account, ADR 0017)
+  'src/whose.js': [], // whose the drafts on a device are, from the sync books (ADR 0086)
   'src/log-sync.js': [], // the API client is passed in (the writing log added up across devices, ADR 0017)
   'src/pages.js': [], // the API client is passed in (publishing a draft as a Write_On page, ADR 0023)
   'src/storage-words.js': [],
@@ -143,6 +152,9 @@ var LOGIC_MODULES = {
   'electron/navigation.js': [],
   'electron/window-options.js': [],
   'electron/ipc-guard.js': [],
+  'electron/bridge-calls.js': [], // the calling frame is passed in (ADR 0087)
+  'electron/net-request.js': [], // http, https and the look-up of names are passed in (ADR 0087)
+  'electron/oauth-callback.js': [],
   'electron/launch.js': [], // a launch's arguments are passed in (ADR 0043)
   'electron/spelling.js': [], // the file system and the folders are passed in (ADR 0051)
   'electron/about.js': [], // the version and a reader of the shipped files are passed in (ADR 0051)
@@ -194,6 +206,11 @@ test('each UI part registers WriteOn…Ui = { install } and loads before app.js,
     assert.ok(build.SOURCE_SCRIPTS.indexOf(name) < build.SOURCE_SCRIPTS.indexOf('app.js'), name + ' loads before app.js');
     assert.match(app, new RegExp('globalThis\\.' + global[1] + '\\.install\\(appContext\\)'), 'app.js installs ' + name);
   });
+});
+
+test('the page\'s blocks are installed before every other part, which may keep renderPageBlocks and renderSingleBlock', function () {
+  var first = /globalThis\.(WriteOn\w+Ui)\.install\(appContext\)/.exec(read('src/app.js'));
+  assert.equal(first[1], 'WriteOnPageBlocksUi');
 });
 
 test('every logic module is listed above, so a new module gets a rule', function () {
@@ -273,13 +290,23 @@ test('the Electron window keeps the renderer isolated and its navigation limited
   assert.doesNotMatch(main, /sandbox:\s*false|webSecurity:\s*false|enableRemoteModule|allowRunningInsecureContent:\s*true/);
   assert.match(main, /setWindowOpenHandler\(/, 'new windows go through navigation.js');
   assert.match(main, /'will-navigate'/, 'navigation goes through navigation.js');
+  // ADR 0087: the window's settings are stated, every call goes through bridge-calls.js, and every request through net-request.js.
+  assert.match(main, /sandbox:\s*true/);
+  assert.match(main, /webviewTag:\s*false/);
+  assert.match(main, /'will-frame-navigate'/);
+  assert.match(main, /setPermissionRequestHandler\(/);
+  assert.match(main, /setPermissionCheckHandler\(/);
+  assert.match(main, /'will-download'/);
+  assert.equal(main.split(/ipcMain\.(?:handle|on)\w*\(/).length, 2, 'main takes calls in one place, answerPage');
+  assert.match(main, /bridgeCalls\.refusal\(channel, ev\.senderFrame, payload, APP_URL\)/);
+  assert.doesNotMatch(main, /\bfetch\(|https?\.(?:request|get)\(/, 'main sends requests only through net-request.js');
   assert.match(main, /app\.requestSingleInstanceLock\(\)/, 'one copy only (EL-01, ADR 0043)');
   // ADR 0057: the page names no path to be shown in its folder or read again, and never touches Open Recent.
-  assert.match(main, /ipcMain\.handle\('writeon:showInFolder', function \(\) \{/, 'Show in folder takes no path from the page');
-  assert.match(main, /ipcMain\.handle\('writeon:loadChangedFile', function \(\) \{/, 'Load takes no path from the page');
+  assert.match(main, /answerPage\('writeon:showInFolder', function \(\) \{/, 'Show in folder takes no path from the page');
+  assert.match(main, /answerPage\('writeon:loadChangedFile', function \(\) \{/, 'Load takes no path from the page');
   assert.equal(main.split('shell.showItemInFolder(').length, 2, 'one place shows a file in its folder');
   assert.match(main, /shell\.showItemInFolder\(filePath\)/);
-  assert.doesNotMatch(main, /ipcMain\.handle\('writeon:[^']*[Rr]ecent/, 'no channel reads or changes Open Recent');
+  assert.doesNotMatch(main, /answerPage\('writeon:[^']*[Rr]ecent/, 'no channel reads or changes Open Recent');
   // ADR 0057's amendment of 25 December 2026: a listed path is trusted for reading, by main's own list, and never approved for Save by being read.
   assert.match(main, /diskCheck\.createKnownFiles\(fs, function \(filePath\) \{\s*return recentFiles\.entry\(recentList\(\), filePath, FOLDS_CASE\);\s*\}\)/, 'what is listed is asked of main\'s own stored list');
   assert.match(main, /if \(!readingOnly\) \{\s*approvedPaths\.approve\(filePath\);\s*noteFile\(filePath, content\);\s*\}/, 'a file read for reading only is not approved, and not noted as given');
@@ -288,7 +315,7 @@ test('the Electron window keeps the renderer isolated and its navigation limited
   assert.equal(main.split('readingOnly').length, 4, 'and nothing else decides it');
   // ADR 0060: the page's menu bar reaches main as data, checked before it is drawn; main runs nothing of the page's.
   assert.doesNotMatch(main, /require\(['"]\.\.\/src\//, 'main requires nothing from src/');
-  assert.match(main, /ipcMain\.handle\('writeon:setMenu', function \(_ev, menu\) \{\s*pageMenu = appMenu\.clean\(menu\);/, 'the page\'s menu is cleaned as it arrives');
+  assert.match(main, /answerPage\('writeon:setMenu', function \(_ev, menu\) \{\s*pageMenu = appMenu\.clean\(menu\);/, 'the page\'s menu is cleaned as it arrives');
   assert.equal(main.split('appMenu.template(').length, 2, 'one place draws the menu bar, from the cleaned menu');
   assert.match(main, /appMenu\.template\(pageMenu, \{/);
   assert.doesNotMatch(main, /role:\s*'(undo|redo|reload|toggleDevTools)'/, 'Undo and Redo are the app\'s (EL-10); Reload and Developer Tools are app-menu.js\'s to offer or not (EL-13)');
@@ -298,4 +325,13 @@ test('the Electron window keeps the renderer isolated and its navigation limited
   assert.doesNotMatch(preload, /window\.\w+\s*=|globalThis\.\w+\s*=/, 'the preload exposes only through contextBridge');
   assert.doesNotMatch(preload, /recent/i, 'the bridge has no way to Open Recent');
   assert.match(preload, /invoke\('writeon:showInFolder'\)/, 'and passes no path to Show in folder');
+});
+
+test('Write_On\'s own packages grant no licence, and each lockfile says what its package file does', function () {
+  ['', 'server/'].forEach(function (dir) {
+    var own = JSON.parse(read(dir + 'package.json'));
+    var locked = JSON.parse(read(dir + 'package-lock.json')).packages[''];
+    assert.equal(own.license, 'UNLICENSED', dir + 'package.json');
+    assert.equal(locked.license, own.license, dir + 'package-lock.json');
+  });
 });

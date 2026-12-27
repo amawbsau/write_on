@@ -12,6 +12,7 @@
   var MdImport = sibling('WriteOnMdImport', './md-import.js');
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
+  var Links = sibling('WriteOnLinks', './links.js');
   var Tables = sibling('WriteOnTables', './tables.js');
   var Citations = sibling('WriteOnCitations', './citations.js');
   var References = sibling('WriteOnReferences', './references.js');
@@ -158,6 +159,60 @@
     [/(?<!\w)_[^_\n]+_$/, /^_[^_\n]+_(?!\w)/, 1]
   ];
 
+  /** Struck words that touch: ends the left, starts the right. What is inside joins too. */
+  var STRUCK_RUNS = [/(?<!\{)~~[^~\n]+~~$/, /^~~[^~\n]+~~(?!\})/];
+
+  /** The two halves of a link cut in two, touching again in the same marks, as the one link they were; null for anything else. */
+  function joinLinks(a, b) {
+    var ends = /\)([*~]*)$/.exec(a);
+    var opens = /^([*~]*)\[/.exec(b);
+    if (!ends || !opens || ends[1] !== opens[1].split('').reverse().join('')) return null;
+    var before = a.slice(0, a.length - ends[1].length);
+    var after = b.slice(opens[1].length);
+    var left = Links.find(before).pop();
+    var right = Links.find(after)[0];
+    if (!left || !right || left.end !== before.length || right.start !== 0 || left.href !== right.href) return null;
+    return joinMarkdownSegments(before.slice(0, -(left.href.length + 3)), after.slice(1));
+  }
+
+  /** The two halves of a run of struck words, touching again; null for anything else. */
+  function joinStruck(a, b) {
+    return STRUCK_RUNS[0].test(a) && STRUCK_RUNS[1].test(b) ? joinMarkdownSegments(a.slice(0, -2), b.slice(2)) : null;
+  }
+
+  /** Whether two halves joined read as they did apart, or with fewer of their marks showing: where marks inside them run into each other they would not. */
+  function readsAs(a, b, one) {
+    if (one === null || (/\*{4}/.test(one) && !/\*{4}/.test(a + ' ' + b))) return false;
+    var apart = looksOf(a).concat(looksOf(b));
+    var joined = looksOf(one);
+    return stars(joined) < stars(apart) || JSON.stringify(joined) === JSON.stringify(apart);
+  }
+
+  function stars(looks) { return looks.filter(function (c) { return c[0] === '*'; }).length; }
+
+  /** Each character the Markdown shows but its spaces, with its formats and its link's address. */
+  function looksOf(md) {
+    return parseInlineRuns(md).reduce(function (out, r) {
+      return (r.link ? InlineRuns.linkRuns(r) : [r]).reduce(function (all, w) {
+        var look = ['bold', 'italic', 'strike', 'code'].map(function (f) { return r[f] || w[f] ? 1 : 0; }).join('') + (r.href || '');
+        return all.concat(String(w.text).replace(/\s/g, '').split('').map(function (c) { return c + look; }));
+      }, out);
+    }, []);
+  }
+
+  var THOUGHT_END = ']{.newthought}';
+
+  /** `md` after `out`, the parts of a new thought cut in two made one again. */
+  function joinThoughts(out, md) {
+    var hit = out.slice(-THOUGHT_END.length) === THOUGHT_END ? Notes.readAt(md, 0) : null;
+    if (!hit || hit.token.kind !== 'newthought') return out + md;
+    var a = out.slice(0, -THOUGHT_END.length);
+    var b = md.slice(1);
+    var one = joinMarkdownSegments(a, b);
+    return readsAs(a, b, one) ? one : out + md;
+  }
+
+
   function joinMarkdownSegments(left, right) {
     var a = String(left == null ? '' : left);
     var b = String(right == null ? '' : right);
@@ -165,6 +220,11 @@
     if (!b) return a;
 
     // Only merge touching closed runs of the exact same delimiter level
+    var one = joinLinks(a, b);
+    if (one === null) one = joinStruck(a, b);
+    if (readsAs(a, b, one)) return one;
+    var thought = joinThoughts(a, b);
+    if (thought !== a + b) return thought;
     var run = MERGEABLE_RUNS.filter(function (r) { return r[0].test(a) && r[1].test(b); })[0];
     return run ? a.slice(0, -run[2]) + b.slice(run[2]) : a + b;
   }
@@ -178,7 +238,7 @@
     var began = /(?:^|\n)[ \t]*$/.test(before);
     var ended = /^[ \t]*(?:\\?\n|$)/.test(after);
     var left = ended ? before.replace(/[ \t]+$/, '') : before;
-    var right = began ? after.replace(/^[ \t]+/, '') : closeSpaces(left, after);
+    var right = began ? after.replace(/^[ \t]+/, '').replace(HELD_SPACE, '$1') : closeSpaces(left, after);
     if (began && ended) right = right.replace(/^\\?\n/, '');
     if (!began && PUNCTUATED.test(after)) left = left.replace(/[ \t]+$/, '').replace(SPACED_RUN, '$1$2$1');
     if (!right) left = left.replace(/(?<!\\)((?:\\\\)*)(?:\\?\n[ \t]*)+$/, '$1').trimEnd();
@@ -190,9 +250,14 @@
   /** A closed run of bold or italic with spaces inside its end: its marks and its words. */
   var SPACED_RUN = /(?<![*_])([*_]{1,3})([^\s*_][^*_]*?)[ \t]+\1$/;
 
+  /** A space, or an opening bracket, at the end of a text: inside the marks, link or new thought it ends in, or not. */
+  var ENDS_SPACED = /(?:[ \t]|\()(?:[*_]|~~|\]\([^()\s]+\)|\]\{\.newthought\})*$/;
+  /** The first spaces inside the link, struck words or new thought a text starts with, after its marks (group 1). */
+  var HELD_SPACE = /^((?:[*_]|~~)*(?:\[(?=[^\]\n]*\](?:\(|\{\.newthought\}))|~~)(?:[*_]|~~)*)[ \t]+/;
+
   /** `after` without its first spaces, inside marks or not, when `before` already ends in one or in an opening bracket. */
   function closeSpaces(before, after) {
-    return /(?:[ \t]|\()[*_]*$/.test(before) ? after.replace(/^([*_]*)[ \t]+/, '$1') : after;
+    return ENDS_SPACED.test(before) ? after.replace(HELD_SPACE, '$1').replace(/^([*_]*)[ \t]+/, '$1') : after;
   }
 
   /** Stands for the words still to come, while one gap of several is closed. */
@@ -240,7 +305,7 @@
         if (tok.kind === 'alt') return serializeAltToken(tok);
         return '';
       })
-      .join('');
+      .reduce(joinThoughts, '');
   }
 
   /** Stands where a take's words go, to see how the paragraph reads with a plain word there. */
@@ -300,7 +365,7 @@
   /** What an inline token leaves in the settled text: '' for one left out. */
   function cleanToken(tok, keepNotes) {
     if (tok.kind === 'text') return tok.value;
-    if (tok.kind === 'alt') return shownOption(tok);
+    if (tok.kind === 'alt') return keepNotes ? shownOption(tok) : Notes.withoutThoughts(shownOption(tok));
     return tok.kind === 'ghost' ? '' : resolveNoteToken(tok, keepNotes);
   }
 
@@ -1134,6 +1199,7 @@
     newTakesHold: newTakesHold,
     resolveInlineClean: resolveInlineClean,
     parseInlineRuns: parseInlineRuns,
+    linkRuns: InlineRuns.linkRuns,
     createInlineRunRegex: createInlineRunRegex,
     INLINE_ATOMS: INLINE_ATOMS,
     readsFlat: function (text) { return readInline(String(text == null ? '' : text)).flat; },

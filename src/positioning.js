@@ -84,6 +84,11 @@
     return String((entry && entry.kind) || '') + '\n' + String((entry && entry.text) || '').toLowerCase();
   }
 
+  /** The place an entry takes on the card: its own, or for the kinds that hold one answer that kind's. */
+  function placeOf(entry) {
+    return KINDS[entry.kind] === 1 ? entry.kind : keyOf(entry);
+  }
+
   /** The card as stored, tidied: known kinds, each entry once by its kind and text, each kind to its most. */
   function list(value) {
     var seen = {};
@@ -238,6 +243,7 @@
     MAX_LADDERS: MAX_LADDERS,
     MAX_RIVALS: MAX_RIVALS,
     keyOf: keyOf,
+    placeOf: placeOf,
     list: list,
     withLadders: withLadders,
     card: card,

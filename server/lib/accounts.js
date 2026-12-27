@@ -151,7 +151,27 @@ function createAccounts(options) {
     return { passkeys: db.passkeysOf(user.id).length };
   }
 
+  /** Asks a signed-in person for one of their own passkeys again (ADR 0083). */
+  async function beginCheck(user) {
+    var own = db.passkeysOf(user.id).map(function (p) { return { id: p.id, transports: p.transports }; });
+    var begun = await provider.beginSignIn(own);
+    return { ceremony: ceremonies.keep('check', begun.state, { userId: user.id }), options: begun.options };
+  }
+
+  /** The answer: refused as 403, never the 401 that says the session has ended. */
+  async function finishCheck(user, body) {
+    var ceremony = ceremonies.take(body.ceremony, 'check');
+    var done = await provider.finishSignIn(ceremony.state, body.response).catch(function (err) {
+      throw err.code === 'sign_in_failed' ? new HttpError(403, 'check_failed') : err;
+    });
+    if (ceremony.extra.userId !== user.id || db.identityUser(provider.name, done.subject) !== user.id) throw new HttpError(403, 'check_failed');
+    db.transaction(function () { done.commit(clock()); });
+    return { checked: true };
+  }
+
   return {
+    beginCheck: beginCheck,
+    finishCheck: finishCheck,
     invite: function (request) { return invite(db, Object.assign({ now: clock(), origin: options.origin }, request)); },
     invitationLive: invitationLive,
     beginRegistration: beginRegistration,

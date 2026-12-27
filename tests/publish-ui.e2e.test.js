@@ -70,17 +70,35 @@ function linkedin(ctx, answers) {
   return calls;
 }
 
+/** Sign in through a browser as a writer does: Authorize, then LinkedIn's address with `code`, in this sign-in's state (or `state`). */
+async function comeBack(ctx, code, state) {
+  type(ctx, 'liClientIdInput', 'client-1');
+  await press(ctx, 'liOAuthConnectBtn');
+  var started = new URL(ctx.opened[ctx.opened.length - 1]).searchParams.get('state');
+  type(ctx, 'liAuthCodeInput', ' http://127.0.0.1:43821/linkedin/callback?code=' + code + '&state=' + (state || started) + ' ');
+  await press(ctx, 'liExchangeCodeBtn');
+  return started;
+}
+
+/** The desktop app's bridge stood in for: LinkedIn's return, in the sign-in's own state unless `over` says another. */
+function desktopReturn(ctx, over) {
+  ctx.win.electronAPI = {
+    startLinkedinOAuth: async function (payload) {
+      return Object.assign({ code: 'code-9', state: new URL(payload.authUrl).searchParams.get('state'), redirectUri: 'http://127.0.0.1/cb' }, over);
+    }
+  };
+}
+
 var PROFILE = { name: 'Hazel', authorUrn: 'urn:li:person:hazel' };
 
-test('a pasted code is exchanged for a token, kept with whose it is; without a code it says so', async function () {
+test('the address LinkedIn sent the browser to is exchanged for a token, kept with whose it is; without one it says so', async function () {
   await using(open(), async function (ctx) {
     var calls = linkedin(ctx, { exchangeLinkedinAuthCode: { accessToken: 'token-for-a-test' }, fetchLinkedinMemberProfile: PROFILE });
     await press(ctx, 'liExchangeCodeBtn');
-    assert.equal(status(ctx), 'Paste the ?code= value first.');
+    assert.equal(status(ctx), 'Paste the address LinkedIn sent your browser to first.');
     assert.equal(calls.length, 0);
 
-    type(ctx, 'liAuthCodeInput', ' code-1 ');
-    await press(ctx, 'liExchangeCodeBtn');
+    await comeBack(ctx, 'code-1');
     assert.equal(status(ctx), 'Connected as Hazel');
     assert.equal(calls[0][1].code, 'code-1');
     assert.equal(byId(ctx, 'liAccessTokenInput').value, 'token-for-a-test');
@@ -89,11 +107,29 @@ test('a pasted code is exchanged for a token, kept with whose it is; without a c
   });
 });
 
+test('an address from another sign-in, a code on its own, or one used already is refused in words', async function () {
+  await using(open(), async function (ctx) {
+    var calls = linkedin(ctx, { exchangeLinkedinAuthCode: { accessToken: 'token-for-a-test' }, fetchLinkedinMemberProfile: PROFILE });
+    var first = await comeBack(ctx, 'code-1', 'another-state');
+    assert.match(first, /^[0-9a-f]{64}$/);
+    assert.match(status(ctx), /isn’t from the sign-in you started here/);
+    type(ctx, 'liAuthCodeInput', 'code-1');
+    await press(ctx, 'liExchangeCodeBtn');
+    assert.match(status(ctx), /Paste the whole address/);
+    assert.equal(calls.length, 0, 'nothing was exchanged');
+
+    assert.notEqual(await comeBack(ctx, 'code-1'), first, 'each sign-in has a state of its own');
+    assert.equal(status(ctx), 'Connected as Hazel');
+    await press(ctx, 'liExchangeCodeBtn');
+    assert.match(status(ctx), /isn’t from the sign-in you started here/, 'a sign-in is used once');
+    assert.doesNotMatch(JSON.stringify(Object.assign({}, ctx.win.localStorage)), new RegExp(first), 'and never stored');
+  });
+});
+
 test('a failed exchange or check says what LinkedIn said, or its own words when nothing was said', async function () {
   await using(open(), async function (ctx) {
     linkedin(ctx, { exchangeLinkedinAuthCode: new Error('bad code'), fetchLinkedinMemberProfile: new Error('') });
-    type(ctx, 'liAuthCodeInput', 'code-1');
-    await press(ctx, 'liExchangeCodeBtn');
+    await comeBack(ctx, 'code-1');
     assert.equal(status(ctx), 'bad code');
     await press(ctx, 'liVerifyTokenBtn');
     assert.equal(status(ctx), 'Verification failed');
@@ -120,7 +156,7 @@ test('in a browser, Connect opens LinkedIn’s page and waits for the code; a se
     type(ctx, 'liClientIdInput', 'client-1');
     await press(ctx, 'liOAuthConnectBtn');
     assert.match(ctx.opened[0], /linkedin\.com.*client-1/);
-    assert.match(status(ctx), /copy \?code=/);
+    assert.match(status(ctx), /paste the whole address/);
     assert.equal(ctx.doc.activeElement, byId(ctx, 'liAuthCodeInput'));
 
     ctx.win.WriteOnPublish.buildLinkedinOAuthUrl = function () { throw new Error('Enter your Client ID first.'); };
@@ -134,23 +170,41 @@ test('in a browser, Connect opens LinkedIn’s page and waits for the code; a se
 
 test('in the desktop app, Connect takes the code from the browser and exchanges it; with no secret it waits', async function () {
   await using(open(), async function (ctx) {
-    ctx.win.electronAPI = { startLinkedinOAuth: async function () { return { code: 'code-9', redirectUri: 'http://127.0.0.1/cb' }; } };
+    desktopReturn(ctx);
     var calls = linkedin(ctx, { exchangeLinkedinAuthCode: { accessToken: 'token-for-a-test' }, fetchLinkedinMemberProfile: PROFILE });
     type(ctx, 'liClientIdInput', 'client-1');
     await press(ctx, 'liOAuthConnectBtn');
     assert.match(status(ctx), /enter the client secret/);
     assert.equal(byId(ctx, 'liAuthCodeInput').value, 'code-9');
 
-    ctx.win.electronAPI.startLinkedinOAuth = async function () { return { redirectUri: 'http://127.0.0.1/cb' }; };
+    desktopReturn(ctx, { code: undefined });
     await press(ctx, 'liOAuthConnectBtn');
     assert.equal(byId(ctx, 'liAuthCodeInput').value, '');
 
     type(ctx, 'liClientSecretInput', 'secret-for-a-test');
-    ctx.win.electronAPI.startLinkedinOAuth = async function () { return { code: 'code-9', redirectUri: 'http://127.0.0.1/cb' }; };
+    desktopReturn(ctx, { state: 'another-state' });
+    await press(ctx, 'liOAuthConnectBtn');
+    assert.match(status(ctx), /isn’t from the sign-in you started here/);
+    assert.equal(calls.length, 0);
+
+    desktopReturn(ctx);
     await press(ctx, 'liOAuthConnectBtn');
     assert.equal(status(ctx), 'Connected as Hazel');
     assert.equal(calls[0][1].redirectUri, 'http://127.0.0.1/cb');
     assert.match(toasts(ctx), /Connected LinkedIn: Hazel/);
+  });
+});
+
+test('in the desktop app, a code taken before the client secret was typed is exchanged as it stands', async function () {
+  await using(open(), async function (ctx) {
+    desktopReturn(ctx);
+    var calls = linkedin(ctx, { exchangeLinkedinAuthCode: { accessToken: 'token-for-a-test' }, fetchLinkedinMemberProfile: PROFILE });
+    type(ctx, 'liClientIdInput', 'client-1');
+    await press(ctx, 'liOAuthConnectBtn');
+    type(ctx, 'liClientSecretInput', 'secret-for-a-test');
+    await press(ctx, 'liExchangeCodeBtn');
+    assert.equal(calls[0][1].code, 'code-9');
+    assert.equal(status(ctx), 'Connected as Hazel');
   });
 });
 
