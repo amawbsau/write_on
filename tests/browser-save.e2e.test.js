@@ -156,6 +156,32 @@ test('the same file opened again is the draft it is; another of the same name is
   await appDom.closeApp(ctx.dom);
 });
 
+test('opened again after both moved on, Keep mine is asked once, and the next Save writes', async function () {
+  var pick = {};
+  var ctx = await opened(pick);
+  await type(ctx, ' Mine.');
+  pick.file.outside('# Quarterly report\n\nTheirs.\n');
+  await press(ctx, 'menuOpenMd');
+  assert.match(alertBox(ctx).textContent, /^report\.md is already this draft, and the draft has changes/);
+  await choose(ctx, 'Keep mine');
+  await press(ctx, 'menuSaveMd');
+  assert.equal(alertShown(ctx), false);
+  assert.match(pick.file.text, /Mine\./);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('opened again when only the file moved on, Load brings the draft up to date in place', async function () {
+  var pick = {};
+  var ctx = await opened(pick);
+  var id = ctx.App.getDoc().id;
+  pick.file.outside('# Quarterly report\n\nTheirs.\n');
+  await press(ctx, 'menuOpenMd');
+  await choose(ctx, 'Load');
+  assert.equal(ctx.App.getDoc().id, id);
+  assert.match(ctx.doc.querySelector('#pageView').textContent, /Theirs\./);
+  await appDom.closeApp(ctx.dom);
+});
+
 test('a draft of no file downloads as before; Save as… asks where; a picker closed changes nothing', async function () {
   var pick = { file: disk.fileOf('new.md', '') };
   var ctx = await open(pick);

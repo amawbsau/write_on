@@ -82,9 +82,9 @@
       return holds(id) ? held[id].handle.name : '';
     }
 
-    /** The draft `id` is kept in the file `res` was read from (open's or read's answer). */
+    /** The draft `id` is kept in the file `res` was read from (open's or read's answer), known as it was then. */
     function keep(id, res) {
-      held[id] = Object.assign({ handle: res.handle, mark: null }, res.seen);
+      held[id] = Object.assign({ handle: res.handle, mark: mark(id) }, res.seen);
     }
 
     /** A picker's answer: `run`'s, { canceled } when it was closed, or null when the browser won't show it here. */

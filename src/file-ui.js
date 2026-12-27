@@ -368,14 +368,15 @@
     }
 
     /**
-     * A file main read for File › Open, a launch or Open Recent, or a browser's picker gave. A file no draft is kept in opens
-     * as a new draft. One a draft already has shows that draft, with no second draft of it (EL-05):
+     * A file main read for File › Open, a launch or Open Recent, or a browser's picker
+     * gave. A file no draft is kept in opens as a new draft. One a draft already has shows that draft, with no second draft of it (EL-05):
      * when its words are the file's that is all; when they differ, the writer chooses.
      */
     async function opened(res) {
       var doc = await draftIn(res);
       if (!doc) return show(res, null);
       told.path = null; // main read the file, so it knows it now, whatever it said before: ask again
+      if (res.handle) files.keep(doc.id, res);
       if (app.activeDoc() !== doc) app.switchDraft(doc.id);
       if (textOf(app.parseOpenedMarkdown(res.content, res.filePath)) !== textOf(doc)) {
         return ask(doc, res.filePath, FileStatus.openedWords, function () { return Promise.resolve(res); });
