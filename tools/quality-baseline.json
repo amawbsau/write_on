@@ -8,8 +8,8 @@
   "src/app.js": {
     "lines": 0.763,
     "branches": 0.606,
-    "overComplexity": 29,
-    "overCrap": 31
+    "overComplexity": 26,
+    "overCrap": 27
   },
   "src/audio.js": {
     "lines": 0.537,
