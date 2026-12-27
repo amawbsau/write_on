@@ -354,12 +354,19 @@ test('ADR 0083: asked for the passkey again, the page says so where the change w
   await click(ctx, 'accountCodesDoneBtn');
 
   server.checkAgain = true;
+  ctx.doc.querySelector('[data-remove-passkey]').click();
+  await settle();
+  await click(ctx, 'accountConfirmBtn');
+  assert.equal(server.passkeys.length, 2);
+  assert.match(line(ctx, 'accountPasskeysStatus'), /Passkey removed/);
+
+  server.checkAgain = true;
   await click(ctx, 'accountDeleteBtn');
   $(ctx, 'accountConfirmName').value = 'Writer';
   $(ctx, 'accountConfirmName').dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
   await click(ctx, 'accountConfirmBtn');
   assert.equal(server.deleted, true);
-  assert.equal(passkey.used, 4);
-  assert.deepEqual(said, Array(4).fill('Use your passkey once more, to show it’s you…'));
+  assert.equal(passkey.used, 5);
+  assert.deepEqual(said, Array(5).fill('Use your passkey once more, to show it’s you…'));
   await appDom.closeApp(ctx.dom);
 });

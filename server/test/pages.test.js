@@ -10,7 +10,7 @@ function store() {
   var db = openDatabase(':memory:');
   db.createUser({ id: 'u1', name: 'Ada', admin: false, now: 1 });
   var t = 1000;
-  return { db: db, pages: pagesLib.createPages({ db: db, clock: function () { t += 1; return t; } }) };
+  return { db: db, later: function (ms) { t += ms; }, pages: pagesLib.createPages({ db: db, clock: function () { t += 1; return t; } }) };
 }
 
 test('an @name is trimmed, loses its @ and its capitals; anything but text is refused', function () {
@@ -260,6 +260,74 @@ test('changing the @name: every old address sends readers on, and no one else ca
   assert.equal(s.pages.claim('u1', 'ada'), 'ada', 'the writer may take their old name back');
   assert.equal(s.pages.published('ada', 'u').html, '<p>one</p>');
   assert.deepEqual(s.pages.published('ada-writes', 'u'), { moved: '/@ada/u' });
+  s.db.close();
+});
+
+// ADR 0088: a name that leads readers to a writer is never another's.
+function oldNames(s, userId) {
+  return s.pages.exported(userId).oldHandles;
+}
+
+test('security: a writer with pages keeps three old @names: a fourth change is refused, and one of their own is always theirs', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p>one</p>' });
+  ['ada-2', 'ada-3', 'ada-4'].forEach(function (name) { s.pages.claim('u1', name); });
+  assert.throws(function () { s.pages.claim('u1', 'ada-5'); }, { status: 409, code: 'old_names_kept' });
+  assert.throws(function () { s.pages.claim('u2', 'ada'); }, { status: 409, code: 'handle_taken' }, 'none was let go');
+  s.later(365 * 86400000);
+  assert.throws(function () { s.pages.claim('u1', 'ada-5'); }, { code: 'old_names_kept' }, 'however long they wait');
+  assert.equal(s.pages.handle('u1'), 'ada-4', 'nothing changed');
+  ['ada', 'ada-3', 'ada-2', 'ada-4', 'ada'].forEach(function (name) { assert.equal(s.pages.claim('u1', name), name); });
+  assert.deepEqual(oldNames(s, 'u1').sort(), ['ada-2', 'ada-3', 'ada-4'], 'going back makes no new name');
+  assert.deepEqual(s.pages.namesInUse(), ['ada', 'ada-2', 'ada-3', 'ada-4']);
+  s.pages.unpublish('u1', 'd1');
+  assert.throws(function () { s.pages.claim('u1', 'ada-5'); }, { code: 'old_names_kept' }, 'a page taken down still answers at its old addresses');
+  s.db.close();
+});
+
+test('security: a writer with nothing to read may change more, three times in a week, the oldest name let go', function () {
+  var s = withPeople();
+  ['ada-2', 'ada-3', 'ada-4'].forEach(function (name) { s.pages.claim('u1', name); });
+  assert.throws(function () { s.pages.claim('u1', 'ada-5'); }, { status: 429, code: 'too_many_names' });
+  assert.equal(s.pages.claim('u1', 'ada-3'), 'ada-3', 'their own is no new name');
+  assert.equal(s.pages.claim('u1', 'ada-4'), 'ada-4');
+  // As a server started again: the count is what the database holds.
+  var restarted = pagesLib.createPages({ db: s.db, clock: function () { return 2000; } });
+  assert.throws(function () { restarted.claim('u1', 'ada-5'); }, { code: 'too_many_names' });
+  s.later(7 * 86400000);
+  assert.equal(s.pages.claim('u1', 'ada-5'), 'ada-5');
+  assert.deepEqual(oldNames(s, 'u1'), ['ada-2', 'ada-3', 'ada-4']);
+  assert.equal(s.pages.claim('u2', 'ada'), 'ada', 'let go: it led nowhere');
+  s.pages.setIndex('u1', true);
+  assert.throws(function () { s.pages.claim('u1', 'ada-6'); }, { code: 'old_names_kept' }, 'with the index on, they lead to it');
+  s.db.close();
+});
+
+test('a writer who had more than three old @names keeps every one', function () {
+  var s = withPeople();
+  s.pages.publish('u1', { draftId: 'd1', title: 'T', slug: 't', html: '<p>one</p>' });
+  for (var i = 1; i <= 5; i += 1) s.db.prepare('INSERT INTO handle_redirects (handle, user_id, created_at) VALUES (?, ?, ?)').run('old-' + i, 'u1', i);
+  assert.throws(function () { s.pages.claim('u1', 'ada-2'); }, { code: 'old_names_kept' });
+  assert.deepEqual(oldNames(s, 'u1'), ['old-1', 'old-2', 'old-3', 'old-4', 'old-5']);
+  assert.deepEqual(s.pages.published('old-1', 't'), { moved: '/@ada/t' });
+  assert.equal(s.pages.claim('u1', 'old-1'), 'old-1', 'and may go back to any');
+  assert.equal(oldNames(s, 'u1').length, 5);
+  s.db.close();
+});
+
+test('security: a deleted writer\'s @names, the current one and the old, are no one\'s again', function () {
+  var s = withPeople();
+  s.pages.claim('u1', 'ada-two');
+  s.pages.claim('u2', 'bo');
+  s.db.prepare('DELETE FROM users WHERE id = ?').run('u1');
+  ['ada', 'ada-two'].forEach(function (name) {
+    assert.throws(function () { s.pages.claim('u2', name); }, { status: 409, code: 'handle_taken' }, name);
+  });
+  s.db.createUser({ id: 'u3', name: 'Ada', admin: false, now: 1 });
+  assert.throws(function () { s.pages.claim('u3', 'ada'); }, { status: 409, code: 'handle_taken' }, 'nor on a first claim');
+  assert.deepEqual(s.db.prepare('SELECT * FROM reserved_handles').all().map(function (r) { return Object.assign({}, r); }),
+    [{ handle: 'ada' }, { handle: 'ada-two' }], 'the names alone, in the alphabet\'s order');
+  assert.deepEqual(s.pages.namesInUse(), [], 'and have no host');
   s.db.close();
 });
 

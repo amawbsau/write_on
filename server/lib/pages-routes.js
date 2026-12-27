@@ -9,7 +9,8 @@
 //   GET    /api/pages                               -> { handle, name, index, typeface, pages, oldSlugs, site? }   handle null until claimed;
 //                                                      site and each page's address with writers' subdomains on; oldSlugs the addresses
 //                                                      their pages had before, which a new page takes only by saying so (ADR 0061)
-//   PUT    /api/pages/handle  { handle }            -> { handle, site? }   claims it, or changes it (old one redirects)
+//   PUT    /api/pages/handle  { handle }            -> { handle, site? }   claims it, or changes it (old one redirects); 409 handle_taken,
+//                                                      old_names_kept (three lead to their pages); 429 too_many_names (ADR 0088)
 //   POST   /api/pages  { draftId, title, slug, html, images?, drawings?, hideFromSearch?, takeOldSlug? }
 //                                                   -> 201 { page } new, at the slug asked for (400 bad_slug, 409 slug_taken: one a page of
 //                                                      theirs has, or had unless takeOldSlug is true: the old address then leads to this

@@ -472,11 +472,11 @@ test('security: removing a passkey ends the person\'s other sessions; the one as
   } finally { await s.running.close(); }
 });
 
-test('security: a new passkey, new recovery codes and deleting the account need a passkey used in the last five minutes (ADR 0083)', async function () {
+test('security: a new passkey, removing one, new recovery codes and deleting the account need a passkey used in the last five minutes (ADR 0083)', async function () {
   var s = await h.server();
   try {
     var bo = (await h.twoPeople(s)).bo;
-    var asks = [['POST', '/api/auth/passkeys/begin', {}], ['POST', '/api/account/recovery-codes', undefined], ['DELETE', '/api/account', { confirm: 'Writer' }]];
+    var asks = [['POST', '/api/auth/passkeys/begin', {}], ['DELETE', q('/api/account/passkey', s.device.credentials[1].id), undefined], ['POST', '/api/account/recovery-codes', undefined], ['DELETE', '/api/account', { confirm: 'Writer' }]];
     lastChecked(s, 5);
     for (var i = 0; i < asks.length; i += 1) {
       var refused = await call(s, asks[i][0], asks[i][1], asks[i][2], { cookie: bo });
@@ -515,6 +515,32 @@ test('security: the check takes only the person\'s own passkey, in their own ses
     var answer = s.device.signIn(bare.json.options, { credential: s.device.credentials[1] });
     answer.response.userHandle = null;
     assert.equal((await call(s, 'POST', '/api/auth/check/finish', { ceremony: bare.json.ceremony, response: answer }, { cookie: bo })).status, 200);
+  } finally { await s.running.close(); }
+});
+
+test('a writer who has lost a passkey removes it after using another, or with a recovery code (ADR 0088)', async function () {
+  var s = await h.server();
+  try {
+    var bo = (await h.twoPeople(s)).bo;
+    var codes = (await call(s, 'POST', '/api/account/recovery-codes', undefined, { cookie: bo })).json.recoveryCodes;
+    await addPasskey(s, bo);
+    var remove = function (n, cookie) { return call(s, 'DELETE', q('/api/account/passkey', s.device.credentials[n].id), undefined, { cookie: cookie }); };
+    lastChecked(s, 60);
+    assert.deepEqual((await remove(1, bo)).json, { error: 'check_again' });
+    assert.equal((await checkAgain(s, bo, s.device.credentials[2])).status, 200, 'the passkey they still have');
+    assert.deepEqual((await remove(1, bo)).json, { passkeys: 1, signedOut: 0 });
+
+    // The last one lost too: a recovery code, a new passkey, and the lost one goes, however long they take.
+    var back = (await call(s, 'POST', '/api/auth/recover', { code: codes[0] })).cookie;
+    lastChecked(s, 60);
+    assert.deepEqual((await remove(2, back)).json, { error: 'check_again' });
+    await addPasskey(s, back);
+    assert.deepEqual((await remove(2, back)).json, { passkeys: 1, signedOut: 1 });
+
+    // With a passkey to spare, the recovery code alone is enough while it is fresh.
+    await addPasskey(s, back);
+    var again = (await call(s, 'POST', '/api/auth/recover', { code: codes[1] })).cookie;
+    assert.equal((await remove(3, again)).json.passkeys, 1);
   } finally { await s.running.close(); }
 });
 

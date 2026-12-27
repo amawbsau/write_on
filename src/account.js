@@ -429,8 +429,10 @@
   }
 
   /** Removes one passkey, which signs every other device out: { ok, passkeys (how many are left), signedOut (how many sessions ended) }; never the last. */
-  function removePasskey(api, id) {
-    return api.del('/api/account/passkey?id=' + encodeURIComponent(id)).then(function (r) { return settled(r, 200); });
+  function removePasskey(api, id, keys) {
+    return shown(api, keys, function () {
+      return api.del('/api/account/passkey?id=' + encodeURIComponent(id)).then(function (r) { return settled(r, 200); });
+    });
   }
 
   /** Ten new codes, the old ones gone: { ok, recoveryCodes }, shown once and never kept. */
@@ -503,13 +505,16 @@
     return String(typed || '').trim() && !namesAccount(typed, user) ? 'Doesn’t match yet' : '';
   }
 
+  // What deleting does to their addresses, and to the @name (docs/adr/0088).
+  var NAMES_GO = ': their addresses stop working at once, and no one, you included, can claim the @name again';
+
   /** The writer's published pages as deleting the account takes them (HO-11); `kept` is { handle, pages } as the page last read them, null when it hasn't. */
   function pagesGoing(kept) {
-    if (!kept) return ', and any published pages with their index, feed and @name: their addresses stop working at once';
+    if (!kept) return ', and any published pages with their index, feed and @name' + NAMES_GO;
     if (!kept.handle) return '';
     var n = kept.pages.length;
     var pages = n > 1 ? 'your ' + n + ' published pages, ' : 'your published page, ';
-    return ', and ' + (n ? pages : '') + 'your index, its feed and your @name, @' + kept.handle + ': their addresses stop working at once';
+    return ', and ' + (n ? pages : '') + 'your index, its feed and your @name, @' + kept.handle + NAMES_GO;
   }
 
   /** What deleting the account asks, saying all that goes (HO-11). */
