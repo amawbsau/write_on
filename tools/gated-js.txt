@@ -132,6 +132,7 @@ src/full-screen.js
 src/goals-sync.js
 src/history.js
 src/hosted-ui.js
+src/inline-read-ui.js
 src/inline-render-ui.js
 src/inline-runs.js
 src/jargon.js
