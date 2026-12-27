@@ -17,6 +17,7 @@
   /** A paragraph's text on the page, and what typing in counts as the first keystroke. */
   var EDITABLE = '#editorContainer .wo-editable';
   var TYPED_IN = EDITABLE + ', #docTitleInput';
+  var TAKE = '#editorContainer .wo-alt';
   /** On the page's root while the line is at the foot of the window, for whatever shares the foot. */
   var AT_FOOT = 'wo-start-foot';
 
@@ -166,8 +167,20 @@
     /** The focus leaving a paragraph: where its caret was. */
     function keepCaret(ev) {
       var editable = ev.target.closest(EDITABLE);
-      if (!editable) return;
-      kept = Starting.caretPlace(state.activeDocId, editable.closest('.wo-block').getAttribute('data-block-id'), app.caretOffsetIn(editable));
+      if (!editable || onPiece(editable)) return; // a caret on a take is no place to type: the one before it stays kept (fq-34)
+      var blockId = editable.closest('.wo-block').getAttribute('data-block-id');
+      var offset = app.caretOffsetIn(editable);
+      // The selection gone on ahead of the focus (a press elsewhere): the place just kept for this paragraph is the better one.
+      if (offset === -1 && kept && kept.blockId === blockId && kept.docId === state.activeDocId) return;
+      kept = Starting.caretPlace(state.activeDocId, blockId, offset);
+    }
+
+    /** Whether the selection is in the paragraph on a piece that takes no typing (a take, a note, a picture). */
+    function onPiece(editable) {
+      var sel = window.getSelection();
+      var node = sel && sel.rangeCount && editable.contains(sel.anchorNode) ? sel.anchorNode : null;
+      var inside = node && (node.nodeType === 1 ? node : node.parentElement);
+      return Boolean(inside) && inside !== editable && Boolean(inside.closest('[contenteditable="false"]'));
     }
 
     function pageBlockIds() {
@@ -196,6 +209,30 @@
       return focusLost() && backToCaret();
     }
 
+    /** A press on a word's take, before the browser moves the caret onto it: where the caret is now is where it was. */
+    function keepCaretAtTake(ev) {
+      var at = document.activeElement;
+      var sel = window.getSelection();
+      if (!ev.target.closest(TAKE) || !at.matches(EDITABLE) || !sel.rangeCount || !sel.isCollapsed || !at.contains(sel.anchorNode)) return;
+      keepCaret({ target: at });
+    }
+
+    /** Whether the page has the keyboard but no caret to type at: none in the paragraph, or one on a piece that takes no typing. */
+    function caretAstray() {
+      var at = document.activeElement;
+      if (!at.matches(EDITABLE)) return false;
+      var sel = window.getSelection();
+      return !sel.rangeCount || !at.contains(sel.anchorNode) || onPiece(at);
+    }
+
+    /**
+     * After a takes list closed (fq-34): the caret back where it was before the list was opened, when
+     * the focus was left nowhere or the caret on the take itself, where the next key would type nothing.
+     */
+    function backFromTakes() {
+      return (focusLost() || caretAstray()) && backToCaret();
+    }
+
     function bind() {
       el('startOffer').setAttribute('aria-label', Starting.OFFER.name);
       el('startOfferLead').textContent = Starting.OFFER.lead;
@@ -211,6 +248,8 @@
       document.addEventListener('input', onInput);
       // In the capture phase: a title is drawn again by its own blur handler, and the caret must be read before that.
       document.addEventListener('blur', keepCaret, true);
+      // Before the browser's own answer to the press, which puts the caret on the take.
+      document.addEventListener('mousedown', keepCaretAtTake, true);
     }
 
     return {
@@ -221,7 +260,8 @@
       answered: answered,
       tellOfWrite: tellOfWrite,
       backToCaret: backToCaret,
-      backIfLost: backIfLost
+      backIfLost: backIfLost,
+      backFromTakes: backFromTakes
     };
   }
 

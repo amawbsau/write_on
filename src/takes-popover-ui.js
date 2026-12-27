@@ -493,9 +493,10 @@
         list.releaseAltWidth();
         finishTakeEdit();
         list.setAsideHeld(el('altPopover'));
-        // Closed under the keyboard (its ×, Keep, Cancel): the caret is back where it was, so the next
-        // key types (fq-34). By touch it stays away: the caret would bring the on-screen keyboard up.
-        if (!app.typingOnTouch()) app.backIfLost();
+        // Closed (its ×, Keep, Cancel) with the keyboard left nowhere, or on the take itself: the caret is
+        // back where it was, so the next key types (fq-34). By touch it stays away: the caret would
+        // bring the on-screen keyboard up.
+        if (!app.typingOnTouch()) app.backFromTakes();
       }).observe(el('altPopover'), { attributes: true, attributeFilter: ['class'] });
       el('altMoreBtn').addEventListener('click', function () {
         setAltMoreOpen(el('altMoreMenu').classList.contains('wo-hidden'));

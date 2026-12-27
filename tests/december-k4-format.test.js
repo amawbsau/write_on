@@ -47,6 +47,9 @@ test('lines that are not words are left: an empty line, a rule, a table\'s row, 
   assert.equal(next.text, '**One.**\n\n---\n\n| a | b |\n|---|---|\n\n```\ncode\n```\n\n:::alt [2]\n**Two.**\n:::');
   assert.equal(FormatMarks.inSource(next.text, next.start, next.end, '**').text, bare);
   assert.deepEqual(FormatMarks.inSource('\n\n', 0, 2, '**'), { text: '\n\n', start: 0, end: 2 }, 'no words at all: nothing changes');
+  // What the working text says in comments, and a picture's data, are not words either.
+  var kept = '<!-- title: Pioneers -->\n\nOne.\n\n<!-- img:p1 {"alt":""} -->\ndata:image/png;base64,iVBORw0KGgo=\n\n<!-- card -->';
+  assert.equal(FormatMarks.inSource(kept, 0, kept.length, '*').text, kept.replace('One.', '*One.*'));
 });
 
 test('half a pair of marks at the selection\'s edge is not taken for words', function () {

@@ -270,8 +270,8 @@
     return { start: start, end: end };
   }
 
-  /** A line of Source with no words to format: a rule, a table's row, a fence, or a frame of the working text. */
-  var NOT_WORDS = /^\s*(?:(?:```|~~~|:::|\|).*|([-*_])(?:\s*\1){2,}\s*)$/;
+  /** A line of Source with no words to format: a rule, a table's row, a fence, a comment or a picture's data, or a frame of the working text. */
+  var NOT_WORDS = /^\s*(?:(?:```|~~~|:::|\||<!--|data:[a-z]+\/).*|([-*_])(?:\s*\1){2,}\s*)$/;
   var FENCE = /^\s*(?:```|~~~)/gm;
   /** What stands before a line's words: a heading's, a quote's or a list item's mark. */
   var LINE_MARK = /^\s*(?:(?:#{1,6}|>|[-+*]|\d+[.)])\s+)*/;

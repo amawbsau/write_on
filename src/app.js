@@ -4940,7 +4940,7 @@
     typewriterOn: function () { return focusHelp().typewriter; },
     chooseView: chooseViewMode,
     backToCaret: startingUi.backToCaret,
-    backIfLost: startingUi.backIfLost, // a takes list closed under the keyboard (src/takes-popover-ui.js)
+    backFromTakes: startingUi.backFromTakes, // a takes list closed (src/takes-popover-ui.js)
     typeAfterTheDraft: typeAfterTheDraft
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
