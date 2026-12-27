@@ -629,7 +629,7 @@ id it needs (never a key).
 
 | Path | Holds |
 |---|---|
-| `main.js` | Starts the server from the environment; stops cleanly on SIGTERM and SIGINT |
+| `main.js` | Starts the server from the environment; stops cleanly on SIGTERM and SIGINT: requests under way get five seconds to finish, then every connection is closed |
 | `lib/config.js` | The settings, checked |
 | `lib/app.js` | The request handler: the routes and prefix routes, the error responses, the request log |
 | `lib/headers.js` | The security headers on every response |
