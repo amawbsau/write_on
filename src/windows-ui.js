@@ -46,7 +46,6 @@
     var before = { last: null, local: null }; // both as they were before the last write
     var waiting = {}; // what a draft that can't be changed here just now is to become (Windows.join)
     var heard = []; // [{ raw, at }]: the storage events' values of the last moment
-    var awaited = null; // a value read before its event came: the events until then are of older ones
     var made = {}; // { id: the draft kept apart here, as it was made }, until the page closes
     var told = {}; // { id: true }: the drafts kept apart that the writer has been told of
     var owed = false; // a save another window's makes necessary, put off
@@ -150,12 +149,15 @@
         copyId: function (text) { return 'doc_' + Sync.sum(text).replace(/\./g, '_'); },
         holds: function (id) { return id === state.activeDocId && busy(); }
       });
-      if (raw !== last) nowStored(raw, false);
       var held = Object.keys(out.waiting).some(function (id) { return !Windows.same(out.waiting[id], waiting[id]); });
       waiting = out.waiting;
       out.made.forEach(function (doc) { made[doc.id] = JSON.parse(JSON.stringify(doc)); });
+      var brought = held || out.taken.length + out.both.length + out.gone.length > 0;
+      // An event that came late with nothing new is of an older value: seen, but not what is stored.
+      if (raw !== last && (brought || raw === local)) nowStored(raw, false);
+      else if (raw !== last) past.push({ raw: raw, now: null, at: Date.now() });
       take(out);
-      return { lacks: out.lacks, brought: held || out.taken.length + out.both.length + out.gone.length > 0 };
+      return { lacks: out.lacks, brought: brought };
     }
 
     /**
@@ -193,7 +195,6 @@
       if (!unmet()) return holding() && meet(last).lacks;
       app.damagedUi.clear(app.docsKey); // set aside if it is damaged, before this window's save replaces it
       var raw = local = read(app.docsKey);
-      awaited = heard.some(function (h) { return h.raw === raw; }) ? null : raw;
       return meet(raw).lacks;
     }
 
@@ -306,15 +307,16 @@
 
     /**
      * The recovery copy brought up to what localStorage holds, if the window that stored it closed before it
-     * could. `than`: what this window knew there before.
+     * could, or wrote there late. `than`: what this window knew there before.
      */
     function keepRecovery(than) {
       if (alone || app.recoveryUi.isUnread()) return;
       app.device.update(app.docsKey, function (stored) {
         var raw = read(app.docsKey);
+        if (stored === raw) recovery = raw;
         if (!raw || stored === raw) return null;
         if (meetRecovery(stored, than)) return toRecover();
-        if (notOlder(stored, raw)) return null;
+        if (newestIn(stored) > newestIn(raw)) return null; // joined here already, and more than there is room for in localStorage
         recovery = raw;
         return raw;
       }).then(sayStored).catch(function () { /* the next save writes it */ });
@@ -326,19 +328,19 @@
       var than = local;
       var news = unmet() || (holding() && !busy());
       if ((news && meetStored()) || owed) answer();
-      else if (news) keepRecovery(than);
+      else if (news || (localHolds && recovery !== local)) keepRecovery(than);
       if (holding()) followSoon(HELD_MS);
     }
 
     /** The value heard just before `event`, not looked at yet: two so close are from two windows, and the later may not know the earlier. Whether it brought anything. */
     function meetPassed(event) {
       var before = heard[heard.length - 1];
-      return Boolean(before) && !awaited && before.raw !== event && Date.now() - before.at < CLOSE_MS && !known(before.raw) && meet(before.raw).brought;
+      return Boolean(before) && before.raw !== event && Date.now() - before.at < CLOSE_MS && !known(before.raw) && meet(before.raw).brought;
     }
 
     /** Whether the value of a storage event was written over before this window looked at it. */
     function overtaken(event) {
-      return !awaited && !known(event) && event !== read(app.docsKey);
+      return !known(event) && event !== read(app.docsKey);
     }
 
     /** Whether what is stored now lacks something of what is here, looked at again though it was met before. */
@@ -355,7 +357,6 @@
       heard.push({ raw: event, at: Date.now() });
       forgetSoon();
       var late = overtaken(event);
-      if (awaited === event) awaited = null;
       if (late && meet(event).brought) answer();
       else if (passed && storedLacks()) answer();
       else followSoon(FOLLOW_MS);
@@ -369,7 +370,8 @@
       return app.device.get(app.docsKey).then(function (raw) {
         if (raw === recovery || known(raw) || !(ev || notOlder(raw, local))) return;
         recovery = raw;
-        if (meet(raw).lacks) answer();
+        var out = meet(raw);
+        if (out.lacks || (out.brought && localHolds && storedLacks())) answer(); // or this window's next write there would be without them
       }).catch(function () { /* it couldn't be read: the next save looks again */ });
     }
 
