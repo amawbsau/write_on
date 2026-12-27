@@ -108,6 +108,7 @@ src/days.js
 src/desktop-ui.js
 src/device-db.js
 src/docx.js
+src/draft-actions-ui.js
 src/draft-lists.js
 src/drafts-ui.js
 src/drafts.js
