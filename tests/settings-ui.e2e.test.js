@@ -17,15 +17,22 @@ var byId = appDom.byId;
 
 var KEPT = path.join(__dirname, 'fixtures', 'settings-ui.json');
 
+/** Today as the law a week stores it (src/law-week.js). Its start is the one thing kept that moves with the calendar. */
+function today() {
+  var d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(function (n) { return String(n).padStart(2, '0'); }).join('-');
+}
+
 /** `actual` is what was kept when this was written on the code before the move. */
-function asKept(name, actual) {
+function asKept(name, seen) {
+  var actual = JSON.parse(JSON.stringify(seen).split(today()).join('<today>'));
   var kept = fs.existsSync(KEPT) ? JSON.parse(fs.readFileSync(KEPT, 'utf8')) : {};
   if (process.env.PIN_SETTINGS) {
     kept[name] = actual;
     var lines = Object.keys(kept).map(function (key) { return JSON.stringify(key) + ': ' + JSON.stringify(kept[key]); });
     fs.writeFileSync(KEPT, '{\n' + lines.join(',\n') + '\n}\n');
   }
-  assert.deepEqual(JSON.parse(JSON.stringify(actual)), kept[name], name);
+  assert.deepEqual(actual, kept[name], name);
 }
 
 function pause(ms) { return new Promise(function (r) { setTimeout(r, ms || 20); }); }
