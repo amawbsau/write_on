@@ -459,3 +459,69 @@ test('words and paragraphs chosen each way, and what is done with them, store an
     });
   });
 });
+
+test('a word\'s edges, a space chosen, ten words, a right press, the top of the window and a phone zoomed in, two paragraphs and •••', async function () {
+  var ctx = await open();
+  function put(texts) {
+    pin.show(ctx, { blocks: texts.map(function (t, i) { return { id: 'b' + i, type: 'p', variants: [t], activeVariant: 0 }; }), meta: {} }, 1, false);
+  }
+  function choose(row, from, to) {
+    var on = editables(ctx)[row];
+    on.focus();
+    pin.select(ctx, { node: on.firstChild, offset: from }, { node: on.firstChild, offset: to });
+  }
+  function words(row) { return ctx.App.getDoc().blocks[row].variants[0]; }
+  function chosen() { return Array.from(pin.page(ctx).querySelectorAll('.is-multi-selected'), function (n) { return n.getAttribute('data-block-id'); }); }
+
+  put(['The \'boats\' and the -tide- came.']); // marks at a word's ends stay out of its take
+  choose(0, 7, 7);
+  pin.press(ctx, '/', { ctrlKey: true });
+  assert.equal(words(0), 'The \'{boats || boats}\' and the -tide- came.');
+  put(['The boats came.']); // only a space chosen: the word it follows
+  choose(0, 9, 10);
+  pin.press(ctx, '/', { ctrlKey: true });
+  assert.equal(words(0), 'The {boats || boats} came.');
+
+  var ten = 'One two three four five six seven eight nine ten.';
+  put([ten, ten.replace('ten', 'ten eleven'), ten.replace(' ten', '')]); // ten words are a paragraph's own takes, nine a take of words
+  choose(0, 0, ten.length);
+  byId(ctx, 'selAltBtn').click();
+  assert.equal(ctx.state.altTarget.mode, 'block');
+  assert.equal(words(0), ten);
+  choose(2, 0, ten.length - 4);
+  byId(ctx, 'selAltBtn').click();
+  assert.equal(ctx.state.altTarget.mode, 'inline');
+
+  put(['One.', 'Two.', 'Three.']);
+  ctx.App.setMultiBlockSelection('b0', 'b1');
+  mouse(ctx, 'mousedown', pin.blocksOn(ctx)[2], { button: 2 }); // the right button leaves them chosen, for its menu
+  assert.deepEqual(chosen(), ['b0', 'b1']);
+  mouse(ctx, 'mousedown', pin.blocksOn(ctx)[2]);
+  assert.deepEqual(chosen(), []);
+  ctx.App.setMultiBlockSelection('b0', 'b1');
+  choose(2, 0, 3); // words chosen with no press, as a finger's handles do: the paragraphs are let go
+  assert.deepEqual([chosen(), ctx.state.multiBlockSelection], [[], null]);
+  mouse(ctx, 'mousedown', pin.blocksOn(ctx)[2]);
+  pin.blocksOn(ctx)[0].getBoundingClientRect = function () { return { left: 0, top: -20, right: 9, bottom: 9, width: 9, height: 29 }; };
+  mouse(ctx, 'mousemove', ctx.doc.body, { clientY: 0 }); // no height at all: some browsers' last word of a drag
+  assert.deepEqual(chosen(), []);
+  mouse(ctx, 'mousemove', ctx.doc.body, { clientY: 1 });
+  assert.deepEqual(chosen(), ['b0', 'b1', 'b2']);
+
+  put(['One two.', 'Three four.']); // + Take takes no words from two paragraphs
+  pin.select(ctx, { node: editables(ctx)[0].firstChild, offset: 4 }, { node: editables(ctx)[1].firstChild, offset: 5 });
+  assert.equal(ctx.state.selectionState.multiBlock, true);
+  byId(ctx, 'selAltBtn').click();
+  assert.deepEqual([words(0), words(1)], ['One two.', 'Three four.']);
+  byId(ctx, 'selMoreBtn').click(); // its menu opens a little under it
+  assert.equal(byId(ctx, 'contextMenu').style.top, '46px');
+
+  put(['One.', 'Two words here.']);
+  pin.layOutRanges(ctx.win, true);
+  Object.defineProperty(ctx.win, 'visualViewport', { configurable: true, value: { width: 390, height: 300, offsetTop: 120 } });
+  pointer(ctx, 'pointerdown', editables(ctx)[1], 'touch');
+  choose(1, 0, 3);
+  assert.equal(byId(ctx, 'selectionToolbar').style.top, '192px'); // above it would be over the top of what is seen
+  delete ctx.win.visualViewport;
+  await pin.close(ctx);
+});
