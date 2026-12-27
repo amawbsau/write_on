@@ -95,8 +95,7 @@
         pasteBlocks(blk, parts, text);
         return true;
       }
-      var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
-      blk.variants[blk.activeVariant] = parts.beforeMd + md + parts.afterMd;
+      blk.variants[blk.activeVariant] = kind === 'link' ? textWithNewLink(parts, Links.normalizeUrl(text)) : parts.beforeMd + text + parts.afterMd;
       renderSingleBlock(blockId);
       caretBeforeTail(blockId, parts.afterMd);
       saveToStorage();
@@ -240,8 +239,9 @@
       openLinkPopover(target, rect && rect.width ? rect : info.editable.getBoundingClientRect(), true);
     }
 
-    /** The block's text with the new link in it: the selected words linked, or the address itself at the caret. */
+    /** The block's text with the new link in it: the selected words linked, out of any link they were in, or the address itself at the caret. */
     function textWithNewLink(parts, url) {
+      if (parts.format) return parts.format.link(url);
       var spacer = !parts.selectedMd && /\S$/.test(parts.beforeMd) ? ' ' : '';
       return parts.beforeMd + spacer + Links.markdown(parts.selectedMd, url) + parts.afterMd;
     }

@@ -104,9 +104,12 @@
     return TITLES[source];
   }
 
+  /** A link's or a new thought's Markdown: group 1 is its words. */
+  var WORDS_IN = /\[((?:\\.|[^\]\\\n[])+)\](?:\([^()\s]+\)|\{\.newthought\})/g;
+
   /** A take as plain words, clipped to the Keep button's length at a space. */
   function clipTake(take) {
-    var text = String(take == null ? '' : take).replace(/\*\*|__|~~|[*`]/g, '').replace(/\s+/g, ' ').trim();
+    var text = String(take == null ? '' : take).replace(WORDS_IN, '$1').replace(/\*\*|__|~~|[*`]/g, '').replace(/\s+/g, ' ').trim();
     if (text.length <= KEEP_CHARS) return text;
     var cut = text.slice(0, KEEP_CHARS);
     var space = cut.lastIndexOf(' ');

@@ -12,6 +12,7 @@
   var MdImport = sibling('WriteOnMdImport', './md-import.js');
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
+  var Links = sibling('WriteOnLinks', './links.js');
   var Tables = sibling('WriteOnTables', './tables.js');
   var Citations = sibling('WriteOnCitations', './citations.js');
   var References = sibling('WriteOnReferences', './references.js');
@@ -158,6 +159,39 @@
     [/(?<!\w)_[^_\n]+_$/, /^_[^_\n]+_(?!\w)/, 1]
   ];
 
+  /** Struck words that touch: ends the left, starts the right. What is inside joins too. */
+  var STRUCK_RUNS = [/(?<!\{)~~[^~\n]+~~$/, /^~~[^~\n]+~~(?!\})/];
+
+  /** The two halves of a link cut in two, touching again in the same marks, as the one link they were; null for anything else. */
+  function joinLinks(a, b) {
+    var ends = /\)([*~]*)$/.exec(a);
+    var opens = /^([*~]*)\[/.exec(b);
+    if (!ends || !opens || ends[1] !== opens[1].split('').reverse().join('')) return null;
+    var before = a.slice(0, a.length - ends[1].length);
+    var after = b.slice(opens[1].length);
+    var left = Links.find(before).pop();
+    var right = Links.find(after)[0];
+    if (!left || !right || left.end !== before.length || right.start !== 0 || left.href !== right.href) return null;
+    return joinInside(before.slice(0, -(left.href.length + 3)), after.slice(1));
+  }
+
+  /** What is inside two halves, joined; null where its * would run into what they touch and be read as something else. */
+  function joinInside(a, b) {
+    var md = joinMarkdownSegments(a, b);
+    var clash = /\*(?:\S|$)|\S\*/.test(a.slice(-1) + b[0]);
+    return clash && md === a + b ? null : md;
+  }
+
+  var THOUGHT_END = ']{.newthought}';
+
+  /** `md` after `out`, the parts of a new thought cut in two made one again. */
+  function joinThoughts(out, md) {
+    var hit = out.slice(-THOUGHT_END.length) === THOUGHT_END ? Notes.readAt(md, 0) : null;
+    var one = hit && hit.token.kind === 'newthought' ? joinInside(out.slice(0, -THOUGHT_END.length), md.slice(1)) : null;
+    return one === null ? out + md : one;
+  }
+
+
   function joinMarkdownSegments(left, right) {
     var a = String(left == null ? '' : left);
     var b = String(right == null ? '' : right);
@@ -165,6 +199,10 @@
     if (!b) return a;
 
     // Only merge touching closed runs of the exact same delimiter level
+    var link = joinLinks(a, b);
+    if (link !== null) return link;
+    var struck = STRUCK_RUNS[0].test(a) && STRUCK_RUNS[1].test(b) ? joinInside(a.slice(0, -2), b.slice(2)) : null;
+    if (struck !== null) return struck;
     var run = MERGEABLE_RUNS.filter(function (r) { return r[0].test(a) && r[1].test(b); })[0];
     return run ? a.slice(0, -run[2]) + b.slice(run[2]) : a + b;
   }
@@ -192,6 +230,7 @@
 
   /** `after` without its first spaces, inside marks or not, when `before` already ends in one or in an opening bracket. */
   function closeSpaces(before, after) {
+    if (/[ \t]\]\([^()\s]+\)$/.test(before) && joinLinks(before, after)) return after.replace(/^\[[ \t]+/, '['); // both in the one link
     return /(?:[ \t]|\()[*_]*$/.test(before) ? after.replace(/^([*_]*)[ \t]+/, '$1') : after;
   }
 
@@ -240,7 +279,7 @@
         if (tok.kind === 'alt') return serializeAltToken(tok);
         return '';
       })
-      .join('');
+      .reduce(joinThoughts, '');
   }
 
   /** Stands where a take's words go, to see how the paragraph reads with a plain word there. */
@@ -300,7 +339,7 @@
   /** What an inline token leaves in the settled text: '' for one left out. */
   function cleanToken(tok, keepNotes) {
     if (tok.kind === 'text') return tok.value;
-    if (tok.kind === 'alt') return shownOption(tok);
+    if (tok.kind === 'alt') return keepNotes ? shownOption(tok) : Notes.withoutThoughts(shownOption(tok));
     return tok.kind === 'ghost' ? '' : resolveNoteToken(tok, keepNotes);
   }
 
@@ -1134,6 +1173,7 @@
     newTakesHold: newTakesHold,
     resolveInlineClean: resolveInlineClean,
     parseInlineRuns: parseInlineRuns,
+    linkRuns: InlineRuns.linkRuns,
     createInlineRunRegex: createInlineRunRegex,
     INLINE_ATOMS: INLINE_ATOMS,
     readsFlat: function (text) { return readInline(String(text == null ? '' : text)).flat; },

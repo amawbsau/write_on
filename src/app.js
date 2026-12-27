@@ -3309,7 +3309,8 @@
     var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
     var wsMatch = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
     var leadWs = wsMatch ? wsMatch[1] : '';
-    var coreMd = wsMatch ? wsMatch[2] : parts.selectedMd.trim();
+    // {~~ opens a ghost, so a take can't begin with struck words: struck words alone are taken unstruck.
+    var coreMd = (wsMatch ? wsMatch[2] : parts.selectedMd.trim()).replace(/^~~([^~\n]+)~~$/, '$1');
     var trailWs = wsMatch ? wsMatch[3] : '';
     if (!coreMd) return;
 
@@ -3570,7 +3571,7 @@
     var visEnd = measureVisibleOffsetAtBoundary(selInfo.editable, parts.range.endContainer, parts.range.endOffset);
     pushUndoSnapshot();
     var combined = Core.joinMarkdownSegments(parts.beforeMd, ws[1] + Formats.toggleStrike(ws[2]) + ws[3]);
-    blk.variants[blk.activeVariant] = Core.joinMarkdownSegments(combined, parts.afterMd);
+    blk.variants[blk.activeVariant] = parts.format ? parts.format.toggle('struck') : Core.joinMarkdownSegments(combined, parts.afterMd);
     renderSingleBlock(selInfo.blockId);
     scheduleSave();
     selectPlainOffsetRangeInEditable(blockEditable(selInfo.blockId), visStart, visEnd);
@@ -3721,7 +3722,8 @@
     pushUndoSnapshot();
     var combined = Core.joinMarkdownSegments(parts.beforeMd, leadWs + nextCore + trailWs);
     combined = Core.joinMarkdownSegments(combined, parts.afterMd);
-    blk.variants[blk.activeVariant] = combined;
+    // On part of a link, struck words or a new thought, the words keep it (src/part-format.js).
+    blk.variants[blk.activeVariant] = parts.format ? parts.format.toggle(marker === '**' ? 'bold' : 'italic') : combined;
     renderSingleBlock(selInfo.blockId);
     state.liveFormatEntered = null;
 

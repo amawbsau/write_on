@@ -17674,6 +17674,14 @@ module.exports = {
     return out;
   }
 
+  /** The address of words that are all one link, whatever marks are round it; '' for any others. */
+  function wholeHref(raw) {
+    var str = String(raw == null ? '' : raw).trim();
+    var links = find(str);
+    var rest = links.length === 1 ? str.slice(0, links[0].start) + str.slice(links[0].end) : ' ';
+    return /^[*_]*$/.test(rest) ? links[0].href : '';
+  }
+
   /** The raw text with its nth link's [words](address) replaced by what `make` returns for it. */
   function rewrite(raw, n, make) {
     var str = String(raw == null ? '' : raw);
@@ -17738,6 +17746,7 @@ module.exports = {
     replace: replace,
     unlink: unlink,
     nth: nth,
+    wholeHref: wholeHref,
     pasteKind: pasteKind,
     bareBefore: bareBefore
   };
@@ -19682,6 +19691,13 @@ module.exports = {
     return imgM ? { text: imgM[1], image: true, alt: imgM[1], src: imgM[2].trim() } : { text: token };
   }
 
+  /** A link's words as runs { text, bold, italic, strike, code }, each with the formats it has inside the link. */
+  function linkRuns(link) {
+    return parseInlineRuns(link.text).map(function (r) {
+      return Object.assign({}, r, { text: r.image ? r.alt : r.text });
+    });
+  }
+
   /** The run with the bold and italic of the emphasis around it added. */
   function withEmphasis(run, style) {
     if (style.bold) run.bold = true;
@@ -19805,6 +19821,7 @@ module.exports = {
     createInlineRunRegex: createInlineRunRegex,
     getInlineRunDelimiter: getInlineRunDelimiter,
     parseInlineRuns: parseInlineRuns,
+    linkRuns: linkRuns,
     readInline: readInline
   };
 
@@ -19812,6 +19829,194 @@ module.exports = {
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnInlineRuns;
   }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's formats on part of a line (stream #188, part-of-a-link)
+ * A paragraph as its leaves: runs of words, each with what is round it (bold, italic, struck, the link and
+ * the new thought it is in) and whether it is chosen. A format or an address put on the chosen leaves, and
+ * the leaves written as Markdown: a new thought outside struck words, struck words outside links, bold and
+ * italic round a whole link or inside it. So part of a link made bold stays in the one link; struck, which
+ * the app doesn't read inside a link's words, the link is in two, each part with the address. Pure.
+ *
+ * A leaf: { text } or { md } (kept whole: a take, an equation), `kind` ('' for words, 'mark' for an escaped
+ * one, 'code', 'atom', 'token' for a take, ghost or note, 'break'), bold, italic, struck, chosen, and
+ * link { id, href, bold, italic: what is round it }, thought { id }, code { id } or null.
+ */
+(function (root) {
+  'use strict';
+
+  var Emphasis = root.WriteOnEmphasis || require('./emphasis.js');
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
+  var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+
+  var THOUGHT_END = ']{.newthought}';
+
+  function shows(leaf) { return leaf.kind !== 'token' && leaf.kind !== 'break' && (leaf.md !== undefined || leaf.text.trim() !== ''); }
+  function isWords(leaf) { return shows(leaf) && (leaf.kind === '' || leaf.kind === 'mark'); }
+
+  /** Whether every word of the leaves has the format; of leaves with no words, their code and equations. */
+  function every(leaves, format) {
+    var words = leaves.filter(isWords);
+    if (!words.length) words = leaves.filter(shows);
+    return words.length > 0 && words.every(function (leaf) { return leaf[format]; });
+  }
+
+  /** Whether the choice reaches words in a link, struck words or a new thought: what a format on it must keep. */
+  function reaches(leaves) {
+    return leaves.some(function (leaf) { return leaf.chosen && shows(leaf) && Boolean(leaf.link || leaf.struck || leaf.thought); });
+  }
+
+  /** What a format or an address can go round: no take, ghost or note; no ~ between ~~, nor [ or ] in a link's words. */
+  function takes(leaf, format) {
+    if (leaf.kind === 'token' || leaf.kind === 'break') return false;
+    var md = written(leaf) + (leaf.link ? leaf.link.href : '');
+    if (format === 'struck') return md.indexOf('~') === -1;
+    return format !== 'link' || leaf.kind === '' || !/[[\]]/.test(md);
+  }
+
+  function changed(leaves, format, value) {
+    return leaves.map(function (leaf) {
+      if (!leaf.chosen || !takes(leaf, format)) return leaf;
+      var next = Object.assign({}, leaf);
+      next[format] = value;
+      return next;
+    });
+  }
+
+  /** The chosen leaves in the format ('bold', 'italic' or 'struck'), or out of it when all their words have it. */
+  function toggled(leaves, format) {
+    return changed(leaves, format, !every(leaves.filter(function (leaf) { return leaf.chosen; }), format));
+  }
+
+  /** The chosen leaves as one new link to `href`, out of any they were in. */
+  function linked(leaves, href) { return changed(leaves, 'link', { id: 'new', href: href }); }
+
+  /** Whether two leaves side by side, one of them chosen, are parts of what was one link, or one new thought. */
+  function wereOne(a, b, name) {
+    return Boolean(a[name] && b[name]) && (a.chosen || b.chosen) && a[name].href === b[name].href;
+  }
+
+  /** The leaves with the parts of a link (or a new thought) that touch at the choice made one again. */
+  function joined(leaves, name) {
+    var was = null; // the part now being read, and the one it is made part of
+    var now = null;
+    return leaves.map(function (leaf, i) {
+      if (leaf[name] !== was) {
+        now = i > 0 && wereOne(leaves[i - 1], leaf, name) ? now : leaf[name];
+        was = leaf[name];
+      }
+      var next = Object.assign({}, leaf);
+      next[name] = now;
+      return next;
+    });
+  }
+
+  /** What two leaves side by side share when they are in the same one of `name`. */
+  function key(leaf, name) { return leaf[name] && leaf[name].id !== undefined ? leaf[name].id : Boolean(leaf[name]); }
+
+  function groups(leaves, name) {
+    return leaves.reduce(function (out, leaf) {
+      var last = out[out.length - 1];
+      if (last && key(last[0], name) === key(leaf, name)) last.push(leaf);
+      else out.push([leaf]);
+      return out;
+    }, []);
+  }
+
+  function written(leaf) {
+    if (leaf.md !== undefined) return leaf.md;
+    return leaf.kind === 'mark' ? Formats.escapeMarks(leaf.text) : leaf.text;
+  }
+
+  function piece(leaf) {
+    var out = { bold: leaf.bold, italic: leaf.italic };
+    out[leaf.kind === '' ? 'text' : 'md'] = written(leaf);
+    return out;
+  }
+
+  /** Whether a format goes round the link the leaves are in: when all its words have it, or, in a link not chosen, as it did. */
+  function goesRound(leaves, format) {
+    if (!every(leaves, format)) return false;
+    return leaves.some(function (leaf) { return leaf.chosen; }) || Boolean(leaves[0].link[format]);
+  }
+
+  /** The leaves in one link: bold and italic go round it, or inside. */
+  function linkPieces(leaves) {
+    var round = { bold: goesRound(leaves, 'bold'), italic: goesRound(leaves, 'italic') };
+    var inside = leaves.map(function (leaf) {
+      return Object.assign({}, leaf, { bold: leaf.bold && !round.bold, italic: leaf.italic && !round.italic });
+    });
+    round.md = '[' + line(inside, 'code').replace(/([[\]])/g, '\\$1') + '](' + leaves[0].link.href + ')';
+    return [round];
+  }
+
+  /** Struck words, the spaces at their edges outside the marks: one run, or one for each look where their marks can't touch. */
+  function struckPieces(leaves) {
+    var list = pieces(leaves, 'link');
+    var md = Emphasis.write(list, InlineRuns.INLINE_ATOMS);
+    return md === null ? list.reduce(function (out, p) { return out.concat(struck(plainly([p]))); }, []) : struck(md);
+  }
+
+  function struck(md) {
+    var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(md);
+    return [{ text: m[1] }, { md: m[2] && '~~' + m[2] + '~~' }, { text: m[3] }];
+  }
+
+  function codePieces(leaves) {
+    var text = leaves.map(function (leaf) { return leaf.text; }).join('');
+    return [{ md: Formats.codeSpan(text), bold: every(leaves, 'bold'), italic: every(leaves, 'italic') }];
+  }
+
+  /** What holds words, the outermost first: how it is written, and what may be inside it. */
+  var HOLDS = {
+    struck: { write: struckPieces, inside: 'link' },
+    link: { write: linkPieces, inside: 'code' },
+    code: { write: codePieces }
+  };
+
+  function pieces(leaves, name) {
+    if (!name) return leaves.map(piece);
+    return groups(leaves, name).reduce(function (out, group) {
+      return out.concat(group[0][name] && group.some(shows) ? HOLDS[name].write(group) : pieces(group, HOLDS[name].inside));
+    }, []);
+  }
+
+  /** Pieces the standard writer can't give back as they are, each run in its own marks. */
+  function plainly(list) {
+    return list.map(function (p) {
+      var md = p.md !== undefined ? p.md : p.text;
+      var mark = (p.bold ? '**' : '') + (p.italic ? '*' : '');
+      return md.trim() ? md.replace(/^(\s*)([\s\S]*?)(\s*)$/, function (_, lead, words, trail) { return lead + mark + words + mark + trail; }) : md;
+    }).join('');
+  }
+
+  function line(leaves, name) {
+    var list = pieces(leaves, name);
+    var md = Emphasis.write(list, InlineRuns.INLINE_ATOMS);
+    return md === null ? plainly(list) : md;
+  }
+
+  /** A stretch of leaves no take, ghost or note is in: marks can't go across one. */
+  function stretch(leaves) {
+    return groups(leaves, 'thought').map(function (group) {
+      var md = line(group, 'struck');
+      return group[0].thought && md.trim() ? '[' + md + THOUGHT_END : md;
+    }).join('');
+  }
+
+  /** The leaves as Markdown. */
+  function write(leaves) {
+    var whole = joined(joined(leaves, 'link'), 'thought').map(function (leaf) { return Object.assign({ token: leaf.kind === 'token' }, leaf); });
+    return groups(whole, 'token').map(function (group) {
+      return group[0].token ? group.map(written).join('') : stretch(group);
+    }).join('');
+  }
+
+  var api = { reaches: reaches, toggled: toggled, linked: linked, write: write };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  root.WriteOnPartFormat = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -20971,6 +21176,14 @@ module.exports = {
     return closingBracket('[' + one + ']', 0) === one.length + 1 ? one : one.replace(/\[/g, '(').replace(/\]/g, ')');
   }
 
+  /** Text with its new thoughts' words left in their place, for what can't hold one: a note, an equation. */
+  function withoutThoughts(text) {
+    return split(text).map(function (seg) {
+      if (seg.kind === 'text') return seg.value;
+      return seg.kind === 'newthought' ? seg.text : serialize(seg);
+    }).join('');
+  }
+
   function markup(style, text) {
     return style === 'margin' ? '[' + text + ']{.marginnote}' : '^[' + text + ']';
   }
@@ -21337,6 +21550,7 @@ module.exports = {
     markup: markup,
     clean: clean,
     split: split,
+    withoutThoughts: withoutThoughts,
     isFenceOpen: isFenceOpen,
     collectFence: collectFence,
     codeEnd: codeEnd,
@@ -22754,6 +22968,7 @@ module.exports = {
   var MdImport = sibling('WriteOnMdImport', './md-import.js');
   var Words = sibling('WriteOnWords', './words.js');
   var InlineRuns = sibling('WriteOnInlineRuns', './inline-runs.js');
+  var Links = sibling('WriteOnLinks', './links.js');
   var Tables = sibling('WriteOnTables', './tables.js');
   var Citations = sibling('WriteOnCitations', './citations.js');
   var References = sibling('WriteOnReferences', './references.js');
@@ -22900,6 +23115,39 @@ module.exports = {
     [/(?<!\w)_[^_\n]+_$/, /^_[^_\n]+_(?!\w)/, 1]
   ];
 
+  /** Struck words that touch: ends the left, starts the right. What is inside joins too. */
+  var STRUCK_RUNS = [/(?<!\{)~~[^~\n]+~~$/, /^~~[^~\n]+~~(?!\})/];
+
+  /** The two halves of a link cut in two, touching again in the same marks, as the one link they were; null for anything else. */
+  function joinLinks(a, b) {
+    var ends = /\)([*~]*)$/.exec(a);
+    var opens = /^([*~]*)\[/.exec(b);
+    if (!ends || !opens || ends[1] !== opens[1].split('').reverse().join('')) return null;
+    var before = a.slice(0, a.length - ends[1].length);
+    var after = b.slice(opens[1].length);
+    var left = Links.find(before).pop();
+    var right = Links.find(after)[0];
+    if (!left || !right || left.end !== before.length || right.start !== 0 || left.href !== right.href) return null;
+    return joinInside(before.slice(0, -(left.href.length + 3)), after.slice(1));
+  }
+
+  /** What is inside two halves, joined; null where its * would run into what they touch and be read as something else. */
+  function joinInside(a, b) {
+    var md = joinMarkdownSegments(a, b);
+    var clash = /\*(?:\S|$)|\S\*/.test(a.slice(-1) + b[0]);
+    return clash && md === a + b ? null : md;
+  }
+
+  var THOUGHT_END = ']{.newthought}';
+
+  /** `md` after `out`, the parts of a new thought cut in two made one again. */
+  function joinThoughts(out, md) {
+    var hit = out.slice(-THOUGHT_END.length) === THOUGHT_END ? Notes.readAt(md, 0) : null;
+    var one = hit && hit.token.kind === 'newthought' ? joinInside(out.slice(0, -THOUGHT_END.length), md.slice(1)) : null;
+    return one === null ? out + md : one;
+  }
+
+
   function joinMarkdownSegments(left, right) {
     var a = String(left == null ? '' : left);
     var b = String(right == null ? '' : right);
@@ -22907,6 +23155,10 @@ module.exports = {
     if (!b) return a;
 
     // Only merge touching closed runs of the exact same delimiter level
+    var link = joinLinks(a, b);
+    if (link !== null) return link;
+    var struck = STRUCK_RUNS[0].test(a) && STRUCK_RUNS[1].test(b) ? joinInside(a.slice(0, -2), b.slice(2)) : null;
+    if (struck !== null) return struck;
     var run = MERGEABLE_RUNS.filter(function (r) { return r[0].test(a) && r[1].test(b); })[0];
     return run ? a.slice(0, -run[2]) + b.slice(run[2]) : a + b;
   }
@@ -22934,6 +23186,7 @@ module.exports = {
 
   /** `after` without its first spaces, inside marks or not, when `before` already ends in one or in an opening bracket. */
   function closeSpaces(before, after) {
+    if (/[ \t]\]\([^()\s]+\)$/.test(before) && joinLinks(before, after)) return after.replace(/^\[[ \t]+/, '['); // both in the one link
     return /(?:[ \t]|\()[*_]*$/.test(before) ? after.replace(/^([*_]*)[ \t]+/, '$1') : after;
   }
 
@@ -22982,7 +23235,7 @@ module.exports = {
         if (tok.kind === 'alt') return serializeAltToken(tok);
         return '';
       })
-      .join('');
+      .reduce(joinThoughts, '');
   }
 
   /** Stands where a take's words go, to see how the paragraph reads with a plain word there. */
@@ -23042,7 +23295,7 @@ module.exports = {
   /** What an inline token leaves in the settled text: '' for one left out. */
   function cleanToken(tok, keepNotes) {
     if (tok.kind === 'text') return tok.value;
-    if (tok.kind === 'alt') return shownOption(tok);
+    if (tok.kind === 'alt') return keepNotes ? shownOption(tok) : Notes.withoutThoughts(shownOption(tok));
     return tok.kind === 'ghost' ? '' : resolveNoteToken(tok, keepNotes);
   }
 
@@ -23876,6 +24129,7 @@ module.exports = {
     newTakesHold: newTakesHold,
     resolveInlineClean: resolveInlineClean,
     parseInlineRuns: parseInlineRuns,
+    linkRuns: InlineRuns.linkRuns,
     createInlineRunRegex: createInlineRunRegex,
     INLINE_ATOMS: INLINE_ATOMS,
     readsFlat: function (text) { return readInline(String(text == null ? '' : text)).flat; },
@@ -24455,10 +24709,16 @@ module.exports = {
     return '<w:rPr>' + (linkRel ? '<w:rStyle w:val="Hyperlink"/>' : '') + marks + '</w:rPr>';
   }
 
+  /** Words in Word: `w` in its own marks and those of the run it is in. */
+  function wordsXml(w, r, linkRel) {
+    var marks = {};
+    RUN_MARKS.forEach(function (m) { marks[m[0]] = w[m[0]] || r[m[0]]; });
+    return '<w:r>' + runProperties(marks, linkRel) + '<w:t xml:space="preserve">' + escapeXml(w.text) + '</w:t></w:r>';
+  }
+
   function textRunXml(r, mediaCollector) {
     var linkRel = mediaCollector ? docxLinkRel(mediaCollector, r) : '';
-    var runXml = '<w:r>' + runProperties(r, linkRel) + '<w:t xml:space="preserve">' +
-      escapeXml(r.link ? Core.stripMarkdownFormatting(r.text) : r.text) + '</w:t></w:r>';
+    var runXml = (r.link ? Core.linkRuns(r) : [r]).map(function (w) { return wordsXml(w, r, linkRel); }).join('');
     return linkRel ? '<w:hyperlink r:id="' + linkRel + '" w:history="1">' + runXml + '</w:hyperlink>' : runXml;
   }
 
@@ -24812,7 +25072,7 @@ module.exports = {
 
   /** A link run in LaTeX: \\href to a safe address (its \\, %, # and braces escaped), else its words. */
   function latexLink(r) {
-    var words = escapeLatex(Core.stripMarkdownFormatting(r.text));
+    var words = Core.linkRuns(r).map(function (w) { return latexStyled(w, escapeLatex(w.text)); }).join('');
     if (r.bold) words = '\\textbf{' + words + '}';
     if (r.italic) words = '\\emph{' + words + '}';
     if (r.strike) words = '\\sout{' + words + '}';
@@ -32762,9 +33022,12 @@ module.exports = {
     return TITLES[source];
   }
 
+  /** A link's or a new thought's Markdown: group 1 is its words. */
+  var WORDS_IN = /\[((?:\\.|[^\]\\\n[])+)\](?:\([^()\s]+\)|\{\.newthought\})/g;
+
   /** A take as plain words, clipped to the Keep button's length at a space. */
   function clipTake(take) {
-    var text = String(take == null ? '' : take).replace(/\*\*|__|~~|[*`]/g, '').replace(/\s+/g, ' ').trim();
+    var text = String(take == null ? '' : take).replace(WORDS_IN, '$1').replace(/\*\*|__|~~|[*`]/g, '').replace(/\s+/g, ' ').trim();
     if (text.length <= KEEP_CHARS) return text;
     var cut = text.slice(0, KEEP_CHARS);
     var space = cut.lastIndexOf(' ');
@@ -58745,6 +59008,7 @@ module.exports = {
   var Core = root.WriteOnCore;
   var FeedbackOnly = root.WriteOnFeedbackOnly;
   var Guides = root.WriteOnGuides;
+  var Links = root.WriteOnLinks;
   var OfflineTakes = root.WriteOnOfflineTakes;
 
   /** The part, wired to the app context. Returns the actions app.js's buttons, menus and keys run. */
@@ -58819,8 +59083,17 @@ module.exports = {
       }, there).slice(there.length);
     }
 
+    /** What a take of linked words is given, linked as they are, so that choosing it keeps their address. */
+    function linkedAs(read) {
+      var href = read.ctx ? Links.wholeHref(read.takes[0]) : '';
+      return function (take) {
+        return href && !Links.find(take).length ? Links.markdown(String(take).trim(), href) : take;
+      };
+    }
+
     /** The new takes the open list takes: none it has already, and none a word's list can't hold. */
-    function acceptedTakes(newItems, read, source) {
+    function acceptedTakes(items, read, source) {
+      var newItems = items.map(linkedAs(read));
       var fresh = source
         ? OfflineTakes.filterDistinctAlternatives(newItems, read.current, read.takes, newItems.length)
         : newTypedTakes(newItems, read.takes);
@@ -62399,7 +62672,11 @@ module.exports = {
 
     /** A new citation's place in its paragraph: the words before the caret and after it. */
     function placeOf(block, range) {
-      if (range) return app.splitEditable(editableOf(block.id), range);
+      if (range) {
+        var end = range.cloneRange();
+        end.collapse(false); // after what is selected, which so stays whole
+        return app.splitEditable(editableOf(block.id), end);
+      }
       return { beforeMd: Core.shownVariant(block), selectedMd: '', afterMd: '' };
     }
 
@@ -66358,8 +66635,7 @@ module.exports = {
         pasteBlocks(blk, parts, text);
         return true;
       }
-      var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
-      blk.variants[blk.activeVariant] = parts.beforeMd + md + parts.afterMd;
+      blk.variants[blk.activeVariant] = kind === 'link' ? textWithNewLink(parts, Links.normalizeUrl(text)) : parts.beforeMd + text + parts.afterMd;
       renderSingleBlock(blockId);
       caretBeforeTail(blockId, parts.afterMd);
       saveToStorage();
@@ -66503,8 +66779,9 @@ module.exports = {
       openLinkPopover(target, rect && rect.width ? rect : info.editable.getBoundingClientRect(), true);
     }
 
-    /** The block's text with the new link in it: the selected words linked, or the address itself at the caret. */
+    /** The block's text with the new link in it: the selected words linked, out of any link they were in, or the address itself at the caret. */
     function textWithNewLink(parts, url) {
+      if (parts.format) return parts.format.link(url);
       var spacer = !parts.selectedMd && /\S$/.test(parts.beforeMd) ? ' ' : '';
       return parts.beforeMd + spacer + Links.markdown(parts.selectedMd, url) + parts.afterMd;
     }
@@ -67141,6 +67418,7 @@ module.exports = {
   'use strict';
 
   var Core = root.WriteOnCore;
+  var Notes = root.WriteOnNotes;
   var Publish = root.WriteOnPublish;
 
   /* The pieces typed text is left alone inside. */
@@ -67715,7 +67993,7 @@ module.exports = {
 
     function wrapAsMath(blk, selInfo) {
       var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-      var cleanTex = Core.stripMarkdownFormatting(parts.selectedMd).replace(/^\$+|\$+$/g, '').trim() || 'E = mc^2';
+      var cleanTex = Core.stripMarkdownFormatting(Notes.withoutThoughts(parts.selectedMd)).replace(/^\$+|\$+$/g, '').trim() || 'E = mc^2';
       var next = withWords({ before: parts.beforeMd, after: parts.afterMd, run: { math: true, display: false } }, cleanTex);
       if (next === null) {
         showToast(REFUSED_EQUATION);
@@ -72841,7 +73119,7 @@ module.exports = {
       var lead = parts.beforeMd.replace(/[ \t]+$/, ''); // a line break before the note stays
       var gap = lead !== parts.beforeMd && /^[\p{L}\p{N}]/u.test(parts.afterMd) ? ' ' : '';
       pushUndoSnapshot();
-      blk.variants[blk.activeVariant] = lead + Notes.markup(style, Notes.clean(parts.selectedMd)) + gap + parts.afterMd;
+      blk.variants[blk.activeVariant] = lead + Notes.markup(style, Notes.clean(Notes.withoutThoughts(parts.selectedMd))) + gap + parts.afterMd;
       el('selectionToolbar').classList.add('wo-hidden');
       state.selectionState = null;
       clearBrowserSelection();
@@ -73096,6 +73374,7 @@ module.exports = {
   var Emphasis = root.WriteOnEmphasis;
   var Formats = root.WriteOnFormats;
   var Notes = root.WriteOnNotes;
+  var PartFormat = root.WriteOnPartFormat;
 
   /** Text without the zero-width characters the page puts in for the caret. */
   function letters(text) { return (text || '').replace(/[\u200B\u2060]/g, ''); }
@@ -73170,9 +73449,11 @@ module.exports = {
     return has(node, 'wo-newthought') ? '[' + inner + ']{.newthought}' : inner;
   }
 
+  function addressOf(node) { return node.getAttribute('data-href') || node.getAttribute('href') || ''; }
+
   /** A link's Markdown from the page: [words](address), brackets in the words escaped; its words alone when it has no address. */
   function linkMarkdown(node, inner) {
-    var href = node.getAttribute('data-href') || node.getAttribute('href') || '';
+    var href = addressOf(node);
     if (!href || !inner.trim()) return inner;
     return '[' + inner.replace(/([[\]])/g, '\\$1') + '](' + href + ')';
   }
@@ -73185,10 +73466,19 @@ module.exports = {
     if (piece !== -1) return PIECES[piece][1](node);
     if (node.tagName === 'BR') return has(node, 'wo-br') ? '\\\n' : '';
     if (has(node, 'wo-esc')) return Formats.escapeMarks(node.textContent);
-    return wrapped(node, joinChildren(node));
+    return wrapped(node, insideOf(node));
+  }
+
+  /** What is in an element, bold and italic nested the standard way where side by side their marks would run together. */
+  function insideOf(node) {
+    var md = joinChildren(node);
+    var nested = /\*{4}/.test(md) && keptWhole(node) ? Emphasis.write(flatten(node, PLAIN, []), Core.INLINE_ATOMS) : null;
+    return nested === null ? md : nested;
   }
 
   var RUN_TAGS = { STRONG: 'b', B: 'b', EM: 'i', I: 'i' };
+  var STRUCK_TAGS = { S: true, DEL: true, STRIKE: true };
+  var PLAIN = { bold: false, italic: false };
 
   /** 'b' for bold, 'i' for italic, '' for any other node. */
   function runTag(node) { return (node.nodeType === 1 && RUN_TAGS[node.tagName]) || ''; }
@@ -73198,14 +73488,44 @@ module.exports = {
     return out.slice(-mark.length) === mark && md.slice(0, mark.length) === mark && out.slice(-3) !== '***' && md.slice(0, 3) !== '***';
   }
 
+  /**
+   * The Markdown of several struck elements side by side as one ~~run~~: the page draws one for each look
+   * in the words. '' when there is only one, or one run can't hold them.
+   */
+  function struckRun(nodes) {
+    if (nodes.length < 2) return '';
+    var pieces = nodes.reduce(function (out, node) { return flatten(node, PLAIN, out); }, []);
+    var inner = Emphasis.write(pieces, Core.INLINE_ATOMS);
+    return inner !== null && inner.trim() && !/[~\n]/.test(inner) ? '~~' + inner + '~~' : '';
+  }
+
+  /** The struck elements side by side from the parent's child at i, blank ones only between two with words. */
+  function struckFrom(parent, i) {
+    var nodes = [];
+    var words = 0;
+    for (var node = parent.childNodes[i]; node && STRUCK_TAGS[node.tagName]; node = node.nextSibling) {
+      nodes.push(node);
+      if (letters(node.textContent).trim()) words = nodes.length;
+      if (!words) return [];
+    }
+    return nodes.slice(0, words);
+  }
+
+  /** The Markdown written from the parent's child at i: its own, or that of the struck run it begins (`count` elements). */
+  function writtenAt(parent, i) {
+    var nodes = struckFrom(parent, i);
+    var run = struckRun(nodes);
+    return run ? { md: run, count: nodes.length } : { md: markdownOf(parent.childNodes[i]), count: 1 };
+  }
+
   /** A node's children's Markdown; bold (or italic) beside bold joins into one run, so a bold link in bold words stays **go [here](…)**. */
   function joinChildren(parent) {
     var out = '';
     var prevTag = '';
-    for (var i = 0; i < parent.childNodes.length; i += 1) {
-      var child = parent.childNodes[i];
-      var md = markdownOf(child);
-      var tag = runTag(child);
+    for (var i = 0; i < parent.childNodes.length; i += at.count) {
+      var at = writtenAt(parent, i);
+      var md = at.md;
+      var tag = runTag(parent.childNodes[i]);
       var mark = tag === 'b' ? '**' : '*';
       out = tag && tag === prevTag && runsJoin(out, md, mark) ? out.slice(0, -mark.length) + md.slice(mark.length) : out + md;
       prevTag = tag;
@@ -73235,11 +73555,14 @@ module.exports = {
       } else if (child.nodeType === 1 && !keptWhole(child)) {
         flatten(child, style, pieces);
       } else {
-        pieces.push({ md: markdownOf(child), bold: style.bold, italic: style.italic });
+        var whole = writtenAt(parent, i);
+        pieces.push({ md: whole.md, bold: style.bold, italic: style.italic, thought: has(child, 'wo-newthought') });
+        i += whole.count - 1;
       }
     }
     return pieces;
   }
+
 
   /**
    * The Markdown of a paragraph's nodes, or of a piece of one. `standard` (a whole paragraph only)
@@ -73247,9 +73570,24 @@ module.exports = {
    * a piece keeps its edge spaces inside, so pieces joined back together keep their looks.
    */
   function serializeDomNodes(rootNode, standard) {
-    var written = standard ? Emphasis.write(flatten(rootNode, { bold: false, italic: false }, []), Core.INLINE_ATOMS) : null;
+    var written = standard ? writeAll(flatten(rootNode, PLAIN, [])) : null;
     return written !== null ? written : joinChildren(rootNode);
   }
+
+  /** The pieces in standard Markdown: together, else, as marks in a new thought are its own, on each side of every new thought. */
+  function writeAll(pieces) {
+    var together = Emphasis.write(pieces, Core.INLINE_ATOMS);
+    if (together !== null || !pieces.some(isOwn)) return together;
+    var parts = [[]];
+    pieces.forEach(function (piece) {
+      if (isOwn(piece)) parts.push(piece.md, []);
+      else parts[parts.length - 1].push(piece);
+    });
+    parts = parts.map(function (part) { return typeof part === 'string' ? part : Emphasis.write(part, Core.INLINE_ATOMS); });
+    return parts.indexOf(null) === -1 ? parts.join('') : null;
+  }
+
+  function isOwn(piece) { return Boolean(piece.thought) && !piece.bold && !piece.italic; }
 
   /** The page's own piece (a take, ghosted words, a note, a citation, maths, a picture) the node is in, or null. */
   function findAtomicTokenInEditable(node, editable) {
@@ -73271,23 +73609,92 @@ module.exports = {
     return whole;
   }
 
-  var AROUND_WORDS = { STRONG: true, B: true, EM: true, I: true, CODE: true };
+  var AROUND_WORDS = Object.assign({}, KEPT_WHOLE_TAGS, { STRONG: true, B: true, EM: true, I: true });
 
-  /** A copy of what the range holds, in the bold, italic and code it is cut out of. */
+  /** Whether words cut out of the element are still in it: formats, a link, a new thought. */
+  function goesWithWords(element) { return AROUND_WORDS[element.tagName] || has(element, 'wo-newthought'); }
+
+  /** A copy of what the range holds, in the formats, the link and the new thought it is cut out of. */
   function copyInStyle(range, editable) {
     var copy = document.createElement('div');
     copy.appendChild(range.cloneContents());
     var ancestor = range.commonAncestorContainer;
     if (ancestor.nodeType !== 1) ancestor = ancestor.parentElement;
     while (ancestor && ancestor !== editable) {
-      if (AROUND_WORDS[ancestor.tagName]) {
-        var wrap = document.createElement(ancestor.tagName);
+      if (goesWithWords(ancestor)) {
+        var wrap = ancestor.cloneNode(false);
         while (copy.firstChild) wrap.appendChild(copy.firstChild);
         copy.appendChild(wrap);
       }
       ancestor = ancestor.parentElement;
     }
     return copy;
+  }
+
+  /* The paragraph as the leaves PartFormat formats part of. */
+
+  /** What an element puts round the leaves in it, on top of `style`. */
+  function styleIn(node, style) {
+    var tag = runTag(node) || STRUCK_TAGS[node.tagName];
+    var own = { id: node }; // each link, new thought and code is itself: two side by side are two
+    if (tag) return Object.assign({}, style, tag === 'b' ? { bold: true } : tag === 'i' ? { italic: true } : { struck: true });
+    if (node.tagName === 'CODE') return Object.assign({}, style, { kind: 'code', code: own });
+    if (node.tagName === 'A') return Object.assign({}, style, { link: linkOf(node, style) });
+    if (has(node, 'wo-esc')) return Object.assign({}, style, { kind: 'mark' });
+    return has(node, 'wo-newthought') ? Object.assign({}, style, { thought: own }) : style;
+  }
+
+  function linkOf(node, style) {
+    var href = addressOf(node);
+    return href ? { id: node, href: href, bold: style.bold, italic: style.italic } : null;
+  }
+
+  /** The letters, figures and marks the Markdown shows, and its takes, ghosts and notes as written: what no format may change. */
+  function lettersRead(md) {
+    return Core.parseInlineTokens(md).map(function (tok) {
+      if (tok.kind !== 'text' && tok.kind !== 'newthought') return Core.serializeInlineTokens([tok]);
+      return Core.stripMarkdownFormatting(tok.kind === 'text' ? tok.value : tok.text).replace(/[^\p{L}\p{N}*~_]/gu, '');
+    }).join('');
+  }
+
+  var TOKENS = ['wo-alt', 'wo-ghost', 'wo-note'];
+  var BARE = { kind: '', bold: false, italic: false, struck: false, link: null, thought: null, code: null };
+
+  /** The paragraph's leaves, those in the range (never inside a piece) chosen, and none part in and part out. */
+  function leavesOf(editable, range) {
+    var out = [];
+    var chosen = false;
+    function push(style, own) { out.push(Object.assign({}, style, { chosen: chosen }, own)); }
+    /** The range's ends, as they are passed. */
+    function pass(node, at) {
+      if (node === range.startContainer && at === range.startOffset) chosen = true;
+      if (node === range.endContainer && at === range.endOffset) chosen = false;
+    }
+    function text(node, style) {
+      var value = node.nodeValue || '';
+      var from = 0;
+      [range.startContainer === node ? range.startOffset : 0, range.endContainer === node ? range.endOffset : value.length, value.length].forEach(function (to) {
+        if (letters(value.slice(from, to))) push(style, { text: letters(value.slice(from, to)) });
+        from = Math.max(from, to);
+        pass(node, from);
+      });
+    }
+    function walk(node, style) {
+      if (node.nodeType === 3) return text(node, style);
+      if (node.nodeType !== 1) return undefined;
+      var whole = node.tagName === 'BR' ? 'break' : hasAny(node, TOKENS) ? 'token' : hasAny(node, PIECE_CLASSES) ? 'atom' : '';
+      if (whole) return markdownOf(node) && push(whole === 'atom' ? style : BARE, { kind: whole, md: markdownOf(node), thought: style.thought });
+      return children(node, node === editable ? style : styleIn(node, style));
+    }
+    function children(node, style) {
+      for (var i = 0; i < node.childNodes.length; i += 1) {
+        pass(node, i);
+        walk(node.childNodes[i], style);
+      }
+      pass(node, node.childNodes.length);
+    }
+    walk(editable, BARE);
+    return out;
   }
 
   /* A selection's place, counted in the letters that show: what is drawn beside the words isn't counted. */
@@ -73407,7 +73814,29 @@ module.exports = {
       return rest.toString() === '' && !rest.cloneContents().querySelector('br, img, .wo-math, .wo-inline-image');
     }
 
-    /** The paragraph's Markdown before the range, in it and after it, and the range as it was cut: never inside a piece. */
+    /**
+     * What puts a format ('bold', 'italic', 'struck') or an address (`link`) on the range, and gives the
+     * paragraph's Markdown; null when the range reaches no link, struck words or new thought to keep.
+     */
+    function partFormat(editable, range) {
+      var leaves = leavesOf(editable, range);
+      if (!PartFormat.reaches(leaves)) return null;
+      /** The changed leaves written, or, where they wouldn't read back with the same words ({~~word~~} is a ghost) or would show their marks, as they were. */
+      function whole(next) {
+        var asWas = PartFormat.write(leaves);
+        var md = PartFormat.write(next);
+        return app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, lettersRead(md) === lettersRead(asWas) ? md : asWas);
+      }
+      return {
+        toggle: function (format) { return whole(PartFormat.toggled(leaves, format)); },
+        link: function (href) { return whole(PartFormat.linked(leaves, href)); }
+      };
+    }
+
+    /**
+     * The paragraph's Markdown before the range, in it and after it, the range as it was cut (never inside a
+     * piece), and `format` for a change that keeps the link, struck words or new thought it is in (partFormat).
+     */
     function splitEditableSelectionMarkdown(editable, range) {
       var normRange = roundPieces(range, editable);
 
@@ -73423,7 +73852,8 @@ module.exports = {
         beforeMd: app.hiddenQuoteMark(editable) + serializeDomNodes(beforeRange.cloneContents()),
         selectedMd: serializeDomNodes(copyInStyle(normRange, editable)),
         afterMd: app.withQuoteClosing(editable, serializeDomNodes(afterRange.cloneContents())),
-        range: normRange
+        range: normRange,
+        format: partFormat(editable, normRange)
       };
     }
 
@@ -73476,6 +73906,7 @@ module.exports = {
 
   var Core = root.WriteOnCore;
   var Links = root.WriteOnLinks;
+  var Notes = root.WriteOnNotes;
   var Shown = root.WriteOnShownImages;
   var Formats = root.WriteOnFormats;
   var LabView = root.WriteOnLabView;
@@ -73774,8 +74205,21 @@ module.exports = {
           appendFormattedRuns(parent, tok.options[tok.active] || '');
         } else if (tok.kind === 'ghost') {
           appendFormattedRuns(parent, tok.text);
+        } else if (tok.kind === 'newthought') {
+          parent.appendChild(thoughtElement(tok));
         }
       }
+    }
+
+    /** A take's words: part of a new thought is still one there (part-of-a-link). */
+    function appendTakeRuns(parent, md) {
+      var rest = Notes.split(md).reduce(function (before, seg) {
+        if (seg.kind !== 'newthought') return before + (seg.kind === 'text' ? seg.value : Notes.serialize(seg));
+        appendFormattedRuns(parent, before);
+        parent.appendChild(thoughtElement(seg));
+        return '';
+      }, '');
+      appendFormattedRuns(parent, rest);
     }
 
     function renderRawVariantIntoElement(editable, rawVariant) {
@@ -73805,6 +74249,10 @@ module.exports = {
       if (tok.kind === 'alt') return takeElement(tokens, i);
       if (tok.kind === 'ghost') return ghostElement(tok);
       if (tok.kind === 'note') return app.notesUi.noteSpan(tok);
+      return thoughtElement(tok);
+    }
+
+    function thoughtElement(tok) {
       var nt = document.createElement('span');
       nt.className = 'wo-newthought';
       appendFormattedRuns(nt, tok.text);
@@ -73830,7 +74278,7 @@ module.exports = {
       var displayOpt = Guides.adaptOptionCaseForContext
         ? Guides.adaptOptionCaseForContext(tokens, i, tok.options[tok.active] || '')
         : tok.options[tok.active] || '';
-      appendFormattedRuns(label, displayOpt);
+      appendTakeRuns(label, displayOpt);
 
       var plainOpt = Core.stripMarkdownFormatting(displayOpt).trim();
       if (plainOpt && !/\s/.test(plainOpt)) {
@@ -77386,7 +77834,8 @@ module.exports = {
     var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
     var wsMatch = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
     var leadWs = wsMatch ? wsMatch[1] : '';
-    var coreMd = wsMatch ? wsMatch[2] : parts.selectedMd.trim();
+    // {~~ opens a ghost, so a take can't begin with struck words: struck words alone are taken unstruck.
+    var coreMd = (wsMatch ? wsMatch[2] : parts.selectedMd.trim()).replace(/^~~([^~\n]+)~~$/, '$1');
     var trailWs = wsMatch ? wsMatch[3] : '';
     if (!coreMd) return;
 
@@ -77647,7 +78096,7 @@ module.exports = {
     var visEnd = measureVisibleOffsetAtBoundary(selInfo.editable, parts.range.endContainer, parts.range.endOffset);
     pushUndoSnapshot();
     var combined = Core.joinMarkdownSegments(parts.beforeMd, ws[1] + Formats.toggleStrike(ws[2]) + ws[3]);
-    blk.variants[blk.activeVariant] = Core.joinMarkdownSegments(combined, parts.afterMd);
+    blk.variants[blk.activeVariant] = parts.format ? parts.format.toggle('struck') : Core.joinMarkdownSegments(combined, parts.afterMd);
     renderSingleBlock(selInfo.blockId);
     scheduleSave();
     selectPlainOffsetRangeInEditable(blockEditable(selInfo.blockId), visStart, visEnd);
@@ -77798,7 +78247,8 @@ module.exports = {
     pushUndoSnapshot();
     var combined = Core.joinMarkdownSegments(parts.beforeMd, leadWs + nextCore + trailWs);
     combined = Core.joinMarkdownSegments(combined, parts.afterMd);
-    blk.variants[blk.activeVariant] = combined;
+    // On part of a link, struck words or a new thought, the words keep it (src/part-format.js).
+    blk.variants[blk.activeVariant] = parts.format ? parts.format.toggle(marker === '**' ? 'bold' : 'italic') : combined;
     renderSingleBlock(selInfo.blockId);
     state.liveFormatEntered = null;
 
