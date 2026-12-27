@@ -42,7 +42,11 @@
     return format !== 'link' || leaf.kind === '' || !/[[\]]/.test(md);
   }
 
-  function changed(leaves, format, value) {
+  /** Whether every chosen word has the format. */
+  function holds(leaves, format) { return every(leaves.filter(function (leaf) { return leaf.chosen; }), format); }
+
+  /** The chosen leaves with `value` for the format ('bold', 'italic' or 'struck'), those that can take it. */
+  function put(leaves, format, value) {
     return leaves.map(function (leaf) {
       if (!leaf.chosen || !takes(leaf, format)) return leaf;
       var next = Object.assign({}, leaf);
@@ -51,13 +55,8 @@
     });
   }
 
-  /** The chosen leaves in the format ('bold', 'italic' or 'struck'), or out of it when all their words have it. */
-  function toggled(leaves, format) {
-    return changed(leaves, format, !every(leaves.filter(function (leaf) { return leaf.chosen; }), format));
-  }
-
   /** The chosen leaves as one new link to `href`, out of any they were in. */
-  function linked(leaves, href) { return changed(leaves, 'link', { id: 'new', href: href }); }
+  function linked(leaves, href) { return put(leaves, 'link', { id: 'new', href: href }); }
 
   /** Whether two leaves side by side, one of them chosen, are parts of what was one link, or one new thought. */
   function wereOne(a, b, name) {
@@ -187,7 +186,7 @@
     }).join('');
   }
 
-  var api = { reaches: reaches, toggled: toggled, linked: linked, write: write };
+  var api = { reaches: reaches, holds: holds, put: put, linked: linked, write: write };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnPartFormat = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

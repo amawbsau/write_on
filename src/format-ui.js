@@ -1,24 +1,26 @@
 /*
  * Write_On's formats on the page (ADR 0037; stream #188, app-split step 6 part 29): bold, italic and
  * strikethrough on the selection, the word at the caret or what is typed next, on several paragraphs and in
- * Source; and quote and the kinds of block. What the marks become is src/format-marks.js's, and on part of a
- * link, struck words or a new thought src/part-format.js's. It asks the app context for what it uses when it runs.
+ * Source; and quote and the kinds of block. What the Markdown becomes is src/format-marks.js's. It asks the app
+ * context for what it uses when it runs.
  * A UI part: app.js builds the app context and calls install(app) once.
  */
 (function (root) {
   'use strict';
 
-  var Core = root.WriteOnCore;
   var FormatMarks = root.WriteOnFormatMarks;
   var Formats = root.WriteOnFormats;
   var Toolbar = root.WriteOnToolbar;
 
-  /** Each marker's format, as src/part-format.js names it, and its elements on the page: the app's own first, then a browser's. */
+  /** Each marker's format, as src/format-marks.js names it, and its elements on the page: the app's own first, then a browser's. */
   var FORMATS = {
     '**': { name: 'bold', tags: ['STRONG', 'B'] },
     '*': { name: 'italic', tags: ['EM', 'I'] }
   };
   var NO_WIDTH = /[\u200B\u2060]/g; // the places the page makes for the caret
+
+  /** The blocks whose text isn't words to format: a table's Markdown holds its cells, and code is code. */
+  var NO_FORMATS = { hr: true, table: true, code: true };
 
   function elementOf(node) { return node.nodeType === 1 ? node : node.parentElement; }
 
@@ -46,7 +48,18 @@
     sel.addRange(range);
   }
 
+  /** Whether the caret or the selection begins in a code block. */
+  function inCode() {
+    var at = window.getSelection().anchorNode;
+    return Boolean(at && elementOf(at) && elementOf(at).closest('.wo-code'));
+  }
+
   function shownWords(block) { return String(block.variants[block.activeVariant] || ''); }
+
+  /** A paragraph's words, and what a quote keeps apart from them and shows as its own marks: inside a format those would show as well. */
+  function wordsApart(block) {
+    return block.type === 'quote' ? Formats.quoteMarks(shownWords(block)) : { open: '', words: shownWords(block), close: '', tail: '' };
+  }
 
   /** Whether there are words in one paragraph to put a format on. */
   function holdsWords(selInfo) {
@@ -56,6 +69,7 @@
   function install(app) {
     var state = app.state;
     var el = app.el;
+    var lastWord = null; // the word a format was last given on from its start, and where that is: wordAfter
 
     function toggleInSource(marker) {
       var field = el('sourceTextarea');
@@ -66,17 +80,17 @@
       app.scheduleSave();
     }
 
-    /** Several paragraphs selected: the format on each that hasn't it, or off them all when they all have. */
+    /** Several paragraphs selected: the format on each that hasn't it, or off them all when they all have. Code, tables and rules stay as they are. */
     function toggleOnBlocks(marker) {
       var chosen = app.getMultiSelectedBlockRange();
       if (!chosen) return;
-      var withWords = chosen.blocks.filter(function (b) { return b.type !== 'hr' && shownWords(b).trim(); });
-      if (!withWords.length) return;
-      function has(block) { return FormatMarks.holds(shownWords(block), marker); }
-      var off = withWords.every(has);
+      var blocks = chosen.blocks.filter(function (b) { return !NO_FORMATS[b.type]; });
+      var texts = blocks.map(wordsApart);
+      var next = FormatMarks.toggledAll(texts.map(function (text) { return text.words; }), FORMATS[marker].name);
+      if (next.every(function (md) { return md === null; })) return;
       app.pushUndoSnapshot();
-      withWords.forEach(function (b) {
-        if (off || !has(b)) b.variants[b.activeVariant] = FormatMarks.toggled(shownWords(b), marker);
+      blocks.forEach(function (b, i) {
+        if (next[i] !== null) b.variants[b.activeVariant] = texts[i].open + next[i] + texts[i].close + texts[i].tail;
       });
       app.renderPageBlocks();
       app.setMultiBlockSelection(chosen.blocks[0].id, chosen.blocks[chosen.blocks.length - 1].id);
@@ -136,46 +150,57 @@
       return true;
     }
 
-    /** The chosen words cut out of their paragraph, the spaces at their edges apart, and where they stand in its letters; null when none are left. */
-    function cutOut(block, selInfo) {
+    /**
+     * The format on the chosen words, or off them, as one undo step, the paragraph drawn again: the block and
+     * where the words stand in its letters. null when nothing changes: no words, or none that can take it.
+     */
+    function toggleIn(selInfo, format) {
+      var block = holdsWords(selInfo) ? app.findBlock(app.activeDoc(), selInfo.blockId) : null;
+      if (!block) return null;
       var parts = app.splitEditable(selInfo.editable, selInfo.range);
-      var cut = /^(\s*)([\s\S]*?)(\s*)$/.exec(parts.selectedMd);
-      if (!cut[2]) return null;
-      function lettersTo(node, offset) { return app.measureVisibleOffsetAtBoundary(selInfo.editable, node, offset); }
-      return {
-        block: block,
-        parts: parts,
-        lead: cut[1],
-        words: cut[2],
-        trail: cut[3],
-        from: lettersTo(parts.range.startContainer, parts.range.startOffset),
-        to: lettersTo(parts.range.endContainer, parts.range.endOffset)
-      };
-    }
-
-    /** One undo step: the words put back as `words`, or, on part of a link, struck words or a new thought, in the format there (src/part-format.js). */
-    function putBack(cut, words, format) {
+      var md = parts.toggle(format);
+      if (md === null) return null;
       app.pushUndoSnapshot();
-      var parts = cut.parts;
-      var joined = Core.joinMarkdownSegments(Core.joinMarkdownSegments(parts.beforeMd, cut.lead + words + cut.trail), parts.afterMd);
-      cut.block.variants[cut.block.activeVariant] = parts.format ? parts.format.toggle(format) : joined;
-      app.renderSingleBlock(cut.block.id);
+      block.variants[block.activeVariant] = md;
+      app.renderSingleBlock(block.id);
+      return { block: block, from: parts.from, to: parts.to };
     }
 
     /** Bold or italic on the words, or off them; the selection stays on them, and `caret`, when given, where it was. */
     function toggleOnWords(marker, selInfo, caret) {
-      var block = holdsWords(selInfo) ? app.findBlock(app.activeDoc(), selInfo.blockId) : null;
-      var cut = block && cutOut(block, selInfo);
-      if (!cut) return;
-      var at = caret ? app.measureVisibleOffsetAtBoundary(selInfo.editable, caret.range.startContainer, caret.range.startOffset) : -1;
-      putBack(cut, FormatMarks.toggled(cut.words, marker), FORMATS[marker].name);
+      var at = caret ? lettersBefore(caret) : -1;
+      var done = toggleIn(selInfo, FORMATS[marker].name);
+      if (!done) return;
       state.liveFormatEntered = null;
+      var block = done.block;
       var editable = app.blockEditable(block.id);
-      // The marks are joined by hand; stored as the editor writes it, nesting is standard (slice M3).
-      block.variants[block.activeVariant] = app.serializeEditable(editable);
+      // Some of the marks are joined by hand; stored as the editor writes it, nesting is standard (slice M3).
+      var standard = app.serializeEditable(editable);
+      if (FormatMarks.sameLooks(standard, shownWords(block).replace(/(\\\n)+$/, ''))) block.variants[block.activeVariant] = standard;
       app.scheduleSave();
       if (caret) app.selectPlainOffsetRangeInEditable(editable, at, at);
-      else app.selectPlainOffsetRangeInEditable(editable, cut.from, cut.to);
+      else app.selectPlainOffsetRangeInEditable(editable, done.from, done.to);
+      lastWord = at === done.from ? { id: block.id, text: shownWords(block), from: done.from, to: done.to } : null;
+    }
+
+    function lettersBefore(caret) {
+      return app.measureVisibleOffsetAtBoundary(caret.editable, caret.range.startContainer, caret.range.startOffset);
+    }
+
+    /** Whether the caret is where it was after a format on the word it began. */
+    function isAtLastWord(caret) {
+      if (!caret || !lastWord || caret.editable.getAttribute('data-block-id') !== lastWord.id) return false;
+      var block = app.findBlock(app.activeDoc(), lastWord.id);
+      return Boolean(block) && shownWords(block) === lastWord.text && lettersBefore(caret) === lastWord.from;
+    }
+
+    /** The word the last format was given on from its start, when the caret there is now in the words before it; else null. */
+    function wordAfter(caret) {
+      if (!isAtLastWord(caret)) return null;
+      var own = app.expandCaretToWordIfCollapsed();
+      if (own && lettersBefore({ editable: caret.editable, range: own.range }) === lastWord.from) return null;
+      app.selectPlainOffsetRangeInEditable(caret.editable, lastWord.from, lastWord.to);
+      return app.expandCaretToWordIfCollapsed();
     }
 
     /**
@@ -185,7 +210,10 @@
     function toggleFormatOnSelection(marker) {
       if (state.sourceMode) return void toggleInSource(marker);
       if (state.multiBlockSelection) return void toggleOnBlocks(marker);
+      if (inCode()) return;
       var caret = caretAlone();
+      var word = wordAfter(caret);
+      if (word) return void toggleOnWords(marker, word, caret);
       if (caret && (leaveFormat(caret, marker) || enterFormat(caret, marker))) return;
       toggleOnWords(marker, state.selectionState || app.expandCaretToWordIfCollapsed(), caret);
     }
@@ -193,13 +221,10 @@
     /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
     function toggleStrike(given) {
       var selInfo = given && given.range ? given : state.selectionState || app.expandCaretToWordIfCollapsed();
-      if (state.sourceMode || !holdsWords(selInfo)) return;
-      var block = app.findBlock(app.activeDoc(), selInfo.blockId);
-      var cut = block && block.type !== 'code' ? cutOut(block, selInfo) : null;
-      if (!cut) return;
-      putBack(cut, Formats.toggleStrike(cut.words), 'struck');
+      var done = state.sourceMode || inCode() ? null : toggleIn(selInfo, 'struck');
+      if (!done) return;
       app.scheduleSave();
-      app.selectPlainOffsetRangeInEditable(app.blockEditable(block.id), cut.from, cut.to);
+      app.selectPlainOffsetRangeInEditable(app.blockEditable(done.block.id), done.from, done.to);
     }
 
     /** The blocks a kind of block acts on: those selected, else those the selection spans, else the caret's. */

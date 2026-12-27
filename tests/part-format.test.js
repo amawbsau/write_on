@@ -23,7 +23,7 @@ function leaf(words, own) {
 /** A leaf kept whole. */
 function whole(kind, md, chosen, own) { return Object.assign(leaf(''), { kind: kind, md: md, text: undefined, chosen: Boolean(chosen) }, own); }
 
-function on(format, leaves) { return Part.write(Part.toggled(leaves, format)); }
+function on(format, leaves) { return Part.write(Part.put(leaves, format, !Part.holds(leaves, format))); }
 
 test('a choice reaches a link, struck words or a new thought only by words of theirs', function () {
   assert.equal(Part.reaches([leaf('*go'), leaf(' link', { link: LINK })]), false);

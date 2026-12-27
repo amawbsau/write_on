@@ -15,6 +15,7 @@
   var Emphasis = root.WriteOnEmphasis;
   var Formats = root.WriteOnFormats;
   var Notes = root.WriteOnNotes;
+  var FormatMarks = root.WriteOnFormatMarks;
   var PartFormat = root.WriteOnPartFormat;
 
   /** Text without the zero-width characters the page puts in for the caret. */
@@ -381,6 +382,11 @@
       if (node === range.startContainer && at === range.startOffset) chosen = true;
       if (node === range.endContainer && at === range.endOffset) chosen = false;
     }
+    /** An end in a line break, or in a comment a browser left, which hold no words. */
+    function passIn(node) {
+      if (node === range.startContainer) chosen = true;
+      if (node === range.endContainer) chosen = false;
+    }
     function text(node, style) {
       var value = node.nodeValue || '';
       var from = 0;
@@ -392,7 +398,10 @@
     }
     function walk(node, style) {
       if (node.nodeType === 3) return text(node, style);
-      if (node.nodeType !== 1) return undefined;
+      if (node.nodeType !== 1 || node.tagName === 'BR') passIn(node);
+      return node.nodeType === 1 && element(node, style);
+    }
+    function element(node, style) {
       var whole = node.tagName === 'BR' ? 'break' : hasAny(node, TOKENS) ? 'token' : hasAny(node, PIECE_CLASSES) ? 'atom' : '';
       if (whole) return markdownOf(node) && push(whole === 'atom' ? style : BARE, { kind: whole, md: markdownOf(node), thought: style.thought });
       return children(node, node === editable ? style : styleIn(node, style));
@@ -525,28 +534,43 @@
       return rest.toString() === '' && !rest.cloneContents().querySelector('br, img, .wo-math, .wo-inline-image');
     }
 
-    /**
-     * What puts a format ('bold', 'italic', 'struck') or an address (`link`) on the range, and gives the
-     * paragraph's Markdown; null when the range reaches no link, struck words or new thought to keep.
-     */
-    function partFormat(editable, range) {
-      var leaves = leavesOf(editable, range);
+    /** A paragraph's Markdown with a quote's marks, which the page doesn't show, put back. */
+    function quoted(editable, md) { return app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, md); }
+
+    /** What puts an address (`link`) on the chosen leaves, and gives the paragraph's Markdown; null when they reach no link, struck words or new thought to keep. */
+    function partFormat(editable, leaves) {
       if (!PartFormat.reaches(leaves)) return null;
       var asWas = serializeDomNodes(editable, true);
-      /** The changed leaves written, or, where they wouldn't read back with the same words ({~~word~~} is a ghost) or would show their marks, as they were. */
-      function whole(next) {
-        var md = PartFormat.write(next);
-        return app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, lettersRead(md) === lettersRead(asWas) ? md : asWas);
-      }
       return {
-        toggle: function (format) { return whole(PartFormat.toggled(leaves, format)); },
-        link: function (href) { return whole(PartFormat.linked(leaves, href)); }
+        /** The changed leaves written, or, where they wouldn't read back with the same words ({~~word~~} is a ghost) or would show their marks, as they were. */
+        link: function (href) {
+          var md = PartFormat.write(PartFormat.linked(leaves, href));
+          return quoted(editable, lettersRead(md) === lettersRead(asWas) ? md : asWas);
+        }
       };
+    }
+
+    /** The leaves with the punctuation after a quote's closing mark not chosen: in a format, the mark would go after it. */
+    function tailApart(leaves, tail) {
+      var last = leaves[leaves.length - 1];
+      if (!tail || last.kind !== '' || last.text.slice(-tail.length) !== tail) return leaves;
+      return leaves.slice(0, -1).concat(
+        Object.assign({}, last, { text: last.text.slice(0, -tail.length) }), Object.assign({}, last, { text: tail, chosen: false }));
+    }
+
+    /** The paragraph's Markdown with `format` ('bold', 'italic' or 'struck') put on the chosen leaves, or taken off; null when nothing changes. */
+    function toggledPart(editable, leaves, parts, format) {
+      var cut = /^(\s*)([\s\S]*?)(\s*)$/.exec(parts[1]);
+      var words = PartFormat.reaches(leaves) || !cut[2] ? null : cut[1] + FormatMarks.nearly(cut[2], format) + cut[3];
+      var near = words && Core.joinMarkdownSegments(Core.joinMarkdownSegments(parts[0], words), parts[2]);
+      var md = FormatMarks.toggled(tailApart(leaves, editable.getAttribute('data-quote-tail')), format, near);
+      return md === null ? null : quoted(editable, md);
     }
 
     /**
      * The paragraph's Markdown before the range, in it and after it, the range as it was cut (never inside a
-     * piece), and `format` for a change that keeps the link, struck words or new thought it is in (partFormat).
+     * piece), `from` and `to` its place in the letters that show, `toggle` for a format on it, and `format` for
+     * an address that keeps the link, struck words or new thought it is in (partFormat).
      * The three joined again are what reading it whole gives, words a browser parted included.
      * `apart` is for parts that go to different places (src/drop-ui.js): the spaces at their edges stand outside
      * their bold and italic, which would else not be read as such beside other words.
@@ -572,12 +596,19 @@
       afterRange.setStart(normRange.endContainer, normRange.endOffset);
       afterRange.setEnd(editable, editable.childNodes.length);
 
+      var parts = [beforeRange.cloneContents(), copyInStyle(normRange, editable), afterRange.cloneContents()].map(function (nodes) {
+        return serializeDomNodes(nodes, apart);
+      });
+      var leaves = leavesOf(editable, normRange);
       return {
-        beforeMd: app.hiddenQuoteMark(editable) + serializeDomNodes(beforeRange.cloneContents(), apart),
-        selectedMd: serializeDomNodes(copyInStyle(normRange, editable), apart),
-        afterMd: app.withQuoteClosing(editable, serializeDomNodes(afterRange.cloneContents(), apart)),
+        beforeMd: app.hiddenQuoteMark(editable) + parts[0],
+        selectedMd: parts[1],
+        afterMd: app.withQuoteClosing(editable, parts[2]),
         range: normRange,
-        format: partFormat(editable, normRange)
+        from: measureVisibleOffsetAtBoundary(editable, normRange.startContainer, normRange.startOffset),
+        to: measureVisibleOffsetAtBoundary(editable, normRange.endContainer, normRange.endOffset),
+        toggle: function (format) { return toggledPart(editable, leaves, parts, format); },
+        format: partFormat(editable, leaves)
       };
     }
 
