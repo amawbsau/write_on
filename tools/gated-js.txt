@@ -240,6 +240,7 @@ src/transport.js
 src/tutorial.js
 src/typewriter.js
 src/typing-pause.js
+src/undo-ui.js
 src/view-mode.js
 src/view-modes-ui.js
 src/watch-list.js

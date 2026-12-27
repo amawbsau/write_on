@@ -298,7 +298,6 @@
     // What several windows on the same drafts (src/windows-ui.js) use of app.js.
     settingsKey: STORAGE_SETTINGS_KEY,
     anyPopoverOpen: anyPopoverOpen,
-    draftMoved: draftMoved,
     recoveryRead: offerOnFirstRun,
     openWhereLeftOff: function () { keepWriting.openWhereLeftOff(); },
     // What the Lab's places (src/lab-ui.js) still use of app.js: the Lab drawer and its finding cards, the
@@ -313,9 +312,6 @@
     markShownWords: function (f, target) { return labFindingsUi.markShownWords(f, target); },
     phraseListIds: phraseListIds,
     plainParagraphs: function (doc) { return labFindingsUi.plainParagraphs(doc); },
-    pushUndoSnapshot: pushUndoSnapshot,
-    noteStepsLeft: noteStepsLeft,
-    stepsAfterSync: stepsAfterSync,
     renderLabDrawer: function () { return labDrawerUi.renderLabDrawer(); },
     renderSingleBlock: renderSingleBlock,
     showMeButton: function (label, show) { return labFindingsUi.showMeButton(label, show); },
@@ -345,7 +341,6 @@
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
     normalizeGoalSettings: normalizeGoalSettings,
     // What the drawing place (src/drawing-ui.js) uses of app.js: a draft's images.
-    performUndo: performUndo, // the Board's Undo after Apply (src/board-ui.js)
     // What the Lab's other places (src/lab-places-ui.js: Skim view, the brief, the Lab Guide and the trim
     // walkthrough) still use of app.js: the view mode, the draft's brief checks, and the cards they redraw.
     updateBudgetAndSessionUi: updateBudgetAndSessionUi,
@@ -371,6 +366,32 @@
     draftKind: function (doc) { return labFindingsUi.draftKind(doc); },
     findBlockIndex: findBlockIndex
   };
+
+  // Undo and Redo (src/undo-ui.js), installed first: many parts are handed these.
+  Object.assign(appContext, {
+    // What it uses of app.js.
+    closeAllPopoversExcept: closeAllPopoversExcept,
+    ensureStartOfDay: function () { ensureStartOfDay(); },
+    sourceShown: function () { return draftActionsUi.sourceShown(); }
+  });
+  var undoUi = globalThis.WriteOnUndoUi.install(appContext);
+  var pushUndoSnapshot = undoUi.pushUndoSnapshot;
+  var noteStepsLeft = undoUi.noteStepsLeft;
+  var takeCopyAway = undoUi.takeCopyAway;
+  var beginTakeEdit = undoUi.beginTakeEdit;
+  var finishTakeEdit = undoUi.finishTakeEdit;
+  var performUndo = undoUi.performUndo;
+  var performRedo = undoUi.performRedo;
+  Object.assign(appContext, {
+    pushUndoSnapshot: pushUndoSnapshot,
+    noteStepsLeft: noteStepsLeft,
+    stepsAfterSync: undoUi.stepsAfterSync,
+    draftMoved: undoUi.draftMoved,
+    takeCopyAway: takeCopyAway,
+    beginTakeEdit: beginTakeEdit,
+    finishTakeEdit: finishTakeEdit,
+    performUndo: performUndo // the Board's Undo after Apply (src/board-ui.js)
+  });
 
   // The fields that show a list kept in the settings (src/open-fields-ui.js), before the parts that draw them.
   appContext.fields = globalThis.WriteOnOpenFieldsUi.install(appContext);
@@ -1094,14 +1115,10 @@
 
   // The takes popover (src/takes-popover-ui.js): opening, placing and cycling. The list's parts install later.
   Object.assign(appContext, {
-    closeAllPopoversExcept: closeAllPopoversExcept,
-    finishTakeEdit: finishTakeEdit,
     holdAltWidth: function () { takesListUi.holdAltWidth(); },
     openTakeEditor: function (row, input) { takesListUi.openTakeEditor(row, input); },
     placeCaretAt: placeCaretAt,
-    pushUndoSnapshot: pushUndoSnapshot,
     renderAltPopoverContent: function () { takesListUi.renderAltPopoverContent(); },
-    takeCopyAway: takeCopyAway,
     wireAccessibleMenu: wireAccessibleMenu
   });
   var takesPopoverUi = globalThis.WriteOnTakesPopoverUi.install(appContext);
@@ -1198,7 +1215,6 @@
     altAnchorEl: altAnchorEl,
     autoSizeAllAltTextareas: autoSizeAllAltTextareas,
     autoSizeAltTextarea: autoSizeAltTextarea,
-    beginTakeEdit: beginTakeEdit,
     countDistinctCleanOptions: countDistinctCleanOptions,
     makeSentenceTakes: makeSentenceTakes,
     removeAltOption: removeAltOption,
@@ -1345,7 +1361,7 @@
   });
   var contextMenuUi = globalThis.WriteOnContextMenuUi.install(appContext);
   // Side and margin notes (src/notes-ui.js): a note on the page, its editor, and adding one.
-  Object.assign(appContext, { clearBrowserSelection: clearBrowserSelection, closeAllPopoversExcept: closeAllPopoversExcept });
+  appContext.clearBrowserSelection = clearBrowserSelection;
   var notesUi = globalThis.WriteOnNotesUi.install(appContext);
 
   /** Whether an AI provider is set up to be asked: a provider with a key, or a local Ollama. */
@@ -3907,168 +3923,6 @@
       }
     }
     return null;
-  }
-
-  var clearedRedo = null; // { step, redo }: the Redo the last undo step cleared
-  var editedTake = null; // the field of the take being edited, whose undo step is the last
-
-  function pushUndoSnapshot() {
-    var doc = activeDoc();
-    if (!doc) return;
-    if (finishUi.holds()) return; // a finished draft is read-only: no step, and its guard looks once the change is made (OQ-09, ADR 0065)
-    finishTakeEdit();
-    ensureStartOfDay();
-    var snap = JSON.stringify(doc);
-    var last = state.undoStack.length ? state.undoStack[state.undoStack.length - 1] : null;
-    if (last && last.docId === doc.id && last.json === snap) return void delete last.left; // the step of what comes now
-    pushUndoStep(doc.id, snap);
-  }
-
-  /**
-   * The draft's last Undo and Redo steps note how they left it, if they haven't. Called before the
-   * writer's notes or Overflow cards change outside a step, so that no Undo takes them (ADR 0035).
-   */
-  function noteStepsLeft(doc, json) {
-    [state.undoStack, state.redoStack].forEach(function (stack) {
-      var step = stack.filter(function (s) { return s.docId === doc.id; }).pop();
-      if (step && !step.left) step.left = json || JSON.stringify(doc);
-    });
-  }
-
-  /**
-   * A draft brought up to date from another device, `was` its JSON from before. Where its words came, its
-   * Undo and Redo steps go: they would put this device's older words over them. Else they stay, and the
-   * notes and cards that came stay through them (ADR 0035).
-   */
-  function stepsAfterSync(doc, was) {
-    if (Drafts.sameToUndo(JSON.parse(was), doc)) return noteStepsLeft(doc, was);
-    function ofOthers(step) { return step.docId !== doc.id; }
-    state.undoStack = state.undoStack.filter(ofOthers);
-    state.redoStack = state.redoStack.filter(ofOthers);
-    clearedRedo = null;
-    editedTake = null;
-  }
-
-  /**
-   * What was here as `from` is now the draft `to`, as another window's version keeps the id (ADR 0081):
-   * the page, Source, Time-Lapse and the Undo and Redo steps go on with it, and nothing on the page moves.
-   */
-  function draftMoved(from, to) {
-    function renamed(json) {
-      return json && JSON.stringify(Object.assign(JSON.parse(json), { id: to, filePath: null }));
-    }
-    state.undoStack.concat(state.redoStack, clearedRedo ? clearedRedo.redo : []).forEach(function (step) {
-      if (step.docId !== from) return;
-      step.docId = to;
-      step.json = renamed(step.json);
-      if (step.left) step.left = renamed(step.left);
-    });
-    if (state.activeDocId === from) state.activeDocId = to;
-    [draftActionsUi.sourceShown(), state.timelapse, state.earState].forEach(function (place) {
-      if (place && place.docId === from) place.docId = to;
-    });
-    state.seenDrafts[to] = state.seenDrafts[from];
-    if (state.keptStumbles[from]) {
-      state.keptStumbles[to] = state.keptStumbles[from];
-      delete state.keptStumbles[from];
-    }
-  }
-
-  function pushUndoStep(docId, json) {
-    noteStepsLeft({ id: docId }, json);
-    state.undoStack.push({ docId: docId, json: json });
-    if (state.undoStack.length > 40) state.undoStack.shift();
-    clearedRedo = { step: state.undoStack[state.undoStack.length - 1], redo: state.redoStack };
-    state.redoStack = [];
-  }
-
-  /** A draft's JSON without what saving notes in it by itself. */
-  function undoableJson(doc) {
-    var noted = ['updatedAt', 'editedAt'];
-    return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
-  }
-
-  /** The draft as a step puts it back over the draft `now`: undo is for the words (ADRs 0035, 0052, 0069). */
-  function undone(step, now) {
-    return Drafts.keptThroughUndo(JSON.parse(step.json), now, step.left && JSON.parse(step.left));
-  }
-
-  /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
-  function dropIdleUndoStep() {
-    var step = state.undoStack[state.undoStack.length - 1];
-    if (!step || undoableJson(undone(step, activeDoc())) !== undoableJson(activeDoc())) return false;
-    state.undoStack.pop();
-    if (clearedRedo && clearedRedo.step === step && !state.redoStack.length) state.redoStack = clearedRedo.redo;
-    return true;
-  }
-
-  /**
-   * Take away an untouched copy (Alternatives.isUntouched) by running `takeAway`. One just made
-   * leaves no undo step, as if it had never been made; any other comes back with one Undo.
-   */
-  function takeCopyAway(takeAway) {
-    finishTakeEdit();
-    ensureStartOfDay();
-    var doc = activeDoc();
-    var before = JSON.stringify(doc);
-    takeAway();
-    if (!dropIdleUndoStep()) pushUndoStep(doc.id, before);
-  }
-
-  /** The first change to a take's words, or a picture's caption, since the writer came to them: one undo step until they leave. */
-  function beginTakeEdit(input) {
-    if (editedTake === input) return;
-    pushUndoSnapshot();
-    editedTake = input;
-  }
-
-  /** The writer has left the take, or is about to do or undo something else. */
-  function finishTakeEdit() {
-    if (!editedTake) return;
-    editedTake = null;
-    dropIdleUndoStep();
-  }
-
-  function restoreSnapshot(snap, targetPushStack) {
-    if (!snap) return false;
-    var now = draftById(snap.docId); // not always the one shown
-    if (now) {
-      var json = JSON.stringify(now);
-      noteStepsLeft(now, json);
-      targetPushStack.push({ docId: now.id, json: json });
-    }
-    var restored = undone(snap, now);
-    if (now) state.docs[state.docs.indexOf(now)] = restored;
-    else state.docs.unshift(restored);
-    state.activeDocId = restored.id;
-    closeAllPopoversExcept(null);
-    renderPageBlocks();
-    saveToStorage();
-    return true;
-  }
-
-  function performUndo() {
-    if (finishUi.refuses()) return false;
-    finishTakeEdit();
-    if (state.undoStack.length === 0) return false;
-    var snap = state.undoStack.pop();
-    if (restoreSnapshot(snap, state.redoStack)) {
-      showToast('Undid change');
-      return true;
-    }
-    return false;
-  }
-
-  function performRedo() {
-    if (finishUi.refuses()) return false;
-    finishTakeEdit();
-    if (state.redoStack.length === 0) return false;
-    var snap = state.redoStack.pop();
-    if (restoreSnapshot(snap, state.undoStack)) {
-      showToast('Redid change');
-      return true;
-    }
-    return false;
   }
 
   function findAtomicTokenInEditable(node, editable) {
