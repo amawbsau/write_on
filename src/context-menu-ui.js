@@ -8,6 +8,7 @@
   'use strict';
 
   var Core = root.WriteOnCore;
+  var WordPlaces = root.WriteOnWordPlaces;
 
   // Punctuation at either end of a word, which the spelling check leaves where it is.
   var LEADING_PUNCT = /^["'\u201C\u2018([{<\u2014\u2013.,;:!?…]+/;
@@ -182,7 +183,6 @@
     var suggestOffered = app.suggestOffered;
     var clearBotAlternatives = app.clearBotAlternatives;
     var cycleInlineAlt = app.cycleInlineAlt;
-    var deleteMultiSelectedBlocks = app.deleteMultiSelectedBlocks;
     var ghostInlineSelection = app.ghostInlineSelection;
     var ghostSelectionOrActiveBlock = app.ghostSelectionOrActiveBlock;
     var insertOrWrapMathSelection = app.insertOrWrapMathSelection;
@@ -201,7 +201,6 @@
     var toggleGhostBlock = app.toggleGhostBlock;
     var toggleStrike = app.toggleStrike;
     var triggerSuggestForCurrentAlt = app.triggerSuggestForCurrentAlt;
-    var writeClipboard = app.writeClipboard;
 
     function clampContextMenuPosition(x, y) {
       var menu = el('contextMenu');
@@ -792,9 +791,16 @@
     }
 
     /** Over the paragraphs the menu was opened on, if they are all still there. */
-    function pasteOverSelected(info, text) {
+    function pasteOverSelected(info, clip) {
       var over = app.setMultiBlockSelection(info.startBlockId, info.endBlockId);
-      return Boolean(over) && app.pasteOverBlocks(over, text);
+      return Boolean(over) && (app.clipUi.pasteAt(null, null, clip) || app.pasteOverBlocks(over, app.pastedWords(clipWords(clip))));
+    }
+
+    /** Words cut or copied in the page, as they were written (src/clip-ui.js), if the clipboard still holds them. */
+    function pasteKept(blk, target, clip) {
+      var caret = app.liveRange();
+      var box = blk.type === 'table' ? caret && WordPlaces.placeOf(caret.startContainer) : app.blockEditable(blk.id);
+      return Boolean(box) && app.clipUi.pasteAt(box, blk.type === 'table' ? caret : placeLeft(target, box) || endOf(box), clip);
     }
 
     /** The clipboard's text with the page's line breaks, for Windows' own. */
@@ -811,44 +817,24 @@
     /** The words put where the menu was opened, by the same code as Ctrl+V. Whether they are on the page. */
     function pasteIntoTarget(target, clip) {
       var info = target.selectionInfo;
-      if (info && info.multiBlock) return pasteOverSelected(info, app.pastedWords(clipWords(clip)));
+      if (info && info.multiBlock) return pasteOverSelected(info, clip);
       var blk = findBlock(activeDoc(), target.blockId);
       if (!blk) return false;
+      if (pasteKept(blk, target, clip)) return true;
       if (blk.type === 'table') return app.pasteInCell(blk.id, clipWords(clip));
       return pasteInParagraph(blk, target, clip);
     }
 
+    function hasWords(t) { return Boolean(t && t.selectionInfo && t.selectionInfo.text); }
+
     function copySelection(t) {
-      if (t && t.selectionInfo && t.selectionInfo.text) {
-        writeClipboard(t.selectionInfo.text);
-        showToast('Copied selection');
-      }
-    }
-
-    function cutBlocks(info) {
-      writeClipboard(info.text);
-      deleteMultiSelectedBlocks();
-      showToast('Cut selected blocks');
-    }
-
-    function cutRange(t) {
-      pushUndoSnapshot();
-      writeClipboard(t.selectionInfo.text);
-      t.selectionInfo.range.deleteContents();
-      var blk = findBlock(activeDoc(), t.blockId);
-      if (blk) {
-        blk.variants[blk.activeVariant] = serializeEditableDom(t.selectionInfo.editable);
-        renderSingleBlock(t.blockId);
-      }
-      dropSelection();
-      saveToStorage();
-      showToast('Cut selection');
+      if (hasWords(t)) app.clipUi.copyChosen(t.selectionInfo);
     }
 
     function cutSelection(t) {
-      if (!t || !t.selectionInfo || !t.selectionInfo.text) return;
-      if (t.selectionInfo.multiBlock || !t.selectionInfo.range) cutBlocks(t.selectionInfo);
-      else cutRange(t);
+      if (!hasWords(t)) return;
+      app.clipUi.cutChosen(t.selectionInfo);
+      dropSelection();
     }
 
     async function pasteClipboard(t) {

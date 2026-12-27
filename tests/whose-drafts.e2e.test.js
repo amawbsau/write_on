@@ -144,6 +144,39 @@ test('a draft written while nobody is signed in goes to the next person who sign
   await close(ctx);
 });
 
+test('what the last person cut is not kept for the next: a paste gives the words that show', async function () {
+  var ctx = await open(browser());
+  function clip(type, held) {
+    var ev = new ctx.win.Event(type, { bubbles: true, cancelable: true });
+    ev.clipboardData = { items: [], getData: function (t) { return held[t] || ''; }, setData: function (t, v) { held[t] = v; } };
+    ctx.doc.activeElement.dispatchEvent(ev);
+    return held;
+  }
+  function select(collapse) {
+    ctx.App.switchDraft(ctx.App.getDoc().id);
+    var box = ctx.doc.querySelectorAll('#editorContainer .wo-editable')[1];
+    box.focus();
+    ctx.win.getSelection().selectAllChildren(box);
+    if (collapse) ctx.win.getSelection().collapseToEnd();
+  }
+  await signIn(ctx, 'Ann');
+  write(ctx, 'Ann {said || meant} it.');
+  select();
+  var held = clip('copy', {});
+  select(true);
+  clip('paste', held);
+  assert.equal(ctx.App.getDoc().blocks[1].variants[0].split('meant').length, 3, 'for Ann it is');
+  await ctx.App.syncNow();
+  await signOut(ctx);
+  await signIn(ctx, 'Ben');
+  write(ctx, 'Ben.');
+  select(true);
+  clip('paste', held);
+  assert.match(ctx.App.getDoc().blocks[1].variants[0], /^Ben\.Ann said/);
+  assert.doesNotMatch(ctx.App.getDoc().blocks[1].variants[0], /meant/);
+  await close(ctx);
+});
+
 test('only its own account deletes a draft for good; taken out while signed out, it waits', async function () {
   var at = browser();
   var ctx = await open(at);

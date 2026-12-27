@@ -11,8 +11,6 @@
   var Links = root.WriteOnLinks;
   var Tables = root.WriteOnTables;
 
-  function joined(before, after) { return before + after; }
-
   /** The part, wired to the app context. Returns what app.js calls. */
   function install(app) {
     var el = app.el;
@@ -96,31 +94,61 @@
       return true;
     }
 
+    /** Whether two elements that touch are one run: the same format, the same address. */
+    function alike(one, other) {
+      if (!one || !other || one.nodeType !== 1 || one.tagName !== other.tagName) return false;
+      return /^(?:STRONG|EM|S|CODE)$/.test(one.tagName) || (one.tagName === 'A' && one.getAttribute('data-href') === other.getAttribute('data-href'));
+    }
+
+    /** What `from` holds, after what `into` holds; a run the two were cut from is one again, and so is one inside it. */
+    function joinOnto(into, from) {
+      var first = from.firstChild;
+      if (alike(into.lastChild, first)) {
+        joinOnto(into.lastChild, first);
+        first.remove();
+      }
+      into.append.apply(into, Array.from(from.childNodes));
+    }
+
+    /** Markdown that stands side by side as one text, joined as the page shows it: marks that would touch, and be read as others, are written once. */
+    function asOne(texts) {
+      var line = document.createElement('div');
+      texts.forEach(function (md) {
+        var part = document.createElement('div');
+        renderRawVariantIntoElement(part, md);
+        joinOnto(line, part);
+      });
+      return serializeDomNodes(line, true);
+    }
+
     /**
      * Text put between the parts a paragraph is cut in, as `kind` (Links.pasteKind) says: a paste's, or a
      * drop's (src/drop-ui.js), whose words from the page itself ('written') join the bold or code they touch.
+     * The parts of those are each cut to stand on their own (splitEditable's `apart`).
      */
     function putWords(blk, parts, kind, text) {
       if (kind === 'blocks') return void pasteBlocks(blk, parts, text);
-      var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
-      blk.variants[blk.activeVariant] = [md, parts.afterMd].reduce(kind === 'written' ? Core.joinMarkdownSegments : joined, parts.beforeMd);
+      if (kind === 'link') blk.variants[blk.activeVariant] = textWithNewLink(parts, Links.normalizeUrl(text));
+      else blk.variants[blk.activeVariant] = kind === 'written' ? asOne([parts.beforeMd, text, parts.afterMd]) : parts.beforeMd + text + parts.afterMd;
       renderSingleBlock(blk.id);
       caretBeforeTail(blk.id, parts.afterMd);
+      app.nameFromHeading(blk);
       saveToStorage();
     }
 
-    /** Pasted text, read as Markdown, in place of whole selected paragraphs (`over`, from getMultiSelectedBlockRange). Whether the words went in. */
-    function pasteOverBlocks(over, text) {
+    /** Pasted text, read as Markdown, or the paragraphs `made` of it (src/clip-ui.js), in place of whole selected ones (`over`, from getMultiSelectedBlockRange). Whether the words went in. */
+    function pasteOverBlocks(over, text, made) {
       if (!text.trim()) return false;
       pushUndoSnapshot();
       var doc = activeDoc();
-      var pasted = Core.parseWorkingMarkdown(text).blocks;
+      var pasted = made || Core.parseWorkingMarkdown(text).blocks;
       doc.blocks.splice.apply(doc.blocks, [over.lo, over.blocks.length].concat(pasted));
       clearMultiBlockSelection();
       pasted.forEach(function (b) { markSessionActivity(b.id); });
       markSessionActivity(null, 'drafted');
       renderPageBlocks();
       focusBlock(pasted[pasted.length - 1].id, true);
+      app.nameFromHeading(pasted[0]);
       saveToStorage();
       return true;
     }
@@ -157,6 +185,7 @@
       renderPageBlocks();
       if (isWholeBlock(last)) focusBlock(blk.id, true);
       else caretBeforeTail(last.id, parts.afterMd);
+      app.nameFromHeading(blk);
       saveToStorage();
     }
 
@@ -246,8 +275,9 @@
       openLinkPopover(target, rect && rect.width ? rect : info.editable.getBoundingClientRect(), true);
     }
 
-    /** The block's text with the new link in it: the selected words linked, or the address itself at the caret. */
+    /** The block's text with the new link in it: the selected words linked, out of any link they were in, or the address itself at the caret. */
     function textWithNewLink(parts, url) {
+      if (parts.format) return parts.format.link(url);
       var spacer = !parts.selectedMd && /\S$/.test(parts.beforeMd) ? ' ' : '';
       return parts.beforeMd + spacer + Links.markdown(parts.selectedMd, url) + parts.afterMd;
     }

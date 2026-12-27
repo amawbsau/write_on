@@ -8,6 +8,7 @@
   'use strict';
 
   var Core = root.WriteOnCore;
+  var Notes = root.WriteOnNotes;
   var Publish = root.WriteOnPublish;
 
   /* The pieces typed text is left alone inside. */
@@ -582,7 +583,7 @@
 
     function wrapAsMath(blk, selInfo) {
       var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-      var cleanTex = Core.stripMarkdownFormatting(parts.selectedMd).replace(/^\$+|\$+$/g, '').trim() || 'E = mc^2';
+      var cleanTex = Core.stripMarkdownFormatting(Notes.withoutThoughts(parts.selectedMd)).replace(/^\$+|\$+$/g, '').trim() || 'E = mc^2';
       var next = withWords({ before: parts.beforeMd, after: parts.afterMd, run: { math: true, display: false } }, cleanTex);
       if (next === null) {
         showToast(REFUSED_EQUATION);

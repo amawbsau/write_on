@@ -159,10 +159,16 @@
     return '<w:rPr>' + (linkRel ? '<w:rStyle w:val="Hyperlink"/>' : '') + marks + '</w:rPr>';
   }
 
+  /** Words in Word: `w` in its own marks and those of the run it is in. */
+  function wordsXml(w, r, linkRel) {
+    var marks = {};
+    RUN_MARKS.forEach(function (m) { marks[m[0]] = w[m[0]] || r[m[0]]; });
+    return '<w:r>' + runProperties(marks, linkRel) + '<w:t xml:space="preserve">' + escapeXml(w.text) + '</w:t></w:r>';
+  }
+
   function textRunXml(r, mediaCollector) {
     var linkRel = mediaCollector ? docxLinkRel(mediaCollector, r) : '';
-    var runXml = '<w:r>' + runProperties(r, linkRel) + '<w:t xml:space="preserve">' +
-      escapeXml(r.link ? Core.stripMarkdownFormatting(r.text) : r.text) + '</w:t></w:r>';
+    var runXml = (r.link ? Core.linkRuns(r) : [r]).map(function (w) { return wordsXml(w, r, linkRel); }).join('');
     return linkRel ? '<w:hyperlink r:id="' + linkRel + '" w:history="1">' + runXml + '</w:hyperlink>' : runXml;
   }
 
