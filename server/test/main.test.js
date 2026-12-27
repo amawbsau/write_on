@@ -100,15 +100,15 @@ async function byHand(graceMs) { // signin/finish reads the body before it answe
     var socket = net.connect(new URL(running.url).port, '127.0.0.1');
     var peer = { socket: socket, heard: '' };
     peer.ended = new Promise(function (resolve) { socket.on('close', resolve); });
-    socket.on('error', function () {});
+    socket.on('error', function (err) { peer.error = err.code; });
     socket.on('data', function (d) { peer.heard += d; });
     await new Promise(function (resolve) { socket.on('connect', resolve); });
     return peer;
   }
-  async function ask() {
+  async function ask(length) {
     var peer = await connect();
     var begun = new Promise(function (resolve) { running.server.once('request', resolve); });
-    peer.socket.write('POST /api/auth/signin/finish HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nX-Write-On: 1\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n');
+    peer.socket.write('POST /api/auth/signin/finish HTTP/1.1\r\nHost: localhost\r\nOrigin: http://localhost\r\nX-Write-On: 1\r\nContent-Type: application/json\r\nContent-Length: ' + (length || 2) + '\r\n\r\n');
     await begun;
     return peer;
   }
@@ -142,6 +142,19 @@ test('a stop lets a request under way finish, a silent connection beside it, and
   assert.equal(ended, true);
   await peer.ended;
   assert.match(peer.heard, /^HTTP\/1\.1 4\d\d [\s\S]*\{"error":"\w+"\}$/, 'answered whole');
+});
+
+test('a stop lets a body that was refused before it all came arrive, so its sender reads the refusal', async function () {
+  var s = await byHand();
+  var body = Buffer.alloc(8 * 1024 * 1024, ' ');
+  var peer = await s.ask(body.length);
+  while (!/too_large/.test(peer.heard)) await new Promise(function (resolve) { setTimeout(resolve, 5); });
+  var stopping = s.running.close();
+  assert.equal(await endsWithin(stopping, 100), false, 'it waits for the rest');
+  peer.socket.write(body);
+  assert.equal(await endsWithin(stopping, 3000), true);
+  await peer.ended;
+  assert.equal(peer.error, undefined, 'the sender is not cut off');
 });
 
 test('a request that never finishes holds a stop only for the grace', async function () {

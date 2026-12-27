@@ -5,6 +5,7 @@
 // database (accounts and drafts) is opened in the data directory.
 var fs = require('node:fs');
 var http = require('node:http');
+var finished = require('node:stream').finished;
 var loadConfig = require('./lib/config.js').loadConfig;
 var createApp = require('./lib/app.js').createApp;
 var createLogger = require('./lib/log.js').createLogger;
@@ -150,11 +151,16 @@ function stopper(server, graceMs) {
   var underWay = 0;
   var stopping = false;
   function closeRest() { server.closeAllConnections(); }
+  function over() {
+    underWay -= 1;
+    if (stopping && underWay === 0) closeRest();
+  }
   server.on('request', function (req, res) {
     underWay += 1;
     res.once('close', function () {
-      underWay -= 1;
-      if (stopping && underWay === 0) closeRest();
+      // Refused before all of its body came (413): the rest may still arrive, or its sender would never read why.
+      if (req.complete) over();
+      else finished(req, over);
     });
   });
   return function stop() {
