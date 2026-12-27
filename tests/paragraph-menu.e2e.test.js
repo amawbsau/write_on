@@ -65,3 +65,31 @@ test('the draft\'s only paragraph, deleted from its menu, leaves an empty one', 
   assert.equal(ctx.App.getDoc().blocks.length, 1);
   await pin.close(ctx);
 });
+
+test('a paragraph or a ghost gone from the draft while its menu or popover is open, as another window can take it: the buttons do nothing', async function () {
+  var ctx = await pin.open();
+  function draft() { return JSON.stringify([ctx.App.getDoc().blocks, ctx.App.getDoc().overflow, ctx.state.undoStack.length]); }
+  function presses(node, buttons) {
+    var was = draft();
+    node.click();
+    buttons.forEach(function (id) { pin.byId(ctx, id).click(); });
+    assert.equal(draft(), was);
+  }
+  var GHOST = ['ghostRestoreBtn', 'ghostToOverflowBtn', 'ghostDeleteBtn'];
+
+  put(ctx, [['One {~~two~~} three.'], ['Four.']]);
+  var words = pin.page(ctx).querySelector('.wo-ghost');
+  var handle = pin.page(ctx).querySelector('.wo-gutter-btn');
+  words.click();
+  first(ctx).variants[0] = 'One three.';
+  GHOST.forEach(function (id) { presses(pin.byId(ctx, id), []); });
+  presses(words, GHOST); // clicked again, the page not drawn again yet
+
+  handle.click();
+  ctx.App.getDoc().blocks.shift();
+  presses(pin.byId(ctx, 'blkDeleteBtn'), []);
+  presses(handle, ['blkDeleteBtn']);
+  assert.equal(shown(ctx, 'blockMenu'), false);
+  presses(words, GHOST);
+  await pin.close(ctx);
+});
