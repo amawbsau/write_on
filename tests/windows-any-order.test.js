@@ -120,7 +120,8 @@ var CLOSE = { pause: 5, closes: true, marks: true };
   [90001034, Object.assign({ windows: 4, lag: 12, full: 'always' }, CLOSE), 'two windows’ words on one new title, which showed neither had seen the other'],
   [90001224, Object.assign({ windows: 4, lag: 12, full: false }, CLOSE), 'words typed in a held draft, stored with the date from before them'],
   [90001556, Object.assign({ windows: 3, lag: 40, full: 'always' }, CLOSE), 'a title put back, which showed neither had seen the other'],
-  [92002183, Object.assign({ windows: 2, lag: 40, full: true }, CLOSE), 'words that reached the others 51 ms after another’s']
+  [92002183, Object.assign({ windows: 2, lag: 40, full: true }, CLOSE), 'words that reached the others 51 ms after another’s'],
+  [94008745, Object.assign({ windows: 4, lag: 12, full: true }, CLOSE), 'words from the recovery copy, not stored in localStorage by the window that took them']
 ].forEach(function (found) {
   test('seed ' + found[0] + ': ' + found[2], function () { return anyOrder(found[0], found[1]); });
 });
