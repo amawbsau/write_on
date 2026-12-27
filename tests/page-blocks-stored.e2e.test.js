@@ -7,8 +7,8 @@
 // Written on the code as it stood in app.js, before the move. The fixture keeps short hashes.
 //
 //   PIN_BLOCKS=1       rewrites the fixture, only ever on code whose behaviour is the reference
-//   BLOCK_SEEDS=2000   runs that many seeds; past the committed ones, BLOCK_OUT=<file> writes their
-//                      hashes, to compare two checkouts' files
+//   BLOCK_SEEDS=2000   runs that many seeds, from BLOCK_FROM when given; past the committed ones,
+//                      BLOCK_OUT=<file> writes their hashes, to compare two checkouts' files
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var crypto = require('node:crypto');
@@ -21,6 +21,7 @@ var memoryIdb = require('./helpers/memory-idb.js').memoryIdb;
 var NOW = 1800000000000;
 var COMMITTED = 30;
 var SEEDS = Number(process.env.BLOCK_SEEDS) || COMMITTED;
+var FROM = Number(process.env.BLOCK_FROM) || 1;
 var KEPT = path.join(__dirname, 'fixtures', 'page-blocks-stored.json');
 
 /** The page's clock stands still and its chance starts again, so no seed depends on the ones before. */
@@ -79,14 +80,17 @@ async function open() {
 }
 
 async function close(ctx) {
-  await ctx.app.saveToStorage(); // the last of the saves the moves set going
-  await appDom.settle(ctx);
+  await appDom.settle(ctx); // the pause's save starts
+  await ctx.app.saveToStorage(); // and with it every save before this one is done
   ctx.win.close();
 }
 
 function inPage(ctx, value) { return ctx.win.JSON.parse(JSON.stringify(value)); }
 
-function hash(value) { return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16); }
+/** An id the app made: how many it has made before depends on what ran between the seeds, so their numbers aren't held. */
+var MADE_ID = new RegExp('\\b([a-z]+)_' + NOW.toString(36) + '_[0-9a-z]+', 'g');
+
+function hash(value) { return crypto.createHash('sha256').update(JSON.stringify(value).replace(MADE_ID, '$1_')).digest('hex').slice(0, 16); }
 
 var WORDY = 'The idea of freedom and the concept of justice shape our understanding of society, value and meaning in every approach to the problem.';
 
@@ -358,7 +362,7 @@ test('the page draws, redraws and moves the made-up drafts\' blocks as it did', 
   var ctx = await open();
   var got = {};
   var reached = [];
-  for (var seed = 1; seed <= SEEDS; seed += 1) {
+  for (var seed = FROM; seed < FROM + SEEDS; seed += 1) {
     if (seed % 40 === 0) {
       await close(ctx);
       ctx = await open();
@@ -375,6 +379,7 @@ test('the page draws, redraws and moves the made-up drafts\' blocks as it did', 
     assert.ok(all.indexOf(mark) !== -1, 'nothing reached ' + mark);
   });
   if (process.env.BLOCK_OUT) fs.writeFileSync(process.env.BLOCK_OUT, JSON.stringify(got) + '\n');
+  if (FROM > 1) return; // another run of seeds, compared by their files
   if (process.env.PIN_BLOCKS) {
     var keep = {};
     for (var s = 1; s <= COMMITTED; s += 1) keep[s] = got[s];
