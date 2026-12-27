@@ -526,3 +526,21 @@ test('each format, by each way it is given and from each place, stores and shows
     });
   });
 });
+
+test('a caret in a comment a browser left takes no format, and nothing is stored', async function () {
+  var ctx = await open();
+  show(ctx, { blocks: [{ id: 'a', type: 'p', variants: ['The boats came.'], activeVariant: 0 }], meta: {} }, 1, false);
+  var on = editables(ctx)[0];
+  var comment = ctx.doc.createComment('StartFragment');
+  on.appendChild(comment);
+  on.focus();
+  ctx.win.getSelection().collapse(comment, 0);
+  var before = JSON.stringify(stored(ctx));
+  ctx.menu[0]('format-italic');
+  assert.equal(on.querySelector('em'), null);
+  assert.equal(ctx.state.liveFormatEntered, null);
+  assert.equal(ctx.state.undoStack.length, 0);
+  assert.equal(JSON.stringify(stored(ctx)), before);
+  ctx.win.getSelection().removeAllRanges(); // before the browser says so: src/citation-ui.js throws at a caret in a comment
+  await close(ctx);
+});
