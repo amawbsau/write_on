@@ -19,11 +19,19 @@
   /** Text without the zero-width characters the page puts in for the caret. */
   function letters(text) { return (text || '').replace(/[\u200B\u2060]/g, ''); }
 
-  function has(node, className) { return Boolean(node.classList) && node.classList.contains(className); }
+  function has(element, className) { return element.classList.contains(className); }
 
-  function hasAny(node, classNames) {
-    return classNames.some(function (name) { return has(node, name); });
+  /** The place in `classNames` of the first the element has, or -1. Asked of every element at every letter typed: most have no class. */
+  function firstClass(element, classNames) {
+    var own = element.classList;
+    if (!own.length) return -1;
+    for (var i = 0; i < classNames.length; i += 1) {
+      if (own.contains(classNames[i])) return i;
+    }
+    return -1;
   }
+
+  function hasAny(element, classNames) { return firstClass(element, classNames) !== -1; }
 
   /* What each of the page's own pieces is written as: from what it keeps, never from what it shows. */
 
@@ -51,7 +59,7 @@
     return '![' + kept(node, 'data-img-alt').replace(/[[\]\r\n]/g, ' ').trim() + '](' + kept(node, 'data-img-src') + ')';
   }
 
-  /** In the order they are looked for. */
+  /** What writes each piece, in the order they are looked for. */
   var PIECES = [
     ['wo-alt', takeMarkdown],
     ['wo-ghost', function (node) { return '{~~' + kept(node, 'data-ghost-text') + '~~}'; }],
@@ -61,14 +69,6 @@
     ['wo-inline-image', imageMarkdown]
   ];
   var PIECE_CLASSES = PIECES.map(function (piece) { return piece[0]; });
-
-  /** What writes this element, when it is one of the page's own pieces; else undefined. */
-  function pieceWriter(node) {
-    for (var i = 0; i < PIECES.length; i += 1) {
-      if (has(node, PIECES[i][0])) return PIECES[i][1];
-    }
-    return undefined;
-  }
 
   function between(mark) {
     return function (inner) { return mark + inner + mark; };
@@ -100,8 +100,8 @@
   function markdownOf(node) {
     if (node.nodeType === 3) return letters(node.nodeValue);
     if (node.nodeType !== 1) return '';
-    var piece = pieceWriter(node);
-    if (piece) return piece(node);
+    var piece = firstClass(node, PIECE_CLASSES);
+    if (piece !== -1) return PIECES[piece][1](node);
     if (node.tagName === 'BR') return has(node, 'wo-br') ? '\\\n' : '';
     if (has(node, 'wo-esc')) return Formats.escapeMarks(node.textContent);
     return wrapped(node, joinChildren(node));
