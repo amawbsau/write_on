@@ -380,6 +380,19 @@ test('other apps get the words that show, and nothing else', async function (t) 
       assert.equal((await clipboard(page))['text/plain'], TEXTS[md]);
     }
   });
+  await t.test('and the right-click menu gives the same words, with no ghosted text that Write view hides', async function () {
+    await show(page, [['p', 'One {two || SECRET} and {~~HIDDEN~~} three.']]);
+    await page.evaluate(function () { window.WriteOnApp.setViewMode('write'); });
+    for (var id of ['#ctxCopyBtn', '#ctxCutBtn']) {
+      await caret(page, 0);
+      await keys(page, 'Control+a');
+      await menu(page, id);
+      assert.equal((await clipboard(page))['text/plain'].replace(/ +/g, ' '), 'One two and three.');
+    }
+    await keys(page, 'Control+v');
+    assert.deepEqual(await blocks(page), ['p:One {two || SECRET} and {~~HIDDEN~~} three.']);
+    await page.evaluate(function () { window.WriteOnApp.setViewMode('edits'); });
+  });
   await t.test('several paragraphs: the Markdown that shows', async function () {
     await show(page, [['p', 'One {two || SECRET}.'], { type: 'p', variants: ['Shown.', 'SECRET.'] }, ['p', 'End.']]);
     await caret(page, 0);

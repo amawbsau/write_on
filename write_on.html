@@ -67566,6 +67566,7 @@ module.exports = {
       var taken = Places.takenBy(box, range);
       var before = Places.shownBeside(box, taken).before.length;
       var blk = blockOf(box);
+      if (!blk) return; // gone from the draft since the menu was opened
       app.pushUndoSnapshot();
       keepTaken(box, taken, clip);
       taken.deleteContents();
@@ -67675,22 +67676,32 @@ module.exports = {
       asHtml(null);
     }
 
-    /** Copy, in the right-click menu, of what it was opened on (`info`, a selection's). */
+    /** The words that show of what the right-click menu was opened on (`info`, a selection's): `info.text` has a take's count and ghosted words out of sight. */
+    function wordsOf(info) {
+      if (!info.range) return info.text;
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(info.range);
+      return selectedWords({ box: info.editable, range: info.range });
+    }
+
+    /** Copy, in the right-click menu. */
     function copyChosen(info) {
-      writeClipboard(info.text);
-      if (!info.range) keepBlocks(app.getMultiSelectedBlockRange(), info.text, false);
-      else keepWords(info.editable, info.range, info.text);
+      var clip = wordsOf(info);
+      writeClipboard(clip);
+      if (!info.range) keepBlocks(app.getMultiSelectedBlockRange(), clip, false);
+      else keepWords(info.editable, info.range, clip);
       app.showToast('Copied selection');
     }
 
     function cutChosen(info) {
-      writeClipboard(info.text);
+      var clip = wordsOf(info);
+      writeClipboard(clip);
       if (!info.range) {
-        keepBlocks(app.getMultiSelectedBlockRange(), info.text, true);
+        keepBlocks(app.getMultiSelectedBlockRange(), clip, true);
         app.deleteMultiSelectedBlocks();
         return void app.showToast('Cut selected blocks');
       }
-      takeOut(info.editable, info.range, info.text);
+      takeOut(info.editable, info.range, clip);
       if (Places.isCode(info.editable)) kept = null;
       app.showToast('Cut selection');
     }
