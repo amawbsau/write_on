@@ -93,6 +93,26 @@ test('seed 8850609, closed: a draft held while another window’s words were kep
 test('seed 8830957, full now and then: a launch between two copies as new, one without a draft', function () { return anyOrder(8830957, { full: true }); });
 test('seed 70109464, late and closed: words from the recovery copy stored over another window’s, not looked at', function () { return anyOrder(70109464, { lag: 12, closes: true }); });
 
+test('three saves that reach an idle window together, the last by a window that saw neither other: all their words are kept', async function () {
+  var world = sim.simulate([runs.draft('Harbour'), runs.draft('Quay')], { lag: function () { return 5; } });
+  var idle = world.open();
+  var first = world.open();
+  var second = world.open();
+  function type(win, draft, word) {
+    win.state.activeDocId = draft;
+    win.app.activeDoc().blocks[1].variants[0] += ' ' + word;
+    win.app.saveToStorage();
+  }
+  type(first, 'Quay', 'one');
+  type(first, 'Harbour', 'two');
+  type(second, 'Harbour', 'three');
+  first.gone = second.gone = true; // closed with nothing more to save
+  await world.run(5000);
+  var kept = runs.textsIn(world.local).join(' ').split(' ');
+  assert.deepEqual(['one', 'two', 'three'].filter(function (w) { return kept.indexOf(w) === -1; }), []);
+  assert.deepEqual(runs.texts(idle.state.docs), runs.textsIn(world.local));
+});
+
 // Found by `windows-marks`: marks and titles made beside words within milliseconds.
 var CLOSE = { pause: 5, closes: true, marks: true };
 [

@@ -350,7 +350,7 @@
   /** Whether the draft here went on from what was last known stored: not if that was an older version, met and not taken. */
   function wentOn(sides) {
     var before = sides.seen.filter(function (was) { return wordsDiffer(was, sides.base); });
-    return !before.length || before.some(function (was) { return holds(was, sides.base, sides.here, before, isWords); });
+    return !before.length || before.some(function (was) { return holds(was, sides.base, sides.here, [], isWords); });
   }
 
   /** What this window stored last was kept apart by another, and its words went on since: they go on in that draft. */

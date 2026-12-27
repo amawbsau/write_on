@@ -313,7 +313,7 @@
         if (stored === raw) recovery = raw;
         if (!raw || stored === raw) return null;
         if (meetRecovery(stored, than)) return toRecover();
-        if (notOlder(stored, raw)) return null;
+        if (newestIn(stored) > newestIn(raw)) return null; // joined here already, and more than there is room for in localStorage
         recovery = raw;
         return raw;
       }).then(sayStored).catch(function () { /* the next save writes it */ });
@@ -367,7 +367,8 @@
       return app.device.get(app.docsKey).then(function (raw) {
         if (raw === recovery || known(raw) || !(ev || notOlder(raw, local))) return;
         recovery = raw;
-        if (meet(raw).lacks) answer();
+        var out = meet(raw);
+        if (out.lacks || (out.brought && localHolds && storedLacks())) answer(); // or this window's next write there would be without them
       }).catch(function () { /* it couldn't be read: the next save looks again */ });
     }
 

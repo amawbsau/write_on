@@ -29081,7 +29081,7 @@ module.exports = {
   /** Whether the draft here went on from what was last known stored: not if that was an older version, met and not taken. */
   function wentOn(sides) {
     var before = sides.seen.filter(function (was) { return wordsDiffer(was, sides.base); });
-    return !before.length || before.some(function (was) { return holds(was, sides.base, sides.here, before, isWords); });
+    return !before.length || before.some(function (was) { return holds(was, sides.base, sides.here, [], isWords); });
   }
 
   /** What this window stored last was kept apart by another, and its words went on since: they go on in that draft. */
@@ -69229,7 +69229,7 @@ module.exports = {
         if (stored === raw) recovery = raw;
         if (!raw || stored === raw) return null;
         if (meetRecovery(stored, than)) return toRecover();
-        if (notOlder(stored, raw)) return null;
+        if (newestIn(stored) > newestIn(raw)) return null; // joined here already, and more than there is room for in localStorage
         recovery = raw;
         return raw;
       }).then(sayStored).catch(function () { /* the next save writes it */ });
@@ -69283,7 +69283,8 @@ module.exports = {
       return app.device.get(app.docsKey).then(function (raw) {
         if (raw === recovery || known(raw) || !(ev || notOlder(raw, local))) return;
         recovery = raw;
-        if (meet(raw).lacks) answer();
+        var out = meet(raw);
+        if (out.lacks || (out.brought && localHolds && storedLacks())) answer(); // or this window's next write there would be without them
       }).catch(function () { /* it couldn't be read: the next save looks again */ });
     }
 
