@@ -45,6 +45,8 @@ var LOGIC_MODULES = {
   'src/draft-lists.js': [],
   'src/finish.js': [],
   'src/drops.js': [],
+  'src/clips.js': [],
+  'src/word-places.js': [], // the page's nodes are passed in
   'src/overflow-bin.js': [],
   'src/overflow-cards.js': [],
   'src/source-cards.js': [],

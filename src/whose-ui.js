@@ -163,6 +163,7 @@
     function forgetSession() {
       Object.assign(state.settings, Settings.withoutCredentials(state.settings));
       Object.assign(state, { internalClipboard: '', sprintResult: '', draftTagFilter: [], trimProposals: [], keptStumbles: {}, readerReport: null, aiReaders: null, lastExport: null });
+      app.clipUi.forget();
       app.keepWriting.hideLeftOffNote();
       app.starterUi.putAway();
       app.fields.drop();

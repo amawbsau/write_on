@@ -14,76 +14,20 @@
   var Core = root.WriteOnCore;
   var Drops = root.WriteOnDrops;
   var Links = root.WriteOnLinks;
+  var Places = root.WriteOnWordPlaces;
 
-  var PLACES = '#editorContainer .wo-editable, #editorContainer .wo-cell';
-  var PIECES = '.wo-alt, .wo-ghost, .wo-note, .wo-cite, .wo-math, .wo-inline-image';
-  /** The fields whose text is a card's: Markdown, as the working .md writes it. */
-  var MARKDOWN_FIELDS = '#overflowInput, .wo-card-editor';
+  var isCell = Places.isCell;
+  var isCode = Places.isCode;
+  var isField = Places.isField;
+  var letters = Places.letters;
+  var onOneLine = Places.onOneLine;
+  var placeOf = Places.placeOf;
+  var rangeOf = Places.rangeOf;
+  var shownBeside = Places.shownBeside;
+  var takenBy = Places.takenBy;
+  var typeInField = Places.typeInField;
 
   function joined(before, after) { return before + after; }
-
-  function elementOf(node) { return node && node.nodeType === 3 ? node.parentElement : node; }
-
-  /** The nearest element round a node that matches, or null. */
-  function around(node, selector) {
-    var element = elementOf(node);
-    return element && element.closest ? element.closest(selector) : null;
-  }
-
-  function isField(node) { return Boolean(node) && /^(INPUT|TEXTAREA)$/.test(node.tagName); }
-
-  function isCell(box) { return box.classList.contains('wo-cell'); }
-
-  function isCode(box) { return box.classList.contains('wo-code'); }
-
-  function letters(text) { return text.replace(/[\u200B\u2060]/g, ''); }
-
-  function rangeOf(startNode, startOffset, endNode, endOffset) {
-    var range = document.createRange();
-    range.setStart(startNode, startOffset);
-    range.setEnd(endNode, endOffset);
-    return range;
-  }
-
-  /** The words that show before a range in its place, and after it. */
-  function shownBeside(box, range) {
-    return {
-      before: letters(rangeOf(box, 0, range.startContainer, range.startOffset).toString()),
-      after: letters(rangeOf(range.endContainer, range.endOffset, box, box.childNodes.length).toString())
-    };
-  }
-
-  /** The page's own piece round a node, the outermost where one holds another (a picture in ghosted words), or null. */
-  function pieceRound(node, box) {
-    var piece = null;
-    for (var element = elementOf(node); element && element !== box; element = element.parentElement) {
-      if (element.matches(PIECES)) piece = element;
-    }
-    return piece;
-  }
-
-  /**
-   * What a drag of a range takes: each piece it reaches into, whole; and where it is all the words of a link
-   * or of bold, the link or the bold too, so its address goes with it.
-   */
-  function takenBy(box, range) {
-    var grown = range.cloneRange();
-    var starts = pieceRound(grown.startContainer, box);
-    var ends = pieceRound(grown.endContainer, box);
-    if (starts) grown.setStartBefore(starts);
-    if (ends) grown.setEndAfter(ends);
-    for (var mark = elementOf(grown.commonAncestorContainer); mark && mark !== box; mark = mark.parentElement) {
-      var beside = shownBeside(mark, grown);
-      if (beside.before || beside.after) break;
-      grown.selectNode(mark);
-    }
-    return grown;
-  }
-
-  /** Whether the words hold more than words: a take, a note, a link, a picture. */
-  function holdsPieces(range) {
-    return Boolean(range.cloneContents().querySelector(PIECES + ', a'));
-  }
 
   /** The place on the page under the pointer, inside `box`: its end when the pointer is beside the words. */
   function caretUnder(ev, box) {
@@ -120,13 +64,6 @@
     return words ? { words: words, plain: words, shown: words, whole: true, written: false } : null;
   }
 
-  /** The words without their hard line breaks, for a heading or a list's item; a take or a note keeps its own. */
-  function onOneLine(md) {
-    return Core.parseInlineTokens(md).map(function (tok) {
-      return tok.kind === 'text' ? Drops.oneLine(tok.value) : Core.serializeInlineTokens([tok]);
-    }).join('');
-  }
-
   function linkWords(data) {
     return new DOMParser().parseFromString(data.getData('text/html') || '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
   }
@@ -149,7 +86,7 @@
 
     function pageWords(target) {
       var range = app.liveRange();
-      var box = range && !range.collapsed ? around(range.commonAncestorContainer, PLACES) : null;
+      var box = range && !range.collapsed ? placeOf(range.commonAncestorContainer) : null;
       if (!box || !range.intersectsNode(target)) return null;
       return { box: box, range: range.cloneRange(), text: range.toString() };
     }
@@ -197,7 +134,7 @@
       var blk = blockOf(from.box);
       return {
         words: parts.selectedMd,
-        plain: holdsPieces(range) ? parts.selectedMd : letters(Drops.trimmedLines(from.clip || from.text)),
+        plain: Places.holdsPieces(range) ? parts.selectedMd : letters(Drops.trimmedLines(from.clip || from.text)),
         shown: letters(range.toString()) || '.',
         whole: Drops.wholeWords(beside.before, letters(from.text), beside.after),
         written: true,
@@ -236,14 +173,6 @@
         if (!field.readOnly && !field.disabled) takeFrom(from);
       });
       return Object.assign(cut, { isField: true });
-    }
-
-    /** `text` in place of what is selected in a field, told to the app as typing is. */
-    function typeInField(field, text) {
-      var done = document.execCommand && document.execCommand(text ? 'insertText' : 'delete', false, text);
-      if (done) return;
-      field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end');
-      field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
     }
 
     function cutOf(from) {
@@ -290,7 +219,6 @@
       if (cut.written && !/^(p|quote)$/.test(at.blk.type)) words = onOneLine(words);
       app.markSessionActivity(at.blk.id, 'drafted');
       app.putWords(at.blk, parts, cut.written ? 'written' : Links.pasteKind(words, false), words);
-      app.nameFromHeading(at.blk);
     }
 
     /** The place words from elsewhere go: what is before it there, what is after it, and how they are put in. */
@@ -370,7 +298,7 @@
     }
 
     function onDrop(ev) {
-      var box = around(ev.target, PLACES);
+      var box = placeOf(ev.target);
       if (ev.defaultPrevented || !ev.dataTransfer || !box || holdsFiles(ev.dataTransfer)) return;
       var from = wordsOf(ev);
       if (from) dropFromPage(ev, box, from);
@@ -381,8 +309,8 @@
 
     /** Why a field can't be given the words moved to it, which would lose some of them there; '' when it can. */
     function refusal(from, field) {
-      if (field.matches(MARKDOWN_FIELDS)) return '';
-      if (!isCell(from.box) && !isCode(from.box) && holdsPieces(takenBy(from.box, from.range))) {
+      if (Places.takesMarkdown(field)) return '';
+      if (!isCell(from.box) && !isCode(from.box) && Places.holdsPieces(takenBy(from.box, from.range))) {
         return 'Not moved: that field holds only words, and these have a take, a note, a link or a picture';
       }
       var room = field.maxLength >= 0 ? field.maxLength - field.value.length : Infinity;
@@ -418,7 +346,7 @@
       if (ev.inputType !== 'insertFromDrop' || !dragged || !dragged.box || !isField(ev.target)) return;
       var field = ev.target;
       var cut = dragged.cut || cutOf(dragged);
-      var words = field.matches(MARKDOWN_FIELDS) ? cut.words : ev.data;
+      var words = Places.takesMarkdown(field) ? cut.words : ev.data;
       if (!words) return;
       ev.preventDefault();
       var around = cut.whole ? Drops.spaces(field.value.slice(0, field.selectionStart), cut.shown, field.value.slice(field.selectionEnd)) : ['', ''];
