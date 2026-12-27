@@ -5,8 +5,10 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var http = require('node:http');
 var createApp = require('../lib/app.js').createApp;
+var pagePolicy = require('../lib/headers.js').pagePolicy;
+var securityHeaders = require('../lib/headers.js').securityHeaders;
 
-var PAGE = Buffer.from('<!doctype html><title>Write_On</title>');
+var PAGE = Buffer.from('<!doctype html><title>Write_On</title><script>start()</script>');
 var server;
 var base;
 var logged = [];
@@ -64,6 +66,21 @@ test('an unchanged page is answered with 304 and no body', async function () {
   assert.equal(again.body, '');
   var other = await request('GET', '/', { 'If-None-Match': '"something-else"' });
   assert.equal(other.status, 200);
+});
+
+test('the page\'s own policy goes with it, and with the 304 that keeps a browser\'s copy; nothing else has it', async function () {
+  var first = await request('GET', '/');
+  var policy = first.headers['content-security-policy'];
+  assert.equal(policy, pagePolicy(PAGE));
+  var again = await request('GET', '/', { 'If-None-Match': first.headers.etag });
+  assert.equal(again.status, 304);
+  assert.equal(again.headers['content-security-policy'], policy, 'a browser takes the 304\'s headers for the copy it has');
+  assert.equal((await request('HEAD', '/')).headers['content-security-policy'], policy);
+  var every = securityHeaders('https://keepwriti.ng')['Content-Security-Policy'];
+  assert.notEqual(every, policy);
+  for (var path of ['/api/health', '/missing', '/api/missing']) {
+    assert.equal((await request('GET', path)).headers['content-security-policy'], every, path);
+  }
 });
 
 test('HEAD / gives the headers without the page', async function () {

@@ -10,7 +10,7 @@ var net = require('net');
 
 var DEFAULT_DIR = path.resolve(__dirname, '..', 'dist', 'Write_On-ipad-pwa');
 
-// The page's scripts and styles are inline; it may talk to any AI provider, blog or proxy the writer names,
+// The page's script and styles are inline (its own policy allows the script by its hash, ADR 0084, and both apply); it may talk to any AI provider, blog or proxy the writer names,
 // so what it connects to is left open. It is framed by nobody, and only this server's own worker may run.
 var PAGE_CSP = "script-src 'self' 'unsafe-inline'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 

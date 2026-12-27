@@ -6,7 +6,7 @@
 //   var app = require('./helpers/chromium.js').staticPage();
 //   ... app.browser.newContext(), app.baseUrl ...
 //
-// staticPage() serves the committed write_on.html on a free local port (extra routes by
+// staticPage() serves write_on.html as it ships, its script allowed by hash (ADR 0084), on a free local port (extra routes by
 // options.routes: { '/elsewhere': html }). hostedApp() runs the real server (server/main.js)
 // on a free port with a data directory of its own. Both open on the sample draft, in Review
 // (tests/helpers/sample-first.js), unless asked for a real first launch.
@@ -21,7 +21,10 @@ var path = require('node:path');
 var chromium = require('playwright').chromium;
 var sampleFirst = require('./sample-first.js').sampleFirst;
 
+var byHash = require('../../scripts/page-policy.js').byHash;
+
 var HTML = path.resolve(__dirname, '..', '..', 'write_on.html');
+var SHIPPED = byHash(fs.readFileSync(HTML, 'utf8'));
 
 // What a page's policy refused in any journey (docs/adr/0084): the app asks for nothing its policy
 // refuses, so this stays empty.
@@ -61,7 +64,7 @@ function serve(routes) {
   return http.createServer(function (req, res) {
     var route = Object.keys(routes).find(function (prefix) { return req.url.indexOf(prefix) === 0; });
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    res.end(route ? routes[route] : fs.readFileSync(HTML));
+    res.end(route ? routes[route] : SHIPPED);
   });
 }
 
@@ -166,4 +169,4 @@ function expectRefusals() {
   refused.length = 0;
 }
 
-module.exports = { expectRefusals: expectRefusals, staticPage: staticPage, hostedApp: hostedApp, watched: watched, freePort: freePort, launch: launch, HTML: HTML };
+module.exports = { expectRefusals: expectRefusals, staticPage: staticPage, hostedApp: hostedApp, watched: watched, freePort: freePort, launch: launch, HTML: HTML, SHIPPED: SHIPPED };

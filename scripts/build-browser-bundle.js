@@ -3,6 +3,7 @@
 var fs = require('fs');
 var path = require('path');
 var execFileSync = require('child_process').execFileSync;
+var pagePolicy = require('./page-policy.js');
 
 function buildBrowserBundle() {
   var rootDir = path.resolve(__dirname, '..');
@@ -23,7 +24,7 @@ function buildBrowserBundle() {
   fs.writeFileSync(srcBat, batRaw, 'utf8');
 
   fs.mkdirSync(outDir, { recursive: true });
-  fs.copyFileSync(srcHtml, path.join(outDir, 'write_on.html'));
+  pagePolicy.writeShipped(srcHtml, path.join(outDir, 'write_on.html'));
   fs.writeFileSync(path.join(outDir, 'Start_Write_On_Browser.bat'), batRaw, 'utf8');
 
   var readme = [

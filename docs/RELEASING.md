@@ -33,7 +33,7 @@ Then, on GitHub:
 - The notes are there, with a place for the SHA-256.
 - On `main`, the `checks`, `journeys` and `deploy` jobs of Checks passed for that commit.
 - The newest Windows run for that commit passed and still has its zip, which GitHub keeps for 14 days.
-- The zip it downloads has the SHA-256 that GitHub recorded when the Windows run kept it. It opens, and the app in it has the version and the commit's `write_on.html`.
+- The zip it downloads has the SHA-256 that GitHub recorded when the Windows run kept it. It opens, and the app in it has the version and the commit's `write_on.html` as the build ships it, its script allowed by hash (ADR 0084).
 
 Then it makes a draft release `v<version>` on that commit, uploads the zip as `Write_On-<version>-win32-x64.zip` and publishes the draft.
 

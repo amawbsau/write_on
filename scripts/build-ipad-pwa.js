@@ -7,6 +7,7 @@ var execFileSync = require('child_process').execFileSync;
 var icons = require('./generate-icons.js');
 var singleBuilder = require('./build-single-html.js');
 var drawingBuilder = require('./build-drawing.js');
+var pagePolicy = require('./page-policy.js');
 
 /**
  * The offline cache's name, from the page it holds: a new build is a new cache, so an installed
@@ -153,9 +154,9 @@ function writePwaFiles(outDir) {
     '  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />'
   ].join('\n');
 
-  var pwaHtml = singleBuilder.buildHtmlString(pwaHeadHtml, { ownIcons: true });
+  var pwaHtml = pagePolicy.byHash(singleBuilder.buildHtmlString(pwaHeadHtml, { ownIcons: true }));
   fs.writeFileSync(path.join(outDir, 'index.html'), pwaHtml, 'utf8');
-  fs.copyFileSync(standalonePath, path.join(outDir, 'write_on.html'));
+  pagePolicy.writeShipped(standalonePath, path.join(outDir, 'write_on.html'));
 
   var manifest = {
     name: 'Write_On — Alternative Control Writing Studio',

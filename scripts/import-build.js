@@ -11,7 +11,7 @@
 // fonts.css and KaTeX (from node_modules) must be unchanged in the copy: the import stops if not.
 // A copy built from older sources stops too, with the git steps that merge it safely.
 // After --write, `npm run build:html` must reproduce the copy (the script checks, ignoring meta
-// tags that Office or Edge add on save).
+// tags that Office or Edge add on save, and the hash a shipped copy names its script by).
 var fs = require('fs');
 var path = require('path');
 var build = require('./build-single-html.js');
@@ -68,9 +68,24 @@ function splitJoined(text, names, join, parts) {
   });
 }
 
+/**
+ * The copy without what saving or shipping it put in, and with the policy's place as the template has it: a copy
+ * that shipped names its script's hash there (page-policy.js), and whoever edited it may have changed or removed that.
+ */
+function withoutPolicy(html) {
+  var page = html.replace(SAVE_LABEL, '');
+  if (pagePolicy.META.test(page)) return page.replace(pagePolicy.META, pagePolicy.MARKER);
+  return page.replace(/<\/head>\s*(?:<!-- What this page may load[^>]*-->\s*)?<body>/, '</head>\n' + pagePolicy.MARKER + '\n<body>');
+}
+
+/** The page a fresh build gives once the copy is imported. */
+function asBuilt(html) {
+  return withoutPolicy(html).replace(pagePolicy.MARKER, pagePolicy.meta());
+}
+
 /** Split a built page into its source parts, keyed by path under src/. */
 function split(html) {
-  var page = html.replace(SAVE_LABEL, '').replace(pagePolicy.META, pagePolicy.MARKER);
+  var page = withoutPolicy(html);
   var template = read('template.html');
   var afterCss = template.split('/*__INLINE_CSS__*/')[1];
   var tplMiddle = afterCss.split('/*__INLINE_JS__*/')[0];
@@ -122,7 +137,7 @@ function main(argv) {
   }
   changed.forEach(function (name) { fs.writeFileSync(path.join(SRC, name), parts[name]); });
   var rebuilt = build.buildHtmlString();
-  if (rebuilt !== html.replace(SAVE_LABEL, '')) {
+  if (rebuilt !== asBuilt(html)) {
     console.error('Written, but a fresh build does not reproduce the copy: check git diff src/.');
     return 1;
   }
@@ -139,4 +154,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { split: split, changedParts: changedParts, SAVE_LABEL: SAVE_LABEL };
+module.exports = { split: split, asBuilt: asBuilt, changedParts: changedParts, SAVE_LABEL: SAVE_LABEL };

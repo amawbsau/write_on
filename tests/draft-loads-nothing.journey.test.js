@@ -271,7 +271,7 @@ test('the page’s own policy refuses what a page could ask for, opened as a fil
 test('a copy in Scriptable, which adds its script at the head’s end, still runs it under the policy', async function () {
   var context = await served.browser.newContext();
   var page = await context.newPage();
-  await page.setContent(fs.readFileSync(PAGE, 'utf8').replace('</head>', '<script>window.fromScriptable = true;</script>\n</head>'));
+  await page.setContent(kit.SHIPPED.replace('</head>', '<script>window.fromScriptable = true;</script>\n</head>'));
   await page.waitForSelector('.wo-editable');
   assert.equal(await page.evaluate(function () { return window.fromScriptable; }), true);
   await context.close();
