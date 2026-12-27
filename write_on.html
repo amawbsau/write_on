@@ -2407,6 +2407,13 @@ html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo
   }
 }
 
+/* The count itself ("2/2"), from the badge's attribute: beside the words, never among them (fq-33).
+ * The second `content` gives a screen reader empty words for it where the browser reads that. */
+.wo-alt-badge::after {
+  content: attr(data-count);
+  content: attr(data-count) / "";
+}
+
 .wo-alt-badge {
   font-family: var(--wo-font-sans);
   font-size: 10px;
@@ -61938,6 +61945,9 @@ module.exports = {
         list.releaseAltWidth();
         finishTakeEdit();
         list.setAsideHeld(el('altPopover'));
+        // Closed under the keyboard (its ×, Keep, Cancel): the caret is back where it was, so the next
+        // key types (fq-34). By touch it stays away: the caret would bring the on-screen keyboard up.
+        if (!app.typingOnTouch()) app.backIfLost();
       }).observe(el('altPopover'), { attributes: true, attributeFilter: ['class'] });
       el('altMoreBtn').addEventListener('click', function () {
         setAltMoreOpen(el('altMoreMenu').classList.contains('wo-hidden'));
@@ -73736,7 +73746,7 @@ module.exports = {
       var alt = document.createElement('span');
       alt.className = 'wo-alt wo-alt-nowrap';
       alt.setAttribute('data-seed', '2');
-      alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge">1/2</sup>' +
+      alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge" data-count="1/2"></sup>' +
         '<span class="wo-alt-dots">\u2060<i class="wo-alt-dot is-active"></i><i class="wo-alt-dot"></i></span>';
       sample.appendChild(document.createTextNode('the '));
       sample.appendChild(alt);
@@ -77453,7 +77463,10 @@ module.exports = {
 
       var badge = document.createElement('sup');
       badge.className = 'wo-alt-badge';
-      badge.textContent = tok.active + 1 + '/' + tok.options.length;
+      // Drawn by the stylesheet from this attribute, so the count is no part of the page's text: a
+      // heading with a take is not named "The quay2/2 by the sea" to a screen reader (fq-33).
+      badge.setAttribute('data-count', tok.active + 1 + '/' + tok.options.length);
+      badge.setAttribute('aria-hidden', 'true');
 
       span.appendChild(label);
       span.appendChild(badge);
@@ -82631,6 +82644,7 @@ module.exports = {
     typewriterOn: function () { return focusHelp().typewriter; },
     chooseView: chooseViewMode,
     backToCaret: startingUi.backToCaret,
+    backIfLost: startingUi.backIfLost, // a takes list closed under the keyboard (src/takes-popover-ui.js)
     typeAfterTheDraft: typeAfterTheDraft
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
