@@ -141,6 +141,8 @@ function show(ctx, made, seed, finished) {
   Object.assign(state, { selectionState: null, multiBlockSelection: null, liveFormatEntered: null, contextTarget: null, activeBlockId: null, lastTypingUndoAt: 0,
     hoveredAlt: null, hoveredPara: null, pointerMouseIsDown: false, pointerDragAnchorBlockId: null, lastPointerType: null, blindState: null });
   state.sessionTouchedBlocks = inPage(ctx, {});
+  state.startOfDayChecked = inPage(ctx, {}); // done once a window otherwise, by whichever act comes first
+  ['ghostPreviewText', 'altOptionsList'].forEach(function (id) { byId(ctx, id).innerHTML = ''; });
   doc.title = 'Harbour';
   doc.updatedAt = NOW; // a step like the last one is not taken again, and when it was saved is in it
   doc.editedAt = NOW;

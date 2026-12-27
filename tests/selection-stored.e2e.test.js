@@ -336,7 +336,8 @@ function popovers(ctx) {
   var menu = Array.from(byId(ctx, 'blockMenu').querySelectorAll('button'), function (b) { return [b.id, b.disabled, b.textContent, b.classList.contains('is-current')]; });
   var open = ['altPopover', 'linkPopover', 'mathPopover', 'contextMenu', 'blindSettleModal'].filter(function (id) { return !byId(ctx, id).closest('.wo-hidden'); });
   var target = ctx.state.altTarget;
-  return [placeOf(byId(ctx, 'ghostPopover')), ghost, Boolean(ctx.state.ghostTarget), placeOf(byId(ctx, 'blockMenu')), menu, ctx.state.blockMenuId, open,
+  function said(id, what) { return byId(ctx, id).classList.contains('wo-hidden') ? null : what; } // hidden, it says what an act before left
+  return [placeOf(byId(ctx, 'ghostPopover')), said('ghostPopover', ghost), Boolean(ctx.state.ghostTarget), placeOf(byId(ctx, 'blockMenu')), said('blockMenu', menu), ctx.state.blockMenuId, open,
     target && [target.mode, target.blockId], Array.from(byId(ctx, 'altOptionsList').querySelectorAll('textarea'), function (t) { return t.value; })];
 }
 
