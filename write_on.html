@@ -69073,12 +69073,15 @@ module.exports = {
         copyId: function (text) { return 'doc_' + Sync.sum(text).replace(/\./g, '_'); },
         holds: function (id) { return id === state.activeDocId && busy(); }
       });
-      if (raw !== last) nowStored(raw, false);
       var held = Object.keys(out.waiting).some(function (id) { return !Windows.same(out.waiting[id], waiting[id]); });
       waiting = out.waiting;
       out.made.forEach(function (doc) { made[doc.id] = JSON.parse(JSON.stringify(doc)); });
+      var brought = held || out.taken.length + out.both.length + out.gone.length > 0;
+      // An event that came late with nothing new is of an older value: seen, but not what is stored.
+      if (raw !== last && (brought || raw === local)) nowStored(raw, false);
+      else if (raw !== last) past.push({ raw: raw, now: null, at: Date.now() });
       take(out);
-      return { lacks: out.lacks, brought: held || out.taken.length + out.both.length + out.gone.length > 0 };
+      return { lacks: out.lacks, brought: brought };
     }
 
     /**
@@ -69277,8 +69280,9 @@ module.exports = {
       var passed = meetPassed(event);
       heard.push({ raw: event, at: Date.now() });
       forgetSoon();
-      var late = overtaken(event) && meet(event).brought;
-      if ((late || passed) && storedLacks()) answer();
+      var late = overtaken(event);
+      if (late && meet(event).brought) answer();
+      else if (passed && storedLacks()) answer();
       else followSoon(FOLLOW_MS);
     }
 
