@@ -15,7 +15,6 @@
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
   var Formats = globalThis.WriteOnFormats;
-  var Emphasis = globalThis.WriteOnEmphasis;
   var Drafts = globalThis.WriteOnDrafts;
   var DraftLists = globalThis.WriteOnDraftLists;
   var Folders = globalThis.WriteOnFolders;
@@ -53,7 +52,6 @@
   var TodaysInk = globalThis.WriteOnTodaysInk;
   var Snapshots = globalThis.WriteOnSnapshots;
   var LawWeek = globalThis.WriteOnLawWeek;
-  var Notes = globalThis.WriteOnNotes;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
@@ -323,9 +321,7 @@
     markCaretBlock: markCaretBlock,
     typeInBlock: typeInBlock,
     blockChanged: blockChanged,
-    // What a citation (src/citation-ui.js) uses of app.js: a paragraph's Markdown from the page, and where a popover goes.
-    serializeEditable: serializeEditableDom,
-    splitEditable: splitEditableSelectionMarkdown,
+    // What a citation (src/citation-ui.js) uses of app.js: where a popover goes.
     positionFloatingElement: positionFloatingElement,
     refreshBrief: function () { labPlacesUi.refreshBrief(); },
     // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
@@ -389,12 +385,23 @@
     performUndo: performUndo // the Board's Undo after Apply (src/board-ui.js)
   });
 
-  // A paragraph drawn (src/inline-render-ui.js), installed before every part that is handed one of these.
+  // A paragraph read back (src/inline-read-ui.js), installed before what draws one and every part that is handed one of these.
+  appContext.updateSelectionToolbar = updateSelectionToolbar;
+  var inlineReadUi = globalThis.WriteOnInlineReadUi.install(appContext);
+  var insertHardBreak = inlineReadUi.insertHardBreak;
+  var measureVisibleOffsetAtBoundary = inlineReadUi.measureVisibleOffsetAtBoundary;
+  var selectPlainOffsetRangeInEditable = inlineReadUi.selectPlainOffsetRangeInEditable;
+  var serializeEditableDom = inlineReadUi.serializeEditableDom;
+  var splitEditableSelectionMarkdown = inlineReadUi.splitEditableSelectionMarkdown;
   Object.assign(appContext, {
-    // What it uses of app.js.
-    isCaretAtEnd: isCaretAtEnd,
-    serializeDomNodes: serializeDomNodes
+    findAtomicTokenInEditable: inlineReadUi.findAtomicTokenInEditable,
+    serializeDomNodes: inlineReadUi.serializeDomNodes,
+    serializeEditable: serializeEditableDom,
+    splitEditable: splitEditableSelectionMarkdown
   });
+
+  // A paragraph drawn (src/inline-render-ui.js), installed before every part that is handed one of these.
+  appContext.isCaretAtEnd = isCaretAtEnd; // what it uses of app.js
   var inlineRenderUi = globalThis.WriteOnInlineRenderUi.install(appContext);
   var appendFormattedRuns = inlineRenderUi.appendFormattedRuns;
   var appendGhostDisplayRuns = inlineRenderUi.appendGhostDisplayRuns;
@@ -402,15 +409,19 @@
   var codeText = inlineRenderUi.codeText;
   var createEditableContent = inlineRenderUi.createEditableContent;
   var followQuoteClosing = inlineRenderUi.followQuoteClosing;
-  var hardBreakElement = inlineRenderUi.hardBreakElement;
-  var hiddenQuoteMark = inlineRenderUi.hiddenQuoteMark;
   var linkElement = inlineRenderUi.linkElement;
   var renderBlockText = inlineRenderUi.renderBlockText;
   var renderCodeInto = inlineRenderUi.renderCodeInto;
   var renderRawVariantIntoElement = inlineRenderUi.renderRawVariantIntoElement;
   var syncQuoteMarks = inlineRenderUi.syncQuoteMarks;
-  var withQuoteClosing = inlineRenderUi.withQuoteClosing;
   var wrapPhraseMatchesInEditable = inlineRenderUi.wrapPhraseMatchesInEditable;
+  Object.assign(appContext, {
+    // What reading one back asks for when it reads, and Overflow keeps (src/overflow-ui.js).
+    codeText: codeText,
+    hardBreakElement: inlineRenderUi.hardBreakElement,
+    hiddenQuoteMark: inlineRenderUi.hiddenQuoteMark,
+    withQuoteClosing: inlineRenderUi.withQuoteClosing
+  });
 
   // The fields that show a list kept in the settings (src/open-fields-ui.js), before the parts that draw them.
   appContext.fields = globalThis.WriteOnOpenFieldsUi.install(appContext);
@@ -1302,7 +1313,6 @@
     blockEditable: blockEditable,
     clearMultiBlockSelection: clearMultiBlockSelection,
     expandCaretToWordIfCollapsed: expandCaretToWordIfCollapsed,
-    findAtomicTokenInEditable: findAtomicTokenInEditable,
     getMultiSelectedBlockRange: getMultiSelectedBlockRange,
     isWholeBlock: isWholeBlock,
     linkElement: linkElement,
@@ -1310,15 +1320,12 @@
     openExternalUrl: openExternalUrl,
     pasteInCode: function (blk, editable, range, clip) { return contextMenuUi.pasteInCode(blk, editable, range, clip); }, // the menu part is installed next
     renderRawVariantIntoElement: renderRawVariantIntoElement,
-    serializeDomNodes: serializeDomNodes,
     splitEditableSelectionMarkdown: splitEditableSelectionMarkdown
   });
   var linksUi = globalThis.WriteOnLinksUi.install(appContext);
 
   // Overflow (src/overflow-ui.js): the drawer and the sweeps. It shares the Sources panel, installed later.
   Object.assign(appContext, {
-    hiddenQuoteMark: hiddenQuoteMark,
-    withQuoteClosing: withQuoteClosing,
     clearBrowserSelection: clearBrowserSelection,
     appendGhostDisplayRuns: appendGhostDisplayRuns,
     copyToClipboard: copyToClipboard,
@@ -1350,7 +1357,6 @@
   // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
   Object.assign(appContext, {
     touchMode: touchMode,
-    updateSelectionToolbar: updateSelectionToolbar,
     getMultiSelectedText: getMultiSelectedText,
     // What the menu's buttons call: the takes, the ghost and Overflow actions, the clipboard and full screen.
     clearBotAlternatives: clearBotAlternatives,
@@ -1456,180 +1462,6 @@
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
     return (clean || 'write-on-draft') + '.' + ext;
-  }
-
-  /* --------------------------------------------------------------------------
-   * A paragraph read back from the page (what draws it is src/inline-render-ui.js)
-   * ------------------------------------------------------------------------*/
-
-  /**
-   * The Markdown of a paragraph's nodes, or of a piece of one. `standard` (a whole paragraph only)
-   * writes bold and italic nested the standard way with the spaces outside the marks (slice M3);
-   * a piece keeps its edge spaces inside, so pieces joined back together keep their looks.
-   */
-  function serializeDomNodes(rootNode, standard) {
-    function walk(node) {
-      if (node.nodeType === 3) {
-        return (node.nodeValue || '').replace(/[\u200B\u2060]/g, '');
-      }
-      if (node.nodeType !== 1) return '';
-      var tag = node.tagName;
-      if (node.classList && node.classList.contains('wo-alt')) {
-        var opts = [];
-        try {
-          opts = JSON.parse(decodeURIComponent(node.getAttribute('data-options') || '%5B%5D'));
-        } catch (_) {
-          opts = [];
-        }
-        var act = parseInt(node.getAttribute('data-active') || '0', 10) || 0;
-        var chordGrp = node.getAttribute('data-chord') || null;
-        var altTok = { kind: 'alt', options: opts, active: act };
-        if (chordGrp) altTok.chordGroup = chordGrp;
-        return Core.serializeInlineTokens([altTok]);
-      }
-      if (node.classList && node.classList.contains('wo-ghost')) {
-        var gText = decodeURIComponent(node.getAttribute('data-ghost-text') || '');
-        return '{~~' + gText + '~~}';
-      }
-      if (node.classList && node.classList.contains('wo-note')) {
-        return Notes.markup(node.getAttribute('data-note-style'), decodeURIComponent(node.getAttribute('data-note-text') || ''));
-      }
-      if (node.classList && node.classList.contains('wo-cite')) return decodeURIComponent(node.getAttribute('data-cite') || '');
-      if (node.classList && node.classList.contains('wo-math')) {
-        var tex = decodeURIComponent(node.getAttribute('data-math-tex') || '');
-        var isDisp = node.getAttribute('data-math-display') === '1';
-        return isDisp ? '$$' + tex + '$$' : '$' + tex + '$';
-      }
-      if (node.classList && node.classList.contains('wo-inline-image')) {
-        var imgSrc = decodeURIComponent(node.getAttribute('data-img-src') || '');
-        var imgAlt = decodeURIComponent(node.getAttribute('data-img-alt') || '').replace(/[[\]\r\n]/g, ' ').trim();
-        return '![' + imgAlt + '](' + imgSrc + ')';
-      }
-      if (tag === 'BR') return node.classList.contains('wo-br') ? '\\\n' : '';
-      if (node.classList && node.classList.contains('wo-esc')) return Formats.escapeMarks(node.textContent);
-
-      var inner = joinChildren(node);
-      if (tag === 'A') return linkMarkdown(node, inner);
-      if (tag === 'STRONG' || tag === 'B') {
-        if (!inner) return '';
-        if (!inner.trim()) return inner;
-        return '**' + inner + '**';
-      }
-      if (tag === 'EM' || tag === 'I') {
-        if (!inner) return '';
-        if (!inner.trim()) return inner;
-        return '*' + inner + '*';
-      }
-      if (tag === 'CODE') {
-        if (!inner) return '';
-        if (!inner.trim()) return inner;
-        return Formats.codeSpan(inner);
-      }
-      if (tag === 'S' || tag === 'DEL' || tag === 'STRIKE') {
-        if (!inner.trim()) return inner;
-        return '~~' + inner + '~~';
-      }
-      if (node.classList && node.classList.contains('wo-newthought') && inner.trim()) return '[' + inner + ']{.newthought}';
-      return inner;
-    }
-
-    /** A node's children's Markdown; bold (or italic) beside bold joins into one run, so a bold link in bold words stays **go [here](…)**. */
-    function joinChildren(parent) {
-      var out = '';
-      var prevTag = '';
-      for (var i = 0; i < parent.childNodes.length; i += 1) {
-        var child = parent.childNodes[i];
-        var md = walk(child);
-        var tag = child.nodeType === 1 ? RUN_TAGS[child.tagName] || '' : '';
-        var mark = tag === 'b' ? '**' : '*';
-        out = tag && tag === prevTag && runsJoin(out, md, mark) ? out.slice(0, -mark.length) + md.slice(mark.length) : out + md;
-        prevTag = tag;
-      }
-      return out;
-    }
-
-    /**
-     * The paragraph as pieces for Emphasis.write (slice M3): its words with their bold and italic,
-     * and everything else (links, code, escapes, notes, takes) as the Markdown walk writes for it.
-     * Spans that only mark words (Find, the Lab, spelling) are looked through.
-     */
-    function flatten(parent, style, pieces) {
-      for (var i = 0; i < parent.childNodes.length; i += 1) {
-        var child = parent.childNodes[i];
-        var tag = child.nodeType === 1 ? RUN_TAGS[child.tagName] : '';
-        if (child.nodeType === 3) {
-          pieces.push({ text: walk(child), bold: style.bold, italic: style.italic });
-        } else if (tag) {
-          flatten(child, { bold: style.bold || tag === 'b', italic: style.italic || tag === 'i' }, pieces);
-        } else if (child.nodeType === 1 && !keptWhole(child)) {
-          flatten(child, style, pieces);
-        } else {
-          pieces.push({ md: walk(child), bold: style.bold, italic: style.italic });
-        }
-      }
-      return pieces;
-    }
-
-    var written = standard ? Emphasis.write(flatten(rootNode, { bold: false, italic: false }, []), Core.INLINE_ATOMS) : null;
-    return written !== null ? written : joinChildren(rootNode);
-  }
-
-  var KEPT_WHOLE = ['wo-alt', 'wo-ghost', 'wo-note', 'wo-math', 'wo-cite', 'wo-inline-image', 'wo-esc', 'wo-newthought', 'wo-br'];
-  var KEPT_WHOLE_TAGS = { A: true, CODE: true, S: true, DEL: true, STRIKE: true };
-
-  /** Whether the writer keeps an element's Markdown whole rather than reading its words. */
-  function keptWhole(node) {
-    return KEPT_WHOLE_TAGS[node.tagName] || KEPT_WHOLE.some(function (c) { return node.classList.contains(c); });
-  }
-
-  var RUN_TAGS = { STRONG: 'b', B: 'b', EM: 'i', I: 'i' };
-
-  /** Whether a run ending `out` and the next, `md`, both marked `mark` (and neither bold italic), join into one. */
-  function runsJoin(out, md, mark) {
-    return out.slice(-mark.length) === mark && md.slice(0, mark.length) === mark && out.slice(-3) !== '***' && md.slice(0, 3) !== '***';
-  }
-
-  /** A link's Markdown from the page: [words](address), brackets in the words escaped; its words alone when it has no address. */
-  function linkMarkdown(node, inner) {
-    var href = node.getAttribute('data-href') || node.getAttribute('href') || '';
-    if (!href || !inner.trim()) return inner;
-    return '[' + inner.replace(/([[\]])/g, '\\$1') + '](' + href + ')';
-  }
-
-  /**
-   * Shift+Enter in a paragraph or quote (slice M4): a hard line break at the caret, in place of what
-   * is selected, the caret after it. At the end, a plain br after it gives the new line its height;
-   * the writer leaves that one out. Then the paragraph is stored as any edit stores it.
-   */
-  function insertHardBreak(editable) {
-    var sel = window.getSelection();
-    var range = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
-    if (!range || !editable.contains(range.startContainer)) return;
-    pushUndoSnapshot();
-    range.deleteContents();
-    var br = hardBreakElement();
-    range.insertNode(br);
-    if (endsEditable(editable, br)) editable.appendChild(document.createElement('br'));
-    var after = document.createRange();
-    after.setStartAfter(br);
-    after.collapse(true);
-    sel.removeAllRanges();
-    sel.addRange(after);
-    editable.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertLineBreak' }));
-  }
-
-  /** Whether nothing that shows comes after node in the paragraph. */
-  function endsEditable(editable, node) {
-    var rest = document.createRange();
-    rest.setStartAfter(node);
-    rest.setEnd(editable, editable.childNodes.length);
-    return rest.toString() === '' && !rest.cloneContents().querySelector('br, img, .wo-math, .wo-inline-image');
-  }
-
-  function serializeEditableDom(editable) {
-    if (editable.classList && editable.classList.contains('wo-code')) return codeText(editable);
-    var md = hiddenQuoteMark(editable) + withQuoteClosing(editable, serializeDomNodes(editable, true));
-    return md.replace(/(\\\n)+$/, '');
   }
 
   /* --------------------------------------------------------------------------
@@ -3437,73 +3269,6 @@
     return null;
   }
 
-  function findAtomicTokenInEditable(node, editable) {
-    var cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
-    while (cur && cur !== editable) {
-      if (
-        cur.classList &&
-        (cur.classList.contains('wo-alt') ||
-          cur.classList.contains('wo-ghost') ||
-          cur.classList.contains('wo-note') ||
-          cur.classList.contains('wo-math') ||
-          cur.classList.contains('wo-cite') ||
-          cur.classList.contains('wo-inline-image'))
-      ) {
-        return cur;
-      }
-      cur = cur.parentElement;
-    }
-    return null;
-  }
-
-  function splitEditableSelectionMarkdown(editable, range) {
-    var normRange = range.cloneRange();
-    var startAtom = findAtomicTokenInEditable(normRange.startContainer, editable);
-    var endAtom = findAtomicTokenInEditable(normRange.endContainer, editable);
-    if (startAtom && startAtom === endAtom) {
-      normRange.setStartBefore(startAtom);
-      normRange.setEndAfter(startAtom);
-    } else {
-      if (startAtom) normRange.setStartBefore(startAtom);
-      if (endAtom) normRange.setEndAfter(endAtom);
-    }
-
-    var beforeRange = document.createRange();
-    beforeRange.setStart(editable, 0);
-    beforeRange.setEnd(normRange.startContainer, normRange.startOffset);
-    var beforeMd = hiddenQuoteMark(editable) + serializeDomNodes(beforeRange.cloneContents());
-
-    var afterRange = document.createRange();
-    afterRange.setStart(normRange.endContainer, normRange.endOffset);
-    afterRange.setEnd(editable, editable.childNodes.length);
-    var afterMd = withQuoteClosing(editable, serializeDomNodes(afterRange.cloneContents()));
-
-    var selRoot = document.createElement('div');
-    selRoot.appendChild(normRange.cloneContents());
-    var ancestor = normRange.commonAncestorContainer.nodeType === 1
-      ? normRange.commonAncestorContainer
-      : normRange.commonAncestorContainer.parentElement;
-    while (ancestor && ancestor !== editable) {
-      var aTag = ancestor.tagName;
-      if (aTag === 'STRONG' || aTag === 'B' || aTag === 'EM' || aTag === 'I' || aTag === 'CODE') {
-        var wrap = document.createElement(aTag);
-        while (selRoot.firstChild) {
-          wrap.appendChild(selRoot.firstChild);
-        }
-        selRoot.appendChild(wrap);
-      }
-      ancestor = ancestor.parentElement;
-    }
-    var selectedMd = serializeDomNodes(selRoot);
-
-    return {
-      beforeMd: beforeMd,
-      selectedMd: selectedMd,
-      afterMd: afterMd,
-      range: normRange
-    };
-  }
-
   function clearBrowserSelection() {
     try {
       var curSel = window.getSelection();
@@ -3657,121 +3422,6 @@
       return toggleGhostBlock(state.activeBlockId);
     }
     return false;
-  }
-
-  function isIgnoredEditableChrome(node) {
-    return Boolean(
-      node &&
-        node.nodeType === 1 &&
-        node.classList &&
-        (node.classList.contains('wo-alt-badge') ||
-          node.classList.contains('wo-alt-dots') ||
-          node.classList.contains('wo-alt-chord-tag') ||
-          node.classList.contains('wo-inline-image-caption') ||
-          node.classList.contains('wo-inline-image-missing') ||
-          node.classList.contains('wo-math'))
-    );
-  }
-
-  function isVisibleTextNodeInEditable(textNode, editable) {
-    var cur = textNode ? textNode.parentElement : null;
-    while (cur && cur !== editable) {
-      if (isIgnoredEditableChrome(cur)) return false;
-      cur = cur.parentElement;
-    }
-    return true;
-  }
-
-  function measureVisibleOffsetAtBoundary(editable, targetContainer, targetOffset) {
-    var count = 0;
-    var found = false;
-    function walk(node) {
-      if (found) return;
-      if (node === targetContainer) {
-        if (node.nodeType === 3) {
-          var slice = (node.nodeValue || '').slice(0, targetOffset).replace(/[\u200B\u2060]/g, '');
-          count += slice.length;
-          found = true;
-          return;
-        }
-        for (var c = 0; c < targetOffset && c < node.childNodes.length; c += 1) {
-          walk(node.childNodes[c]);
-          if (found) return;
-        }
-        found = true;
-        return;
-      }
-      if (node.nodeType === 3) {
-        if (isVisibleTextNodeInEditable(node, editable)) {
-          count += (node.nodeValue || '').replace(/[\u200B\u2060]/g, '').length;
-        }
-        return;
-      }
-      if (node.nodeType !== 1 || isIgnoredEditableChrome(node)) return;
-      for (var i = 0; i < node.childNodes.length; i += 1) {
-        walk(node.childNodes[i]);
-        if (found) return;
-      }
-    }
-    walk(editable);
-    return count;
-  }
-
-  function resolveVisibleOffsetBoundary(editable, targetChars) {
-    var acc = 0;
-    var result = null;
-    var lastVisible = null;
-    function walk(node) {
-      if (result) return;
-      if (node.nodeType === 3) {
-        if (!isVisibleTextNodeInEditable(node, editable)) return;
-        var val = node.nodeValue || '';
-        var clean = val.replace(/[\u200B\u2060]/g, '');
-        lastVisible = { node: node, offset: val.length };
-        if (targetChars <= acc + clean.length) {
-          var want = Math.max(0, targetChars - acc);
-          var seen = 0;
-          var rawOff = 0;
-          while (rawOff < val.length && seen < want) {
-            if (val[rawOff] !== '\u200B' && val[rawOff] !== '\u2060') seen += 1;
-            rawOff += 1;
-          }
-          result = { node: node, offset: rawOff };
-          return;
-        }
-        acc += clean.length;
-        return;
-      }
-      if (node.nodeType !== 1 || isIgnoredEditableChrome(node)) return;
-      for (var i = 0; i < node.childNodes.length; i += 1) {
-        walk(node.childNodes[i]);
-        if (result) return;
-      }
-    }
-    walk(editable);
-    if (result) return result;
-    if (lastVisible) return lastVisible;
-    return { node: editable, offset: 0 };
-  }
-
-  function selectPlainOffsetRangeInEditable(editable, startChars, endChars) {
-    if (!editable) return;
-    try {
-      editable.focus();
-      var startPos = resolveVisibleOffsetBoundary(editable, startChars);
-      var endPos = endChars <= startChars ? startPos : resolveVisibleOffsetBoundary(editable, endChars);
-      var r = document.createRange();
-      r.setStart(startPos.node, startPos.offset);
-      r.setEnd(endPos.node, endPos.offset);
-      var sel = window.getSelection();
-      if (sel) {
-        sel.removeAllRanges();
-        sel.addRange(r);
-      }
-    } catch (_) {
-      // ignore in headless DOM
-    }
-    updateSelectionToolbar();
   }
 
   function findAncestorFormattingTag(node, editable, marker) {
