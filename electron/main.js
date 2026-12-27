@@ -658,7 +658,7 @@ function registerIpcHandlers() {
       BrowserWindow.fromWebContents(ev.sender).close(); // the window asked in, while another takes its place
     } else if (action === 'openRecent') {
       // The page's File menu (fq-43): Open Recent's own menu, drawn and answered here. The page gives
-      // only a place; it is told neither the list nor what was chosen (ADR 0057).
+      // only a place and is told nothing of the list (ADR 0057).
       popupRecent(p);
     } else if (action === 'zoomIn') {
       return zoomBy(1);
