@@ -151,8 +151,8 @@ test('nested in bold, in struck words, in a new thought and in a quote', async f
   onAndOff(ctx, '[go [long link](' + U + ')]{.newthought} on', 'long', 'bold', '[go [**long** link](' + U + ')]{.newthought} on');
   onAndOff(ctx, '\u201Cgo [long link](' + U + ')\u201D.', 'long', 'bold', '\u201Cgo [**long** link](' + U + ')\u201D.', null, 'quote');
   onAndOff(ctx, '\u201C[long link](' + U + ')\u201D', 'long', 'strike', '\u201C~~[long](' + U + ')~~[ link](' + U + ')\u201D', null, 'quote');
-  // Struck, {~~word~~} would be a ghost and out of every export: nothing changes.
-  does(ctx, 'go [long](' + U + ') {word} on', 'long {word', 'strike', 'go [long](' + U + ') {word} on');
+  // Struck, {~~word~~} would be a ghost and out of every export: it stays as it is, and the rest is struck.
+  does(ctx, 'go [long](' + U + ') {word} on', 'long {word', 'strike', 'go ~~[long](' + U + ')~~ {word} on');
   // What a mark can't cross is left as it was, with its own words.
   onAndOff(ctx, 'go {now || >late} [long link](' + U + ') on', 'long', 'bold', 'go {now || >late} [**long** link](' + U + ') on');
   onAndOff(ctx, 'a `x` [b \\* c](' + U + ') d', 'x b', 'bold', 'a `x` [**b** \\* c](' + U + ') d');

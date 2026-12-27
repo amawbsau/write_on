@@ -315,7 +315,7 @@
       var sel = root.getSelection();
       var start = sel.rangeCount ? sel.getRangeAt(0).startContainer : null;
       if (!start || !el('editorContainer').contains(start)) return;
-      var box = (start.nodeType === 3 ? start.parentElement : start).closest('.wo-editable');
+      var box = (start.nodeType === 1 ? start : start.parentElement).closest('.wo-editable'); // it may be a comment a browser left
       if (box) caret = { blockId: blockIdOf(box), range: sel.getRangeAt(0).cloneRange() };
     }
 
