@@ -153,9 +153,9 @@
       return true;
     }
 
-    /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053). */
+    /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053); a reviewer's marks as takes, ghosts and notes (ADR 0079). */
     function pastedWords(text) {
-      return Tables.fromTabbed(text) || text;
+      return Tables.fromTabbed(text) || app.reviewUi.pasted(text);
     }
 
     /** The pasted block that joins the words before the caret, taken off the list; a table can't join words, so an empty one stands in and the table follows. */

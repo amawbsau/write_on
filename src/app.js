@@ -1079,6 +1079,8 @@
   // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
   var fileUi = globalThis.WriteOnFileUi.install(appContext);
   appContext.fileUi = fileUi;
+  // A reviewer's CriticMarkup, opened or pasted (src/review-ui.js, ADR 0079).
+  appContext.reviewUi = globalThis.WriteOnReviewUi.install(appContext);
   // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
 

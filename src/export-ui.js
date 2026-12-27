@@ -109,13 +109,11 @@
 
     async function openWorkingMarkdown() {
       closePopovers();
-      if (window.electronAPI && typeof window.electronAPI.openFile === 'function') {
-        var res = await app.fileUi.open();
-        if (!res || res.canceled) return;
-        app.fileUi.opened(res); // a new draft, or the draft that already has this file (EL-05)
-        return;
-      }
-      el('browserFileInput').click();
+      function byInput() { el('browserFileInput').click(); }
+      if (!app.fileUi.opens()) return byInput();
+      var res = await app.fileUi.open(byInput);
+      if (!res || res.canceled) return;
+      await app.fileUi.opened(res); // a new draft, or the draft that already has this file (EL-05)
     }
 
     /** A working .md's text as a draft: its front matter's tags with it. */
@@ -130,10 +128,15 @@
      * Show a working .md's text as a draft: a new one, or, given `into` (a draft kept in that file
      * with no changes of its own, ADR 0058), that draft brought up to date where it is, keeping what
      * the file doesn't hold as Source view does. Source is left first, with what was typed there.
+     * A file with a reviewer's CriticMarkup is a new draft with the marks read, kept in no file: Save
+     * would write over the reviewer's copy (ADR 0079). Gives the draft shown.
      */
     function loadOpenedMarkdown(content, filePath, into) {
       if (state.sourceMode) toggleSourceMode();
-      var doc = parseOpenedMarkdown(content, filePath);
+      var review = app.reviewUi.read(content);
+      var reviewed = app.reviewUi.found(review);
+      var doc = parseOpenedMarkdown(review.text, reviewed ? null : filePath);
+      if (reviewed) into = null;
       if (state.docs.indexOf(into) === -1) {
         state.docs.unshift(doc);
       } else {
@@ -147,6 +150,8 @@
       app.fileUi.written(doc);
       saveToStorage();
       showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
+      app.reviewUi.tell(doc, review);
+      return doc;
     }
 
     async function saveWorkingMarkdown(saveAs) {
@@ -159,12 +164,12 @@
       var defaultName = safeFilename(doc.title, 'md');
       state.lastExport = { kind: 'working-md', filename: defaultName, data: content };
 
-      if (window.electronAPI && typeof window.electronAPI.saveFile === 'function') {
+      if (app.fileUi.writes(doc, saveAs)) {
         var res = await app.fileUi.save(doc, {
           filePath: saveAs ? null : doc.filePath,
           defaultName: defaultName,
           content: content
-        });
+        }, saveAs);
         if (res && !res.canceled && res.filePath) {
           doc.filePath = res.filePath;
           saveToStorage();

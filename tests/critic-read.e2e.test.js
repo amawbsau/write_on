@@ -1,0 +1,175 @@
+'use strict';
+
+// A reviewer's CriticMarkup opened or pasted (stream #259, slice K5: EN-05; ADR 0079), in jsdom:
+// the marks as takes, ghosts and margin notes, the notice with Take all and Refuse all, one undo
+// step, and the reviewer's file never written over.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var appDom = require('./helpers/app-dom.js');
+
+var REVIEWED = '# Report\n\nThe plan is {~~quick~>fast~~} and {--very--} cheap{>>Says who?<<}.\n\n{++A new end.++}\n';
+
+function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms || 40); }); }
+
+async function open(options) {
+  var ctx = appDom.open(Object.assign({ width: 1400 }, options));
+  await appDom.settle(ctx);
+  return ctx;
+}
+
+async function openFile(ctx, text, name) {
+  var input = ctx.doc.getElementById('browserFileInput');
+  Object.defineProperty(input, 'files', { value: [new ctx.win.File([text], name || 'report.critic.md')], configurable: true });
+  input.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  await wait(100);
+}
+
+function variants(ctx) { return Array.from(ctx.App.getDoc().blocks, function (b) { return b.variants[0]; }); }
+function box(ctx) { return ctx.doc.getElementById('fileAlert'); }
+function labels(ctx) { return Array.from(box(ctx).querySelectorAll('button')).map(function (b) { return b.textContent; }); }
+function said(ctx) { return box(ctx).classList.contains('wo-hidden') ? '' : box(ctx).querySelector('p').textContent; }
+async function press(ctx, label) {
+  Array.from(box(ctx).querySelectorAll('button')).filter(function (b) { return b.textContent === label; })[0].click();
+  await wait();
+}
+function toasts(ctx) { return ctx.doc.getElementById('toastContainer').textContent; }
+
+function paste(ctx, editable, text) {
+  var r = ctx.doc.createRange();
+  r.selectNodeContents(editable);
+  r.collapse(false);
+  var sel = ctx.win.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(r);
+  var ev = new ctx.win.Event('paste', { bubbles: true, cancelable: true });
+  ev.clipboardData = { items: [], files: [], getData: function (type) { return type === 'text/plain' ? text : ''; } };
+  editable.dispatchEvent(ev);
+  return wait();
+}
+
+test('a reviewed file opens as a draft of its own, its marks takes, ghosts and notes, and says so', async function () {
+  var ctx = await open();
+  await openFile(ctx, REVIEWED);
+  assert.deepEqual(variants(ctx), ['Report', 'The plan is {quick || >fast} and {~~very~~} cheap[Says who?]{.marginnote}.', '{ || >A new end.}']);
+  assert.equal(ctx.App.getDoc().filePath, null, 'kept in no file: Save would write over the reviewer\'s');
+  assert.equal(ctx.doc.querySelectorAll('#pageView .wo-alt').length, 2);
+  assert.equal(ctx.doc.querySelectorAll('#pageView .wo-ghost').length, 1);
+  assert.equal(ctx.doc.querySelectorAll('#pageView .wo-note').length, 1);
+  assert.match(said(ctx), /^A reviewer’s marks are in this draft: 3 changes and 1 comment\./);
+  assert.deepEqual(labels(ctx), ['Take all', 'Refuse all', 'Close']);
+  await press(ctx, 'Close');
+  assert.equal(said(ctx), '');
+  assert.equal(variants(ctx).length, 3);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Take all and Refuse all settle what is left, each as one undo step', async function () {
+  var ctx = await open();
+  await openFile(ctx, REVIEWED);
+  ctx.App.getDoc().blocks[0].variants[0] = 'Report {mine || >my own}';
+  await press(ctx, 'Take all');
+  assert.deepEqual(variants(ctx), ['Report {mine || >my own}', 'The plan is fast and cheap[Says who?]{.marginnote}.', 'A new end.']);
+  assert.match(toasts(ctx), /Took 3 changes/);
+  assert.equal(said(ctx), '');
+  assert.equal(ctx.App.performUndo(), true);
+  assert.equal(variants(ctx)[2], '{ || >A new end.}');
+
+  await openFile(ctx, REVIEWED);
+  await press(ctx, 'Refuse all');
+  assert.deepEqual(variants(ctx), ['Report', 'The plan is quick and very cheap[Says who?]{.marginnote}.']);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Take all goes back to the draft it is about; with none left, or the draft gone, it says so', async function () {
+  var ctx = await open();
+  var other = ctx.App.getDoc().id;
+  await openFile(ctx, REVIEWED);
+  var id = ctx.App.getDoc().id;
+  ctx.App.switchDraft(other);
+  await press(ctx, 'Take all');
+  assert.equal(ctx.App.getDoc().id, id);
+  assert.equal(variants(ctx)[2], 'A new end.');
+
+  await openFile(ctx, REVIEWED);
+  ctx.App.getDoc().blocks.forEach(function (b) { b.variants = ['Settled.']; });
+  await press(ctx, 'Take all');
+  assert.match(toasts(ctx), /No changes are left to choose/);
+
+  await openFile(ctx, REVIEWED);
+  ctx.App.getDoc().meta.deletedAt = Date.now();
+  await press(ctx, 'Refuse all');
+  assert.match(toasts(ctx), /no longer in the Library/);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('from Source, what was typed there is kept; a finished draft is left as it is', async function () {
+  var ctx = await open();
+  await openFile(ctx, REVIEWED);
+  ctx.App.toggleSourceMode();
+  await press(ctx, 'Take all');
+  assert.equal(ctx.App.getState().sourceMode, false);
+  assert.equal(variants(ctx)[2], 'A new end.');
+
+  await openFile(ctx, REVIEWED);
+  ctx.App.getDoc().meta.finished = true;
+  var before = variants(ctx);
+  await press(ctx, 'Take all');
+  assert.deepEqual(variants(ctx), before);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('comments alone have nothing to take; a file with no marks says nothing and is as it was', async function () {
+  var ctx = await open();
+  await openFile(ctx, '# Report\n\nCheap{>>Says who?<<}.\n');
+  assert.deepEqual(labels(ctx), ['Close']);
+  await press(ctx, 'Close');
+  await openFile(ctx, '# Plain\n\nWords {a || >b} {~~c~~}.\n', 'plain.md');
+  assert.equal(said(ctx), '');
+  assert.equal(ctx.App.getDoc().filePath, 'plain.md');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('pasted into a draft, the marks come in the same way, and one Undo takes the paste away', async function () {
+  var ctx = await open();
+  await openFile(ctx, '# Notes\n\nStart.\n', 'notes.md');
+  var id = ctx.App.getDoc().id;
+  await paste(ctx, ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable'), ' It is {~~quick~>fast~~}.\n\n{--Gone.--}\n');
+  assert.equal(ctx.App.getDoc().id, id);
+  assert.deepEqual(variants(ctx), ['Notes', 'Start. It is {quick || >fast}.', '{~~Gone.~~}']);
+  assert.match(said(ctx), /2 changes\./);
+  await press(ctx, 'Take all');
+  assert.deepEqual(variants(ctx), ['Notes', 'Start. It is fast.']);
+  ctx.App.performUndo();
+  ctx.App.performUndo();
+  assert.deepEqual(variants(ctx), ['Notes', 'Start.']);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('in the desktop app a draft\'s file that came back reviewed opens beside it, and the draft\'s own file is not written', async function () {
+  var file = '/home/ann/report.md';
+  var disk = { text: '# Report\n\nMine.\n', saves: [] };
+  var ctx = await open({
+    beforeParse: function (win) {
+      win.electronAPI = {
+        onMenuAction: function (cb) { disk.menu = cb; },
+        openFile: function () { return Promise.resolve({ ok: true, canceled: false, filePath: file, content: disk.text }); },
+        saveFile: function (p) { disk.saves.push(p); return Promise.resolve({ canceled: true }); }
+      };
+    }
+  });
+  disk.menu('open-md');
+  await wait(80);
+  var mine = ctx.App.getDoc();
+  disk.text = '# Report\n\n{++Not ++}Mine.\n';
+  disk.menu('open-md');
+  await wait(80);
+  await press(ctx, 'Load');
+  assert.notEqual(ctx.App.getDoc().id, mine.id);
+  assert.equal(variants(ctx)[1], '{ || >Not} Mine.');
+  assert.match(said(ctx), /1 change\./);
+  disk.menu('save-md');
+  await wait(80);
+  assert.equal(disk.saves[0].filePath, null, 'Save asks where');
+  assert.equal(ctx.App.getState().docs.filter(function (d) { return d.id === mine.id; })[0].blocks[1].variants[0], 'Mine.');
+  await appDom.closeApp(ctx.dom);
+});

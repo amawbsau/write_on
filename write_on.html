@@ -5066,6 +5066,18 @@ input[aria-invalid="true"] {
   border-color: var(--wo-accent);
 }
 
+/* On a narrow screen the words have their own line, and the buttons theirs. */
+@media (max-width: 760px) {
+  .wo-file-alert {
+    flex-wrap: wrap;
+    width: calc(100vw - 32px);
+  }
+
+  .wo-file-alert-words {
+    flex-basis: 100%;
+  }
+}
+
 /* Where the draft's file is, in the save status's popout (EE-02): the whole path, broken anywhere. */
 .wo-save-tip > .wo-save-tip-path {
   overflow-wrap: anywhere;
@@ -5078,6 +5090,13 @@ input[aria-invalid="true"] {
 
 .wo-save-tip-path + div > .wo-save-tip-action {
   min-height: 24px;
+}
+
+@media (pointer: coarse) {
+  .wo-file-alert .wo-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
 
 /* ==========================================================================
@@ -21849,6 +21868,365 @@ module.exports = {
 
 ;
 /*
+ * Write_On reads a reviewer's CriticMarkup (stream #259, slice K5: EN-05; docs/adr/0079). The marks
+ * become what the app already has, so nothing new is stored: words added are a take with nothing as
+ * its other ({ || >added}), words replaced a take of the two ({old || >new}), words struck ghosted
+ * ({~~struck~~}), a comment a margin note, a highlight its words with a margin note. src/critic-markup.js
+ * writes the same marks out. A mark over several paragraphs is one in each. What a take can't hold (a
+ * brace, ||, code, a table) stays in the text as words, and is counted. Code, maths and the sections
+ * under the draft's body are left as they are. settle() takes or refuses all that a reading made.
+ * Pure: Core is passed in; text and blocks in, text and blocks out.
+ */
+(function (root) {
+  'use strict';
+
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
+  var MdSections = root.WriteOnMdSections || require('./md-sections.js');
+  var Notes = root.WriteOnNotes || require('./notes.js');
+  var Tables = root.WriteOnTables || require('./tables.js');
+
+  var CLOSES = { '{++': '++}', '{--': '--}', '{~~': '~~}', '{>>': '<<}', '{==': '==}' };
+  var OPENER = /\{(?:\+\+|--|~~|>>|==)/;
+  // Read whole, so that a mark in one is not a reviewer's: an escape, a code span, maths.
+  var ATOM = /\\[\s\S]|(`+)(?!`)[^\n]*?[^`\n]\1(?!`)|`+|\$\$[\s\S]+?\$\$|\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)/y;
+  var PREFIX = /^([ \t]*(?:(?:#{1,6}|>|[-*+]|\d{1,9}[.)])[ \t]+)+)(.*)$/;
+  // A line no take or ghost can stand round: code, a table's row, a ::: fence, a rule.
+  var WHOLE = /^ {0,3}(?:`{3}|~{3}|\||:::|([-*_])(?:[ \t]*\1){2,}[ \t]*$)/;
+  var MORE_TAKES = /^(?:Another take|Other takes): ([\s\S]+)$/; // as the export writes a take's others
+  var LAST_WORD = /[^\s{}|[\]()*_~`$\\]+$/;
+  var UNHELD = 'The reviewer added the words before this';
+  var MARKED = 'The reviewer highlighted the words before this';
+
+  /* Making the pieces ---------------------------------------------------------------------- */
+
+  /** A take of `options` with the second showing, as Markdown; null when a take can't hold them. */
+  function takeOf(options, Core) {
+    var md = Core.serializeInlineTokens([{ kind: 'alt', options: options, active: 1 }]);
+    var read = Core.parseInlineTokens(md);
+    var same = read.length === 1 && read[0].kind === 'alt' && read[0].active === 1 && !read[0].chordGroup &&
+      JSON.stringify(read[0].options) === JSON.stringify(options);
+    return same ? md : null;
+  }
+
+  function spaced(words) {
+    var m = /^(\s*)([\s\S]*?)(\s*)$/.exec(words);
+    return { lead: m[1], core: m[2], trail: m[3] };
+  }
+
+  function putNote(s, text) {
+    var note = Notes.clean(text);
+    if (note) s.out += Notes.markup('margin', note);
+  }
+
+  function putTake(s, options, md) {
+    s.made.push({ kind: 'alt', options: options });
+    s.changes += 1;
+    s.out += md;
+    s.lastTake = s.out.length; // where it ends, for "Another take: …" straight after
+  }
+
+  function strike(s, words) {
+    var w = spaced(words);
+    s.made.push({ kind: 'ghost', text: w.core });
+    s.changes += 1;
+    s.out += w.lead + '{~~' + w.core + '~~}' + w.trail;
+  }
+
+  function add(s, words) {
+    var w = spaced(words);
+    var options = ['', w.core];
+    var md = takeOf(options, s.Core);
+    s.out += w.lead;
+    if (md) putTake(s, options, md);
+    else {
+      s.out += w.core;
+      putNote(s, UNHELD);
+      s.plain += 1;
+    }
+    s.out += w.trail;
+  }
+
+  /** The two wordings of a replacement: a space only one starts with is kept in it, with the word before. */
+  function wordings(s, old, now) {
+    var a = spaced(old);
+    var b = spaced(now);
+    var word = a.lead === b.lead ? null : LAST_WORD.exec(s.out);
+    if (!word) {
+      s.out += a.lead || b.lead;
+      return { options: [a.core, b.core], trail: b.trail };
+    }
+    s.out = s.out.slice(0, -word[0].length);
+    return { options: [word[0] + a.lead + a.core, word[0] + b.lead + b.core], trail: b.trail };
+  }
+
+  function replace(s, old, now) {
+    var before = s.out;
+    var two = wordings(s, old, now);
+    var md = takeOf(two.options, s.Core);
+    if (md) {
+      putTake(s, two.options, md);
+      s.out += two.trail;
+      return;
+    }
+    s.out = before;
+    strike(s, old);
+    add(s, now);
+  }
+
+  /* A mark over lines ------------------------------------------------------------------------ */
+
+  function joinSoft(above, line) {
+    var hard = /(?:\\| {2,})$/.test(above);
+    return above.replace(/(?:\\|\s+)$/, '') + (hard ? '\\\n' : ' ') + line.trim();
+  }
+
+  /** The words of a mark, a piece for each paragraph, heading or item: { gap, prefix, words }, and the line ends after the last. */
+  function piecesOf(inner, atStart) {
+    var pieces = [];
+    var gap = '';
+    var open = null;
+    inner.split('\n').forEach(function (line, i) {
+      var said = (i > 0 || atStart ? PREFIX.exec(line) : null) || ['', '', line];
+      if (open && line.trim() && !said[1]) {
+        open.words = joinSoft(open.words, line);
+        return;
+      }
+      if (i) gap += '\n';
+      open = null;
+      if (!line.trim()) return;
+      open = { gap: gap, prefix: said[1], words: said[2] };
+      pieces.push(open);
+      gap = '';
+    });
+    return { pieces: pieces, tail: gap };
+  }
+
+  function atLineStart(s) {
+    return /(?:^|\n)[ \t]*$/.test(s.out.slice(-40));
+  }
+
+  function hasWhole(inner, atStart) {
+    return inner.split('\n').some(function (line, i) { return (i > 0 || atStart) && WHOLE.test(line); });
+  }
+
+  /** The words of a mark put in, `put` to each piece of them; whole and as words where a piece holds code or a table. */
+  function eachPiece(s, inner, put) {
+    var atStart = atLineStart(s);
+    if (!inner.trim()) {
+      s.out += inner; // a space or a line end alone: nothing to choose between
+    } else if (hasWhole(inner, atStart)) {
+      s.out += inner;
+      s.plain += 1;
+    } else {
+      var read = piecesOf(inner, atStart);
+      read.pieces.forEach(function (p) {
+        s.out += p.gap + p.prefix;
+        put(s, p.words);
+      });
+      s.out += read.tail;
+    }
+  }
+
+  function readReplaced(s, inner) {
+    var arrow = inner.indexOf('~>');
+    var old = inner.slice(0, arrow);
+    var now = inner.slice(arrow + 2);
+    var atStart = atLineStart(s);
+    var one = [old, now].map(function (side) { return hasWhole(side, atStart) ? { pieces: [] } : piecesOf(side, atStart); });
+    var a = one[0].pieces;
+    var b = one[1].pieces;
+    if (a.length === 1 && b.length === 1 && a[0].prefix === b[0].prefix) {
+      s.out += a[0].gap + a[0].prefix;
+      replace(s, a[0].words, b[0].words);
+      return;
+    }
+    eachPiece(s, old, strike);
+    if (old.trim() && now.trim()) s.out += atStart ? '\n\n' : ' ';
+    eachPiece(s, now, add);
+  }
+
+  /** "Another take: …" straight after a take, as the export writes one with more than two: they are its takes again. */
+  function moreTakes(s, text) {
+    var m = MORE_TAKES.exec(text);
+    if (!m || s.lastTake !== s.out.length) return false;
+    var last = s.made[s.made.length - 1];
+    var options = last.options.concat(m[1].split(' | '));
+    var md = takeOf(options, s.Core);
+    if (!md) return false;
+    s.out = s.out.slice(0, -takeOf(last.options, s.Core).length) + md;
+    last.options = options;
+    return true;
+  }
+
+  var READ = {
+    '{++': function (s, inner) { eachPiece(s, inner, add); },
+    '{--': function (s, inner) { eachPiece(s, inner, strike); },
+    '{~~': readReplaced,
+    '{>>': function (s, inner) {
+      if (moreTakes(s, inner)) return;
+      putNote(s, inner);
+      s.comments += 1;
+    },
+    '{==': function (s, inner, next) {
+      var w = spaced(inner);
+      s.out += w.lead + w.core;
+      if (next.slice(0, 3) !== '{>>') {
+        putNote(s, MARKED);
+        s.comments += 1;
+      }
+      s.out += w.trail;
+    }
+  };
+
+  /* Going through the text ------------------------------------------------------------------- */
+
+  /** A fenced code block that starts at `at`, whole; '' when none does. */
+  function fenceAt(s, at) {
+    if (at > 0 && s.src[at - 1] !== '\n') return '';
+    var end = s.src.indexOf('\n', at);
+    var open = Formats.fenceOpen(s.src.slice(at, end === -1 ? undefined : end));
+    if (!open) return '';
+    var from = at;
+    while (end !== -1) {
+      from = end + 1;
+      end = s.src.indexOf('\n', from);
+      if (Formats.closesFence(open, s.src.slice(from, end === -1 ? undefined : end))) break;
+    }
+    return s.src.slice(at, end === -1 ? undefined : end);
+  }
+
+  /** The reviewer's mark at `at`: { open, inner, end }; null when none is there, or it never closes. */
+  function markAt(s, at) {
+    var open = s.src.slice(at, at + 3);
+    if (!Object.prototype.hasOwnProperty.call(CLOSES, open) || s.unclosed[open]) return null;
+    var close = s.src.indexOf(CLOSES[open], at + 3);
+    if (close === -1) {
+      s.unclosed[open] = true;
+      return null;
+    }
+    var inner = s.src.slice(at + 3, close);
+    return inner.indexOf(open) === -1 ? { open: open, inner: inner, end: close + 3 } : null;
+  }
+
+  function atomAt(s, at) {
+    ATOM.lastIndex = at;
+    var m = ATOM.exec(s.src);
+    return m ? m[0] : s.src[at];
+  }
+
+  /** What is at `at` read or copied; where reading goes on. */
+  function step(s, at) {
+    var mark = markAt(s, at);
+    if (!mark) {
+      var kept = fenceAt(s, at) || atomAt(s, at);
+      s.out += kept;
+      return at + kept.length;
+    }
+    if (mark.open === '{~~' && mark.inner.indexOf('~>') === -1) s.out += s.src.slice(at, mark.end); // the app's own ghosted words
+    else READ[mark.open](s, mark.inner, s.src.slice(mark.end, mark.end + 3));
+    return mark.end;
+  }
+
+  /**
+   * A text with a reviewer's marks as the working .md has them: { text, made, changes, comments,
+   * plain }. `made` is each take and ghost it made, for settle(); `plain` counts what is in the text
+   * as words, because a take couldn't hold it. Text with no marks comes back as it was.
+   */
+  function read(text, Core) {
+    var raw = String(text == null ? '' : text);
+    var s = { src: '', out: '', made: [], changes: 0, comments: 0, plain: 0, lastTake: -1, unclosed: {}, Core: Core };
+    var given = raw.replace(/\r\n?/g, '\n');
+    if (OPENER.test(given)) s.src = MdSections.sections(given).body;
+    var at = 0;
+    while (at < s.src.length) at = step(s, at);
+    return { text: s.out !== s.src ? s.out + given.slice(s.src.length) : raw, made: s.made, changes: s.changes, comments: s.comments, plain: s.plain };
+  }
+
+  /** Whether a reading found a reviewer's marks. */
+  function found(review) {
+    return review.changes + review.comments + review.plain > 0;
+  }
+
+  /* All at once ------------------------------------------------------------------------------- */
+
+  function keyOf(piece) {
+    return JSON.stringify(piece.kind === 'ghost' ? piece.text : piece.options);
+  }
+
+  /** The words a piece leaves: the reviewer's when `taken`, else the writer's. */
+  function left(tok, taken) {
+    if (tok.kind === 'ghost') return taken ? '' : tok.text;
+    return tok.options[taken ? 1 : 0];
+  }
+
+  /**
+   * The draft's blocks with every take and ghost in `made` that is still there settled: the
+   * reviewer's words when `taken`, the writer's when not: { blocks, count }. All else is as it was;
+   * a paragraph left with no words goes.
+   */
+  function settle(blocks, made, taken, Core) {
+    var ours = {};
+    var count = 0;
+    made.forEach(function (piece) { ours[keyOf(piece)] = true; });
+
+    function isOurs(tok) {
+      return (tok.kind === 'ghost' || tok.kind === 'alt') && Boolean(ours[keyOf(tok)]);
+    }
+    function settled(md) {
+      var tokens = Core.parseInlineTokens(md);
+      var n = tokens.filter(isOurs).length;
+      count += n;
+      if (!n) return md;
+      return Core.joinPieces(tokens.map(function (tok) { return isOurs(tok) ? left(tok, taken) : Core.serializeInlineTokens([tok]); }));
+    }
+    function inBlock(b) {
+      if (b.type === 'code') return b;
+      var variants = b.variants.map(function (md) {
+        if (b.type !== 'table') return settled(md);
+        return OPENS_PIECE.test(md) ? Tables.map(md, settled) : md;
+      });
+      return Object.assign({}, b, { variants: variants });
+    }
+    var out = blocks.map(inBlock).filter(function (b, i) {
+      return b.variants.join('').trim() !== '' || blocks[i].variants.join('').trim() === '';
+    });
+    return { blocks: out.length ? out : [Core.createBlock('p', [''])], count: count };
+  }
+
+  var OPENS_PIECE = /\{(?:~~|[^}]*\|\|)/;
+
+  /* In words ----------------------------------------------------------------------------------- */
+
+  function plural(n, one) {
+    return n + ' ' + one + (n === 1 ? '' : 's');
+  }
+
+  /** What a reading brought in, for the writer. */
+  function words(review) {
+    var parts = [];
+    if (review.changes) parts.push(plural(review.changes, 'change'));
+    if (review.comments) parts.push(plural(review.comments, 'comment'));
+    var said = 'A reviewer’s marks are in this draft' + (parts.length ? ': ' + parts.join(' and ') + '.' : '.');
+    if (review.changes) said += ' Each change is a take or ghosted words: click one to choose.';
+    if (review.comments) said += ' Comments are margin notes; delete them before you publish.';
+    if (review.plain) said += ' ' + plural(review.plain, 'change') + ' couldn’t be a take, so ' + (review.plain === 1 ? 'its' : 'their') + ' words are in the text.';
+    return said;
+  }
+
+  function settledWords(count, taken) {
+    return (taken ? 'Took ' : 'Refused ') + plural(count, 'change');
+  }
+
+  var WriteOnCriticRead = { read: read, found: found, settle: settle, words: words, settledWords: settledWords };
+
+  root.WriteOnCriticRead = WriteOnCriticRead;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnCriticRead;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On offline thesaurus data. GENERATED by scripts/build-thesaurus.js: do not edit.
  * From Open English WordNet 2024 (https://github.com/globalwordnet/english-wordnet), derived
  * from Princeton WordNet. CC BY 4.0, and the WordNet License: licences/open-english-wordnet.md.
@@ -30322,13 +30700,16 @@ module.exports = {
   var MARK = '● '; // before the window's title while the file is behind, as editors mark unsaved changes
   var SAFE = ' Your draft is still safe in Write_On.';
 
-  // What main's reason codes (Node's, electron/ipc-guard.js fileFailure) mean to a writer.
+  // What main's reason codes (Node's, electron/ipc-guard.js fileFailure) mean to a writer; REFUSED and
+  // GONE are a browser's (src/browser-files.js).
   var READING = {
     ENOENT: 'it is no longer there',
     EACCES: 'Write_On isn\'t allowed to read it',
     EPERM: 'Write_On isn\'t allowed to read it',
     EBUSY: 'another program is using it',
-    EISDIR: 'it is a folder, not a file'
+    EISDIR: 'it is a folder, not a file',
+    REFUSED: 'the browser wasn\'t given leave to read it',
+    GONE: 'it is no longer there'
   };
   var WRITING = {
     ENOENT: 'its folder is no longer there',
@@ -30338,7 +30719,9 @@ module.exports = {
     ENOSPC: 'the disk is full',
     EBUSY: 'another program is using it',
     EISDIR: 'a folder has that name',
-    ENAMETOOLONG: 'its name is too long'
+    ENAMETOOLONG: 'its name is too long',
+    REFUSED: 'the browser wasn\'t given leave to write to it',
+    GONE: 'it is no longer there'
   };
 
   function mix(text, seed, factor) {
@@ -30459,6 +30842,223 @@ module.exports = {
   root.WriteOnFileStatus = WriteOnFileStatus;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnFileStatus;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's files in a browser (stream #259, slice K5: EN-02; docs/adr/0078). Where the browser has
+ * the File System Access API, a draft opened with its picker, or saved with Save as…, keeps the
+ * file's handle while the page is open, and Save writes the draft back to it. This module holds the
+ * handles, in memory only, and the rules: a file is read before it is written, and one that isn't
+ * as Write_On last read or wrote it is never written over, but reported as changed, once. Each answer
+ * is shaped as the desktop bridge's (electron/main.js): { ok, canceled, filePath, content } or
+ * { ok: false, reason, filePath }. Pure: the two pickers are passed in; src/file-ui.js is the page's side.
+ */
+(function (root) {
+  'use strict';
+
+  var FileStatus = root.WriteOnFileStatus || require('./file-status.js');
+
+  var TYPES = [{ description: 'Markdown', accept: { 'text/markdown': ['.md', '.markdown'], 'text/plain': ['.txt'] } }];
+  var SAVED_AS = [{ description: 'Markdown', accept: { 'text/markdown': ['.md'] } }];
+  // What a browser calls each refusal, as the system's code src/file-status.js has the words for.
+  var REASONS = {
+    NotAllowedError: 'REFUSED',
+    SecurityError: 'REFUSED',
+    NotFoundError: 'GONE',
+    QuotaExceededError: 'ENOSPC',
+    NoModificationAllowedError: 'EBUSY',
+    InvalidStateError: 'EBUSY',
+    TypeMismatchError: 'EISDIR'
+  };
+
+  function failure(err, name) {
+    var kind = err && err.name;
+    return { ok: false, reason: Object.prototype.hasOwnProperty.call(REASONS, kind) ? REASONS[kind] : '', filePath: name || '' };
+  }
+
+  function refusal(name) {
+    return Object.assign(new Error('refused'), { name: name });
+  }
+
+  /** The file as it is on disk now: { content, print, at, size }. */
+  async function look(handle) {
+    var file = await handle.getFile();
+    var content = await file.text();
+    return { content: content, print: FileStatus.fingerprint(content), at: file.lastModified, size: file.size };
+  }
+
+  /** The writer's leave to write to the file; the browser asks for it once. */
+  async function mayWrite(handle) {
+    if (typeof handle.requestPermission !== 'function') return;
+    if ((await handle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw refusal('NotAllowedError');
+  }
+
+  /** The whole text written: the browser puts it in the file's place only when all of it is there. */
+  async function write(handle, content) {
+    var out = await handle.createWritable();
+    try {
+      await out.write(content);
+      await out.close();
+    } catch (err) {
+      if (typeof out.abort === 'function') await out.abort().catch(function () {});
+      throw err;
+    }
+  }
+
+  /** pickers: { open, save }, the browser's showOpenFilePicker and showSaveFilePicker, or nothing where it has none. */
+  function create(pickers) {
+    var held = {}; // draft id: { handle, print, at, size, mark } as the file last was, and the draft's words then
+    var turn = Promise.resolve(); // one read or write at a time: a second Save waits for the first
+
+    function inTurn(run) {
+      var mine = turn.then(run);
+      turn = mine.catch(function () {});
+      return mine;
+    }
+
+    function offered() {
+      return typeof pickers.open === 'function' && typeof pickers.save === 'function';
+    }
+
+    function holds(id) {
+      return Object.prototype.hasOwnProperty.call(held, id);
+    }
+
+    function nameOf(id) {
+      return holds(id) ? held[id].handle.name : '';
+    }
+
+    /** The draft `id` is kept in the file `res` was read from (open's or read's answer). */
+    function keep(id, res) {
+      held[id] = Object.assign({ handle: res.handle, mark: null }, res.seen);
+    }
+
+    /** A picker's answer: `run`'s, { canceled } when it was closed, or null when the browser won't show it here. */
+    async function pick(show, run) {
+      var handle;
+      try {
+        handle = await show();
+      } catch (err) {
+        return err && err.name === 'AbortError' ? { ok: true, canceled: true } : null;
+      }
+      return run(Array.isArray(handle) ? handle[0] : handle);
+    }
+
+    async function readFrom(handle) {
+      try {
+        var now = await look(handle);
+        return { ok: true, canceled: false, filePath: handle.name, content: now.content, handle: handle, seen: { print: now.print, at: now.at, size: now.size } };
+      } catch (err) {
+        return failure(err, handle.name);
+      }
+    }
+
+    /** File › Open: the file chosen and its words; null when the browser won't show its picker here. */
+    function open() {
+      return pick(function () { return pickers.open({ types: TYPES, multiple: false }); }, readFrom);
+    }
+
+    /** The file draft `id` is kept in, as it is now. */
+    function read(id) {
+      return readFrom(held[id].handle);
+    }
+
+    /** The drafts kept in the same file as `handle`. */
+    async function draftsIn(handle) {
+      var ids = Object.keys(held);
+      var same = await Promise.all(ids.map(function (id) { return handle.isSameEntry(held[id].handle); }));
+      return ids.filter(function (id, i) { return same[i]; });
+    }
+
+    /** Whether the file `was` is no longer as it was; it is then known as it is now, so that a change is said once. */
+    async function moved(was) {
+      var now = await look(was.handle);
+      var changed = now.print !== was.print;
+      Object.assign(was, { print: now.print, at: now.at, size: now.size });
+      return changed;
+    }
+
+    /** Whether draft `id`'s file changed outside Write_On: its words are read only when its time or size moved. */
+    function changed(id) {
+      return inTurn(async function () {
+        if (!holds(id)) return false;
+        var was = held[id];
+        try {
+          var file = await was.handle.getFile();
+          return (file.lastModified !== was.at || file.size !== was.size) && await moved(was);
+        } catch (_) {
+          return false; // it can't be looked at: Save will say why
+        }
+      });
+    }
+
+    async function put(handle, content) {
+      await write(handle, content);
+      return look(handle);
+    }
+
+    /**
+     * Save draft `id` to its file. { changed: true } when the file isn't as it was left, and then
+     * nothing is written.
+     */
+    function save(id, content) {
+      return inTurn(async function () {
+        var was = held[id];
+        try {
+          await mayWrite(was.handle);
+          if (await moved(was)) return { ok: true, changed: true, filePath: was.handle.name };
+          var now = await put(was.handle, content);
+          Object.assign(was, { print: now.print, at: now.at, size: now.size });
+          return { ok: true, canceled: false, filePath: was.handle.name };
+        } catch (err) {
+          return failure(err, was.handle.name);
+        }
+      });
+    }
+
+    /** Save as…: a file chosen in the browser's own dialog, which asks before one is replaced; the draft is then kept in it. */
+    function saveAs(id, name, content) {
+      return pick(function () { return pickers.save({ suggestedName: name, types: SAVED_AS }); }, function (handle) {
+        return inTurn(async function () {
+          try {
+            var now = await put(handle, content);
+            keep(id, { handle: handle, seen: { print: now.print, at: now.at, size: now.size } });
+            return { ok: true, canceled: false, filePath: handle.name };
+          } catch (err) {
+            return failure(err, handle.name);
+          }
+        });
+      });
+    }
+
+    /** The fingerprint of the draft's words as its file last had them; null when the file doesn't hold them. */
+    function mark(id, print) {
+      if (print !== undefined && holds(id)) held[id].mark = print;
+      return holds(id) ? held[id].mark : null;
+    }
+
+    return {
+      offered: offered,
+      holds: holds,
+      nameOf: nameOf,
+      keep: keep,
+      open: open,
+      read: read,
+      draftsIn: draftsIn,
+      changed: changed,
+      save: save,
+      saveAs: saveAs,
+      mark: mark
+    };
+  }
+
+  var WriteOnBrowserFiles = { create: create };
+
+  root.WriteOnBrowserFiles = WriteOnBrowserFiles;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnBrowserFiles;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -50983,12 +51583,14 @@ module.exports = {
  * mark for unsaved changes on the window's title. Slice D4 (ADR 0057) adds where the file is, with
  * Show in folder, in the save status's popout (EE-02), and a file that changed outside Write_On,
  * with Load and Keep mine (EE-03). Slice D5 (ADR 0058): a file opened again goes to the draft that
- * has it (EL-05), and Load brings a draft with no changes of its own up to date in place. Every
- * rule is in src/file-status.js.
+ * has it (EL-05), and Load brings a draft with no changes of its own up to date in place. Slice K5
+ * (ADR 0078): the same in a browser that can write a file, for a draft opened with its picker or saved
+ * with Save as…, while the page is open. The rules are src/file-status.js and src/browser-files.js.
  */
 (function (root) {
   'use strict';
 
+  var BrowserFiles = root.WriteOnBrowserFiles;
   var FileStatus = root.WriteOnFileStatus;
   var Core = root.WriteOnCore;
 
@@ -50999,13 +51601,29 @@ module.exports = {
     var told = { path: null, known: false }; // the file main was last told is shown, and whether main knows it
     var tipFocused = false; // Show in folder held the focus when the popout was last drawn
 
+    /** The files of a browser that can write them, held while the page is open; none in the desktop app. */
+    var files = BrowserFiles.create(window.electronAPI ? {} : {
+      open: window.showOpenFilePicker && function (options) { return window.showOpenFilePicker(options); },
+      save: window.showSaveFilePicker && function (options) { return window.showSaveFilePicker(options); }
+    });
+
     function bridge() {
       return window.electronAPI || {};
     }
 
-    /** Only where the app writes a draft's file itself is there a file to be behind: the desktop app. */
+    /** The desktop app writes every draft's file itself. */
     function keepsFiles() {
       return typeof bridge().saveFile === 'function';
+    }
+
+    /** Only where the app writes a draft's file itself is there a file to be behind. */
+    function keepsFileOf(doc) {
+      return keepsFiles() || files.holds(doc.id);
+    }
+
+    /** The draft as src/file-status.js reads it: in a browser the file's name and its mark are held here, not stored. */
+    function filed(doc) {
+      return files.holds(doc.id) ? { filePath: files.nameOf(doc.id), meta: { fileMark: files.mark(doc.id) } } : doc;
     }
 
     /** The draft's working Markdown, as its fingerprint is taken: without image payloads, for comparing only (ADR 0074). */
@@ -51014,17 +51632,17 @@ module.exports = {
     }
 
     function textOf(doc) {
-      return doc.filePath ? wordsOf(doc) : '';
+      return filed(doc).filePath ? wordsOf(doc) : '';
     }
 
     function statusOf(doc) {
       if (!doc) return { file: '', fileBehind: '' };
-      if (!keepsFiles()) return { file: FileStatus.baseName(doc.filePath), fileBehind: '' };
-      return FileStatus.status(doc, textOf(doc), failed[doc.id] || '');
+      if (!keepsFileOf(doc)) return { file: FileStatus.baseName(doc.filePath), fileBehind: '' };
+      return FileStatus.status(filed(doc), textOf(doc), failed[doc.id] || '');
     }
 
     function isBehind(doc) {
-      if (!doc || !keepsFiles()) return false;
+      if (!doc || !keepsFileOf(doc)) return false;
       if (!(doc.id in behind)) behind[doc.id] = Boolean(statusOf(doc).fileBehind);
       return behind[doc.id];
     }
@@ -51045,9 +51663,17 @@ module.exports = {
 
     /** The draft's file now holds `text`, its words when not given: opened from it, or written to it. */
     function written(doc, text) {
-      if (!keepsFiles() || !doc.filePath) return;
+      if (!keepsFileOf(doc) || !filed(doc).filePath) return;
       delete failed[doc.id];
-      FileStatus.written(doc, text === undefined ? textOf(doc) : text);
+      var words = text === undefined ? textOf(doc) : text;
+      if (files.holds(doc.id)) files.mark(doc.id, FileStatus.fingerprint(words));
+      else FileStatus.written(doc, words);
+    }
+
+    /** The draft's file no longer holds its words. */
+    function stale(doc) {
+      if (files.holds(doc.id)) files.mark(doc.id, null);
+      else FileStatus.stale(doc);
     }
 
     function dismiss() {
@@ -51113,34 +51739,62 @@ module.exports = {
       return true;
     }
 
-    /** File › Open: main's reply, or null when the file could not be read (and that has been said). */
-    function open() {
-      return attempt(function () { return bridge().openFile(); }).then(function (res) {
+    /** Whether File › Open is the app's own: the desktop's dialog, or the picker of a browser that can write files. */
+    function opens() {
+      return typeof bridge().openFile === 'function' || files.offered();
+    }
+
+    /**
+     * File › Open: the file and its words, or null when it could not be read (and that has been said).
+     * Where the browser won't show its picker (a page framed in another), `otherwise` opens one its own way.
+     */
+    function open(otherwise) {
+      return attempt(function () { return files.offered() ? files.open() : bridge().openFile(); }).then(function (res) {
+        if (res === null) otherwise();
         return refused('open', res, '') ? null : res;
       });
     }
 
+    /** Whether Save writes the draft to a file here, and doesn't download it. */
+    function writes(doc, saveAs) {
+      return keepsFiles() || files.holds(doc.id) || (saveAs && files.offered());
+    }
+
+    /** The draft put in its file: main's reply, or the browser's in the same shape. */
+    function putInFile(doc, payload, saveAs) {
+      if (keepsFiles()) return bridge().saveFile(payload);
+      return !saveAs && files.holds(doc.id) ? files.save(doc.id, payload.content) : files.saveAs(doc.id, payload.defaultName, payload.content);
+    }
+
     /**
      * Save the draft to its file: main's reply, with the draft marked as in its file; or null when
-     * the file could not be written, which is said, and the save status says it was not written.
+     * the file could not be written, which is said, and the save status says it was not written; or
+     * null when a browser's file had changed, so nothing was written and the writer is asked.
      */
-    function save(doc, payload) {
+    function save(doc, payload, saveAs) {
       var text = wordsOf(doc); // what is written; the draft may move on, or an Undo replace it, before the answer
-      return attempt(function () { return bridge().saveFile(payload); }).then(function (res) {
+      return attempt(function () { return putInFile(doc, payload, saveAs); }).then(function (res) {
+        if (res && res.changed) {
+          browserFileChanged(app.draftById(doc.id) || doc);
+          return null;
+        }
         if (refused('save', res, payload.filePath)) {
           failed[doc.id] = FileStatus.baseName(res.filePath || payload.filePath) || 'the file';
           app.saveToStorage();
           return null;
         }
-        if (res && !res.canceled && res.filePath) {
-          var now = app.draftById(doc.id) || doc;
-          now.filePath = res.filePath;
-          written(now, text);
-          dismiss();
-          told.path = null; // main knows the file now, whatever it said before: ask again
-        }
+        if (res && !res.canceled) putInPlace(app.draftById(doc.id) || doc, res.filePath, text);
         return res;
       });
+    }
+
+    /** The draft is in the file at `filePath`, which holds `text`. */
+    function putInPlace(doc, filePath, text) {
+      if (!filePath) return;
+      doc.filePath = filePath;
+      written(doc, text);
+      dismiss();
+      told.path = null; // main knows the file now, whatever it said before: ask again
     }
 
     /** Export: main's reply, or null when the file could not be written (and that has been said). */
@@ -51220,6 +51874,18 @@ module.exports = {
     }
 
     /**
+     * The file's words shown as a draft, new or `into`: in a browser it is then kept in that file. A
+     * reviewer's marked copy is a draft of its own, kept in no file (ADR 0079).
+     */
+    function show(res, into) {
+      var doc = app.loadOpenedMarkdown(res.content, res.filePath, into);
+      if (!res.handle || !doc.filePath) return;
+      files.keep(doc.id, res);
+      written(doc);
+      app.saveToStorage();
+    }
+
+    /**
      * The file and its draft differ, and the writer chooses (EE-03, EL-05). The draft's mark goes:
      * the file doesn't hold its words. Load takes the file's words from `fetch`: into this draft
      * when it had no changes of its own, and has none since; otherwise as a new draft beside it.
@@ -51227,7 +51893,7 @@ module.exports = {
     function ask(doc, filePath, words, fetch) {
       var own = Boolean(statusOf(doc).fileBehind);
       var asked = FileStatus.fingerprint(textOf(doc));
-      FileStatus.stale(doc);
+      stale(doc);
       function load() {
         dismiss();
         fetch().then(function (res) {
@@ -51235,7 +51901,7 @@ module.exports = {
           if (app.state.sourceMode) app.toggleSourceMode(); // what was typed there is a change of the draft's own
           var now = app.draftById(doc.id); // an Undo since replaces it
           var untouched = !own && now && FileStatus.fingerprint(textOf(now)) === asked;
-          app.loadOpenedMarkdown(res.content, res.filePath, untouched ? now : null);
+          show(res, untouched ? now : null);
         });
       }
       say(words(filePath, own), [alertButton('Load', load), alertButton('Keep mine', dismiss)], true);
@@ -51252,20 +51918,40 @@ module.exports = {
       var kept = app.state.docs.filter(function (doc) { return Boolean(filePath) && doc.filePath === filePath; });
       if (!kept.length) return;
       var shown = kept.indexOf(app.activeDoc()) !== -1 ? app.activeDoc() : kept[0];
-      kept.forEach(function (doc) { if (doc !== shown) FileStatus.stale(doc); });
+      kept.forEach(function (doc) { if (doc !== shown) stale(doc); });
       ask(shown, filePath, FileStatus.changedWords, function () {
         return attempt(function () { return bridge().loadChangedFile(); });
       });
     }
 
+    /** A browser's draft whose file changed outside Write_On, noticed as it was about to be written or on coming back (ADR 0078). */
+    function browserFileChanged(doc) {
+      ask(doc, files.nameOf(doc.id), FileStatus.changedWords, function () { return files.read(doc.id); });
+    }
+
+    function lookAgain() {
+      var doc = app.activeDoc();
+      if (!doc || !files.holds(doc.id)) return;
+      files.changed(doc.id).then(function (moved) {
+        if (moved && app.draftById(doc.id)) browserFileChanged(app.draftById(doc.id));
+      });
+    }
+
+    /** The draft kept in the file `res` was read from, not deleted; null when none is. A browser's file is known by its handle: two can share a name. */
+    async function draftIn(res) {
+      if (!res.handle) return FileStatus.draftOf(app.state.docs, res.filePath);
+      var ids = await files.draftsIn(res.handle);
+      return app.state.docs.filter(function (doc) { return ids.indexOf(doc.id) !== -1 && !(doc.meta && doc.meta.deletedAt); })[0] || null;
+    }
+
     /**
-     * A file main read for File › Open, a launch or Open Recent. A file no draft is kept in opens
+     * A file main read for File › Open, a launch or Open Recent, or a browser's picker gave. A file no draft is kept in opens
      * as a new draft. One a draft already has shows that draft, with no second draft of it (EL-05):
      * when its words are the file's that is all; when they differ, the writer chooses.
      */
-    function opened(res) {
-      var doc = FileStatus.draftOf(app.state.docs, res.filePath);
-      if (!doc) return app.loadOpenedMarkdown(res.content, res.filePath);
+    async function opened(res) {
+      var doc = await draftIn(res);
+      if (!doc) return show(res, null);
       told.path = null; // main read the file, so it knows it now, whatever it said before: ask again
       if (app.activeDoc() !== doc) app.switchDraft(doc.id);
       if (textOf(app.parseOpenedMarkdown(res.content, res.filePath)) !== textOf(doc)) {
@@ -51278,9 +51964,10 @@ module.exports = {
     }
 
     // Whoever sets the title (a draft shown, its title typed), the mark is put back before it is drawn.
-    if (keepsFiles()) {
+    if (keepsFiles() || files.offered()) {
       new MutationObserver(syncTitle).observe(document.querySelector('title'), { childList: true, characterData: true, subtree: true });
     }
+    if (files.offered()) window.addEventListener('focus', lookAgain);
     if (showsFiles()) {
       bridge().onFileChanged(fileChanged);
       // Tab from the nib reaches Show in folder: the popout is held open as the focus crosses.
@@ -51290,10 +51977,84 @@ module.exports = {
       });
     }
 
-    return { open: open, opened: opened, save: save, exportFile: exportFile, saved: saved, written: written, renderSaveTip: renderSaveTip };
+    /** News in the alert's place, until closed: `actions` are its buttons, { label, run }. */
+    function notice(text, actions) {
+      say(text, actions.map(function (a) { return alertButton(a.label, a.run); }), true);
+    }
+
+    return {
+      opens: opens, open: open, opened: opened, writes: writes, save: save, exportFile: exportFile,
+      saved: saved, written: written, renderSaveTip: renderSaveTip, notice: notice, closeNotice: dismiss
+    };
   }
 
   root.WriteOnFileUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * A reviewer's CriticMarkup brought into a draft (stream #259, slice K5: EN-05; docs/adr/0079). A UI
+ * part (ADR 0037): app.js calls install(app) once. A .md opened or words pasted with a reviewer's
+ * marks in them come in as takes, ghosted words and margin notes, and a notice says how many, with
+ * Take all and Refuse all; one by one they are taken as any take or ghost is. What the marks become,
+ * and the words, are src/critic-read.js. The notice lasts until it is closed or the page is.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var CriticRead = root.WriteOnCriticRead;
+
+  function install(app) {
+    /** Every change of `review` still open in the draft settled, as one undo step. */
+    function settleAll(id, review, taken) {
+      app.fileUi.closeNotice();
+      var doc = app.draftById(id);
+      if (!doc || (doc.meta && doc.meta.deletedAt)) return void app.showToast('That draft is no longer in the Library');
+      if (app.activeDoc() !== doc) app.switchDraft(id);
+      if (app.state.sourceMode) app.toggleSourceMode(); // what was typed there first
+      if (app.finishUi.refuses()) return;
+      doc = app.activeDoc();
+      var left = CriticRead.settle(doc.blocks, review.made, taken, Core);
+      if (!left.count) return void app.showToast('No changes are left to choose');
+      app.pushUndoSnapshot();
+      doc.blocks = left.blocks;
+      app.renderPageBlocks();
+      app.saveToStorage();
+      app.showToast(CriticRead.settledWords(left.count, taken));
+    }
+
+    /** Say what a reading brought into the draft `doc`, with the two that settle every change. */
+    function tell(doc, review) {
+      if (!CriticRead.found(review)) return;
+      var all = review.made.length ? [
+        { label: 'Take all', run: function () { settleAll(doc.id, review, true); } },
+        { label: 'Refuse all', run: function () { settleAll(doc.id, review, false); } }
+      ] : [];
+      app.fileUi.notice(CriticRead.words(review), all.concat({ label: 'Close', run: app.fileUi.closeNotice }));
+    }
+
+    function read(text) {
+      return CriticRead.read(text, Core);
+    }
+
+    /** Pasted text with its marks read, and said once the words are in the draft. */
+    function pasted(text) {
+      var review = read(text);
+      if (CriticRead.found(review)) {
+        var before = JSON.stringify(app.activeDoc().blocks);
+        setTimeout(function () {
+          var doc = app.activeDoc();
+          if (doc && JSON.stringify(doc.blocks) !== before) tell(doc, review);
+        }, 0);
+      }
+      return review.text;
+    }
+
+    return { read: read, tell: tell, found: CriticRead.found, pasted: pasted };
+  }
+
+  root.WriteOnReviewUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -67387,9 +68148,9 @@ module.exports = {
       return true;
     }
 
-    /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053). */
+    /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053); a reviewer's marks as takes, ghosts and notes (ADR 0079). */
     function pastedWords(text) {
-      return Tables.fromTabbed(text) || text;
+      return Tables.fromTabbed(text) || app.reviewUi.pasted(text);
     }
 
     /** The pasted block that joins the words before the caret, taken off the list; a table can't join words, so an empty one stands in and the table follows. */
@@ -72857,13 +73618,11 @@ module.exports = {
 
     async function openWorkingMarkdown() {
       closePopovers();
-      if (window.electronAPI && typeof window.electronAPI.openFile === 'function') {
-        var res = await app.fileUi.open();
-        if (!res || res.canceled) return;
-        app.fileUi.opened(res); // a new draft, or the draft that already has this file (EL-05)
-        return;
-      }
-      el('browserFileInput').click();
+      function byInput() { el('browserFileInput').click(); }
+      if (!app.fileUi.opens()) return byInput();
+      var res = await app.fileUi.open(byInput);
+      if (!res || res.canceled) return;
+      await app.fileUi.opened(res); // a new draft, or the draft that already has this file (EL-05)
     }
 
     /** A working .md's text as a draft: its front matter's tags with it. */
@@ -72878,10 +73637,15 @@ module.exports = {
      * Show a working .md's text as a draft: a new one, or, given `into` (a draft kept in that file
      * with no changes of its own, ADR 0058), that draft brought up to date where it is, keeping what
      * the file doesn't hold as Source view does. Source is left first, with what was typed there.
+     * A file with a reviewer's CriticMarkup is a new draft with the marks read, kept in no file: Save
+     * would write over the reviewer's copy (ADR 0079). Gives the draft shown.
      */
     function loadOpenedMarkdown(content, filePath, into) {
       if (state.sourceMode) toggleSourceMode();
-      var doc = parseOpenedMarkdown(content, filePath);
+      var review = app.reviewUi.read(content);
+      var reviewed = app.reviewUi.found(review);
+      var doc = parseOpenedMarkdown(review.text, reviewed ? null : filePath);
+      if (reviewed) into = null;
       if (state.docs.indexOf(into) === -1) {
         state.docs.unshift(doc);
       } else {
@@ -72895,6 +73659,8 @@ module.exports = {
       app.fileUi.written(doc);
       saveToStorage();
       showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
+      app.reviewUi.tell(doc, review);
+      return doc;
     }
 
     async function saveWorkingMarkdown(saveAs) {
@@ -72907,12 +73673,12 @@ module.exports = {
       var defaultName = safeFilename(doc.title, 'md');
       state.lastExport = { kind: 'working-md', filename: defaultName, data: content };
 
-      if (window.electronAPI && typeof window.electronAPI.saveFile === 'function') {
+      if (app.fileUi.writes(doc, saveAs)) {
         var res = await app.fileUi.save(doc, {
           filePath: saveAs ? null : doc.filePath,
           defaultName: defaultName,
           content: content
-        });
+        }, saveAs);
         if (res && !res.canceled && res.filePath) {
           doc.filePath = res.filePath;
           saveToStorage();
@@ -78537,6 +79303,8 @@ module.exports = {
   // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
   var fileUi = globalThis.WriteOnFileUi.install(appContext);
   appContext.fileUi = fileUi;
+  // A reviewer's CriticMarkup, opened or pasted (src/review-ui.js, ADR 0079).
+  appContext.reviewUi = globalThis.WriteOnReviewUi.install(appContext);
   // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
 
