@@ -16,6 +16,9 @@ services:
     env_file:
       - path: ${WRITE_ON_SECRETS:-/etc/write_on/secrets.env}
         required: true
+      # A writer's limits from deploy/.env, read last so that it wins (limits.env says why here).
+      - path: limits.env
+        required: true
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0

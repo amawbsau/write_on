@@ -75,6 +75,19 @@ test('Compose runs the server in production behind Caddy, with its keys from a f
   assert.match(read('Caddyfile'), /reverse_proxy server:8080/);
 });
 
+// docs/adr/0085: deploy/.env's limits reach the server behind Caddy and Traefik alike. Through an
+// env file, not `environment:`, which would blank what an older server keeps in its secrets file.
+// deploy/smoke.sh asks Compose itself which value wins.
+test("a writer's limits come from deploy/.env, else the secrets file, with either proxy", function () {
+  var server = block(read('compose.yaml'), 'server', '  ');
+  assert.match(server, /env_file:\n\s+- path: \$\{WRITE_ON_SECRETS[^\n]+\n\s+required: true\n(\s+#[^\n]*\n)*\s+- path: limits\.env\n/, 'read after the secrets file');
+  var limits = read('limits.env').split('\n').filter(function (l) { return l && l[0] !== '#'; });
+  assert.deepEqual(limits, ['WRITE_ON_SAVES_PER_MINUTE', 'WRITE_ON_WRITER_STORAGE_MB'].map(function (n) { return n + '=${' + n + ':-}'; }));
+  ['compose.yaml', 'compose.traefik.yml'].forEach(function (name) {
+    assert.doesNotMatch(read(name), /WRITE_ON_(SAVES_PER_MINUTE|WRITER_STORAGE_MB)/, name + ' sets neither over it');
+  });
+});
+
 // PDF from LaTeX (docs/adr/0006, amendment "PDF from LaTeX"; slice W9s): the compile worker runs
 // in a container of its own, walled off. deploy/smoke.sh checks the same walls in the running
 // container, and compiles a real Tufte handout there.
