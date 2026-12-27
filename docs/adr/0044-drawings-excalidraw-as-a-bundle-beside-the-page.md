@@ -49,23 +49,21 @@ Per "Boundaries" in `CLAUDE.md`. Each font's own licence record was read from th
 
 | Font (Excalidraw's use) | Licence | Shipped |
 |---|---|---|
-| Virgil (hand-drawn, the bundle's default) | SIL OFL 1.1 (in the file; excalidraw/virgil) | Yes |
+| Virgil (hand-drawn, the earlier face; the bundle's default until 27 December 2026) | SIL OFL 1.1 (in the file; excalidraw/virgil) | Yes |
 | Nunito (normal) | SIL OFL 1.1 (google/fonts) | Yes |
 | Comic Shanns (code) | MIT (in the file; shannpersand/comic-shanns) | Yes |
 | Lilita One | SIL OFL 1.1 (google/fonts) | Yes |
 | Cascadia Code | SIL OFL 1.1 (microsoft/cascadia-code) | Yes |
 | Assistant (Excalidraw's own lettering) | SIL OFL 1.1 (in the file; google/fonts) | Yes |
-| Excalifont (hand-drawn, Excalidraw's default) | Not established: the file says "All rights reserved", the repository has no licence file for it, and the page that is said to state one could not be reached | **No** |
+| Excalifont (hand-drawn, Excalidraw's default and the bundle's) | SIL OFL 1.1 (plus.excalidraw.com/excalifont, read 27 December 2026; see below) | Yes |
 | Liberation Sans | Not established: the file is version 1.05 (2007), older than the release under the OFL | **No** |
 | Xiaolai (CJK) | SIL OFL 1.1, but 13 MB | **No** |
 
-**Looked at again on 27 December 2026 (K6, fq-15).** The owner answered that Excalifont is OFL and pointed to https://plus.excalidraw.com/excalifont. No text read that day grants a licence for the font, so it stays out:
+**Excalifont, added on 27 December 2026 (K6, fq-15).** G1 left it out: its file says "All rights reserved" and the page said to state a licence could not be reached. The owner pointed to https://plus.excalidraw.com/excalifont and, on the day it was read, it said "Download available under OFL-1.1 license (included in the font file)" and "Released under the OFL-1.1 license, Excalifont is freely available for both personal and commercial use." Two things there do not agree with it, and are recorded so they are known: the page's hidden search description says "Download Excalifont under MIT license" (either licence allows the face to be shipped embedded), and the files in the pinned package carry no licence record, only "Copyright (c) 2024 by Excalidraw. All rights reserved." The licence's text travels in `THIRD-PARTY-LICENSES.txt` with that copyright line. The page's own download was not read (another host).
 
-- that page could not be fetched: the session's network does not allow the host;
-- the seven files in the pinned 0.18.1 package, and in the later build `0.18.0-6917251` (the registry's `next`), name "Copyright (c) 2024 by Excalidraw. All rights reserved." and have no licence or licence address record (name IDs 13 and 14), where Virgil's file carries the whole OFL;
-- the repository's `packages/excalidraw/fonts/` and `fonts/Excalifont/` listings showed no licence file, and its root `LICENSE` (MIT, "Copyright (c) 2020 Excalidraw") does not mention fonts.
+New words are now in Excalifont, on a figure and on the Board. A drawing already made in Virgil looks as it did: each piece of text stores its own face, Virgil is still shipped, and a stored SVG is not redrawn unless it is opened and saved (`tests/drawing.journey.test.js` holds it).
 
-A font left out is given no address, so nothing is asked for; text set in it falls back to the system's font. Because Excalifont is out, new text starts in Virgil. If the owner establishes Excalifont's licence, adding it is one line in `scripts/build-drawing.js` (`FONTS`). The build writes every bundled package's licence text into `THIRD-PARTY-LICENSES.txt` (89 packages: MIT, Apache-2.0, 0BSD, CC0-1.0, and pako's MIT and Zlib) and stops on a licence that is not on its list.
+A font left out is given no address, so nothing is asked for; text set in it falls back to the system's font. The build writes every bundled package's licence text into `THIRD-PARTY-LICENSES.txt` (89 packages: MIT, Apache-2.0, 0BSD, CC0-1.0, and pako's MIT and Zlib) and stops on a licence that is not on its list.
 
 ### 5. `drawing/` is committed, like `write_on.html` (G1)
 
