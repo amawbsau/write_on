@@ -544,3 +544,47 @@ test('a caret in a comment a browser left takes no format, and nothing is stored
   ctx.win.getSelection().removeAllRanges(); // before the browser says so: src/citation-ui.js throws at a caret in a comment
   await close(ctx);
 });
+
+test('a browser\'s own <b>, paragraphs already bold, words named by a menu, the menu closed and Source focused', async function () {
+  var ctx = await open();
+  function put(texts) {
+    show(ctx, { blocks: texts.map(function (t, i) { return { id: 'b' + i, type: 'p', variants: [t], activeVariant: 0 }; }), meta: {} }, 1, false);
+  }
+  function words() { return Array.from(ctx.App.getDoc().blocks, function (b) { return b.variants[0]; }); }
+
+  put(['The boats came.']); // an empty <b> a browser made goes when Bold is given in it
+  var on = editables(ctx)[0];
+  var made = ctx.doc.createElement('b');
+  made.appendChild(ctx.doc.createTextNode('\u200B'));
+  on.appendChild(made);
+  on.focus();
+  select(ctx, { node: made.firstChild, offset: 1 }, { node: made.firstChild, offset: 1 });
+  press(ctx, 'b');
+  assert.equal(on.querySelector('b, strong'), null);
+
+  put(['**All bold.**', 'Not yet.']); // only what isn't bold is made bold, then both are taken out of it
+  ctx.app.setMultiBlockSelection('b0', 'b1');
+  press(ctx, 'b');
+  assert.deepEqual(words(), ['**All bold.**', '**Not yet.**']);
+  press(ctx, 'b');
+  assert.deepEqual(words(), ['All bold.', 'Not yet.']);
+
+  put(['The boats came.', 'The gulls waited.']); // the words the right-click menu names, not the caret's
+  var other = textsIn(editables(ctx)[1])[0];
+  putIn(ctx, madeUp.random(1), editables(ctx)[0], 'in a word');
+  var range = ctx.doc.createRange();
+  range.setStart(other, 4);
+  range.setEnd(other, 9);
+  ctx.app.toggleStrike({ blockId: 'b1', text: 'gulls', range: range, editable: editables(ctx)[1] });
+  assert.deepEqual(words(), ['The boats came.', 'The ~~gulls~~ waited.']);
+
+  blockMenu('h2')(ctx, editables(ctx)[0]);
+  assert.equal(ctx.App.getDoc().blocks[0].type, 'h2');
+  assert.ok(byId(ctx, 'blockMenu').classList.contains('wo-hidden'));
+
+  ctx.App.toggleSourceMode();
+  byId(ctx, 'sourceTextarea').blur();
+  ctx.menu[0]('format-bold');
+  assert.equal(ctx.doc.activeElement.id, 'sourceTextarea');
+  await close(ctx);
+});
