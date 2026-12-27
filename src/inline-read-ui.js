@@ -197,7 +197,7 @@
         flatten(child, style, pieces);
       } else {
         var whole = writtenAt(parent, i);
-        pieces.push({ md: whole.md, bold: style.bold, italic: style.italic, thought: has(child, 'wo-newthought') });
+        pieces.push({ md: whole.md, bold: style.bold, italic: style.italic, thought: child.nodeType === 1 && has(child, 'wo-newthought') });
         i += whole.count - 1;
       }
     }
@@ -294,7 +294,7 @@
   function lettersRead(md) {
     return Core.parseInlineTokens(md).map(function (tok) {
       if (tok.kind !== 'text' && tok.kind !== 'newthought') return Core.serializeInlineTokens([tok]);
-      return Core.stripMarkdownFormatting(tok.kind === 'text' ? tok.value : tok.text).replace(/[^\p{L}\p{N}*~_]/gu, '');
+      return Core.stripMarkdownFormatting(tok.kind === 'text' ? tok.value : tok.text).replace(/[^\p{L}\p{N}*~_`]/gu, '');
     }).join('');
   }
 
@@ -464,7 +464,7 @@
       if (!PartFormat.reaches(leaves)) return null;
       /** The changed leaves written, or, where they wouldn't read back with the same words ({~~word~~} is a ghost) or would show their marks, as they were. */
       function whole(next) {
-        var asWas = PartFormat.write(leaves);
+        var asWas = serializeDomNodes(editable, true);
         var md = PartFormat.write(next);
         return app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, lettersRead(md) === lettersRead(asWas) ? md : asWas);
       }

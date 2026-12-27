@@ -108,9 +108,9 @@
     return leaves.some(function (leaf) { return leaf.chosen; }) || Boolean(leaves[0].link[format]);
   }
 
-  /** The leaves in one link: bold and italic go round it, or inside. */
-  function linkPieces(leaves) {
-    var round = { bold: goesRound(leaves, 'bold'), italic: goesRound(leaves, 'italic') };
+  /** The leaves in one link: bold and italic go round it (where they `mayGoRound`), or inside. */
+  function linkPieces(leaves, mayGoRound) {
+    var round = { bold: mayGoRound && goesRound(leaves, 'bold'), italic: mayGoRound && goesRound(leaves, 'italic') };
     var inside = leaves.map(function (leaf) {
       return Object.assign({}, leaf, { bold: leaf.bold && !round.bold, italic: leaf.italic && !round.italic });
     });
@@ -120,9 +120,9 @@
 
   /** Struck words, the spaces at their edges outside the marks: one run, or one for each look where their marks can't touch. */
   function struckPieces(leaves) {
-    var list = pieces(leaves, 'link');
-    var md = Emphasis.write(list, InlineRuns.INLINE_ATOMS);
-    return md === null ? list.reduce(function (out, p) { return out.concat(struck(plainly([p]))); }, []) : struck(md);
+    var md = nested(leaves, 'link');
+    if (md !== null) return struck(md);
+    return pieces(leaves, 'link', false).reduce(function (out, p) { return out.concat(struck(plainly([p]))); }, []);
   }
 
   function struck(md) {
@@ -142,11 +142,19 @@
     code: { write: codePieces }
   };
 
-  function pieces(leaves, name) {
+  /** The leaves as pieces for the standard writer, those in one of `name`, and in what may be inside it, as one; bold may go round a link or not. */
+  function pieces(leaves, name, mayGoRound) {
     if (!name) return leaves.map(piece);
     return groups(leaves, name).reduce(function (out, group) {
-      return out.concat(group[0][name] && group.some(shows) ? HOLDS[name].write(group) : pieces(group, HOLDS[name].inside));
+      var held = group[0][name] && group.some(shows);
+      return out.concat(held ? HOLDS[name].write(group, mayGoRound) : pieces(group, HOLDS[name].inside, mayGoRound));
     }, []);
+  }
+
+  /** The leaves in standard Markdown, bold round a whole link, or inside it where a word touches the link; null when neither reads back. */
+  function nested(leaves, name) {
+    var md = Emphasis.write(pieces(leaves, name, true), InlineRuns.INLINE_ATOMS);
+    return md === null ? Emphasis.write(pieces(leaves, name, false), InlineRuns.INLINE_ATOMS) : md;
   }
 
   /** Pieces the standard writer can't give back as they are, each run in its own marks. */
@@ -159,9 +167,8 @@
   }
 
   function line(leaves, name) {
-    var list = pieces(leaves, name);
-    var md = Emphasis.write(list, InlineRuns.INLINE_ATOMS);
-    return md === null ? plainly(list) : md;
+    var md = nested(leaves, name);
+    return md === null ? plainly(pieces(leaves, name, false)) : md;
   }
 
   /** A stretch of leaves no take, ghost or note is in: marks can't go across one. */

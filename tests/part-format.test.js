@@ -74,6 +74,11 @@ test('marks that would run together are written apart', function () {
   assert.equal(on('italic', [leaf('e'), leaf('*.g. ', {}), leaf(' ')]), 'e*.g.*  ');
 });
 
+test('a word that touches a link keeps the link’s bold inside it', function () {
+  assert.equal(on('bold', [leaf('*long', { link: LINK }), leaf('er')]), '[**long**](' + U + ')er');
+  assert.equal(on('bold', [leaf('*long', { link: LINK, struck: true }), leaf('er', { struck: true })]), '~~[**long**](' + U + ')er~~');
+});
+
 test('a new link goes on the words that can be one', function () {
   var new1 = 'https://new.example/';
   assert.equal(Part.write(Part.linked([leaf('*long', { link: LINK }), leaf(' link', { link: LINK })], new1)), '[long](' + new1 + ')[ link](' + U + ')');
@@ -87,6 +92,7 @@ test('halves of a link, of struck words and of a new thought that touch again ar
   both('~~*[long](' + U + ')*~~', '~~*[ link](' + U + ')*~~', '~~*[long link](' + U + ')*~~');
   both('[**a**](' + U + ')', '[**b** c](' + U + ')', '[**ab** c](' + U + ')');
   both('~~*a*~~', '~~*b* c~~', '~~*ab* c~~');
+  both('**[a ](' + U + ')**', '**[***b***](' + U + ')**', '**[a ***b***](' + U + ')**');
   // Left apart: other addresses, other marks, or marks that would run into the words.
   [['[a](' + U + ')', '[b](https://other.com/)'], ['**[a](' + U + ')**', '[b](' + U + ')'], ['[a](' + U + ')', '[@smith]'], ['f(x)', '[b](' + U + ')'],
     ['[***a***](' + U + ')', '[*b*](' + U + ')'], ['~~***a***~~', '~~*b*~~']].forEach(function (pair) { both(pair[0], pair[1], pair[0] + pair[1]); });
@@ -94,6 +100,7 @@ test('halves of a link, of struck words and of a new thought that touch again ar
   function read(md) { return Core.serializeInlineTokens(Core.parseInlineTokens(md)); }
   assert.equal(read('[new]{.newthought}[ thought]{.newthought} on'), '[new thought]{.newthought} on');
   assert.equal(read('[***a***]{.newthought}[*b*]{.newthought}'), '[***a***]{.newthought}[*b*]{.newthought}');
+  assert.equal(read('[*a* **link **]{.newthought}[**late**]{.newthought}'), '[*a* **link late**]{.newthought}'); // apart, its ** show
   assert.equal(read('[a]{.newthought}^[b]'), '[a]{.newthought}^[b]');
   // Words gone from the middle of a link leave one space.
   assert.equal(Core.closeGap('[long ](' + U + ')', '[ link](' + U + ')'), '[long link](' + U + ')');

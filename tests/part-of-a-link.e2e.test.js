@@ -151,6 +151,8 @@ test('nested in bold, in struck words, in a new thought and in a quote', async f
   onAndOff(ctx, '[go [long link](' + U + ')]{.newthought} on', 'long', 'bold', '[go [**long** link](' + U + ')]{.newthought} on');
   onAndOff(ctx, '\u201Cgo [long link](' + U + ')\u201D.', 'long', 'bold', '\u201Cgo [**long** link](' + U + ')\u201D.', null, 'quote');
   onAndOff(ctx, '\u201C[long link](' + U + ')\u201D', 'long', 'strike', '\u201C~~[long](' + U + ')~~[ link](' + U + ')\u201D', null, 'quote');
+  // Struck, {~~word~~} would be a ghost and out of every export: nothing changes.
+  does(ctx, 'go [long](' + U + ') {word} on', 'long {word', 'strike', 'go [long](' + U + ') {word} on');
   // What a mark can't cross is left as it was, with its own words.
   onAndOff(ctx, 'go {now || >late} [long link](' + U + ') on', 'long', 'bold', 'go {now || >late} [**long** link](' + U + ') on');
   onAndOff(ctx, 'a `x` [b \\* c](' + U + ') d', 'x b', 'bold', 'a `x` [**b** \\* c](' + U + ') d');
@@ -191,6 +193,8 @@ test('a ghost and a take made of part of a link keep its address, and so do the 
   // {~~ opens a ghost, so a take can't begin with struck words: these are taken unstruck, as they were.
   takes(STRUCK, 'struck', 'go {struck || struck}~~ words~~ on');
 
+  takes(STRUCK, ' words', 'go ~~struck~~ {words || words} on');
+
   // Another take of linked words is linked as they are, so choosing it keeps the address.
   takes(LINK, 'long', 'go {' + L + ' || ' + L + '}' + REST + ' on');
   appDom.byId(ctx, 'altNewInput').value = 'short';
@@ -199,6 +203,18 @@ test('a ghost and a take made of part of a link keep its address, and so do the 
   assert.equal(appDom.byId(ctx, 'altSettleBtn').textContent, 'Keep \u201Cshort\u201D');
   click(ctx, 'altSettleBtn');
   assert.equal(stored(ctx), 'go [short link](' + U + ') on');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a paragraph with a comment in it, as a paste from Word leaves one, is read and formatted all the same', async function () {
+  var ctx = await open();
+  show(ctx, LINK);
+  editable(ctx).appendChild(ctx.doc.createComment('StartFragment'));
+  editable(ctx).querySelector('a').appendChild(ctx.doc.createComment('EndFragment'));
+  assert.equal(typed(ctx), LINK);
+  choose(ctx, 'long');
+  DO.bold(ctx);
+  assert.equal(stored(ctx), 'go [**long** link](' + U + ') on');
   await appDom.closeApp(ctx.dom);
 });
 

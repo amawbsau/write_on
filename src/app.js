@@ -3307,10 +3307,10 @@
     if (openTakeUnderSelection(selInfo)) return;
 
     var parts = splitEditableSelectionMarkdown(selInfo.editable, selInfo.range);
-    var wsMatch = parts.selectedMd.match(/^(\s*)([\s\S]*?)(\s*)$/);
-    var leadWs = wsMatch ? wsMatch[1] : '';
     // {~~ opens a ghost, so a take can't begin with struck words: struck words alone are taken unstruck.
-    var coreMd = (wsMatch ? wsMatch[2] : parts.selectedMd.trim()).replace(/^~~([^~\n]+)~~$/, '$1');
+    var wsMatch = parts.selectedMd.replace(/^~~([^~\n]+)~~$/, '$1').match(/^(\s*)([\s\S]*?)(\s*)$/);
+    var leadWs = wsMatch ? wsMatch[1] : '';
+    var coreMd = wsMatch ? wsMatch[2] : parts.selectedMd.trim();
     var trailWs = wsMatch ? wsMatch[3] : '';
     if (!coreMd) return;
 

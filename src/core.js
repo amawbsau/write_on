@@ -172,14 +172,32 @@
     var left = Links.find(before).pop();
     var right = Links.find(after)[0];
     if (!left || !right || left.end !== before.length || right.start !== 0 || left.href !== right.href) return null;
-    return joinInside(before.slice(0, -(left.href.length + 3)), after.slice(1));
+    return joinMarkdownSegments(before.slice(0, -(left.href.length + 3)), after.slice(1));
   }
 
-  /** What is inside two halves, joined; null where its * would run into what they touch and be read as something else. */
-  function joinInside(a, b) {
-    var md = joinMarkdownSegments(a, b);
-    var clash = /\*(?:\S|$)|\S\*/.test(a.slice(-1) + b[0]);
-    return clash && md === a + b ? null : md;
+  /** The two halves of a run of struck words, touching again; null for anything else. */
+  function joinStruck(a, b) {
+    return STRUCK_RUNS[0].test(a) && STRUCK_RUNS[1].test(b) ? joinMarkdownSegments(a.slice(0, -2), b.slice(2)) : null;
+  }
+
+  /** Whether two halves joined read as they did apart, or with fewer of their marks showing: where marks inside them run into each other they would not. */
+  function readsAs(a, b, one) {
+    if (one === null || (/\*{4}/.test(one) && !/\*{4}/.test(a + ' ' + b))) return false;
+    var apart = looksOf(a).concat(looksOf(b));
+    var joined = looksOf(one);
+    return stars(joined) < stars(apart) || JSON.stringify(joined) === JSON.stringify(apart);
+  }
+
+  function stars(looks) { return looks.filter(function (c) { return c[0] === '*'; }).length; }
+
+  /** Each character the Markdown shows but its spaces, with its formats and its link's address. */
+  function looksOf(md) {
+    return parseInlineRuns(md).reduce(function (out, r) {
+      return (r.link ? InlineRuns.linkRuns(r) : [r]).reduce(function (all, w) {
+        var look = ['bold', 'italic', 'strike', 'code'].map(function (f) { return r[f] || w[f] ? 1 : 0; }).join('') + (r.href || '');
+        return all.concat(String(w.text).replace(/\s/g, '').split('').map(function (c) { return c + look; }));
+      }, out);
+    }, []);
   }
 
   var THOUGHT_END = ']{.newthought}';
@@ -187,8 +205,11 @@
   /** `md` after `out`, the parts of a new thought cut in two made one again. */
   function joinThoughts(out, md) {
     var hit = out.slice(-THOUGHT_END.length) === THOUGHT_END ? Notes.readAt(md, 0) : null;
-    var one = hit && hit.token.kind === 'newthought' ? joinInside(out.slice(0, -THOUGHT_END.length), md.slice(1)) : null;
-    return one === null ? out + md : one;
+    if (!hit || hit.token.kind !== 'newthought') return out + md;
+    var a = out.slice(0, -THOUGHT_END.length);
+    var b = md.slice(1);
+    var one = joinMarkdownSegments(a, b);
+    return readsAs(a, b, one) ? one : out + md;
   }
 
 
@@ -199,10 +220,9 @@
     if (!b) return a;
 
     // Only merge touching closed runs of the exact same delimiter level
-    var link = joinLinks(a, b);
-    if (link !== null) return link;
-    var struck = STRUCK_RUNS[0].test(a) && STRUCK_RUNS[1].test(b) ? joinInside(a.slice(0, -2), b.slice(2)) : null;
-    if (struck !== null) return struck;
+    var one = joinLinks(a, b);
+    if (one === null) one = joinStruck(a, b);
+    if (readsAs(a, b, one)) return one;
     var run = MERGEABLE_RUNS.filter(function (r) { return r[0].test(a) && r[1].test(b); })[0];
     return run ? a.slice(0, -run[2]) + b.slice(run[2]) : a + b;
   }
