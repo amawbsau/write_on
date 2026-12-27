@@ -58,7 +58,8 @@ async function signIn(ctx, name) {
 async function signOut(ctx, remove) {
   el(ctx, 'accountSignOutRemove').checked = Boolean(remove);
   el(ctx, 'accountSignOutBtn').click();
-  await pause(30);
+  var turns = 0; // taking the drafts off first checks that they are all in the account, however long that takes
+  do { await pause(30); turns += 1; } while (turns < 300 && /^Checking/.test(el(ctx, 'accountStatus').textContent));
 }
 
 function write(ctx, words) {

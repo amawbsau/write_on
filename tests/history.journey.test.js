@@ -10,7 +10,8 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
-var heldAtLargest = require('./helpers/text-size.js').heldAtLargest;
+var textSizes = require('./helpers/text-size.js');
+var heldAtLargest = textSizes.heldAtLargest;
 
 var app = hostedApp();
 
@@ -24,6 +25,59 @@ function serverVersions(page) {
       return fetch('/api/drafts/versions?id=' + encodeURIComponent(j.drafts[0].id));
     }).then(function (r) { return r.json(); }).then(function (j) { return j.versions.length; });
   });
+}
+
+// A version's label is as wide as its time's digits, so the journey holds the versions at one minute
+// of today: 00:04, the widest there is in the sans the buttons are drawn in (04:08 spilled too).
+function holdVersionsAt(page, hours, minutes) {
+  return page.route(/\/api\/drafts\/versions\?/, async function (route) {
+    if (route.request().method() !== 'GET') return route.continue();
+    var response = await route.fetch();
+    var json = await response.json();
+    var at = new Date();
+    at.setHours(hours, minutes, 0, 0);
+    json.versions.forEach(function (v) { v.createdAt = at.getTime(); });
+    return route.fulfill({ response: response, json: json });
+  });
+}
+
+// Labels longer than English makes them today: a great count, a year, another language, a name with
+// no space to break at. Each is put in the newest version's button and in the chosen one's heading.
+var LONG_LABELS = [
+  'Yesterday at 00:04 · 888,888,888 characters (current)',
+  '28 Sep 2024 at 00:04 · 888,888 characters (current)',
+  'Vorgestern um 00:04 Uhr · 888.888 Zeichen (gegenwärtige Fassung)',
+  'Donaudampfschifffahrtsgesellschaftskapitänsfassung'.repeat(2)
+];
+
+async function spillingLabels(page) {
+  var was = await page.evaluate(function () { return document.getElementById('settingFontSize').value; });
+  await textSizes.textSize(page, 23);
+  var wrong = await page.evaluate(function (labels) {
+    var button = document.querySelector('#historyList button[data-version]');
+    var heading = document.getElementById('historyVersionHeading');
+    function spills(node) {
+      var box = node.getBoundingClientRect();
+      var range = document.createRange();
+      range.selectNodeContents(node);
+      return Array.prototype.some.call(range.getClientRects(), function (r) { return r.left < box.left - 1 || r.right > box.right + 1; });
+    }
+    function sideways(node) { return node.scrollWidth > node.clientWidth + 1; }
+    var found = [];
+    [button, heading].forEach(function (node) {
+      var text = node.textContent;
+      labels.forEach(function (label) {
+        node.textContent = label;
+        if (spills(node)) found.push(node.tagName + ' spills: ' + label);
+        if (sideways(document.getElementById('historyList'))) found.push('the list scrolls sideways: ' + label);
+        if (sideways(document.querySelector('#historyModal .wo-modal-body'))) found.push('the dialog scrolls sideways: ' + label);
+      });
+      node.textContent = text;
+    });
+    return found;
+  }, LONG_LABELS);
+  await textSizes.textSize(page, Number(was));
+  return wrong;
 }
 
 test('signed in, a draft\'s versions on the server are read, compared and restored as a new version', async function () {
@@ -60,6 +114,7 @@ test('signed in, a draft\'s versions on the server are read, compared and restor
   assert.equal(await serverVersions(page), 2);
 
   // Time-Lapse offers the server's versions beside its own controls.
+  await holdVersionsAt(page, 0, 4);
   await page.click('#statsPillBtn');
   await page.click('#openTimelapseBtn');
   await page.waitForSelector('#timelapseRestoreBtn:visible');
@@ -76,6 +131,12 @@ test('signed in, a draft\'s versions on the server are read, compared and restor
   assert.match(await page.textContent('#historyCompare ins'), /Then a second thought\./);
   // Q2 (OQ-06 A): versions follow the text size, and hold at the largest.
   assert.deepEqual(await heldAtLargest(page, 'versions', '#historyModal .wo-modal', false), []);
+  assert.deepEqual(await spillingLabels(page), []);
+  // The narrowest window with the list still beside the version: the wider list leaves it room.
+  await page.setViewportSize({ width: 660, height: 900 });
+  assert.deepEqual(await heldAtLargest(page, 'versions at 660 px', '#historyModal .wo-modal', false), []);
+  assert.deepEqual(await spillingLabels(page), []);
+  await page.setViewportSize({ width: 1200, height: 900 });
 
   await page.click('#historyRestoreBtn');
   await page.waitForFunction(function () { return /Restored as a new version/.test(document.getElementById('historyStatus').textContent); });
@@ -102,5 +163,6 @@ test('signed in, a draft\'s versions on the server are read, compared and restor
 
   assert.deepEqual(problems, []);
   assert.deepEqual(elsewhere, []);
+  await page.unrouteAll({ behavior: 'ignoreErrors' }); // a list asked for as the dialog closed may still be on its way
   await context.close();
 });

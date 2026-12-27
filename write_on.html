@@ -9871,7 +9871,9 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
 
 .wo-history-layout {
   display: grid;
-  grid-template-columns: minmax(200px, 1fr) 2fr;
+  /* The list widens with the text size, so that a version's label stays on one line; at the usual size
+   * the chrome step is 0 and it is as before. */
+  grid-template-columns: minmax(calc(200px + var(--wo-chrome-step) * 60), 1fr) 2fr;
   gap: 12px;
   min-height: 0;
 }
@@ -9887,6 +9889,9 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
 .wo-history-list button {
   width: 100%;
   text-align: left;
+  /* A label longer than the column wraps inside its button: no time, language or name can spill. */
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .wo-history-list button[aria-current="true"] {
@@ -9909,6 +9914,7 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
 
 .wo-history-version h3 {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: calc(0.95rem + var(--wo-chrome-step));
 }
 

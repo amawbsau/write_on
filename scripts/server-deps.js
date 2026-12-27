@@ -10,15 +10,16 @@ var spawnSync = require('child_process').spawnSync;
 
 var SERVER = path.resolve(__dirname, '..', 'server');
 
-function stale() {
-  var installed = path.join(SERVER, 'node_modules', '.package-lock.json');
+/** Whether a server folder's dependencies are missing, or older than its lockfile. */
+function stale(server) {
+  var installed = path.join(server, 'node_modules', '.package-lock.json');
   if (!fs.existsSync(installed)) return true;
-  return fs.statSync(path.join(SERVER, 'package-lock.json')).mtimeMs > fs.statSync(installed).mtimeMs;
+  return fs.statSync(path.join(server, 'package-lock.json')).mtimeMs > fs.statSync(installed).mtimeMs;
 }
 
 /** Installs the server's dependencies from its lockfile if they aren't already; the exit status. */
 function ensureServerDeps(force) {
-  if (!force && !stale()) return 0;
+  if (!force && !stale(SERVER)) return 0;
   var npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
   var r = spawnSync(npm, ['ci', '--prefix', SERVER, '--no-audit', '--no-fund'], { stdio: 'inherit', shell: process.platform === 'win32' });
   return r.status === null ? 1 : r.status;
@@ -26,4 +27,4 @@ function ensureServerDeps(force) {
 
 if (require.main === module) process.exit(ensureServerDeps(process.argv.indexOf('--force') !== -1));
 
-module.exports = { ensureServerDeps: ensureServerDeps };
+module.exports = { ensureServerDeps: ensureServerDeps, stale: stale };

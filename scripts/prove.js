@@ -23,6 +23,7 @@ var fs = require('fs');
 var os = require('os');
 var path = require('path');
 var spawnSync = require('child_process').spawnSync;
+var ServerDeps = require('./server-deps.js');
 
 var ROOT = path.resolve(__dirname, '..');
 var gitDir = ROOT; // --repo: where the tree to verify is checked out (CI runs main's copy of this script)
@@ -100,17 +101,34 @@ function mergeMain(repo, mainRev) {
   return { main: main, conflicts: conflicts.length ? conflicts : ['(no file: ' + r.stderr.trim().split('\n')[0] + ')'] };
 }
 
-/** Give the merged worktree the checkout's installed dependencies, or install them if main changed the lockfiles. */
-function install(dir) {
+/** Link one installed folder of the checkout into the merged worktree, where the checkout has it. */
+function borrow(root, dir, sub) {
+  var from = path.join(root, sub);
+  if (fs.existsSync(from) && !fs.existsSync(path.join(dir, sub))) fs.symlinkSync(from, path.join(dir, sub), 'junction');
+}
+
+/**
+ * Borrow the server's dependencies, when the checkout's are current. The merged worktree's lockfile was
+ * written just now, so it looks newer than that install, and server-deps.js would run `npm ci` through
+ * the link and empty the checkout's: it takes the date of the checkout's lockfile. An install that isn't
+ * current isn't borrowed, and the worktree installs its own.
+ */
+function borrowServerDeps(root, dir) {
+  if (ServerDeps.stale(path.join(root, 'server'))) return;
+  borrow(root, dir, 'server/node_modules');
+  var lock = fs.statSync(path.join(root, 'server/package-lock.json'));
+  fs.utimesSync(path.join(dir, 'server/package-lock.json'), lock.atime, lock.mtime);
+}
+
+/** Give the merged worktree `root`'s installed dependencies, or install them if main changed the lockfiles. */
+function install(dir, root) {
   var changed = spawnSync('git', ['diff', '--quiet', 'HEAD^1', 'HEAD', '--'].concat(LOCKFILES), { cwd: dir }).status !== 0;
   if (changed) {
     console.log('main changed a lockfile: npm ci in the merged worktree');
     return spawnSync('npm', ['ci'], { cwd: dir, stdio: 'inherit', shell: process.platform === 'win32' }).status === 0;
   }
-  INSTALLED.forEach(function (sub) {
-    var from = path.join(ROOT, sub);
-    if (fs.existsSync(from) && !fs.existsSync(path.join(dir, sub))) fs.symlinkSync(from, path.join(dir, sub), 'junction');
-  });
+  borrow(root, dir, 'node_modules');
+  borrowServerDeps(root, dir);
   return true;
 }
 
@@ -256,7 +274,7 @@ function proveTree(opts) {
   }
   if (m.contained) return { results: runSteps(opts), skipped: opts.skip };
   try {
-    var results = install(m.dir) ? runSteps(opts, m.dir) : [{ name: 'merge-main', ok: false, seconds: 0 }];
+    var results = install(m.dir, ROOT) ? runSteps(opts, m.dir) : [{ name: 'merge-main', ok: false, seconds: 0 }];
     return { results: results, skipped: opts.skip, merged: { main: m.main, tree: m.tree } };
   } finally {
     removeWorktree(ROOT, m.dir);
@@ -314,6 +332,7 @@ module.exports = {
   proofProblems: proofProblems,
   parseArgs: parseArgs,
   mergeMain: mergeMain,
+  install: install,
   removeWorktree: removeWorktree,
   STEPS: STEPS,
   START: START,
