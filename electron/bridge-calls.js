@@ -10,7 +10,8 @@ var METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 var MAIN_HEADERS = /^(host|connection|content-length|transfer-encoding|te|trailer|upgrade|expect|keep-alive|proxy-.*)$/i;
 var ACTIONS = [
   'inspect', 'reload', 'print', 'toggleFullScreen', 'leaveFullScreen', 'setFramelessWindow', 'getWindowState',
-  'setTitleBarColors', 'minimize', 'maximize', 'close', 'zoomIn', 'zoomOut', 'resetZoom', 'goalProgress'
+  'setTitleBarColors', 'minimize', 'maximize', 'close', 'zoomIn', 'zoomOut', 'resetZoom', 'goalProgress',
+  'openRecent'
 ];
 
 function nothing(v) { return v === undefined; }

@@ -130,6 +130,16 @@ function recentMenu() {
   ]);
 }
 
+/** Open Recent's submenu where the page's File menu asks for it: `at` is in the page's pixels, which zoom scales. */
+function popupRecent(at) {
+  var zoom = mainWindow.webContents.getZoomFactor();
+  Menu.buildFromTemplate(recentMenu()).popup({
+    window: mainWindow,
+    x: Math.round((Number(at.x) || 0) * zoom),
+    y: Math.round((Number(at.y) || 0) * zoom)
+  });
+}
+
 function sendMenuAction(action) {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.webContents.send('writeon:menu-action', action);
@@ -187,9 +197,13 @@ function createWindow(explicitBounds) {
   watchWindowKeys(win, winOpts.autoHideMenuBar);
   // Made hidden (window-options.js) and shown once the page has drawn (EL-19), so a light theme
   // does not open on the window's own dark colour. Maximising shows a window, so it waits too.
+  // Rebuilt for the frameless setting, it takes the place of the old window only then (fq-07); one
+  // that a newer window has overtaken meanwhile is never shown.
   win.once('ready-to-show', function () {
+    if (win !== mainWindow) return;
     if (!explicitBounds && prefs.maximized) win.maximize();
     win.show();
+    BrowserWindow.getAllWindows().forEach(function (other) { if (other !== win) other.close(); });
   });
   // The window's place is kept as it closes (EL-15, ADR 0043): its bounds when not maximised.
   win.on('close', function () {
@@ -218,9 +232,11 @@ function createWindow(explicitBounds) {
   });
 
   // When the frameless setting rebuilds the window, the old one closes after the new one is
-  // made: only forget the window that actually closed.
+  // shown: only forget the window that actually closed. Closed by the writer before that, it takes
+  // the one being made with it.
   win.on('closed', function () {
     if (mainWindow === win) mainWindow = null;
+    else if (mainWindow && !mainWindow.isVisible()) mainWindow.close();
   });
 }
 
@@ -595,7 +611,7 @@ function registerIpcHandlers() {
     return Boolean(pageMenu);
   });
 
-  answerPage('writeon:windowAction', function (_ev, req) {
+  answerPage('writeon:windowAction', function (ev, req) {
     if (!mainWindow || mainWindow.isDestroyed()) return false;
     var action = req && req.action;
     var p = (req && req.payload) || {};
@@ -616,12 +632,7 @@ function registerIpcHandlers() {
       var prevFrameless = Boolean(readWindowPrefs().frameless);
       writeWindowPrefs({ frameless: nextFrameless });
       if (nextFrameless !== prevFrameless) {
-        var oldBounds = mainWindow.getBounds();
-        var prevWin = mainWindow;
-        createWindow(oldBounds);
-        if (prevWin && !prevWin.isDestroyed()) {
-          prevWin.close();
-        }
+        createWindow(mainWindow.getBounds()); // the old window closes when this one is shown
       }
     } else if (action === 'getWindowState') {
       var curPrefs = readWindowPrefs();
@@ -644,7 +655,11 @@ function registerIpcHandlers() {
       if (mainWindow.isMaximized()) mainWindow.unmaximize();
       else mainWindow.maximize();
     } else if (action === 'close') {
-      mainWindow.close();
+      BrowserWindow.fromWebContents(ev.sender).close(); // the window asked in, while another takes its place
+    } else if (action === 'openRecent') {
+      // The page's File menu (fq-43): Open Recent's own menu, drawn and answered here. The page gives
+      // only a place; it is told neither the list nor what was chosen (ADR 0057).
+      popupRecent(p);
     } else if (action === 'zoomIn') {
       return zoomBy(1);
     } else if (action === 'zoomOut') {

@@ -223,40 +223,6 @@ html[data-chrome="minimal"] .wo-min-hud {
   }
 }
 
-.wo-win-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: 4px;
-  padding-left: 6px;
-  border-left: 1px solid var(--wo-border);
-}
-
-.wo-win-btn {
-  border: none;
-  background: transparent;
-  color: var(--wo-ink-muted);
-  width: 24px;
-  height: 22px;
-  border-radius: var(--wo-radius-sm);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .wo-win-btn:hover {
-    background: var(--wo-chrome-hover);
-    color: var(--wo-ink);
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .wo-win-close:hover {
-    background: var(--wo-danger);
-    color: #ffffff;
-  }
-}
-
 /* The desktop app on Windows (slice 13). The chrome takes the system font (Segoe UI Variable on
  * Windows 11; no font file shipped); the writing keeps its own, which html resolved already. */
 html.wo-look-windows body {

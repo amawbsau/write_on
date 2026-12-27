@@ -39,7 +39,7 @@ D4 (ADR 0057) had left a question for the owner: when a file changed outside Wri
 ### The title's width (EL-08)
 
 12. **Where the toolbar is the title bar, the title box is as wide as its words** (`field-sizing: content`, between its 72 px minimum and 560 px maximum), under `html.wo-titlebar-overlay` and `html.wo-frameless` only. The bar beside it is then the bar itself, which drags the window and maximises on a double-click. Elsewhere (a framed window, the browser) the title keeps the room the toolbar leaves: nothing drags there, and a wide box is easier to click.
-13. At 1280 px the toolbar's controls fill the bar whatever the title's width; the room appears in wider windows and with shorter titles. No drag gutter was added (EL-08 B was not chosen).
+13. At 1280 px the toolbar's controls fill the bar whatever the title's width; the room appears in wider windows and with shorter titles. No drag gutter was added (EL-08 B was not chosen). *(Amended 27 December 2026, below.)*
 
 ### Esc in full screen (EL-09; amends ADR 0003's account of main)
 
@@ -57,6 +57,16 @@ D4 (ADR 0057) had left a question for the owner: when a file changed outside Wri
 - Two drafts of one file can still come about: Load beside a draft with changes of its own (by the writer's choice), a deleted draft restored, drafts made before this slice. Each still saves to the file; the status says which is behind.
 - Open Recent on a file whose draft is in the library goes to that draft, where it used to add one.
 - A window that never becomes ready to show would never be shown. Electron sends `ready-to-show` once the page has first painted, hidden or not (`paintWhenInitiallyHidden`), and the journeys wait for it at every launch.
-- When the frameless setting rebuilds the window, the old one closes at once and the new one appears when it has drawn: a moment with no window, where there used to be a navy one.
+- When the frameless setting rebuilds the window, the old one closes at once and the new one appears when it has drawn: a moment with no window, where there used to be a navy one. *(Amended 27 December 2026, below.)*
 - An Esc pressed in the same instant as an unrelated change to the page (a toast leaving) is taken as used; the next one leaves.
 - Words typed in the last 180 ms are kept in `localStorage`; a draft too large for it (the recovery copy in IndexedDB) may still lose them.
+
+## Amendment, 27 December 2026: a strip to drag by, the frameless window's own buttons, and no gap when the frame is switched
+
+**Status: decided by the owner, 27 December 2026 (stream #259, slice K2: fq-05 B, fq-06 B, fq-07 B and fq-25 A of `docs/reviews/2026-12-27-last-questions/answers.md`); the detail below decided by Claude and easy to undo.**
+
+18. **120 px beside the window's buttons are always bare** (fq-06), wherever the toolbar is the title bar: beside the page's own buttons with the frame hidden, and beside Windows' in Windows' look. The strip and the buttons are the bar's right border (`src/styles/window-bar.css`), so what the bar holds is cut off before them where it scrolls. In focus mode the strip is there too, and "Leave focus", which stood under Windows' own buttons, is clear of them; so is an open panel's Close.
+19. **The bar gives up its controls to More at wider windows to pay for it.** Elsewhere the view switch goes into More under 1280 px, and Tools, File, Settings and Publish under 1100 px. Here the steps are 1620 and 1260 px, and under 961 px the count of words is in More and the Library's button is its icon. So a window of the first launch's 1280 px keeps everything but the view switch. With everything in the bar, 1280 px has no room for the strip even with the title at its narrowest.
+20. **Minimise, maximise and close are 46 px wide and as tall as the bar** (32 px in focus mode, 44 by touch), at the window's corner, drawn as pictures and named for a screen reader (EL-17). The second is "Restore" while the window is maximised, however it came to be: the page asks `getWindowState` when its size changes (`src/window-controls-ui.js`). Settings says under the switch that Alt brings the menu.
+21. **When the frame is hidden or shown, the old window closes once the new one is on screen** (fq-07). `createWindow`'s `ready-to-show` handler shows the new window, then closes every other one. A window that a newer one has overtaken meanwhile is never shown, so switching back and forth ends in the last choice. If the writer closes the old window before the new one shows, the new one closes too. For that moment two pages hold the same drafts, which ADR 0081 already makes safe: words typed in the old window until it goes are stored as it closes, and the new one follows them.
+22. **fq-05 was already so**: decision 6 above is the owner's answer B, held by `tests/file-ui.e2e.test.js` and the EL-05 journey, its Undo included.

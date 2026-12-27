@@ -236,11 +236,16 @@
     });
   }
 
-  /** The Shortcuts list: every command with a shortcut, in registry order, with all its keys. */
-  function shortcuts(list) {
-    return list.filter(function (c) { return c.keys; }).map(function (c) {
-      return { id: c.id, label: c.label, keys: allKeys(c) };
-    });
+  /**
+   * The Shortcuts list: every command with a shortcut, in registry order, with all its keys; in the
+   * desktop app (`desktop`) also the ones only its window answers. Ctrl+Shift+= is Ctrl+= with the
+   * hand still on Shift: answered, not listed.
+   */
+  function shortcuts(list, desktop) {
+    return list.map(function (c) {
+      var own = desktop ? (c.desktopKeys || []).filter(function (k) { return k !== 'Mod+Shift+='; }) : [];
+      return { id: c.id, label: c.label, keys: allKeys(c).concat(own) };
+    }).filter(function (s) { return s.keys.length; });
   }
 
   /**

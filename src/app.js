@@ -1081,6 +1081,8 @@
   appContext.fileUi = fileUi;
   // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
+  // The desktop window's own buttons, and Open Recent in the File menu (src/window-controls-ui.js, EL-17, fq-43).
+  globalThis.WriteOnWindowControlsUi.install(appContext);
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
@@ -4400,21 +4402,6 @@
     if (el('minExpandChromeBtn')) {
       el('minExpandChromeBtn').addEventListener('click', function () {
         toggleMinimalChrome(false);
-      });
-    }
-    if (el('minWinMinBtn')) {
-      el('minWinMinBtn').addEventListener('click', function () {
-        if (window.electronAPI && window.electronAPI.windowAction) window.electronAPI.windowAction('minimize');
-      });
-    }
-    if (el('minWinMaxBtn')) {
-      el('minWinMaxBtn').addEventListener('click', function () {
-        if (window.electronAPI && window.electronAPI.windowAction) window.electronAPI.windowAction('maximize');
-      });
-    }
-    if (el('minWinCloseBtn')) {
-      el('minWinCloseBtn').addEventListener('click', function () {
-        if (window.electronAPI && window.electronAPI.windowAction) window.electronAPI.windowAction('close');
       });
     }
     if (el('minDraftsBtn')) {

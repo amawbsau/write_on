@@ -201,6 +201,7 @@
     var toggleGhostBlock = app.toggleGhostBlock;
     var toggleStrike = app.toggleStrike;
     var triggerSuggestForCurrentAlt = app.triggerSuggestForCurrentAlt;
+    var nativeWanted = null; // where the desktop's own menu was asked for, until main has the word
 
     function clampContextMenuPosition(x, y) {
       var menu = el('contextMenu');
@@ -346,12 +347,27 @@
       return Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
     }
 
-    /** Shift asks for the desktop's own menu; in a browser, its own comes by itself. */
+    /**
+     * In the desktop app a right-click is left to go on: that is what has Chromium look the word up
+     * and main tell the page of it (`takeNativeSpelling`), and Electron draws no menu of its own
+     * for it (fq-08). In a browser the page's menu stands in for the browser's.
+     */
+    function reportsSpelling() {
+      return Boolean(window.electronAPI && typeof window.electronAPI.onSpellcheckContext === 'function');
+    }
+
+    /**
+     * Shift asks for the desktop's own menu; in a browser, its own comes by itself. The desktop's is
+     * asked for once main has the word pointed at, or it would offer the last one's suggestions.
+     */
     function openNativeMenu(ev) {
-      if (nativeMenuApi()) {
-        ev.preventDefault();
-        window.electronAPI.showNativeContextMenu({ x: ev.clientX, y: ev.clientY });
-      }
+      if (nativeMenuApi() && reportsSpelling()) nativeWanted = { x: ev.clientX, y: ev.clientY };
+    }
+
+    function showNativeMenu() {
+      var at = nativeWanted;
+      nativeWanted = null;
+      window.electronAPI.showNativeContextMenu(at);
     }
 
     /** The paragraph under the pointer, or else the active one, or else the first. */
@@ -534,7 +550,7 @@
     }
 
     function openOnPage(ev) {
-      ev.preventDefault();
+      if (!reportsSpelling()) ev.preventDefault();
       closeAllPopoversExcept('contextMenu');
 
       var doc = activeDoc();
@@ -595,12 +611,27 @@
       showToast('Ignored "' + w + '" for this session');
     }
 
+    /**
+     * Chromium selects a misspelt word as it is looked up. With nothing selected before, the caret
+     * goes back where the pointer put it: Esc and a key must not type over the word.
+     */
+    function keepCaret(target) {
+      if (el('contextMenu').classList.contains('wo-hidden') || !target || target.selectionInfo) return;
+      var caret = target.caretRange;
+      if (caret && caret.startContainer.isConnected) putCaretAfter(caret.startContainer, caret.startOffset);
+    }
+
     function takeNativeSpelling(data) {
       state.pendingElectronSpell = {
         misspelledWord: (data && data.misspelledWord) || '',
         suggestions: Array.isArray(data && data.suggestions) ? data.suggestions : [],
         at: Date.now()
       };
+      if (nativeWanted) {
+        showNativeMenu();
+        return;
+      }
+      keepCaret(state.contextTarget);
       if (state.contextTarget && !el('contextMenu').classList.contains('wo-hidden')) {
         renderContextSpellSection(state.contextTarget);
       }

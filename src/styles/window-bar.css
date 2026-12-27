@@ -1,0 +1,179 @@
+/* The toolbar as the desktop window's title bar: with the window's frame hidden (html.wo-frameless,
+   the page's own window buttons) and in Windows' look (html.wo-titlebar-overlay, Windows' buttons
+   drawn over the bar's end). The bar drags the window, and 120 px beside the window's buttons are
+   always bare to take hold of, at every width (fq-06, ADR 0058's amendment). */
+html:is(.wo-frameless, .wo-titlebar-overlay) {
+  --wo-drag-strip: 120px;
+  --wo-win-btn: 46px;
+}
+
+html.wo-frameless { --wo-win-buttons: calc(3 * var(--wo-win-btn)); }
+html.wo-titlebar-overlay { --wo-win-buttons: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
+
+/* The strip and the buttons are the bar's right border, not its padding: what the bar holds is cut
+   off before a border where the bar scrolls (960 px and under), so nothing slides under them. The
+   line under the bar is drawn as a border image, which a wide right border does not slant. */
+html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar {
+  -webkit-app-region: drag;
+  padding-right: 8px;
+  border-right: calc(var(--wo-win-buttons) + var(--wo-drag-strip)) solid transparent;
+  border-image: linear-gradient(var(--wo-bar-line, var(--wo-border)), var(--wo-bar-line, var(--wo-border))) 0 0 1 / 0 0 1px;
+}
+
+html[data-theme="jason-midnight"],
+html.wo-bar-resting { --wo-bar-line: transparent; }
+
+html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar :is(button, input, .wo-menu) {
+  -webkit-app-region: no-drag;
+}
+
+/* The title is only as wide as its words (EL-08), so the bar beside it is bare too: it drags the
+   window, and a double-click there maximises it. */
+html:is(.wo-frameless, .wo-titlebar-overlay) .wo-title-input {
+  field-sizing: content;
+  flex: 0 1 auto;
+}
+
+/* The window's own buttons (EL-17), as large as Windows' at the corner of the window, after the
+   strip. In focus mode they end its top line, the strip with them. */
+.wo-win-controls {
+  display: flex;
+  flex: 0 0 auto;
+  padding-left: var(--wo-drag-strip);
+  -webkit-app-region: drag;
+  pointer-events: auto;
+}
+
+.wo-topbar .wo-win-controls {
+  position: fixed;
+  top: 0;
+  right: 0;
+}
+
+.wo-win-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--wo-win-btn);
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--wo-ink-muted);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.wo-topbar .wo-win-btn { height: 51px; } /* the bar's height, without its line */
+html[data-pointer="touch"] .wo-win-btn { min-height: var(--wo-touch); }
+
+.wo-win-icon {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.wo-win-btn .wo-win-restore,
+.wo-win-btn.is-maximised .wo-win-maximise { display: none; }
+.wo-win-btn.is-maximised .wo-win-restore { display: inline; }
+
+.wo-win-btn:focus-visible { outline-offset: -3px; } /* at the window's edge an outline outside is cut off */
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-win-btn:hover {
+    background: var(--wo-chrome-hover);
+    color: var(--wo-ink);
+  }
+
+  .wo-win-btn.wo-win-close:hover {
+    background: #c42b1c;
+    color: #ffffff;
+  }
+}
+
+/* The strip and the buttons take some 250 px, so the bar gives up its controls to More at wider
+   windows than elsewhere (phone.css and buttons.css: under 1280 px the view switch, under 1100 px
+   Tools, File, Settings and Publish). A window of the first launch's 1280 px, less Windows' own
+   borders, still keeps all but the view switch. */
+@media (min-width: 1260px) and (max-width: 1619px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mode-switch { display: none; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions {
+    top: 52px;
+    left: var(--wo-more-left, auto);
+    right: auto;
+    width: 260px;
+  }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
+}
+
+@media (min-width: 641px) and (max-width: 1259px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mode-switch,
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-tools-wrap,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #sourceToggleBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #chromeToggleBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #settingsBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #fileMenuBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #publishModalBtn { display: none !important; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions { top: 52px; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-group-label { display: block; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileOverflowBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileLabBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileStatsBtn { display: none; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-places-group { border-right: 0; }
+}
+
+/* At the first launch's width every px tells: the bar's controls stand a little closer. */
+@media (min-width: 1260px) and (max-width: 1359px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar-right { gap: 2px; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar-right .wo-btn-sm { padding-inline: 5px; }
+}
+
+/* The narrower windows: the count of words is in More as well, with the target, and the Library's
+   button is its icon (its words are still its name). */
+@media (min-width: 641px) and (max-width: 960px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay) #draftsCountLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html:is(.wo-frameless, .wo-titlebar-overlay) #statsPillBtn { display: none; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileStatsBtn { display: flex; }
+}
+
+/* Focus mode, with Windows' buttons over the page's corner: "Leave focus" stands clear of them, the
+   strip between, as it does beside the frameless window's own. Beside an open panel it already is. */
+.wo-caption-drag { display: none; }
+
+html.wo-titlebar-overlay:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-caption-drag {
+  display: block;
+  flex: 0 0 auto;
+  width: calc(var(--wo-win-buttons) + var(--wo-drag-strip) - 16px); /* the line ends 16 px in already */
+  height: 32px;
+  -webkit-app-region: drag;
+  pointer-events: auto;
+}
+
+/* Midnight blue's corner is its own (themes/midnight.css): the keyboard icon at the very end, "Leave
+   focus" fixed left of it, the view's two icons left of that. Here each moves in by what the
+   window's buttons and the strip take, and the row's own margin goes. */
+html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-min-top-right { margin-right: 0; }
+html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave { right: calc(var(--wo-win-buttons) + var(--wo-drag-strip) + 46px); }
+html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-min-dock #minPaletteBtn { right: calc(var(--wo-win-buttons) + var(--wo-drag-strip) + 8px); }
+html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-mid-views { left: min(740px, calc(100vw - var(--wo-win-buttons) - var(--wo-drag-strip) - 248px)); }
+
+/* An open panel starts under Windows' buttons, which would cover its own Close. */
+html.wo-titlebar-overlay[data-chrome="minimal"] .wo-drawer:not(.wo-drafts-sidebar) { margin-top: 52px; }
+
+@media (min-width: 641px) {
+  html.wo-frameless[data-theme="jason-midnight"] .wo-mid-views { left: min(740px, calc(100vw - 510px)); }
+  html.wo-frameless[data-theme="jason-midnight"]:has(:is(#overflowDrawer, #labDrawer):not(.wo-hidden)) .wo-mid-views { left: min(740px, calc(100vw - var(--wo-mid-sidebar) - 570px)); }
+}
+
+/* Beside an open panel under 961 px (drawers.css) the top line ends where the panel begins, as it
+   does in wider windows, so the window's own buttons are not under the panel; Midnight's row
+   already does, and its view icons give up the little room there is. */
+@media (min-width: 641px) and (max-width: 960px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay):not([data-theme="jason-midnight"], [data-open-drawers="0"]) .wo-min-hud { right: 280px; }
+  html.wo-frameless[data-theme="jason-midnight"]:has(:is(#overflowDrawer, #labDrawer):not(.wo-hidden)) :is(.wo-mid-views, .wo-min-leave-word) { display: none; }
+}

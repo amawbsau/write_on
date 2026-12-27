@@ -115,14 +115,15 @@ html[data-pointer="touch"] .wo-gutter-btn {
  * title. More shows there, and its sheet is the View row alone, opened under More (app.js records
  * the button's left edge as --wo-more-left when it opens). */
 @media (min-width: 1100px) and (max-width: 1279px) {
-  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
-  .wo-mobile-actions {
+  /* Where the bar is the window's title bar these steps come at wider windows: window-bar.css. */
+  :where(html:not(.wo-frameless, .wo-titlebar-overlay)) .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
+  :where(html:not(.wo-frameless, .wo-titlebar-overlay)) .wo-mobile-actions {
     top: calc(52px + env(safe-area-inset-top, 0px));
     left: var(--wo-more-left, auto);
     right: auto;
     width: 260px;
   }
-  .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
+  :where(html:not(.wo-frameless, .wo-titlebar-overlay)) .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
 }
 
 /* The iPad upright and Split View: the drawers sit beside the page from 641 to 960 px, Midnight's

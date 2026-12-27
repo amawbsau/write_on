@@ -148,7 +148,7 @@
       var hasElectronWin = desktopHas('windowAction');
       if (el('minimalHud')) el('minimalHud').classList.toggle('wo-hidden', !minimal);
       app.keepFocusTimeTicking(minimal);
-      if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
+      ['framelessSettingRow', 'framelessSettingNote'].forEach(function (id) { if (el(id)) el(id).classList.toggle('wo-hidden', !hasElectronWin); });
       placeWindowControls(hasElectronWin && Boolean(state.settings.frameless), minimal);
       syncTitleBarColors(theme);
     }

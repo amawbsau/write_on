@@ -209,6 +209,7 @@
           </button>
           <div id="fileMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="File">
             <button id="menuOpenMd" class="wo-menu-item" type="button"><span>Open .md…</span><kbd></kbd></button>
+            <button id="menuOpenRecent" class="wo-menu-item wo-hidden" type="button" aria-haspopup="menu" title="The files last opened and saved"><span>Open Recent</span><svg class="wo-icon wo-menu-more" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <button id="menuSaveMd" class="wo-menu-item" type="button"><span>Save</span><kbd></kbd></button>
             <button id="menuSaveMdAs" class="wo-menu-item" type="button"><span>Save as…</span><kbd></kbd></button>
             <div class="wo-menu-divider"></div>
@@ -299,12 +300,14 @@
         <div class="wo-frameless-drag" aria-hidden="true"></div>
         <div class="wo-min-top-right">
           <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">Leave<span class="wo-min-leave-word"> focus</span> <span class="wo-min-leave-x" aria-hidden="true">×</span></button>
-          <div id="minWinControls" class="wo-win-controls wo-hidden" aria-label="Window controls">
-            <button id="minWinMinBtn" class="wo-win-btn" type="button" title="Minimize">—</button>
-            <button id="minWinMaxBtn" class="wo-win-btn" type="button" title="Maximize / Restore">□</button>
-            <button id="minWinCloseBtn" class="wo-win-btn wo-win-close" type="button" title="Close">×</button>
+          <!-- The frameless window's own buttons (EL-17; src/window-controls-ui.js), after a bare strip to drag the window by (fq-06) -->
+          <div id="minWinControls" class="wo-win-controls wo-hidden" role="group" aria-label="Window controls">
+            <button id="minWinMinBtn" class="wo-win-btn" type="button" title="Minimise" aria-label="Minimise"><svg class="wo-win-icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10"/></svg></button>
+            <button id="minWinMaxBtn" class="wo-win-btn" type="button" title="Maximise" aria-label="Maximise"><svg class="wo-win-icon wo-win-maximise" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5h9v9h-9z"/></svg><svg class="wo-win-icon wo-win-restore" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></button>
+            <button id="minWinCloseBtn" class="wo-win-btn wo-win-close" type="button" title="Close" aria-label="Close window"><svg class="wo-win-icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></button>
           </div>
         </div>
+        <div class="wo-caption-drag" aria-hidden="true"></div><!-- Windows' own buttons are over the corner: the strip beside them -->
       </div>
 
       <nav id="minDock" class="wo-min-dock" aria-label="Focus dock">
@@ -2177,9 +2180,10 @@
             </div>
             <p id="settingReviewNotesNote" class="wo-setting-note wo-hand-setting-note">By hand draws the Lab’s findings in Review as handwritten questions in the margin, with circles, underlines and arrows to the words, for a draft with its clear writing checks on. Click a note for its card; Esc hides the ink.</p>
             <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
-              <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" />
+              <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" aria-describedby="framelessSettingNote" />
               <label for="settingFramelessWindow">Hide window frame and menu bar</label>
             </div>
+            <p id="framelessSettingNote" class="wo-setting-note wo-hidden">With them hidden, Alt brings the menu, and the bare part of the toolbar drags the window.</p>
             <div class="wo-setting-row">
               <button id="settingFullScreenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" title="As a browser's F11; F11 or Esc leaves">Full screen</button>
             </div>
