@@ -312,7 +312,6 @@
     // What the hosted app's account and sync places still use of app.js: the settings and drafts they
     // touch, and what the hosted app's server places (src/hosted-ui.js) need of it.
     renderSaveStatus: renderSaveStatus,
-    writeClipboard: writeClipboard,
     afterShelfChange: afterShelfChange,
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
     renderIdeas: function () { return labToolsUi.renderIdeas(); },
@@ -359,7 +358,11 @@
     findBlockIndex: findBlockIndex
   };
 
-  // Undo and Redo (src/undo-ui.js), installed first: many parts are handed these.
+  // Cut, Copy and Paste (src/clip-ui.js), installed first: many parts copy.
+  var clipUi = globalThis.WriteOnClipUi.install(appContext);
+  Object.assign(appContext, { clipUi: clipUi, copyToClipboard: clipUi.copyToClipboard, readClipboard: clipUi.readClipboard, writeClipboard: clipUi.writeClipboard });
+
+  // Undo and Redo (src/undo-ui.js), installed before the parts that are handed these.
   Object.assign(appContext, {
     // What it uses of app.js.
     closeAllPopoversExcept: closeAllPopoversExcept,
@@ -1329,7 +1332,6 @@
   Object.assign(appContext, {
     clearBrowserSelection: clearBrowserSelection,
     appendGhostDisplayRuns: appendGhostDisplayRuns,
-    copyToClipboard: copyToClipboard,
     onlyPanelWhenNarrow: onlyPanelWhenNarrow,
     syncOpenDrawersLayout: syncOpenDrawersLayout,
     renderHandInk: renderHandInk,
@@ -1374,7 +1376,6 @@
     pasteOverBlocks: linksUi.pasteOverBlocks,
     pastedWords: linksUi.pastedWords,
     setMultiBlockSelection: setMultiBlockSelection,
-    readClipboard: readClipboard,
     resolveGhostAction: resolveGhostAction,
     runOnTakes: runOnTakes,
     settleActiveAlt: settleActiveAlt,
@@ -4462,17 +4463,6 @@
     saveToStorage();
   }
 
-  async function copyToClipboard(text, toastMsg) {
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(text);
-      }
-      showToast(toastMsg || 'Copied to clipboard');
-    } catch (_) {
-      showToast(toastMsg || 'Ready');
-    }
-  }
-
   /* --------------------------------------------------------------------------
    * Drawers, Menus, Modals & Global Event Wiring
    * ------------------------------------------------------------------------*/
@@ -5201,39 +5191,6 @@
    * Custom Right-Click Context Menu (Write_On + Text + Expandable Browser Menu)
    * ------------------------------------------------------------------------*/
 
-  async function writeClipboard(text) {
-    var val = String(text == null ? '' : text);
-    state.internalClipboard = val;
-    try {
-      if (window.electronAPI && typeof window.electronAPI.writeClipboardText === 'function') {
-        await window.electronAPI.writeClipboardText(val);
-        return true;
-      }
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(val);
-        return true;
-      }
-    } catch (_) {
-      // internalClipboard fallback remains set
-    }
-    return true;
-  }
-
-  async function readClipboard() {
-    try {
-      if (window.electronAPI && typeof window.electronAPI.readClipboardText === 'function') {
-        return await window.electronAPI.readClipboardText();
-      }
-      if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
-        var txt = await navigator.clipboard.readText();
-        if (txt !== undefined && txt !== null) return txt;
-      }
-    } catch (_) {
-      // fall back to internalClipboard
-    }
-    return state.internalClipboard || '';
-  }
-
   function toggleLabDrawer(force) {
     settleTyping();
     state.labOpen = typeof force === 'boolean' ? force : !state.labOpen;
@@ -5483,33 +5440,6 @@
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('blur', endPointerDrag);
     }
-
-    document.addEventListener('copy', function (ev) {
-      if (!state.multiBlockSelection) return;
-      var ae = document.activeElement;
-      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) return;
-      ev.preventDefault();
-      var copyTxt = getMultiSelectedText(true);
-      if (ev.clipboardData && typeof ev.clipboardData.setData === 'function') {
-        ev.clipboardData.setData('text/plain', copyTxt);
-      }
-      writeClipboard(copyTxt);
-      showToast('Copied selected blocks');
-    });
-
-    document.addEventListener('cut', function (ev) {
-      if (!state.multiBlockSelection) return;
-      var ae = document.activeElement;
-      if (ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'SELECT')) return;
-      ev.preventDefault();
-      var cutTxt = getMultiSelectedText(true);
-      if (ev.clipboardData && typeof ev.clipboardData.setData === 'function') {
-        ev.clipboardData.setData('text/plain', cutTxt);
-      }
-      writeClipboard(cutTxt);
-      deleteMultiSelectedBlocks();
-      showToast('Cut selected blocks');
-    });
   }
 
   function bindImageMathAndPublishUi() {
@@ -6167,6 +6097,7 @@
     }
 
     contextMenuUi.bind();
+    clipUi.bind();
     bindMultiBlockSelectionEvents();
     bindImageMathAndPublishUi();
     dropUi.bind();
@@ -6408,7 +6339,6 @@
     exportDoc: drawingUi.exportDoc,
     preflightItems: preflightItems,
     renderPreflightList: renderPreflightList,
-    copyToClipboard: copyToClipboard,
     openPagePanel: function () { return pagesUi.open(); },
     pageFirst: function () { return pagesUi.opensFirst(); }
   });

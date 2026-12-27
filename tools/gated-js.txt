@@ -97,6 +97,8 @@ src/channels.js
 src/citation-ui.js
 src/citations.js
 src/claims.js
+src/clip-ui.js
+src/clips.js
 src/commands.js
 src/consistency.js
 src/context-menu-ui.js
@@ -254,6 +256,7 @@ src/whose-ui.js
 src/whose.js
 src/windows-ui.js
 src/windows.js
+src/word-places.js
 src/words.js
 src/writing-chain.js
 src/writing-log.js

@@ -307,15 +307,8 @@
     return copy;
   }
 
-  /** The page's own piece (a take, ghosted words, a note, a citation, maths, a picture) the node is in, or null. */
-  function findAtomicTokenInEditable(node, editable) {
-    var cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
-    while (cur && cur !== editable) {
-      if (hasAny(cur, PIECE_CLASSES)) return cur;
-      cur = cur.parentElement;
-    }
-    return null;
-  }
+  /** The page's own piece the node is in, or null: the outermost, for a picture or an equation may be in ghosted words or a take. */
+  var findAtomicTokenInEditable = root.WriteOnWordPlaces.pieceRound;
 
   /** The range, or one that takes in whole any piece either of its ends is inside. */
   function roundPieces(range, editable) {

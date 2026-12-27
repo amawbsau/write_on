@@ -1,0 +1,179 @@
+/*
+ * Write_On's words on the page, for a drag (src/drop-ui.js) and for Cut, Copy and Paste (src/clip-ui.js): the
+ * places to write, what a selection takes with it, and typing into a text field (stream #188, drop-words and
+ * cut-keeps). A place to write is a paragraph, a code block or a table's cell. Every node is passed in.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var Drops = root.WriteOnDrops;
+
+  var PLACES = '#editorContainer .wo-editable, #editorContainer .wo-cell';
+  var PIECES = '.wo-alt, .wo-ghost, .wo-note, .wo-cite, .wo-math, .wo-inline-image';
+  /** The fields whose text is Markdown, as the working .md writes it: Overflow's, and Source. */
+  var MARKDOWN_FIELDS = '#overflowInput, .wo-card-editor, #sourceTextarea';
+
+  function elementOf(node) { return node && node.nodeType === 3 ? node.parentElement : node; }
+
+  /** The nearest element round a node that matches, or null. */
+  function around(node, selector) {
+    var element = elementOf(node);
+    return element && element.closest ? element.closest(selector) : null;
+  }
+
+  /** The place to write a node is in, or null. */
+  function placeOf(node) { return around(node, PLACES); }
+
+  function isField(node) { return Boolean(node) && /^(INPUT|TEXTAREA)$/.test(node.tagName); }
+
+  function takesMarkdown(field) { return field.matches(MARKDOWN_FIELDS); }
+
+  function isCell(box) { return box.classList.contains('wo-cell'); }
+
+  function isCode(box) { return box.classList.contains('wo-code'); }
+
+  function letters(text) { return text.replace(/[\u200B\u2060]/g, ''); }
+
+  function rangeOf(startNode, startOffset, endNode, endOffset) {
+    var range = startNode.ownerDocument.createRange();
+    range.setStart(startNode, startOffset);
+    range.setEnd(endNode, endOffset);
+    return range;
+  }
+
+  /** The words that show before a range in its place, and after it. */
+  function shownBeside(box, range) {
+    return {
+      before: letters(rangeOf(box, 0, range.startContainer, range.startOffset).toString()),
+      after: letters(rangeOf(range.endContainer, range.endOffset, box, box.childNodes.length).toString())
+    };
+  }
+
+  /** The page's own piece round a node (a take, ghosted words, a note, a citation, maths, a picture), the outermost where one holds another, or null. */
+  function pieceRound(node, box) {
+    var piece = null;
+    for (var element = elementOf(node); element && element !== box; element = element.parentElement) {
+      if (element.matches(PIECES)) piece = element;
+    }
+    return piece;
+  }
+
+  /**
+   * What moving a range takes: each piece it reaches into, whole; and where it is all the words of a link
+   * or of bold, the link or the bold too, so its address goes with it.
+   */
+  function takenBy(box, range) {
+    var grown = range.cloneRange();
+    var starts = pieceRound(grown.startContainer, box);
+    var ends = pieceRound(grown.endContainer, box);
+    if (starts) grown.setStartBefore(starts);
+    if (ends) grown.setEndAfter(ends);
+    for (var mark = elementOf(grown.commonAncestorContainer); mark && mark !== box; mark = mark.parentElement) {
+      var beside = shownBeside(mark, grown);
+      if (beside.before || beside.after) break;
+      grown.selectNode(mark);
+    }
+    return grown;
+  }
+
+  /** Whether the words hold more than words: a take, a note, a link, a picture. */
+  function holdsPieces(range) {
+    return Boolean(range.cloneContents().querySelector(PIECES + ', a'));
+  }
+
+  /** Whether the words hold a take, ghosted words or a note: another app is then given the HTML of what shows (shownHtml). */
+  function holdsMoreThanShows(range) {
+    return Boolean(range.cloneContents().querySelector('.wo-alt, .wo-ghost, .wo-note'));
+  }
+
+  /** The words without their hard line breaks, for a heading or a list's item; a take or a note keeps its own. */
+  function onOneLine(md) {
+    return Core.parseInlineTokens(md).map(function (tok) {
+      return tok.kind === 'text' ? Drops.oneLine(tok.value) : Core.serializeInlineTokens([tok]);
+    }).join('');
+  }
+
+  /** `text` in place of what is selected in a field, told to the app as typing is, by the browser's own editing where it can: the field's Undo then takes it back. */
+  function typeInField(field, text) {
+    var doc = field.ownerDocument;
+    var done = doc.execCommand && doc.execCommand(text ? 'insertText' : 'delete', false, text);
+    if (done) return;
+    field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end');
+    field.dispatchEvent(new doc.defaultView.InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+  }
+
+  /* ---- A selection as HTML for other apps ---- */
+
+  /** What may stand on an element given to another app: what shows, and nothing of the page's own. */
+  var GIVEN = /^(?:href|src|alt|xmlns)$/;
+  var LOOKS = ['color', 'background-color', 'font-family', 'font-size', 'font-style', 'font-weight', 'text-decoration-line', 'vertical-align', 'white-space'];
+
+  /** An element's look; an equation's parts have their line's. */
+  function styleOf(node, parentStyle) {
+    return /MathML$/.test(node.namespaceURI) ? parentStyle : node.ownerDocument.defaultView.getComputedStyle(node);
+  }
+
+  /** Whether an element isn't seen on the page, an equation's source among them. */
+  function outOfSight(node, style) {
+    return node.tagName === 'annotation' || style.display === 'none' || style.visibility === 'hidden' || style.getPropertyValue('user-select') === 'none';
+  }
+
+  /** The part of a text node that is in the range. */
+  function textIn(node, range) {
+    var from = node === range.startContainer ? range.startOffset : 0;
+    var to = node === range.endContainer ? range.endOffset : node.nodeValue.length;
+    return node.ownerDocument.createTextNode(letters(node.nodeValue.slice(from, to)));
+  }
+
+  /** A copy of an element, with the look it has on the page where that isn't its parent's, and no more of the page's own. */
+  function bare(node, style, parentStyle) {
+    var copy = node.cloneNode(false);
+    Array.from(copy.attributes).forEach(function (a) { if (!GIVEN.test(a.name)) copy.removeAttribute(a.name); });
+    LOOKS.forEach(function (look) {
+      var value = style.getPropertyValue(look);
+      if (value && (!parentStyle || parentStyle.getPropertyValue(look) !== value)) copy.style.setProperty(look, value);
+    });
+    return copy;
+  }
+
+  function copyOf(node, range, parentStyle) {
+    if (node.nodeType === 3) return textIn(node, range);
+    var style = node.nodeType === 1 ? styleOf(node, parentStyle) : null;
+    if (!style || outOfSight(node, style)) return null;
+    var copy = bare(node, style, parentStyle);
+    Array.from(node.childNodes).forEach(function (child) {
+      var part = range.intersectsNode(child) ? copyOf(child, range, style) : null;
+      if (part) copy.appendChild(part);
+    });
+    return node.hasChildNodes() && !copy.hasChildNodes() ? null : copy;
+  }
+
+  /** What a range of a place shows, as HTML: its words, links and pictures as they look, and nothing out of sight. */
+  function shownHtml(box, range) {
+    var copy = copyOf(box, range, null);
+    if (!copy) return '';
+    var line = box.ownerDocument.createElement('span');
+    line.setAttribute('style', copy.getAttribute('style') || '');
+    line.append.apply(line, Array.from(copy.childNodes));
+    return line.outerHTML;
+  }
+
+  root.WriteOnWordPlaces = {
+    holdsPieces: holdsPieces,
+    holdsMoreThanShows: holdsMoreThanShows,
+    isCell: isCell,
+    isCode: isCode,
+    isField: isField,
+    letters: letters,
+    onOneLine: onOneLine,
+    pieceRound: pieceRound,
+    placeOf: placeOf,
+    rangeOf: rangeOf,
+    shownBeside: shownBeside,
+    shownHtml: shownHtml,
+    takenBy: takenBy,
+    takesMarkdown: takesMarkdown,
+    typeInField: typeInField
+  };
+})(globalThis);
