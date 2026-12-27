@@ -18113,7 +18113,20 @@ module.exports = {
     return { open: opening.mark, words: closing.rest, close: closing.mark, tail: closing.tail };
   }
 
+  /** The elements HTML from elsewhere puts its lines and cells in, less the plain br. None of them is ever drawn in a paragraph. */
+  var LINE_TAGS = ['address', 'article', 'aside', 'blockquote', 'caption', 'dd', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul'];
+  var IS_LINE_TAG = LINE_TAGS.reduce(function (set, tag) {
+    set[tag.toUpperCase()] = true;
+    return set;
+  }, {});
+
+  /** Whether an element of this name stands on lines of its own. */
+  function onOwnLine(tagName) { return IS_LINE_TAG[tagName] === true; }
+
   var WriteOnFormats = {
+    LINE_TAGS: LINE_TAGS,
+    onOwnLine: onOwnLine,
     MAX_LEVEL: MAX_LEVEL,
     isItem: isItem,
     levelOf: levelOf,
@@ -30622,6 +30635,103 @@ module.exports = {
   root.WriteOnFinish = WriteOnFinish;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnFinish;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's drops (stream #188, drop-words): where words dragged into the draft, or from one place in it to
+ * another, leave their spaces, and what is left where they were. Pure: text in, text out. The dragging is
+ * src/drop-ui.js; a paste's own rules are src/links.js and src/links-ui.js.
+ */
+(function (root) {
+  'use strict';
+
+  var LETTER = /[\p{L}\p{M}\p{N}_]/u;
+  // Written without spaces between words: none is put in.
+  var UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+  var OPENS = /[\s([{"'“‘«#$/\-–—`]/;
+  var CLOSES = /[\s)\]}"'”’»#%*/\-–—`.,;:?!…]/;
+  var HERE = '\uE005'; // stands for the words moved, while the gap they leave is closed
+
+  function first(text) { return Array.from(text.slice(0, 2))[0] || ''; }
+  function last(text) { return Array.from(text.slice(-2)).pop() || ''; }
+
+  function inWord(before, after) { return LETTER.test(last(before)) && LETTER.test(first(after)); }
+
+  /** Whether the words between `before` and `after` are whole ones, not letters out of the middle of one. */
+  function wholeWords(before, words, after) {
+    return !inWord(before, words) && !inWord(words, after);
+  }
+
+  function gap(before, after) {
+    var a = last(before);
+    var b = first(after);
+    if (!a || !b || OPENS.test(a) || CLOSES.test(b) || UNSPACED.test(a) || UNSPACED.test(b)) return '';
+    return ' ';
+  }
+
+  /** The spaces to put before and after whole words dropped between `before` and `after`, so that none run together; none inside a word. */
+  function spaces(before, words, after) {
+    if (inWord(before, after)) return ['', ''];
+    return [gap(before, words), gap(words, after)];
+  }
+
+  /**
+   * Words moved within one text, which is `before`, `between` and `after`, less the words: they went from
+   * the start of `after` to before `between` (`back`), or from the end of `before` to after it. `close` joins
+   * the text over the gap they leave. What is then before the words and after them.
+   */
+  function moved(before, between, after, back, close) {
+    var text = back ? close(before + HERE + between, after) : close(before, between + HERE + after);
+    var at = text.indexOf(HERE);
+    return { before: text.slice(0, at), after: text.slice(at + 1) };
+  }
+
+  /** A field's text over the gap words leave in it: one space where they left two, none at its ends. */
+  function closed(before, after) {
+    var spaced = !before || /\s$/.test(before);
+    var text = before + (spaced ? after.replace(/^ /, '') : after);
+    return after ? text : text.replace(/ $/, '');
+  }
+
+  /**
+   * The place in a cell's Markdown, `source`, of a place `at` letters into the words it shows, `shown`: each
+   * letter is found in turn, stepping over the marks. The end, when the words aren't the Markdown's own.
+   */
+  function placeIn(source, shown, at) {
+    var place = 0;
+    for (var i = 0; i < at; i += 1) {
+      var found = source.indexOf(shown[i], place);
+      if (found === -1) return source.length;
+      place = found + 1;
+    }
+    return place;
+  }
+
+  /** Dropped text without the line breaks round it, which are how its lines were picked up, not words. */
+  function trimmedLines(text) {
+    return String(text).replace(/\r\n?/g, '\n').replace(/^\n+|\n+$/g, '');
+  }
+
+  /** The words on one line, for a place that has only one: a cell, a heading. */
+  function oneLine(md) {
+    return md.replace(/\s*\\?\n\s*/g, ' ');
+  }
+
+  var WriteOnDrops = {
+    closed: closed,
+    moved: moved,
+    oneLine: oneLine,
+    placeIn: placeIn,
+    spaces: spaces,
+    trimmedLines: trimmedLines,
+    wholeWords: wholeWords
+  };
+
+  root.WriteOnDrops = WriteOnDrops;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnDrops;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -61902,8 +62012,27 @@ module.exports = {
       var block = tableBlock(blockId);
       if (!block) return;
       app.typeInBlock(blockId, function () {
-        store(block, Tables.setCell(modelOf(block), r, c, box.textContent.replace(/\u00a0/g, ' ')));
+        store(block, Tables.setCell(modelOf(block), r, c, app.spacedCopy(box).textContent.replace(/\u00a0/g, ' ')));
       });
+    }
+
+    /** A cell of the page as a drop has it (src/drop-ui.js): its Markdown, and how to store it again, with the caret `caret` letters in when one is given. */
+    function cellAt(box) {
+      var blockId = box.closest('.wo-block').getAttribute('data-block-id');
+      var r = Number(box.getAttribute('data-r'));
+      var c = Number(box.getAttribute('data-c'));
+      return {
+        text: sourceOf(blockId, r, c),
+        put: function (text, caret) {
+          var block = tableBlock(blockId);
+          store(block, Tables.setCell(modelOf(block), r, c, text));
+          redraw(blockNode(blockId), block);
+          app.blockChanged(blockId);
+          if (caret === undefined) return;
+          focusCell(blockId, r, c);
+          app.placeCaretAt(cellBox(blockId, r, c), caret);
+        }
+      };
     }
 
     function focusCell(blockId, r, c) {
@@ -62164,7 +62293,7 @@ module.exports = {
       });
     }
 
-    return { build: build, redraw: redraw, focus: focus, insert: insert, pasteInCell: pasteInCell, startFromTyped: startFromTyped, syncMenu: syncMenu, bind: bind };
+    return { build: build, cellAt: cellAt, redraw: redraw, focus: focus, insert: insert, pasteInCell: pasteInCell, startFromTyped: startFromTyped, syncMenu: syncMenu, bind: bind };
   }
 
   root.WriteOnTableUi = { install: install };
@@ -66274,6 +66403,8 @@ module.exports = {
   var Links = root.WriteOnLinks;
   var Tables = root.WriteOnTables;
 
+  function joined(before, after) { return before + after; }
+
   /** The part, wired to the app context. Returns what app.js calls. */
   function install(app) {
     var el = app.el;
@@ -66339,7 +66470,7 @@ module.exports = {
       var after = document.createRange();
       after.setStartAfter(piece);
       after.collapse(true);
-      return after;
+      return caretOutsidePiece(editable, after); // a picture may be in ghosted words
     }
 
     /**
@@ -66353,17 +66484,21 @@ module.exports = {
       if (kind === 'none' || !range || !blk) return false;
       pushUndoSnapshot();
       markSessionActivity(blockId, 'drafted');
-      var parts = splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range));
-      if (kind === 'blocks') {
-        pasteBlocks(blk, parts, text);
-        return true;
-      }
-      var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
-      blk.variants[blk.activeVariant] = parts.beforeMd + md + parts.afterMd;
-      renderSingleBlock(blockId);
-      caretBeforeTail(blockId, parts.afterMd);
-      saveToStorage();
+      putWords(blk, splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range)), kind, text);
       return true;
+    }
+
+    /**
+     * Text put between the parts a paragraph is cut in, as `kind` (Links.pasteKind) says: a paste's, or a
+     * drop's (src/drop-ui.js), whose words from the page itself ('written') join the bold or code they touch.
+     */
+    function putWords(blk, parts, kind, text) {
+      if (kind === 'blocks') return void pasteBlocks(blk, parts, text);
+      var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
+      blk.variants[blk.activeVariant] = [md, parts.afterMd].reduce(kind === 'written' ? Core.joinMarkdownSegments : joined, parts.beforeMd);
+      renderSingleBlock(blk.id);
+      caretBeforeTail(blk.id, parts.afterMd);
+      saveToStorage();
     }
 
     /** Pasted text, read as Markdown, in place of whole selected paragraphs (`over`, from getMultiSelectedBlockRange). Whether the words went in. */
@@ -66636,17 +66771,460 @@ module.exports = {
     return {
       bindLinkBox: bindLinkBox,
       bindPaste: bindPaste,
+      caretOutsidePiece: caretOutsidePiece,
       linkBareAddressAtCaret: linkBareAddressAtCaret,
       onLinkClick: onLinkClick,
       pasteAt: pasteAt,
       pasteOverBlocks: pasteOverBlocks,
       pastedWords: pastedWords,
+      putWords: putWords,
       startLink: startLink
     };
   }
 
   root.WriteOnLinksUi = { install: install };
 })(typeof window !== 'undefined' ? window : globalThis);
+
+;
+/*
+ * Write_On's drops of words (ADR 0037; stream #188, drop-words). Left to itself the browser puts the HTML it
+ * was given into the paragraph. Here words dragged in from elsewhere go in as a paste of them does, where they
+ * are dropped; words dragged from within the page move, with every take, note, link and picture they hold, or
+ * are copied with the key that copies; and a drop is one undo step. A place to write is a paragraph, a code
+ * block or a table's cell. Dropped in a text field, words go in as the browser puts them, but leave the page by
+ * this code: the title holds only words, so it is given none that hold more. A file, and an Overflow card, are
+ * taken by their own listeners; a finished draft refuses a drop before this hears of it (src/finish-ui.js).
+ * A UI part: app.js builds the app context and calls install(app) once.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var Drops = root.WriteOnDrops;
+  var Links = root.WriteOnLinks;
+
+  var PLACES = '#editorContainer .wo-editable, #editorContainer .wo-cell';
+  var PIECES = '.wo-alt, .wo-ghost, .wo-note, .wo-cite, .wo-math, .wo-inline-image';
+  /** The fields whose text is a card's: Markdown, as the working .md writes it. */
+  var MARKDOWN_FIELDS = '#overflowInput, .wo-card-editor';
+
+  function joined(before, after) { return before + after; }
+
+  function elementOf(node) { return node && node.nodeType === 3 ? node.parentElement : node; }
+
+  /** The nearest element round a node that matches, or null. */
+  function around(node, selector) {
+    var element = elementOf(node);
+    return element && element.closest ? element.closest(selector) : null;
+  }
+
+  function isField(node) { return Boolean(node) && /^(INPUT|TEXTAREA)$/.test(node.tagName); }
+
+  function isCell(box) { return box.classList.contains('wo-cell'); }
+
+  function isCode(box) { return box.classList.contains('wo-code'); }
+
+  function letters(text) { return text.replace(/[\u200B\u2060]/g, ''); }
+
+  function rangeOf(startNode, startOffset, endNode, endOffset) {
+    var range = document.createRange();
+    range.setStart(startNode, startOffset);
+    range.setEnd(endNode, endOffset);
+    return range;
+  }
+
+  /** The words that show before a range in its place, and after it. */
+  function shownBeside(box, range) {
+    return {
+      before: letters(rangeOf(box, 0, range.startContainer, range.startOffset).toString()),
+      after: letters(rangeOf(range.endContainer, range.endOffset, box, box.childNodes.length).toString())
+    };
+  }
+
+  /** The page's own piece round a node, the outermost where one holds another (a picture in ghosted words), or null. */
+  function pieceRound(node, box) {
+    var piece = null;
+    for (var element = elementOf(node); element && element !== box; element = element.parentElement) {
+      if (element.matches(PIECES)) piece = element;
+    }
+    return piece;
+  }
+
+  /**
+   * What a drag of a range takes: each piece it reaches into, whole; and where it is all the words of a link
+   * or of bold, the link or the bold too, so its address goes with it.
+   */
+  function takenBy(box, range) {
+    var grown = range.cloneRange();
+    var starts = pieceRound(grown.startContainer, box);
+    var ends = pieceRound(grown.endContainer, box);
+    if (starts) grown.setStartBefore(starts);
+    if (ends) grown.setEndAfter(ends);
+    for (var mark = elementOf(grown.commonAncestorContainer); mark && mark !== box; mark = mark.parentElement) {
+      var beside = shownBeside(mark, grown);
+      if (beside.before || beside.after) break;
+      grown.selectNode(mark);
+    }
+    return grown;
+  }
+
+  /** Whether the words hold more than words: a take, a note, a link, a picture. */
+  function holdsPieces(range) {
+    return Boolean(range.cloneContents().querySelector(PIECES + ', a'));
+  }
+
+  /** The place on the page under the pointer, inside `box`: its end when the pointer is beside the words. */
+  function caretUnder(ev, box) {
+    var at = null;
+    if (document.caretPositionFromPoint) {
+      var position = document.caretPositionFromPoint(ev.clientX, ev.clientY);
+      at = position && [position.offsetNode, position.offset];
+    } else if (document.caretRangeFromPoint) {
+      var range = document.caretRangeFromPoint(ev.clientX, ev.clientY);
+      at = range && [range.startContainer, range.startOffset];
+    }
+    if (!at || !box.contains(at[0])) at = [box, box.childNodes.length];
+    return rangeOf(at[0], at[1], at[0], at[1]);
+  }
+
+  /** Whether this drop copies: as the browser says, or, where it doesn't, by the key that copies. */
+  function copies(ev) {
+    var effect = ev.dataTransfer.dropEffect;
+    if (effect === 'copy' || effect === 'move') return effect === 'copy';
+    return Boolean(ev.ctrlKey || ev.altKey);
+  }
+
+  /** Whether the drop is a file's: a picture's is taken by its own listener. */
+  function holdsFiles(data) {
+    return Boolean(data.files && data.files.length) || Array.prototype.indexOf.call(data.types || [], 'Files') !== -1;
+  }
+
+  /** Words given by another page or app; null when there are none. A link dragged as one keeps its words and its address. */
+  function fromElsewhere(data) {
+    var url = Links.normalizeUrl(String(data.getData('text/uri-list') || '').split(/\r?\n/)[0]);
+    var words = url ? linkWords(data) : Drops.trimmedLines(data.getData('text/plain') || '');
+    if (url && !Links.looksLikeUrl(words || url)) return { words: Links.markdown(words, url), plain: url, shown: words, whole: true, written: true };
+    words = url || words;
+    return words ? { words: words, plain: words, shown: words, whole: true, written: false } : null;
+  }
+
+  /** The words without their hard line breaks, for a heading or a list's item; a take or a note keeps its own. */
+  function onOneLine(md) {
+    return Core.parseInlineTokens(md).map(function (tok) {
+      return tok.kind === 'text' ? Drops.oneLine(tok.value) : Core.serializeInlineTokens([tok]);
+    }).join('');
+  }
+
+  function linkWords(data) {
+    return new DOMParser().parseFromString(data.getData('text/html') || '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+  }
+
+  function install(app) {
+    var state = app.state;
+
+    /** The words being dragged from within the page, or null: { box, range, text } or { field, start, end, text }, and `clip`, what the browser gave the drag. */
+    var dragged = null;
+    var leaving = false; // while they leave their place as part of a drop
+
+    function blockOf(box) { return app.findBlock(app.activeDoc(), app.blockIdOf(box)); }
+
+    /* ---- What is dragged ---- */
+
+    function fieldWords(field) {
+      if (!isField(field) || !(field.selectionEnd > field.selectionStart)) return null;
+      return { field: field, start: field.selectionStart, end: field.selectionEnd, text: field.value.slice(field.selectionStart, field.selectionEnd) };
+    }
+
+    function pageWords(target) {
+      var range = app.liveRange();
+      var box = range && !range.collapsed ? around(range.commonAncestorContainer, PLACES) : null;
+      if (!box || !range.intersectsNode(target)) return null;
+      return { box: box, range: range.cloneRange(), text: range.toString() };
+    }
+
+    function onDragStart(ev) {
+      dragged = null;
+      leaving = false;
+      state.pointerMouseIsDown = false; // the browser says nothing of the mouse until the drop, nor of its release
+      if (ev.defaultPrevented || state.draggedOverflowId) return;
+      dragged = fieldWords(ev.target) || pageWords(ev.target);
+      if (dragged) dragged.clip = ev.dataTransfer ? ev.dataTransfer.getData('text/plain') : '';
+    }
+
+    function onDragEnd() {
+      dragged = null;
+      leaving = false;
+    }
+
+    /** The page's own words this drop is of; null when it is of anything else, a drag from elsewhere included. */
+    function wordsOf(ev) {
+      var clip = ev.dataTransfer.getData('text/plain');
+      return dragged && (!dragged.clip || dragged.clip === clip) ? dragged : null;
+    }
+
+    /** Whether the words are still on the page as they were picked up. */
+    function stillThere(from) {
+      if (from.field) return from.field.isConnected && from.field.value.slice(from.start, from.end) === from.text;
+      return from.box.isConnected && from.range.toString() === from.text;
+    }
+
+    /* ---- What leaves a place, and what it leaves: { words, plain, whole, leave } ---- */
+
+    function setBlock(blk, text) {
+      blk.variants[blk.activeVariant] = text;
+      app.renderSingleBlock(blk.id);
+      app.markSessionActivity(blk.id, 'drafted');
+      app.nameFromHeading(blk);
+    }
+
+    /** Words of a paragraph, as the draft writes them; in a code block as they show, unless that would lose a take, a note, a link. */
+    function paragraphCut(from) {
+      var range = takenBy(from.box, from.range);
+      var beside = shownBeside(from.box, range);
+      var parts = app.splitEditable(from.box, range, true);
+      var blk = blockOf(from.box);
+      return {
+        words: parts.selectedMd,
+        plain: holdsPieces(range) ? parts.selectedMd : letters(Drops.trimmedLines(from.clip || from.text)),
+        shown: letters(range.toString()) || '.',
+        whole: Drops.wholeWords(beside.before, letters(from.text), beside.after),
+        written: true,
+        leave: function () { setBlock(blk, Core.closeGap(parts.beforeMd, parts.afterMd)); }
+      };
+    }
+
+    function textCut(text, start, end, written, leave) {
+      var words = text.slice(start, end);
+      return { words: words, plain: words, shown: words, whole: Drops.wholeWords(text.slice(0, start), words, text.slice(end)), written: written, leave: leave };
+    }
+
+    function codeCut(from) {
+      var blk = blockOf(from.box);
+      var at = linesAt(from.box, from.range);
+      return textCut(at.text, at.start, at.end, false, function () { setBlock(blk, at.text.slice(0, at.start) + at.text.slice(at.end)); });
+    }
+
+    function cellCut(from) {
+      var at = linesAt(from.box, from.range);
+      return textCut(at.text, at.start, at.end, true, function () { at.put(Core.closeGap(at.text.slice(0, at.start), at.text.slice(at.end))); });
+    }
+
+    /** Text out of a field, by the browser's own editing where it can: the field's Undo then gives it back. */
+    function takeFrom(from) {
+      var field = from.field;
+      var left = Drops.closed(field.value.slice(0, from.start), field.value.slice(from.end));
+      field.focus();
+      field.setSelectionRange(0, field.value.length);
+      typeInField(field, left);
+    }
+
+    function fieldCut(from) {
+      var field = from.field;
+      var cut = textCut(field.value, from.start, from.end, false, function () {
+        if (!field.readOnly && !field.disabled) takeFrom(from);
+      });
+      return Object.assign(cut, { isField: true });
+    }
+
+    /** `text` in place of what is selected in a field, told to the app as typing is. */
+    function typeInField(field, text) {
+      var done = document.execCommand && document.execCommand(text ? 'insertText' : 'delete', false, text);
+      if (done) return;
+      field.setRangeText(text, field.selectionStart, field.selectionEnd, 'end');
+      field.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: text }));
+    }
+
+    function cutOf(from) {
+      if (from.field) return fieldCut(from);
+      if (isCell(from.box)) return cellCut(from);
+      return isCode(from.box) ? codeCut(from) : paragraphCut(from);
+    }
+
+    /* ---- Where they go ---- */
+
+    /** A code block or a cell as one text, where the range is in it, and how to store it again (with the caret `caret` letters in). */
+    function linesAt(box, range) {
+      if (isCell(box)) {
+        var cell = app.cellAt(box);
+        var before = shownBeside(box, range).before;
+        var start = Drops.placeIn(cell.text, box.textContent, before.length);
+        return { text: cell.text, start: start, end: start + range.toString().length, put: cell.put, line: true };
+      }
+      var blk = blockOf(box);
+      return {
+        text: app.serializeEditable(box),
+        start: app.codeLengthTo(box, range.startContainer, range.startOffset),
+        end: app.codeLengthTo(box, range.endContainer, range.endOffset),
+        put: function (text, caret) {
+          setBlock(blk, text);
+          app.placeCaretAt(app.blockEditable(blk.id), caret);
+        }
+      };
+    }
+
+    /** The words into a code block, as plain text, or into a cell, on one line. */
+    function putInLines(at, cut) {
+      var words = at.line ? Drops.oneLine(cut.words) : cut.plain;
+      var around = at.line && cut.whole ? Drops.spaces(at.before, cut.shown, at.after) : ['', ''];
+      var start = at.before + around[0] + words;
+      at.put(start + around[1] + at.after, start.length);
+    }
+
+    /** The words into a paragraph, between the parts it is cut in: the page's own as they are written, others read as a paste is. */
+    function putInParagraph(at, cut) {
+      var around = cut.whole ? Drops.spaces(at.shown.before, cut.shown, at.shown.after) : ['', ''];
+      var parts = { beforeMd: at.before + around[0], afterMd: around[1] + at.after };
+      var words = cut.written ? cut.words : app.pastedWords(cut.words);
+      if (cut.written && !/^(p|quote)$/.test(at.blk.type)) words = onOneLine(words);
+      app.markSessionActivity(at.blk.id, 'drafted');
+      app.putWords(at.blk, parts, cut.written ? 'written' : Links.pasteKind(words, false), words);
+      app.nameFromHeading(at.blk);
+    }
+
+    /** The place words from elsewhere go: what is before it there, what is after it, and how they are put in. */
+    function placeFor(box, range) {
+      if (isCell(box) || isCode(box)) {
+        var at = linesAt(box, range);
+        return Object.assign(at, { before: at.text.slice(0, at.start), after: at.text.slice(at.start), take: putInLines });
+      }
+      var caret = app.caretOutsidePiece(box, range);
+      var parts = app.splitEditable(box, caret, true);
+      return { blk: blockOf(box), before: parts.beforeMd, after: parts.afterMd, shown: shownBeside(box, caret), take: putInParagraph };
+    }
+
+    /** The words' own code or cell as it is without them, cut where they are dropped. */
+    function placeInLines(from, caret) {
+      var at = linesAt(from.box, from.range);
+      var to = linesAt(from.box, caret).start;
+      var back = to < at.start;
+      var cut = back ? [at.text.slice(0, to), at.text.slice(to, at.start), at.text.slice(at.end)] : [at.text.slice(0, at.start), at.text.slice(at.end, to), at.text.slice(to)];
+      return Object.assign(at, Drops.moved(cut[0], cut[1], cut[2], back, at.line ? Core.closeGap : joined), { take: putInLines });
+    }
+
+    /** The words' own paragraph as it is without them, cut where they are dropped. */
+    function placeInParagraph(from, range, caret) {
+      var back = range.comparePoint(caret.startContainer, caret.startOffset) < 0;
+      var words = app.splitEditable(from.box, range, true);
+      var between = app.splitEditable(from.box, back
+        ? rangeOf(caret.startContainer, caret.startOffset, range.startContainer, range.startOffset)
+        : rangeOf(range.endContainer, range.endOffset, caret.startContainer, caret.startOffset), true);
+      var cut = Drops.moved(back ? between.beforeMd : words.beforeMd, between.selectedMd, back ? words.afterMd : between.afterMd, back, Core.closeGap);
+      return Object.assign({ blk: blockOf(from.box), shown: shownBeside(from.box, caret), take: putInParagraph }, cut);
+    }
+
+    /** Words moved within the paragraph, code or cell they are in; dropped on themselves, they stay. */
+    function moveWithin(from, caret) {
+      var inLines = isCell(from.box) || isCode(from.box);
+      var range = inLines ? from.range : takenBy(from.box, from.range);
+      var to = inLines ? caret : app.caretOutsidePiece(from.box, caret);
+      if (range.comparePoint(to.startContainer, to.startOffset) === 0) return;
+      var cut = cutOf(from);
+      app.pushUndoSnapshot();
+      var at = inLines ? placeInLines(from, to) : placeInParagraph(from, range, to);
+      at.take(at, cut);
+    }
+
+    /** Words brought to a place: out of the one they came from, unless they are copied, and in where they are dropped, as one undo step. */
+    function bring(cut, moving, ev, box) {
+      var place = null;
+      if (!cut.words) return;
+      app.pushUndoSnapshot();
+      leaving = moving;
+      // A field tells the app of its change as it is made, which may draw the page again.
+      if (!cut.isField) place = placeFor(box, caretUnder(ev, box));
+      if (moving) cut.leave();
+      if (!place) place = placeFor(box, caretUnder(ev, box));
+      place.take(place, cut);
+      leaving = false;
+    }
+
+    function dropFromElsewhere(ev, box) {
+      var cut = fromElsewhere(ev.dataTransfer);
+      if (!cut) return; // HTML alone: the browser puts it in, and src/inline-read-ui.js reads it back
+      ev.preventDefault();
+      app.clearMultiBlockSelection();
+      bring(cut, false, ev, box);
+      app.saveToStorage();
+    }
+
+    function dropFromPage(ev, box, from) {
+      var moving = !copies(ev);
+      ev.preventDefault();
+      dragged = null;
+      if (!stillThere(from) || !from.text) return;
+      if (moving && from.box === box) moveWithin(from, caretUnder(ev, box));
+      else bring(cutOf(from), moving, ev, box);
+      app.saveToStorage();
+    }
+
+    function onDrop(ev) {
+      var box = around(ev.target, PLACES);
+      if (ev.defaultPrevented || !ev.dataTransfer || !box || holdsFiles(ev.dataTransfer)) return;
+      var from = wordsOf(ev);
+      if (from) dropFromPage(ev, box, from);
+      else dropFromElsewhere(ev, box);
+    }
+
+    /* ---- Into a text field: the browser puts the words in, once they have left the page ---- */
+
+    function losesPieces(from, field) {
+      if (isCell(from.box) || isCode(from.box) || field.matches(MARKDOWN_FIELDS)) return false;
+      return holdsPieces(takenBy(from.box, from.range));
+    }
+
+    /** A field that would lose what the words moved to it hold is given none of them. */
+    function onFieldDrop(ev) {
+      if (!isField(ev.target) || !ev.dataTransfer) return;
+      var from = wordsOf(ev);
+      dragged = from && from.box && stillThere(from) ? from : null;
+      if (!dragged || copies(ev) || app.finishUi.holds() || !losesPieces(dragged, ev.target)) return;
+      ev.preventDefault();
+      app.showToast('Not moved: that field holds only words, and these have a take, a note, a link or a picture');
+    }
+
+    /** The browser is about to take the words out of the page: the page does it, whole pieces and spaces kept right, as one undo step. */
+    function onLeave(ev) {
+      if (ev.inputType !== 'deleteByDrag' || !dragged || !dragged.box || app.finishUi.holds()) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      app.pushUndoSnapshot();
+      dragged.cut = cutOf(dragged);
+      dragged.cut.leave();
+      leaving = true;
+      app.saveToStorage();
+    }
+
+    /** The browser is about to put the page's words in a field: apart from the words there, and in an Overflow field as they are written. */
+    function onArrive(ev) {
+      if (ev.inputType !== 'insertFromDrop' || !dragged || !dragged.box || !isField(ev.target)) return;
+      var field = ev.target;
+      var cut = dragged.cut || cutOf(dragged);
+      var words = field.matches(MARKDOWN_FIELDS) ? cut.words : ev.data;
+      if (!words) return;
+      ev.preventDefault();
+      var around = cut.whole ? Drops.spaces(field.value.slice(0, field.selectionStart), cut.shown, field.value.slice(field.selectionEnd)) : ['', ''];
+      typeInField(field, around[0] + words + around[1]);
+    }
+
+    function bind() {
+      var page = app.el('editorContainer');
+      document.addEventListener('dragstart', onDragStart);
+      document.addEventListener('dragend', onDragEnd, true);
+      page.addEventListener('drop', onDrop);
+      page.addEventListener('beforeinput', onLeave, true);
+      document.addEventListener('drop', onFieldDrop);
+      document.addEventListener('beforeinput', onArrive, true);
+    }
+
+    return {
+      bind: bind,
+      /** Whether a field's words are changing as part of a drop, whose undo step has them (src/overflow-ui.js). */
+      moving: function () { return leaving; }
+    };
+  }
+
+  root.WriteOnDropUi = { install: install };
+})(globalThis);
 
 ;
 /*
@@ -66925,6 +67503,7 @@ module.exports = {
     function wireOverflowCardDrag(cardEl, card) {
       cardEl.setAttribute('draggable', 'true');
       cardEl.addEventListener('dragstart', function (ev) {
+        if (ev.target !== cardEl) return; // words of its text being edited, not the card
         state.draggedOverflowId = card.id;
         cardEl.classList.add('is-dragging');
         if (ev.dataTransfer) {
@@ -66942,6 +67521,13 @@ module.exports = {
         state.draggedOverflowId = null;
         cardEl.classList.remove('is-dragging');
       });
+    }
+
+    /** What a card keeps when words dragged out of it go in the page, whose undo step has them; with none left, it goes, as at Use. */
+    function dragOut(card, left) {
+      var cards = activeDoc().overflow;
+      if (left) card.text = OverflowCards.edited(card.text, left);
+      else cards.splice(cards.indexOf(card), 1);
     }
 
     /**
@@ -66967,8 +67553,11 @@ module.exports = {
         if (done) return;
         done = true;
         var nextVal = ta.value.trim();
-        app.noteStepsLeft(activeDoc());
-        if (keep && nextVal) card.text = OverflowCards.edited(card.text, nextVal);
+        if (app.movingWords()) dragOut(card, nextVal);
+        else {
+          app.noteStepsLeft(activeDoc());
+          if (keep && nextVal) card.text = OverflowCards.edited(card.text, nextVal);
+        }
         renderOverflowDrawer();
         refreshStatsAndLabIndicators();
         saveToStorage();
@@ -67108,7 +67697,7 @@ module.exports = {
       if (el('overflowScratchpad')) {
         el('overflowScratchpad').addEventListener('input', function (e) {
           var meta = activeMeta();
-          app.noteStepsLeft(activeDoc());
+          if (!app.movingWords()) app.noteStepsLeft(activeDoc());
           meta.overflowNotes = e.target.value;
           scheduleSave();
         });
@@ -70604,7 +71193,7 @@ module.exports = {
       bindSpelling();
     }
 
-    return { bind: bind, open: openContextMenu, pasteInCode: pasteInCode };
+    return { bind: bind, codeLengthTo: codeLengthTo, open: openContextMenu, pasteInCode: pasteInCode };
   }
 
   root.WriteOnContextMenuUi = { install: install };
@@ -73251,6 +73840,71 @@ module.exports = {
     return written !== null ? written : joinChildren(rootNode);
   }
 
+  /*
+   * HTML the page never draws, which a browser puts in by itself: what its own menu or dictation enters, a
+   * drag by touch, what its undo brings back. Words that a block element or a plain br parts are read back
+   * with a space between them. A br beside no words, or beside a space, is one browsers leave while someone
+   * types, and is nothing.
+   */
+
+  var PARTS = Formats.LINE_TAGS.concat(['br:not(.wo-br)']).join(',');
+
+  /** Put a space at each place in `rootNode` where only such an element parts two words. The spaces put in. */
+  function partWords(rootNode) {
+    var spaces = [];
+    var last = ''; // the last character before here
+    var gap = null; // where the first such element since then stands
+    function parted(parent, before) {
+      if (/\S/.test(last) && !gap) gap = { parent: parent, before: before };
+    }
+    function words(text) {
+      if (gap && /^\S/.test(text)) spaces.push(gap.parent.insertBefore(document.createTextNode(' '), gap.before));
+      gap = null;
+      last = text.slice(-1);
+    }
+    function walkChildren(node) {
+      for (var child = node.firstChild; child; child = child.nextSibling) walk(child);
+    }
+    function walkElement(node) {
+      if (hasAny(node, PIECE_CLASSES)) return words('.'); // any letter: a piece is read whole
+      if (node.tagName === 'BR') return has(node, 'wo-br') ? words('\n') : parted(node.parentNode, node);
+      var own = Formats.onOwnLine(node.tagName);
+      if (own) parted(node.parentNode, node);
+      walkChildren(node);
+      return own && parted(node.parentNode, node.nextSibling);
+    }
+    function walk(node) {
+      if (node.nodeType === 1) return void walkElement(node);
+      var text = node.nodeType === 3 ? letters(node.nodeValue) : '';
+      if (text) words(text);
+    }
+    walkChildren(rootNode);
+    return spaces;
+  }
+
+  /** The same place, [node, offset], once `spaces` are in: one put in just there comes after it. */
+  function pastSpaces(place, spaces) {
+    return spaces.reduce(function (at, space) {
+      var before = space.parentNode === at[0] && Array.prototype.indexOf.call(at[0].childNodes, space) < at[1];
+      return before ? [at[0], at[1] + 1] : at;
+    }, place);
+  }
+
+  function rangeOf(from, to) {
+    var range = document.createRange();
+    range.setStart(from[0], from[1]);
+    range.setEnd(to[0], to[1]);
+    return range;
+  }
+
+  /** The element, or, when a browser has parted words in it, a copy of it with them spaced. */
+  function spacedCopy(editable) {
+    if (!editable.querySelector(PARTS)) return editable;
+    var copy = editable.cloneNode(true);
+    partWords(copy);
+    return copy;
+  }
+
   /** The page's own piece (a take, ghosted words, a note, a citation, maths, a picture) the node is in, or null. */
   function findAtomicTokenInEditable(node, editable) {
     var cur = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
@@ -73373,7 +74027,7 @@ module.exports = {
     /** What a block's editable holds, as it is stored. */
     function serializeEditableDom(editable) {
       if (has(editable, 'wo-code')) return app.codeText(editable);
-      var md = app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, serializeDomNodes(editable, true));
+      var md = app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, serializeDomNodes(spacedCopy(editable), true));
       return md.replace(/(\\\n)+$/, '');
     }
 
@@ -73407,10 +74061,25 @@ module.exports = {
       return rest.toString() === '' && !rest.cloneContents().querySelector('br, img, .wo-math, .wo-inline-image');
     }
 
-    /** The paragraph's Markdown before the range, in it and after it, and the range as it was cut: never inside a piece. */
-    function splitEditableSelectionMarkdown(editable, range) {
-      var normRange = roundPieces(range, editable);
+    /**
+     * The paragraph's Markdown before the range, in it and after it, and the range as it was cut: never
+     * inside a piece. The three joined again are what reading it whole gives, words a browser parted included.
+     * `apart` is for parts that go to different places (src/drop-ui.js): the spaces at their edges stand outside
+     * their bold and italic, which would else not be read as such beside other words.
+     */
+    function splitEditableSelectionMarkdown(editable, range, apart) {
+      var whole = roundPieces(range, editable);
+      if (!editable.querySelector(PARTS)) return cutAt(editable, whole, apart);
+      var from = [whole.startContainer, whole.startOffset];
+      var to = [whole.endContainer, whole.endOffset];
+      var spaces = partWords(editable);
+      var parts = cutAt(editable, rangeOf(pastSpaces(from, spaces), pastSpaces(to, spaces)), apart);
+      spaces.forEach(function (space) { space.remove(); });
+      parts.range = rangeOf(from, to);
+      return parts;
+    }
 
+    function cutAt(editable, normRange, apart) {
       var beforeRange = document.createRange();
       beforeRange.setStart(editable, 0);
       beforeRange.setEnd(normRange.startContainer, normRange.startOffset);
@@ -73420,9 +74089,9 @@ module.exports = {
       afterRange.setEnd(editable, editable.childNodes.length);
 
       return {
-        beforeMd: app.hiddenQuoteMark(editable) + serializeDomNodes(beforeRange.cloneContents()),
-        selectedMd: serializeDomNodes(copyInStyle(normRange, editable)),
-        afterMd: app.withQuoteClosing(editable, serializeDomNodes(afterRange.cloneContents())),
+        beforeMd: app.hiddenQuoteMark(editable) + serializeDomNodes(beforeRange.cloneContents(), apart),
+        selectedMd: serializeDomNodes(copyInStyle(normRange, editable), apart),
+        afterMd: app.withQuoteClosing(editable, serializeDomNodes(afterRange.cloneContents(), apart)),
         range: normRange
       };
     }
@@ -73455,6 +74124,7 @@ module.exports = {
       selectPlainOffsetRangeInEditable: selectPlainOffsetRangeInEditable,
       serializeDomNodes: serializeDomNodes,
       serializeEditableDom: serializeEditableDom,
+      spacedCopy: spacedCopy,
       splitEditableSelectionMarkdown: splitEditableSelectionMarkdown
     };
   }
@@ -73620,14 +74290,27 @@ module.exports = {
 
     /** A code block's text from the page: line breaks as the browser left them, less the extra one at the end. */
     function codeText(editable) {
-      function walk(node, first) {
-        if (node.nodeType === 3) return node.nodeValue;
-        if (node.tagName === 'BR') return '\n';
-        var inner = Array.prototype.map.call(node.childNodes, function (c, i) { return walk(c, i === 0); }).join('');
-        return /^(DIV|P)$/.test(node.tagName) && !first ? '\n' + inner : inner;
-      }
-      var text = walk(editable, true).replace(/[\u200B\u2060]/g, '');
+      var text = codeOf(editable).replace(/[\u200B\u2060]/g, '');
       return text.slice(-1) === '\n' ? text.slice(0, -1) : text;
+    }
+
+    function codeOf(node) {
+      if (node.nodeType === 3) return node.nodeValue;
+      return node.tagName === 'BR' ? '\n' : codeLines(node);
+    }
+
+    /** What an element of the code holds: an element that stands on its own line starts one, and so does what follows it. */
+    function codeLines(parent) {
+      var out = '';
+      var closed = false;
+      Array.prototype.forEach.call(parent.childNodes, function (child, i) {
+        var inner = codeOf(child);
+        var own = Formats.onOwnLine(child.tagName);
+        if (i > 0 && (own || (closed && /[^\n]$/.test(out) && /^[^\n]/.test(inner)))) out += '\n';
+        out += inner;
+        closed = own;
+      });
+      return out;
     }
 
     function appendFormattedRuns(parent, text) {
@@ -74474,6 +75157,7 @@ module.exports = {
     findAtomicTokenInEditable: inlineReadUi.findAtomicTokenInEditable,
     serializeDomNodes: inlineReadUi.serializeDomNodes,
     serializeEditable: serializeEditableDom,
+    spacedCopy: inlineReadUi.spacedCopy,
     splitEditable: splitEditableSelectionMarkdown
   });
 
@@ -75409,6 +76093,7 @@ module.exports = {
     onlyPanelWhenNarrow: onlyPanelWhenNarrow,
     syncOpenDrawersLayout: syncOpenDrawersLayout,
     renderHandInk: renderHandInk,
+    movingWords: function () { return dropUi.moving(); }, // installed later
     toggleSidePanel: function (tab, force) { sourceCardsUi.toggle(tab, force); }
   });
   var overflowUi = globalThis.WriteOnOverflowUi.install(appContext);
@@ -76600,6 +77285,18 @@ module.exports = {
     return true;
   }
 
+  /** The first heading's words, once changed, are the draft's title. */
+  function nameFromHeading(block) {
+    var doc = activeDoc();
+    if (block.type !== 'h1' || findBlockIndex(doc, block.id) !== 0 || block.ghosted) return;
+    // Emptied, the draft is untitled again: "Untitled draft" shows as a placeholder (WH17).
+    var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(block.variants[block.activeVariant])).trim();
+    doc.title = cleanTitle;
+    el('docTitleInput').value = cleanTitle;
+    document.title = DraftLists.windowTitle(cleanTitle);
+    state.titleTyped = true; // the Library names the draft once typing pauses (ED-04, ED-03)
+  }
+
   function wireEditableEvents(editable, blockId) {
     var dirtySinceFocus = false;
 
@@ -76726,15 +77423,7 @@ module.exports = {
         }
       }
 
-      // Sync title if editing first H1
-      if (block.type === 'h1' && findBlockIndex(doc, blockId) === 0 && !block.ghosted) {
-        // Emptied, the draft is untitled again: "Untitled draft" shows as a placeholder (WH17).
-        var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(serialized)).trim();
-        doc.title = cleanTitle;
-        el('docTitleInput').value = cleanTitle;
-        document.title = DraftLists.windowTitle(cleanTitle);
-        state.titleTyped = true; // the Library names the draft once typing pauses (ED-04, ED-03)
-      }
+      nameFromHeading(block);
 
       typingPause.soon();
 
@@ -80238,6 +80927,7 @@ module.exports = {
     contextMenuUi.bind();
     bindMultiBlockSelectionEvents();
     bindImageMathAndPublishUi();
+    dropUi.bind();
 
     document.addEventListener('pointerdown', draftsUi.closePageTagsOutside);
 
@@ -80494,6 +81184,16 @@ module.exports = {
   var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
+  // Words dragged into the draft and within it (src/drop-ui.js).
+  Object.assign(appContext, {
+    blockIdOf: function (box) { return box.closest('.wo-block').getAttribute('data-block-id'); },
+    caretOutsidePiece: linksUi.caretOutsidePiece,
+    cellAt: tableUi.cellAt,
+    codeLengthTo: contextMenuUi.codeLengthTo,
+    nameFromHeading: nameFromHeading,
+    putWords: linksUi.putWords
+  });
+  var dropUi = globalThis.WriteOnDropUi.install(appContext);
   // The page for the keyboard and a screen reader: one Tab stop, named handles and their menu's key,
   // headings, the view switch's arrows (src/page-keys-ui.js, ADR 0062).
   appContext.blockKind = inlineRenderUi.blockKind;

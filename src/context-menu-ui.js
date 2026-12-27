@@ -886,7 +886,7 @@
       bindSpelling();
     }
 
-    return { bind: bind, open: openContextMenu, pasteInCode: pasteInCode };
+    return { bind: bind, codeLengthTo: codeLengthTo, open: openContextMenu, pasteInCode: pasteInCode };
   }
 
   root.WriteOnContextMenuUi = { install: install };
