@@ -59,6 +59,12 @@ Per "Boundaries" in `CLAUDE.md`. Each font's own licence record was read from th
 | Liberation Sans | Not established: the file is version 1.05 (2007), older than the release under the OFL | **No** |
 | Xiaolai (CJK) | SIL OFL 1.1, but 13 MB | **No** |
 
+**Looked at again on 27 December 2026 (K6, fq-15).** The owner answered that Excalifont is OFL and pointed to https://plus.excalidraw.com/excalifont. No text read that day grants a licence for the font, so it stays out:
+
+- that page could not be fetched: the session's network does not allow the host;
+- the seven files in the pinned 0.18.1 package, and in the later build `0.18.0-6917251` (the registry's `next`), name "Copyright (c) 2024 by Excalidraw. All rights reserved." and have no licence or licence address record (name IDs 13 and 14), where Virgil's file carries the whole OFL;
+- the repository's `packages/excalidraw/fonts/` and `fonts/Excalifont/` listings showed no licence file, and its root `LICENSE` (MIT, "Copyright (c) 2020 Excalidraw") does not mention fonts.
+
 A font left out is given no address, so nothing is asked for; text set in it falls back to the system's font. Because Excalifont is out, new text starts in Virgil. If the owner establishes Excalifont's licence, adding it is one line in `scripts/build-drawing.js` (`FONTS`). The build writes every bundled package's licence text into `THIRD-PARTY-LICENSES.txt` (89 packages: MIT, Apache-2.0, 0BSD, CC0-1.0, and pako's MIT and Zlib) and stops on a licence that is not on its list.
 
 ### 5. `drawing/` is committed, like `write_on.html` (G1)
