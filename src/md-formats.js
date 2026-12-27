@@ -362,7 +362,19 @@
     return { open: opening.mark, words: closing.rest, close: closing.mark, tail: closing.tail };
   }
 
+  /** The elements HTML from elsewhere puts its lines and cells in, less the plain br. None of them is ever drawn in a paragraph. */
+  var LINE_TAGS = ['address', 'article', 'aside', 'blockquote', 'caption', 'dd', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure', 'footer', 'form',
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul'];
+  var IS_LINE_TAG = LINE_TAGS.reduce(function (set, tag) {
+    set[tag.toUpperCase()] = true;
+    return set;
+  }, {});
+
+  /** Whether an element of this name stands on lines of its own. */
+  function onOwnLine(tagName) { return IS_LINE_TAG[tagName] === true; }
+
   var WriteOnFormats = {
+    onOwnLine: onOwnLine,
     MAX_LEVEL: MAX_LEVEL,
     isItem: isItem,
     levelOf: levelOf,

@@ -155,14 +155,27 @@
 
     /** A code block's text from the page: line breaks as the browser left them, less the extra one at the end. */
     function codeText(editable) {
-      function walk(node, first) {
-        if (node.nodeType === 3) return node.nodeValue;
-        if (node.tagName === 'BR') return '\n';
-        var inner = Array.prototype.map.call(node.childNodes, function (c, i) { return walk(c, i === 0); }).join('');
-        return /^(DIV|P)$/.test(node.tagName) && !first ? '\n' + inner : inner;
-      }
-      var text = walk(editable, true).replace(/[\u200B\u2060]/g, '');
+      var text = codeOf(editable).replace(/[\u200B\u2060]/g, '');
       return text.slice(-1) === '\n' ? text.slice(0, -1) : text;
+    }
+
+    function codeOf(node) {
+      if (node.nodeType === 3) return node.nodeValue;
+      return node.tagName === 'BR' ? '\n' : codeLines(node);
+    }
+
+    /** What an element of the code holds: an element that stands on its own line starts one, and so does what follows it. */
+    function codeLines(parent) {
+      var out = '';
+      var closed = false;
+      Array.prototype.forEach.call(parent.childNodes, function (child, i) {
+        var inner = codeOf(child);
+        var own = Formats.onOwnLine(child.tagName);
+        if (i > 0 && (own || (closed && /[^\n]$/.test(out) && /^[^\n]/.test(inner)))) out += '\n';
+        out += inner;
+        closed = own;
+      });
+      return out;
     }
 
     function appendFormattedRuns(parent, text) {

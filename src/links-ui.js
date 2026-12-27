@@ -11,6 +11,8 @@
   var Links = root.WriteOnLinks;
   var Tables = root.WriteOnTables;
 
+  function joined(before, after) { return before + after; }
+
   /** The part, wired to the app context. Returns what app.js calls. */
   function install(app) {
     var el = app.el;
@@ -76,7 +78,7 @@
       var after = document.createRange();
       after.setStartAfter(piece);
       after.collapse(true);
-      return after;
+      return caretOutsidePiece(editable, after); // a picture may be in ghosted words
     }
 
     /**
@@ -90,17 +92,21 @@
       if (kind === 'none' || !range || !blk) return false;
       pushUndoSnapshot();
       markSessionActivity(blockId, 'drafted');
-      var parts = splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range));
-      if (kind === 'blocks') {
-        pasteBlocks(blk, parts, text);
-        return true;
-      }
-      var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
-      blk.variants[blk.activeVariant] = parts.beforeMd + md + parts.afterMd;
-      renderSingleBlock(blockId);
-      caretBeforeTail(blockId, parts.afterMd);
-      saveToStorage();
+      putWords(blk, splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range)), kind, text);
       return true;
+    }
+
+    /**
+     * Text put between the parts a paragraph is cut in, as `kind` (Links.pasteKind) says: a paste's, or a
+     * drop's (src/drop-ui.js), whose words from the page itself ('written') join the bold or code they touch.
+     */
+    function putWords(blk, parts, kind, text) {
+      if (kind === 'blocks') return void pasteBlocks(blk, parts, text);
+      var md = kind === 'link' ? Links.markdown(parts.selectedMd, Links.normalizeUrl(text)) : text;
+      blk.variants[blk.activeVariant] = [md, parts.afterMd].reduce(kind === 'written' ? Core.joinMarkdownSegments : joined, parts.beforeMd);
+      renderSingleBlock(blk.id);
+      caretBeforeTail(blk.id, parts.afterMd);
+      saveToStorage();
     }
 
     /** Pasted text, read as Markdown, in place of whole selected paragraphs (`over`, from getMultiSelectedBlockRange). Whether the words went in. */
@@ -373,11 +379,13 @@
     return {
       bindLinkBox: bindLinkBox,
       bindPaste: bindPaste,
+      caretOutsidePiece: caretOutsidePiece,
       linkBareAddressAtCaret: linkBareAddressAtCaret,
       onLinkClick: onLinkClick,
       pasteAt: pasteAt,
       pasteOverBlocks: pasteOverBlocks,
       pastedWords: pastedWords,
+      putWords: putWords,
       startLink: startLink
     };
   }
