@@ -33,7 +33,6 @@
   var Shelves = globalThis.WriteOnShelves;
   var ProblemLog = globalThis.WriteOnProblemLog;
   var Positioning = globalThis.WriteOnPositioning;
-  var Rhythm = globalThis.WriteOnRhythm;
   var Readability = globalThis.WriteOnReadability;
   var ReadAloud = globalThis.WriteOnReadAloud;
   var Preflight = globalThis.WriteOnPreflight;
@@ -268,7 +267,6 @@
     aiAzure: aiAzure,
     aiTransport: aiTransport,
     focusBlock: focusBlock,
-    renderPageBlocks: renderPageBlocks,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
     settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
@@ -307,7 +305,6 @@
     phraseListIds: phraseListIds,
     plainParagraphs: function (doc) { return labFindingsUi.plainParagraphs(doc); },
     renderLabDrawer: function () { return labDrawerUi.renderLabDrawer(); },
-    renderSingleBlock: renderSingleBlock,
     showMeButton: function (label, show) { return labFindingsUi.showMeButton(label, show); },
     // What the hosted app's account and sync places still use of app.js: the settings and drafts they
     // touch, and what the hosted app's server places (src/hosted-ui.js) need of it.
@@ -359,7 +356,14 @@
     findBlockIndex: findBlockIndex
   };
 
-  // Undo and Redo (src/undo-ui.js), installed first: many parts are handed these.
+  // The page's blocks (src/page-blocks-ui.js), installed before every other part: many keep these as they are installed.
+  var pageBlocksUi = globalThis.WriteOnPageBlocksUi.install(appContext);
+  var moveBlock = pageBlocksUi.moveBlock;
+  var renderPageBlocks = pageBlocksUi.renderPageBlocks;
+  var renderSingleBlock = pageBlocksUi.renderSingleBlock;
+  Object.assign(appContext, { renderPageBlocks: renderPageBlocks, renderSingleBlock: renderSingleBlock });
+
+  // Undo and Redo (src/undo-ui.js), installed next: many parts are handed these.
   Object.assign(appContext, {
     // What it uses of app.js.
     closeAllPopoversExcept: closeAllPopoversExcept,
@@ -1830,334 +1834,6 @@
     }
     if (went) noteBackedUp();
     return bytes;
-  }
-
-  function renderBlockGutterDecorations(gutter, block) {
-    var oldRail = gutter.querySelector('.wo-para-rail');
-    if (oldRail && oldRail.parentNode) oldRail.parentNode.removeChild(oldRail);
-    earPassUi.renderStumbleBadge(gutter, block.id);
-
-    if (block.variants.length > 1) {
-      var rail = document.createElement('div');
-      rail.className = 'wo-para-rail';
-      rail.title = 'Paragraph variation track';
-
-      var dots = document.createElement('div');
-      dots.className = 'wo-para-rail-dots';
-      for (var d = 0; d < block.variants.length; d += 1) {
-        (function (takeIdx) {
-          var dot = document.createElement('span');
-          dot.className = 'wo-para-rail-dot' + (takeIdx === block.activeVariant ? ' is-active' : '');
-          dot.title = 'Switch to paragraph take ' + (takeIdx + 1);
-          dot.addEventListener('click', function (ev) {
-            ev.stopPropagation();
-            var blk = findBlock(activeDoc(), block.id);
-            if (!blk) return;
-            blk.activeVariant = takeIdx;
-            renderSingleBlock(block.id);
-            if (state.altTarget && state.altTarget.blockId === block.id) {
-              if (state.altTarget.mode === 'block') renderAltPopoverContent();
-              else {
-                el('altPopover').classList.add('wo-hidden');
-                state.altTarget = null;
-              }
-            }
-            if (Audio) Audio.playTick(takeIdx);
-            scheduleSave();
-          });
-          dots.appendChild(dot);
-        })(d);
-      }
-
-      var bar = document.createElement('div');
-      bar.className = 'wo-para-rail-bar';
-      rail.appendChild(dots);
-      rail.appendChild(bar);
-      gutter.insertBefore(rail, gutter.firstChild);
-    }
-  }
-
-  /** What each mark on a rhythm bar means: its flag in src/rhythm.js, its class and its words. */
-  var RHYTHM_MARKS = [
-    { flag: 'shortRun', className: 'is-short-run', text: 'one of a run of short sentences' },
-    { flag: 'evenRun', className: 'is-even', text: 'one of a run of sentences much the same length' },
-    { flag: 'opener', className: 'is-opener', text: 'opens like the sentence next to it' },
-    { flag: 'longest', className: 'is-longest', text: 'the longest in the draft' }
-  ];
-
-  /** One sentence's bar on the rhythm rail: a pixel a word, its marks as classes and in its title. */
-  function rhythmBar(s, idx) {
-    var marks = RHYTHM_MARKS.filter(function (m) { return s[m.flag]; });
-    var row = document.createElement('div');
-    row.className = 'wo-cadence-bar-row';
-    row.title = ['Sentence ' + (idx + 1) + ': ' + s.words + (s.words === 1 ? ' word' : ' words')].concat(
-      marks.map(function (m) { return m.text; })).join(', ');
-    var bar = document.createElement('div');
-    bar.className = ['wo-cadence-bar'].concat(marks.map(function (m) { return m.className; })).join(' ');
-    bar.style.width = Rhythm.barWidth(s.words) + 'px';
-    var len = document.createElement('span');
-    len.className = 'wo-cadence-len';
-    len.textContent = s.words + 'w';
-    row.appendChild(bar);
-    row.appendChild(len);
-    return row;
-  }
-
-  /**
-   * The rail beside a paragraph: the rhythm view's bar per sentence (writing help item 3, built on
-   * the Cadence & Breath Map's rail, which it replaces) and the Abstraction Thermometer's pill.
-   * While the rhythm view is on every paragraph but a rule has a rail, a heading's empty, so the
-   * text lines up.
-   */
-  function renderBlockCadenceRail(blockEl, block) {
-    var old = blockEl.querySelector('.wo-cadence-rail');
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-    if (block.type === 'hr') return;
-    var rhythmOn = Boolean(state.craftCadence);
-    var absRow = null;
-    if (state.craftAbstract && Array.isArray(state.abstractReport)) {
-      absRow = state.abstractReport.find(function (a) {
-        return a.blockId === block.id;
-      });
-    }
-    if (!rhythmOn && !absRow) return;
-
-    var rail = document.createElement('div');
-    rail.className = 'wo-cadence-rail';
-    var row = rhythmOn ? Rhythm.forBlock(rhythmReport(activeDoc()), block.id) : null;
-    if (row) {
-      rail.setAttribute('aria-label', 'Sentence lengths');
-      row.sentences.forEach(function (s, idx) { rail.appendChild(rhythmBar(s, idx)); });
-    }
-
-    if (absRow) {
-      var pill = document.createElement('span');
-      pill.className = 'wo-abstract-pill' + (absRow.isAbstractHeavy ? ' is-cool' : '');
-      pill.textContent = absRow.label;
-      rail.appendChild(pill);
-    }
-
-    // Before a list item's marker, so the indent moves the text but not the rail: every block's
-    // rail stays in one column (the owner's decision of 14 December 2026, slice U11a).
-    var before = blockEl.querySelector('.wo-list-marker') || blockEl.querySelector('.wo-editable');
-    if (before) before.parentNode.insertBefore(rail, before);
-    else blockEl.appendChild(rail);
-  }
-
-  function moveBlock(blockId, delta) {
-    var doc = activeDoc();
-    var idx = findBlockIndex(doc, blockId);
-    if (idx === -1) return false;
-    var nextIdx = idx + delta;
-    if (nextIdx < 0 || nextIdx >= doc.blocks.length) return false;
-    pushUndoSnapshot();
-    var item = doc.blocks.splice(idx, 1)[0];
-    doc.blocks.splice(nextIdx, 0, item);
-    renderPageBlocks();
-    saveToStorage();
-    showToast(delta < 0 ? 'Moved paragraph up' : 'Moved paragraph down');
-    return true;
-  }
-
-  /** What the page draws: the draft, or, while Time-Lapse shows one of its snapshots, that snapshot. */
-  function pageDraft(doc) {
-    var shown = state.timelapse && state.timelapse.docId === doc.id ? state.timelapse.shown : null;
-    return shown ? Object.assign({}, doc, { blocks: shown }) : doc;
-  }
-
-  function renderPageBlocks() {
-    var live = activeDoc();
-    if (!live) return;
-    earPassUi.keepToPage();
-    var doc = pageDraft(live);
-
-    if (state.craftAbstract && Guides.analyzeAbstraction) state.abstractReport = Guides.analyzeAbstraction(doc);
-    else state.abstractReport = [];
-    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Guides.analyzeLabGuideLenses) {
-      state.labLensReport = Guides.analyzeLabGuideLenses(doc, state.activeLabLenses);
-    } else {
-      state.labLensReport = null;
-    }
-    refreshStyleReport(doc);
-
-    el('docTitleInput').value = DraftLists.isUntitled(doc.title) ? '' : doc.title;
-    document.title = DraftLists.windowTitle(doc.title);
-    finishUi.render(doc);
-    draftsUi.renderPageTags();
-    var container = el('editorContainer');
-    container.innerHTML = '';
-    // A snapshot on show is a picture of the past, not a place to type (the draft is not touched).
-    container.toggleAttribute('inert', doc !== live);
-
-    var listNumbers = Formats.numbers(doc.blocks);
-    for (var i = 0; i < doc.blocks.length; i += 1) {
-      var block = doc.blocks[i];
-
-      var blockEl = document.createElement('div');
-      blockEl.className = 'wo-block' + (block.ghosted ? ' is-ghosted' : '') + (block.fullwidth ? ' is-fullwidth' : '');
-      if (state.sessionTouchedBlocks[block.id]) blockEl.classList.add('is-session-touched');
-      blockEl.setAttribute('data-block-id', block.id);
-      blockEl.setAttribute('data-type', block.type);
-      if (Formats.levelOf(block) > 0) blockEl.setAttribute('data-indent', String(Formats.levelOf(block)));
-
-      // Drag-drop Overflow card directly onto a draft block
-      (function (bId, bNode) {
-        bNode.addEventListener('dragover', function (ev) {
-          if (!state.draggedOverflowId) return;
-          ev.preventDefault();
-          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-        });
-        bNode.addEventListener('drop', function (ev) {
-          var ovId = state.draggedOverflowId;
-          if (!ovId && ev.dataTransfer) ovId = ev.dataTransfer.getData('text/wo-overflow-id');
-          if (!ovId) return;
-          ev.preventDefault();
-          state.draggedOverflowId = null;
-          state.activeBlockId = bId;
-          insertOverflowCard(ovId);
-        });
-      })(block.id, blockEl);
-      bindParagraphHover(block.id, blockEl);
-
-      // Left Margin Gutter
-      var gutter = document.createElement('div');
-      gutter.className = 'wo-block-gutter';
-      var gutterBtn = document.createElement('button');
-      gutterBtn.type = 'button';
-      gutterBtn.className = 'wo-gutter-btn';
-      gutterBtn.title = 'Block actions & paragraph takes';
-
-      if (block.variants.length > 1) {
-        gutterBtn.classList.add('has-badge', 'has-alts');
-        gutterBtn.textContent = block.activeVariant + 1 + '/' + block.variants.length;
-      } else {
-        gutterBtn.textContent = '⋮';
-      }
-
-      // The button is passed in: `gutterBtn` is reassigned for each block, so the click would
-      // otherwise anchor to the last block's gutter (found in slice 15f).
-      (function (bId, btn) {
-        btn.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          var blk = findBlock(activeDoc(), bId);
-          if (blk && blk.variants.length > 1 && !ev.shiftKey) {
-            openBlockAltPopover(bId, btn);
-          } else {
-            openBlockMenu(bId, btn);
-          }
-        });
-      })(block.id, gutterBtn);
-
-      gutter.appendChild(gutterBtn);
-      renderBlockGutterDecorations(gutter, block);
-      blockEl.appendChild(gutter);
-
-      // Spine Reorder Controls
-      var spineCtrl = document.createElement('div');
-      spineCtrl.className = 'wo-spine-controls';
-      var upBtn = document.createElement('button');
-      upBtn.type = 'button';
-      upBtn.className = 'wo-spine-move';
-      upBtn.textContent = '↑';
-      upBtn.title = 'Move paragraph up';
-      var downBtn = document.createElement('button');
-      downBtn.type = 'button';
-      downBtn.className = 'wo-spine-move';
-      downBtn.textContent = '↓';
-      downBtn.title = 'Move paragraph down';
-      (function (bId) {
-        upBtn.addEventListener('click', function () {
-          moveBlock(bId, -1);
-        });
-        downBtn.addEventListener('click', function () {
-          moveBlock(bId, 1);
-        });
-      })(block.id);
-      spineCtrl.appendChild(upBtn);
-      spineCtrl.appendChild(downBtn);
-      blockEl.appendChild(spineCtrl);
-
-      if (Formats.isItem(block)) {
-        var marker = document.createElement('span');
-        marker.className = 'wo-list-marker';
-        marker.textContent = block.type === 'ol' ? listNumbers[i] + '.' : BULLETS[Formats.levelOf(block)];
-        blockEl.appendChild(marker);
-      }
-
-      if (block.type === 'hr') {
-        var hr = document.createElement('div');
-        hr.className = 'wo-hr-line';
-        blockEl.appendChild(hr);
-      } else if (block.type === 'table') {
-        blockEl.appendChild(tableUi.build(block));
-      } else {
-        var editable = createEditableContent(block);
-        wireEditableEvents(editable, block.id);
-        blockEl.appendChild(editable);
-        if (block.type !== 'code') applyDecorativeOverlaysToBlock(editable, block);
-      }
-
-      renderBlockCadenceRail(blockEl, block);
-      container.appendChild(blockEl);
-    }
-
-    refreshStatsAndLabIndicators();
-    if (typeof refreshMultiBlockSelectionClasses === 'function') refreshMultiBlockSelectionClasses();
-    if (state.altTarget && state.altTarget.mode === 'inline' && typeof syncAltTargetDomIdsForBlock === 'function') {
-      syncAltTargetDomIdsForBlock(state.altTarget.blockId);
-    }
-    markCaretBlock(state.activeBlockId);
-    pageKeysUi.afterRender();
-    draftsUi.renderDraftsList();
-    refreshSkimIfShown();
-  }
-
-  var BULLETS = ['\u2022', '\u25e6', '\u25aa'];
-
-  function renderSingleBlock(blockId) {
-    var doc = activeDoc();
-    var block = findBlock(doc, blockId);
-    if (!block) return;
-    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
-    if (!blockEl) {
-      renderPageBlocks();
-      return;
-    }
-
-    if (state.craftAbstract && Guides.analyzeAbstraction) state.abstractReport = Guides.analyzeAbstraction(doc);
-    if (state.activeLabLenses && state.activeLabLenses.length > 0 && Guides.analyzeLabGuideLenses) {
-      state.labLensReport = Guides.analyzeLabGuideLenses(doc, state.activeLabLenses);
-    }
-    refreshStyleReport(doc);
-
-    var editable = blockEl.querySelector('.wo-editable');
-    if (block.type === 'table') tableUi.redraw(blockEl, block);
-    if (editable && block.type === 'code') {
-      renderCodeInto(editable, block.variants[block.activeVariant] || '');
-    } else if (editable && block.type !== 'hr') {
-      renderBlockText(editable, block);
-      applyDecorativeOverlaysToBlock(editable, block);
-    }
-    var gutter = blockEl.querySelector('.wo-block-gutter');
-    var gutterBtn = blockEl.querySelector('.wo-gutter-btn');
-    if (gutterBtn) {
-      gutterBtn.classList.remove('has-badge', 'has-alts', 'is-ghost-badge');
-      if (block.variants.length > 1) {
-        gutterBtn.classList.add('has-badge', 'has-alts');
-        gutterBtn.textContent = block.activeVariant + 1 + '/' + block.variants.length;
-      } else {
-        gutterBtn.textContent = '⋮';
-      }
-    }
-    if (gutter) renderBlockGutterDecorations(gutter, block);
-    renderBlockCadenceRail(blockEl, block);
-    blockEl.classList.toggle('is-ghosted', Boolean(block.ghosted));
-    blockEl.classList.toggle('is-fullwidth', Boolean(block.fullwidth));
-    blockEl.classList.toggle('is-session-touched', Boolean(state.sessionTouchedBlocks[blockId]));
-    blockEl.setAttribute('data-type', block.type);
-    pageKeysUi.afterBlock(blockEl);
-    refreshStatsAndLabIndicators();
-    if (typeof syncAltTargetDomIdsForBlock === 'function') syncAltTargetDomIdsForBlock(blockId);
   }
 
   /* --------------------------------------------------------------------------
@@ -6440,6 +6116,22 @@
   appContext.openBlockMenu = openBlockMenu;
   var pageKeysUi = globalThis.WriteOnPageKeysUi.install(appContext);
   appContext.pageKeysUi = pageKeysUi;
+  // What the page's blocks (src/page-blocks-ui.js) ask for when they draw, besides what is above.
+  Object.assign(appContext, {
+    applyDecorativeOverlaysToBlock: applyDecorativeOverlaysToBlock,
+    bindParagraphHover: bindParagraphHover,
+    createEditableContent: createEditableContent,
+    insertOverflowCard: insertOverflowCard,
+    refreshMultiBlockSelectionClasses: refreshMultiBlockSelectionClasses,
+    refreshSkimIfShown: refreshSkimIfShown,
+    renderBlockText: renderBlockText,
+    renderCodeInto: renderCodeInto,
+    renderPageTags: draftsUi.renderPageTags,
+    rhythmReport: rhythmReport,
+    syncAltTargetDomIdsForBlock: syncAltTargetDomIdsForBlock,
+    tableUi: tableUi,
+    wireEditableEvents: wireEditableEvents
+  });
   // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
   var citationUi = globalThis.WriteOnCitationUi.install(appContext);
   appContext.citationUi = citationUi;

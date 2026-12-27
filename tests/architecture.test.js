@@ -204,6 +204,11 @@ test('each UI part registers WriteOn…Ui = { install } and loads before app.js,
   });
 });
 
+test('the page\'s blocks are installed before every other part, which may keep renderPageBlocks and renderSingleBlock', function () {
+  var first = /globalThis\.(WriteOn\w+Ui)\.install\(appContext\)/.exec(read('src/app.js'));
+  assert.equal(first[1], 'WriteOnPageBlocksUi');
+});
+
 test('every logic module is listed above, so a new module gets a rule', function () {
   var ui = ['src/app.js', 'src/audio.js'].concat(UI_PARTS.map(function (n) { return 'src/' + n; }));
   var wiring = ['electron/main.js', 'electron/preload.js'];
