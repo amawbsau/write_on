@@ -24213,7 +24213,6 @@ module.exports = {
   'use strict';
 
   var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
-
   var Core = root.WriteOnCore || require('./core.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var PartFormat = root.WriteOnPartFormat || require('./part-format.js');
@@ -24331,6 +24330,7 @@ module.exports = {
     var leaves = format === 'struck' ? wordByWord(given, '~') : given; // no ~ can stand between ~~
     var whole = written(leaves, format, on, near);
     if (whole !== null || shown(PartFormat.put(leaves, format, on)) === shown(leaves)) return whole;
+    if (shown(read(PartFormat.write(leaves))) !== shown(leaves)) return null; // not even as it is: no part of it could be
     var words = wordByWord(leaves, '');
     var places = words.map(function (_, i) { return i; }).filter(function (i) { return words[i].chosen; });
     return most(words, format, on, places, { places: [], md: null }).md;
@@ -71681,7 +71681,7 @@ module.exports = {
      */
     function toggleIn(selInfo, format) {
       var block = holdsWords(selInfo) ? app.findBlock(app.activeDoc(), selInfo.blockId) : null;
-      if (!block) return null;
+      if (!block || block.type === 'code') return null;
       var parts = app.splitEditable(selInfo.editable, selInfo.range);
       var md = parts.toggle(format);
       if (md === null) return null;
@@ -71745,8 +71745,8 @@ module.exports = {
 
     /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
     function toggleStrike(given) {
-      var selInfo = given && given.range ? given : state.selectionState || app.expandCaretToWordIfCollapsed();
-      var done = state.sourceMode || inCode() ? null : toggleIn(selInfo, 'struck');
+      var selInfo = given && given.range ? given : !inCode() && (state.selectionState || app.expandCaretToWordIfCollapsed());
+      var done = state.sourceMode ? null : toggleIn(selInfo, 'struck');
       if (!done) return;
       app.scheduleSave();
       app.selectPlainOffsetRangeInEditable(app.blockEditable(done.block.id), done.from, done.to);

@@ -156,7 +156,7 @@
      */
     function toggleIn(selInfo, format) {
       var block = holdsWords(selInfo) ? app.findBlock(app.activeDoc(), selInfo.blockId) : null;
-      if (!block) return null;
+      if (!block || block.type === 'code') return null;
       var parts = app.splitEditable(selInfo.editable, selInfo.range);
       var md = parts.toggle(format);
       if (md === null) return null;
@@ -220,8 +220,8 @@
 
     /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
     function toggleStrike(given) {
-      var selInfo = given && given.range ? given : state.selectionState || app.expandCaretToWordIfCollapsed();
-      var done = state.sourceMode || inCode() ? null : toggleIn(selInfo, 'struck');
+      var selInfo = given && given.range ? given : !inCode() && (state.selectionState || app.expandCaretToWordIfCollapsed());
+      var done = state.sourceMode ? null : toggleIn(selInfo, 'struck');
       if (!done) return;
       app.scheduleSave();
       app.selectPlainOffsetRangeInEditable(app.blockEditable(done.block.id), done.from, done.to);

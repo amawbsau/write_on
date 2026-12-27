@@ -10,7 +10,6 @@
   'use strict';
 
   var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
-
   var Core = root.WriteOnCore || require('./core.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var PartFormat = root.WriteOnPartFormat || require('./part-format.js');
@@ -128,6 +127,7 @@
     var leaves = format === 'struck' ? wordByWord(given, '~') : given; // no ~ can stand between ~~
     var whole = written(leaves, format, on, near);
     if (whole !== null || shown(PartFormat.put(leaves, format, on)) === shown(leaves)) return whole;
+    if (shown(read(PartFormat.write(leaves))) !== shown(leaves)) return null; // not even as it is: no part of it could be
     var words = wordByWord(leaves, '');
     var places = words.map(function (_, i) { return i; }).filter(function (i) { return words[i].chosen; });
     return most(words, format, on, places, { places: [], md: null }).md;

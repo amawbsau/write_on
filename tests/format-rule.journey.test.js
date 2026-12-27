@@ -135,6 +135,7 @@ test('formats given by keys and the toolbar change the look of the words chosen,
     if (!changed) return;
     did.changed += 1;
     did.stayed += lettersIn(before).some(function (l, i) { return l.word && l.chosen && lettersIn(after)[i][format] !== on; }) ? 1 : 0;
+    if (!lettersIn(before).some(function (l) { return l.chosen; })) return; // only an equation struck: the selection is put back by the letters that show
     await give(format, byKey);
     assert.equal(wrongIn(before, await looked(), format, !on), '', 'given again: ' + said);
     await page.keyboard.press('Control+z');
