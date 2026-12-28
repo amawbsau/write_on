@@ -24,6 +24,8 @@ html[data-theme="fizzy-dark"] {
 
 html[data-theme="fizzy-light"] {
   color-scheme: light;
+  /* The edge of a field, at 3:1 or more (Fizzy draws its inputs in ink-medium). */
+  --wo-fizzy-field: #8f9297;
   --wo-bg: #ffffff;
   --wo-sheet: #ffffff;
   --wo-popover-bg: #ffffff;
@@ -62,6 +64,8 @@ html[data-theme="fizzy-light"] {
 
 html[data-theme="fizzy-dark"] {
   color-scheme: dark;
+  /* The edge of a field, at 3:1 or more (Fizzy draws its inputs in ink-medium). */
+  --wo-fizzy-field: #82868e;
   --wo-bg: #0d181d;
   --wo-sheet: #111e27;
   --wo-popover-bg: #111e27;
@@ -230,4 +234,31 @@ html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :is(.wo-board-bar
 /* The Library's rows are buttons: in the theme's face, not the browser's own. */
 html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-draft-row button {
   font-family: var(--wo-font-sans);
+}
+
+/* AA where the shared rules fall short of it (held by tests/contrast.journey.test.js). */
+
+/* A field's edge is the boundary of a control; its placeholder is words. The tokens are set on the
+ * field itself, so an edge drawn clear stays clear. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) {
+  --wo-border: var(--wo-fizzy-field);
+  --wo-border-strong: var(--wo-fizzy-field);
+}
+
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :is(input, textarea)::placeholder {
+  color: var(--wo-ink-muted);
+  opacity: 1;
+}
+
+/* By touch the gutter's "⋮" and take count are drawn in full, not dimmed. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"])[data-pointer="touch"] .wo-gutter-btn {
+  opacity: 1;
+}
+
+/* Ghosted words are read through the writer's own "ghost visibility": on white they need the
+ * deepest navy under it to stay at 4.5:1 at the usual setting. */
+@media screen {
+  html[data-theme="fizzy-light"] :is(.wo-ghost, .wo-block.is-ghosted .wo-editable) {
+    color: #000a1e;
+  }
 }
