@@ -243,22 +243,25 @@ function htmlOf(node) { return node.outerHTML.replace(/ data-[a-z]+-id="[a-z]+_[
 
 /**
  * What the browser does with a key or a letter over the selection, once the page has let it: the words go, and
- * `letter`, if any, is put in their place. Whether it did anything.
+ * `letter`, if any, is put in their place. `how`, if given, says { composing: true } while an IME composes, or
+ * { shown }, what is put on the page for the letter (a no-break space for a space). Whether it did anything.
  */
-function browserTypes(ctx, inputType, letter) {
+function browserTypes(ctx, inputType, letter, how) {
+  var said = { bubbles: true, inputType: inputType, data: letter || null, isComposing: Boolean(how && how.composing) };
   var sel = ctx.win.getSelection();
   if (ctx.state.sourceMode || !sel.rangeCount) return false;
   var range = sel.getRangeAt(0);
   var at = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
   var into = at.closest('.wo-editable, .wo-cell');
   if (!into) return false;
-  var before = new ctx.win.InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: inputType, data: letter || null });
+  var before = new ctx.win.InputEvent('beforeinput', Object.assign({ cancelable: true }, said));
   into.dispatchEvent(before);
   if (before.defaultPrevented) return false;
   if (!into.contains(range.endContainer)) range.setEnd(into, into.childNodes.length); // it writes in one place at a time
   range.deleteContents();
   var node = range.startContainer;
   var offset = range.startOffset;
+  if (how && how.shown) letter = how.shown;
   if (letter && node.nodeType === 3) {
     node.insertData(offset, letter);
     sel.collapse(node, offset + letter.length);
@@ -268,7 +271,7 @@ function browserTypes(ctx, inputType, letter) {
     sel.collapse(text, letter.length);
   }
   heard(ctx);
-  into.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: inputType, data: letter || null }));
+  into.dispatchEvent(new ctx.win.InputEvent('input', said));
   return true;
 }
 

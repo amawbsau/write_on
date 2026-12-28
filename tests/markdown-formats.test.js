@@ -223,6 +223,21 @@ test('M2 formats: "```" and a language, then Enter, starts a code block', functi
   assert.equal(Formats.codeTrigger('words'), null);
 });
 
+test('typedPrefix: what a paragraph\'s first letters make of it, and the words left after them', function () {
+  assert.deepEqual(Formats.typedPrefix('# Harbour'), { type: 'h1', rest: 'Harbour' });
+  assert.deepEqual(Formats.typedPrefix('###### '), { type: 'h6', rest: '' });
+  assert.deepEqual(Formats.typedPrefix('>\u00A0said'), { type: 'quote', rest: 'said' }); // a browser's space at a line's end
+  assert.deepEqual(Formats.typedPrefix('- one - two'), { type: 'ul', rest: 'one - two' });
+  assert.deepEqual(Formats.typedPrefix('* one'), { type: 'ul', rest: 'one' });
+  assert.deepEqual(Formats.typedPrefix('1. one'), { type: 'ol', rest: 'one', start: 1 });
+  assert.deepEqual(Formats.typedPrefix('012. twelve'), { type: 'ol', rest: 'twelve', start: 12 });
+  assert.deepEqual(Formats.typedPrefix('---'), { type: 'hr', rest: '---' });
+  assert.deepEqual(Formats.typedPrefix('--- '), { type: 'hr', rest: '---' });
+  ['', 'words', '#', '#words', ' # words', '####### ', '>words', '-', '+ one', '1.', '1) one', '1234567890. ', '--', '----', '--- words'].forEach(function (text) {
+    assert.equal(Formats.typedPrefix(text), null, JSON.stringify(text));
+  });
+});
+
 test('M2 formats: changing a block\'s kind keeps what still applies', function () {
   var code = { type: 'code', lang: 'js', variants: ['a\nb'], activeVariant: 0 };
   Formats.retype(code, 'p');
