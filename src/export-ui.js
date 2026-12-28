@@ -116,10 +116,10 @@
       await app.fileUi.opened(res); // a new draft, or the draft that already has this file (EL-05)
     }
 
-    /** A working .md's text as a draft: its front matter's tags with it. */
-    function parseOpenedMarkdown(content, filePath) {
+    /** A working .md's text as a draft: its front matter's tags with it. `asBefore`: as 1.0.0 read it, only for comparing. */
+    function parseOpenedMarkdown(content, filePath, asBefore) {
       var front = Tags.readFrontMatter(content);
-      var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null });
+      var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null, asBefore: asBefore });
       Tags.addTo(doc, front.tags.join(','));
       return doc;
     }

@@ -664,6 +664,36 @@ test('opening a file that is already a draft goes to that draft: no second draft
   await appDom.closeApp(ctx.dom);
 });
 
+test('a file and its draft as 1.0.0 left them, with ## alone or a quotation\'s line break in a take, are the same words still (ADR 0074)', async function () {
+  var left = [
+    [{ type: 'p', variants: ['##'] }, '##'],
+    [{ type: 'p', variants: ['##'] }, '## '], // an emptied heading, opened by 1.0.0
+    [{ type: 'p', variants: ['-', 'two'] }, ':::alt\n- \n---\n- two\n:::'],
+    [{ type: 'quote', variants: ['one\\\n> two', 'three'] }, ':::alt\n> one\\\n> two\n---\n> three\n:::']
+  ];
+  for (var i = 0; i < left.length; i += 1) {
+    var made = await openReport({});
+    await wait(260);
+    var stored = JSON.parse(made.win.localStorage.getItem(appDom.KEYS.docs));
+    await appDom.closeApp(made.dom);
+    var doc = stored.docs.filter(function (d) { return d.filePath === REPORT; })[0];
+    doc.blocks.push(Object.assign({ id: 'blk-old', ghosted: false, activeVariant: 0 }, left[i][0]));
+    var storage = {};
+    storage[appDom.KEYS.docs] = JSON.stringify(stored);
+    var disk = { files: {}, opens: REPORT };
+    disk.files[REPORT] = ON_DISK + '\n' + left[i][1] + '\n';
+    var ctx = open(disk, { storage: storage });
+    await appDom.settle(ctx);
+    disk.menu('open-md');
+    await wait(260);
+    assert.equal(alertShown(ctx), false, left[i][1] + ': nothing to ask');
+    assert.match(toasts(ctx), /report\.md is already open/);
+    assert.equal(draftsOf(ctx, REPORT).length, 1);
+    assert.equal(ctx.App.getDoc().blocks.slice(-1)[0].variants[0], left[i][0].variants[0], 'and the draft is as it was');
+    await appDom.closeApp(ctx.dom);
+  }
+});
+
 test('opened again after the file changed on disk, the draft is shown and asked about; Load brings it up to date in place (EL-05)', async function () {
   var disk = {};
   var ctx = await openReport(disk);

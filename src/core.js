@@ -626,8 +626,8 @@
     });
   }
 
-  /** Each take as a card's reader has it (`readBlocks`): its first line's mark goes, if words follow it. */
-  function readCardTakes(takes) {
+  /** Each take as 1.0.0 read it (`readBlocks`): its first line's mark goes, if words follow it. */
+  function readTakesAsBefore(takes) {
     return takes.map(function (take) { return stripBlockPrefix(take.trim()); });
   }
 
@@ -646,7 +646,7 @@
     }
     variantsRaw.push(current.join('\n'));
 
-    var stripped = (ctx.inCard ? readCardTakes : readTakes)(variantsRaw);
+    var stripped = (ctx.asBefore ? readTakesAsBefore : readTakes)(variantsRaw);
     var first = stripped[0];
     var variants = stripped.map(function (take) { return take.text; });
     var active = 0;
@@ -738,7 +738,7 @@
     ctx.stack.length = 0;
 
     var heading = HEADING_LINE.exec(trimmed);
-    if (heading && ctx.inCard && /^##+$/.test(trimmed)) heading = null;
+    if (heading && ctx.asBefore && /^##+$/.test(trimmed)) heading = null;
     if (heading) return found([createBlock('h' + heading[1].length, [trimmed.slice(heading[0].length)], 0, false)], i + 1);
     if (RULE_LINE.test(trimmed)) return found([createBlock('hr', ['---'], 0, false)], i + 1);
 
@@ -783,12 +783,12 @@
 
   /**
    * Blocks read from a piece of a working .md that is no whole file (an Overflow card's): no title
-   * comment, and a nested item first in it keeps its level, as if its list were above it. `inCard`: as
+   * comment, and a nested item first in it keeps its level, as if its list were above it. `asBefore`: as
    * 1.0.0 read them. A card kept whole is known by being what would be written for what it holds, so
    * how a card is written and read never changes (ADR 0074); one it can't hold so is kept as JSON.
    */
-  function readBlocks(text, inCard) {
-    return Formats.settleStarts(parseBodyBlocks(text, { stack: [0, 4], titled: true, inCard: inCard }).blocks);
+  function readBlocks(text, asBefore) {
+    return Formats.settleStarts(parseBodyBlocks(text, { stack: [0, 4], titled: true, asBefore: asBefore }).blocks);
   }
 
   /** Consecutive > lines from i: a quote block for each paragraph, split at blank > lines. */
@@ -834,7 +834,7 @@
       if (endsParagraph(lines[i])) break;
       pLines.push(lines[i]);
     }
-    return { blocks: [createBlock('p', [ctx.inCard ? joinLines(pLines) : readSigns(joinLines(pLines))], 0, false)], next: i };
+    return { blocks: [createBlock('p', [ctx.asBefore ? joinLines(pLines) : readSigns(joinLines(pLines))], 0, false)], next: i };
   }
 
   /**
@@ -909,10 +909,11 @@
     return sections.references === null ? {} : { references: References.fromSection(sections.references) };
   }
 
+  /** A working .md as a draft. opts.asBefore reads it as 1.0.0 did, only to tell whether a draft kept then has the same words (ADR 0074). */
   function parseWorkingMarkdown(mdText, opts) {
     var o = opts || {};
     var sections = MdSections.sections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
-    var parsedBody = parseBodyBlocks(MdImport.resolveReferences(sections.body));
+    var parsedBody = parseBodyBlocks(MdImport.resolveReferences(sections.body), { stack: [], titled: false, asBefore: o.asBefore });
     var blocks = parsedBody.blocks.length > 0 ? Formats.settleStarts(parsedBody.blocks) : [createBlock('p', [''])];
     var inferredTitle = parsedBody.explicitTitle || o.title || inferTitleFromBlocks(blocks);
     var existingImages = o.meta && o.meta.images ? clone(o.meta.images) : {};
@@ -959,9 +960,9 @@
     return blocks.map(function (b, i) { return { text: serializeBlockWorking(b, nums[i], asBefore), fullwidth: Boolean(b.fullwidth) }; });
   }
 
-  /** Blocks as the working .md writes them, for a piece of one; `inCard`, as an Overflow card holds them (see `readBlocks`). */
-  function writeBlocks(blocks, inCard) {
-    return Notes.joinFenced(blockChunks(blocks, inCard));
+  /** Blocks as the working .md writes them, for a piece of one; `asBefore`, as an Overflow card holds them (see `readBlocks`). */
+  function writeBlocks(blocks, asBefore) {
+    return Notes.joinFenced(blockChunks(blocks, asBefore));
   }
 
   function collectReferencedImageIds(doc) {

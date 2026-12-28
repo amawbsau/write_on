@@ -23981,8 +23981,8 @@ module.exports = {
     });
   }
 
-  /** Each take as a card's reader has it (`readBlocks`): its first line's mark goes, if words follow it. */
-  function readCardTakes(takes) {
+  /** Each take as 1.0.0 read it (`readBlocks`): its first line's mark goes, if words follow it. */
+  function readTakesAsBefore(takes) {
     return takes.map(function (take) { return stripBlockPrefix(take.trim()); });
   }
 
@@ -24001,7 +24001,7 @@ module.exports = {
     }
     variantsRaw.push(current.join('\n'));
 
-    var stripped = (ctx.inCard ? readCardTakes : readTakes)(variantsRaw);
+    var stripped = (ctx.asBefore ? readTakesAsBefore : readTakes)(variantsRaw);
     var first = stripped[0];
     var variants = stripped.map(function (take) { return take.text; });
     var active = 0;
@@ -24093,7 +24093,7 @@ module.exports = {
     ctx.stack.length = 0;
 
     var heading = HEADING_LINE.exec(trimmed);
-    if (heading && ctx.inCard && /^##+$/.test(trimmed)) heading = null;
+    if (heading && ctx.asBefore && /^##+$/.test(trimmed)) heading = null;
     if (heading) return found([createBlock('h' + heading[1].length, [trimmed.slice(heading[0].length)], 0, false)], i + 1);
     if (RULE_LINE.test(trimmed)) return found([createBlock('hr', ['---'], 0, false)], i + 1);
 
@@ -24138,12 +24138,12 @@ module.exports = {
 
   /**
    * Blocks read from a piece of a working .md that is no whole file (an Overflow card's): no title
-   * comment, and a nested item first in it keeps its level, as if its list were above it. `inCard`: as
+   * comment, and a nested item first in it keeps its level, as if its list were above it. `asBefore`: as
    * 1.0.0 read them. A card kept whole is known by being what would be written for what it holds, so
    * how a card is written and read never changes (ADR 0074); one it can't hold so is kept as JSON.
    */
-  function readBlocks(text, inCard) {
-    return Formats.settleStarts(parseBodyBlocks(text, { stack: [0, 4], titled: true, inCard: inCard }).blocks);
+  function readBlocks(text, asBefore) {
+    return Formats.settleStarts(parseBodyBlocks(text, { stack: [0, 4], titled: true, asBefore: asBefore }).blocks);
   }
 
   /** Consecutive > lines from i: a quote block for each paragraph, split at blank > lines. */
@@ -24189,7 +24189,7 @@ module.exports = {
       if (endsParagraph(lines[i])) break;
       pLines.push(lines[i]);
     }
-    return { blocks: [createBlock('p', [ctx.inCard ? joinLines(pLines) : readSigns(joinLines(pLines))], 0, false)], next: i };
+    return { blocks: [createBlock('p', [ctx.asBefore ? joinLines(pLines) : readSigns(joinLines(pLines))], 0, false)], next: i };
   }
 
   /**
@@ -24264,10 +24264,11 @@ module.exports = {
     return sections.references === null ? {} : { references: References.fromSection(sections.references) };
   }
 
+  /** A working .md as a draft. opts.asBefore reads it as 1.0.0 did, only to tell whether a draft kept then has the same words (ADR 0074). */
   function parseWorkingMarkdown(mdText, opts) {
     var o = opts || {};
     var sections = MdSections.sections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
-    var parsedBody = parseBodyBlocks(MdImport.resolveReferences(sections.body));
+    var parsedBody = parseBodyBlocks(MdImport.resolveReferences(sections.body), { stack: [], titled: false, asBefore: o.asBefore });
     var blocks = parsedBody.blocks.length > 0 ? Formats.settleStarts(parsedBody.blocks) : [createBlock('p', [''])];
     var inferredTitle = parsedBody.explicitTitle || o.title || inferTitleFromBlocks(blocks);
     var existingImages = o.meta && o.meta.images ? clone(o.meta.images) : {};
@@ -24314,9 +24315,9 @@ module.exports = {
     return blocks.map(function (b, i) { return { text: serializeBlockWorking(b, nums[i], asBefore), fullwidth: Boolean(b.fullwidth) }; });
   }
 
-  /** Blocks as the working .md writes them, for a piece of one; `inCard`, as an Overflow card holds them (see `readBlocks`). */
-  function writeBlocks(blocks, inCard) {
-    return Notes.joinFenced(blockChunks(blocks, inCard));
+  /** Blocks as the working .md writes them, for a piece of one; `asBefore`, as an Overflow card holds them (see `readBlocks`). */
+  function writeBlocks(blocks, asBefore) {
+    return Notes.joinFenced(blockChunks(blocks, asBefore));
   }
 
   function collectReferencedImageIds(doc) {
@@ -52590,6 +52591,13 @@ module.exports = {
       return app.state.docs.filter(function (doc) { return ids.indexOf(doc.id) !== -1 && !(doc.meta && doc.meta.deletedAt); })[0] || null;
     }
 
+    /** Whether the file's words are the draft's, read as now or as 1.0.0 did, which may have opened it last (ADR 0074). */
+    function sameWords(res, doc) {
+      return [false, true].some(function (asBefore) {
+        return textOf(app.parseOpenedMarkdown(res.content, res.filePath, asBefore)) === textOf(doc);
+      });
+    }
+
     /**
      * A file main read for File › Open, a launch or Open Recent, or a browser's picker
      * gave. A file no draft is kept in opens as a new draft. One a draft already has shows that draft,
@@ -52602,7 +52610,7 @@ module.exports = {
       told.path = null; // main read the file, so it knows it now, whatever it said before: ask again
       if (res.handle) files.found(doc.id, res);
       if (app.activeDoc() !== doc) app.switchDraft(doc.id);
-      if (textOf(app.parseOpenedMarkdown(res.content, res.filePath)) !== textOf(doc)) {
+      if (!sameWords(res, doc)) {
         return ask(doc, res.filePath, FileStatus.openedWords, function () { return Promise.resolve(res); });
       }
       if (res.handle) files.keep(doc.id, res); // the file's words and the draft's are the same
@@ -54900,10 +54908,10 @@ module.exports = {
       return files;
     }
 
-    /** A backup's .md as a draft of its own, as Open .md… reads one: its tags, and the folder it was in. */
-    function draftFrom(item) {
+    /** A backup's .md as a draft of its own, as Open .md… reads one: its tags, and the folder it was in. `asBefore`: as 1.0.0 read it, only for comparing. */
+    function draftFrom(item, asBefore) {
       var front = Tags.readFrontMatter(item.text);
-      var doc = Core.parseWorkingMarkdown(front.text);
+      var doc = Core.parseWorkingMarkdown(front.text, { asBefore: asBefore });
       Tags.addTo(doc, front.tags.join(','));
       Folders.moveTo(doc, item.folder);
       return doc;
@@ -54940,7 +54948,7 @@ module.exports = {
       }
       var doc = draftFrom(item);
       var text = Core.serializeWorkingMarkdown(doc);
-      var same = here[text];
+      var same = here[text] || here[Core.serializeWorkingMarkdown(draftFrom(item, true))]; // a draft kept since 1.0.0 (ADR 0074)
       if (!same) {
         here[text] = doc;
         state.docs.unshift(doc);
@@ -74905,10 +74913,10 @@ module.exports = {
       await app.fileUi.opened(res); // a new draft, or the draft that already has this file (EL-05)
     }
 
-    /** A working .md's text as a draft: its front matter's tags with it. */
-    function parseOpenedMarkdown(content, filePath) {
+    /** A working .md's text as a draft: its front matter's tags with it. `asBefore`: as 1.0.0 read it, only for comparing. */
+    function parseOpenedMarkdown(content, filePath, asBefore) {
       var front = Tags.readFrontMatter(content);
-      var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null });
+      var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null, asBefore: asBefore });
       Tags.addTo(doc, front.tags.join(','));
       return doc;
     }

@@ -240,6 +240,34 @@ test('a draft with one card, synced by an app before the card had its marker, is
   await appDom.closeApp(ctx.dom);
 });
 
+test('a draft synced by 1.0.0 with ## alone, or a line break in a quotation\'s take, is not sent again until it is edited (ADR 0074)', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  await ready(ctx);
+  var doc = write(ctx, 'Kept words.');
+  doc.blocks.push(ctx.Core.createBlock('p', ['##']), ctx.Core.createBlock('quote', ['one\\\ntwo', 'three']), ctx.Core.createBlock('ul', ['', 'two']), ctx.Core.createBlock('h2', ['']));
+  await ctx.App.syncNow();
+  ctx.doc.getElementById('docTitleInput').dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  await new Promise(function (resolve) { setTimeout(resolve, 260); });
+  var sent = server.draftCalls().filter(function (c) { return c.key === 'POST /api/drafts'; })[0].body;
+  var older = sent.text.replace('\\##', '##'); // as 1.0.0 wrote it
+  assert.match(older, /\n\n##\n\n:::alt\n> one\\\n> two\n---\n> three\n:::\n\n:::alt\n- \n---\n- two\n:::\n\n## \n$/);
+  server.drafts.S1.text = older;
+  var book = JSON.parse(ctx.win.localStorage.getItem(appDom.KEYS.sync));
+  book.u1.map[doc.id].sum = Sync.sum({ title: sent.title, text: older, meta: sent.meta });
+  var storage = {};
+  storage[appDom.KEYS.docs] = ctx.win.localStorage.getItem(appDom.KEYS.docs);
+  storage[appDom.KEYS.sync] = JSON.stringify(book);
+  await appDom.closeApp(ctx.dom);
+
+  var again = open(server, undefined, storage);
+  var before = server.calls.length;
+  await ready(again);
+  assert.deepEqual(server.calls.slice(before).filter(function (c) { return c.key === 'POST /api/drafts'; }), [], 'no new version of words nobody changed');
+  assert.equal(again.App.getState().docs.length, JSON.parse(storage[appDom.KEYS.docs]).docs.length, 'nor is it kept twice');
+  await appDom.closeApp(again.dom);
+});
+
 test('that draft, edited meanwhile on another device, takes the edit and is not kept twice (ADR 0074)', async function () {
   var left = await leftByAnOlderApp();
   left.server.save({ id: 'S1', base: left.server.drafts.S1.head, title: '', text: 'Edited on the phone.\n\n<!-- overflow -->\n\n<!-- card -->\n\nCut.\n\nStill the same card.\n', meta: {} });
