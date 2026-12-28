@@ -105,6 +105,7 @@
     var text = String(md == null ? '' : md);
     if (text.indexOf('[') === -1) return text;
     var defs = collect(text.split('\n'));
+    if (!Object.keys(defs.notes).length && !Object.keys(defs.links).length) return text; // nothing refers to anything
     return defs.kept
       .map(function (line, i) {
         return defs.keptCode[i] ? line : outsideCode(line, function (part) { return rewrite(part, defs); });

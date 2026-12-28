@@ -4,12 +4,14 @@
 // file handles, from its private file system (navigator.storage.getDirectory), stand behind the
 // picker, which no test can press; everything after the picker is the browser's. The notice of a
 // changed file is looked at on a desktop and on a phone by touch, in every theme and text size.
-// The rules: browser-files.test.js and browser-save.e2e.test.js.
+// EN-05 (ADR 0079, slice K7): a reviewed file, its changes taken one by one and all at once, and its
+// notice looked at in the same way. The rules: browser-files.test.js and browser-save.e2e.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
+var REVIEWED = '# Report\n\nThe plan is {~~quick~>fast~~} and {--very--} cheap{>>Says who?<<}.\n\n{++A new end.++}\n';
 var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark'];
 
 async function open(viewport, touch) {
@@ -39,6 +41,10 @@ function onDisk(page, text) { return page.evaluate(function (t) { return window.
 function says(page, words) {
   return page.waitForFunction(function (w) { return document.getElementById('saveStatus').textContent.indexOf(w) !== -1; }, words);
 }
+function texts(page) {
+  return page.evaluate(function () { return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.variants[0]; }); });
+}
+
 test('Ctrl+O, a change and Ctrl+S write the browser\'s real file; one changed meanwhile is asked about, not written over', async function () {
   var s = await open({ width: 1280, height: 800 });
   var page = s.page;
@@ -78,6 +84,31 @@ test('Ctrl+O, a change and Ctrl+S write the browser\'s real file; one changed me
   }
 });
 
+test('a reviewed file: one change chosen by hand, the rest at once, and the reviewer\'s file as it was', async function () {
+  var s = await open({ width: 1280, height: 800 });
+  var page = s.page;
+  try {
+    await onDisk(page, REVIEWED);
+    await page.keyboard.press('Control+o');
+    await page.waitForSelector('#fileAlert:not(.wo-hidden)');
+    assert.equal(await page.locator('#pageView .wo-alt').count(), 2);
+    assert.equal(await page.locator('#pageView .wo-note').count(), 1);
+    await page.locator('#pageView .wo-alt', { hasText: 'fast' }).click();
+    await page.waitForSelector('#altPopover:not(.wo-hidden)');
+    await page.locator('#altOptionsList .wo-alt-radio').first().click();
+    await page.click('#altSettleBtn');
+    assert.match((await texts(page))[1], /^The plan is quick and \{~~very~~\}/, 'refused by hand');
+    await page.locator('#fileAlert button', { hasText: 'Take all' }).click();
+    assert.deepEqual(await texts(page), ['Report', 'The plan is quick and  cheap[Says who?]{.marginnote}.', 'A new end.']);
+    await page.keyboard.press('Control+z');
+    assert.match((await texts(page))[1], /\{~~very~~\}/);
+    assert.equal(await onDisk(page), REVIEWED);
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
 /** What is wrong with the notice as drawn: outside the screen, a button too small or cut, one over another. */
 function faults(page, least) {
   return page.evaluate(function (min) {
@@ -95,10 +126,48 @@ function faults(page, least) {
   }, least);
 }
 
+var SCREENS = [[{ width: 360, height: 640 }, true, 44], [{ width: 390, height: 844 }, true, 44], [{ width: 1280, height: 800 }, false, 24]];
+
+/** The notice now shown, looked at in every theme and text size; `screen` is one of SCREENS. */
+async function fitsInAll(page, screen) {
+  for (var t = 0; t < THEMES.length; t += 1) {
+    for (var step = 0; step <= 2; step += 1) {
+      await page.evaluate(function (a) {
+        document.documentElement.setAttribute('data-theme', a[0]);
+        document.documentElement.style.setProperty('--wo-chrome-step', a[1] + 'px');
+      }, [THEMES[t], step]);
+      assert.deepEqual(await faults(page, screen[2]), [], THEMES[t] + ' ' + step + ' ' + screen[0].width);
+    }
+  }
+}
+
+test('a reviewed file\'s notice, at its longest, fits them too', async function () {
+  for (var i = 0; i < SCREENS.length; i += 1) {
+    var s = await open(SCREENS[i][0], SCREENS[i][1]);
+    try {
+      await onDisk(s.page, REVIEWED + '\nIt {++is } || so++} here{>>Another take: c<<}.\n\n{>>Which?<<}\n| a |\n|---|\n');
+      await s.page.evaluate(function () { document.getElementById('menuOpenMd').click(); });
+      await s.page.waitForSelector('#fileAlert:not(.wo-hidden)');
+      assert.match(await s.page.textContent('#fileAlert'), /3 changes and 2 comments\..*holds more wordings.*2 marks couldn’t be read, so they are in the text as typed\. 1 of them was moved.*Take allRefuse allClose/);
+      if (process.env.K7_SHOT) await s.page.screenshot({ path: process.env.K7_SHOT + '-' + SCREENS[i][0].width + '.png' });
+      await fitsInAll(s.page, SCREENS[i]);
+      await s.page.locator('#fileAlert button', { hasText: 'Close' }).click();
+      var toast = s.page.locator('.wo-toast', { hasText: '3 changes left to choose' });
+      var at = await toast.boundingBox();
+      assert.ok(at.x >= 0 && at.x + at.width <= SCREENS[i][0].width, 'how to have it back fits: ' + JSON.stringify(at));
+      if (process.env.K7_SHOT) await s.page.screenshot({ path: process.env.K7_SHOT + '-closed-' + SCREENS[i][0].width + '.png' });
+      await toast.locator('button').click();
+      assert.match(await s.page.textContent('#fileAlert'), /^Marks in this file: 3 changes and 2 comments\..*Take allRefuse allClose$/);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  }
+});
+
 test('the notice fits a phone by touch and a desktop, in every theme and text size', async function () {
-  var cases = [[{ width: 360, height: 640 }, true, 44], [{ width: 390, height: 844 }, true, 44], [{ width: 1280, height: 800 }, false, 24]];
-  for (var i = 0; i < cases.length; i += 1) {
-    var s = await open(cases[i][0], cases[i][1]);
+  for (var i = 0; i < SCREENS.length; i += 1) {
+    var s = await open(SCREENS[i][0], SCREENS[i][1]);
     try {
       await onDisk(s.page, '# Report\n\nAs it is on disk.\n');
       await s.page.evaluate(function () { document.getElementById('menuOpenMd').click(); });
@@ -112,15 +181,7 @@ test('the notice fits a phone by touch and a desktop, in every theme and text si
       await onDisk(s.page, '# Report\n\nTheirs.\n');
       await s.page.evaluate(function () { document.getElementById('menuSaveMd').click(); });
       await s.page.waitForSelector('#fileAlert:not(.wo-hidden)');
-      for (var t = 0; t < THEMES.length; t += 1) {
-        for (var step = 0; step <= 2; step += 1) {
-          await s.page.evaluate(function (a) {
-            document.documentElement.setAttribute('data-theme', a[0]);
-            document.documentElement.style.setProperty('--wo-chrome-step', a[1] + 'px');
-          }, [THEMES[t], step]);
-          assert.deepEqual(await faults(s.page, cases[i][2]), [], THEMES[t] + ' ' + step + ' ' + cases[i][0].width);
-        }
-      }
+      await fitsInAll(s.page, SCREENS[i]);
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();
