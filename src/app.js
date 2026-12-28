@@ -40,7 +40,6 @@
   var Lab = globalThis.WriteOnLab;
   var Welcome = globalThis.WriteOnWelcome;
   var FocusView = globalThis.WriteOnFocusView;
-  var LineNav = globalThis.WriteOnLineNav;
   var FocusLoop = globalThis.WriteOnFocusLoop;
   var ViewMode = globalThis.WriteOnViewMode;
   var ReviewInk = globalThis.WriteOnReviewInk;
@@ -266,7 +265,6 @@
     aiKeyParam: aiKeyParam,
     aiAzure: aiAzure,
     aiTransport: aiTransport,
-    focusBlock: focusBlock,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
     settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
@@ -313,10 +311,6 @@
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,
     renderIdeas: function () { return labToolsUi.renderIdeas(); },
     forgetPlace: function (id) { keepWriting.forgetPlace(id); },
-    // What a table's cells (src/table-ui.js) use of app.js: the caret's block and typing's bookkeeping.
-    markCaretBlock: markCaretBlock,
-    typeInBlock: typeInBlock,
-    blockChanged: blockChanged,
     refreshBrief: function () { labPlacesUi.refreshBrief(); },
     // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
     hosted: {
@@ -360,7 +354,49 @@
   var renderSingleBlock = pageBlocksUi.renderSingleBlock;
   Object.assign(appContext, { renderPageBlocks: renderPageBlocks, renderSingleBlock: renderSingleBlock });
 
-  // The selection (src/selection-ui.js), installed next: many parts keep these too.
+  // The caret (src/caret-ui.js), installed next: many parts keep these too.
+  Object.assign(appContext, {
+    // What it uses of app.js.
+    blockEditable: blockEditable,
+    countSoon: function () { typingPause.soon(); },
+    ensureStartOfDay: function () { ensureStartOfDay(); },
+    isTouchDevice: isTouchDevice
+  });
+  var caretUi = globalThis.WriteOnCaretUi.install(appContext);
+  var caretOnEdgeLine = caretUi.caretOnEdgeLine;
+  var caretRect = caretUi.caretRect;
+  var codeEnter = caretUi.codeEnter;
+  var focusBlock = caretUi.focusBlock;
+  var indentListItem = caretUi.indentListItem;
+  var isCaretAtEnd = caretUi.isCaretAtEnd;
+  var isCaretAtStart = caretUi.isCaretAtStart;
+  var isWholeBlock = caretUi.isWholeBlock;
+  var markCaretBlock = caretUi.markCaretBlock;
+  var moveCaretAcrossBlock = caretUi.moveCaretAcrossBlock;
+  var moveCaretByLine = caretUi.moveCaretByLine;
+  var pageSelection = caretUi.pageSelection;
+  var startCodeBlock = caretUi.startCodeBlock;
+  var titleLeadsToEmptyParagraph = caretUi.titleLeadsToEmptyParagraph;
+  var touchMode = caretUi.touchMode;
+  var typeAfterTheDraft = caretUi.typeAfterTheDraft;
+  var visibleWritingArea = caretUi.visibleWritingArea;
+  Object.assign(appContext, {
+    blockChanged: caretUi.blockChanged,
+    caretRect: caretRect,
+    focusBlock: focusBlock,
+    isCaretAtEnd: isCaretAtEnd,
+    isWholeBlock: isWholeBlock,
+    markCaretBlock: markCaretBlock,
+    pageSelection: pageSelection,
+    syncPointerMode: caretUi.syncPointerMode,
+    touchMode: touchMode,
+    typeAfterTheDraft: typeAfterTheDraft,
+    typeInBlock: caretUi.typeInBlock,
+    typingOnTouch: caretUi.typingOnTouch,
+    visibleWritingArea: visibleWritingArea
+  });
+
+  // The selection (src/selection-ui.js), installed then: many parts keep these too.
   var selectionUi = globalThis.WriteOnSelectionUi.install(appContext);
   var clearMultiBlockSelection = selectionUi.clearMultiBlockSelection;
   var deleteMultiSelectedBlocks = selectionUi.deleteMultiSelectedBlocks;
@@ -394,7 +430,6 @@
   Object.assign(appContext, {
     // What it uses of app.js.
     closeAllPopoversExcept: closeAllPopoversExcept,
-    ensureStartOfDay: function () { ensureStartOfDay(); },
     sourceShown: function () { return draftActionsUi.sourceShown(); }
   });
   var undoUi = globalThis.WriteOnUndoUi.install(appContext);
@@ -433,7 +468,6 @@
   });
 
   // A paragraph drawn (src/inline-render-ui.js), installed before every part that is handed one of these.
-  appContext.isCaretAtEnd = isCaretAtEnd; // what it uses of app.js
   var inlineRenderUi = globalThis.WriteOnInlineRenderUi.install(appContext);
   var appendFormattedRuns = inlineRenderUi.appendFormattedRuns;
   var appendGhostDisplayRuns = inlineRenderUi.appendGhostDisplayRuns;
@@ -487,7 +521,6 @@
     // What those two parts use of app.js.
     aiKeyParam: aiKeyParam,
     applyFocusHelp: applyFocusHelp,
-    syncPointerMode: syncPointerMode,
     keepFocusTimeTicking: keepFocusTimeTicking,
     restoreFloatingMenusToTopbar: restoreFloatingMenusToTopbar,
     holdWritingLine: holdWritingLine,
@@ -1342,8 +1375,6 @@
 
   // Links and pasting (src/links-ui.js): the text paste, the link box and bare addresses. It and the right-click menu need each other.
   Object.assign(appContext, {
-    blockEditable: blockEditable,
-    isWholeBlock: isWholeBlock,
     linkElement: linkElement,
     liveRange: liveRange,
     openExternalUrl: openExternalUrl,
@@ -1390,9 +1421,14 @@
   var formatUi = globalThis.WriteOnFormatUi.install(appContext);
   var toggleFormatOnSelection = formatUi.toggleFormatOnSelection;
 
+  // The paragraph's menu and the ghosted words' popover (src/paragraph-menu-ui.js). The right-click menu is handed what ends a ghost.
+  appContext.cycleBlockAlt = cycleBlockAlt; // what it uses of app.js
+  var paragraphMenuUi = globalThis.WriteOnParagraphMenuUi.install(appContext);
+  var openGhostPopover = paragraphMenuUi.openGhostPopover;
+  appContext.openBlockMenu = paragraphMenuUi.openBlockMenu; // the page's blocks and its keys
+
   // The right-click menu (src/context-menu-ui.js): opening it, its buttons and its spelling section.
   Object.assign(appContext, {
-    touchMode: touchMode,
     // What the menu's buttons call: the takes, the ghost and Overflow actions, the clipboard and full screen.
     clearBotAlternatives: clearBotAlternatives,
     cycleInlineAlt: cycleInlineAlt,
@@ -1404,7 +1440,7 @@
     pastedWords: linksUi.pastedWords,
     startLink: linksUi.startLink,
     openContextMenu: function (at) { contextMenuUi.open(at); }, // the toolbar's •••: installed next
-    resolveGhostAction: resolveGhostAction,
+    resolveGhostAction: paragraphMenuUi.resolveGhostAction,
     runOnTakes: runOnTakes,
     settleActiveAlt: settleActiveAlt,
     startBlindSettle: startBlindSettle,
@@ -1453,7 +1489,6 @@
 
 
   /** The phone layout (640 px and below) and the narrow one (960 px and below): CSS says the same widths. */
-  var POINTER_MODE_WAIT_MS = 350; // longer than a tap takes to become its click (ED-17)
   var PHONE_QUERY = '(max-width: 640px)';
   var NARROW_QUERY = '(max-width: 960px)';
 
@@ -1860,45 +1895,8 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Typing on a phone (slice U1): with the keyboard open, the caret and its line stay in view,
-   * above the keyboard and the bar over it and below the top bar (logic in Toolbar.caretScroll).
+   * Focus mode's scrolling and dimming (EN-06, src/typewriter.js)
    * ------------------------------------------------------------------------*/
-
-  /** A phone or a touch screen, where the on-screen keyboard can hide the caret. */
-  function typingOnTouch() {
-    if (el('mobileBar').getClientRects().length > 0) return true;
-    return touchMode();
-  }
-
-  /** Where the caret is: the collapsed selection's last box, or the foot line of the element it is in. */
-  function caretRect(sel) {
-    var range = sel.getRangeAt(0).cloneRange();
-    range.collapse(false);
-    var rects = typeof range.getClientRects === 'function' ? range.getClientRects() : [];
-    if (rects.length) return rects[rects.length - 1];
-    var node = sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentNode;
-    var box = node.getBoundingClientRect();
-    var line = parseFloat(window.getComputedStyle(node).lineHeight) || 24;
-    return { top: Math.max(box.top, box.bottom - line), bottom: box.bottom };
-  }
-
-  /** The part of the screen the writing shows in: below the top bar, above the keyboard and the phone's bar. */
-  function visibleWritingArea() {
-    var vv = window.visualViewport;
-    var bottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
-    var bar = el('mobileBar');
-    if (bar.getClientRects().length > 0) bottom = Math.min(bottom, bar.getBoundingClientRect().top);
-    var top = Math.max(0, el('pageContainer').getBoundingClientRect().top, document.querySelector('.wo-topbar').getBoundingClientRect().bottom);
-    return { top: top, bottom: bottom };
-  }
-
-  function keepCaretInView() {
-    var sel = window.getSelection ? window.getSelection() : null;
-    if (!sel || !sel.rangeCount || !el('editorContainer').contains(sel.focusNode) || !typingOnTouch()) return;
-    var rect = caretRect(sel);
-    var shift = Toolbar.caretScroll(rect, visibleWritingArea(), Math.max(24, 2 * (rect.bottom - rect.top)));
-    if (shift) el('pageContainer').scrollTop += shift;
-  }
 
   /** Focus mode's typewriter scrolling and dimming as they are now (EN-06, src/typewriter.js): both only in focus mode. */
   function focusHelp() {
@@ -1923,12 +1921,6 @@
 
   function prefersReducedMotion() {
     return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-
-  /** The selection, when its caret is in the page's text; else null. */
-  function pageSelection() {
-    var sel = window.getSelection ? window.getSelection() : null;
-    return sel && sel.rangeCount && el('editorContainer').contains(sel.focusNode) ? sel : null;
   }
 
   /** Typewriter scrolling (EN-06): the line being written is held two-fifths down the writing area, smoothly unless the system asks for less motion. */
@@ -2008,221 +2000,9 @@
     });
   }
 
-  /**
-   * The caret after the draft's last block (FW-05, src/quiet-page.js): at the end of its text, or
-   * in a new paragraph when it ends in a rule, a table, a code block or a figure.
-   */
-  function typeAfterTheDraft() {
-    var doc = activeDoc();
-    var last = doc.blocks[doc.blocks.length - 1];
-    if (QuietPage.needsParagraphAfter(last && { type: last.type, text: (last.variants || [])[last.activeVariant || 0] })) {
-      pushUndoSnapshot();
-      last = Core.createBlock('p', ['']);
-      doc.blocks.push(last);
-      renderPageBlocks();
-      saveToStorage();
-    }
-    focusBlock(last.id, true);
-  }
-
-  /** "Write something…" shows only in the empty paragraph that holds the caret (slice U1; the stylesheet keys on is-caret). */
-  function markCaretBlock(blockId) {
-    var container = el('editorContainer');
-    Array.prototype.forEach.call(container.querySelectorAll('.wo-block.is-caret'), function (node) {
-      node.classList.remove('is-caret');
-    });
-    var block = container.querySelector('.wo-block[data-block-id="' + blockId + '"]');
-    if (block) block.classList.add('is-caret');
-  }
-
-  /**
-   * Typing in a block that isn't a paragraph's own editable (a table's cell, ADR 0053): `write` puts
-   * the words in the draft, between Undo's snapshot and the day's marks, the count after the pause and the save.
-   */
-  function typeInBlock(blockId, write) {
-    var now = Date.now();
-    if (now - state.lastTypingUndoAt > 1200) {
-      pushUndoSnapshot();
-      state.lastTypingUndoAt = now;
-      markSessionActivity(blockId, 'drafted');
-    }
-    write();
-    blockChanged(blockId);
-  }
-
-  /** After a change to a block made outside a paragraph's own editable: the day's marks, the count after the pause, the save. */
-  function blockChanged(blockId) {
-    state.sessionTouchedBlocks[blockId] = true;
-    ensureStartOfDay();
-    typingPause.soon();
-    scheduleSave();
-  }
-
-  /** A block text can't be joined to or put into: a rule or a table. */
-  function isWholeBlock(blk) {
-    return blk.type === 'hr' || blk.type === 'table';
-  }
-
-  function focusBlock(blockId, atEnd) {
-    if (tableUi.focus(blockId, atEnd)) return;
-    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
-    if (!blockEl) return;
-    if (atEnd && blockEl.classList.contains('wo-code')) {
-      placeCaretAt(blockEl, codeText(blockEl).length); // before the extra line break
-      return;
-    }
-    blockEl.focus();
-    try {
-      var range = document.createRange();
-      var sel = window.getSelection();
-      range.selectNodeContents(blockEl);
-      range.collapse(!atEnd);
-      sel.removeAllRanges();
-      sel.addRange(range);
-    } catch (_) {
-      // ignore in headless DOM
-    }
-  }
-
   /* --------------------------------------------------------------------------
    * Block Editable Events (Caret-safe Input, Markdown Triggers, Enter/Backspace)
    * ------------------------------------------------------------------------*/
-
-  /** Whether block `idx` is the draft's title with an empty paragraph waiting under it, as in a new draft (ED-04). */
-  function titleLeadsToEmptyParagraph(doc, idx) {
-    var title = doc.blocks[0];
-    var next = doc.blocks[1];
-    if (idx !== 0 || title.type !== 'h1' || !next || next.type !== 'p' || next.ghosted) return false;
-    return next.variants.length === 1 && next.variants[0].trim() === '';
-  }
-
-  /** Whether there is a block beyond in `dir` and the selection's focus is on the editable's first (-1) or last (1) line. */
-  function caretOnEdgeLine(editable, idx, dir) {
-    var sel = window.getSelection();
-    if (!activeDoc().blocks[idx + dir] || !sel || !sel.focusNode) return false;
-    return LineNav.onEdgeLine(editable, sel.focusNode, sel.focusOffset, dir);
-  }
-
-  /** The editable of the next text block from block `idx` in `dir` (rules stepped over), or null. */
-  function neighbourEditable(idx, dir) {
-    var blocks = activeDoc().blocks;
-    var n = LineNav.nextTextBlock(blocks.map(function (b) { return b.type; }), idx, dir);
-    if (n === -1) return null;
-    return el('editorContainer').querySelector('.wo-block[data-block-id="' + blocks[n].id + '"] .wo-editable');
-  }
-
-  /** Up or Down to the goal column on the line above or below, across blocks (line-nav.js). */
-  function moveCaretByLine(editable, idx, ev) {
-    var dir = LineNav.direction(ev);
-    var sel = window.getSelection();
-    if (!dir || !sel || !sel.focusNode) return false;
-    var move = LineNav.target(editable, sel.focusNode, sel.focusOffset, dir, state.lineGoalX, neighbourEditable(idx, dir));
-    var pos = move && !(move.crossed && ev.shiftKey) ? LineNav.positionAt(move.editable, move.point) : null;
-    if (!pos) return false;
-    ev.preventDefault();
-    state.lineGoalX = move.goal;
-    if (move.crossed) move.editable.focus({ preventScroll: true });
-    if (ev.shiftKey) sel.extend(pos.node, pos.offset);
-    else sel.collapse(pos.node, pos.offset);
-    return true;
-  }
-
-  /**
-   * Left at the very start of a paragraph goes to the end of the text block before it, Right at
-   * the very end to the start of the next (slice U11a; rules stepped over, line-nav.js).
-   */
-  function moveCaretAcrossBlock(editable, idx, ev) {
-    var dir = LineNav.sideways(ev);
-    var sel = window.getSelection();
-    if (!dir || !sel || sel.rangeCount === 0) return false;
-    var caret = { collapsed: sel.isCollapsed, atStart: isCaretAtStart(editable), atEnd: isCaretAtEnd(editable) };
-    var neighbour = LineNav.crosses(dir, caret) ? neighbourEditable(idx, dir) : null;
-    if (!neighbour) return false;
-    ev.preventDefault();
-    focusBlock(neighbour.closest('.wo-block').getAttribute('data-block-id'), dir < 0);
-    return true;
-  }
-
-  function isCaretAtStart(editable) {
-    var sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return false;
-    var range = sel.getRangeAt(0);
-    if (!range.collapsed) return false;
-    var probe = range.cloneRange();
-    probe.selectNodeContents(editable);
-    probe.setEnd(range.startContainer, range.startOffset);
-    return probe.toString().replace(/\u200B/g, '').length === 0;
-  }
-
-  function isCaretAtEnd(editable) {
-    var sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return false;
-    var range = sel.getRangeAt(0);
-    if (!range.collapsed) return false;
-    try {
-      var probe = range.cloneRange();
-      probe.selectNodeContents(editable);
-      probe.setStart(range.endContainer, range.endOffset);
-      return probe.toString().replace(/\u200B/g, '').length === 0;
-    } catch (_) {
-      return false;
-    }
-  }
-
-  /* --------------------------------------------------------------------------
-   * Slice M2: code blocks, nested lists and bare addresses linked as they're typed
-   * ------------------------------------------------------------------------*/
-
-  /** "```" (and a language) then Enter: the paragraph becomes an empty code block. */
-  function startCodeBlock(block, lang) {
-    pushUndoSnapshot();
-    Formats.retype(block, 'code');
-    if (lang) block.lang = lang;
-    block.variants[block.activeVariant] = '';
-    renderPageBlocks();
-    focusBlock(block.id, false);
-    scheduleSave();
-  }
-
-  /**
-   * Enter in a code block: a new line. On an empty last line (Enter twice at the end), the line
-   * goes and a paragraph follows the code. Shift+Enter is always a new line.
-   */
-  function codeEnter(editable, block, idx, shift) {
-    var text = codeText(editable);
-    var at = caretOffsetIn(editable);
-    pushUndoSnapshot();
-    if (!shift && at >= text.length && /\n$/.test(text)) {
-      block.variants[block.activeVariant] = text.slice(0, -1);
-      var para = Core.createBlock('p', ['']);
-      activeDoc().blocks.splice(idx + 1, 0, para);
-      renderPageBlocks();
-      focusBlock(para.id, false);
-    } else {
-      var caret = at === -1 ? text.length : at;
-      block.variants[block.activeVariant] = text.slice(0, caret) + '\n' + text.slice(caret);
-      renderCodeInto(editable, block.variants[block.activeVariant]);
-      placeCaretAt(editable, caret + 1);
-    }
-    scheduleSave();
-  }
-
-  /** Tab (+1) or Shift+Tab (-1) on a list item: a level in or out, the caret kept. False when it can't move. */
-  function indentListItem(editable, idx, delta) {
-    var blocks = activeDoc().blocks;
-    var probe = blocks.map(function (b) { return Object.assign({}, b); });
-    if (!Formats.indent(probe, idx, delta)) return false;
-    var offset = caretOffsetIn(editable);
-    pushUndoSnapshot();
-    Formats.indent(blocks, idx, delta);
-    Formats.settleStarts(blocks);
-    renderPageBlocks();
-    var moved = blockEditable(blocks[idx].id);
-    if (offset !== -1) placeCaretAt(moved, offset);
-    else focusBlock(blocks[idx].id, false);
-    scheduleSave();
-    return true;
-  }
 
   /** The first heading's words, once changed, are the draft's title. */
   function nameFromHeading(block) {
@@ -2636,151 +2416,6 @@
         state.hoveredAlt = null;
       }
     });
-  }
-
-  /** Was the last touch, click or pen a finger? Before any, whether the device is a touch one. */
-  function touchMode() {
-    return state.lastPointerType ? state.lastPointerType === 'touch' : isTouchDevice();
-  }
-
-  /** By touch the page shows no key hints (DR4): data-pointer is "touch" or "fine", for the stylesheets in src/styles/ (ADR 0033). */
-  function syncPointerMode() {
-    var mode = touchMode() ? 'touch' : 'fine';
-    // Asked on every click (ED-17): written only when it changes, so nothing watching the attribute is woken for nothing.
-    if (document.documentElement.getAttribute('data-pointer') !== mode) document.documentElement.setAttribute('data-pointer', mode);
-  }
-
-  /* --------------------------------------------------------------------------
-   * Inline & Paragraph Alternative Control
-   * ------------------------------------------------------------------------*/
-
-  // A word's takes, cycling, opening and placing are takes-popover-ui.js's; drawing the list is takes-list-ui.js's.
-
-  /* --------------------------------------------------------------------------
-   * Ghost Span Popover & Block Menu Actions
-   * ------------------------------------------------------------------------*/
-
-  function getGhostTokenContext(blockId, ghostId) {
-    var doc = activeDoc();
-    var blk = findBlock(doc, blockId);
-    if (!blk) return null;
-    var tokens = Core.parseInlineTokens(blk.variants[blk.activeVariant] || '');
-    var blockEl = el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"]');
-    var span = blockEl ? blockEl.querySelector('.wo-ghost[data-ghost-id="' + ghostId + '"]') : null;
-    var ghostOrder = -1;
-    if (blockEl && span) {
-      var allGhosts = blockEl.querySelectorAll('.wo-ghost');
-      for (var g = 0; g < allGhosts.length; g += 1) {
-        if (allGhosts[g] === span) {
-          ghostOrder = g;
-          break;
-        }
-      }
-    }
-    var seen = 0;
-    for (var i = 0; i < tokens.length; i += 1) {
-      if (tokens[i].kind === 'ghost') {
-        if (tokens[i].id === ghostId || (ghostOrder !== -1 && seen === ghostOrder)) {
-          return { doc: doc, block: blk, tokens: tokens, tokenIndex: i, token: tokens[i] };
-        }
-        seen += 1;
-      }
-    }
-    return null;
-  }
-
-  function openGhostPopover(blockId, ghostId, anchorEl) {
-    closeAllPopoversExcept('ghostPopover');
-    var ctx = getGhostTokenContext(blockId, ghostId);
-    if (!ctx) return;
-    state.ghostTarget = { blockId: blockId, ghostId: ghostId };
-    var previewEl = el('ghostPreviewText');
-    previewEl.innerHTML = '';
-    appendGhostDisplayRuns(previewEl, ctx.token.text);
-    var pop = el('ghostPopover');
-    pop.classList.remove('wo-hidden');
-    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
-      positionFloatingElement(pop, anchorEl.getBoundingClientRect(), false);
-    }
-  }
-
-  function collapseSplicedTextNeighborSpaces(tokens, seamIndex) {
-    if (seamIndex > 0 && seamIndex < tokens.length) {
-      var prevTok = tokens[seamIndex - 1];
-      var nextTok = tokens[seamIndex];
-      if (prevTok.kind === 'text' && nextTok.kind === 'text') {
-        var mergedVal = Core.joinMarkdownSegments(prevTok.value, nextTok.value);
-        var stripped = (prevTok.value.length + nextTok.value.length - mergedVal.length) / 2;
-        var seam = prevTok.value.length - stripped;
-        if (seam > 0 && seam < mergedVal.length && mergedVal[seam - 1] === ' ' && mergedVal[seam] === ' ') {
-          mergedVal = mergedVal.slice(0, seam) + mergedVal.slice(seam + 1);
-        }
-        tokens.splice(seamIndex - 1, 2, { kind: 'text', value: mergedVal });
-      }
-    }
-    return Core.mergeAdjacentTextTokens(tokens);
-  }
-
-  function resolveGhostAction(action) {
-    var target = state.ghostTarget;
-    if (!target) return;
-    var ctx = getGhostTokenContext(target.blockId, target.ghostId);
-    if (!ctx) return;
-    pushUndoSnapshot();
-
-    if (action === 'restore') {
-      ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.text };
-      ctx.tokens = Core.mergeAdjacentTextTokens(ctx.tokens);
-      showToast('Restored ghosted text');
-    } else if (action === 'overflow') {
-      ctx.doc.overflow.unshift({
-        id: Core.nextId('ov'),
-        text: ctx.token.text.trim(),
-        createdAt: Date.now()
-      });
-      ctx.tokens.splice(ctx.tokenIndex, 1);
-      ctx.tokens = collapseSplicedTextNeighborSpaces(ctx.tokens, ctx.tokenIndex);
-      if (Audio) Audio.playSweep();
-      showToast('Moved ghosted text to Overflow');
-    } else if (action === 'delete') {
-      ctx.tokens.splice(ctx.tokenIndex, 1);
-      ctx.tokens = collapseSplicedTextNeighborSpaces(ctx.tokens, ctx.tokenIndex);
-      showToast('Deleted ghosted text');
-    }
-
-    ctx.block.variants[ctx.block.activeVariant] = Core.serializeInlineTokens(ctx.tokens);
-    renderSingleBlock(target.blockId);
-    saveToStorage();
-    el('ghostPopover').classList.add('wo-hidden');
-    state.ghostTarget = null;
-  }
-
-  function openBlockMenu(blockId, anchorEl) {
-    if (finishUi.refuses()) return; // every item of it changes the paragraph (OQ-09, ADR 0065)
-    closeAllPopoversExcept('blockMenu');
-    state.blockMenuId = blockId;
-    var blk = findBlock(activeDoc(), blockId);
-    if (!blk) return;
-
-    var menu = el('blockMenu');
-    el('blkFlipAltBtn').disabled = blk.variants.length < 2;
-    el('blkSettleAltBtn').disabled = blk.variants.length < 2;
-    el('blkBlindAltBtn').disabled = blk.variants.length < 2;
-    el('blkStashUnusedBtn').disabled = blk.variants.length < 2;
-    el('blkGhostToggleBtn').querySelector('span').textContent = blk.ghosted
-      ? 'Restore paragraph'
-      : 'Ghost paragraph';
-
-    var chips = menu.querySelectorAll('.js-blk-type');
-    for (var i = 0; i < chips.length; i += 1) {
-      chips[i].classList.toggle('is-current', chips[i].getAttribute('data-type') === blk.type);
-    }
-    tableUi.syncMenu(blk);
-
-    menu.classList.remove('wo-hidden');
-    if (anchorEl && typeof anchorEl.getBoundingClientRect === 'function') {
-      positionFloatingElement(menu, anchorEl.getBoundingClientRect(), false);
-    }
   }
 
   /** Azure OpenAI's resource and API version (W15), for every AI call: used only when Azure is the provider. */
@@ -4657,68 +4292,7 @@
 
     takesPopoverUi.bind(takesUi, takesListUi);
 
-    // Ghost popover controls
-    el('ghostCloseBtn').addEventListener('click', function () {
-      el('ghostPopover').classList.add('wo-hidden');
-      state.ghostTarget = null;
-    });
-    el('ghostRestoreBtn').addEventListener('click', function () {
-      resolveGhostAction('restore');
-    });
-    el('ghostToOverflowBtn').addEventListener('click', function () {
-      resolveGhostAction('overflow');
-    });
-    el('ghostDeleteBtn').addEventListener('click', function () {
-      resolveGhostAction('delete');
-    });
-
-    // Block gutter menu actions
-    el('blkAddAltBtn').addEventListener('click', function () {
-      var bid = state.blockMenuId;
-      closeAllPopoversExcept(null);
-      if (bid) openBlockAltPopover(bid);
-    });
-    el('blkFlipAltBtn').addEventListener('click', function () {
-      if (state.blockMenuId) cycleBlockAlt(state.blockMenuId, 1);
-    });
-    el('blkSettleAltBtn').addEventListener('click', function () {
-      var bid = state.blockMenuId;
-      closeAllPopoversExcept(null);
-      if (bid) {
-        state.altTarget = { mode: 'block', blockId: bid };
-        settleActiveAlt(false);
-      }
-    });
-    [['blkBlindAltBtn', startBlindSettle], ['blkStashUnusedBtn', function () { settleActiveAlt(true); }]].forEach(function (pair) {
-      el(pair[0]).addEventListener('click', function () {
-        var bid = state.blockMenuId;
-        runOnTakes(bid ? { mode: 'block', blockId: bid } : null, pair[1]);
-      });
-    });
-    el('blkGhostToggleBtn').addEventListener('click', function () {
-      var bid = state.blockMenuId;
-      closeAllPopoversExcept(null);
-      if (bid) toggleGhostBlock(bid);
-    });
-    el('blkSweepOverflowBtn').addEventListener('click', function () {
-      var bid = state.blockMenuId;
-      closeAllPopoversExcept(null);
-      if (bid) sweepBlockToOverflow(bid);
-    });
-    el('blkDeleteBtn').addEventListener('click', function () {
-      var bid = state.blockMenuId;
-      closeAllPopoversExcept(null);
-      var doc = activeDoc();
-      var idx = findBlockIndex(doc, bid);
-      if (idx !== -1) {
-        pushUndoSnapshot();
-        if (doc.blocks.length === 1) doc.blocks[0] = Core.createBlock('p', ['']);
-        else doc.blocks.splice(idx, 1);
-        renderPageBlocks();
-        saveToStorage();
-      }
-    });
-
+    paragraphMenuUi.bind();
     contextMenuUi.bind();
     clipUi.bind();
     selectionUi.bindChoosing();
@@ -4727,47 +4301,19 @@
 
     document.addEventListener('pointerdown', draftsUi.closePageTagsOutside);
 
-    // Touch or mouse: the last pointer decides which selection toolbar shows (slice M1).
-    // The stylesheets follow it (data-pointer) only once the press is over (ED-17): changed on
-    // pointerdown, the bar was laid out again under the pointer, so a mouse's click on More on a
-    // touch device landed on what had moved there. The click comes first; a press that ends in
-    // none (a drag, a scroll) is followed a moment after it ends.
-    var pointerModeTimer = 0;
-    function syncPointerModeSoon() {
-      clearTimeout(pointerModeTimer);
-      pointerModeTimer = setTimeout(syncPointerMode, POINTER_MODE_WAIT_MS);
-    }
-    document.addEventListener('pointerdown', function (ev) {
-      if (ev.pointerType) state.lastPointerType = ev.pointerType;
-      clearTimeout(pointerModeTimer);
-    }, true);
-    document.addEventListener('click', syncPointerMode, true);
-    document.addEventListener('pointerup', syncPointerModeSoon, true);
-    document.addEventListener('pointercancel', syncPointerModeSoon, true);
+    caretUi.bindPointer();
 
     // Selection tracking & outside click dismissal
     document.addEventListener('selectionchange', updateSelectionToolbar);
     document.addEventListener('selectionchange', syncFocusCount);
     bindTypingPause();
     bindFocusHelp();
+    caretUi.bind();
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
     });
     document.addEventListener('touchend', function () {
       setTimeout(updateSelectionToolbar, 35);
-    });
-
-    if (typeof window !== 'undefined' && window.visualViewport) {
-      var updateKeyboardOffset = function () {
-        var kbOffset = Toolbar.keyboardOffset(window.innerHeight, window.visualViewport);
-        document.documentElement.style.setProperty('--wo-kb-offset', kbOffset + 'px');
-      };
-      window.visualViewport.addEventListener('resize', updateKeyboardOffset);
-      window.visualViewport.addEventListener('scroll', updateKeyboardOffset);
-      window.visualViewport.addEventListener('resize', keepCaretInView);
-    }
-    el('editorContainer').addEventListener('input', function () {
-      setTimeout(keepCaretInView, 0);
     });
 
     document.addEventListener('click', function (ev) {
@@ -4799,14 +4345,6 @@
         closeAllPopoversExcept(null);
       }
     });
-
-    // Up and Down keep their goal column only over a run of presses: any other key or a click ends it.
-    document.addEventListener('keydown', function (ev) {
-      if (!LineNav.keepsGoal(ev)) state.lineGoalX = null;
-    }, true);
-    document.addEventListener('mousedown', function () {
-      state.lineGoalX = null;
-    }, true);
 
     // Global Keyboard Shortcuts
     document.addEventListener('keydown', function (ev) {
@@ -4932,16 +4470,11 @@
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);
   // The quiet page (src/quiet-page-ui.js, ADR 0068): the resting bar, the room under the line, the draft's foot.
   Object.assign(appContext, {
-    pageSelection: pageSelection,
-    caretRect: caretRect,
-    visibleWritingArea: visibleWritingArea,
     scrollPageTo: scrollPageTo,
-    typingOnTouch: typingOnTouch,
     typewriterOn: function () { return focusHelp().typewriter; },
     chooseView: chooseViewMode,
     backToCaret: startingUi.backToCaret,
-    backFromTakes: startingUi.backFromTakes, // a takes list closed (src/takes-popover-ui.js)
-    typeAfterTheDraft: typeAfterTheDraft
+    backFromTakes: startingUi.backFromTakes // a takes list closed (src/takes-popover-ui.js)
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
   appContext.quietUi = quietUi;
@@ -4993,7 +4526,6 @@
   // The page for the keyboard and a screen reader: one Tab stop, named handles and their menu's key,
   // headings, the view switch's arrows (src/page-keys-ui.js, ADR 0062).
   appContext.blockKind = inlineRenderUi.blockKind;
-  appContext.openBlockMenu = openBlockMenu;
   var pageKeysUi = globalThis.WriteOnPageKeysUi.install(appContext);
   appContext.pageKeysUi = pageKeysUi;
   // What the page's blocks (src/page-blocks-ui.js) ask for when they draw, besides what is above.
