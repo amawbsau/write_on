@@ -23,6 +23,10 @@
 
   var FINISHED_PAGE = 'wo-finished-page';
 
+  // The controls outside the page that would change the text, and the line that says why they are off (fq-37).
+  var CHANGES = '[data-changes-text]';
+  var WHY = 'finishedWhy';
+
   function install(app) {
     var el = app.el;
     // The message that stays, where the keyboard was when it was said, and one waiting for Publish to close.
@@ -151,10 +155,45 @@
       sayReadOnly();
     }
 
-    /** A click on the control of a command that changes the text (Insert's items, Replace…). */
+    /** A click on the control of a command that changes the text (Insert's items, Replace…), or on one greyed (fq-37). */
     function onClick(ev) {
-      if (!locked() || !ev.target.closest(changingControls)) return;
+      if (!locked() || !ev.target.closest(changingControls + ', ' + CHANGES)) return;
       stop(ev);
+    }
+
+    /**
+     * A control outside the page that would change the text (the Lab's, Overflow's, Sources' and the
+     * Board's): while the draft is finished it is greyed and says why, by its title and, for a screen
+     * reader, the line it is described by. It stays a Tab stop, so the reason is reached; a press is
+     * refused above, with the way to change the piece. Its own title comes back with the draft.
+     */
+    function setGreyed(control, off) {
+      if (off === (control.getAttribute('aria-describedby') === WHY)) return;
+      if (off) {
+        if (control.title) control.setAttribute('data-own-title', control.title);
+        control.title = Finish.READ_ONLY.text;
+        control.setAttribute('aria-disabled', 'true');
+        control.setAttribute('aria-describedby', WHY);
+        return;
+      }
+      control.removeAttribute('aria-disabled');
+      control.removeAttribute('aria-describedby');
+      if (control.hasAttribute('data-own-title')) control.title = control.getAttribute('data-own-title');
+      else control.removeAttribute('title');
+      control.removeAttribute('data-own-title');
+    }
+
+    /** Said of a control as it is made: it would change the text. The control, greyed if the draft is finished. */
+    function changing(control) {
+      control.setAttribute('data-changes-text', '');
+      setGreyed(control, locked());
+      return control;
+    }
+
+    /** Every such control on screen, greyed or not as the draft shown is finished or not. */
+    function greyChanging() {
+      var off = locked();
+      Array.prototype.forEach.call(document.querySelectorAll(CHANGES), function (control) { setGreyed(control, off); });
     }
 
     var changingControls = Commands.changingControls().map(function (id) { return '#' + id; }).join(', ');
@@ -179,6 +218,7 @@
       el('finishedNote').classList.toggle('wo-hidden', !finished);
       el('finishedLine').textContent = finished ? Finish.line(doc, wordsOf(doc)) : '';
       html.classList.toggle(FINISHED_PAGE, finished);
+      greyChanging();
       if (was !== finished) app.showView();
     }
 
@@ -289,6 +329,7 @@
 
     function bind() {
       bindReadOnly();
+      el(WHY).textContent = Finish.READ_ONLY.text;
       el('finishedCopyBtn').addEventListener('click', copyText);
       el('finishedSaveBtn').addEventListener('click', function () { app.openPublish('file'); });
       new MutationObserver(sayWaiting).observe(el('publishModal'), { attributes: true, attributeFilter: ['class'] });
@@ -304,6 +345,7 @@
       guard: guard,
       arrived: arrived,
       mark: mark,
+      changing: changing,
       wentOut: wentOut,
       saved: saved,
       copyText: copyText,

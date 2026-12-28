@@ -2389,6 +2389,13 @@ html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo
   }
 }
 
+/* The count itself ("2/2"), from the badge's attribute: beside the words, never among them (fq-33).
+ * The second `content` gives a screen reader empty words for it where the browser reads that. */
+.wo-alt-badge::after {
+  content: attr(data-count);
+  content: attr(data-count) / "";
+}
+
 .wo-alt-badge {
   font-family: var(--wo-font-sans);
   font-size: 10px;
@@ -6509,6 +6516,12 @@ body.wo-drawing-open #toastContainer {
   background: var(--wo-sheet);
   color: var(--wo-ink);
   font: inherit;
+}
+
+/* A column the arrow keys passed, waiting for Enter (fq-32). */
+.wo-board-to[data-held] {
+  border-color: var(--wo-accent);
+  font-weight: 600;
 }
 
 .wo-board-row :focus-visible,
@@ -12828,6 +12841,28 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   }
 }
 
+/* On a finished page an action of the Lab, Overflow, Sources or the Board that would change the
+ * text is greyed (fq-37): muted and flat in every theme, still a Tab stop, its reason in its title. */
+[data-changes-text][aria-disabled="true"] {
+  border-color: var(--wo-border);
+  background: transparent;
+  color: var(--wo-ink-faint, var(--wo-ink-soft));
+  box-shadow: none;
+  cursor: not-allowed;
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+/* Under a pointer it stays as it is: it does not light up as a control that works does. */
+@media (hover: hover) and (pointer: fine) {
+  [data-changes-text][aria-disabled="true"]:hover {
+    border-color: var(--wo-border);
+    background: transparent;
+    color: var(--wo-ink-faint, var(--wo-ink-soft));
+    box-shadow: none;
+  }
+}
+
 /* The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample,
    offered at the foot of the window. It goes at the first word typed. */
 .wo-start-offer {
@@ -14441,6 +14476,8 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <div id="shownWords" class="wo-shown-words" aria-hidden="true"></div>
           <!-- WH17: a finished draft opens to be read, copied or exported, and says so -->
           <!-- FW-15 (docs/adr/0065; src/finish-ui.js): when, how long and where it went; copied or saved again from here -->
+          <!-- fq-37: what a greyed action of the Lab, Overflow or the Board is described by on a finished page -->
+          <p id="finishedWhy" class="wo-sr-only"></p>
           <p id="finishedNote" class="wo-finished-note wo-hidden" role="status" tabindex="-1">
             <span class="wo-finished-said"><span class="wo-finished-tick" aria-hidden="true">✓</span> <strong>Finished</strong> <span id="finishedLine"></span></span>
             <span class="wo-finished-acts">
@@ -14553,9 +14590,9 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <div class="wo-walk-actions">
             <button id="trimWalkPrevBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-label="Previous trim suggestion">‹</button>
             <button id="trimWalkKeepBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Keep phrase</button>
-            <button id="trimWalkGhostBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost cut →</button>
+            <button id="trimWalkGhostBtn" data-changes-text class="wo-btn wo-btn-accent wo-btn-xs" type="button">Ghost cut →</button>
             <button id="trimWalkNextBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-label="Next trim suggestion">›</button>
-            <button id="trimWalkMakeCutsBtn" class="wo-btn wo-btn-accent wo-btn-xs" type="button">Make the cuts</button>
+            <button id="trimWalkMakeCutsBtn" data-changes-text class="wo-btn wo-btn-accent wo-btn-xs" type="button">Make the cuts</button>
             <button id="trimWalkDoneBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Done</button>
           </div>
         </div>
@@ -14795,7 +14832,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
               <div id="planEstimatesTitle" class="wo-lab-section-title">Estimate pads</div>
               <p class="wo-plan-note">A rough estimate from parts, each with a low and a high figure and where it came from (after Fermi and Hubbard). It sits in the draft as text.</p>
               <ul id="planEstimatesList" class="wo-plan-estimates" aria-label="Estimate pads in this draft"></ul>
-              <button id="planAddEstimateBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Estimate pad</button>
+              <button id="planAddEstimateBtn" data-changes-text class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Estimate pad</button>
             </div>
           </div>
         </details>
@@ -16892,7 +16929,7 @@ SOFTWARE.</pre>
           <p id="boardFreshDetail"></p>
         </div>
         <div class="wo-board-change-actions">
-          <button id="boardApplyBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Apply to the draft</button>
+          <button id="boardApplyBtn" data-changes-text class="wo-btn wo-btn-accent wo-btn-sm" type="button">Apply to the draft</button>
           <button id="boardUndoBtn" class="wo-btn wo-btn-sm" type="button">Undo</button>
         </div>
       </div>
@@ -16900,7 +16937,7 @@ SOFTWARE.</pre>
       <!-- The same cards as a list (slice G4): the canvas is opaque to the keyboard and a screen reader. -->
       <details id="boardCards" class="wo-board-cards" open>
         <summary id="boardCardsSummary">Cards</summary>
-        <p class="wo-board-cards-hint">The same cards as a list. Move one here and the canvas follows.</p>
+        <p class="wo-board-cards-hint">The same cards as a list. Move one here and the canvas follows. With the arrow keys on “To column…”, Enter moves the card.</p>
         <div id="boardList" class="wo-board-list"></div>
       </details>
       <p id="boardSaid" class="wo-sr-only" role="status"></p>
@@ -24764,7 +24801,7 @@ module.exports = {
   }
 
   /** Source with the marker put round the selection, or taken off from round it or inside it: { text, start, end }, the selection on the same words. */
-  function inSource(text, start, end, marker) {
+  function onWords(text, start, end, marker) {
     var size = marker.length;
     var before = text.slice(0, start);
     var selected = text.slice(start, end);
@@ -24777,6 +24814,125 @@ module.exports = {
     if (inner !== null) return { text: before + inner + after, start: start, end: start + inner.length };
     var marked = withMarks(selected, marker);
     return { text: before + marked + after, start: start + size, end: start + marked.length - size };
+  }
+
+  /** Whether the Markdown, read by itself, shows a star as a letter: a mark whose pair is outside it. */
+  function showsStar(md) {
+    return read(md).some(function (leaf) { return leaf.kind === '' && leaf.text.indexOf('*') !== -1; });
+  }
+
+  /**
+   * The selection without half a pair of marks at its edge (fq-40): stars against its first or last
+   * word whose pair is outside it are marks, not words, and stand outside what is chosen.
+   */
+  function wholePairs(text, start, end) {
+    var selected = text.slice(start, end);
+    if (!showsStar(selected)) return { start: start, end: end };
+    var lead = /^\*+(?=\S)/.exec(selected);
+    if (lead && !showsStar(selected.slice(lead[0].length))) return { start: start + lead[0].length, end: end };
+    var trail = /(?<=[^\s\\])\*+$/.exec(selected);
+    if (trail && !showsStar(selected.slice(0, trail.index))) return { start: start, end: end - trail[0].length };
+    return { start: start, end: end };
+  }
+
+  /** A line of Source with no words to format: a rule, a table's row, a fence, a comment or a picture's data, or a frame of the working text. */
+  var NOT_WORDS = /^\s*(?:(?:```|~~~|:::|\||<!--|data:[a-z]+\/).*|([-*_])(?:\s*\1){2,}\s*)$/;
+  var FENCE = /^\s*(?:```|~~~)/gm;
+  /** What stands before a line's words: a heading's, a quote's or a list item's mark. */
+  var LINE_MARK = /^\s*(?:(?:#{1,6}|>|[-+*]|\d+[.)])\s+)*/;
+
+  /** The words of each line the selection reaches: [{ start, end }], without the line's own mark and the spaces round them. */
+  function wordsByLine(text, start, end) {
+    var out = [];
+    var at = text.lastIndexOf('\n', start - 1) + 1;
+    var code = (text.slice(0, at).match(FENCE) || []).length % 2 === 1; // whether the line is inside a fence
+    while (at < end) {
+      var stop = text.indexOf('\n', at) === -1 ? text.length : text.indexOf('\n', at);
+      var line = text.slice(at, stop);
+      var fence = /^\s*(?:```|~~~)/.test(line);
+      var from = Math.max(start, at + LINE_MARK.exec(line)[0].length);
+      var words = code || NOT_WORDS.test(line) ? '' : text.slice(from, Math.max(from, Math.min(end, stop)));
+      if (fence) code = !code;
+      if (words.trim()) out.push({ start: from + words.length - words.trimStart().length, end: from + words.trimEnd().length });
+      at = stop + 1;
+    }
+    return out;
+  }
+
+  /** A line's words with all that holds no marks of the line's own (a take, a ghost, a note, code, a typed star) as one letter each. */
+  function marksOnly(words) {
+    return Core.parseInlineTokens(words).map(function (tok) { return tok.kind === 'text' ? tok.value : 'x'; }).join('')
+      .replace(/`[^`]*`/g, 'x').replace(/\\\*/g, 'x');
+  }
+
+  /**
+   * The lengths of the runs of stars in the words that are marks (not a star with a space on each side),
+   * when each opens what a later run of the same length closes; null when one is half a pair.
+   */
+  function pairedRuns(words) {
+    var text = marksOnly(words);
+    var open = [];
+    var runs = [];
+    var halved = false;
+    Array.from(text.matchAll(/\*+/g)).forEach(function (run) {
+      var size = run[0].length;
+      var closes = /\S/.test(text[run.index - 1] || ' ');
+      var opens = /\S/.test(text[run.index + size] || ' ');
+      if (!opens && !closes) return;
+      runs.push(size);
+      if (closes && open[open.length - 1] === size) open.pop();
+      else if (opens) open.push(size);
+      else halved = true;
+    });
+    return halved || open.length ? null : runs;
+  }
+
+  /**
+   * Whether the marker can stand round the words and be told from their own marks: all of theirs in
+   * pairs, and none of the marker's own kind among them (bold round words with bold in them would
+   * take that bold off, and its marks would pile up).
+   */
+  function takesRound(words, marker) {
+    var runs = words.trim() ? pairedRuns(words) : null;
+    var other = marker === '**' ? 1 : 2;
+    return Boolean(runs) && runs.every(function (n) { return n === other; });
+  }
+
+  /** Whether a line's words stand in the marker, written round them whole: marks that are only a part's ("**a** b **c**") are not the whole's. */
+  function wrapped(words, marker) {
+    var size = marker.length;
+    return standRound(Math.min(starsAtStart(words), starsAtEnd(words)), marker) && takesRound(words.slice(size, -size), marker);
+  }
+
+  /**
+   * A selection over several lines of Source (fq-40): the marker round each line's own words that
+   * haven't it, or off them all when they all have, so no mark stands across a line's end or round a
+   * heading's or a list item's mark, where it would show. A line the marker would not read right
+   * round (its marks would pile up with the line's own) is left as it is. On, then off, gives back
+   * the text exactly; the selection still holds every line.
+   */
+  function onLines(text, start, end, marker) {
+    var size = marker.length;
+    var lines = wordsByLine(text, start, end).map(function (at) {
+      var words = text.slice(at.start, at.end);
+      var has = wrapped(words, marker);
+      return { at: at, has: has, next: has ? words.slice(size, -size) : marker + words + marker };
+    }).filter(function (line) { return line.has || takesRound(text.slice(line.at.start, line.at.end), marker); });
+    var lacking = lines.filter(function (line) { return !line.has; });
+    var todo = lacking.length ? lacking : lines;
+    var out = text;
+    for (var i = todo.length - 1; i >= 0; i -= 1) out = out.slice(0, todo[i].at.start) + todo[i].next + out.slice(todo[i].at.end);
+    return { text: out, start: start, end: end + out.length - text.length };
+  }
+
+  /**
+   * Source with the marker put round the selection, or taken off from round it or inside it: { text,
+   * start, end }, the selection on the same words. Over several lines, each line's words by themselves.
+   */
+  function inSource(text, start, end, marker) {
+    if (text.slice(start, end).indexOf('\n') !== -1) return onLines(text, start, end, marker);
+    var at = wholePairs(text, start, end);
+    return onWords(text, at.start, at.end, marker);
   }
 
   var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, cutAsShown: cutAsShown, unghosted: unghosted, tailApart: tailApart, nearly: nearly, inSource: inSource };
@@ -32770,6 +32926,43 @@ module.exports = {
     return { source: source, changed: changed, reference: changed ? rewrite(doc, source, was) : 'none' };
   }
 
+  /** A source's title, author, year and address as one string, to tell whether they have changed; '' for a source not here. */
+  function detailsKey(doc, sourceId) {
+    var source = byId(read(doc).sources, sourceId);
+    return source ? JSON.stringify(SOURCE_FIELDS.map(function (name) { return clean(source[name], LIMITS.field); })) : '';
+  }
+
+  /** A source with its title, author, year and address as `was` has them: one `was` lacks is no member. */
+  function detailsFrom(source, was) {
+    var back = Object.assign({}, source);
+    SOURCE_FIELDS.forEach(function (name) {
+      if (name in was) back[name] = was[name];
+      else delete back[name];
+    });
+    return back;
+  }
+
+  /**
+   * `doc` with the details the sources `ids` had in `older`, for the page's Undo of an edit to them
+   * (decision 14 as amended): their id, key and Readwise's id, every other source and every card
+   * are as `doc` has them. A source either lacks is left. Neither draft is changed; `doc` itself
+   * comes back when nothing is put back.
+   */
+  function withDetailsOf(doc, older, ids) {
+    var held = doc.meta && doc.meta.sourceCards;
+    if (!isRecord(held) || !Array.isArray(held.sources)) return doc;
+    var were = read(older).sources;
+    var found = false;
+    var sources = held.sources.map(function (source) {
+      var was = isSource(source) && ids.indexOf(source.id) !== -1 && byId(were, source.id);
+      if (!was) return source;
+      found = true;
+      return detailsFrom(source, was);
+    });
+    if (!found) return doc;
+    return Object.assign({}, doc, { meta: Object.assign({}, doc.meta, { sourceCards: Object.assign({}, held, { sources: sources }) }) });
+  }
+
   /** Words as Markdown that shows them as they are. */
   function plainMarkdown(text) {
     return text.replace(/\s+/g, ' ').replace(/([\\*_[\]<>$`~|])/g, '\\$1');
@@ -32892,6 +33085,8 @@ module.exports = {
     remove: remove,
     restore: restore,
     updateSource: updateSource,
+    withDetailsOf: withDetailsOf,
+    detailsKey: detailsKey,
     fromBackup: fromBackup,
     restoreFrom: restoreFrom,
     heading: heading,
@@ -49489,17 +49684,55 @@ module.exports = {
   }
 
   /**
+   * An order's cards by column, of the ids `both` has: { cols: { column id: [card ids] }, lost:
+   * { column id: true } where an id the other lacks was }. `heads` says which ids are columns.
+   */
+  function columnsOf(order, heads, both) {
+    var cols = {};
+    var lost = {};
+    var own = TOP;
+    order.forEach(function (id) {
+      if (heads[id]) { own = id; cols[own] = []; } else if (both[id]) (cols[own] = cols[own] || []).push(id);
+      else lost[own] = true;
+    });
+    return { cols: cols, lost: lost };
+  }
+
+  /**
+   * The columns whose cards are as they were when the board was stored (`was`: the draft's order
+   * then): { column id: whether }. A paragraph written since changes no order (its card is new);
+   * what has gone since gives its column back to the draft, as a heading that went takes its
+   * cards elsewhere. None when the headings are not in the order they had.
+   */
+  function keptColumns(list, was) {
+    var heads = {};
+    var here = {};
+    var then = {};
+    var now = realIds(list);
+    list.forEach(function (item) { here[item.id] = true; if (isHeading(item)) heads[item.id] = true; });
+    was.forEach(function (id) { then[id] = true; });
+    function isHead(id) { return heads[id]; }
+    if (!same(now.filter(isHead), was.filter(isHead))) return {};
+    var before = columnsOf(was, heads, here);
+    var after = columnsOf(now, heads, then).cols;
+    var kept = {};
+    Object.keys(after).forEach(function (col) { kept[col] = !before.lost[col] && same(before.cols[col] || [], after[col]); });
+    return kept;
+  }
+
+  /**
    * The board for this draft: { items, order (the draft's headings and cards by id), renames (a
    * stored card's old block id to its new one), inStep (the draft's order is what it was when the
-   * board was stored, so the writer's arrangement is kept as it is) }.
+   * board was stored, so the writer's arrangement is kept as it is), kept (the columns whose cards
+   * the draft has left in the order they had then: { column id: true }, for `arrange`) }.
    */
   function plan(blocks, stored, notes) {
     var list = items(blocks, notes);
     var order = realIds(list);
-    if (!stored) return { items: list, order: order, renames: {}, inStep: false };
+    if (!stored) return { items: list, order: order, renames: {}, inStep: false, kept: {} };
     var renames = renamesFor(list, stored);
     var was = stored.order.map(function (id) { return renames[id] || id; });
-    return { items: list, order: order, renames: renames, inStep: same(was, order) };
+    return { items: list, order: order, renames: renames, inStep: same(was, order), kept: keptColumns(list, was) };
   }
 
   function centre(p) {
@@ -49564,7 +49797,9 @@ module.exports = {
    * column it is nearest. With no heading at all they get the "Opening" column.
    */
   function withNew(list, places) {
-    var fresh = places.filter(function (p) { return p.kind === 'new'; }).sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+    var has = {};
+    list.forEach(function (item) { has[item.id] = true; });
+    var fresh = places.filter(function (p) { return p.kind === 'new' && !has[p.id]; }).sort(function (a, b) { return a.y - b.y || a.x - b.x; });
     if (!fresh.length) return list;
     var out = list.some(isHeading) ? list.slice() : [heading(TOP, 'Opening', '')].concat(list);
     var at = {};
@@ -49693,29 +49928,68 @@ module.exports = {
   }
 
   /**
+   * The columns to stack again: one with a card just made, or whose cards (those the draft has)
+   * sit in another order than the draft's, unless it is `held` as the writer arranged it.
+   */
+  function toStack(cols, at, seats, held) {
+    return Object.keys(cols.whole).filter(function (col) {
+      if (!at[col]) return false;
+      if (cols.whole[col].length !== cols.wanted[col].length) return true;
+      return !held[col] && !same((seats[col] || []).filter(function (id) { return cols.known[id]; }), cols.wanted[col]);
+    });
+  }
+
+  /** The column each card sits in on the canvas: { card id: column id }. */
+  function seatsById(seats) {
+    var at = {};
+    Object.keys(seats).forEach(function (col) { seats[col].forEach(function (id) { at[id] = col; }); });
+    return at;
+  }
+
+  /**
+   * What is stacked under each column stacked again: the draft's cards for it, less one whose move to
+   * a column left as it is still waits (it stays where the writer put it), then what sits there that
+   * the draft does not have there: a new card, or a card whose move waits and whose own column is
+   * left as it is. Those go at the column's foot, clear of the others.
+   */
+  function stackOf(seats, cols, again, held) {
+    var own = {};
+    var sits = seatsById(seats);
+    Object.keys(cols.whole).forEach(function (col) { cols.whole[col].forEach(function (id) { own[id] = col; }); });
+    function left(col) { return again.indexOf(col) === -1; }
+    function away(id, col) { return Boolean(held[col]) && sits[id] !== undefined && sits[id] !== col && left(sits[id]); }
+    return function (col) {
+      var mine = cols.whole[col].filter(function (id) { return !away(id, col); });
+      var guests = (seats[col] || []).filter(function (id) { return own[id] !== col && (left(own[id]) || away(id, own[id])); });
+      return mine.concat(guests);
+    };
+  }
+
+  /**
    * Where things must go for the board to agree with the draft: [{ id, x, y }]. `places` are the
    * canvas's cards and headings ([{ id, kind, x, y, width, height, fresh }], fresh when just made).
    * New headings go to the right; a column whose cards are not in the draft's order, or that has a
-   * new card, is stacked again under its heading. With `keep` (the draft's order is as it was) and
-   * nothing new, nothing moves: the writer's arrangement stays, applied or not.
+   * card just made, is stacked again under its heading, what else sits there (a card not written
+   * yet, a card whose move waits) at its foot. With `keep` true (the draft's order is as it was)
+   * and nothing new, nothing moves: the writer's arrangement stays, applied or not. `keep` may be
+   * the columns to leave so ({ column id: true }, `plan().kept`) when the draft changed in others.
    */
   function arrange(list, places, keep) {
     var at = {};
     var fresh = {};
     places.forEach(function (p) { at[p.id] = p; if (p.fresh) fresh[p.id] = true; });
-    if (keep && !Object.keys(fresh).length) return [];
+    if (keep === true && !Object.keys(fresh).length) return [];
     var moves = [];
     placeHeadings(list, at, moves);
     var settled = places.filter(function (p) { return !fresh[p.id] || p.kind === 'heading'; })
       .map(function (p) { return at[p.id]; });
-    var seats = seated(list, settled, false);
-    var wanted = draftColumns(list, fresh);
-    var whole = draftColumns(list, {});
-    Object.keys(whole).forEach(function (col) {
-      var hasNew = whole[col].some(function (id) { return fresh[id]; });
-      if (!at[col] || (!hasNew && same(seats[col] || [], wanted[col]))) return;
-      stack(at[col], whole[col], at, moves);
-    });
+    var seats = seated(withNew(list, settled), settled, false);
+    var cols = { wanted: draftColumns(list, fresh), whole: draftColumns(list, {}), known: {} };
+    list.forEach(function (item) { cols.known[item.id] = true; });
+    var held = keep && keep !== true ? keep : {};
+    var again = toStack(cols, at, seats, held);
+    var under = stackOf(seats, cols, again, held);
+    again.forEach(function (col) { stack(at[col], under(col), at, moves); });
     return moves;
   }
 
@@ -56948,9 +57222,9 @@ module.exports = {
         acts.className = 'wo-card-actions';
         // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
         (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
-          acts.appendChild(cardButton('+ Take: ' + syn, function () {
+          acts.appendChild(app.finishUi.changing(cardButton('+ Take: ' + syn, function () {
             applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
-          }));
+          })));
         });
         acts.appendChild(showMeButton('Show me', function () {
           showLabFinding({ kind: 'nearEcho', matches: [ec.word], blockId: ec.secondBlockId, alsoIn: [ec.firstBlockId] });
@@ -57869,6 +58143,7 @@ module.exports = {
       });
       var insert = ideaButton('Insert', 'wo-btn-outline wo-btn-sm', function () { insertScaffold(f.id); });
       insert.setAttribute('aria-label', 'Insert ' + f.label);
+      app.finishUi.changing(insert);
       [heading, list, insert].forEach(function (n) { box.appendChild(n); });
       return box;
     }
@@ -57920,6 +58195,7 @@ module.exports = {
       if (!r.showing) {
         var btn = ideaButton('Use', 'wo-btn-plain wo-btn-xs', function () { useTake(i); });
         btn.setAttribute('aria-label', 'Use take ' + (i + 1) + ' as the heading');
+        app.finishUi.changing(btn);
         use.appendChild(btn);
       }
       return tr;
@@ -59182,7 +59458,7 @@ module.exports = {
     /** A card's remedy: Show me reads Hide while its marks show (U11c). */
     function labRemedyButton(f) {
       if (f.remedy.id === 'show') return showMeButton('Show me', function () { showLabFinding(f); });
-      return cardButton(f.remedy.label, function () { LAB_REMEDIES[f.remedy.id](f); });
+      return app.finishUi.changing(cardButton(f.remedy.label, function () { LAB_REMEDIES[f.remedy.id](f); }));
     }
 
     function cardNote(text) {
@@ -63528,7 +63804,10 @@ module.exports = {
       }, DRESS_AFTER_MS);
     }
 
-    /** The cards the draft has now, where the board has them; where the two disagree the draft wins unless `keep`. */
+    /**
+     * The cards the draft has now, where the board has them; where the two disagree the draft wins
+     * unless `keep` (true, or the columns the draft has left as they were: a move there still waits).
+     */
     function sync(keep) {
       var places = board.canvas.setCards(items());
       board.dressKey = '';
@@ -63600,11 +63879,56 @@ module.exports = {
       else moveCard(cardOf(btn), move, move);
     }
 
+    function cardName(pick) {
+      return pick.getAttribute('aria-label').replace(/^Move | to column…$/g, '');
+    }
+
+    /** A column the arrows passed is let go: the list says "To column…" again. */
+    function letGo(pick) {
+      pick.removeAttribute('data-held');
+      pick.value = '';
+    }
+
+    /**
+     * "To column…" changed. From the open list, the choice is the move. An arrow on the closed list
+     * changes it at each press (Chromium on Windows and Linux): that column is held, and Enter moves.
+     */
+    function onColumn(pick) {
+      if (!pick.value) return letGo(pick);
+      if (board.keyed !== pick) return moveCard(cardOf(pick), pick.value, 'column');
+      pick.setAttribute('data-held', 'true');
+      say(pick.options[pick.selectedIndex].textContent + ': press Enter to move ' + cardName(pick) + ' there, Esc to leave it.');
+    }
+
     /** "To column…" chosen, or a new card's line typed: the list stays as it is under the writer's hands. */
     function onListChange(ev) {
-      var id = cardOf(ev.target);
-      if (ev.target.matches('select')) return ev.target.value ? moveCard(id, ev.target.value, 'column') : null;
-      touched(board.canvas.setWords(id, Board.newText(Board.intent(ev.target.value))), true);
+      if (ev.target.matches('select')) return onColumn(ev.target);
+      touched(board.canvas.setWords(cardOf(ev.target), Board.newText(Board.intent(ev.target.value))), true);
+    }
+
+    /** A key on "To column…": Enter moves the card to the column showing, Esc lets a held one go; any other may change it. */
+    function onListKeydown(ev) {
+      var pick = ev.target.closest('select[data-move]');
+      if (!pick) return;
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        if (pick.value) moveCard(cardOf(pick), pick.value, 'column');
+      } else if (ev.key === 'Escape') {
+        if (!pick.hasAttribute('data-held')) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        letGo(pick);
+        say(cardName(pick) + ' stays where it is.');
+      } else {
+        // A change this key makes comes before the next turn; one from an open list comes later.
+        board.keyed = pick;
+        setTimeout(function () { if (board && board.keyed === pick) board.keyed = null; }, 0);
+      }
+    }
+
+    /** Left with a column held and no Enter: nothing was chosen. */
+    function onListFocusout(ev) {
+      if (ev.target.matches('select[data-held]')) letGo(ev.target);
     }
 
     function storeNotes(doc, notes) {
@@ -63667,7 +63991,7 @@ module.exports = {
         mine.canvas = canvas;
         setNote('', false);
         if (canvas.leftOut) app.showToast(Board.LEFT_OUT, null, Drawings.LEFT_OUT_MS);
-        sync(mine.plan.inStep);
+        sync(mine.plan.inStep || mine.plan.kept);
         if (!stored) canvas.fit();
       });
     }
@@ -63701,6 +64025,8 @@ module.exports = {
       el('boardNewBtn').addEventListener('click', newCard);
       el('boardList').addEventListener('click', onListClick);
       el('boardList').addEventListener('change', onListChange);
+      el('boardList').addEventListener('keydown', onListKeydown);
+      el('boardList').addEventListener('focusout', onListFocusout);
       el('boardCloseBtn').addEventListener('click', close);
       el('boardApplyBtn').addEventListener('click', apply);
       el('boardUndoBtn').addEventListener('click', undo);
@@ -63733,6 +64059,7 @@ module.exports = {
   var Tables = root.WriteOnTables;
   var Core = root.WriteOnCore;
   var Publish = root.WriteOnPublish;
+  var FormatMarks = root.WriteOnFormatMarks;
 
   /** What each of the block menu's table tools does to the table at cell `at`: the new table and where the caret goes. */
   var OPS = {
@@ -63956,18 +64283,36 @@ module.exports = {
       pasteInCell(blockId, ev.clipboardData ? String(ev.clipboardData.getData('text/plain') || '') : '');
     }
 
-    /** Bold and italic (Ctrl+B, Ctrl+I) put their Markdown marks round the selected words; a cell takes no other formatting from the browser. */
+    /** The selection when it has words and is this cell's: { start, end } in the cell's text; else null. */
+    function chosenIn(box) {
+      var sel = window.getSelection();
+      var range = sel.rangeCount ? sel.getRangeAt(0) : null;
+      if (!range || !box.contains(range.commonAncestorContainer) || !range.toString().trim()) return null;
+      var before = document.createRange();
+      before.selectNodeContents(box);
+      before.setEnd(range.startContainer, range.startOffset);
+      var start = before.toString().length;
+      return { start: start, end: start + range.toString().length };
+    }
+
+    /**
+     * Bold and italic (Ctrl+B, Ctrl+I) put their Markdown marks round the selected words, or take them
+     * off when the words have them (fq-40; the rule is Source's, FormatMarks.inSource): the same words
+     * stay selected, so the key again undoes it. A cell takes no other formatting from the browser.
+     */
     function format(ev, box, blockId, r, c) {
       var mark = FORMAT_MARKS[ev.inputType];
       if (String(ev.inputType).indexOf('format') !== 0) return;
       ev.preventDefault();
-      var sel = window.getSelection();
-      var words = sel.rangeCount ? sel.getRangeAt(0).toString() : '';
-      if (!mark || !words.trim()) return;
-      var range = sel.getRangeAt(0);
-      range.deleteContents();
-      range.insertNode(document.createTextNode(mark + words + mark));
-      range.collapse(false);
+      var words = mark ? chosenIn(box) : null;
+      if (!words) return;
+      var next = FormatMarks.inSource(box.textContent, words.start, words.end, mark);
+      box.textContent = next.text;
+      var range = document.createRange();
+      range.setStart(box.firstChild, next.start);
+      range.setEnd(box.firstChild, next.end);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
       typed(box, blockId, r, c);
     }
 
@@ -65450,6 +65795,10 @@ module.exports = {
 
   var FINISHED_PAGE = 'wo-finished-page';
 
+  // The controls outside the page that would change the text, and the line that says why they are off (fq-37).
+  var CHANGES = '[data-changes-text]';
+  var WHY = 'finishedWhy';
+
   function install(app) {
     var el = app.el;
     // The message that stays, where the keyboard was when it was said, and one waiting for Publish to close.
@@ -65578,10 +65927,45 @@ module.exports = {
       sayReadOnly();
     }
 
-    /** A click on the control of a command that changes the text (Insert's items, Replace…). */
+    /** A click on the control of a command that changes the text (Insert's items, Replace…), or on one greyed (fq-37). */
     function onClick(ev) {
-      if (!locked() || !ev.target.closest(changingControls)) return;
+      if (!locked() || !ev.target.closest(changingControls + ', ' + CHANGES)) return;
       stop(ev);
+    }
+
+    /**
+     * A control outside the page that would change the text (the Lab's, Overflow's, Sources' and the
+     * Board's): while the draft is finished it is greyed and says why, by its title and, for a screen
+     * reader, the line it is described by. It stays a Tab stop, so the reason is reached; a press is
+     * refused above, with the way to change the piece. Its own title comes back with the draft.
+     */
+    function setGreyed(control, off) {
+      if (off === (control.getAttribute('aria-describedby') === WHY)) return;
+      if (off) {
+        if (control.title) control.setAttribute('data-own-title', control.title);
+        control.title = Finish.READ_ONLY.text;
+        control.setAttribute('aria-disabled', 'true');
+        control.setAttribute('aria-describedby', WHY);
+        return;
+      }
+      control.removeAttribute('aria-disabled');
+      control.removeAttribute('aria-describedby');
+      if (control.hasAttribute('data-own-title')) control.title = control.getAttribute('data-own-title');
+      else control.removeAttribute('title');
+      control.removeAttribute('data-own-title');
+    }
+
+    /** Said of a control as it is made: it would change the text. The control, greyed if the draft is finished. */
+    function changing(control) {
+      control.setAttribute('data-changes-text', '');
+      setGreyed(control, locked());
+      return control;
+    }
+
+    /** Every such control on screen, greyed or not as the draft shown is finished or not. */
+    function greyChanging() {
+      var off = locked();
+      Array.prototype.forEach.call(document.querySelectorAll(CHANGES), function (control) { setGreyed(control, off); });
     }
 
     var changingControls = Commands.changingControls().map(function (id) { return '#' + id; }).join(', ');
@@ -65606,6 +65990,7 @@ module.exports = {
       el('finishedNote').classList.toggle('wo-hidden', !finished);
       el('finishedLine').textContent = finished ? Finish.line(doc, wordsOf(doc)) : '';
       html.classList.toggle(FINISHED_PAGE, finished);
+      greyChanging();
       if (was !== finished) app.showView();
     }
 
@@ -65716,6 +66101,7 @@ module.exports = {
 
     function bind() {
       bindReadOnly();
+      el(WHY).textContent = Finish.READ_ONLY.text;
       el('finishedCopyBtn').addEventListener('click', copyText);
       el('finishedSaveBtn').addEventListener('click', function () { app.openPublish('file'); });
       new MutationObserver(sayWaiting).observe(el('publishModal'), { attributes: true, attributeFilter: ['class'] });
@@ -65731,6 +66117,7 @@ module.exports = {
       guard: guard,
       arrived: arrived,
       mark: mark,
+      changing: changing,
       wentOut: wentOut,
       saved: saved,
       copyText: copyText,
@@ -65942,14 +66329,12 @@ module.exports = {
 
     /**
      * The details typed for a source already here: what became of its reference ('rewritten', 'kept',
-     * 'none'), or '' when the form's fields were not filled from it. The page's Undo gets a step, as
-     * for References…, when the source has a reference.
+     * 'none'), or '' when the form's fields were not filled from it. The edit is one step of the
+     * page's Undo, which puts the details back with the reference (fq-19, ADR 0069 decision 14).
      */
     function saveSource(doc, id, details) {
-      var source = sourceOf(doc, id);
-      if (!source || detailsOf !== id) return '';
-      if (source.key) app.pushUndoSnapshot();
-      return Cards.updateSource(doc, id, details).reference;
+      if (!sourceOf(doc, id) || detailsOf !== id) return '';
+      return app.sourceStep(id, function () { return Cards.updateSource(doc, id, details).reference; });
     }
 
     function submit(ev) {
@@ -66074,7 +66459,7 @@ module.exports = {
         setMenu(more, open);
         if (open) menu.firstChild.focus();
       }));
-      if (used) menu.appendChild(button('Add to essay again', 'Add this card to the essay again as a quotation', function () { addToEssay(card); }));
+      if (used) menu.appendChild(app.finishUi.changing(button('Add to essay again', 'Add this card to the essay again as a quotation', function () { addToEssay(card); })));
       menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
       menu.appendChild(button('Edit source\u2026', 'Edit the details of this card\u2019s source', function () { openSource(card.sourceId); }));
       menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
@@ -66101,7 +66486,7 @@ module.exports = {
       if (card.note) item.appendChild(noteLine(card));
       var actions = node('div', 'wo-source-card-actions');
       if (used) actions.appendChild(node('span', 'wo-source-card-used', '\u2713 In the essay'));
-      else actions.appendChild(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); }));
+      else actions.appendChild(app.finishUi.changing(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); })));
       actions.appendChild(button(card.note ? 'Edit note' : 'Note', (card.note ? 'Edit the note on this card' : 'Add a note to this card'), function () { openForm(card, 'sourceCardNote'); }));
       actions.appendChild(moreMenu(card, used));
       item.appendChild(actions);
@@ -69933,6 +70318,7 @@ module.exports = {
         useOverflowCard(card.id);
       });
       useBtn.classList.add('wo-card-use');
+      app.finishUi.changing(useBtn);
       useBtn.setAttribute('aria-label', 'Use: put this card into the page at the caret');
       actions.appendChild(useBtn);
       actions.appendChild(overflowCardButton('Edit', edit));
@@ -74651,7 +75037,7 @@ module.exports = {
       var alt = document.createElement('span');
       alt.className = 'wo-alt wo-alt-nowrap';
       alt.setAttribute('data-seed', '2');
-      alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge">1/2</sup>' +
+      alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge" data-count="1/2"></sup>' +
         '<span class="wo-alt-dots">\u2060<i class="wo-alt-dot is-active"></i><i class="wo-alt-dot"></i></span>';
       sample.appendChild(document.createTextNode('the '));
       sample.appendChild(alt);
@@ -78581,6 +78967,7 @@ module.exports = {
   'use strict';
 
   var Drafts = root.WriteOnDrafts;
+  var Cards = root.WriteOnSourceCards;
 
   function install(app) {
     var state = app.state;
@@ -78670,9 +79057,59 @@ module.exports = {
       return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
     }
 
-    /** The draft as a step puts it back over the draft `now`: undo is for the words (ADRs 0035, 0052, 0069). */
+    /**
+     * The sources a step may put back the details of: those it names whose details are still as the
+     * step left them (`step.after`). One changed since by another hand (a sync from another device,
+     * an import) is newer than the step, and stays (ADR 0069, decision 20).
+     */
+    function sourcesOf(step, now) {
+      return (step.sources || []).filter(function (id) {
+        return !now || !step.after || Cards.detailsKey(now, id) === step.after[id];
+      });
+    }
+
+    /**
+     * The draft as a step puts it back over the draft `now`: undo is for the words (ADRs 0035, 0052, 0069).
+     * A step taken for an edit to a source's details (`step.sources`) puts those back too.
+     */
     function undone(step, now) {
-      return Drafts.keptThroughUndo(JSON.parse(step.json), now, step.left && JSON.parse(step.left));
+      var older = JSON.parse(step.json);
+      var doc = Drafts.keptThroughUndo(older, now, step.left && JSON.parse(step.left));
+      return step.sources ? Cards.withDetailsOf(doc, older, sourcesOf(step, now)) : doc;
+    }
+
+    /** The details the sources `ids` have in `doc`, by id: how a step left them. */
+    function detailsNow(doc, ids) {
+      var after = {};
+      ids.forEach(function (id) { after[id] = Cards.detailsKey(doc, id); });
+      return after;
+    }
+
+    /**
+     * An edit to the details of the source `sourceId`, made by `edit`, as one step: Undo puts the
+     * details back with the reference made from them, and Redo makes the edit again (ADR 0069,
+     * decision 14 as amended). An edit that changes nothing leaves no step. What `edit` returns.
+     */
+    function sourceStep(sourceId, edit) {
+      if (!activeDoc() || app.finishUi.holds()) return edit();
+      pushUndoSnapshot();
+      var step = state.undoStack[state.undoStack.length - 1];
+      step.sources = (step.sources || []).concat(sourceId);
+      delete step.after;
+      var result = edit();
+      step.after = detailsNow(activeDoc(), step.sources);
+      dropIdleUndoStep();
+      return result;
+    }
+
+    /** The step that goes back the other way from `snap`, the draft `was` before and `restored` after: it names the same sources, as this one leaves them. */
+    function stepBack(snap, was, json, restored) {
+      var back = { docId: was.id, json: json };
+      if (!snap.sources) return back;
+      // Said only of a source that is still here: one removed since (its last card gone) has no details to keep.
+      var here = snap.sources.filter(function (id) { return Cards.detailsKey(was, id) !== ''; });
+      if (sourcesOf(snap, was).filter(function (id) { return here.indexOf(id) !== -1; }).length < here.length) showToast('A source changed since then keeps its details');
+      return Object.assign(back, { sources: snap.sources, after: detailsNow(restored, snap.sources) });
     }
 
     /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
@@ -78714,14 +79151,13 @@ module.exports = {
     function restoreSnapshot(snap, targetPushStack) {
       if (!snap) return false;
       var now = draftById(snap.docId); // not always the one shown
+      var restored = undone(snap, now);
       if (now) {
         var json = JSON.stringify(now);
         noteStepsLeft(now, json);
-        targetPushStack.push({ docId: now.id, json: json });
-      }
-      var restored = undone(snap, now);
-      if (now) state.docs[state.docs.indexOf(now)] = restored;
-      else state.docs.unshift(restored);
+        targetPushStack.push(stepBack(snap, now, json, restored));
+        state.docs[state.docs.indexOf(now)] = restored;
+      } else state.docs.unshift(restored);
       state.activeDocId = restored.id;
       closeAllPopoversExcept(null);
       renderPageBlocks();
@@ -78759,6 +79195,7 @@ module.exports = {
       stepsAfterSync: stepsAfterSync,
       draftMoved: draftMoved,
       takeCopyAway: takeCopyAway,
+      sourceStep: sourceStep,
       beginTakeEdit: beginTakeEdit,
       finishTakeEdit: finishTakeEdit,
       performUndo: performUndo,
@@ -79826,7 +80263,12 @@ module.exports = {
 
       var badge = document.createElement('sup');
       badge.className = 'wo-alt-badge';
-      badge.textContent = tok.active + 1 + '/' + tok.options.length;
+      // Drawn by the stylesheet from this attribute, so the count is no part of the page's text: a
+      // heading with a take is not named "The quay2/2 by the sea" to a screen reader (fq-33).
+      badge.setAttribute('data-count', tok.active + 1 + '/' + tok.options.length);
+      badge.setAttribute('aria-hidden', 'true');
+      // Said once, as the take's own description, never in the name of the heading or paragraph it is in.
+      span.setAttribute('aria-description', 'take ' + (tok.active + 1) + ' of ' + tok.options.length);
 
       span.appendChild(label);
       span.appendChild(badge);
@@ -80511,6 +80953,7 @@ module.exports = {
     noteStepsLeft: noteStepsLeft,
     stepsAfterSync: undoUi.stepsAfterSync,
     draftMoved: undoUi.draftMoved,
+    sourceStep: undoUi.sourceStep,
     takeCopyAway: takeCopyAway,
     beginTakeEdit: beginTakeEdit,
     finishTakeEdit: finishTakeEdit,

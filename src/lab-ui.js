@@ -329,9 +329,9 @@
         acts.className = 'wo-card-actions';
         // A chip only for a synonym there is (writing help item 6, the owner's decision of 13 December).
         (ec.suggestions || []).slice(0, 3).forEach(function (syn) {
-          acts.appendChild(cardButton('+ Take: ' + syn, function () {
+          acts.appendChild(app.finishUi.changing(cardButton('+ Take: ' + syn, function () {
             applyStyleFindingAsAlt(ec.secondBlockId, ec.word, syn);
-          }));
+          })));
         });
         acts.appendChild(showMeButton('Show me', function () {
           showLabFinding({ kind: 'nearEcho', matches: [ec.word], blockId: ec.secondBlockId, alsoIn: [ec.firstBlockId] });

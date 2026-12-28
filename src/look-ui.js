@@ -340,7 +340,7 @@
       var alt = document.createElement('span');
       alt.className = 'wo-alt wo-alt-nowrap';
       alt.setAttribute('data-seed', '2');
-      alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge">1/2</sup>' +
+      alt.innerHTML = '<span class="wo-alt-label">older</span><sup class="wo-alt-badge" data-count="1/2"></sup>' +
         '<span class="wo-alt-dots">\u2060<i class="wo-alt-dot is-active"></i><i class="wo-alt-dot"></i></span>';
       sample.appendChild(document.createTextNode('the '));
       sample.appendChild(alt);

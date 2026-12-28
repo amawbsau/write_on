@@ -447,6 +447,7 @@
     noteStepsLeft: noteStepsLeft,
     stepsAfterSync: undoUi.stepsAfterSync,
     draftMoved: undoUi.draftMoved,
+    sourceStep: undoUi.sourceStep,
     takeCopyAway: takeCopyAway,
     beginTakeEdit: beginTakeEdit,
     finishTakeEdit: finishTakeEdit,

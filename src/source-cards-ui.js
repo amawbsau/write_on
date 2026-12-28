@@ -197,14 +197,12 @@
 
     /**
      * The details typed for a source already here: what became of its reference ('rewritten', 'kept',
-     * 'none'), or '' when the form's fields were not filled from it. The page's Undo gets a step, as
-     * for References…, when the source has a reference.
+     * 'none'), or '' when the form's fields were not filled from it. The edit is one step of the
+     * page's Undo, which puts the details back with the reference (fq-19, ADR 0069 decision 14).
      */
     function saveSource(doc, id, details) {
-      var source = sourceOf(doc, id);
-      if (!source || detailsOf !== id) return '';
-      if (source.key) app.pushUndoSnapshot();
-      return Cards.updateSource(doc, id, details).reference;
+      if (!sourceOf(doc, id) || detailsOf !== id) return '';
+      return app.sourceStep(id, function () { return Cards.updateSource(doc, id, details).reference; });
     }
 
     function submit(ev) {
@@ -329,7 +327,7 @@
         setMenu(more, open);
         if (open) menu.firstChild.focus();
       }));
-      if (used) menu.appendChild(button('Add to essay again', 'Add this card to the essay again as a quotation', function () { addToEssay(card); }));
+      if (used) menu.appendChild(app.finishUi.changing(button('Add to essay again', 'Add this card to the essay again as a quotation', function () { addToEssay(card); })));
       menu.appendChild(button('Edit', 'Edit this card', function () { openForm(card); }));
       menu.appendChild(button('Edit source\u2026', 'Edit the details of this card\u2019s source', function () { openSource(card.sourceId); }));
       menu.appendChild(button('Remove', 'Remove this card', function () { removeCard(card); }));
@@ -356,7 +354,7 @@
       if (card.note) item.appendChild(noteLine(card));
       var actions = node('div', 'wo-source-card-actions');
       if (used) actions.appendChild(node('span', 'wo-source-card-used', '\u2713 In the essay'));
-      else actions.appendChild(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); }));
+      else actions.appendChild(app.finishUi.changing(button('Add to essay', 'Add this card to the essay as a quotation', function () { addToEssay(card); })));
       actions.appendChild(button(card.note ? 'Edit note' : 'Note', (card.note ? 'Edit the note on this card' : 'Add a note to this card'), function () { openForm(card, 'sourceCardNote'); }));
       actions.appendChild(moreMenu(card, used));
       item.appendChild(actions);

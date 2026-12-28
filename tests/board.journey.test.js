@@ -387,6 +387,7 @@ test('with the keyboard alone: Board from the view switch, two paragraphs reorde
     await tabTo(page, function (on) { return on.label === 'Move New card to column…'; });
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter'); // the arrows choose a column, Enter moves the card there (fq-32, slice K4)
     await page.waitForFunction(function () { return /under “The wall”\.$/.test(document.getElementById('boardSaid').textContent); });
     assert.equal(await said(page), 'New card is 3 of 3 under “The wall”.');
     await moves.settle(page);
