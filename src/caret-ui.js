@@ -1,9 +1,9 @@
 /*
  * Write_On's caret (ADR 0037; stream #188, app-split step 6 part 31): a paragraph focused, the caret moved
- * within one and from one to the next, code typed in, a list item in and out, typing after the draft and in a
+ * within one and from one to the next, a list item in and out, typing after the draft and in a
  * block that isn't a paragraph; the caret kept in view above a phone's keyboard, and whether the last pointer was
  * a finger. The rules are src/line-nav.js's, src/quiet-page.js's and src/toolbar.js's; the keys themselves, and
- * focus mode's scrolling and dimming, are app.js's. It asks the app context for what it uses when it runs.
+ * focus mode's scrolling and dimming, src/focus-help-ui.js's. It asks the app context for what it uses when it runs.
  * A UI part: app.js builds the app context and calls install(app) once, before the parts that keep these.
  */
 (function (root) {
@@ -52,7 +52,10 @@
     return range && range.collapsed ? range : null;
   }
 
-  function hasNoLetters(range) { return range.toString().replace(/\u200B/g, '').length === 0; }
+  /** Whether a range shows nothing: no letters, and no picture or line break, which have none. */
+  function hasNoLetters(range) {
+    return range.toString().replace(/\u200B/g, '').length === 0 && !range.cloneContents().querySelector('img, .wo-br');
+  }
 
   function isCaretAtStart(editable) {
     var caret = caretRange();
@@ -70,6 +73,35 @@
     after.selectNodeContents(editable);
     after.setStart(caret.endContainer, caret.endOffset);
     return hasNoLetters(after);
+  }
+
+  /** The caret's offset into `editable`'s text, or -1 when the selection is elsewhere. */
+  function caretOffsetIn(editable) {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !editable.contains(sel.focusNode)) return -1;
+    var range = document.createRange();
+    range.selectNodeContents(editable);
+    range.setEnd(sel.focusNode, sel.focusOffset);
+    return range.toString().length;
+  }
+
+  /** The caret at `offset` characters into `editable`'s text. */
+  function placeCaretAt(editable, offset) {
+    var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
+    var left = offset;
+    var node = walker.nextNode();
+    while (node && left > node.nodeValue.length) {
+      left -= node.nodeValue.length;
+      node = walker.nextNode();
+    }
+    var range = document.createRange();
+    if (node) range.setStart(node, left);
+    else range.selectNodeContents(editable);
+    range.collapse(Boolean(node));
+    editable.focus();
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
   }
 
   function install(app) {
@@ -284,41 +316,7 @@
       document.addEventListener('mousedown', forgetGoal, true);
     }
 
-    /* ---- Code blocks and nested lists (slice M2) ---- */
-
-    /** "```" (and a language) then Enter: the paragraph becomes an empty code block. */
-    function startCodeBlock(block, lang) {
-      app.pushUndoSnapshot();
-      Formats.retype(block, 'code');
-      if (lang) block.lang = lang;
-      block.variants[block.activeVariant] = '';
-      app.renderPageBlocks();
-      focusBlock(block.id, false);
-      app.scheduleSave();
-    }
-
-    /**
-     * Enter in a code block: a new line. On an empty last line (Enter twice at the end), the line
-     * goes and a paragraph follows the code. Shift+Enter is always a new line.
-     */
-    function codeEnter(editable, block, idx, shift) {
-      var text = app.codeText(editable);
-      var at = app.caretOffsetIn(editable);
-      app.pushUndoSnapshot();
-      if (!shift && at >= text.length && /\n$/.test(text)) {
-        block.variants[block.activeVariant] = text.slice(0, -1);
-        var para = Core.createBlock('p', ['']);
-        app.activeDoc().blocks.splice(idx + 1, 0, para);
-        app.renderPageBlocks();
-        focusBlock(para.id, false);
-      } else {
-        var caret = at === -1 ? text.length : at;
-        block.variants[block.activeVariant] = text.slice(0, caret) + '\n' + text.slice(caret);
-        app.renderCodeInto(editable, block.variants[block.activeVariant]);
-        app.placeCaretAt(editable, caret + 1);
-      }
-      app.scheduleSave();
-    }
+    /* ---- Nested lists (slice M2) ---- */
 
     /** Tab (+1) or Shift+Tab (-1) on a list item: a level in or out, the caret kept. False when it can't move. */
     function indentListItem(editable, idx, delta) {
@@ -345,9 +343,9 @@
       bind: bind,
       bindPointer: bindPointer,
       blockChanged: blockChanged,
+      caretOffsetIn: caretOffsetIn,
       caretOnEdgeLine: caretOnEdgeLine,
       caretRect: caretRect,
-      codeEnter: codeEnter,
       focusBlock: focusBlock,
       indentListItem: indentListItem,
       isCaretAtEnd: isCaretAtEnd,
@@ -357,7 +355,7 @@
       moveCaretAcrossBlock: moveCaretAcrossBlock,
       moveCaretByLine: moveCaretByLine,
       pageSelection: pageSelection,
-      startCodeBlock: startCodeBlock,
+      placeCaretAt: placeCaretAt,
       syncPointerMode: syncPointerMode,
       titleLeadsToEmptyParagraph: titleLeadsToEmptyParagraph,
       touchMode: touchMode,

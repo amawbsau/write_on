@@ -133,6 +133,7 @@ src/file-ui.js
 src/find.js
 src/finish-ui.js
 src/finish.js
+src/focus-help-ui.js
 src/focus-loop.js
 src/focus-view.js
 src/folders.js
@@ -188,6 +189,7 @@ src/page-keys-ui.js
 src/page-keys.js
 src/pages-ui.js
 src/pages.js
+src/paragraph-breaks-ui.js
 src/paragraph-menu-ui.js
 src/part-format.js
 src/phrase-lists.js

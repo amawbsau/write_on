@@ -7,6 +7,7 @@
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
+var pin = require('./helpers/editing-pin.js');
 
 function open(options) {
   var ctx = appDom.open(options);
@@ -248,5 +249,50 @@ test('where a sentence cannot be marked, the current paragraph stays lit instead
   assert.deepEqual(root(ctx), { typewriter: 'on', dim: 'paragraph' });
   ctx.doc.getElementById('settingsBtn').click();
   assert.equal(ctx.doc.getElementById('settingFocusDim').value, 'sentence', 'the choice is kept');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('with highlights but nothing to make one with, the current paragraph stays lit instead', async function () {
+  var ctx = open({ beforeParse: function (win) { win.CSS = { highlights: new Map() }; win.Highlight = undefined; }, settings: { chrome: 'minimal', focusDim: 'sentence' } });
+  assert.deepEqual(root(ctx), { typewriter: 'on', dim: 'paragraph' });
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the last lines of a draft scroll no further than the page goes', async function () {
+  var scrolls = [];
+  var ctx = open({ beforeParse: measured(), settings: { chrome: 'minimal' } });
+  scrollable(ctx, scrolls).scrollTop = 5000;
+  var node = caret(ctx, 1, 5);
+  node.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  assert.deepEqual(scrolls, [{ top: 5200, behavior: 'smooth' }]);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('typing marks the sentence again, before the caret is said to have moved', async function () {
+  var ctx = open({ beforeParse: highlighting, settings: { chrome: 'minimal', focusDim: 'sentence' } });
+  var node = caret(ctx, 1, 3);
+  ctx.win.CSS.highlights.delete('wo-current-sentence');
+  node.dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  assert.equal(litSentence(ctx), 'The boats came home.');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a dimming chosen is kept as a choice made', async function () {
+  var ctx = open();
+  choose(ctx, 'settingFocusDim', 'off');
+  assert.equal(stored(ctx).focusDimChosen, true);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the caret is counted only in the paragraph that holds it, and goes after a line break in an empty one', async function () {
+  var ctx = await pin.open();
+  var paragraphs = pin.editables(ctx);
+  var sel = ctx.win.getSelection();
+  paragraphs[0].focus();
+  sel.collapse(paragraphs[0].firstChild || paragraphs[0], 0);
+  assert.equal(ctx.app.caretOffsetIn(ctx.doc.createElement('div')), -1);
+  paragraphs[0].innerHTML = '<br>';
+  ctx.app.placeCaretAt(paragraphs[0], 0);
+  assert.deepEqual([sel.anchorNode, sel.anchorOffset, sel.isCollapsed], [paragraphs[0], 1, true]);
   await appDom.closeApp(ctx.dom);
 });

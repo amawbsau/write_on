@@ -250,9 +250,7 @@
     log: { load: loadWritingLog, save: saveWritingLog, shown: shownLog },
     noteDraftEdit: noteDraftEdit,
     setChainOptions: setChainOptions,
-    // The caret helpers the page's other places use too, and where each draft's place is kept.
-    caretOffsetIn: caretOffsetIn,
-    placeCaretAt: placeCaretAt,
+    // Where each draft's place is kept.
     placeKey: STORAGE_PLACE_KEY,
     // What opening, saving and exporting (src/export-ui.js) use of app.js: a file's names and the outline's notes.
     baseName: baseName,
@@ -363,38 +361,46 @@
     isTouchDevice: isTouchDevice
   });
   var caretUi = globalThis.WriteOnCaretUi.install(appContext);
+  var caretOffsetIn = caretUi.caretOffsetIn;
   var caretOnEdgeLine = caretUi.caretOnEdgeLine;
   var caretRect = caretUi.caretRect;
-  var codeEnter = caretUi.codeEnter;
   var focusBlock = caretUi.focusBlock;
   var indentListItem = caretUi.indentListItem;
   var isCaretAtEnd = caretUi.isCaretAtEnd;
   var isCaretAtStart = caretUi.isCaretAtStart;
-  var isWholeBlock = caretUi.isWholeBlock;
   var markCaretBlock = caretUi.markCaretBlock;
   var moveCaretAcrossBlock = caretUi.moveCaretAcrossBlock;
   var moveCaretByLine = caretUi.moveCaretByLine;
   var pageSelection = caretUi.pageSelection;
-  var startCodeBlock = caretUi.startCodeBlock;
-  var titleLeadsToEmptyParagraph = caretUi.titleLeadsToEmptyParagraph;
+  var placeCaretAt = caretUi.placeCaretAt;
   var touchMode = caretUi.touchMode;
   var typeAfterTheDraft = caretUi.typeAfterTheDraft;
   var visibleWritingArea = caretUi.visibleWritingArea;
   Object.assign(appContext, {
     blockChanged: caretUi.blockChanged,
+    caretOffsetIn: caretOffsetIn,
     caretRect: caretRect,
     focusBlock: focusBlock,
     isCaretAtEnd: isCaretAtEnd,
-    isWholeBlock: isWholeBlock,
+    isCaretAtStart: isCaretAtStart,
+    indentListItem: indentListItem,
+    isWholeBlock: caretUi.isWholeBlock,
     markCaretBlock: markCaretBlock,
     pageSelection: pageSelection,
+    placeCaretAt: placeCaretAt,
     syncPointerMode: caretUi.syncPointerMode,
+    titleLeadsToEmptyParagraph: caretUi.titleLeadsToEmptyParagraph,
     touchMode: touchMode,
     typeAfterTheDraft: typeAfterTheDraft,
     typeInBlock: caretUi.typeInBlock,
     typingOnTouch: caretUi.typingOnTouch,
     visibleWritingArea: visibleWritingArea
   });
+
+  // Focus mode's help (src/focus-help-ui.js): typewriter scrolling and the sentence left lit.
+  var focusHelpUi = globalThis.WriteOnFocusHelpUi.install(appContext);
+  var applyFocusHelp = focusHelpUi.applyFocusHelp;
+  var holdWritingLine = focusHelpUi.holdWritingLine;
 
   // The selection (src/selection-ui.js), installed then: many parts keep these too.
   var selectionUi = globalThis.WriteOnSelectionUi.install(appContext);
@@ -1043,35 +1049,6 @@
     keepWriting.renderGoalBar();
   }
 
-  /** The caret's offset into `editable`'s text, or -1 when the selection is elsewhere. */
-  function caretOffsetIn(editable) {
-    var sel = window.getSelection();
-    if (!sel || !sel.rangeCount || !editable.contains(sel.focusNode)) return -1;
-    var range = document.createRange();
-    range.selectNodeContents(editable);
-    range.setEnd(sel.focusNode, sel.focusOffset);
-    return range.toString().length;
-  }
-
-  /** The caret at `offset` characters into `editable`'s text. */
-  function placeCaretAt(editable, offset) {
-    var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
-    var left = offset;
-    var node = walker.nextNode();
-    while (node && left > node.nodeValue.length) {
-      left -= node.nodeValue.length;
-      node = walker.nextNode();
-    }
-    var range = document.createRange();
-    if (node) range.setStart(node, left);
-    else range.selectNodeContents(editable);
-    range.collapse(Boolean(node));
-    editable.focus();
-    var sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-  }
-
   // Files in and out (src/export-ui.js): open and save the working .md, the check before an export, every
   // export and share, and the hosted app's PDF. Installed first: the parts below are handed its functions.
   var exportUi = globalThis.WriteOnExportUi.install(appContext);
@@ -1213,7 +1190,6 @@
   Object.assign(appContext, {
     holdAltWidth: function () { takesListUi.holdAltWidth(); },
     openTakeEditor: function (row, input) { takesListUi.openTakeEditor(row, input); },
-    placeCaretAt: placeCaretAt,
     renderAltPopoverContent: function () { takesListUi.renderAltPopoverContent(); },
     wireAccessibleMenu: wireAccessibleMenu
   });
@@ -1896,112 +1872,6 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Focus mode's scrolling and dimming (EN-06, src/typewriter.js)
-   * ------------------------------------------------------------------------*/
-
-  /** Focus mode's typewriter scrolling and dimming as they are now (EN-06, src/typewriter.js): both only in focus mode. */
-  function focusHelp() {
-    return Typewriter.active(state.settings, state.settings.chrome === 'minimal');
-  }
-
-  function canPaintSentence() {
-    return Boolean(window.CSS && window.CSS.highlights) && typeof window.Highlight === 'function';
-  }
-
-  /** The page's root says what focus mode does, for the stylesheet; without the highlight a sentence needs, the paragraph is kept lit. */
-  function applyFocusHelp() {
-    var help = focusHelp();
-    var html = document.documentElement;
-    var dim = help.dim === 'sentence' && !canPaintSentence() ? 'paragraph' : help.dim;
-    if (help.typewriter) html.setAttribute('data-typewriter', 'on');
-    else html.removeAttribute('data-typewriter');
-    if (dim === 'off') html.removeAttribute('data-focus-dim');
-    else html.setAttribute('data-focus-dim', dim);
-    paintCurrentSentence();
-  }
-
-  function prefersReducedMotion() {
-    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-
-  /** Typewriter scrolling (EN-06): the line being written is held two-fifths down the writing area, smoothly unless the system asks for less motion. */
-  function holdWritingLine() {
-    var sel = focusHelp().typewriter ? pageSelection() : null;
-    if (!sel) return;
-    var rect = caretRect(sel);
-    var area = visibleWritingArea();
-    var scroller = el('pageContainer');
-    var top = Typewriter.scrollTo({
-      caretTop: rect.top,
-      caretBottom: rect.bottom,
-      areaTop: area.top,
-      areaBottom: area.bottom,
-      scrollTop: scroller.scrollTop,
-      maxScroll: scroller.scrollHeight - scroller.clientHeight
-    });
-    if (top !== null) scrollPageTo(top);
-  }
-
-  /**
-   * The page scrolled to `top`, smoothly unless the system asks for less motion; at once (`atOnce`)
-   * where the keyboard's own scroll (keepCaretInView) would cut a smooth one short.
-   */
-  function scrollPageTo(top, atOnce) {
-    var scroller = el('pageContainer');
-    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: top, behavior: Typewriter.behavior(atOnce || prefersReducedMotion()) });
-    else scroller.scrollTop = top;
-  }
-
-  /** The range of `editable`'s text from `start` to `end`, counted in characters. */
-  function textRange(editable, start, end) {
-    var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
-    var range = document.createRange();
-    var seen = 0;
-    var begun = false;
-    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
-      var next = seen + node.nodeValue.length;
-      if (!begun && start <= next) {
-        range.setStart(node, start - seen);
-        begun = true;
-      }
-      if (begun && end <= next) {
-        range.setEnd(node, end - seen);
-        return range;
-      }
-      seen = next;
-    }
-    return null;
-  }
-
-  /** Dimming to the sentence (EN-06): mark the sentence that holds the caret, so the stylesheet can leave it lit. */
-  function paintCurrentSentence() {
-    if (!canPaintSentence()) return;
-    window.CSS.highlights.delete('wo-current-sentence');
-    var sel = focusHelp().dim === 'sentence' ? pageSelection() : null;
-    var node = sel && (sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentNode);
-    var editable = node && node.closest('.wo-editable');
-    if (!editable) return;
-    var span = Typewriter.sentenceAt(editable.textContent, caretOffsetIn(editable));
-    var range = span && textRange(editable, span.start, span.end);
-    if (range) window.CSS.highlights.set('wo-current-sentence', new window.Highlight(range));
-  }
-
-  function bindFocusHelp() {
-    el('editorContainer').addEventListener('input', holdWritingLine);
-    el('editorContainer').addEventListener('keyup', holdWritingLine);
-    el('editorContainer').addEventListener('input', paintCurrentSentence); // the sentence grows as it is typed
-    document.addEventListener('selectionchange', paintCurrentSentence);
-    el('settingTypewriter').addEventListener('change', function (e) {
-      state.settings.typewriter = Boolean(e.target.checked);
-      saveSettings();
-    });
-    el('settingFocusDim').addEventListener('change', function (e) {
-      Object.assign(state.settings, Typewriter.chooseDim(e.target.value)); // a choice from now on (ADR 0068)
-      saveSettings();
-    });
-  }
-
-  /* --------------------------------------------------------------------------
    * Block Editable Events (Caret-safe Input, Markdown Triggers, Enter/Backspace)
    * ------------------------------------------------------------------------*/
 
@@ -2053,12 +1923,14 @@
         toggleFormatOnSelection('*');
         return;
       }
+      if (breaksUi.onInputAhead(ev, editable)) return;
       var now = Date.now();
       if (now - state.lastTypingUndoAt > 1200) {
         pushUndoSnapshot();
         state.lastTypingUndoAt = now;
         markSessionActivity(blockId, 'drafted');
       }
+      breaksUi.deleteSeen(ev, editable);
     });
 
     editable.addEventListener('input', function (ev) {
@@ -2193,107 +2065,11 @@
         }
       }
 
-      if (block.type === 'code' && ev.key === 'Enter' && !ev.ctrlKey && !ev.metaKey) {
-        ev.preventDefault();
-        codeEnter(editable, block, idx, ev.shiftKey);
-        return;
-      }
+      if (breaksUi.onKey(ev, editable)) return;
 
       if (ev.key === 'Tab' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && Formats.isItem(block)) {
         if (indentListItem(editable, idx, ev.shiftKey ? -1 : 1)) ev.preventDefault();
         return;
-      }
-
-      if (ev.key === 'Enter' && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-        ev.preventDefault();
-        if (block.type === 'p' || block.type === 'quote') insertHardBreak(editable);
-        return;
-      }
-
-      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && block.type === 'p' && Formats.codeTrigger(serializeEditableDom(editable))) {
-        ev.preventDefault();
-        startCodeBlock(block, Formats.codeTrigger(serializeEditableDom(editable)).lang);
-        return;
-      }
-
-      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && block.type === 'p' && tableUi.startFromTyped(block, serializeEditableDom(editable))) {
-        ev.preventDefault();
-        return;
-      }
-
-      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && titleLeadsToEmptyParagraph(doc, idx) && isCaretAtEnd(editable)) {
-        ev.preventDefault();
-        focusBlock(doc.blocks[1].id, false);
-        return;
-      }
-
-      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
-        ev.preventDefault();
-        pushUndoSnapshot();
-        var nextType = block.type === 'ul' || block.type === 'ol' ? block.type : 'p';
-        var tailText = '';
-        try {
-          var sel = window.getSelection();
-          if (sel && sel.rangeCount > 0) {
-            var range = sel.getRangeAt(0);
-            var afterRange = range.cloneRange();
-            afterRange.setStart(range.endContainer, range.endOffset);
-            afterRange.setEnd(editable, editable.childNodes.length);
-            var frag = afterRange.extractContents();
-            var tmp = document.createElement('div');
-            tmp.appendChild(frag);
-            tailText = serializeEditableDom(tmp);
-            block.variants[block.activeVariant] = serializeEditableDom(editable);
-          }
-        } catch (_) {
-          // fallback: create empty paragraph below
-        }
-        if ((block.type === 'ul' || block.type === 'ol') && block.variants[block.activeVariant].trim() === '' && tailText === '') {
-          // An empty item: back a level, or, at the top, the list ends
-          if (!Formats.indent(doc.blocks, idx, -1)) Formats.retype(block, 'p');
-          Formats.settleStarts(doc.blocks);
-          renderPageBlocks();
-          focusBlock(block.id, false);
-          scheduleSave();
-          return;
-        }
-        var newBlk = Core.createBlock(nextType, [tailText]);
-        if (Formats.isItem(newBlk) && block.indent) newBlk.indent = block.indent;
-        doc.blocks.splice(idx + 1, 0, newBlk);
-        renderPageBlocks();
-        focusBlock(newBlk.id, false);
-        scheduleSave();
-        return;
-      }
-
-      if (ev.key === 'Backspace' && isCaretAtStart(editable)) {
-        if (Formats.isItem(block) && Formats.levelOf(block) > 0) {
-          ev.preventDefault();
-          indentListItem(editable, idx, -1);
-          return;
-        }
-        if (block.type !== 'p') {
-          ev.preventDefault();
-          pushUndoSnapshot();
-          Formats.retype(block, 'p');
-          Formats.settleStarts(doc.blocks);
-          renderPageBlocks();
-          focusBlock(block.id, false);
-          scheduleSave();
-          return;
-        }
-        if (idx > 0 && !isWholeBlock(doc.blocks[idx - 1])) {
-          ev.preventDefault();
-          pushUndoSnapshot();
-          var prev = doc.blocks[idx - 1];
-          var curText = serializeEditableDom(editable);
-          prev.variants[prev.activeVariant] = (prev.variants[prev.activeVariant] || '') + curText;
-          doc.blocks.splice(idx, 1);
-          renderPageBlocks();
-          focusBlock(prev.id, true);
-          scheduleSave();
-          return;
-        }
       }
 
       if (!state.hoveredAlt && moveCaretByLine(editable, idx, ev)) return;
@@ -4293,7 +4069,7 @@
     document.addEventListener('selectionchange', updateSelectionToolbar);
     document.addEventListener('selectionchange', syncFocusCount);
     bindTypingPause();
-    bindFocusHelp();
+    focusHelpUi.bindFocusHelp();
     caretUi.bind();
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
@@ -4367,7 +4143,7 @@
         return;
       }
 
-      if (state.multiBlockSelection && (ev.key === 'Backspace' || ev.key === 'Delete')) {
+      if (!state.sourceMode && state.multiBlockSelection && (ev.key === 'Backspace' || ev.key === 'Delete')) {
         var aeDel = document.activeElement;
         var inInputDel = aeDel && (aeDel.tagName === 'INPUT' || aeDel.tagName === 'TEXTAREA' || aeDel.tagName === 'SELECT');
         if (!inInputDel) {
@@ -4456,8 +4232,8 @@
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);
   // The quiet page (src/quiet-page-ui.js, ADR 0068): the resting bar, the room under the line, the draft's foot.
   Object.assign(appContext, {
-    scrollPageTo: scrollPageTo,
-    typewriterOn: function () { return focusHelp().typewriter; },
+    scrollPageTo: focusHelpUi.scrollPageTo,
+    typewriterOn: function () { return focusHelpUi.focusHelp().typewriter; },
     chooseView: chooseViewMode,
     backToCaret: startingUi.backToCaret
   });
@@ -4514,6 +4290,9 @@
     putWords: linksUi.putWords
   });
   var dropUi = globalThis.WriteOnDropUi.install(appContext);
+  // Enter, Shift+Enter and Backspace at a paragraph's start (src/paragraph-breaks-ui.js).
+  Object.assign(appContext, { insertHardBreak: insertHardBreak, tableUi: tableUi });
+  var breaksUi = globalThis.WriteOnParagraphBreaksUi.install(appContext);
   // The page for the keyboard and a screen reader: one Tab stop, named handles and their menu's key,
   // headings, the view switch's arrows (src/page-keys-ui.js, ADR 0062).
   appContext.blockKind = inlineRenderUi.blockKind;
