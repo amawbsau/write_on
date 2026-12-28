@@ -149,6 +149,21 @@
     return out;
   }
 
+  /**
+   * A cell's words with `words` in place of those from one letter to another, the ghosted words among them left,
+   * before what is typed: { text, caret }. null when there are none, or nothing else is chosen: then they are what is changed.
+   */
+  function putOver(text, from, to, words) {
+    var ghosts = Array.from(text.matchAll(/\{~~[\s\S]*?~~\}/g)).filter(function (m) { return m.index < to && m.index + m[0].length > from; });
+    if (!ghosts.length) return null;
+    var last = ghosts[ghosts.length - 1];
+    var first = ghosts[0].index;
+    var end = last.index + last[0].length;
+    if (ghosts.length === 1 && from >= first && to <= end) return null;
+    var before = text.slice(0, Math.min(from, first)) + ghosts.map(function (m) { return m[0]; }).join('') + words;
+    return { text: before + text.slice(Math.max(to, end)), caret: before.length };
+  }
+
   /** An empty row put at index `at`: never above the header, at most after the last row. */
   function addRow(model, at) {
     var out = copy(model);
@@ -305,6 +320,7 @@
     serialize: serialize,
     blank: blank,
     setCell: setCell,
+    putOver: putOver,
     addRow: addRow,
     removeRow: removeRow,
     moveRow: moveRow,

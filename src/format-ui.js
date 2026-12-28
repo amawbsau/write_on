@@ -81,12 +81,12 @@
     }
 
     /** Several paragraphs selected: the format on each that hasn't it, or off them all when they all have. Code, tables and rules stay as they are. */
-    function toggleOnBlocks(marker) {
+    function toggleOnBlocks(format) {
       var chosen = app.getMultiSelectedBlockRange();
       if (!chosen) return;
       var blocks = chosen.blocks.filter(function (b) { return !NO_FORMATS[b.type]; });
       var texts = blocks.map(wordsApart);
-      var next = FormatMarks.toggledAll(texts, FORMATS[marker].name);
+      var next = FormatMarks.toggledAll(texts, format);
       if (next.every(function (md) { return md === null; })) return;
       app.pushUndoSnapshot();
       blocks.forEach(function (b, i) {
@@ -215,7 +215,7 @@
      */
     function toggleFormatOnSelection(marker) {
       if (state.sourceMode) return void toggleInSource(marker);
-      if (state.multiBlockSelection) return void toggleOnBlocks(marker);
+      if (state.multiBlockSelection) return void toggleOnBlocks(FORMATS[marker].name);
       if (inCode()) return;
       var words = chosenWords();
       var caret = caretAlone();
@@ -225,8 +225,9 @@
       toggleOnWords(marker, words, caret);
     }
 
-    /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
+    /** Strikethrough (slice M2) on the selection, on each of several paragraphs, or on the word at the caret, or off when it is all struck. One undo step. */
     function toggleStrike(given) {
+      if (state.multiBlockSelection && !state.sourceMode) return void toggleOnBlocks('struck');
       var selInfo = given && given.range ? given : !inCode() && chosenWords();
       var done = state.sourceMode ? null : toggleIn(selInfo, 'struck');
       if (!done) return;

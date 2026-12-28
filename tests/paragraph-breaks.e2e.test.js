@@ -244,3 +244,88 @@ test('in Write, letters typed over ghosted words out of sight leave them, by a k
   assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx))), [SAY]);
   await pin.close(ctx);
 });
+
+/* ---- typing-fixes-3 ---- */
+
+/** Words pasted where the selection is, as the browser tells of them. */
+function paste(ctx, text) {
+  var ev = new ctx.win.Event('paste', { bubbles: true, cancelable: true });
+  ev.clipboardData = { items: [], types: ['text/plain'], getData: function (type) { return type === 'text/plain' ? text : ''; } };
+  ctx.doc.activeElement.dispatchEvent(ev);
+}
+
+function stored(ctx) { return JSON.parse(JSON.stringify(draft(ctx))); }
+
+test('several paragraphs chosen go by a deletion told of as `beforeinput` alone, in a paragraph or a cell; a cut is not one', async function () {
+  var ctx = await pin.open();
+  ['deleteContentBackward', 'deleteContentForward', 'deleteWordBackward'].forEach(function (type) {
+    show(ctx, [['p', 'One'], ['p', 'two'], ['p', 'three']]);
+    choose(ctx, 0, 0);
+    ctx.App.setMultiBlockSelection('b0', 'b1');
+    assert.equal(byInput(ctx, type), true, type);
+    assert.deepEqual(stored(ctx), [['p', 'three']]);
+    assert.equal(ctx.state.undoStack.length, 1);
+  });
+  show(ctx, [['p', 'One'], ['p', 'two']]);
+  choose(ctx, 0, 0);
+  ctx.App.setMultiBlockSelection('b0', 'b1');
+  assert.equal(byInput(ctx, 'deleteByCut'), false);
+  show(ctx, [['table', '| A |\n|---|\n| y |'], ['p', 'two'], ['p', 'three']]);
+  pin.page(ctx).querySelector('.wo-cell').focus();
+  assert.equal(byInput(ctx, 'deleteContentBackward'), false, 'one letter is the browser’s');
+  ctx.App.setMultiBlockSelection('b0', 'b1');
+  assert.equal(byInput(ctx, 'deleteContentBackward'), true);
+  assert.deepEqual(stored(ctx), [['p', 'three']]);
+  await pin.close(ctx);
+});
+
+test('in Write, words pasted over ghosted words out of sight leave them; what is pasted keeps its kind', async function () {
+  var ctx = await pin.open();
+  var SAY = ['p', 'Say {~~never~~} now'];
+  function pasted(text, from, to, mode) {
+    show(ctx, [SAY], mode || 'write');
+    choose(ctx, 0, from, to);
+    paste(ctx, text);
+    return stored(ctx);
+  }
+  assert.deepEqual(pasted('X', 0, -1), [['p', '{~~never~~}X']]);
+  ctx.App.performUndo();
+  assert.deepEqual(stored(ctx), [SAY]);
+  assert.deepEqual(pasted('X', 2, 12), [['p', 'Sa{~~never~~}Xw']]);
+  assert.deepEqual(pasted('# T\n\nx', 0, -1), [['h1', '{~~never~~}T'], ['p', 'x']]);
+  assert.deepEqual(pasted('# T\n\nx', 2, -1), [['p', 'Sa{~~never~~}T'], ['p', 'x']]);
+  assert.deepEqual(pasted('---\n\nx', 0, -1), [['p', '{~~never~~}'], ['hr', '---'], ['p', 'x']]);
+  assert.deepEqual(pasted('https://example.com', 0, -1), [['p', '[Say {~~never~~} now](https://example.com)']]);
+  assert.deepEqual(pasted('X', 0, -1, 'review'), [['p', 'X']], 'in sight, they are replaced');
+  await pin.close(ctx);
+});
+
+test('in Write, words typed, composed or pasted over ghosted words in a table’s cell leave them', async function () {
+  var ctx = await pin.open();
+  function cell(from, to, mode) {
+    show(ctx, [['table', '| A |\n|---|\n| Say {~~never~~} now |']], mode || 'write');
+    var box = pin.page(ctx).querySelector('.wo-cell[data-r="1"]');
+    box.focus();
+    pin.select(ctx, { node: box.firstChild, offset: from }, { node: box.firstChild, offset: to });
+    return box;
+  }
+  function row() { return ctx.App.getDoc().blocks[0].variants[0].split('\n')[2]; }
+  cell(0, 19);
+  assert.equal(byInput(ctx, 'insertText', null, { data: 'X' }), true);
+  assert.equal(row(), '| {~~never~~}X |');
+  ctx.App.performUndo();
+  assert.equal(row(), '| Say {~~never~~} now |');
+  cell(0, 19);
+  paste(ctx, 'two\nlines');
+  assert.equal(row(), '| {~~never~~}two lines |');
+  cell(2, 17).dispatchEvent(new ctx.win.CompositionEvent('compositionstart', { bubbles: true }));
+  assert.equal(row(), '| Sa{~~never~~}ow |');
+  cell(4, 15).dispatchEvent(new ctx.win.CompositionEvent('compositionstart', { bubbles: true }));
+  assert.equal(row(), '| Say {~~never~~} now |', 'chosen by themselves: the browser’s');
+  cell(0, 19, 'review');
+  assert.equal(byInput(ctx, 'insertText', null, { data: 'X' }), false);
+  cell(3, 3);
+  assert.equal(byInput(ctx, 'insertText', null, { data: 'X' }), false);
+  assert.equal(byInput(ctx, 'deleteContentBackward'), false);
+  await pin.close(ctx);
+});

@@ -287,14 +287,58 @@
   function write(pieces, atoms) {
     var parts = settle(pieces);
     var md = emit(parts);
+    return readsAs(parts, md, atoms) ? md : null;
+  }
+
+  /** Whether the Markdown reads as the settled pieces: the same words in the same styles. */
+  function readsAs(parts, md, atoms) {
     var wanted = looks(parts.map(function (p) { return [p.s, p.st.b, p.st.i]; }));
     var got = looks(read(md, atoms).pieces.map(function (p) {
       return [p.atom !== undefined ? p.atom : p.text, Boolean(p.bold), Boolean(p.italic)];
     }));
-    return JSON.stringify(got) === JSON.stringify(wanted) ? md : null;
+    return JSON.stringify(got) === JSON.stringify(wanted);
   }
 
-  var api = { marks: marks, read: read, spans: spans, strayMarks: strayMarks, write: write };
+  /** Whether the piece is a typed mark, written as itself (\\*). */
+  function isTypedMark(p) { return /^\\.$/.test(p.md || ''); }
+
+  /** The piece's outermost sign, last or first in it: a letter of its words, or a typed mark; '' for none. */
+  function edgeSign(p, last) {
+    var ch = p.md === undefined ? p.text.charAt(last ? p.text.length - 1 : 0) : isTypedMark(p) ? p.md : '';
+    return ch && sort(ch.charAt(0)) === 'punct' ? ch : '';
+  }
+
+  function meetsWord(p, first) {
+    return Boolean(p) && p.text !== undefined && sort(p.text.charAt(first ? 0 : p.text.length - 1)) === 'word';
+  }
+
+  /** The piece in two, where a sign at that edge of it touches a word in less: the sign is only as bold and italic as the word is. */
+  function letGo(p, beside, last) {
+    var sign = meetsWord(beside, last) ? edgeSign(p, last) : '';
+    if (!sign) return [p];
+    var rest = Object.assign({}, p);
+    var own = Object.assign({}, p, { bold: Boolean(p.bold && beside.bold), italic: Boolean(p.italic && beside.italic) });
+    if (p.md !== undefined) return [own];
+    rest.text = last ? p.text.slice(0, -1) : p.text.slice(1);
+    own.text = sign;
+    return last ? [rest, own] : [own, rest];
+  }
+
+  /**
+   * What to keep when `write` gives null: `md`, unless a typed mark is among the pieces. Marks can't close between a sign
+   * and a letter ("**Stop!**Plain"), nor open there; the app's older reading (src/inline-runs.js) takes them so all the same,
+   * but shows the backslash of a typed mark. So then the pieces with that sign left out of the marks, when that reads right.
+   */
+  function writeNear(pieces, atoms, md) {
+    if (!pieces.some(isTypedMark) || readsAs(settle(pieces), md, atoms)) return md;
+    function side(list, last) {
+      return list.reduce(function (out, p, i) { return out.concat(letGo(p, list[last ? i + 1 : i - 1], last)); }, []);
+    }
+    var eased = write(side(side(pieces, true), false), atoms);
+    return eased === null ? md : eased;
+  }
+
+  var api = { marks: marks, read: read, spans: spans, strayMarks: strayMarks, write: write, writeNear: writeNear };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnEmphasis = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

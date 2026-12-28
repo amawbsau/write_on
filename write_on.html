@@ -6082,7 +6082,9 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
 }
 
 .wo-math.is-display {
-  display: flex;
+  /* Inline, and as wide as the line: drawn as a block, Chromium has no place for a caret beside it, and drops what is typed there. */
+  display: inline-flex;
+  vertical-align: top;
   justify-content: center;
   width: 100%;
   margin: 8px 0;
@@ -6110,19 +6112,17 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
   vertical-align: middle;
 }
 
-.wo-inline-image[data-card-width="wide"] {
-  display: flex;
-  width: 100%;
-}
-
+/* Inline still, so there is a place for a caret beside it (as with an equation on a line of its own, bars.css). */
+.wo-inline-image[data-card-width="wide"],
 .wo-inline-image[data-card-width="full"] {
-  display: flex;
   width: 100%;
+  vertical-align: top;
 }
 
 .wo-inline-image img {
   display: block;
   max-width: 100%;
+  min-height: 1px; /* one that can't be drawn has some height still: there is no place for a caret beside nothing */
   max-height: 460px;
   height: auto;
   object-fit: contain;
@@ -18632,6 +18632,21 @@ module.exports = {
     return out;
   }
 
+  /**
+   * A cell's words with `words` in place of those from one letter to another, the ghosted words among them left,
+   * before what is typed: { text, caret }. null when there are none, or nothing else is chosen: then they are what is changed.
+   */
+  function putOver(text, from, to, words) {
+    var ghosts = Array.from(text.matchAll(/\{~~[\s\S]*?~~\}/g)).filter(function (m) { return m.index < to && m.index + m[0].length > from; });
+    if (!ghosts.length) return null;
+    var last = ghosts[ghosts.length - 1];
+    var first = ghosts[0].index;
+    var end = last.index + last[0].length;
+    if (ghosts.length === 1 && from >= first && to <= end) return null;
+    var before = text.slice(0, Math.min(from, first)) + ghosts.map(function (m) { return m[0]; }).join('') + words;
+    return { text: before + text.slice(Math.max(to, end)), caret: before.length };
+  }
+
   /** An empty row put at index `at`: never above the header, at most after the last row. */
   function addRow(model, at) {
     var out = copy(model);
@@ -18788,6 +18803,7 @@ module.exports = {
     serialize: serialize,
     blank: blank,
     setCell: setCell,
+    putOver: putOver,
     addRow: addRow,
     removeRow: removeRow,
     moveRow: moveRow,
@@ -19914,14 +19930,58 @@ module.exports = {
   function write(pieces, atoms) {
     var parts = settle(pieces);
     var md = emit(parts);
+    return readsAs(parts, md, atoms) ? md : null;
+  }
+
+  /** Whether the Markdown reads as the settled pieces: the same words in the same styles. */
+  function readsAs(parts, md, atoms) {
     var wanted = looks(parts.map(function (p) { return [p.s, p.st.b, p.st.i]; }));
     var got = looks(read(md, atoms).pieces.map(function (p) {
       return [p.atom !== undefined ? p.atom : p.text, Boolean(p.bold), Boolean(p.italic)];
     }));
-    return JSON.stringify(got) === JSON.stringify(wanted) ? md : null;
+    return JSON.stringify(got) === JSON.stringify(wanted);
   }
 
-  var api = { marks: marks, read: read, spans: spans, strayMarks: strayMarks, write: write };
+  /** Whether the piece is a typed mark, written as itself (\\*). */
+  function isTypedMark(p) { return /^\\.$/.test(p.md || ''); }
+
+  /** The piece's outermost sign, last or first in it: a letter of its words, or a typed mark; '' for none. */
+  function edgeSign(p, last) {
+    var ch = p.md === undefined ? p.text.charAt(last ? p.text.length - 1 : 0) : isTypedMark(p) ? p.md : '';
+    return ch && sort(ch.charAt(0)) === 'punct' ? ch : '';
+  }
+
+  function meetsWord(p, first) {
+    return Boolean(p) && p.text !== undefined && sort(p.text.charAt(first ? 0 : p.text.length - 1)) === 'word';
+  }
+
+  /** The piece in two, where a sign at that edge of it touches a word in less: the sign is only as bold and italic as the word is. */
+  function letGo(p, beside, last) {
+    var sign = meetsWord(beside, last) ? edgeSign(p, last) : '';
+    if (!sign) return [p];
+    var rest = Object.assign({}, p);
+    var own = Object.assign({}, p, { bold: Boolean(p.bold && beside.bold), italic: Boolean(p.italic && beside.italic) });
+    if (p.md !== undefined) return [own];
+    rest.text = last ? p.text.slice(0, -1) : p.text.slice(1);
+    own.text = sign;
+    return last ? [rest, own] : [own, rest];
+  }
+
+  /**
+   * What to keep when `write` gives null: `md`, unless a typed mark is among the pieces. Marks can't close between a sign
+   * and a letter ("**Stop!**Plain"), nor open there; the app's older reading (src/inline-runs.js) takes them so all the same,
+   * but shows the backslash of a typed mark. So then the pieces with that sign left out of the marks, when that reads right.
+   */
+  function writeNear(pieces, atoms, md) {
+    if (!pieces.some(isTypedMark) || readsAs(settle(pieces), md, atoms)) return md;
+    function side(list, last) {
+      return list.reduce(function (out, p, i) { return out.concat(letGo(p, list[last ? i + 1 : i - 1], last)); }, []);
+    }
+    var eased = write(side(side(pieces, true), false), atoms);
+    return eased === null ? md : eased;
+  }
+
+  var api = { marks: marks, read: read, spans: spans, strayMarks: strayMarks, write: write, writeNear: writeNear };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnEmphasis = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -66689,12 +66749,42 @@ module.exports = {
       var box = caretCell(blockId);
       if (!text || !box) return false;
       app.pushUndoSnapshot();
-      var range = window.getSelection().getRangeAt(0);
-      range.deleteContents();
-      range.insertNode(document.createTextNode(text.replace(/\s*\n\s*/g, ' ')));
-      range.collapse(false);
+      var words = text.replace(/\s*\n\s*/g, ' ');
+      if (!putOverGhosts(box, words)) {
+        var range = window.getSelection().getRangeAt(0);
+        range.deleteContents();
+        range.insertNode(document.createTextNode(words));
+        range.collapse(false);
+      }
       typed(box, blockId, Number(box.getAttribute('data-r')), Number(box.getAttribute('data-c')));
       return true;
+    }
+
+    /**
+     * In Write, words in place of what is chosen in a cell, the ghosted words among it left, as in a paragraph
+     * (src/paragraph-breaks-ui.js), and the caret after them. Whether there were any to leave.
+     */
+    function putOverGhosts(box, words) {
+      var over = app.currentViewMode() === 'write' ? chosenIn(box) : null;
+      var next = over && Tables.putOver(box.textContent, over.start, over.end, words);
+      if (!next) return false;
+      box.textContent = next.text;
+      app.placeCaretAt(box, next.caret);
+      return true;
+    }
+
+    /** Letters about to be typed over what is chosen. */
+    function typeOver(ev, box, blockId, r, c) {
+      var letters = ev.cancelable ? app.breaksUi.lettersOf(ev) : null;
+      if (!letters || !putOverGhosts(box, letters)) return;
+      ev.preventDefault();
+      typed(box, blockId, r, c);
+    }
+
+    function beforeInput(ev, box, blockId, r, c) {
+      if (app.breaksUi.deleteSeveral(ev)) return;
+      format(ev, box, blockId, r, c);
+      typeOver(ev, box, blockId, r, c);
     }
 
     function paste(ev, blockId) {
@@ -66761,7 +66851,9 @@ module.exports = {
       box.addEventListener('input', function () { typed(box, id, r, c); });
       box.addEventListener('keydown', function (ev) { key(ev, id, r, c); });
       box.addEventListener('paste', function (ev) { paste(ev, id); });
-      box.addEventListener('beforeinput', function (ev) { format(ev, box, id, r, c); });
+      box.addEventListener('beforeinput', function (ev) { beforeInput(ev, box, id, r, c); });
+      // An input method's word: what is chosen goes before it begins, as its `beforeinput` can't be stopped.
+      box.addEventListener('compositionstart', function () { if (putOverGhosts(box, '')) typed(box, id, r, c); });
       // The editor never follows a link itself.
       box.addEventListener('click', function (ev) { if (ev.target.closest('a')) ev.preventDefault(); });
       cell.appendChild(box);
@@ -71231,7 +71323,8 @@ module.exports = {
       if (kind === 'none' || !range || !blk) return false;
       pushUndoSnapshot();
       markSessionActivity(blockId, 'drafted');
-      putWords(blk, splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range)), kind, text);
+      var parts = splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range));
+      putWords(blk, kind === 'link' ? parts : app.breaksUi.withUnseen(parts), kind, text);
       return true;
     }
 
@@ -71299,9 +71392,18 @@ module.exports = {
       return Tables.fromTabbed(text) || app.reviewUi.pasted(text);
     }
 
-    /** The pasted block that joins the words before the caret, taken off the list; a table can't join words, so an empty one stands in and the table follows. */
-    function pastedLead(pasted, beforeMd) {
-      return pasted[0].type === 'table' && beforeMd.trim() ? Core.createBlock('p', ['']) : pasted.shift();
+    /**
+     * The pasted block that joins the words before the caret, taken off the list; a table can't join words, so an empty
+     * one stands in and the table follows. The same for code and a rule, where only ghosted words out of sight are before it.
+     */
+    function pastedLead(pasted, parts, begins) {
+      var apart = begins ? /^(?:table|code|hr)$/ : /^table$/;
+      return apart.test(pasted[0].type) && parts.beforeMd.trim() ? Core.createBlock('p', ['']) : pasted.shift();
+    }
+
+    /** Whether nothing that shows is before the caret. */
+    function beginsBlock(parts) {
+      return !(parts.kept ? Core.resolveInlineClean(parts.beforeMd, { keepNotes: true }) : parts.beforeMd).trim();
     }
 
     /** The block the words after the caret close: the last one pasted, or a new paragraph after a table (always) or a rule (when there are words). */
@@ -71316,9 +71418,10 @@ module.exports = {
     function pasteBlocks(blk, parts, text) {
       var doc = activeDoc();
       var pasted = Core.parseWorkingMarkdown(text).blocks;
-      var first = pastedLead(pasted, parts.beforeMd);
+      var begins = beginsBlock(parts);
+      var first = pastedLead(pasted, parts, begins);
       var lead = /^\s/.test(text) && /\S$/.test(parts.beforeMd) ? ' ' : '';
-      if (!parts.beforeMd.trim() && blk.type === 'p') blk.type = first.type;
+      if (begins && blk.type === 'p') blk.type = first.type;
       blk.variants[blk.activeVariant] = parts.beforeMd + lead + first.variants[first.activeVariant];
       var last = pastedTail(pasted, blk, parts.afterMd);
       if (!isWholeBlock(last)) last.variants[last.activeVariant] += parts.afterMd;
@@ -72219,7 +72322,7 @@ module.exports = {
 
     function pasteWords(box, range) {
       var blk = blockOf(box);
-      var parts = app.splitEditable(box, app.caretOutsidePiece(box, range), true);
+      var parts = app.breaksUi.withUnseen(app.splitEditable(box, app.caretOutsidePiece(box, range), true));
       var words = /^(p|quote)$/.test(blk.type) ? kept.words : Places.onOneLine(kept.words);
       var left = kept.cut && kept.cut.id === blk.id ? kept.cut.left : null;
       app.pushUndoSnapshot();
@@ -72230,7 +72333,7 @@ module.exports = {
 
     /** What stands before the range in a paragraph and after it; '' where there is nothing but a quotation's own marks. */
     function sidesOf(box, range) {
-      var parts = app.splitEditable(box, app.caretOutsidePiece(box, range), true);
+      var parts = app.breaksUi.withUnseen(app.splitEditable(box, app.caretOutsidePiece(box, range), true));
       return {
         before: parts.beforeMd === app.hiddenQuoteMark(box) ? '' : parts.beforeMd,
         after: parts.afterMd === app.withQuoteClosing(box, '') ? '' : parts.afterMd
@@ -75533,12 +75636,12 @@ module.exports = {
     }
 
     /** Several paragraphs selected: the format on each that hasn't it, or off them all when they all have. Code, tables and rules stay as they are. */
-    function toggleOnBlocks(marker) {
+    function toggleOnBlocks(format) {
       var chosen = app.getMultiSelectedBlockRange();
       if (!chosen) return;
       var blocks = chosen.blocks.filter(function (b) { return !NO_FORMATS[b.type]; });
       var texts = blocks.map(wordsApart);
-      var next = FormatMarks.toggledAll(texts, FORMATS[marker].name);
+      var next = FormatMarks.toggledAll(texts, format);
       if (next.every(function (md) { return md === null; })) return;
       app.pushUndoSnapshot();
       blocks.forEach(function (b, i) {
@@ -75667,7 +75770,7 @@ module.exports = {
      */
     function toggleFormatOnSelection(marker) {
       if (state.sourceMode) return void toggleInSource(marker);
-      if (state.multiBlockSelection) return void toggleOnBlocks(marker);
+      if (state.multiBlockSelection) return void toggleOnBlocks(FORMATS[marker].name);
       if (inCode()) return;
       var words = chosenWords();
       var caret = caretAlone();
@@ -75677,8 +75780,9 @@ module.exports = {
       toggleOnWords(marker, words, caret);
     }
 
-    /** Strikethrough (slice M2) on the selection or the word at the caret, or off when it is all struck. One undo step. */
+    /** Strikethrough (slice M2) on the selection, on each of several paragraphs, or on the word at the caret, or off when it is all struck. One undo step. */
     function toggleStrike(given) {
+      if (state.multiBlockSelection && !state.sourceMode) return void toggleOnBlocks('struck');
       var selInfo = given && given.range ? given : !inCode() && chosenWords();
       var done = state.sourceMode ? null : toggleIn(selInfo, 'struck');
       if (!done) return;
@@ -80522,7 +80626,8 @@ module.exports = {
  * Write_On's keys that part and join paragraphs (ADR 0037; stream #188, typing-fixes): Enter, Shift+Enter and
  * Backspace at a paragraph's start, whether they come as keys by name or, as a phone's keyboard may send them,
  * as `beforeinput` alone; the words chosen go with them, and nothing else does; code or a table begun by Enter;
- * and, in Write, letters deleted, or typed over, beside ghosted words, which are out of sight there. What can't be joined
+ * several paragraphs deleted from such a keyboard; and, in Write, letters deleted,
+ * or typed or pasted over, beside ghosted words, which are out of sight there. What can't be joined
  * without a loss is left as it was, and a message says why. Each key is one step for Undo.
  * A UI part: app.js builds the app context and calls install(app) once.
  */
@@ -80594,6 +80699,12 @@ module.exports = {
       return out;
     }
 
+    /** Copies of the ghosted words in a range, when they are out of sight. */
+    function unseenIn(range) {
+      var hidden = unseen('.wo-ghost');
+      return hidden ? Array.from(range.cloneContents().querySelectorAll(hidden)) : [];
+    }
+
     /**
      * What a range covers leaves the page, and, in Write, the ghosted words in it stay, as nobody saw them
      * chosen. The place it leaves, after any that stay.
@@ -80601,8 +80712,7 @@ module.exports = {
     function takeOut(editable, range) {
       var cut = pastPieces(editable, range);
       if (!cut.collapsed) cut = Places.takenBy(editable, cut);
-      var hidden = unseen('.wo-ghost');
-      var stay = hidden ? Array.from(cut.cloneContents().querySelectorAll(hidden)) : [];
+      var stay = unseenIn(cut);
       cut.deleteContents();
       stay.forEach(function (ghost) {
         cut.insertNode(ghost);
@@ -80906,7 +81016,36 @@ module.exports = {
       told(editable, 'deleteContentBackward', null);
     }
 
-    return { changeSeen: changeSeen, composeSeen: composeSeen, onInputAhead: onInputAhead, onKey: onKey, roomFor: roomFor };
+    /**
+     * The parts a paragraph is cut in for a paste (app.splitEditable's), the ghosted words out of sight in what is
+     * pasted over kept after the words before it: `kept` says there are some.
+     */
+    function withUnseen(parts) {
+      var stay = unseenIn(parts.range);
+      if (!stay.length) return parts;
+      var ghosts = document.createElement('div');
+      ghosts.append.apply(ghosts, stay);
+      var shown = parts.asShown();
+      return { beforeMd: shown.beforeMd + app.serializeDomNodes(ghosts), afterMd: shown.afterMd, kept: true };
+    }
+
+    /** Several paragraphs chosen, and a deletion from a keyboard that names no key: they go, as by the key. Whether they did. */
+    function deleteSeveral(ev) {
+      if (!app.state.multiBlockSelection || !/^delete(?!By)/.test(ev.inputType)) return false;
+      ev.preventDefault();
+      return app.deleteMultiSelectedBlocks();
+    }
+
+    return {
+      changeSeen: changeSeen,
+      composeSeen: composeSeen,
+      deleteSeveral: deleteSeveral,
+      lettersOf: lettersOf,
+      onInputAhead: onInputAhead,
+      onKey: onKey,
+      roomFor: roomFor,
+      withUnseen: withUnseen
+    };
   }
 
   root.WriteOnParagraphBreaksUi = { install: install };
@@ -81011,6 +81150,7 @@ module.exports = {
         app.formatUi.toggleFormatOnSelection(marker);
         return;
       }
+      if (app.breaksUi.deleteSeveral(ev)) return;
       if (!/^delete/.test(ev.inputType)) letGoOfSeveral();
       if (app.breaksUi.onInputAhead(ev, editable)) return;
       app.caretUi.beforeTyping(blockId);
@@ -81947,8 +82087,10 @@ module.exports = {
    * a piece keeps its edge spaces inside, so pieces joined back together keep their looks.
    */
   function serializeDomNodes(rootNode, standard) {
-    var written = standard ? writeAll(flatten(rootNode, PLAIN, [])) : null;
-    return written !== null ? written : joinChildren(rootNode);
+    if (!standard) return joinChildren(rootNode);
+    var pieces = flatten(rootNode, PLAIN, []);
+    var written = writeAll(pieces);
+    return written !== null ? written : Emphasis.writeNear(pieces, Core.INLINE_ATOMS, joinChildren(rootNode));
   }
 
   /** The pieces in standard Markdown: together, else, as marks in a new thought are its own, on each side of every new thought. */

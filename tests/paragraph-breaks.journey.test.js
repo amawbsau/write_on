@@ -263,7 +263,10 @@ function missing(list, from) {
 function wrong(key, type, before, after) {
   var gone = missing(before.all, after.all);
   var made = missing(after.all, before.all);
-  if (missing(before.others, after.others).length) return 'another take is gone: ' + missing(before.others, after.others);
+  // Code made a paragraph is on one line, its marks written as themselves, in its other takes too.
+  function plain(list) { return type === 'code' ? list.map(function (take) { return take.replace(/[\\\s]/g, ''); }) : list; }
+  var lost = missing(plain(before.others), plain(after.others));
+  if (lost.length) return 'another take is gone: ' + lost;
   if (made.join('') !== (key === LETTER ? LETTER : '')) return 'something new shows: ' + made.join('');
   if (key === 'Shift+Enter' && before.stored === after.stored && !/^(p|quote)$/.test(type)) return ''; // no line breaks in a heading or an item
   if (before.chosen.length) {
@@ -363,11 +366,7 @@ test('on made-up drafts only the words chosen go, a key is one step for Undo, an
       if (key === LETTER) await on.page.keyboard.type(key);
       else await on.press(key);
       var now = await on.page.evaluate(readDraft);
-      // Chromium neither deletes nor tells of a key when an equation on a line of its own is first or last in what is chosen,
-      // and types nothing before one, or before a picture, that begins a paragraph.
-      var same = now.stored === before.stored;
-      var untold = before.chosen.length ? same && /\$\$/.test(before.stored) && (on === roads[1] || !/Enter/.test(key)) : same && key === LETTER && /\$\$|!\[/.test(before.stored);
-      var why = untold ? '' : wrong(key, JSON.parse(before.stored).find(function (b) { return b.id === id; }).type, before, now);
+      var why = wrong(key, JSON.parse(before.stored).find(function (b) { return b.id === id; }).type, before, now);
       if (now.stored !== before.stored) {
         await on.page.evaluate(function () { window.WriteOnApp.performUndo(); });
         if ((await on.page.evaluate(readDraft)).stored !== before.stored) why += ' Undo does not put it back';
