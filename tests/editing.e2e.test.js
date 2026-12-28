@@ -65,3 +65,49 @@ test('a first heading that is ghosted doesn\'t name the draft as it is typed in'
   assert.deepEqual(words(), ['Quays', 'gulls']);
   assert.equal(ctx.App.getDoc().title, 'Harbour');
 });
+
+test('two dashes left at the caret by deleting what followed them stay two', function () {
+  show([block('a', 'p', 'late--x')]);
+  select(0, 6, 7);
+  pin.browserTypes(ctx, 'deleteContentBackward');
+  assert.deepEqual(words(), ['late--']);
+});
+
+test('the takes list\'s row says the paragraph\'s words as they are typed, as tall as they need, but not while it is hidden or typed in', function () {
+  show([block('a', 'p', ['gulls', 'terns'])]);
+  Object.defineProperty(ctx.win.HTMLTextAreaElement.prototype, 'scrollHeight', { configurable: true, get: function () { return 20 + this.value.length; } });
+  ctx.app.openBlockAltPopover('a', on(0));
+  var row = ctx.doc.querySelector('#altOptionsList .wo-alt-option-row.is-active .wo-alt-option-input');
+  function types(text) {
+    on(0).textContent = text;
+    says(on(0), 'input');
+    return row.value;
+  }
+  on(0).focus();
+  assert.equal(types('gulls wait'), 'gulls wait');
+  assert.equal(parseInt(row.style.height, 10) >= 30, true, row.style.height);
+  row.focus();
+  assert.equal(types('gulls waited'), 'gulls wait');
+  on(0).focus();
+  pin.byId(ctx, 'altPopover').classList.add('wo-hidden');
+  assert.equal(types('gulls waited here'), 'gulls wait');
+});
+
+test('a change told of by a paragraph just taken off the page is stored all the same', function () {
+  show([block('a', 'p', 'gulls')]);
+  var loose = on(0);
+  loose.remove();
+  loose.textContent = 'gulls waited';
+  says(loose, 'input');
+  assert.deepEqual(words(), ['gulls waited']);
+});
+
+test('a drop that carries no list of files is not a picture\'s', function () {
+  show([block('a', 'p', 'gulls')]);
+  var threw = 0;
+  function heard() { threw += 1; }
+  ctx.win.addEventListener('error', heard);
+  says(on(0), 'drop', { dataTransfer: { files: null, types: [], getData: function () { return ''; } } });
+  ctx.win.removeEventListener('error', heard);
+  assert.equal(threw, 0);
+});
