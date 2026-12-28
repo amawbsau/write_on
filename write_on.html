@@ -12666,8 +12666,7 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
 
 /* On a finished page an action of the Lab, Overflow, Sources or the Board that would change the
  * text is greyed (fq-37): muted and flat in every theme, still a Tab stop, its reason in its title. */
-[data-changes-text][aria-disabled="true"],
-[data-changes-text][aria-disabled="true"]:hover {
+[data-changes-text][aria-disabled="true"] {
   border-color: var(--wo-border);
   background: transparent;
   color: var(--wo-ink-faint, var(--wo-ink-soft));
@@ -12675,6 +12674,16 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   cursor: not-allowed;
   text-decoration: line-through;
   text-decoration-thickness: 1px;
+}
+
+/* Under a pointer it stays as it is: it does not light up as a control that works does. */
+@media (hover: hover) and (pointer: fine) {
+  [data-changes-text][aria-disabled="true"]:hover {
+    border-color: var(--wo-border);
+    background: transparent;
+    color: var(--wo-ink-faint, var(--wo-ink-soft));
+    box-shadow: none;
+  }
 }
 
 /* The first launch's one quiet line (FW-01, ADR 0067; src/starting-ui.js): the tour and the sample,
