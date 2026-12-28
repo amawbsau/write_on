@@ -5,6 +5,7 @@
 // WRITE_ON_ELECTRON_APP runs them against a packaged app instead of the checkout, e.g.
 // dist/Write_On-win32-x64/resources/app.asar (`npm run test:packaged`).
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var os = require('node:os');
@@ -2503,7 +2504,7 @@ function chooseTheme(win, theme) {
     document.getElementById('settingsBtn').click();
     document.querySelector('#settingTheme input[value="' + id + '"]').click();
     document.getElementById('saveSettingsBtn').click();
-  }, theme);
+  }, theme).then(function () { return lookSettled(win); }); // the theme is set a frame late
 }
 
 /** Between 1260 and 1459 px what left the bar is in More: the words and their target, and Source. */

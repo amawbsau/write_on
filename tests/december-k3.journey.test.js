@@ -10,6 +10,7 @@
 var fs = require('node:fs');
 var path = require('node:path');
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
@@ -140,10 +141,13 @@ test('a pasted invitation joins without a reload; the address shown is where the
 test('fq-41: a button that can\'t be pressed looks it, wherever it is and in every theme', async function () {
   var w = await openApp();
   for (var i = 0; i < THEMES.length; i += 1) {
-    var alike = await w.page.evaluate(function (theme) {
+    await w.page.evaluate(function (theme) {
       var select = document.getElementById('settingTheme');
       select.value = theme;
       select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, THEMES[i]);
+    await lookSettled(w.page); // the theme is set a frame late
+    var alike = await w.page.evaluate(function () {
       var buttons = Array.prototype.slice.call(document.querySelectorAll('button'));
       var was = buttons.map(function (b) { return b.disabled; });
       buttons.forEach(function (b) { b.disabled = true; b.style.transition = 'none'; });
@@ -153,7 +157,8 @@ test('fq-41: a button that can\'t be pressed looks it, wherever it is and in eve
       }).map(function (b) { return b.id || b.className; });
       buttons.forEach(function (b, n) { b.disabled = was[n]; b.style.transition = ''; });
       return { count: buttons.length, out: out, theme: document.documentElement.getAttribute('data-theme') };
-    }, THEMES[i]);
+    });
+    assert.equal(alike.theme, THEMES[i], 'measured in the theme asked for');
     assert.ok(alike.count > 200, alike.count);
     assert.deepEqual(alike.out, [], THEMES[i]);
   }

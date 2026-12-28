@@ -9,6 +9,7 @@
 // in every theme. Slice Q8: the same restore from Settings › Library & backup at both widths.
 // Rules and wiring: source-cards.e2e.test.js, restore.e2e.test.js.
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var staticPage = require('./helpers/chromium.js').staticPage;
@@ -315,6 +316,7 @@ test('at 390 by touch: the bar\'s button is named for the tab last open and open
     for (var n = 0; n < names.length; n += 1) {
       for (var i = 0; i < themes.length; i += 1) {
         await page.evaluate(function (t) { document.querySelector('#settingTheme input[value="' + t + '"]').click(); }, themes[i]);
+        await lookSettled(page); // the theme is set a frame late
         assert.equal(await button.innerText(), names[n]);
         assert.deepEqual(await barFaults(), [], themes[i] + ' with ' + names[n]);
         assert.equal(await sideways(page), 0, themes[i]);

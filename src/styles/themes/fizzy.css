@@ -97,15 +97,18 @@ html[data-theme="fizzy-dark"] {
   --wo-shadow-lg: 0 0 0 1px #292e37, 0 14px 36px rgba(0, 0, 0, 0.6);
 }
 
-/* The page in a sans sits a little closer than a serif does. */
-html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"])[data-font="sans"] {
-  --wo-editor-lh: 1.55;
-}
+/* The draft's own words are dressed on the screen alone: paper is the same in every theme (F5, ADR 0065). */
+@media screen {
+  /* The page in a sans sits a little closer than a serif does. */
+  html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"])[data-font="sans"] {
+    --wo-editor-lh: 1.55;
+  }
 
-/* Titles are heavy and drawn tight, as a card's is. */
-html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-block:is([data-type="h1"], [data-type="h2"]) .wo-editable {
-  font-weight: 900;
-  letter-spacing: -0.02em;
+  /* Titles are heavy and drawn tight, as a card's is. */
+  html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-block:is([data-type="h1"], [data-type="h2"]) .wo-editable {
+    font-weight: 900;
+    letter-spacing: -0.02em;
+  }
 }
 
 /* Labels in small capitals. */
