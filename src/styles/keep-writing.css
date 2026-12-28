@@ -336,8 +336,16 @@
   color: var(--wo-ink);
 }
 
+/* The × stays at the head's top corner: wrapped to a line of its own on a phone, it read as a stray (K1). */
+.wo-starter-head {
+  position: relative;
+  padding-right: 48px;
+}
+
 .wo-starter-head .wo-icon-btn {
-  margin-left: auto;
+  position: absolute;
+  top: -6px;
+  right: 0;
 }
 
 .wo-starter-cards {

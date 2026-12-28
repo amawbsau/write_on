@@ -304,6 +304,11 @@
     return '“' + clipTake(words) + '” can’t be a take. ' + WHY_NOT;
   }
 
+  /** Said of words that can't be ghosted (Core.newGhostHolds). */
+  function notGhostedNote(words) {
+    return '“' + clipTake(words) + '” can’t be ghosted. Usually it is a {, {~~ or ~~} in this paragraph, which would be read with the ghost’s own marks.';
+  }
+
   function movedNote(wordings) {
     if (wordings.length === 1) return '“' + clipTake(wordings[0]) + '” can’t be a take, so it’s in Overflow';
     return wordings.length + ' takes couldn’t be stored, so they’re in Overflow';
@@ -312,6 +317,7 @@
   var WriteOnAlternatives = {
     heldNote: heldNote,
     refusedNote: refusedNote,
+    notGhostedNote: notGhostedNote,
     movedNote: movedNote,
     addPlaceholder: addPlaceholder,
     isUntouched: isUntouched,
