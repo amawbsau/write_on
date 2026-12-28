@@ -514,6 +514,7 @@
   Object.assign(appContext, {
     applySettingsToDom: applySettingsToDom,
     shownThemeHas: shownThemeHas,
+    shownTheme: lookUi.shownTheme,
     currentViewMode: currentViewMode,
     renderViewMode: renderViewMode,
     setViewMode: setViewMode,

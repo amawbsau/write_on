@@ -91,7 +91,7 @@ test('on the owner’s phone the copies are read, saved as a file and deleted in
   assert.ok(corner, 'the message’s first letters are inside its rounded corner');
   await (await told(page)).getByRole('button', { name: 'Show in Settings' }).tap();
   await page.locator('#damagedList li').nth(1).waitFor();
-  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark'];
+  var themes = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
   for (var i = 0; i < themes.length; i += 1) {
     var look = await page.evaluate(function (theme) {
       document.documentElement.setAttribute('data-theme', theme);

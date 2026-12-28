@@ -8,6 +8,7 @@
 // iPad sizes both ways, by touch, and the desktop by mouse. WRITE_ON_CHROMIUM names a Chromium
 // binary when Playwright's own build isn't installed.
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
@@ -40,6 +41,7 @@ async function open(size) {
     window.WriteOnApp.switchDraft(doc.id);
     document.querySelector('#settingTheme input[value="jason-midnight"]').click();
   });
+  await lookSettled(page); // measured once the change of theme has crossed over
   await page.evaluate(function () { return document.fonts.ready.then(function () { return true; }); });
   await settled(page);
   return { context: context, page: page, errors: errors };

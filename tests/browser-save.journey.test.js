@@ -10,12 +10,15 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
+var LOW_TEXTS = require('./helpers/low-texts.js').LOW_TEXTS;
+
 var app = staticPage();
 var REVIEWED = '# Report\n\nThe plan is {~~quick~>fast~~} and {--very--} cheap{>>Says who?<<}.\n\n{++A new end.++}\n';
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 
 async function open(viewport, touch) {
-  var context = await app.browser.newContext({ viewport: viewport, hasTouch: Boolean(touch), isMobile: Boolean(touch) });
+  var context = await app.browser.newContext({ viewport: viewport, hasTouch: Boolean(touch), isMobile: Boolean(touch), deviceScaleFactor: process.env.T8_SHOT ? 2 : 1 });
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
@@ -182,6 +185,29 @@ test('the notice fits a phone by touch and a desktop, in every theme and text si
       await s.page.evaluate(function () { document.getElementById('menuSaveMd').click(); });
       await s.page.waitForSelector('#fileAlert:not(.wo-hidden)');
       await fitsInAll(s.page, SCREENS[i]);
+      assert.deepEqual(s.errors, []);
+    } finally {
+      await s.context.close();
+    }
+  }
+});
+
+// Stream #309, T8: the notice and the reviewer's marks on the page read at AA in the Fizzy look.
+test('in the Fizzy look, a reviewed file\'s notice and marks read at 4.5:1, at 360 px and on a desktop', async function () {
+  for (var screen of [SCREENS[0], SCREENS[2]]) {
+    var s = await open(screen[0], screen[1]);
+    try {
+      await onDisk(s.page, REVIEWED);
+      await s.page.evaluate(function () { document.getElementById('menuOpenMd').click(); });
+      await s.page.waitForSelector('#fileAlert:not(.wo-hidden)');
+      for (var theme of ['fizzy-light', 'fizzy-dark']) {
+        await s.page.evaluate(function (id) { document.querySelector('#settingTheme input[value="' + id + '"]').click(); }, theme);
+        await lookSettled(s.page);
+        var low = (await s.page.evaluate(LOW_TEXTS, { root: '#fileAlert', onlyIn: null }))
+          .concat(await s.page.evaluate(LOW_TEXTS, { root: '#editorContainer', onlyIn: null }));
+        assert.deepEqual(low, [], theme + ' ' + screen[0].width);
+        if (process.env.T8_SHOT) await s.page.screenshot({ path: process.env.T8_SHOT + '/built-review-' + theme.slice(6) + '-' + screen[0].width + '.png' });
+      }
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();

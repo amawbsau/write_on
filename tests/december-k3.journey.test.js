@@ -6,17 +6,18 @@
 // preview, and a reader finds the page there; their index can be previewed as a link (fq-42). A drawing whose SVG
 // the server doesn't keep goes out as the plain PNG, and the tab says so (ADR 0077). The Account tab lists what
 // the account holds, and Sync now sends what is waiting (HE-06). And every button that can't be pressed looks it,
-// in all seven themes (fq-41). jsdom and the stand-in server: december-k3.e2e.test.js.
+// in all nine themes (fq-41). jsdom and the stand-in server: december-k3.e2e.test.js.
 var fs = require('node:fs');
 var path = require('node:path');
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var hostedApp = require('./helpers/chromium.js').hostedApp;
 var runInvite = require('../server/invite.js').run;
 
 var app = hostedApp({ env: { WRITE_ON_PAGES_DOMAIN: 'localhost' } });
 var SHOTS = process.env.WRITE_ON_SHOTS || '';
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 // A picture in the drawing that is itself an SVG: not one the server keeps (server/lib/page-drawings.js).
 var SVG_INSIDE = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>').toString('base64');
 var DRAWN = fs.readFileSync(path.join(__dirname, 'fixtures', 'drawing-as-main.svg'), 'utf8').replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/, SVG_INSIDE);
@@ -140,10 +141,13 @@ test('a pasted invitation joins without a reload; the address shown is where the
 test('fq-41: a button that can\'t be pressed looks it, wherever it is and in every theme', async function () {
   var w = await openApp();
   for (var i = 0; i < THEMES.length; i += 1) {
-    var alike = await w.page.evaluate(function (theme) {
+    await w.page.evaluate(function (theme) {
       var select = document.getElementById('settingTheme');
       select.value = theme;
       select.dispatchEvent(new Event('change', { bubbles: true }));
+    }, THEMES[i]);
+    await lookSettled(w.page); // the theme is set a frame late
+    var alike = await w.page.evaluate(function () {
       var buttons = Array.prototype.slice.call(document.querySelectorAll('button'));
       var was = buttons.map(function (b) { return b.disabled; });
       buttons.forEach(function (b) { b.disabled = true; b.style.transition = 'none'; });
@@ -153,7 +157,8 @@ test('fq-41: a button that can\'t be pressed looks it, wherever it is and in eve
       }).map(function (b) { return b.id || b.className; });
       buttons.forEach(function (b, n) { b.disabled = was[n]; b.style.transition = ''; });
       return { count: buttons.length, out: out, theme: document.documentElement.getAttribute('data-theme') };
-    }, THEMES[i]);
+    });
+    assert.equal(alike.theme, THEMES[i], 'measured in the theme asked for');
     assert.ok(alike.count > 200, alike.count);
     assert.deepEqual(alike.out, [], THEMES[i]);
   }

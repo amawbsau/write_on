@@ -232,11 +232,11 @@ var CSS_FILES = [
   'selection-toolbar.css', 'popovers.css', 'context-menus.css', 'dialogs.css', 'toasts.css', 'file-alert.css',
   'minimal-chrome.css', 'stats.css', 'overflow.css', 'style-guide.css',
   'bars.css', 'figures.css', 'drawing.css', 'board.css', 'tables.css', 'citations.css',
-  'accessibility.css', 'focus.css', 'keep-writing.css', 'themes/midnight.css', 'themes/tock.css',
+  'accessibility.css', 'focus.css', 'keep-writing.css', 'themes/midnight.css', 'themes/tock.css', 'themes/fizzy.css',
   'lab-checks.css', 'side-notes.css', 'account.css', 'versions.css', 'read-aloud.css',
   'channel-previews.css', 'outline.css', 'readers-report.css', 'skim.css', 'review-ink.css',
   'ideas.css', 'laws.css', 'shelves.css', 'positioning.css', 'lab-beside-page.css',
-  'takes-and-top-bar.css', 'phone.css', 'window-bar.css', 'library-phone.css', 'print.css', 'boot.css', 'tour.css', 'plan-checks.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css'
+  'takes-and-top-bar.css', 'phone.css', 'window-bar.css', 'library-phone.css', 'print.css', 'boot.css', 'tour.css', 'plan-checks.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css', 'look-ease.css'
 ];
 var CSS_JOIN = '\n';
 

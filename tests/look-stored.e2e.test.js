@@ -88,7 +88,7 @@ async function close(ctx) { await appDom.closeApp(ctx.dom); }
 
 function attributes(node) {
   var out = {};
-  Array.from(node.attributes).forEach(function (a) { if (a.name !== 'data-booted') out[a.name] = a.value; });
+    Array.from(node.attributes).forEach(function (a) { if (a.name !== 'data-booted') out[a.name] = a.value; });
   return out;
 }
 
@@ -149,7 +149,7 @@ function set(ctx, id, value, type) {
 
 function click(ctx, selector) { ctx.doc.querySelector(selector).click(); }
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 
 test('a first boot, and the themes chosen one after another', async function () {
   var ctx = await open();

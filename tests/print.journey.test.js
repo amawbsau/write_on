@@ -12,6 +12,7 @@
 // exports do (OQ-17), and every page has its number at the foot in the middle (OQ-18, ADR 0076). K3 (the owner,
 // 27 December 2026): a one-page piece has no number (fq-02), and what was typed in Source is printed (fq-35).
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 var printDraft = require('./helpers/print-draft.js');
@@ -22,7 +23,7 @@ var app = staticPage();
 // The paper's width inside the margins the stylesheet asks for (20 mm a side), in CSS pixels, so
 // the emulated layout is the printed one.
 var PAPER = { A4: { width: 643, height: 971 }, Letter: { width: 665, height: 905 } };
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 
 async function open(viewport) {
   var context = await app.browser.newContext({ viewport: viewport || PAPER.A4 });
@@ -41,7 +42,7 @@ function setUp(page, how) {
     select.value = given.theme || 'light';
     select.dispatchEvent(new Event('change', { bubbles: true }));
     window.WriteOnApp.setViewMode(given.view || 'write');
-  }, how || {});
+  }, how || {}).then(function () { return lookSettled(page); }); // the theme is set a frame late
 }
 
 /** What print media shows: the words on the page, and every box drawn that is not the piece. */
@@ -551,4 +552,27 @@ test('the recovery codes still print as their own sheet, alone', async function 
   });
   assert.deepEqual(seen, { sheet: true, app: false });
   await s.context.close();
+});
+
+// Stream #309, T8: paper is the same in every theme (F5, ADR 0065). The Fizzy look's heavy titles are
+// the screen's alone.
+test('the Fizzy look does not reach paper: headings and words print at the default theme\'s weight, size and colour', async function () {
+  var seen = {};
+  var themes = ['light', 'fizzy-light', 'fizzy-dark'];
+  for (var i = 0; i < themes.length; i += 1) {
+    var s = await open();
+    try {
+      await setUp(s.page, { theme: themes[i] });
+      await s.page.emulateMedia({ media: 'print' });
+      seen[themes[i]] = {};
+      var types = ['h1', 'h2', 'p'];
+      for (var t = 0; t < types.length; t += 1) {
+        seen[themes[i]][types[t]] = await styleOf(s.page, '#editorContainer .wo-block[data-type="' + types[t] + '"] .wo-editable', ['font-weight', 'font-size', 'line-height', 'letter-spacing', 'color']);
+      }
+    } finally {
+      await s.context.close();
+    }
+  }
+  assert.deepEqual(seen['fizzy-light'], seen.light);
+  assert.deepEqual(seen['fizzy-dark'], seen.light);
 });

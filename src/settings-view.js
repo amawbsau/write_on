@@ -76,6 +76,11 @@
     { id: 'tock-light', name: 'Light, cream with highlighter', paper: '#faf6ee', ink: '#1d1a16', accent: '#ffd75e',
       dark: false, pairs: CREAM },
     { id: 'tock-dark', name: 'Dark, umber with highlighter', paper: '#171512', ink: '#f3eee4', accent: '#ffd75e',
+      dark: true, pairs: CREAM },
+    // The look of a Fizzy board (stream #309, T8; ADR 0073, amended), in the same marker.
+    { id: 'fizzy-light', name: 'Light, Fizzy white with blue', paper: '#ffffff', ink: '#17233c', accent: '#1c61d4',
+      dark: false, pairs: CREAM },
+    { id: 'fizzy-dark', name: 'Dark, Fizzy navy with blue', paper: '#0d181d', ink: '#f0f2f4', accent: '#72adfb',
       dark: true, pairs: CREAM }
   ];
 
@@ -126,9 +131,9 @@
 
   /**
    * The ids that name a light and a dark row and follow the device between them: "System", and
-   * `tock`, which a visit from the check-in asks for (ADR 0073) and which is never stored.
+   * `tock` and `fizzy`, which a link asks for (ADR 0073) and which are never stored.
    */
-  var FOLLOWS = { system: ['light', 'dark'], tock: ['tock-light', 'tock-dark'] };
+  var FOLLOWS = { system: ['light', 'dark'], tock: ['tock-light', 'tock-dark'], fizzy: ['fizzy-light', 'fizzy-dark'] };
 
   /** Whether a theme id follows the device's light or dark. */
   function followsDevice(id) {
@@ -139,6 +144,14 @@
   function resolveTheme(id, prefersDark) {
     if (!followsDevice(id)) return id;
     return FOLLOWS[id][prefersDark ? 1 : 0];
+  }
+
+  /**
+   * Whether a change of the theme shown, from `prev` to `next`, is eased (ADR 0073): only on a page
+   * already drawn (`booted`), from one theme to another, where motion is welcome (`still` is false).
+   */
+  function eases(prev, next, page) {
+    return Boolean(prev) && prev !== next && page.booted && !page.still;
   }
 
   /**
@@ -188,6 +201,7 @@
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
     followsDevice: followsDevice,
+    eases: eases,
     MARKERS: MARKERS,
     markerDrawn: markerDrawn,
     chromeStep: chromeStep
