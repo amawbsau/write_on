@@ -66,3 +66,46 @@ test('one line is as it was: the cases format-words pinned', function () {
   assert.equal(run('[**x**]', '*'), '*[**x**]*');
   assert.equal(run('a [b\nc] d', '**'), 'a [**b**\n**c**] d', 'two lines of one paragraph: each its own, which reads the same');
 });
+
+// The review of #400: on, then off, gives back the exact text for every kind of line, and no stars pile up.
+function thrice(text, marker) {
+  var seen = [text];
+  var at = { text: text, start: 0, end: text.length };
+  for (var i = 0; i < 3; i += 1) {
+    at = FormatMarks.inSource(at.text, at.start, at.end, marker);
+    seen.push(at.text);
+  }
+  return seen;
+}
+
+test('over several lines, on then off gives back the exact text: a take, a ghost, a picture, the writer\'s own stars', function () {
+  var cases = [
+    'The {quay || >pier} was wet.\n\nGulls waited.',
+    'A {~~very~~} long day.\n\nGulls waited.',
+    'See ![a boat](wo-img://boat) here.\n\nGulls waited.',
+    '2 * 3 * 4 is twelve.\n\nGulls waited.',
+    'The {*quay* || >**pier**} was wet.\n\n- one\n- two',
+    '# Title\n\n> quoted {a || >b} words\n\n1. first'
+  ];
+  cases.forEach(function (text) {
+    ['**', '*'].forEach(function (marker) {
+      var seen = thrice(text, marker);
+      assert.notEqual(seen[1], text, 'on: ' + JSON.stringify(text));
+      assert.equal(seen[2], text, 'off again, exactly: ' + JSON.stringify(seen[1]));
+      assert.equal(seen[3], seen[1], 'and on again as the first time');
+      assert.doesNotMatch(seen[1], /\*{4}/, 'no stars pile up');
+    });
+  });
+  assert.equal(thrice('The {quay || >pier} was wet.\n\nGulls waited.', '**')[1], '**The {quay || >pier} was wet.**\n\n**Gulls waited.**');
+});
+
+test('a line the marks would not read right on is left as it is, and the rest take them and give them back', function () {
+  var text = '**Bold** then plain.\n\nGulls waited.';
+  var seen = thrice(text, '**');
+  assert.equal(seen[1], '**Bold** then plain.\n\n**Gulls waited.**', 'bold round a line that has bold in it would pile up: left');
+  assert.equal(seen[2], text);
+  var both = thrice('*One.*\n\nTwo.', '**');
+  assert.deepEqual(both.slice(1, 3), ['***One.***\n\n**Two.**', '*One.*\n\nTwo.']);
+  var mixed = thrice('**One.**\n\nTwo.', '**');
+  assert.deepEqual(mixed.slice(1, 3), ['**One.**\n\n**Two.**', 'One.\n\nTwo.'], 'one had it: the other gets it; then off both');
+});

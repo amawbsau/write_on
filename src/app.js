@@ -4473,7 +4473,8 @@
     typewriterOn: function () { return focusHelp().typewriter; },
     chooseView: chooseViewMode,
     backToCaret: startingUi.backToCaret,
-    backFromTakes: startingUi.backFromTakes // a takes list closed (src/takes-popover-ui.js)
+    backFromTakes: startingUi.backFromTakes, // a takes list closed (src/takes-popover-ui.js)
+    steadyCaret: startingUi.steadyCaret // and opened
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
   appContext.quietUi = quietUi;

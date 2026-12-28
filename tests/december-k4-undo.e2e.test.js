@@ -139,3 +139,32 @@ test('an Undo of a change made after the edit leaves the edited source alone; it
   ctx.App.performRedo();
   assert.deepEqual([ghosted(first), ghosted(second), source(1).year], [true, true, '2015']);
 });
+
+// The review of #400: details that have since changed from elsewhere (another device's sync, an import) are newer than the step.
+test('Undo leaves a source alone when its details have changed since the edit by another hand, and says so; Redo too', async function () {
+  groupEdit(1).click();
+  fill({ sourceCardTitle: 'Legs, edited here' });
+  submit();
+  assert.equal(source(1).title, 'Legs, edited here');
+  var written = words();
+  // Another device corrects the same source and it arrives: the draft's words are the same, so the steps stay.
+  activeDoc().meta.sourceCards.sources[1].title = 'Legs, corrected elsewhere';
+  assert.equal(ctx.App.performUndo(), true);
+  assert.equal(source(1).title, 'Legs, corrected elsewhere', 'the newer details stay');
+  assert.deepEqual(words(), written);
+  var said = Array.from(ctx.doc.querySelectorAll('.wo-toast'), function (t) { return t.textContent; });
+  assert.ok(said.some(function (text) { return /A source changed since then keeps its details/.test(text); }), said.join(' | '));
+  assert.equal(ctx.App.performRedo(), true);
+  assert.equal(source(1).title, 'Legs, corrected elsewhere', 'and Redo does not bring the edit back over them');
+
+  // Untouched since, the same round trip moves the details as before.
+  groupEdit(1).click();
+  fill({ sourceCardTitle: 'Legs, edited again' });
+  submit();
+  ctx.App.performUndo();
+  assert.equal(source(1).title, 'Legs, corrected elsewhere');
+  ctx.App.performRedo();
+  assert.equal(source(1).title, 'Legs, edited again');
+  ctx.App.performUndo();
+  assert.equal(source(1).title, 'Legs, corrected elsewhere');
+});

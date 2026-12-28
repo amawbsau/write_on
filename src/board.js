@@ -376,15 +376,29 @@
     });
   }
 
+  /** The column each card sits in on the canvas: { card id: column id }. */
+  function seatsById(seats) {
+    var at = {};
+    Object.keys(seats).forEach(function (col) { seats[col].forEach(function (id) { at[id] = col; }); });
+    return at;
+  }
+
   /**
-   * What sits in a column that the draft does not have there: a new card, or a card whose move
-   * waits and whose own column is left as it is. Stacked at the column's foot, clear of the others.
+   * What is stacked under each column stacked again: the draft's cards for it, less one whose move to
+   * a column left as it is still waits (it stays where the writer put it), then what sits there that
+   * the draft does not have there: a new card, or a card whose move waits and whose own column is
+   * left as it is. Those go at the column's foot, clear of the others.
    */
-  function guests(seats, cols, again) {
+  function stackOf(seats, cols, again, held) {
     var own = {};
+    var sits = seatsById(seats);
     Object.keys(cols.whole).forEach(function (col) { cols.whole[col].forEach(function (id) { own[id] = col; }); });
+    function left(col) { return again.indexOf(col) === -1; }
+    function away(id, col) { return Boolean(held[col]) && sits[id] !== undefined && sits[id] !== col && left(sits[id]); }
     return function (col) {
-      return (seats[col] || []).filter(function (id) { return own[id] !== col && again.indexOf(own[id]) === -1; });
+      var mine = cols.whole[col].filter(function (id) { return !away(id, col); });
+      var guests = (seats[col] || []).filter(function (id) { return own[id] !== col && (left(own[id]) || away(id, own[id])); });
+      return mine.concat(guests);
     };
   }
 
@@ -409,9 +423,10 @@
     var seats = seated(withNew(list, settled), settled, false);
     var cols = { wanted: draftColumns(list, fresh), whole: draftColumns(list, {}), known: {} };
     list.forEach(function (item) { cols.known[item.id] = true; });
-    var again = toStack(cols, at, seats, keep && keep !== true ? keep : {});
-    var extra = guests(seats, cols, again);
-    again.forEach(function (col) { stack(at[col], cols.whole[col].concat(extra(col)), at, moves); });
+    var held = keep && keep !== true ? keep : {};
+    var again = toStack(cols, at, seats, held);
+    var under = stackOf(seats, cols, again, held);
+    again.forEach(function (col) { stack(at[col], under(col), at, moves); });
     return moves;
   }
 

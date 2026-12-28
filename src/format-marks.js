@@ -288,12 +288,6 @@
     return { text: before + marked + after, start: start + size, end: start + marked.length - size };
   }
 
-  /** Whether the words from `at.start` to `at.end` are in the marker already: `onWords` would take it off. */
-  function stands(text, at, marker) {
-    var stars = Math.min(starsAtEnd(text.slice(0, at.start)), starsAtStart(text.slice(at.end)));
-    return standRound(stars, marker) || (stars === 0 && withoutMarks(text.slice(at.start, at.end), marker) !== null);
-  }
-
   /** Whether the Markdown, read by itself, shows a star as a letter: a mark whose pair is outside it. */
   function showsStar(md) {
     return read(md).some(function (leaf) { return leaf.kind === '' && leaf.text.indexOf('*') !== -1; });
@@ -331,24 +325,65 @@
       var from = Math.max(start, at + LINE_MARK.exec(line)[0].length);
       var words = code || NOT_WORDS.test(line) ? '' : text.slice(from, Math.max(from, Math.min(end, stop)));
       if (fence) code = !code;
-      if (words.trim()) out.push(wholePairs(text, from + words.length - words.trimStart().length, from + words.trimEnd().length));
+      if (words.trim()) out.push({ start: from + words.length - words.trimStart().length, end: from + words.trimEnd().length });
       at = stop + 1;
     }
     return out;
   }
 
+  /** A line's words with all that holds no marks of the line's own (a take, a ghost, a note, code, a typed star) as one letter each. */
+  function marksOnly(words) {
+    return Core.parseInlineTokens(words).map(function (tok) { return tok.kind === 'text' ? tok.value : 'x'; }).join('')
+      .replace(/`[^`]*`/g, 'x').replace(/\\\*/g, 'x');
+  }
+
+  /** Whether each run of stars in the words opens what a later run of the same length closes: none is half a pair. */
+  function starsPair(words) {
+    var text = marksOnly(words);
+    var open = [];
+    var runs = text.matchAll(/\*+/g);
+    for (var run of runs) {
+      var closes = run.index > 0 && /\S/.test(text[run.index - 1]);
+      var opens = /\S/.test(text[run.index + run[0].length] || ' ');
+      if (closes && open[open.length - 1] === run[0].length) open.pop();
+      else if (opens) open.push(run[0].length);
+      else if (closes) return false;
+    }
+    return open.length === 0;
+  }
+
+  /** Whether the marker can stand round the words and be told from their own marks: none of its kind at their ends, and all of theirs in pairs. */
+  function takesRound(words, marker) {
+    var ends = [starsAtStart(words), starsAtEnd(words)];
+    var fits = marker === '**' ? function (n) { return n <= 1; } : function (n) { return n === 0 || n === 2; };
+    return Boolean(words.trim()) && ends.every(fits) && starsPair(words);
+  }
+
+  /** Whether a line's words stand in the marker, written round them whole: marks that are only a part's ("**a** b **c**") are not the whole's. */
+  function wrapped(words, marker) {
+    var size = marker.length;
+    return standRound(Math.min(starsAtStart(words), starsAtEnd(words)), marker) && takesRound(words.slice(size, -size), marker);
+  }
+
   /**
-   * A selection over several lines of Source (fq-40): the marker on each line's own words that haven't
-   * it, or off them all when they all have, so no mark stands across a line's end or round a heading's
-   * or a list item's mark, where it would show. The selection still holds all of them.
+   * A selection over several lines of Source (fq-40): the marker round each line's own words that
+   * haven't it, or off them all when they all have, so no mark stands across a line's end or round a
+   * heading's or a list item's mark, where it would show. A line the marker would not read right
+   * round (its marks would pile up with the line's own) is left as it is. On, then off, gives back
+   * the text exactly; the selection still holds every line.
    */
   function onLines(text, start, end, marker) {
-    var lines = wordsByLine(text, start, end);
-    var lacking = lines.filter(function (at) { return !stands(text, at, marker); });
+    var size = marker.length;
+    var lines = wordsByLine(text, start, end).map(function (at) {
+      var words = text.slice(at.start, at.end);
+      var has = wrapped(words, marker);
+      return { at: at, has: has, next: has ? words.slice(size, -size) : marker + words + marker };
+    }).filter(function (line) { return line.has || takesRound(text.slice(line.at.start, line.at.end), marker); });
+    var lacking = lines.filter(function (line) { return !line.has; });
     var todo = lacking.length ? lacking : lines;
-    var out = { text: text, start: start };
-    for (var i = todo.length - 1; i >= 0; i -= 1) out = onWords(out.text, todo[i].start, todo[i].end, marker);
-    return { text: out.text, start: Math.min(start, out.start), end: end + out.text.length - text.length };
+    var out = text;
+    for (var i = todo.length - 1; i >= 0; i -= 1) out = out.slice(0, todo[i].at.start) + todo[i].next + out.slice(todo[i].at.end);
+    return { text: out, start: start, end: end + out.length - text.length };
   }
 
   /**

@@ -433,3 +433,19 @@ test('a card waiting in a column that is stacked again is put at its foot, not u
   assert.deepEqual(at.since, [300, third]);
   assert.deepEqual(at.d, [300, third + 80 + Board.GAP_Y], 'still in the column it was moved to, below the new paragraph\'s card');
 });
+
+test('a card whose move waits stays where it was put when a paragraph is written in the column it came from (review of #400)', function () {
+  var items = Board.items(blocks());
+  // d was moved from "What changed" to the foot of "What we tried"; then a paragraph is written under "What changed".
+  var places = place(tidyPlaces(items), 'd', { x: 300, y: 300 });
+  var record = Board.record({ elements: [] }, items);
+  var draft = blocks().concat([{ id: 'since', type: 'p', text: 'Written since, under What changed.' }]);
+  var plan = Board.plan(draft, record);
+  var at = {};
+  Board.arrange(plan.items, places.concat([{ id: 'since', kind: 'card', x: 0, y: 0, width: 260, height: 80, fresh: true }]), plan.kept)
+    .forEach(function (m) { at[m.id] = [m.x, m.y]; });
+  assert.equal(at.d, undefined, 'the moved card is not taken back');
+  assert.deepEqual(at.since, [600, 80 + Board.GAP_Y], 'the new paragraph\'s card is stacked under its heading');
+  var now = place(places, 'd', {}).concat([{ id: 'since', kind: 'card', x: 600, y: 96, width: 260, height: 80 }]);
+  assert.equal(Board.pending(plan.items, now).moved, 1, 'and its move still waits');
+});

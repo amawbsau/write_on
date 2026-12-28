@@ -489,7 +489,8 @@
       el('altAnotherBtn').addEventListener('click', list.writeAnotherVersion);
       // However the popover closes, the word's held width goes with it (slice U11a), and a take's edit ends.
       new MutationObserver(function () {
-        if (!el('altPopover').classList.contains('wo-hidden')) return;
+        // Open: the caret kept in the take's paragraph is held through the take's changes (fq-34).
+        if (!el('altPopover').classList.contains('wo-hidden')) return void app.steadyCaret(state.altTarget);
         list.releaseAltWidth();
         finishTakeEdit();
         list.setAsideHeld(el('altPopover'));

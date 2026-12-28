@@ -24605,12 +24605,6 @@ module.exports = {
     return { text: before + marked + after, start: start + size, end: start + marked.length - size };
   }
 
-  /** Whether the words from `at.start` to `at.end` are in the marker already: `onWords` would take it off. */
-  function stands(text, at, marker) {
-    var stars = Math.min(starsAtEnd(text.slice(0, at.start)), starsAtStart(text.slice(at.end)));
-    return standRound(stars, marker) || (stars === 0 && withoutMarks(text.slice(at.start, at.end), marker) !== null);
-  }
-
   /** Whether the Markdown, read by itself, shows a star as a letter: a mark whose pair is outside it. */
   function showsStar(md) {
     return read(md).some(function (leaf) { return leaf.kind === '' && leaf.text.indexOf('*') !== -1; });
@@ -24648,24 +24642,65 @@ module.exports = {
       var from = Math.max(start, at + LINE_MARK.exec(line)[0].length);
       var words = code || NOT_WORDS.test(line) ? '' : text.slice(from, Math.max(from, Math.min(end, stop)));
       if (fence) code = !code;
-      if (words.trim()) out.push(wholePairs(text, from + words.length - words.trimStart().length, from + words.trimEnd().length));
+      if (words.trim()) out.push({ start: from + words.length - words.trimStart().length, end: from + words.trimEnd().length });
       at = stop + 1;
     }
     return out;
   }
 
+  /** A line's words with all that holds no marks of the line's own (a take, a ghost, a note, code, a typed star) as one letter each. */
+  function marksOnly(words) {
+    return Core.parseInlineTokens(words).map(function (tok) { return tok.kind === 'text' ? tok.value : 'x'; }).join('')
+      .replace(/`[^`]*`/g, 'x').replace(/\\\*/g, 'x');
+  }
+
+  /** Whether each run of stars in the words opens what a later run of the same length closes: none is half a pair. */
+  function starsPair(words) {
+    var text = marksOnly(words);
+    var open = [];
+    var runs = text.matchAll(/\*+/g);
+    for (var run of runs) {
+      var closes = run.index > 0 && /\S/.test(text[run.index - 1]);
+      var opens = /\S/.test(text[run.index + run[0].length] || ' ');
+      if (closes && open[open.length - 1] === run[0].length) open.pop();
+      else if (opens) open.push(run[0].length);
+      else if (closes) return false;
+    }
+    return open.length === 0;
+  }
+
+  /** Whether the marker can stand round the words and be told from their own marks: none of its kind at their ends, and all of theirs in pairs. */
+  function takesRound(words, marker) {
+    var ends = [starsAtStart(words), starsAtEnd(words)];
+    var fits = marker === '**' ? function (n) { return n <= 1; } : function (n) { return n === 0 || n === 2; };
+    return Boolean(words.trim()) && ends.every(fits) && starsPair(words);
+  }
+
+  /** Whether a line's words stand in the marker, written round them whole: marks that are only a part's ("**a** b **c**") are not the whole's. */
+  function wrapped(words, marker) {
+    var size = marker.length;
+    return standRound(Math.min(starsAtStart(words), starsAtEnd(words)), marker) && takesRound(words.slice(size, -size), marker);
+  }
+
   /**
-   * A selection over several lines of Source (fq-40): the marker on each line's own words that haven't
-   * it, or off them all when they all have, so no mark stands across a line's end or round a heading's
-   * or a list item's mark, where it would show. The selection still holds all of them.
+   * A selection over several lines of Source (fq-40): the marker round each line's own words that
+   * haven't it, or off them all when they all have, so no mark stands across a line's end or round a
+   * heading's or a list item's mark, where it would show. A line the marker would not read right
+   * round (its marks would pile up with the line's own) is left as it is. On, then off, gives back
+   * the text exactly; the selection still holds every line.
    */
   function onLines(text, start, end, marker) {
-    var lines = wordsByLine(text, start, end);
-    var lacking = lines.filter(function (at) { return !stands(text, at, marker); });
+    var size = marker.length;
+    var lines = wordsByLine(text, start, end).map(function (at) {
+      var words = text.slice(at.start, at.end);
+      var has = wrapped(words, marker);
+      return { at: at, has: has, next: has ? words.slice(size, -size) : marker + words + marker };
+    }).filter(function (line) { return line.has || takesRound(text.slice(line.at.start, line.at.end), marker); });
+    var lacking = lines.filter(function (line) { return !line.has; });
     var todo = lacking.length ? lacking : lines;
-    var out = { text: text, start: start };
-    for (var i = todo.length - 1; i >= 0; i -= 1) out = onWords(out.text, todo[i].start, todo[i].end, marker);
-    return { text: out.text, start: Math.min(start, out.start), end: end + out.text.length - text.length };
+    var out = text;
+    for (var i = todo.length - 1; i >= 0; i -= 1) out = out.slice(0, todo[i].at.start) + todo[i].next + out.slice(todo[i].at.end);
+    return { text: out, start: start, end: end + out.length - text.length };
   }
 
   /**
@@ -32414,6 +32449,12 @@ module.exports = {
     return { source: source, changed: changed, reference: changed ? rewrite(doc, source, was) : 'none' };
   }
 
+  /** A source's title, author, year and address as one string, to tell whether they have changed; '' for a source not here. */
+  function detailsKey(doc, sourceId) {
+    var source = byId(read(doc).sources, sourceId);
+    return source ? JSON.stringify(SOURCE_FIELDS.map(function (name) { return clean(source[name], LIMITS.field); })) : '';
+  }
+
   /** A source with its title, author, year and address as `was` has them: one `was` lacks is no member. */
   function detailsFrom(source, was) {
     var back = Object.assign({}, source);
@@ -32568,6 +32609,7 @@ module.exports = {
     restore: restore,
     updateSource: updateSource,
     withDetailsOf: withDetailsOf,
+    detailsKey: detailsKey,
     fromBackup: fromBackup,
     restoreFrom: restoreFrom,
     heading: heading,
@@ -49289,15 +49331,29 @@ module.exports = {
     });
   }
 
+  /** The column each card sits in on the canvas: { card id: column id }. */
+  function seatsById(seats) {
+    var at = {};
+    Object.keys(seats).forEach(function (col) { seats[col].forEach(function (id) { at[id] = col; }); });
+    return at;
+  }
+
   /**
-   * What sits in a column that the draft does not have there: a new card, or a card whose move
-   * waits and whose own column is left as it is. Stacked at the column's foot, clear of the others.
+   * What is stacked under each column stacked again: the draft's cards for it, less one whose move to
+   * a column left as it is still waits (it stays where the writer put it), then what sits there that
+   * the draft does not have there: a new card, or a card whose move waits and whose own column is
+   * left as it is. Those go at the column's foot, clear of the others.
    */
-  function guests(seats, cols, again) {
+  function stackOf(seats, cols, again, held) {
     var own = {};
+    var sits = seatsById(seats);
     Object.keys(cols.whole).forEach(function (col) { cols.whole[col].forEach(function (id) { own[id] = col; }); });
+    function left(col) { return again.indexOf(col) === -1; }
+    function away(id, col) { return Boolean(held[col]) && sits[id] !== undefined && sits[id] !== col && left(sits[id]); }
     return function (col) {
-      return (seats[col] || []).filter(function (id) { return own[id] !== col && again.indexOf(own[id]) === -1; });
+      var mine = cols.whole[col].filter(function (id) { return !away(id, col); });
+      var guests = (seats[col] || []).filter(function (id) { return own[id] !== col && (left(own[id]) || away(id, own[id])); });
+      return mine.concat(guests);
     };
   }
 
@@ -49322,9 +49378,10 @@ module.exports = {
     var seats = seated(withNew(list, settled), settled, false);
     var cols = { wanted: draftColumns(list, fresh), whole: draftColumns(list, {}), known: {} };
     list.forEach(function (item) { cols.known[item.id] = true; });
-    var again = toStack(cols, at, seats, keep && keep !== true ? keep : {});
-    var extra = guests(seats, cols, again);
-    again.forEach(function (col) { stack(at[col], cols.whole[col].concat(extra(col)), at, moves); });
+    var held = keep && keep !== true ? keep : {};
+    var again = toStack(cols, at, seats, held);
+    var under = stackOf(seats, cols, again, held);
+    again.forEach(function (col) { stack(at[col], under(col), at, moves); });
     return moves;
   }
 
@@ -62211,7 +62268,8 @@ module.exports = {
       el('altAnotherBtn').addEventListener('click', list.writeAnotherVersion);
       // However the popover closes, the word's held width goes with it (slice U11a), and a take's edit ends.
       new MutationObserver(function () {
-        if (!el('altPopover').classList.contains('wo-hidden')) return;
+        // Open: the caret kept in the take's paragraph is held through the take's changes (fq-34).
+        if (!el('altPopover').classList.contains('wo-hidden')) return void app.steadyCaret(state.altTarget);
         list.releaseAltWidth();
         finishTakeEdit();
         list.setAsideHeld(el('altPopover'));
@@ -66131,6 +66189,7 @@ module.exports = {
     var state = app.state;
     var sampleId = null; // the sample this launch made, for "Open the sample draft"
     var kept = null; // where the caret was when the focus last left the page
+    var atTake = null; // the end of the take whose list is open: where the caret goes when `kept` is out of sight
     var owed = false; // the line is still to be answered, and may be shown in this opening
     var done = false; // answered in this opening, before or after it could be offered
     var counted = false; // this opening is one of those the line was shown at
@@ -66301,6 +66360,8 @@ module.exports = {
       var holds = Starting.placeHolds(kept, state.activeDocId, pageBlockIds());
       var editable = holds ? el('editorContainer').querySelector('.wo-block[data-block-id="' + kept.blockId + '"] .wo-editable') : null;
       if (!editable) return false;
+      // Kept by its distance from the paragraph's end when a take before it may have changed (steadyCaret).
+      if (kept.fromEnd !== undefined) kept = Starting.caretPlace(kept.docId, kept.blockId, Math.max(0, editable.textContent.length - kept.fromEnd));
       app.placeCaretAt(editable, kept.offset);
       return true;
     }
@@ -66332,12 +66393,76 @@ module.exports = {
       return !sel.rangeCount || !at.contains(sel.anchorNode) || onPiece(at);
     }
 
+    function editableOf(blockId) {
+      return el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
+    }
+
+    function lettersBefore(editable, node) {
+      var range = document.createRange();
+      range.setStart(editable, 0);
+      range.setEndBefore(node);
+      return range.toString().length;
+    }
+
+    /**
+     * A takes list has opened on `target` (a word's take, or a paragraph's): Keep or another pick will
+     * change how long the take is, so a caret kept after it in the same paragraph is now kept by its
+     * distance from the paragraph's end, which the take does not change; one kept inside the take goes
+     * to its end. Where the take ends is kept too, for a caret that is out of sight (backFromTakes).
+     */
+    function steadyCaret(target) {
+      var editable = target && editableOf(target.blockId);
+      atTake = null;
+      if (!editable) return;
+      var total = editable.textContent.length;
+      var order = target.mode === 'inline' ? target.domOrder : -1;
+      var take = editable.querySelectorAll('.wo-alt')[order] || null;
+      var from = take ? lettersBefore(editable, take) : 0;
+      var to = take ? from + take.textContent.length : total;
+      atTake = { docId: state.activeDocId, blockId: target.blockId, fromEnd: total - to, order: order };
+      if (Starting.placeHolds(kept, state.activeDocId, [target.blockId])) holdFromEnd(total, from, to);
+    }
+
+    /** The kept caret, in a paragraph `total` letters long whose take runs from `from` to `to`: by the end when it is past the take's start. */
+    function holdFromEnd(total, from, to) {
+      var offset = kept.fromEnd === undefined ? kept.offset : total - kept.fromEnd;
+      if (offset <= from) delete kept.fromEnd;
+      else kept.fromEnd = total - Math.max(offset, to);
+    }
+
+    /** The caret straight after the take whose list was open, where typing goes on; false when that take is no longer there. */
+    function afterTake() {
+      var editable = editableOf(atTake.blockId);
+      var take = editable.querySelectorAll('.wo-alt')[atTake.order];
+      if (!take) return false;
+      editable.focus({ preventScroll: true });
+      var range = document.createRange();
+      range.setStartAfter(take);
+      range.collapse(true);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      return true;
+    }
+
+    /** Whether the paragraph the kept caret is in can be seen: putting the caret there scrolls nothing away. */
+    function keptInSight() {
+      if (!Starting.placeHolds(kept, state.activeDocId, pageBlockIds())) return false;
+      var box = editableOf(kept.blockId).getBoundingClientRect();
+      return box.bottom >= 0 && box.top <= window.innerHeight;
+    }
+
     /**
      * After a takes list closed (fq-34): the caret back where it was before the list was opened, when
      * the focus was left nowhere or the caret on the take itself, where the next key would type nothing.
+     * With that place out of sight the caret goes to the end of the take instead: the page is not
+     * scrolled away from what the writer is looking at. With no place known, nothing moves.
      */
     function backFromTakes() {
-      return (focusLost() || caretAstray()) && backToCaret();
+      if (!(focusLost() || caretAstray()) || !Starting.placeHolds(kept, state.activeDocId, pageBlockIds())) return false;
+      if (keptInSight() || !Starting.placeHolds(atTake, state.activeDocId, pageBlockIds())) return backToCaret();
+      if (afterTake()) return true;
+      kept = atTake; // the take is words again (Keep): where it ended
+      return backToCaret();
     }
 
     function bind() {
@@ -66368,7 +66493,8 @@ module.exports = {
       tellOfWrite: tellOfWrite,
       backToCaret: backToCaret,
       backIfLost: backIfLost,
-      backFromTakes: backFromTakes
+      backFromTakes: backFromTakes,
+      steadyCaret: steadyCaret
     };
   }
 
@@ -77285,13 +77411,31 @@ module.exports = {
     }
 
     /**
+     * The sources a step may put back the details of: those it names whose details are still as the
+     * step left them (`step.after`). One changed since by another hand (a sync from another device,
+     * an import) is newer than the step, and stays (ADR 0069, decision 20).
+     */
+    function sourcesOf(step, now) {
+      return (step.sources || []).filter(function (id) {
+        return !now || !step.after || Cards.detailsKey(now, id) === step.after[id];
+      });
+    }
+
+    /**
      * The draft as a step puts it back over the draft `now`: undo is for the words (ADRs 0035, 0052, 0069).
      * A step taken for an edit to a source's details (`step.sources`) puts those back too.
      */
     function undone(step, now) {
       var older = JSON.parse(step.json);
       var doc = Drafts.keptThroughUndo(older, now, step.left && JSON.parse(step.left));
-      return step.sources ? Cards.withDetailsOf(doc, older, step.sources) : doc;
+      return step.sources ? Cards.withDetailsOf(doc, older, sourcesOf(step, now)) : doc;
+    }
+
+    /** The details the sources `ids` have in `doc`, by id: how a step left them. */
+    function detailsNow(doc, ids) {
+      var after = {};
+      ids.forEach(function (id) { after[id] = Cards.detailsKey(doc, id); });
+      return after;
     }
 
     /**
@@ -77304,9 +77448,19 @@ module.exports = {
       pushUndoSnapshot();
       var step = state.undoStack[state.undoStack.length - 1];
       step.sources = (step.sources || []).concat(sourceId);
+      delete step.after;
       var result = edit();
+      step.after = detailsNow(activeDoc(), step.sources);
       dropIdleUndoStep();
       return result;
+    }
+
+    /** The step that goes back the other way from `snap`, the draft `was` before and `restored` after: it names the same sources, as this one leaves them. */
+    function stepBack(snap, was, json, restored) {
+      var back = { docId: was.id, json: json };
+      if (!snap.sources) return back;
+      if (sourcesOf(snap, was).length < snap.sources.length) showToast('A source changed since then keeps its details');
+      return Object.assign(back, { sources: snap.sources, after: detailsNow(restored, snap.sources) });
     }
 
     /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
@@ -77348,15 +77502,13 @@ module.exports = {
     function restoreSnapshot(snap, targetPushStack) {
       if (!snap) return false;
       var now = draftById(snap.docId); // not always the one shown
+      var restored = undone(snap, now);
       if (now) {
         var json = JSON.stringify(now);
         noteStepsLeft(now, json);
-        // The step back the other way puts back what this one does: a source's details too.
-        targetPushStack.push(snap.sources ? { docId: now.id, json: json, sources: snap.sources } : { docId: now.id, json: json });
-      }
-      var restored = undone(snap, now);
-      if (now) state.docs[state.docs.indexOf(now)] = restored;
-      else state.docs.unshift(restored);
+        targetPushStack.push(stepBack(snap, now, json, restored));
+        state.docs[state.docs.indexOf(now)] = restored;
+      } else state.docs.unshift(restored);
       state.activeDocId = restored.id;
       closeAllPopoversExcept(null);
       renderPageBlocks();
@@ -78466,6 +78618,8 @@ module.exports = {
       // heading with a take is not named "The quay2/2 by the sea" to a screen reader (fq-33).
       badge.setAttribute('data-count', tok.active + 1 + '/' + tok.options.length);
       badge.setAttribute('aria-hidden', 'true');
+      // Said once, as the take's own description, never in the name of the heading or paragraph it is in.
+      span.setAttribute('aria-description', 'take ' + (tok.active + 1) + ' of ' + tok.options.length);
 
       span.appendChild(label);
       span.appendChild(badge);
@@ -83176,7 +83330,8 @@ module.exports = {
     typewriterOn: function () { return focusHelp().typewriter; },
     chooseView: chooseViewMode,
     backToCaret: startingUi.backToCaret,
-    backFromTakes: startingUi.backFromTakes // a takes list closed (src/takes-popover-ui.js)
+    backFromTakes: startingUi.backFromTakes, // a takes list closed (src/takes-popover-ui.js)
+    steadyCaret: startingUi.steadyCaret // and opened
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
   appContext.quietUi = quietUi;

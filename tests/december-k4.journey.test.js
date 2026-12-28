@@ -280,3 +280,97 @@ test('fq-40: bold and italic on paragraphs dragged over go on each, and off agai
   assert.deepEqual(t.errors, []);
   await t.context.close();
 });
+
+// The review of #400 ------------------------------------------------------------------------------
+
+var GREY = 'The {old || >new || greyish} boat came in at dusk.';
+
+/** The caret just before `word` in the page's paragraph `n`, by a real click and the selection moved there. */
+async function caretBefore(page, n, word) {
+  await page.evaluate(function (at) {
+    var box = document.querySelectorAll('#editorContainer .wo-editable')[at.n];
+    box.focus();
+    var walker = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+    var node = walker.nextNode();
+    while (node && (node.nodeValue.indexOf(at.word) === -1 || node.parentElement.closest('[contenteditable="false"]'))) node = walker.nextNode();
+    var range = document.createRange();
+    range.setStart(node, node.nodeValue.indexOf(at.word));
+    range.collapse(true);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  }, { n: n, word: word });
+}
+
+async function openTake(page) {
+  await page.click('#editorContainer .wo-block:nth-child(2) .wo-alt');
+  await page.waitForSelector('#altPopover:not(.wo-hidden)');
+}
+
+async function closedThenType(page, closer) {
+  await page.click(closer);
+  await page.waitForSelector('#altPopover', { state: 'hidden' });
+  await page.keyboard.type('X');
+}
+
+[['dusk', 'after the take'], ['The', 'before the take']].forEach(function (pair) {
+  test('fq-34: the caret ' + pair[1] + ' in its own paragraph is at the same word after Keep, a new pick then ×, and Set the others aside', async function () {
+    var word = pair[0];
+    var typed = word === 'dusk' ? /at Xdusk\.$/ : /^XThe /;
+    var ways = [
+      { close: '#altSettleBtn', stored: word === 'dusk' ? 'The new boat came in at Xdusk.' : 'XThe new boat came in at dusk.' },
+      { pick: 2, close: '#altCloseBtn', stored: word === 'dusk' ? 'The {old || new || >greyish} boat came in at Xdusk.' : 'XThe {old || new || >greyish} boat came in at dusk.' },
+      { more: true, close: '#altStashUnusedBtn', stored: word === 'dusk' ? 'The new boat came in at Xdusk.' : 'XThe new boat came in at dusk.' }
+    ];
+    for (var i = 0; i < ways.length; i += 1) {
+      var t = await openPage('# Boats\n\n' + GREY + '\n');
+      var page = t.page;
+      await caretBefore(page, 1, word);
+      await openTake(page);
+      if (ways[i].pick) await page.locator('#altOptionsList .wo-alt-option-row').nth(ways[i].pick).locator('.wo-alt-read, .wo-alt-option-input').first().click();
+      if (ways[i].more) await page.click('#altMoreBtn');
+      await closedThenType(page, ways[i].close);
+      var stored = await blockText(page, 1);
+      assert.match(stored, typed, ways[i].close + ': ' + stored);
+      assert.equal(stored, ways[i].stored);
+      assert.deepEqual(t.errors, []);
+      await t.context.close();
+    }
+  });
+});
+
+test('fq-34: closing a takes list far from the kept caret does not scroll the page away; the caret is then at the take', async function () {
+  var many = '# Long\n\nFirst paragraph here.\n\n' + Array.from({ length: 45 }, function (_, i) { return 'Paragraph number ' + (i + 1) + ' goes on for a while so the page is long.'; }).join('\n\n') + '\n\nThe {old || >new} boat came in at dusk.\n';
+  var t = await openPage(many);
+  var page = t.page;
+  await caretBefore(page, 1, 'paragraph');
+  var take = page.locator('#editorContainer .wo-alt');
+  await take.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(200);
+  await take.click();
+  await page.waitForSelector('#altPopover:not(.wo-hidden)');
+  var was = await page.evaluate(function () { return document.scrollingElement.scrollTop + (document.getElementById('pageScroll') || document.body).scrollTop; });
+  var top = await take.evaluate(function (node) { return node.getBoundingClientRect().top; });
+  await page.click('#altCloseBtn');
+  await page.waitForSelector('#altPopover', { state: 'hidden' });
+  await page.waitForTimeout(300);
+  var now = await take.evaluate(function (node) { return node.getBoundingClientRect().top; });
+  assert.ok(Math.abs(now - top) < 40, 'the take is where it was on screen: ' + top + ' → ' + now + ' (was scrolled ' + was + ')');
+  await page.keyboard.type('X');
+  var blocks = await page.evaluate(function () { return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.variants[b.activeVariant]; }); });
+  assert.equal(blocks[blocks.length - 1], 'The {old || >new}X boat came in at dusk.', 'typing goes on at the take\'s end');
+  assert.equal(blocks[1], 'First paragraph here.');
+  assert.deepEqual(t.errors, []);
+  await t.context.close();
+});
+
+test('fq-33: a take says its count once, as its own description, and the heading\'s name is still its words', async function () {
+  var t = await openPage(QUAY);
+  var page = t.page;
+  var said = await page.evaluate(function () {
+    return Array.prototype.map.call(document.querySelectorAll('#editorContainer .wo-alt'), function (take) { return take.getAttribute('aria-description'); });
+  });
+  assert.deepEqual(said, ['take 2 of 2', 'take 2 of 3']);
+  assert.equal(await page.locator('#editorContainer').getByRole('heading', { name: /^The harbour\u2060? by the sea$/, level: 1 }).count(), 1);
+  assert.deepEqual(t.errors, []);
+  await t.context.close();
+});

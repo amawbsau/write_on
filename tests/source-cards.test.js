@@ -457,3 +457,14 @@ test('a draft with the details some of its sources had before: the cards and eve
   delete gone.meta.sourceCards;
   assert.equal(Cards.withDetailsOf(gone, older, ['src1']), gone, 'a source removed since stays removed');
 });
+
+test('a source\'s details as one string: the same for the same four, whatever else the source holds; empty for none', function () {
+  var doc = fromReadwise();
+  var key = Cards.detailsKey(doc, 'src1');
+  assert.equal(key, JSON.stringify(['Wanderlust', 'Solnit, Rebecca', '', '']));
+  doc.meta.sourceCards.sources[0].key = 'solnit';
+  assert.equal(Cards.detailsKey(doc, 'src1'), key);
+  doc.meta.sourceCards.sources[0].year = '2000';
+  assert.notEqual(Cards.detailsKey(doc, 'src1'), key);
+  assert.equal(Cards.detailsKey(doc, 'nope'), '');
+});

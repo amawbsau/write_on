@@ -327,6 +327,12 @@
     return { source: source, changed: changed, reference: changed ? rewrite(doc, source, was) : 'none' };
   }
 
+  /** A source's title, author, year and address as one string, to tell whether they have changed; '' for a source not here. */
+  function detailsKey(doc, sourceId) {
+    var source = byId(read(doc).sources, sourceId);
+    return source ? JSON.stringify(SOURCE_FIELDS.map(function (name) { return clean(source[name], LIMITS.field); })) : '';
+  }
+
   /** A source with its title, author, year and address as `was` has them: one `was` lacks is no member. */
   function detailsFrom(source, was) {
     var back = Object.assign({}, source);
@@ -481,6 +487,7 @@
     restore: restore,
     updateSource: updateSource,
     withDetailsOf: withDetailsOf,
+    detailsKey: detailsKey,
     fromBackup: fromBackup,
     restoreFrom: restoreFrom,
     heading: heading,
