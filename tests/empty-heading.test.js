@@ -1,0 +1,134 @@
+'use strict';
+
+// A heading whose words are all taken away (stream #188, empty-heading) is still that heading when
+// its .md is read back, at every level; and a paragraph that says only ## is still that paragraph.
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var Core = require('../src/core.js');
+var Cards = require('../src/overflow-cards.js');
+var Outline = require('../src/outline.js');
+var SourceText = require('../src/source-text.js');
+
+var LEVELS = [1, 2, 3, 4, 5, 6];
+var MARKS = LEVELS.map(function (n) { return '#'.repeat(n); });
+
+function block(type, takes, more) {
+  return Object.assign(Core.createBlock(type, [].concat(takes)), more);
+}
+
+function shape(b) {
+  return [b.type, b.variants, b.activeVariant, b.ghosted, Boolean(b.fullwidth)];
+}
+
+function draft(blocks, title) {
+  return Core.createDocument({ title: title, blocks: blocks });
+}
+
+/** As editors that trim each line leave a file. */
+function trimmedLines(md) {
+  return md.replace(/[ \t]+$/gm, '');
+}
+
+/** The blocks are the same read back from a piece of a .md and from a whole one, its lines trimmed or not. */
+function comeBack(blocks, title) {
+  var want = blocks.map(shape);
+  var piece = Core.writeBlocks(blocks);
+  var whole = Core.serializeWorkingMarkdown(draft(blocks, title));
+  [piece, trimmedLines(piece)].forEach(function (md) {
+    assert.deepEqual(Core.readBlocks(md).map(shape), want, JSON.stringify(md));
+  });
+  [whole, trimmedLines(whole), whole.replace(/\n/g, '\r\n')].forEach(function (md) {
+    var read = Core.parseWorkingMarkdown(md);
+    assert.deepEqual(read.blocks.map(shape), want, JSON.stringify(md));
+    if (title) assert.equal(read.title, title);
+  });
+}
+
+test('an emptied heading of any level is that heading when it is read back: alone, first, last, between and two in a row', function () {
+  var words = function (text) { return block('p', text); };
+  LEVELS.forEach(function (n) {
+    var empty = function (more) { return block('h' + n, '', more); };
+    comeBack([empty()]);
+    comeBack([empty(), words('after')]);
+    comeBack([words('before'), empty()]);
+    comeBack([words('before'), empty(), words('after')]);
+    comeBack([words('before'), empty(), empty(), words('after')]);
+    comeBack([block('ul', 'item'), empty(), block('quote', 'said'), empty(), block('hr', '---')]);
+    comeBack([empty(), words('after')], 'A title of its own');
+  });
+  comeBack(LEVELS.map(function (n) { return block('h' + n, ''); }), 'Every level');
+});
+
+test('an emptied heading comes back ghosted, in full width, and with its takes', function () {
+  LEVELS.forEach(function (n) {
+    var type = 'h' + n;
+    comeBack([block(type, '', { ghosted: true }), block('p', 'after')]);
+    comeBack([block(type, '', { fullwidth: true }), block('p', 'wide', { fullwidth: true })]);
+    [['', 'two'], ['one', ''], ['one', '', 'three'], ['', '']].forEach(function (takes) {
+      takes.forEach(function (_, at) {
+        comeBack([block('p', 'before'), block(type, takes, { activeVariant: at }), block('p', 'after')], 'With takes');
+        comeBack([block(type, takes, { activeVariant: at, ghosted: true })]);
+      });
+    });
+  });
+});
+
+test('a paragraph that says only # to ###### is still that paragraph, a take of one too', function () {
+  MARKS.forEach(function (marks) {
+    comeBack([block('p', marks)]);
+    comeBack([block('p', 'before'), block('p', marks, { ghosted: true }), block('h2', ''), block('p', marks, { fullwidth: true })]);
+    [[marks, 'two'], ['one', marks], [marks, marks], [marks, marks + '#######']].forEach(function (takes) {
+      comeBack([block('p', takes, { activeVariant: 1 })]);
+    });
+  });
+  assert.equal(Core.writeBlocks([block('p', '##')]), '\\##', 'as Markdown says a sign is only a sign');
+  assert.equal(Core.writeBlocks([block('p', '#######')]), '#######', 'seven are no heading');
+});
+
+test('## after a line break, in a quote, a list or code is the writer\'s, as it was', function () {
+  comeBack([block('p', 'one\\\n##')]);
+  comeBack([block('p', '##\\\ntwo')]);
+  comeBack([block('quote', '##'), block('ul', '##'), block('ol', '##'), block('code', '##')]);
+  assert.deepEqual(Core.readBlocks('one\n##\ntwo').map(shape), [block('p', 'one ## two')].map(shape));
+  assert.deepEqual(Core.readBlocks('\\## and more').map(shape), [block('p', '\\## and more')].map(shape));
+});
+
+test('files saved before: ## alone is an emptied heading, and among takes that are no headings it is words', function () {
+  assert.deepEqual(Core.readBlocks('one\n\n##\n\ntwo').map(shape), [block('p', 'one'), block('h2', ''), block('p', 'two')].map(shape));
+  assert.deepEqual(Core.readBlocks(':::alt\n##\n---\nwords\n:::').map(shape), [block('p', ['##', 'words'])].map(shape));
+  assert.deepEqual(Core.readBlocks(':::alt [2]\nwords\n---\n##\n:::').map(shape), [block('p', ['words', '##'], { activeVariant: 1 })].map(shape));
+});
+
+test('text for comparing has a paragraph of ## as older apps wrote it, so a stored draft isn\'t taken for changed', function () {
+  var doc = draft([block('p', '##'), block('p', ['#', 'x']), block('h3', '')], 'T');
+  assert.equal(Core.serializeWorkingMarkdown(doc, { forComparing: true }), '<!-- title: T -->\n\n##\n\n:::alt\n#\n---\nx\n:::\n\n### \n');
+  assert.equal(Core.serializeWorkingMarkdown(doc), '<!-- title: T -->\n\n\\##\n\n:::alt\n\\#\n---\nx\n:::\n\n### \n');
+});
+
+test('an emptied heading through Source and back is the same one, id and all', function () {
+  var doc = draft([block('p', 'before'), block('h2', ''), block('p', '##'), block('p', 'after')], 'T');
+  var ids = doc.blocks.map(function (b) { return b.id; });
+  var text = SourceText.textOf(doc);
+  SourceText.replace(doc, SourceText.shown(doc, text), Core.parseWorkingMarkdown(text.replace('after', 'after all')));
+  assert.deepEqual(doc.blocks.map(function (b) { return b.id; }), ids);
+  assert.deepEqual(doc.blocks.map(function (b) { return [b.type, b.variants[0]]; }), [['p', 'before'], ['h2', ''], ['p', '##'], ['p', 'after all']]);
+});
+
+test('the outline and the clean .md leave an emptied heading out, before and after it is read back', function () {
+  var doc = draft([block('h2', 'Kept'), block('h2', ''), block('p', 'words')], 'T');
+  [doc, Core.parseWorkingMarkdown(Core.serializeWorkingMarkdown(doc))].forEach(function (d) {
+    assert.deepEqual(Outline.build(Core.resolveCleanBlocks(d)).rows.map(function (row) { return row.text || row.lead; }), ['Kept', 'words']);
+    assert.equal(Core.serializeCleanMarkdown(d), '## Kept\n\nwords\n');
+  });
+});
+
+test('an Overflow card that says only ## is words, and one that keeps an emptied heading keeps it', function () {
+  MARKS.slice(1).forEach(function (marks) {
+    assert.deepEqual(Cards.read(marks).map(shape), [block('p', marks)].map(shape), 'typed in the box, or kept before');
+    assert.equal(Cards.write([block('p', marks)]), marks);
+  });
+  var takes = [block('h2', ['', 'two'])];
+  var card = Cards.write(takes);
+  assert.equal(card, '<!-- kept whole -->\n:::alt\n## \n---\n## two\n:::');
+  assert.deepEqual(Cards.read(card).map(shape), takes.map(shape));
+});

@@ -19,3 +19,9 @@ In the working `.md`, Overflow cards sit under `<!-- overflow -->` with `<!-- ca
 - Anything new that keeps or sends the text uses the plain call; anything new that only compares it uses `forComparing`. Dropping `forComparing` later would bring back the false changes once.
 - On the hosted app, comparing a version saved before this with the draft now shows the marker as an added line.
 - Tested by `tests/md-sections.test.js` (the format, both readers, made-up drafts), `tests/sync.e2e.test.js`, `tests/file-ui.e2e.test.js` and `tests/writing-log.e2e.test.js`.
+
+## Amended, 28 December 2026: a paragraph that says only `##` (stream #188, `empty-heading`)
+
+A heading with no words is read as that heading at every level, whether or not the space after its `##` is still there, as CommonMark reads it. So that a paragraph (or a take of one) that says only `#` to `######` isn't taken for one, it is written `\##`, the escape the reader already knew (ADR 0031), and read back without the backslash; an older app shows it as `##`. `forComparing` leaves that backslash out too, for the reason in decision 4.
+
+In a file saved before, `##` alone on its line could be either. It is read as a heading: that is what a file left by the fault, or trimmed by another editor, holds far more often, and what other Markdown apps show. Among takes that don't all have the same marks it is words, as a heading's takes all have them.

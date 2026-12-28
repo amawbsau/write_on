@@ -23819,6 +23819,21 @@ module.exports = {
     [/^\d+\.\s+/, 'ol']
   ];
 
+  // A line that is a heading; its marks alone are one with no words, the space after them there or not (WH17).
+  var HEADING_LINE = /^(#{1,6})(?:\s+|$)/;
+
+  /**
+   * A paragraph (or a take of one) that says only # to ###### is written \##, Markdown's own way of
+   * saying a sign is only a sign, so that it isn't read back as a heading with no words.
+   */
+  function writeSigns(text) {
+    return /^\s*#{1,6}\s*$/.test(text) ? '\\' + text.trim() : text;
+  }
+
+  function readSigns(text) {
+    return /^\\#{1,6}$/.test(text) ? text.slice(1) : text;
+  }
+
   function stripBlockPrefix(rawLine) {
     var raw = String(rawLine == null ? '' : rawLine);
     var lines = raw.split('\n');
@@ -23934,6 +23949,17 @@ module.exports = {
     };
   }
 
+  /** Each take's { type, text }. A heading's takes all have its marks, so ## alone among others is words. */
+  function readTakes(takes) {
+    var marks = takes.map(function (take) { return (HEADING_LINE.exec(take) || [])[1]; });
+    var heading = marks[0] && marks.every(function (m) { return m === marks[0]; });
+    return takes.map(function (take) {
+      if (heading) return { type: 'h' + marks[0].length, text: take.slice(marks[0].length).trim() };
+      var stripped = stripBlockPrefix(take);
+      return stripped.type === 'p' ? Object.assign(stripped, { text: readSigns(stripped.text) }) : stripped;
+    });
+  }
+
   function parseAltInnerLines(lines, active1Based, ctx) {
     var variantsRaw = [];
     var current = [];
@@ -23949,12 +23975,9 @@ module.exports = {
     }
     variantsRaw.push(current.join('\n').trim());
 
-    var first = null;
-    var variants = variantsRaw.map(function (v, idx) {
-      var stripped = stripBlockPrefix(v);
-      if (idx === 0) first = stripped;
-      return stripped.text;
-    });
+    var stripped = readTakes(variantsRaw);
+    var first = stripped[0];
+    var variants = stripped.map(function (take) { return take.text; });
     var active = 0;
     if (typeof active1Based === 'number' && !isNaN(active1Based)) {
       active = Math.max(0, Math.min(active1Based - 1, variants.length - 1));
@@ -24043,11 +24066,8 @@ module.exports = {
     }
     ctx.stack.length = 0;
 
-    // Headings (a lone # is an empty title line, WH17)
-    if (/^(#{1,6}\s+|#$)/.test(trimmed)) {
-      var hParsed = stripBlockPrefix(trimmed);
-      return found([createBlock(hParsed.type, [hParsed.text], 0, false)], i + 1);
-    }
+    var heading = HEADING_LINE.exec(trimmed);
+    if (heading) return found([createBlock('h' + heading[1].length, [trimmed.slice(heading[0].length)], 0, false)], i + 1);
     if (RULE_LINE.test(trimmed)) return found([createBlock('hr', ['---'], 0, false)], i + 1);
 
     // Blockquote (consecutive > lines; a blank > line starts its next paragraph, slice M3)
@@ -24140,7 +24160,7 @@ module.exports = {
       if (endsParagraph(lines[i])) break;
       pLines.push(lines[i]);
     }
-    return { blocks: [createBlock('p', [joinLines(pLines)], 0, false)], next: i };
+    return { blocks: [createBlock('p', [readSigns(joinLines(pLines))], 0, false)], next: i };
   }
 
   /**
@@ -24235,18 +24255,19 @@ module.exports = {
     });
   }
 
-  function serializeBlockWorking(block, olCounter) {
+  function serializeBlockWorking(block, olCounter, forComparing) {
     var inner;
+    var asWritten = block.type === 'p' && !forComparing ? writeSigns : unchanged;
     if (block.variants.length > 1) {
       var header = block.activeVariant > 0 ? ':::alt [' + (block.activeVariant + 1) + ']' : ':::alt';
       var body = block.variants
         .map(function (v) {
-          return formatBlockWithPrefix(block.type, v, olCounter, block);
+          return formatBlockWithPrefix(block.type, asWritten(v), olCounter, block);
         })
         .join('\n---\n');
       inner = header + '\n' + body + '\n:::';
     } else {
-      inner = formatBlockWithPrefix(block.type, block.variants[0] || '', olCounter, block);
+      inner = formatBlockWithPrefix(block.type, asWritten(block.variants[0] || ''), olCounter, block);
     }
 
     if (block.ghosted) {
@@ -24259,9 +24280,9 @@ module.exports = {
     return Boolean(b.ghosted);
   }
 
-  function blockChunks(blocks) {
+  function blockChunks(blocks, forComparing) {
     var nums = Formats.numbers(blocks, isGhosted);
-    return blocks.map(function (b, i) { return { text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) }; });
+    return blocks.map(function (b, i) { return { text: serializeBlockWorking(b, nums[i], forComparing), fullwidth: Boolean(b.fullwidth) }; });
   }
 
   /** Blocks as the working .md writes them, for a piece of one (an Overflow card's). */
@@ -24345,7 +24366,8 @@ module.exports = {
   /**
    * The draft as its working .md. opts.omitImagePayloads leaves the pictures' data out.
    * opts.forComparing is for text that is only compared or fingerprinted, never kept: it leaves out
-   * a single card's marker, as older apps wrote it, so a draft they stored isn't taken for changed (ADR 0074).
+   * a single card's marker and the backslash before a paragraph's lone ##, as older apps wrote them, so
+   * a draft they stored isn't taken for changed (ADR 0074).
    */
   function serializeWorkingMarkdown(doc, opts) {
     var o = opts || {};
@@ -24357,7 +24379,7 @@ module.exports = {
     }
 
     var images = o.omitImagePayloads ? '' : imageSection(doc);
-    return Notes.joinFenced(chunks.concat(blockChunks(doc.blocks))) + overflowSection(doc, o.forComparing) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
+    return Notes.joinFenced(chunks.concat(blockChunks(doc.blocks, o.forComparing))) + overflowSection(doc, o.forComparing) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
   }
 
   /* --------------------------------------------------------------------------
