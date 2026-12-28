@@ -54,6 +54,18 @@
     sel.collapse(node, before.length);
   }
 
+  /** A word deleted as it was composed leaves the caret in the piece beside it, where no letter can go: it goes out, to the side it was. */
+  function leavePiece(editable) {
+    var sel = window.getSelection();
+    var at = sel.rangeCount && sel.isCollapsed ? sel.getRangeAt(0) : null;
+    var piece = at && editable.contains(at.startContainer) ? Places.pieceRound(at.startContainer, editable) : null;
+    if (!piece) return;
+    var place = document.createRange();
+    if (at.startOffset) place.setStartAfter(piece);
+    else place.setStartBefore(piece);
+    sel.collapse(place.startContainer, place.startOffset);
+  }
+
   function install(app) {
     var el = app.el;
     var state = app.state;
@@ -172,7 +184,7 @@
     function onInput(ev, editable, blockId) {
       var block = app.findBlock(app.activeDoc(), blockId);
       if (!block) return;
-      dropHiddenSpaces();
+      if (!ev.isComposing) dropHiddenSpaces(); // text changed under a word being composed makes the browser begin another
       if (setsType(ev, block)) app.mediaUi.applyLiveSmartTypographyAtCaret(editable, block);
       markTouched(editable, blockId);
       if (block.type === 'code') {
@@ -192,6 +204,9 @@
 
     /** A word an input method composed is done: marks it began with make the paragraph what they say now, not while it was composed. */
     function onComposed(ev, editable, blockId) {
+      app.breaksUi.composedSeen(editable);
+      leavePiece(editable);
+      dropHiddenSpaces();
       var block = app.findBlock(app.activeDoc(), blockId);
       var words = block && block.type === 'p' ? Core.shownVariant(block) : '';
       var prefix = Formats.typedPrefix(words);
