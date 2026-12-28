@@ -104,11 +104,13 @@
     function resolveGhostAction(action) {
       var target = state.ghostTarget;
       var found = target && ghostIn(target.blockId, target.ghostId);
-      if (!found || !app.reviewUi.allows(target.blockId, Core.serializeInlineTokens(afterGhost(found, action)))) return;
+      var after = found && app.reviewUi.choosing(target.blockId, Core.serializeInlineTokens(afterGhost(found, action)));
+      if (!after) return;
       app.pushUndoSnapshot();
       found.block.variants[found.block.activeVariant] = Core.serializeInlineTokens(GHOST_ACTIONS[action](found));
       app.renderSingleBlock(target.blockId);
       app.saveToStorage();
+      after();
       closeGhostPopover();
     }
 

@@ -357,6 +357,20 @@ test('a comment after a row\'s last pipe is a note in the last cell', function (
   assert.equal(read('a |{>>why<<} b\n\nor |{>>so<<}').text, 'a |[why]{.marginnote} b\n\nor |[so]{.marginnote}');
 });
 
+test('a highlight and the comment said of it are read or left as one, and counted', function () {
+  var table = '| a | b |\n|---|---|\n';
+  var row = read(table + '{==| c | d |==}{>>w<<}');
+  assert.deepEqual([row.text, row.comments, row.plain], [table + '| c | d[w]{.marginnote} |', 1, 0]);
+  assert.equal(read(table + '| c | {==d |==}{>>w<<}{>>x<<}\n| e | f |').text, table + '| c | d[w]{.marginnote}[x]{.marginnote} |\n| e | f |');
+  assert.equal(read('It {==is ==}{>>w<<}so.').text, 'It is [w]{.marginnote}so.');
+  assert.equal(read('It {==is {++not++}==}{>>w<<}{--so--}.').text, 'It is { || >not}[w]{.marginnote}{~~so~~}.');
+  [table + '{==| c | d |==}{>>w | x<<}', 'It {==is==}{>> <<} so.', '# T\n\n{==# ==}{>>w<<}U'].forEach(function (md) {
+    var r = read(md);
+    if (r.plain) assert.deepEqual([r.plain, r.text.indexOf('{==') !== -1, r.text.indexOf('{>>') !== -1], [2, true, true], md + ' → ' + r.text);
+    else assert.ok(!/\{[=>]/.test(r.text) && !/\| *\[/.test(r.text), r.text);
+  });
+});
+
 test('a hundred thousand odd letters in a mark are read at once', function () {
   var from = process.cpuUsage();
   read('{>>' + new Array(20001).join('$&*([') + '<<}\n| a |\n|---|');

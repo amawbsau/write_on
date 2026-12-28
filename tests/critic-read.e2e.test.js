@@ -237,6 +237,36 @@ test('a change last in its paragraph, item, quote or heading is chosen by hand, 
   await appDom.closeApp(ctx.dom);
 });
 
+test('one by one, a heading or item of the reviewer\'s refused is gone, and one of the writer\'s stays; one Undo brings it back', async function () {
+  var ctx = await open();
+  async function choose(md, way) {
+    await openFile(ctx, 'One.\n\n' + md + '\n\nEnd.\n');
+    var before = variants(ctx).length;
+    if (way.indexOf('ghost') === 0) {
+      ctx.doc.querySelector('#pageView .wo-ghost').click();
+      ctx.doc.getElementById(way).click();
+    } else {
+      if (way === 'keep') ctx.App.cycleInlineAlt(ctx.App.getDoc().blocks[1].id, ctx.doc.querySelector('#pageView .wo-alt').getAttribute('data-alt-id'), 1);
+      ctx.doc.querySelector('#pageView .wo-alt').click();
+      if (way === 'keep') ctx.App.settleActiveAlt(false);
+      else ctx.doc.querySelectorAll('#altPopover [title="Remove option"]')[1].click();
+    }
+    await wait(300);
+    var left = Array.from(ctx.App.getDoc().blocks, function (b) { return b.type + ' ' + b.variants[0]; });
+    assert.equal(ctx.doc.querySelectorAll('#pageView .wo-block').length, left.length, 'the page shows the same');
+    ctx.App.performUndo();
+    assert.equal(variants(ctx).length, before);
+    return left;
+  }
+  for (var way of ['keep', 'remove']) {
+    for (var mark of ['# ', '## ', '### ', '- ', '> ']) assert.deepEqual(await choose('{++' + mark + 'New++}', way), ['p One.', 'p End.'], mark + way);
+    assert.deepEqual(await choose('- {++New++}', way), ['p One.', 'ul ', 'p End.']);
+    assert.deepEqual(await choose('# {++New++}', way), ['p One.', 'h1 ', 'p End.']);
+  }
+  for (var button of ['ghostDeleteBtn', 'ghostToOverflowBtn']) assert.deepEqual(await choose('{--## Old--}', button), ['p One.', 'p End.']);
+  await appDom.closeApp(ctx.dom);
+});
+
 test('after two pastes a piece of either is looked at before it is chosen', async function () {
   var ctx = await open();
   await openFile(ctx, 'One.\n\nTwo.\n', 'notes.md');
@@ -269,6 +299,8 @@ test('a take of the reviewer\'s that would make another thing of the text once s
   ctx.App.settleActiveAlt(false);
   assert.equal(variants(ctx)[0], '{one || >-} end.');
   assert.match(toasts(ctx), /Left as it is/);
+  ctx.doc.querySelectorAll('#altPopover [title="Remove option"]')[0].click();
+  assert.equal(variants(ctx)[0], '{one || >-} end.', 'nor by taking the other away');
   await appDom.closeApp(ctx.dom);
 });
 

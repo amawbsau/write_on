@@ -205,7 +205,7 @@ function bareOf(blocks) {
 /** Blocks as they are once saved and read again, whole: kind, words, level, number. An empty paragraph is none. */
 function kept(md) {
   return Core.parseWorkingMarkdown(md).blocks.filter(function (b) { return b.type !== 'p' || b.ghosted || b.fullwidth || b.variants.join(''); })
-    .map(function (b) { return JSON.stringify(Object.assign({}, b, { id: '' }, b.type === 'table' ? { variants: [b.variants[0].replace(/[ \t]+$/gm, '')] } : {})); }).join('\n');
+    .map(function (b) { return JSON.stringify(Object.assign({}, b, { id: '' }, b.type === 'table' ? { variants: [b.variants[0].replace(/^[ \t]+|[ \t]+$/gm, '')] } : {})); }).join('\n');
 }
 
 /** Where a mark is in a saved text, each place: [from, to]. A paragraph's line ends are spaces there. */
@@ -250,7 +250,7 @@ function lostIn(parts, left, review, side, real) {
   var want = kept(Core.writeBlocks(Core.parseWorkingMarkdown(sideOf(parts, side, [], left)).blocks));
   // The notes made are out, with the space before one at a line's end, but for the space of a bare item's mark.
   var saved = Core.writeBlocks(real).replace(NOTE, '\uE003').replace(/^(.*?)[ \t]*\uE003[\uE003 \t]*$/gm, function (line, words) {
-    return (/^[ \t]*(?:[-+*#>]+|\d+\.)$/.test(words) ? line : words).replace(/\uE003/g, '');
+    return (/^[ \t]*(?:[-+*#>]+|\d+\.)$/.test(words) || / {2,}$/.test(line) ? line : words).replace(/\uE003/g, ''); // two spaces are a hard break
   }).replace(/\uE003/g, '');
   var got = '';
   var good = someWay(left, saved, review.moved, function (way) {
@@ -369,7 +369,34 @@ function heldBack(review) {
   var blocks = Core.parseWorkingMarkdown(review.text).blocks;
   var held = Marks.claim(blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core);
   var all = singles(blocks, held);
-  return { of: all.length, held: all.filter(function (one) { return Marks.holdsBack(blocks, held, one.at, one.text, Core); }) };
+  return { of: all.length, held: all.filter(function (one) { return !Marks.chosen(blocks, held, one.at, one.text, Core); }) };
+}
+
+/** What is wrong with the changes of a reading chosen one by one, all refused or all `taken`, against the two buttons: '' when the blocks are the same, but for a gap closed. */
+function byHandFault(review, taken) {
+  function shape(blocks) {
+    return blocks.filter(function (b) { return b.type !== 'p' || b.variants.join('').trim(); })
+      .map(function (b) { return JSON.stringify([b.type, b.indent || 0, b.start, b.variants.join('').replace(/\s+/g, ' ').trim()]); }).join('\n');
+  }
+  var blocks = Core.parseWorkingMarkdown(review.text).blocks;
+  var held = Marks.claim(blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core);
+  var want = shape(Marks.settle(blocks, held, taken, Core).blocks);
+  for (var left = Marks.count(held); left > 0; left -= 1) {
+    var at = held.findIndex(function (e) { return Marks.count([e]); });
+    if (at === -1) return null;
+    if (blocks[at].variants.length > 1) return null;
+    var tokens = Core.parseInlineTokens(blocks[at].variants[0]);
+    var piece = held[at].symbols.filter(function (x) { return typeof x !== 'string'; }).findIndex(function (x) { return x.role; });
+    var i = tokens.map(function (t, k) { return t.kind === 'alt' || t.kind === 'ghost' ? k : -1; }).filter(function (k) { return k !== -1; })[piece];
+    var ghost = tokens[i].kind === 'ghost';
+    var words = ghost ? (taken === /^added/.test(held[at].symbols.filter(function (x) { return x.role; })[0].role) ? tokens[i].text : '') : tokens[i].options[taken ? 1 : 0];
+    tokens[i] = { kind: 'text', value: words };
+    var after = Marks.chosen(blocks, held, at, Core.serializeInlineTokens(tokens), Core);
+    if (!after) return 'held back: ' + blocks[at].variants[0];
+    held = Marks.follow(held, after, Core);
+    blocks = after;
+  }
+  return shape(blocks) === want ? '' : shape(blocks) + '\n not ' + want;
 }
 
 /** Drafts as a reviewer leaves them: sentences in every kind of paragraph, words struck, added, replaced and remarked on at their edges and between, whole sentences and paragraphs too. */
@@ -405,4 +432,4 @@ function ordinary(seed) {
   };
 }
 
-module.exports = { ordinary: ordinary, heldBack: heldBack, maker: maker, textOf: textOf, faultIn: faultIn, lasting: lasting };
+module.exports = { byHandFault: byHandFault, ordinary: ordinary, heldBack: heldBack, maker: maker, textOf: textOf, faultIn: faultIn, lasting: lasting };

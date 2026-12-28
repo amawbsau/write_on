@@ -93,20 +93,31 @@
     }
 
     /**
-     * Whether a paragraph can have `text` for the take of it that shows, one of the reviewer's pieces in
-     * it kept or gone: not when that would make something else of the draft once it is saved. Then it says so.
+     * Asked before a piece of a paragraph is kept or gone by hand, `text` what the wording that shows is
+     * then to be. null when it can't be: a piece of the reviewer's that would make something else of the
+     * draft once it is saved; it then says so. Else what to call after it: the paragraph goes too, or is
+     * its note's, where all that made it was the reviewer's; and so does the app's note that words were added.
      */
-    function allows(blockId, text) {
+    function choosing(blockId, text) {
       var doc = app.activeDoc();
       var at = doc.blocks.findIndex(function (b) { return b.id === blockId; });
-      var isHeld = at !== -1 && open.some(function (review) {
-        if (review.id !== doc.id || !review.read.changes) return false;
-        followOne(review, doc);
-        return ReviewMarks.holdsBack(doc.blocks, review.held, at, text, Core);
-      });
-      if (!isHeld) return true;
-      app.showToast('Left as it is: once saved, this would change the text round it. Change it by hand');
-      return false;
+      var about = at === -1 ? [] : open.filter(function (review) { return review.id === doc.id && review.read.changes; });
+      about.forEach(function (review) { followOne(review, doc); });
+      var ways = about.map(function (review) { return ReviewMarks.chosen(doc.blocks, review.held, at, text, Core); });
+      if (ways.indexOf(null) !== -1) {
+        app.showToast('Left as it is: once saved, this would change the text round it. Change it by hand');
+        return null;
+      }
+      var was = doc.blocks[at];
+      var left = ways.filter(function (blocks) {
+        return blocks.length < doc.blocks.length || blocks[at].type !== was.type || blocks[at].variants[was.activeVariant] !== text;
+      })[0];
+      return function () {
+        if (!left) return;
+        doc.blocks = left;
+        app.renderPageBlocks();
+        app.saveToStorage();
+      };
     }
 
     /** Pasted text with its marks read, and said once the words are in the draft. */
@@ -123,7 +134,7 @@
       return review.text;
     }
 
-    return { read: read, opened: opened, found: CriticRead.found, allows: allows, pasted: pasted, follow: follow };
+    return { read: read, opened: opened, found: CriticRead.found, choosing: choosing, pasted: pasted, follow: follow };
   }
 
   root.WriteOnReviewUi = { install: install };

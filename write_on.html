@@ -22256,6 +22256,7 @@ module.exports = {
   var ADDED_WHOLE = '\uE014';
   var ROLES = { '\uE010': 'theirs', '\uE011': 'added', '\uE013': 'theirs whole', '\uE014': 'added whole' };
   var UNHELD = 'The ghosted words before this were added';
+  var UNHELD_NOTE = '[' + UNHELD + ']{.marginnote}';
   var NOTE = '\uE012'; // on each side of a note made of the reviewer's comment, or of the app's own words
   var MOST_BY_HAND = 20;
   var END = '\u0000'; // between a paragraph's takes, and between paragraphs
@@ -22296,7 +22297,7 @@ module.exports = {
     return out;
   }
 
-  /** A block as it is now: { id, text, symbols }. */
+  /** A block as it is now: { id, text, symbols }, and `whole` once a piece of it that had the block's own mark was the reviewer's (follow). */
   function lookAt(block, Core) {
     var symbols = [];
     (block.type === 'code' ? [] : block.variants).forEach(function (md) { symbolsOf(md, Core, symbols).push(END); });
@@ -22424,6 +22425,7 @@ module.exports = {
     // The same paragraphs, each changed: each by itself. Else one was split, joined, made or lost: all as one text.
     if (ids(old) === ids(fresh)) fresh.forEach(function (e) { carry(was[e.id].symbols, e.symbols); });
     else carry(join(old), join(fresh));
+    fresh.forEach(function (e) { e.whole = Boolean(was[e.id]) && isWhole(was[e.id]); });
     now.unsure = unsure(held) + lostIn(join(old), join(fresh));
     return now;
   }
@@ -22471,7 +22473,7 @@ module.exports = {
     var after = '';
     var text = tokensOf(md, Core).map(function (tok) {
       var role = isPiece(tok) ? next.next().value.role : '';
-      var goes = tok.kind === 'note' && (drop(tok) || (/^added/.test(after) && tok.text === UNHELD));
+      var goes = tok.kind === 'note' && (drop(tok) || (/^added/.test(after) && isUnheld(tok)));
       after = role;
       if (goes) return '';
       return role ? left(tok, role, taken) : tok.raw;
@@ -22489,7 +22491,27 @@ module.exports = {
 
   /** Whether a block left with no words goes: a paragraph or a quote does, and any other whose own mark is the reviewer's too. */
   function goesEmpty(block, entry) {
-    return block.type === 'p' || block.type === 'quote' || pieces([entry]).some(function (p) { return / whole$/.test(p.role); });
+    return block.type === 'p' || block.type === 'quote' || isWhole(entry);
+  }
+
+  /** A block none of whose words are left: gone, or, with a note still in it, that note's paragraph. */
+  function unmarked(block, made) {
+    if (!made.variants.join('').trim()) return null;
+    var left = Object.assign({}, made, block.type === 'quote' ? {} : { type: 'p' });
+    delete left.indent;
+    delete left.start;
+    return left;
+  }
+
+  /** Whether a block's own mark is the reviewer's: one of its pieces says so, or did before it was chosen. */
+  function isWhole(entry) {
+    return Boolean(entry.whole) || pieces([entry]).some(function (p) { return / whole$/.test(p.role); });
+  }
+
+  /** The blocks that are left, each list's number where it now begins; never none. */
+  function afterSettling(blocks, Core) {
+    var out = Formats.settleStarts(blocks.map(function (b) { return b.start === undefined ? b : Object.assign({}, b); }));
+    return out.length ? out : [Core.createBlock('p', [''])];
   }
 
   /** A block with the reviewer's pieces settled: null when it goes. A note left alone where a whole item went is a paragraph. */
@@ -22497,10 +22519,7 @@ module.exports = {
     if (!count([entry])) return block;
     var made = Object.assign({}, block, { variants: settledTexts(block, entry, taken, never, Core) });
     if (!goesEmpty(block, entry) || settledTexts(block, entry, taken, always, Core).join('')) return made;
-    if (!made.variants.join('')) return null;
-    delete made.indent;
-    delete made.start;
-    return Object.assign(made, block.type === 'quote' ? {} : { type: 'p' });
+    return unmarked(block, made);
   }
 
   /**
@@ -22512,8 +22531,7 @@ module.exports = {
    */
   function settle(blocks, held, taken, Core) {
     var out = blocks.map(function (b, i) { return settledBlock(b, held[i], taken, Core); }).filter(Boolean);
-    out = Formats.settleStarts(out.map(function (b) { return b.start === undefined ? b : Object.assign({}, b); }));
-    return { blocks: out.length ? out : [Core.createBlock('p', [''])], count: count(held) };
+    return { blocks: afterSettling(out, Core), count: count(held) };
   }
 
   /* Settling them safely ----------------------------------------------------------------------- */
@@ -22538,7 +22556,7 @@ module.exports = {
   /** The same entries, each piece one of its own, to give a role to and take it back. */
   function copyOf(held) {
     return held.map(function (e) {
-      return { id: e.id, text: e.text, symbols: e.symbols.map(function (x) { return typeof x === 'string' ? x : { key: x.key, role: x.role }; }) };
+      return { id: e.id, text: e.text, whole: e.whole, symbols: e.symbols.map(function (x) { return typeof x === 'string' ? x : { key: x.key, role: x.role }; }) };
     });
   }
 
@@ -22591,17 +22609,64 @@ module.exports = {
     return Object.assign(settle(blocks, held, taken, Core), { byHand: Object.keys(byHand).length, unlooked: unlooked });
   }
 
+  /** How many times the app's word that words were added stands in a block before the one said of its `k`th piece, straight after it: -1 when none is. */
+  function unheldBefore(variants, k, Core) {
+    var before = '';
+    var piece = -1;
+    var found = -1;
+    variants.forEach(function (md) {
+      var isAfter = false;
+      tokensOf(md, Core).forEach(function (tok) {
+        if (isPiece(tok)) piece += 1;
+        if (isAfter && piece === k && isUnheld(tok)) found = before.split(UNHELD_NOTE).length - 1;
+        isAfter = isPiece(tok);
+        before += tok.raw;
+      });
+    });
+    return found;
+  }
+
+  function isUnheld(tok) {
+    return tok.kind === 'note' && tok.text === UNHELD;
+  }
+
   /**
-   * Whether one choice, `text` for the wording that shows of the `at`th block, is to be held back: it
-   * settles a piece of the reviewer's, and the draft, read again as it is until then, wouldn't be after
-   * it. One that leaves the block with no words never is: it stays on the page, empty, to be used or removed.
+   * The takes of a block after a choice, `variants`, less the app's word that the piece chosen was added:
+   * looked for as text, since what was round the piece may be read as another thing without it. `was`
+   * and `entry` are the block and its pieces before the choice, `now` those after it.
    */
-  function holdsBack(blocks, held, at, text, Core) {
-    if (!text.trim()) return false;
+  function withoutUnheld(variants, was, entry, now, Core) {
+    var left = pieces([now]);
+    var k = pieces([entry]).findIndex(function (p, i) { return !left[i] || left[i].key !== p.key; });
+    var parts = variants.join(END).split(UNHELD_NOTE);
+    var gone = unheldBefore(was.variants, k, Core);
+    if (gone === -1 || gone + 1 >= parts.length) return variants;
+    return parts.slice(0, gone).concat(parts[gone] + parts[gone + 1], parts.slice(gone + 2)).join(UNHELD_NOTE).split(END);
+  }
+
+  /** A block a choice left with no words, as settledBlock would have it: null when it goes, a paragraph when a note is left of an item. */
+  function emptied(block, entry, Core) {
+    var words = block.variants.map(function (md) { return tokensOf(md, Core).map(function (tok) { return tok.kind === 'note' ? '' : tok.raw; }).join(''); });
+    return words.join('').trim() || !goesEmpty(block, entry) ? block : unmarked(block, block);
+  }
+
+  /**
+   * The blocks once the wording that shows of the `at`th has `text`, a piece of it kept or gone by hand:
+   * where that is the reviewer's, as Refuse all or Take all would leave them, the block gone with its last
+   * words when it was there only for those. null when the draft, read again as it is until then,
+   * wouldn't be any more; one that only leaves a block empty is never held back.
+   */
+  function chosen(blocks, held, at, text, Core) {
     var after = blocks.slice();
     var block = after[at];
     after[at] = Object.assign({}, block, { variants: block.variants.map(function (v, i) { return i === (block.activeVariant || 0) ? text : v; }) });
-    return count(follow(held, after, Core)) < count(held) && !reloads(after, Core) && reloads(blocks, Core);
+    var now = follow(held, after, Core);
+    var isTheirs = count(now) < count(held);
+    if (!isTheirs && !isWhole(held[at])) return after;
+    if (isTheirs) after[at].variants = withoutUnheld(after[at].variants, block, held[at], now[at], Core);
+    var left = emptied(after[at], held[at], Core);
+    if (left !== after[at]) return afterSettling(after.slice(0, at).concat(left || [], after.slice(at + 1)), Core);
+    return isTheirs && after[at].variants.join('').trim() && !reloads(after, Core) && reloads(blocks, Core) ? null : after;
   }
 
   /* Comparing what they leave ------------------------------------------------------------------- */
@@ -22670,7 +22735,7 @@ module.exports = {
   var WriteOnReviewMarks = {
     MARK: MARK, ADDED: ADDED, MARK_WHOLE: MARK_WHOLE, ADDED_WHOLE: ADDED_WHOLE, NOTE: NOTE, UNHELD: UNHELD,
     bare: bare, notesIn: notesIn, reloads: reloads, settleSafely: settleSafely, storedAs: storedAs,
-    claim: claim, claimPasted: claimPasted, count: count, follow: follow, holdsBack: holdsBack, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
+    claim: claim, claimPasted: claimPasted, count: count, follow: follow, chosen: chosen, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
   };
 
   root.WriteOnReviewMarks = WriteOnReviewMarks;
@@ -23642,7 +23707,7 @@ module.exports = {
   function unitOf(m, kept, inside) {
     return {
       marks: [m], start: m.start, end: m.end, kept: kept, plain: kept, inside: inside, read: null, waits: false, left: null,
-      joins: m.open !== '{==' && !kept, saidAfter: false
+      joins: m.open !== '{==' && !kept
     };
   }
 
@@ -23744,15 +23809,18 @@ module.exports = {
     return comesOut(place.before + read.out + place.after, sides, read.made, read.notes, s.Core);
   }
 
-  /** Where a comment after a table row's last pipe goes: in the last cell, before that pipe, which is given; '' for any other mark. */
-  function lastPipe(s, u, lo) {
-    if (!u.marks.every(function (m) { return m.open === '{>>'; }) || !/^[ \t]*(?:\n|$)/.test(s.src.slice(u.end, u.end + 60))) return '';
-    return pipeAt(s.src.slice(Math.max(lo, s.src.lastIndexOf('\n', u.start - 1) + 1), u.start));
+  /**
+   * The pipe a table's row ends in, with the spaces round it, where `u` stands after it at its line's
+   * end: what is said there goes in the last cell, before that. `text` is the end of the line up to it.
+   */
+  function lastPipe(s, u, text) {
+    if (text.split('|').length < 3 || !/^[ \t]*(?:\n|$)/.test(s.src.slice(u.end, u.end + 60))) return '';
+    return /(?:[ \t]*\|[ \t]*)?$/.exec(text)[0];
   }
 
-  /** The pipe a table's row ends in, with the spaces round it; '' for a line that is no row. */
-  function pipeAt(row) {
-    return row.split('|').length > 2 ? /(?:[ \t]*\|[ \t]*)?$/.exec(row)[0] : '';
+  /** The text of the line a place is on, up to it, from `lo` on. */
+  function lineTo(src, at, lo) {
+    return src.slice(Math.max(lo, src.lastIndexOf('\n', at - 1) + 1), at);
   }
 
   /** The ways touching marks could be read, the plainest first: each gives a reading, or null. `lo` and `hi` are where the units beside it end. */
@@ -23769,7 +23837,8 @@ module.exports = {
       };
     }
     function alone(m) { return apart(m, said); }
-    var pipe = lastPipe(s, u, lo);
+    var isSaid = said.every(function (w) { return w.comment !== undefined; });
+    var pipe = isSaid ? lastPipe(s, u, lineTo(s.src, u.start, lo)) : '';
     function inCell(m) {
       if (!pipe || !alone(m)) return false;
       m.out += pipe;
@@ -23780,30 +23849,28 @@ module.exports = {
     }), way('', '', alone, true));
   }
 
-  /** A highlight's words with their own units read, and a note at their end that says so when no comment is there to. */
+  /** A highlight's words with their own units read, and what is said of them after them: the comments, or, with none, that they were highlighted. null when one says nothing. */
   function lightRead(s, u) {
-    var side = function (name) { return textOf(s, u.start + 3, u.end - 3, u.inside, name); };
-    var noted = !u.saidAfter;
+    var end = u.marks[0].end - 3;
+    var side = function (name) { return textOf(s, u.start + 3, end, u.inside, name); };
+    var said = making('', false, s.Core);
+    var comments = u.marks.slice(1);
+    if (!comments.every(function (m) { return putComment(said, CriticMarks.meaning(s.src, m).comment); })) return null;
+    if (!comments.length) putComment(said, MARKED);
     var words = side('out');
-    var core = words.trimEnd();
-    core = core.slice(0, core.length - pipeAt(core.slice(core.lastIndexOf('\n') + 1)).length);
-    var read = {
-      from: u.start, to: u.end, old: side('old'), now: side('now'),
-      out: noted ? core + noteOf(MARKED) + words.slice(core.length) : words
-    };
-    ['made', 'ghosted', 'comments', 'notes'].forEach(function (what) { read[what] = tally(u.inside, what); });
-    if (noted) {
-      read.notes += 1;
-      read.comments += 1;
-    }
+    var core = comments.length ? words : words.trimEnd();
+    var line = core.slice(core.lastIndexOf('\n') + 1);
+    core = core.slice(0, Math.max(0, core.length - lastPipe(s, u, (line === core ? lineTo(s.src, u.start, 0) : '') + line).length));
+    var read = { from: u.start, to: u.end, old: side('old'), now: side('now'), out: core + said.out + words.slice(core.length) };
+    ['made', 'ghosted', 'comments', 'notes'].forEach(function (what) { read[what] = tally(u.inside, what) + said[what]; });
     return read;
   }
 
   /** A highlight read with the marks in it, or left with them all when one can't be. */
   function readLight(s, u, closely) {
-    readUnits(s, u.inside, u.start + 3, u.end - 3, closely);
+    readUnits(s, u.inside, u.start + 3, u.marks[0].end - 3, closely);
     u.read = lightRead(s, u);
-    u.plain = !u.inside.every(isRead);
+    u.plain = !u.read || !u.inside.every(isRead);
     if (!u.plain && closely && !u.inside.length) u.plain = !fits(s, u.read);
   }
 
@@ -23930,6 +23997,11 @@ module.exports = {
     return unitOf(m, isKept(m, held.next().value || inOwn), inside);
   }
 
+  /** Whether a mark is a comment said of the highlight it touches: they are read or left as one. */
+  function isSaidOf(light, unit) {
+    return !light.kept && !unit.kept && light.marks[0].open === '{==' && unit.marks[0].open === '{>>';
+  }
+
   /** The marks as units, those that touch as one. `held` says of each, in order, whether the app's own notation holds it. */
   function unitsOf(marks, held) {
     var units = [];
@@ -23939,8 +24011,7 @@ module.exports = {
       var unit = m.open === '{==' ? lightOf(m, held, inOwn) : unitOf(m, isKept(m, inOwn), []);
       var last = units[units.length - 1];
       var touches = Boolean(last) && last.end === m.start;
-      if (touches && m.open === '{>>') last.saidAfter = true;
-      if (touches && last.joins && unit.joins) {
+      if (touches && (last.joins ? unit.joins : isSaidOf(last, unit))) {
         last.marks.push(m);
         last.end = m.end;
       } else units.push(unit);
@@ -54645,20 +54716,31 @@ module.exports = {
     }
 
     /**
-     * Whether a paragraph can have `text` for the take of it that shows, one of the reviewer's pieces in
-     * it kept or gone: not when that would make something else of the draft once it is saved. Then it says so.
+     * Asked before a piece of a paragraph is kept or gone by hand, `text` what the wording that shows is
+     * then to be. null when it can't be: a piece of the reviewer's that would make something else of the
+     * draft once it is saved; it then says so. Else what to call after it: the paragraph goes too, or is
+     * its note's, where all that made it was the reviewer's; and so does the app's note that words were added.
      */
-    function allows(blockId, text) {
+    function choosing(blockId, text) {
       var doc = app.activeDoc();
       var at = doc.blocks.findIndex(function (b) { return b.id === blockId; });
-      var isHeld = at !== -1 && open.some(function (review) {
-        if (review.id !== doc.id || !review.read.changes) return false;
-        followOne(review, doc);
-        return ReviewMarks.holdsBack(doc.blocks, review.held, at, text, Core);
-      });
-      if (!isHeld) return true;
-      app.showToast('Left as it is: once saved, this would change the text round it. Change it by hand');
-      return false;
+      var about = at === -1 ? [] : open.filter(function (review) { return review.id === doc.id && review.read.changes; });
+      about.forEach(function (review) { followOne(review, doc); });
+      var ways = about.map(function (review) { return ReviewMarks.chosen(doc.blocks, review.held, at, text, Core); });
+      if (ways.indexOf(null) !== -1) {
+        app.showToast('Left as it is: once saved, this would change the text round it. Change it by hand');
+        return null;
+      }
+      var was = doc.blocks[at];
+      var left = ways.filter(function (blocks) {
+        return blocks.length < doc.blocks.length || blocks[at].type !== was.type || blocks[at].variants[was.activeVariant] !== text;
+      })[0];
+      return function () {
+        if (!left) return;
+        doc.blocks = left;
+        app.renderPageBlocks();
+        app.saveToStorage();
+      };
     }
 
     /** Pasted text with its marks read, and said once the words are in the draft. */
@@ -54675,7 +54757,7 @@ module.exports = {
       return review.text;
     }
 
-    return { read: read, opened: opened, found: CriticRead.found, allows: allows, pasted: pasted, follow: follow };
+    return { read: read, opened: opened, found: CriticRead.found, choosing: choosing, pasted: pasted, follow: follow };
   }
 
   root.WriteOnReviewUi = { install: install };
@@ -63360,12 +63442,8 @@ module.exports = {
       if (!ctx) return false;
       var kept = writersOwn(ctx.token.options);
       if (!canStand(ctx, kept)) return false;
+      if (kept.length === 1) return giveUp(ctx, kept[0]);
       app.pushUndoSnapshot();
-      if (kept.length === 1) {
-        app.commitWords(ctx, kept[0]);
-        closeTakes();
-        return true;
-      }
       // A linked choice shows what it did, if that is kept (stream #188, linked-remove).
       var showing = ctx.token.chordGroup ? kept.indexOf(ctx.token.options[ctx.token.active]) : 0;
       ctx.token.options = kept;
@@ -63763,6 +63841,24 @@ module.exports = {
       return true;
     }
 
+    /** Asked before a word's take is only `words`: what to call after, or null when it can't be (src/review-ui.js, ADR 0079). */
+    function becoming(ctx, words) {
+      return app.reviewUi.choosing(ctx.block.id, Core.serializeInlineTokens(ctx.tokens.map(function (tok) {
+        return tok === ctx.token ? { kind: 'text', value: words } : tok;
+      })));
+    }
+
+    /** A word's take given up for `words`, as one undo step; its list closes. Whether it was. */
+    function giveUp(ctx, words) {
+      var after = becoming(ctx, words);
+      if (!after) return false;
+      app.pushUndoSnapshot();
+      app.commitWords(ctx, words);
+      after();
+      closeTakes();
+      return true;
+    }
+
     /** The take showing once the one at `idx` has gone: the same one, or, when it was that, the next or the last. */
     function showingWithout(idx, showing, left) {
       return Math.max(0, Math.min(idx < showing ? showing - 1 : showing, left - 1));
@@ -63773,14 +63869,10 @@ module.exports = {
       if (!ctx || ctx.token.options.length <= 1) return;
       var token = ctx.token;
       if (idx === 0 && !canStand(ctx, token.options.slice(1))) return;
+      if (token.options.length === 2) return void giveUp(ctx, token.options[1 - idx]);
       app.pushUndoSnapshot();
       token.options.splice(idx, 1);
       token.active = showingWithout(idx, token.active, token.options.length);
-      if (token.options.length === 1) {
-        app.commitWords(ctx, token.options[0]);
-        closeTakes();
-        return;
-      }
       app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
       app.renderAltPopoverContent();
     }
@@ -63849,20 +63941,16 @@ module.exports = {
       return true;
     }
 
-    /** Whether a word's take, one of a reviewer's, can be kept: not when that would change the text round it once saved (ADR 0079). */
-    function canKeep(target) {
-      var ctx = target.mode === 'inline' ? wordContext(target) : null;
-      return !ctx || app.reviewUi.allows(target.blockId, Core.serializeInlineTokens(ctx.tokens.map(function (tok) {
-        return tok === ctx.token ? { kind: 'text', value: tok.options[tok.active] || '' } : tok;
-      })));
-    }
-
     function settleActiveAlt(stashUnused) {
       var target = state.altTarget;
-      if (!target || !canKeep(target)) return false;
+      if (!target) return false;
+      var ctx = target.mode === 'inline' ? wordContext(target) : null;
+      var after = ctx ? becoming(ctx, ctx.token.options[ctx.token.active] || '') : function () {};
+      if (!after) return false;
       app.pushUndoSnapshot();
       var kept = target.mode === 'inline' ? keepWordTake(target, stashUnused) : keepParagraphTake(target, stashUnused);
       if (!kept) return false;
+      after();
       app.markSessionActivity(target.blockId, 'settled');
       app.recordHistorySnapshot('Kept a take');
       app.refreshStatsAndLabIndicators();
@@ -81654,11 +81742,13 @@ module.exports = {
     function resolveGhostAction(action) {
       var target = state.ghostTarget;
       var found = target && ghostIn(target.blockId, target.ghostId);
-      if (!found || !app.reviewUi.allows(target.blockId, Core.serializeInlineTokens(afterGhost(found, action)))) return;
+      var after = found && app.reviewUi.choosing(target.blockId, Core.serializeInlineTokens(afterGhost(found, action)));
+      if (!after) return;
       app.pushUndoSnapshot();
       found.block.variants[found.block.activeVariant] = Core.serializeInlineTokens(GHOST_ACTIONS[action](found));
       app.renderSingleBlock(target.blockId);
       app.saveToStorage();
+      after();
       closeGhostPopover();
     }
 

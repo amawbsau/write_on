@@ -210,7 +210,7 @@
   function unitOf(m, kept, inside) {
     return {
       marks: [m], start: m.start, end: m.end, kept: kept, plain: kept, inside: inside, read: null, waits: false, left: null,
-      joins: m.open !== '{==' && !kept, saidAfter: false
+      joins: m.open !== '{==' && !kept
     };
   }
 
@@ -312,15 +312,18 @@
     return comesOut(place.before + read.out + place.after, sides, read.made, read.notes, s.Core);
   }
 
-  /** Where a comment after a table row's last pipe goes: in the last cell, before that pipe, which is given; '' for any other mark. */
-  function lastPipe(s, u, lo) {
-    if (!u.marks.every(function (m) { return m.open === '{>>'; }) || !/^[ \t]*(?:\n|$)/.test(s.src.slice(u.end, u.end + 60))) return '';
-    return pipeAt(s.src.slice(Math.max(lo, s.src.lastIndexOf('\n', u.start - 1) + 1), u.start));
+  /**
+   * The pipe a table's row ends in, with the spaces round it, where `u` stands after it at its line's
+   * end: what is said there goes in the last cell, before that. `text` is the end of the line up to it.
+   */
+  function lastPipe(s, u, text) {
+    if (text.split('|').length < 3 || !/^[ \t]*(?:\n|$)/.test(s.src.slice(u.end, u.end + 60))) return '';
+    return /(?:[ \t]*\|[ \t]*)?$/.exec(text)[0];
   }
 
-  /** The pipe a table's row ends in, with the spaces round it; '' for a line that is no row. */
-  function pipeAt(row) {
-    return row.split('|').length > 2 ? /(?:[ \t]*\|[ \t]*)?$/.exec(row)[0] : '';
+  /** The text of the line a place is on, up to it, from `lo` on. */
+  function lineTo(src, at, lo) {
+    return src.slice(Math.max(lo, src.lastIndexOf('\n', at - 1) + 1), at);
   }
 
   /** The ways touching marks could be read, the plainest first: each gives a reading, or null. `lo` and `hi` are where the units beside it end. */
@@ -337,7 +340,8 @@
       };
     }
     function alone(m) { return apart(m, said); }
-    var pipe = lastPipe(s, u, lo);
+    var isSaid = said.every(function (w) { return w.comment !== undefined; });
+    var pipe = isSaid ? lastPipe(s, u, lineTo(s.src, u.start, lo)) : '';
     function inCell(m) {
       if (!pipe || !alone(m)) return false;
       m.out += pipe;
@@ -348,30 +352,28 @@
     }), way('', '', alone, true));
   }
 
-  /** A highlight's words with their own units read, and a note at their end that says so when no comment is there to. */
+  /** A highlight's words with their own units read, and what is said of them after them: the comments, or, with none, that they were highlighted. null when one says nothing. */
   function lightRead(s, u) {
-    var side = function (name) { return textOf(s, u.start + 3, u.end - 3, u.inside, name); };
-    var noted = !u.saidAfter;
+    var end = u.marks[0].end - 3;
+    var side = function (name) { return textOf(s, u.start + 3, end, u.inside, name); };
+    var said = making('', false, s.Core);
+    var comments = u.marks.slice(1);
+    if (!comments.every(function (m) { return putComment(said, CriticMarks.meaning(s.src, m).comment); })) return null;
+    if (!comments.length) putComment(said, MARKED);
     var words = side('out');
-    var core = words.trimEnd();
-    core = core.slice(0, core.length - pipeAt(core.slice(core.lastIndexOf('\n') + 1)).length);
-    var read = {
-      from: u.start, to: u.end, old: side('old'), now: side('now'),
-      out: noted ? core + noteOf(MARKED) + words.slice(core.length) : words
-    };
-    ['made', 'ghosted', 'comments', 'notes'].forEach(function (what) { read[what] = tally(u.inside, what); });
-    if (noted) {
-      read.notes += 1;
-      read.comments += 1;
-    }
+    var core = comments.length ? words : words.trimEnd();
+    var line = core.slice(core.lastIndexOf('\n') + 1);
+    core = core.slice(0, Math.max(0, core.length - lastPipe(s, u, (line === core ? lineTo(s.src, u.start, 0) : '') + line).length));
+    var read = { from: u.start, to: u.end, old: side('old'), now: side('now'), out: core + said.out + words.slice(core.length) };
+    ['made', 'ghosted', 'comments', 'notes'].forEach(function (what) { read[what] = tally(u.inside, what) + said[what]; });
     return read;
   }
 
   /** A highlight read with the marks in it, or left with them all when one can't be. */
   function readLight(s, u, closely) {
-    readUnits(s, u.inside, u.start + 3, u.end - 3, closely);
+    readUnits(s, u.inside, u.start + 3, u.marks[0].end - 3, closely);
     u.read = lightRead(s, u);
-    u.plain = !u.inside.every(isRead);
+    u.plain = !u.read || !u.inside.every(isRead);
     if (!u.plain && closely && !u.inside.length) u.plain = !fits(s, u.read);
   }
 
@@ -498,6 +500,11 @@
     return unitOf(m, isKept(m, held.next().value || inOwn), inside);
   }
 
+  /** Whether a mark is a comment said of the highlight it touches: they are read or left as one. */
+  function isSaidOf(light, unit) {
+    return !light.kept && !unit.kept && light.marks[0].open === '{==' && unit.marks[0].open === '{>>';
+  }
+
   /** The marks as units, those that touch as one. `held` says of each, in order, whether the app's own notation holds it. */
   function unitsOf(marks, held) {
     var units = [];
@@ -507,8 +514,7 @@
       var unit = m.open === '{==' ? lightOf(m, held, inOwn) : unitOf(m, isKept(m, inOwn), []);
       var last = units[units.length - 1];
       var touches = Boolean(last) && last.end === m.start;
-      if (touches && m.open === '{>>') last.saidAfter = true;
-      if (touches && last.joins && unit.joins) {
+      if (touches && (last.joins ? unit.joins : isSaidOf(last, unit))) {
         last.marks.push(m);
         last.end = m.end;
       } else units.push(unit);

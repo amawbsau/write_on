@@ -98,11 +98,44 @@ test('one piece last in its paragraph, item, quote or heading can go, either way
     var known = Marks.claim(given, marked, Core);
     assert.equal(Marks.count(known), 1);
     ['It is cheap. ', ' It is cheap. ', 'It is cheap. And good.'].forEach(function (text) {
-      assert.equal(Marks.holdsBack(given, known, 0, text, Core), false, type + ': ' + text);
+      assert.equal(Marks.chosen(given, known, 0, text, Core) === null, false, type + ': ' + text);
     });
   });
   var p = blocks([['a', '3.M{~~d~~} e']]);
-  assert.equal(Marks.holdsBack(p, held([['a', '3.M{~~d~~} e']]), 0, '3. e', Core), true, 'an item once saved');
+  assert.equal(Marks.chosen(p, held([['a', '3.M{~~d~~} e']]), 0, '3. e', Core), null, 'an item once saved');
+});
+
+test('a choice that leaves no words in a block of the reviewer\'s making takes the block, as Refuse all does', function () {
+  function after(type, md, text, more) {
+    var given = [Object.assign(blocks([['a', md]])[0], { type: type }, more || {})].concat(blocks([['z', 'end']]));
+    var marked = given.map(function (b) { return Object.assign({}, b); });
+    given[0].variants = [Marks.strip(md)];
+    return Marks.chosen(given, Marks.claim(given, marked, Core), 0, text, Core).map(function (b) { return [b.type, b.variants[0]]; });
+  }
+  var whole = Marks.MARK_WHOLE + '{ || >New}';
+  var end = ['p', 'end'];
+  ['h1', 'h2', 'h3', 'ul', 'ol', 'quote', 'p'].forEach(function (type) { assert.deepEqual(after(type, whole, ''), [end], type); });
+  ['h1', 'ul', 'ol'].forEach(function (type) { assert.deepEqual(after(type, Marks.MARK + '{ || >New}', ''), [[type, ''], end], type + ', the mark the writer\'s'); });
+  assert.deepEqual(after('ul', whole + '[c]{.marginnote}', '[c]{.marginnote}', { indent: 1 }), [['p', '[c]{.marginnote}'], end], 'its comment stays');
+  assert.deepEqual(after('h2', '{ || >New}', ''), [['h2', ''], end], 'nor the writer\'s own take');
+  assert.deepEqual(after('h2', whole, 'New'), [['h2', 'New'], end]);
+  var note = '[' + Marks.UNHELD + ']{.marginnote}';
+  assert.deepEqual(after('h2', Marks.ADDED_WHOLE + '{~~a } b~~}' + note, note), [end], 'and the app\'s own word that they were added goes with the words');
+  assert.deepEqual(after('p', 'x ' + Marks.ADDED + '{~~a } b~~}' + note + ' y', 'x a } b' + note + ' y'), [['p', 'x a } b y'], end]);
+  assert.deepEqual(after('p', Marks.MARK + '{~~c~~}' + Marks.ADDED + '{~~d } e~~}' + note, '{~~c~~}' + note), [['p', '{~~c~~}'], end], 'though struck words stand there too');
+  assert.deepEqual(after('p', '{a || >b}' + Marks.ADDED + '{~~d } e~~}' + note, '{a || >b}' + note), [['p', '{a || >b}'], end], 'or a take of the writer\'s');
+  assert.deepEqual(after('p', Marks.MARK + '{~~c~~} ' + '{~~d~~}' + note, ' {~~d~~}' + note), [['p', ' {~~d~~}' + note], end], 'not with others');
+  var one = blocks([['a', '{ || >New}']]);
+  assert.deepEqual(Marks.chosen(one, Marks.claim(one, blocks([['a', whole]]), Core), 0, '', Core).map(function (b) { return [b.type, b.variants[0]]; }), [['p', '']], 'a draft is never without a paragraph');
+});
+
+test('the block stays the reviewer\'s while its pieces are chosen one by one', function () {
+  var given = [Object.assign(blocks([['a', '{ || >New} {~~old~~}']])[0], { type: 'h2' })].concat(blocks([['z', 'end']]));
+  var marked = [Object.assign({}, given[0], { variants: [Marks.MARK_WHOLE + '{ || >New} ' + Marks.MARK_WHOLE + '{~~old~~}'] }), given[1]];
+  var known = Marks.claim(given, marked, Core);
+  var once = Marks.chosen(given, known, 0, '{~~old~~}', Core);
+  assert.equal(once.length, 2);
+  assert.equal(Marks.chosen(once, Marks.follow(known, once, Core), 0, '', Core).length, 1);
 });
 
 test('past so many looked at one by one, the rest are left unlooked at, and counted apart', function () {

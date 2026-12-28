@@ -40,14 +40,21 @@ test('made-up drafts, marks at every place: refused, the writer\'s text; taken, 
   assert.ok(seen.read > drafts / 10 && seen.changes > drafts / 2 && seen.comments > drafts / 2, 'and enough is read: ' + JSON.stringify(seen));
 });
 
-test('in a draft as reviewers leave them, no single choice is ever held back', function () {
+test('in a draft as reviewers leave them, no single choice is ever held back, and one by one they come to what the buttons do', function () {
   var make = Drafts.ordinary(Number(process.env.CRITIC_SEED || 259));
   var of = 0;
+  var untold = 0; // drafts where a piece can't be told from one alike beside it, once that is chosen
   for (var i = 0; i < 1500; i += 1) {
     var given = make();
-    var choices = Drafts.heldBack(Read.read(given, Core));
+    var review = Read.read(given, Core);
+    var choices = Drafts.heldBack(review);
     of += choices.of;
     assert.equal(choices.held.length, 0, JSON.stringify(given) + ' → ' + JSON.stringify(choices.held[0]));
+    [false, true].forEach(function (taken) {
+      var fault = Drafts.byHandFault(review, taken);
+      if (fault === null) untold += 1;
+      else assert.equal(fault, '', JSON.stringify(given));
+    });
   }
-  assert.ok(of > 5000, of + ' choices');
+  assert.ok(of > 5000 && untold < 60, of + ' choices, ' + untold + ' drafts not told');
 });
