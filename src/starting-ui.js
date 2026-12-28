@@ -200,7 +200,22 @@
       // Kept by its distance from the paragraph's end when a take before it may have changed (steadyCaret).
       if (kept.fromEnd !== undefined) kept = Starting.caretPlace(kept.docId, kept.blockId, Math.max(0, editable.textContent.length - kept.fromEnd));
       app.placeCaretAt(editable, kept.offset);
+      pastPiece(editable);
       return true;
+    }
+
+    /** A caret that landed on a piece that takes no typing (the end of a take) goes straight after it. */
+    function pastPiece(editable) {
+      if (!onPiece(editable)) return;
+      var sel = window.getSelection();
+      var node = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+      var piece = node.closest('[contenteditable="false"]');
+      while (piece.parentElement.closest('[contenteditable="false"]') && editable.contains(piece.parentElement.closest('[contenteditable="false"]'))) piece = piece.parentElement.closest('[contenteditable="false"]');
+      var range = document.createRange();
+      range.setStartAfter(piece);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
     }
 
     /** Whether the focus is nowhere: on the body, or on something that has just been hidden. */
