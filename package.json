@@ -1,7 +1,7 @@
 {
   "name": "write-on",
   "productName": "Write_On",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Write_On — A writing tool centered on alternative control, ghosting, overflow stashing, and prose trimming.",
   "main": "electron/main.js",
   "scripts": {
