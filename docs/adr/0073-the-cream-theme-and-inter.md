@@ -66,6 +66,7 @@ The owner asked for "a theme to match fizzy.do" with "a smooth transition from o
 
 - When the theme shown changes on a page already drawn, the whole page crosses over as one picture: `src/look-ui.js` starts a view transition (`document.startViewTransition`) and sets the new theme inside it, and `src/styles/look-ease.css` gives the fade 200 ms. `wo-look-easing` is on `<html>` while it runs. Nothing moves. Its cost does not grow with the draft.
 - The first build eased every element's colours with a transition on `*`. On a long draft it stuttered (a review measured frames of 476, 317 and 194 ms at 300 paragraphs, against 142 and 101 for the instant change), so it was replaced.
+- While it runs the browser does not hit-test the page: a click or tap in that quarter second does nothing; keys work. Accepted as the price of a fade whose cost does not grow with the draft.
 - The theme is set a frame after the choice, once the browser has pictured the old page. What needs it sooner asks `lookUi.shownTheme()`.
 - None with reduced motion, on paper, at the first paint, in a hidden tab (and dropped if the tab is hidden during it), when the desktop app first says whether the system is dark, or in a browser with no view transitions: there the theme changes at once, as before.
 - A journey that measures colours after changing the theme waits until the class is gone and no transition is left (`tests/helpers/look-settled.js`): some elements have short transitions of their own.

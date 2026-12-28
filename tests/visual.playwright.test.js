@@ -210,6 +210,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       window.WriteOnApp.switchDraft(d.id);
       document.querySelector('#settingTheme input[value="jason-midnight"]').click();
     });
+    await lookSettled(page); // the theme is set a frame late, and fades
 
     await page.click('#chromeToggleBtn');
     await page.keyboard.press('Control+Shift+L');
@@ -277,6 +278,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       App.getState().docs = [d];
       App.switchDraft(d.id);
     });
+    await lookSettled(page); // the theme is set a frame late, and fades
 
     // Click word inside paragraph 1 first so caret is resting in paragraph 1
     var para1Pt = await page.evaluate(function () {
@@ -407,7 +409,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       await page.evaluate(function (th) {
         document.querySelector('#settingTheme input[value="' + th + '"]').click();
       }, themeName);
-      await new Promise(function (r) { setTimeout(r, 300); });
+      await lookSettled(page);
 
       var rect = await page.evaluate(function () {
         var ed = document.querySelectorAll('.wo-block .wo-editable')[1];
@@ -569,6 +571,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       App.getState().docs = [d];
       App.switchDraft(d.id);
     });
+    await lookSettled(page); // the theme is set a frame late, and fades
 
     // Midnight's takes sidebar has no Blind A/B (slice 15e): it's on the take's right-click menu.
     await page.click('.wo-block:nth-child(2) .wo-alt', { button: 'right' });
@@ -655,6 +658,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       App.setViewMode('write', true); // the kit starts in Review (tests/helpers/sample-first.js); a first launch starts here, in Write
       document.getElementById('chromeToggleBtn').click();
     });
+    await lookSettled(page); // the theme is set a frame late, and fades
     await lookSettled(page);
     await page.evaluate(function () { return document.fonts.load('20px "IBM Plex Mono"').then(function () { return document.fonts.ready; }).then(function () { return true; }); });
     await page.waitForFunction(function () { return !document.querySelector('.wo-toast:not(.wo-hidden)'); }, null, { timeout: 6000 }).catch(function () {});

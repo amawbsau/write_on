@@ -656,6 +656,7 @@ test('with Match the system in dark, the tour\'s card is drawn in the dark theme
       document.getElementById('settingsTourBtn').click();
     });
     await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
+    await lookSettled(s.win); // the theme is set a frame late, and no press lands while it fades
     assert.equal(await s.win.evaluate(function () { return document.documentElement.getAttribute('data-theme'); }), 'dark');
     assert.equal(await s.win.isVisible('#settingsModal'), false, 'Settings closed before the tour');
     var controls = await walkTour(s.win, 'Match the system, dark', null);

@@ -8,9 +8,4 @@
   html.wo-look-easing::view-transition-new(root) {
     animation-duration: 200ms;
   }
-
-  /* The page is used as it fades: the pictures take no press. */
-  html.wo-look-easing::view-transition {
-    pointer-events: none;
-  }
 }
