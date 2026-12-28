@@ -2465,7 +2465,12 @@ function stripFacts(win) {
       return n.checkVisibility() && !n.closest('.wo-menu, .wo-win-controls') && n.getBoundingClientRect().width > 0;
     }).map(function (n) { return { id: n.id || n.textContent.trim(), box: n.getBoundingClientRect() }; }).sort(function (a, b) { return a.box.left - b.box.left; });
     var crowded = shown.filter(function (c, i) { return i && c.box.left < shown[i - 1].box.right - 0.5; }).map(function (c) { return c.id; });
-    return { bad: bad, crowded: crowded, buttons: Math.round(buttons), width: window.innerWidth, title: Math.round(document.getElementById('docTitleInput').getBoundingClientRect().width) };
+    var modes = Array.prototype.filter.call(document.querySelectorAll('#viewModeSwitch [role="radio"]'), function (n) {
+      var box = n.getBoundingClientRect();
+      var hit = box.width && document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return Boolean(hit && hit.closest('[role="radio"]') === n);
+    }).map(function (n) { return n.getAttribute('data-mode'); });
+    return { modes: modes, bad: bad, crowded: crowded, buttons: Math.round(buttons), width: window.innerWidth, title: Math.round(document.getElementById('docTitleInput').getBoundingClientRect().width) };
   }, STRIP);
 }
 
@@ -2485,23 +2490,60 @@ function chooseTheme(win, theme) {
   }, theme);
 }
 
+/** Between 1260 and 1459 px what left the bar is in More: the words and their target, and Source. */
+async function assertMoreHasTheRest(s) {
+  await setWidth(s, 1280);
+  await s.win.click('#mobileMoreBtn');
+  var rows = await s.win.evaluate(function () {
+    return Array.prototype.filter.call(document.querySelectorAll('#mobileActions button'), function (b) { return b.checkVisibility(); }).map(function (b) { return b.textContent.trim(); });
+  });
+  assert.deepEqual(rows, ['Words & target', 'Source']);
+  await s.win.click('#mobileStatsBtn');
+  await s.win.waitForSelector('#targetWordsInput', { state: 'visible' });
+  var box = await s.win.locator('#statsPopover').boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 1280, 'the count opens in the window ' + JSON.stringify(box));
+  await s.win.keyboard.press('Escape');
+  await s.win.locator('.wo-editable').first().click();
+  await s.win.waitForSelector('#targetWordsInput', { state: 'hidden' });
+}
+
+var LARGEST_TEXT = 23;
+
+/** Settings › Appearance › Text size, which the bar's words follow a step at a time. */
+function setTextSize(win, size) {
+  return win.evaluate(function (px) {
+    var range = document.getElementById('settingFontSize');
+    range.value = String(px);
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    range.dispatchEvent(new Event('change', { bubbles: true }));
+    if (Number(range.value) !== px) throw new Error('the text size is ' + range.value);
+  }, size);
+}
+
 async function assertStripAtEveryWidth(s, how) {
   await onTheSample(s.win); // its counts beside Lab, Overflow and Sources: the fullest bar
   for (var theme of ['light', 'jason-midnight', 'gwilym-light']) {
     await chooseTheme(s.win, theme);
-    for (var width of [1700, 1620, 1619, 1360, 1359, 1280, 1260, 1259, 1000, 961, 960, 720]) {
-      await setWidth(s, width);
-      var facts = await stripFacts(s.win);
-      var at = how + ', ' + theme + ' at ' + width + ' px: ';
-      assert.deepEqual(facts.bad, [], at + 'the strip beside the window\'s buttons is bare and drags');
-      assert.deepEqual(facts.crowded, [], at + 'no control over another');
-      assert.ok(facts.title >= 72, at + 'the title has ' + facts.title + ' px');
+    for (var textSize of [19, LARGEST_TEXT]) {
+      await setTextSize(s.win, textSize);
+      for (var width of [1700, 1620, 1619, 1536, 1460, 1459, 1440, 1366, 1280, 1260, 1259, 1000, 961, 960, 720]) {
+        await setWidth(s, width);
+        var facts = await stripFacts(s.win);
+        var at = how + ', ' + theme + ', text at ' + textSize + ', ' + width + ' px: ';
+        assert.deepEqual(facts.bad, [], at + 'the strip beside the window\'s buttons is bare and drags');
+        assert.deepEqual(facts.crowded, [], at + 'no control over another');
+        assert.ok(facts.title >= 72, at + 'the title has ' + facts.title + ' px');
+        // The way into Review is the last thing the strip may cost: here down to a 1280 px window's page on Windows.
+        if (width >= 1260) assert.deepEqual(facts.modes, ['write', 'edits', 'review'], at + 'the view switch is in the bar and takes a press');
+      }
     }
+    await setTextSize(s.win, 19);
     // Under 961 px the bar scrolls sideways when it must: nothing goes under the strip.
     await s.win.evaluate(function () { document.querySelector('.wo-topbar').scrollLeft = 1000; });
     assert.deepEqual((await stripFacts(s.win)).bad, [], how + ', ' + theme + ', scrolled');
   }
   await chooseTheme(s.win, 'light');
+  await assertMoreHasTheRest(s);
 }
 
 async function assertStripInFocusMode(s, how) {

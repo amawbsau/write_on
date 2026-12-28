@@ -97,20 +97,33 @@ html[data-pointer="touch"] .wo-win-btn { min-height: var(--wo-touch); }
   }
 }
 
-/* The strip and the buttons take some 250 px, so the bar gives up its controls to More at wider
-   windows than elsewhere (phone.css and buttons.css: under 1280 px the view switch, under 1100 px
-   Tools, File, Settings and Publish). A window of the first launch's 1280 px, less Windows' own
-   borders, still keeps all but the view switch. */
+/* The strip and the buttons take some 250 px. What gives way for them is what is least missed, so the
+   view switch, one move into Review, stays in the bar as far down as elsewhere (1280 px; here 1260,
+   a window of the first launch's 1280 px less Windows' own borders). Under 1620 px the Library's
+   button is its icon (its words are still its name) and the controls stand closer; under 1460 px
+   the count of words and Source are in More, and Sources is Overflow's tab, as on an iPad. */
+@media (min-width: 641px) and (max-width: 1619px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay) #draftsCountLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
 @media (min-width: 1260px) and (max-width: 1619px) {
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mode-switch { display: none; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar-right { gap: 2px; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar-right .wo-btn-sm { padding-inline: 5px; }
+}
+
+@media (min-width: 1260px) and (max-width: 1459px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mode-switch { display: inline-flex; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) #statsPillBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #sourcesToggleBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #sourceToggleBtn { display: none; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 6px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
   html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions {
     top: 52px;
     left: var(--wo-more-left, auto);
     right: auto;
     width: 260px;
   }
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions > :not(#mobileStatsBtn, #mobileSourceBtn) { display: none; }
 }
 
 @media (min-width: 641px) and (max-width: 1259px) {
@@ -130,16 +143,8 @@ html[data-pointer="touch"] .wo-win-btn { min-height: var(--wo-touch); }
   html:is(.wo-frameless, .wo-titlebar-overlay) .wo-places-group { border-right: 0; }
 }
 
-/* At the first launch's width every px tells: the bar's controls stand a little closer. */
-@media (min-width: 1260px) and (max-width: 1359px) {
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar-right { gap: 2px; }
-  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar-right .wo-btn-sm { padding-inline: 5px; }
-}
-
-/* The narrower windows: the count of words is in More as well, with the target, and the Library's
-   button is its icon (its words are still its name). */
+/* The narrower windows: the count of words is in More as well, with the target. */
 @media (min-width: 641px) and (max-width: 960px) {
-  html:is(.wo-frameless, .wo-titlebar-overlay) #draftsCountLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   html:is(.wo-frameless, .wo-titlebar-overlay) #statsPillBtn { display: none; }
   html:is(.wo-frameless, .wo-titlebar-overlay) #mobileStatsBtn { display: flex; }
 }
