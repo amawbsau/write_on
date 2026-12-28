@@ -267,6 +267,65 @@ test('one by one, a heading or item of the reviewer\'s refused is gone, and one 
   await appDom.closeApp(ctx.dom);
 });
 
+test('Close hides the notice and nothing else: a choice by hand is as it was, and the command brings the notice back', async function () {
+  var ctx = await open();
+  for (var button of ['ghostDeleteBtn', 'ghostToOverflowBtn']) {
+    await openFile(ctx, 'One.\n\n{--## Old--}\n\nEnd {--so--}.\n');
+    await press(ctx, 'Close');
+    assert.match(toasts(ctx), /2 changes left to choose\. The command “Reviewer’s marks” brings this back/);
+    await save(ctx);
+    ctx.doc.querySelector('#pageView .wo-ghost').click();
+    ctx.doc.getElementById(button).click();
+    await wait(300);
+    assert.deepEqual(variants(ctx), ['One.', 'End {~~so~~}.']);
+  }
+  ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'tools.reviewMarks'; })[0]);
+  assert.match(said(ctx), /^Marks in this file: 1 change left\./);
+  await press(ctx, 'Refuse all');
+  assert.deepEqual(variants(ctx), ['One.', 'End so.']);
+  ctx.App.performUndo();
+  await wait();
+  ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'tools.reviewMarks'; })[0]);
+  await press(ctx, 'Take all');
+  assert.deepEqual(variants(ctx), ['One.', 'End .'], 'an Undo gives the change back, to choose again');
+  ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'tools.reviewMarks'; })[0]);
+  assert.equal(said(ctx), '');
+  assert.match(toasts(ctx), /No marks of a reviewer’s are left to choose in this draft/);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('"a" and "an" before a reviewer\'s change stay as the writer has them; before a take of the writer\'s they still match', async function () {
+  var ctx = await open();
+  function flip(n) {
+    var alt = ctx.doc.querySelectorAll('#pageView .wo-alt')[n];
+    ctx.App.cycleInlineAlt(ctx.App.getDoc().blocks[0].id, alt.getAttribute('data-alt-id'), 1);
+  }
+  for (var after of ['flipped', 'kept']) {
+    await openFile(ctx, 'It is a {++old ++}boat and {~~wet~>dry~~}.\n');
+    flip(1);
+    flip(1);
+    if (after === 'kept') {
+      ctx.doc.querySelectorAll('#pageView .wo-alt')[1].click();
+      ctx.App.settleActiveAlt(false);
+    }
+    await save(ctx);
+    await press(ctx, 'Refuse all');
+    assert.deepEqual(variants(ctx), ['It is a boat and ' + (after === 'kept' ? 'dry' : 'wet') + '.']);
+  }
+  await openFile(ctx, 'It is a {old || boat} and {~~wet~>dry~~}.\n');
+  flip(1);
+  assert.equal(variants(ctx)[0], 'It is an {old || boat} and {>wet || dry}.'.replace('{>wet', '{wet'));
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a draft with a take of the writer\'s that starts with >> opens as its own file, with no notice', async function () {
+  var ctx = await open();
+  await openFile(ctx, 'About {>>5% || about 5%} now.\n', 'mine.md');
+  assert.equal(said(ctx), '');
+  assert.deepEqual(variants(ctx), ['About {>>5% || about 5%} now.']);
+  await appDom.closeApp(ctx.dom);
+});
+
 test('after two pastes a piece of either is looked at before it is chosen', async function () {
   var ctx = await open();
   await openFile(ctx, 'One.\n\nTwo.\n', 'notes.md');

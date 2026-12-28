@@ -22248,15 +22248,11 @@ module.exports = {
   var Formats = root.WriteOnFormats || require('./md-formats.js');
 
   // Stand before a piece while a text is being read (src/critic-read.js), and never reach a draft:
-  // a take or struck words, and words the reviewer added that no take can hold, so they are ghosted;
+  // a take or struck words;
   // the same where the heading's, item's or quote's own mark is in the reviewer's, and goes with the words.
   var MARK = '\uE010';
-  var ADDED = '\uE011';
   var MARK_WHOLE = '\uE013';
-  var ADDED_WHOLE = '\uE014';
-  var ROLES = { '\uE010': 'theirs', '\uE011': 'added', '\uE013': 'theirs whole', '\uE014': 'added whole' };
-  var UNHELD = 'The ghosted words before this were added';
-  var UNHELD_NOTE = '[' + UNHELD + ']{.marginnote}';
+  var ROLES = { '\uE010': 'theirs', '\uE013': 'theirs whole' };
   var NOTE = '\uE012'; // on each side of a note made of the reviewer's comment, or of the app's own words
   var MOST_BY_HAND = 20;
   var END = '\u0000'; // between a paragraph's takes, and between paragraphs
@@ -22291,7 +22287,7 @@ module.exports = {
     tokensOf(md, Core).forEach(function (tok) {
       var mark = ROLES[out[out.length - 1]] || '';
       if (mark && isPiece(tok)) out.pop();
-      if (isPiece(tok)) out.push({ key: JSON.stringify(tok.kind === 'ghost' ? tok.text : tok.options), role: mark });
+      if (isPiece(tok)) out.push({ key: keyOf(tok), role: mark });
       else for (var i = 0; i < tok.raw.length; i += 1) out.push(tok.raw[i]);
     });
     return out;
@@ -22430,6 +22426,10 @@ module.exports = {
     return now;
   }
 
+  function keyOf(tok) {
+    return JSON.stringify(tok.kind === 'ghost' ? tok.text : tok.options);
+  }
+
   /** How many of the reviewer's pieces can't be told from the writer's own any more. */
   function unsure(held) {
     return held.unsure || 0;
@@ -22463,20 +22463,17 @@ module.exports = {
   /* Settling them ------------------------------------------------------------------------------ */
 
   /** The words a piece leaves: the reviewer's when `taken`, else the writer's. */
-  function left(tok, role, taken) {
+  function left(tok, taken) {
     if (tok.kind === 'alt') return tok.options[taken ? 1 : 0];
-    return taken === /^added/.test(role) ? tok.text : '';
+    return taken ? '' : tok.text;
   }
 
   /** A block's text settled, a take of the paragraph at a time: `next` gives the roles of its pieces, `drop` says which notes go too. */
   function settledText(block, md, next, taken, drop, Core) {
-    var after = '';
     var text = tokensOf(md, Core).map(function (tok) {
       var role = isPiece(tok) ? next.next().value.role : '';
-      var goes = tok.kind === 'note' && (drop(tok) || (/^added/.test(after) && isUnheld(tok)));
-      after = role;
-      if (goes) return '';
-      return role ? left(tok, role, taken) : tok.raw;
+      if (tok.kind === 'note' && drop(tok)) return '';
+      return role ? left(tok, taken) : tok.raw;
     }).join('');
     return block.type === 'table' ? text : text.trim();
   }
@@ -22606,42 +22603,33 @@ module.exports = {
       good += 1;
     }
     upTo(open.length - unlooked);
-    return Object.assign(settle(blocks, held, taken, Core), { byHand: Object.keys(byHand).length, unlooked: unlooked });
+    var stayed = held.map(function (e) { return pieces([e]).map(function (p) { return !p.role; }); });
+    return Object.assign(settle(blocks, held, taken, Core), { byHand: Object.keys(byHand).length, unlooked: unlooked, stayed: stayed });
   }
 
-  /** How many times the app's word that words were added stands in a block before the one said of its `k`th piece, straight after it: -1 when none is. */
-  function unheldBefore(variants, k, Core) {
-    var before = '';
-    var piece = -1;
-    var found = -1;
-    variants.forEach(function (md) {
-      var isAfter = false;
-      tokensOf(md, Core).forEach(function (tok) {
-        if (isPiece(tok)) piece += 1;
-        if (isAfter && piece === k && isUnheld(tok)) found = before.split(UNHELD_NOTE).length - 1;
-        isAfter = isPiece(tok);
-        before += tok.raw;
-      });
+  /** What is held of the `blocks` a settling left, `held` before it: `stayed` says of each block's pieces, in order, which are still there. */
+  function heldAfter(held, stayed, blocks, Core) {
+    var was = {};
+    held.forEach(function (e, i) { was[e.id] = { entry: e, pieces: pieces([e]).filter(function (p, k) { return stayed[i][k]; }) }; });
+    var now = look(blocks, Core);
+    now.forEach(function (e) {
+      if (!was[e.id]) return;
+      e.whole = isWhole(was[e.id].entry);
+      if (sameKeys(was[e.id].pieces, pieces([e]))) giveRoles(was[e.id].pieces, pieces([e]));
     });
-    return found;
+    now.unsure = unsure(held);
+    return now;
   }
 
-  function isUnheld(tok) {
-    return tok.kind === 'note' && tok.text === UNHELD;
-  }
-
-  /**
-   * The takes of a block after a choice, `variants`, less the app's word that the piece chosen was added:
-   * looked for as text, since what was round the piece may be read as another thing without it. `was`
-   * and `entry` are the block and its pieces before the choice, `now` those after it.
-   */
-  function withoutUnheld(variants, was, entry, now, Core) {
-    var left = pieces([now]);
-    var k = pieces([entry]).findIndex(function (p, i) { return !left[i] || left[i].key !== p.key; });
-    var parts = variants.join(END).split(UNHELD_NOTE);
-    var gone = unheldBefore(was.variants, k, Core);
-    if (gone === -1 || gone + 1 >= parts.length) return variants;
-    return parts.slice(0, gone).concat(parts[gone] + parts[gone + 1], parts.slice(gone + 2)).join(UNHELD_NOTE).split(END);
+  /** Which of `tokens`, those of a block's `k`th take as it is being changed, are the reviewer's: `entry` is what is held of the block. */
+  function theirs(entry, k, tokens) {
+    var symbols = entry.symbols;
+    for (; k > 0; k -= 1) symbols = symbols.slice(symbols.indexOf(END) + 1);
+    var known = onlyPieces(symbols.slice(0, symbols.indexOf(END)));
+    return tokens.map(function (tok) {
+      var at = isPiece(tok) ? known.findIndex(function (p) { return p.key === keyOf(tok); }) : -1;
+      return at !== -1 && Boolean(known.splice(0, at + 1)[at].role);
+    });
   }
 
   /** A block a choice left with no words, as settledBlock would have it: null when it goes, a paragraph when a note is left of an item. */
@@ -22660,10 +22648,8 @@ module.exports = {
     var after = blocks.slice();
     var block = after[at];
     after[at] = Object.assign({}, block, { variants: block.variants.map(function (v, i) { return i === (block.activeVariant || 0) ? text : v; }) });
-    var now = follow(held, after, Core);
-    var isTheirs = count(now) < count(held);
+    var isTheirs = count(follow(held, after, Core)) < count(held);
     if (!isTheirs && !isWhole(held[at])) return after;
-    if (isTheirs) after[at].variants = withoutUnheld(after[at].variants, block, held[at], now[at], Core);
     var left = emptied(after[at], held[at], Core);
     if (left !== after[at]) return afterSettling(after.slice(0, at).concat(left || [], after.slice(at + 1)), Core);
     return isTheirs && after[at].variants.join('').trim() && !reloads(after, Core) && reloads(blocks, Core) ? null : after;
@@ -22733,9 +22719,9 @@ module.exports = {
   }
 
   var WriteOnReviewMarks = {
-    MARK: MARK, ADDED: ADDED, MARK_WHOLE: MARK_WHOLE, ADDED_WHOLE: ADDED_WHOLE, NOTE: NOTE, UNHELD: UNHELD,
+    MARK: MARK, MARK_WHOLE: MARK_WHOLE, NOTE: NOTE,
     bare: bare, notesIn: notesIn, reloads: reloads, settleSafely: settleSafely, storedAs: storedAs,
-    claim: claim, claimPasted: claimPasted, count: count, follow: follow, chosen: chosen, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
+    claim: claim, claimPasted: claimPasted, count: count, follow: follow, chosen: chosen, heldAfter: heldAfter, theirs: theirs, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
   };
 
   root.WriteOnReviewMarks = WriteOnReviewMarks;
@@ -22761,6 +22747,7 @@ module.exports = {
   // A backslash before a brace or another; {--} (a dash in TeX) and the like, which are text; an opener; a closer.
   // The backslash of a hard break, its line end in a mark, is none of these.
   var EDGE = /\\(?!\{(?:\+\+|--|~~|==)\n)[\\{]|\{(?:\+\+|--|~~|>>|==)\}|(\{(?:\+\+|--|~~|>>|==))|(\+\+|--|~~|<<|==)\}/g;
+  var LONGEST_TAKE = 2000; // letters looked through for a take that starts as a comment does
   var COMMENT = /\{>>(?!\})(?:(?!\n[ \t]*\n|<<\}|\{>>)[^])*<<\}/y;
   var COMMENTS = /\{>>[^\n]*?<<\}/g;
   var CODE_SPAN = /\\`|(`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?[^`]\1(?!`)|`+/g;
@@ -22950,6 +22937,7 @@ module.exports = {
   function pair(src) {
     var open = pile(src);
     var found = { marks: [], comments: [], unclosed: [] };
+    var bars = -1; // the next || in the text
 
     function closed(mark) {
       if (!mark) return;
@@ -22964,8 +22952,32 @@ module.exports = {
       found.marks.push(mark);
     }
 
+    /**
+     * Whether the {>> at `at` opens a take of the writer's whose first wording starts with >>, not a
+     * comment: a || stands in its braces, and they don't close as a comment does.
+     */
+    function isTake(at) {
+      if (bars < at) bars = (src.indexOf('||', at) + 1 || Infinity) - 1;
+      var most = Math.min(src.length, at + LONGEST_TAKE);
+      if (bars >= most) return false;
+      var end = braceEnd(at, most);
+      return bars < end && src.slice(end - 2, end) !== '<<' && !/<<\}|\n[ \t]*\n/.test(src.slice(at, bars));
+    }
+
+    /** Where the brace at `at` closes, before `most`; -1 when it doesn't. */
+    function braceEnd(at, most) {
+      var depth = 0;
+      for (var i = at; i < most; i += 1) {
+        if (src[i] === '{') depth += 1;
+        else if (src[i] === '}') depth -= 1;
+        if (!depth) return i;
+      }
+      return -1;
+    }
+
     /** A comment is one paragraph's, and holds no other: its words are read whole. Where it ends. */
     function comment(at) {
+      if (isTake(at)) return at + 3;
       COMMENT.lastIndex = at;
       var m = COMMENT.exec(src);
       if (!m) {
@@ -22993,7 +23005,6 @@ module.exports = {
 
     EDGE.lastIndex = 0;
     for (var m = EDGE.exec(src); m; m = EDGE.exec(src)) EDGE.lastIndex = edge(m);
-    found.open = open.left();
     found.open = open.left();
     return found;
   }
@@ -23535,7 +23546,7 @@ module.exports = {
 
   /** What a group of marks is made into, as it is made: its text, and what is in it. `before` is the text it stands after. */
   function making(before, loose, Core) {
-    return { before: before, loose: loose, Core: Core, out: '', made: 0, ghosted: 0, comments: 0, notes: 0, uneven: false };
+    return { before: before, loose: loose, Core: Core, out: '', made: 0, comments: 0, notes: 0, uneven: false, fails: false };
   }
 
   /** A take of `options` with the second showing, as Markdown; null when a take can't hold them. */
@@ -23579,14 +23590,10 @@ module.exports = {
       putTake(s, md, whole);
       return;
     }
-    if (words !== words.trim()) s.uneven = true;
-    s.made += 1;
-    s.ghosted += 1;
-    s.out += (whole ? Marks.ADDED_WHOLE : Marks.ADDED) + '{~~' + words + '~~}';
-    putNote(s, Marks.UNHELD);
+    s.fails = true;
   }
 
-  /** One take of the two; ghosted words and an addition where no take can hold them, or (`s.loose`) where only one has a space at its edge. */
+  /** One take of the two; ghosted words and an addition where one can't hold them, or (`s.loose`) where only one has a space at its edge. */
   function replace(s, old, now, whole) {
     var a = spaced(old);
     var b = spaced(now);
@@ -23682,7 +23689,7 @@ module.exports = {
       if (!w.old) eachPiece(s, w.now, add);
       else if (!w.now) eachPiece(s, w.old, strike);
       else putReplaced(s, w.old, w.now);
-      return s.loose || !s.uneven;
+      return !s.fails && (s.loose || !s.uneven);
     });
   }
 
@@ -23862,7 +23869,7 @@ module.exports = {
     var line = core.slice(core.lastIndexOf('\n') + 1);
     core = core.slice(0, Math.max(0, core.length - lastPipe(s, u, (line === core ? lineTo(s.src, u.start, 0) : '') + line).length));
     var read = { from: u.start, to: u.end, old: side('old'), now: side('now'), out: core + said.out + words.slice(core.length) };
-    ['made', 'ghosted', 'comments', 'notes'].forEach(function (what) { read[what] = tally(u.inside, what) + said[what]; });
+    ['made', 'comments', 'notes'].forEach(function (what) { read[what] = tally(u.inside, what) + said[what]; });
     return read;
   }
 
@@ -24106,7 +24113,7 @@ module.exports = {
     return 'none';
   }
 
-  /** The body read: { out, made, ghosted, comments, plain, moved, far, fell }. */
+  /** The body read: { out, made, comments, plain, moved, far, fell }. */
   function readBody(body, tail, Core) {
     var found = CriticMarks.find(body);
     var s = { src: body, units: [], apart: false, side: 'old', closely: false, spent: { letters: 0 }, fences: found.fences, Core: Core };
@@ -24120,10 +24127,10 @@ module.exports = {
     weed(stretches.map(function (stretch) { return stretch.units; }), judge, place, MOST_STRETCHES);
     var fell = fallBack(stretches, function () { return placeAll(s, place) && judge(); });
     var plain = found.unclosed.length - open.length + leftIn(units);
-    if (fell === 'typed') return { out: body, moved: 0, far: '', made: 0, ghosted: 0, comments: 0, plain: plain, fell: fell };
+    if (fell === 'typed') return { out: body, moved: 0, far: '', made: 0, comments: 0, plain: plain, fell: fell };
     return {
       out: textOf(s, 0, body.length, units, 'out'), moved: movedIn(s, units), far: farOf(units), plain: plain, fell: fell,
-      made: tally(units, 'made'), ghosted: tally(units, 'ghosted'), comments: tally(units, 'comments')
+      made: tally(units, 'made'), comments: tally(units, 'comments')
     };
   }
 
@@ -24134,20 +24141,20 @@ module.exports = {
 
   /**
    * A text with a reviewer's marks as the working .md has them: { text, marked, changes, comments,
-   * ghosted, plain, moved, far, wordings, unsafe }. `marked` is the text with each piece marked for src/review-marks.js, never for
-   * a draft; `ghosted` counts additions no take could hold; `plain`, marks left as they were typed,
+   * plain, moved, far, wordings, unsafe }. `marked` is the text with each piece marked for src/review-marks.js, never for
+   * a draft; `plain`, marks left as they were typed,
    * those in the Overflow under the draft too, and `moved` those of them now on lines of their own. Text with no marks comes back as it was.
    */
   function read(text, Core) {
     var raw = String(text == null ? '' : text);
-    var as = { text: raw, marked: raw, changes: 0, comments: 0, ghosted: 0, plain: 0, moved: 0, far: '', unsafe: false, fell: '', wordings: WORDINGS.test(raw) };
+    var as = { text: raw, marked: raw, changes: 0, comments: 0, plain: 0, moved: 0, far: '', unsafe: false, fell: '', wordings: WORDINGS.test(raw) };
     if (!OPENER.test(raw)) return as;
     var given = raw.replace(/\r\n?/g, '\n');
     if (STANDS_IN.test(given)) return Object.assign(as, { plain: marksIn(given) });
     var parts = MdSections.sections(given);
     var tail = given.slice(parts.body.length);
     var s = readBody(parts.body, tail, Core);
-    Object.assign(as, { changes: s.made, comments: s.comments, ghosted: s.ghosted, moved: s.moved, far: s.far, unsafe: s.fell === 'typed', fell: s.fell, plain: s.plain + marksIn(parts.overflow) + marksIn(parts.overflowNotes) });
+    Object.assign(as, { changes: s.made, comments: s.comments, moved: s.moved, far: s.far, unsafe: s.fell === 'typed', fell: s.fell, plain: s.plain + marksIn(parts.overflow) + marksIn(parts.overflowNotes) });
     return s.out === parts.body ? as : Object.assign(as, { text: Marks.strip(s.out) + tail, marked: s.out + tail });
   }
 
@@ -24176,10 +24183,18 @@ module.exports = {
   /** What the changes are and what the two buttons do to them: an export of the writer's own holds the writer's takes and ghosts as changes too. */
   function changeWords(review, unsure) {
     if (!review.changes) return '';
-    var said = ' Each change is a take or ghosted words: click one to choose.' +
+    return ' Each change is a take or ghosted words: click one to choose.' +
       ' Take all and Refuse all settle every change here, your own takes and ghosted words too if this came from your export.' + unsureWords(unsure);
-    if (review.ghosted) said += ' ' + plural(review.ghosted, 'addition') + ' no take can hold ' + (review.ghosted === 1 ? 'is' : 'are') + ' ghosted, with a note beside.';
-    return said;
+  }
+
+  /** The notice brought back, `count` changes still open and `unsure` more that can't be told. */
+  function leftOpen(count, unsure, pasted) {
+    return 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + plural(count + unsure, 'change') + ' left.' + changeWords({ changes: count + unsure }, unsure);
+  }
+
+  /** Said as the notice is hidden, `n` changes still open. */
+  function hiddenWords(n) {
+    return plural(n, 'change') + ' left to choose. The command “Reviewer’s marks” brings this back';
   }
 
   function commentWords(review) {
@@ -24217,7 +24232,7 @@ module.exports = {
     return (taken ? 'Took ' : 'Refused ') + plural(count, 'change') + (left ? '; ' + left : '');
   }
 
-  var WriteOnCriticRead = { read: read, found: found, words: words, settledWords: settledWords, fallBack: fallBack };
+  var WriteOnCriticRead = { read: read, found: found, words: words, leftOpen: leftOpen, hiddenWords: hiddenWords, settledWords: settledWords, fallBack: fallBack };
 
   root.WriteOnCriticRead = WriteOnCriticRead;
   if (typeof module !== 'undefined' && module.exports) {
@@ -35660,6 +35675,7 @@ module.exports = {
     command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography', menu: 'Citation…' }),
     command('tools.references', 'Actions', 'References…', ['menuReferences'], { words: 'bibliography bibtex bib sources citations cite' }),
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math', menu: 'Equation' }),
+    command('tools.reviewMarks', 'Actions', 'Reviewer’s marks: take or refuse what is left', [], { run: 'reviewMarks', words: 'criticmarkup changes accept reject take refuse all file', menu: 'Reviewer’s marks' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
     command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M', tick: 'focus' }),
     command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide', desktopKeys: ['F11'] }),
@@ -36039,7 +36055,7 @@ module.exports = {
       'tools.palette', SEPARATOR,
       'tools.board', 'tools.readAloud', 'tools.readFromHere', 'tools.timelapse', SEPARATOR,
       { label: 'Insert', items: ['insert.image', 'insert.equation', 'insert.drawing', 'insert.table', 'insert.citation'] },
-      'tools.references', 'tools.typography'
+      'tools.references', 'tools.reviewMarks', 'tools.typography'
     ] },
     { label: 'Help', items: ['help.tour', 'help.tutorial', 'help.shortcuts', SEPARATOR, 'help.about'] }
   ];
@@ -54627,7 +54643,7 @@ module.exports = {
  * marks in them come in as takes, ghosted words and margin notes, and a notice says how many, with
  * Take all and Refuse all; one by one they are taken as any take or ghost is. What the marks become,
  * and the words, are src/critic-read.js; which of the draft's pieces are the reviewer's is held here,
- * in memory, and followed at every save (src/review-marks.js). It lasts until the notice is closed.
+ * in memory, and followed at every save (src/review-marks.js). It lasts as long as the page is open: closing the notice only hides it.
  */
 (function (root) {
   'use strict';
@@ -54636,9 +54652,12 @@ module.exports = {
   var CriticRead = root.WriteOnCriticRead;
   var FileStatus = root.WriteOnFileStatus;
   var ReviewMarks = root.WriteOnReviewMarks;
+  var Guides = root.WriteOnGuides;
+
+  var MOST_KNOWN = 100; // states of a draft remembered: more than Undo goes back
 
   function install(app) {
-    var open = []; // the reviews whose notice stands: { id: the draft's, held, known: what was held at each state of the draft }
+    var open = []; // the reviews of this session: { id: the draft's, held, known: what was held at each state of the draft, notice: null while it is hidden }
 
     /** A short mark of the draft's words as they are: equal when an Undo brings them back. */
     function stateOf(doc) {
@@ -54648,11 +54667,30 @@ module.exports = {
     /** What is the reviewer's in the draft as it is now: as it was held when the draft was last so, an Undo's return, or followed from the last change. The notice counts what can't be told. */
     function followOne(review, doc) {
       var state = stateOf(doc);
-      if (!review.known[state]) review.known[state] = ReviewMarks.follow(review.held, doc.blocks, Core);
-      review.held = review.known[state];
+      holds(review, state, review.known.get(state) || ReviewMarks.follow(review.held, doc.blocks, Core));
       if (ReviewMarks.unsure(review.held) === review.unsure) return;
       review.unsure = ReviewMarks.unsure(review.held);
-      review.notice.say(CriticRead.words(review.read, review.unsure, review.pasted));
+      if (review.notice) review.notice.say(CriticRead.words(review.read, review.unsure, review.pasted));
+    }
+
+    /** What is held at this state of the draft, the last one known. */
+    function holds(review, state, held) {
+      review.held = held;
+      review.known.delete(state);
+      review.known.set(state, held);
+      if (review.known.size > MOST_KNOWN) review.known.delete(review.known.keys().next().value);
+    }
+
+    /** The reviews of a draft with changes in them, each as the draft now is. */
+    function reviewsOf(doc) {
+      var its = open.filter(function (review) { return review.id === doc.id && review.read.changes; });
+      its.forEach(function (review) { followOne(review, doc); });
+      return its;
+    }
+
+    /** How many changes of a review are still to be chosen. */
+    function leftOf(review) {
+      return ReviewMarks.count(review.held) + review.unsure;
     }
 
     /** The draft was saved: each open review of it goes on with it. */
@@ -54663,11 +54701,6 @@ module.exports = {
       });
     }
 
-    /** A review is over: its marks are followed no more. */
-    function end(review) {
-      open = open.filter(function (r) { return r !== review; });
-    }
-
     /** Every change of `review` still open in the draft settled, as one undo step. False when the draft can't be changed: the notice then stays. */
     function settleAll(review, taken) {
       var doc = app.draftById(review.id);
@@ -54676,34 +54709,73 @@ module.exports = {
       if (app.state.sourceMode) app.toggleSourceMode(); // what was typed there first
       if (app.finishUi.refuses()) return false;
       doc = app.activeDoc();
-      followOne(review, doc);
+      var its = reviewsOf(doc);
       var left = ReviewMarks.settleSafely(doc.blocks, review.held, taken, Core);
-      end(review); // before the save, which would take the writer's own marks for ones that were lost
       if (!left.count) return void app.showToast(CriticRead.settledWords(0, taken, review.unsure, left.byHand, left.unlooked));
       app.pushUndoSnapshot();
       doc.blocks = left.blocks;
+      // Before the save, which would take the writer's own marks for ones that were lost.
+      its.forEach(function (each) { holds(each, stateOf(doc), ReviewMarks.heldAfter(each.held, left.stayed, doc.blocks, Core)); });
       app.renderPageBlocks();
       app.saveToStorage();
       app.showToast(CriticRead.settledWords(left.count, taken, review.unsure, left.byHand, left.unlooked));
     }
 
-    /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's, with the two that settle every change. */
-    function tell(doc, read, held, pasted) {
-      var review = { id: doc.id, held: held, known: {}, read: read, pasted: pasted, unsure: ReviewMarks.unsure(held), notice: null };
-      review.known[stateOf(doc)] = held;
-      open.push(review);
+    /** The notice of a review, with the two that settle every change where there are any. Closed, it is only hidden. */
+    function show(review, text) {
       function done(then) {
         return function () {
           if (then && then() === false) return;
-          end(review);
           review.notice.close();
+          review.notice = null;
+          if (!then) hidden(review);
         };
       }
-      var all = ReviewMarks.count(held) + review.unsure ? [
+      var all = leftOf(review) ? [
         { label: 'Take all', run: done(function () { return settleAll(review, true); }) },
         { label: 'Refuse all', run: done(function () { return settleAll(review, false); }) }
       ] : [];
-      review.notice = app.fileUi.notice(CriticRead.words(read, review.unsure, pasted), all.concat({ label: 'Close', run: done() }));
+      review.notice = app.fileUi.notice(text, all.concat({ label: 'Close', run: done() }));
+    }
+
+    /** Said once the notice is hidden with changes still open: how to have it back. */
+    function hidden(review) {
+      var doc = app.draftById(review.id);
+      if (!doc || !review.read.changes) return;
+      followOne(review, doc);
+      if (leftOf(review)) app.showToast(CriticRead.hiddenWords(leftOf(review)), { label: 'Show', run: showLeft });
+    }
+
+    /** The notices of this draft's reviews with changes left, brought back: by the command, or the toast. */
+    function showLeft() {
+      var left = reviewsOf(app.activeDoc()).filter(leftOf);
+      if (!left.length) app.showToast('No marks of a reviewer’s are left to choose in this draft');
+      left.forEach(function (review) {
+        if (!review.notice) show(review, CriticRead.leftOpen(ReviewMarks.count(review.held), review.unsure, review.pasted));
+      });
+    }
+
+    /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's. */
+    function tell(doc, read, held, pasted) {
+      var review = { id: doc.id, held: held, known: new Map([[stateOf(doc), held]]), read: read, pasted: pasted, unsure: ReviewMarks.unsure(held), notice: null };
+      open.push(review);
+      show(review, CriticRead.words(read, review.unsure, pasted));
+    }
+
+    /**
+     * A paragraph's tokens with "a" and "an" matched to its takes (src/style-guides.js), but before a
+     * change of the reviewer's: the article is the writer's there, whichever way that is chosen.
+     */
+    function matched(block, tokens) {
+      var out = Guides.syncArticlesInTokens(tokens).tokens;
+      reviewsOf(app.activeDoc()).forEach(function (review) {
+        var entry = review.held.filter(function (e) { return e.id === block.id; })[0];
+        if (!entry || block.type === 'code') return;
+        ReviewMarks.theirs(entry, block.activeVariant, tokens).forEach(function (isTheirs, i) {
+          if (isTheirs && i && tokens[i - 1].kind === 'text') out[i - 1].value = tokens[i - 1].value;
+        });
+      });
+      return out;
     }
 
     function read(text) {
@@ -54719,13 +54791,12 @@ module.exports = {
      * Asked before a piece of a paragraph is kept or gone by hand, `text` what the wording that shows is
      * then to be. null when it can't be: a piece of the reviewer's that would make something else of the
      * draft once it is saved; it then says so. Else what to call after it: the paragraph goes too, or is
-     * its note's, where all that made it was the reviewer's; and so does the app's note that words were added.
+     * its note's, where all that made it was the reviewer's.
      */
     function choosing(blockId, text) {
       var doc = app.activeDoc();
       var at = doc.blocks.findIndex(function (b) { return b.id === blockId; });
-      var about = at === -1 ? [] : open.filter(function (review) { return review.id === doc.id && review.read.changes; });
-      about.forEach(function (review) { followOne(review, doc); });
+      var about = at === -1 ? [] : reviewsOf(doc);
       var ways = about.map(function (review) { return ReviewMarks.chosen(doc.blocks, review.held, at, text, Core); });
       if (ways.indexOf(null) !== -1) {
         app.showToast('Left as it is: once saved, this would change the text round it. Change it by hand');
@@ -54757,7 +54828,7 @@ module.exports = {
       return review.text;
     }
 
-    return { read: read, opened: opened, found: CriticRead.found, choosing: choosing, pasted: pasted, follow: follow };
+    return { read: read, opened: opened, found: CriticRead.found, choosing: choosing, matched: matched, showLeft: showLeft, pasted: pasted, follow: follow };
   }
 
   root.WriteOnReviewUi = { install: install };
@@ -59314,7 +59385,8 @@ module.exports = {
       return out;
     }
 
-    function replaceFirstPhraseWithAlt(rawVariant, phrase, suggestion) {
+    function replaceFirstPhraseWithAlt(block, phrase, suggestion) {
+      var rawVariant = block.variants[block.activeVariant];
       if (!rawVariant || !phrase || !suggestion) return { applied: false, text: rawVariant };
       var tokens = Core.parseInlineTokens(rawVariant);
       for (var i = 0; i < tokens.length; i += 1) {
@@ -59324,7 +59396,7 @@ module.exports = {
         if (idx === -1) continue;
         tokens.splice.apply(tokens, [i, 1].concat(altTokensFor(val, idx, phrase, suggestion)));
         if (!Core.newTakesHold(tokens)) return { applied: false, refused: true, text: rawVariant };
-        if (Guides.syncArticlesInTokens) tokens = Guides.syncArticlesInTokens(tokens).tokens;
+        tokens = app.reviewUi.matched(block, tokens);
         return { applied: true, text: Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(tokens)) };
       }
       return { applied: false, text: rawVariant };
@@ -59334,7 +59406,7 @@ module.exports = {
       var doc = activeDoc();
       var blk = findBlock(doc, blockId);
       if (!blk || !phrase || !suggestion) return false;
-      var res = replaceFirstPhraseWithAlt(blk.variants[blk.activeVariant], phrase, suggestion);
+      var res = replaceFirstPhraseWithAlt(blk, phrase, suggestion);
       if (res.refused) showToast(Alternatives.refusedNote(suggestion));
       if (!res.applied) return false;
       pushUndoSnapshot();
@@ -64925,7 +64997,6 @@ module.exports = {
   var Alternatives = root.WriteOnAlternatives;
   var Audio = root.WriteOnAudio;
   var Core = root.WriteOnCore;
-  var Guides = root.WriteOnGuides;
 
   /** The part, wired to the app context. Returns what app.js and the other takes parts open and move. */
   function install(app) {
@@ -65049,7 +65120,7 @@ module.exports = {
         if (other.id === blockId) return;
         var otherTokens = Core.parseInlineTokens(other.variants[other.activeVariant] || '');
         if (!followLink(otherTokens, changed)) return;
-        other.variants[other.activeVariant] = serializeTakes(Guides.syncArticlesInTokens(otherTokens).tokens);
+        other.variants[other.activeVariant] = serializeTakes(app.reviewUi.matched(other, otherTokens));
         renderSingleBlock(other.id);
       });
     }
@@ -65072,7 +65143,7 @@ module.exports = {
       var blk = findBlock(doc, blockId);
       if (!blk) return;
       var rebinds = typeof domOrderToRebind === 'number';
-      blk.variants[blk.activeVariant] = serializeTakes(Guides.syncArticlesInTokens(tokens).tokens);
+      blk.variants[blk.activeVariant] = serializeTakes(app.reviewUi.matched(blk, tokens));
       renderSingleBlock(blockId);
       if (rebinds) rebindAltMarks(blockId, domOrderToRebind);
       app.takesCaret.changed();
@@ -65082,7 +65153,7 @@ module.exports = {
     /** The take of `ctx` is words now, and its list is done with: the caret goes after them (src/takes-caret-ui.js). */
     function commitWords(ctx, words, domOrderToRebind) {
       ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: words };
-      app.takesCaret.becameWords(ctx.block.id, Guides.syncArticlesInTokens(ctx.tokens).tokens, ctx.tokenIndex, serializeTakes);
+      app.takesCaret.becameWords(ctx.block.id, app.reviewUi.matched(ctx.block, ctx.tokens), ctx.tokenIndex, serializeTakes);
       commitInlineTokens(ctx.block.id, ctx.tokens, domOrderToRebind);
     }
 
@@ -85983,6 +86054,7 @@ module.exports = {
     labGuide: function () { openLabGuideOverlay(true); },
     overflowExtras: function () { openOverflowExtras(true); },
     sources: function () { sourceCardsUi.toggle('sources'); },
+    reviewMarks: function () { appContext.reviewUi.showLeft(); },
     sideNote: function () { notesUi.addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { notesUi.addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },

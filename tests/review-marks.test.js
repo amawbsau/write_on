@@ -119,12 +119,6 @@ test('a choice that leaves no words in a block of the reviewer\'s making takes t
   assert.deepEqual(after('ul', whole + '[c]{.marginnote}', '[c]{.marginnote}', { indent: 1 }), [['p', '[c]{.marginnote}'], end], 'its comment stays');
   assert.deepEqual(after('h2', '{ || >New}', ''), [['h2', ''], end], 'nor the writer\'s own take');
   assert.deepEqual(after('h2', whole, 'New'), [['h2', 'New'], end]);
-  var note = '[' + Marks.UNHELD + ']{.marginnote}';
-  assert.deepEqual(after('h2', Marks.ADDED_WHOLE + '{~~a } b~~}' + note, note), [end], 'and the app\'s own word that they were added goes with the words');
-  assert.deepEqual(after('p', 'x ' + Marks.ADDED + '{~~a } b~~}' + note + ' y', 'x a } b' + note + ' y'), [['p', 'x a } b y'], end]);
-  assert.deepEqual(after('p', Marks.MARK + '{~~c~~}' + Marks.ADDED + '{~~d } e~~}' + note, '{~~c~~}' + note), [['p', '{~~c~~}'], end], 'though struck words stand there too');
-  assert.deepEqual(after('p', '{a || >b}' + Marks.ADDED + '{~~d } e~~}' + note, '{a || >b}' + note), [['p', '{a || >b}'], end], 'or a take of the writer\'s');
-  assert.deepEqual(after('p', Marks.MARK + '{~~c~~} ' + '{~~d~~}' + note, ' {~~d~~}' + note), [['p', ' {~~d~~}' + note], end], 'not with others');
   var one = blocks([['a', '{ || >New}']]);
   assert.deepEqual(Marks.chosen(one, Marks.claim(one, blocks([['a', whole]]), Core), 0, '', Core).map(function (b) { return [b.type, b.variants[0]]; }), [['p', '']], 'a draft is never without a paragraph');
 });
@@ -145,9 +139,31 @@ test('past so many looked at one by one, the rest are left unlooked at, and coun
   assert.deepEqual([out.count, out.byHand, out.unlooked], [0, 20, 10]);
 });
 
+test('after a settling, what is still the reviewer\'s is known by its place, for each review of the draft', function () {
+  var pairs = [['a', 'M{~~x~~} {~~x~~} M{b || >c}'], ['b', 'M{x || >-} one'], ['c', 'M{ || >gone}']];
+  var other = [['a', '{~~x~~} M{~~x~~} {b || >c}'], ['b', '{x || >-} one'], ['c', '{ || >gone}']];
+  var out = Marks.settleSafely(blocks(pairs), held(pairs), true, Core);
+  assert.deepEqual([out.count, out.byHand], [3, 1]);
+  var mine = Marks.heldAfter(held(pairs), out.stayed, out.blocks, Core);
+  assert.deepEqual([Marks.count(mine), Marks.unsure(mine)], [1, 0], 'the one left to do by hand');
+  var theirs = Marks.heldAfter(held(other), out.stayed, out.blocks, Core);
+  assert.deepEqual([Marks.count(theirs), Marks.unsure(theirs)], [1, 0]);
+  assert.deepEqual(Marks.theirs(theirs[0], 0, Core.parseInlineTokens(out.blocks[0].variants[0])), [true, false], out.blocks[0].variants[0]);
+});
+
+test('which of a paragraph\'s tokens are the reviewer\'s, in each of its takes', function () {
+  var given = blocks([['a', '']]);
+  given[0].variants = ['{~~x~~} a', 'b {~~x~~} {c || >d}'];
+  var marked = [Object.assign({}, given[0], { variants: ['{~~x~~} a', 'b ' + Marks.MARK + '{~~x~~} {c || >d}'] })];
+  var entry = Marks.claim(given, marked, Core)[0];
+  assert.deepEqual(Marks.theirs(entry, 0, Core.parseInlineTokens(given[0].variants[0])), [false, false]);
+  assert.deepEqual(Marks.theirs(entry, 1, Core.parseInlineTokens(given[0].variants[1])), [false, true, false, false]);
+  assert.deepEqual(Marks.theirs(entry, 1, [{ kind: 'text', value: 'b x' }, { kind: 'alt', options: ['c', 'd'], active: 0 }]), [false, false]);
+});
+
 test('text that no longer matches what was read claims nothing; a draft keeps a paragraph', function () {
   var none = Marks.claim(blocks([['a', 'x']]), blocks([['a', 'M{~~v~~}']], true), Core);
   assert.equal(Marks.count(none), 0);
   assert.deepEqual(taken([['a', 'M{~~v~~}']], held([['a', 'M{~~v~~}']])), ['']);
-  assert.equal(Marks.strip('a' + Marks.MARK + 'b' + Marks.ADDED), 'ab');
+  assert.equal(Marks.strip('a' + Marks.MARK + 'b' + Marks.MARK_WHOLE), 'ab');
 });

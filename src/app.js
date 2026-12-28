@@ -2596,6 +2596,7 @@
     labGuide: function () { openLabGuideOverlay(true); },
     overflowExtras: function () { openOverflowExtras(true); },
     sources: function () { sourceCardsUi.toggle('sources'); },
+    reviewMarks: function () { appContext.reviewUi.showLeft(); },
     sideNote: function () { notesUi.addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { notesUi.addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },

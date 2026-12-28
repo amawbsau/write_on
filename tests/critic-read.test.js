@@ -77,7 +77,7 @@ test('code, maths, escapes and what is under the draft are not read', function (
 test('a space that belongs to one wording only is settled with it', function () {
   assert.equal(text('A{++ very++} big plan.'), '{A || >A very} big plan.');
   assert.equal(text('ropes{~~,~> and~~} nets'), '{ropes, || >ropes and} nets');
-  assert.equal(text('(a){~~,~> and~~} b'), '(a){~~,~~}{~~ and~~}[The ghosted words before this were added]{.marginnote} b', 'no word beside it to take in');
+  assert.deepEqual([text('(a){~~,~> and~~} b'), read('(a){~~,~> and~~} b').plain], ['(a){~~,~> and~~} b', 1], 'no word beside it to take in');
   [
     ['A{++ very++} big plan.', 'A big plan.', 'A very big plan.'],
     ['A {++very++} big plan.', 'A  big plan.', 'A very big plan.'],
@@ -86,7 +86,6 @@ test('a space that belongs to one wording only is settled with it', function () 
     ['_u_{--_u_--}', '_u__u_', '_u_'],
     ['**a**{++**b**++} {a||b}  c', '**a** {a||b}  c', '**a****b** {a||b}  c'],
     ['ropes{~~,~> and~~} nets', 'ropes, nets', 'ropes and nets'],
-    ['(a){~~,~> and~~} b', '(a), b', '(a) and b'],
     ['in{-- --}to and{++ ++}so', 'in to andso', 'into and so'],
     ['foo{-- bar--}baz', 'foo barbaz', 'foobaz'],
     ['foo{++ bar ++}baz', 'foobaz', 'foo bar baz'],
@@ -107,15 +106,26 @@ test('a mark over several paragraphs is one in each, inside its heading, item or
   assert.equal(text('{~~gone~>~~}{~~~>come~~}'), '{~~gone~~}{ || >come}');
 });
 
-test('what a take can\'t hold is ghosted with a note, and settled as the rest are', function () {
-  var add = read('Say {++a || b++} now.');
-  assert.equal(add.text, 'Say {~~a || b~~}[The ghosted words before this were added]{.marginnote} now.');
-  assert.deepEqual([add.changes, add.ghosted, add.plain], [1, 1, 0]);
-  assert.equal(settled('Say {++a || b++} now.', true), 'Say a || b now.');
-  assert.equal(settled('Say {++a || b++} now.', false), 'Say  now.');
-  assert.equal(settled('Say {~~a } b~>c } d~~} now.', true), 'Say c } d now.');
-  assert.equal(settled('Say {~~a } b~>c } d~~} now.', false), 'Say a } b now.');
+test('what a take can\'t hold is left as typed and counted, never ghosted with a word of the app\'s', function () {
+  ['Say {++a || b++} now.', 'Say {~~a } b~>c } d~~} now.', '{++## A } b++}', 'x {++a || b++} y {++a || b++} z'].forEach(function (md) {
+    var r = read(md);
+    assert.deepEqual([r.text, r.changes, r.plain], [md, 0, md.split('||').length === 3 ? 2 : 1]);
+  });
+  assert.equal(settled('Say {--a } b--} now.', true), 'Say  now.', 'struck words a ghost holds');
+  assert.equal(settled('Say {~~a } b~>c~~} now.', false), 'Say a } b now.');
   assert.equal(settled('{~~#g:a~>b~~} c', false), '#g:a c', 'not taken for a linked take');
+});
+
+test('a take of the writer\'s whose words start with >> is no comment', function () {
+  ['About {>>5% || about 5%} now.', '{>>a || >>b}', '{>>a {b} c || d} and {>>e || f}'].forEach(function (md) {
+    var r = read(md);
+    assert.deepEqual([r.text, Read.found(r)], [md, false], md);
+  });
+  assert.equal(read('{>>5% || about 5%} {--x--}{>>why<<}').text, '{>>5% || about 5%} {~~x~~}[why]{.marginnote}');
+  assert.equal(read('a{>>this || that<<} b').comments, 1, 'closed as a comment is');
+  assert.equal(read('a{>>this<<} {b || c}').comments, 1);
+  assert.equal(read('a{>>never\n\n{b || c}').plain, 1);
+  assert.equal(read('a{>>never {b || c}').plain, 1);
 });
 
 test('a mark that can\'t be read, or holds others, is left as typed and counted, never in silence', function () {
@@ -198,7 +208,6 @@ test('the mark of a heading, item or quote goes with the words only when it is t
   assert.deepEqual(left('{++- new\n++}- b', false), ['ul:b']);
   assert.deepEqual(left('{--# Title--}\n\nText', true), ['p:Text']);
   assert.deepEqual(left('# {--Title--}\n\nText', true), ['h1:', 'p:Text']);
-  assert.deepEqual(left('{++- a } b++}\n- b', false), ['ul:b'], 'nor when it is ghosted');
   assert.deepEqual(left('{++- new++}{>>why<<}\n- b', false), ['p:[why]{.marginnote}', 'ul:b'], 'a comment on it stays, a paragraph');
   assert.deepEqual(left('1. a\n{--2. b--}\n3. c', true), ['ol:a', 'ol:c']);
   assert.deepEqual(left('1. a\n\n{--Para.--}\n\n2. b', true), ['ol:a', 'ol:b'], 'the number the list now gives it');
@@ -220,7 +229,7 @@ test('made-up text of openers and closers: every letter is still there, and with
     for (var k = 0; k < 9; k += 1) given += pick(['{--}', '{++}', '{==}', '{++', '{--', '{~~', '{>>', '{==', '++}', '--}', '~~}', '<<}', '==}', '~>', ' ', 'a', 'b c', '`', '$', '\n\n', '{', '}', '||']);
     var r = read(given);
     if (!Read.found(r)) assert.equal(r.text, given);
-    var kept = r.text.replace(/\[The [^\]]* were (?:added|highlighted)\]\{\.marginnote\}/g, '').replace(/\{\.marginnote\}/g, '');
+    var kept = r.text.replace(/\[The [^\]]* were highlighted\]\{\.marginnote\}/g, '').replace(/\{\.marginnote\}/g, '');
     ['a', 'b', 'c'].forEach(function (c) { assert.ok(kept.split(c).length >= given.split(c).length, given + ' → ' + r.text); });
     settled(given, true);
   }
@@ -379,7 +388,7 @@ test('a hundred thousand odd letters in a mark are read at once', function () {
 });
 
 test('a file whose marks can\'t be read safely is put in as typed, and says so', function () {
-  var words = Read.words({ changes: 0, comments: 0, ghosted: 0, plain: 3, moved: 0, unsafe: true }, 0);
+  var words = Read.words({ changes: 0, comments: 0, plain: 3, moved: 0, unsafe: true }, 0);
   assert.equal(words, 'This file has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: 3 marks.');
   assert.equal(Read.settledWords(2, true, 0, 1), 'Took 2 changes; 1 change is left for you to do by hand, since once saved it would change the text round it');
   assert.equal(Read.settledWords(5, true, 0, 1, 1), 'Took 5 changes; 1 change is left for you to do by hand, since once saved it would change the text round it; 1 more is left unchecked, since there were too many to check: choose it by hand');
@@ -459,18 +468,20 @@ test('a mark in code, or that cuts code, is left as typed and counted', function
 });
 
 test('it is said in plain words', function () {
-  function said(changes, comments, ghosted, left) { return Read.words({ changes: changes, comments: comments, ghosted: ghosted, plain: left }); }
+  function said(changes, comments, left) { return Read.words({ changes: changes, comments: comments, plain: left }); }
   var each = ' Each change is a take or ghosted words: click one to choose. Take all and Refuse all settle every change here, your own takes and ghosted words too if this came from your export.';
-  assert.equal(said(1, 0, 0, 0), 'Marks in this file: 1 change.' + each);
-  assert.equal(said(0, 2, 0, 1), 'Marks in this file: 2 comments. Comments are margin notes, which are published with the draft. 1 mark couldn’t be read, so it is in the text as typed.');
-  assert.equal(said(2, 0, 1, 2), 'Marks in this file: 2 changes.' + each + ' 1 addition no take can hold is ghosted, with a note beside. 2 marks couldn’t be read, so they are in the text as typed.');
+  assert.equal(said(1, 0, 0), 'Marks in this file: 1 change.' + each);
+  assert.equal(said(0, 2, 1), 'Marks in this file: 2 comments. Comments are margin notes, which are published with the draft. 1 mark couldn’t be read, so it is in the text as typed.');
+  assert.equal(said(2, 0, 2), 'Marks in this file: 2 changes.' + each + ' 2 marks couldn’t be read, so they are in the text as typed.');
   assert.equal(Read.words(read('A {++b++}'), 0, true), 'Marks in what you pasted: 1 change.' + each);
   assert.equal(Read.words(read('A `{++b++}`'), 0, true), 'What you pasted has a reviewer’s kind of marks in it. 1 mark couldn’t be read, so it is in the text as typed.');
   assert.match(Read.words(read('{~~a~>b~~}{>>Another take: c<<}'), 0), /published with the draft\. One that starts “Another take” or “Other takes” holds more wordings of the take before it\.$/);
-  assert.match(said(2, 0, 2, 0), /2 additions no take can hold are ghosted/);
-  assert.match(Read.words({ changes: 3, comments: 0, ghosted: 0, plain: 0 }, 1), /from your export\. 1 can’t be told from your own marks now, so Take all and Refuse all leave it for you to choose\.$/);
-  assert.match(Read.words({ changes: 3, comments: 0, ghosted: 0, plain: 0 }, 2), / 2 can’t .* leave them for you/);
-  function moved(n, of) { return Read.words({ changes: 0, comments: 0, ghosted: 0, plain: of, moved: n }).split('as typed.')[1]; }
+  assert.equal(Read.leftOpen(2, 1, false), 'Marks in this file: 3 changes left.' + each + ' 1 can’t be told from your own marks now, so Take all and Refuse all leave it for you to choose.');
+  assert.match(Read.leftOpen(1, 0, true), /^Marks in what you pasted: 1 change left\./);
+  assert.equal(Read.hiddenWords(1), '1 change left to choose. The command “Reviewer’s marks” brings this back');
+  assert.match(Read.words({ changes: 3, comments: 0, plain: 0 }, 1), /from your export\. 1 can’t be told from your own marks now, so Take all and Refuse all leave it for you to choose\.$/);
+  assert.match(Read.words({ changes: 3, comments: 0, plain: 0 }, 2), / 2 can’t .* leave them for you/);
+  function moved(n, of) { return Read.words({ changes: 0, comments: 0, plain: of, moved: n }).split('as typed.')[1]; }
   assert.equal(moved(1, 1), ' It was moved to lines of its own, so that what is around stays as it was.');
   assert.equal(moved(2, 2), ' They were moved to lines of their own, so that what is around stays as it was.');
   assert.equal(moved(1, 2), ' 1 of them was moved to lines of its own, so that what is around stays as it was.');

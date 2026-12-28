@@ -389,7 +389,7 @@ function byHandFault(review, taken) {
     var piece = held[at].symbols.filter(function (x) { return typeof x !== 'string'; }).findIndex(function (x) { return x.role; });
     var i = tokens.map(function (t, k) { return t.kind === 'alt' || t.kind === 'ghost' ? k : -1; }).filter(function (k) { return k !== -1; })[piece];
     var ghost = tokens[i].kind === 'ghost';
-    var words = ghost ? (taken === /^added/.test(held[at].symbols.filter(function (x) { return x.role; })[0].role) ? tokens[i].text : '') : tokens[i].options[taken ? 1 : 0];
+    var words = ghost ? (taken ? '' : tokens[i].text) : tokens[i].options[taken ? 1 : 0];
     tokens[i] = { kind: 'text', value: words };
     var after = Marks.chosen(blocks, held, at, Core.serializeInlineTokens(tokens), Core);
     if (!after) return 'held back: ' + blocks[at].variants[0];
@@ -432,4 +432,4 @@ function ordinary(seed) {
   };
 }
 
-module.exports = { byHandFault: byHandFault, ordinary: ordinary, heldBack: heldBack, maker: maker, textOf: textOf, faultIn: faultIn, lasting: lasting };
+module.exports = { singles: singles, byHandFault: byHandFault, ordinary: ordinary, heldBack: heldBack, maker: maker, textOf: textOf, faultIn: faultIn, lasting: lasting };

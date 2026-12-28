@@ -53,6 +53,7 @@
     command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography', menu: 'Citation…' }),
     command('tools.references', 'Actions', 'References…', ['menuReferences'], { words: 'bibliography bibtex bib sources citations cite' }),
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math', menu: 'Equation' }),
+    command('tools.reviewMarks', 'Actions', 'Reviewer’s marks: take or refuse what is left', [], { run: 'reviewMarks', words: 'criticmarkup changes accept reject take refuse all file', menu: 'Reviewer’s marks' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
     command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M', tick: 'focus' }),
     command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide', desktopKeys: ['F11'] }),

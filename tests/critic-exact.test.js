@@ -7,9 +7,12 @@
 // notes in it, each result saved and read again is the same. For
 // other drafts: CRITIC_SEED=7 CRITIC_DRAFTS=40000 node --test tests/critic-exact.test.js
 var test = require('node:test');
+var fs = require('node:fs');
+var path = require('node:path');
 var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
 var Read = require('../src/critic-read.js');
+var Marks = require('../src/review-marks.js');
 var Drafts = require('./helpers/reviewed-drafts.js');
 
 test('made-up drafts, marks at every place: refused, the writer\'s text; taken, the reviewer\'s; the rest as typed and counted', function () {
@@ -37,7 +40,7 @@ test('made-up drafts, marks at every place: refused, the writer\'s text; taken, 
   assert.equal(faults.length, 0, faults.length + ' of ' + drafts + ' drafts: ' + faults.slice(0, 3).join('\n'));
   assert.ok(seen.untold < drafts / 100, 'nearly every draft is judged');
   assert.ok(seen.unsteady < drafts / 5 && seen.some + seen.none + seen.typed + seen.byHand < drafts / 100, 'and little falls back: ' + JSON.stringify(seen));
-  assert.ok(seen.read > drafts / 10 && seen.changes > drafts / 2 && seen.comments > drafts / 2, 'and enough is read: ' + JSON.stringify(seen));
+  assert.ok(seen.read > drafts / 10 && seen.changes > drafts / 3 && seen.comments > drafts / 2, 'and enough is read: ' + JSON.stringify(seen));
 });
 
 test('in a draft as reviewers leave them, no single choice is ever held back, and one by one they come to what the buttons do', function () {
@@ -57,4 +60,33 @@ test('in a draft as reviewers leave them, no single choice is ever held back, an
     });
   }
   assert.ok(of > 5000 && untold < 60, of + ' choices, ' + untold + ' drafts not told');
+});
+
+test('no words of the app\'s are ever in the draft, but that a highlight was one: read, and after every choice, followed or not', function () {
+  var said = ['critic-marks', 'critic-place', 'critic-read', 'review-marks', 'review-ui'].reduce(function (all, name) {
+    var code = fs.readFileSync(path.join(__dirname, '..', 'src', name + '.js'), 'utf8').replace(/\/\*[^]*?\*\/|^\s*\/\/.*$/gm, '');
+    return all.concat(Array.from(code.matchAll(/'((?:[^'\\\n]|\\.)*)'/g), function (m) { return m[1]; }));
+  }, []).filter(function (words) { return /[A-Za-z’]{2,} [A-Za-z’]{2,}/.test(words); });
+  var highlighted = said.filter(function (words) { return words === 'The words before this were highlighted'; });
+  assert.ok(said.length > 20 && highlighted.length === 1);
+  said = said.filter(function (words) { return words !== highlighted[0]; });
+  function clean(blocks, given) {
+    var md = Core.writeBlocks(blocks);
+    said.forEach(function (words) { assert.equal(md.indexOf(words), -1, words + ': ' + given); });
+    assert.ok(!/[\uE000-\uF8FF]/.test(md), 'nor a mark of the reader\'s: ' + given);
+  }
+  [Drafts.ordinary(7), (function (make) { return function () { return Drafts.textOf(make()); }; })(Drafts.maker(7))].forEach(function (make) {
+    for (var i = 0; i < 400; i += 1) {
+      var given = make();
+      var review = Read.read(given, Core);
+      var blocks = Core.parseWorkingMarkdown(review.text).blocks;
+      var held = Marks.claim(blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core);
+      clean(blocks, given);
+      [false, true].forEach(function (taken) { clean(Marks.settleSafely(blocks, held, taken, Core).blocks, given); });
+      Drafts.singles(blocks, held).forEach(function (one) {
+        clean(Marks.chosen(blocks, held, one.at, one.text, Core) || blocks, given);
+        clean(blocks.map(function (b, k) { return k === one.at ? Object.assign({}, b, { variants: [one.text], activeVariant: 0 }) : b; }), given);
+      });
+    }
+  });
 });

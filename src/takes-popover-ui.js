@@ -12,7 +12,6 @@
   var Alternatives = root.WriteOnAlternatives;
   var Audio = root.WriteOnAudio;
   var Core = root.WriteOnCore;
-  var Guides = root.WriteOnGuides;
 
   /** The part, wired to the app context. Returns what app.js and the other takes parts open and move. */
   function install(app) {
@@ -136,7 +135,7 @@
         if (other.id === blockId) return;
         var otherTokens = Core.parseInlineTokens(other.variants[other.activeVariant] || '');
         if (!followLink(otherTokens, changed)) return;
-        other.variants[other.activeVariant] = serializeTakes(Guides.syncArticlesInTokens(otherTokens).tokens);
+        other.variants[other.activeVariant] = serializeTakes(app.reviewUi.matched(other, otherTokens));
         renderSingleBlock(other.id);
       });
     }
@@ -159,7 +158,7 @@
       var blk = findBlock(doc, blockId);
       if (!blk) return;
       var rebinds = typeof domOrderToRebind === 'number';
-      blk.variants[blk.activeVariant] = serializeTakes(Guides.syncArticlesInTokens(tokens).tokens);
+      blk.variants[blk.activeVariant] = serializeTakes(app.reviewUi.matched(blk, tokens));
       renderSingleBlock(blockId);
       if (rebinds) rebindAltMarks(blockId, domOrderToRebind);
       app.takesCaret.changed();
@@ -169,7 +168,7 @@
     /** The take of `ctx` is words now, and its list is done with: the caret goes after them (src/takes-caret-ui.js). */
     function commitWords(ctx, words, domOrderToRebind) {
       ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: words };
-      app.takesCaret.becameWords(ctx.block.id, Guides.syncArticlesInTokens(ctx.tokens).tokens, ctx.tokenIndex, serializeTakes);
+      app.takesCaret.becameWords(ctx.block.id, app.reviewUi.matched(ctx.block, ctx.tokens), ctx.tokenIndex, serializeTakes);
       commitInlineTokens(ctx.block.id, ctx.tokens, domOrderToRebind);
     }
 

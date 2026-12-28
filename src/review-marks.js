@@ -14,15 +14,11 @@
   var Formats = root.WriteOnFormats || require('./md-formats.js');
 
   // Stand before a piece while a text is being read (src/critic-read.js), and never reach a draft:
-  // a take or struck words, and words the reviewer added that no take can hold, so they are ghosted;
+  // a take or struck words;
   // the same where the heading's, item's or quote's own mark is in the reviewer's, and goes with the words.
   var MARK = '\uE010';
-  var ADDED = '\uE011';
   var MARK_WHOLE = '\uE013';
-  var ADDED_WHOLE = '\uE014';
-  var ROLES = { '\uE010': 'theirs', '\uE011': 'added', '\uE013': 'theirs whole', '\uE014': 'added whole' };
-  var UNHELD = 'The ghosted words before this were added';
-  var UNHELD_NOTE = '[' + UNHELD + ']{.marginnote}';
+  var ROLES = { '\uE010': 'theirs', '\uE013': 'theirs whole' };
   var NOTE = '\uE012'; // on each side of a note made of the reviewer's comment, or of the app's own words
   var MOST_BY_HAND = 20;
   var END = '\u0000'; // between a paragraph's takes, and between paragraphs
@@ -57,7 +53,7 @@
     tokensOf(md, Core).forEach(function (tok) {
       var mark = ROLES[out[out.length - 1]] || '';
       if (mark && isPiece(tok)) out.pop();
-      if (isPiece(tok)) out.push({ key: JSON.stringify(tok.kind === 'ghost' ? tok.text : tok.options), role: mark });
+      if (isPiece(tok)) out.push({ key: keyOf(tok), role: mark });
       else for (var i = 0; i < tok.raw.length; i += 1) out.push(tok.raw[i]);
     });
     return out;
@@ -196,6 +192,10 @@
     return now;
   }
 
+  function keyOf(tok) {
+    return JSON.stringify(tok.kind === 'ghost' ? tok.text : tok.options);
+  }
+
   /** How many of the reviewer's pieces can't be told from the writer's own any more. */
   function unsure(held) {
     return held.unsure || 0;
@@ -229,20 +229,17 @@
   /* Settling them ------------------------------------------------------------------------------ */
 
   /** The words a piece leaves: the reviewer's when `taken`, else the writer's. */
-  function left(tok, role, taken) {
+  function left(tok, taken) {
     if (tok.kind === 'alt') return tok.options[taken ? 1 : 0];
-    return taken === /^added/.test(role) ? tok.text : '';
+    return taken ? '' : tok.text;
   }
 
   /** A block's text settled, a take of the paragraph at a time: `next` gives the roles of its pieces, `drop` says which notes go too. */
   function settledText(block, md, next, taken, drop, Core) {
-    var after = '';
     var text = tokensOf(md, Core).map(function (tok) {
       var role = isPiece(tok) ? next.next().value.role : '';
-      var goes = tok.kind === 'note' && (drop(tok) || (/^added/.test(after) && isUnheld(tok)));
-      after = role;
-      if (goes) return '';
-      return role ? left(tok, role, taken) : tok.raw;
+      if (tok.kind === 'note' && drop(tok)) return '';
+      return role ? left(tok, taken) : tok.raw;
     }).join('');
     return block.type === 'table' ? text : text.trim();
   }
@@ -372,42 +369,33 @@
       good += 1;
     }
     upTo(open.length - unlooked);
-    return Object.assign(settle(blocks, held, taken, Core), { byHand: Object.keys(byHand).length, unlooked: unlooked });
+    var stayed = held.map(function (e) { return pieces([e]).map(function (p) { return !p.role; }); });
+    return Object.assign(settle(blocks, held, taken, Core), { byHand: Object.keys(byHand).length, unlooked: unlooked, stayed: stayed });
   }
 
-  /** How many times the app's word that words were added stands in a block before the one said of its `k`th piece, straight after it: -1 when none is. */
-  function unheldBefore(variants, k, Core) {
-    var before = '';
-    var piece = -1;
-    var found = -1;
-    variants.forEach(function (md) {
-      var isAfter = false;
-      tokensOf(md, Core).forEach(function (tok) {
-        if (isPiece(tok)) piece += 1;
-        if (isAfter && piece === k && isUnheld(tok)) found = before.split(UNHELD_NOTE).length - 1;
-        isAfter = isPiece(tok);
-        before += tok.raw;
-      });
+  /** What is held of the `blocks` a settling left, `held` before it: `stayed` says of each block's pieces, in order, which are still there. */
+  function heldAfter(held, stayed, blocks, Core) {
+    var was = {};
+    held.forEach(function (e, i) { was[e.id] = { entry: e, pieces: pieces([e]).filter(function (p, k) { return stayed[i][k]; }) }; });
+    var now = look(blocks, Core);
+    now.forEach(function (e) {
+      if (!was[e.id]) return;
+      e.whole = isWhole(was[e.id].entry);
+      if (sameKeys(was[e.id].pieces, pieces([e]))) giveRoles(was[e.id].pieces, pieces([e]));
     });
-    return found;
+    now.unsure = unsure(held);
+    return now;
   }
 
-  function isUnheld(tok) {
-    return tok.kind === 'note' && tok.text === UNHELD;
-  }
-
-  /**
-   * The takes of a block after a choice, `variants`, less the app's word that the piece chosen was added:
-   * looked for as text, since what was round the piece may be read as another thing without it. `was`
-   * and `entry` are the block and its pieces before the choice, `now` those after it.
-   */
-  function withoutUnheld(variants, was, entry, now, Core) {
-    var left = pieces([now]);
-    var k = pieces([entry]).findIndex(function (p, i) { return !left[i] || left[i].key !== p.key; });
-    var parts = variants.join(END).split(UNHELD_NOTE);
-    var gone = unheldBefore(was.variants, k, Core);
-    if (gone === -1 || gone + 1 >= parts.length) return variants;
-    return parts.slice(0, gone).concat(parts[gone] + parts[gone + 1], parts.slice(gone + 2)).join(UNHELD_NOTE).split(END);
+  /** Which of `tokens`, those of a block's `k`th take as it is being changed, are the reviewer's: `entry` is what is held of the block. */
+  function theirs(entry, k, tokens) {
+    var symbols = entry.symbols;
+    for (; k > 0; k -= 1) symbols = symbols.slice(symbols.indexOf(END) + 1);
+    var known = onlyPieces(symbols.slice(0, symbols.indexOf(END)));
+    return tokens.map(function (tok) {
+      var at = isPiece(tok) ? known.findIndex(function (p) { return p.key === keyOf(tok); }) : -1;
+      return at !== -1 && Boolean(known.splice(0, at + 1)[at].role);
+    });
   }
 
   /** A block a choice left with no words, as settledBlock would have it: null when it goes, a paragraph when a note is left of an item. */
@@ -426,10 +414,8 @@
     var after = blocks.slice();
     var block = after[at];
     after[at] = Object.assign({}, block, { variants: block.variants.map(function (v, i) { return i === (block.activeVariant || 0) ? text : v; }) });
-    var now = follow(held, after, Core);
-    var isTheirs = count(now) < count(held);
+    var isTheirs = count(follow(held, after, Core)) < count(held);
     if (!isTheirs && !isWhole(held[at])) return after;
-    if (isTheirs) after[at].variants = withoutUnheld(after[at].variants, block, held[at], now[at], Core);
     var left = emptied(after[at], held[at], Core);
     if (left !== after[at]) return afterSettling(after.slice(0, at).concat(left || [], after.slice(at + 1)), Core);
     return isTheirs && after[at].variants.join('').trim() && !reloads(after, Core) && reloads(blocks, Core) ? null : after;
@@ -499,9 +485,9 @@
   }
 
   var WriteOnReviewMarks = {
-    MARK: MARK, ADDED: ADDED, MARK_WHOLE: MARK_WHOLE, ADDED_WHOLE: ADDED_WHOLE, NOTE: NOTE, UNHELD: UNHELD,
+    MARK: MARK, MARK_WHOLE: MARK_WHOLE, NOTE: NOTE,
     bare: bare, notesIn: notesIn, reloads: reloads, settleSafely: settleSafely, storedAs: storedAs,
-    claim: claim, claimPasted: claimPasted, count: count, follow: follow, chosen: chosen, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
+    claim: claim, claimPasted: claimPasted, count: count, follow: follow, chosen: chosen, heldAfter: heldAfter, theirs: theirs, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
   };
 
   root.WriteOnReviewMarks = WriteOnReviewMarks;

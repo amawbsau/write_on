@@ -14,6 +14,7 @@
   // A backslash before a brace or another; {--} (a dash in TeX) and the like, which are text; an opener; a closer.
   // The backslash of a hard break, its line end in a mark, is none of these.
   var EDGE = /\\(?!\{(?:\+\+|--|~~|==)\n)[\\{]|\{(?:\+\+|--|~~|>>|==)\}|(\{(?:\+\+|--|~~|>>|==))|(\+\+|--|~~|<<|==)\}/g;
+  var LONGEST_TAKE = 2000; // letters looked through for a take that starts as a comment does
   var COMMENT = /\{>>(?!\})(?:(?!\n[ \t]*\n|<<\}|\{>>)[^])*<<\}/y;
   var COMMENTS = /\{>>[^\n]*?<<\}/g;
   var CODE_SPAN = /\\`|(`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?[^`]\1(?!`)|`+/g;
@@ -203,6 +204,7 @@
   function pair(src) {
     var open = pile(src);
     var found = { marks: [], comments: [], unclosed: [] };
+    var bars = -1; // the next || in the text
 
     function closed(mark) {
       if (!mark) return;
@@ -217,8 +219,32 @@
       found.marks.push(mark);
     }
 
+    /**
+     * Whether the {>> at `at` opens a take of the writer's whose first wording starts with >>, not a
+     * comment: a || stands in its braces, and they don't close as a comment does.
+     */
+    function isTake(at) {
+      if (bars < at) bars = (src.indexOf('||', at) + 1 || Infinity) - 1;
+      var most = Math.min(src.length, at + LONGEST_TAKE);
+      if (bars >= most) return false;
+      var end = braceEnd(at, most);
+      return bars < end && src.slice(end - 2, end) !== '<<' && !/<<\}|\n[ \t]*\n/.test(src.slice(at, bars));
+    }
+
+    /** Where the brace at `at` closes, before `most`; -1 when it doesn't. */
+    function braceEnd(at, most) {
+      var depth = 0;
+      for (var i = at; i < most; i += 1) {
+        if (src[i] === '{') depth += 1;
+        else if (src[i] === '}') depth -= 1;
+        if (!depth) return i;
+      }
+      return -1;
+    }
+
     /** A comment is one paragraph's, and holds no other: its words are read whole. Where it ends. */
     function comment(at) {
+      if (isTake(at)) return at + 3;
       COMMENT.lastIndex = at;
       var m = COMMENT.exec(src);
       if (!m) {
@@ -246,7 +272,6 @@
 
     EDGE.lastIndex = 0;
     for (var m = EDGE.exec(src); m; m = EDGE.exec(src)) EDGE.lastIndex = edge(m);
-    found.open = open.left();
     found.open = open.left();
     return found;
   }

@@ -38,7 +38,7 @@
 
   /** What a group of marks is made into, as it is made: its text, and what is in it. `before` is the text it stands after. */
   function making(before, loose, Core) {
-    return { before: before, loose: loose, Core: Core, out: '', made: 0, ghosted: 0, comments: 0, notes: 0, uneven: false };
+    return { before: before, loose: loose, Core: Core, out: '', made: 0, comments: 0, notes: 0, uneven: false, fails: false };
   }
 
   /** A take of `options` with the second showing, as Markdown; null when a take can't hold them. */
@@ -82,14 +82,10 @@
       putTake(s, md, whole);
       return;
     }
-    if (words !== words.trim()) s.uneven = true;
-    s.made += 1;
-    s.ghosted += 1;
-    s.out += (whole ? Marks.ADDED_WHOLE : Marks.ADDED) + '{~~' + words + '~~}';
-    putNote(s, Marks.UNHELD);
+    s.fails = true;
   }
 
-  /** One take of the two; ghosted words and an addition where no take can hold them, or (`s.loose`) where only one has a space at its edge. */
+  /** One take of the two; ghosted words and an addition where one can't hold them, or (`s.loose`) where only one has a space at its edge. */
   function replace(s, old, now, whole) {
     var a = spaced(old);
     var b = spaced(now);
@@ -185,7 +181,7 @@
       if (!w.old) eachPiece(s, w.now, add);
       else if (!w.now) eachPiece(s, w.old, strike);
       else putReplaced(s, w.old, w.now);
-      return s.loose || !s.uneven;
+      return !s.fails && (s.loose || !s.uneven);
     });
   }
 
@@ -365,7 +361,7 @@
     var line = core.slice(core.lastIndexOf('\n') + 1);
     core = core.slice(0, Math.max(0, core.length - lastPipe(s, u, (line === core ? lineTo(s.src, u.start, 0) : '') + line).length));
     var read = { from: u.start, to: u.end, old: side('old'), now: side('now'), out: core + said.out + words.slice(core.length) };
-    ['made', 'ghosted', 'comments', 'notes'].forEach(function (what) { read[what] = tally(u.inside, what) + said[what]; });
+    ['made', 'comments', 'notes'].forEach(function (what) { read[what] = tally(u.inside, what) + said[what]; });
     return read;
   }
 
@@ -609,7 +605,7 @@
     return 'none';
   }
 
-  /** The body read: { out, made, ghosted, comments, plain, moved, far, fell }. */
+  /** The body read: { out, made, comments, plain, moved, far, fell }. */
   function readBody(body, tail, Core) {
     var found = CriticMarks.find(body);
     var s = { src: body, units: [], apart: false, side: 'old', closely: false, spent: { letters: 0 }, fences: found.fences, Core: Core };
@@ -623,10 +619,10 @@
     weed(stretches.map(function (stretch) { return stretch.units; }), judge, place, MOST_STRETCHES);
     var fell = fallBack(stretches, function () { return placeAll(s, place) && judge(); });
     var plain = found.unclosed.length - open.length + leftIn(units);
-    if (fell === 'typed') return { out: body, moved: 0, far: '', made: 0, ghosted: 0, comments: 0, plain: plain, fell: fell };
+    if (fell === 'typed') return { out: body, moved: 0, far: '', made: 0, comments: 0, plain: plain, fell: fell };
     return {
       out: textOf(s, 0, body.length, units, 'out'), moved: movedIn(s, units), far: farOf(units), plain: plain, fell: fell,
-      made: tally(units, 'made'), ghosted: tally(units, 'ghosted'), comments: tally(units, 'comments')
+      made: tally(units, 'made'), comments: tally(units, 'comments')
     };
   }
 
@@ -637,20 +633,20 @@
 
   /**
    * A text with a reviewer's marks as the working .md has them: { text, marked, changes, comments,
-   * ghosted, plain, moved, far, wordings, unsafe }. `marked` is the text with each piece marked for src/review-marks.js, never for
-   * a draft; `ghosted` counts additions no take could hold; `plain`, marks left as they were typed,
+   * plain, moved, far, wordings, unsafe }. `marked` is the text with each piece marked for src/review-marks.js, never for
+   * a draft; `plain`, marks left as they were typed,
    * those in the Overflow under the draft too, and `moved` those of them now on lines of their own. Text with no marks comes back as it was.
    */
   function read(text, Core) {
     var raw = String(text == null ? '' : text);
-    var as = { text: raw, marked: raw, changes: 0, comments: 0, ghosted: 0, plain: 0, moved: 0, far: '', unsafe: false, fell: '', wordings: WORDINGS.test(raw) };
+    var as = { text: raw, marked: raw, changes: 0, comments: 0, plain: 0, moved: 0, far: '', unsafe: false, fell: '', wordings: WORDINGS.test(raw) };
     if (!OPENER.test(raw)) return as;
     var given = raw.replace(/\r\n?/g, '\n');
     if (STANDS_IN.test(given)) return Object.assign(as, { plain: marksIn(given) });
     var parts = MdSections.sections(given);
     var tail = given.slice(parts.body.length);
     var s = readBody(parts.body, tail, Core);
-    Object.assign(as, { changes: s.made, comments: s.comments, ghosted: s.ghosted, moved: s.moved, far: s.far, unsafe: s.fell === 'typed', fell: s.fell, plain: s.plain + marksIn(parts.overflow) + marksIn(parts.overflowNotes) });
+    Object.assign(as, { changes: s.made, comments: s.comments, moved: s.moved, far: s.far, unsafe: s.fell === 'typed', fell: s.fell, plain: s.plain + marksIn(parts.overflow) + marksIn(parts.overflowNotes) });
     return s.out === parts.body ? as : Object.assign(as, { text: Marks.strip(s.out) + tail, marked: s.out + tail });
   }
 
@@ -679,10 +675,18 @@
   /** What the changes are and what the two buttons do to them: an export of the writer's own holds the writer's takes and ghosts as changes too. */
   function changeWords(review, unsure) {
     if (!review.changes) return '';
-    var said = ' Each change is a take or ghosted words: click one to choose.' +
+    return ' Each change is a take or ghosted words: click one to choose.' +
       ' Take all and Refuse all settle every change here, your own takes and ghosted words too if this came from your export.' + unsureWords(unsure);
-    if (review.ghosted) said += ' ' + plural(review.ghosted, 'addition') + ' no take can hold ' + (review.ghosted === 1 ? 'is' : 'are') + ' ghosted, with a note beside.';
-    return said;
+  }
+
+  /** The notice brought back, `count` changes still open and `unsure` more that can't be told. */
+  function leftOpen(count, unsure, pasted) {
+    return 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + plural(count + unsure, 'change') + ' left.' + changeWords({ changes: count + unsure }, unsure);
+  }
+
+  /** Said as the notice is hidden, `n` changes still open. */
+  function hiddenWords(n) {
+    return plural(n, 'change') + ' left to choose. The command “Reviewer’s marks” brings this back';
   }
 
   function commentWords(review) {
@@ -720,7 +724,7 @@
     return (taken ? 'Took ' : 'Refused ') + plural(count, 'change') + (left ? '; ' + left : '');
   }
 
-  var WriteOnCriticRead = { read: read, found: found, words: words, settledWords: settledWords, fallBack: fallBack };
+  var WriteOnCriticRead = { read: read, found: found, words: words, leftOpen: leftOpen, hiddenWords: hiddenWords, settledWords: settledWords, fallBack: fallBack };
 
   root.WriteOnCriticRead = WriteOnCriticRead;
   if (typeof module !== 'undefined' && module.exports) {
