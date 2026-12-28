@@ -311,9 +311,10 @@
   /** The page's own piece the node is in, or null: the outermost, for a picture or an equation may be in ghosted words or a take. */
   var findAtomicTokenInEditable = root.WriteOnWordPlaces.pieceRound;
 
-  /** The range, or one that takes in whole any piece either of its ends is inside. */
+  /** The range, or one that takes in whole any piece either of its ends is inside. What it holds past the paragraph is left out. */
   function roundPieces(range, editable) {
     var whole = range.cloneRange();
+    if (!editable.contains(whole.endContainer)) whole.setEnd(editable, editable.childNodes.length);
     var startAtom = findAtomicTokenInEditable(whole.startContainer, editable);
     var endAtom = findAtomicTokenInEditable(whole.endContainer, editable);
     if (startAtom) whole.setStartBefore(startAtom);
@@ -599,6 +600,11 @@
         range: normRange,
         from: measureVisibleOffsetAtBoundary(editable, normRange.startContainer, normRange.startOffset),
         to: measureVisibleOffsetAtBoundary(editable, normRange.endContainer, normRange.endOffset),
+        /** The three as { beforeMd, selectedMd, afterMd }, each reading as the page shows it now, for what goes between other marks. */
+        asShown: function () {
+          var cut = FormatMarks.cutAsShown(leaves, parts);
+          return { beforeMd: app.hiddenQuoteMark(editable) + cut[0], selectedMd: cut[1], afterMd: app.withQuoteClosing(editable, cut[2]) };
+        },
         toggle: function (format) { return toggledPart(editable, leaves, parts, format); },
         format: partFormat(editable, leaves)
       };

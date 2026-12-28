@@ -23384,6 +23384,18 @@ module.exports = {
   }
 
   /**
+   * Whether the paragraph written before + ghosted `words` + after reads back so: the ghost's marks have no
+   * escape either, so a ~~} in the words would end it early, and a {~~ before it begin it there.
+   */
+  function newGhostHolds(before, words, after) {
+    function read(md) {
+      return parseInlineTokens(md).map(function (tok) { return [tok.kind, serializeInlineTokens([tok])]; });
+    }
+    var ghost = serializeInlineTokens([{ kind: 'ghost', text: words }]);
+    return JSON.stringify(read(before + ghost + after)) === JSON.stringify(read(before).concat([['ghost', ghost]], read(after)));
+  }
+
+  /**
    * Resolve a raw inline variant string to settled clean Markdown text:
    * - picks only the active option from inline alternatives
    * - strips ghosted spans cleanly without leaving doubled spaces or stray space before punctuation
@@ -24235,6 +24247,7 @@ module.exports = {
     serializeInlineTokens: serializeInlineTokens,
     takeHolds: takeHolds,
     newTakesHold: newTakesHold,
+    newGhostHolds: newGhostHolds,
     resolveInlineClean: resolveInlineClean,
     parseInlineRuns: parseInlineRuns,
     linkRuns: InlineRuns.linkRuns,
@@ -24369,6 +24382,49 @@ module.exports = {
       if (md && shown(read(md)) === wanted) return md;
     }
     return null;
+  }
+
+  /** `md` when it reads as the leaves show; else the leaves written so that it does, or null when they can't be. */
+  function readingAs(leaves, md) {
+    var wanted = shown(leaves);
+    var all = leaves.map(function (leaf) { return Object.assign({}, leaf, { chosen: true }); });
+    var ways = [function () { return md; }, function () { return PartFormat.write(all); }, function () { return PartFormat.write(marksKept(all)); }];
+    for (var i = 0; i < ways.length; i += 1) {
+      var way = ways[i]();
+      if (shown(read(way)) === wanted) return way;
+    }
+    return null;
+  }
+
+  /** The Markdown before what is chosen, in it and after it, each reading by itself as its leaves show: a mark without its pair can read otherwise once cut from the rest. */
+  function cutAsShown(leaves, parts) {
+    var from = leaves.findIndex(isChosen);
+    var to = leaves.length - leaves.slice().reverse().findIndex(isChosen);
+    if (from === -1) return parts;
+    return [leaves.slice(0, from), leaves.slice(from, to), leaves.slice(to)].map(function (group, i) {
+      var md = readingAs(group, parts[i]);
+      return md === null ? parts[i] : md;
+    });
+  }
+
+  /** A piece's Markdown with no ghost in it: ghosted words are words again, in a take or a note too. As it was where it would be no take without them: one can't begin with ~~. */
+  function withoutGhosts(tok) {
+    var was = Core.serializeInlineTokens([tok]);
+    if (was.indexOf('{~~') === -1) return was;
+    if (tok.kind === 'ghost') return pieces(tok.text).join('');
+    var own = Object.assign({}, tok);
+    if (tok.options) own.options = tok.options.map(function (words) { return pieces(words).join(''); });
+    else if (tok.kind === 'note') own.text = pieces(tok.text).join('');
+    var md = Core.serializeInlineTokens([own]);
+    return Core.parseInlineTokens(md)[0].kind === tok.kind ? md : was;
+  }
+
+  function pieces(md) { return Core.parseInlineTokens(md).map(withoutGhosts); }
+
+  /** The Markdown with its ghosted words among the rest, reading as they did; null when it can't be. */
+  function unghosted(md) {
+    var all = pieces(md);
+    return readingAs(all.reduce(function (out, piece) { return out.concat(read(piece)); }, []), all.join(''));
   }
 
   /** The leaves whose text `holds` something cut at each space, so some of their words can take a format and others not. */
@@ -24512,7 +24568,7 @@ module.exports = {
     return { text: before + marked + after, start: start + size, end: start + marked.length - size };
   }
 
-  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, tailApart: tailApart, nearly: nearly, inSource: inSource };
+  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, cutAsShown: cutAsShown, unghosted: unghosted, tailApart: tailApart, nearly: nearly, inSource: inSource };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnFormatMarks = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -31698,8 +31754,8 @@ module.exports = {
 
   /** The blocks as a marked card: under the mark as the working .md has them, or, where that wouldn't read back the same, in it. */
   function marked(blocks) {
-    var md = Core.writeBlocks(blocks);
     var json = factsJson(blocks);
+    var md = Core.writeBlocks(fromJson(json)); // without the spaces at a paragraph's end, which reading it back drops
     if (!CUTS.test(md) && factsJson(Core.readBlocks(md)) === json) return '<!-- kept whole -->\n' + md;
     // Escaped, nothing in it ends the comment or the line.
     return '<!-- kept whole ' + json.replace(/[>\u2028\u2029]/g, function (ch) { return '\\u' + ('000' + ch.charCodeAt(0).toString(16)).slice(-4); }) + ' -->';
@@ -31717,10 +31773,18 @@ module.exports = {
     return Core.resolveCleanBlocks({ blocks: [block] }, { keepNotes: true, citations: 'keep' })[0];
   }
 
-  /** The words a block shows, as clean text; where it shows none, its first take that has some, or else its ghosted words. */
+  /** Every take of the words in a paragraph, one after another, in the place of the one showing. */
+  function everyTake(md) {
+    return Core.parseInlineTokens(md).map(function (tok) {
+      return tok.kind === 'alt' ? tok.options.join(' ') : Core.serializeInlineTokens([tok]);
+    }).join('');
+  }
+
+  /** The words a block shows, as clean text; where it shows none, its first take that has some, or else its ghosted words, or the takes not showing. */
   function faceOf(block) {
     var takes = [Core.shownVariant(block)].concat(block.variants);
     takes = takes.concat(takes.map(function (take) { return String(take).replace(/\{~~([\s\S]*?)~~\}/g, '$1'); }));
+    takes = takes.concat(takes.map(everyTake));
     for (var i = 0; i < takes.length; i += 1) {
       var clean = cleanOf(Object.assign({}, block, { variants: [takes[i]], activeVariant: 0, ghosted: false, fullwidth: false }));
       if (clean && clean.text.trim()) return clean;
@@ -31786,9 +31850,12 @@ module.exports = {
     return (wholeOf(text) ? write(Core.readBlocks(value)) : value) || text;
   }
 
+  /** Line breaks with nothing after them: without its line's end, a break's own backslash would be a letter. */
+  var LAST_BREAKS = /(?<!\\)((?:\\\\)*)(?:\\\n\s*)+$/;
+
   /** Part of a block's words, cut out of it: a paragraph with the takes and ghosted text in it, or a piece of code. */
   function part(block, md) {
-    if (block.type !== 'code') return Core.createBlock('p', [md.trim()]);
+    if (block.type !== 'code') return Core.createBlock('p', [md.replace(LAST_BREAKS, '$1').trim()]);
     return Object.assign(Core.createBlock('code', [md.replace(/\n$/, '')]), block.lang ? { lang: block.lang } : {});
   }
 
@@ -32971,6 +33038,11 @@ module.exports = {
     return CHANGING.test(c.id) || CHANGING_TOO.indexOf(c.id) !== -1;
   }
 
+  /** Whether a command acts on the page's words as takes, ghosted words or Overflow: it does nothing while Source is shown. */
+  function actsOnPage(c) {
+    return /^alt\./.test(c.id) || c.id === 'edit.ghost' || c.id === 'edit.sweep';
+  }
+
   /** The ids of the controls that run or stand for a command that changes the text. */
   function changingControls(list) {
     return (list || COMMANDS).filter(changesText).reduce(function (ids, c) {
@@ -33083,6 +33155,7 @@ module.exports = {
     GROUPS: GROUPS,
     COMMANDS: COMMANDS,
     changesText: changesText,
+    actsOnPage: actsOnPage,
     changingControls: changingControls,
     BROWSER_KEYS: BROWSER_KEYS,
     keyLabels: keyLabels,
@@ -33960,6 +34033,11 @@ module.exports = {
     return '“' + clipTake(words) + '” can’t be a take. ' + WHY_NOT;
   }
 
+  /** Said of words that can't be ghosted (Core.newGhostHolds). */
+  function notGhostedNote(words) {
+    return '“' + clipTake(words) + '” can’t be ghosted. Usually it is a {, {~~ or ~~} in this paragraph, which would be read with the ghost’s own marks.';
+  }
+
   function movedNote(wordings) {
     if (wordings.length === 1) return '“' + clipTake(wordings[0]) + '” can’t be a take, so it’s in Overflow';
     return wordings.length + ' takes couldn’t be stored, so they’re in Overflow';
@@ -33968,6 +34046,7 @@ module.exports = {
   var WriteOnAlternatives = {
     heldNote: heldNote,
     refusedNote: refusedNote,
+    notGhostedNote: notGhostedNote,
     movedNote: movedNote,
     addPlaceholder: addPlaceholder,
     isUntouched: isUntouched,
@@ -68740,7 +68819,7 @@ module.exports = {
 
     function sweepSelectionOrBlockToOverflow(explicitSelInfo) {
       var asked = explicitSelInfo && typeof explicitSelInfo.text === 'string' && (explicitSelInfo.range || explicitSelInfo.multiBlock);
-      var selInfo = asked ? explicitSelInfo : state.selectionState;
+      var selInfo = asked ? explicitSelInfo : app.chosenNow();
       if (!selInfo || !selInfo.text.trim()) return state.activeBlockId ? sweepBlockToOverflow(state.activeBlockId) : false;
       var doc = activeDoc();
       var cuts = cutsOfSelection(doc, selInfo);
@@ -71734,10 +71813,6 @@ module.exports = {
     return rest.toString().replace(NO_WIDTH, '').length === 0;
   }
 
-  function isSamePlace(a, b) {
-    return a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
-  }
-
   function putCaret(node, offset) {
     var range = document.createRange();
     range.setStart(node, offset);
@@ -71796,13 +71871,7 @@ module.exports = {
       app.scheduleSave();
     }
 
-    /** The words chosen now. The browser says a selection moved a moment after it has, and a key can come first: then the app still holds the last. */
-    function chosenWords() {
-      var held = state.selectionState;
-      var sel = window.getSelection();
-      if (held && held.range && sel.rangeCount && !isSamePlace(held.range, sel.getRangeAt(0))) app.updateSelectionToolbar();
-      return state.selectionState || app.expandCaretToWordIfCollapsed();
-    }
+    function chosenWords() { return app.chosenNow() || app.expandCaretToWordIfCollapsed(); }
 
     /** The caret in a paragraph with nothing selected: { range, editable }, or null. */
     function caretAlone() {
@@ -75583,14 +75652,20 @@ module.exports = {
   var Alternatives = root.WriteOnAlternatives;
   var Audio = root.WriteOnAudio;
   var Core = root.WriteOnCore;
+  var FormatMarks = root.WriteOnFormatMarks;
   var Formats = root.WriteOnFormats;
   var Toolbar = root.WriteOnToolbar;
 
+  // The words of a cut, without the spaces and line breaks at their edges.
+  var EDGES = /^((?:\\\n|\s)*)([\s\S]*?)((?:(?<!\\)\\\n|\s)*)$/;
   // A press on any of these inside a paragraph is theirs: no paragraphs are chosen.
   var OWN_PRESS = 'button, input, select, textarea, .wo-gutter-btn, .wo-alt, .wo-ghost, .wo-math, .wo-inline-image, .wo-spine-controls';
   var BLOCK = '.wo-block[data-block-id]';
-  var WORD_LETTER = /[A-Za-z0-9'\u2019-]/;
-  var WORD_EDGE = /['\u2019-]/; // in a word, never at its ends
+  // Letters and digits of any script, with their accents and joiners; an apostrophe or a hyphen is in a word, never at its ends.
+  var WORD_LETTERS = /[\p{L}\p{N}\p{M}\p{Join_Control}'\u2019-]+/gu;
+  var WORD = /[\p{L}\p{N}](?:.*[\p{L}\p{N}\p{M}])?/u;
+  var IN_SOURCE = 'Source shows the Markdown: go back to the page to do that';
+  var WHOLE_CODE = 'Words in code can\u2019t be ghosted, only all of it, from its menu';
 
   /** The nearest `selector` round a node; null for one that can't be asked, as the document can't. */
   function near(node, selector) { return node && node.closest ? node.closest(selector) : null; }
@@ -75625,13 +75700,9 @@ module.exports = {
 
   /** The word round a place in the text, { from, to }; null when it is in none. */
   function wordAround(text, at) {
-    var from = at;
-    var to = at;
-    while (from > 0 && WORD_LETTER.test(text[from - 1])) from -= 1;
-    while (to < text.length && WORD_LETTER.test(text[to])) to += 1;
-    while (from < to && WORD_EDGE.test(text[from])) from += 1;
-    while (to > from && WORD_EDGE.test(text[to - 1])) to -= 1;
-    return to > from ? { from: from, to: to } : null;
+    var run = Array.from(text.matchAll(WORD_LETTERS)).find(function (m) { return m.index <= at && at <= m.index + m[0].length; });
+    var word = run && WORD.exec(run[0]);
+    return word ? { from: run.index + word.index, to: run.index + word.index + word[0].length } : null;
   }
 
   function wordsOf(editable, range) {
@@ -75653,6 +75724,22 @@ module.exports = {
     over.setStart(node, word.from);
     over.setEnd(node, word.to);
     return wordsOf(editable, over);
+  }
+
+  function isSamePlace(a, b) {
+    return a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
+  }
+
+  function liveRange() {
+    var sel = window.getSelection();
+    return sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+  }
+
+  /** Whether what is held as chosen is still what is: paragraphs, or the words the selection is on; with no selection, those of a paragraph still on the page. */
+  function isStill(held) {
+    if (!held || !held.range) return Boolean(held);
+    var live = liveRange();
+    return live ? isSamePlace(held.range, live) : held.editable.isConnected;
   }
 
   function clearBrowserSelection() {
@@ -75901,8 +75988,34 @@ module.exports = {
       var range = sel.getRangeAt(0);
       if (!range.toString().trim()) return void nothingChosen();
       var chosen = chosenBy(range);
-      if (!chosen) return void hideToolbar();
+      if (!chosen) return void nothingChosen();
       showForWords(chosen, range);
+    }
+
+    /**
+     * What is chosen now, or null. The browser says a selection moved a moment after it has, and a key or a
+     * press can come first: then what is held is still the last.
+     */
+    function chosenNow() {
+      if (!isStill(state.selectionState)) updateSelectionToolbar();
+      return state.selectionState;
+    }
+
+    /** The caret or the selection as it is: what puts it back, where the page still holds it, once a field has had the focus. */
+    function keepPlace() {
+      var range = liveRange();
+      var kept = range && range.cloneRange();
+      return function () {
+        if (!kept || !el('editorContainer').contains(kept.startContainer)) return;
+        clearBrowserSelection();
+        window.getSelection().addRange(kept);
+      };
+    }
+
+    /** Asked by what acts on the page's words: true, and said, while Source is shown in the page's place. */
+    function refusesInSource() {
+      if (state.sourceMode) app.showToast(IN_SOURCE);
+      return state.sourceMode;
     }
 
     function showForWords(chosen, range) {
@@ -75928,6 +76041,7 @@ module.exports = {
 
     /** Format, on a phone: the selection toolbar (bold, italic, ghost, alternative) for the words at the caret. */
     function openFormatAtCaret() {
+      if (refusesInSource()) return;
       app.closeAllPopoversExcept(null);
       var info = expandCaretToWordIfCollapsed() || activeParagraph();
       if (!info) return void app.showToast('Put the caret in a paragraph to format it');
@@ -75944,16 +76058,17 @@ module.exports = {
       el('altNewInput').focus();
     }
 
-    /** The chosen words cut out of their paragraph, the spaces at their edges left outside. */
+    /** The chosen words cut out of their paragraph, the spaces and line breaks at their edges left outside. */
     function cutOut(selInfo) {
-      var parts = app.splitEditable(selInfo.editable, selInfo.range);
+      var parts = app.splitEditable(selInfo.editable, selInfo.range).asShown();
       // {~~ opens a ghost, so a take can't begin with struck words: struck words alone are taken unstruck.
-      var cut = /^(\s*)([\s\S]*?)(\s*)$/.exec(parts.selectedMd.replace(/^~~([^~\n]+)~~$/, '$1'));
+      var cut = EDGES.exec(parts.selectedMd.replace(/^~~([^~\n]+)~~$/, '$1'));
       return { parts: parts, before: parts.beforeMd + cut[1], words: cut[2], after: cut[3] + parts.afterMd };
     }
 
-    /** Whether the words are the whole of a paragraph long enough, or with takes enough, to have takes of its own. */
+    /** Whether the words are the whole of a paragraph long enough, or with takes enough, to have takes of its own. Code has no other kind: it holds no marks. */
     function isParagraph(block, cut) {
+      if (block.type === 'code') return true;
       return !cut.parts.beforeMd.trim() && !cut.parts.afterMd.trim() && (block.variants.length > 1 || Core.countWords(cut.words) >= 10);
     }
 
@@ -75975,9 +76090,14 @@ module.exports = {
       if (made) openTake(block.id, made);
     }
 
-    /** + Take: on a take its list, on a whole paragraph the paragraph's takes, else the words become a take. */
+    /** The paragraph the words chosen are in; null when they are in several. */
+    function blockWith(selInfo) {
+      return !selInfo.multiBlock && selInfo.editable && selInfo.range ? app.findBlock(app.activeDoc(), selInfo.blockId) : null;
+    }
+
+    /** + Take: on a take its list, on a whole paragraph or in code, the paragraph's takes, else the words become a take. */
     function makeInlineAltFromSelection(selInfo) {
-      var block = selInfo.editable && selInfo.range ? app.findBlock(app.activeDoc(), selInfo.blockId) : null;
+      var block = blockWith(selInfo);
       if (!block) return;
       var span = takeUnder(selInfo);
       if (span) {
@@ -75992,12 +76112,31 @@ module.exports = {
       el('altNewInput').focus();
     }
 
+    /** Add a take, by its key or from a list of commands: of the words chosen, the word at the caret, or the paragraph. */
+    function takeOfChosen() {
+      var info = chosenNow() || expandCaretToWordIfCollapsed();
+      if (info) makeInlineAltFromSelection(info);
+      else if (state.activeBlockId) app.openBlockAltPopover(state.activeBlockId);
+    }
+
+    /** What is said when the words can't be ghosted, or ''. */
+    function whyNotGhosted(block, parts, words) {
+      if (block.type === 'code') return WHOLE_CODE;
+      return words !== null && Core.newGhostHolds(parts.beforeMd, words, parts.afterMd) ? '' : Alternatives.notGhostedNote(parts.selectedMd);
+    }
+
+    /** The words ghosted; or, said, why they can't be. False when there are none. */
     function ghostInlineSelection(selInfo) {
-      var block = selInfo.editable && selInfo.range ? app.findBlock(app.activeDoc(), selInfo.blockId) : null;
-      var parts = block && app.splitEditable(selInfo.editable, selInfo.range);
+      var block = blockWith(selInfo);
+      var parts = block && app.splitEditable(selInfo.editable, selInfo.range).asShown();
       if (!parts || !parts.selectedMd.trim()) return false;
+      var words = FormatMarks.unghosted(parts.selectedMd); // no ghost inside a ghost
+      var why = whyNotGhosted(block, parts, words);
+      if (why) {
+        app.showToast(why);
+        return true;
+      }
       app.pushUndoSnapshot();
-      var words = parts.selectedMd.replace(/\{~~([\s\S]*?)~~\}/g, '$1'); // no ghost inside a ghost
       block.variants[block.activeVariant] = parts.beforeMd + '{~~' + words + '~~}' + parts.afterMd;
       app.markSessionActivity(block.id, 'ghosted');
       app.recordHistorySnapshot('Ghosted selection');
@@ -76028,7 +76167,7 @@ module.exports = {
 
     /** Ghost: the paragraphs or the words chosen, else the paragraph with the caret. */
     function ghostSelectionOrActiveBlock() {
-      var chosen = state.selectionState;
+      var chosen = chosenNow();
       if (chosen && chosen.multiBlock && ghostParagraphs(chosen)) return true;
       if (chosen && chosen.text.trim() && ghostInlineSelection(chosen)) return true;
       return state.activeBlockId ? toggleGhostBlock(state.activeBlockId) : false;
@@ -76054,7 +76193,7 @@ module.exports = {
     function takeWith(then) {
       return function (ev) {
         ev.stopPropagation();
-        var info = state.selectionState || expandCaretToWordIfCollapsed();
+        var info = chosenNow() || expandCaretToWordIfCollapsed();
         if (!info || info.multiBlock) return;
         makeInlineAltFromSelection(info);
         then();
@@ -76094,6 +76233,7 @@ module.exports = {
     return {
       bind: bind,
       bindChoosing: bindChoosing,
+      chosenNow: chosenNow,
       clearBrowserSelection: clearBrowserSelection,
       clearMultiBlockSelection: clearMultiBlockSelection,
       deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
@@ -76103,12 +76243,15 @@ module.exports = {
       getMultiSelectedText: getMultiSelectedText,
       ghostInlineSelection: ghostInlineSelection,
       ghostSelectionOrActiveBlock: ghostSelectionOrActiveBlock,
+      keepPlace: keepPlace,
       keepSelection: keepSelection,
       makeInlineAltFromSelection: makeInlineAltFromSelection,
       openFormatAtCaret: openFormatAtCaret,
       positionFloatingElement: positionFloatingElement,
       refreshMultiBlockSelectionClasses: refreshMultiBlockSelectionClasses,
+      refusesInSource: refusesInSource,
       setMultiBlockSelection: setMultiBlockSelection,
+      takeOfChosen: takeOfChosen,
       toggleGhostBlock: toggleGhostBlock,
       updateSelectionToolbar: updateSelectionToolbar
     };
@@ -77189,9 +77332,10 @@ module.exports = {
   /** The page's own piece the node is in, or null: the outermost, for a picture or an equation may be in ghosted words or a take. */
   var findAtomicTokenInEditable = root.WriteOnWordPlaces.pieceRound;
 
-  /** The range, or one that takes in whole any piece either of its ends is inside. */
+  /** The range, or one that takes in whole any piece either of its ends is inside. What it holds past the paragraph is left out. */
   function roundPieces(range, editable) {
     var whole = range.cloneRange();
+    if (!editable.contains(whole.endContainer)) whole.setEnd(editable, editable.childNodes.length);
     var startAtom = findAtomicTokenInEditable(whole.startContainer, editable);
     var endAtom = findAtomicTokenInEditable(whole.endContainer, editable);
     if (startAtom) whole.setStartBefore(startAtom);
@@ -77477,6 +77621,11 @@ module.exports = {
         range: normRange,
         from: measureVisibleOffsetAtBoundary(editable, normRange.startContainer, normRange.startOffset),
         to: measureVisibleOffsetAtBoundary(editable, normRange.endContainer, normRange.endOffset),
+        /** The three as { beforeMd, selectedMd, afterMd }, each reading as the page shows it now, for what goes between other marks. */
+        asShown: function () {
+          var cut = FormatMarks.cutAsShown(leaves, parts);
+          return { beforeMd: app.hiddenQuoteMark(editable) + cut[0], selectedMd: cut[1], afterMd: app.withQuoteClosing(editable, cut[2]) };
+        },
         toggle: function (format) { return toggledPart(editable, leaves, parts, format); },
         format: partFormat(editable, leaves)
       };
@@ -78565,11 +78714,11 @@ module.exports = {
   var clearMultiBlockSelection = selectionUi.clearMultiBlockSelection;
   var deleteMultiSelectedBlocks = selectionUi.deleteMultiSelectedBlocks;
   var expandCaretToWordIfCollapsed = selectionUi.expandCaretToWordIfCollapsed;
-  var makeInlineAltFromSelection = selectionUi.makeInlineAltFromSelection;
   var positionFloatingElement = selectionUi.positionFloatingElement;
   var toggleGhostBlock = selectionUi.toggleGhostBlock;
   var updateSelectionToolbar = selectionUi.updateSelectionToolbar;
   Object.assign(appContext, {
+    chosenNow: selectionUi.chosenNow,
     clearBrowserSelection: selectionUi.clearBrowserSelection,
     clearMultiBlockSelection: clearMultiBlockSelection,
     deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
@@ -78578,7 +78727,7 @@ module.exports = {
     getMultiSelectedText: selectionUi.getMultiSelectedText,
     ghostInlineSelection: selectionUi.ghostInlineSelection,
     ghostSelectionOrActiveBlock: selectionUi.ghostSelectionOrActiveBlock,
-    makeInlineAltFromSelection: makeInlineAltFromSelection,
+    makeInlineAltFromSelection: selectionUi.makeInlineAltFromSelection,
     positionFloatingElement: positionFloatingElement,
     refreshMultiBlockSelectionClasses: selectionUi.refreshMultiBlockSelectionClasses,
     setMultiBlockSelection: selectionUi.setMultiBlockSelection,
@@ -81192,7 +81341,7 @@ module.exports = {
   }
 
   // Command palette (Ctrl+K / Cmd+K): the registry in src/commands.js, grouped and fuzzy-matched.
-  var palette = { results: [], index: -1 };
+  var palette = { results: [], index: -1, backToPlace: null };
 
   function inFormField() {
     var ae = document.activeElement;
@@ -81277,11 +81426,7 @@ module.exports = {
     undo: performUndo,
     redo: performRedo,
     publishBlog: function () { openPublishModal('ghost'); },
-    inlineAlt: function () {
-      var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
-      if (selInfo) makeInlineAltFromSelection(selInfo);
-      else if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
-    },
+    inlineAlt: selectionUi.takeOfChosen,
     paragraphAlt: function () {
       if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
     },
@@ -81342,6 +81487,7 @@ module.exports = {
       return;
     }
     if (Commands.changesText(cmd) && finishUi.refuses()) return;
+    if (Commands.actsOnPage(cmd) && selectionUi.refusesInSource()) return;
     if (cmd.run) {
       commandActions[cmd.run]();
       return;
@@ -81490,6 +81636,7 @@ module.exports = {
     }
     if (activeModalContext) return;
     closeAllPopoversExcept(null);
+    palette.backToPlace = selectionUi.keepPlace(); // a command chosen here acts on what was chosen before its field had the focus
     el('paletteInput').value = '';
     renderPalette();
     openAccessibleModal('commandPalette', document.activeElement);
@@ -81500,6 +81647,7 @@ module.exports = {
     var cmd = palette.results[index];
     if (!cmd) return;
     closeAccessibleModal('commandPalette');
+    palette.backToPlace();
     runCommand(cmd);
   }
 
