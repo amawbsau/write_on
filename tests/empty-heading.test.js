@@ -1,7 +1,8 @@
 'use strict';
 
 // A heading whose words are all taken away (stream #188, empty-heading) is still that heading when
-// its .md is read back, at every level; and a paragraph that says only ## is still that paragraph.
+// its .md is read back, at every level; a paragraph that says only ## is still that paragraph; and
+// a list item or a quotation with an empty take is still what it was.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
@@ -131,4 +132,65 @@ test('an Overflow card that says only ## is words, and one that keeps an emptied
   var card = Cards.write(takes);
   assert.equal(card, '<!-- kept whole -->\n:::alt\n## \n---\n## two\n:::');
   assert.deepEqual(Cards.read(card).map(shape), takes.map(shape));
+});
+
+/* A list item or a quotation with an empty take ------------------------------------------- */
+
+var TAKES = [['', 'two'], ['one', ''], ['', 'two', 'three'], ['one', '', 'three'], ['one', 'two', ''], ['', '', 'three']];
+
+/** Every one of TAKES, each take showing in turn, ghosted and not. */
+function eachShowing(check) {
+  TAKES.forEach(function (takes) {
+    takes.forEach(function (_, at) {
+      [false, true].forEach(function (ghosted) { check(takes, { activeVariant: at, ghosted: ghosted }); });
+    });
+  });
+}
+
+function listShape(b) {
+  return shape(b).concat([b.indent || 0, b.start === undefined ? 1 : b.start]);
+}
+
+function listsComeBack(blocks) {
+  var md = Core.serializeWorkingMarkdown(draft(blocks, 'T'));
+  [md, trimmedLines(md)].forEach(function (text) {
+    assert.deepEqual(Core.parseWorkingMarkdown(text).blocks.map(listShape), blocks.map(listShape), JSON.stringify(text));
+  });
+}
+
+test('a list item or a quotation with an empty take comes back as it was, wherever the take is', function () {
+  eachShowing(function (takes, more) {
+    ['ul', 'ol', 'quote'].forEach(function (type) {
+      comeBack([block('p', 'before'), block(type, takes, more), block('p', 'after')], 'With takes');
+      comeBack([block(type, takes, Object.assign({ fullwidth: true }, more))]);
+    });
+  });
+});
+
+test('a nested item with an empty take keeps its level, and a numbered list its start', function () {
+  eachShowing(function (takes, more) {
+    ['ul', 'ol'].forEach(function (type) {
+      listsComeBack([block(type, 'above'), block(type, takes, Object.assign({ indent: 1 }, more)), block(type, 'below', { indent: 2 })]);
+    });
+    listsComeBack([block('ol', takes, Object.assign({ start: 4 }, more)), block('ol', 'next')]);
+    listsComeBack([block('ol', 'first', { start: 1986 }), block('ol', takes, more), block('ol', 'last')]);
+  });
+});
+
+test('an item whose takes are all empty comes back while the space after its marks is there', function () {
+  comeBackAsSaved([block('ul', ['', ''])]);
+  comeBackAsSaved([block('ol', ['', ''], { activeVariant: 1 })]);
+});
+
+function comeBackAsSaved(blocks) {
+  assert.deepEqual(Core.readBlocks(Core.writeBlocks(blocks)).map(shape), blocks.map(shape));
+}
+
+test('a paragraph\'s take that says only a list\'s mark stays words', function () {
+  ['-', '*', '+', '1.', '12.'].forEach(function (mark) {
+    [[mark, 'words'], ['words', mark], [mark, mark], ['', mark], [mark, ''], [mark, 'words', mark]].forEach(function (takes) {
+      comeBack([block('p', takes, { activeVariant: 1 })]);
+    });
+    assert.equal(Core.writeBlocks([block('p', mark)]), mark, 'written as it was');
+  });
 });

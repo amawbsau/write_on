@@ -23949,12 +23949,27 @@ module.exports = {
     };
   }
 
-  /** Each take's { type, text }. A heading's takes all have its marks, so ## alone among others is words. */
+  // What a heading's or a list item's line begins with, alone when it has no words.
+  var TAKE_MARK = /^\s*(#{1,6}|[-*+]|\d+\.)(?=\s|$)/;
+  var ITEM_LINE = /^\s*(?:[-*+]|\d+\.)[ \t]/;
+
+  /**
+   * The mark all these takes begin with, as the app writes a heading's or a list item's, or null: a
+   * mark alone is then a take with no words. A - or 1. can be a paragraph's word, so a list's mark
+   * counts only where the space after it is still there in one of the takes.
+   */
+  function sharedMark(takes) {
+    var marks = takes.map(function (take) { return (TAKE_MARK.exec(take) || [])[1]; });
+    if (!marks[0] || marks.some(function (mark) { return mark !== marks[0]; })) return null;
+    return marks[0][0] === '#' || takes.some(function (take) { return ITEM_LINE.test(take); }) ? marks[0] : null;
+  }
+
+  /** Each take's { type, text }, from its lines as they stand in the file. */
   function readTakes(takes) {
-    var marks = takes.map(function (take) { return (HEADING_LINE.exec(take) || [])[1]; });
-    var heading = marks[0] && marks.every(function (m) { return m === marks[0]; });
-    return takes.map(function (take) {
-      if (heading) return { type: 'h' + marks[0].length, text: take.slice(marks[0].length).trim() };
+    var mark = sharedMark(takes);
+    return takes.map(function (raw) {
+      var take = raw.trim();
+      if (take === mark) return { type: stripBlockPrefix(mark + ' x').type, text: '' };
       var stripped = stripBlockPrefix(take);
       return stripped.type === 'p' ? Object.assign(stripped, { text: readSigns(stripped.text) }) : stripped;
     });
@@ -23967,13 +23982,13 @@ module.exports = {
     for (var i = 0; i < lines.length; i += 1) {
       inCode = codeFenceState(inCode, lines[i]);
       if (!inCode && lines[i].trim() === '---') {
-        variantsRaw.push(current.join('\n').trim());
+        variantsRaw.push(current.join('\n'));
         current = [];
       } else {
         current.push(lines[i]);
       }
     }
-    variantsRaw.push(current.join('\n').trim());
+    variantsRaw.push(current.join('\n'));
 
     var stripped = readTakes(variantsRaw);
     var first = stripped[0];
@@ -23984,7 +23999,7 @@ module.exports = {
     }
     var block = createBlock(first.type, variants, active, false);
     if (first.lang) block.lang = first.lang;
-    listShape(block, Formats.listItem(lines.filter(function (l) { return l.trim(); })[0]), ctx);
+    listShape(block, Formats.listItem(lines.filter(function (l) { return l.trim(); })[0] + ' '), ctx); // a mark alone may have lost its space
     return block;
   }
 

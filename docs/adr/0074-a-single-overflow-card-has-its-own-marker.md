@@ -25,3 +25,5 @@ In the working `.md`, Overflow cards sit under `<!-- overflow -->` with `<!-- ca
 A heading with no words is read as that heading at every level, whether or not the space after its `##` is still there, as CommonMark reads it. So that a paragraph (or a take of one) that says only `#` to `######` isn't taken for one, it is written `\##`, the escape the reader already knew (ADR 0031), and read back without the backslash; an older app shows it as `##`. `forComparing` leaves that backslash out too, for the reason in decision 4.
 
 In a file saved before, `##` alone on its line could be either. It is read as a heading: that is what a file left by the fault, or trimmed by another editor, holds far more often, and what other Markdown apps show. Among takes that don't all have the same marks it is words, as a heading's takes all have them.
+
+A list item's takes are read the same way, with nothing new written: where they all begin with the same mark (`-`, or one number), a mark alone is a take with no words. As `-` or `1.` can also be a paragraph's words, that holds only where the space after the mark is still there in one of the takes; else they stay words.
