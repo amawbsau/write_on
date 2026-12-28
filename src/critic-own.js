@@ -19,9 +19,11 @@
   var APART = '\uE017'; // cuts what only looks like a mark in the writer's words, while a reviewer's are read
   var NOTED = '\uE018'; // where a paragraph's note of the outline was
   var TAG_AT = '\uE019'; // round a tag's number, while the writer's code is looked for
+  var WHOLE = '\uE01A'; // round a block put back, whose own code is no concern of what is after it
+  var WHOLE_ONES = /\uE01A[^\uE01A]*\uE01A/g;
   var NUMBERED = /\uE019(\d+)\uE019/g;
   var HAS_NOTE = /^(?:\uE019\d+\uE019)?\uE018/;
-  var STANDS_IN = /[\uE010-\uE019]/;
+  var STANDS_IN = /[\uE010-\uE01A]/;
   var GHOSTS = /\{~~((?:(?!~~\})[^])*)~~\}/g;
   var MARKLIKE = /\{(?=\+\+|--|~~|>>|==)|~(?=>)|\+(?=\+\})|-(?=-\})|~(?=~\})|<(?=<\})|=(?==\})/g;
   var MARKLIKE_IN_LINE = new RegExp(MARKLIKE.source + '|`(?=``)|~(?=~~)', 'g'); // and a code block's fence
@@ -261,7 +263,7 @@
     }
     put(s, piece.between);
     if (s.line.replace(NUMBERED, '').trim()) put(s, '\n\n');
-    put(s, (place.before.trim() ? place.before + '\n\n' : place.start ? '\n' : '') + text + '\n');
+    put(s, (place.before.trim() ? place.before + '\n\n' : place.start ? '\n' : '') + WHOLE + text + WHOLE + '\n');
     return place.start;
   }
 
@@ -320,7 +322,8 @@
   }
 
   /** The tags less those that turned out to be in the writer's code: with a reviewer's marks refused, since one can cut a fence, and as they stand. */
-  function outsideCode(tags, out) {
+  function outsideCode(tags, read) {
+    var out = read.replace(WHOLE_ONES, '');
     var typed = inCode(out);
     var refused = Object.keys(typed).length ? inCode(CriticMarks.refusedPlaces(out).text) : {};
     return tags.filter(function (_, i) { return !(typed[i] && refused[i]); });
@@ -342,7 +345,7 @@
     var outside = outsideCode(tags, s.out);
     if (outside.length < tags.length) s = readTags(body, outside, Core, pasted);
     if (!s.read) return Object.assign(as, { tags: outside.length });
-    return { text: s.out.replace(NUMBERED, '') + text.slice(body.length), tags: outside.length, read: s.read, sent: s.sent, notes: s.notes };
+    return { text: s.out.replace(NUMBERED, '').split(WHOLE).join('') + text.slice(body.length), tags: outside.length, read: s.read, sent: s.sent, notes: s.notes };
   }
 
   /** The marks no piece could hold put under the text, each in a code block of its own; above it where the text's own code never closes. */

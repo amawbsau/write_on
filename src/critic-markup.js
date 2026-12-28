@@ -182,10 +182,10 @@
     return Tables.map(raw, function (cell) { return Core.resolveInlineClean(cell); });
   }
 
-  /** Whether a reviewer's marks, or a tag, would be found in a code block of the writer's. */
-  function looksMarked(code, Core) {
-    var found = CriticMarks.find(Core.formatBlockWithPrefix('code', code));
-    return CriticMarks.count(found.marks) + found.unclosed.length + Tags.find(code).length > 0;
+  /** Whether a reviewer's marks, or a tag, would be found in a block that has none. */
+  function looksMarked(text) {
+    var found = CriticMarks.find(text);
+    return CriticMarks.count(found.marks) + found.unclosed.length + Tags.find(text).length > 0;
   }
 
   /** A table or a code block as it shows, line for line, and, where that doesn't say all of it, a tag on a line of its own. */
@@ -193,8 +193,8 @@
     var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))];
     var isTable = b.type === 'table';
     var text = isTable ? taggedText(raw, Core) : raw;
-    var saysAll = b.variants.length === 1 && (isTable ? Own.tidy(Own.restore(text, Core).text) === raw : b.type === 'hr' || !looksMarked(raw, Core));
-    if (saysAll) return [shell(b, b.type, text)];
+    var saysAll = isTable ? Own.tidy(Own.restore(text, Core).text) === raw : !looksMarked(Core.formatBlockWithPrefix(b.type, raw, null, b));
+    if (saysAll && b.variants.length === 1) return [shell(b, b.type, text)];
     var shown = shell(b, b.type, isTable ? settledTable(raw, Core) : raw);
     var tag = Tags.write({ kind: 'block' }, [Core.formatBlockWithPrefix(b.type, shown.text, null, b)], written(b, Core));
     return [shown, { id: b.id, type: 'p', text: tag, fullwidth: b.fullwidth }];
