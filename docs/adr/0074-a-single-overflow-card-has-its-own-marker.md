@@ -27,3 +27,5 @@ A heading with no words is read as that heading at every level, whether or not t
 In a file saved before, `##` alone on its line could be either. It is read as a heading: that is what a file left by the fault, or trimmed by another editor, holds far more often, and what other Markdown apps show. Among takes that don't all have the same marks it is words, as a heading's takes all have them.
 
 A list item's takes are read the same way, with nothing new written: where they all begin with the same mark (`-`, or one number), a mark alone is a take with no words. As `-` or `1.` can also be a paragraph's words, that holds only where the space after the mark is still there in one of the takes; else they stay words.
+
+A quotation's takes had each lost only their first line's `>`, so one with a line break in it gained a `>` at every opening. Each line's own `>` now goes, and nothing else: what is written hasn't changed, and a `>` the writer typed, or one gained before this, stays.

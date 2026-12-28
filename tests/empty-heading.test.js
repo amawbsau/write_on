@@ -194,3 +194,56 @@ test('a paragraph\'s take that says only a list\'s mark stays words', function (
     assert.equal(Core.writeBlocks([block('p', mark)]), mark, 'written as it was');
   });
 });
+
+/* Takes with line breaks in them ----------------------------------------------------------- */
+
+/** Written and read back five times over, from a whole .md: the same each time. */
+function staysTheSame(blocks) {
+  var want = blocks.map(shape);
+  var now = blocks;
+  for (var n = 0; n < 5; n += 1) {
+    now = Core.parseWorkingMarkdown(Core.serializeWorkingMarkdown(draft(now, 'T'))).blocks;
+    assert.deepEqual(now.map(shape), want, 'reading ' + (n + 1));
+  }
+}
+
+function eachWay(type, takes) {
+  takes.forEach(function (_, at) {
+    [{}, { ghosted: true }, { fullwidth: true }].forEach(function (more) {
+      staysTheSame([block('p', 'before'), block(type, takes, Object.assign({ activeVariant: at }, more)), block('p', 'after')]);
+    });
+  });
+}
+
+var BROKEN = [
+  ['one\\\ntwo', 'words'],
+  ['words', 'one\\\ntwo\\\nthree', 'more'],
+  ['words', '', 'one\\\ntwo'],
+  ['', 'one\\\ntwo'],
+  ['one\\\ntwo', 'three\\\n\\\nfour', '']
+];
+
+test('a take with line breaks in it stays the same however often it is saved and opened, in every kind of block', function () {
+  ['quote', 'p', 'ul', 'ol', 'h1', 'h3'].forEach(function (type) {
+    BROKEN.forEach(function (takes) { eachWay(type, takes); });
+  });
+});
+
+test('a quotation\'s takes keep the writer\'s own marks: > at the start of a line, and quotation marks', function () {
+  [
+    ['one\\\n> two', 'words'],
+    ['> one\\\n> two\\\nthree', 'one\\\n>two'],
+    ['words', 'one\\\n> > two', ''],
+    ['\u201Cone\\\ntwo\u201D', '"three\\\n> four"']
+  ].forEach(function (takes) { eachWay('quote', takes); });
+});
+
+test('a quotation that had gained > signs opens with those its text now has, and gains no more', function () {
+  var read = Core.readBlocks(':::alt\n> one\\\n> > two\n---\n> words\n:::');
+  assert.deepEqual(read.map(shape), [block('quote', ['one\\\n> two', 'words'])].map(shape));
+  staysTheSame(read);
+});
+
+test('a paragraph\'s take that begins with > in a line of its own, among takes that don\'t, is read as it was', function () {
+  assert.deepEqual(Core.readBlocks(':::alt\nwords\n---\none\\\n> two\n:::').map(shape), [block('p', ['words', 'one\\\n> two'])].map(shape));
+});

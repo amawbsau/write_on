@@ -23964,8 +23964,14 @@ module.exports = {
     return marks[0][0] === '#' || takes.some(function (take) { return ITEM_LINE.test(take); }) ? marks[0] : null;
   }
 
+  /** A quotation's take: every line of it has a > of its own, as the app writes them, and what follows is the writer's. */
+  function readQuoteTake(take) {
+    return { type: 'quote', text: take.split('\n').map(function (line) { return line.replace(/^>\s?/, ''); }).join('\n') };
+  }
+
   /** Each take's { type, text }, from its lines as they stand in the file. */
   function readTakes(takes) {
+    if (takes.every(function (take) { return /^\s*>/.test(take); })) return takes.map(function (take) { return readQuoteTake(take.trim()); });
     var mark = sharedMark(takes);
     return takes.map(function (raw) {
       var take = raw.trim();
