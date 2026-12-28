@@ -27,7 +27,7 @@ function settle() {
 
 var DRAFT = '# Review\n\nThe plan is {quick || >fast} and {~~very~~} cheap^[Says who?].\n\nThe second paragraph.\n';
 var EXPECTED = '# Review\n\nThe plan is {~~quick~>fast~~}{>>wo:take 2/2 fqtu3n<<} and {--very--}{>>wo:ghost 0x5hav<<} cheap{>>Says who?<<}{>>wo:side gg52rn<<}.\n\n' +
-  'The second paragraph. {>>Why it is here.<<}{>>wo:outline 1mixt7<<}\n';
+  'The second paragraph. {>>Why it is here.<<}{>>wo:outline 1mixt7<<}\n\n{>>wo:all ghost 1, outline 1, side 1, take 1 a3owwp<<}\n';
 
 test('File exports the draft as CriticMarkup, after the check lists what is still open', async function () {
   var ctx = open();

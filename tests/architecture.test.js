@@ -93,6 +93,7 @@ var LOGIC_MODULES = {
   'src/preflight.js': [],
   'src/notes.js': [],
   'src/critic-markup.js': [],
+  'src/critic-plain.js': [], // the export with no tags, 1.0.1's code (ADR 0092)
   'src/critic-marks.js': [], // where a reviewer's marks are in a text (ADR 0079)
   'src/critic-tags.js': [], // the tags the export puts after the writer's own pieces (ADR 0092)
   'src/critic-own.js': [], // those pieces found again in a file (ADR 0092)

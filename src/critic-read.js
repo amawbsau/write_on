@@ -267,7 +267,10 @@
    * marks say: settled each way, the blocks each side comes to, to the letter, but for those notes; and
    * whether, those notes in it, it is read again as it is once saved.
    */
-  function comesOut(marked, sides, made, notes, Core) {
+  function comesOut(asRead, sidesRead, made, notes, Core) {
+    // As the draft will have it: the letters that keep the writer's own pieces apart meanwhile are no part of that.
+    var marked = CriticOwn.tidy(asRead);
+    var sides = sidesRead.map(CriticOwn.tidy);
     var theirs = blocksOf(marked, Core);
     var blocks = blocksOf(Marks.strip(marked), Core);
     var held = Marks.claim(blocks, theirs, Core);
@@ -479,7 +482,7 @@
     var held = [];
     bare.split(/\n[ \t]*\n/).forEach(function (para) {
       if (para.indexOf(HELD) === -1) return;
-      Core.parseInlineTokens(para).forEach(function (tok) {
+      Core.parseInlineTokens(CriticOwn.tidy(para)).forEach(function (tok) {
         for (var n = JSON.stringify(tok).split(HELD).length - 1; n > 0; n -= 1) held.push(tok.kind !== 'text');
       });
     });
@@ -652,26 +655,29 @@
 
   /**
    * A text with a reviewer's marks as the working .md has them: { text, marked, changes, comments,
-   * plain, moved, far, wordings, unsafe, tags, loose, notes }. `marked` is the text with each piece marked for src/review-marks.js, never for
+   * plain, moved, far, wordings, unsafe, tags, loose, notes, sent, tally, told }. `marked` is the text with each piece marked for src/review-marks.js, never for
    * a draft; `plain`, marks left as they were typed,
    * those in the Overflow under the draft too, and `moved` those of them now on lines of their own. Text with no marks comes back as it was.
    * `tags` says the export tagged the writer's own pieces (src/critic-own.js): those are the writer's again, and no change; `loose` is how
-   * many of the tags agreed with none; `notes`, the outline's, { block, note } each. Pasted (`pasted`), those are comments.
+   * many of the tags agreed with none; `notes`, the outline's, { block, note } each; `sent`, how many of the marks moved were in a piece of the writer's; `tally`, what is amiss with the
+   * tags as a whole; `told`, that they say of every piece of the writer's that it is one. Pasted (`pasted`), those are comments.
    */
   function read(text, Core, pasted) {
     var own = CriticOwn.restore(String(text == null ? '' : text), Core, pasted);
-    var as = Object.assign(readMarks(own.text, Core), { tags: own.tags, loose: own.tags - own.read, notes: [] });
+    var as = Object.assign(readMarks(own.text, Core), {
+      tags: own.tags, loose: own.tags - own.read, notes: [], sent: 0, tally: own.tally, told: own.tags > 0 && !own.tally && !own.untagged
+    });
     if (!own.read) return as;
     if (own.notes.length) as.notes = CriticOwn.noted(blocksOf(as.text, Core), own.notes);
-    var sent = own.sent.reduce(function (n, mark) { return n + marksIn(mark); }, 0);
-    if (sent) Object.assign(as, { plain: as.plain + sent, moved: as.moved + sent, far: as.far || 'end' });
+    as.sent = own.sent.reduce(function (n, one) { return n + one.marks; }, 0);
+    if (as.sent) Object.assign(as, { plain: as.plain + as.sent, moved: as.moved + as.sent, far: as.far || 'end' });
     ['text', 'marked'].forEach(function (name) { as[name] = CriticOwn.putSent(CriticOwn.tidy(as[name]), own.sent, Core); });
     return as;
   }
 
-  /** Whether a reading found a reviewer's marks. */
+  /** Whether a reading found a reviewer's marks, or some of the writer's own gone: what is to be said. */
   function found(review) {
-    return review.changes + review.comments + review.plain > 0;
+    return review.changes + review.comments + review.plain > 0 || Boolean(review.tally);
   }
 
   /* In words ----------------------------------------------------------------------------------- */
@@ -698,7 +704,7 @@
   function changeWords(review, unsure) {
     if (!review.changes) return '';
     return ' Each change is a take or ghosted words: click one to choose.' +
-      ' Take all and Refuse all settle every change here' + (review.tags ? '' : ', your own takes and ghosted words too if this came from your export') + '.' + unsureWords(unsure);
+      ' Take all and Refuse all settle every change here' + (review.told ? '' : ', your own takes and ghosted words too if this came from your export') + '.' + unsureWords(unsure);
   }
 
   /** How many of the marks left are tags of the export's that fit nothing beside them any more: what they were on is read as a reviewer's. */
@@ -706,6 +712,29 @@
     if (!n) return '';
     return ' ' + (n === 1 ? '1 of those is a tag (“wo:…”) your export put after a take, ghosted words or a note of yours: it' : n + ' of those are tags (“wo:…”) your export put after takes, ghosted words or notes of yours: they') +
       ' no longer fit' + (n === 1 ? 's' : '') + ' what stands there, so that counts as the reviewer’s.';
+  }
+
+  /** The notice's first words where there is no change or comment to count. */
+  function startWords(review, pasted) {
+    return (pasted ? 'What you pasted' : 'This file') + (review.tally && !review.plain ? ' is an export of yours, changed since.' : ' has a reviewer’s kind of marks in it.');
+  }
+
+  function sentWords(n) {
+    if (!n) return '';
+    return n === 1 ? ' One that was inside a piece of your own is there with the words it stood in.' : ' ' + n + ' that were inside pieces of your own are there with the words they stood in.';
+  }
+
+  /** Said where the tags of the writer's own pieces don't add up to those the export wrote: none is ever missing, or there twice, in silence. */
+  function tallyWords(tally) {
+    if (!tally) return '';
+    var gone = tally.missing;
+    var lost = [
+      gone.hidden && plural(gone.hidden, 'ghosted code block, table or rule').replace(/(block|table|rule)s$/, '$1'),
+      gone.block && 'the other takes of ' + plural(gone.block, 'table or code block')
+    ].filter(Boolean).join(' and ');
+    var said = tally.wrote === null ? ' The last line of your export, which says how many pieces of your own it has, is gone' :
+      ' Your export tagged ' + tally.wrote + ' pieces of your own, and ' + (tally.has === tally.wrote ? 'not the same ones are' : tally.has + (tally.has === 1 ? ' tag is' : ' tags are')) + ' here';
+    return said + ', so some may be missing, there twice, or counted as changes.' + (lost ? ' Not here: ' + lost + '.' : '');
   }
 
   /** Said as the notice is hidden, `n` changes still open. */
@@ -737,12 +766,11 @@
     if (review.unsafe) return (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: ' + plural(review.plain, 'mark') + '.';
     var is = Object.assign({}, review, now);
     var counts = countWords(review, is);
-    var said = counts ? 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + counts + '.' :
-      (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it.';
+    var said = counts ? 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + counts + '.' : startWords(review, pasted);
     said += changeWords(is, unsure) + commentWords(is);
     if (review.plain) said += ' ' + plural(review.plain, 'mark') + ' couldn’t be read, so ' + (review.plain === 1 ? 'it is' : 'they are') + ' in the text as typed.';
     if (review.plain) said += looseWords(review.loose);
-    return said + movedWords(review.moved, review.plain, review.far);
+    return said + movedWords(review.moved, review.plain, review.far) + sentWords(review.sent) + tallyWords(review.tally);
   }
 
   function leftWords(which, n, why) {

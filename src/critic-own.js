@@ -188,12 +188,17 @@
     }));
   }
 
-  /** A reviewer's marks in a piece sent to the end of the text: `s.sent`. */
-  function sendAway(s, words) {
-    words.slice().reverse().forEach(function (text) {
-      CriticMarks.refusedPlaces(text).marks.slice().reverse().forEach(function (m) {
-        s.sent.unshift(text.slice(m.start, m.end));
-      });
+  /** The last few words of the writer's before a place, on its line. */
+  function wordsBefore(s, at) {
+    var head = s.src.slice(Math.max(lineStart(s, at), at - 400), at);
+    return /(?:[^ \n]+ +){0,6}[^ \n]*$/.exec(CriticMarks.refusedPlaces(head).text)[0];
+  }
+
+  /** A piece with a reviewer's marks in it, as it stood in the file, sent to the end of the text (`s.sent`), after the words before it, so that the writer can find the place. */
+  function sendAway(s, piece) {
+    s.sent.unshift({
+      text: wordsBefore(s, piece.start) + s.src.slice(piece.start, s.end - piece.between.length),
+      marks: piece.words.reduce(function (n, words) { return n + CriticMarks.count(CriticMarks.refusedPlaces(words).marks); }, 0)
     });
   }
 
@@ -204,19 +209,31 @@
     if (piece.marked === piece.text) return safe;
     var marked = piece.marked === null || safe !== text ? null : put(piece.marked);
     if (marked !== null && shape(marked, s.Core) === shape(text, s.Core)) return marked;
-    sendAway(s, piece.words);
+    sendAway(s, piece);
     return safe;
   }
 
-  /** The start of the line a place is on, and what stands before it there: a block's own mark, `prefix`, and a reviewer's marks, `before`. */
+  /**
+   * The start of the line a place is on, and what stands before it there: a block's own mark, `prefix`, and
+   * a reviewer's marks, `before`. null when words of the writer's do: a block of the draft's has a line of its own.
+   */
   function lineOf(s, at) {
     var start = lineStart(s, at);
     var head = s.src.slice(Math.max(start, s.floor), at);
-    var mark = LINE_MARK.exec(CriticMarks.refusedPlaces(head).text.replace(EDGES, ''));
-    var from = mark ? head.indexOf(mark[0]) : -1;
-    if (from === -1) return { start: at - head.length, prefix: '', before: head };
-    return { start: at - head.length, prefix: mark[0], before: head.slice(0, from) + head.slice(from + mark[0].length) };
+    var plain = CriticMarks.refusedPlaces(head).text.replace(EDGES, '');
+    var mark = (LINE_MARK.exec(plain) || [''])[0];
+    var from = head.indexOf(mark);
+    if (plain.slice(mark.length).trim() || from === -1) return null;
+    return { start: at - head.length, prefix: mark, before: head.slice(0, from) + head.slice(from + mark.length) };
   }
+
+  /** The same for a block that is whole in its tag: all that is before it on the line, another block's words and mark maybe, stays that. */
+  function headOf(s, at) {
+    var start = Math.max(lineStart(s, at), s.floor);
+    return { start: start, prefix: '', before: s.src.slice(start, at) };
+  }
+
+  function isWhole(tag) { return tag.kind === 'block' || tag.kind === 'hidden'; }
 
   /** A quote's lines each with its mark. */
   function quoted(text, prefix) {
@@ -254,9 +271,8 @@
 
   /** A block put back on lines of its own; what a reviewer put on its line is a paragraph before it or after. */
   function putBlock(s, tag, piece) {
-    var place = lineOf(s, piece.start);
-    var whole = tag.kind === 'block' || tag.kind === 'hidden';
-    var text = putBack(s, piece, true, whole ? String : blockText.bind(null, tag, place.prefix), blocksShape);
+    var place = isWhole(tag) ? headOf(s, piece.start) : lineOf(s, piece.start);
+    var text = putBack(s, piece, true, isWhole(tag) ? String : blockText.bind(null, tag, place.prefix), blocksShape);
     if (HAS_NOTE.test(s.line)) {
       text = withNote(text, s.Core);
       s.line = s.line.replace(NOTED, '');
@@ -296,7 +312,7 @@
     put(s, TAG_AT + i + TAG_AT + s.src.slice(tag.end, s.from));
     s.from = tag.end;
     var piece = pieceOf(s, tag);
-    if (!piece) return;
+    if (!piece || (CriticTags.OF_LINES[tag.kind] && !isWhole(tag) && !lineOf(s, piece.start))) return;
     s.end = tag.start;
     s.from = tag.kind === 'outline' ? putNoted(s, piece) : CriticTags.OF_LINES[tag.kind] ? putBlock(s, tag, piece) : putWords(s, tag, piece);
     s.read += 1;
@@ -321,41 +337,74 @@
     return found;
   }
 
-  /** The tags less those that turned out to be in the writer's code: with a reviewer's marks refused, since one can cut a fence, and as they stand. */
-  function outsideCode(tags, read) {
+  /** Which numbered tags turned out to be in the writer's code: with a reviewer's marks refused, since one can cut a fence, and as they stand. */
+  function codeTags(read) {
     var out = read.replace(WHOLE_ONES, '');
     var typed = inCode(out);
     var refused = Object.keys(typed).length ? inCode(CriticMarks.refusedPlaces(out).text) : {};
-    return tags.filter(function (_, i) { return !(typed[i] && refused[i]); });
+    return Object.keys(typed).reduce(function (both, i) {
+      both[i] = refused[i];
+      return both;
+    }, {});
+  }
+
+  /** The body with its last tag, and the blank line before that, gone: a number in its place. */
+  function withoutLast(body, all, number) {
+    return all ? body.slice(0, all.start).replace(/\n\n+$/, all.end < body.length ? '\n' : '') + TAG_AT + number + TAG_AT + body.slice(all.end).replace(/^\n/, '') : body;
+  }
+
+  /** The body's tags read, and the last, `all`; those in the writer's code are left out, and it is read again without them. */
+  function readBody(body, Core, pasted) {
+    var all = CriticTags.findAll(body);
+    var tags = CriticTags.find(body);
+    var cut = withoutLast(body, all, tags.length);
+    var found = CriticTags.find(cut);
+    var s = readTags(cut, found, Core, pasted);
+    var code = codeTags(s.out);
+    var outside = found.filter(function (_, i) { return !code[i]; });
+    if (code[tags.length]) {
+      all = null;
+      outside = tags.filter(function (_, i) { return !code[i]; });
+    }
+    if (outside.length < tags.length) s = readTags(all ? cut : body, outside, Core, pasted);
+    return Object.assign(s, { all: all, tags: outside });
+  }
+
+  /** What doesn't add up between the tags a file has and those it was written with: null when all is well. In what was pasted, part of a file maybe, that is only asked where the last tag is. */
+  function tallyOf(all, tags, pasted) {
+    if (all) return CriticTags.amiss(all, tags);
+    return tags.length && !pasted ? { wrote: null, has: tags.length, missing: {} } : null;
   }
 
   /**
-   * A file with every tagged piece of the writer's as the working .md has it: { text, tags, read, sent, notes }.
+   * A file with every tagged piece of the writer's as the working .md has it: { text, tags, read, sent, notes, tally, untagged }.
    * `text` still has the letters that stand in it while a reviewer's marks are read, which tidy() takes
    * out; `tags` is how many there were and `read` how many of them agreed with a piece; `sent`, a reviewer's marks
    * no piece could hold, for putSent(); `notes`, those of the outline, in the order of the letters noted() finds. `pasted`, those are left as comments.
+   * `tally` says what doesn't add up, and `untagged` how many blocks were written with no tags.
    */
   function restore(given, Core, pasted) {
-    var as = { text: given, tags: 0, read: 0, sent: [], notes: [] };
+    var as = { text: given, tags: 0, read: 0, sent: [], notes: [], tally: null, untagged: 0 };
     if (given.indexOf('{>>wo:') === -1 || STANDS_IN.test(given)) return as;
     var text = given.replace(/\r\n?/g, '\n');
     var body = MdSections.sections(text).body;
-    var tags = CriticTags.find(body);
-    var s = readTags(body, tags, Core, pasted);
-    var outside = outsideCode(tags, s.out);
-    if (outside.length < tags.length) s = readTags(body, outside, Core, pasted);
-    if (!s.read) return Object.assign(as, { tags: outside.length });
-    return { text: s.out.replace(NUMBERED, '').split(WHOLE).join('') + text.slice(body.length), tags: outside.length, read: s.read, sent: s.sent, notes: s.notes };
+    var s = readBody(body, Core, pasted);
+    var tally = tallyOf(s.all, s.tags, pasted);
+    if (!s.all && !s.read) return Object.assign(as, { tags: s.tags.length, tally: tally });
+    return {
+      text: s.out.replace(NUMBERED, '').split(WHOLE).join('') + text.slice(body.length), tags: s.tags.length, read: s.read, sent: s.sent, notes: s.notes,
+      tally: tally, untagged: (s.all && s.all.counts.untagged) || 0
+    };
   }
 
   /** The marks no piece could hold put under the text, each in a code block of its own; above it where the text's own code never closes. */
   function putSent(text, sent, Core) {
     if (!sent.length) return text;
     var body = MdSections.sections(text).body;
-    var blocks = sent.map(function (mark) { return Formats.fence(mark); }).join('\n\n');
+    var blocks = sent.map(function (one) { return Formats.fence(one.text); }).join('\n\n');
     var under = body.replace(/\n+$/, '') + '\n\n' + blocks + '\n';
     var last = Core.parseWorkingMarkdown(under).blocks.pop();
-    return (last.variants[0] === sent[sent.length - 1] ? under : blocks + '\n\n' + body) + text.slice(body.length);
+    return (last.variants[0] === sent[sent.length - 1].text ? under : blocks + '\n\n' + body) + text.slice(body.length);
   }
 
   /** A text without the letters that stood in it. */

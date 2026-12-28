@@ -16,7 +16,7 @@ function draft(markdown) {
 
 /** The export without the tags after the writer's own pieces: those are critic-tags.test.js's. */
 function critic(markdown, opts) {
-  return Critic.markdown(draft(markdown), Core, opts).replace(/\{>>wo:[^<]*<<\}/g, '');
+  return Critic.markdown(draft(markdown), Core, opts).replace(/\n\{>>wo:all[^<]*<<\}\n$/, '').replace(/\{>>wo:[^<]*<<\}/g, '');
 }
 
 test('a draft with nothing open goes out as its clean Markdown', function () {
@@ -88,7 +88,7 @@ test('a paragraph note is a comment at the end of its paragraph', function () {
   var out = Critic.markdown(doc, Core, {
     paragraphNotes: [{ blockId: second.id, note: 'Says why.' }, { blockId: 'gone', note: 'Orphan.' }, null]
   });
-  assert.equal(out, '# Title\n\nThe first paragraph.\n\nThe second paragraph. {>>Says why.<<}{>>wo:outline 4bvx7x<<}\n');
+  assert.equal(out, '# Title\n\nThe first paragraph.\n\nThe second paragraph. {>>Says why.<<}{>>wo:outline 4bvx7x<<}\n\n{>>wo:all outline 1 hiqafa<<}\n');
 });
 
 test('marks in a take or a note cannot close the markup early', function () {

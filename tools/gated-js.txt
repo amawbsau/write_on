@@ -111,6 +111,7 @@ src/critic-marks.js
 src/critic-markup.js
 src/critic-own.js
 src/critic-place.js
+src/critic-plain.js
 src/critic-read.js
 src/critic-tags.js
 src/damaged-ui.js

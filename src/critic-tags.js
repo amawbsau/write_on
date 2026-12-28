@@ -19,8 +19,10 @@
   // block the reviewer isn't shown. And a paragraph's note from the outline.
   var KINDS = ['takes', 'take', 'ghosted', 'ghost', 'side', 'margin', 'thought', 'text', 'bare', 'block', 'hidden', 'outline'];
   var OF_LINES = { takes: true, ghosted: true, block: true, hidden: true };
-  var TAG = new RegExp('\\{>>wo:(' + KINDS.join('|') + ')(?:\\s(\\d{1,4})/(\\d{1,4}))?(?:\\s#([A-Za-z0-9_-]+))?\\s([0-9a-z]{6})(?:\\s([^<>{}]*))?<<\\}', 'g');
-  var LOOKS = new RegExp('^\\{>>\\s*wo:(?:' + KINDS.join('|') + ')\\b');
+  // Between its parts a space, or the end of a line a tool wrapped there: no other space, since the writer's may be in the edits.
+  var TAG = new RegExp('\\{>>wo:(' + KINDS.join('|') + ')(?:[ \\n](\\d{1,4})/(\\d{1,4}))?(?:[ \\n]#([A-Za-z0-9_-]+))?[ \\n]([0-9a-z]{6})(?:[ \\n]([^<>{}]*))?<<\\}', 'g');
+  var ALL = /\{>>wo:all((?:,?[ \n][a-z]+[ \n]\d{1,6})*)[ \n]([0-9a-z]{6})<<\}/g; // the last tag of a file: how many of each kind it was written with
+  var LOOKS = new RegExp('^\\{>>\\s*wo:(?:all|' + KINDS.join('|') + ')\\b');
   var BETWEEN = '\n---\n'; // between a paragraph's takes, as the working .md has them
   var AWKWARD = /[%;{}<>|~`$\\\n\t]|^ | $| (?= )/g;
   var MARKUP = {
@@ -85,8 +87,8 @@
   /** A tag's edits read: null when they aren't edits. */
   function readEdits(text) {
     if (!text) return [];
-    var edits = text.replace(/\s/g, ' ').split(';').map(function (one) {
-      var m = /^(\d{1,9})(?:-(\d{1,9}))?:(.*)$/.exec(one);
+    var edits = text.replace(/[ \t]*\n[ \t]*/g, ' ').split(';').map(function (one) {
+      var m = /^(\d{1,9})(?:-(\d{1,9}))?:([^]*)$/.exec(one);
       return m && { from: Number(m[1]), to: Number(m[2] || m[1]), text: unescaped(m[3]) };
     });
     return edits.every(Boolean) ? edits : null;
@@ -102,9 +104,52 @@
     });
   }
 
-  /** Whether a comment is a tag, or was one before it was changed. */
+  /** How many tags of each kind there are, in words: 'ghost 2, take 1'. */
+  function tally(tags, untagged) {
+    var n = {};
+    tags.forEach(function (tag) { n[tag.kind] = (n[tag.kind] || 0) + 1; });
+    if (untagged) n.untagged = untagged;
+    return Object.keys(n).sort().map(function (kind) { return kind + ' ' + n[kind]; }).join(', ');
+  }
+
+  /** What says these are the same tags, in whatever order: a paragraph may have been put elsewhere. */
+  function checkAll(counts, tags) {
+    return check([counts].concat(tags.map(function (tag) { return tag.kind + tag.sum; }).sort()));
+  }
+
+  /** The last tag of a file that was written with these, and with `untagged` blocks that have none. */
+  function writeAll(tags, untagged) {
+    var counts = tally(tags, untagged);
+    return '{>>wo:all' + (counts ? ' ' + counts : '') + ' ' + checkAll(counts, tags) + '<<}';
+  }
+
+  /** The last such tag in a text: { counts: { kind: n }, sum, start, end }, or null. */
+  function findAll(text) {
+    var m = Array.from(text.matchAll(ALL)).pop();
+    if (!m) return null;
+    var counts = {};
+    m[1].replace(/([a-z]+)[ \n](\d+)/g, function (_, kind, n) { counts[kind] = Number(n); });
+    return { counts: counts, sum: m[2], start: m.index, end: m.index + m[0].length };
+  }
+
+  /** What doesn't add up between the tags a file has and those `all` says it was written with: { wrote, has, missing: { kind: n } }; null when they are the same ones. */
+  function amiss(all, tags) {
+    var untagged = all.counts.untagged || 0;
+    if (checkAll(tally(tags, untagged), tags) === all.sum) return null;
+    var missing = {};
+    var wrote = 0;
+    Object.keys(all.counts).forEach(function (kind) {
+      if (kind === 'untagged') return;
+      var has = tags.filter(function (tag) { return tag.kind === kind; }).length;
+      wrote += all.counts[kind];
+      if (has < all.counts[kind]) missing[kind] = all.counts[kind] - has;
+    });
+    return { wrote: wrote, has: tags.length, missing: missing };
+  }
+
+  /** Whether a comment is a tag, or was one before it was changed or marked. */
   function isTag(comment) {
-    return LOOKS.test(comment);
+    return LOOKS.test(comment) || LOOKS.test('{>>' + CriticMarks.refusedPlaces(comment.slice(3, -3)).text);
   }
 
   /* A piece from its words --------------------------------------------------------------------- */
@@ -193,7 +238,7 @@
       checkOf(tag, words, text) + (edits ? ' ' + edits : '') + '<<}';
   }
 
-  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, find: find, isTag: isTag, piece: piece, write: write };
+  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, amiss: amiss, find: find, findAll: findAll, isTag: isTag, piece: piece, write: write, writeAll: writeAll };
 
   root.WriteOnCriticTags = WriteOnCriticTags;
   if (typeof module !== 'undefined' && module.exports) {

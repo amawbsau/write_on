@@ -34,7 +34,7 @@ function maker(seed, tame) {
   function words(plain) {
     return some(plain || tame === 'all' ? ['W', 'W W', 'W, W', 'W **W** W', 'W | W', 'é W ü'] : [
       'W', 'W', 'W W', 'W, W', 'W **W** W', '_W_', 'W  W', 'W | W', 'W ~> W', 'W --} W', 'W ++}', 'W <<} W', '{W} W', 'W `W', 'W $5', '```W', '~~~ W', 'W; W: 3-4:W', '%41 W', 'W\\', '\\W',
-      '\u{1F600} W é', 'wo:take 1/2 abcdef', '{ W', '#W', '> W', '- W', '1. W', '==W==', 'W {++W++} W', 'W {--W', '{>>W<<}', 'W ^[W W] W', 'W [W]{.marginnote}', 'Another take: W', '[W](http://x.y)', '~W~', 'W - W', '= W', '+W', 'W /'
+      '\u{1F600} W é', 'wo:take 1/2 abcdef', '{ W', '#W', '> W', '- W', '1. W', '==W==', 'W {++W++} W', 'W {--W', '{>>W<<}', 'W ^[W W] W', 'W [W]{.marginnote}', 'Another take: W', '[W](http://x.y)', '~W~', 'W - W', '= W', '+W', 'W /', 'W\u00a0?', '\u00ab\u202fW\u202f\u00bb', 'W\u3000W', 'W\u2009', '\u00a0W', 'W\u2028W', '~~W~~', 'W ~~W W~~', '~~W~~ W', 'W ~~', 'W {', '{~~W', 'W\\{', 'W\\\\', 'W {++} W', 'W{--}W', '<W>', 'W;', '%', '#W: W'
     ]);
   }
 
@@ -68,7 +68,7 @@ function maker(seed, tame) {
   function inOne() { return line().replace(/\\\n/g, ' '); }
   function cell() { return pick([some(['W']), some(['W']), take().replace(/\n/g, ' '), some(['{~~W~~}']), some(['W^[W]'])]); }
   function table() { return pick(['| ' + cell() + ' | ' + cell() + ' |\n|---|---|\n| ' + cell() + ' | ' + cell() + ' |', '|' + cell() + '|' + cell() + '|\n|:--|--:|', '| ' + cell() + ' |\n|---|']); }
-  function code() { return pick(['```js\n', '```\n']) + some(tame ? ['W', 'W\n\nW'] : ['W', 'W\n\nW', '# W\n:::\nW', '{++W++}', 'W {>>wo:ghost abcdef<<}', '---\nW', '~~~\nW', '{W || W}', '']) + '\n```'; }
+  function code() { return pick(['```js\n', '```\n']) + some(tame ? ['W', 'W\n\nW'] : ['W', 'W\n\nW', '# W\n:::\nW', '{++W++}', '{++ W', 'W\u00a0W--}', '{>>W', 'W {>>wo:ghost abcdef<<}', '---\nW', '~~~\nW', '{W || W}', '']) + '\n```'; }
 
   function block(mark, text) {
     var made = [mark + text()];
@@ -127,6 +127,7 @@ function exported(draft) {
 
 /* A reviewer's marks ------------------------------------------------------------------------- */
 
+var LAST = /\n\{>>wo:all[^<]*<<\}\n$/;
 var PIECE = /(?:(?:\{--(?:(?!--\})[^])*--\}|\{\+\+(?:(?!\+\+\})[^])*\+\+\}|\{~~(?:(?!~~\})[^])*~~\})(?:\{>>(?:Another take|Other takes): (?:(?!<<\})[^])*<<\})?|\{>>(?:(?!<<\})[^])*<<\}|\{==(?:(?!==\})[^])*==\})?\{>>wo:(\w+)[^<]*<<\}/g;
 var LINE_KINDS = { takes: true, ghosted: true, hidden: true, block: true };
 
@@ -166,7 +167,9 @@ function cut(draft, text) {
 
 /** A reviewer's marks put in an export, round and between the writer's pieces: { file, draft, marks }, the same marks in both. null when it can't be cut. */
 function reviewed(draft, r) {
-  var parts = cut(draft, exported(draft));
+  var whole = exported(draft);
+  var last = LAST.exec(whole);
+  var parts = last && cut(draft, whole.replace(LAST, ''));
   if (!parts) return null;
   var spots = [];
   /** Whether the part is a piece with a line of its own: a mark on that line goes elsewhere, a test of its own. */
@@ -194,7 +197,7 @@ function reviewed(draft, r) {
   function piecesIn(from, to) {
     return parts.slice(spots[from][0] + 1, spots[to][0]).filter(function (p) { return typeof p !== 'string'; }).map(function (p) { return p.draft.trim(); });
   }
-  var out = { file: '', draft: '', marks: 0, struck: [] };
+  var out = { file: '', draft: '', marks: 0, struck: [], typed: [] };
   function add(from, to, open, close) {
     ['file', 'draft'].forEach(function (side) { out[side] += open + text(from, to, side) + close; });
   }
@@ -205,7 +208,9 @@ function reviewed(draft, r) {
     var to = isRound ? ends[k + 1] : ends[k];
     var mark = r.pick(isRound && to > ends[k] ? [['{--', '--}'], ['{~~', '~>W~~}'], ['{==', '==}'], ['{==', '==}{>>W<<}']] : [['{++W', '++}'], ['{++ W', '++}'], ['{>>W', '<<}'], ['{>>W', '<<}']]);
     mark = mark.map(function (edge) { return edge.replace('W', r.word); });
-    if (isRound || to === ends[k]) add(ends[k], to, mark[0], mark[1]);
+    var old = text(ends[k], to, 'draft');
+    out.typed.push({ text: mark[0] + old + mark[1], old: old });
+    add(ends[k], to, mark[0], mark[1]);
     if (to > ends[k] && mark[0] !== '{==') out.struck = out.struck.concat(piecesIn(ends[k], to));
     out.marks += 1;
     lo = to;
@@ -218,6 +223,8 @@ function reviewed(draft, r) {
     var last = spots[spots.length - 1];
     out[side] = whole(parts.slice(0, first[0])) + (parts[first[0]] || '').slice(0, first[1]) + out[side] + parts[last[0]].slice(last[1]) + whole(parts.slice(last[0] + 1));
   });
+  out.draft = out.draft.replace(/\n*$/, '\n');
+  out.file = out.file.replace(/\n*$/, '\n') + last[0];
   out.pieces = parts.filter(function (p) { return typeof p !== 'string'; }).map(function (p) { return p.draft.trim(); });
   return out;
 }
@@ -246,7 +253,7 @@ function markedInside(draft, r) {
   var out = { file: '', marks: 0, typed: [], pieces: [], struck: [] };
   var lo = 0;
   Array.from(text.matchAll(PIECE)).forEach(function (m) {
-    if (m[1] === 'outline' || r.next(3) === 0) return;
+    if (m[1] === 'outline' || m[1] === 'all' || r.next(3) === 0) return;
     var shown = /^(\{(?:--|\+\+|==))([^]*?)(--\}|\+\+\}|==\})|^(\{~~)([^]*?)~>([^]*?)(~~\})/.exec(m[0]);
     var sides = shown ? (shown[4] ? [[3, shown[5]], [5 + shown[5].length, shown[6]]] : [[3, shown[2]]]) : [];
     sides = sides.filter(function (side) { return /\w{2}/.test(side[1]); });

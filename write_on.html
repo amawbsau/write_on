@@ -23386,8 +23386,10 @@ module.exports = {
   // block the reviewer isn't shown. And a paragraph's note from the outline.
   var KINDS = ['takes', 'take', 'ghosted', 'ghost', 'side', 'margin', 'thought', 'text', 'bare', 'block', 'hidden', 'outline'];
   var OF_LINES = { takes: true, ghosted: true, block: true, hidden: true };
-  var TAG = new RegExp('\\{>>wo:(' + KINDS.join('|') + ')(?:\\s(\\d{1,4})/(\\d{1,4}))?(?:\\s#([A-Za-z0-9_-]+))?\\s([0-9a-z]{6})(?:\\s([^<>{}]*))?<<\\}', 'g');
-  var LOOKS = new RegExp('^\\{>>\\s*wo:(?:' + KINDS.join('|') + ')\\b');
+  // Between its parts a space, or the end of a line a tool wrapped there: no other space, since the writer's may be in the edits.
+  var TAG = new RegExp('\\{>>wo:(' + KINDS.join('|') + ')(?:[ \\n](\\d{1,4})/(\\d{1,4}))?(?:[ \\n]#([A-Za-z0-9_-]+))?[ \\n]([0-9a-z]{6})(?:[ \\n]([^<>{}]*))?<<\\}', 'g');
+  var ALL = /\{>>wo:all((?:,?[ \n][a-z]+[ \n]\d{1,6})*)[ \n]([0-9a-z]{6})<<\}/g; // the last tag of a file: how many of each kind it was written with
+  var LOOKS = new RegExp('^\\{>>\\s*wo:(?:all|' + KINDS.join('|') + ')\\b');
   var BETWEEN = '\n---\n'; // between a paragraph's takes, as the working .md has them
   var AWKWARD = /[%;{}<>|~`$\\\n\t]|^ | $| (?= )/g;
   var MARKUP = {
@@ -23452,8 +23454,8 @@ module.exports = {
   /** A tag's edits read: null when they aren't edits. */
   function readEdits(text) {
     if (!text) return [];
-    var edits = text.replace(/\s/g, ' ').split(';').map(function (one) {
-      var m = /^(\d{1,9})(?:-(\d{1,9}))?:(.*)$/.exec(one);
+    var edits = text.replace(/[ \t]*\n[ \t]*/g, ' ').split(';').map(function (one) {
+      var m = /^(\d{1,9})(?:-(\d{1,9}))?:([^]*)$/.exec(one);
       return m && { from: Number(m[1]), to: Number(m[2] || m[1]), text: unescaped(m[3]) };
     });
     return edits.every(Boolean) ? edits : null;
@@ -23469,9 +23471,52 @@ module.exports = {
     });
   }
 
-  /** Whether a comment is a tag, or was one before it was changed. */
+  /** How many tags of each kind there are, in words: 'ghost 2, take 1'. */
+  function tally(tags, untagged) {
+    var n = {};
+    tags.forEach(function (tag) { n[tag.kind] = (n[tag.kind] || 0) + 1; });
+    if (untagged) n.untagged = untagged;
+    return Object.keys(n).sort().map(function (kind) { return kind + ' ' + n[kind]; }).join(', ');
+  }
+
+  /** What says these are the same tags, in whatever order: a paragraph may have been put elsewhere. */
+  function checkAll(counts, tags) {
+    return check([counts].concat(tags.map(function (tag) { return tag.kind + tag.sum; }).sort()));
+  }
+
+  /** The last tag of a file that was written with these, and with `untagged` blocks that have none. */
+  function writeAll(tags, untagged) {
+    var counts = tally(tags, untagged);
+    return '{>>wo:all' + (counts ? ' ' + counts : '') + ' ' + checkAll(counts, tags) + '<<}';
+  }
+
+  /** The last such tag in a text: { counts: { kind: n }, sum, start, end }, or null. */
+  function findAll(text) {
+    var m = Array.from(text.matchAll(ALL)).pop();
+    if (!m) return null;
+    var counts = {};
+    m[1].replace(/([a-z]+)[ \n](\d+)/g, function (_, kind, n) { counts[kind] = Number(n); });
+    return { counts: counts, sum: m[2], start: m.index, end: m.index + m[0].length };
+  }
+
+  /** What doesn't add up between the tags a file has and those `all` says it was written with: { wrote, has, missing: { kind: n } }; null when they are the same ones. */
+  function amiss(all, tags) {
+    var untagged = all.counts.untagged || 0;
+    if (checkAll(tally(tags, untagged), tags) === all.sum) return null;
+    var missing = {};
+    var wrote = 0;
+    Object.keys(all.counts).forEach(function (kind) {
+      if (kind === 'untagged') return;
+      var has = tags.filter(function (tag) { return tag.kind === kind; }).length;
+      wrote += all.counts[kind];
+      if (has < all.counts[kind]) missing[kind] = all.counts[kind] - has;
+    });
+    return { wrote: wrote, has: tags.length, missing: missing };
+  }
+
+  /** Whether a comment is a tag, or was one before it was changed or marked. */
   function isTag(comment) {
-    return LOOKS.test(comment);
+    return LOOKS.test(comment) || LOOKS.test('{>>' + CriticMarks.refusedPlaces(comment.slice(3, -3)).text);
   }
 
   /* A piece from its words --------------------------------------------------------------------- */
@@ -23560,7 +23605,7 @@ module.exports = {
       checkOf(tag, words, text) + (edits ? ' ' + edits : '') + '<<}';
   }
 
-  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, find: find, isTag: isTag, piece: piece, write: write };
+  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, amiss: amiss, find: find, findAll: findAll, isTag: isTag, piece: piece, write: write, writeAll: writeAll };
 
   root.WriteOnCriticTags = WriteOnCriticTags;
   if (typeof module !== 'undefined' && module.exports) {
@@ -23759,12 +23804,17 @@ module.exports = {
     }));
   }
 
-  /** A reviewer's marks in a piece sent to the end of the text: `s.sent`. */
-  function sendAway(s, words) {
-    words.slice().reverse().forEach(function (text) {
-      CriticMarks.refusedPlaces(text).marks.slice().reverse().forEach(function (m) {
-        s.sent.unshift(text.slice(m.start, m.end));
-      });
+  /** The last few words of the writer's before a place, on its line. */
+  function wordsBefore(s, at) {
+    var head = s.src.slice(Math.max(lineStart(s, at), at - 400), at);
+    return /(?:[^ \n]+ +){0,6}[^ \n]*$/.exec(CriticMarks.refusedPlaces(head).text)[0];
+  }
+
+  /** A piece with a reviewer's marks in it, as it stood in the file, sent to the end of the text (`s.sent`), after the words before it, so that the writer can find the place. */
+  function sendAway(s, piece) {
+    s.sent.unshift({
+      text: wordsBefore(s, piece.start) + s.src.slice(piece.start, s.end - piece.between.length),
+      marks: piece.words.reduce(function (n, words) { return n + CriticMarks.count(CriticMarks.refusedPlaces(words).marks); }, 0)
     });
   }
 
@@ -23775,19 +23825,31 @@ module.exports = {
     if (piece.marked === piece.text) return safe;
     var marked = piece.marked === null || safe !== text ? null : put(piece.marked);
     if (marked !== null && shape(marked, s.Core) === shape(text, s.Core)) return marked;
-    sendAway(s, piece.words);
+    sendAway(s, piece);
     return safe;
   }
 
-  /** The start of the line a place is on, and what stands before it there: a block's own mark, `prefix`, and a reviewer's marks, `before`. */
+  /**
+   * The start of the line a place is on, and what stands before it there: a block's own mark, `prefix`, and
+   * a reviewer's marks, `before`. null when words of the writer's do: a block of the draft's has a line of its own.
+   */
   function lineOf(s, at) {
     var start = lineStart(s, at);
     var head = s.src.slice(Math.max(start, s.floor), at);
-    var mark = LINE_MARK.exec(CriticMarks.refusedPlaces(head).text.replace(EDGES, ''));
-    var from = mark ? head.indexOf(mark[0]) : -1;
-    if (from === -1) return { start: at - head.length, prefix: '', before: head };
-    return { start: at - head.length, prefix: mark[0], before: head.slice(0, from) + head.slice(from + mark[0].length) };
+    var plain = CriticMarks.refusedPlaces(head).text.replace(EDGES, '');
+    var mark = (LINE_MARK.exec(plain) || [''])[0];
+    var from = head.indexOf(mark);
+    if (plain.slice(mark.length).trim() || from === -1) return null;
+    return { start: at - head.length, prefix: mark, before: head.slice(0, from) + head.slice(from + mark.length) };
   }
+
+  /** The same for a block that is whole in its tag: all that is before it on the line, another block's words and mark maybe, stays that. */
+  function headOf(s, at) {
+    var start = Math.max(lineStart(s, at), s.floor);
+    return { start: start, prefix: '', before: s.src.slice(start, at) };
+  }
+
+  function isWhole(tag) { return tag.kind === 'block' || tag.kind === 'hidden'; }
 
   /** A quote's lines each with its mark. */
   function quoted(text, prefix) {
@@ -23825,9 +23887,8 @@ module.exports = {
 
   /** A block put back on lines of its own; what a reviewer put on its line is a paragraph before it or after. */
   function putBlock(s, tag, piece) {
-    var place = lineOf(s, piece.start);
-    var whole = tag.kind === 'block' || tag.kind === 'hidden';
-    var text = putBack(s, piece, true, whole ? String : blockText.bind(null, tag, place.prefix), blocksShape);
+    var place = isWhole(tag) ? headOf(s, piece.start) : lineOf(s, piece.start);
+    var text = putBack(s, piece, true, isWhole(tag) ? String : blockText.bind(null, tag, place.prefix), blocksShape);
     if (HAS_NOTE.test(s.line)) {
       text = withNote(text, s.Core);
       s.line = s.line.replace(NOTED, '');
@@ -23867,7 +23928,7 @@ module.exports = {
     put(s, TAG_AT + i + TAG_AT + s.src.slice(tag.end, s.from));
     s.from = tag.end;
     var piece = pieceOf(s, tag);
-    if (!piece) return;
+    if (!piece || (CriticTags.OF_LINES[tag.kind] && !isWhole(tag) && !lineOf(s, piece.start))) return;
     s.end = tag.start;
     s.from = tag.kind === 'outline' ? putNoted(s, piece) : CriticTags.OF_LINES[tag.kind] ? putBlock(s, tag, piece) : putWords(s, tag, piece);
     s.read += 1;
@@ -23892,41 +23953,74 @@ module.exports = {
     return found;
   }
 
-  /** The tags less those that turned out to be in the writer's code: with a reviewer's marks refused, since one can cut a fence, and as they stand. */
-  function outsideCode(tags, read) {
+  /** Which numbered tags turned out to be in the writer's code: with a reviewer's marks refused, since one can cut a fence, and as they stand. */
+  function codeTags(read) {
     var out = read.replace(WHOLE_ONES, '');
     var typed = inCode(out);
     var refused = Object.keys(typed).length ? inCode(CriticMarks.refusedPlaces(out).text) : {};
-    return tags.filter(function (_, i) { return !(typed[i] && refused[i]); });
+    return Object.keys(typed).reduce(function (both, i) {
+      both[i] = refused[i];
+      return both;
+    }, {});
+  }
+
+  /** The body with its last tag, and the blank line before that, gone: a number in its place. */
+  function withoutLast(body, all, number) {
+    return all ? body.slice(0, all.start).replace(/\n\n+$/, all.end < body.length ? '\n' : '') + TAG_AT + number + TAG_AT + body.slice(all.end).replace(/^\n/, '') : body;
+  }
+
+  /** The body's tags read, and the last, `all`; those in the writer's code are left out, and it is read again without them. */
+  function readBody(body, Core, pasted) {
+    var all = CriticTags.findAll(body);
+    var tags = CriticTags.find(body);
+    var cut = withoutLast(body, all, tags.length);
+    var found = CriticTags.find(cut);
+    var s = readTags(cut, found, Core, pasted);
+    var code = codeTags(s.out);
+    var outside = found.filter(function (_, i) { return !code[i]; });
+    if (code[tags.length]) {
+      all = null;
+      outside = tags.filter(function (_, i) { return !code[i]; });
+    }
+    if (outside.length < tags.length) s = readTags(all ? cut : body, outside, Core, pasted);
+    return Object.assign(s, { all: all, tags: outside });
+  }
+
+  /** What doesn't add up between the tags a file has and those it was written with: null when all is well. In what was pasted, part of a file maybe, that is only asked where the last tag is. */
+  function tallyOf(all, tags, pasted) {
+    if (all) return CriticTags.amiss(all, tags);
+    return tags.length && !pasted ? { wrote: null, has: tags.length, missing: {} } : null;
   }
 
   /**
-   * A file with every tagged piece of the writer's as the working .md has it: { text, tags, read, sent, notes }.
+   * A file with every tagged piece of the writer's as the working .md has it: { text, tags, read, sent, notes, tally, untagged }.
    * `text` still has the letters that stand in it while a reviewer's marks are read, which tidy() takes
    * out; `tags` is how many there were and `read` how many of them agreed with a piece; `sent`, a reviewer's marks
    * no piece could hold, for putSent(); `notes`, those of the outline, in the order of the letters noted() finds. `pasted`, those are left as comments.
+   * `tally` says what doesn't add up, and `untagged` how many blocks were written with no tags.
    */
   function restore(given, Core, pasted) {
-    var as = { text: given, tags: 0, read: 0, sent: [], notes: [] };
+    var as = { text: given, tags: 0, read: 0, sent: [], notes: [], tally: null, untagged: 0 };
     if (given.indexOf('{>>wo:') === -1 || STANDS_IN.test(given)) return as;
     var text = given.replace(/\r\n?/g, '\n');
     var body = MdSections.sections(text).body;
-    var tags = CriticTags.find(body);
-    var s = readTags(body, tags, Core, pasted);
-    var outside = outsideCode(tags, s.out);
-    if (outside.length < tags.length) s = readTags(body, outside, Core, pasted);
-    if (!s.read) return Object.assign(as, { tags: outside.length });
-    return { text: s.out.replace(NUMBERED, '').split(WHOLE).join('') + text.slice(body.length), tags: outside.length, read: s.read, sent: s.sent, notes: s.notes };
+    var s = readBody(body, Core, pasted);
+    var tally = tallyOf(s.all, s.tags, pasted);
+    if (!s.all && !s.read) return Object.assign(as, { tags: s.tags.length, tally: tally });
+    return {
+      text: s.out.replace(NUMBERED, '').split(WHOLE).join('') + text.slice(body.length), tags: s.tags.length, read: s.read, sent: s.sent, notes: s.notes,
+      tally: tally, untagged: (s.all && s.all.counts.untagged) || 0
+    };
   }
 
   /** The marks no piece could hold put under the text, each in a code block of its own; above it where the text's own code never closes. */
   function putSent(text, sent, Core) {
     if (!sent.length) return text;
     var body = MdSections.sections(text).body;
-    var blocks = sent.map(function (mark) { return Formats.fence(mark); }).join('\n\n');
+    var blocks = sent.map(function (one) { return Formats.fence(one.text); }).join('\n\n');
     var under = body.replace(/\n+$/, '') + '\n\n' + blocks + '\n';
     var last = Core.parseWorkingMarkdown(under).blocks.pop();
-    return (last.variants[0] === sent[sent.length - 1] ? under : blocks + '\n\n' + body) + text.slice(body.length);
+    return (last.variants[0] === sent[sent.length - 1].text ? under : blocks + '\n\n' + body) + text.slice(body.length);
   }
 
   /** A text without the letters that stood in it. */
@@ -23948,260 +24042,6 @@ module.exports = {
   root.WriteOnCriticOwn = WriteOnCriticOwn;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnCriticOwn;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On's CriticMarkup export (writing help WH14c, issue #22)
- * The draft with what is still open in it, for review in a tool that reads CriticMarkup: each open
- * alternative is a substitution from the take not chosen to the take showing ({~~old~>new~~}, with
- * any further takes in a comment), ghosted words a deletion ({--words--}), and side, margin and
- * paragraph notes comments ({>>note<<}). Accepting every change gives the settled text the Markdown
- * export gives; rejecting them brings back the other takes and the ghosted words. CriticMarkup
- * can't nest, so a paragraph with other takes, or a ghosted one, goes out as its clean text inside
- * one mark. Code blocks go out as written.
- * A draft with a take, ghosted words, a note or a new thought in it goes out with a tag after each of those
- * (docs/adr/0092), so that the file read back is the draft again and a reviewer's marks are told from
- * those; one with none is written as it was before there were tags. Each piece is read back as it is
- * written, and carries itself whole where its marks don't give it back to the letter. Pure: the
- * draft, Core and the paragraph notes in, the text out; Core's clean Markdown writes the blocks around the marks.
- */
-(function (root) {
-  'use strict';
-
-  var Notes = root.WriteOnNotes || require('./notes.js');
-  var CriticMarks = root.WriteOnCriticMarks || require('./critic-marks.js');
-  var Own = root.WriteOnCriticOwn || require('./critic-own.js');
-  var Tables = root.WriteOnTables || require('./tables.js');
-  var Tags = root.WriteOnCriticTags || require('./critic-tags.js');
-  var Marks = root.WriteOnReviewMarks || require('./review-marks.js');
-  var KEEP = ['fullwidth', 'indent', 'start', 'lang'];
-
-  /** Text that can't close a mark early: a space breaks any ~> or closing mark inside it. */
-  function safe(text) {
-    return String(text).replace(/~>/g, '~ >').replace(/(~~|--|<<|\+\+|==)\}/g, function (m) {
-      return m[0] + ' ' + m.slice(1);
-    });
-  }
-
-  /** The words of a paragraph, or a cell, with no piece in them: the gap at its end closed. */
-  function inline(raw, Core) {
-    return Core.joinPieces([raw]).trim();
-  }
-
-  /** The blocks whose text is kept whole: (text, Core) → text. */
-  var WHOLE = {
-    code: String,
-    table: function (raw, Core) { return Tables.map(raw, function (cell) { return inline(cell, Core); }); },
-    hr: function () { return '---'; }
-  };
-
-  function notesById(list) {
-    var out = {};
-    (Array.isArray(list) ? list : []).forEach(function (n) {
-      if (n && n.blockId && n.note) out[n.blockId] = n.note;
-    });
-    return out;
-  }
-
-  /** What a block is written from: its kind, level, number and language, and its text. */
-  function shell(b, type, text) {
-    var out = { id: b.id, type: type, text: text };
-    KEEP.forEach(function (key) {
-      if (b[key] || b[key] === 0) out[key] = b[key];
-    });
-    return out;
-  }
-
-  /** A block of a draft with none of the writer's own pieces: null when it has no words to show. */
-  function plainBlock(b, Core) {
-    var text = (Object.prototype.hasOwnProperty.call(WHOLE, b.type) ? WHOLE[b.type] : inline)(b.variants[0], Core);
-    return text ? shell(b, b.type || 'p', text) : null;
-  }
-
-  /* A draft with pieces of the writer's own: each one tagged ------------------------------------ */
-
-  // Where a mark could open or close; {--}, a dash in TeX, is text to every reader.
-  var EDGES = /\{(?:\+\+|--|~~|>>|==)(?!\})|(?<!\{)(?:\+\+|--|~~|<<|==)\}/g;
-  var KEPT_EMPTY = /^(?:h[1-6]|ul|ol)$/;
-
-  /** Words that can't be read as a mark of any kind, as a tag, nor as a code block's fence. */
-  function apart(text) {
-    return safe(text).replace(/\{(?=\+\+|--|~~|>>|==)|`(?=``)|~(?=~~)|^\s*wo(?=:)/g, '$& ');
-  }
-
-  /** The same with nothing in them that any reader could take for a mark's: the tag then says how they were. */
-  function plainest(text) {
-    var as = { '{': '(', '}': ')', '\\': '/', '|': '/', '`': '\'' };
-    return apart(text).replace(/[{}\\|`]/g, function (c) { return as[c]; });
-  }
-
-  /** A take's change, whatever its wordings: { text, words }, `words` as src/critic-tags.js has them. */
-  function takeShown(options, at, way) {
-    var words = [options[at]].concat(options.filter(function (o, i) { return i !== at; })).map(way);
-    var now = words[0];
-    var old = words[1];
-    var text = old && !now ? '{--' + old + '--}' : now && !old ? '{++' + now + '++}' : '{~~' + old + '~>' + now + '~~}';
-    var rest = words.slice(2);
-    if (rest.length) text += '{>>' + (rest.length === 1 ? 'Another take: ' : 'Other takes: ') + rest.join(' | ') + '<<}';
-    return { text: text, words: [old, now].concat(rest) };
-  }
-
-  /** Words between a mark's edges: a way to show them; null when there are none to show. */
-  function between(open, words, close) {
-    return !words.trim() ? null : function (way) { return { text: open + way(words) + close, words: [way(words)] }; };
-  }
-
-  /**
-   * A piece as its marks show it, the plainest way that `comesBack`, with its tag: `is` says what it is
-   * and `text` is it as the draft has it. null when no way does.
-   */
-  function shownAs(is, show, text, comesBack) {
-    return (show ? [apart, plainest] : []).reduce(function (found, way) {
-      if (found) return found;
-      var shown = show(way);
-      var out = shown.text + Tags.write(is, shown.words, text);
-      return comesBack(out) ? out : null;
-    }, null);
-  }
-
-  /** What each kind of token is as a piece, and how it is shown. */
-  var PIECES = {
-    ghost: function (tok) { return { is: { kind: 'ghost' }, show: between('{--', tok.text, '--}') }; },
-    note: function (tok) { return { is: { kind: tok.style }, show: between('{>>', Notes.clean(tok.text), '<<}') }; },
-    newthought: function (tok) { return { is: { kind: 'thought' }, show: between('{==', tok.text, '==}') }; },
-    alt: function (tok) {
-      return {
-        is: { kind: 'take', at: tok.active + 1, of: tok.options.length, group: tok.chordGroup },
-        show: function (way) { return takeShown(tok.options, tok.active, way); }
-      };
-    }
-  };
-
-  /** A piece of a paragraph with its tag; one that nothing shows, or that no mark gives back, is all in its tag. */
-  function taggedPiece(piece, raw, Core) {
-    return shownAs(piece.is, piece.show, raw, function (out) {
-      var back = Own.restore(out, Core);
-      return back.read === 1 && Own.tidy(back.text) === raw;
-    }) || Tags.write({ kind: 'bare' }, [], raw);
-  }
-
-  /** The writer's words with what only looks like marks in them tagged as words, from the first such edge to the last. */
-  function literal(text, Core) {
-    var edges = Array.from(text.matchAll(EDGES));
-    if (!edges.length) return text;
-    var last = edges[edges.length - 1];
-    var words = text.slice(edges[0].index, last.index + 3);
-    return text.slice(0, edges[0].index) + taggedPiece({ is: { kind: 'text' }, show: between('{==', words, '==}') }, words, Core) + text.slice(last.index + 3);
-  }
-
-  /** A paragraph's text, or a table's, each piece in it tagged, and what looks like a mark. */
-  function taggedText(raw, Core) {
-    return Marks.tokensOf(raw, Core).map(function (tok) {
-      return tok.kind === 'text' ? literal(tok.raw, Core) : taggedPiece(PIECES[tok.kind](tok), tok.raw, Core);
-    }).join('');
-  }
-
-  /** Blocks as they are stored, but for their ids. */
-  function stored(text, Core) {
-    return JSON.stringify(Core.readBlocks(text).map(function (b) { return Object.assign({}, b, { id: '' }); }));
-  }
-
-  /** The block alone, not in a full-width fence, as the working .md has it. */
-  function written(b, Core) {
-    return Core.writeBlocks([Object.assign({}, b, { fullwidth: false })]);
-  }
-
-  /** A block the marks can't show: a paragraph of one tag, which has it whole. */
-  function hidden(b, Core) {
-    return { id: b.id, type: 'p', text: Tags.write({ kind: 'hidden' }, [], written(b, Core)), fullwidth: b.fullwidth };
-  }
-
-  /** A paragraph with takes of its own, or a ghosted one, as its clean text inside one mark. */
-  function taggedLine(b, Core) {
-    var at = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
-    var texts = b.variants.map(function (raw) { return Core.resolveInlineClean(raw || ''); });
-    var show = b.ghosted ? between('{--', texts[at], '--}') : function (way) { return takeShown(texts, at, way); };
-    var meant = stored(written(b, Core), Core);
-    var text = shownAs({ kind: b.ghosted ? 'ghosted' : 'takes', at: at + 1, of: texts.length }, show, b.variants.join(Tags.BETWEEN), function (out) {
-      var line = Core.cleanMarkdownOf([Object.assign(shell(b, b.type, out), { fullwidth: false })]);
-      return stored(Own.tidy(Own.restore(line, Core).text), Core) === meant;
-    });
-    return [text ? shell(b, b.type, text) : hidden(b, Core)];
-  }
-
-  /** A table as its cells settle, no mark in it: its tag has the rest. */
-  function settledTable(raw, Core) {
-    return Tables.map(raw, function (cell) { return Core.resolveInlineClean(cell); });
-  }
-
-  /** Whether a reviewer's marks, or a tag, would be found in a block that has none. */
-  function looksMarked(text) {
-    var found = CriticMarks.find(text);
-    return CriticMarks.count(found.marks) + found.unclosed.length + Tags.find(text).length > 0;
-  }
-
-  /** A table or a code block as it shows, line for line, and, where that doesn't say all of it, a tag on a line of its own. */
-  function taggedWhole(b, Core) {
-    var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))];
-    var isTable = b.type === 'table';
-    var text = isTable ? taggedText(raw, Core) : raw;
-    var saysAll = isTable ? Own.tidy(Own.restore(text, Core).text) === raw : !looksMarked(Core.formatBlockWithPrefix(b.type, raw, null, b));
-    if (saysAll && b.variants.length === 1) return [shell(b, b.type, text)];
-    var shown = shell(b, b.type, isTable ? settledTable(raw, Core) : raw);
-    var tag = Tags.write({ kind: 'block' }, [Core.formatBlockWithPrefix(b.type, shown.text, null, b)], written(b, Core));
-    return [shown, { id: b.id, type: 'p', text: tag, fullwidth: b.fullwidth }];
-  }
-
-  /** A paragraph's, heading's or item's words. One with none has nothing to show, but a heading or an item is still there. */
-  function taggedPlain(b, Core) {
-    var text = taggedText(b.variants[0], Core).trim();
-    if (!text && !b.fullwidth && !KEPT_EMPTY.test(b.type)) return [];
-    return [shell(b, b.type, b.type === 'p' && /^#{1,6}$/.test(text) ? '\\' + text : text)];
-  }
-
-  /** A block of the draft as those the file has for it, one or two: none for a paragraph with nothing in it, which no file has. */
-  function taggedBlock(b, Core) {
-    if (Object.prototype.hasOwnProperty.call(WHOLE, b.type)) return b.ghosted ? [hidden(b, Core)] : taggedWhole(b, Core);
-    return b.ghosted || b.variants.length > 1 ? taggedLine(b, Core) : taggedPlain(b, Core);
-  }
-
-  /** The outline's note on a paragraph, tagged; the comment alone where even that wouldn't give it back. */
-  function taggedNote(note, Core) {
-    return shownAs({ kind: 'outline' }, between('{>>', note, '<<}'), note, function (out) {
-      return Own.restore(out, Core).notes[0] === note;
-    }) || '{>>' + safe(note) + '<<}';
-  }
-
-  function taggedMarkdown(blocks, Core, notes) {
-    return Core.cleanMarkdownOf(blocks.reduce(function (all, b) {
-      var out = taggedBlock(b, Core);
-      if (out.length && notes[b.id]) out[0].text += ' ' + taggedNote(notes[b.id], Core);
-      return all.concat(out);
-    }, []));
-  }
-
-  /** Whether a draft has a piece that is the writer's own and no plain Markdown: a take, ghosted words, a note, a new thought. */
-  function hasOwn(blocks, Core, notes) {
-    return blocks.some(function (b) {
-      return b.ghosted || b.variants.length > 1 || notes[b.id] || (b.type !== 'code' && Core.parseInlineTokens(b.variants[0]).some(function (tok) { return tok.kind !== 'text'; }));
-    });
-  }
-
-  /** The draft as CriticMarkup; opts.paragraphNotes is the outline's [{ blockId, note }]. */
-  function markdown(doc, Core, opts) {
-    if (!doc || !Array.isArray(doc.blocks)) return '';
-    var notes = notesById(opts && opts.paragraphNotes);
-    if (hasOwn(doc.blocks, Core, notes)) return taggedMarkdown(doc.blocks, Core, notes);
-    return Core.cleanMarkdownOf(doc.blocks.map(function (b) { return plainBlock(b, Core); }).filter(Boolean));
-  }
-
-  var WriteOnCritic = { markdown: markdown };
-
-  root.WriteOnCritic = WriteOnCritic;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnCritic;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -24822,7 +24662,10 @@ module.exports = {
    * marks say: settled each way, the blocks each side comes to, to the letter, but for those notes; and
    * whether, those notes in it, it is read again as it is once saved.
    */
-  function comesOut(marked, sides, made, notes, Core) {
+  function comesOut(asRead, sidesRead, made, notes, Core) {
+    // As the draft will have it: the letters that keep the writer's own pieces apart meanwhile are no part of that.
+    var marked = CriticOwn.tidy(asRead);
+    var sides = sidesRead.map(CriticOwn.tidy);
     var theirs = blocksOf(marked, Core);
     var blocks = blocksOf(Marks.strip(marked), Core);
     var held = Marks.claim(blocks, theirs, Core);
@@ -25034,7 +24877,7 @@ module.exports = {
     var held = [];
     bare.split(/\n[ \t]*\n/).forEach(function (para) {
       if (para.indexOf(HELD) === -1) return;
-      Core.parseInlineTokens(para).forEach(function (tok) {
+      Core.parseInlineTokens(CriticOwn.tidy(para)).forEach(function (tok) {
         for (var n = JSON.stringify(tok).split(HELD).length - 1; n > 0; n -= 1) held.push(tok.kind !== 'text');
       });
     });
@@ -25207,26 +25050,29 @@ module.exports = {
 
   /**
    * A text with a reviewer's marks as the working .md has them: { text, marked, changes, comments,
-   * plain, moved, far, wordings, unsafe, tags, loose, notes }. `marked` is the text with each piece marked for src/review-marks.js, never for
+   * plain, moved, far, wordings, unsafe, tags, loose, notes, sent, tally, told }. `marked` is the text with each piece marked for src/review-marks.js, never for
    * a draft; `plain`, marks left as they were typed,
    * those in the Overflow under the draft too, and `moved` those of them now on lines of their own. Text with no marks comes back as it was.
    * `tags` says the export tagged the writer's own pieces (src/critic-own.js): those are the writer's again, and no change; `loose` is how
-   * many of the tags agreed with none; `notes`, the outline's, { block, note } each. Pasted (`pasted`), those are comments.
+   * many of the tags agreed with none; `notes`, the outline's, { block, note } each; `sent`, how many of the marks moved were in a piece of the writer's; `tally`, what is amiss with the
+   * tags as a whole; `told`, that they say of every piece of the writer's that it is one. Pasted (`pasted`), those are comments.
    */
   function read(text, Core, pasted) {
     var own = CriticOwn.restore(String(text == null ? '' : text), Core, pasted);
-    var as = Object.assign(readMarks(own.text, Core), { tags: own.tags, loose: own.tags - own.read, notes: [] });
+    var as = Object.assign(readMarks(own.text, Core), {
+      tags: own.tags, loose: own.tags - own.read, notes: [], sent: 0, tally: own.tally, told: own.tags > 0 && !own.tally && !own.untagged
+    });
     if (!own.read) return as;
     if (own.notes.length) as.notes = CriticOwn.noted(blocksOf(as.text, Core), own.notes);
-    var sent = own.sent.reduce(function (n, mark) { return n + marksIn(mark); }, 0);
-    if (sent) Object.assign(as, { plain: as.plain + sent, moved: as.moved + sent, far: as.far || 'end' });
+    as.sent = own.sent.reduce(function (n, one) { return n + one.marks; }, 0);
+    if (as.sent) Object.assign(as, { plain: as.plain + as.sent, moved: as.moved + as.sent, far: as.far || 'end' });
     ['text', 'marked'].forEach(function (name) { as[name] = CriticOwn.putSent(CriticOwn.tidy(as[name]), own.sent, Core); });
     return as;
   }
 
-  /** Whether a reading found a reviewer's marks. */
+  /** Whether a reading found a reviewer's marks, or some of the writer's own gone: what is to be said. */
   function found(review) {
-    return review.changes + review.comments + review.plain > 0;
+    return review.changes + review.comments + review.plain > 0 || Boolean(review.tally);
   }
 
   /* In words ----------------------------------------------------------------------------------- */
@@ -25253,7 +25099,7 @@ module.exports = {
   function changeWords(review, unsure) {
     if (!review.changes) return '';
     return ' Each change is a take or ghosted words: click one to choose.' +
-      ' Take all and Refuse all settle every change here' + (review.tags ? '' : ', your own takes and ghosted words too if this came from your export') + '.' + unsureWords(unsure);
+      ' Take all and Refuse all settle every change here' + (review.told ? '' : ', your own takes and ghosted words too if this came from your export') + '.' + unsureWords(unsure);
   }
 
   /** How many of the marks left are tags of the export's that fit nothing beside them any more: what they were on is read as a reviewer's. */
@@ -25261,6 +25107,29 @@ module.exports = {
     if (!n) return '';
     return ' ' + (n === 1 ? '1 of those is a tag (“wo:…”) your export put after a take, ghosted words or a note of yours: it' : n + ' of those are tags (“wo:…”) your export put after takes, ghosted words or notes of yours: they') +
       ' no longer fit' + (n === 1 ? 's' : '') + ' what stands there, so that counts as the reviewer’s.';
+  }
+
+  /** The notice's first words where there is no change or comment to count. */
+  function startWords(review, pasted) {
+    return (pasted ? 'What you pasted' : 'This file') + (review.tally && !review.plain ? ' is an export of yours, changed since.' : ' has a reviewer’s kind of marks in it.');
+  }
+
+  function sentWords(n) {
+    if (!n) return '';
+    return n === 1 ? ' One that was inside a piece of your own is there with the words it stood in.' : ' ' + n + ' that were inside pieces of your own are there with the words they stood in.';
+  }
+
+  /** Said where the tags of the writer's own pieces don't add up to those the export wrote: none is ever missing, or there twice, in silence. */
+  function tallyWords(tally) {
+    if (!tally) return '';
+    var gone = tally.missing;
+    var lost = [
+      gone.hidden && plural(gone.hidden, 'ghosted code block, table or rule').replace(/(block|table|rule)s$/, '$1'),
+      gone.block && 'the other takes of ' + plural(gone.block, 'table or code block')
+    ].filter(Boolean).join(' and ');
+    var said = tally.wrote === null ? ' The last line of your export, which says how many pieces of your own it has, is gone' :
+      ' Your export tagged ' + tally.wrote + ' pieces of your own, and ' + (tally.has === tally.wrote ? 'not the same ones are' : tally.has + (tally.has === 1 ? ' tag is' : ' tags are')) + ' here';
+    return said + ', so some may be missing, there twice, or counted as changes.' + (lost ? ' Not here: ' + lost + '.' : '');
   }
 
   /** Said as the notice is hidden, `n` changes still open. */
@@ -25292,12 +25161,11 @@ module.exports = {
     if (review.unsafe) return (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: ' + plural(review.plain, 'mark') + '.';
     var is = Object.assign({}, review, now);
     var counts = countWords(review, is);
-    var said = counts ? 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + counts + '.' :
-      (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it.';
+    var said = counts ? 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + counts + '.' : startWords(review, pasted);
     said += changeWords(is, unsure) + commentWords(is);
     if (review.plain) said += ' ' + plural(review.plain, 'mark') + ' couldn’t be read, so ' + (review.plain === 1 ? 'it is' : 'they are') + ' in the text as typed.';
     if (review.plain) said += looseWords(review.loose);
-    return said + movedWords(review.moved, review.plain, review.far);
+    return said + movedWords(review.moved, review.plain, review.far) + sentWords(review.sent) + tallyWords(review.tally);
   }
 
   function leftWords(which, n, why) {
@@ -25321,6 +25189,379 @@ module.exports = {
   root.WriteOnCriticRead = WriteOnCriticRead;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnCriticRead;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * A draft as CriticMarkup with no tags in it (writing help WH14c, issue #22): the code of 1.0.1, kept as
+ * it was. Each open alternative is a substitution from the take not chosen to the take showing
+ * ({~~old~>new~~}, with any further takes in a comment), ghosted words a deletion ({--words--}), and side,
+ * margin and paragraph notes comments ({>>note<<}). src/critic-markup.js is the export: it writes a draft
+ * with none of the writer's own pieces so, and one whose tagged file wouldn't read back as the draft
+ * (docs/adr/0092). Pure: the draft, Core and the paragraph notes in, the text out.
+ */
+(function (root) {
+  'use strict';
+
+  var Notes = root.WriteOnNotes || require('./notes.js');
+  var KEEP = ['fullwidth', 'indent', 'start', 'lang'];
+
+  /** Text that can't close a mark early: a space breaks any ~> or closing mark inside it. */
+  function safe(text) {
+    return String(text).replace(/~>/g, '~ >').replace(/(~~|--|<<|\+\+)\}/g, function (m) {
+      return m[0] + ' ' + m.slice(1);
+    });
+  }
+
+  function comment(text) {
+    return text ? '{>>' + safe(text) + '<<}' : '';
+  }
+
+  function change(old, now) {
+    if (old === now) return now;
+    if (!old) return '{++' + safe(now) + '++}';
+    if (!now) return '{--' + safe(old) + '--}';
+    return '{~~' + safe(old) + '~>' + safe(now) + '~~}';
+  }
+
+  function otherTakes(rest) {
+    if (!rest.length) return '';
+    return comment((rest.length === 1 ? 'Another take: ' : 'Other takes: ') + rest.join(' | '));
+  }
+
+  /** Takes ([string]) with the one showing at active: a change from the first other take, then the rest. */
+  function choice(options, active) {
+    var at = Math.max(0, Math.min(active || 0, options.length - 1));
+    var others = options.filter(function (o, i) { return i !== at; });
+    return change(others[0], options[at]) + otherTakes(others.slice(1));
+  }
+
+  function tokenText(tok) {
+    if (tok.kind === 'text') return tok.value;
+    if (tok.kind === 'ghost') return change(tok.text.trim() ? tok.text : '', '');
+    if (tok.kind === 'alt') return choice(tok.options, tok.active);
+    if (tok.kind === 'note') return comment(Notes.clean(tok.text));
+    return tok.text;
+  }
+
+  function inline(raw, Core) {
+    return Core.joinPieces(Core.parseInlineTokens(raw).map(tokenText)).trim();
+  }
+
+  /** A table's shown take, each cell's own takes, ghosts and notes marked; a ghosted table is left out, as code is. */
+  function tableText(raw, Core) {
+    var Tables = root.WriteOnTables || require('./tables.js');
+    return Tables.map(raw, function (cell) { return inline(cell, Core); });
+  }
+
+  /** The blocks whose text is kept whole, and left out when ghosted: (shown text, Core) → text. */
+  var WHOLE = {
+    code: function (raw) { return String(raw || ''); },
+    table: tableText,
+    hr: function () { return '---'; }
+  };
+
+  /** A block's text with its marks: '' when it has none to show. */
+  function blockText(b, Core) {
+    var clean = function (raw) { return Core.resolveInlineClean(raw || ''); };
+    var idx = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
+    var whole = Object.prototype.hasOwnProperty.call(WHOLE, b.type) ? WHOLE[b.type] : null;
+    if (whole) return b.ghosted ? '' : whole(b.variants[idx], Core);
+    if (b.ghosted) return change(clean(b.variants[idx]), '');
+    if (b.variants.length > 1) return choice(b.variants.map(clean), idx);
+    return inline(b.variants[idx], Core);
+  }
+
+  function notesById(list) {
+    var out = {};
+    (Array.isArray(list) ? list : []).forEach(function (n) {
+      if (n && n.blockId && n.note) out[n.blockId] = n.note;
+    });
+    return out;
+  }
+
+  function markedBlock(b, Core, notes) {
+    var text = blockText(b, Core);
+    if (!text) return null;
+    if (notes[b.id]) text += ' ' + comment(notes[b.id]);
+    var out = { id: b.id, type: b.type || 'p', text: text };
+    KEEP.forEach(function (key) {
+      if (b[key] || b[key] === 0) out[key] = b[key];
+    });
+    return out;
+  }
+
+  /** The draft as CriticMarkup; opts.paragraphNotes is the outline's [{ blockId, note }]. */
+  function markdown(doc, Core, opts) {
+    if (!doc || !Array.isArray(doc.blocks)) return '';
+    var notes = notesById(opts && opts.paragraphNotes);
+    var blocks = doc.blocks.map(function (b) { return markedBlock(b, Core, notes); }).filter(Boolean);
+    return Core.cleanMarkdownOf(blocks);
+  }
+
+  var WriteOnCriticPlain = { block: markedBlock, markdown: markdown, notesById: notesById, safe: safe };
+
+  root.WriteOnCriticPlain = WriteOnCriticPlain;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnCriticPlain;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On's CriticMarkup export (writing help WH14c, issue #22)
+ * The draft with what is still open in it, for review in a tool that reads CriticMarkup: each open
+ * alternative is a substitution from the take not chosen to the take showing ({~~old~>new~~}, with
+ * any further takes in a comment), ghosted words a deletion ({--words--}), and side, margin and
+ * paragraph notes comments ({>>note<<}). Accepting every change gives the settled text the Markdown
+ * export gives; rejecting them brings back the other takes and the ghosted words. CriticMarkup
+ * can't nest, so a paragraph with other takes, or a ghosted one, goes out as its clean text inside
+ * one mark. Code blocks go out as written.
+ * A draft with a take, ghosted words, a note or a new thought in it goes out with a tag after each of those
+ * (docs/adr/0092), so that the file read back is the draft again and a reviewer's marks are told from
+ * those; one with none is written as it was before there were tags (src/critic-plain.js). Each piece is read back as it is
+ * written, and carries itself whole where its marks don't give it back to the letter; then the whole file is read
+ * back and compared with the draft, and what doesn't come back goes out untagged, so that a tagged file never reads back wrong. Pure: the
+ * draft, Core and the paragraph notes in, the text out; Core's clean Markdown writes the blocks around the marks.
+ */
+(function (root) {
+  'use strict';
+
+  var Notes = root.WriteOnNotes || require('./notes.js');
+  var Own = root.WriteOnCriticOwn || require('./critic-own.js');
+  var Plain = root.WriteOnCriticPlain || require('./critic-plain.js');
+  var Read = root.WriteOnCriticRead || require('./critic-read.js');
+  var Tables = root.WriteOnTables || require('./tables.js');
+  var Tags = root.WriteOnCriticTags || require('./critic-tags.js');
+  var Marks = root.WriteOnReviewMarks || require('./review-marks.js');
+  var KEEP = ['fullwidth', 'indent', 'start', 'lang'];
+
+  /** What a block is written from: its kind, level, number and language, and its text. */
+  function shell(b, type, text) {
+    var out = { id: b.id, type: type, text: text };
+    KEEP.forEach(function (key) {
+      if (b[key] || b[key] === 0) out[key] = b[key];
+    });
+    return out;
+  }
+
+  // Where a mark could open or close, or a replacement be cut in two; {--}, a dash in TeX, is text to every reader.
+  var EDGES = /~>|\{(?:\+\+|--|~~|>>|==)(?!\})|(?<!\{)(?:\+\+|--|~~|<<|==)\}/g;
+  var EDGES_IN_CODE = /\{(?:\+\+|--|~~|>>|==)|(?:\+\+|--|~~|<<|==)\}/;
+  var WHOLE = { code: true, table: true, hr: true }; // the blocks that go out line for line
+  var KEPT_EMPTY = /^(?:h[1-6]|ul|ol)$/;
+
+  /** Words that can't be read as a mark of any kind, as a tag, nor as a code block's fence. */
+  function apart(text) {
+    return Plain.safe(text).replace(/==\}/g, '= =}').replace(/\{(?=\+\+|--|~~|>>|==)|`(?=``)|~(?=~~)|^\s*wo(?=:)/g, '$& ');
+  }
+
+  /** The same with nothing in them that any reader could take for a mark's: the tag then says how they were. */
+  function plainest(text) {
+    var as = { '{': '(', '}': ')', '\\': '/', '|': '/', '`': '\'' };
+    return apart(text).replace(/[{}\\|`]/g, function (c) { return as[c]; });
+  }
+
+  /** A take's change, whatever its wordings: { text, words }, `words` as src/critic-tags.js has them. */
+  function takeShown(options, at, way) {
+    var words = [options[at]].concat(options.filter(function (o, i) { return i !== at; })).map(way);
+    var now = words[0];
+    var old = words[1];
+    var text = old && !now ? '{--' + old + '--}' : now && !old ? '{++' + now + '++}' : '{~~' + old + '~>' + now + '~~}';
+    var rest = words.slice(2);
+    if (rest.length) text += '{>>' + (rest.length === 1 ? 'Another take: ' : 'Other takes: ') + rest.join(' | ') + '<<}';
+    return { text: text, words: [old, now].concat(rest) };
+  }
+
+  /** Words between a mark's edges: a way to show them; null when there are none to show. */
+  function between(open, words, close) {
+    return !words.trim() ? null : function (way) { return { text: open + way(words) + close, words: [way(words)] }; };
+  }
+
+  /**
+   * A piece as its marks show it, the plainest way that `comesBack`, with its tag: `is` says what it is
+   * and `text` is it as the draft has it. null when no way does.
+   */
+  function shownAs(is, show, text, comesBack) {
+    return (show ? [apart, plainest] : []).reduce(function (found, way) {
+      if (found) return found;
+      var shown = show(way);
+      var out = shown.text + Tags.write(is, shown.words, text);
+      return comesBack(out) ? out : null;
+    }, null);
+  }
+
+  /** What each kind of token is as a piece, and how it is shown. */
+  var PIECES = {
+    ghost: function (tok) { return { is: { kind: 'ghost' }, show: between('{--', tok.text, '--}') }; },
+    note: function (tok) { return { is: { kind: tok.style }, show: between('{>>', Notes.clean(tok.text), '<<}') }; },
+    newthought: function (tok) { return { is: { kind: 'thought' }, show: between('{==', tok.text, '==}') }; },
+    alt: function (tok) {
+      return {
+        is: { kind: 'take', at: tok.active + 1, of: tok.options.length, group: tok.chordGroup },
+        show: function (way) { return takeShown(tok.options, tok.active, way); }
+      };
+    }
+  };
+
+  /** A piece of a paragraph with its tag; one that nothing shows, or that no mark gives back, is all in its tag. */
+  function taggedPiece(piece, raw, Core) {
+    return shownAs(piece.is, piece.show, raw, function (out) {
+      var back = Own.restore(out, Core);
+      return back.read === 1 && Own.tidy(back.text) === raw;
+    }) || Tags.write({ kind: 'bare' }, [], raw);
+  }
+
+  /** The writer's words with what only looks like marks in them tagged as words, from the first such edge to the last. */
+  function literal(text, Core) {
+    var edges = Array.from(text.matchAll(EDGES));
+    if (!edges.length) return text;
+    var last = edges[edges.length - 1];
+    var words = text.slice(edges[0].index, last.index + last[0].length);
+    return text.slice(0, edges[0].index) + taggedPiece({ is: { kind: 'text' }, show: between('{==', words, '==}') }, words, Core) + text.slice(last.index + last[0].length);
+  }
+
+  /** A paragraph's text, or a table's, each piece in it tagged, and what looks like a mark. */
+  function taggedText(raw, Core) {
+    return Marks.tokensOf(raw, Core).map(function (tok) {
+      return tok.kind === 'text' ? literal(tok.raw, Core) : taggedPiece(PIECES[tok.kind](tok), tok.raw, Core);
+    }).join('');
+  }
+
+  /** Blocks as they are stored, but for their ids. */
+  function stored(text, Core) {
+    return JSON.stringify(Core.readBlocks(text).map(function (b) { return Object.assign({}, b, { id: '' }); }));
+  }
+
+  /** The block alone, not in a full-width fence, as the working .md has it. */
+  function written(b, Core) {
+    return Core.writeBlocks([Object.assign({}, b, { fullwidth: false })]);
+  }
+
+  /** A block the marks can't show: a paragraph of one tag, which has it whole. */
+  function hidden(b, Core) {
+    return { id: b.id, type: 'p', text: Tags.write({ kind: 'hidden' }, [], written(b, Core)), fullwidth: b.fullwidth };
+  }
+
+  /** A paragraph with takes of its own, or a ghosted one, as its clean text inside one mark. */
+  function taggedLine(b, Core) {
+    var at = Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1));
+    var texts = b.variants.map(function (raw) { return Core.resolveInlineClean(raw || ''); });
+    var show = b.ghosted ? between('{--', texts[at], '--}') : function (way) { return takeShown(texts, at, way); };
+    var meant = stored(written(b, Core), Core);
+    var text = shownAs({ kind: b.ghosted ? 'ghosted' : 'takes', at: at + 1, of: texts.length }, show, b.variants.join(Tags.BETWEEN), function (out) {
+      var line = Core.cleanMarkdownOf([Object.assign(shell(b, b.type, out), { fullwidth: false })]);
+      return stored(Own.tidy(Own.restore(line, Core).text), Core) === meant;
+    });
+    return [text ? shell(b, b.type, text) : hidden(b, Core)];
+  }
+
+  /** A table as its cells settle, no mark in it: its tag has the rest. */
+  function settledTable(raw, Core) {
+    return Tables.map(raw, function (cell) { return Core.resolveInlineClean(cell); });
+  }
+
+  /** A table or a code block as it shows, line for line, and, where that doesn't say all of it, a tag on a line of its own. */
+  function taggedWhole(b, Core) {
+    var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))];
+    var isTable = b.type === 'table';
+    var text = isTable ? taggedText(raw, Core) : raw;
+    var saysAll = isTable ? Own.tidy(Own.restore(text, Core).text) === raw : !EDGES_IN_CODE.test(raw + (b.lang || ''));
+    if (saysAll && b.variants.length === 1) return [shell(b, b.type, text)];
+    var shown = shell(b, b.type, isTable ? settledTable(raw, Core) : raw);
+    var tag = Tags.write({ kind: 'block' }, [Core.formatBlockWithPrefix(b.type, shown.text, null, b)], written(b, Core));
+    return [shown, { id: b.id, type: 'p', text: tag, fullwidth: b.fullwidth }];
+  }
+
+  /** A paragraph's, heading's or item's words. One with none has nothing to show, but a heading or an item is still there. */
+  function taggedPlain(b, Core) {
+    var text = taggedText(b.variants[0], Core).trim();
+    if (!text && !b.fullwidth && !KEPT_EMPTY.test(b.type)) return [];
+    return [shell(b, b.type, b.type === 'p' && /^#{1,6}$/.test(text) ? '\\' + text : text)];
+  }
+
+  /** A block of the draft as those the file has for it, one or two: none for a paragraph with nothing in it, which no file has. */
+  function taggedBlock(b, Core) {
+    if (Object.prototype.hasOwnProperty.call(WHOLE, b.type)) return b.ghosted ? [hidden(b, Core)] : taggedWhole(b, Core);
+    return b.ghosted || b.variants.length > 1 ? taggedLine(b, Core) : taggedPlain(b, Core);
+  }
+
+  /** The outline's note on a paragraph, tagged; the comment alone where even that wouldn't give it back. */
+  function taggedNote(note, Core) {
+    return shownAs({ kind: 'outline' }, between('{>>', note, '<<}'), note, function (out) {
+      return Own.restore(out, Core).notes[0] === note;
+    }) || '{>>' + Plain.safe(note) + '<<}';
+  }
+
+  /* The file, read back before it is handed over ------------------------------------------------- */
+
+  /** A block of the draft with the blocks the file has for it; `dropped` ones as they were written before there were tags. */
+  function part(b, Core, notes, dropped) {
+    if (dropped) return { block: b, dropped: true, out: [Plain.block(b, Core, notes)].filter(Boolean) };
+    var out = taggedBlock(b, Core);
+    if (out.length && notes[b.id]) out[0].text += ' ' + taggedNote(notes[b.id], Core);
+    return { block: b, dropped: false, out: out };
+  }
+
+  /** The tags in what the file has for a part; one in a code block is code. */
+  function tagsOf(p) {
+    return p.dropped ? [] : [].concat.apply([], p.out.map(function (b) { return b.type === 'code' ? [] : Tags.find(b.text); }));
+  }
+
+  /** The parts as one file, with the tag at its end that says which tags it was written with. */
+  function fileOf(parts, Core) {
+    var text = Core.cleanMarkdownOf([].concat.apply([], parts.map(function (p) { return p.out; })));
+    return text + '\n' + Tags.writeAll([].concat.apply([], parts.map(tagsOf)), parts.filter(function (p) { return p.dropped; }).length) + '\n';
+  }
+
+  /** What a part is to come back as: its block, or what the reader makes of one written untagged. */
+  function meant(p, Core) {
+    return p.dropped ? Core.parseWorkingMarkdown(Read.read(Core.cleanMarkdownOf(p.out), Core).text).blocks : [p.block];
+  }
+
+  /** Whether the file is read back as the draft, to the letter, with nothing said of a reviewer unless a part is untagged. */
+  function comesBack(parts, text, Core, notes) {
+    var back = Read.read(text, Core);
+    var said = parts.filter(function (p) { return !p.dropped && p.out.length && notes[p.block.id]; }).map(function (p) { return notes[p.block.id]; });
+    var blocks = [].concat.apply([], parts.map(function (p) { return meant(p, Core); }));
+    return !back.loose && !back.tally && (parts.some(function (p) { return p.dropped; }) || !Read.found(back)) &&
+      JSON.stringify(back.notes.map(function (n) { return n.note; })) === JSON.stringify(said) &&
+      stored(back.text, Core) === stored(Core.writeBlocks(blocks), Core);
+  }
+
+  /** Whether a draft has a piece that is the writer's own and no plain Markdown: a take, ghosted words, a note, a new thought. */
+  function hasOwn(blocks, Core, notes) {
+    return blocks.some(function (b) {
+      return b.ghosted || b.variants.length > 1 || notes[b.id] || (b.type !== 'code' && Core.parseInlineTokens(b.variants[0]).some(function (tok) { return tok.kind !== 'text'; }));
+    });
+  }
+
+  /**
+   * The draft as CriticMarkup, and how far it fell back: { text, fell }. '' when every piece is tagged;
+   * 'some' when blocks that don't come back alone are untagged; 'all' when the file is as it was before there were tags.
+   */
+  function write(doc, Core, opts) {
+    if (!doc || !Array.isArray(doc.blocks)) return { text: '', fell: '' };
+    var notes = Plain.notesById(opts && opts.paragraphNotes);
+    if (!hasOwn(doc.blocks, Core, notes)) return { text: Plain.markdown(doc, Core, opts), fell: '' };
+    var parts = doc.blocks.map(function (b) { return part(b, Core, notes, false); });
+    function holds(some) { return comesBack(some, fileOf(some, Core), Core, notes); }
+    if (holds(parts)) return { text: fileOf(parts, Core), fell: '' };
+    var fewer = parts.map(function (p) { return holds([p]) ? p : part(p.block, Core, notes, true); });
+    return fewer.some(function (p) { return p.dropped; }) && fewer.some(function (p) { return tagsOf(p).length; }) && holds(fewer) ? { text: fileOf(fewer, Core), fell: 'some' } : { text: Plain.markdown(doc, Core, opts), fell: 'all' };
+  }
+
+  /** The draft as CriticMarkup; opts.paragraphNotes is the outline's [{ blockId, note }]. */
+  function markdown(doc, Core, opts) {
+    return write(doc, Core, opts).text;
+  }
+
+  var WriteOnCritic = { markdown: markdown, write: write };
+
+  root.WriteOnCritic = WriteOnCritic;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnCritic;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -55917,7 +56158,7 @@ module.exports = {
       if (!left.length) app.showToast('No marks of a reviewer’s are left to choose in this draft');
       left.forEach(function (review) {
         if (review.notice) return;
-        review.said = Object.assign({}, review.read, { plain: 0, moved: 0, loose: 0 }); // of those left as typed it was said once
+        review.said = Object.assign({}, review.read, { plain: 0, moved: 0, loose: 0, sent: 0, tally: null }); // of those left as typed it was said once
         show(review);
       });
     }

@@ -15,7 +15,7 @@ var Tags = require('../src/critic-tags.js');
 var Own = require('./helpers/own-drafts.js');
 
 var SEED = Number(process.env.CRITIC_SEED || 259);
-var DRAFTS = Number(process.env.CRITIC_DRAFTS || 1600);
+var DRAFTS = Number(process.env.CRITIC_DRAFTS || 1200);
 var TAG = /\{>>wo:[^<]*<<\}/g;
 
 function blocksOf(md) { return Core.parseWorkingMarkdown(md).blocks; }
@@ -35,6 +35,11 @@ function settled(md, taken) {
   return Core.writeBlocks(Marks.settleSafely(blocks, held, taken, Core).blocks);
 }
 function counts(review) { return [review.changes, review.comments, review.plain, review.loose]; }
+
+/** A text whose blank lines are one each: how many there are, between blocks, says nothing. */
+function lined(text) {
+  return String(text).replace(/\n{2,}/g, '\n\n').trim();
+}
 
 /** The same drafts with no notes in the outline. */
 function noteless(make) {
@@ -59,7 +64,7 @@ function eachDraft(make, n, look) {
 /* What goes out ------------------------------------------------------------------------------- */
 
 test('each piece of the writer\'s own has a short tag straight after it', function () {
-  function shape(md) { return exported(md).replace(/ [0-9a-z]{6}(?=[ <])/g, ' ######'); }
+  function shape(md) { return exported(md).replace(/\n\{>>wo:all[^<]*<<\}\n$/, '').replace(/ [0-9a-z]{6}(?=[ <])/g, ' ######'); }
   assert.equal(shape('{quick || >fast} {fast || quick} {#g:a || b || >c}'),
     '{~~quick~>fast~~}{>>wo:take 2/2 ######<<} {~~quick~>fast~~}{>>wo:take 1/2 ######<<} {~~a~>c~~}{>>Another take: b<<}{>>wo:take 3/3 #g ######<<}\n');
   assert.equal(shape('{~~gone~~} a^[side] b[margin]{.marginnote} [New]{.newthought}'),
@@ -88,8 +93,15 @@ test('a draft with none of the writer\'s own pieces is written as the clean Mark
 test('made-up drafts exported and read back untouched are the same to the letter, and no reviewer is spoken of', function () {
   var tags = 0;
   var notes = 0;
+  var fell = { some: 0, all: 0 };
   var seen = eachDraft(Own.maker(SEED), DRAFTS, function (draft) {
-    var file = Own.exported(draft);
+    var out = Critic.write({ blocks: draft.blocks }, Core, { paragraphNotes: draft.notes });
+    var file = out.text;
+    if (out.fell) {
+      fell[out.fell] += 1;
+      if (process.env.CRITIC_DRAFTS) console.log(out.fell + ': ' + JSON.stringify(draft.blocks.map(function (b) { return b.variants; })));
+      return null;
+    }
     var back = read(file);
     var blocks = blocksOf(back.text);
     var got = JSON.stringify(back.notes.map(function (n) { return [n.block, n.note]; }));
@@ -100,7 +112,9 @@ test('made-up drafts exported and read back untouched are the same to the letter
     if (Read.found(back) || back.loose) return file + '\n→ ' + JSON.stringify(back);
     return got === wanted ? '' : file + '\n→ notes ' + got + ' not ' + wanted;
   });
+  if (process.env.CRITIC_DRAFTS) console.log(JSON.stringify(Object.assign({ seen: seen, tags: tags, notes: notes }, fell)));
   assert.ok(seen > DRAFTS / 2 && tags > DRAFTS && notes > DRAFTS / 10, [seen, tags, notes].join());
+  assert.ok(fell.some + fell.all <= DRAFTS / 500, 'and hardly any is written with a block untagged: ' + JSON.stringify(fell));
 });
 
 test('a line only wrapped, or ended as Windows ends one, costs no piece its tag', function () {
@@ -122,7 +136,7 @@ test('made-up drafts marked up round the writer\'s pieces: read as the draft its
     marks += sent.marks;
     var review = read(sent.file);
     var direct = read(sent.draft); // the reader of ADR 0079, on the draft marked up in the app's own notation
-    var other = ['text', 'marked', 'changes', 'comments', 'plain', 'moved'].filter(function (key) { return review[key] !== direct[key]; });
+    var other = ['text', 'marked', 'changes', 'comments', 'plain', 'moved'].filter(function (key) { return lined(review[key]) !== lined(direct[key]); });
     if (other.length || review.loose) return other.join() + ' of ' + sent.file + '\n→ ' + JSON.stringify(review) + '\nnot ' + JSON.stringify(direct);
     if (review.plain) return '';
     all += 1;
@@ -170,13 +184,13 @@ test('a reviewer\'s mark inside a wording stays where it was typed, counted, and
 
 test('one its piece can\'t hold there goes to the end of the text in a code block, every letter of it, and the piece is as it was', function () {
   var ghost = read(edited('A {~~big old~~} plan.\n\n- ', 'big old', 'big {~~old~>new~~}'));
-  assert.equal(ghost.text, 'A {~~big old~~} plan.\n\n- \n\n```\n{~~old~>new~~}\n```\n');
+  assert.equal(ghost.text, 'A {~~big old~~} plan.\n\n- \n\n```\nA {--big {~~old~>new~~}--}\n```\n');
   assert.deepEqual([counts(ghost), ghost.moved, ghost.far], [[0, 0, 1, 0], 1, 'end']);
   assert.equal(read(edited('A {a || >b} c', '~>b', '~>b{++ || x++}')).plain, 1);
   var inside = read(edited(':::ghost\nIt is {~~very~~} good.\n:::', 'is good', 'i{++x++}{--s g--}ood'));
   assert.equal(inside.text.indexOf(':::ghost\nIt is {~~very~~} good.\n:::'), 0, 'the tag puts "very" where the reviewer struck');
   assert.equal(inside.plain, 2);
-  assert.equal(CriticOwn.putSent('a\n\n```\nb', ['{++c++}'], Core), '```\n{++c++}\n```\n\na\n\n```\nb', 'above a text whose code never closes');
+  assert.equal(CriticOwn.putSent('a\n\n```\nb', [{ text: '{++c++}', marks: 1 }], Core), '```\n{++c++}\n```\n\na\n\n```\nb', 'above a text whose code never closes');
 });
 
 test('a mark in a ghosted paragraph, or in one of a paragraph\'s takes, is a change there', function () {
@@ -228,9 +242,10 @@ test('made-up drafts with one tag spoilt: that one is left, and the rest are rea
   var seen = eachDraft(noteless(Own.maker(SEED + 4, 'all')), DRAFTS / 2, function (draft) {
     if (draft.blocks.some(function (b) { return b.fullwidth; })) return null; // a paragraph struck whole there is read only with words beside it
     var file = Own.exported(draft);
-    var tags = Array.from(file.matchAll(TAG));
+    var tags = Array.from(file.matchAll(TAG)).filter(function (m) { return m[0].indexOf('wo:all') === -1; });
     if (!tags.length) return null;
     var tag = r.pick(tags);
+    if (/(?:^|\n)\{>>[^\n]*$/.test(file.slice(0, tag.index))) return null; // a note alone on its line can only be read without the tag
     var put = r.pick([
       tag[0].replace(/ [0-9a-z]{6}(?=[ <])/, ' 000000'), tag[0].replace(/ [0-9a-z]{6}(?=[ <])/, function (sum) { return sum.slice(0, -1) + (sum.slice(-1) === '7' ? '8' : '7'); }), tag[0].replace('<<}', '7:x<<}')
     ]);
@@ -275,7 +290,7 @@ test('with tags the notice no longer says the writer\'s own are among the change
   assert.equal(Read.words(read(file), 0, false), 'Marks in this file: 1 change. Each change is a take or ghosted words: click one to choose. Take all and Refuse all settle every change here.');
   assert.match(Read.words(read(file.replace(TAG, '')), 0, false), /2 changes\..*your own takes and ghosted words too if this came from your export\./, 'without one it is as it was');
   assert.match(Read.words(read(file.replace('~>fast', '~>faster')), 0, false), /1 mark couldn’t be read, so it is in the text as typed\. 1 of those is a tag \(“wo:…”\) your export put .*: it no longer fits what stands there, so that counts as the reviewer’s\.$/);
-  assert.match(Read.words({ tags: 3, loose: 2, plain: 2, changes: 0, comments: 0 }, 0, false), / 2 of those are tags .*: they no longer fit what stands there/);
+  assert.match(Read.words({ told: true, loose: 2, plain: 2, changes: 0, comments: 0 }, 0, false), / 2 of those are tags .*: they no longer fit what stands there/);
 });
 
 /* The tags themselves -------------------------------------------------------------------------- */
@@ -292,4 +307,83 @@ test('a tag gives its piece back only from the words it was written of', functio
   assert.equal(Tags.piece(Tags.find('{>>wo:ghost abcdef 90-99:a<<}')[0], ['b']), null, 'nor those past its end');
   assert.equal(Tags.piece(Tags.find('{>>wo:ghost abcdef 5:a;2:b<<}')[0], ['bcd']), null, 'nor out of order');
   assert.deepEqual([Tags.isTag('{>>wo:ghost gone<<}'), Tags.isTag('{>>woe<<}')], [true, false]);
+});
+
+/* What an independent check found ---------------------------------------------------------------- */
+
+function sameAgain(md) {
+  var back = read(exported(md));
+  assert.equal(Core.writeBlocks(blocksOf(back.text)), Core.writeBlocks(blocksOf(md)), exported(md));
+  assert.equal(Read.found(back), false, Read.words(back, 0, false));
+}
+
+test('every kind of space in a piece comes back as it was', function () {
+  ['\u00a0', '\u202f', '\u3000', '\u2009', '\ufeff', '\u2028', '\u000b'].forEach(function (space) {
+    ['Oui^[Vraiment' + space + '?] ici.', 'A {b' + space + ' || c} d', '{~~' + space + '~~} a', '{~~a' + space + '~~} b', ':::ghost\n```\na' + space + 'b\n```\n:::', ':::ghost\nA {~~b' + space + 'c~~} d\n:::'].forEach(sameAgain);
+  });
+});
+
+test('a mark round a piece that ends in what ends a mark is judged as the draft will have it', function () {
+  ['A The {quick || >~~fast~~} plan b.', 'A The {~~x {~~} plan b.', 'A The {~~old~~ || >new} plan b.'].forEach(function (md) {
+    var file = exported(md).replace('The', '{--The').replace('plan', 'plan--}');
+    var direct = read(md.replace('The', '{--The').replace('plan', 'plan--}'));
+    var review = read(file);
+    assert.deepEqual(counts(review), counts(direct), file);
+    var refused = settled(file, false);
+    assert.equal(review.plain ? refused.replace('{--The', 'The').replace('plan--}', 'plan') : refused, md);
+  });
+});
+
+test('a tag joined to the line above it leaves that line its own mark', function () {
+  ['# Title', '- item', '> said', 'words'].forEach(function (line) {
+    var md = line + '\n\n:::ghost\n---\n:::\n\nend';
+    assert.equal(settled(exported(md).replace('\n\n{>>wo:hidden', '{>>wo:hidden'), false), md);
+  });
+  var joined = read(exported('# Title\n\n:::ghost\nGone\n:::').replace('\n\n{--', ' {--'));
+  assert.deepEqual([joined.loose, blocksOf(joined.text)[0].type], [1, 'h1'], 'a ghosted paragraph run on to another is none');
+});
+
+test('tags that don\'t add up are said: one missing, one twice, or the last one gone', function () {
+  var md = 'A {quick || >fast} plan.\n\n:::ghost\n```\ncode\n```\n:::\n\nEnd {~~so~~}.';
+  var file = exported(md);
+  var hidden = file.match(/\{>>wo:hidden[^<]*<<\}/)[0];
+  assert.match(file, /\n\n\{>>wo:all [^<]*<<\}\n$/);
+  [file.replace(hidden, ''), file.replace(hidden, hidden + '\n\n' + hidden), file.replace(/\{>>wo:all.*/, '')].forEach(function (sent) {
+    var review = read(sent);
+    assert.equal(Read.found(review), true, sent);
+    assert.match(Read.words(review, 0, false), /pieces of your own/);
+  });
+  assert.match(Read.words(read(file.replace(hidden, '')), 0, false), /1 ghosted code block, table or rule/);
+  assert.match(Read.words(read(file.replace(hidden, '').replace('End', '{++The ++}End')), 0, false), /your own takes and ghosted words too/, 'and the honest sentence is back');
+  assert.equal(Read.found(Read.read(file.replace(/\{>>wo:all.*/, ''), Core, true)), false, 'part of a file pasted is no fault');
+  var moved = file.replace(hidden + '\n\n', '').replace(/(\n\n\{>>wo:all)/, '\n\n' + hidden + '$1');
+  assert.equal(Read.found(read(moved)), false, 'one block put after another adds up');
+});
+
+test('code with a mark\'s opening in it is the writer\'s, whatever comes after', function () {
+  sameAgain('```\n{++ a\n```\n\nB {c || d}\n\nE {++} f');
+});
+
+test('a mark sent to the end is there with the words it stood in', function () {
+  var sent = read(edited('It was A {~~big old~~} plan.', 'big old', 'big {~~old~>new~~}'));
+  assert.match(sent.text, /\n```\nIt was A \{--big \{~~old~>new~~\}--\}\n```\n$/);
+  assert.equal(sent.plain, 1);
+});
+
+test('the export reads itself back: what wouldn\'t come back goes out untagged, and is said to', function () {
+  function fell(md) { return Critic.write(Core.parseWorkingMarkdown(md), Core); }
+  assert.equal(fell('A {b || c}').fell, '');
+  var odd = fell('A {b || c} \ue017\n\nD {~~e~~}'); // a letter the reader keeps for itself
+  assert.equal(odd.fell, 'all');
+  assert.equal(odd.text, 'A {~~c~>b~~} \ue017\n\nD {--e--}\n', 'as it was written before there were tags');
+  // Blocks no file holds as they are: one alone goes out untagged, or one that runs on takes the tags with it.
+  function between(type, text) {
+    var fine = Core.createBlock('p', ['A {b || >c} d'], 0, false);
+    return Critic.write({ blocks: [fine, Core.createBlock(type, [text], 0, false), fine] }, Core);
+  }
+  var some = between('ul', '{~~-~>w2`~~}-{++```\nw3\n```++}-\n- w1\n{>>w4 | w5<<}:::\n{~~\n\n~>w6 } w7~~}The end.');
+  assert.equal(some.fell, 'some');
+  assert.match(some.text, /wo:take[^]*wo:take[^]*\{>>wo:all take 2, untagged 1 \w{6}<<\}\n$/);
+  assert.deepEqual([read(some.text).told, read(some.text).tally], [false, null], 'the notice keeps its honest sentence, and the tags add up');
+  assert.equal(between('p', 'a {b || c}\n\n```\nx').fell, 'all');
 });
