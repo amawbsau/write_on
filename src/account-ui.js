@@ -1010,7 +1010,7 @@
 
     /** Whether this pass leaves here all the account holds: it was whole, every draft was fetched, and what came is taken now. */
     function noteDraftsRead(run) {
-      if (run.status === 'ok' && !run.failed && !(run.changes.length && showsOlder())) account.draftsRead = true;
+      if (run.status === 'ok' && !run.unread && !(run.changes.length && showsOlder())) account.draftsRead = true;
     }
 
     function afterSyncPass(user, run) {
