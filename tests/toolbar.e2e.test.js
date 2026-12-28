@@ -104,7 +104,7 @@ function visibleFileItems(doc) {
 test('File holds only open, save, save as and export, without a share sheet', async function () {
   var ctx = open(function (win) { delete win.navigator.share; });
   assert.deepEqual(visibleFileItems(ctx.doc), [
-    'menuOpenMd', 'menuSaveMd', 'menuSaveMdAs',
+    'menuOpenMd', 'menuSaveMd', 'menuSaveMdAs', 'menuCopyLink',
     'menuExportCleanMd', 'menuCopyCleanMd', 'menuExportDocx', 'menuExportLatex',
       'menuExportTufteBook', 'menuExportTufteHandout', 'menuExportHtml', 'menuExportCritic'
   ]);
