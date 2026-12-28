@@ -251,3 +251,32 @@ test('fq-40: in Source, Ctrl+B over everything puts bold on each paragraph\'s wo
   assert.deepEqual(t.errors, []);
   await t.context.close();
 });
+
+test('fq-40: bold and italic on paragraphs dragged over go on each, and off again (on main since #393: held here)', async function () {
+  var t = await openPage('# Pioneers\n\nTwo of them were first.\n\nAnd more are to come.\n\nA third line stands here.\n');
+  var page = t.page;
+  var before = await words(page);
+  async function drag() {
+    var a = await page.locator('#editorContainer .wo-block:nth-child(2) .wo-editable').boundingBox();
+    var b = await page.locator('#editorContainer .wo-block:nth-child(3) .wo-editable').boundingBox();
+    await page.mouse.move(a.x + 60, a.y + a.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + 90, b.y + b.height / 2, { steps: 8 });
+    await page.mouse.up();
+    await page.waitForFunction(function () { return document.querySelectorAll('#editorContainer .wo-block.is-multi-selected, #editorContainer .wo-block.is-selected').length >= 2 || String(getSelection()).length > 10; });
+  }
+  await drag();
+  await page.keyboard.press('Control+b');
+  assert.deepEqual([await blockText(page, 1), await blockText(page, 2), await blockText(page, 3)], ['**Two of them were first.**', '**And more are to come.**', 'A third line stands here.']);
+  await drag();
+  await page.keyboard.press('Control+b');
+  assert.equal(await words(page), before, 'bold again: off both, word for word as it was');
+  await drag();
+  await page.keyboard.press('Control+i');
+  assert.deepEqual([await blockText(page, 1), await blockText(page, 2)], ['*Two of them were first.*', '*And more are to come.*']);
+  await drag();
+  await page.keyboard.press('Control+i');
+  assert.equal(await words(page), before);
+  assert.deepEqual(t.errors, []);
+  await t.context.close();
+});
