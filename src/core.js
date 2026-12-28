@@ -464,6 +464,21 @@
     [/^\d+\.\s+/, 'ol']
   ];
 
+  // A line that is a heading; its marks alone are one with no words, the space after them there or not (WH17).
+  var HEADING_LINE = /^(#{1,6})(?:\s+|$)/;
+
+  /**
+   * A paragraph (or a take of one) that says only # to ###### is written \##, Markdown's own way of
+   * saying a sign is only a sign, so that it isn't read back as a heading with no words.
+   */
+  function writeSigns(text) {
+    return /^\s*#{1,6}\s*$/.test(text) ? '\\' + text.trim() : text;
+  }
+
+  function readSigns(text) {
+    return /^\\#{1,6}$/.test(text) ? text.slice(1) : text;
+  }
+
   function stripBlockPrefix(rawLine) {
     var raw = String(rawLine == null ? '' : rawLine);
     var lines = raw.split('\n');
@@ -579,6 +594,43 @@
     };
   }
 
+  // What a heading's or a list item's line begins with, alone when it has no words.
+  var TAKE_MARK = /^\s*(#{1,6}|[-*+]|\d+\.)(?=\s|$)/;
+  var ITEM_LINE = /^\s*(?:[-*+]|\d+\.)[ \t]/;
+
+  /**
+   * The mark all these takes begin with, as the app writes a heading's or a list item's, or null: a
+   * mark alone is then a take with no words. A - or 1. can be a paragraph's word, so a list's mark
+   * counts only where the space after it is still there in one of the takes.
+   */
+  function sharedMark(takes) {
+    var marks = takes.map(function (take) { return (TAKE_MARK.exec(take) || [])[1]; });
+    if (!marks[0] || marks.some(function (mark) { return mark !== marks[0]; })) return null;
+    return marks[0][0] === '#' || takes.some(function (take) { return ITEM_LINE.test(take); }) ? marks[0] : null;
+  }
+
+  /** A quotation's take: every line of it has a > of its own, as the app writes them, and what follows is the writer's. */
+  function readQuoteTake(take) {
+    return { type: 'quote', text: take.split('\n').map(function (line) { return line.replace(/^>\s?/, ''); }).join('\n') };
+  }
+
+  /** Each take's { type, text }, from its lines as they stand in the file. */
+  function readTakes(takes) {
+    if (takes.every(function (take) { return /^\s*>/.test(take); })) return takes.map(function (take) { return readQuoteTake(take.trim()); });
+    var mark = sharedMark(takes);
+    return takes.map(function (raw) {
+      var take = raw.trim();
+      if (take === mark) return { type: stripBlockPrefix(mark + ' x').type, text: '' };
+      var stripped = stripBlockPrefix(take);
+      return stripped.type === 'p' ? Object.assign(stripped, { text: readSigns(stripped.text) }) : stripped;
+    });
+  }
+
+  /** Each take as 1.0.0 read it (`readBlocks`): its first line's mark goes, if words follow it. */
+  function readTakesAsBefore(takes) {
+    return takes.map(function (take) { return stripBlockPrefix(take.trim()); });
+  }
+
   function parseAltInnerLines(lines, active1Based, ctx) {
     var variantsRaw = [];
     var current = [];
@@ -586,27 +638,24 @@
     for (var i = 0; i < lines.length; i += 1) {
       inCode = codeFenceState(inCode, lines[i]);
       if (!inCode && lines[i].trim() === '---') {
-        variantsRaw.push(current.join('\n').trim());
+        variantsRaw.push(current.join('\n'));
         current = [];
       } else {
         current.push(lines[i]);
       }
     }
-    variantsRaw.push(current.join('\n').trim());
+    variantsRaw.push(current.join('\n'));
 
-    var first = null;
-    var variants = variantsRaw.map(function (v, idx) {
-      var stripped = stripBlockPrefix(v);
-      if (idx === 0) first = stripped;
-      return stripped.text;
-    });
+    var stripped = (ctx.asBefore ? readTakesAsBefore : readTakes)(variantsRaw);
+    var first = stripped[0];
+    var variants = stripped.map(function (take) { return take.text; });
     var active = 0;
     if (typeof active1Based === 'number' && !isNaN(active1Based)) {
       active = Math.max(0, Math.min(active1Based - 1, variants.length - 1));
     }
     var block = createBlock(first.type, variants, active, false);
     if (first.lang) block.lang = first.lang;
-    listShape(block, Formats.listItem(lines.filter(function (l) { return l.trim(); })[0]), ctx);
+    listShape(block, Formats.listItem(lines.filter(function (l) { return l.trim(); })[0] + ' '), ctx); // a mark alone may have lost its space
     return block;
   }
 
@@ -688,15 +737,13 @@
     }
     ctx.stack.length = 0;
 
-    // Headings (a lone # is an empty title line, WH17)
-    if (/^(#{1,6}\s+|#$)/.test(trimmed)) {
-      var hParsed = stripBlockPrefix(trimmed);
-      return found([createBlock(hParsed.type, [hParsed.text], 0, false)], i + 1);
-    }
+    var heading = HEADING_LINE.exec(trimmed);
+    if (heading && ctx.asBefore && /^##+$/.test(trimmed)) heading = null;
+    if (heading) return found([createBlock('h' + heading[1].length, [trimmed.slice(heading[0].length)], 0, false)], i + 1);
     if (RULE_LINE.test(trimmed)) return found([createBlock('hr', ['---'], 0, false)], i + 1);
 
     // Blockquote (consecutive > lines; a blank > line starts its next paragraph, slice M3)
-    var read = /^>\s?/.test(trimmed) ? readQuotes(lines, i) : readParagraph(lines, i);
+    var read = /^>\s?/.test(trimmed) ? readQuotes(lines, i) : readParagraph(lines, i, ctx);
     return found(read.blocks, read.next);
   }
 
@@ -736,10 +783,12 @@
 
   /**
    * Blocks read from a piece of a working .md that is no whole file (an Overflow card's): no title
-   * comment, and a nested item first in it keeps its level, as if its list were above it.
+   * comment, and a nested item first in it keeps its level, as if its list were above it. `asBefore`: as
+   * 1.0.0 read them. A card kept whole is known by being what would be written for what it holds, so
+   * how a card is written and read never changes (ADR 0074); one it can't hold so is kept as JSON.
    */
-  function readBlocks(text) {
-    return Formats.settleStarts(parseBodyBlocks(text, { stack: [0, 4], titled: true }).blocks);
+  function readBlocks(text, asBefore) {
+    return Formats.settleStarts(parseBodyBlocks(text, { stack: [0, 4], titled: true, asBefore: asBefore }).blocks);
   }
 
   /** Consecutive > lines from i: a quote block for each paragraph, split at blank > lines. */
@@ -774,7 +823,7 @@
    * A paragraph from i, its wrapped lines joined until a blank line or another block; with a line
    * of = or - under it (an underlined heading, slice M3), heading 1 or 2.
    */
-  function readParagraph(lines, i) {
+  function readParagraph(lines, i, ctx) {
     var pLines = [lines[i]];
     for (i += 1; i < lines.length; i += 1) {
       var under = /^(=+|-+)\s*$/.exec(lines[i].trim());
@@ -785,7 +834,7 @@
       if (endsParagraph(lines[i])) break;
       pLines.push(lines[i]);
     }
-    return { blocks: [createBlock('p', [joinLines(pLines)], 0, false)], next: i };
+    return { blocks: [createBlock('p', [ctx.asBefore ? joinLines(pLines) : readSigns(joinLines(pLines))], 0, false)], next: i };
   }
 
   /**
@@ -859,10 +908,11 @@
     return sections.references === null ? {} : { references: References.fromSection(sections.references) };
   }
 
+  /** A working .md as a draft. opts.asBefore reads it as 1.0.0 did, only to tell whether a draft kept then has the same words (ADR 0074). */
   function parseWorkingMarkdown(mdText, opts) {
     var o = opts || {};
     var sections = MdSections.sections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
-    var parsedBody = parseBodyBlocks(MdImport.resolveReferences(sections.body));
+    var parsedBody = parseBodyBlocks(MdImport.resolveReferences(sections.body), { stack: [], titled: false, asBefore: o.asBefore });
     var blocks = parsedBody.blocks.length > 0 ? Formats.settleStarts(parsedBody.blocks) : [createBlock('p', [''])];
     var inferredTitle = parsedBody.explicitTitle || o.title || inferTitleFromBlocks(blocks);
     var existingImages = o.meta && o.meta.images ? clone(o.meta.images) : {};
@@ -879,18 +929,19 @@
     });
   }
 
-  function serializeBlockWorking(block, olCounter) {
+  function serializeBlockWorking(block, olCounter, asBefore) {
     var inner;
+    var asWritten = block.type === 'p' && !asBefore ? writeSigns : unchanged;
     if (block.variants.length > 1) {
       var header = block.activeVariant > 0 ? ':::alt [' + (block.activeVariant + 1) + ']' : ':::alt';
       var body = block.variants
         .map(function (v) {
-          return formatBlockWithPrefix(block.type, v, olCounter, block);
+          return formatBlockWithPrefix(block.type, asWritten(v), olCounter, block);
         })
         .join('\n---\n');
       inner = header + '\n' + body + '\n:::';
     } else {
-      inner = formatBlockWithPrefix(block.type, block.variants[0] || '', olCounter, block);
+      inner = formatBlockWithPrefix(block.type, asWritten(block.variants[0] || ''), olCounter, block);
     }
 
     if (block.ghosted) {
@@ -903,14 +954,14 @@
     return Boolean(b.ghosted);
   }
 
-  function blockChunks(blocks) {
+  function blockChunks(blocks, asBefore) {
     var nums = Formats.numbers(blocks, isGhosted);
-    return blocks.map(function (b, i) { return { text: serializeBlockWorking(b, nums[i]), fullwidth: Boolean(b.fullwidth) }; });
+    return blocks.map(function (b, i) { return { text: serializeBlockWorking(b, nums[i], asBefore), fullwidth: Boolean(b.fullwidth) }; });
   }
 
-  /** Blocks as the working .md writes them, for a piece of one (an Overflow card's). */
-  function writeBlocks(blocks) {
-    return Notes.joinFenced(blockChunks(blocks));
+  /** Blocks as the working .md writes them, for a piece of one; `asBefore`, as an Overflow card holds them (see `readBlocks`). */
+  function writeBlocks(blocks, asBefore) {
+    return Notes.joinFenced(blockChunks(blocks, asBefore));
   }
 
   function collectReferencedImageIds(doc) {
@@ -989,7 +1040,8 @@
   /**
    * The draft as its working .md. opts.omitImagePayloads leaves the pictures' data out.
    * opts.forComparing is for text that is only compared or fingerprinted, never kept: it leaves out
-   * a single card's marker, as older apps wrote it, so a draft they stored isn't taken for changed (ADR 0074).
+   * a single card's marker and the backslash before a paragraph's lone ##, as older apps wrote them, so
+   * a draft they stored isn't taken for changed (ADR 0074).
    */
   function serializeWorkingMarkdown(doc, opts) {
     var o = opts || {};
@@ -1001,7 +1053,7 @@
     }
 
     var images = o.omitImagePayloads ? '' : imageSection(doc);
-    return Notes.joinFenced(chunks.concat(blockChunks(doc.blocks))) + overflowSection(doc, o.forComparing) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
+    return Notes.joinFenced(chunks.concat(blockChunks(doc.blocks, o.forComparing))) + overflowSection(doc, o.forComparing) + overflowNotesSection(doc) + referencesSection(doc) + images + '\n';
   }
 
   /* --------------------------------------------------------------------------

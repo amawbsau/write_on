@@ -118,6 +118,18 @@ test('a draft here whose cards were lost gets them from the backup; nothing of i
   assert.equal('sourceCards' in later.meta, false);
 });
 
+test('a backup made by 1.0.0 with ## alone in it is known for the draft here, not made twice', async function () {
+  var here = ctx.Core.createDocument({ title: 'Signs', blocks: [ctx.Core.createBlock('h1', ['Signs']), ctx.Core.createBlock('p', ['##'])] });
+  state().docs.unshift(here);
+  var count = state().docs.length;
+  await choose([file('signs.md', '# Signs\n\n##\n')]);
+  assert.equal(said(), 'Everything in that backup is already here');
+  assert.equal(state().docs.length, count);
+  await choose([file('signs.md', ctx.Core.serializeWorkingMarkdown(here))]);
+  assert.equal(state().docs.length, count, 'nor from a backup made now');
+  state().docs.splice(state().docs.indexOf(here), 1);
+});
+
 test('a draft\'s .md and its .sources.json chosen together come back as one draft; several drafts are counted', async function () {
   var sources = Bytes.text(Bytes.readStoredZip(zip).filter(function (f) { return /sources\.json$/.test(f.name); })[0].data);
   var count = state().docs.length;

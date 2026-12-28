@@ -19,3 +19,17 @@ In the working `.md`, Overflow cards sit under `<!-- overflow -->` with `<!-- ca
 - Anything new that keeps or sends the text uses the plain call; anything new that only compares it uses `forComparing`. Dropping `forComparing` later would bring back the false changes once.
 - On the hosted app, comparing a version saved before this with the draft now shows the marker as an added line.
 - Tested by `tests/md-sections.test.js` (the format, both readers, made-up drafts), `tests/sync.e2e.test.js`, `tests/file-ui.e2e.test.js` and `tests/writing-log.e2e.test.js`.
+
+## Amended, 28 December 2026: a paragraph that says only `##` (stream #188, `empty-heading`)
+
+A heading with no words is read as that heading at every level, whether or not the space after its `##` is still there, as CommonMark reads it. So that a paragraph (or a take of one) that says only `#` to `######` isn't taken for one, it is written `\##`, the escape the reader already knew (ADR 0031), and read back without the backslash; an older app shows it as `##`. `forComparing` leaves that backslash out too, for the reason in decision 4.
+
+In a file saved before, `##` alone on its line could be either. It is read as a heading: that is what a file left by the fault, or trimmed by another editor, holds far more often, and what other Markdown apps show. Among takes that don't all have the same marks it is words, as a heading's takes all have them.
+
+A list item's takes are read the same way, with nothing new written: where they all begin with the same mark (`-`, or one number), a mark alone is a take with no words. As `-` or `1.` can also be a paragraph's words, that holds only where the space after the mark is still there in one of the takes; else they stay words.
+
+A quotation's takes had each lost only their first line's `>`, so one with a line break in it gained a `>` at every opening. Each line's own `>` now goes, and nothing else: what is written hasn't changed, and a `>` the writer typed, or one gained before this, stays.
+
+**Overflow's whole cards stay as they were, written and read** (`asBefore` in `Core.readBlocks` and `writeBlocks`). A card under `<!-- kept whole -->` is known by being exactly what would be written for what it holds, so any change to that would show the raw mark on cards already kept, and in an older app. What such a card can't hold as Markdown, a heading with an empty take among them, it holds as JSON, as before.
+
+**A stored text that is read again to be compared** is read both ways, as now and as 1.0.0 did (`asBefore` in `parseWorkingMarkdown`), and is the same words if either reading is the draft's: a file opened again that a draft here is kept in, and a backup's draft that may still be here. Everything else that tells whether a draft changed compares or fingerprints `forComparing`, whose text is 1.0.0's.

@@ -405,6 +405,13 @@
       return app.state.docs.filter(function (doc) { return ids.indexOf(doc.id) !== -1 && !(doc.meta && doc.meta.deletedAt); })[0] || null;
     }
 
+    /** Whether the file's words are the draft's, read as now or as 1.0.0 did, which may have opened it last (ADR 0074). */
+    function sameWords(res, doc) {
+      return [false, true].some(function (asBefore) {
+        return textOf(app.parseOpenedMarkdown(res.content, res.filePath, asBefore)) === textOf(doc);
+      });
+    }
+
     /**
      * A file main read for File › Open, a launch or Open Recent, or a browser's picker
      * gave. A file no draft is kept in opens as a new draft. One a draft already has shows that draft,
@@ -417,7 +424,7 @@
       told.path = null; // main read the file, so it knows it now, whatever it said before: ask again
       if (res.handle) files.found(doc.id, res);
       if (app.activeDoc() !== doc) app.switchDraft(doc.id);
-      if (textOf(app.parseOpenedMarkdown(res.content, res.filePath)) !== textOf(doc)) {
+      if (!sameWords(res, doc)) {
         return ask(doc, res.filePath, FileStatus.openedWords, function () { return Promise.resolve(res); });
       }
       if (res.handle) files.keep(doc.id, res); // the file's words and the draft's are the same

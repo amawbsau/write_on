@@ -58,8 +58,8 @@
   /** The blocks as a marked card: under the mark as the working .md has them, or, where that wouldn't read back the same, in it. */
   function marked(blocks) {
     var json = factsJson(blocks);
-    var md = Core.writeBlocks(fromJson(json)); // without the spaces at a paragraph's end, which reading it back drops
-    if (!CUTS.test(md) && factsJson(Core.readBlocks(md)) === json) return '<!-- kept whole -->\n' + md;
+    var md = Core.writeBlocks(fromJson(json), true); // without the spaces at a paragraph's end, which reading it back drops
+    if (!CUTS.test(md) && factsJson(Core.readBlocks(md, true)) === json) return '<!-- kept whole -->\n' + md;
     // Escaped, nothing in it ends the comment or the line.
     return '<!-- kept whole ' + json.replace(/[>\u2028\u2029]/g, function (ch) { return '\\u' + ('000' + ch.charCodeAt(0).toString(16)).slice(-4); }) + ' -->';
   }
@@ -68,7 +68,7 @@
   function wholeOf(text) {
     var mark = MARK.exec(text);
     if (!mark) return null;
-    var blocks = mark[1] ? fromJson(mark[1]) : Core.readBlocks(text.slice(mark[0].length));
+    var blocks = mark[1] ? fromJson(mark[1]) : Core.readBlocks(text.slice(mark[0].length), true);
     return blocks.length && blocks.every(faceOf) && marked(blocks) === text ? blocks : null;
   }
 
