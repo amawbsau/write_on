@@ -218,17 +218,25 @@
     return CHANGING.test(c.id) || CHANGING_TOO.indexOf(c.id) !== -1;
   }
 
-  /** Whether a command acts on the page's words as takes, ghosted words or Overflow: it does nothing while Source is shown. */
+  // Those that act on the page's own paragraphs: takes, notes, what Insert puts in, the paragraph's menu.
+  var ON_PAGE = /^(alt|insert|notes|block)\./;
+  var ON_PAGE_TOO = ['edit.ghost', 'edit.sweep', 'tools.typography'];
+
+  /** Whether a command acts on the page's paragraphs: it does nothing while Source is shown. */
   function actsOnPage(c) {
-    return /^alt\./.test(c.id) || c.id === 'edit.ghost' || c.id === 'edit.sweep';
+    return ON_PAGE.test(c.id) || ON_PAGE_TOO.indexOf(c.id) !== -1;
+  }
+
+  /** The ids of the controls that run or stand for these commands. */
+  function controlsOf(list) {
+    return list.reduce(function (ids, c) { return ids.concat(c.controls, c.labels || []); }, []);
   }
 
   /** The ids of the controls that run or stand for a command that changes the text. */
-  function changingControls(list) {
-    return (list || COMMANDS).filter(changesText).reduce(function (ids, c) {
-      return ids.concat(c.controls, c.labels || []);
-    }, []);
-  }
+  function changingControls(list) { return controlsOf((list || COMMANDS).filter(changesText)); }
+
+  /** The same for a command that acts on the page's paragraphs. */
+  function pageControls() { return controlsOf(COMMANDS.filter(actsOnPage)); }
 
   function inPalette(c) {
     return c.palette !== false;
@@ -342,6 +350,7 @@
     changesText: changesText,
     actsOnPage: actsOnPage,
     changingControls: changingControls,
+    pageControls: pageControls,
     BROWSER_KEYS: BROWSER_KEYS,
     keyLabels: keyLabels,
     isMac: isMac,

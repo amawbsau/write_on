@@ -14,6 +14,7 @@ var app = require('./helpers/chromium.js').staticPage();
 var FROM = Number(process.env.BREAKS_FROM) || 1;
 var SEEDS = Number(process.env.BREAKS_SEEDS) || 8;
 var ACTS = 14;
+var LETTER = 'ß'; // in none of the made-up words
 var COMMANDS = { Enter: 'insertNewline', 'Shift+Enter': 'insertLineBreak', Backspace: 'deleteBackward', Delete: 'deleteForward' };
 var TABLE = '| Boat | Tide |\n|---|--:|\n| *Gull* | low |';
 
@@ -263,14 +264,17 @@ function wrong(key, type, before, after) {
   var gone = missing(before.all, after.all);
   var made = missing(after.all, before.all);
   if (missing(before.others, after.others).length) return 'another take is gone: ' + missing(before.others, after.others);
-  if (made.length) return 'something new shows: ' + made.join('');
+  if (made.join('') !== (key === LETTER ? LETTER : '')) return 'something new shows: ' + made.join('');
   if (key === 'Shift+Enter' && before.stored === after.stored && !/^(p|quote)$/.test(type)) return ''; // no line breaks in a heading or an item
   if (before.chosen.length) {
-    if (missing(gone, before.chosen).length) return 'gone, and not chosen: ' + missing(gone, before.chosen).join('');
-    if (missing(before.chosen, gone).length) return 'chosen, and not gone: ' + missing(before.chosen, gone).join('');
+    // A flag chosen in half goes, or stays, whole.
+    var beside = missing(gone, before.chosen).join('').replace(/^\p{RI}$/u, '');
+    var left = missing(before.chosen, gone).join('').replace(/^\p{RI}$/u, '');
+    if (beside) return 'gone, and not chosen: ' + beside;
+    if (left) return 'chosen, and not gone: ' + left;
   } else if (/Enter/.test(key) || /^Not joined/.test(after.said)) {
     if (gone.length) return 'gone: ' + gone.join('');
-  } else if (gone.length > 1 && !/^[\p{M}\p{Extended_Pictographic}\p{RI}\p{Cs}\u200D]+$/u.test(gone.join(''))) return 'more than one gone: ' + gone.join('');
+  } else if (key === LETTER ? gone.length : gone.length > 1 && !/^[\p{M}\p{Extended_Pictographic}\p{RI}\p{Cs}\u200D]+$/u.test(gone.join(''))) return 'more than one gone: ' + gone.join('');
   if (/^Not joined/.test(after.said) && before.stored !== after.stored) return 'not joined, yet changed';
   if (before.stored !== after.stored && after.steps !== 1) return after.steps + ' steps for Undo';
   return '';
@@ -304,15 +308,14 @@ function settleWords() {
 }
 
 function draftFor(r, seed) {
-  // Not code with Markdown in it, which becomes takes and formats when code turns into a paragraph.
-  var made = madeUp.made(seed).blocks.filter(function (b) { return b.type !== 'code' && b.variants.join('').length < 400; });
+  var made = madeUp.made(seed).blocks.filter(function (b) { return b.variants.join('').length < 400; });
   var from = r.int(Math.max(1, made.length - 4));
   var blocks = made.slice(from, from + 4);
   function put(type, texts, more) {
     blocks.splice(r.int(blocks.length + 1), 0, Object.assign({ id: 'x' + seed + '-' + blocks.length, type: type, variants: texts, activeVariant: 0 }, more));
   }
   put('p', [r.pick(['Say {~~never~~} now, {~~or later~~}', '{~~Gone~~} words [here](https://example.com/a) and there.', 'A take.'])].concat(r.chance(0.5) ? ['Its *other* take.'] : []));
-  put('code', [r.pick(['let boat = late;\nreturn boat;', 'one\n', ''])]);
+  put('code', [r.pick(['let boat = late;\nreturn boat;', 'one\n', '', '{a || b} *c*', '# `d` {~~e~~}\n[f](https://example.com/f) ^[g]'])]);
   put(r.pick(['ul', 'ol']), [r.pick(['An item', '', 'Two **bold words**'])], r.chance(0.5) ? { indent: 1 } : {});
   if (r.chance(0.4)) put('table', [TABLE]);
   if (r.chance(0.4)) put('p', ['']);
@@ -350,17 +353,20 @@ test('on made-up drafts only the words chosen go, a key is one step for Undo, an
     for (var act = 0; act < ACTS; act += 1) {
       var blocks = draftFor(r, seed);
       var mode = r.pick(['review', 'review', 'write']);
-      var key = r.pick(['Enter', 'Enter', 'Shift+Enter', 'Backspace', 'Backspace', 'Backspace', 'Delete']);
+      var key = r.pick(['Enter', 'Enter', 'Shift+Enter', 'Backspace', 'Backspace', 'Backspace', 'Delete', LETTER, LETTER]);
       await show(on, blocks, mode);
       await on.page.evaluate(settleWords);
       var a = r.pick([0, 0, 1, r.int(100) / 100, r.int(100) / 100]);
       var id = await on.page.evaluate(chooseIn, { which: r.int(100) / 100, a: a, b: r.chance(0.6) ? a : r.int(101) / 100 });
       if (!id) continue;
       var before = await on.page.evaluate(readDraft);
-      await on.press(key);
+      if (key === LETTER) await on.page.keyboard.type(key);
+      else await on.press(key);
       var now = await on.page.evaluate(readDraft);
-      // Chromium neither deletes nor tells of a key when an equation on a line of its own is first or last in what is chosen.
-      var untold = before.chosen.length && now.stored === before.stored && /\$\$/.test(before.stored) && (on === roads[1] || !/Enter/.test(key));
+      // Chromium neither deletes nor tells of a key when an equation on a line of its own is first or last in what is chosen,
+      // and types nothing before one, or before a picture, that begins a paragraph.
+      var same = now.stored === before.stored;
+      var untold = before.chosen.length ? same && /\$\$/.test(before.stored) && (on === roads[1] || !/Enter/.test(key)) : same && key === LETTER && /\$\$|!\[/.test(before.stored);
       var why = untold ? '' : wrong(key, JSON.parse(before.stored).find(function (b) { return b.id === id; }).type, before, now);
       if (now.stored !== before.stored) {
         await on.page.evaluate(function () { window.WriteOnApp.performUndo(); });

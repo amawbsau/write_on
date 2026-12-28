@@ -10,6 +10,7 @@
   'use strict';
 
   var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+  var Citations = root.WriteOnCitations || require('./citations.js');
   var Core = root.WriteOnCore || require('./core.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var PartFormat = root.WriteOnPartFormat || require('./part-format.js');
@@ -70,11 +71,20 @@
   /** Whether two texts read alike: the same words and pieces, in the same looks. */
   function sameLooks(a, b) { return shown(read(a)) === shown(read(b)); }
 
-  /** The text as leaves like `leaf`, each star, tilde and backtick one of its own, written as itself. */
-  function marksApart(leaf, text) {
-    return text.split(/([*~`])/).filter(Boolean).map(function (part) {
-      return Object.assign({}, leaf, { text: part, kind: /[*~`]/.test(part) ? 'mark' : '' });
+  /** The text as leaves like `leaf`, each star, tilde and backtick (or each of `marks`) one of its own, written as itself. */
+  function marksApart(leaf, text, marks) {
+    var at = marks || /([*~`])/;
+    return text.split(at).filter(Boolean).map(function (part) {
+      return Object.assign({}, leaf, { text: part, kind: at.test(part) ? 'mark' : '' });
     });
+  }
+
+  // Every sign that can begin or end something inside a line.
+  var ANY_MARK = /([\\`*_~$[\]{}|<^@!])/;
+
+  /** The leaves with every such sign in their words written as itself. */
+  function allMarksKept(leaves) {
+    return leaves.reduce(function (out, leaf) { return out.concat(leaf.kind === '' ? marksApart(leaf, leaf.text, ANY_MARK) : leaf); }, []);
   }
 
   function isChosen(leaf) { return Boolean(leaf) && leaf.chosen; }
@@ -127,6 +137,20 @@
     });
   }
 
+  function withoutBreaks(leaves) { return leaves.filter(function (leaf) { return leaf.kind !== 'break'; }); }
+
+  /**
+   * What is left once the chosen words go: `joined`, the Markdown on both sides of them put together, when it
+   * still reads as they showed (a line break where they met may go); else the two written as one so that it
+   * does. Marks with no pair on either side can find each other once nothing is between them.
+   */
+  function leftAsShown(leaves, joined) {
+    var rest = leaves.filter(function (leaf) { return !isChosen(leaf); });
+    if (shown(withoutBreaks(read(joined))) === shown(withoutBreaks(rest))) return joined;
+    var md = readingAs(rest, joined) || readingAs(rest, PartFormat.write(allMarksKept(rest)));
+    return md === null ? joined : Core.closeGap(Core.closeGap('', md), '');
+  }
+
   /** A piece's Markdown with no ghost in it: ghosted words are words again, in a take or a note too. As it was where it would be no take without them: one can't begin with ~~. */
   function withoutGhosts(tok) {
     var was = Core.serializeInlineTokens([tok]);
@@ -137,6 +161,20 @@
     else if (tok.kind === 'note') own.text = pieces(tok.text).join('');
     var md = Core.serializeInlineTokens([own]);
     return Core.parseInlineTokens(md)[0].kind === tok.kind ? md : was;
+  }
+
+  /** Whether Markdown reads as these very letters, in a paragraph: no marks, takes, notes or citations, and no other kind of block, here or in the working .md. */
+  function readsAs(md, text) {
+    var blocks = Core.readBlocks(md);
+    return shown(read(md)) === shown([Object.assign({}, PLAIN, { text: text })]) && !Citations.split(md, function () { return true; }).some(function (seg) { return seg.kind === 'cite'; }) &&
+      blocks.length === 1 && blocks[0].type === 'p' && blocks[0].variants[0] === md;
+  }
+
+  /** Text as Markdown that shows it as it is: as it stands, else with the marks in it escaped, else every sign. */
+  function literal(text) {
+    if (!text.trim()) return text;
+    var ways = [text, PartFormat.write(allMarksKept([Object.assign({}, PLAIN, { text: text })]))];
+    return ways.find(function (md) { return readsAs(md, text); }) || Formats.escapeMarks(text);
   }
 
   function pieces(md) { return Core.parseInlineTokens(md).map(withoutGhosts); }
@@ -407,7 +445,7 @@
     return onWords(text, at.start, at.end, marker);
   }
 
-  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, cutAsShown: cutAsShown, unghosted: unghosted, tailApart: tailApart, nearly: nearly, inSource: inSource };
+  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, cutAsShown: cutAsShown, leftAsShown: leftAsShown, unghosted: unghosted, literal: literal, tailApart: tailApart, nearly: nearly, inSource: inSource };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnFormatMarks = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

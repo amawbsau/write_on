@@ -12,6 +12,7 @@
   var Audio = root.WriteOnAudio;
   var Core = root.WriteOnCore;
   var FormatMarks = root.WriteOnFormatMarks;
+  var Commands = root.WriteOnCommands;
   var Formats = root.WriteOnFormats;
   var Toolbar = root.WriteOnToolbar;
 
@@ -377,6 +378,16 @@
       return state.sourceMode;
     }
 
+    /** Insert's items and the like, clicked while Source is shown: refused before their own listeners hear of it. */
+    function bindInSource() {
+      var controls = Commands.pageControls().map(function (id) { return '#' + id; }).join(', ');
+      document.addEventListener('click', function (ev) {
+        if (ev.defaultPrevented || !ev.target.closest(controls) || !refusesInSource()) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+      }, true);
+    }
+
     function showForWords(chosen, range) {
       if (!chosen.multiBlock && state.multiBlockSelection) {
         state.multiBlockSelection = null;
@@ -574,6 +585,7 @@
 
     /** The toolbar's buttons but the formats (src/format-ui.js). */
     function bind() {
+      bindInSource();
       var buttons = {
         selAltBtn: takeWith(function () {}),
         selSuggestBtn: takeWith(function () { app.triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: true }); }),
