@@ -106,3 +106,13 @@ test('the words the list uses: by the field, for a new take, for a refusal, and 
   assert.equal(Alternatives.movedNote(['a}b']), '“a}b” can’t be a take, so it’s in Overflow');
   assert.equal(Alternatives.movedNote(['a}b', 'c{']), '2 takes couldn’t be stored, so they’re in Overflow');
 });
+
+test('a ghost holds its words unless a ghost\'s marks in the paragraph would end it or begin it elsewhere', function () {
+  [['See ', '`a`', ' there.'], ['', 'one || two', ''], ['{a ', 'b', ' c}'], ['~~a~~', '~~b~~', '']].forEach(function (p) {
+    assert.equal(Core.newGhostHolds(p[0], p[1], p[2]), true, p.join('|'));
+  });
+  [['See ', '`a ~~} b`', ''], ['A {~~ never closed, ', 'b', ' c'], ['', 'x {~~y~~} z', ''], ['{a || b ', 'c', '}']].forEach(function (p) {
+    assert.equal(Core.newGhostHolds(p[0], p[1], p[2]), false, p.join('|'));
+  });
+  assert.match(Alternatives.notGhostedNote('`a ~~} b`'), /^“.*” can’t be ghosted\. /);
+});

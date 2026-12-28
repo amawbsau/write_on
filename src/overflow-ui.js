@@ -125,7 +125,7 @@
 
     function sweepSelectionOrBlockToOverflow(explicitSelInfo) {
       var asked = explicitSelInfo && typeof explicitSelInfo.text === 'string' && (explicitSelInfo.range || explicitSelInfo.multiBlock);
-      var selInfo = asked ? explicitSelInfo : state.selectionState;
+      var selInfo = asked ? explicitSelInfo : app.chosenNow();
       if (!selInfo || !selInfo.text.trim()) return state.activeBlockId ? sweepBlockToOverflow(state.activeBlockId) : false;
       var doc = activeDoc();
       var cuts = cutsOfSelection(doc, selInfo);

@@ -57,8 +57,8 @@
 
   /** The blocks as a marked card: under the mark as the working .md has them, or, where that wouldn't read back the same, in it. */
   function marked(blocks) {
-    var md = Core.writeBlocks(blocks);
     var json = factsJson(blocks);
+    var md = Core.writeBlocks(fromJson(json)); // without the spaces at a paragraph's end, which reading it back drops
     if (!CUTS.test(md) && factsJson(Core.readBlocks(md)) === json) return '<!-- kept whole -->\n' + md;
     // Escaped, nothing in it ends the comment or the line.
     return '<!-- kept whole ' + json.replace(/[>\u2028\u2029]/g, function (ch) { return '\\u' + ('000' + ch.charCodeAt(0).toString(16)).slice(-4); }) + ' -->';
@@ -76,10 +76,18 @@
     return Core.resolveCleanBlocks({ blocks: [block] }, { keepNotes: true, citations: 'keep' })[0];
   }
 
-  /** The words a block shows, as clean text; where it shows none, its first take that has some, or else its ghosted words. */
+  /** Every take of the words in a paragraph, one after another, in the place of the one showing. */
+  function everyTake(md) {
+    return Core.parseInlineTokens(md).map(function (tok) {
+      return tok.kind === 'alt' ? tok.options.join(' ') : Core.serializeInlineTokens([tok]);
+    }).join('');
+  }
+
+  /** The words a block shows, as clean text; where it shows none, its first take that has some, or else its ghosted words, or the takes not showing. */
   function faceOf(block) {
     var takes = [Core.shownVariant(block)].concat(block.variants);
     takes = takes.concat(takes.map(function (take) { return String(take).replace(/\{~~([\s\S]*?)~~\}/g, '$1'); }));
+    takes = takes.concat(takes.map(everyTake));
     for (var i = 0; i < takes.length; i += 1) {
       var clean = cleanOf(Object.assign({}, block, { variants: [takes[i]], activeVariant: 0, ghosted: false, fullwidth: false }));
       if (clean && clean.text.trim()) return clean;
@@ -145,9 +153,12 @@
     return (wholeOf(text) ? write(Core.readBlocks(value)) : value) || text;
   }
 
+  /** Line breaks with nothing after them: without its line's end, a break's own backslash would be a letter. */
+  var LAST_BREAKS = /(?<!\\)((?:\\\\)*)(?:\\\n\s*)+$/;
+
   /** Part of a block's words, cut out of it: a paragraph with the takes and ghosted text in it, or a piece of code. */
   function part(block, md) {
-    if (block.type !== 'code') return Core.createBlock('p', [md.trim()]);
+    if (block.type !== 'code') return Core.createBlock('p', [md.replace(LAST_BREAKS, '$1').trim()]);
     return Object.assign(Core.createBlock('code', [md.replace(/\n$/, '')]), block.lang ? { lang: block.lang } : {});
   }
 
