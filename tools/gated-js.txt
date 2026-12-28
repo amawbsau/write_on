@@ -74,6 +74,8 @@ server/pdf-worker.js
 server/pictures.js
 server/rekey.js
 server/restore.js
+src/account-holds-ui.js
+src/account-holds.js
 src/account-ui.js
 src/account.js
 src/ai-choice.js

@@ -9,7 +9,8 @@
 // address after its words; and the same paper from Write, Edits, Review, Skim and Source, from a
 // finished draft, and with the Library, the Lab, Overflow or Settings open.
 // Q3 (the owner, 25 December 2026): the piece ends with its reference list, as the Word and HTML
-// exports do (OQ-17), and every page has its number at the foot in the middle (OQ-18, ADR 0076).
+// exports do (OQ-17), and every page has its number at the foot in the middle (OQ-18, ADR 0076). K3 (the owner,
+// 27 December 2026): a one-page piece has no number (fq-02), and what was typed in Source is printed (fq-35).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
@@ -444,7 +445,7 @@ test('the PDF ends with the list as the draft is when it is printed: a citation 
   await s.context.close();
 });
 
-test('every page has its number at the foot, a one-page piece too, and the number is the only thing its style element adds (OQ-18)', async function () {
+test('every page has its number at the foot, a one-page piece none (fq-02), and the number is the only thing its style element adds (OQ-18)', async function () {
   var s = await open({ width: 1440, height: 900 });
   var page = s.page;
   // Chromium reads the rule: a margin box at the foot in the middle that counts the pages, in black.
@@ -453,7 +454,7 @@ test('every page has its number at the foot, a one-page piece too, and the numbe
     var box = sheet.cssRules[0].cssRules[0];
     return { media: sheet.media.mediaText, rules: sheet.cssRules.length, page: sheet.cssRules[0].constructor.name, box: box.name, content: box.style.content, colour: box.style.color, size: box.style.fontSize };
   });
-  assert.deepEqual(rule, { media: 'print', rules: 1, page: 'CSSPageRule', box: 'bottom-center', content: 'counter(page)', colour: 'rgb(0, 0, 0)', size: '9pt' });
+  assert.deepEqual(rule, { media: 'print', rules: 4, page: 'CSSPageRule', box: 'bottom-center', content: 'counter(page)', colour: 'rgb(0, 0, 0)', size: '9pt' });
 
   // On paper: each page draws one piece of text more with the element than without it.
   async function numbered(format) {
@@ -478,7 +479,58 @@ test('every page has its number at the foot, a one-page piece too, and the numbe
     window.WriteOnApp.getState().docs.unshift(one);
     window.WriteOnApp.switchDraft(one.id);
   });
-  assert.deepEqual(await numbered('A4'), [1], 'a one-page piece is numbered too');
+  assert.deepEqual(await numbered('A4'), [0], 'a one-page piece has no number');
+  assert.deepEqual(await numbered('Letter'), [0]);
+  assert.deepEqual(s.problems, []);
+  await s.context.close();
+});
+
+test('fq-02: the first page\'s number is a 1, not the count of pages it is written from', async function () {
+  var s = await open({ width: 1440, height: 900 });
+  var page = s.page;
+  var numbered = pdfText.drawnPerPage(await page.pdf({ format: 'A4' }));
+  await page.evaluate(function () { document.getElementById('pageNumberStyle').media = 'not all'; });
+  var bare = pdfText.drawnPerPage(await page.pdf({ format: 'A4' }));
+  // What each page draws with the element and not without it: its number, as the font's glyphs.
+  var numbers = numbered.map(function (drawn, i) {
+    var left = drawn.slice();
+    bare[i].forEach(function (text) { left.splice(left.indexOf(text), 1); });
+    return left.join();
+  });
+  assert.ok(numbers.length >= 4 && numbers.every(Boolean), numbers.join(' '));
+  assert.equal(new Set(numbers).size, numbers.length, 'each page has a number of its own, so the first is not the last page\'s: ' + numbers.join(' '));
+  await s.context.close();
+});
+
+test('fq-35: printing from Source prints what was just typed there, its citation in the list, and Source stays open as it was', async function () {
+  var s = await open({ width: 1440, height: 900 });
+  var page = s.page;
+  await page.evaluate(function () {
+    var one = window.WriteOnCore.parseWorkingMarkdown('# One page\n\nA short piece.\n\n<!-- overflow-notes -->\n\n<!-- references -->\n\n```bibtex\n@book{doe2019, author = {Doe, John}, title = {A Book of Paths}, publisher = {Press}, year = 2019}\n```\n', { title: 'One page' });
+    window.WriteOnApp.getState().docs.unshift(one);
+    window.WriteOnApp.switchDraft(one.id);
+    window.WriteOnApp.toggleSourceMode();
+  });
+  await page.focus('#sourceTextarea');
+  await page.keyboard.press('Control+Home');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Typed in Source a moment ago [@doe2019].');
+  var typed = await page.inputValue('#sourceTextarea');
+  await page.pdf({ format: 'A4' });
+  assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'sourceTextarea', 'the caret stays where it was typing');
+  await page.emulateMedia({ media: 'print' });
+  var paper = await onPaper(page);
+  assert.match(paper.words, /A short piece\. Typed in Source a moment ago \(Doe, 2019\)\./);
+  assert.deepEqual(paper.list, ['References', 'Doe, J. (2019). A Book of Paths. Press.'], 'the list is of the words just typed');
+  await page.emulateMedia({ media: 'screen' });
+  assert.equal(await page.locator('#sourceTextarea').isVisible(), true);
+  assert.equal(await page.inputValue('#sourceTextarea'), typed);
+  await page.focus('#sourceTextarea'); // the emulated paper had hidden it
+  await page.keyboard.type(' And on.');
+  await page.evaluate(function () { window.WriteOnApp.toggleSourceMode(); });
+  assert.match(await page.locator('#editorContainer').innerText(), /Typed in Source a moment ago \(Doe, 2019\)\. And on\./);
   assert.deepEqual(s.problems, []);
   await s.context.close();
 });

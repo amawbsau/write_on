@@ -325,5 +325,5 @@ module.exports = {
   names: function () { return allFiles().map(function (f) { return f.name; }); },
   isFace: isFace, faceOf: faceOf, css: css, embedded: embedded,
   escapeText: escapeText, escapeAttr: escapeAttr, styleFor: styleFor, dateOf: dateOf, shell: shell,
-  canonicalOf: canonicalOf, writerOf: writerOf, drawing: drawing, page: page, frame: frame
+  canonicalOf: canonicalOf, meta: meta, writerOf: writerOf, drawing: drawing, page: page, frame: frame
 };

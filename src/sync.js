@@ -203,6 +203,7 @@
         run.changes.push(kind(r.json.draft));
       } else if (!halt(r)) {
         run.failed += 1;
+        run.unread = true;
       }
       return halt(r);
     });
@@ -275,7 +276,7 @@
    * not worth sending). Saves and deletions update the book as they land; what came from other
    * devices is in `changes`, for `apply`. Resolves to { status, changes, saved, failed, full, busy },
    * status 'ok', 'offline', 'signedOut' or 'failed'; `full` counts the drafts the account had no room
-   * for, `busy` says saves are waiting out a 429. `kept` is `limits()`, the same one from pass to
+   * for, `busy` says saves are waiting out a 429, and `unread` that a draft of the account's couldn't be fetched. `kept` is `limits()`, the same one from pass to
    * pass, and `now` the time (ms).
    */
   function pass(api, b, items, kept, now) {

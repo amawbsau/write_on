@@ -604,3 +604,37 @@ test('Q6: the preview shows a drawing as its page will: the shell\'s own picture
   delete o.pictures;
   assert.equal(Pages.previewDoc(pageShell, KEPT, o, article).html.indexOf('<picture'), -1);
 });
+
+// Stream #259, slice K3: the Publish tab's small extras (fq-42) and a drawing sent as the plain PNG (docs/adr/0077).
+
+test('K3 (fq-42): with writers\' subdomains on, the address before an @name is claimed is the subdomain, not one that redirects', async function () {
+  var siteFor = { before: 'https://', after: '.pages.example' };
+  var loaded = await Pages.load(fakeApi({ 'GET /api/pages': { status: 200, json: { handle: null, index: false, typeface: 'serif', pages: [], site: null, siteFor: siteFor } } }));
+  assert.deepEqual(loaded.siteFor, siteFor);
+  var o = { origin: 'https://w.example', typed: ' @Hazel ' };
+  assert.equal(Pages.newAddress(loaded, { title: 'Damp' }, o).prefix, 'https://hazel.pages.example/');
+  assert.equal(Pages.newAddress(loaded, { title: 'Damp' }, { origin: 'https://w.example', typed: '' }).prefix, 'https://yourname.pages.example/');
+  var claimed = Object.assign({}, loaded, { handle: 'hazel', site: 'https://hazel.pages.example' });
+  assert.equal(Pages.newAddress(claimed, { title: 'Damp' }, o).prefix, 'https://hazel.pages.example/', 'and it is the one the claim gives');
+  var odd = await Pages.load(fakeApi({ 'GET /api/pages': { status: 200, json: { handle: null, pages: [], siteFor: { before: 7 } } } }));
+  assert.equal('siteFor' in odd, false, 'anything else is left out');
+});
+
+test('K3 (fq-42): the preview\'s address: where the page is, else where it will be, else nothing while that can\'t be one', function () {
+  var page = { state: 'published', path: '/@hazel/damp' };
+  assert.equal(Pages.previewAddress(page, 'https://w.example', null), 'Published at https://w.example/@hazel/damp');
+  assert.equal(Pages.previewAddress(Object.assign({}, page, { state: 'gone', address: 'https://hazel.pages.example/damp' }), 'https://w.example', null), 'Will be published at https://hazel.pages.example/damp');
+  var shown = { prefix: 'https://w.example/@hazel/', slug: ' Damp-Walls ', problem: '' };
+  assert.equal(Pages.previewAddress(null, 'https://w.example', shown), 'Will be published at https://w.example/@hazel/damp-walls');
+  assert.equal(Pages.previewAddress(null, 'https://w.example', Object.assign({}, shown, { problem: 'no' })), '');
+});
+
+test('K3: after a publish the tab says what happened, and how many drawings went as the plain picture', async function () {
+  var api = fakeApi({ 'POST /api/pages': { status: 201, json: { page: { slug: 'a' }, plainDrawings: 2 } } });
+  assert.equal((await Pages.publish(api, { slug: 'a' })).plainDrawings, 2);
+  assert.equal((await Pages.publish(fakeApi({ 'POST /api/pages': { status: 200, json: { page: {} } } }), { slug: 'a' })).plainDrawings, undefined, 'a server that says nothing of it');
+  assert.equal(Pages.publishedLine(true), 'Published. Anyone with the address can read it.');
+  assert.equal(Pages.publishedLine(false, 0), 'Published again, at the same address.');
+  assert.equal(Pages.publishedLine(true, 1), 'Published. Anyone with the address can read it. One drawing went as a plain picture, so it won’t follow a reader’s dark mode.');
+  assert.equal(Pages.publishedLine(false, 2), 'Published again, at the same address. 2 drawings went as plain pictures, so they won’t follow a reader’s dark mode.');
+});

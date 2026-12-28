@@ -101,6 +101,11 @@
     return api.del('/api/ai-keys/key?provider=' + encodeURIComponent(provider)).then(expect('deleted'));
   }
 
+  /** The providers whose keys are kept, by name: nothing else of a key. */
+  function namesOf(keys) {
+    return (keys || []).map(function (k) { return NAMES[k.provider]; });
+  }
+
   function has(keys, provider) {
     return (keys || []).some(function (k) { return k.provider === provider; });
   }
@@ -168,7 +173,7 @@
 
   /** The line naming the providers whose key is kept on the account (empty when none), for a device using none of them. */
   function keptText(keys) {
-    var names = (keys || []).map(function (k) { return NAMES[k.provider]; });
+    var names = namesOf(keys);
     if (!names.length) return '';
     if (names.length === 1) return 'Kept on your account: ' + Articles.withArticle(names[0]) + ' key. Choose ' + names[0] + ' above to use it.';
     var list = names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
@@ -242,6 +247,7 @@
 
   var WriteOnAiKeys = {
     PROVIDERS: PROVIDERS,
+    names: namesOf,
     STORED: STORED,
     storable: storable,
     list: list,

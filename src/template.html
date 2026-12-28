@@ -15,8 +15,13 @@
   </style>
   <style id="pageNumberStyle" media="print">
 /* The page's number on paper, at the foot in the middle (OQ-18, ADR 0076). In an element of its own
-   because jsdom's parser refuses a margin box and drops the sheet that holds one. */
+   because jsdom's parser refuses a margin box and drops the sheet that holds one. The first page's number
+   is written from the count of pages, in a counter style that has "1" for two or more and nothing for one:
+   a one-page piece has no number (fq-02), with no script to count them. */
 @page { @bottom-center { content: counter(page); font: 9pt Georgia, 'Times New Roman', serif; color: #000; } }
+@page :first { @bottom-center { content: counter(pages, wo-first-page); } }
+@counter-style wo-first-page { system: cyclic; symbols: "1"; range: 2 infinite; fallback: wo-only-page; }
+@counter-style wo-only-page { system: cyclic; symbols: ""; }
   </style>
 </head>
 <!--__CSP__-->
@@ -1974,6 +1979,7 @@
               <h3 id="pagePreviewHeading" tabindex="-1">Preview</h3>
               <button id="pagePreviewCloseBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Close preview</button>
             </div>
+            <p id="pagePreviewAddress" class="wo-setting-status wo-page-preview-address wo-hidden"></p>
             <p class="wo-setting-note">This draft as a reader would see it. Nothing has been sent: the page is made here, and is public only once you publish.</p>
             <p id="pagePreviewFaceNote" class="wo-setting-note wo-hidden">The published page will be set in the typeface you chose. This copy of Write_On doesn’t hold it, so the preview shows the nearest one on this device.</p>
             <div class="wo-page-preview-widths" role="group" aria-label="Show the page as on">
@@ -2556,7 +2562,11 @@
             <section data-account-view="signedIn" class="wo-account-view wo-hidden" aria-label="Signed in">
               <p>Signed in as <strong id="accountUserName"></strong><span id="accountSyncedAt"></span></p>
               <p id="accountSyncStatus" class="wo-account-sync" role="status" aria-live="polite"></p>
+              <!-- HE-06 (src/account-holds-ui.js): what the server keeps of theirs, keys by name only, and a sync when they ask -->
+              <h3 id="accountHoldsHeading">What your account holds</h3>
+              <dl id="accountHolds" class="wo-account-holds" aria-labelledby="accountHoldsHeading"></dl>
               <div class="wo-account-actions">
+                <button id="accountSyncBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Sync now</button>
                 <button id="accountSignOutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-describedby="accountSignOutNote">Sign out</button>
               </div>
               <label class="wo-account-remove"><input id="accountSignOutRemove" type="checkbox" aria-describedby="accountSignOutNote" /> Remove my drafts from this device too, once they are all in my account</label>

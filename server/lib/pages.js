@@ -199,6 +199,15 @@ function picturesOf(drawings, srcs) {
   return pictures;
 }
 
+/** How many of the drawings sent the page shows as their PNG alone, their SVG not one the server keeps: the writer is told (docs/adr/0077). */
+function plainOf(sent, drawings, srcs, html) {
+  var kept = drawings.map(function (d) { return d.ref; });
+  return Object.keys(sent || {}).filter(function (id) {
+    var ref = 'wo-img://' + id;
+    return kept.indexOf(ref) === -1 && srcs[ref] && html.indexOf('="' + srcs[ref] + '"') !== -1;
+  }).length;
+}
+
 /**
  * The images a page shows: its fragment rebuilt with their addresses, and each one once. A drawing's SVG (and its
  * second, for a dark page) is kept beside its PNG as one more file, within the same 15 MiB (docs/adr/0077).
@@ -214,7 +223,7 @@ function withImages(page) {
   // The addresses in the page, read in one pass (docs/adr/0083); each file is taken out as it is kept, so once.
   var used = new Set(html.match(IMAGES_USED));
   var shown = images.concat(pageDrawings.filesOf(drawings)).filter(function (image) { return used.delete('="' + image.path + '"'); });
-  return { html: html, images: shown };
+  return { html: html, images: shown, plainDrawings: plainOf(page.drawings, drawings, srcs, html) };
 }
 
 /** An image as exported: its public path, its type, and its bytes as a data URI (the export is JSON). */
@@ -305,7 +314,7 @@ function createPages(options) {
       if (existing) q.republish.run(page.title, built.html, hide, now, now, userId, page.draftId);
       else q.insert.run(userId, name, takeSlug(userId, page.slug, page.takeOldSlug), page.draftId, page.title, built.html, hide || 0, now, now);
       keepImages(userId, page.draftId, built.images);
-      return { created: !existing, page: toPage(q.ofDraft.get(userId, page.draftId)) };
+      return { created: !existing, page: toPage(q.ofDraft.get(userId, page.draftId)), plainDrawings: built.plainDrawings };
     });
   }
 
@@ -431,7 +440,7 @@ function createPages(options) {
     claim: claim,
     /** The person's pages, the latest changed first. */
     list: function (userId) { return q.list.all(userId).map(toPage); },
-    /** Publishes a draft, or publishes it again at its address: { created, page }. */
+    /** Publishes a draft, or publishes it again at its address: { created, page, plainDrawings }. */
     publish: publish,
     change: change,
     /** Takes a draft's page down: its HTML and images deleted, its address answering 410. */

@@ -86,3 +86,7 @@ Nothing is migrated. A page published before this keeps its PNG on white until i
 ## Not verified
 
 Safari and Firefox. The page's filter on the image and `<picture>` choosing by `type` are plain; whether WebKit applies a filter written on a picture inside an SVG shown as an image was not tested (as in ADR 0071): if it does not, a picture inside a drawing is a negative on a dark page there, and ink, paper and colour are right regardless.
+
+## Amended, 27 December 2026 (stream #259, slice K3; the owner's yes of 27 December 2026): the writer is told
+
+When the server leaves a drawing's SVG out, the page goes out with the PNG alone, as decided above, and until now nobody was told. `POST /api/pages` now answers `plainDrawings`, how many of the drawings the page shows went so, beside `page` and only when there are any; the tab adds it to the line that says the page was published: "One drawing went as a plain picture, so it won’t follow a reader’s dark mode." It is not an error, nothing is stored of it, and which drawing or why is not said. Today it happens to a drawing that holds an SVG picture or an embedded web page.

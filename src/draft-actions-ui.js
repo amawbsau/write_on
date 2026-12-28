@@ -55,6 +55,19 @@
       return true;
     }
 
+    /**
+     * Printing from Source prints what was just typed there (fq-35): taken into the draft and drawn as the page is
+     * about to be laid out, Source staying open. Installed before the parts that draw the reference list and the
+     * drawings at the same moment, so they have the words too.
+     */
+    function takeSourceForPrint() {
+      if (!state.sourceMode || !takeSource()) return;
+      renderPageBlocks();
+      saveToStorage();
+    }
+
+    root.addEventListener('beforeprint', takeSourceForPrint);
+
     function toggleSourceMode() {
       var doc = activeDoc();
       if (!doc) return;
