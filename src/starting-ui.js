@@ -25,7 +25,6 @@
     var state = app.state;
     var sampleId = null; // the sample this launch made, for "Open the sample draft"
     var kept = null; // where the caret was when the focus last left the page
-    var atTake = null; // the take a takes list is open on: { docId, blockId, order, after }
     var owed = false; // the line is still to be answered, and may be shown in this opening
     var done = false; // answered in this opening, before or after it could be offered
     var counted = false; // this opening is one of those the line was shown at
@@ -194,93 +193,9 @@
       return at === document.body || Boolean(at.closest('.wo-hidden'));
     }
 
-    /**
-     * After something closed: the caret back where it was, only if the focus was left nowhere. After a
-     * takes list (Esc), the caret goes after its take instead (afterTheTake).
-     */
+    /** After something closed: the caret back where it was, only if the focus was left nowhere. */
     function backIfLost() {
-      if (atTake) return afterTheTake();
       return focusLost() && backToCaret();
-    }
-
-    /* The caret after a takes list (fq-34) ---------------------------------------------------------
-     * When a takes list closes (its ×, Keep, Cancel, a pick, Set the others aside, Esc), the caret goes
-     * straight after the take it was opened on; where Keep, Cancel or Esc left plain words, straight
-     * after those words. No caret place is remembered across the redraw: only which take, and how many
-     * letters follow it in its paragraph, which nothing done in the list changes. A list opened on a
-     * paragraph's own takes leaves the caret at the paragraph's end. Never at its start, never mid-word. */
-
-    function editableOf(blockId) {
-      return el('editorContainer').querySelector('.wo-block[data-block-id="' + blockId + '"] .wo-editable');
-    }
-
-    /** How many letters of the paragraph follow the node. */
-    function lettersAfter(editable, node) {
-      var range = document.createRange();
-      range.selectNodeContents(editable);
-      range.setStartAfter(node);
-      return range.toString().length;
-    }
-
-    /** Whether the list, open on a take already, is now on that same take: another tab of it (Paragraph, Sentence) is; a list moved to another take is not. */
-    function sameTake(target, order) {
-      return Boolean(atTake) && atTake.blockId === target.blockId && (order === -1 || order === atTake.order);
-    }
-
-    /** A takes list has opened on `target`: which take, until the list has closed. */
-    function takeOpened(target) {
-      if (!target) return;
-      var order = target.mode === 'inline' ? target.domOrder : -1;
-      var editable = sameTake(target, order) ? null : editableOf(target.blockId);
-      if (!editable) return;
-      var take = editable.querySelectorAll('.wo-alt')[order];
-      atTake = { docId: state.activeDocId, blockId: target.blockId, order: order, after: take ? lettersAfter(editable, take) : 0 };
-    }
-
-    /** The list has closed with nobody asking for the caret (an Undo, another place opened): nothing moves. */
-    function takeClosed() {
-      atTake = null;
-    }
-
-    function caretTo(editable, node, offset) {
-      editable.focus({ preventScroll: true });
-      var range = document.createRange();
-      if (node) range.setStart(node, offset);
-      else range.selectNodeContents(editable);
-      range.collapse(Boolean(node));
-      window.getSelection().removeAllRanges();
-      window.getSelection().addRange(range);
-      app.updateSelectionToolbar();
-    }
-
-    /** The place `after` letters before the paragraph's end, outside any piece that takes no typing: { node, offset }, or null for the paragraph's end. */
-    function placeFromEnd(editable, after) {
-      var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
-      var nodes = [];
-      for (var node = walker.nextNode(); node; node = walker.nextNode()) nodes.push(node);
-      var left = after;
-      for (var i = nodes.length - 1; i >= 0 && left > 0; i -= 1) {
-        var own = !nodes[i].parentElement.closest('[contenteditable="false"]');
-        if (own && nodes[i].nodeValue.length >= left) return { node: nodes[i], offset: nodes[i].nodeValue.length - left };
-        left -= nodes[i].nodeValue.length;
-      }
-      return null;
-    }
-
-    /** The caret straight after the take the list was opened on, or after the words it has become. False when its paragraph has gone. */
-    function afterTheTake() {
-      var place = atTake;
-      atTake = null;
-      var editable = Starting.placeHolds(place, state.activeDocId, pageBlockIds()) ? editableOf(place.blockId) : null;
-      if (!editable) return false;
-      var take = editable.querySelectorAll('.wo-alt')[place.order];
-      if (take && lettersAfter(editable, take) === place.after) {
-        caretTo(editable, take.parentNode, Array.prototype.indexOf.call(take.parentNode.childNodes, take) + 1);
-        return true;
-      }
-      var at = place.after > 0 ? placeFromEnd(editable, place.after) : null;
-      caretTo(editable, at && at.node, at ? at.offset : 0);
-      return true;
     }
 
     function bind() {
@@ -308,10 +223,7 @@
       answered: answered,
       tellOfWrite: tellOfWrite,
       backToCaret: backToCaret,
-      backIfLost: backIfLost,
-      takeOpened: takeOpened,
-      takeClosed: takeClosed,
-      afterTheTake: afterTheTake
+      backIfLost: backIfLost
     };
   }
 

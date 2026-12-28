@@ -488,27 +488,12 @@
 
       el('altAnotherBtn').addEventListener('click', list.writeAnotherVersion);
       // However the popover closes, the word's held width goes with it (slice U11a), and a take's edit ends.
-      var answering = false; // a click in the list is being answered: its listeners, then ours below
       new MutationObserver(function () {
-        // Open: which take the list is on, for where the caret goes when it closes (fq-34).
-        if (!el('altPopover').classList.contains('wo-hidden')) return void app.takesCaret.opened(state.altTarget);
+        if (!el('altPopover').classList.contains('wo-hidden')) return;
         list.releaseAltWidth();
         finishTakeEdit();
         list.setAsideHeld(el('altPopover'));
-        // Closed by something else (an Undo, another place): its take is forgotten, and nothing moves.
-        // A click in the list still being answered takes the caret first, below.
-        if (!answering) app.takesCaret.closed();
       }).observe(el('altPopover'), { attributes: true, attributeFilter: ['class'] });
-      // The list closed by a control of its own (its ×, Keep, Cancel, a pick): the caret goes straight
-      // after the take it was opened on, so the next key types there (fq-34; Esc does the same through
-      // app.js's backIfLost). By touch it stays away: the caret would bring the on-screen keyboard up.
-      el('altPopover').addEventListener('click', function () { answering = true; }, true);
-      el('altPopover').addEventListener('click', function () {
-        answering = false;
-        if (!el('altPopover').classList.contains('wo-hidden')) return;
-        if (app.typingOnTouch()) app.takesCaret.closed();
-        else app.takesCaret.after();
-      });
       el('altMoreBtn').addEventListener('click', function () {
         setAltMoreOpen(el('altMoreMenu').classList.contains('wo-hidden'));
       });

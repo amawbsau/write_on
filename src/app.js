@@ -3904,8 +3904,7 @@
     scrollPageTo: focusHelpUi.scrollPageTo,
     typewriterOn: function () { return focusHelpUi.focusHelp().typewriter; },
     chooseView: chooseViewMode,
-    backToCaret: startingUi.backToCaret,
-    takesCaret: { opened: startingUi.takeOpened, closed: startingUi.takeClosed, after: startingUi.afterTheTake } // the caret after a takes list (src/takes-popover-ui.js)
+    backToCaret: startingUi.backToCaret
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
   appContext.quietUi = quietUi;
