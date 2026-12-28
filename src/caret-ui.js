@@ -3,7 +3,7 @@
  * within one and from one to the next, code typed in, a list item in and out, typing after the draft and in a
  * block that isn't a paragraph; the caret kept in view above a phone's keyboard, and whether the last pointer was
  * a finger. The rules are src/line-nav.js's, src/quiet-page.js's and src/toolbar.js's; the keys themselves, and
- * focus mode's scrolling and dimming, are app.js's. It asks the app context for what it uses when it runs.
+ * focus mode's scrolling and dimming, src/focus-help-ui.js's. It asks the app context for what it uses when it runs.
  * A UI part: app.js builds the app context and calls install(app) once, before the parts that keep these.
  */
 (function (root) {
@@ -70,6 +70,35 @@
     after.selectNodeContents(editable);
     after.setStart(caret.endContainer, caret.endOffset);
     return hasNoLetters(after);
+  }
+
+  /** The caret's offset into `editable`'s text, or -1 when the selection is elsewhere. */
+  function caretOffsetIn(editable) {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !editable.contains(sel.focusNode)) return -1;
+    var range = document.createRange();
+    range.selectNodeContents(editable);
+    range.setEnd(sel.focusNode, sel.focusOffset);
+    return range.toString().length;
+  }
+
+  /** The caret at `offset` characters into `editable`'s text. */
+  function placeCaretAt(editable, offset) {
+    var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
+    var left = offset;
+    var node = walker.nextNode();
+    while (node && left > node.nodeValue.length) {
+      left -= node.nodeValue.length;
+      node = walker.nextNode();
+    }
+    var range = document.createRange();
+    if (node) range.setStart(node, left);
+    else range.selectNodeContents(editable);
+    range.collapse(Boolean(node));
+    editable.focus();
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
   }
 
   function install(app) {
@@ -345,6 +374,7 @@
       bind: bind,
       bindPointer: bindPointer,
       blockChanged: blockChanged,
+      caretOffsetIn: caretOffsetIn,
       caretOnEdgeLine: caretOnEdgeLine,
       caretRect: caretRect,
       codeEnter: codeEnter,
@@ -357,6 +387,7 @@
       moveCaretAcrossBlock: moveCaretAcrossBlock,
       moveCaretByLine: moveCaretByLine,
       pageSelection: pageSelection,
+      placeCaretAt: placeCaretAt,
       startCodeBlock: startCodeBlock,
       syncPointerMode: syncPointerMode,
       titleLeadsToEmptyParagraph: titleLeadsToEmptyParagraph,

@@ -130,6 +130,7 @@ src/file-ui.js
 src/find.js
 src/finish-ui.js
 src/finish.js
+src/focus-help-ui.js
 src/focus-loop.js
 src/focus-view.js
 src/folders.js

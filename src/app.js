@@ -250,9 +250,7 @@
     log: { load: loadWritingLog, save: saveWritingLog, shown: shownLog },
     noteDraftEdit: noteDraftEdit,
     setChainOptions: setChainOptions,
-    // The caret helpers the page's other places use too, and where each draft's place is kept.
-    caretOffsetIn: caretOffsetIn,
-    placeCaretAt: placeCaretAt,
+    // Where each draft's place is kept.
     placeKey: STORAGE_PLACE_KEY,
     // What opening, saving and exporting (src/export-ui.js) use of app.js: a file's names and the outline's notes.
     baseName: baseName,
@@ -363,6 +361,7 @@
     isTouchDevice: isTouchDevice
   });
   var caretUi = globalThis.WriteOnCaretUi.install(appContext);
+  var caretOffsetIn = caretUi.caretOffsetIn;
   var caretOnEdgeLine = caretUi.caretOnEdgeLine;
   var caretRect = caretUi.caretRect;
   var codeEnter = caretUi.codeEnter;
@@ -375,6 +374,7 @@
   var moveCaretAcrossBlock = caretUi.moveCaretAcrossBlock;
   var moveCaretByLine = caretUi.moveCaretByLine;
   var pageSelection = caretUi.pageSelection;
+  var placeCaretAt = caretUi.placeCaretAt;
   var startCodeBlock = caretUi.startCodeBlock;
   var titleLeadsToEmptyParagraph = caretUi.titleLeadsToEmptyParagraph;
   var touchMode = caretUi.touchMode;
@@ -382,12 +382,14 @@
   var visibleWritingArea = caretUi.visibleWritingArea;
   Object.assign(appContext, {
     blockChanged: caretUi.blockChanged,
+    caretOffsetIn: caretOffsetIn,
     caretRect: caretRect,
     focusBlock: focusBlock,
     isCaretAtEnd: isCaretAtEnd,
     isWholeBlock: isWholeBlock,
     markCaretBlock: markCaretBlock,
     pageSelection: pageSelection,
+    placeCaretAt: placeCaretAt,
     syncPointerMode: caretUi.syncPointerMode,
     touchMode: touchMode,
     typeAfterTheDraft: typeAfterTheDraft,
@@ -395,6 +397,11 @@
     typingOnTouch: caretUi.typingOnTouch,
     visibleWritingArea: visibleWritingArea
   });
+
+  // Focus mode's help (src/focus-help-ui.js): typewriter scrolling and the sentence left lit.
+  var focusHelpUi = globalThis.WriteOnFocusHelpUi.install(appContext);
+  var applyFocusHelp = focusHelpUi.applyFocusHelp;
+  var holdWritingLine = focusHelpUi.holdWritingLine;
 
   // The selection (src/selection-ui.js), installed then: many parts keep these too.
   var selectionUi = globalThis.WriteOnSelectionUi.install(appContext);
@@ -1043,35 +1050,6 @@
     keepWriting.renderGoalBar();
   }
 
-  /** The caret's offset into `editable`'s text, or -1 when the selection is elsewhere. */
-  function caretOffsetIn(editable) {
-    var sel = window.getSelection();
-    if (!sel || !sel.rangeCount || !editable.contains(sel.focusNode)) return -1;
-    var range = document.createRange();
-    range.selectNodeContents(editable);
-    range.setEnd(sel.focusNode, sel.focusOffset);
-    return range.toString().length;
-  }
-
-  /** The caret at `offset` characters into `editable`'s text. */
-  function placeCaretAt(editable, offset) {
-    var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
-    var left = offset;
-    var node = walker.nextNode();
-    while (node && left > node.nodeValue.length) {
-      left -= node.nodeValue.length;
-      node = walker.nextNode();
-    }
-    var range = document.createRange();
-    if (node) range.setStart(node, left);
-    else range.selectNodeContents(editable);
-    range.collapse(Boolean(node));
-    editable.focus();
-    var sel = window.getSelection();
-    sel.removeAllRanges();
-    sel.addRange(range);
-  }
-
   // Files in and out (src/export-ui.js): open and save the working .md, the check before an export, every
   // export and share, and the hosted app's PDF. Installed first: the parts below are handed its functions.
   var exportUi = globalThis.WriteOnExportUi.install(appContext);
@@ -1211,7 +1189,6 @@
   Object.assign(appContext, {
     holdAltWidth: function () { takesListUi.holdAltWidth(); },
     openTakeEditor: function (row, input) { takesListUi.openTakeEditor(row, input); },
-    placeCaretAt: placeCaretAt,
     renderAltPopoverContent: function () { takesListUi.renderAltPopoverContent(); },
     wireAccessibleMenu: wireAccessibleMenu
   });
@@ -1891,112 +1868,6 @@
     }
     if (went) noteBackedUp();
     return bytes;
-  }
-
-  /* --------------------------------------------------------------------------
-   * Focus mode's scrolling and dimming (EN-06, src/typewriter.js)
-   * ------------------------------------------------------------------------*/
-
-  /** Focus mode's typewriter scrolling and dimming as they are now (EN-06, src/typewriter.js): both only in focus mode. */
-  function focusHelp() {
-    return Typewriter.active(state.settings, state.settings.chrome === 'minimal');
-  }
-
-  function canPaintSentence() {
-    return Boolean(window.CSS && window.CSS.highlights) && typeof window.Highlight === 'function';
-  }
-
-  /** The page's root says what focus mode does, for the stylesheet; without the highlight a sentence needs, the paragraph is kept lit. */
-  function applyFocusHelp() {
-    var help = focusHelp();
-    var html = document.documentElement;
-    var dim = help.dim === 'sentence' && !canPaintSentence() ? 'paragraph' : help.dim;
-    if (help.typewriter) html.setAttribute('data-typewriter', 'on');
-    else html.removeAttribute('data-typewriter');
-    if (dim === 'off') html.removeAttribute('data-focus-dim');
-    else html.setAttribute('data-focus-dim', dim);
-    paintCurrentSentence();
-  }
-
-  function prefersReducedMotion() {
-    return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  }
-
-  /** Typewriter scrolling (EN-06): the line being written is held two-fifths down the writing area, smoothly unless the system asks for less motion. */
-  function holdWritingLine() {
-    var sel = focusHelp().typewriter ? pageSelection() : null;
-    if (!sel) return;
-    var rect = caretRect(sel);
-    var area = visibleWritingArea();
-    var scroller = el('pageContainer');
-    var top = Typewriter.scrollTo({
-      caretTop: rect.top,
-      caretBottom: rect.bottom,
-      areaTop: area.top,
-      areaBottom: area.bottom,
-      scrollTop: scroller.scrollTop,
-      maxScroll: scroller.scrollHeight - scroller.clientHeight
-    });
-    if (top !== null) scrollPageTo(top);
-  }
-
-  /**
-   * The page scrolled to `top`, smoothly unless the system asks for less motion; at once (`atOnce`)
-   * where the keyboard's own scroll (keepCaretInView) would cut a smooth one short.
-   */
-  function scrollPageTo(top, atOnce) {
-    var scroller = el('pageContainer');
-    if (typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: top, behavior: Typewriter.behavior(atOnce || prefersReducedMotion()) });
-    else scroller.scrollTop = top;
-  }
-
-  /** The range of `editable`'s text from `start` to `end`, counted in characters. */
-  function textRange(editable, start, end) {
-    var walker = document.createTreeWalker(editable, NodeFilter.SHOW_TEXT);
-    var range = document.createRange();
-    var seen = 0;
-    var begun = false;
-    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
-      var next = seen + node.nodeValue.length;
-      if (!begun && start <= next) {
-        range.setStart(node, start - seen);
-        begun = true;
-      }
-      if (begun && end <= next) {
-        range.setEnd(node, end - seen);
-        return range;
-      }
-      seen = next;
-    }
-    return null;
-  }
-
-  /** Dimming to the sentence (EN-06): mark the sentence that holds the caret, so the stylesheet can leave it lit. */
-  function paintCurrentSentence() {
-    if (!canPaintSentence()) return;
-    window.CSS.highlights.delete('wo-current-sentence');
-    var sel = focusHelp().dim === 'sentence' ? pageSelection() : null;
-    var node = sel && (sel.focusNode.nodeType === 1 ? sel.focusNode : sel.focusNode.parentNode);
-    var editable = node && node.closest('.wo-editable');
-    if (!editable) return;
-    var span = Typewriter.sentenceAt(editable.textContent, caretOffsetIn(editable));
-    var range = span && textRange(editable, span.start, span.end);
-    if (range) window.CSS.highlights.set('wo-current-sentence', new window.Highlight(range));
-  }
-
-  function bindFocusHelp() {
-    el('editorContainer').addEventListener('input', holdWritingLine);
-    el('editorContainer').addEventListener('keyup', holdWritingLine);
-    el('editorContainer').addEventListener('input', paintCurrentSentence); // the sentence grows as it is typed
-    document.addEventListener('selectionchange', paintCurrentSentence);
-    el('settingTypewriter').addEventListener('change', function (e) {
-      state.settings.typewriter = Boolean(e.target.checked);
-      saveSettings();
-    });
-    el('settingFocusDim').addEventListener('change', function (e) {
-      Object.assign(state.settings, Typewriter.chooseDim(e.target.value)); // a choice from now on (ADR 0068)
-      saveSettings();
-    });
   }
 
   /* --------------------------------------------------------------------------
@@ -4305,7 +4176,7 @@
     document.addEventListener('selectionchange', updateSelectionToolbar);
     document.addEventListener('selectionchange', syncFocusCount);
     bindTypingPause();
-    bindFocusHelp();
+    focusHelpUi.bindFocusHelp();
     caretUi.bind();
     document.addEventListener('mouseup', function () {
       setTimeout(updateSelectionToolbar, 10);
@@ -4468,8 +4339,8 @@
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);
   // The quiet page (src/quiet-page-ui.js, ADR 0068): the resting bar, the room under the line, the draft's foot.
   Object.assign(appContext, {
-    scrollPageTo: scrollPageTo,
-    typewriterOn: function () { return focusHelp().typewriter; },
+    scrollPageTo: focusHelpUi.scrollPageTo,
+    typewriterOn: function () { return focusHelpUi.focusHelp().typewriter; },
     chooseView: chooseViewMode,
     backToCaret: startingUi.backToCaret
   });
