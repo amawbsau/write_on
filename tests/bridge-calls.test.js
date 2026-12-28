@@ -50,7 +50,8 @@ test('each call takes what the page sends it', function () {
     ['openExternal', 'https://example.com/'], ['startLinkedinOAuth', { authUrl: 'https://www.linkedin.com/oauth/' }],
     ['writeClipboardText', ''], ['showNativeContextMenu', { x: 1.5, y: 2 }], ['showNativeContextMenu', undefined],
     ['addSpellWord', 'Writeonish'], ['setSpellcheck', false], ['setSpellLanguages', ['en-GB']], ['setMenu', []], ['setMenu', 'nothing'],
-    ['windowAction', { action: 'print', payload: undefined }], ['windowAction', { action: 'goalProgress', payload: { fraction: null } }]
+    ['windowAction', { action: 'print', payload: undefined }], ['windowAction', { action: 'goalProgress', payload: { fraction: null } }],
+    ['windowAction', { action: 'openRecent', payload: { x: 12, y: 40 } }]
   ].forEach(function (row) { assert.equal(refused(row[0], row[1]), false, JSON.stringify(row)); });
 });
 

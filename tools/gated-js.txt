@@ -262,6 +262,7 @@ src/watch-list.js
 src/welcome.js
 src/whose-ui.js
 src/whose.js
+src/window-controls-ui.js
 src/windows-ui.js
 src/windows.js
 src/word-places.js

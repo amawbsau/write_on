@@ -629,37 +629,6 @@ html[data-theme="gwilym-dark"] .wo-topbar {
   border-bottom-color: var(--wo-border);
 }
 
-/* The desktop app. Without the window's frame, the toolbar is where the window is dragged from. */
-html.wo-frameless .wo-topbar {
-  -webkit-app-region: drag;
-}
-
-html.wo-frameless .wo-topbar button,
-html.wo-frameless .wo-topbar input,
-html.wo-frameless .wo-topbar .wo-menu {
-  -webkit-app-region: no-drag;
-}
-
-/* Windows draws its caption buttons over the toolbar's end, which is where the window drags from. */
-html.wo-titlebar-overlay .wo-topbar {
-  -webkit-app-region: drag;
-  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 14px);
-}
-
-html.wo-titlebar-overlay .wo-topbar button,
-html.wo-titlebar-overlay .wo-topbar input,
-html.wo-titlebar-overlay .wo-topbar .wo-menu {
-  -webkit-app-region: no-drag;
-}
-
-/* Where the toolbar is the title bar, the title is only as wide as its words (EL-08), so the bar
-   beside it is bare: it drags the window, and a double-click there maximises it. */
-html.wo-frameless .wo-title-input,
-html.wo-titlebar-overlay .wo-title-input {
-  field-sizing: content;
-  flex: 0 1 auto;
-}
-
 /* Mica behind the window: the chrome is translucent over it. */
 html.wo-mica .wo-topbar {
   background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
@@ -5328,40 +5297,6 @@ html[data-chrome="minimal"] .wo-min-hud {
     min-width: var(--wo-touch);
     min-height: var(--wo-touch);
     justify-content: center;
-  }
-}
-
-.wo-win-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  margin-left: 4px;
-  padding-left: 6px;
-  border-left: 1px solid var(--wo-border);
-}
-
-.wo-win-btn {
-  border: none;
-  background: transparent;
-  color: var(--wo-ink-muted);
-  width: 24px;
-  height: 22px;
-  border-radius: var(--wo-radius-sm);
-  font-size: 12px;
-  cursor: pointer;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .wo-win-btn:hover {
-    background: var(--wo-chrome-hover);
-    color: var(--wo-ink);
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .wo-win-close:hover {
-    background: var(--wo-danger);
-    color: #ffffff;
   }
 }
 
@@ -11375,14 +11310,15 @@ html[data-pointer="touch"] #draftsSearchInput {
  * title. More shows there, and its sheet is the View row alone, opened under More (app.js records
  * the button's left edge as --wo-more-left when it opens). */
 @media (min-width: 1100px) and (max-width: 1279px) {
-  .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
-  .wo-mobile-actions {
+  /* Where the bar is the window's title bar these steps come at wider windows: window-bar.css. */
+  :where(html:not(.wo-frameless, .wo-titlebar-overlay)) .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
+  :where(html:not(.wo-frameless, .wo-titlebar-overlay)) .wo-mobile-actions {
     top: calc(52px + env(safe-area-inset-top, 0px));
     left: var(--wo-more-left, auto);
     right: auto;
     width: 260px;
   }
-  .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
+  :where(html:not(.wo-frameless, .wo-titlebar-overlay)) .wo-mobile-actions > :not(#mobileViewModeSwitch) { display: none; }
 }
 
 /* The iPad upright and Split View: the drawers sit beside the page from 641 to 960 px, Midnight's
@@ -11636,6 +11572,194 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
 :where(html[data-pointer="touch"]) .wo-type-chip { min-height: var(--wo-touch); }
 :where(html[data-pointer="touch"]) .wo-type-chip { min-width: var(--wo-touch); }
 :where(html[data-pointer="touch"]) .wo-lab-sources > summary { padding-block: 13px; }
+
+/* The toolbar as the desktop window's title bar: with the window's frame hidden (html.wo-frameless,
+   the page's own window buttons) and in Windows' look (html.wo-titlebar-overlay, Windows' buttons
+   drawn over the bar's end). The bar drags the window, and 120 px beside the window's buttons are
+   always bare to take hold of, at every width (fq-06, ADR 0058's amendment). */
+html:is(.wo-frameless, .wo-titlebar-overlay) {
+  --wo-drag-strip: 120px;
+  --wo-win-btn: 46px;
+}
+
+html.wo-frameless { --wo-win-buttons: calc(3 * var(--wo-win-btn)); }
+html.wo-titlebar-overlay { --wo-win-buttons: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw)); }
+
+/* The strip and the buttons are the bar's right border, not its padding: what the bar holds is cut
+   off before a border where the bar scrolls (960 px and under), so nothing slides under them. The
+   line under the bar is drawn as a border image, which a wide right border does not slant. */
+html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar {
+  -webkit-app-region: drag;
+  padding-right: 8px;
+  border-right: calc(var(--wo-win-buttons) + var(--wo-drag-strip)) solid transparent;
+  border-image: linear-gradient(var(--wo-bar-line, var(--wo-border)), var(--wo-bar-line, var(--wo-border))) 0 0 1 / 0 0 1px;
+}
+
+html[data-theme="jason-midnight"],
+html.wo-bar-resting { --wo-bar-line: transparent; }
+
+html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar :is(button, input, .wo-menu) {
+  -webkit-app-region: no-drag;
+}
+
+/* The title is only as wide as its words (EL-08), so the bar beside it is bare too: it drags the
+   window, and a double-click there maximises it. */
+html:is(.wo-frameless, .wo-titlebar-overlay) .wo-title-input {
+  field-sizing: content;
+  flex: 0 1 auto;
+}
+
+/* What Settings says under "Hide window frame" goes with its row, which only the desktop app shows. */
+#framelessSettingRow.wo-hidden + #framelessSettingNote { display: none; }
+
+/* The window's own buttons (EL-17), as large as Windows' at the corner of the window, after the
+   strip. In focus mode they end its top line, the strip with them. */
+.wo-win-controls {
+  display: flex;
+  flex: 0 0 auto;
+  padding-left: var(--wo-drag-strip);
+  -webkit-app-region: drag;
+  pointer-events: auto;
+}
+
+.wo-topbar .wo-win-controls {
+  position: fixed;
+  top: 0;
+  right: 0;
+}
+
+.wo-win-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--wo-win-btn);
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--wo-ink-muted);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.wo-topbar .wo-win-btn { height: 51px; } /* the bar's height, without its line */
+html[data-pointer="touch"] .wo-win-btn { min-height: var(--wo-touch); }
+
+.wo-win-icon {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  pointer-events: none;
+}
+
+.wo-win-btn .wo-win-restore,
+.wo-win-btn.is-maximised .wo-win-maximise { display: none; }
+.wo-win-btn.is-maximised .wo-win-restore { display: inline; }
+
+.wo-win-btn:focus-visible { outline-offset: -3px; } /* at the window's edge an outline outside is cut off */
+
+@media (hover: hover) and (pointer: fine) {
+  .wo-win-btn:hover {
+    background: var(--wo-chrome-hover);
+    color: var(--wo-ink);
+  }
+
+  .wo-win-btn.wo-win-close:hover {
+    background: #c42b1c;
+    color: #ffffff;
+  }
+}
+
+/* The strip and the buttons take some 250 px. What gives way for them is what is least missed, so the
+   view switch, one move into Review, stays in the bar as far down as elsewhere (1280 px; here 1260,
+   a window of the first launch's 1280 px less Windows' own borders). Under 1620 px the Library's
+   button is its icon (its words are still its name) and the controls stand closer; under 1460 px
+   the count of words and Source are in More, and Sources is Overflow's tab, as on an iPad. */
+@media (min-width: 641px) and (max-width: 1619px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay) #draftsCountLabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+@media (min-width: 1260px) and (max-width: 1619px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar-right { gap: 2px; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-topbar-right .wo-btn-sm { padding-inline: 5px; }
+}
+
+@media (min-width: 1260px) and (max-width: 1459px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mode-switch { display: inline-flex; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) #statsPillBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #sourcesToggleBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #sourceToggleBtn { display: none; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 30px; padding: 0 6px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions {
+    top: 52px;
+    left: var(--wo-more-left, auto);
+    right: auto;
+    width: 260px;
+  }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions > :not(#mobileStatsBtn, #mobileSourceBtn) { display: none; }
+}
+
+@media (min-width: 641px) and (max-width: 1259px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mode-switch,
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-tools-wrap,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #sourceToggleBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #chromeToggleBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #settingsBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #fileMenuBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #publishModalBtn { display: none !important; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-more-btn { display: inline-flex; min-width: var(--wo-touch); min-height: 34px; padding: 0 10px; font-size: calc(12px + var(--wo-chrome-step)); font-weight: 600; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-actions { top: 52px; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-mobile-group-label { display: block; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileOverflowBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileLabBtn,
+  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileStatsBtn { display: none; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) .wo-places-group { border-right: 0; }
+}
+
+/* The narrower windows: the count of words is in More as well, with the target. */
+@media (min-width: 641px) and (max-width: 960px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay) #statsPillBtn { display: none; }
+  html:is(.wo-frameless, .wo-titlebar-overlay) #mobileStatsBtn { display: flex; }
+}
+
+/* Focus mode, with Windows' buttons over the page's corner: "Leave focus" stands clear of them, the
+   strip between, as it does beside the frameless window's own. Beside an open panel it already is. */
+.wo-caption-drag { display: none; }
+
+html.wo-titlebar-overlay:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-caption-drag {
+  display: block;
+  flex: 0 0 auto;
+  width: calc(var(--wo-win-buttons) + var(--wo-drag-strip) - 16px); /* the line ends 16 px in already */
+  height: 32px;
+  -webkit-app-region: drag;
+  pointer-events: auto;
+}
+
+/* Midnight blue's corner is its own (themes/midnight.css): the keyboard icon at the very end, "Leave
+   focus" fixed left of it, the view's two icons left of that. Here each moves in by what the
+   window's buttons and the strip take, and the row's own margin goes. */
+html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-min-top-right { margin-right: 0; }
+html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-min-top-right:has(#minWinControls.wo-hidden) .wo-min-leave { right: calc(var(--wo-win-buttons) + var(--wo-drag-strip) + 46px); }
+html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-min-dock #minPaletteBtn { right: calc(var(--wo-win-buttons) + var(--wo-drag-strip) + 8px); }
+html.wo-titlebar-overlay[data-theme="jason-midnight"]:not([data-open-drawers="1"], [data-open-drawers="2"]) .wo-mid-views { left: min(740px, calc(100vw - var(--wo-win-buttons) - var(--wo-drag-strip) - 248px)); }
+
+/* An open panel starts under Windows' buttons, which would cover its own Close. */
+html.wo-titlebar-overlay[data-chrome="minimal"] .wo-drawer:not(.wo-drafts-sidebar) { margin-top: 52px; }
+
+@media (min-width: 641px) {
+  html.wo-frameless[data-theme="jason-midnight"] .wo-mid-views { left: min(740px, calc(100vw - 510px)); }
+  html.wo-frameless[data-theme="jason-midnight"]:has(:is(#overflowDrawer, #labDrawer):not(.wo-hidden)) .wo-mid-views { left: min(740px, calc(100vw - var(--wo-mid-sidebar) - 570px)); }
+}
+
+/* Beside an open panel under 961 px (drawers.css) the top line ends where the panel begins, as it
+   does in wider windows, so the window's own buttons are not under the panel; Midnight's row
+   already does, and its view icons give up the little room there is. */
+@media (min-width: 641px) and (max-width: 960px) {
+  html:is(.wo-frameless, .wo-titlebar-overlay):not([data-theme="jason-midnight"], [data-open-drawers="0"]) .wo-min-hud { right: 280px; }
+  html.wo-frameless[data-theme="jason-midnight"]:has(:is(#overflowDrawer, #labDrawer):not(.wo-hidden)) :is(.wo-mid-views, .wo-min-leave-word) { display: none; }
+}
 
 /* The Library on a phone (stream #259, slice L1; the owner's request of 26 December 2026: a phone
  * in Midnight blue showed two drafts of fourteen). At 640 px and under, by touch or by a mouse:
@@ -14140,6 +14264,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           </button>
           <div id="fileMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="File">
             <button id="menuOpenMd" class="wo-menu-item" type="button"><span>Open .md…</span><kbd></kbd></button>
+            <button id="menuOpenRecent" class="wo-menu-item wo-hidden" type="button" aria-haspopup="menu" title="The files last opened and saved"><span>Open recent</span><svg class="wo-icon wo-menu-more" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <button id="menuSaveMd" class="wo-menu-item" type="button"><span>Save</span><kbd></kbd></button>
             <button id="menuSaveMdAs" class="wo-menu-item" type="button"><span>Save as…</span><kbd></kbd></button>
             <button id="menuCopyLink" class="wo-menu-item wo-hidden" type="button" role="menuitem"><span>Copy link</span></button>
@@ -14231,12 +14356,14 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
         <div class="wo-frameless-drag" aria-hidden="true"></div>
         <div class="wo-min-top-right">
           <button id="minExpandChromeBtn" class="wo-min-chip wo-min-leave" type="button" title="Leave focus mode (Esc)" aria-label="Leave focus mode">Leave<span class="wo-min-leave-word"> focus</span> <span class="wo-min-leave-x" aria-hidden="true">×</span></button>
-          <div id="minWinControls" class="wo-win-controls wo-hidden" aria-label="Window controls">
-            <button id="minWinMinBtn" class="wo-win-btn" type="button" title="Minimize">—</button>
-            <button id="minWinMaxBtn" class="wo-win-btn" type="button" title="Maximize / Restore">□</button>
-            <button id="minWinCloseBtn" class="wo-win-btn wo-win-close" type="button" title="Close">×</button>
+          <!-- The frameless window's own buttons (EL-17; src/window-controls-ui.js), after a bare strip to drag the window by (fq-06) -->
+          <div id="minWinControls" class="wo-win-controls wo-hidden" role="group" aria-label="Window controls">
+            <button id="minWinMinBtn" class="wo-win-btn" type="button" title="Minimise" aria-label="Minimise"><svg class="wo-win-icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10"/></svg></button>
+            <button id="minWinMaxBtn" class="wo-win-btn" type="button" title="Maximise" aria-label="Maximise"><svg class="wo-win-icon wo-win-maximise" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5h9v9h-9z"/></svg><svg class="wo-win-icon wo-win-restore" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5 2.5h7v7h-7zM2.5 2.5v-2h7v7h-2"/></svg></button>
+            <button id="minWinCloseBtn" class="wo-win-btn wo-win-close" type="button" title="Close" aria-label="Close window"><svg class="wo-win-icon" viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5l9 9M9.5.5l-9 9"/></svg></button>
           </div>
         </div>
+        <div class="wo-caption-drag" aria-hidden="true"></div><!-- Windows' own buttons are over the corner: the strip beside them -->
       </div>
 
       <nav id="minDock" class="wo-min-dock" aria-label="Focus dock">
@@ -16112,9 +16239,10 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             </div>
             <p id="settingReviewNotesNote" class="wo-setting-note wo-hand-setting-note">By hand draws the Lab’s findings in Review as handwritten questions in the margin, with circles, underlines and arrows to the words, for a draft with its clear writing checks on. Click a note for its card; Esc hides the ink.</p>
             <div id="framelessSettingRow" class="wo-setting-row wo-setting-switch wo-hidden">
-              <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" />
+              <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" aria-describedby="framelessSettingNote" />
               <label for="settingFramelessWindow">Hide window frame and menu bar</label>
             </div>
+            <p id="framelessSettingNote" class="wo-setting-note">With them hidden, Alt brings the menu, and the bare part of the toolbar drags the window.</p>
             <div class="wo-setting-row">
               <button id="settingFullScreenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" title="As a browser's F11; F11 or Esc leaves">Full screen</button>
             </div>
@@ -33293,11 +33421,16 @@ module.exports = {
     });
   }
 
-  /** The Shortcuts list: every command with a shortcut, in registry order, with all its keys. */
-  function shortcuts(list) {
-    return list.filter(function (c) { return c.keys; }).map(function (c) {
-      return { id: c.id, label: c.label, keys: allKeys(c) };
-    });
+  /**
+   * The Shortcuts list: every command with a shortcut, in registry order, with all its keys; in the
+   * desktop app (`desktop`) also the ones only its window answers. Ctrl+Shift+= is Ctrl+= with the
+   * hand still on Shift: answered, not listed.
+   */
+  function shortcuts(list, desktop) {
+    return list.map(function (c) {
+      var own = desktop ? (c.desktopKeys || []).filter(function (k) { return k !== 'Mod+Shift+='; }) : [];
+      return { id: c.id, label: c.label, keys: allKeys(c).concat(own) };
+    }).filter(function (s) { return s.keys.length; });
   }
 
   /**
@@ -52301,6 +52434,73 @@ module.exports = {
   }
 
   root.WriteOnDesktopUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * The desktop window's own controls in the page (stream #259, slice K2). A UI part
+ * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once. Without the window's frame,
+ * minimise, maximise and close are the page's (EL-17; src/look-ui.js places them), named for a
+ * screen reader, maximise as what a press would do now. And the File menu's Open Recent (fq-43),
+ * whose list the desktop app draws and answers itself: the page never has it (ADR 0057).
+ */
+(function (root) {
+  'use strict';
+
+  function install(app) {
+    var el = app.el;
+    var closeAllPopoversExcept = app.closeAllPopoversExcept;
+
+    function act(action, payload) {
+      return window.electronAPI.windowAction(action, payload);
+    }
+
+    /** "Maximise", or "Restore" while the window is maximised. */
+    function nameMaximise(maximised) {
+      var btn = el('minWinMaxBtn');
+      var name = maximised ? 'Restore' : 'Maximise';
+      btn.classList.toggle('is-maximised', maximised);
+      if (btn.title === name) return;
+      btn.title = name;
+      btn.setAttribute('aria-label', name);
+    }
+
+    function readState() {
+      if (el('minWinControls').classList.contains('wo-hidden')) return;
+      Promise.resolve(act('getWindowState')).then(function (ws) { nameMaximise(Boolean(ws && ws.isMaximized)); });
+    }
+
+    function wireButtons() {
+      el('minWinMinBtn').addEventListener('click', function () { act('minimize'); });
+      el('minWinMaxBtn').addEventListener('click', function () { act('maximize'); });
+      el('minWinCloseBtn').addEventListener('click', function () { act('close'); });
+      // Whoever maximises it (this button, a double-click on the bar, the system's keys), its size changes.
+      window.addEventListener('resize', readState);
+    }
+
+    /** The list opens where the row was; the File menu closes, and its button has the focus when the list goes. */
+    function openRecent() {
+      var row = el('menuOpenRecent').getBoundingClientRect();
+      closeAllPopoversExcept(null);
+      el(el('fileMenuBtn').getClientRects().length ? 'fileMenuBtn' : 'mobileMoreBtn').focus();
+      act('openRecent', { x: row.left, y: row.top });
+    }
+
+    function wireRecent() {
+      el('menuOpenRecent').classList.remove('wo-hidden');
+      el('menuOpenRecent').addEventListener('click', openRecent);
+    }
+
+    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
+      wireButtons();
+      wireRecent();
+    }
+
+    /** The state the window has at the start, which app.js asks for once, is handed to nameMaximise. */
+    return { nameMaximise: nameMaximise };
+  }
+
+  root.WriteOnWindowControlsUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -73066,6 +73266,7 @@ module.exports = {
     var toggleGhostBlock = app.toggleGhostBlock;
     var toggleStrike = app.toggleStrike;
     var triggerSuggestForCurrentAlt = app.triggerSuggestForCurrentAlt;
+    var nativeWanted = null; // where the desktop's own menu was asked for, until main has the word
 
     function clampContextMenuPosition(x, y) {
       var menu = el('contextMenu');
@@ -73211,12 +73412,27 @@ module.exports = {
       return Boolean(window.electronAPI && typeof window.electronAPI.showNativeContextMenu === 'function');
     }
 
-    /** Shift asks for the desktop's own menu; in a browser, its own comes by itself. */
+    /**
+     * In the desktop app a right-click is left to go on: that is what has Chromium look the word up
+     * and main tell the page of it (`takeNativeSpelling`), and Electron draws no menu of its own
+     * for it (fq-08). In a browser the page's menu stands in for the browser's.
+     */
+    function reportsSpelling() {
+      return Boolean(window.electronAPI && typeof window.electronAPI.onSpellcheckContext === 'function');
+    }
+
+    /**
+     * Shift asks for the desktop's own menu; in a browser, its own comes by itself. The desktop's is
+     * asked for once main has the word pointed at, or it would offer the last one's suggestions.
+     */
     function openNativeMenu(ev) {
-      if (nativeMenuApi()) {
-        ev.preventDefault();
-        window.electronAPI.showNativeContextMenu({ x: ev.clientX, y: ev.clientY });
-      }
+      if (nativeMenuApi() && reportsSpelling()) nativeWanted = { x: ev.clientX, y: ev.clientY };
+    }
+
+    function showNativeMenu() {
+      var at = nativeWanted;
+      nativeWanted = null;
+      window.electronAPI.showNativeContextMenu(at);
     }
 
     /** The paragraph under the pointer, or else the active one, or else the first. */
@@ -73399,7 +73615,7 @@ module.exports = {
     }
 
     function openOnPage(ev) {
-      ev.preventDefault();
+      if (!reportsSpelling()) ev.preventDefault();
       closeAllPopoversExcept('contextMenu');
 
       var doc = activeDoc();
@@ -73460,12 +73676,27 @@ module.exports = {
       showToast('Ignored "' + w + '" for this session');
     }
 
+    /**
+     * Chromium selects a misspelt word as it is looked up. With nothing selected before, the caret
+     * goes back where the pointer put it: Esc and a key must not type over the word.
+     */
+    function keepCaret(target) {
+      if (el('contextMenu').classList.contains('wo-hidden') || !target || target.selectionInfo) return;
+      var caret = target.caretRange;
+      if (caret && caret.startContainer.isConnected) putCaretAfter(caret.startContainer, caret.startOffset);
+    }
+
     function takeNativeSpelling(data) {
       state.pendingElectronSpell = {
         misspelledWord: (data && data.misspelledWord) || '',
         suggestions: Array.isArray(data && data.suggestions) ? data.suggestions : [],
         at: Date.now()
       };
+      if (nativeWanted) {
+        showNativeMenu();
+        return;
+      }
+      keepCaret(state.contextTarget);
       if (state.contextTarget && !el('contextMenu').classList.contains('wo-hidden')) {
         renderContextSpellSection(state.contextTarget);
       }
@@ -75241,7 +75472,7 @@ module.exports = {
       var list = el('shortcutsList');
       if (!list) return;
       list.textContent = '';
-      Commands.shortcuts(Commands.COMMANDS).forEach(function (item) {
+      Commands.shortcuts(Commands.COMMANDS, Boolean(window.electronAPI)).forEach(function (item) {
         var row = document.createElement('li');
         row.className = 'wo-shortcut-row';
         var label = document.createElement('span');
@@ -80275,6 +80506,8 @@ module.exports = {
   appContext.fileUi = fileUi;
   // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
+  // The desktop window's own buttons, and Open Recent in the File menu (src/window-controls-ui.js, EL-17, fq-43).
+  var windowControlsUi = globalThis.WriteOnWindowControlsUi.install(appContext);
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
@@ -83198,21 +83431,6 @@ module.exports = {
         toggleMinimalChrome(false);
       });
     }
-    if (el('minWinMinBtn')) {
-      el('minWinMinBtn').addEventListener('click', function () {
-        if (window.electronAPI && window.electronAPI.windowAction) window.electronAPI.windowAction('minimize');
-      });
-    }
-    if (el('minWinMaxBtn')) {
-      el('minWinMaxBtn').addEventListener('click', function () {
-        if (window.electronAPI && window.electronAPI.windowAction) window.electronAPI.windowAction('maximize');
-      });
-    }
-    if (el('minWinCloseBtn')) {
-      el('minWinCloseBtn').addEventListener('click', function () {
-        if (window.electronAPI && window.electronAPI.windowAction) window.electronAPI.windowAction('close');
-      });
-    }
     if (el('minDraftsBtn')) {
       el('minDraftsBtn').addEventListener('click', function (ev) {
         ev.stopPropagation();
@@ -84068,6 +84286,7 @@ module.exports = {
             state.settings.frameless = ws.frameless;
             if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = ws.frameless;
             lookUi.applyWindowLook(ws);
+            windowControlsUi.nameMaximise(Boolean(ws.isMaximized));
             lookUi.followSystemScheme(ws.systemDark);
           }
         }).catch(function () {});
