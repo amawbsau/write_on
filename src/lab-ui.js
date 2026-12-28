@@ -103,7 +103,8 @@
       return out;
     }
 
-    function replaceFirstPhraseWithAlt(rawVariant, phrase, suggestion) {
+    function replaceFirstPhraseWithAlt(block, phrase, suggestion) {
+      var rawVariant = block.variants[block.activeVariant];
       if (!rawVariant || !phrase || !suggestion) return { applied: false, text: rawVariant };
       var tokens = Core.parseInlineTokens(rawVariant);
       for (var i = 0; i < tokens.length; i += 1) {
@@ -113,7 +114,7 @@
         if (idx === -1) continue;
         tokens.splice.apply(tokens, [i, 1].concat(altTokensFor(val, idx, phrase, suggestion)));
         if (!Core.newTakesHold(tokens)) return { applied: false, refused: true, text: rawVariant };
-        if (Guides.syncArticlesInTokens) tokens = Guides.syncArticlesInTokens(tokens).tokens;
+        tokens = app.reviewUi.matched(block, tokens);
         return { applied: true, text: Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(tokens)) };
       }
       return { applied: false, text: rawVariant };
@@ -123,7 +124,7 @@
       var doc = activeDoc();
       var blk = findBlock(doc, blockId);
       if (!blk || !phrase || !suggestion) return false;
-      var res = replaceFirstPhraseWithAlt(blk.variants[blk.activeVariant], phrase, suggestion);
+      var res = replaceFirstPhraseWithAlt(blk, phrase, suggestion);
       if (res.refused) showToast(Alternatives.refusedNote(suggestion));
       if (!res.applied) return false;
       pushUndoSnapshot();

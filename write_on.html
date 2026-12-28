@@ -18545,6 +18545,7 @@ module.exports = {
 
   /** A row's cells, or null for a line with no pipe. The outer pipes are optional. */
   function rowCells(line) {
+    if (String(line).indexOf('|') === -1) return null;
     var cells = [''];
     pieces(String(line).trim()).forEach(function (p) {
       if (p === '|') cells.push('');
@@ -18807,6 +18808,7 @@ module.exports = {
   var WriteOnTables = {
     readAt: readAt,
     isTable: isTable,
+    rowCells: rowCells,
     parse: parse,
     serialize: serialize,
     blank: blank,
@@ -20639,6 +20641,7 @@ module.exports = {
     var text = String(md == null ? '' : md);
     if (text.indexOf('[') === -1) return text;
     var defs = collect(text.split('\n'));
+    if (!Object.keys(defs.notes).length && !Object.keys(defs.links).length) return text; // nothing refers to anything
     return defs.kept
       .map(function (line, i) {
         return defs.keptCode[i] ? line : outsideCode(line, function (part) { return rewrite(part, defs); });
@@ -22230,6 +22233,2064 @@ module.exports = {
 
 ;
 /*
+ * Which takes and ghosted words of a draft are a reviewer's (stream #259, slice K7; docs/adr/0079).
+ * They are known by where they are, never by what they say: the writer may have ghosted the same
+ * word. claim() notes them as they are read in, follow() keeps hold of them from one state of the
+ * draft to the next, and settle() takes or refuses them all. A change of a paragraph that held one of
+ * the writer's own alike, or that may have moved one, leaves it unsure which is the reviewer's: none
+ * is then, and `unsure` counts them. bare() is what settling them leaves with the reviewer's notes
+ * out, for src/critic-read.js to compare to the letter. Nothing is stored: what is known is a value
+ * the page holds (src/review-ui.js). Pure: Core is passed in.
+ */
+(function (root) {
+  'use strict';
+
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
+
+  // Stand before a piece while a text is being read (src/critic-read.js), and never reach a draft:
+  // a take or struck words;
+  // the same where the heading's, item's or quote's own mark is in the reviewer's, and goes with the words.
+  var MARK = '\uE010';
+  var MARK_WHOLE = '\uE013';
+  var ROLES = { '\uE010': 'theirs', '\uE013': 'theirs whole' };
+  var NOTE = '\uE012'; // on each side of a note made of the reviewer's comment, or of the app's own words
+  var MOST_BY_HAND = 20;
+  var END = '\u0000'; // between a paragraph's takes, and between paragraphs
+
+  function isPiece(tok) {
+    return tok.kind === 'alt' || tok.kind === 'ghost';
+  }
+
+  /** Where the brace that closes the one at `at` ends. */
+  function braceEnd(md, at) {
+    for (var depth = 0; at < md.length; at += 1) {
+      if (md[at] === '{') depth += 1;
+      else if (md[at] === '}' && (depth -= 1) === 0) break;
+    }
+    return at + 1;
+  }
+
+  /** A text's tokens, each with the letters it is written in (`raw`): together they are the text, to the letter. */
+  function tokensOf(md, Core) {
+    var at = 0;
+    return Core.parseInlineTokens(md).map(function (tok) {
+      var from = at;
+      if (tok.kind === 'text') at += tok.value.length;
+      else if (tok.kind === 'ghost') at += tok.text.length + 6;
+      else at = tok.kind === 'alt' ? braceEnd(md, at) : tok.end;
+      return Object.assign(tok, { raw: md.slice(from, at) });
+    });
+  }
+
+  /** A text as letters and pieces, { key, role } each, added to `out`: a role only where a mark stands before it. What its notes say goes to `notes`. */
+  function symbolsOf(md, Core, out, notes) {
+    tokensOf(md, Core).forEach(function (tok) {
+      if (tok.kind === 'note') notes.push(tok.text);
+      var mark = ROLES[out[out.length - 1]] || '';
+      if (mark && isPiece(tok)) out.pop();
+      if (isPiece(tok)) out.push({ key: keyOf(tok), role: mark });
+      else for (var i = 0; i < tok.raw.length; i += 1) out.push(tok.raw[i]);
+    });
+    return out;
+  }
+
+  /** A block as it is now: { id, text, symbols, notes }, and `whole` once a piece of it that had the block's own mark was the reviewer's (follow). */
+  function lookAt(block, Core) {
+    var symbols = [];
+    var notes = [];
+    (block.type === 'code' ? [] : block.variants).forEach(function (md) { symbolsOf(md, Core, symbols, notes).push(END); });
+    return { id: block.id, text: JSON.stringify(block.variants), symbols: symbols, notes: notes };
+  }
+
+  function pieces(entries) {
+    return onlyPieces(join(entries));
+  }
+
+  function look(blocks, Core) {
+    return blocks.map(function (b) { return lookAt(b, Core); });
+  }
+
+  function clear(entries) {
+    pieces(entries).forEach(function (p) { p.role = ''; });
+    return entries;
+  }
+
+  /** How many of the entries' pieces are the reviewer's. */
+  function count(entries) {
+    return pieces(entries).filter(function (p) { return p.role; }).length;
+  }
+
+  function sameKeys(a, b) {
+    return a.length === b.length && a.every(function (p, i) { return p.key === b[i].key; });
+  }
+
+  function giveRoles(from, to) {
+    to.forEach(function (p, i) { p.role = from[i].role; });
+  }
+
+  /** The reviewer's pieces in `blocks`, which were read from the same text as `marked`, whose marks are still in it. */
+  function claim(blocks, marked, Core) {
+    var now = look(blocks, Core);
+    var from = pieces(look(marked, Core));
+    if (sameKeys(from, pieces(now))) giveRoles(from, pieces(now));
+    return now;
+  }
+
+  function same(a, b) {
+    return typeof a === 'string' || typeof b === 'string' ? a === b : a.key === b.key;
+  }
+
+  function join(entries) {
+    var all = [];
+    entries.forEach(function (e) { e.symbols.forEach(function (s) { all.push(s); }); });
+    return all;
+  }
+
+  /** How many symbols are the same at the start of two texts, or at the end, `most` at the most. */
+  function alikeFrom(a, b, most, atEnd) {
+    var n = 0;
+    while (n < most && (atEnd ? same(a[a.length - 1 - n], b[b.length - 1 - n]) : same(a[n], b[n]))) n += 1;
+    return n;
+  }
+
+  function onlyPieces(symbols) {
+    return symbols.filter(function (s) { return typeof s !== 'string'; });
+  }
+
+  /** The keys that are both a piece of the reviewer's and one of the writer's. */
+  function sharedKeys(symbols) {
+    var ours = {};
+    var theirs = {};
+    onlyPieces(symbols).forEach(function (p) { (p.role ? theirs : ours)[p.key] = true; });
+    return Object.keys(theirs).filter(function (key) { return ours[key]; });
+  }
+
+  /**
+   * The roles of the text `was` given to `now`, as it stands after one change. What changed is found
+   * twice, as much as can be being the same before it, then after it: a piece is the reviewer's only
+   * where both say so, and where none of the writer's own was alike.
+   */
+  function carry(was, now) {
+    var most = Math.min(was.length, now.length);
+    var shared = sharedKeys(was);
+    var shift = was.length - now.length;
+    var start = alikeFrom(was, now, most, false);
+    var end = alikeFrom(was, now, most, true);
+    function role(i) {
+      var head = i < start ? was[i].role : i >= now.length - Math.min(end, most - start) ? was[i + shift].role : '';
+      var tail = i >= now.length - end ? was[i + shift].role : i < Math.min(start, most - end) ? was[i].role : '';
+      return head === tail ? head : '';
+    }
+    now.forEach(function (s, i) {
+      if (typeof s !== 'string') s.role = shared.indexOf(s.key) === -1 ? role(i) : '';
+    });
+  }
+
+  /** How many pieces there are of each key, those that are the reviewer's (`known`) or those that aren't. */
+  function tally(symbols, known) {
+    return onlyPieces(symbols).reduce(function (n, p) {
+      if (Boolean(p.role) === known) n[p.key] = (n[p.key] || 0) + 1;
+      return n;
+    }, {});
+  }
+
+  /** The reviewer's pieces in `was` that are not known in `now`, though ones alike are there: how many of each key. One that is nowhere was settled by hand. */
+  function lostIn(was, now) {
+    var had = tally(was, true);
+    var has = tally(now, true);
+    var open = tally(now, false);
+    Object.keys(had).forEach(function (key) { had[key] = Math.min(had[key] - (has[key] || 0), open[key] || 0); });
+    return had;
+  }
+
+  /** Those that can't be told, `lost` and `more` of them, as many of each as `now` still has ones alike. */
+  function stillLost(lost, more, now) {
+    var all = Object.assign({}, lost);
+    Object.keys(more).forEach(function (key) { if (more[key] > 0) all[key] = (all[key] || 0) + more[key]; });
+    if (!Object.keys(all).length) return all;
+    var has = tally(join(now), false);
+    Object.keys(all).forEach(function (key) {
+      all[key] = Math.min(all[key], has[key] || 0);
+      if (!all[key]) delete all[key];
+    });
+    return all;
+  }
+
+  function ids(entries) {
+    return entries.map(function (e) { return e.id; }).sort().join('\n');
+  }
+
+  /** The reviewer's pieces after a change of the draft: `held` as it was before, and the blocks as they are now. */
+  function follow(held, blocks, Core) {
+    var was = {};
+    held.forEach(function (e) { was[e.id] = e; });
+    var stayed = {};
+    var now = blocks.map(function (b) {
+      var e = was[b.id];
+      if (!e || e.text !== JSON.stringify(b.variants)) return lookAt(b, Core);
+      stayed[b.id] = true;
+      return e;
+    });
+    var changed = function (e) { return !stayed[e.id]; };
+    var old = held.filter(changed);
+    var fresh = now.filter(changed);
+    // The same paragraphs, each changed: each by itself. Else one was split, joined, made or lost: all as one text.
+    if (ids(old) === ids(fresh)) fresh.forEach(function (e) { carry(was[e.id].symbols, e.symbols); });
+    else carry(join(old), join(fresh));
+    fresh.forEach(function (e) { e.whole = Boolean(was[e.id]) && isWhole(was[e.id]); });
+    now.lost = stillLost(held.lost, lostIn(join(old), join(fresh)), now);
+    return now;
+  }
+
+  function keyOf(tok) {
+    return JSON.stringify(tok.kind === 'ghost' ? tok.text : tok.options);
+  }
+
+  /** How many of the reviewer's pieces can't be told from the writer's own any more. */
+  function unsure(held) {
+    var lost = held.lost || {};
+    return Object.keys(lost).reduce(function (n, key) { return n + lost[key]; }, 0);
+  }
+
+  /**
+   * The reviewer's pieces after a paste: `before` and `blocks` are the draft before it and after, and
+   * `marked` is what was pasted, its marks still in it. The place is found by the difference; where
+   * it could be more than one, since what was pasted repeats the words beside it, none is claimed.
+   */
+  function claimPasted(before, blocks, marked, Core) {
+    var now = clear(look(blocks, Core));
+    var a = join(look(before, Core));
+    var b = join(now);
+    var pasted = pieces(look(marked, Core));
+    var from = alikeFrom(a, b, Math.min(a.length, b.length), false);
+    var to = b.length - alikeFrom(a, b, Math.min(a.length, b.length) - from, true);
+    var places = [];
+    for (;;) {
+      var here = onlyPieces(b.slice(from, to));
+      if (sameKeys(pasted, here) && (!places.length || places[0][0] !== here[0])) places.unshift(here);
+      if (from === 0 || !same(b[from - 1], b[to - 1])) break;
+      from -= 1;
+      to -= 1;
+    }
+    if (places.length === 1) giveRoles(pasted, places[0]);
+    else now.lost = tally(pasted, true);
+    return now;
+  }
+
+  /* Settling them ------------------------------------------------------------------------------ */
+
+  /** The words a piece leaves: the reviewer's when `taken`, else the writer's. */
+  function left(tok, taken) {
+    if (tok.kind === 'alt') return tok.options[taken ? 1 : 0];
+    return taken ? '' : tok.text;
+  }
+
+  /** A block's text settled, a take of the paragraph at a time: `next` gives the roles of its pieces, `drop` says which notes go too. */
+  function settledText(block, md, next, taken, drop, Core) {
+    var text = tokensOf(md, Core).map(function (tok) {
+      var role = isPiece(tok) ? next.next().value.role : '';
+      if (tok.kind === 'note' && drop(tok)) return '';
+      return role ? left(tok, taken) : tok.raw;
+    }).join('');
+    return block.type === 'table' ? text : text.trim();
+  }
+
+  function settledTexts(block, entry, taken, drop, Core) {
+    var next = pieces([entry]).values();
+    return block.variants.map(function (md) { return settledText(block, md, next, taken, drop, Core); });
+  }
+
+  function never() { return false; }
+  function always() { return true; }
+
+  /** Whether a block left with no words goes: a paragraph or a quote does, and any other whose own mark is the reviewer's too. */
+  function goesEmpty(block, entry) {
+    return block.type === 'p' || block.type === 'quote' || isWhole(entry);
+  }
+
+  /** A block none of whose words are left: gone, or, with a note still in it, that note's paragraph. */
+  function unmarked(block, made) {
+    if (!made.variants.join('').trim()) return null;
+    var left = Object.assign({}, made, block.type === 'quote' ? {} : { type: 'p' });
+    delete left.indent;
+    delete left.start;
+    return left;
+  }
+
+  /** Whether a block's own mark is the reviewer's: one of its pieces says so, or did before it was chosen. */
+  function isWhole(entry) {
+    return Boolean(entry.whole) || pieces([entry]).some(function (p) { return / whole$/.test(p.role); });
+  }
+
+  /** The blocks that are left, each list's number where it now begins; never none. */
+  function afterSettling(blocks, Core) {
+    var out = Formats.settleStarts(blocks.map(function (b) { return b.start === undefined ? b : Object.assign({}, b); }));
+    return out.length ? out : [Core.createBlock('p', [''])];
+  }
+
+  /** A block with the reviewer's pieces settled: null when it goes. A note left alone where a whole item went is a paragraph. */
+  function settledBlock(block, entry, taken, Core) {
+    if (!count([entry])) return block;
+    var made = Object.assign({}, block, { variants: settledTexts(block, entry, taken, never, Core) });
+    if (!goesEmpty(block, entry) || settledTexts(block, entry, taken, always, Core).join('')) return made;
+    return unmarked(block, made);
+  }
+
+  /**
+   * The blocks with every piece of the reviewer's settled, their words when `taken` and the writer's
+   * when not: { blocks, count }. All else is as it was, to the letter: no gap is closed, as the marks
+   * themselves would leave it. A paragraph left with no words goes, and a heading or item whose own mark
+   * was the reviewer's; one whose mark is the writer's stays, empty. `held` is what claim or follow gave
+   * for these blocks.
+   */
+  function settle(blocks, held, taken, Core) {
+    var out = blocks.map(function (b, i) { return settledBlock(b, held[i], taken, Core); }).filter(Boolean);
+    return { blocks: afterSettling(out, Core), count: count(held) };
+  }
+
+  /* Settling them safely ----------------------------------------------------------------------- */
+
+  /** A text less what saving never keeps: the spaces at its edges, and those a line starts with; in a table, those at each row's edges. */
+  function kept(type, md) {
+    if (type === 'code') return md;
+    return type === 'table' ? md.replace(/^[ \t]+|[ \t]+$/gm, '') : md.trim().replace(/\n[ \t]+/g, '\n');
+  }
+
+  /** Whether the blocks, saved and read again, are the same: kind, words, level, number. An empty paragraph is not saved, nor are the spaces at a block's edges. */
+  function reloads(blocks, Core) {
+    function plain(list) {
+      return list.filter(function (b) { return b.type !== 'p' || b.ghosted || b.fullwidth || b.variants.join('').trim(); }).map(function (b) {
+        return JSON.stringify([b.type, Boolean(b.ghosted), Boolean(b.fullwidth), b.variants.map(function (md) { return kept(b.type, md); }), b.activeVariant || 0, b.indent || 0, b.start === undefined ? 1 : b.start, b.lang || '']);
+      }).join('\n');
+    }
+    var md = Core.writeBlocks(blocks);
+    return plain(Core.parseWorkingMarkdown(md).blocks) === plain(blocks);
+  }
+
+  /** The same entries, each piece one of its own, to give a role to and take it back. */
+  function copyOf(held) {
+    return held.map(function (e) {
+      return { id: e.id, text: e.text, whole: e.whole, symbols: e.symbols.map(function (x) { return typeof x === 'string' ? x : { key: x.key, role: x.role }; }) };
+    });
+  }
+
+  /** The blocks round the `i`th that are read again as they are once saved, as many as may be: [from, to]; null when it isn't itself. */
+  function steadyRound(blocks, i, Core) {
+    return [[2, 3], [2, 1], [0, 3], [0, 1]].map(function (w) { return [Math.max(0, i - w[0]), i + w[1]]; })
+      .filter(function (w) { return reloads(blocks.slice(w[0], w[1]), Core); })[0] || null;
+  }
+
+  /** Whether what is settled is read again as it is once saved; where the draft already isn't (`near` given), asked round each piece alone. */
+  function isSafe(blocks, held, taken, Core, near) {
+    if (!near) return reloads(settle(blocks, held, taken, Core).blocks, Core);
+    return blocks.every(function (b, i) {
+      var w = near[i];
+      return !w || !count([held[i]]) || reloads(settle(blocks.slice(w[0], w[1]), held.slice(w[0], w[1]), taken, Core).blocks, Core);
+    });
+  }
+
+  /**
+   * settle(), but for the pieces that would make something else of the text once it is saved: those stay
+   * as they are, `byHand` of them, looked for by halves. After MOST_BY_HAND the rest stay too, `unlooked` of them.
+   */
+  function settleSafely(blocks, given, taken, Core) {
+    var held = copyOf(given);
+    var near = reloads(blocks, Core) ? null : blocks.map(function (b, i) { return count([held[i]]) ? steadyRound(blocks, i, Core) : null; });
+    var open = pieces(held).filter(function (p) { return p.role; });
+    var roles = open.map(function (p) { return p.role; });
+    var byHand = {};
+    var unlooked = 0;
+    var good = 0;
+    function upTo(n) {
+      open.forEach(function (p, i) { p.role = i < n && !byHand[i] ? roles[i] : ''; });
+      return isSafe(blocks, held, taken, Core, near);
+    }
+    for (var most = MOST_BY_HAND; good < open.length && !upTo(open.length); most -= 1) {
+      var bad = open.length;
+      while (bad - good > 1) {
+        var half = Math.floor((good + bad) / 2);
+        if (upTo(half)) good = half;
+        else bad = half;
+      }
+      if (!most) {
+        unlooked = open.length - good;
+        break;
+      }
+      byHand[good] = true;
+      good += 1;
+    }
+    upTo(open.length - unlooked);
+    var stayed = held.map(function (e) { return pieces([e]).map(function (p) { return !p.role; }); });
+    return Object.assign(settle(blocks, held, taken, Core), { byHand: Object.keys(byHand).length, unlooked: unlooked, stayed: stayed });
+  }
+
+  /** What is held of the `blocks` a settling left, `held` before it: `stayed` says of each block's pieces, in order, which are still there. */
+  function heldAfter(held, stayed, blocks, Core) {
+    var was = {};
+    held.forEach(function (e, i) { was[e.id] = { entry: e, pieces: pieces([e]).filter(function (p, k) { return stayed[i][k]; }) }; });
+    var now = look(blocks, Core);
+    now.forEach(function (e) {
+      if (!was[e.id]) return;
+      e.whole = isWhole(was[e.id].entry);
+      if (sameKeys(was[e.id].pieces, pieces([e]))) giveRoles(was[e.id].pieces, pieces([e]));
+    });
+    now.lost = stillLost(held.lost, {}, now);
+    return now;
+  }
+
+  /** Which of `tokens`, those of a block's `k`th take as it is being changed, are the reviewer's: `entry` is what is held of the block. */
+  function theirs(entry, k, tokens) {
+    var symbols = entry.symbols;
+    for (; k > 0; k -= 1) symbols = symbols.slice(symbols.indexOf(END) + 1);
+    var known = onlyPieces(symbols.slice(0, symbols.indexOf(END)));
+    return tokens.map(function (tok) {
+      var at = isPiece(tok) ? known.findIndex(function (p) { return p.key === keyOf(tok); }) : -1;
+      return at !== -1 && Boolean(known.splice(0, at + 1)[at].role);
+    });
+  }
+
+  /** A block a choice left with no words, as settledBlock would have it: null when it goes, a paragraph when a note is left of an item. */
+  function emptied(block, entry, Core) {
+    var words = block.variants.map(function (md) { return tokensOf(md, Core).map(function (tok) { return tok.kind === 'note' ? '' : tok.raw; }).join(''); });
+    return words.join('').trim() || !goesEmpty(block, entry) ? block : unmarked(block, block);
+  }
+
+  /**
+   * The blocks once the wording that shows of the `at`th has `text`, a piece of it kept or gone by hand:
+   * where that is the reviewer's, as Refuse all or Take all would leave them, the block gone with its last
+   * words when it was there only for those. null when the draft, read again as it is until then,
+   * wouldn't be any more; one that only leaves a block empty is never held back.
+   */
+  function chosen(blocks, held, at, text, Core) {
+    var after = blocks.slice();
+    var block = after[at];
+    after[at] = Object.assign({}, block, { variants: block.variants.map(function (v, i) { return i === (block.activeVariant || 0) ? text : v; }) });
+    var isTheirs = count(follow(held, after, Core)) < count(held);
+    if (!isTheirs && !isWhole(held[at])) return after;
+    var left = emptied(after[at], held[at], Core);
+    if (left !== after[at]) return afterSettling(after.slice(0, at).concat(left || [], after.slice(at + 1)), Core);
+    return isTheirs && after[at].variants.join('').trim() && !reloads(after, Core) && reloads(blocks, Core) ? null : after;
+  }
+
+  /* Comparing what they leave ------------------------------------------------------------------- */
+
+  /** Each block as it is stored, but for its id, with the number it shows: its kind, its level and its text, to the letter. */
+  function storedAs(blocks) {
+    var numbers = Formats.numbers(blocks, function (b) { return Boolean(b.ghosted); });
+    return blocks.map(function (b, i) { return JSON.stringify(Object.assign({}, b, { id: '', number: numbers[i] })); });
+  }
+
+  /** For each block, whether each of its notes is one made for the reviewer: `marked` still has the marks round those. */
+  function notesIn(marked, Core) {
+    return marked.map(function (b) {
+      var edges = 0;
+      return b.type === 'code' ? [] : b.variants.reduce(function (all, md) {
+        tokensOf(md, Core).forEach(function (tok) {
+          if (tok.kind === 'text') edges += tok.raw.split(NOTE).length - 1;
+          if (tok.kind === 'note') all.push(edges % 2 === 1);
+        });
+        return all;
+      }, []);
+    });
+  }
+
+  /**
+   * How many of the reviewer's comments are in the draft: a function of what is held of it. `marked` is
+   * what was read, its marks still in it, and `start` what was held of the draft with that first in it,
+   * where any more that say the same are the writer's. One the writer has changed is the writer's too.
+   */
+  function commentsIn(marked, start, Core) {
+    var flags = notesIn(marked, Core);
+    var given = countEach(look(marked, Core).map(function (e, i) { return e.notes.filter(function (_, k) { return flags[i][k]; }); }));
+    function notes(held) { return countEach(held.map(function (e) { return e.notes; })); }
+    var first = notes(start);
+    return function (held) {
+      var now = notes(held);
+      return Object.keys(given).reduce(function (n, words) {
+        return n + Math.max(0, Math.min(given[words], (now[words] || 0) - (first[words] || 0) + given[words]));
+      }, 0);
+    };
+  }
+
+  function countEach(lists) {
+    return [].concat.apply([], lists).reduce(function (n, words) {
+      n[words] = (n[words] || 0) + 1;
+      return n;
+    }, Object.create(null));
+  }
+
+  /** Whether a paragraph would be saved with a block's mark first in it, as one of lines run together can ("3." and a note under it), and read again as that block. */
+  function turnsInto(block) {
+    return block.type === 'p' && block.variants.some(function (md) { return /^(?:#{1,6}|>|[-*+]|\d{1,9}[.)])[ \t]/.test(strip(md)); });
+  }
+
+  /**
+   * What settling leaves, a string a block (storedAs), once the notes made for the reviewer are taken
+   * out and nothing else is: `notes` is what notesIn gave. A paragraph of such notes alone goes, but for
+   * one in a ::: fence, which would be left round nothing. One that would be read again as another
+   * kind of block is said to be so, and is then like none.
+   */
+  function bare(blocks, held, notes, taken, Core) {
+    var byId = {};
+    blocks.forEach(function (b, i) { byId[b.id] = i; });
+    var real = settle(blocks, held, taken, Core).blocks;
+    var stored = storedAs(real);
+
+    /** The block without its notes, where it had any of the reviewer's; '' when nothing else was in it. */
+    function without(b, at, whole) {
+      if (!notes[at].some(Boolean)) return whole;
+      var flags = notes[at].values();
+      var texts = settledTexts(blocks[at], held[at], taken, function () { return flags.next().value; }, Core);
+      if (texts.join('') || (b.type === blocks[at].type && !goesEmpty(blocks[at], held[at]))) {
+        return JSON.stringify(Object.assign(JSON.parse(whole), { variants: texts }));
+      }
+      return b.ghosted || b.fullwidth ? 'a note alone in a fence' : '';
+    }
+
+    var out = real.map(function (b, i) {
+      var at = byId[b.id];
+      if (at === undefined) return stored[i];
+      return b !== blocks[at] && turnsInto(b) ? 'another kind of block' : without(b, at, stored[i]);
+    }).filter(Boolean);
+    return out.length ? out : storedAs([Core.createBlock('p', [''])]);
+  }
+
+  /** The text without the marks that stand in it while it is read. */
+  function strip(text) {
+    return text.replace(/[\uE010-\uE014]/g, '');
+  }
+
+  var WriteOnReviewMarks = {
+    MARK: MARK, MARK_WHOLE: MARK_WHOLE, NOTE: NOTE,
+    bare: bare, notesIn: notesIn, reloads: reloads, settleSafely: settleSafely, storedAs: storedAs,
+    claim: claim, claimPasted: claimPasted, commentsIn: commentsIn, count: count, follow: follow, chosen: chosen, heldAfter: heldAfter, theirs: theirs, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
+  };
+
+  root.WriteOnReviewMarks = WriteOnReviewMarks;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnReviewMarks;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Where the CriticMarkup marks of a text are (stream #259, slice K7: EN-05; docs/adr/0079): each mark
+ * that opens and closes, with those inside it, whatever it stands in; and where code and maths are,
+ * since a mark in either, or that cuts it, is never read. Code is found as the reviewer meant it: a
+ * fence is whole where a mark stands straight after it ("```++}"). What the marks become is
+ * src/critic-read.js. Pure: text in.
+ */
+(function (root) {
+  'use strict';
+
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
+
+  var CLOSES = { '{++': '++}', '{--': '--}', '{~~': '~~}', '{>>': '<<}', '{==': '==}' };
+  // A backslash before a brace or another; {--} (a dash in TeX) and the like, which are text; an opener; a closer.
+  // The backslash of a hard break, its line end in a mark, is none of these.
+  var EDGE = /\\(?!\{(?:\+\+|--|~~|==)\n)[\\{]|\{(?:\+\+|--|~~|>>|==)\}|(\{(?:\+\+|--|~~|>>|==))|(\+\+|--|~~|<<|==)\}/g;
+  var LONGEST_TAKE = 2000; // letters looked through for a take that starts as a comment does
+  var COMMENT = /\{>>(?!\})(?:(?!\n[ \t]*\n|<<\}|\{>>)[^])*<<\}/y;
+  var COMMENTS = /\{>>[^\n]*?<<\}/g;
+  var CODE_SPAN = /\\`|(`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?[^`]\1(?!`)|`+/g;
+  var MATHS = /\\[^]|\$\$(?:(?!\n[ \t]*\n)[^])+?\$\$|\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)/g;
+  var ONLY_EDGES = /^(?:\{(?:\+\+|--|~~|>>|==)|(?:\+\+|--|~~|<<|==)\}|~>|[ \t])*$/;
+  var FENCE = /(?:`{3,}|~{3,}(?!\}))/;
+  var AFTER_FENCE = /^( {0,3}(`{3,}|~{3,}(?!\}))[ \t]*)(?:\{(?:\+\+|--|~~|>>|==)|(?:\+\+|--|~~|<<|==)\}|~>)/;
+
+  var DEEPEST = 20; // highlights in highlights, past which all of it is left as typed
+
+  /* Code and maths --------------------------------------------------------------------------- */
+
+  /** The fence a line opens, once only marks stand before it: { open, at }, `at` where it is on the line. null when none does. */
+  function openingFence(line) {
+    var m = FENCE.exec(line);
+    if (!m || !ONLY_EDGES.test(line.slice(0, m.index).replace(COMMENTS, '')) || AFTER_FENCE.test(line.slice(m.index))) return null;
+    var open = Formats.fenceOpen(line.slice(m.index));
+    return open ? { open: open, at: m.index } : null;
+  }
+
+  /** How much of a line closes the fence `open`: up to a mark straight after it. 0 when it doesn't. */
+  function closingFence(open, line) {
+    var before = AFTER_FENCE.exec(line);
+    var fence = before && Formats.closesFence(open, before[2]) ? before[1] : line;
+    return Formats.closesFence(open, fence) ? fence.length : 0;
+  }
+
+  /** The fenced code blocks, [from, to] each; one that never closes runs to the end. */
+  function fencesIn(src) {
+    var fences = [];
+    var open = null;
+    var at = 0;
+    src.split('\n').forEach(function (line) {
+      if (open) {
+        var closed = closingFence(open, line);
+        if (closed) {
+          fences[fences.length - 1][1] = at + closed;
+          open = null;
+        }
+      } else {
+        var found = openingFence(line);
+        if (found) {
+          open = found.open;
+          fences.push([at + found.at, src.length]);
+        }
+      }
+      at += line.length + 1;
+    });
+    return fences;
+  }
+
+  function blank(src, from, to) {
+    return src.slice(0, from) + src.slice(from, to).replace(/[^\n]/g, '.') + src.slice(to);
+  }
+
+  /** Where code and maths are: { fences, spans, maths }, [from, to] each. What stands in a comment is no code of the text's. */
+  function codeIn(src, comments) {
+    var fences = fencesIn(src);
+    var rest = '';
+    var at = 0;
+    fences.concat(comments).sort(function (a, b) { return a[0] - b[0]; }).forEach(function (r) {
+      if (r[1] <= at) return;
+      rest += src.slice(at, Math.max(at, r[0])) + blank(src.slice(Math.max(at, r[0]), r[1]), 0, r[1]);
+      at = r[1];
+    });
+    rest += src.slice(at);
+    function all(pattern, letter) {
+      return Array.from(rest.matchAll(pattern)).filter(function (m) { return m[0][0] === letter && !/^`+$/.test(m[0]); })
+        .map(function (m) { return [m.index, m.index + m[0].length]; });
+    }
+    return { fences: fences, spans: all(CODE_SPAN, '`'), maths: all(MATHS, '$') };
+  }
+
+  /** The first of the places that ends after `at`; they are in order, and none is over another. */
+  function firstAfter(places, at) {
+    var lo = 0;
+    var hi = places.length;
+    while (lo < hi) {
+      var mid = Math.floor((lo + hi) / 2);
+      if (places[mid][1] > at) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
+  }
+
+  /** Whether the mark is in one of these, or cuts one: it reaches into it and isn't all round it. */
+  function cuts(places, m) {
+    for (var i = firstAfter(places, m.start); i < places.length && places[i][0] < m.end; i += 1) {
+      if (places[i][0] < m.start || places[i][1] > m.end) return true;
+    }
+    return false;
+  }
+
+  /** Whether a stretch, which may be empty, starts or ends inside one of the places and isn't all round it. */
+  function touches(places, stretch) {
+    for (var i = firstAfter(places, stretch.start); i < places.length && places[i][0] < stretch.end + 1; i += 1) {
+      var from = places[i][0];
+      var to = places[i][1];
+      var starts = from < stretch.start && stretch.start < to;
+      if (starts || (from < stretch.end && stretch.end < to)) return true;
+    }
+    return false;
+  }
+
+  function isIn(places, m) {
+    var first = places[firstAfter(places, m.start)];
+    return Boolean(first) && first[0] <= m.start && first[1] >= m.end;
+  }
+
+  /* The marks -------------------------------------------------------------------------------- */
+
+  /** What a mark says: the words before it and after it, or a comment. */
+  function meaning(src, m) {
+    var inner = src.slice(m.start + 3, m.end - 3);
+    if (m.open === '{>>') return { old: '', now: '', comment: inner };
+    if (m.open === '{++') return { old: '', now: inner };
+    if (m.open === '{--') return { old: inner, now: '' };
+    var arrow = inner.indexOf('~>');
+    return { old: inner.slice(0, arrow), now: inner.slice(arrow + 2) };
+  }
+
+  /** The app's own ghosted words, {~~so~~}, are no reviewer's: no ~> of their own, outside the marks `inside` them. */
+  function isOwn(src, mark, inside) {
+    if (mark.open !== '{~~') return false;
+    var at = mark.start + 3;
+    var said = inside.map(function (m) {
+      var before = src.slice(at, m.start);
+      at = m.end;
+      return before;
+    }).join(' ') + ' ' + src.slice(at, mark.end - 3);
+    return said.indexOf('~>') === -1;
+  }
+
+  /** How many of the reviewer's marks these are, those inside them counted. */
+  function count(marks) {
+    return marks.reduce(function (n, m) { return n + (m.own ? 0 : 1) + m.within; }, 0);
+  }
+
+  /** The marks opened and not closed yet, innermost last. */
+  function pile(src) {
+    var open = [];
+    var waiting = {}; // how many wait for each closer
+
+    function drop(from, n) {
+      open.splice(from, n).forEach(function (m) { waiting[CLOSES[m.open]] -= 1; });
+    }
+
+    return {
+      open: function (opener, at) {
+        open.push({ open: opener, start: at });
+        waiting[CLOSES[opener]] = (waiting[CLOSES[opener]] || 0) + 1;
+      },
+      /** Where the marks still open start. */
+      left: function () { return open.map(function (m) { return m.start; }); },
+      /** Whether these letters at `at` are a brace of the words' and the only closer of the innermost mark. */
+      endsInBrace: function (text, at) {
+        var top = open[open.length - 1];
+        return Boolean(top) && text.slice(1) === CLOSES[top.open] && src.indexOf(CLOSES[top.open], at + 4) === -1;
+      },
+      /**
+       * The mark the closer `close` at `end` closes; one opened inside it and never closed makes it
+       * `crossed`. null when it closes none, or one with nothing in it, or a ghost of the writer's a mark starts in.
+       */
+      close: function (close, end) {
+        if (!waiting[close]) return null;
+        var i = open.length - 1;
+        while (CLOSES[open[i].open] !== close) i -= 1;
+        var mark = Object.assign(open[i], { end: end, crossed: i < open.length - 1 });
+        if (mark.crossed && close === '~~}' && src.slice(mark.start, end).indexOf('~>') === -1) {
+          drop(i, 1);
+          return null;
+        }
+        drop(i, open.length);
+        return end > mark.start + 6 ? mark : null;
+      }
+    };
+  }
+
+  /** Whether the opener at `at` is a template's comment, {{-- so --}}. */
+  function isTemplates(src, at) {
+    if (src.slice(at - 1, at + 3) !== '{{--' || /\S/.test(src[at + 3] || '')) return false;
+    var close = src.indexOf('--}', at + 3);
+    return close === -1 || src[close + 3] === '}';
+  }
+
+  /** Every mark that opens and closes, the outermost ones, in order, the comments among them, and the places of comments never closed: { marks, comments, unclosed }. */
+  function pair(src) {
+    var open = pile(src);
+    var found = { marks: [], comments: [], unclosed: [] };
+    var bars = -1; // the next || in the text
+
+    function closed(mark) {
+      if (!mark) return;
+      var first = found.marks.length;
+      while (first && found.marks[first - 1].start > mark.start) first -= 1;
+      var inside = found.marks.splice(first);
+      mark.within = count(inside);
+      mark.own = isOwn(src, mark, inside);
+      mark.depth = 1 + inside.reduce(function (n, m) { return Math.max(n, m.depth); }, 0);
+      if (mark.depth > DEEPEST) mark.crossed = true;
+      mark.inside = (mark.own || mark.open === '{==') && !mark.crossed ? inside : [];
+      found.marks.push(mark);
+    }
+
+    /**
+     * Whether the {>> at `at` opens a take of the writer's whose first wording starts with >>, not a
+     * comment: a || stands in its braces, and they don't close as a comment does.
+     */
+    function isTake(at) {
+      if (bars < at) bars = (src.indexOf('||', at) + 1 || Infinity) - 1;
+      var most = Math.min(src.length, at + LONGEST_TAKE);
+      if (bars >= most) return false;
+      var end = braceEnd(at, most);
+      return bars < end && src.slice(end - 2, end) !== '<<' && !/<<\}|\n[ \t]*\n/.test(src.slice(at, bars));
+    }
+
+    /** Where the brace at `at` closes, before `most`; -1 when it doesn't. */
+    function braceEnd(at, most) {
+      var depth = 0;
+      for (var i = at; i < most; i += 1) {
+        if (src[i] === '{') depth += 1;
+        else if (src[i] === '}') depth -= 1;
+        if (!depth) return i;
+      }
+      return -1;
+    }
+
+    /** A comment is one paragraph's, and holds no other: its words are read whole. Where it ends. */
+    function comment(at) {
+      if (isTake(at)) return at + 3;
+      COMMENT.lastIndex = at;
+      var m = COMMENT.exec(src);
+      if (!m) {
+        found.unclosed.push(at);
+        return at + 3;
+      }
+      if (m[0].length > 6) {
+        closed({ open: '{>>', start: at, end: at + m[0].length, crossed: false });
+        found.comments.push([at, at + m[0].length]);
+      }
+      return at + m[0].length;
+    }
+
+    function edge(m) {
+      var at = m.index;
+      if (m[1] === '{>>') return comment(at);
+      if (m[1]) {
+        if (!isTemplates(src, at)) open.open(m[1], at);
+        return at + 3;
+      }
+      if (m[2]) closed(open.close(m[0], at + 3));
+      else if (m[0][0] === '{' && open.endsInBrace(m[0], at)) return at + 1;
+      return at + m[0].length;
+    }
+
+    EDGE.lastIndex = 0;
+    for (var m = EDGE.exec(src); m; m = EDGE.exec(src)) EDGE.lastIndex = edge(m);
+    found.open = open.left();
+    return found;
+  }
+
+  /** The lines of a text a fence is on, each [from, to]. */
+  function fenceLines(text) {
+    return Array.from(text.matchAll(/^.*(?:`{3}|~{3}|:::).*$/gm), function (m) { return [m.index, m.index + m[0].length]; });
+  }
+
+  /** Where the ghosts of the writer's that close on their line open in the text, by place. */
+  function ghostsIn(text) {
+    var found = {};
+    var open = [];
+    Array.from(text.matchAll(/\{~~|~~\}|~>|\n/g)).forEach(function (m) {
+      if (m[0] === '{~~') {
+        open.push(m.index);
+        return;
+      }
+      if (m[0] === '~~}') open.forEach(function (at) { found[at] = true; });
+      open = [];
+    });
+    return found;
+  }
+
+  /** What is at a place outside the marks, on one side of the text: a fence's line, or a ghost of the writer's. */
+  function sideOf(marks, places, side, text) {
+    var lines = fenceLines(text);
+    var ghosts = ghostsIn(text);
+    function there(at) {
+      var last = marks[firstAfter(places, at) - 1];
+      return last ? last[side].end + at - last.end : at;
+    }
+    return {
+      isGhost: function (at) { return Boolean(ghosts[there(at)]); },
+      isFence: function (at) { return isIn(lines, { start: there(at), end: there(at) + 3 }); }
+    };
+  }
+
+  /**
+   * The marks never closed that must be kept to the letter, each to its line's end or the next mark:
+   * a comment, and any other on a fence's line, where the app would take its words for no words.
+   */
+  function neverClosed(src, found, old, now) {
+    var fenced = fenceLines(src);
+    var places = found.marks.map(function (m) { return [m.start, m.end]; });
+    var writers = sideOf(found.marks, places, 'old', old);
+    var theirs = sideOf(found.marks, places, 'now', now);
+    var starts = found.unclosed.concat(found.open.filter(function (at) {
+      return !writers.isGhost(at) && (isIn(fenced, { start: at, end: at + 3 }) || writers.isFence(at) || theirs.isFence(at));
+    })).sort(function (a, b) { return a - b; });
+    return starts.map(function (at, i) {
+      var next = found.marks[firstAfter(places, at)];
+      var end = Math.min(lineEnd(src, at), i + 1 < starts.length ? starts[i + 1] : src.length, next ? Math.max(next.start, at) : src.length);
+      return { open: src.slice(at, at + 3), start: at, end: end, inside: [], within: 0, own: false, crossed: false, unclosed: true, held: Boolean(next) && next.start < at };
+    });
+  }
+
+  function lineEnd(src, at) {
+    var end = src.indexOf('\n', at);
+    return end === -1 ? src.length : end;
+  }
+
+  function inCode(code, place) {
+    return touches(code.fences, place) || touches(code.spans, place) || touches(code.maths, place);
+  }
+
+  /** One side of the text, 'old' or 'now', and noted in each mark where its words are in that. */
+  function settledPlaces(src, marks, side) {
+    var out = [];
+    var length = 0;
+    function put(words) {
+      out.push(words);
+      length += words.length;
+    }
+    (function each(list, lo, hi) {
+      list.forEach(function (m) {
+        put(src.slice(lo, m.start));
+        var start = length;
+        if (m.own) put('{~~');
+        if (m.own || m.open === '{==') each(m.inside, m.start + 3, m.end - 3);
+        else put(meaning(src, m)[side]);
+        if (m.own) put('~~}');
+        m[side] = { start: start, end: length };
+        lo = m.end;
+      });
+      put(src.slice(lo, hi));
+    })(marks, 0, src.length);
+    return out.join('');
+  }
+
+  /**
+   * What is in the text, as typed and as each side of it has it: { marks, breaks, fences, unclosed }. A mark is { open, start, end, inside, within,
+   * own, crossed, code }: `inside` the marks in a highlight or a ghost, `within` how many of the reviewer's any holds, `code` when it is in code or maths or cuts code; `breaks` are the blank lines
+   * outside code; `unclosed` are the marks that never close and are counted, `held` when in another.
+   */
+  function find(src) {
+    var found = pair(src);
+    var code = codeIn(src, found.comments);
+    var old = settledPlaces(src, found.marks, 'old');
+    var now = settledPlaces(src, found.marks, 'now');
+    var writersCode = codeIn(old, []);
+    var theirCode = codeIn(now, []);
+    (function each(marks) {
+      marks.forEach(function (m) {
+        m.code = cuts(code.fences, m) || cuts(code.spans, m) || isIn(code.maths, m) ||
+          inCode(writersCode, m.old) || inCode(theirCode, m.now);
+        each(m.inside);
+      });
+    })(found.marks);
+    var breaks = Array.from(src.matchAll(/\n[ \t]*(?=\n)/g), function (m) { return m.index; });
+    var beforeIt = 0; // how many of the marks end before the place asked of, which only goes on
+    function outside(at) {
+      while (beforeIt < found.marks.length && found.marks[beforeIt].end <= at) beforeIt += 1;
+      var last = found.marks[beforeIt - 1];
+      var there = last ? last.old.end + at - last.end : at;
+      return !isIn(code.fences, { start: at, end: at + 1 }) && !isIn(writersCode.fences, { start: there, end: there + 1 });
+    }
+    return {
+      marks: found.marks, fences: code.fences, breaks: breaks.filter(outside),
+      unclosed: neverClosed(src, found, old, now)
+    };
+  }
+
+  /** The text from `lo` to `hi` with the marks between them refused. */
+  function refused(src, lo, hi, marks) {
+    var out = '';
+    marks.forEach(function (m) {
+      if (m.own && !m.inside.length) return;
+      out += src.slice(lo, m.start) + without(src, m);
+      lo = m.end;
+    });
+    return out + src.slice(lo, hi);
+  }
+
+  /** The writer's words where a mark is. */
+  function without(src, m) {
+    if (m.unclosed) return '';
+    return m.open === '{==' ? refused(src, m.start + 3, m.end - 3, m.inside) : m.own ? '{~~' + refused(src, m.start + 3, m.end - 3, m.inside) + '~~}' : meaning(src, m).old;
+  }
+
+  /** A piece of text with the marks in it refused. */
+  function refusedIn(text) {
+    return refused(text, 0, text.length, pair(text).marks);
+  }
+
+  var WriteOnCriticMarks = { find: find, count: count, meaning: meaning, refusedIn: refusedIn, without: without };
+
+  root.WriteOnCriticMarks = WriteOnCriticMarks;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnCriticMarks;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Where a reviewer's mark that can't be read is left (stream #259, slice K7: EN-05; docs/adr/0079): as
+ * typed, where it was, only while this holds: the draft saved and read again, with the marks left in
+ * it taken out, is the writer's own blocks, every one, its kind, its words and where it breaks. A comment on the line above a table would make the table words; a mark straight after a
+ * fence would make the rest of the draft code, and one on its opening line be lost. Then the writer's words stay as they were, and the mark's own text
+ * goes on lines of its own beside them, every letter of it; in a code block of its own when it would
+ * itself leave code open. Pure: Core is passed in.
+ */
+(function (root) {
+  'use strict';
+
+  var CriticMarks = root.WriteOnCriticMarks || require('./critic-marks.js');
+  var Marks = root.WriteOnReviewMarks || require('./review-marks.js');
+  var Formats = root.WriteOnFormats || require('./md-formats.js');
+
+  var AFTER = 'words after';
+  var PROBE = '\n\n' + AFTER + '\n\n' + AFTER; // two paragraphs: one that never closes makes them one
+  var GONE = '\uE016'; // where a mark was, while the rest is compared
+  var FENCES = /`{3}|~{3}|:::/;
+  var HANGS_ON = /\||^\s*(?:-+|=+)\s*$/; // a line that is a table's, or underlines the one above
+  var AT_START = /^[^\p{L}\p{N}]*(?:\d+[.)]\s*)?$/u; // where a block's own mark stands, or could
+  var NEAR = 1200; // how much of the text beside a mark is looked at first
+  var MOST_PLACES = 24;
+  var MOST_READ = 2e7; // letters parsed to place marks one by one in a text; past it, all are moved to its end at once
+
+  function lineStart(src, at) {
+    return src.lastIndexOf('\n', at - 1) + 1;
+  }
+
+  function lineEnd(src, at) {
+    var end = src.indexOf('\n', at);
+    return end === -1 ? src.length : end;
+  }
+
+  function parsed(s, text) {
+    s.spent.letters += text.length * Math.max(1, text.length / 5000); // a long paragraph of braces costs more than its length
+    return s.Core.parseWorkingMarkdown(text).blocks;
+  }
+
+  function blocksOf(s, text) {
+    return parsed(s, text + PROBE);
+  }
+
+  function oldOf(src, u) {
+    return u.marks.map(function (m) { return CriticMarks.without(src, m); }).join('');
+  }
+
+  /** The units that reach into the text from `lo` to `hi`: they are in order, and none is over another. */
+  function unitsIn(s, lo, hi) {
+    var from = 0;
+    var to = s.units.length;
+    while (from < to) {
+      var mid = Math.floor((from + to) / 2);
+      if (s.units[mid].end < lo) from = mid + 1;
+      else to = mid;
+    }
+    while (to < s.units.length && s.units[to].start <= hi) to += 1;
+    return s.units.slice(from, to);
+  }
+
+  /** Whether two units have a line in common: together they may cut the same fence. */
+  function shareLine(src, a, b) {
+    var first = a.start < b.start ? a : b;
+    var second = first === a ? b : a;
+    return second.start <= lineEnd(src, first.end);
+  }
+
+  /** A unit beside `u`, as it now stands: { from, to, text }, or null for one left as typed. With `s.apart`, one on its line is looked at as gone. */
+  function beside(s, u, other) {
+    if (other.read && !other.plain) return { from: other.read.from, to: other.read.to, text: other.read[s.side] };
+    return other.left || !other.plain || (s.apart && shareLine(s.src, u, other)) ? { from: other.start, to: other.end, text: oldOf(s.src, other) } : null;
+  }
+
+  /** The text from `lo` to `hi` with the marks that are read or moved refused, and those left as typed there. `u` itself is refused, or `typed`. */
+  function writers(s, u, lo, hi, typed) {
+    var out = '';
+    var near = unitsIn(s, lo, hi);
+    s.spent.letters += near.length * 100;
+    near.forEach(function (other) {
+      if (other.start < lo || other.end > hi) return;
+      var as = other !== u ? beside(s, u, other) : typed ? null : { from: u.start, to: u.end, text: oldOf(s.src, u) };
+      if (!as) return;
+      out += s.src.slice(lo, as.from) + as.text;
+      lo = as.to;
+    });
+    return out + s.src.slice(lo, hi);
+  }
+
+  /** The whole lines a unit is on, and those of the units that share one with it: { from, to }. */
+  function linesOf(s, u) {
+    var span = { from: lineStart(s.src, u.start), to: lineEnd(s.src, u.end) };
+    for (var grown = true; grown;) {
+      var beside = unitsIn(s, span.from, span.to);
+      var from = beside.length ? Math.min(span.from, lineStart(s.src, beside[0].start)) : span.from;
+      var to = beside.length ? Math.max(span.to, lineEnd(s.src, beside[beside.length - 1].end)) : span.to;
+      grown = from !== span.from || to !== span.to;
+      span = { from: from, to: to };
+    }
+    return span;
+  }
+
+  /**
+   * Whether a mark left here could change a block, or be changed itself. One with words before it on
+   * its line can't, unless it is of several lines, on a line with a fence (cut by a mark beside it
+   * too), above a table or an underline, or at a line's hard break.
+   */
+  function mayHurt(s, u) {
+    var span = linesOf(s, u);
+    var below = s.src.slice(span.to + 1, lineEnd(s.src, span.to + 1));
+    if (AT_START.test(s.src.slice(span.from, u.start)) || /(?: {2}|\\)$/.test(s.src.slice(span.from, u.start)) || HANGS_ON.test(below) || s.src.slice(u.start, u.end).indexOf('\n') !== -1 || FENCES.test(s.src.slice(span.from, span.to))) return true;
+    return FENCES.test(writers(Object.assign({}, s, { apart: true }), u, span.from, span.to));
+  }
+
+  /** Whether the words after are still paragraphs of their own. */
+  function endsWell(blocks) {
+    return blocks.length > 1 && blocks.slice(-2).every(function (b) { return b.variants[0] === AFTER && !b.ghosted && !b.fullwidth; });
+  }
+
+  /** Whether something is so of the writer's side of the text, or of the reviewer's: the marks that are read are refused, then taken. */
+  function onSides(s, how, test) {
+    var sides = s.units.some(function (u) { return u.read && !u.plain; }) ? ['old', 'now'] : ['old'];
+    return sides[how](function (side) { return test(Object.assign({}, s, { side: side })); });
+  }
+
+  /** Whether the unit, left where it is, costs the writer a block or a break, or isn't there to the letter once saved. */
+  function hurts(all, u, lo, hi) {
+    return onSides(all, 'some', function (s) {
+      var before = writers(s, u, lo, u.start, true);
+      var out = without(s, [u], s.Core.writeBlocks(blocksOf(s, writers(s, u, lo, hi, true))), before);
+      return out === null || !sameBlocks(s, writers(s, u, lo, hi) + PROBE, out);
+    });
+  }
+
+  /** Whether the blocks are all there in `now`, in order, each its level and number, with more only at one place. */
+  function keeps(was, now) {
+    function plain(b) {
+      return JSON.stringify(Object.assign({}, b, { id: '' }));
+    }
+    var a = was.map(plain);
+    var b = now.map(plain);
+    var head = 0;
+    while (head < a.length && a[head] === b[head]) head += 1;
+    var tail = 0;
+    while (tail < a.length && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail += 1;
+    return b.length > a.length && head + tail >= a.length;
+  }
+
+  /** The places a unit's text could go: before its first line, then after each line from its last. None is inside another unit. */
+  function placesFor(s, u, lo, hi) {
+    var places = [Math.max(lo, lineStart(s.src, u.start))];
+    for (var at = lineEnd(s.src, u.end); at < hi && places.length < MOST_PLACES; at = lineEnd(s.src, at + 1)) places.push(at);
+    return places.concat(hi).filter(function (p) {
+      return !unitsIn(s, p, p).some(function (other) { return other.start < p && p < other.end; });
+    });
+  }
+
+  /** The unit's text on lines of its own, where every block of the writer's stays as it was: { at, text }, or null. */
+  function moved(all, u, lo, hi) {
+    var typed = all.src.slice(u.start, u.end);
+    var places = placesFor(all, u, lo, hi);
+    /** In a code block of its own (`fenced`) it is whole; as it is, it must also leave nothing behind once taken out. */
+    function isClean(s, now, at, fenced) {
+      if (fenced) return isSaved(s, u, now);
+      var out = without(s, [u], s.Core.writeBlocks(now), writers(s, u, lo, at), true);
+      return out !== null && sameBlocks(s, writers(s, u, lo, hi) + PROBE, out);
+    }
+    function fits(at, lines, fenced) {
+      return onSides(all, 'every', function (s) {
+        var now = blocksOf(s, writers(s, u, lo, at) + lines + writers(s, u, at, hi));
+        return isClean(s, now, at, fenced) && keeps(blocksOf(s, writers(s, u, lo, hi)), now);
+      });
+    }
+    var found = null;
+    [typed, Formats.fence(typed)].some(function (text, i) {
+      return places.some(function (at) {
+        var lines = '\n\n' + text + '\n\n';
+        if (fits(at, lines, i === 1)) found = { at: at, text: lines, fenced: i === 1 };
+        return Boolean(found);
+      });
+    });
+    return found;
+  }
+
+  /** `at`, or the edge of the code it is in. */
+  function outOfCode(s, at, side) {
+    var fence = s.fences.filter(function (f) { return f[0] < at && at < f[1]; })[0];
+    return fence ? fence[side] : at;
+  }
+
+  /**
+   * How a unit is left in the stretch from `lo` to `hi`: null, as typed where it is, or { at, text, old },
+   * the writer's words in its place and its text at `at`. `s` is { src, units, fences, Core }, the units as they
+   * now stand (src/critic-read.js), `closely` when every one is looked at, `spent` what was parsed so far, and `apart`, whether units on one line are looked at each alone.
+   */
+  function place(s, u, lo, hi) {
+    if (isSpent(s)) return u.left;
+    if (!(s.closely || mayHurt(s, u))) return null;
+    var near = [
+      hi - lo < 2 * NEAR ? lo : Math.max(lo, outOfCode(s, lineStart(s.src, Math.max(lo, u.start - NEAR)), 0)),
+      hi - lo < 2 * NEAR ? hi : Math.min(hi, outOfCode(s, lineEnd(s.src, Math.min(hi, u.end + NEAR)), 1))
+    ];
+    if (!hurts(s, u, near[0], near[1])) return null;
+    var to = moved(s, u, near[0], near[1]) || moved(s, u, lo, hi);
+    return to && Object.assign(to, { old: oldOf(s.src, u) });
+  }
+
+  /** Whether the blocks are all in `now`, one after another, with others between them, none an empty code block. */
+  function inOrder(blocks, now) {
+    function plain(b) { return JSON.stringify(Object.assign({}, b, { id: '' })); }
+    var want = blocks.filter(function (b) { return b.type !== 'p' || b.variants.join(''); }).map(plain);
+    var at = 0;
+    var clean = now.every(function (b) {
+      if (at < want.length && plain(b) === want[at]) at += 1;
+      else return b.variants.join('').trim() !== '' || b.type !== 'code';
+      return true;
+    });
+    return clean && at === want.length;
+  }
+
+  /** How long the words are at `at`, a space or a line end between each two; 0 when they aren't there. */
+  function lengthAt(text, words, at) {
+    var end = at;
+    var there = words.every(function (word, i) {
+      if (i) {
+        var from = end;
+        while (/\s/.test(text[end] || '')) end += 1;
+        if (end === from) return false;
+      }
+      if (!text.startsWith(word, end)) return false;
+      end += word.length;
+      return true;
+    });
+    return there ? end - at : 0;
+  }
+
+  /**
+   * Where a unit's own text next is in a saved draft, from `from`: { at, end }, or null. It is there to
+   * the letter, but that a line end may be a space, since a paragraph's lines are the app's to join.
+   */
+  function findTyped(s, u, text, from) {
+    var words = s.src.slice(u.start, u.end).trim().split(/\s+/);
+    for (var at = text.indexOf(words[0], from); at !== -1; at = text.indexOf(words[0], at + 1)) {
+      var length = lengthAt(text, words, at);
+      if (length) return { at: at, end: at + length };
+    }
+    return null;
+  }
+
+  /** Whether the unit is in the blocks to the letter as they are saved. */
+  function isSaved(s, u, blocks) {
+    return findTyped(s, u, s.Core.writeBlocks(blocks), 0) !== null;
+  }
+
+  /** The saved text with these units' marks refused, in order; the first is after `before`; or `gone`, words and all. null when one isn't there to the letter. */
+  function without(s, units, saved, before, gone) {
+    var out = '';
+    var at = 0;
+    var missing = units.some(function (u, i) {
+      var found = findTyped(s, u, saved, at);
+      // others that say the same stand before it
+      for (var other = i ? null : findTyped(s, u, before, 0); found && other; other = findTyped(s, u, before, other.end)) found = findTyped(s, u, saved, found.end);
+      if (!found) return true;
+      out += saved.slice(at, found.at) + (gone || u.marks[0].unclosed ? '' : CriticMarks.refusedIn(saved.slice(found.at, found.end)));
+      at = found.end;
+      return false;
+    });
+    return missing ? null : out + saved.slice(at);
+  }
+
+  /** Whether two texts are the same blocks, the first once it is saved as the second was: the kind, the words, the level and the number of each. */
+  function sameBlocks(s, text, other) {
+    function plain(blocks) {
+      return blocks.map(function (b) { return JSON.stringify(Object.assign({}, b, { id: '' })); }).join('\n');
+    }
+    return plain(parsed(s, s.Core.writeBlocks(parsed(s, text)))) === plain(parsed(s, other));
+  }
+
+  /**
+   * The saved text with every mark left taken out: one where it was refused, one moved gone with the
+   * code block and the ::: fence made round it. null when one isn't there to the letter.
+   */
+  function allOut(s, left, saved) {
+    var out = '';
+    var at = 0;
+    function place(u) { return u.left ? u.left.at : u.start; }
+    var missing = left.slice().sort(function (a, b) { return place(a) - place(b) || (a.left ? 0 : 1) - (b.left ? 0 : 1); }).some(function (u) {
+      var found = findTyped(s, u, saved, at);
+      if (!found) return true;
+      out += saved.slice(at, found.at) + (u.left ? GONE : u.marks[0].unclosed ? '' : CriticMarks.refusedIn(saved.slice(found.at, found.end)));
+      at = found.end;
+      return false;
+    });
+    if (missing) return null;
+    return (out + saved.slice(at)).replace(/^(`{3,})\n\uE016\n\1$/gm, GONE)
+      .replace(/^(?::::ghost|::: \{\.fullwidth\})\n[\uE016\s]*\uE016[\uE016\s]*\n:::$/gm, GONE)
+      .replace(/\n\n\uE016(?=\n\n|$)/g, '').split(GONE).join('');
+  }
+
+  /**
+   * Whether the whole, saved and read again, is what it is now, and with every mark left in it taken
+   * out the writer's own blocks: `text` gives a side of it as it now is.
+   */
+  function allKept(all, units, text) {
+    var left = units.filter(function (u) { return !u.read || u.plain; });
+    return !left.length || onSides(all, 'every', function (s) {
+      var real = parsed(s, text(s.side));
+      var writer = refusedAll(s, units);
+      var steady = Marks.reloads(parsed(s, writer), s.Core);
+      var out = allOut(s, left, s.Core.writeBlocks(real));
+      return out !== null && sameBlocks(s, writer, out) && (!steady || Marks.reloads(real, s.Core)) && inOrder(parsed(s, writers(s, null, 0, s.src.length)), real);
+    });
+  }
+
+  function refusedAll(s, units) {
+    var out = '';
+    var lo = 0;
+    units.forEach(function (u) {
+      var as = u.read && !u.plain ? { from: u.read.from, to: u.read.to, text: u.read[s.side] } : { from: u.start, to: u.end, text: oldOf(s.src, u) };
+      out += s.src.slice(lo, as.from) + as.text;
+      lo = as.to;
+    });
+    return out + s.src.slice(lo);
+  }
+
+  /** These units' text at the end of the draft, each in a code block of its own, where nothing is left for it to change; at its start when the writer's own code never closes. */
+  function outOfTheWay(s, units) {
+    var ends = onSides(s, 'every', function (side) { return endsWell(blocksOf(side, refusedAll(side, s.units))); });
+    var at = ends ? s.src.length : 0;
+    units.forEach(function (u) {
+      u.left = { at: at, text: '\n\n' + Formats.fence(s.src.slice(u.start, u.end)) + '\n\n', fenced: true, far: ends ? 'end' : 'start', old: oldOf(s.src, u) };
+    });
+  }
+
+  /** Whether so much was read to place marks one by one that the rest go together. */
+  function isSpent(s) {
+    return s.spent.letters > MOST_READ;
+  }
+
+  var WriteOnCriticPlace = { allKept: allKept, mayHurt: mayHurt, outOfTheWay: outOfTheWay, place: place };
+
+  root.WriteOnCriticPlace = WriteOnCriticPlace;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnCriticPlace;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * Write_On reads a reviewer's CriticMarkup (stream #259, slice K7: EN-05; docs/adr/0079). The marks
+ * become what the app already has, so nothing new is stored: words added are a take with nothing as
+ * its other ({ || >added}), words replaced a take of the two ({old || >new}), words struck ghosted
+ * ({~~struck~~}), a comment a margin note, a highlight its words with a margin note. src/critic-markup.js
+ * writes the same marks out; src/critic-marks.js finds them, and src/critic-place.js says where one is left. A mark is read only where it comes out
+ * exactly: refused, it must leave the writer's text, and taken, the reviewer's, to the letter and in the
+ * same kinds of paragraph, nothing set aside but the notes made (src/review-marks.js). It is asked of
+ * each stretch between blank lines, then of the whole text, and a mark that fails is left as typed and
+ * counted. Pure: Core is passed in; text in, text out.
+ */
+(function (root) {
+  'use strict';
+
+  var CriticMarks = root.WriteOnCriticMarks || require('./critic-marks.js');
+  var CriticPlace = root.WriteOnCriticPlace || require('./critic-place.js');
+  var Marks = root.WriteOnReviewMarks || require('./review-marks.js');
+  var MdSections = root.WriteOnMdSections || require('./md-sections.js');
+  var Notes = root.WriteOnNotes || require('./notes.js');
+  var Tables = root.WriteOnTables || require('./tables.js');
+
+  var OPENER = /\{(?:\+\+|--|~~|>>|==)/;
+  var STANDS_IN = /[\uE010-\uE015]/;
+  var HELD = '\uE015'; // in the place of a mark, while what the app's own notation holds is looked for
+  var PREFIX = /^([ \t]*(?:(?:#{1,6}|>|[-*+]|\d{1,9}[.)])[ \t]+)+)(.*)$/;
+  var NEXT_ITEM = /^\s*(?:\{(?:\+\+|--|~~|==)\s*)*(?:[-*+]|\d{1,9}[.)])[ \t]/;
+  var LAST_WORD = /[^\s{}|[\]()*_~`$\\]{1,60}$/;
+  var NEXT_WORD = /^[^\s{}|[\]()*_~`$\\]{1,60}/;
+  var MARKED = 'The words before this were highlighted';
+  var WORDINGS = /\{>>(?:Another take|Other takes): /; // how the export writes a take's third wording and on
+  var MOST_IN_ONE = 12; // marks looked for one by one in a stretch that doesn't come out, then the rest is left
+  var LONG = 40000; // letters in a stretch where only one is looked for
+  var MOST_STRETCHES = 8; // the same for stretches, in the text
+  var NOTES = /\uE012[^\uE012]*\uE012/g; // a note made for the reviewer, with the marks round it
+  var MOST_LEFT = 4; // stretches left one by one when the whole, looked at last, isn't what it should be
+
+  /* Making the pieces ---------------------------------------------------------------------- */
+
+  /** What a group of marks is made into, as it is made: its text, and what is in it. `before` is the text it stands after. */
+  function making(before, loose, Core) {
+    return { before: before, loose: loose, Core: Core, out: '', made: 0, comments: 0, notes: 0, uneven: false, fails: false };
+  }
+
+  /** A take of `options` with the second showing, as Markdown; null when a take can't hold them. */
+  function takeOf(options, Core) {
+    var md = Core.serializeInlineTokens([{ kind: 'alt', options: options, active: 1 }]);
+    var read = Core.parseInlineTokens(md);
+    var same = read.length === 1 && read[0].kind === 'alt' && read[0].active === 1 && !read[0].chordGroup &&
+      JSON.stringify(read[0].options) === JSON.stringify(options);
+    return same ? md : null;
+  }
+
+  function spaced(words) {
+    var core = words.trim();
+    var lead = words.length - words.trimStart().length;
+    return { lead: words.slice(0, lead), core: core, trail: words.slice(lead + core.length) };
+  }
+
+  function noteOf(text) {
+    return Marks.NOTE + Notes.markup('margin', text) + Marks.NOTE;
+  }
+
+  function putNote(s, text) {
+    s.notes += 1;
+    s.out += noteOf(text);
+  }
+
+  function putTake(s, md, whole) {
+    s.made += 1;
+    s.out += (whole ? Marks.MARK_WHOLE : Marks.MARK) + md;
+  }
+
+  function strike(s, words, whole) {
+    s.made += 1;
+    s.out += (whole ? Marks.MARK_WHOLE : Marks.MARK) + '{~~' + words + '~~}';
+  }
+
+  function add(s, words, whole) {
+    var options = ['', words];
+    var md = takeOf(options, s.Core);
+    if (md) {
+      putTake(s, md, whole);
+      return;
+    }
+    s.fails = true;
+  }
+
+  /** One take of the two; ghosted words and an addition where one can't hold them, or (`s.loose`) where only one has a space at its edge. */
+  function replace(s, old, now, whole) {
+    var a = spaced(old);
+    var b = spaced(now);
+    var even = a.lead === b.lead && a.trail === b.trail;
+    if (!even) s.uneven = true;
+    var md = even ? takeOf([a.core, b.core], s.Core) : null;
+    if (!md) {
+      strike(s, old, whole);
+      add(s, now, whole);
+      return;
+    }
+    s.out += a.lead;
+    putTake(s, md, whole);
+    s.out += a.trail;
+  }
+
+  /* A mark over lines ------------------------------------------------------------------------ */
+
+  function joinSoft(above, line) {
+    var hard = /(?:\\| {2,})$/.test(above);
+    return above.trimEnd().replace(/\\$/, '') + (hard ? '\\\n' : ' ') + line.trim();
+  }
+
+  /** The words of a mark, a piece for each paragraph, heading or item: { gap, prefix, words }, and the line ends after the last. */
+  function piecesOf(inner, atStart) {
+    var pieces = [];
+    var gap = '';
+    var open = null;
+    inner.split('\n').forEach(function (line, i) {
+      var said = (i > 0 || atStart ? PREFIX.exec(line) : null) || ['', '', line];
+      if (open && line.trim() && !said[1]) {
+        open.words = joinSoft(open.words, line);
+        return;
+      }
+      if (i) gap += '\n';
+      open = null;
+      if (!line.trim()) return;
+      open = { gap: gap, prefix: said[1], words: said[2] };
+      pieces.push(open);
+      gap = '';
+    });
+    return { pieces: pieces, tail: gap };
+  }
+
+  function atLineStart(s) {
+    return /(?:^|\n)[ \t]*$/.test((s.before + s.out).slice(-40));
+  }
+
+  function eachPiece(s, inner, put) {
+    var read = piecesOf(inner, atLineStart(s));
+    read.pieces.forEach(function (p) {
+      s.out += p.gap + p.prefix;
+      put(s, p.words, Boolean(p.prefix));
+    });
+    s.out += read.tail;
+  }
+
+  function putReplaced(s, old, now) {
+    var atStart = atLineStart(s);
+    var a = piecesOf(old, atStart).pieces;
+    var b = piecesOf(now, atStart).pieces;
+    if (a.length === 1 && b.length === 1 && a[0].prefix === b[0].prefix) {
+      s.out += a[0].gap + a[0].prefix;
+      replace(s, a[0].words, b[0].words, Boolean(a[0].prefix));
+      return;
+    }
+    eachPiece(s, old, strike);
+    s.out += atStart ? '\n\n' : ' ';
+    eachPiece(s, now, add);
+  }
+
+  /** A comment as a margin note, whatever it says. False when it says nothing, so that there is none to make. */
+  function putComment(s, text) {
+    var note = Notes.clean(text);
+    if (!note) return false;
+    putNote(s, note);
+    s.comments += 1;
+    return true;
+  }
+
+  /* Marks that touch, read together ---------------------------------------------------------- */
+
+  /** The words of touching marks on one side: 'old', the writer's, or 'now', the reviewer's. */
+  function joined(said, side) {
+    return said.map(function (w) { return w[side]; }).join('');
+  }
+
+  /** Each mark as a piece of its own. False when one of them can't be. */
+  function apart(s, said) {
+    return said.every(function (w) {
+      if (w.comment !== undefined) return putComment(s, w.comment);
+      if ([w.old, w.now].some(function (side) { return side && !side.trim(); })) return false;
+      if (!w.old) eachPiece(s, w.now, add);
+      else if (!w.now) eachPiece(s, w.old, strike);
+      else putReplaced(s, w.old, w.now);
+      return !s.fails && (s.loose || !s.uneven);
+    });
+  }
+
+  /** The marks as one take, with the word they touch before it (`front`) and after it (`back`) in both wordings. */
+  function together(s, said, front, back) {
+    var options = ['old', 'now'].map(function (side) { return (front + joined(said, side) + back).replace(/[ \t]*\n[ \t]*/g, ' '); });
+    var md = options[0] === options[1] ? null : takeOf(options, s.Core);
+    if (!md) return false;
+    putTake(s, md, false);
+    return said.every(function (w) { return w.comment === undefined || putComment(s, w.comment); });
+  }
+
+  /* What the marks stand for in the text -------------------------------------------------------- */
+
+  /**
+   * A unit is what is read or left as one: marks that touch (`said`), or a highlight with the units in
+   * it. { start, end } is where its marks are, { from, to } what it covers once made, a word beside it
+   * taken in; `read` its text and the two sides, or null while it is left. `left` is null while it is
+   * left as typed where it is, or { at, text, old }, on lines of its own (src/critic-place.js). One that
+   * is `kept` is never tried.
+   */
+  function unitOf(m, kept, inside) {
+    return {
+      marks: [m], start: m.start, end: m.end, kept: kept, plain: kept, inside: inside, read: null, waits: false, left: null,
+      joins: m.open !== '{==' && !kept
+    };
+  }
+
+  function isRead(u) {
+    return Boolean(u.read) && !u.plain && !u.waits;
+  }
+
+  /** The text from `lo` to `hi`, its units as they are read, or left: `side` is 'out', 'old' or 'now'. */
+  function textOf(s, lo, hi, units, side) {
+    var parts = [];
+    units.forEach(function (u) {
+      if (isRead(u)) return void parts.push({ from: u.read.from, to: u.read.to, text: u.read[side] });
+      if (u.left) parts.push({ from: u.left.at, to: u.left.at, text: u.left.text }, { from: u.start, to: u.end, text: u.left.old });
+    });
+    parts.sort(function (a, b) { return a.from - b.from || a.to - b.to; });
+    return parts.map(function (part) {
+      var before = s.src.slice(lo, part.from);
+      lo = part.to;
+      return before + part.text;
+    }).join('') + s.src.slice(lo, hi);
+  }
+
+  /** How many there are of `what` in the units that are read. */
+  function tally(units, what) {
+    return units.reduce(function (n, u) { return n + (isRead(u) ? u.read[what] : 0); }, 0);
+  }
+
+  function blocksOf(text, Core) {
+    return Core.parseWorkingMarkdown(text).blocks;
+  }
+
+  /** Whether a table's own cells hold every piece and note of the block, none cut in two by a pipe. */
+  function cellsHold(block, Core) {
+    function held(md) { return Core.parseInlineTokens(md).filter(function (tok) { return tok.kind !== 'text'; }).length; }
+    if (block.type !== 'table') return true;
+    var cells = Tables.parse(block.variants[0]).rows.reduce(function (all, row) { return all.concat(row); }, []);
+    return cells.reduce(function (n, cell) { return n + held(cell); }, 0) === held(block.variants[0]);
+  }
+
+  /** Whether no note of the reviewer's is a cell of its own, after a row's last pipe: `block` still has the marks round those. */
+  function rowsHold(block) {
+    return block.type !== 'table' || block.variants[0].indexOf(Marks.NOTE) === -1 || block.variants[0].split('\n').every(function (line) {
+      return (Tables.rowCells(line) || []).length === (Tables.rowCells(line.replace(NOTES, '')) || []).length;
+    });
+  }
+
+  /** Whether the marks that stand in `marked` leave it, once taken out, the text it is with them, block for block, each a block that is read again as it is. */
+  function readsAlike(blocks, marked) {
+    return blocks.length === marked.length && blocks.every(function (b, i) {
+      var held = JSON.stringify(marked[i].variants) !== JSON.stringify(b.variants);
+      return b.type === marked[i].type && !(held && Marks.turnsInto(b)) && b.variants.every(function (v, k) { return v === Marks.strip(marked[i].variants[k] || ''); });
+    });
+  }
+
+  /**
+   * Whether `marked`, with `made` pieces and `notes` notes of the reviewer's in it, is exactly what the
+   * marks say: settled each way, the blocks each side comes to, to the letter, but for those notes; and
+   * whether, those notes in it, it is read again as it is once saved.
+   */
+  function comesOut(marked, sides, made, notes, Core) {
+    var theirs = blocksOf(marked, Core);
+    var blocks = blocksOf(Marks.strip(marked), Core);
+    var held = Marks.claim(blocks, theirs, Core);
+    var flags = Marks.notesIn(theirs, Core);
+    var noted = flags.reduce(function (n, list) { return n + list.filter(Boolean).length; }, 0);
+    if (Marks.count(held) !== made || noted !== notes || !readsAlike(blocks, theirs)) return false;
+    var meant = sides.map(function (side) { return blocksOf(side, Core); });
+    // Only text that is itself read again as it is once saved can be asked to stay so.
+    var steady = meant.map(function (side) { return Marks.reloads(side, Core); });
+    return theirs.every(rowsHold) && blocks.every(function (b) { return cellsHold(b, Core); }) && (!steady[0] || !steady[1] || Marks.reloads(blocks, Core)) && [false, true].every(function (taken, i) {
+      return Marks.bare(blocks, held, flags, taken, Core).join('\n') === Marks.storedAs(meant[i]).join('\n') &&
+        (!steady[i] || Marks.reloads(Marks.settle(blocks, held, taken, Core).blocks, Core));
+    });
+  }
+
+  /** The same of the text from `lo` to `hi`, its units as they are now. */
+  function standsUp(s, lo, hi, units) {
+    var made = tally(units, 'made');
+    var notes = tally(units, 'notes');
+    if (!units.some(isRead)) return true;
+    var side = function (name) { return textOf(s, lo, hi, units, name); };
+    return comesOut(side('out'), [side('old'), side('now')], made, notes, s.Core);
+  }
+
+  /** The text a unit stands in, a line or so of it: a letter stands where it is cut. */
+  function around(s, from, to) {
+    var para = s.src.slice(Math.max(0, from - 120), from);
+    para = para.slice(para.lastIndexOf('\n\n') + 1);
+    var before = /[^{}[\]`]*$/.exec(para)[0];
+    var after = /^[^{}[\]`$]*/.exec(s.src.slice(to, to + 60))[0];
+    var cut = from > before.length && (before.length < para.length || para.length === 120);
+    return { before: (cut ? 'x' : '') + before, after: after + (to + after.length < s.src.length ? 'x' : '') };
+  }
+
+  /** Whether a reading stands up where it is. */
+  function fits(s, read) {
+    var place = around(s, read.from, read.to);
+    var sides = ['old', 'now'].map(function (side) { return place.before + read[side] + place.after; });
+    return comesOut(place.before + read.out + place.after, sides, read.made, read.notes, s.Core);
+  }
+
+  /**
+   * The pipe a table's row ends in, with the spaces round it, where `u` stands after it at its line's
+   * end: what is said there goes in the last cell, before that. `text` is the end of the line up to it.
+   */
+  function lastPipe(s, u, text) {
+    if (text.split('|').length < 3 || !/^[ \t]*(?:\n|$)/.test(s.src.slice(u.end, u.end + 60))) return '';
+    return /(?:[ \t]*\|[ \t]*)?$/.exec(text)[0];
+  }
+
+  /** The text of the line a place is on, up to it, from `lo` on. */
+  function lineTo(src, at, lo) {
+    return src.slice(Math.max(lo, src.lastIndexOf('\n', at - 1) + 1), at);
+  }
+
+  /** The ways touching marks could be read, the plainest first: each gives a reading, or null. `lo` and `hi` are where the units beside it end. */
+  function waysOf(s, u, lo, hi) {
+    var said = u.marks.map(function (m) { return CriticMarks.meaning(s.src, m); });
+    var front = (LAST_WORD.exec(s.src.slice(Math.max(lo, u.start - 60), u.start)) || [''])[0];
+    var back = (NEXT_WORD.exec(s.src.slice(u.end, Math.min(hi, u.end + 60))) || [''])[0];
+    function way(a, b, make, loose) {
+      return function () {
+        var from = u.start - a.length;
+        var m = making(s.src.slice(Math.max(0, from - 40), from), loose, s.Core);
+        if (!make(m)) return null;
+        return Object.assign(m, { from: from, to: u.end + b.length, old: a + joined(said, 'old') + b, now: a + joined(said, 'now') + b });
+      };
+    }
+    function alone(m) { return apart(m, said); }
+    var isSaid = said.every(function (w) { return w.comment !== undefined; });
+    var pipe = isSaid ? lastPipe(s, u, lineTo(s.src, u.start, lo)) : '';
+    function inCell(m) {
+      if (!pipe || !alone(m)) return false;
+      m.out += pipe;
+      return true;
+    }
+    return [way(pipe, '', inCell, false), way('', '', alone, false)].concat([['', ''], [front, ''], ['', back], [front, back]].map(function (beside) {
+      return way(beside[0], beside[1], function (m) { return together(m, said, beside[0], beside[1]); }, false);
+    }), way('', '', alone, true));
+  }
+
+  /** A highlight's words with their own units read, and what is said of them after them: the comments, or, with none, that they were highlighted. null when one says nothing. */
+  function lightRead(s, u) {
+    var end = u.marks[0].end - 3;
+    var side = function (name) { return textOf(s, u.start + 3, end, u.inside, name); };
+    var said = making('', false, s.Core);
+    var comments = u.marks.slice(1);
+    if (!comments.every(function (m) { return putComment(said, CriticMarks.meaning(s.src, m).comment); })) return null;
+    if (!comments.length) putComment(said, MARKED);
+    var words = side('out');
+    var core = comments.length ? words : words.trimEnd();
+    var line = core.slice(core.lastIndexOf('\n') + 1);
+    core = core.slice(0, Math.max(0, core.length - lastPipe(s, u, (line === core ? lineTo(s.src, u.start, 0) : '') + line).length));
+    var read = { from: u.start, to: u.end, old: side('old'), now: side('now'), out: core + said.out + words.slice(core.length) };
+    ['made', 'comments', 'notes'].forEach(function (what) { read[what] = tally(u.inside, what) + said[what]; });
+    return read;
+  }
+
+  /** A highlight read with the marks in it, or left with them all when one can't be. */
+  function readLight(s, u, closely) {
+    readUnits(s, u.inside, u.start + 3, u.marks[0].end - 3, closely);
+    u.read = lightRead(s, u);
+    u.plain = !u.read || !u.inside.every(isRead);
+    if (!u.plain && closely && !u.inside.length) u.plain = !fits(s, u.read);
+  }
+
+  /**
+   * Each unit read the first way that can be made; with `closely`, the first that stands up where it
+   * is, or left as typed when none does.
+   */
+  function readUnits(s, units, lo, hi, closely) {
+    units.forEach(function (u, i) {
+      if (u.plain) return;
+      if (u.marks[0].open === '{==') {
+        readLight(s, u, closely);
+        return;
+      }
+      u.read = null;
+      var from = i && units[i - 1].read ? units[i - 1].read.to : i ? units[i - 1].end : lo;
+      waysOf(s, u, from, i + 1 < units.length ? units[i + 1].start : hi).some(function (way) {
+        var read = way();
+        if (read && (!closely || fits(s, read))) u.read = read;
+        return Boolean(u.read);
+      });
+      u.plain = !u.read;
+    });
+  }
+
+  /* Leaving out what doesn't come out ------------------------------------------------------------ */
+
+  /**
+   * The groups of units that stop `judge` from saying yes left as typed: the first is looked for by
+   * halves, `most` times at the most, and then every one from there on. `settle` is told each time.
+   */
+  function weed(groups, judge, settle, most) {
+    var good = 0;
+    function upTo(n) {
+      groups.forEach(function (units, i) { units.forEach(function (u) { u.waits = i >= n; }); });
+      return judge();
+    }
+    function leave(units) {
+      units.forEach(function (u) { u.plain = true; });
+    }
+    while (!upTo(groups.length) && good < groups.length) {
+      var bad = groups.length;
+      while (bad - good > 1) {
+        var half = Math.floor((good + bad) / 2);
+        if (upTo(half)) good = half;
+        else bad = half;
+      }
+      if (most > 0) leave(groups[good]);
+      else groups.slice(good).forEach(leave);
+      settle(good, most > 0 ? good + 1 : groups.length);
+      good += 1;
+      most -= 1;
+    }
+  }
+
+  /** Where each unit of the stretch that isn't read is left, looked at again until none moves: one can hang on another. First each by itself, since two may cut a fence together. */
+  function placeIn(s, stretch) {
+    for (var round = 0, again = true; again && round < 6; round += 1) {
+      s.apart = round === 0;
+      var before = JSON.stringify(stretch.units.map(function (u) { return u.left; }));
+      stretch.units.forEach(function (u) {
+        u.waits = false;
+        u.left = isRead(u) ? null : CriticPlace.place(s, u, stretch.lo, stretch.hi);
+      });
+      again = JSON.stringify(stretch.units.map(function (u) { return u.left; })) !== before;
+    }
+    s.apart = false;
+    if (again) CriticPlace.outOfTheWay(s, stretch.units.filter(function (u) { return !isRead(u) && CriticPlace.mayHurt(s, u); }));
+  }
+
+  /** One stretch of the text read: as it comes, or, where that doesn't come out, each unit looked at where it stands. */
+  function readStretch(s, stretch) {
+    var units = stretch.units;
+    function judge() { return standsUp(s, stretch.lo, stretch.hi, units); }
+    function place() { placeIn(s, stretch); }
+    readUnits(s, units, stretch.lo, stretch.hi, false);
+    place();
+    if (judge()) return;
+    units.forEach(function (u) { u.plain = u.kept; });
+    readUnits(s, units, stretch.lo, stretch.hi, true);
+    place();
+    weed(units.map(function (u) { return [u]; }), judge, place, stretch.hi - stretch.lo > LONG ? 1 : MOST_IN_ONE);
+  }
+
+  /* Going through the text ------------------------------------------------------------------- */
+
+  /**
+   * Which marks the app's own notation holds: a take, a ghost or a note round them. Each paragraph is
+   * read once with a letter in the place of each mark, or of each edge of a highlight.
+   */
+  function heldByOwn(src, marks, Core) {
+    var bare = '';
+    var at = 0;
+    (function each(list) {
+      list.forEach(function (m) {
+        var light = m.open === '{==';
+        bare += src.slice(at, m.start) + HELD;
+        at = light ? m.start + 3 : m.end;
+        if (!light) return;
+        each(m.inside);
+        bare += src.slice(at, m.end - 3) + HELD;
+        at = m.end;
+      });
+    })(marks);
+    bare += src.slice(at);
+    var held = [];
+    bare.split(/\n[ \t]*\n/).forEach(function (para) {
+      if (para.indexOf(HELD) === -1) return;
+      Core.parseInlineTokens(para).forEach(function (tok) {
+        for (var n = JSON.stringify(tok).split(HELD).length - 1; n > 0; n -= 1) held.push(tok.kind !== 'text');
+      });
+    });
+    return held.values();
+  }
+
+  /** A mark that holds others, that closed over an open one, that is in code or cuts it, or that the app's own notation holds, is left as typed. */
+  function isKept(m, inOwn) {
+    return Boolean(inOwn || m.code || m.crossed || m.own || (m.open !== '{==' && m.within));
+  }
+
+  /** A highlight as a unit: held by the app's own notation where either of its edges is. */
+  function lightOf(m, held, inOwn) {
+    var inside = unitsOf(m.inside, held);
+    return unitOf(m, isKept(m, held.next().value || inOwn), inside);
+  }
+
+  /** Whether a mark is a comment said of the highlight it touches: they are read or left as one. */
+  function isSaidOf(light, unit) {
+    return !light.kept && !unit.kept && light.marks[0].open === '{==' && unit.marks[0].open === '{>>';
+  }
+
+  /** The marks as units, those that touch as one. `held` says of each, in order, whether the app's own notation holds it. */
+  function unitsOf(marks, held) {
+    var units = [];
+    marks.forEach(function (m) {
+      var inOwn = held.next().value;
+      if (m.own && !m.within) return;
+      var unit = m.open === '{==' ? lightOf(m, held, inOwn) : unitOf(m, isKept(m, inOwn), []);
+      var last = units[units.length - 1];
+      var touches = Boolean(last) && last.end === m.start;
+      if (touches && (last.joins ? unit.joins : isSaidOf(last, unit))) {
+        last.marks.push(m);
+        last.end = m.end;
+      } else units.push(unit);
+    });
+    return units;
+  }
+
+  /** The text cut at its blank lines, less those in a unit or before a list's item, whose number and level hang on the ones above: the stretches with units in them, { lo, hi, units }. */
+  function stretchesOf(src, blanks, units) {
+    var breaks = blanks.filter(function (at) { return !NEXT_ITEM.test(src.slice(at, at + 200)); });
+    var stretches = [];
+    var lo = 0;
+    var k = 0;
+    units.forEach(function (u, i) {
+      while (k < breaks.length && breaks[k] < u.start) lo = breaks[k++];
+      var last = stretches[stretches.length - 1];
+      if (last && last.lo === lo) last.units.push(u);
+      else stretches.push({ lo: lo, hi: src.length, units: [u] });
+      while (k < breaks.length && breaks[k] < u.end) k += 1;
+      var next = units[i + 1];
+      if (k < breaks.length && (!next || breaks[k] < next.start)) stretches[stretches.length - 1].hi = breaks[k];
+    });
+    return stretches;
+  }
+
+  /** Whether the sections under the body are where they were, with the body read and with each side of it. */
+  function endsAlike(s, tail, units) {
+    return !tail || ['out', 'old', 'now'].every(function (side) {
+      var body = textOf(s, 0, s.src.length, units, side);
+      return MdSections.sections(body + tail).body === body;
+    });
+  }
+
+  /** How many marks are left as typed, those in a highlight that is read too. */
+  function leftIn(units) {
+    return units.reduce(function (n, u) { return n + (isRead(u) ? leftIn(u.inside) : CriticMarks.count(u.marks)); }, 0);
+  }
+
+  /** How many marks are on lines of their own, away from where they were typed. */
+  function movedIn(s, units) {
+    return units.reduce(function (n, u) { return n + (!isRead(u) && u.left ? CriticMarks.count(u.marks) : 0); }, 0);
+  }
+
+  /** Where every unit that isn't read is left, and, when a block of the writer's is still not what it was, those that could do it out of the way; then all. Whether every block is then what it was. */
+  function placeAll(s, place) {
+    place(0, Infinity);
+    s.closely = !CriticPlace.allKept(s, s.units, sideOf);
+    if (s.closely) place(0, Infinity);
+    s.closely = false;
+    function sideOf(name) { return textOf(s, 0, s.src.length, s.units, name); }
+    [function (u) { return CriticPlace.mayHurt(s, u); }, Boolean].forEach(function (which) {
+      if (!CriticPlace.allKept(s, s.units, sideOf)) CriticPlace.outOfTheWay(s, s.units.filter(function (u) { return !isRead(u) && which(u); }));
+    });
+    return CriticPlace.allKept(s, s.units, sideOf);
+  }
+
+  /** Where the marks that were moved out of the way went, the 'end' of the draft or its 'start'; '' when none were. */
+  function farOf(units) {
+    var far = units.filter(function (u) { return !isRead(u) && u.left && u.left.far; })[0];
+    return far ? far.left.far : '';
+  }
+
+  /**
+   * The whole looked at once more, as it will be stored. Where `holds` says no, the marks of the
+   * stretches it fails at are left, each looked for by halves; then every mark is; and where even that
+   * doesn't hold, nothing is touched. How far it fell back: '', 'some', 'none' read, or 'typed'.
+   */
+  function fallBack(stretches, holds) {
+    if (holds()) return '';
+    var was = stretches.map(function (stretch) { return stretch.units.map(function (u) { return u.plain; }); });
+    var left = {};
+    /** Whether it holds with only the first `n` stretches read, less those left. */
+    function upTo(n) {
+      stretches.forEach(function (stretch, i) {
+        stretch.units.forEach(function (u, k) { u.plain = was[i][k] || i >= n || Boolean(left[i]); });
+      });
+      return holds();
+    }
+    if (!upTo(0)) return 'typed';
+    for (var good = 0, most = MOST_LEFT; most > 0 && good < stretches.length; most -= 1) {
+      var bad = stretches.length;
+      while (bad - good > 1) {
+        var half = Math.floor((good + bad) / 2);
+        if (upTo(half)) good = half;
+        else bad = half;
+      }
+      left[good] = true;
+      good += 1;
+      if (upTo(stretches.length)) return 'some';
+    }
+    upTo(0);
+    return 'none';
+  }
+
+  /** The body read: { out, made, comments, plain, moved, far, fell }. */
+  function readBody(body, tail, Core) {
+    var found = CriticMarks.find(body);
+    var s = { src: body, units: [], apart: false, side: 'old', closely: false, spent: { letters: 0 }, fences: found.fences, Core: Core };
+    var open = found.unclosed.filter(function (m) { return !m.held; });
+    var units = s.units = unitsOf(found.marks, heldByOwn(body, found.marks, Core))
+      .concat(open.map(function (m) { return unitOf(m, true, []); })).sort(function (a, b) { return a.start - b.start; });
+    var stretches = stretchesOf(body, found.breaks, units);
+    function judge() { return standsUp(s, 0, body.length, units) && endsAlike(s, tail, units); }
+    function place(from, to) { stretches.slice(from, to).forEach(function (stretch) { placeIn(s, stretch); }); }
+    stretches.forEach(function (stretch) { readStretch(s, stretch); });
+    weed(stretches.map(function (stretch) { return stretch.units; }), judge, place, MOST_STRETCHES);
+    var fell = fallBack(stretches, function () { return placeAll(s, place) && judge(); });
+    var plain = found.unclosed.length - open.length + leftIn(units);
+    if (fell === 'typed') return { out: body, moved: 0, far: '', made: 0, comments: 0, plain: plain, fell: fell };
+    return {
+      out: textOf(s, 0, body.length, units, 'out'), moved: movedIn(s, units), far: farOf(units), plain: plain, fell: fell,
+      made: tally(units, 'made'), comments: tally(units, 'comments')
+    };
+  }
+
+  function marksIn(text) {
+    var found = CriticMarks.find(text);
+    return CriticMarks.count(found.marks) + found.unclosed.length;
+  }
+
+  /**
+   * A text with a reviewer's marks as the working .md has them: { text, marked, changes, comments,
+   * plain, moved, far, wordings, unsafe }. `marked` is the text with each piece marked for src/review-marks.js, never for
+   * a draft; `plain`, marks left as they were typed,
+   * those in the Overflow under the draft too, and `moved` those of them now on lines of their own. Text with no marks comes back as it was.
+   */
+  function read(text, Core) {
+    var raw = String(text == null ? '' : text);
+    var as = { text: raw, marked: raw, changes: 0, comments: 0, plain: 0, moved: 0, far: '', unsafe: false, fell: '', wordings: WORDINGS.test(raw) };
+    if (!OPENER.test(raw)) return as;
+    var given = raw.replace(/\r\n?/g, '\n');
+    if (STANDS_IN.test(given)) return Object.assign(as, { plain: marksIn(given) });
+    var parts = MdSections.sections(given);
+    var tail = given.slice(parts.body.length);
+    var s = readBody(parts.body, tail, Core);
+    Object.assign(as, { changes: s.made, comments: s.comments, moved: s.moved, far: s.far, unsafe: s.fell === 'typed', fell: s.fell, plain: s.plain + marksIn(parts.overflow) + marksIn(parts.overflowNotes) });
+    return s.out === parts.body ? as : Object.assign(as, { text: Marks.strip(s.out) + tail, marked: s.out + tail });
+  }
+
+  /** Whether a reading found a reviewer's marks. */
+  function found(review) {
+    return review.changes + review.comments + review.plain > 0;
+  }
+
+  /* In words ----------------------------------------------------------------------------------- */
+
+  function plural(n, one) {
+    return n + ' ' + one + (n === 1 ? '' : 's');
+  }
+
+  function unsureWords(n) {
+    return n ? ' ' + n + ' can’t be told from your own marks now, so Take all and Refuse all leave ' + (n === 1 ? 'it' : 'them') + ' for you to choose.' : '';
+  }
+
+  /** How many marks were moved, `n` of the `of` left as typed. */
+  function movedWords(n, of, far) {
+    if (!n) return '';
+    var which = of === 1 ? 'It was' : n === of ? 'They were' : n === 1 ? '1 of them was' : n + ' of them were';
+    return ' ' + which + ' moved to lines of ' + (n === 1 ? 'its' : 'their') + ' own' + (far ? ', at the ' + far + ' of the draft where marks were too many or too tangled to stay near' : '') + ', so that what is around stays as it was.';
+  }
+
+  /** What the changes are and what the two buttons do to them: an export of the writer's own holds the writer's takes and ghosts as changes too. */
+  function changeWords(review, unsure) {
+    if (!review.changes) return '';
+    return ' Each change is a take or ghosted words: click one to choose.' +
+      ' Take all and Refuse all settle every change here, your own takes and ghosted words too if this came from your export.' + unsureWords(unsure);
+  }
+
+  /** Said as the notice is hidden, `n` changes still open. */
+  function hiddenWords(n) {
+    return plural(n, 'change') + ' left to choose. The command “Reviewer’s marks” brings this back';
+  }
+
+  function commentWords(review) {
+    if (!review.comments) return '';
+    return ' Comments are margin notes, which are published with the draft.' +
+      (review.wordings ? ' One that starts “Another take” or “Other takes” holds more wordings of the take before it.' : '');
+  }
+
+  /** The changes still to choose and the comments still there, of those there were: '' when there were none. */
+  function countWords(review, now) {
+    var left = now.changes < review.changes ? ' left' : '';
+    var parts = [];
+    if (review.changes) parts.push((now.changes ? plural(now.changes, 'change') : 'no changes') + left);
+    if (now.comments) parts.push(plural(now.comments, 'comment'));
+    return parts.join(' and ') || (review.comments ? 'no comments left' : '');
+  }
+
+  /**
+   * What a reading brought in, for the writer, from a file or `pasted`, as the draft is `now`: { changes,
+   * comments } still there, all of them where it isn't given. `unsure` of the changes can't be told from
+   * the draft's own marks any more.
+   */
+  function words(review, unsure, pasted, now) {
+    if (review.unsafe) return (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: ' + plural(review.plain, 'mark') + '.';
+    var is = Object.assign({}, review, now);
+    var counts = countWords(review, is);
+    var said = counts ? 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + counts + '.' :
+      (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it.';
+    said += changeWords(is, unsure) + commentWords(is);
+    if (review.plain) said += ' ' + plural(review.plain, 'mark') + ' couldn’t be read, so ' + (review.plain === 1 ? 'it is' : 'they are') + ' in the text as typed.';
+    return said + movedWords(review.moved, review.plain, review.far);
+  }
+
+  function leftWords(which, n, why) {
+    return n ? which + (n === 1 ? ' is' : ' are') + ' left' + why : '';
+  }
+
+  /** What Take all or Refuse all did, and how many changes it left: `unsure`, they can't be told from the writer's own marks; `byHand`, once saved they would make something else of the text; `unlooked`, there were too many of those to look at every one. */
+  function settledWords(count, taken, unsure, byHand, unlooked) {
+    var it = byHand === 1 ? 'it' : 'they';
+    var left = [
+      leftWords(plural(unsure || 0, 'change'), unsure, ' for you to choose'),
+      leftWords(plural(byHand || 0, 'change'), byHand, ' for you to do by hand, since once saved ' + it + ' would change the text round ' + (it === 'it' ? 'it' : 'them')),
+      leftWords(unlooked + ' more', unlooked, ' unchecked, since there were too many to check: choose ' + (unlooked === 1 ? 'it' : 'them') + ' by hand')
+    ].filter(Boolean).join('; ');
+    if (!count) return left || 'No changes are left to choose';
+    return (taken ? 'Took ' : 'Refused ') + plural(count, 'change') + (left ? '; ' + left : '');
+  }
+
+  var WriteOnCriticRead = { read: read, found: found, words: words, hiddenWords: hiddenWords, settledWords: settledWords, fallBack: fallBack };
+
+  root.WriteOnCriticRead = WriteOnCriticRead;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnCriticRead;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On offline thesaurus data. GENERATED by scripts/build-thesaurus.js: do not edit.
  * From Open English WordNet 2024 (https://github.com/globalwordnet/english-wordnet), derived
  * from Princeton WordNet. CC BY 4.0, and the WordNet License: licences/open-english-wordnet.md.
@@ -23472,7 +25533,7 @@ module.exports = {
 
   /** An inline alternative {a || >b} (with an optional #group: prefix) starting at i: its token and end, or null. */
   function readAltAt(str, i) {
-    if (str[i] !== '{') return null;
+    if (str[i] !== '{' || str.indexOf('||', i) === -1) return null;
     var close = closingBraceFrom(str, i);
     if (close === -1) return null;
     var rawInner = str.slice(i + 1, close);
@@ -24148,12 +26209,11 @@ module.exports = {
    * (`\` and a newline, slice M4) where the line above ends in a backslash or two spaces.
    */
   function joinLines(lines) {
-    return lines.reduce(function (out, line, k) {
-      var text = k === lines.length - 1 ? line.trim() : line.replace(/^\s+/, '');
-      if (k === 0) return text;
-      var hard = endsInBreak(lines[k - 1]);
-      return hard ? out.replace(/(\\| +)$/, '') + '\\\n' + text : out.replace(/\s+$/, '') + ' ' + text;
-    }, '');
+    return lines.map(function (line, k) {
+      if (k === lines.length - 1) return line.trim();
+      var text = line.trimStart();
+      return endsInBreak(line) ? text.replace(/(\\| +)$/, '') + '\\\n' : text.trimEnd() + ' ';
+    }).join('');
   }
 
   /** Whether a line ends in a hard break: two spaces or more, or a backslash that isn't itself escaped. */
@@ -33664,6 +35724,7 @@ module.exports = {
     command('insert.citation', 'Actions', 'Insert citation…', ['insertCitationBtn'], { words: 'cite reference source author year bibliography', menu: 'Citation…' }),
     command('tools.references', 'Actions', 'References…', ['menuReferences'], { words: 'bibliography bibtex bib sources citations cite' }),
     command('insert.equation', 'Actions', 'Insert equation', ['insertMathBtn'], { words: 'latex math', menu: 'Equation' }),
+    command('tools.reviewMarks', 'Actions', 'Reviewer’s marks: take or refuse what is left', [], { run: 'reviewMarks', words: 'criticmarkup changes accept reject take refuse all file', menu: 'Reviewer’s marks' }),
     command('tools.typography', 'Actions', 'Format typography', ['menuFormatTypography'], { words: 'quotes dashes' }),
     command('view.focus', 'Actions', 'Focus mode', ['chromeToggleBtn'], { words: 'hide toolbar minimal', keys: 'Mod+Shift+M', tick: 'focus' }),
     command('view.fullScreen', 'Actions', 'Full screen', ['menuFullScreen'], { words: 'f11 window hide', desktopKeys: ['F11'] }),
@@ -34043,7 +36104,7 @@ module.exports = {
       'tools.palette', SEPARATOR,
       'tools.board', 'tools.readAloud', 'tools.readFromHere', 'tools.timelapse', SEPARATOR,
       { label: 'Insert', items: ['insert.image', 'insert.equation', 'insert.drawing', 'insert.table', 'insert.citation'] },
-      'tools.references', 'tools.typography'
+      'tools.references', 'tools.reviewMarks', 'tools.typography'
     ] },
     { label: 'Help', items: ['help.tour', 'help.tutorial', 'help.shortcuts', SEPARATOR, 'help.about'] }
   ];
@@ -52260,13 +54321,28 @@ module.exports = {
       if (!files.holds(doc.id)) FileStatus.stale(doc);
     }
 
+    var notices = []; // other parts' news, { text, actions }, the last in front; behind a word about a file
+    var aboutFile = false; // the alert is about a file now
+
+    /** The word about a file goes, and the news behind it shows again. News stays until it is closed. */
     function dismiss() {
+      if (aboutFile) clear();
+    }
+
+    function clear() {
       var box = el('fileAlert');
       var held = box.contains(document.activeElement);
+      aboutFile = false;
       box.classList.add('wo-hidden');
       box.classList.remove('is-notice');
       box.textContent = '';
+      showNews();
       if (held) backToThePage();
+    }
+
+    function showNews() {
+      var news = notices[notices.length - 1];
+      if (news) draw(news.text, news.actions.map(function (a) { return alertButton(a.label, a.run); }), true);
     }
 
     /** Focus goes back to the paragraph it was in, or the page's first, when the alert it was in goes. */
@@ -52287,8 +54363,14 @@ module.exports = {
       return btn;
     }
 
-    /** The alert with `text` and `buttons`; `notice` when it is news, not a failure. */
+    /** A word about a file, in front of any news. */
     function say(text, buttons, notice) {
+      aboutFile = true;
+      draw(text, buttons, notice);
+    }
+
+    /** The alert with `text` and `buttons`; `notice` when it is news, not a failure. */
+    function draw(text, buttons, notice) {
       var box = el('fileAlert');
       box.textContent = '';
       var words = document.createElement('p');
@@ -52464,11 +54546,12 @@ module.exports = {
     }
 
     /**
-     * The file's words shown as a draft, new or `into`: in a browser it is then kept in that file.
+     * The file's words shown as a draft, new or `into`: in a browser it is then kept in that file. A
+     * reviewer's marked copy is a draft of its own, kept in no file (ADR 0079).
      */
     function show(res, into) {
       var doc = app.loadOpenedMarkdown(res.content, res.filePath, into);
-      if (!res.handle) return;
+      if (!res.handle || !doc.filePath) return;
       files.keep(doc.id, res);
       written(doc);
       app.saveToStorage();
@@ -52575,13 +54658,243 @@ module.exports = {
       });
     }
 
+    /** News in the alert's place, until closed, whatever is said of a file meanwhile: `actions` are its buttons, { label, run }. Gives { say(text), close }: other words for it, and its end. */
+    function notice(text, actions) {
+      var news = { text: text, actions: actions };
+      notices.push(news);
+      if (!aboutFile) showNews();
+      return {
+        say: function (words) {
+          news.text = words;
+          var shown = el('fileAlert').querySelector('.wo-file-alert-words');
+          if (!aboutFile && shown && notices[notices.length - 1] === news) shown.textContent = words;
+        },
+        close: function () {
+          notices.splice(notices.indexOf(news), 1);
+          if (!aboutFile) clear();
+        }
+      };
+    }
+
     return {
       opens: opens, open: open, opened: opened, writes: writes, save: save, exportFile: exportFile,
-      saved: saved, written: written, renderSaveTip: renderSaveTip
+      saved: saved, written: written, renderSaveTip: renderSaveTip, notice: notice
     };
   }
 
   root.WriteOnFileUi = { install: install };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
+ * A reviewer's CriticMarkup brought into a draft (stream #259, slice K7: EN-05; docs/adr/0079). A UI
+ * part (ADR 0037): app.js calls install(app) once. A .md opened or words pasted with a reviewer's
+ * marks in them come in as takes, ghosted words and margin notes, and a notice says how many, with
+ * Take all and Refuse all; one by one they are taken as any take or ghost is. What the marks become,
+ * and the words, are src/critic-read.js; which of the draft's pieces are the reviewer's is held here,
+ * in memory, and followed at every save (src/review-marks.js). It lasts as long as the page is open: closing the notice only hides it.
+ */
+(function (root) {
+  'use strict';
+
+  var Core = root.WriteOnCore;
+  var CriticRead = root.WriteOnCriticRead;
+  var FileStatus = root.WriteOnFileStatus;
+  var ReviewMarks = root.WriteOnReviewMarks;
+  var Guides = root.WriteOnGuides;
+
+  var MOST_KNOWN = 100; // states of a draft remembered: more than Undo goes back
+
+  function install(app) {
+    var open = []; // the reviews of this session: { id: the draft's, held, known: what was held at each state of the draft, notice: null while it is hidden }
+
+    /** A short mark of the draft's words as they are: equal when an Undo brings them back. */
+    function stateOf(doc) {
+      return FileStatus.fingerprint(JSON.stringify(doc.blocks.map(function (b) { return [b.id, b.type, b.variants]; })));
+    }
+
+    /** What is the reviewer's in the draft as it is now: as it was held when the draft was last so, an Undo's return, or followed from the last change. The notice says what is left. */
+    function followOne(review, doc) {
+      var state = stateOf(doc);
+      holds(review, state, review.known.get(state) || ReviewMarks.follow(review.held, doc.blocks, Core));
+      review.unsure = ReviewMarks.unsure(review.held);
+      var words = review.notice ? wordsOf(review) : review.words;
+      if (words === review.words) return; // an alert written again is read out again
+      review.words = words;
+      review.notice.say(words);
+    }
+
+    /** What the notice of a review says, as the draft now is. */
+    function wordsOf(review) {
+      return CriticRead.words(review.said, review.unsure, review.pasted, { changes: leftOf(review), comments: review.commentsLeft(review.held) });
+    }
+
+    /** What is held at this state of the draft, the last one known. */
+    function holds(review, state, held) {
+      review.held = held;
+      review.known.delete(state);
+      review.known.set(state, held);
+      if (review.known.size > MOST_KNOWN) review.known.delete(review.known.keys().next().value);
+    }
+
+    /** The reviews of a draft with changes in them, each as the draft now is. */
+    function reviewsOf(doc) {
+      var its = open.filter(function (review) { return review.id === doc.id && review.read.changes; });
+      its.forEach(function (review) { followOne(review, doc); });
+      return its;
+    }
+
+    /** How many changes of a review are still to be chosen. */
+    function leftOf(review) {
+      return ReviewMarks.count(review.held) + review.unsure;
+    }
+
+    /** The draft was saved: each open review of it goes on with it. */
+    function follow() {
+      open.forEach(function (review) {
+        var doc = app.draftById(review.id);
+        if (doc && review.read.changes + review.read.comments) followOne(review, doc);
+      });
+    }
+
+    /** Every change of `review` still open in the draft settled, as one undo step. False when the draft can't be changed: the notice then stays. */
+    function settleAll(review, taken) {
+      var doc = app.draftById(review.id);
+      if (!doc || (doc.meta && doc.meta.deletedAt)) return void app.showToast('That draft is no longer in the Library');
+      if (app.activeDoc() !== doc) app.switchDraft(review.id);
+      if (app.state.sourceMode) app.toggleSourceMode(); // what was typed there first
+      if (app.finishUi.refuses()) return false;
+      doc = app.activeDoc();
+      var its = reviewsOf(doc);
+      var left = ReviewMarks.settleSafely(doc.blocks, review.held, taken, Core);
+      if (!left.count) return void app.showToast(CriticRead.settledWords(0, taken, review.unsure, left.byHand, left.unlooked));
+      app.pushUndoSnapshot();
+      doc.blocks = left.blocks;
+      // Before the save, which would take the writer's own marks for ones that were lost.
+      its.forEach(function (each) { holds(each, stateOf(doc), ReviewMarks.heldAfter(each.held, left.stayed, doc.blocks, Core)); });
+      app.renderPageBlocks();
+      app.saveToStorage();
+      app.showToast(CriticRead.settledWords(left.count, taken, review.unsure, left.byHand, left.unlooked));
+    }
+
+    /** The notice of a review, with the two that settle every change where there are any. Closed, it is only hidden. */
+    function show(review) {
+      function done(then) {
+        return function () {
+          if (then && then() === false) return;
+          review.notice.close();
+          review.notice = null;
+          if (!then) hidden(review);
+        };
+      }
+      var all = leftOf(review) ? [
+        { label: 'Take all', run: done(function () { return settleAll(review, true); }) },
+        { label: 'Refuse all', run: done(function () { return settleAll(review, false); }) }
+      ] : [];
+      review.words = wordsOf(review);
+      review.notice = app.fileUi.notice(review.words, all.concat({ label: 'Close', run: done() }));
+    }
+
+    /** Said once the notice is hidden with changes still open: how to have it back. */
+    function hidden(review) {
+      var doc = app.draftById(review.id);
+      if (!doc || !review.read.changes) return;
+      followOne(review, doc);
+      if (leftOf(review)) app.showToast(CriticRead.hiddenWords(leftOf(review)), { label: 'Show', run: showLeft });
+    }
+
+    /** The notices of this draft's reviews with changes left, brought back: by the command, or the toast. */
+    function showLeft() {
+      var left = reviewsOf(app.activeDoc()).filter(leftOf);
+      if (!left.length) app.showToast('No marks of a reviewer’s are left to choose in this draft');
+      left.forEach(function (review) {
+        if (review.notice) return;
+        review.said = Object.assign({}, review.read, { plain: 0, moved: 0 }); // of those left as typed it was said once
+        show(review);
+      });
+    }
+
+    /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's; `marked` is what was read, its marks still in it. */
+    function tell(doc, read, held, marked, pasted) {
+      var review = {
+        id: doc.id, held: held, known: new Map([[stateOf(doc), held]]), read: read, said: read, pasted: pasted,
+        unsure: ReviewMarks.unsure(held), commentsLeft: ReviewMarks.commentsIn(marked, held, Core), notice: null
+      };
+      open.push(review);
+      show(review);
+    }
+
+    /**
+     * A paragraph's tokens with "a" and "an" matched to its takes (src/style-guides.js), but before a
+     * change of the reviewer's: the article is the writer's there, whichever way that is chosen.
+     */
+    function matched(block, tokens) {
+      var out = Guides.syncArticlesInTokens(tokens).tokens;
+      reviewsOf(app.activeDoc()).forEach(function (review) {
+        var entry = review.held.filter(function (e) { return e.id === block.id; })[0];
+        if (!entry || block.type === 'code') return;
+        ReviewMarks.theirs(entry, block.activeVariant, tokens).forEach(function (isTheirs, i) {
+          if (isTheirs && i && tokens[i - 1].kind === 'text') out[i - 1].value = tokens[i - 1].value;
+        });
+      });
+      return out;
+    }
+
+    function read(text) {
+      return CriticRead.read(text, Core);
+    }
+
+    /** A file's text read (`review`) and shown as the draft `doc`: its marks said, when it has any. `marked` is the same draft with them still marked. */
+    function opened(doc, review, marked) {
+      if (CriticRead.found(review)) tell(doc, review, ReviewMarks.claim(doc.blocks, marked.blocks, Core), marked.blocks, false);
+    }
+
+    /**
+     * Asked before a piece of a paragraph is kept or gone by hand, `text` what the wording that shows is
+     * then to be. null when it can't be: a piece of the reviewer's that would make something else of the
+     * draft once it is saved; it then says so. Else what to call after it: the paragraph goes too, or is
+     * its note's, where all that made it was the reviewer's.
+     */
+    function choosing(blockId, text) {
+      var doc = app.activeDoc();
+      var at = doc.blocks.findIndex(function (b) { return b.id === blockId; });
+      var about = at === -1 ? [] : reviewsOf(doc);
+      var ways = about.map(function (review) { return ReviewMarks.chosen(doc.blocks, review.held, at, text, Core); });
+      if (ways.indexOf(null) !== -1) {
+        app.showToast('Left as it is: once saved, this would change the text round it. Change it by hand');
+        return null;
+      }
+      var was = doc.blocks[at];
+      var left = ways.filter(function (blocks) {
+        return blocks.length < doc.blocks.length || blocks[at].type !== was.type || blocks[at].variants[was.activeVariant] !== text;
+      })[0];
+      return function () {
+        if (!left) return;
+        doc.blocks = left;
+        app.renderPageBlocks();
+        app.saveToStorage();
+      };
+    }
+
+    /** Pasted text with its marks read, and said once the words are in the draft. */
+    function pasted(text) {
+      var review = read(text);
+      if (CriticRead.found(review)) {
+        var before = JSON.parse(JSON.stringify(app.activeDoc().blocks));
+        setTimeout(function () {
+          var doc = app.activeDoc();
+          if (!doc || JSON.stringify(doc.blocks) === JSON.stringify(before)) return;
+          var marked = Core.parseWorkingMarkdown(review.marked).blocks;
+          tell(doc, review, ReviewMarks.claimPasted(before, doc.blocks, marked, Core), marked, true);
+        }, 0);
+      }
+      return review.text;
+    }
+
+    return { read: read, opened: opened, found: CriticRead.found, choosing: choosing, matched: matched, showLeft: showLeft, pasted: pasted, follow: follow };
+  }
+
+  root.WriteOnReviewUi = { install: install };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
 ;
@@ -57135,7 +59448,8 @@ module.exports = {
       return out;
     }
 
-    function replaceFirstPhraseWithAlt(rawVariant, phrase, suggestion) {
+    function replaceFirstPhraseWithAlt(block, phrase, suggestion) {
+      var rawVariant = block.variants[block.activeVariant];
       if (!rawVariant || !phrase || !suggestion) return { applied: false, text: rawVariant };
       var tokens = Core.parseInlineTokens(rawVariant);
       for (var i = 0; i < tokens.length; i += 1) {
@@ -57145,7 +59459,7 @@ module.exports = {
         if (idx === -1) continue;
         tokens.splice.apply(tokens, [i, 1].concat(altTokensFor(val, idx, phrase, suggestion)));
         if (!Core.newTakesHold(tokens)) return { applied: false, refused: true, text: rawVariant };
-        if (Guides.syncArticlesInTokens) tokens = Guides.syncArticlesInTokens(tokens).tokens;
+        tokens = app.reviewUi.matched(block, tokens);
         return { applied: true, text: Core.serializeInlineTokens(Core.mergeAdjacentTextTokens(tokens)) };
       }
       return { applied: false, text: rawVariant };
@@ -57155,7 +59469,7 @@ module.exports = {
       var doc = activeDoc();
       var blk = findBlock(doc, blockId);
       if (!blk || !phrase || !suggestion) return false;
-      var res = replaceFirstPhraseWithAlt(blk.variants[blk.activeVariant], phrase, suggestion);
+      var res = replaceFirstPhraseWithAlt(blk, phrase, suggestion);
       if (res.refused) showToast(Alternatives.refusedNote(suggestion));
       if (!res.applied) return false;
       pushUndoSnapshot();
@@ -61263,12 +63577,8 @@ module.exports = {
       if (!ctx) return false;
       var kept = writersOwn(ctx.token.options);
       if (!canStand(ctx, kept)) return false;
+      if (kept.length === 1) return giveUp(ctx, kept[0]);
       app.pushUndoSnapshot();
-      if (kept.length === 1) {
-        app.commitWords(ctx, kept[0]);
-        closeTakes();
-        return true;
-      }
       // A linked choice shows what it did, if that is kept (stream #188, linked-remove).
       var showing = ctx.token.chordGroup ? kept.indexOf(ctx.token.options[ctx.token.active]) : 0;
       ctx.token.options = kept;
@@ -61666,6 +63976,24 @@ module.exports = {
       return true;
     }
 
+    /** Asked before a word's take is only `words`: what to call after, or null when it can't be (src/review-ui.js, ADR 0079). */
+    function becoming(ctx, words) {
+      return app.reviewUi.choosing(ctx.block.id, Core.serializeInlineTokens(ctx.tokens.map(function (tok) {
+        return tok === ctx.token ? { kind: 'text', value: words } : tok;
+      })));
+    }
+
+    /** A word's take given up for `words`, as one undo step; its list closes. Whether it was. */
+    function giveUp(ctx, words) {
+      var after = becoming(ctx, words);
+      if (!after) return false;
+      app.pushUndoSnapshot();
+      app.commitWords(ctx, words);
+      after();
+      closeTakes();
+      return true;
+    }
+
     /** The take showing once the one at `idx` has gone: the same one, or, when it was that, the next or the last. */
     function showingWithout(idx, showing, left) {
       return Math.max(0, Math.min(idx < showing ? showing - 1 : showing, left - 1));
@@ -61676,14 +64004,10 @@ module.exports = {
       if (!ctx || ctx.token.options.length <= 1) return;
       var token = ctx.token;
       if (idx === 0 && !canStand(ctx, token.options.slice(1))) return;
+      if (token.options.length === 2) return void giveUp(ctx, token.options[1 - idx]);
       app.pushUndoSnapshot();
       token.options.splice(idx, 1);
       token.active = showingWithout(idx, token.active, token.options.length);
-      if (token.options.length === 1) {
-        app.commitWords(ctx, token.options[0]);
-        closeTakes();
-        return;
-      }
       app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
       app.renderAltPopoverContent();
     }
@@ -61755,9 +64079,13 @@ module.exports = {
     function settleActiveAlt(stashUnused) {
       var target = state.altTarget;
       if (!target) return false;
+      var ctx = target.mode === 'inline' ? wordContext(target) : null;
+      var after = ctx ? becoming(ctx, ctx.token.options[ctx.token.active] || '') : function () {};
+      if (!after) return false;
       app.pushUndoSnapshot();
       var kept = target.mode === 'inline' ? keepWordTake(target, stashUnused) : keepParagraphTake(target, stashUnused);
       if (!kept) return false;
+      after();
       app.markSessionActivity(target.blockId, 'settled');
       app.recordHistorySnapshot('Kept a take');
       app.refreshStatsAndLabIndicators();
@@ -62732,7 +65060,6 @@ module.exports = {
   var Alternatives = root.WriteOnAlternatives;
   var Audio = root.WriteOnAudio;
   var Core = root.WriteOnCore;
-  var Guides = root.WriteOnGuides;
 
   /** The part, wired to the app context. Returns what app.js and the other takes parts open and move. */
   function install(app) {
@@ -62856,7 +65183,7 @@ module.exports = {
         if (other.id === blockId) return;
         var otherTokens = Core.parseInlineTokens(other.variants[other.activeVariant] || '');
         if (!followLink(otherTokens, changed)) return;
-        other.variants[other.activeVariant] = serializeTakes(Guides.syncArticlesInTokens(otherTokens).tokens);
+        other.variants[other.activeVariant] = serializeTakes(app.reviewUi.matched(other, otherTokens));
         renderSingleBlock(other.id);
       });
     }
@@ -62879,7 +65206,7 @@ module.exports = {
       var blk = findBlock(doc, blockId);
       if (!blk) return;
       var rebinds = typeof domOrderToRebind === 'number';
-      blk.variants[blk.activeVariant] = serializeTakes(Guides.syncArticlesInTokens(tokens).tokens);
+      blk.variants[blk.activeVariant] = serializeTakes(app.reviewUi.matched(blk, tokens));
       renderSingleBlock(blockId);
       if (rebinds) rebindAltMarks(blockId, domOrderToRebind);
       app.takesCaret.changed();
@@ -62889,7 +65216,7 @@ module.exports = {
     /** The take of `ctx` is words now, and its list is done with: the caret goes after them (src/takes-caret-ui.js). */
     function commitWords(ctx, words, domOrderToRebind) {
       ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: words };
-      app.takesCaret.becameWords(ctx.block.id, Guides.syncArticlesInTokens(ctx.tokens).tokens, ctx.tokenIndex, serializeTakes);
+      app.takesCaret.becameWords(ctx.block.id, app.reviewUi.matched(ctx.block, ctx.tokens), ctx.tokenIndex, serializeTakes);
       commitInlineTokens(ctx.block.id, ctx.tokens, domOrderToRebind);
     }
 
@@ -69346,9 +71673,9 @@ module.exports = {
       return true;
     }
 
-    /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053). */
+    /** Pasted text as Markdown: a spreadsheet's rows, or a web page's table, as a pipe table (ADR 0053); a reviewer's marks as takes, ghosts and notes (ADR 0079). */
     function pastedWords(text) {
-      return Tables.fromTabbed(text) || text;
+      return Tables.fromTabbed(text) || app.reviewUi.pasted(text);
     }
 
     /**
@@ -74866,11 +77193,15 @@ module.exports = {
      * Show a working .md's text as a draft: a new one, or, given `into` (a draft kept in that file
      * with no changes of its own, ADR 0058), that draft brought up to date where it is, keeping what
      * the file doesn't hold as Source view does. Source is left first, with what was typed there.
-     * Gives the draft shown.
+     * A file with a reviewer's CriticMarkup is a new draft with the marks read, kept in no file: Save
+     * would write over the reviewer's copy (ADR 0079). Gives the draft shown.
      */
     function loadOpenedMarkdown(content, filePath, into) {
       if (state.sourceMode) toggleSourceMode();
-      var doc = parseOpenedMarkdown(content, filePath);
+      var review = app.reviewUi.read(content);
+      var reviewed = app.reviewUi.found(review);
+      var doc = parseOpenedMarkdown(review.text, reviewed ? null : filePath);
+      if (reviewed) into = null;
       if (state.docs.indexOf(into) === -1) {
         state.docs.unshift(doc);
       } else {
@@ -74884,6 +77215,7 @@ module.exports = {
       app.fileUi.written(doc);
       saveToStorage();
       showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
+      app.reviewUi.opened(doc, review, parseOpenedMarkdown(review.marked, null));
       return doc;
     }
 
@@ -79535,14 +81867,22 @@ module.exports = {
       }
     };
 
+    /** The paragraph's tokens with the ghost given back, or gone. */
+    function afterGhost(found, action) {
+      if (action !== 'restore') return without(found.tokens, found.at);
+      return found.tokens.map(function (tok, i) { return i === found.at ? { kind: 'text', value: tok.text } : tok; });
+    }
+
     function resolveGhostAction(action) {
       var target = state.ghostTarget;
       var found = target && ghostIn(target.blockId, target.ghostId);
-      if (!found) return;
+      var after = found && app.reviewUi.choosing(target.blockId, Core.serializeInlineTokens(afterGhost(found, action)));
+      if (!after) return;
       app.pushUndoSnapshot();
       found.block.variants[found.block.activeVariant] = Core.serializeInlineTokens(GHOST_ACTIONS[action](found));
       app.renderSingleBlock(target.blockId);
       app.saveToStorage();
+      after();
       closeGhostPopover();
     }
 
@@ -81970,6 +84310,15 @@ module.exports = {
     }
   }
 
+  /** Which takes and ghosts are a reviewer's, as the draft changes (ADR 0079): once it is stored, and never in the way of that. */
+  function followReviews() {
+    try {
+      appContext.reviewUi.follow();
+    } catch (err) {
+      console.error('The review notice could not follow the draft', err);
+    }
+  }
+
   async function saveToStorage() {
     finishUi.guard(); // nothing writes a change to a finished draft's text (OQ-09, ADR 0065)
     windowsUi.noteEdits();
@@ -81988,6 +84337,7 @@ module.exports = {
     warnOnce('drafts', Snapshots.fullWarning(Snapshots.fullness(payload.length, Snapshots.LOCAL_LIMIT), 'drafts'));
 
     var localOk = windowsUi.storeLocal(payload);
+    followReviews();
     var bridge = syncScriptableState();
     var idbOk = (await storeRecoveryCopy(payload)) || (!localOk && await bridge);
 
@@ -82265,6 +84615,8 @@ module.exports = {
   // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
   var fileUi = globalThis.WriteOnFileUi.install(appContext);
   appContext.fileUi = fileUi;
+  // A reviewer's CriticMarkup, opened or pasted (src/review-ui.js, ADR 0079).
+  appContext.reviewUi = globalThis.WriteOnReviewUi.install(appContext);
   // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
   // The desktop window's own buttons, and Open Recent in the File menu (src/window-controls-ui.js, EL-17, fq-43).
@@ -83765,6 +86117,7 @@ module.exports = {
     labGuide: function () { openLabGuideOverlay(true); },
     overflowExtras: function () { openOverflowExtras(true); },
     sources: function () { sourceCardsUi.toggle('sources'); },
+    reviewMarks: function () { appContext.reviewUi.showLeft(); },
     sideNote: function () { notesUi.addNote('side', state.activeBlockId, liveRange()); },
     marginNote: function () { notesUi.addNote('margin', state.activeBlockId, liveRange()); },
     fullWidth: function () { if (state.activeBlockId) toggleFullWidth(state.activeBlockId); },
