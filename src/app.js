@@ -14,7 +14,6 @@
   var Audio = globalThis.WriteOnAudio;
   var StoragePolicy = globalThis.WriteOnStoragePolicy;
   var Toolbar = globalThis.WriteOnToolbar;
-  var Formats = globalThis.WriteOnFormats;
   var Drafts = globalThis.WriteOnDrafts;
   var DraftLists = globalThis.WriteOnDraftLists;
   var Folders = globalThis.WriteOnFolders;
@@ -362,15 +361,12 @@
   });
   var caretUi = globalThis.WriteOnCaretUi.install(appContext);
   var caretOffsetIn = caretUi.caretOffsetIn;
-  var caretOnEdgeLine = caretUi.caretOnEdgeLine;
   var caretRect = caretUi.caretRect;
   var focusBlock = caretUi.focusBlock;
   var indentListItem = caretUi.indentListItem;
   var isCaretAtEnd = caretUi.isCaretAtEnd;
   var isCaretAtStart = caretUi.isCaretAtStart;
   var markCaretBlock = caretUi.markCaretBlock;
-  var moveCaretAcrossBlock = caretUi.moveCaretAcrossBlock;
-  var moveCaretByLine = caretUi.moveCaretByLine;
   var pageSelection = caretUi.pageSelection;
   var placeCaretAt = caretUi.placeCaretAt;
   var touchMode = caretUi.touchMode;
@@ -479,12 +475,10 @@
   var applyDecorativeOverlaysToBlock = inlineRenderUi.applyDecorativeOverlaysToBlock;
   var codeText = inlineRenderUi.codeText;
   var createEditableContent = inlineRenderUi.createEditableContent;
-  var followQuoteClosing = inlineRenderUi.followQuoteClosing;
   var linkElement = inlineRenderUi.linkElement;
   var renderBlockText = inlineRenderUi.renderBlockText;
   var renderCodeInto = inlineRenderUi.renderCodeInto;
   var renderRawVariantIntoElement = inlineRenderUi.renderRawVariantIntoElement;
-  var syncQuoteMarks = inlineRenderUi.syncQuoteMarks;
   var wrapPhraseMatchesInEditable = inlineRenderUi.wrapPhraseMatchesInEditable;
   Object.assign(appContext, {
     // What reading one back asks for when it reads, and Overflow keeps (src/overflow-ui.js).
@@ -1307,7 +1301,6 @@
     shownSentence: shownSentence
   });
   var takesListUi = globalThis.WriteOnTakesListUi.install(appContext);
-  var renderAltPopoverContent = takesListUi.renderAltPopoverContent;
   var setAsideHeld = takesListUi.setAsideHeld;
   var escapeShownWords = labFindingsUi.escapeShownWords;
   var bindShownWords = labFindingsUi.bindShownWords;
@@ -1393,7 +1386,6 @@
 
   // Inline images, equations and smart typography (src/media-ui.js): the right-click menu and the drawing part call them.
   var mediaUi = globalThis.WriteOnMediaUi.install(appContext);
-  var applyLiveSmartTypographyAtCaret = mediaUi.applyLiveSmartTypographyAtCaret;
   var formatDocumentTypography = mediaUi.formatDocumentTypography;
   var insertImageDataUri = mediaUi.insertImageDataUri;
   var insertImageFiles = mediaUi.insertImageFiles;
@@ -1881,330 +1873,6 @@
     }
     if (went) noteBackedUp();
     return bytes;
-  }
-
-  /* --------------------------------------------------------------------------
-   * Block Editable Events (Caret-safe Input, Markdown Triggers, Enter/Backspace)
-   * ------------------------------------------------------------------------*/
-
-  /** The first heading's words, once changed, are the draft's title. */
-  function nameFromHeading(block) {
-    var doc = activeDoc();
-    if (block.type !== 'h1' || findBlockIndex(doc, block.id) !== 0 || block.ghosted) return;
-    // Emptied, the draft is untitled again: "Untitled draft" shows as a placeholder (WH17).
-    var cleanTitle = Core.stripMarkdownFormatting(Core.resolveInlineClean(block.variants[block.activeVariant])).trim();
-    doc.title = cleanTitle;
-    el('docTitleInput').value = cleanTitle;
-    document.title = DraftLists.windowTitle(cleanTitle);
-    state.titleTyped = true; // the Library names the draft once typing pauses (ED-04, ED-03)
-  }
-
-  function wireEditableEvents(editable, blockId) {
-    var dirtySinceFocus = false;
-
-    editable.addEventListener('focus', function () {
-      state.activeBlockId = blockId;
-      markCaretBlock(blockId);
-      dirtySinceFocus = false;
-    });
-
-    editable.addEventListener('blur', function () {
-      if (
-        dirtySinceFocus &&
-        (state.spineView ||
-          (state.activeLabLenses && state.activeLabLenses.length > 0) ||
-          (state.activeStyleGuides && state.activeStyleGuides.length > 0) ||
-          state.walkthroughActive)
-      ) {
-        if (state.styleReport && state.styleReport.source !== 'ai') {
-          state.styleReport = null;
-        }
-        renderSingleBlock(blockId);
-      }
-      dirtySinceFocus = false;
-    });
-
-    editable.addEventListener('beforeinput', function (ev) {
-      if (ev && ev.inputType === 'formatBold') {
-        ev.preventDefault();
-        toggleFormatOnSelection('**');
-        return;
-      }
-      if (ev && ev.inputType === 'formatItalic') {
-        ev.preventDefault();
-        toggleFormatOnSelection('*');
-        return;
-      }
-      if (breaksUi.onInputAhead(ev, editable)) return;
-      var now = Date.now();
-      if (now - state.lastTypingUndoAt > 1200) {
-        pushUndoSnapshot();
-        state.lastTypingUndoAt = now;
-        markSessionActivity(blockId, 'drafted');
-      }
-      breaksUi.deleteSeen(ev, editable);
-    });
-
-    editable.addEventListener('input', function (ev) {
-      dirtySinceFocus = true;
-      var doc = activeDoc();
-      var block = findBlock(doc, blockId);
-      if (!block) return;
-
-      var liveSel = window.getSelection && window.getSelection();
-      if (liveSel && liveSel.rangeCount > 0 && liveSel.isCollapsed) {
-        var liveNode = liveSel.getRangeAt(0).startContainer;
-        if (
-          liveNode &&
-          liveNode.nodeType === 3 &&
-          liveNode.nodeValue &&
-          liveNode.nodeValue.indexOf('\u200B') !== -1 &&
-          liveNode.nodeValue.replace(/[\u200B\u2060]/g, '').length > 0
-        ) {
-          var curOff = liveSel.getRangeAt(0).startOffset;
-          var beforeCaretClean = liveNode.nodeValue.slice(0, curOff).replace(/\u200B/g, '');
-          liveNode.nodeValue = liveNode.nodeValue.replace(/\u200B/g, '');
-          try {
-            var cleanedRange = document.createRange();
-            cleanedRange.setStart(liveNode, Math.min(beforeCaretClean.length, liveNode.nodeValue.length));
-            cleanedRange.collapse(true);
-            liveSel.removeAllRanges();
-            liveSel.addRange(cleanedRange);
-          } catch (_) {
-            // ignore
-          }
-        }
-      }
-
-      if (block.type !== 'code' && (!ev || (!ev.isComposing && String(ev.inputType || '').indexOf('delete') !== 0))) {
-        applyLiveSmartTypographyAtCaret(editable, block);
-      }
-
-      state.sessionTouchedBlocks[blockId] = true;
-      var blockNode = editable.closest ? editable.closest('.wo-block') : null;
-      if (blockNode) blockNode.classList.add('is-session-touched');
-
-      ensureStartOfDay();
-      if (block.type === 'code') {
-        block.variants[block.activeVariant] = codeText(editable);
-        typingPause.soon();
-        scheduleSave();
-        return;
-      }
-      linksUi.linkBareAddressAtCaret(editable, block, ev);
-      if (block.type === 'quote') followQuoteClosing(editable, ev);
-      var serialized = serializeEditableDom(editable);
-      block.variants[block.activeVariant] = serialized;
-      if (block.type === 'quote' && !(ev && ev.isComposing)) syncQuoteMarks(editable, serialized);
-
-      // Markdown block prefix shortcuts when starting a paragraph
-      if (block.type === 'p') {
-        var prefixMatch = null;
-        var hashes = /^(#{1,6})\s/.exec(serialized);
-        if (hashes) prefixMatch = { type: 'h' + hashes[1].length, rest: serialized.slice(hashes[0].length) };
-        else if (/^>\s/.test(serialized)) prefixMatch = { type: 'quote', rest: serialized.slice(2) };
-        else if (/^[-*]\s/.test(serialized)) prefixMatch = { type: 'ul', rest: serialized.slice(2) };
-        else if (/^\d{1,9}\.\s/.test(serialized)) prefixMatch = { type: 'ol', rest: serialized.replace(/^\d{1,9}\.\s/, ''), start: parseInt(serialized, 10) };
-        else if (/^---\s*$/.test(serialized)) prefixMatch = { type: 'hr', rest: '---' };
-
-        if (prefixMatch) {
-          block.type = prefixMatch.type;
-          block.variants[block.activeVariant] = prefixMatch.rest;
-          if (prefixMatch.start !== undefined) block.start = prefixMatch.start;
-          Formats.settleStarts(doc.blocks);
-          if (prefixMatch.type === 'hr') {
-            var idx = findBlockIndex(doc, blockId);
-            var nextBlk = Core.createBlock('p', ['']);
-            doc.blocks.splice(idx + 1, 0, nextBlk);
-            renderPageBlocks();
-            focusBlock(nextBlk.id, false);
-          } else {
-            renderPageBlocks();
-            focusBlock(blockId, false);
-          }
-          scheduleSave();
-          return;
-        }
-      }
-
-      nameFromHeading(block);
-
-      typingPause.soon();
-
-      if (state.altTarget && state.altTarget.blockId === blockId && !el('altPopover').classList.contains('wo-hidden')) {
-        if (state.altTarget.mode === 'block') {
-          var activeRow = el('altOptionsList') ? el('altOptionsList').querySelector('.wo-alt-option-row.is-active .wo-alt-option-input') : null;
-          if (activeRow && document.activeElement !== activeRow) {
-            activeRow.value = block.variants[block.activeVariant] || '';
-            autoSizeAltTextarea(activeRow);
-          }
-          if (el('altBlindSettleBtn')) {
-            el('altBlindSettleBtn').disabled = countDistinctCleanOptions(block.variants) < 2;
-          }
-        } else {
-          renderAltPopoverContent();
-        }
-      }
-
-      scheduleSave();
-    });
-
-    editable.addEventListener('keydown', function (ev) {
-      // Alt+Enter is the paragraph's menu (ADR 0062), answered with the page's other shortcuts: no new paragraph here.
-      if (ev.altKey && ev.key === 'Enter') return;
-      var doc = activeDoc();
-      var idx = findBlockIndex(doc, blockId);
-      if (idx === -1) return;
-      var block = doc.blocks[idx];
-
-      if (state.multiBlockSelection && (ev.key === 'Backspace' || ev.key === 'Delete')) {
-        ev.preventDefault();
-        deleteMultiSelectedBlocks();
-        return;
-      }
-
-      if (ev.shiftKey && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
-        var deltaStep = ev.key === 'ArrowDown' ? 1 : -1;
-        if (
-          state.multiBlockSelection ||
-          (deltaStep > 0 && isCaretAtEnd(editable)) ||
-          (deltaStep < 0 && isCaretAtStart(editable)) ||
-          caretOnEdgeLine(editable, idx, deltaStep)
-        ) {
-          ev.preventDefault();
-          selectionUi.extendMultiBlockSelectionByStep(blockId, deltaStep);
-          return;
-        }
-      }
-
-      if (breaksUi.onKey(ev, editable)) return;
-
-      if (ev.key === 'Tab' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && Formats.isItem(block)) {
-        if (indentListItem(editable, idx, ev.shiftKey ? -1 : 1)) ev.preventDefault();
-        return;
-      }
-
-      if (!state.hoveredAlt && moveCaretByLine(editable, idx, ev)) return;
-      if (moveCaretAcrossBlock(editable, idx, ev)) return;
-
-      if (ev.key === 'ArrowUp' && !state.hoveredAlt && !ev.shiftKey && isCaretAtStart(editable) && idx > 0) {
-        var prevIndex = idx - 1;
-        while (prevIndex >= 0 && doc.blocks[prevIndex].type === 'hr') prevIndex -= 1;
-        if (prevIndex >= 0) {
-          ev.preventDefault();
-          focusBlock(doc.blocks[prevIndex].id, true);
-        }
-      }
-
-      if (ev.key === 'ArrowDown' && !state.hoveredAlt && !ev.shiftKey && isCaretAtEnd(editable) && idx < doc.blocks.length - 1) {
-        var nextIndex = idx + 1;
-        while (nextIndex < doc.blocks.length && doc.blocks[nextIndex].type === 'hr') nextIndex += 1;
-        if (nextIndex < doc.blocks.length) {
-          ev.preventDefault();
-          focusBlock(doc.blocks[nextIndex].id, false);
-        } else {
-          // Only rules follow: Down makes the paragraph "+ Add paragraph" used to (FW-05).
-          ev.preventDefault();
-          typeAfterTheDraft();
-        }
-      }
-    });
-
-    // Click a link, inline alt, ghost, math, or inline image span
-    editable.addEventListener('click', function (ev) {
-      var linkEl = ev.target && ev.target.closest ? ev.target.closest('a.wo-link') : null;
-      if (linkEl) {
-        ev.preventDefault(); // the editor never follows a link itself
-        if (!linkEl.closest('.wo-alt, .wo-ghost, .wo-note')) {
-          ev.stopPropagation();
-          linksUi.onLinkClick(linkEl, ev);
-          return;
-        }
-      }
-      var altSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-alt') : null;
-      if (altSpan) {
-        ev.stopPropagation();
-        var altId = altSpan.getAttribute('data-alt-id');
-        if (ev.altKey) {
-          cycleInlineAlt(blockId, altId, 1);
-        } else {
-          openInlineAltPopover(blockId, altId, altSpan);
-        }
-        return;
-      }
-
-      var ghostSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-ghost') : null;
-      if (ghostSpan) {
-        ev.stopPropagation();
-        openGhostPopover(blockId, ghostSpan.getAttribute('data-ghost-id'), ghostSpan);
-        return;
-      }
-
-      var noteEl = ev.target && ev.target.closest ? ev.target.closest('.wo-note') : null;
-      if (noteEl) {
-        ev.stopPropagation();
-        notesUi.openNotePopover(blockId, Array.prototype.indexOf.call(editable.querySelectorAll('.wo-note'), noteEl));
-        return;
-      }
-
-      var mathSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-math') : null;
-      if (mathSpan && typeof openMathPopover === 'function') {
-        ev.stopPropagation();
-        openMathPopover(blockId, mathSpan);
-        return;
-      }
-
-      var imgSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-inline-image') : null;
-      if (imgSpan && typeof openImagePopover === 'function') {
-        ev.stopPropagation();
-        openImagePopover(blockId, imgSpan);
-      }
-    });
-
-    editable.addEventListener('paste', function (ev) {
-      if (!ev.clipboardData || !ev.clipboardData.items || typeof insertImageFiles !== 'function') return;
-      var imgFiles = [];
-      for (var c = 0; c < ev.clipboardData.items.length; c += 1) {
-        var item = ev.clipboardData.items[c];
-        if (item.kind === 'file' && item.type && item.type.indexOf('image/') === 0) {
-          var f = item.getAsFile();
-          if (f) imgFiles.push(f);
-        }
-      }
-      if (imgFiles.length > 0) {
-        ev.preventDefault();
-        insertImageFiles(imgFiles, blockId);
-      }
-    });
-
-    linksUi.bindPaste(editable, blockId);
-
-    editable.addEventListener('drop', function (ev) {
-      if (!ev.dataTransfer || !ev.dataTransfer.files || ev.dataTransfer.files.length === 0 || typeof insertImageFiles !== 'function') return;
-      var imgFiles = [];
-      for (var fIdx = 0; fIdx < ev.dataTransfer.files.length; fIdx += 1) {
-        var file = ev.dataTransfer.files[fIdx];
-        if (file && file.type && file.type.indexOf('image/') === 0) imgFiles.push(file);
-      }
-      if (imgFiles.length > 0) {
-        ev.preventDefault();
-        insertImageFiles(imgFiles, blockId);
-      }
-    });
-
-    editable.addEventListener('mouseover', function (ev) {
-      var altSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-alt') : null;
-      if (altSpan) {
-        state.hoveredAlt = { blockId: blockId, altId: altSpan.getAttribute('data-alt-id') };
-      }
-    });
-
-    editable.addEventListener('mouseout', function (ev) {
-      var altSpan = ev.target && ev.target.closest ? ev.target.closest('.wo-alt') : null;
-      if (altSpan && (!ev.relatedTarget || !altSpan.contains(ev.relatedTarget))) {
-        state.hoveredAlt = null;
-      }
-    });
   }
 
   /** Azure OpenAI's resource and API version (W15), for every AI call: used only when Azure is the provider. */
@@ -4298,13 +3966,16 @@
     caretOutsidePiece: linksUi.caretOutsidePiece,
     cellAt: tableUi.cellAt,
     codeLengthTo: contextMenuUi.codeLengthTo,
-    nameFromHeading: nameFromHeading,
     putWords: linksUi.putWords
   });
   var dropUi = globalThis.WriteOnDropUi.install(appContext);
   // Enter, Shift+Enter and Backspace at a paragraph's start (src/paragraph-breaks-ui.js).
   Object.assign(appContext, { insertHardBreak: insertHardBreak, tableUi: tableUi });
   var breaksUi = globalThis.WriteOnParagraphBreaksUi.install(appContext);
+  // Typing in a paragraph, its keys, and clicks, pastes and drops on it (src/editing-ui.js).
+  Object.assign(appContext, { breaksUi: breaksUi, caretUi: caretUi, formatUi: formatUi, inlineRenderUi: inlineRenderUi, linksUi: linksUi, mediaUi: mediaUi, openGhostPopover: openGhostPopover, selectionUi: selectionUi });
+  var editingUi = globalThis.WriteOnEditingUi.install(appContext);
+  appContext.nameFromHeading = editingUi.nameFromHeading;
   // The page for the keyboard and a screen reader: one Tab stop, named handles and their menu's key,
   // headings, the view switch's arrows (src/page-keys-ui.js, ADR 0062).
   appContext.blockKind = inlineRenderUi.blockKind;
@@ -4323,7 +3994,7 @@
     rhythmReport: rhythmReport,
     syncAltTargetDomIdsForBlock: syncAltTargetDomIdsForBlock,
     tableUi: tableUi,
-    wireEditableEvents: wireEditableEvents
+    wireEditableEvents: editingUi.wire
   });
   // Citations on the page, their popover and References… (src/citation-ui.js, ADR 0055).
   var citationUi = globalThis.WriteOnCitationUi.install(appContext);

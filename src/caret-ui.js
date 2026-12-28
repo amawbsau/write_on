@@ -236,17 +236,21 @@
       if (block) block.classList.add('is-caret');
     }
 
+    /** Words are about to be typed: after a pause, what was there is a step for Undo, and the day's work has begun on the block. */
+    function beforeTyping(blockId) {
+      var now = Date.now();
+      if (now - state.lastTypingUndoAt <= TYPING_STEP_MS) return;
+      app.pushUndoSnapshot();
+      state.lastTypingUndoAt = now;
+      app.markSessionActivity(blockId, 'drafted');
+    }
+
     /**
      * Typing in a block that isn't a paragraph's own editable (a table's cell, ADR 0053): `write` puts
      * the words in the draft, between Undo's snapshot and the day's marks, the count after the pause and the save.
      */
     function typeInBlock(blockId, write) {
-      var now = Date.now();
-      if (now - state.lastTypingUndoAt > TYPING_STEP_MS) {
-        app.pushUndoSnapshot();
-        state.lastTypingUndoAt = now;
-        app.markSessionActivity(blockId, 'drafted');
-      }
+      beforeTyping(blockId);
       write();
       blockChanged(blockId);
     }
@@ -340,6 +344,7 @@
     }
 
     return {
+      beforeTyping: beforeTyping,
       bind: bind,
       bindPointer: bindPointer,
       blockChanged: blockChanged,
