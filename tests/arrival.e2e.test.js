@@ -376,8 +376,8 @@ test('checks 4 and 9: a length that is no sprint\'s, a theme not on the list, an
   assert.equal(mode(ctx), 'edits');
   assert.equal(html(ctx).getAttribute('data-theme'), 'light');
   assert.ok(!own(ctx, 'visitThemeNote'));
-  assert.equal($(ctx, 'docTitleInput').value, 'Harbour', 'the usual draft, and nothing said');
-  assert.deepEqual(toasts(ctx), []);
+  assert.equal($(ctx, 'docTitleInput').value, 'Harbour', 'the usual draft');
+  assert.deepEqual(toasts(ctx), ['That link names a draft that isn’t in this browser.'], 'and said plainly (K1)');
   assert.equal($(ctx, 'arrivalBackLink').getAttribute('href'), null);
   type(ctx, 'The boats came in late, again.');
   assert.equal(state(ctx).sprint, null);

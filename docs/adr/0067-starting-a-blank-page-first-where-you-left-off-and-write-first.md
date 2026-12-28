@@ -104,3 +104,5 @@ Considered:
 - `writeFirstTold` is in the settings record, on the device only.
 - Closing the Library on a touch device puts the focus in the text, which brings the keyboard up, when the caret was in the text before.
 - Tests that mean a real first launch ask for it (`firstRun: true`); the rest start on the sample.
+
+**Amended, 27 December 2026 (stream #259, slice K1):** a fourth answer to the line is a sign-in that brings drafts from the account (ADR 0072, decision 49).

@@ -550,7 +550,7 @@ async function visibleFileMenu(page) {
 test('File shows open, save, save as and export, and share items only with a share sheet', async function () {
   var s = await openApp();
   try {
-    assert.deepEqual(await visibleFileMenu(s.page), ['menuOpenMd', 'menuSaveMd', 'menuSaveMdAs',
+    assert.deepEqual(await visibleFileMenu(s.page), ['menuOpenMd', 'menuSaveMd', 'menuSaveMdAs', 'menuCopyLink',
       'menuExportCleanMd', 'menuCopyCleanMd', 'menuExportDocx', 'menuExportLatex',
       'menuExportTufteBook', 'menuExportTufteHandout', 'menuExportHtml', 'menuExportCritic']);
   } finally {

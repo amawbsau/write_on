@@ -7300,8 +7300,16 @@ html[data-high-contrast="on"] select:focus-visible {
   color: var(--wo-ink);
 }
 
+/* The × stays at the head's top corner: wrapped to a line of its own on a phone, it read as a stray (K1). */
+.wo-starter-head {
+  position: relative;
+  padding-right: 48px;
+}
+
 .wo-starter-head .wo-icon-btn {
-  margin-left: auto;
+  position: absolute;
+  top: -6px;
+  right: 0;
 }
 
 .wo-starter-cards {
@@ -9248,6 +9256,16 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-panel-tab[aria-
 html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .wo-modal-body .wo-btn {
   align-self: flex-start;
   padding: 6px 14px;
+}
+
+/* The tour's "Next" is a short word in a 44 px target: without room of its own the pill is a circle. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-tour-card .wo-tour-next {
+  padding-inline: 22px;
+}
+
+/* The weekly recap is a card as the others are, on the sheet and not on the paper behind it. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-recap-card {
+  background: var(--wo-sheet);
 }
 
 /* Settings > Writing: the Lab's phrase lists, the watch list and "never check" (writing help 4b). */
@@ -11256,6 +11274,11 @@ html[data-pointer="touch"] .wo-gutter-btn {
   font-size: 16px;
 }
 
+/* The Library's search too (stream #259, K1): named by its id, so no later rule for the field wins. */
+html[data-pointer="touch"] #draftsSearchInput {
+  font-size: 16px;
+}
+
 /* On a phone the writing box keeps 16 px too; on the iPad and wider it is in the cards' size. */
 @media (max-width: 640px) {
   :where(html[data-pointer="touch"]) .wo-overflow-form textarea {
@@ -11615,6 +11638,11 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
   display: none;
 }
 
+/* A deleted row's "…" is a phone's alone: wider, Restore and Delete now are drawn on the row. */
+#draftsList .wo-draft-row.is-gone > .wo-draft-more {
+  display: none;
+}
+
 @media (max-width: 640px) {
   /* The head's parts and the search share one row of a grid; the rows under it are named, so a
    * part that is not shown leaves no gap, and the list takes what is left. */
@@ -11634,7 +11662,7 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
   #draftsSearchInput { grid-area: 1 / 2; min-width: 0; padding-inline: 6px; text-overflow: ellipsis; }
   /* Chromium keeps room for a search field's clear button while there is nothing to clear. */
   #draftsSearchInput:placeholder-shown::-webkit-search-cancel-button { display: none; }
-  #newDraftBtn { grid-area: 1 / 3; margin-inline: 6px 2px; }
+  #newDraftBtn { grid-area: 1 / 3; margin-inline: 4px 0; }
   #newFolderBtn { grid-area: 1 / 4; }
   #libraryMoreBtn { grid-area: 1 / 5; }
   #closeDraftsBtn { grid-area: 1 / 6; }
@@ -11743,6 +11771,30 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
   #draftsList .wo-draft-first-line,
   #draftsList .wo-draft-clock { display: none; }
   #draftsList .wo-folder .wo-draft-row { margin-top: 4px; }
+
+  /* Recently deleted, as short as the others (stream #259, K1): the title and one line; Restore and
+   * Delete now are behind "…", at the row's middle, by touch or by a mouse. */
+  #draftsList .wo-draft-row.is-gone { position: relative; flex-wrap: nowrap; align-items: center; min-height: var(--wo-touch); }
+  #draftsList .wo-draft-row > .wo-draft-gone { padding: 4px 46px 4px 8px; font-family: var(--wo-font-sans); }
+  #draftsList .wo-draft-gone .wo-draft-select-title { margin-right: 0; }
+  #draftsList .wo-draft-row.is-gone > .wo-draft-act { display: none; }
+  #draftsList .wo-draft-row.is-gone > .wo-draft-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 50%;
+    right: 0;
+    min-width: var(--wo-touch);
+    min-height: var(--wo-touch);
+    transform: translateY(-50%);
+  }
+
+  /* Midnight blue's script "Library" is smaller here, so there is room before the search (K1). */
+  html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header h2 {
+    margin-right: 8px;
+    font-size: max(19px, calc(18px + var(--wo-chrome-step)));
+  }
 
   /* A small phone (under 375 px): the head keeps its one line by drawing "+ New" as "+" (its
    * name is still "+ New") and giving the search what the tighter edges leave. */
@@ -13700,7 +13752,7 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
 .wo-arrival-close {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-height: var(--wo-touch);
   border: 0;
   border-radius: var(--wo-radius-pill);
   background: transparent;
@@ -13720,14 +13772,14 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #sourceCardsList
   display: block;
   min-width: 0;
   overflow: hidden;
-  line-height: 36px;
+  line-height: var(--wo-touch);
   text-overflow: ellipsis;
 }
 
 .wo-arrival-close {
   flex: none;
   justify-content: center;
-  min-width: 36px;
+  min-width: var(--wo-touch);
   padding: 0;
   color: var(--wo-ink-muted);
   font-size: 1.25em;
@@ -13773,20 +13825,6 @@ html.wo-arrival-foot .wo-left-off-note {
   }
 }
 
-/* By touch each is a full target (ED-10). */
-html[data-pointer="touch"] .wo-arrival-link,
-html[data-pointer="touch"] .wo-arrival-close {
-  min-height: var(--wo-touch);
-}
-
-html[data-pointer="touch"] .wo-arrival-back {
-  line-height: var(--wo-touch);
-}
-
-html[data-pointer="touch"] .wo-arrival-close {
-  min-width: var(--wo-touch);
-}
-
 @media print {
   .wo-arrival {
     display: none;
@@ -13801,7 +13839,9 @@ html {
   --wo-foot-line: 52px; /* a line at the foot and the gap over it */
 }
 
-html[data-pointer="touch"] {
+/* A visit's line is 44 px tall by mouse too (K1). */
+html[data-pointer="touch"],
+html.wo-arrival-foot {
   --wo-foot-line: 58px;
 }
 
@@ -13827,7 +13867,30 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
   transform: translate(-50%, calc(-2 * var(--wo-foot-line)));
 }
 
+/* The weekly recap clears the lines at the foot, and on a phone the bar (K1). */
+html.wo-arrival-foot .wo-recap-card,
+html.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
+  bottom: calc(20px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
+  bottom: calc(20px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
 @media (max-width: 640px) {
+  .wo-recap-card {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html.wo-arrival-foot .wo-recap-card,
+  html.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+
+  html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+
   html.wo-start-foot:not([data-chrome="minimal"]) .wo-arrival,
   html.wo-arrival-foot .wo-toasts,
   html.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
@@ -14044,6 +14107,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
             <button id="menuOpenMd" class="wo-menu-item" type="button"><span>Open .md…</span><kbd></kbd></button>
             <button id="menuSaveMd" class="wo-menu-item" type="button"><span>Save</span><kbd></kbd></button>
             <button id="menuSaveMdAs" class="wo-menu-item" type="button"><span>Save as…</span><kbd></kbd></button>
+            <button id="menuCopyLink" class="wo-menu-item wo-hidden" type="button" role="menuitem"><span>Copy link</span></button>
             <div class="wo-menu-divider"></div>
             <div class="wo-menu-section-label">Export the settled text</div>
             <button id="menuExportCleanMd" class="wo-menu-item" type="button"><span>Markdown (.md)</span><kbd></kbd></button>
@@ -50451,6 +50515,29 @@ module.exports = {
     file: 'Link copied: it opens this draft from this file, in this browser only.'
   };
 
+  var ABSENT = 'That link names a draft that isn’t in this browser.';
+  /** What is said of a link whose draft is not opened, by why: `kind` is one of these. */
+  var MISSING = {
+    here: ABSENT,
+    signedOut: ABSENT + ' Sign in to look for it in your account.',
+    account: ABSENT + ' Your account has no draft by that link either.',
+    offline: ABSENT + ' Your account could not be reached: follow the link again when you are online.',
+    deleted: 'That link’s draft is in Recently deleted. Restore it there to open it.'
+  };
+  /** A draft the sync brought after the writer had started on another: offered, never opened over them. */
+  var ARRIVED = { note: 'The draft your link names has arrived from your account.', open: 'Open it' };
+
+  /**
+   * Why a link's draft is not here: `deleted` says it is, in Recently deleted; `hosted` and `user`, this
+   * page's account; `run`, what the sync just did (null where it did not run).
+   */
+  function missing(state) {
+    if (state.deleted) return MISSING.deleted;
+    if (!state.hosted) return MISSING.here;
+    if (!state.user) return MISSING.signedOut;
+    return state.run && state.run.status === 'ok' ? MISSING.account : MISSING.offline;
+  }
+
   function decoded(text) {
     try {
       return decodeURIComponent(text.replace(/\+/g, ' '));
@@ -50638,6 +50725,9 @@ module.exports = {
     draftIn: draftIn,
     syncedId: syncedId,
     linkTo: linkTo,
+    MISSING: MISSING,
+    ARRIVED: ARRIVED,
+    missing: missing,
     offerLine: offerLine,
     backLabel: backLabel,
     themeNote: themeNote,
@@ -53363,11 +53453,12 @@ module.exports = {
 
     function runPopupItem(run) {
       var label = popupMenu.label;
+      var anchor = popupMenu.anchor;
       closePopupMenu(false);
       run();
       var active = document.activeElement;
       if (active && active !== document.body && document.contains(active)) return;
-      var again = sidebarButton(label);
+      var again = label === null ? (document.contains(anchor) && anchor) : sidebarButton(label);
       if (again) again.focus();
     }
 
@@ -53475,28 +53566,35 @@ module.exports = {
       });
     }
 
-    /** A row's `…` (DR2b): by touch it stands for the row's actions, which hide (src/styles/, ADR 0033). */
-    function rowMoreButton(r, listName, folders) {
+    /** A row's `…` (DR2b): by touch it stands for the row's actions, which hide (src/styles/, ADR 0033).
+     *  `items` gives the menu's entries as it opens. */
+    function rowMoreButton(r, items) {
       var label = 'Actions for ' + r.title;
       var btn = rowAction('…', label, function () {
         if (popupMenu && popupMenu.anchor === btn) closePopupMenu(true);
-        else openPopupMenu(btn, label, rowMenuItems(r, listName, folders));
+        else openPopupMenu(btn, label, items());
       }, 'wo-icon-btn wo-icon-btn-sm wo-draft-more');
       btn.setAttribute('aria-haspopup', 'menu');
       btn.setAttribute('aria-expanded', 'false');
       return btn;
     }
 
-    /** A row in Recently deleted: when it goes for good, Restore and Delete now (WH17). */
+    /** A row in Recently deleted: when it goes for good, Restore and Delete now (WH17); on a phone the two
+     *  are behind its `…` (src/styles/library-phone.css). */
     function deletedRow(r, now) {
       var row = document.createElement('div');
-      row.className = 'wo-draft-row';
+      row.className = 'wo-draft-row is-gone';
       var what = draftSpan('wo-draft-gone', '');
       what.appendChild(draftSpan('wo-draft-select-title', r.title));
       what.appendChild(draftSpan('wo-draft-select-meta', r.words + ' · ' + DraftLists.goneIn(r.doc, now)));
       row.appendChild(what);
-      row.appendChild(rowAction('Restore', 'Restore ' + r.title, function () { app.restoreDraft(r.id, false); }));
-      row.appendChild(rowAction('Delete now', 'Delete now ' + r.title, function () { app.deleteDraft(r.id); }));
+      function restore() { app.restoreDraft(r.id, false); }
+      function deleteNow() { app.deleteDraft(r.id); }
+      row.appendChild(rowAction('Restore', 'Restore ' + r.title, restore));
+      row.appendChild(rowAction('Delete now', 'Delete now ' + r.title, deleteNow));
+      row.appendChild(rowMoreButton(r, function () {
+        return [{ label: 'Restore', run: restore }, { label: 'Delete now', danger: true, run: deleteNow }];
+      }));
       return row;
     }
 
@@ -53556,13 +53654,23 @@ module.exports = {
       return acts;
     }
 
+    /** By mouse a row has no room for "Copy link" (ADR 0072): a right-click (or Shift+F10) opens the row's menu. */
+    function bindRowMenu(row, r, listName, folders) {
+      row.addEventListener('contextmenu', function (ev) {
+        if (ev.target.closest('input, select')) return;
+        ev.preventDefault();
+        openPopupMenu(row.querySelector('.wo-draft-select'), 'Actions for ' + r.title, rowMenuItems(r, listName, folders));
+      });
+    }
+
     function draftRow(r, listName, folders) {
       var current = r.id === state.activeDocId;
       var row = document.createElement('div');
       row.className = 'wo-draft-row' + (current ? ' is-current' : '');
       row.appendChild(draftRowButton(r, current));
       row.appendChild(draftRowActs(r, listName, folders));
-      row.appendChild(rowMoreButton(r, listName, folders));
+      row.appendChild(rowMoreButton(r, function () { return rowMenuItems(r, listName, folders); }));
+      bindRowMenu(row, r, listName, folders);
       return row;
     }
 
@@ -54897,6 +55005,7 @@ module.exports = {
         app.refreshBrief();
         saveToStorage();
       }
+      if (applied.touched.length) app.tourAnswered(); // a writer whose account has drafts is not new (ADR 0067, amended)
       if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
       var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
       noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date(), full: run.full > 0, busy: run.busy });
@@ -65895,6 +66004,7 @@ module.exports = {
     var sampleId = null; // the sample this launch made, for "Open the sample draft"
     var kept = null; // where the caret was when the focus last left the page
     var owed = false; // the line is still to be answered, and may be shown in this opening
+    var done = false; // answered in this opening, before or after it could be offered
     var counted = false; // this opening is one of those the line was shown at
     var waits = false; // offered again after a sprint: a key typed does not take it away
 
@@ -65919,7 +66029,7 @@ module.exports = {
 
     /** A first launch owes the line from now until it is answered, whatever comes before it can be shown. */
     function owe(boot) {
-      if (Starting.owes(boot)) keep(Starting.owing(boot.sampleId));
+      if (!done && Starting.owes(boot)) keep(Starting.owing(boot.sampleId));
     }
 
     /** The line shown; the sample only while it is still a draft here. `staying`: a key typed leaves it. */
@@ -65941,7 +66051,7 @@ module.exports = {
      */
     function offer(boot, held) {
       var mark = Starting.owed(state.settings);
-      if (!Starting.offers(Object.assign({}, boot, { owed: mark.left > 0, edited: boot.edited && !held }))) return false;
+      if (done || !Starting.offers(Object.assign({}, boot, { owed: mark.left > 0, edited: boot.edited && !held }))) return false;
       sampleId = boot.sampleId || mark.sample || null;
       owed = true;
       if (held) return false;
@@ -65954,10 +66064,11 @@ module.exports = {
       if (owed) show(afterSprint);
     }
 
-    /** The line used or closed, or the tour taken from anywhere: it is not owed again, at this opening or a later one. */
+    /** The line used or closed, the tour taken from anywhere, or drafts brought by signing in: it is not owed again. */
     function answered() {
       hideOffer();
       owed = false;
+      done = true;
       keep(Starting.ANSWERED);
     }
 
@@ -66342,6 +66453,8 @@ module.exports = {
   var TYPED_IN = '#editorContainer .wo-editable, #docTitleInput';
   /** On the page's root while the line is at the foot of the window, for whatever shares the foot. */
   var AT_FOOT = 'wo-arrival-foot';
+  /** How long what is said of a link's draft stays. */
+  var SAID_MS = 12000;
 
   function install(app) {
     var el = app.el;
@@ -66411,6 +66524,35 @@ module.exports = {
     function settled(source) {
       var id = source === 'recovery' ? draftAsked() : null;
       if (id && id !== state.activeDocId) app.chooseDraft(id);
+      if (visit.draft && !draftAsked() && !sought) seek();
+    }
+
+    /* A link to a draft that is not here yet (stream #259, K1; ADR 0072, amended) ---------------- */
+
+    var sought = false; // looked for once in the account, or said to be nowhere
+    var typed = false; // a key has been typed in the page since it opened
+
+    /** The account's sync may bring it: looked for again after that pass, and said plainly if it is not there. */
+    function seek() {
+      sought = true;
+      var was = state.activeDocId;
+      Promise.resolve(state.accountReady).then(app.syncNow, app.syncNow).then(function (run) {
+        var id = draftAsked();
+        if (!id) sayMissing(run);
+        else if (state.activeDocId === was && !typed) app.chooseDraft(id);
+        else app.showToast(Arrival.ARRIVED.note, { label: Arrival.ARRIVED.open, run: function () { app.chooseDraft(id); } }, SAID_MS);
+      });
+    }
+
+    function sayMissing(run) {
+      var account = app.account();
+      var note = Arrival.missing({
+        deleted: Boolean(Arrival.draftIn(state.docs, visit.draft, books())),
+        hosted: account.hosted,
+        user: account.user,
+        run: run
+      });
+      app.showToast(note, null, SAID_MS);
     }
 
     /* The line at the foot: the sprint offered, the way back ------------------------------------- */
@@ -66455,7 +66597,9 @@ module.exports = {
 
     /** The first key in the page starts the sprint offered; either way the line goes. */
     function onInput(ev) {
-      if (!ev.target.closest(TYPED_IN) || el('arrivalOffer').classList.contains('wo-hidden')) return;
+      if (!ev.target.closest(TYPED_IN)) return;
+      typed = true;
+      if (el('arrivalOffer').classList.contains('wo-hidden')) return;
       if (line.sprint) startSprint();
       else clearLine();
     }
@@ -66524,6 +66668,11 @@ module.exports = {
       el('arrivalCloseBtn').addEventListener('click', function () {
         decline();
         backToThePage();
+      });
+      el('menuCopyLink').classList.toggle('wo-hidden', !linkTo('x')); // the desktop app has no address
+      el('menuCopyLink').addEventListener('click', function () {
+        app.modal.closePopovers();
+        copyLink(state.activeDocId);
       });
       el('visitSprintsNote').textContent = Arrival.SPRINTS_NOTE; // shown by keep-writing-ui.js, with the ways in
       document.addEventListener('input', onInput);
@@ -82787,6 +82936,8 @@ module.exports = {
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
   // The visit's sprint timer, and the first launch's line held back for a session and offered after it (ADR 0072, amended).
   Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
+  // A link's draft looked for again after the account's sync, and a sign-in that brings drafts ends the tour's offer (K1).
+  Object.assign(appContext, { syncNow: function () { return accountUi.syncNow(); }, account: function () { return accountUi.account; }, tourAnswered: startingUi.answered });
   // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
   Object.assign(appContext, {
     settleTyping: settleTyping,
