@@ -161,6 +161,7 @@
       });
       var insert = ideaButton('Insert', 'wo-btn-outline wo-btn-sm', function () { insertScaffold(f.id); });
       insert.setAttribute('aria-label', 'Insert ' + f.label);
+      app.finishUi.changing(insert);
       [heading, list, insert].forEach(function (n) { box.appendChild(n); });
       return box;
     }
@@ -212,6 +213,7 @@
       if (!r.showing) {
         var btn = ideaButton('Use', 'wo-btn-plain wo-btn-xs', function () { useTake(i); });
         btn.setAttribute('aria-label', 'Use take ' + (i + 1) + ' as the heading');
+        app.finishUi.changing(btn);
         use.appendChild(btn);
       }
       return tr;

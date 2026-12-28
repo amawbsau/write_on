@@ -106,6 +106,13 @@ html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo
   }
 }
 
+/* The count itself ("2/2"), from the badge's attribute: beside the words, never among them (fq-33).
+ * The second `content` gives a screen reader empty words for it where the browser reads that. */
+.wo-alt-badge::after {
+  content: attr(data-count);
+  content: attr(data-count) / "";
+}
+
 .wo-alt-badge {
   font-family: var(--wo-font-sans);
   font-size: 10px;

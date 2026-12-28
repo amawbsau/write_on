@@ -10,6 +10,7 @@
   'use strict';
 
   var Drafts = root.WriteOnDrafts;
+  var Cards = root.WriteOnSourceCards;
 
   function install(app) {
     var state = app.state;
@@ -99,9 +100,59 @@
       return JSON.stringify(doc, function (name, value) { return noted.indexOf(name) === -1 ? value : undefined; });
     }
 
-    /** The draft as a step puts it back over the draft `now`: undo is for the words (ADRs 0035, 0052, 0069). */
+    /**
+     * The sources a step may put back the details of: those it names whose details are still as the
+     * step left them (`step.after`). One changed since by another hand (a sync from another device,
+     * an import) is newer than the step, and stays (ADR 0069, decision 20).
+     */
+    function sourcesOf(step, now) {
+      return (step.sources || []).filter(function (id) {
+        return !now || !step.after || Cards.detailsKey(now, id) === step.after[id];
+      });
+    }
+
+    /**
+     * The draft as a step puts it back over the draft `now`: undo is for the words (ADRs 0035, 0052, 0069).
+     * A step taken for an edit to a source's details (`step.sources`) puts those back too.
+     */
     function undone(step, now) {
-      return Drafts.keptThroughUndo(JSON.parse(step.json), now, step.left && JSON.parse(step.left));
+      var older = JSON.parse(step.json);
+      var doc = Drafts.keptThroughUndo(older, now, step.left && JSON.parse(step.left));
+      return step.sources ? Cards.withDetailsOf(doc, older, sourcesOf(step, now)) : doc;
+    }
+
+    /** The details the sources `ids` have in `doc`, by id: how a step left them. */
+    function detailsNow(doc, ids) {
+      var after = {};
+      ids.forEach(function (id) { after[id] = Cards.detailsKey(doc, id); });
+      return after;
+    }
+
+    /**
+     * An edit to the details of the source `sourceId`, made by `edit`, as one step: Undo puts the
+     * details back with the reference made from them, and Redo makes the edit again (ADR 0069,
+     * decision 14 as amended). An edit that changes nothing leaves no step. What `edit` returns.
+     */
+    function sourceStep(sourceId, edit) {
+      if (!activeDoc() || app.finishUi.holds()) return edit();
+      pushUndoSnapshot();
+      var step = state.undoStack[state.undoStack.length - 1];
+      step.sources = (step.sources || []).concat(sourceId);
+      delete step.after;
+      var result = edit();
+      step.after = detailsNow(activeDoc(), step.sources);
+      dropIdleUndoStep();
+      return result;
+    }
+
+    /** The step that goes back the other way from `snap`, the draft `was` before and `restored` after: it names the same sources, as this one leaves them. */
+    function stepBack(snap, was, json, restored) {
+      var back = { docId: was.id, json: json };
+      if (!snap.sources) return back;
+      // Said only of a source that is still here: one removed since (its last card gone) has no details to keep.
+      var here = snap.sources.filter(function (id) { return Cards.detailsKey(was, id) !== ''; });
+      if (sourcesOf(snap, was).filter(function (id) { return here.indexOf(id) !== -1; }).length < here.length) showToast('A source changed since then keeps its details');
+      return Object.assign(back, { sources: snap.sources, after: detailsNow(restored, snap.sources) });
     }
 
     /** Take away the last undo step when it would change nothing, and give back the Redo it cleared. Whether it did. */
@@ -143,14 +194,13 @@
     function restoreSnapshot(snap, targetPushStack) {
       if (!snap) return false;
       var now = draftById(snap.docId); // not always the one shown
+      var restored = undone(snap, now);
       if (now) {
         var json = JSON.stringify(now);
         noteStepsLeft(now, json);
-        targetPushStack.push({ docId: now.id, json: json });
-      }
-      var restored = undone(snap, now);
-      if (now) state.docs[state.docs.indexOf(now)] = restored;
-      else state.docs.unshift(restored);
+        targetPushStack.push(stepBack(snap, now, json, restored));
+        state.docs[state.docs.indexOf(now)] = restored;
+      } else state.docs.unshift(restored);
       state.activeDocId = restored.id;
       closeAllPopoversExcept(null);
       renderPageBlocks();
@@ -188,6 +238,7 @@
       stepsAfterSync: stepsAfterSync,
       draftMoved: draftMoved,
       takeCopyAway: takeCopyAway,
+      sourceStep: sourceStep,
       beginTakeEdit: beginTakeEdit,
       finishTakeEdit: finishTakeEdit,
       performUndo: performUndo,
