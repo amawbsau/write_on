@@ -417,7 +417,13 @@
     return refused(text, 0, text.length, pair(text).marks);
   }
 
-  var WriteOnCriticMarks = { find: find, count: count, meaning: meaning, refusedIn: refusedIn, without: without };
+  /** The same, with where each mark's words then are: { text, marks }, `old` in each of those, the outermost ones. */
+  function refusedPlaces(text) {
+    var marks = pair(text).marks.filter(function (m) { return !m.own || m.inside.length; });
+    return { text: settledPlaces(text, marks, 'old'), marks: marks };
+  }
+
+  var WriteOnCriticMarks = { find: find, fencesIn: fencesIn, count: count, meaning: meaning, refusedIn: refusedIn, refusedPlaces: refusedPlaces, without: without };
 
   root.WriteOnCriticMarks = WriteOnCriticMarks;
   if (typeof module !== 'undefined' && module.exports) {

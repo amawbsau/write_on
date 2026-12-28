@@ -14,8 +14,9 @@ function draft(markdown) {
   return Core.parseWorkingMarkdown(markdown, { title: 'Review' });
 }
 
+/** The export without the tags after the writer's own pieces: those are critic-tags.test.js's. */
 function critic(markdown, opts) {
-  return Critic.markdown(draft(markdown), Core, opts);
+  return Critic.markdown(draft(markdown), Core, opts).replace(/\{>>wo:[^<]*<<\}/g, '');
 }
 
 test('a draft with nothing open goes out as its clean Markdown', function () {
@@ -36,25 +37,25 @@ test('takes beyond the second go in a comment after the substitution', function 
   );
 });
 
-test('an empty take makes an insertion or a deletion, and two identical takes nothing', function () {
+test('an empty take makes an insertion or a deletion, and two identical takes are still two', function () {
   assert.equal(critic('A { || >very} big plan.\n'), 'A {++very++} big plan.\n');
   assert.equal(critic('A {very || > } big plan.\n'), 'A {--very--} big plan.\n');
-  assert.equal(critic('A {big || >big} plan.\n'), 'A big plan.\n');
+  assert.equal(critic('A {big || >big} plan.\n'), 'A {~~big~>big~~} plan.\n');
 });
 
 test('what is not left out goes as written: code, double spaces and line breaks', function () {
-  assert.equal(critic('Run `a  b`  ( x ) {~~ ~~} now.\\\nThen^[] on.\n'), 'Run `a  b`  ( x ) now.\\\nThen on.\n');
+  assert.equal(critic('Run `a  b`  ( x ) {~~ ~~} now.\\\nThen^[] on.\n'), 'Run `a  b`  ( x )  now.\\\nThen on.\n');
 });
 
 test('ghosted words are a deletion', function () {
   assert.equal(critic('It is {~~very~~} cheap.\n'), 'It is {--very--} cheap.\n');
-  assert.equal(critic('It is {~~ ~~} cheap.\n'), 'It is cheap.\n');
+  assert.equal(critic('It is {~~ ~~} cheap.\n'), 'It is  cheap.\n');
 });
 
-test('side and margin notes are comments; a new thought keeps its words', function () {
+test('side and margin notes are comments; a new thought is a highlight', function () {
   assert.equal(
     critic('[Once]{.newthought} words^[A side note.] and more[A margin note.]{.marginnote}.\n'),
-    'Once words{>>A side note.<<} and more{>>A margin note.<<}.\n'
+    '{==Once==} words{>>A side note.<<} and more{>>A margin note.<<}.\n'
   );
   assert.equal(critic('Words^[] here.\n'), 'Words here.\n');
 });
@@ -66,9 +67,9 @@ test('a paragraph with other takes is one substitution of the clean paragraphs',
   assert.equal(critic(three), '{~~Second take.~>First take.~~}{>>Another take: Third take.<<}\n');
 });
 
-test('a ghosted paragraph is one deletion; a ghosted rule or code block stays out, as in the Markdown export', function () {
+test('a ghosted paragraph is one deletion; a ghosted rule or code block shows nothing but its tag', function () {
   var md = 'Kept.\n\n:::ghost\nA ghosted {quick || >fast} paragraph.\n:::\n\n:::ghost\n---\n:::\n\n:::ghost\n```\ncode\n```\n:::\n';
-  assert.equal(critic(md), 'Kept.\n\n{--A ghosted fast paragraph.--}\n');
+  assert.equal(critic(md), 'Kept.\n\n{--A ghosted fast paragraph.--}\n\n\n\n\n');
 });
 
 test('headings, lists, code and full-width blocks keep their Markdown around the marks', function () {
@@ -87,7 +88,7 @@ test('a paragraph note is a comment at the end of its paragraph', function () {
   var out = Critic.markdown(doc, Core, {
     paragraphNotes: [{ blockId: second.id, note: 'Says why.' }, { blockId: 'gone', note: 'Orphan.' }, null]
   });
-  assert.equal(out, '# Title\n\nThe first paragraph.\n\nThe second paragraph. {>>Says why.<<}\n');
+  assert.equal(out, '# Title\n\nThe first paragraph.\n\nThe second paragraph. {>>Says why.<<}{>>wo:outline 4bvx7x<<}\n');
 });
 
 test('marks in a take or a note cannot close the markup early', function () {

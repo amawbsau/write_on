@@ -13,6 +13,7 @@
   'use strict';
 
   var CriticMarks = root.WriteOnCriticMarks || require('./critic-marks.js');
+  var CriticOwn = root.WriteOnCriticOwn || require('./critic-own.js');
   var CriticPlace = root.WriteOnCriticPlace || require('./critic-place.js');
   var Marks = root.WriteOnReviewMarks || require('./review-marks.js');
   var MdSections = root.WriteOnMdSections || require('./md-sections.js');
@@ -491,9 +492,14 @@
   }
 
   /** A highlight as a unit: held by the app's own notation where either of its edges is. */
-  function lightOf(m, held, inOwn) {
-    var inside = unitsOf(m.inside, held);
+  function lightOf(src, m, held, inOwn) {
+    var inside = unitsOf(src, m.inside, held);
     return unitOf(m, isKept(m, held.next().value || inOwn), inside);
+  }
+
+  /** Whether a mark is a tag of the export's that agrees with nothing beside it (src/critic-own.js): no comment of a reviewer's. */
+  function isLoneTag(src, m) {
+    return m.open === '{>>' && CriticOwn.isTag(src.slice(m.start, m.end));
   }
 
   /** Whether a mark is a comment said of the highlight it touches: they are read or left as one. */
@@ -502,12 +508,12 @@
   }
 
   /** The marks as units, those that touch as one. `held` says of each, in order, whether the app's own notation holds it. */
-  function unitsOf(marks, held) {
+  function unitsOf(src, marks, held) {
     var units = [];
     marks.forEach(function (m) {
       var inOwn = held.next().value;
       if (m.own && !m.within) return;
-      var unit = m.open === '{==' ? lightOf(m, held, inOwn) : unitOf(m, isKept(m, inOwn), []);
+      var unit = m.open === '{==' ? lightOf(src, m, held, inOwn) : unitOf(m, isKept(m, inOwn) || isLoneTag(src, m), []);
       var last = units[units.length - 1];
       var touches = Boolean(last) && last.end === m.start;
       if (touches && (last.joins ? unit.joins : isSaidOf(last, unit))) {
@@ -610,7 +616,7 @@
     var found = CriticMarks.find(body);
     var s = { src: body, units: [], apart: false, side: 'old', closely: false, spent: { letters: 0 }, fences: found.fences, Core: Core };
     var open = found.unclosed.filter(function (m) { return !m.held; });
-    var units = s.units = unitsOf(found.marks, heldByOwn(body, found.marks, Core))
+    var units = s.units = unitsOf(body, found.marks, heldByOwn(body, found.marks, Core))
       .concat(open.map(function (m) { return unitOf(m, true, []); })).sort(function (a, b) { return a.start - b.start; });
     var stretches = stretchesOf(body, found.breaks, units);
     function judge() { return standsUp(s, 0, body.length, units) && endsAlike(s, tail, units); }
@@ -631,14 +637,8 @@
     return CriticMarks.count(found.marks) + found.unclosed.length;
   }
 
-  /**
-   * A text with a reviewer's marks as the working .md has them: { text, marked, changes, comments,
-   * plain, moved, far, wordings, unsafe }. `marked` is the text with each piece marked for src/review-marks.js, never for
-   * a draft; `plain`, marks left as they were typed,
-   * those in the Overflow under the draft too, and `moved` those of them now on lines of their own. Text with no marks comes back as it was.
-   */
-  function read(text, Core) {
-    var raw = String(text == null ? '' : text);
+  /** A text with a reviewer's marks as the working .md has them, as read() gives it, the writer's own pieces already in it as that has them. */
+  function readMarks(raw, Core) {
     var as = { text: raw, marked: raw, changes: 0, comments: 0, plain: 0, moved: 0, far: '', unsafe: false, fell: '', wordings: WORDINGS.test(raw) };
     if (!OPENER.test(raw)) return as;
     var given = raw.replace(/\r\n?/g, '\n');
@@ -648,6 +648,25 @@
     var s = readBody(parts.body, tail, Core);
     Object.assign(as, { changes: s.made, comments: s.comments, moved: s.moved, far: s.far, unsafe: s.fell === 'typed', fell: s.fell, plain: s.plain + marksIn(parts.overflow) + marksIn(parts.overflowNotes) });
     return s.out === parts.body ? as : Object.assign(as, { text: Marks.strip(s.out) + tail, marked: s.out + tail });
+  }
+
+  /**
+   * A text with a reviewer's marks as the working .md has them: { text, marked, changes, comments,
+   * plain, moved, far, wordings, unsafe, tags, loose, notes }. `marked` is the text with each piece marked for src/review-marks.js, never for
+   * a draft; `plain`, marks left as they were typed,
+   * those in the Overflow under the draft too, and `moved` those of them now on lines of their own. Text with no marks comes back as it was.
+   * `tags` says the export tagged the writer's own pieces (src/critic-own.js): those are the writer's again, and no change; `loose` is how
+   * many of the tags agreed with none; `notes`, the outline's, { block, note } each. Pasted (`pasted`), those are comments.
+   */
+  function read(text, Core, pasted) {
+    var own = CriticOwn.restore(String(text == null ? '' : text), Core, pasted);
+    var as = Object.assign(readMarks(own.text, Core), { tags: own.tags, loose: own.tags - own.read, notes: [] });
+    if (!own.read) return as;
+    if (own.notes.length) as.notes = CriticOwn.noted(blocksOf(as.text, Core), own.notes);
+    var sent = own.sent.reduce(function (n, mark) { return n + marksIn(mark); }, 0);
+    if (sent) Object.assign(as, { plain: as.plain + sent, moved: as.moved + sent, far: as.far || 'end' });
+    ['text', 'marked'].forEach(function (name) { as[name] = CriticOwn.putSent(CriticOwn.tidy(as[name]), own.sent, Core); });
+    return as;
   }
 
   /** Whether a reading found a reviewer's marks. */
@@ -672,11 +691,21 @@
     return ' ' + which + ' moved to lines of ' + (n === 1 ? 'its' : 'their') + ' own' + (far ? ', at the ' + far + ' of the draft where marks were too many or too tangled to stay near' : '') + ', so that what is around stays as it was.';
   }
 
-  /** What the changes are and what the two buttons do to them: an export of the writer's own holds the writer's takes and ghosts as changes too. */
+  /**
+   * What the changes are and what the two buttons do to them. A file with no tags in it (docs/adr/0092) may be an older export of the
+   * writer's own, and then holds the writer's takes and ghosts as changes too.
+   */
   function changeWords(review, unsure) {
     if (!review.changes) return '';
     return ' Each change is a take or ghosted words: click one to choose.' +
-      ' Take all and Refuse all settle every change here, your own takes and ghosted words too if this came from your export.' + unsureWords(unsure);
+      ' Take all and Refuse all settle every change here' + (review.tags ? '' : ', your own takes and ghosted words too if this came from your export') + '.' + unsureWords(unsure);
+  }
+
+  /** How many of the marks left are tags of the export's that fit nothing beside them any more: what they were on is read as a reviewer's. */
+  function looseWords(n) {
+    if (!n) return '';
+    return ' ' + (n === 1 ? '1 of those is a tag (“wo:…”) your export put after a take, ghosted words or a note of yours: it' : n + ' of those are tags (“wo:…”) your export put after takes, ghosted words or notes of yours: they') +
+      ' no longer fit' + (n === 1 ? 's' : '') + ' what stands there, so that counts as the reviewer’s.';
   }
 
   /** Said as the notice is hidden, `n` changes still open. */
@@ -712,6 +741,7 @@
       (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it.';
     said += changeWords(is, unsure) + commentWords(is);
     if (review.plain) said += ' ' + plural(review.plain, 'mark') + ' couldn’t be read, so ' + (review.plain === 1 ? 'it is' : 'they are') + ' in the text as typed.';
+    if (review.plain) said += looseWords(review.loose);
     return said + movedWords(review.moved, review.plain, review.far);
   }
 

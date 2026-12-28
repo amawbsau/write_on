@@ -121,7 +121,7 @@
       if (!left.length) app.showToast('No marks of a reviewer’s are left to choose in this draft');
       left.forEach(function (review) {
         if (review.notice) return;
-        review.said = Object.assign({}, review.read, { plain: 0, moved: 0 }); // of those left as typed it was said once
+        review.said = Object.assign({}, review.read, { plain: 0, moved: 0, loose: 0 }); // of those left as typed it was said once
         show(review);
       });
     }
@@ -154,6 +154,11 @@
 
     function read(text) {
       return CriticRead.read(text, Core);
+    }
+
+    /** The outline's notes the export wrote as comments, on the paragraphs of the draft `doc` just read from it. */
+    function noted(doc, review) {
+      if (review.notes.length) doc.meta.paragraphNotes = review.notes.map(function (n) { return { blockId: doc.blocks[n.block].id, lead: '', note: n.note }; });
     }
 
     /** A file's text read (`review`) and shown as the draft `doc`: its marks said, when it has any. `marked` is the same draft with them still marked. */
@@ -190,7 +195,7 @@
 
     /** Pasted text with its marks read, and said once the words are in the draft. */
     function pasted(text) {
-      var review = read(text);
+      var review = CriticRead.read(text, Core, true);
       if (CriticRead.found(review)) {
         var before = JSON.parse(JSON.stringify(app.activeDoc().blocks));
         setTimeout(function () {
@@ -203,7 +208,7 @@
       return review.text;
     }
 
-    return { read: read, opened: opened, found: CriticRead.found, choosing: choosing, matched: matched, showLeft: showLeft, pasted: pasted, follow: follow };
+    return { read: read, noted: noted, opened: opened, found: CriticRead.found, choosing: choosing, matched: matched, showLeft: showLeft, pasted: pasted, follow: follow };
   }
 
   root.WriteOnReviewUi = { install: install };

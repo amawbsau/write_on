@@ -19,7 +19,7 @@ function draft() { return Core.parseWorkingMarkdown(RUN + '\n\n| `' + CODE + '` 
 
 var EXPORTS = {
   Markdown: [Core.serializeCleanMarkdown, 'Run `' + CODE + '`,\\\nthen ![p](https://a.test/p.png) stop^[why].', '| `' + CODE + '` |'],
-  CriticMarkup: [function (doc) { return Critic.markdown(doc, Core); }, 'Run `' + CODE + '`{-- or not--},\\\nthen ', '| `' + CODE + '` |'],
+  CriticMarkup: [function (doc) { return Critic.markdown(doc, Core).replace(/\{>>wo:[^<]*<<\}/g, ''); }, 'Run `' + CODE + '`{-- or not--},\\\nthen ', '| `' + CODE + '` |'],
   LinkedIn: [function (doc) { return Publish.formatDraftForLinkedin(doc).text; }, 'Run ' + CODE + ',\nthen stop.', CODE + ' | b'],
   Ghost: [function (doc) { return Publish.buildGhostPostHtml(doc, {}); }, 'Run <code>' + CODE + '</code>,<br />then <img', '<code>' + CODE + '</code></th>'],
   HTML: [function (doc) { return Notes.html(doc, Core, Publish.renderHtmlRuns); }, 'Run <code>' + CODE + '</code>,<br />', ':not(pre)>code{white-space:pre-wrap}'],

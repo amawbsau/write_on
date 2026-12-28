@@ -94,6 +94,8 @@ var LOGIC_MODULES = {
   'src/notes.js': [],
   'src/critic-markup.js': [],
   'src/critic-marks.js': [], // where a reviewer's marks are in a text (ADR 0079)
+  'src/critic-tags.js': [], // the tags the export puts after the writer's own pieces (ADR 0092)
+  'src/critic-own.js': [], // those pieces found again in a file (ADR 0092)
   'src/critic-place.js': [], // where a mark that can't be read is left (ADR 0079)
   'src/critic-read.js': [], // a reviewer's CriticMarkup read back in (ADR 0079)
   'src/review-marks.js': [], // which takes and ghosts are the reviewer's, while the page is open (ADR 0079)

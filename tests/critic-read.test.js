@@ -184,7 +184,7 @@ test('the app\'s own export, read back, is the draft it was made from', function
     assert.equal(Critic.markdown(back, Core), out, out);
     assert.equal(Core.serializeWorkingMarkdown(back), Core.serializeWorkingMarkdown(Core.parseWorkingMarkdown(md)));
   });
-  assert.equal(text(Critic.markdown(Core.parseWorkingMarkdown('A {quick || >fast || rapid} plan.\n'), Core)), 'A {quick || >fast}[Another take: rapid]{.marginnote} plan.\n', 'a third take is a note');
+  assert.equal(text('A {~~quick~>fast~~}{>>Another take: rapid<<} plan.\n'), 'A {quick || >fast}[Another take: rapid]{.marginnote} plan.\n', 'in one from before there were tags, a third take is a note');
 });
 
 test('a comment or a highlight never costs a block its kind: one that would is left as typed, and counted', function () {
@@ -472,7 +472,11 @@ var LONG = {
   'spaces': [5000, function (n) { return '{++a' + ' '.repeat(n) + 'b++}' + ' '.repeat(n) + '{--c--}'; }],
   'ticks, slashes and dollars': [2000, function (n) { return '{++ ' + '` \\ $ '.repeat(n); }],
   'odd letters in a comment': [2000, function (n) { return '{>>' + '$&*(['.repeat(n) + '<<}\n| a |\n|---|'; }],
-  'tables with no blank line between them': [300, function (n) { return '{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n'.repeat(n); }]
+  'tables with no blank line between them': [300, function (n) { return '{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n'.repeat(n); }],
+  // The writer's own, tagged (ADR 0092), and tags that agree with nothing.
+  'tagged takes and ghosts': [1500, function (n) { return 'A {~~quick~>fast~~}{>>wo:take 2/2 fqtu3n<<} b {--very--}{>>wo:ghost 0x5hav<<}\n\n'.repeat(n); }],
+  'tagged in one paragraph': [1000, function (n) { return 'A {~~quick~>fast~~}{>>wo:take 2/2 fqtu3n<<} b '.repeat(n); }],
+  'tags alone': [300, function (n) { return '{--a '.repeat(n) + 'b--}{>>wo:ghost aaaaaa<<}\n\n{>>wo:block aaaaaa<<} '.repeat(n); }]
 };
 
 test('ten times as long a text takes some ten times the work, never a hundred, whatever is in it', function () {

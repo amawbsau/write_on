@@ -136,6 +136,7 @@
       var review = app.reviewUi.read(content);
       var reviewed = app.reviewUi.found(review);
       var doc = parseOpenedMarkdown(review.text, reviewed ? null : filePath);
+      app.reviewUi.noted(doc, review);
       if (reviewed) into = null;
       if (state.docs.indexOf(into) === -1) {
         state.docs.unshift(doc);
