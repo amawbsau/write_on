@@ -46,7 +46,13 @@
 
     /** The draft as src/file-status.js reads it: in a browser the file's name and its mark are held here, not stored. */
     function filed(doc) {
-      return files.holds(doc.id) ? { filePath: files.nameOf(doc.id), meta: { fileMark: files.mark(doc.id) } } : doc;
+      return files.holds(doc.id) ? { filePath: files.nameOf(doc.id), meta: { fileMark: files.unanswered(doc.id) ? null : files.mark(doc.id) } } : doc;
+    }
+
+    /** Whether the draft has changes its file never had: words typed since it was last read or written. */
+    function hasOwn(doc) {
+      if (files.holds(doc.id)) return files.mark(doc.id) !== FileStatus.fingerprint(textOf(doc));
+      return Boolean(statusOf(doc).fileBehind);
     }
 
     /** The draft's working Markdown, as its fingerprint is taken: without image payloads, for comparing only (ADR 0074). */
@@ -93,19 +99,33 @@
       else FileStatus.written(doc, words);
     }
 
-    /** The draft's file no longer holds its words. */
+    /** The draft's file no longer holds its words. In a browser src/browser-files.js knows. */
     function stale(doc) {
-      if (files.holds(doc.id)) files.mark(doc.id, null);
-      else FileStatus.stale(doc);
+      if (!files.holds(doc.id)) FileStatus.stale(doc);
     }
 
+    var notices = []; // other parts' news, { text, actions }, the last in front; behind a word about a file
+    var aboutFile = false; // the alert is about a file now
+
+    /** The word about a file goes, and the news behind it shows again. News stays until it is closed. */
     function dismiss() {
+      if (aboutFile) clear();
+    }
+
+    function clear() {
       var box = el('fileAlert');
       var held = box.contains(document.activeElement);
+      aboutFile = false;
       box.classList.add('wo-hidden');
       box.classList.remove('is-notice');
       box.textContent = '';
+      showNews();
       if (held) backToThePage();
+    }
+
+    function showNews() {
+      var news = notices[notices.length - 1];
+      if (news) draw(news.text, news.actions.map(function (a) { return alertButton(a.label, a.run); }), true);
     }
 
     /** Focus goes back to the paragraph it was in, or the page's first, when the alert it was in goes. */
@@ -126,8 +146,14 @@
       return btn;
     }
 
-    /** The alert with `text` and `buttons`; `notice` when it is news, not a failure. */
+    /** A word about a file, in front of any news. */
     function say(text, buttons, notice) {
+      aboutFile = true;
+      draw(text, buttons, notice);
+    }
+
+    /** The alert with `text` and `buttons`; `notice` when it is news, not a failure. */
+    function draw(text, buttons, notice) {
       var box = el('fileAlert');
       box.textContent = '';
       var words = document.createElement('p');
@@ -192,15 +218,13 @@
     /**
      * Save the draft to its file: main's reply, with the draft marked as in its file; or null when
      * the file could not be written, which is said, and the save status says it was not written; or
-     * null when a browser's file had changed, so nothing was written and the writer is asked.
+     * null when a browser's file had changed, so nothing was written and the writer is asked. Where the
+     * browser won't show where to save, `otherwise` saves its own way.
      */
-    function save(doc, payload, saveAs) {
+    function save(doc, payload, saveAs, otherwise) {
       var text = wordsOf(doc); // what is written; the draft may move on, or an Undo replace it, before the answer
       return attempt(function () { return putInFile(doc, payload, saveAs); }).then(function (res) {
-        if (res && res.changed) {
-          browserFileChanged(app.draftById(doc.id) || doc);
-          return null;
-        }
+        if (keptBack(doc, res, otherwise)) return null;
         if (refused('save', res, payload.filePath)) {
           failed[doc.id] = FileStatus.baseName(res.filePath || payload.filePath) || 'the file';
           app.saveToStorage();
@@ -209,6 +233,14 @@
         if (res && !res.canceled) putInPlace(app.draftById(doc.id) || doc, res.filePath, text);
         return res;
       });
+    }
+
+    /** True when a browser wrote nothing yet: its file had changed, and the writer is asked, or it won't show where to save. */
+    function keptBack(doc, res, otherwise) {
+      if (res && res.changed) browserFileChanged(app.draftById(doc.id) || doc);
+      else if (res === null) otherwise();
+      else return false;
+      return true;
     }
 
     /** The draft is in the file at `filePath`, which holds `text`. */
@@ -311,10 +343,11 @@
     /**
      * The file and its draft differ, and the writer chooses (EE-03, EL-05). The draft's mark goes:
      * the file doesn't hold its words. Load takes the file's words from `fetch`: into this draft
-     * when it had no changes of its own, and has none since; otherwise as a new draft beside it.
+     * when it had no changes of its own, and has none since; otherwise as a new draft beside it, and
+     * in a browser this draft's Save still asks before it writes over them. Keep mine settles that.
      */
     function ask(doc, filePath, words, fetch) {
-      var own = Boolean(statusOf(doc).fileBehind);
+      var own = hasOwn(doc);
       var asked = FileStatus.fingerprint(textOf(doc));
       stale(doc);
       function load() {
@@ -327,7 +360,12 @@
           show(res, untouched ? now : null);
         });
       }
-      say(words(filePath, own), [alertButton('Load', load), alertButton('Keep mine', dismiss)], true);
+      function keepMine() {
+        files.keepMine(doc.id);
+        dismiss();
+        app.saveToStorage();
+      }
+      say(words(filePath, own), [alertButton('Load', load), alertButton('Keep mine', keepMine)], true);
       app.saveToStorage();
     }
 
@@ -376,11 +414,12 @@
       var doc = await draftIn(res);
       if (!doc) return show(res, null);
       told.path = null; // main read the file, so it knows it now, whatever it said before: ask again
-      if (res.handle) files.keep(doc.id, res);
+      if (res.handle) files.found(doc.id, res);
       if (app.activeDoc() !== doc) app.switchDraft(doc.id);
       if (textOf(app.parseOpenedMarkdown(res.content, res.filePath)) !== textOf(doc)) {
         return ask(doc, res.filePath, FileStatus.openedWords, function () { return Promise.resolve(res); });
       }
+      if (res.handle) files.keep(doc.id, res); // the file's words and the draft's are the same
       written(doc);
       dismiss();
       app.saveToStorage();
@@ -401,14 +440,20 @@
       });
     }
 
-    /** News in the alert's place, until closed: `actions` are its buttons, { label, run }. */
+    /** News in the alert's place, until closed, whatever is said of a file meanwhile: `actions` are its buttons, { label, run }. Gives what closes it. */
     function notice(text, actions) {
-      say(text, actions.map(function (a) { return alertButton(a.label, a.run); }), true);
+      var news = { text: text, actions: actions };
+      notices.push(news);
+      if (!aboutFile) showNews();
+      return function close() {
+        notices.splice(notices.indexOf(news), 1);
+        if (!aboutFile) clear();
+      };
     }
 
     return {
       opens: opens, open: open, opened: opened, writes: writes, save: save, exportFile: exportFile,
-      saved: saved, written: written, renderSaveTip: renderSaveTip, notice: notice, closeNotice: dismiss
+      saved: saved, written: written, renderSaveTip: renderSaveTip, notice: notice
     };
   }
 

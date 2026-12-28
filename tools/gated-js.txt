@@ -92,6 +92,7 @@ src/board.js
 src/brief.js
 src/browser-files.js
 src/bytes.js
+src/caret-ui.js
 src/channel-preview.js
 src/channels-ui.js
 src/channels.js
@@ -186,6 +187,7 @@ src/page-keys-ui.js
 src/page-keys.js
 src/pages-ui.js
 src/pages.js
+src/paragraph-menu-ui.js
 src/part-format.js
 src/phrase-lists.js
 src/phrase-pattern.js
@@ -211,6 +213,7 @@ src/references.js
 src/repeats.js
 src/restore-ui.js
 src/review-ink.js
+src/review-marks.js
 src/review-ui.js
 src/rhythm.js
 src/selection-ui.js

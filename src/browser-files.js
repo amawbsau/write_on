@@ -3,7 +3,7 @@
  * the File System Access API, a draft opened with its picker, or saved with Save as…, keeps the
  * file's handle while the page is open, and Save writes the draft back to it. This module holds the
  * handles, in memory only, and the rules: a file is read before it is written, and one that isn't
- * as Write_On last read or wrote it is never written over, but reported as changed, once. Each answer
+ * as Write_On last read or wrote it is not written over until the writer has answered. Each answer
  * is shaped as the desktop bridge's (electron/main.js): { ok, canceled, filePath, content } or
  * { ok: false, reason, filePath }. Pure: the two pickers are passed in; src/file-ui.js is the page's side.
  */
@@ -34,6 +34,11 @@
     return Object.assign(new Error('refused'), { name: name });
   }
 
+  /** The fingerprint of the words a browser reads back when `content` is written: no byte-order mark, half a character replaced. */
+  function printOf(content) {
+    return FileStatus.fingerprint(content.replace(/^\ufeff/, '').replace(/\p{Surrogate}/gu, '\ufffd'));
+  }
+
   /** The file as it is on disk now: { content, print, at, size }. */
   async function look(handle) {
     var file = await handle.getFile();
@@ -61,7 +66,9 @@
 
   /** pickers: { open, save }, the browser's showOpenFilePicker and showSaveFilePicker, or nothing where it has none. */
   function create(pickers) {
-    var held = {}; // draft id: { handle, print, at, size, mark } as the file last was, and the draft's words then
+    // draft id: { handle, print: the words Write_On last read or wrote there, at, size: the file's when last looked at,
+    // mark: the draft's words then, theirs: the print of another program's words the writer has been asked about }
+    var held = {};
     var turn = Promise.resolve(); // one read or write at a time: a second Save waits for the first
 
     function inTurn(run) {
@@ -84,7 +91,7 @@
 
     /** The draft `id` is kept in the file `res` was read from (open's or read's answer), known as it was then. */
     function keep(id, res) {
-      held[id] = Object.assign({ handle: res.handle, mark: mark(id) }, res.seen);
+      held[id] = Object.assign({ handle: res.handle, mark: mark(id), theirs: null }, res.seen);
     }
 
     /** A picker's answer: `run`'s, { canceled } when it was closed, or null when the browser won't show it here. */
@@ -124,45 +131,60 @@
       return ids.filter(function (id, i) { return same[i]; });
     }
 
-    /** Whether the file `was` is no longer as it was; it is then known as it is now, so that a change is said once. */
-    async function moved(was) {
-      var now = await look(was.handle);
-      var changed = now.print !== was.print;
-      Object.assign(was, { print: now.print, at: now.at, size: now.size });
-      return changed;
+    /** The file `was` seen as `now` is: another program's words wait for the writer's answer. Whether they are ones not seen before. */
+    function seen(was, now) {
+      var news = now.print !== was.print && now.print !== was.theirs;
+      Object.assign(was, { at: now.at, size: now.size, theirs: now.print === was.print ? null : now.print });
+      return news;
     }
 
-    /** Whether draft `id`'s file changed outside Write_On: its words are read only when its time or size moved. */
+    /** Whether the file of draft `id` holds another program's words, and the writer hasn't said what is to be done. */
+    function unanswered(id) {
+      return holds(id) && held[id].theirs !== null;
+    }
+
+    /** The file of draft `id` as `res` read it, before the writer is asked about it. */
+    function found(id, res) {
+      if (holds(id)) seen(held[id], res.seen);
+    }
+
+    /** The writer keeps the draft: the next Save may write over the words they were asked about, and no others. */
+    function keepMine(id) {
+      if (unanswered(id)) Object.assign(held[id], { print: held[id].theirs, theirs: null, mark: null });
+    }
+
+    /** Whether draft `id`'s file has changed outside Write_On since it was last looked at: its words are read only when its time or size moved. */
     function changed(id) {
       return inTurn(async function () {
         if (!holds(id)) return false;
         var was = held[id];
         try {
           var file = await was.handle.getFile();
-          return (file.lastModified !== was.at || file.size !== was.size) && await moved(was);
+          return (file.lastModified !== was.at || file.size !== was.size) && seen(was, await look(was.handle));
         } catch (_) {
           return false; // it can't be looked at: Save will say why
         }
       });
     }
 
-    async function put(handle, content) {
-      await write(handle, content);
-      return look(handle);
+    /** What is known of a file `content` was just written to: those words. Not read back: what is there by then may be another program's. */
+    function wrote(content) {
+      return { print: printOf(content), at: null, size: null };
     }
 
     /**
-     * Save draft `id` to its file. { changed: true } when the file isn't as it was left, and then
-     * nothing is written.
+     * Save draft `id` to its file. { changed: true } while the file holds another program's words and
+     * the writer hasn't answered (keepMine, or keep with the file's words); nothing is then written.
      */
     function save(id, content) {
       return inTurn(async function () {
         var was = held[id];
         try {
           await mayWrite(was.handle);
-          if (await moved(was)) return { ok: true, changed: true, filePath: was.handle.name };
-          var now = await put(was.handle, content);
-          Object.assign(was, { print: now.print, at: now.at, size: now.size });
+          seen(was, await look(was.handle));
+          if (unanswered(id)) return { ok: true, changed: true, filePath: was.handle.name };
+          await write(was.handle, content);
+          Object.assign(was, wrote(content));
           return { ok: true, canceled: false, filePath: was.handle.name };
         } catch (err) {
           return failure(err, was.handle.name);
@@ -170,13 +192,13 @@
       });
     }
 
-    /** Save as…: a file chosen in the browser's own dialog, which asks before one is replaced; the draft is then kept in it. */
+    /** Save as…: a file chosen in the browser's own dialog, which asks before one is replaced; the draft is then kept in it. Null when the browser won't show it here. */
     function saveAs(id, name, content) {
       return pick(function () { return pickers.save({ suggestedName: name, types: SAVED_AS }); }, function (handle) {
         return inTurn(async function () {
           try {
-            var now = await put(handle, content);
-            keep(id, { handle: handle, seen: { print: now.print, at: now.at, size: now.size } });
+            await write(handle, content);
+            keep(id, { handle: handle, seen: wrote(content) });
             return { ok: true, canceled: false, filePath: handle.name };
           } catch (err) {
             return failure(err, handle.name);
@@ -200,6 +222,9 @@
       read: read,
       draftsIn: draftsIn,
       changed: changed,
+      found: found,
+      unanswered: unanswered,
+      keepMine: keepMine,
       save: save,
       saveAs: saveAs,
       mark: mark

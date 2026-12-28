@@ -120,6 +120,11 @@ test('a file changed meanwhile is not written over by Save: the writer is asked,
   pick.file.outside('# Quarterly report\n\nTheirs again.\n');
   await comeBack(ctx);
   assert.equal(alertShown(ctx), true, 'noticed on coming back');
+  await press(ctx, 'menuSaveMd');
+  await press(ctx, 'menuSaveMd');
+  assert.doesNotMatch(pick.file.text, /Mine too/, 'Save writes nothing while the question stands');
+  assert.equal(alertShown(ctx), true);
+  assert.match(status(ctx), /report\.md not updated/);
   await choose(ctx, 'Keep mine');
   await press(ctx, 'menuSaveMd');
   assert.match(pick.file.text, /Mine too\./);
@@ -198,6 +203,49 @@ test('a draft of no file downloads as before; Save as… asks where; a picker cl
   await press(ctx, 'menuSaveMdAs');
   assert.match(status(ctx), /^Saved to new\.md/);
   assert.equal(pick.downloads.length, 1);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Save pressed twice on a changed file, no changes of the draft\'s own: Load still brings it up to date in place', async function () {
+  var pick = {};
+  var ctx = await opened(pick);
+  var id = ctx.App.getDoc().id;
+  pick.file.outside('# Quarterly report\n\nTheirs.\n');
+  ctx.doc.getElementById('menuSaveMd').click();
+  await press(ctx, 'menuSaveMd');
+  assert.match(pick.file.text, /Theirs/);
+  await choose(ctx, 'Load');
+  assert.equal(ctx.App.getDoc().id, id);
+  assert.match(status(ctx), /^Saved to report\.md/);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a held file that came back reviewed is not written over from the draft it was, after Load either', async function () {
+  var pick = {};
+  var ctx = await opened(pick);
+  var id = ctx.App.getDoc().id;
+  var reviewed = '# Quarterly report\n\nAs it is {++now ++}on disk.\n';
+  pick.file.outside(reviewed);
+  await comeBack(ctx);
+  await choose(ctx, 'Load');
+  assert.notEqual(ctx.App.getDoc().id, id);
+  ctx.App.switchDraft(id);
+  await type(ctx, ' Mine.');
+  await press(ctx, 'menuSaveMd');
+  assert.equal(pick.file.text, reviewed);
+  assert.match(alertBox(ctx).textContent, /report\.md changed outside Write_On/);
+  await choose(ctx, 'Keep mine');
+  await press(ctx, 'menuSaveMd');
+  assert.match(pick.file.text, /Mine\./, 'the writer has now chosen');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('Save as… where the browser won\'t show its picker downloads, and says so', async function () {
+  var pick = { file: disk.fileOf('a.md', ''), error: 'SecurityError' };
+  var ctx = await open(pick);
+  await press(ctx, 'menuSaveMdAs');
+  assert.equal(pick.downloads.length, 1);
+  assert.match(ctx.doc.getElementById('toastContainer').textContent, /Downloaded .*\.md: this browser can’t ask where to save here/);
   await appDom.closeApp(ctx.dom);
 });
 

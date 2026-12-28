@@ -10,7 +10,11 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var path = require('node:path');
 var pathToFileURL = require('node:url').pathToFileURL;
+var fs = require('node:fs');
 var kit = require('./helpers/chromium.js');
+var published = require('../server/lib/page-drawings.js');
+require('../src/bytes.js');
+var drawings = require('../src/drawings.js');
 
 var app = kit.hostedApp();
 var FILE = pathToFileURL(path.resolve(__dirname, '..', 'write_on.html')).href;
@@ -108,7 +112,9 @@ test('opened as a file with no network, the bundle loads as one script, and a dr
     assert.ok(first.width > 100 && first.height > 50, 'the result says how large the figure is');
     assert.equal(await s.page.evaluate(function (svg) { return window.WriteOnDrawing.isDrawing(svg); }, first.svg), true);
     assert.deepEqual(await shapesIn(s.page, first.svg), [['rectangle', ''], ['text', 'Hello drawing']]);
-    assert.match(first.svg, /@font-face\s*\{\s*font-family:\s*Virgil;\s*src:\s*url\(data:font\/woff2;base64,/, 'the lettering travels inside the SVG');
+    assert.match(first.svg, /@font-face\s*\{\s*font-family:\s*Excalifont;\s*src:\s*url\(data:font\/woff2;base64,/, 'the lettering travels inside the SVG');
+    var sent = drawings.forPage({ dataUri: 'data:image/svg+xml;base64,' + Buffer.from(first.svg).toString('base64') });
+    assert.equal(published.safe(Buffer.from(sent.svg.split(',')[1], 'base64').toString('utf8')), true, 'a published page takes the drawing as SVG, its faces and all (ADR 0077)');
     assert.deepEqual(addressesIn(first.svg), [], 'the SVG names no address on the network');
     assert.equal(await s.page.evaluate(function () { return document.querySelectorAll('.wo-drawing').length; }), 0, 'Done takes the drawing place away');
 
@@ -134,6 +140,30 @@ test('opened as a file with no network, the bundle loads as one script, and a dr
     assert.ok(png.size > 2000);
 
     assert.deepEqual(s.seen.requests, [FILE, new URL('drawing/write-on-drawing.js', FILE).href], 'two files in all: the page and the bundle');
+    assert.deepEqual(s.seen.elsewhere, []);
+    assert.deepEqual(s.seen.problems, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('a drawing made in Virgil keeps its lettering when it is opened and saved again; words added to it are in Excalifont', async function () {
+  var old = fs.readFileSync(path.join(__dirname, 'fixtures', 'drawing-virgil.svg'), 'utf8');
+  var s = await openPage(FILE, 'file:');
+  try {
+    await loadBundle(s.page);
+    await openDrawing(s.page, { svg: old });
+    await s.page.keyboard.press('t');
+    await s.page.mouse.click(300, 550);
+    await s.page.keyboard.type('Added since');
+    await s.page.keyboard.press('Escape');
+    var saved = await finish(s.page, 'done');
+    var faces = await s.page.evaluate(function (svg) {
+      return Array.from(new DOMParser().parseFromString(svg, 'image/svg+xml').querySelectorAll('text')).map(function (t) {
+        return [t.textContent, t.getAttribute('font-family').split(',')[0]];
+      });
+    }, saved.svg);
+    assert.deepEqual(faces, [['Made in Virgil', 'Virgil'], ['Added since', 'Excalifont']]);
     assert.deepEqual(s.seen.elsewhere, []);
     assert.deepEqual(s.seen.problems, []);
   } finally {

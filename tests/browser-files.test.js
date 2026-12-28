@@ -54,14 +54,67 @@ test('two saves at once: the second waits, and is not taken for a change', async
   assert.equal(file.text, 'three');
 });
 
-test('a file changed outside is not written over: it is said once, and the next Save writes', async function () {
+test('a file changed outside is not written over until the writer answers, however often Save is pressed', async function () {
   var file = fileOf('report.md', 'one');
   var files = await opened(file);
   file.text = 'uno'; // the same size, and the time not moved: its words are still read before a write
   assert.deepEqual(await files.save('d1', 'mine'), { ok: true, changed: true, filePath: 'report.md' });
   assert.deepEqual([file.text, file.writes], ['uno', 0]);
+  assert.equal((await files.save('d1', 'mine')).changed, true, 'pressed again, unanswered: still not written');
+  assert.deepEqual([file.text, file.writes, files.unanswered('d1')], ['uno', 0, true]);
+  file.outside('due');
+  files.keepMine('d1');
+  assert.equal((await files.save('d1', 'mine')).changed, true, 'the answer was about the file as it was shown');
+  files.keepMine('d1');
+  assert.equal(files.unanswered('d1'), false);
   assert.equal((await files.save('d1', 'mine')).canceled, false);
   assert.equal(file.text, 'mine');
+  files.keepMine('d1');
+  files.keepMine('other');
+  assert.equal(files.unanswered('other'), false);
+});
+
+test('two saves at once on a file changed outside: neither writes', async function () {
+  var file = fileOf('report.md', 'one');
+  var files = await opened(file);
+  file.outside('theirs');
+  var both = await Promise.all([files.save('d1', 'two'), files.save('d1', 'three')]);
+  assert.deepEqual(both.map(function (r) { return Boolean(r.changed); }), [true, true]);
+  assert.deepEqual([file.text, file.writes], ['theirs', 0]);
+});
+
+test('noticed on coming back, then Save at once: not written; the file put back as it was, Save writes', async function () {
+  var file = fileOf('report.md', 'one');
+  var files = await opened(file);
+  file.outside('theirs');
+  assert.equal(await files.changed('d1'), true);
+  assert.equal((await files.save('d1', 'mine')).changed, true);
+  file.outside('one');
+  assert.equal((await files.save('d1', 'mine')).canceled, false);
+});
+
+test('a write between Save\'s and the next look is the other program\'s; a file that can\'t be read again was still written', async function () {
+  var file = fileOf('report.md', 'one');
+  var files = await opened(file);
+  file.closed = function () { file.outside('theirs'); };
+  assert.equal((await files.save('d1', 'mine')).canceled, false);
+  file.closed = null;
+  assert.equal((await files.save('d1', 'mine again')).changed, true);
+  assert.equal(file.text, 'theirs');
+  files.keepMine('d1');
+  file.closed = function () { file.fail.getFile = 'NotFoundError'; };
+  assert.equal((await files.save('d1', 'mine')).ok, true);
+  file.closed = null;
+  file.fail = {};
+  assert.equal(await files.changed('d1'), false, 'and its own words are not a change');
+});
+
+test('words a browser writes its own way are not taken for a change', async function () {
+  var file = fileOf('report.md', 'one');
+  var files = await opened(file);
+  await files.save('d1', '\ufeffa \ud800 b');
+  file.outside('a \ufffd b');
+  assert.equal(await files.changed('d1'), false);
 });
 
 test('on coming back a change is noticed once, and an untouched file is not read', async function () {

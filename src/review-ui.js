@@ -3,25 +3,50 @@
  * part (ADR 0037): app.js calls install(app) once. A .md opened or words pasted with a reviewer's
  * marks in them come in as takes, ghosted words and margin notes, and a notice says how many, with
  * Take all and Refuse all; one by one they are taken as any take or ghost is. What the marks become,
- * and the words, are src/critic-read.js. The notice lasts until it is closed or the page is.
+ * and the words, are src/critic-read.js; which of the draft's pieces are the reviewer's is held here,
+ * in memory, and followed at every save (src/review-marks.js). It lasts until the notice is closed.
  */
 (function (root) {
   'use strict';
 
   var Core = root.WriteOnCore;
   var CriticRead = root.WriteOnCriticRead;
+  var FileStatus = root.WriteOnFileStatus;
+  var ReviewMarks = root.WriteOnReviewMarks;
 
   function install(app) {
-    /** Every change of `review` still open in the draft settled, as one undo step. */
-    function settleAll(id, review, taken) {
-      app.fileUi.closeNotice();
-      var doc = app.draftById(id);
+    var open = []; // the reviews whose notice stands: { id: the draft's, held, known: what was held at each state of the draft }
+
+    /** A short mark of the draft's words as they are: equal when an Undo brings them back. */
+    function stateOf(doc) {
+      return FileStatus.fingerprint(JSON.stringify(doc.blocks.map(function (b) { return [b.id, b.type, b.variants]; })));
+    }
+
+    /** What is the reviewer's in the draft as it is now: as it was held when the draft was last so, an Undo's return, or followed from the last change. */
+    function followOne(review, doc) {
+      var state = stateOf(doc);
+      if (!review.known[state]) review.known[state] = ReviewMarks.follow(review.held, doc.blocks, Core);
+      review.held = review.known[state];
+    }
+
+    /** The draft is being saved: each open review of it goes on with it. */
+    function follow() {
+      open.forEach(function (review) {
+        var doc = app.draftById(review.id);
+        if (doc) followOne(review, doc);
+      });
+    }
+
+    /** Every change of `review` still open in the draft settled, as one undo step. False when the draft can't be changed: the notice then stays. */
+    function settleAll(review, taken) {
+      var doc = app.draftById(review.id);
       if (!doc || (doc.meta && doc.meta.deletedAt)) return void app.showToast('That draft is no longer in the Library');
-      if (app.activeDoc() !== doc) app.switchDraft(id);
+      if (app.activeDoc() !== doc) app.switchDraft(review.id);
       if (app.state.sourceMode) app.toggleSourceMode(); // what was typed there first
-      if (app.finishUi.refuses()) return;
+      if (app.finishUi.refuses()) return false;
       doc = app.activeDoc();
-      var left = CriticRead.settle(doc.blocks, review.made, taken, Core);
+      followOne(review, doc);
+      var left = ReviewMarks.settle(doc.blocks, review.held, taken, Core);
       if (!left.count) return void app.showToast('No changes are left to choose');
       app.pushUndoSnapshot();
       doc.blocks = left.blocks;
@@ -30,34 +55,49 @@
       app.showToast(CriticRead.settledWords(left.count, taken));
     }
 
-    /** Say what a reading brought into the draft `doc`, with the two that settle every change. */
-    function tell(doc, review) {
-      if (!CriticRead.found(review)) return;
-      var all = review.made.length ? [
-        { label: 'Take all', run: function () { settleAll(doc.id, review, true); } },
-        { label: 'Refuse all', run: function () { settleAll(doc.id, review, false); } }
+    /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's, with the two that settle every change. */
+    function tell(doc, read, held) {
+      var review = { id: doc.id, held: held, known: {} };
+      review.known[stateOf(doc)] = held;
+      open.push(review);
+      function done(then) {
+        return function () {
+          if (then && then() === false) return;
+          open.splice(open.indexOf(review), 1);
+          close();
+        };
+      }
+      var all = ReviewMarks.count(held) ? [
+        { label: 'Take all', run: done(function () { return settleAll(review, true); }) },
+        { label: 'Refuse all', run: done(function () { return settleAll(review, false); }) }
       ] : [];
-      app.fileUi.notice(CriticRead.words(review), all.concat({ label: 'Close', run: app.fileUi.closeNotice }));
+      var close = app.fileUi.notice(CriticRead.words(read), all.concat({ label: 'Close', run: done() }));
     }
 
     function read(text) {
       return CriticRead.read(text, Core);
     }
 
+    /** A file's text read (`review`) and shown as the draft `doc`: its marks said, when it has any. `marked` is the same draft with them still marked. */
+    function opened(doc, review, marked) {
+      if (CriticRead.found(review)) tell(doc, review, ReviewMarks.claim(doc.blocks, marked.blocks, Core));
+    }
+
     /** Pasted text with its marks read, and said once the words are in the draft. */
     function pasted(text) {
       var review = read(text);
       if (CriticRead.found(review)) {
-        var before = JSON.stringify(app.activeDoc().blocks);
+        var before = JSON.parse(JSON.stringify(app.activeDoc().blocks));
         setTimeout(function () {
           var doc = app.activeDoc();
-          if (doc && JSON.stringify(doc.blocks) !== before) tell(doc, review);
+          if (!doc || JSON.stringify(doc.blocks) === JSON.stringify(before)) return;
+          tell(doc, review, ReviewMarks.claimPasted(before, doc.blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core));
         }, 0);
       }
       return review.text;
     }
 
-    return { read: read, tell: tell, found: CriticRead.found, pasted: pasted };
+    return { read: read, opened: opened, found: CriticRead.found, pasted: pasted, follow: follow };
   }
 
   root.WriteOnReviewUi = { install: install };

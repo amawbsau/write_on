@@ -8,6 +8,7 @@ scripts/build-drawing.js; see docs/adr/0044.
 Assistant: SIL OFL 1.1. Copyright 2020 The Assistant Project Authors (https://github.com/hafontia/Assistant).
 Cascadia: SIL OFL 1.1. Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code.
 ComicShanns: MIT. Copyright (c) 2018 Shannon Miwa and contributors.
+Excalifont: SIL OFL 1.1. Copyright (c) 2024 by Excalidraw.
 Lilita: SIL OFL 1.1. Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz), with Reserved Font Name Lilita.
 Nunito: SIL OFL 1.1. Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito).
 Virgil: SIL OFL 1.1. Copyright (c) 2021 - Present, Ellinor Rapp, with Reserved Font Name Virgil.

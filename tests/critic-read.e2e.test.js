@@ -32,6 +32,11 @@ async function press(ctx, label) {
   Array.from(box(ctx).querySelectorAll('button')).filter(function (b) { return b.textContent === label; })[0].click();
   await wait();
 }
+/** A save, as any change asks for one. */
+function save(ctx) {
+  ctx.doc.getElementById('docTitleInput').dispatchEvent(new ctx.win.Event('input', { bubbles: true }));
+  return wait(260);
+}
 function toasts(ctx) { return ctx.doc.getElementById('toastContainer').textContent; }
 
 function paste(ctx, editable, text) {
@@ -115,6 +120,64 @@ test('from Source, what was typed there is kept; a finished draft is left as it 
   var before = variants(ctx);
   await press(ctx, 'Take all');
   assert.deepEqual(variants(ctx), before);
+  assert.match(said(ctx), /3 changes/, 'and the notice stays');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the writer\'s own takes and ghosts of the same words are never the reviewer\'s', async function () {
+  var ctx = await open();
+  await openFile(ctx, '# Notes\n\nA {~~very~~} long {a || >b} start.\n', 'notes.md');
+  await paste(ctx, ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable'), ' Not {--very--} {~~a~>b~~}.');
+  assert.match(said(ctx), /2 changes\./);
+  var p = ctx.App.getDoc().blocks[1];
+  p.variants[0] = p.variants[0].replace('A ', 'My {~~very~~} ');
+  await save(ctx);
+  await press(ctx, 'Take all');
+  assert.equal(variants(ctx)[1], 'My {~~very~~} {~~very~~} long {a || >b} start. Not b.');
+  await appDom.closeApp(ctx.dom);
+});
+
+test('one settled by hand and undone is the reviewer\'s again', async function () {
+  var ctx = await open();
+  await openFile(ctx, '# Report\n\nIt is {--very--} cheap.\n');
+  ctx.doc.querySelector('#pageView .wo-ghost').click();
+  ctx.doc.getElementById('ghostRestoreBtn').click();
+  await save(ctx);
+  assert.equal(variants(ctx)[1], 'It is very cheap.');
+  ctx.App.performUndo();
+  await wait();
+  await press(ctx, 'Take all');
+  assert.equal(variants(ctx)[1], 'It is cheap.');
+  assert.match(toasts(ctx), /Took 1 change/);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a save, a failed save and another notice leave the review\'s notice to come back', async function () {
+  var answer = { ok: true, canceled: false, filePath: '/home/ann/kept.md' };
+  var menu;
+  var ctx = await open({
+    beforeParse: function (win) {
+      win.electronAPI = { onMenuAction: function (cb) { menu = cb; }, saveFile: function () { return Promise.resolve(answer); } };
+    }
+  });
+  await openFile(ctx, REVIEWED);
+  menu('save-md-as');
+  await wait(80);
+  assert.match(said(ctx), /3 changes/, 'after a save');
+  answer = { ok: false, reason: 'ENOSPC', filePath: '/home/ann/kept.md' };
+  menu('save-md');
+  await wait(80);
+  assert.match(said(ctx), /the disk is full/);
+  assert.deepEqual(labels(ctx), ['Save as…', 'Dismiss']);
+  await openFile(ctx, '# Second\n\nIt {++is++}.\n');
+  assert.match(said(ctx), /the disk is full/, 'a failure unanswered stays in front');
+  await press(ctx, 'Dismiss');
+  assert.match(said(ctx), /1 change\./);
+  await press(ctx, 'Close');
+  assert.match(said(ctx), /3 changes/, 'the first review\'s is still there');
+  await press(ctx, 'Refuse all');
+  assert.equal(variants(ctx)[0], 'Report');
+  assert.equal(said(ctx), '');
   await appDom.closeApp(ctx.dom);
 });
 

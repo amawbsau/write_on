@@ -150,7 +150,7 @@
       app.fileUi.written(doc);
       saveToStorage();
       showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
-      app.reviewUi.tell(doc, review);
+      app.reviewUi.opened(doc, review, parseOpenedMarkdown(review.marked, null));
       return doc;
     }
 
@@ -164,12 +164,17 @@
       var defaultName = safeFilename(doc.title, 'md');
       state.lastExport = { kind: 'working-md', filename: defaultName, data: content };
 
+      function download(why) {
+        triggerBrowserDownload(defaultName, content, MD_MIME);
+        showToast('Downloaded working file ' + defaultName + why);
+      }
+
       if (app.fileUi.writes(doc, saveAs)) {
         var res = await app.fileUi.save(doc, {
           filePath: saveAs ? null : doc.filePath,
           defaultName: defaultName,
           content: content
-        }, saveAs);
+        }, saveAs, function () { download(': this browser can’t ask where to save here'); });
         if (res && !res.canceled && res.filePath) {
           doc.filePath = res.filePath;
           saveToStorage();
@@ -178,12 +183,8 @@
         return content;
       }
 
-      if (isStandaloneWebApp()) {
-        await shareAndSay(defaultName, content, MD_MIME, 'Downloaded working file ' + defaultName);
-      } else {
-        triggerBrowserDownload(defaultName, content, MD_MIME);
-        showToast('Downloaded working file ' + defaultName);
-      }
+      if (isStandaloneWebApp()) await shareAndSay(defaultName, content, MD_MIME, 'Downloaded working file ' + defaultName);
+      else download('');
       saveToStorage();
       return content;
     }
