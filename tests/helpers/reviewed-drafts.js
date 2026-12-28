@@ -6,6 +6,7 @@
 // the same drafts.
 var Core = require('../../src/core.js');
 var Marks = require('../../src/review-marks.js');
+var Tables = require('../../src/tables.js');
 
 var NOTE = /\[[^[\]]*(?:\[[^[\]]*\][^[\]]*)*\]\{\.marginnote\}/g;
 
@@ -311,11 +312,12 @@ function sideFault(want, real) {
   return saved(real, true) === saved(meant, false) ? '' : 'saved ' + JSON.stringify(saved(real, true)) + '\n not ' + JSON.stringify(saved(meant, false));
 }
 
-/** Whether blocks, notes and all, are read again as they are from the .md they are saved as: every field but the id. */
+/** Whether blocks, notes and all, are read again as they are from the .md they are saved as: every field but the id, and the spaces at a block's edges and a line's start, which are never saved. */
 function lasts(blocks) {
+  function edged(b) { return b.type === 'code' || b.type === 'table' ? b.variants : b.variants.map(function (v) { return v.trim().replace(/\n[ \t]+/g, '\n'); }); }
   function plain(list) {
     return list.filter(function (b) { return b.type !== 'p' || b.ghosted || b.fullwidth || b.variants.join(''); })
-      .map(function (b) { return JSON.stringify(Object.assign({ indent: 0, start: 1 }, b, { id: '' }), Object.keys(b).concat('indent', 'start').sort()); }).join('\n');
+      .map(function (b) { return JSON.stringify(Object.assign({ indent: 0, start: 1 }, b, { id: '', variants: edged(b) }), Object.keys(b).concat('indent', 'start').sort()); }).join('\n');
   }
   return plain(Core.parseWorkingMarkdown(Core.writeBlocks(blocks)).blocks) === plain(blocks);
 }
@@ -335,6 +337,10 @@ function lasting(parts, review) {
   var was = lasts(blocks);
   var settled = [false, true].map(function (taken) { return Marks.settleSafely(blocks, held, taken, Core); });
   var fault = steady && !was ? 'what was read is another thing once saved' : '';
+  var loose = blocks.some(function (b) {
+    return b.type === 'table' && Tables.parse(b.variants[0]).rows.some(function (row) { return /\|(?: *\[[^\]]*\]\{\.marginnote\})+ *$/.test(row[row.length - 1]); });
+  });
+  if (loose) fault = 'a note after a row\'s last pipe';
   settled.forEach(function (out, i) {
     if (was && !lasts(out.blocks)) fault = fault || (i ? 'taken' : 'refused') + ', another thing once saved: ' + Core.writeBlocks(out.blocks);
     if (out.count + out.byHand !== review.changes) fault = fault || 'settled ' + out.count + ' and left ' + out.byHand + ' of ' + review.changes;
@@ -342,4 +348,61 @@ function lasting(parts, review) {
   return { fault: fault, steady: steady, byHand: settled[0].byHand + settled[1].byHand };
 }
 
-module.exports = { maker: maker, textOf: textOf, faultIn: faultIn, lasting: lasting };
+/** Every single choice in a reading: each piece of the reviewer's, each wording it can be left as. { at, md, text }: the block, its text and what it becomes. */
+function singles(blocks, held) {
+  var out = [];
+  blocks.forEach(function (b, at) {
+    if (!Marks.count([held[at]])) return;
+    var tokens = Core.parseInlineTokens(b.variants[b.activeVariant || 0]);
+    tokens.forEach(function (tok, i) {
+      var left = tok.kind === 'alt' ? tok.options : tok.kind === 'ghost' ? [tok.text, ''] : [];
+      left.forEach(function (words) {
+        out.push({ at: at, md: b.variants[b.activeVariant || 0], text: Core.serializeInlineTokens(tokens.map(function (t, k) { return k === i ? { kind: 'text', value: words } : t; })) });
+      });
+    });
+  });
+  return out;
+}
+
+/** The single choices of a reading that are held back (src/review-marks.js), out of how many: { held, of }. */
+function heldBack(review) {
+  var blocks = Core.parseWorkingMarkdown(review.text).blocks;
+  var held = Marks.claim(blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core);
+  var all = singles(blocks, held);
+  return { of: all.length, held: all.filter(function (one) { return Marks.holdsBack(blocks, held, one.at, one.text, Core); }) };
+}
+
+/** Drafts as a reviewer leaves them: sentences in every kind of paragraph, words struck, added, replaced and remarked on at their edges and between, whole sentences and paragraphs too. */
+function ordinary(seed) {
+  var words = 'It is a plain day and the ropes were wet so we went home early to eat bread by the fire'.split(' ');
+  var state = seed;
+  function next(n) {
+    state = (Math.imul(state, 1103515245) + 12345) >>> 0;
+    return (state >>> 8) % n;
+  }
+  function pick(list) { return list[next(list.length)]; }
+  function some(n) { return Array.from({ length: n }, function () { return pick(words); }).join(' '); }
+  function mark() {
+    var a = some(1 + next(3));
+    return pick(['{++' + a + '++}', '{--' + a + '--}', '{~~' + a + '~>' + some(1 + next(3)) + '~~}', '{>>' + a + '?<<}', '{==' + a + '==}{>>Why?<<}', '{++' + a + '.++}', '{--' + a + '.--}']);
+  }
+  function sentence() {
+    var parts = [];
+    for (var n = 1 + next(4); n > 0; n -= 1) parts.push(next(2) ? mark() : some(1 + next(4)));
+    return parts.join(' ') + pick(['', '', '.', ' ' + mark()]);
+  }
+  function block() {
+    var s = sentence;
+    return pick([s, s, s, function () { return '# Day ' + s(); }, function () { return '- One ' + s() + '\n- ' + s() + '\n- Three'; }, function () { return '1. One ' + s() + '\n2. Two ' + s(); },
+      function () { return '- a\n    - b ' + s() + '\n- c'; }, function () { return '> It said ' + s(); }, function () { return '| a | b |\n|---|---|\n| c ' + s() + ' | d ' + s() + ' |'; },
+      function () { return '{++' + some(4) + '.++}'; }, function () { return '{--' + some(4) + '.--}'; }, function () { return '{++' + pick(['# ', '## ', '> ', '- ']) + some(2) + '++}'; }, function () { return '{--' + pick(['## ', '> ']) + some(2) + '--}'; },
+      function () { return '- a\n{++- ' + some(2) + '\n++}- b'; }, function () { return 'One \\\n' + s(); }])();
+  }
+  return function () {
+    var out = 'Start.';
+    for (var n = 1 + next(4); n > 0; n -= 1) out += '\n\n' + block();
+    return out + '\n';
+  };
+}
+
+module.exports = { ordinary: ordinary, heldBack: heldBack, maker: maker, textOf: textOf, faultIn: faultIn, lasting: lasting };

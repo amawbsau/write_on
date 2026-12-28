@@ -350,6 +350,13 @@ test('where the whole does not hold, the stretch it fails at is left; then all; 
   assert.equal(fallen(3, function () { return false; })[0], 'typed');
 });
 
+test('a comment after a row\'s last pipe is a note in the last cell', function () {
+  function rows(md) { return blocksOf(read(md).text)[0].variants[0].split('\n'); }
+  assert.deepEqual(rows('| a | b |\n|---|---|\n| c | d |{>>why<<}\n| e | f | {>>so<<}{>>and<<}').map(function (row) { return row.trim(); }), ['| a | b |', '|---|---|', '| c | d[why]{.marginnote} |', '| e | f[so]{.marginnote}[and]{.marginnote} |']);
+  assert.equal(rows('| a | b |{>>why<<}\n|---|---|\n| c | d |')[0], '| a | b[why]{.marginnote} |');
+  assert.equal(read('a |{>>why<<} b\n\nor |{>>so<<}').text, 'a |[why]{.marginnote} b\n\nor |[so]{.marginnote}');
+});
+
 test('a hundred thousand odd letters in a mark are read at once', function () {
   var from = process.cpuUsage();
   read('{>>' + new Array(20001).join('$&*([') + '<<}\n| a |\n|---|');
@@ -361,6 +368,8 @@ test('a file whose marks can\'t be read safely is put in as typed, and says so',
   var words = Read.words({ changes: 0, comments: 0, ghosted: 0, plain: 3, moved: 0, unsafe: true }, 0);
   assert.equal(words, 'This file has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: 3 marks.');
   assert.equal(Read.settledWords(2, true, 0, 1), 'Took 2 changes; 1 change is left for you to do by hand, since once saved it would change the text round it');
+  assert.equal(Read.settledWords(5, true, 0, 1, 1), 'Took 5 changes; 1 change is left for you to do by hand, since once saved it would change the text round it; 1 more is left unchecked, since there were too many to check: choose it by hand');
+  assert.equal(Read.settledWords(0, true, 0, 20, 3), '20 changes are left for you to do by hand, since once saved they would change the text round them; 3 more are left unchecked, since there were too many to check: choose them by hand');
   assert.equal(Read.settledWords(0, false, 0, 2), '2 changes are left for you to do by hand, since once saved they would change the text round them');
 });
 

@@ -56,12 +56,12 @@
       followOne(review, doc);
       var left = ReviewMarks.settleSafely(doc.blocks, review.held, taken, Core);
       end(review); // before the save, which would take the writer's own marks for ones that were lost
-      if (!left.count) return void app.showToast(CriticRead.settledWords(0, taken, review.unsure, left.byHand));
+      if (!left.count) return void app.showToast(CriticRead.settledWords(0, taken, review.unsure, left.byHand, left.unlooked));
       app.pushUndoSnapshot();
       doc.blocks = left.blocks;
       app.renderPageBlocks();
       app.saveToStorage();
-      app.showToast(CriticRead.settledWords(left.count, taken, review.unsure, left.byHand));
+      app.showToast(CriticRead.settledWords(left.count, taken, review.unsure, left.byHand, left.unlooked));
     }
 
     /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's, with the two that settle every change. */
@@ -99,14 +99,12 @@
     function allows(blockId, text) {
       var doc = app.activeDoc();
       var at = doc.blocks.findIndex(function (b) { return b.id === blockId; });
-      var review = open.filter(function (r) { return r.id === doc.id && r.read.changes; })[0];
-      if (!review || at === -1) return true;
-      followOne(review, doc);
-      var after = doc.blocks.slice();
-      var block = after[at];
-      after[at] = Object.assign({}, block, { variants: block.variants.map(function (v, i) { return i === block.activeVariant ? text : v; }) });
-      var isReviewers = ReviewMarks.count(ReviewMarks.follow(review.held, after, Core)) < ReviewMarks.count(review.held);
-      if (!isReviewers || ReviewMarks.reloads(after, Core) || !ReviewMarks.reloads(doc.blocks, Core)) return true;
+      var isHeld = at !== -1 && open.some(function (review) {
+        if (review.id !== doc.id || !review.read.changes) return false;
+        followOne(review, doc);
+        return ReviewMarks.holdsBack(doc.blocks, review.held, at, text, Core);
+      });
+      if (!isHeld) return true;
       app.showToast('Left as it is: once saved, this would change the text round it. Change it by hand');
       return false;
     }

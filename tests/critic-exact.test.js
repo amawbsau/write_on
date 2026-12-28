@@ -39,3 +39,15 @@ test('made-up drafts, marks at every place: refused, the writer\'s text; taken, 
   assert.ok(seen.unsteady < drafts / 5 && seen.some + seen.none + seen.typed + seen.byHand < drafts / 100, 'and little falls back: ' + JSON.stringify(seen));
   assert.ok(seen.read > drafts / 10 && seen.changes > drafts / 2 && seen.comments > drafts / 2, 'and enough is read: ' + JSON.stringify(seen));
 });
+
+test('in a draft as reviewers leave them, no single choice is ever held back', function () {
+  var make = Drafts.ordinary(Number(process.env.CRITIC_SEED || 259));
+  var of = 0;
+  for (var i = 0; i < 1500; i += 1) {
+    var given = make();
+    var choices = Drafts.heldBack(Read.read(given, Core));
+    of += choices.of;
+    assert.equal(choices.held.length, 0, JSON.stringify(given) + ' → ' + JSON.stringify(choices.held[0]));
+  }
+  assert.ok(of > 5000, of + ' choices');
+});

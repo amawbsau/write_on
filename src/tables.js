@@ -316,6 +316,7 @@
   var WriteOnTables = {
     readAt: readAt,
     isTable: isTable,
+    rowCells: rowCells,
     parse: parse,
     serialize: serialize,
     blank: blank,

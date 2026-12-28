@@ -31,6 +31,7 @@
   var MOST_IN_ONE = 12; // marks looked for one by one in a stretch that doesn't come out, then the rest is left
   var LONG = 40000; // letters in a stretch where only one is looked for
   var MOST_STRETCHES = 8; // the same for stretches, in the text
+  var NOTES = /\uE012[^\uE012]*\uE012/g; // a note made for the reviewer, with the marks round it
   var MOST_LEFT = 4; // stretches left one by one when the whole, looked at last, isn't what it should be
 
   /* Making the pieces ---------------------------------------------------------------------- */
@@ -249,6 +250,13 @@
     return cells.reduce(function (n, cell) { return n + held(cell); }, 0) === held(block.variants[0]);
   }
 
+  /** Whether no note of the reviewer's is a cell of its own, after a row's last pipe: `block` still has the marks round those. */
+  function rowsHold(block) {
+    return block.type !== 'table' || block.variants[0].indexOf(Marks.NOTE) === -1 || block.variants[0].split('\n').every(function (line) {
+      return (Tables.rowCells(line) || []).length === (Tables.rowCells(line.replace(NOTES, '')) || []).length;
+    });
+  }
+
   /** Whether the marks that stand in `marked` leave it, once taken out, the text it is with them, block for block, each a block that is read again as it is. */
   function readsAlike(blocks, marked) {
     return blocks.length === marked.length && blocks.every(function (b, i) {
@@ -272,7 +280,7 @@
     var meant = sides.map(function (side) { return blocksOf(side, Core); });
     // Only text that is itself read again as it is once saved can be asked to stay so.
     var steady = meant.map(function (side) { return Marks.reloads(side, Core); });
-    return blocks.every(function (b) { return cellsHold(b, Core); }) && (!steady[0] || !steady[1] || Marks.reloads(blocks, Core)) && [false, true].every(function (taken, i) {
+    return theirs.every(rowsHold) && blocks.every(function (b) { return cellsHold(b, Core); }) && (!steady[0] || !steady[1] || Marks.reloads(blocks, Core)) && [false, true].every(function (taken, i) {
       return Marks.bare(blocks, held, flags, taken, Core).join('\n') === Marks.storedAs(meant[i]).join('\n') &&
         (!steady[i] || Marks.reloads(Marks.settle(blocks, held, taken, Core).blocks, Core));
     });
@@ -304,6 +312,17 @@
     return comesOut(place.before + read.out + place.after, sides, read.made, read.notes, s.Core);
   }
 
+  /** Where a comment after a table row's last pipe goes: in the last cell, before that pipe, which is given; '' for any other mark. */
+  function lastPipe(s, u, lo) {
+    if (!u.marks.every(function (m) { return m.open === '{>>'; }) || !/^[ \t]*(?:\n|$)/.test(s.src.slice(u.end, u.end + 60))) return '';
+    return pipeAt(s.src.slice(Math.max(lo, s.src.lastIndexOf('\n', u.start - 1) + 1), u.start));
+  }
+
+  /** The pipe a table's row ends in, with the spaces round it; '' for a line that is no row. */
+  function pipeAt(row) {
+    return row.split('|').length > 2 ? /(?:[ \t]*\|[ \t]*)?$/.exec(row)[0] : '';
+  }
+
   /** The ways touching marks could be read, the plainest first: each gives a reading, or null. `lo` and `hi` are where the units beside it end. */
   function waysOf(s, u, lo, hi) {
     var said = u.marks.map(function (m) { return CriticMarks.meaning(s.src, m); });
@@ -318,7 +337,13 @@
       };
     }
     function alone(m) { return apart(m, said); }
-    return [way('', '', alone, false)].concat([['', ''], [front, ''], ['', back], [front, back]].map(function (beside) {
+    var pipe = lastPipe(s, u, lo);
+    function inCell(m) {
+      if (!pipe || !alone(m)) return false;
+      m.out += pipe;
+      return true;
+    }
+    return [way(pipe, '', inCell, false), way('', '', alone, false)].concat([['', ''], [front, ''], ['', back], [front, back]].map(function (beside) {
       return way(beside[0], beside[1], function (m) { return together(m, said, beside[0], beside[1]); }, false);
     }), way('', '', alone, true));
   }
@@ -329,6 +354,7 @@
     var noted = !u.saidAfter;
     var words = side('out');
     var core = words.trimEnd();
+    core = core.slice(0, core.length - pipeAt(core.slice(core.lastIndexOf('\n') + 1)).length);
     var read = {
       from: u.start, to: u.end, old: side('old'), now: side('now'),
       out: noted ? core + noteOf(MARKED) + words.slice(core.length) : words
@@ -672,12 +698,18 @@
     return said + movedWords(review.moved, review.plain, review.far);
   }
 
-  /** What Take all or Refuse all did, and how many changes it left: `unsure`, they can't be told from the writer's own marks; `byHand`, once saved they would make something else of the text. */
-  function settledWords(count, taken, unsure, byHand) {
-    var left = [];
-    if (unsure) left.push(plural(unsure, 'change') + (unsure === 1 ? ' is' : ' are') + ' left for you to choose');
-    if (byHand) left.push(plural(byHand, 'change') + (byHand === 1 ? ' is' : ' are') + ' left for you to do by hand, since once saved ' + (byHand === 1 ? 'it would change the text round it' : 'they would change the text round them'));
-    left = left.join('; ');
+  function leftWords(which, n, why) {
+    return n ? which + (n === 1 ? ' is' : ' are') + ' left' + why : '';
+  }
+
+  /** What Take all or Refuse all did, and how many changes it left: `unsure`, they can't be told from the writer's own marks; `byHand`, once saved they would make something else of the text; `unlooked`, there were too many of those to look at every one. */
+  function settledWords(count, taken, unsure, byHand, unlooked) {
+    var it = byHand === 1 ? 'it' : 'they';
+    var left = [
+      leftWords(plural(unsure || 0, 'change'), unsure, ' for you to choose'),
+      leftWords(plural(byHand || 0, 'change'), byHand, ' for you to do by hand, since once saved ' + it + ' would change the text round ' + (it === 'it' ? 'it' : 'them')),
+      leftWords(unlooked + ' more', unlooked, ' unchecked, since there were too many to check: choose ' + (unlooked === 1 ? 'it' : 'them') + ' by hand')
+    ].filter(Boolean).join('; ');
     if (!count) return left || 'No changes are left to choose';
     return (taken ? 'Took ' : 'Refused ') + plural(count, 'change') + (left ? '; ' + left : '');
   }

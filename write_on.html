@@ -18799,6 +18799,7 @@ module.exports = {
   var WriteOnTables = {
     readAt: readAt,
     isTable: isTable,
+    rowCells: rowCells,
     parse: parse,
     serialize: serialize,
     blank: blank,
@@ -22508,11 +22509,17 @@ module.exports = {
 
   /* Settling them safely ----------------------------------------------------------------------- */
 
-  /** Whether the blocks, saved and read again, are the same: kind, words, level, number. An empty paragraph is not saved. */
+  /** A text less what saving never keeps: the spaces at its edges, and those a line starts with; in a table, those at each row's edges. */
+  function kept(type, md) {
+    if (type === 'code') return md;
+    return type === 'table' ? md.replace(/^[ \t]+|[ \t]+$/gm, '') : md.trim().replace(/\n[ \t]+/g, '\n');
+  }
+
+  /** Whether the blocks, saved and read again, are the same: kind, words, level, number. An empty paragraph is not saved, nor are the spaces at a block's edges. */
   function reloads(blocks, Core) {
     function plain(list) {
-      return list.filter(function (b) { return b.type !== 'p' || b.ghosted || b.fullwidth || b.variants.join(''); }).map(function (b) {
-        return JSON.stringify([b.type, Boolean(b.ghosted), Boolean(b.fullwidth), b.variants, b.activeVariant || 0, b.indent || 0, b.start === undefined ? 1 : b.start, b.lang || '']);
+      return list.filter(function (b) { return b.type !== 'p' || b.ghosted || b.fullwidth || b.variants.join('').trim(); }).map(function (b) {
+        return JSON.stringify([b.type, Boolean(b.ghosted), Boolean(b.fullwidth), b.variants.map(function (md) { return kept(b.type, md); }), b.activeVariant || 0, b.indent || 0, b.start === undefined ? 1 : b.start, b.lang || '']);
       }).join('\n');
     }
     var md = Core.writeBlocks(blocks);
@@ -22543,7 +22550,7 @@ module.exports = {
 
   /**
    * settle(), but for the pieces that would make something else of the text once it is saved: those stay
-   * as they are, `byHand` of them, looked for by halves, MOST_BY_HAND at the most and then all the rest.
+   * as they are, `byHand` of them, looked for by halves. After MOST_BY_HAND the rest stay too, `unlooked` of them.
    */
   function settleSafely(blocks, given, taken, Core) {
     var held = copyOf(given);
@@ -22551,6 +22558,7 @@ module.exports = {
     var open = pieces(held).filter(function (p) { return p.role; });
     var roles = open.map(function (p) { return p.role; });
     var byHand = {};
+    var unlooked = 0;
     var good = 0;
     function upTo(n) {
       open.forEach(function (p, i) { p.role = i < n && !byHand[i] ? roles[i] : ''; });
@@ -22563,11 +22571,28 @@ module.exports = {
         if (upTo(half)) good = half;
         else bad = half;
       }
-      for (var i = good; i < (most > 0 ? good + 1 : open.length); i += 1) byHand[i] = true;
+      if (!most) {
+        unlooked = open.length - good;
+        break;
+      }
+      byHand[good] = true;
       good += 1;
     }
-    upTo(open.length);
-    return Object.assign(settle(blocks, held, taken, Core), { byHand: Object.keys(byHand).length });
+    upTo(open.length - unlooked);
+    return Object.assign(settle(blocks, held, taken, Core), { byHand: Object.keys(byHand).length, unlooked: unlooked });
+  }
+
+  /**
+   * Whether one choice, `text` for the wording that shows of the `at`th block, is to be held back: it
+   * settles a piece of the reviewer's, and the draft, read again as it is until then, wouldn't be after
+   * it. One that leaves the block with no words never is: it stays on the page, empty, to be used or removed.
+   */
+  function holdsBack(blocks, held, at, text, Core) {
+    if (!text.trim()) return false;
+    var after = blocks.slice();
+    var block = after[at];
+    after[at] = Object.assign({}, block, { variants: block.variants.map(function (v, i) { return i === (block.activeVariant || 0) ? text : v; }) });
+    return count(follow(held, after, Core)) < count(held) && !reloads(after, Core) && reloads(blocks, Core);
   }
 
   /* Comparing what they leave ------------------------------------------------------------------- */
@@ -22636,7 +22661,7 @@ module.exports = {
   var WriteOnReviewMarks = {
     MARK: MARK, ADDED: ADDED, MARK_WHOLE: MARK_WHOLE, ADDED_WHOLE: ADDED_WHOLE, NOTE: NOTE, UNHELD: UNHELD,
     bare: bare, notesIn: notesIn, reloads: reloads, settleSafely: settleSafely, storedAs: storedAs,
-    claim: claim, claimPasted: claimPasted, count: count, follow: follow, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
+    claim: claim, claimPasted: claimPasted, count: count, follow: follow, holdsBack: holdsBack, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
   };
 
   root.WriteOnReviewMarks = WriteOnReviewMarks;
@@ -23429,6 +23454,7 @@ module.exports = {
   var MOST_IN_ONE = 12; // marks looked for one by one in a stretch that doesn't come out, then the rest is left
   var LONG = 40000; // letters in a stretch where only one is looked for
   var MOST_STRETCHES = 8; // the same for stretches, in the text
+  var NOTES = /\uE012[^\uE012]*\uE012/g; // a note made for the reviewer, with the marks round it
   var MOST_LEFT = 4; // stretches left one by one when the whole, looked at last, isn't what it should be
 
   /* Making the pieces ---------------------------------------------------------------------- */
@@ -23647,6 +23673,13 @@ module.exports = {
     return cells.reduce(function (n, cell) { return n + held(cell); }, 0) === held(block.variants[0]);
   }
 
+  /** Whether no note of the reviewer's is a cell of its own, after a row's last pipe: `block` still has the marks round those. */
+  function rowsHold(block) {
+    return block.type !== 'table' || block.variants[0].indexOf(Marks.NOTE) === -1 || block.variants[0].split('\n').every(function (line) {
+      return (Tables.rowCells(line) || []).length === (Tables.rowCells(line.replace(NOTES, '')) || []).length;
+    });
+  }
+
   /** Whether the marks that stand in `marked` leave it, once taken out, the text it is with them, block for block, each a block that is read again as it is. */
   function readsAlike(blocks, marked) {
     return blocks.length === marked.length && blocks.every(function (b, i) {
@@ -23670,7 +23703,7 @@ module.exports = {
     var meant = sides.map(function (side) { return blocksOf(side, Core); });
     // Only text that is itself read again as it is once saved can be asked to stay so.
     var steady = meant.map(function (side) { return Marks.reloads(side, Core); });
-    return blocks.every(function (b) { return cellsHold(b, Core); }) && (!steady[0] || !steady[1] || Marks.reloads(blocks, Core)) && [false, true].every(function (taken, i) {
+    return theirs.every(rowsHold) && blocks.every(function (b) { return cellsHold(b, Core); }) && (!steady[0] || !steady[1] || Marks.reloads(blocks, Core)) && [false, true].every(function (taken, i) {
       return Marks.bare(blocks, held, flags, taken, Core).join('\n') === Marks.storedAs(meant[i]).join('\n') &&
         (!steady[i] || Marks.reloads(Marks.settle(blocks, held, taken, Core).blocks, Core));
     });
@@ -23702,6 +23735,17 @@ module.exports = {
     return comesOut(place.before + read.out + place.after, sides, read.made, read.notes, s.Core);
   }
 
+  /** Where a comment after a table row's last pipe goes: in the last cell, before that pipe, which is given; '' for any other mark. */
+  function lastPipe(s, u, lo) {
+    if (!u.marks.every(function (m) { return m.open === '{>>'; }) || !/^[ \t]*(?:\n|$)/.test(s.src.slice(u.end, u.end + 60))) return '';
+    return pipeAt(s.src.slice(Math.max(lo, s.src.lastIndexOf('\n', u.start - 1) + 1), u.start));
+  }
+
+  /** The pipe a table's row ends in, with the spaces round it; '' for a line that is no row. */
+  function pipeAt(row) {
+    return row.split('|').length > 2 ? /(?:[ \t]*\|[ \t]*)?$/.exec(row)[0] : '';
+  }
+
   /** The ways touching marks could be read, the plainest first: each gives a reading, or null. `lo` and `hi` are where the units beside it end. */
   function waysOf(s, u, lo, hi) {
     var said = u.marks.map(function (m) { return CriticMarks.meaning(s.src, m); });
@@ -23716,7 +23760,13 @@ module.exports = {
       };
     }
     function alone(m) { return apart(m, said); }
-    return [way('', '', alone, false)].concat([['', ''], [front, ''], ['', back], [front, back]].map(function (beside) {
+    var pipe = lastPipe(s, u, lo);
+    function inCell(m) {
+      if (!pipe || !alone(m)) return false;
+      m.out += pipe;
+      return true;
+    }
+    return [way(pipe, '', inCell, false), way('', '', alone, false)].concat([['', ''], [front, ''], ['', back], [front, back]].map(function (beside) {
       return way(beside[0], beside[1], function (m) { return together(m, said, beside[0], beside[1]); }, false);
     }), way('', '', alone, true));
   }
@@ -23727,6 +23777,7 @@ module.exports = {
     var noted = !u.saidAfter;
     var words = side('out');
     var core = words.trimEnd();
+    core = core.slice(0, core.length - pipeAt(core.slice(core.lastIndexOf('\n') + 1)).length);
     var read = {
       from: u.start, to: u.end, old: side('old'), now: side('now'),
       out: noted ? core + noteOf(MARKED) + words.slice(core.length) : words
@@ -24070,12 +24121,18 @@ module.exports = {
     return said + movedWords(review.moved, review.plain, review.far);
   }
 
-  /** What Take all or Refuse all did, and how many changes it left: `unsure`, they can't be told from the writer's own marks; `byHand`, once saved they would make something else of the text. */
-  function settledWords(count, taken, unsure, byHand) {
-    var left = [];
-    if (unsure) left.push(plural(unsure, 'change') + (unsure === 1 ? ' is' : ' are') + ' left for you to choose');
-    if (byHand) left.push(plural(byHand, 'change') + (byHand === 1 ? ' is' : ' are') + ' left for you to do by hand, since once saved ' + (byHand === 1 ? 'it would change the text round it' : 'they would change the text round them'));
-    left = left.join('; ');
+  function leftWords(which, n, why) {
+    return n ? which + (n === 1 ? ' is' : ' are') + ' left' + why : '';
+  }
+
+  /** What Take all or Refuse all did, and how many changes it left: `unsure`, they can't be told from the writer's own marks; `byHand`, once saved they would make something else of the text; `unlooked`, there were too many of those to look at every one. */
+  function settledWords(count, taken, unsure, byHand, unlooked) {
+    var it = byHand === 1 ? 'it' : 'they';
+    var left = [
+      leftWords(plural(unsure || 0, 'change'), unsure, ' for you to choose'),
+      leftWords(plural(byHand || 0, 'change'), byHand, ' for you to do by hand, since once saved ' + it + ' would change the text round ' + (it === 'it' ? 'it' : 'them')),
+      leftWords(unlooked + ' more', unlooked, ' unchecked, since there were too many to check: choose ' + (unlooked === 1 ? 'it' : 'them') + ' by hand')
+    ].filter(Boolean).join('; ');
     if (!count) return left || 'No changes are left to choose';
     return (taken ? 'Took ' : 'Refused ') + plural(count, 'change') + (left ? '; ' + left : '');
   }
@@ -54542,12 +54599,12 @@ module.exports = {
       followOne(review, doc);
       var left = ReviewMarks.settleSafely(doc.blocks, review.held, taken, Core);
       end(review); // before the save, which would take the writer's own marks for ones that were lost
-      if (!left.count) return void app.showToast(CriticRead.settledWords(0, taken, review.unsure, left.byHand));
+      if (!left.count) return void app.showToast(CriticRead.settledWords(0, taken, review.unsure, left.byHand, left.unlooked));
       app.pushUndoSnapshot();
       doc.blocks = left.blocks;
       app.renderPageBlocks();
       app.saveToStorage();
-      app.showToast(CriticRead.settledWords(left.count, taken, review.unsure, left.byHand));
+      app.showToast(CriticRead.settledWords(left.count, taken, review.unsure, left.byHand, left.unlooked));
     }
 
     /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's, with the two that settle every change. */
@@ -54585,14 +54642,12 @@ module.exports = {
     function allows(blockId, text) {
       var doc = app.activeDoc();
       var at = doc.blocks.findIndex(function (b) { return b.id === blockId; });
-      var review = open.filter(function (r) { return r.id === doc.id && r.read.changes; })[0];
-      if (!review || at === -1) return true;
-      followOne(review, doc);
-      var after = doc.blocks.slice();
-      var block = after[at];
-      after[at] = Object.assign({}, block, { variants: block.variants.map(function (v, i) { return i === block.activeVariant ? text : v; }) });
-      var isReviewers = ReviewMarks.count(ReviewMarks.follow(review.held, after, Core)) < ReviewMarks.count(review.held);
-      if (!isReviewers || ReviewMarks.reloads(after, Core) || !ReviewMarks.reloads(doc.blocks, Core)) return true;
+      var isHeld = at !== -1 && open.some(function (review) {
+        if (review.id !== doc.id || !review.read.changes) return false;
+        followOne(review, doc);
+        return ReviewMarks.holdsBack(doc.blocks, review.held, at, text, Core);
+      });
+      if (!isHeld) return true;
       app.showToast('Left as it is: once saved, this would change the text round it. Change it by hand');
       return false;
     }

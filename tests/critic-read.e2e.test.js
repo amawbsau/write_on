@@ -214,6 +214,45 @@ test('a change that would make another thing of the text once saved is not settl
   await appDom.closeApp(ctx.dom);
 });
 
+test('a change last in its paragraph, item, quote or heading is chosen by hand, either way', async function () {
+  var ctx = await open();
+  async function choose(md, button) {
+    await openFile(ctx, md);
+    if (button) {
+      ctx.doc.querySelector('#pageView .wo-ghost').click();
+      ctx.doc.getElementById(button).click();
+    } else {
+      ctx.App.cycleInlineAlt(ctx.App.getDoc().blocks[0].id, Array.from(ctx.doc.querySelectorAll('#pageView .wo-alt'))[0].getAttribute('data-alt-id'), 1);
+      ctx.doc.querySelector('#pageView .wo-alt').click();
+      ctx.App.settleActiveAlt(false);
+    }
+    return variants(ctx)[0].trim();
+  }
+  for (var mark of ['', '- ', '> ', '# ']) {
+    assert.equal(await choose(mark + 'It is cheap. {++And it is good.++}\n'), 'It is cheap.');
+    assert.equal(await choose(mark + 'It is cheap. {--And it is good.--}\n', 'ghostDeleteBtn'), 'It is cheap.');
+    assert.equal(await choose(mark + 'It is cheap. {--And it is good.--}\n', 'ghostToOverflowBtn'), 'It is cheap.');
+  }
+  assert.equal(toasts(ctx).indexOf('Left as it is'), -1);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('after two pastes a piece of either is looked at before it is chosen', async function () {
+  var ctx = await open();
+  await openFile(ctx, 'One.\n\nTwo.\n', 'notes.md');
+  await paste(ctx, ctx.doc.querySelectorAll('.wo-block[data-type="p"] .wo-editable')[0], ' {--first--}.');
+  await paste(ctx, ctx.doc.querySelectorAll('.wo-block[data-type="p"] .wo-editable')[1], ' x {--very--} cheap');
+  var p = ctx.App.getDoc().blocks[1];
+  assert.equal(p.variants[0], 'Two. x {~~very~~} cheap');
+  p.variants[0] = '#{~~very~~} cheap';
+  await save(ctx);
+  ctx.doc.querySelectorAll('#pageView .wo-ghost')[1].click();
+  ctx.doc.getElementById('ghostDeleteBtn').click();
+  assert.equal(variants(ctx)[1], '#{~~very~~} cheap');
+  assert.match(toasts(ctx), /Left as it is/);
+  await appDom.closeApp(ctx.dom);
+});
+
 test('a take of the reviewer\'s that would make another thing of the text once saved is not kept by itself', async function () {
   var ctx = await open();
   await openFile(ctx, 'x {~~one~>two~~} end.\n');

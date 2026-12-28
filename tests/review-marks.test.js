@@ -90,6 +90,28 @@ test('what would be another thing once saved is not settled, and the rest is', f
   assert.equal(Marks.reloads(blocks([['a', 'x'], ['e', '']]), Core), true);
 });
 
+test('one piece last in its paragraph, item, quote or heading can go, either way: the space it leaves is not saved', function () {
+  ['p', 'ul', 'quote', 'h1', 'h2'].forEach(function (type) {
+    var given = [Object.assign(blocks([['a', 'It is cheap. M{ || >And good.} N']])[0], { type: type })];
+    given[0].variants = ['It is cheap. { || >And good.}'];
+    var marked = [Object.assign({}, given[0], { variants: ['It is cheap. ' + Marks.MARK + '{ || >And good.}'] })];
+    var known = Marks.claim(given, marked, Core);
+    assert.equal(Marks.count(known), 1);
+    ['It is cheap. ', ' It is cheap. ', 'It is cheap. And good.'].forEach(function (text) {
+      assert.equal(Marks.holdsBack(given, known, 0, text, Core), false, type + ': ' + text);
+    });
+  });
+  var p = blocks([['a', '3.M{~~d~~} e']]);
+  assert.equal(Marks.holdsBack(p, held([['a', '3.M{~~d~~} e']]), 0, '3. e', Core), true, 'an item once saved');
+});
+
+test('past so many looked at one by one, the rest are left unlooked at, and counted apart', function () {
+  var pairs = [];
+  for (var i = 0; i < 30; i += 1) pairs.push(['b' + i, 'M{x || >-} one']);
+  var out = Marks.settleSafely(blocks(pairs), held(pairs), true, Core);
+  assert.deepEqual([out.count, out.byHand, out.unlooked], [0, 20, 10]);
+});
+
 test('text that no longer matches what was read claims nothing; a draft keeps a paragraph', function () {
   var none = Marks.claim(blocks([['a', 'x']]), blocks([['a', 'M{~~v~~}']], true), Core);
   assert.equal(Marks.count(none), 0);

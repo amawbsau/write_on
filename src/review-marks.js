@@ -284,11 +284,17 @@
 
   /* Settling them safely ----------------------------------------------------------------------- */
 
-  /** Whether the blocks, saved and read again, are the same: kind, words, level, number. An empty paragraph is not saved. */
+  /** A text less what saving never keeps: the spaces at its edges, and those a line starts with; in a table, those at each row's edges. */
+  function kept(type, md) {
+    if (type === 'code') return md;
+    return type === 'table' ? md.replace(/^[ \t]+|[ \t]+$/gm, '') : md.trim().replace(/\n[ \t]+/g, '\n');
+  }
+
+  /** Whether the blocks, saved and read again, are the same: kind, words, level, number. An empty paragraph is not saved, nor are the spaces at a block's edges. */
   function reloads(blocks, Core) {
     function plain(list) {
-      return list.filter(function (b) { return b.type !== 'p' || b.ghosted || b.fullwidth || b.variants.join(''); }).map(function (b) {
-        return JSON.stringify([b.type, Boolean(b.ghosted), Boolean(b.fullwidth), b.variants, b.activeVariant || 0, b.indent || 0, b.start === undefined ? 1 : b.start, b.lang || '']);
+      return list.filter(function (b) { return b.type !== 'p' || b.ghosted || b.fullwidth || b.variants.join('').trim(); }).map(function (b) {
+        return JSON.stringify([b.type, Boolean(b.ghosted), Boolean(b.fullwidth), b.variants.map(function (md) { return kept(b.type, md); }), b.activeVariant || 0, b.indent || 0, b.start === undefined ? 1 : b.start, b.lang || '']);
       }).join('\n');
     }
     var md = Core.writeBlocks(blocks);
@@ -319,7 +325,7 @@
 
   /**
    * settle(), but for the pieces that would make something else of the text once it is saved: those stay
-   * as they are, `byHand` of them, looked for by halves, MOST_BY_HAND at the most and then all the rest.
+   * as they are, `byHand` of them, looked for by halves. After MOST_BY_HAND the rest stay too, `unlooked` of them.
    */
   function settleSafely(blocks, given, taken, Core) {
     var held = copyOf(given);
@@ -327,6 +333,7 @@
     var open = pieces(held).filter(function (p) { return p.role; });
     var roles = open.map(function (p) { return p.role; });
     var byHand = {};
+    var unlooked = 0;
     var good = 0;
     function upTo(n) {
       open.forEach(function (p, i) { p.role = i < n && !byHand[i] ? roles[i] : ''; });
@@ -339,11 +346,28 @@
         if (upTo(half)) good = half;
         else bad = half;
       }
-      for (var i = good; i < (most > 0 ? good + 1 : open.length); i += 1) byHand[i] = true;
+      if (!most) {
+        unlooked = open.length - good;
+        break;
+      }
+      byHand[good] = true;
       good += 1;
     }
-    upTo(open.length);
-    return Object.assign(settle(blocks, held, taken, Core), { byHand: Object.keys(byHand).length });
+    upTo(open.length - unlooked);
+    return Object.assign(settle(blocks, held, taken, Core), { byHand: Object.keys(byHand).length, unlooked: unlooked });
+  }
+
+  /**
+   * Whether one choice, `text` for the wording that shows of the `at`th block, is to be held back: it
+   * settles a piece of the reviewer's, and the draft, read again as it is until then, wouldn't be after
+   * it. One that leaves the block with no words never is: it stays on the page, empty, to be used or removed.
+   */
+  function holdsBack(blocks, held, at, text, Core) {
+    if (!text.trim()) return false;
+    var after = blocks.slice();
+    var block = after[at];
+    after[at] = Object.assign({}, block, { variants: block.variants.map(function (v, i) { return i === (block.activeVariant || 0) ? text : v; }) });
+    return count(follow(held, after, Core)) < count(held) && !reloads(after, Core) && reloads(blocks, Core);
   }
 
   /* Comparing what they leave ------------------------------------------------------------------- */
@@ -412,7 +436,7 @@
   var WriteOnReviewMarks = {
     MARK: MARK, ADDED: ADDED, MARK_WHOLE: MARK_WHOLE, ADDED_WHOLE: ADDED_WHOLE, NOTE: NOTE, UNHELD: UNHELD,
     bare: bare, notesIn: notesIn, reloads: reloads, settleSafely: settleSafely, storedAs: storedAs,
-    claim: claim, claimPasted: claimPasted, count: count, follow: follow, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
+    claim: claim, claimPasted: claimPasted, count: count, follow: follow, holdsBack: holdsBack, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
   };
 
   root.WriteOnReviewMarks = WriteOnReviewMarks;
