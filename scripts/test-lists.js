@@ -21,7 +21,7 @@ function inDir(dir, pattern) {
 // These files are singles with their own runs, named here; nothing else is listed by hand, so
 // a new test file runs the moment it exists.
 var SMOKE = ['tests/built-page.smoke.test.js'];
-var ELECTRON = ['tests/electron.journey.test.js', 'tests/electron-hardening.journey.test.js'];
+var ELECTRON = ['tests/electron.journey.test.js', 'tests/electron-hardening.journey.test.js', 'tests/electron-windows.journey.test.js'];
 var PACKAGE = ['tests/package.test.js'];
 var VISUAL = ['tests/visual.playwright.test.js'];
 // The zips people download, on Windows itself (.github/workflows/windows.yml).
