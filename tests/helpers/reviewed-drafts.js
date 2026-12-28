@@ -311,4 +311,35 @@ function sideFault(want, real) {
   return saved(real, true) === saved(meant, false) ? '' : 'saved ' + JSON.stringify(saved(real, true)) + '\n not ' + JSON.stringify(saved(meant, false));
 }
 
-module.exports = { maker: maker, textOf: textOf, faultIn: faultIn };
+/** Whether blocks, notes and all, are read again as they are from the .md they are saved as: every field but the id. */
+function lasts(blocks) {
+  function plain(list) {
+    return list.filter(function (b) { return b.type !== 'p' || b.ghosted || b.fullwidth || b.variants.join(''); })
+      .map(function (b) { return JSON.stringify(Object.assign({ indent: 0, start: 1 }, b, { id: '' }), Object.keys(b).concat('indent', 'start').sort()); }).join('\n');
+  }
+  return plain(Core.parseWorkingMarkdown(Core.writeBlocks(blocks)).blocks) === plain(blocks);
+}
+
+/**
+ * Whether what was read, and what Refuse all and Take all then make of it, is read again as it is once
+ * saved, its notes in it: { fault, steady, byHand }. Not asked where the draft itself isn't (`steady`):
+ * its writer's text, its reviewer's or either with the marks left.
+ */
+function lasting(parts, review) {
+  var left = leftIn(parts, textOf(parts), review.text) || [];
+  var steady = ['old', 'now'].every(function (side) {
+    return [[], left].every(function (l) { return lasts(Core.parseWorkingMarkdown(sideOf(parts, side, l)).blocks); });
+  });
+  var blocks = Core.parseWorkingMarkdown(review.text).blocks;
+  var held = Marks.claim(blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core);
+  var was = lasts(blocks);
+  var settled = [false, true].map(function (taken) { return Marks.settleSafely(blocks, held, taken, Core); });
+  var fault = steady && !was ? 'what was read is another thing once saved' : '';
+  settled.forEach(function (out, i) {
+    if (was && !lasts(out.blocks)) fault = fault || (i ? 'taken' : 'refused') + ', another thing once saved: ' + Core.writeBlocks(out.blocks);
+    if (out.count + out.byHand !== review.changes) fault = fault || 'settled ' + out.count + ' and left ' + out.byHand + ' of ' + review.changes;
+  });
+  return { fault: fault, steady: steady, byHand: settled[0].byHand + settled[1].byHand };
+}
+
+module.exports = { maker: maker, textOf: textOf, faultIn: faultIn, lasting: lasting };

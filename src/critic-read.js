@@ -31,6 +31,7 @@
   var MOST_IN_ONE = 12; // marks looked for one by one in a stretch that doesn't come out, then the rest is left
   var LONG = 40000; // letters in a stretch where only one is looked for
   var MOST_STRETCHES = 8; // the same for stretches, in the text
+  var MOST_LEFT = 4; // stretches left one by one when the whole, looked at last, isn't what it should be
 
   /* Making the pieces ---------------------------------------------------------------------- */
 
@@ -258,7 +259,8 @@
 
   /**
    * Whether `marked`, with `made` pieces and `notes` notes of the reviewer's in it, is exactly what the
-   * marks say: settled each way, the blocks each side comes to, to the letter, but for those notes.
+   * marks say: settled each way, the blocks each side comes to, to the letter, but for those notes; and
+   * whether, those notes in it, it is read again as it is once saved.
    */
   function comesOut(marked, sides, made, notes, Core) {
     var theirs = blocksOf(marked, Core);
@@ -267,8 +269,12 @@
     var flags = Marks.notesIn(theirs, Core);
     var noted = flags.reduce(function (n, list) { return n + list.filter(Boolean).length; }, 0);
     if (Marks.count(held) !== made || noted !== notes || !readsAlike(blocks, theirs)) return false;
-    return blocks.every(function (b) { return cellsHold(b, Core); }) && [false, true].every(function (taken, i) {
-      return Marks.bare(blocks, held, flags, taken, Core).join('\n') === Marks.storedAs(blocksOf(sides[i], Core)).join('\n');
+    var meant = sides.map(function (side) { return blocksOf(side, Core); });
+    // Only text that is itself read again as it is once saved can be asked to stay so.
+    var steady = meant.map(function (side) { return Marks.reloads(side, Core); });
+    return blocks.every(function (b) { return cellsHold(b, Core); }) && (!steady[0] || !steady[1] || Marks.reloads(blocks, Core)) && [false, true].every(function (taken, i) {
+      return Marks.bare(blocks, held, flags, taken, Core).join('\n') === Marks.storedAs(meant[i]).join('\n') &&
+        (!steady[i] || Marks.reloads(Marks.settle(blocks, held, taken, Core).blocks, Core));
     });
   }
 
@@ -520,7 +526,7 @@
     return units.reduce(function (n, u) { return n + (!isRead(u) && u.left ? CriticMarks.count(u.marks) : 0); }, 0);
   }
 
-  /** Where every unit that isn't read is left, and, when a block of the writer's is still not what it was, those that could do it out of the way; then all. */
+  /** Where every unit that isn't read is left, and, when a block of the writer's is still not what it was, those that could do it out of the way; then all. Whether every block is then what it was. */
   function placeAll(s, place) {
     place(0, Infinity);
     s.closely = !CriticPlace.allKept(s, s.units, sideOf);
@@ -530,6 +536,7 @@
     [function (u) { return CriticPlace.mayHurt(s, u); }, Boolean].forEach(function (which) {
       if (!CriticPlace.allKept(s, s.units, sideOf)) CriticPlace.outOfTheWay(s, s.units.filter(function (u) { return !isRead(u) && which(u); }));
     });
+    return CriticPlace.allKept(s, s.units, sideOf);
   }
 
   /** Where the marks that were moved out of the way went, the 'end' of the draft or its 'start'; '' when none were. */
@@ -538,7 +545,39 @@
     return far ? far.left.far : '';
   }
 
-  /** The body read: { out, made, ghosted, comments, plain, moved }. */
+  /**
+   * The whole looked at once more, as it will be stored. Where `holds` says no, the marks of the
+   * stretches it fails at are left, each looked for by halves; then every mark is; and where even that
+   * doesn't hold, nothing is touched. How far it fell back: '', 'some', 'none' read, or 'typed'.
+   */
+  function fallBack(stretches, holds) {
+    if (holds()) return '';
+    var was = stretches.map(function (stretch) { return stretch.units.map(function (u) { return u.plain; }); });
+    var left = {};
+    /** Whether it holds with only the first `n` stretches read, less those left. */
+    function upTo(n) {
+      stretches.forEach(function (stretch, i) {
+        stretch.units.forEach(function (u, k) { u.plain = was[i][k] || i >= n || Boolean(left[i]); });
+      });
+      return holds();
+    }
+    if (!upTo(0)) return 'typed';
+    for (var good = 0, most = MOST_LEFT; most > 0 && good < stretches.length; most -= 1) {
+      var bad = stretches.length;
+      while (bad - good > 1) {
+        var half = Math.floor((good + bad) / 2);
+        if (upTo(half)) good = half;
+        else bad = half;
+      }
+      left[good] = true;
+      good += 1;
+      if (upTo(stretches.length)) return 'some';
+    }
+    upTo(0);
+    return 'none';
+  }
+
+  /** The body read: { out, made, ghosted, comments, plain, moved, far, fell }. */
   function readBody(body, tail, Core) {
     var found = CriticMarks.find(body);
     var s = { src: body, units: [], apart: false, side: 'old', closely: false, spent: { letters: 0 }, fences: found.fences, Core: Core };
@@ -550,15 +589,12 @@
     function place(from, to) { stretches.slice(from, to).forEach(function (stretch) { placeIn(s, stretch); }); }
     stretches.forEach(function (stretch) { readStretch(s, stretch); });
     weed(stretches.map(function (stretch) { return stretch.units; }), judge, place, MOST_STRETCHES);
-    placeAll(s, place);
-    if (!judge()) {
-      units.forEach(function (u) { u.plain = true; });
-      placeAll(s, place);
-    }
+    var fell = fallBack(stretches, function () { return placeAll(s, place) && judge(); });
+    var plain = found.unclosed.length - open.length + leftIn(units);
+    if (fell === 'typed') return { out: body, moved: 0, far: '', made: 0, ghosted: 0, comments: 0, plain: plain, fell: fell };
     return {
-      out: textOf(s, 0, body.length, units, 'out'), moved: movedIn(s, units),
-      made: tally(units, 'made'), ghosted: tally(units, 'ghosted'), comments: tally(units, 'comments'),
-      far: farOf(units), plain: found.unclosed.length - open.length + leftIn(units)
+      out: textOf(s, 0, body.length, units, 'out'), moved: movedIn(s, units), far: farOf(units), plain: plain, fell: fell,
+      made: tally(units, 'made'), ghosted: tally(units, 'ghosted'), comments: tally(units, 'comments')
     };
   }
 
@@ -569,20 +605,20 @@
 
   /**
    * A text with a reviewer's marks as the working .md has them: { text, marked, changes, comments,
-   * ghosted, plain, moved, far, wordings }. `marked` is the text with each piece marked for src/review-marks.js, never for
+   * ghosted, plain, moved, far, wordings, unsafe }. `marked` is the text with each piece marked for src/review-marks.js, never for
    * a draft; `ghosted` counts additions no take could hold; `plain`, marks left as they were typed,
    * those in the Overflow under the draft too, and `moved` those of them now on lines of their own. Text with no marks comes back as it was.
    */
   function read(text, Core) {
     var raw = String(text == null ? '' : text);
-    var as = { text: raw, marked: raw, changes: 0, comments: 0, ghosted: 0, plain: 0, moved: 0, far: '', wordings: WORDINGS.test(raw) };
+    var as = { text: raw, marked: raw, changes: 0, comments: 0, ghosted: 0, plain: 0, moved: 0, far: '', unsafe: false, fell: '', wordings: WORDINGS.test(raw) };
     if (!OPENER.test(raw)) return as;
     var given = raw.replace(/\r\n?/g, '\n');
     if (STANDS_IN.test(given)) return Object.assign(as, { plain: marksIn(given) });
     var parts = MdSections.sections(given);
     var tail = given.slice(parts.body.length);
     var s = readBody(parts.body, tail, Core);
-    Object.assign(as, { changes: s.made, comments: s.comments, ghosted: s.ghosted, moved: s.moved, far: s.far, plain: s.plain + marksIn(parts.overflow) + marksIn(parts.overflowNotes) });
+    Object.assign(as, { changes: s.made, comments: s.comments, ghosted: s.ghosted, moved: s.moved, far: s.far, unsafe: s.fell === 'typed', fell: s.fell, plain: s.plain + marksIn(parts.overflow) + marksIn(parts.overflowNotes) });
     return s.out === parts.body ? as : Object.assign(as, { text: Marks.strip(s.out) + tail, marked: s.out + tail });
   }
 
@@ -625,6 +661,7 @@
 
   /** What a reading brought in, for the writer, from a file or `pasted`; `unsure` of its changes can't be told from the draft's own marks any more. */
   function words(review, unsure, pasted) {
+    if (review.unsafe) return (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: ' + plural(review.plain, 'mark') + '.';
     var parts = [];
     if (review.changes) parts.push(plural(review.changes, 'change'));
     if (review.comments) parts.push(plural(review.comments, 'comment'));
@@ -635,14 +672,17 @@
     return said + movedWords(review.moved, review.plain, review.far);
   }
 
-  /** What Take all or Refuse all did, and how many changes it left because they can't be told from the writer's own marks. */
-  function settledWords(count, taken, unsure) {
-    var left = unsure ? plural(unsure, 'change') + (unsure === 1 ? ' is' : ' are') + ' left for you to choose' : '';
+  /** What Take all or Refuse all did, and how many changes it left: `unsure`, they can't be told from the writer's own marks; `byHand`, once saved they would make something else of the text. */
+  function settledWords(count, taken, unsure, byHand) {
+    var left = [];
+    if (unsure) left.push(plural(unsure, 'change') + (unsure === 1 ? ' is' : ' are') + ' left for you to choose');
+    if (byHand) left.push(plural(byHand, 'change') + (byHand === 1 ? ' is' : ' are') + ' left for you to do by hand, since once saved ' + (byHand === 1 ? 'it would change the text round it' : 'they would change the text round them'));
+    left = left.join('; ');
     if (!count) return left || 'No changes are left to choose';
     return (taken ? 'Took ' : 'Refused ') + plural(count, 'change') + (left ? '; ' + left : '');
   }
 
-  var WriteOnCriticRead = { read: read, found: found, words: words, settledWords: settledWords };
+  var WriteOnCriticRead = { read: read, found: found, words: words, settledWords: settledWords, fallBack: fallBack };
 
   root.WriteOnCriticRead = WriteOnCriticRead;
   if (typeof module !== 'undefined' && module.exports) {

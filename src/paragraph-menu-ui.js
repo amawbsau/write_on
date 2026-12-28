@@ -95,10 +95,16 @@
       }
     };
 
+    /** The paragraph's tokens with the ghost given back, or gone. */
+    function afterGhost(found, action) {
+      if (action !== 'restore') return without(found.tokens, found.at);
+      return found.tokens.map(function (tok, i) { return i === found.at ? { kind: 'text', value: tok.text } : tok; });
+    }
+
     function resolveGhostAction(action) {
       var target = state.ghostTarget;
       var found = target && ghostIn(target.blockId, target.ghostId);
-      if (!found) return;
+      if (!found || !app.reviewUi.allows(target.blockId, Core.serializeInlineTokens(afterGhost(found, action)))) return;
       app.pushUndoSnapshot();
       found.block.variants[found.block.activeVariant] = Core.serializeInlineTokens(GHOST_ACTIONS[action](found));
       app.renderSingleBlock(target.blockId);

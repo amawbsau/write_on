@@ -77,6 +77,19 @@ test('code, a table and a paragraph\'s other takes', function () {
   assert.deepEqual(out.slice(2), ['One ./Two {~~v~~}.', ''], 'an empty paragraph of the writer\'s stays');
 });
 
+test('what would be another thing once saved is not settled, and the rest is', function () {
+  function settled(pairs, taken) {
+    var out = Marks.settleSafely(blocks(pairs), held(pairs), taken, Core);
+    return [out.blocks.map(function (b) { return b.variants[0]; }), out.count, out.byHand];
+  }
+  // Typed since the reading: a bare "3." before the reviewer's words, which refused would make an item of a paragraph.
+  assert.deepEqual(settled([['a', '3.M{a || > b}c M{~~d~~}'], ['b', 'M{~~e~~} f']], false), [['3.ac d', 'e f'], 3, 0]);
+  assert.deepEqual(settled([['a', 'M{x || >-} one'], ['b', 'M{~~e~~} f']], true), [['{x || >-} one', 'f'], 1, 1]);
+  assert.deepEqual(settled([['w', '- mine'], ['a', 'M{x || >-} one'], ['b', 'M{~~e~~} f']], true), [['- mine', '{x || >-} one', 'f'], 1, 1], 'where the writer\'s own already is not read again as it is');
+  assert.equal(Marks.reloads(blocks([['a', '- x']]), Core), false);
+  assert.equal(Marks.reloads(blocks([['a', 'x'], ['e', '']]), Core), true);
+});
+
 test('text that no longer matches what was read claims nothing; a draft keeps a paragraph', function () {
   var none = Marks.claim(blocks([['a', 'x']]), blocks([['a', 'M{~~v~~}']], true), Core);
   assert.equal(Marks.count(none), 0);

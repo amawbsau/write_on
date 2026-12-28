@@ -686,9 +686,17 @@
       return true;
     }
 
+    /** Whether a word's take, one of a reviewer's, can be kept: not when that would change the text round it once saved (ADR 0079). */
+    function canKeep(target) {
+      var ctx = target.mode === 'inline' ? wordContext(target) : null;
+      return !ctx || app.reviewUi.allows(target.blockId, Core.serializeInlineTokens(ctx.tokens.map(function (tok) {
+        return tok === ctx.token ? { kind: 'text', value: tok.options[tok.active] || '' } : tok;
+      })));
+    }
+
     function settleActiveAlt(stashUnused) {
       var target = state.altTarget;
-      if (!target) return false;
+      if (!target || !canKeep(target)) return false;
       app.pushUndoSnapshot();
       var kept = target.mode === 'inline' ? keepWordTake(target, stashUnused) : keepParagraphTake(target, stashUnused);
       if (!kept) return false;

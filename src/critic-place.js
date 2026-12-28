@@ -10,10 +10,12 @@
   'use strict';
 
   var CriticMarks = root.WriteOnCriticMarks || require('./critic-marks.js');
+  var Marks = root.WriteOnReviewMarks || require('./review-marks.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
 
   var AFTER = 'words after';
   var PROBE = '\n\n' + AFTER + '\n\n' + AFTER; // two paragraphs: one that never closes makes them one
+  var GONE = '\uE016'; // where a mark was, while the rest is compared
   var FENCES = /`{3}|~{3}|:::/;
   var HANGS_ON = /\||^\s*(?:-+|=+)\s*$/; // a line that is a table's, or underlines the one above
   var AT_START = /^[^\p{L}\p{N}]*(?:\d+[.)]\s*)?$/u; // where a block's own mark stands, or could
@@ -129,10 +131,10 @@
     });
   }
 
-  /** Whether the blocks are all there in `now`, in order, with more only at one place. `loosely`: whatever their level and number. */
-  function keeps(was, now, loosely) {
+  /** Whether the blocks are all there in `now`, in order, each its level and number, with more only at one place. */
+  function keeps(was, now) {
     function plain(b) {
-      return JSON.stringify(Object.assign({}, b, { id: '' }, loosely ? { indent: 0, start: 1 } : {}));
+      return JSON.stringify(Object.assign({}, b, { id: '' }));
     }
     var a = was.map(plain);
     var b = now.map(plain);
@@ -162,20 +164,18 @@
       var out = without(s, [u], s.Core.writeBlocks(now), writers(s, u, lo, at), true);
       return out !== null && sameBlocks(s, writers(s, u, lo, hi) + PROBE, out);
     }
-    function fits(at, lines, loosely, fenced) {
+    function fits(at, lines, fenced) {
       return onSides(all, 'every', function (s) {
         var now = blocksOf(s, writers(s, u, lo, at) + lines + writers(s, u, at, hi));
-        return isClean(s, now, at, fenced) && keeps(blocksOf(s, writers(s, u, lo, hi)), now, loosely);
+        return isClean(s, now, at, fenced) && keeps(blocksOf(s, writers(s, u, lo, hi)), now);
       });
     }
     var found = null;
-    [false, true].some(function (loosely) {
-      return [typed, Formats.fence(typed)].some(function (text, fenced) {
-        return places.some(function (at) {
-          var lines = '\n\n' + text + '\n\n';
-          if (fits(at, lines, loosely, Boolean(fenced))) found = { at: at, text: lines };
-          return Boolean(found);
-        });
+    [typed, Formats.fence(typed)].some(function (text, i) {
+      return places.some(function (at) {
+        var lines = '\n\n' + text + '\n\n';
+        if (fits(at, lines, i === 1)) found = { at: at, text: lines, fenced: i === 1 };
+        return Boolean(found);
       });
     });
     return found;
@@ -206,7 +206,7 @@
 
   /** Whether the blocks are all in `now`, one after another, with others between them, none an empty code block. */
   function inOrder(blocks, now) {
-    function plain(b) { return JSON.stringify([b.type, Boolean(b.ghosted), Boolean(b.fullwidth), b.variants]); }
+    function plain(b) { return JSON.stringify(Object.assign({}, b, { id: '' })); }
     var want = blocks.filter(function (b) { return b.type !== 'p' || b.variants.join(''); }).map(plain);
     var at = 0;
     var clean = now.every(function (b) {
@@ -275,29 +275,39 @@
     return plain(parsed(s, s.Core.writeBlocks(parsed(s, text)))) === plain(parsed(s, other));
   }
 
-  /** Whether each of the units is in the saved text to the letter; quick where they stand in order. */
-  function allSaved(s, units, saved) {
-    var from = 0;
-    return units.every(function (u) {
-      var found = findTyped(s, u, saved, from) || findTyped(s, u, saved, 0);
-      from = found ? found.end : from;
-      return Boolean(found);
+  /**
+   * The saved text with every mark left taken out: one where it was refused, one moved gone with the
+   * code block and the ::: fence made round it. null when one isn't there to the letter.
+   */
+  function allOut(s, left, saved) {
+    var out = '';
+    var at = 0;
+    function place(u) { return u.left ? u.left.at : u.start; }
+    var missing = left.slice().sort(function (a, b) { return place(a) - place(b) || (a.left ? 0 : 1) - (b.left ? 0 : 1); }).some(function (u) {
+      var found = findTyped(s, u, saved, at);
+      if (!found) return true;
+      out += saved.slice(at, found.at) + (u.left ? GONE : u.marks[0].unclosed ? '' : CriticMarks.refusedIn(saved.slice(found.at, found.end)));
+      at = found.end;
+      return false;
     });
+    if (missing) return null;
+    return (out + saved.slice(at)).replace(/^(`{3,})\n\uE016\n\1$/gm, GONE)
+      .replace(/^(?::::ghost|::: \{\.fullwidth\})\n[\uE016\s]*\uE016[\uE016\s]*\n:::$/gm, GONE)
+      .replace(/\n\n\uE016(?=\n\n|$)/g, '').split(GONE).join('');
   }
 
   /**
-   * Whether the whole, saved and read again with the marks left in it taken out, is the writer's own
-   * blocks, and those moved stand among them: `text` gives a side of the whole as it now is.
+   * Whether the whole, saved and read again, is what it is now, and with every mark left in it taken
+   * out the writer's own blocks: `text` gives a side of it as it now is.
    */
   function allKept(all, units, text) {
     var left = units.filter(function (u) { return !u.read || u.plain; });
-    var stay = left.filter(function (u) { return !u.left; });
     return !left.length || onSides(all, 'every', function (s) {
-      var blocks = parsed(s, writers(s, null, 0, s.src.length));
-      var out = without(s, stay, s.Core.writeBlocks(blocks), '');
       var real = parsed(s, text(s.side));
-      return out !== null && sameBlocks(s, refusedAll(s, units), out) && inOrder(blocks, real) &&
-        allSaved(s, left.filter(function (u) { return u.left; }), s.Core.writeBlocks(real));
+      var writer = refusedAll(s, units);
+      var steady = Marks.reloads(parsed(s, writer), s.Core);
+      var out = allOut(s, left, s.Core.writeBlocks(real));
+      return out !== null && sameBlocks(s, writer, out) && (!steady || Marks.reloads(real, s.Core)) && inOrder(parsed(s, writers(s, null, 0, s.src.length)), real);
     });
   }
 
@@ -317,7 +327,7 @@
     var ends = onSides(s, 'every', function (side) { return endsWell(blocksOf(side, refusedAll(side, s.units))); });
     var at = ends ? s.src.length : 0;
     units.forEach(function (u) {
-      u.left = { at: at, text: '\n\n' + Formats.fence(s.src.slice(u.start, u.end)) + '\n\n', far: ends ? 'end' : 'start', old: oldOf(s.src, u) };
+      u.left = { at: at, text: '\n\n' + Formats.fence(s.src.slice(u.start, u.end)) + '\n\n', fenced: true, far: ends ? 'end' : 'start', old: oldOf(s.src, u) };
     });
   }
 

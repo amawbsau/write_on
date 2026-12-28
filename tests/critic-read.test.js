@@ -313,6 +313,57 @@ test('a mark left as typed never joins two of the writer\'s blocks: saved, and t
   assert.equal(read('{>>why?<<}# Title\n\nBody text.').moved, 0, 'alone on its lines it can stay');
 });
 
+test('what is read is read again as it is once saved, taken or refused, its notes in it', function () {
+  function reloads(blocks) { return Marks.reloads(blocks, Core); }
+  [
+    '| a {--|--}{>>no need<<}\n|---|\n| b |', '| a | b {++|++}{>>close the row<<}\n|---|---|\n| c | d |', '- a\n{++- b++}{>>c<<}\n    - d',
+    '- a\n{>>c<<}\n    - d', '1. a\n{++2. b++}{>>c<<}\n3. d'
+  ].forEach(function (md) {
+    var r = read(md);
+    var blocks = blocksOf(r.text);
+    var held = Marks.claim(blocks, blocksOf(r.marked), Core);
+    assert.ok(reloads(blocks), 'as read: ' + r.text);
+    [false, true].forEach(function (taken) { assert.ok(reloads(Marks.settle(blocks, held, taken, Core).blocks), taken + ': ' + r.text); });
+  });
+});
+
+test('a ghost of the writer\'s on a fence\'s line is no mark never closed; one on a line that is a fence once marks are out is', function () {
+  assert.equal(read('{~~w~{>>x ```<<}~}').plain + read('{~~w~{>>x ```<<}~}').comments, 1);
+  var r = read('``{==`==}js {--k1z why\ncode\n```');
+  assert.ok(Core.serializeWorkingMarkdown(Core.parseWorkingMarkdown(r.text)).indexOf('{--k1z why') !== -1, r.text);
+  assert.ok(r.plain >= 1);
+});
+
+test('where the whole does not hold, the stretch it fails at is left; then all; then nothing is touched', function () {
+  function stretches(n) { return Array.from({ length: n }, function () { return { units: [{ plain: false }, { plain: true }] }; }); }
+  function reads(list) { return list.map(function (x) { return x.units[0].plain ? '-' : 'r'; }).join(''); }
+  function fallen(n, holds) {
+    var list = stretches(n);
+    var fell = Read.fallBack(list, function () { return holds(reads(list)); });
+    assert.ok(list.every(function (x) { return x.units[1].plain; }), 'one left before stays so');
+    return [fell, reads(list)];
+  }
+  assert.deepEqual(fallen(5, function () { return true; }), ['', 'rrrrr']);
+  assert.deepEqual(fallen(5, function (is) { return is[1] === '-' && is[4] === '-'; }), ['some', 'r-rr-']);
+  assert.deepEqual(fallen(1, function (is) { return is === '-'; }), ['some', '-']);
+  assert.deepEqual(fallen(9, function (is) { return is.indexOf('r') === -1; }), ['none', '---------']);
+  assert.equal(fallen(3, function () { return false; })[0], 'typed');
+});
+
+test('a hundred thousand odd letters in a mark are read at once', function () {
+  var from = process.cpuUsage();
+  read('{>>' + new Array(20001).join('$&*([') + '<<}\n| a |\n|---|');
+  var used = process.cpuUsage(from);
+  assert.ok(used.user + used.system < 6e6, (used.user + used.system) / 1e6 + ' s');
+});
+
+test('a file whose marks can\'t be read safely is put in as typed, and says so', function () {
+  var words = Read.words({ changes: 0, comments: 0, ghosted: 0, plain: 3, moved: 0, unsafe: true }, 0);
+  assert.equal(words, 'This file has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: 3 marks.');
+  assert.equal(Read.settledWords(2, true, 0, 1), 'Took 2 changes; 1 change is left for you to do by hand, since once saved it would change the text round it');
+  assert.equal(Read.settledWords(0, false, 0, 2), '2 changes are left for you to do by hand, since once saved they would change the text round them');
+});
+
 test('a long mark left as typed is found again, however many words it has', function () {
   var words = new Array(20001).join('word\n');
   var r = read('# T\n\n{--' + words + '{++x++}--} End.\n\nMore {--y--}.');

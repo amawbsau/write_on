@@ -23,6 +23,7 @@
   var ROLES = { '\uE010': 'theirs', '\uE011': 'added', '\uE013': 'theirs whole', '\uE014': 'added whole' };
   var UNHELD = 'The ghosted words before this were added';
   var NOTE = '\uE012'; // on each side of a note made of the reviewer's comment, or of the app's own words
+  var MOST_BY_HAND = 20;
   var END = '\u0000'; // between a paragraph's takes, and between paragraphs
 
   function isPiece(tok) {
@@ -281,6 +282,70 @@
     return { blocks: out.length ? out : [Core.createBlock('p', [''])], count: count(held) };
   }
 
+  /* Settling them safely ----------------------------------------------------------------------- */
+
+  /** Whether the blocks, saved and read again, are the same: kind, words, level, number. An empty paragraph is not saved. */
+  function reloads(blocks, Core) {
+    function plain(list) {
+      return list.filter(function (b) { return b.type !== 'p' || b.ghosted || b.fullwidth || b.variants.join(''); }).map(function (b) {
+        return JSON.stringify([b.type, Boolean(b.ghosted), Boolean(b.fullwidth), b.variants, b.activeVariant || 0, b.indent || 0, b.start === undefined ? 1 : b.start, b.lang || '']);
+      }).join('\n');
+    }
+    var md = Core.writeBlocks(blocks);
+    return plain(Core.parseWorkingMarkdown(md).blocks) === plain(blocks);
+  }
+
+  /** The same entries, each piece one of its own, to give a role to and take it back. */
+  function copyOf(held) {
+    return held.map(function (e) {
+      return { id: e.id, text: e.text, symbols: e.symbols.map(function (x) { return typeof x === 'string' ? x : { key: x.key, role: x.role }; }) };
+    });
+  }
+
+  /** The blocks round the `i`th that are read again as they are once saved, as many as may be: [from, to]; null when it isn't itself. */
+  function steadyRound(blocks, i, Core) {
+    return [[2, 3], [2, 1], [0, 3], [0, 1]].map(function (w) { return [Math.max(0, i - w[0]), i + w[1]]; })
+      .filter(function (w) { return reloads(blocks.slice(w[0], w[1]), Core); })[0] || null;
+  }
+
+  /** Whether what is settled is read again as it is once saved; where the draft already isn't (`near` given), asked round each piece alone. */
+  function isSafe(blocks, held, taken, Core, near) {
+    if (!near) return reloads(settle(blocks, held, taken, Core).blocks, Core);
+    return blocks.every(function (b, i) {
+      var w = near[i];
+      return !w || !count([held[i]]) || reloads(settle(blocks.slice(w[0], w[1]), held.slice(w[0], w[1]), taken, Core).blocks, Core);
+    });
+  }
+
+  /**
+   * settle(), but for the pieces that would make something else of the text once it is saved: those stay
+   * as they are, `byHand` of them, looked for by halves, MOST_BY_HAND at the most and then all the rest.
+   */
+  function settleSafely(blocks, given, taken, Core) {
+    var held = copyOf(given);
+    var near = reloads(blocks, Core) ? null : blocks.map(function (b, i) { return count([held[i]]) ? steadyRound(blocks, i, Core) : null; });
+    var open = pieces(held).filter(function (p) { return p.role; });
+    var roles = open.map(function (p) { return p.role; });
+    var byHand = {};
+    var good = 0;
+    function upTo(n) {
+      open.forEach(function (p, i) { p.role = i < n && !byHand[i] ? roles[i] : ''; });
+      return isSafe(blocks, held, taken, Core, near);
+    }
+    for (var most = MOST_BY_HAND; good < open.length && !upTo(open.length); most -= 1) {
+      var bad = open.length;
+      while (bad - good > 1) {
+        var half = Math.floor((good + bad) / 2);
+        if (upTo(half)) good = half;
+        else bad = half;
+      }
+      for (var i = good; i < (most > 0 ? good + 1 : open.length); i += 1) byHand[i] = true;
+      good += 1;
+    }
+    upTo(open.length);
+    return Object.assign(settle(blocks, held, taken, Core), { byHand: Object.keys(byHand).length });
+  }
+
   /* Comparing what they leave ------------------------------------------------------------------- */
 
   /** Each block as it is stored, but for its id, with the number it shows: its kind, its level and its text, to the letter. */
@@ -346,7 +411,7 @@
 
   var WriteOnReviewMarks = {
     MARK: MARK, ADDED: ADDED, MARK_WHOLE: MARK_WHOLE, ADDED_WHOLE: ADDED_WHOLE, NOTE: NOTE, UNHELD: UNHELD,
-    bare: bare, notesIn: notesIn, storedAs: storedAs,
+    bare: bare, notesIn: notesIn, reloads: reloads, settleSafely: settleSafely, storedAs: storedAs,
     claim: claim, claimPasted: claimPasted, count: count, follow: follow, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
   };
 

@@ -189,6 +189,50 @@ test('a fault in the review\'s notice never stops the draft being stored', async
   await appDom.closeApp(ctx.dom);
 });
 
+test('a change that would make another thing of the text once saved is not settled, alone or with all; the writer\'s own is', async function () {
+  var ctx = await open();
+  async function opened() {
+    await openFile(ctx, '# Report\n\nx {--very--} cheap {~~one~>two~~} {a || >b}.\n\nAnd {--so--} on.\n');
+    ctx.App.getDoc().blocks[1].variants[0] = ctx.App.getDoc().blocks[1].variants[0].replace(/^x /, '#');
+    await save(ctx);
+  }
+  await opened();
+  var given = variants(ctx)[1];
+  assert.equal(given, '#{~~very~~} cheap {one || >two} {a || >b}.');
+  // "#" and then nothing before a space would be a heading.
+  ctx.doc.querySelector('#pageView .wo-ghost').click();
+  ctx.doc.getElementById('ghostDeleteBtn').click();
+  assert.equal(variants(ctx)[1], given);
+  assert.match(toasts(ctx), /Left as it is: once saved, this would change the text round it/);
+  ctx.doc.getElementById('ghostRestoreBtn').click();
+  assert.equal(variants(ctx)[1], '#very cheap {one || >two} {a || >b}.', 'the other way it can be');
+
+  await opened();
+  await press(ctx, 'Take all');
+  assert.deepEqual(variants(ctx).slice(1), ['#{~~very~~} cheap two {a || >b}.', 'And  on.']);
+  assert.match(toasts(ctx), /Took 2 changes; 1 change is left for you to do by hand, since once saved it would change the text round it/);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a take of the reviewer\'s that would make another thing of the text once saved is not kept by itself', async function () {
+  var ctx = await open();
+  await openFile(ctx, 'x {~~one~>two~~} end.\n');
+  ctx.App.getDoc().blocks[0].variants[0] = '{one || >-} end.';
+  var alt = ctx.doc.querySelector('#pageView .wo-alt');
+  alt.click();
+  ctx.App.settleActiveAlt(false);
+  assert.equal(variants(ctx)[0], '- end.', 'the writer\'s own words since: no more the reviewer\'s');
+  await openFile(ctx, 'x {~~one~>-~~} end.\n');
+  assert.equal(variants(ctx)[0], 'x {one || >-} end.');
+  ctx.App.getDoc().blocks[0].variants[0] = '{one || >-} end.';
+  await save(ctx);
+  ctx.doc.querySelector('#pageView .wo-alt').click();
+  ctx.App.settleActiveAlt(false);
+  assert.equal(variants(ctx)[0], '{one || >-} end.');
+  assert.match(toasts(ctx), /Left as it is/);
+  await appDom.closeApp(ctx.dom);
+});
+
 test('one settled by hand and undone is the reviewer\'s again', async function () {
   var ctx = await open();
   await openFile(ctx, '# Report\n\nIt is {--very--} cheap.\n');

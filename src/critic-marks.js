@@ -251,14 +251,52 @@
     return found;
   }
 
+  /** The lines of a text a fence is on, each [from, to]. */
+  function fenceLines(text) {
+    return Array.from(text.matchAll(/^.*(?:`{3}|~{3}|:::).*$/gm), function (m) { return [m.index, m.index + m[0].length]; });
+  }
+
+  /** Where the ghosts of the writer's that close on their line open in the text, by place. */
+  function ghostsIn(text) {
+    var found = {};
+    var open = [];
+    Array.from(text.matchAll(/\{~~|~~\}|~>|\n/g)).forEach(function (m) {
+      if (m[0] === '{~~') {
+        open.push(m.index);
+        return;
+      }
+      if (m[0] === '~~}') open.forEach(function (at) { found[at] = true; });
+      open = [];
+    });
+    return found;
+  }
+
+  /** What is at a place outside the marks, on one side of the text: a fence's line, or a ghost of the writer's. */
+  function sideOf(marks, places, side, text) {
+    var lines = fenceLines(text);
+    var ghosts = ghostsIn(text);
+    function there(at) {
+      var last = marks[firstAfter(places, at) - 1];
+      return last ? last[side].end + at - last.end : at;
+    }
+    return {
+      isGhost: function (at) { return Boolean(ghosts[there(at)]); },
+      isFence: function (at) { return isIn(lines, { start: there(at), end: there(at) + 3 }); }
+    };
+  }
+
   /**
    * The marks never closed that must be kept to the letter, each to its line's end or the next mark:
    * a comment, and any other on a fence's line, where the app would take its words for no words.
    */
-  function neverClosed(src, found) {
-    var fenced = Array.from(src.matchAll(/^.*(?:`{3}|~{3}|:::).*$/gm), function (m) { return [m.index, m.index + m[0].length]; });
-    var starts = found.unclosed.concat(found.open.filter(function (at) { return isIn(fenced, { start: at, end: at + 3 }); })).sort(function (a, b) { return a - b; });
+  function neverClosed(src, found, old, now) {
+    var fenced = fenceLines(src);
     var places = found.marks.map(function (m) { return [m.start, m.end]; });
+    var writers = sideOf(found.marks, places, 'old', old);
+    var theirs = sideOf(found.marks, places, 'now', now);
+    var starts = found.unclosed.concat(found.open.filter(function (at) {
+      return !writers.isGhost(at) && (isIn(fenced, { start: at, end: at + 3 }) || writers.isFence(at) || theirs.isFence(at));
+    })).sort(function (a, b) { return a - b; });
     return starts.map(function (at, i) {
       var next = found.marks[firstAfter(places, at)];
       var end = Math.min(lineEnd(src, at), i + 1 < starts.length ? starts[i + 1] : src.length, next ? Math.max(next.start, at) : src.length);
@@ -307,8 +345,10 @@
   function find(src) {
     var found = pair(src);
     var code = codeIn(src, found.comments);
-    var writersCode = codeIn(settledPlaces(src, found.marks, 'old'), []);
-    var theirCode = codeIn(settledPlaces(src, found.marks, 'now'), []);
+    var old = settledPlaces(src, found.marks, 'old');
+    var now = settledPlaces(src, found.marks, 'now');
+    var writersCode = codeIn(old, []);
+    var theirCode = codeIn(now, []);
     (function each(marks) {
       marks.forEach(function (m) {
         m.code = cuts(code.fences, m) || cuts(code.spans, m) || isIn(code.maths, m) ||
@@ -326,7 +366,7 @@
     }
     return {
       marks: found.marks, fences: code.fences, breaks: breaks.filter(outside),
-      unclosed: neverClosed(src, found)
+      unclosed: neverClosed(src, found, old, now)
     };
   }
 

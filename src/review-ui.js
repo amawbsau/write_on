@@ -54,14 +54,14 @@
       if (app.finishUi.refuses()) return false;
       doc = app.activeDoc();
       followOne(review, doc);
-      var left = ReviewMarks.settle(doc.blocks, review.held, taken, Core);
+      var left = ReviewMarks.settleSafely(doc.blocks, review.held, taken, Core);
       end(review); // before the save, which would take the writer's own marks for ones that were lost
-      if (!left.count) return void app.showToast(CriticRead.settledWords(0, taken, review.unsure));
+      if (!left.count) return void app.showToast(CriticRead.settledWords(0, taken, review.unsure, left.byHand));
       app.pushUndoSnapshot();
       doc.blocks = left.blocks;
       app.renderPageBlocks();
       app.saveToStorage();
-      app.showToast(CriticRead.settledWords(left.count, taken, review.unsure));
+      app.showToast(CriticRead.settledWords(left.count, taken, review.unsure, left.byHand));
     }
 
     /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's, with the two that settle every change. */
@@ -92,6 +92,25 @@
       if (CriticRead.found(review)) tell(doc, review, review.changes ? ReviewMarks.claim(doc.blocks, marked.blocks, Core) : [], false);
     }
 
+    /**
+     * Whether a paragraph can have `text` for the take of it that shows, one of the reviewer's pieces in
+     * it kept or gone: not when that would make something else of the draft once it is saved. Then it says so.
+     */
+    function allows(blockId, text) {
+      var doc = app.activeDoc();
+      var at = doc.blocks.findIndex(function (b) { return b.id === blockId; });
+      var review = open.filter(function (r) { return r.id === doc.id && r.read.changes; })[0];
+      if (!review || at === -1) return true;
+      followOne(review, doc);
+      var after = doc.blocks.slice();
+      var block = after[at];
+      after[at] = Object.assign({}, block, { variants: block.variants.map(function (v, i) { return i === block.activeVariant ? text : v; }) });
+      var isReviewers = ReviewMarks.count(ReviewMarks.follow(review.held, after, Core)) < ReviewMarks.count(review.held);
+      if (!isReviewers || ReviewMarks.reloads(after, Core) || !ReviewMarks.reloads(doc.blocks, Core)) return true;
+      app.showToast('Left as it is: once saved, this would change the text round it. Change it by hand');
+      return false;
+    }
+
     /** Pasted text with its marks read, and said once the words are in the draft. */
     function pasted(text) {
       var review = read(text);
@@ -106,7 +125,7 @@
       return review.text;
     }
 
-    return { read: read, opened: opened, found: CriticRead.found, pasted: pasted, follow: follow };
+    return { read: read, opened: opened, found: CriticRead.found, allows: allows, pasted: pasted, follow: follow };
   }
 
   root.WriteOnReviewUi = { install: install };
