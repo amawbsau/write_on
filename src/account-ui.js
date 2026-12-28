@@ -56,8 +56,9 @@
      * ------------------------------------------------------------------------*/
 
     // `links` holds the invitation links made since signing in, by invitation id: in memory only, for their rows' Copy (HO-03).
+    // `draftsRead`: a pass has brought here all the account holds, since signing in (HE-06).
     // `passkeys` is the list as last read, and `renaming` the id of the one whose name is being typed (HO-09).
-    var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null, links: {}, passkeys: [], renaming: null };
+    var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null, links: {}, passkeys: [], renaming: null, draftsRead: false };
 
     function accountKeys() {
       var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
@@ -660,6 +661,7 @@
       renderPasskeys([]);
       el('accountCodesLeft').textContent = '';
       hosted.loadPages();
+      hosted.renderHolds();
       return loadAccountSettings();
     }
 
@@ -848,6 +850,7 @@
         account.user = found.user;
         renderAccountButton();
         if (found.user) startSync();
+        if (found.hosted) window.addEventListener('hashchange', arriveByNewLink);
         if (found.hosted) return arriveAtAccount(found);
         letTourStart();
         return found;
@@ -869,6 +872,13 @@
         holdTourWhileSettingsOpen();
         return found;
       });
+    }
+
+    /** An invitation link pasted into a tab that already shows the app (fq-41): only the address's end changes, so nothing reloads, and it is read here. */
+    function arriveByNewLink() {
+      if (Account.invitationLink(location.hash) === 'none') return;
+      app.endTour(false); // the tour never shows over Settings
+      arriveAtAccount(null);
     }
 
     /* --------------------------------------------------------------------------
@@ -998,8 +1008,14 @@
       sendAgainAfter(run);
     }
 
+    /** Whether this pass leaves here all the account holds: it was whole, every draft was fetched, and what came is taken now. */
+    function noteDraftsRead(run) {
+      if (run.status === 'ok' && !run.unread && !(run.changes.length && showsOlder())) account.draftsRead = true;
+    }
+
     function afterSyncPass(user, run) {
       var book = syncBooks()[user.id];
+      noteDraftsRead(run);
       if (showsOlder()) run.changes = []; // the next pass fetches them again
       var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
       whoseUi.keep(user.id);
@@ -1020,6 +1036,7 @@
       if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
       var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
       noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date(), full: run.full > 0, busy: run.busy });
+      hosted.renderHolds();
       if (run.status === 'signedOut') {
         serverSignedOut();
         showToast(Sync.message(run, new Date()));
@@ -1142,6 +1159,7 @@
       clearInterval(sync.every);
       clearTimeout(sync.soon);
       clearTimeout(sync.retry);
+      account.draftsRead = false;
       sync.limits = Sync.limits();
       sync.every = null;
       window.removeEventListener('online', syncNow);

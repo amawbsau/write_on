@@ -218,6 +218,11 @@
     return CHANGING.test(c.id) || CHANGING_TOO.indexOf(c.id) !== -1;
   }
 
+  /** Whether a command acts on the page's words as takes, ghosted words or Overflow: it does nothing while Source is shown. */
+  function actsOnPage(c) {
+    return /^alt\./.test(c.id) || c.id === 'edit.ghost' || c.id === 'edit.sweep';
+  }
+
   /** The ids of the controls that run or stand for a command that changes the text. */
   function changingControls(list) {
     return (list || COMMANDS).filter(changesText).reduce(function (ids, c) {
@@ -335,6 +340,7 @@
     GROUPS: GROUPS,
     COMMANDS: COMMANDS,
     changesText: changesText,
+    actsOnPage: actsOnPage,
     changingControls: changingControls,
     BROWSER_KEYS: BROWSER_KEYS,
     keyLabels: keyLabels,

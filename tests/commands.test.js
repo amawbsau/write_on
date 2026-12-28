@@ -339,3 +339,8 @@ test('the commands that change the text are known, with their controls: a finish
   assert.equal(controls.indexOf('menuFind'), -1);
   assert.deepEqual(Commands.changingControls([{ id: 'format.x', controls: ['a'], labels: ['b'] }, { id: 'view.x', controls: ['c'] }]), ['a', 'b']);
 });
+
+test('a take, a ghost and a sweep are the page\'s: Source refuses them, and none that Source has of its own', function () {
+  assert.deepEqual(Commands.COMMANDS.filter(Commands.actsOnPage).map(function (c) { return c.id; }),
+    ['alt.inline', 'alt.paragraph', 'edit.ghost', 'edit.sweep', 'alt.settle', 'alt.previous', 'alt.next']);
+});

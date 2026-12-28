@@ -2273,6 +2273,22 @@ test('the desktop app prints every page of the piece, black on white, whatever t
     var unnumbered = pdfText.textsPerPage(await pdf('A4'));
     await s.win.evaluate(function () { document.getElementById('pageNumberStyle').media = 'print'; });
     assert.deepEqual(pdfText.textsPerPage(a4).map(function (count, i) { return count - unnumbered[i]; }), unnumbered.map(function () { return 1; }), 'a number on every page');
+    // fq-02: a piece of one page has no number.
+    await s.win.evaluate(function () {
+      var app = window.WriteOnApp;
+      var one = window.WriteOnCore.parseWorkingMarkdown('# One page\n\nA short piece.', { title: 'One page' });
+      window.printedBefore = app.getDoc().id;
+      app.getState().docs.unshift(one);
+      app.switchDraft(one.id);
+    });
+    var alone = pdfText.textsPerPage(await pdf('A4'));
+    await s.win.evaluate(function () { document.getElementById('pageNumberStyle').media = 'not all'; });
+    assert.deepEqual(alone, pdfText.textsPerPage(await pdf('A4')), 'one page: nothing at its foot');
+    assert.equal(alone.length, 1);
+    await s.win.evaluate(function () {
+      document.getElementById('pageNumberStyle').media = 'print';
+      window.WriteOnApp.switchDraft(window.printedBefore);
+    });
     var letter = await pages('Letter');
     assert.ok(letter >= 4 && letter <= 7, 'US Letter: ' + letter + ' pages');
     await s.win.evaluate(function () {

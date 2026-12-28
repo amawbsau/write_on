@@ -104,6 +104,49 @@
     return null;
   }
 
+  /** `md` when it reads as the leaves show; else the leaves written so that it does, or null when they can't be. */
+  function readingAs(leaves, md) {
+    var wanted = shown(leaves);
+    var all = leaves.map(function (leaf) { return Object.assign({}, leaf, { chosen: true }); });
+    var ways = [function () { return md; }, function () { return PartFormat.write(all); }, function () { return PartFormat.write(marksKept(all)); }];
+    for (var i = 0; i < ways.length; i += 1) {
+      var way = ways[i]();
+      if (shown(read(way)) === wanted) return way;
+    }
+    return null;
+  }
+
+  /** The Markdown before what is chosen, in it and after it, each reading by itself as its leaves show: a mark without its pair can read otherwise once cut from the rest. */
+  function cutAsShown(leaves, parts) {
+    var from = leaves.findIndex(isChosen);
+    var to = leaves.length - leaves.slice().reverse().findIndex(isChosen);
+    if (from === -1) return parts;
+    return [leaves.slice(0, from), leaves.slice(from, to), leaves.slice(to)].map(function (group, i) {
+      var md = readingAs(group, parts[i]);
+      return md === null ? parts[i] : md;
+    });
+  }
+
+  /** A piece's Markdown with no ghost in it: ghosted words are words again, in a take or a note too. As it was where it would be no take without them: one can't begin with ~~. */
+  function withoutGhosts(tok) {
+    var was = Core.serializeInlineTokens([tok]);
+    if (was.indexOf('{~~') === -1) return was;
+    if (tok.kind === 'ghost') return pieces(tok.text).join('');
+    var own = Object.assign({}, tok);
+    if (tok.options) own.options = tok.options.map(function (words) { return pieces(words).join(''); });
+    else if (tok.kind === 'note') own.text = pieces(tok.text).join('');
+    var md = Core.serializeInlineTokens([own]);
+    return Core.parseInlineTokens(md)[0].kind === tok.kind ? md : was;
+  }
+
+  function pieces(md) { return Core.parseInlineTokens(md).map(withoutGhosts); }
+
+  /** The Markdown with its ghosted words among the rest, reading as they did; null when it can't be. */
+  function unghosted(md) {
+    var all = pieces(md);
+    return readingAs(all.reduce(function (out, piece) { return out.concat(read(piece)); }, []), all.join(''));
+  }
+
   /** The leaves whose text `holds` something cut at each space, so some of their words can take a format and others not. */
   function wordByWord(leaves, holds) {
     return leaves.reduce(function (out, leaf) {
@@ -245,7 +288,7 @@
     return { text: before + marked + after, start: start + size, end: start + marked.length - size };
   }
 
-  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, tailApart: tailApart, nearly: nearly, inSource: inSource };
+  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, cutAsShown: cutAsShown, unghosted: unghosted, tailApart: tailApart, nearly: nearly, inSource: inSource };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnFormatMarks = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

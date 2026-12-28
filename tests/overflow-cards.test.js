@@ -206,3 +206,20 @@ test('made-up paragraphs swept, saved, opened and used are the same paragraphs',
   }
   assert.ok(marked > 500, 'the working .md\'s own way is written wherever it reads back: ' + marked);
 });
+
+test('a paragraph that ends in a space is still known for a whole one', function () {
+  var card = Cards.write([block('p', ['One {a || >b} ']), block('p', ['Two {~~c~~} d ', 'Other '], { activeVariant: 0 })]);
+  sameBlocks(Cards.read(card), [block('p', ['One {a || >b}']), block('p', ['Two {~~c~~} d', 'Other'])]);
+  assert.equal(Cards.shown(card), 'One b\n\nTwo d');
+});
+
+test('words whose take showing is empty have a card that holds the others', function () {
+  var card = Cards.write([Cards.part(block('p', ['x']), '{ || the gulls}')]);
+  sameBlocks(Cards.read(card), [block('p', ['{ || the gulls}'])]);
+  assert.equal(Cards.write([block('p', ['{ || }'])]), '');
+});
+
+test('a line break at the end of the words cut out goes, not only its line\'s end', function () {
+  function cut(md) { return Cards.part(block('p', ['x']), md).variants; }
+  assert.deepEqual([cut(' two\\\n'), cut('two\\\n \\\n'), cut('two\\\nthree'), cut('two \\\\')], [['two'], ['two'], ['two\\\nthree'], ['two \\\\']]);
+});

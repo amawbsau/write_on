@@ -60,3 +60,8 @@ Decision 4's "how the one stylesheet reaches both" and "what is sent" are replac
 10. **`GET /api/pages/preview` is removed**, with `pages.publishedAt` and their tests: nothing else used them. A page of the app left open from before the upgrade asks for it once more and is told the page couldn't be changed; reloading gives the new preview. Nothing else of the hosted app's API changes for the preview.
 
 What the preview now sends: nothing. Pressing Preview makes no request, by the page or by its frame (`tests/december-q5.journey.test.js` holds the browser's network and the server's own request log empty for it), and it works with the server out of reach. What it shows is headed from the last `GET /api/pages`, which opening Publish makes; before that has answered it is headed with the date alone, as before an @name. A link inside the preview is still a link: following one (the byline's, to the writer's index) loads that address in the frame, by the writer's own act.
+
+## Amended, 27 December 2026 (stream #259, slice K3; the owner's fq-42 A): the index can be previewed as a link, and the preview says the address
+
+- A writer's index carries what a link preview is made from, as a page does (HE-03): a description ("Pieces by Hazel Marsh, published with Write_On.", its feed's own), the author, `og:type` `website`, title, description, its whole address (also its canonical one, now on the main host too) and a `summary` card. No image: an index shows none. Every value is escaped and nothing is fetched; the policy is unchanged.
+- The preview says above its frame where the page is, or will be, from what the tab already knows; nothing while the address typed can't be one. It still asks the server nothing.
