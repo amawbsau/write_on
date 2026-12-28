@@ -274,14 +274,24 @@ test('the board is stored as it changes, kept across a close, in no file, and a 
   assert.equal(byId(ctx, 'boardChangeTitle').textContent, '1 paragraph moved');
   byId(ctx, 'boardCloseBtn').click();
 
-  // The draft changes elsewhere: the draft wins, and the note stays.
+  // A paragraph written since, in the column the moved card came from: its card is added there, the
+  // move still waits (slice K4, fq-32, after the review of #400), and the note stays.
   var doc = draft(ctx);
   doc.blocks.push(ctx.Core.createBlock('p', ['A paragraph written since.']));
   await openBoard(ctx);
-  assert.equal(ctx.bridge.cards[boats].x, 2 * (260 + Board.GAP_X), 'the cards are back in the draft\'s order');
-  assert.equal(shown(ctx, 'boardChange'), false);
-  assert.equal(Boolean(cardId(ctx, 'A paragraph written since.')), true);
+  assert.deepEqual([ctx.bridge.cards[boats].x, ctx.bridge.cards[boats].y], [0, 30], 'the moved card is where the writer left it');
+  assert.equal(byId(ctx, 'boardChangeTitle').textContent, '1 paragraph moved');
+  assert.equal(ctx.bridge.cards[cardId(ctx, 'A paragraph written since.')].x, 2 * (260 + Board.GAP_X), 'the new card is under its heading');
   assert.deepEqual(here(ctx.bridge.extra.pop()), { note: 'ask Priya for the chart' });
+  byId(ctx, 'boardCloseBtn').click();
+
+  // The draft's own order changed (two paragraphs of a column swapped): there the draft wins.
+  var wall = doc.blocks.findIndex(function (b) { return words(ctx, b) === 'Gulls sat along the wall.'; });
+  var nets = doc.blocks.findIndex(function (b) { return words(ctx, b) === 'Nets were drying on it.'; });
+  var moved = doc.blocks.splice(nets, 1)[0];
+  doc.blocks.splice(wall, 0, moved);
+  await openBoard(ctx);
+  assert.ok(ctx.bridge.cards[cardId(ctx, 'Nets were')].y < ctx.bridge.cards[cardId(ctx, 'Gulls sat')].y, 'that column is stacked in the draft\'s order');
 });
 
 function cardIdIn(doc, id) {
