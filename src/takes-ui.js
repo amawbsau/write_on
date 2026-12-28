@@ -199,8 +199,7 @@
       if (!canStand(ctx, kept)) return false;
       app.pushUndoSnapshot();
       if (kept.length === 1) {
-        ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: kept[0] };
-        app.commitInlineTokens(target.blockId, ctx.tokens);
+        app.commitWords(ctx, kept[0]);
         closeTakes();
         return true;
       }
@@ -615,8 +614,7 @@
       token.options.splice(idx, 1);
       token.active = showingWithout(idx, token.active, token.options.length);
       if (token.options.length === 1) {
-        ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: token.options[0] };
-        app.commitInlineTokens(target.blockId, ctx.tokens);
+        app.commitWords(ctx, token.options[0]);
         closeTakes();
         return;
       }
@@ -672,8 +670,7 @@
       if (!ctx) return false;
       var chosen = ctx.token.options[ctx.token.active] || '';
       if (stashUnused) stashOthers(ctx.token.options, chosen);
-      ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: chosen };
-      app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
+      app.commitWords(ctx, chosen, ctx.domOrder);
       return true;
     }
 
@@ -749,8 +746,7 @@
     function collapseWordPair(target) {
       var ctx = wordContext(target);
       if (!ctx || !Alternatives.isUntouched(ctx.token.options, ctx.token.chordGroup)) return;
-      ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[0] };
-      app.takeCopyAway(function () { app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder); });
+      app.takeCopyAway(function () { app.commitWords(ctx, ctx.token.options[0], ctx.domOrder); });
       closeTakes();
     }
 

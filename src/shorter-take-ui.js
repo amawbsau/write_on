@@ -76,8 +76,7 @@
       app.pushUndoSnapshot();
       if (target.mode === 'inline') {
         var ctx = app.getAltTokenContext(target.blockId, target.altId);
-        ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[0] };
-        app.commitInlineTokens(target.blockId, ctx.tokens);
+        app.commitWords(ctx, ctx.token.options[0]);
       } else {
         var blk = app.findBlock(app.activeDoc(), target.blockId);
         blk.variants = [blk.variants[0]];
