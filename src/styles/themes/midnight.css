@@ -116,8 +116,8 @@ html[data-theme="jason-midnight"][data-hl="squiggle"] .wo-alt:where(:not(.wo-mar
   line-height: 0;
 }
 
-html[data-theme="jason-midnight"] .wo-alt-dot,
-html[data-theme="jason-midnight"] .wo-alt-dot.is-active {
+html[data-theme="jason-midnight"] .wo-alt-dot::before,
+html[data-theme="jason-midnight"] .wo-alt-dot.is-active::before {
   width: 3px;
   height: 3px;
   background: transparent;
@@ -129,7 +129,7 @@ html[data-theme="jason-midnight"] .wo-alt-dot + .wo-alt-dot {
   margin-left: 2px;
 }
 
-html[data-theme="jason-midnight"] .wo-alt-dot.is-active {
+html[data-theme="jason-midnight"] .wo-alt-dot.is-active::before {
   background: var(--wo-accent);
   box-shadow: none;
 }

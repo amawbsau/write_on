@@ -116,10 +116,10 @@
       await app.fileUi.opened(res); // a new draft, or the draft that already has this file (EL-05)
     }
 
-    /** A working .md's text as a draft: its front matter's tags with it. */
-    function parseOpenedMarkdown(content, filePath) {
+    /** A working .md's text as a draft: its front matter's tags with it. `asBefore`: as 1.0.0 read it, only for comparing. */
+    function parseOpenedMarkdown(content, filePath, asBefore) {
       var front = Tags.readFrontMatter(content);
-      var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null });
+      var doc = Core.parseWorkingMarkdown(front.text, { filePath: filePath || null, asBefore: asBefore });
       Tags.addTo(doc, front.tags.join(','));
       return doc;
     }
@@ -128,11 +128,15 @@
      * Show a working .md's text as a draft: a new one, or, given `into` (a draft kept in that file
      * with no changes of its own, ADR 0058), that draft brought up to date where it is, keeping what
      * the file doesn't hold as Source view does. Source is left first, with what was typed there.
-     * Gives the draft shown.
+     * A file with a reviewer's CriticMarkup is a new draft with the marks read, kept in no file: Save
+     * would write over the reviewer's copy (ADR 0079). Gives the draft shown.
      */
     function loadOpenedMarkdown(content, filePath, into) {
       if (state.sourceMode) toggleSourceMode();
-      var doc = parseOpenedMarkdown(content, filePath);
+      var review = app.reviewUi.read(content);
+      var reviewed = app.reviewUi.found(review);
+      var doc = parseOpenedMarkdown(review.text, reviewed ? null : filePath);
+      if (reviewed) into = null;
       if (state.docs.indexOf(into) === -1) {
         state.docs.unshift(doc);
       } else {
@@ -146,6 +150,7 @@
       app.fileUi.written(doc);
       saveToStorage();
       showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
+      app.reviewUi.opened(doc, review, parseOpenedMarkdown(review.marked, null));
       return doc;
     }
 

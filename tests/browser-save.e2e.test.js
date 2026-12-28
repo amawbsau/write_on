@@ -239,6 +239,26 @@ test('after Load beside, the first draft\'s Save asks before it writes over the 
   await appDom.closeApp(ctx.dom);
 });
 
+test('a held file that came back reviewed is not written over from the draft it was, after Load either', async function () {
+  var pick = {};
+  var ctx = await opened(pick);
+  var id = ctx.App.getDoc().id;
+  var reviewed = '# Quarterly report\n\nAs it is {++now ++}on disk.\n';
+  pick.file.outside(reviewed);
+  await comeBack(ctx);
+  await choose(ctx, 'Load');
+  assert.notEqual(ctx.App.getDoc().id, id);
+  ctx.App.switchDraft(id);
+  await type(ctx, ' Mine.');
+  await press(ctx, 'menuSaveMd');
+  assert.equal(pick.file.text, reviewed);
+  assert.match(alertBox(ctx).textContent, /report\.md changed outside Write_On/);
+  await choose(ctx, 'Keep mine');
+  await press(ctx, 'menuSaveMd');
+  assert.match(pick.file.text, /Mine\./, 'the writer has now chosen');
+  await appDom.closeApp(ctx.dom);
+});
+
 test('Save as… where the browser won\'t show its picker downloads, and says so', async function () {
   var pick = { file: disk.fileOf('a.md', ''), error: 'SecurityError' };
   var ctx = await open(pick);

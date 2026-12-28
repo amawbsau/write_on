@@ -52,7 +52,7 @@
       'tools.palette', SEPARATOR,
       'tools.board', 'tools.readAloud', 'tools.readFromHere', 'tools.timelapse', SEPARATOR,
       { label: 'Insert', items: ['insert.image', 'insert.equation', 'insert.drawing', 'insert.table', 'insert.citation'] },
-      'tools.references', 'tools.typography'
+      'tools.references', 'tools.reviewMarks', 'tools.typography'
     ] },
     { label: 'Help', items: ['help.tour', 'help.tutorial', 'help.shortcuts', SEPARATOR, 'help.about'] }
   ];

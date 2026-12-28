@@ -107,7 +107,10 @@ src/commands.js
 src/consistency.js
 src/context-menu-ui.js
 src/core.js
+src/critic-marks.js
 src/critic-markup.js
+src/critic-place.js
+src/critic-read.js
 src/damaged-ui.js
 src/damaged.js
 src/days.js
@@ -217,6 +220,8 @@ src/references.js
 src/repeats.js
 src/restore-ui.js
 src/review-ink.js
+src/review-marks.js
+src/review-ui.js
 src/rhythm.js
 src/selection-ui.js
 src/settings-ui.js

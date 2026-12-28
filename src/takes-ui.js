@@ -197,12 +197,8 @@
       if (!ctx) return false;
       var kept = writersOwn(ctx.token.options);
       if (!canStand(ctx, kept)) return false;
+      if (kept.length === 1) return giveUp(ctx, kept[0]);
       app.pushUndoSnapshot();
-      if (kept.length === 1) {
-        app.commitWords(ctx, kept[0]);
-        closeTakes();
-        return true;
-      }
       // A linked choice shows what it did, if that is kept (stream #188, linked-remove).
       var showing = ctx.token.chordGroup ? kept.indexOf(ctx.token.options[ctx.token.active]) : 0;
       ctx.token.options = kept;
@@ -600,6 +596,24 @@
       return true;
     }
 
+    /** Asked before a word's take is only `words`: what to call after, or null when it can't be (src/review-ui.js, ADR 0079). */
+    function becoming(ctx, words) {
+      return app.reviewUi.choosing(ctx.block.id, Core.serializeInlineTokens(ctx.tokens.map(function (tok) {
+        return tok === ctx.token ? { kind: 'text', value: words } : tok;
+      })));
+    }
+
+    /** A word's take given up for `words`, as one undo step; its list closes. Whether it was. */
+    function giveUp(ctx, words) {
+      var after = becoming(ctx, words);
+      if (!after) return false;
+      app.pushUndoSnapshot();
+      app.commitWords(ctx, words);
+      after();
+      closeTakes();
+      return true;
+    }
+
     /** The take showing once the one at `idx` has gone: the same one, or, when it was that, the next or the last. */
     function showingWithout(idx, showing, left) {
       return Math.max(0, Math.min(idx < showing ? showing - 1 : showing, left - 1));
@@ -610,14 +624,10 @@
       if (!ctx || ctx.token.options.length <= 1) return;
       var token = ctx.token;
       if (idx === 0 && !canStand(ctx, token.options.slice(1))) return;
+      if (token.options.length === 2) return void giveUp(ctx, token.options[1 - idx]);
       app.pushUndoSnapshot();
       token.options.splice(idx, 1);
       token.active = showingWithout(idx, token.active, token.options.length);
-      if (token.options.length === 1) {
-        app.commitWords(ctx, token.options[0]);
-        closeTakes();
-        return;
-      }
       app.commitInlineTokens(target.blockId, ctx.tokens, ctx.domOrder);
       app.renderAltPopoverContent();
     }
@@ -689,9 +699,13 @@
     function settleActiveAlt(stashUnused) {
       var target = state.altTarget;
       if (!target) return false;
+      var ctx = target.mode === 'inline' ? wordContext(target) : null;
+      var after = ctx ? becoming(ctx, ctx.token.options[ctx.token.active] || '') : function () {};
+      if (!after) return false;
       app.pushUndoSnapshot();
       var kept = target.mode === 'inline' ? keepWordTake(target, stashUnused) : keepParagraphTake(target, stashUnused);
       if (!kept) return false;
+      after();
       app.markSessionActivity(target.blockId, 'settled');
       app.recordHistorySnapshot('Kept a take');
       app.refreshStatsAndLabIndicators();
