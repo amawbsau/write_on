@@ -66,10 +66,10 @@
       return files;
     }
 
-    /** A backup's .md as a draft of its own, as Open .md… reads one: its tags, and the folder it was in. */
-    function draftFrom(item) {
+    /** A backup's .md as a draft of its own, as Open .md… reads one: its tags, and the folder it was in. `asBefore`: as 1.0.0 read it, only for comparing. */
+    function draftFrom(item, asBefore) {
       var front = Tags.readFrontMatter(item.text);
-      var doc = Core.parseWorkingMarkdown(front.text);
+      var doc = Core.parseWorkingMarkdown(front.text, { asBefore: asBefore });
       Tags.addTo(doc, front.tags.join(','));
       Folders.moveTo(doc, item.folder);
       return doc;
@@ -106,7 +106,7 @@
       }
       var doc = draftFrom(item);
       var text = Core.serializeWorkingMarkdown(doc);
-      var same = here[text];
+      var same = here[text] || here[Core.serializeWorkingMarkdown(draftFrom(item, true))]; // a draft kept since 1.0.0 (ADR 0074)
       if (!same) {
         here[text] = doc;
         state.docs.unshift(doc);
