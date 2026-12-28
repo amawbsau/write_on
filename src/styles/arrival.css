@@ -38,7 +38,7 @@
 .wo-arrival-close {
   display: inline-flex;
   align-items: center;
-  min-height: 36px;
+  min-height: var(--wo-touch);
   border: 0;
   border-radius: var(--wo-radius-pill);
   background: transparent;
@@ -58,14 +58,14 @@
   display: block;
   min-width: 0;
   overflow: hidden;
-  line-height: 36px;
+  line-height: var(--wo-touch);
   text-overflow: ellipsis;
 }
 
 .wo-arrival-close {
   flex: none;
   justify-content: center;
-  min-width: 36px;
+  min-width: var(--wo-touch);
   padding: 0;
   color: var(--wo-ink-muted);
   font-size: 1.25em;
@@ -111,20 +111,6 @@ html.wo-arrival-foot .wo-left-off-note {
   }
 }
 
-/* By touch each is a full target (ED-10). */
-html[data-pointer="touch"] .wo-arrival-link,
-html[data-pointer="touch"] .wo-arrival-close {
-  min-height: var(--wo-touch);
-}
-
-html[data-pointer="touch"] .wo-arrival-back {
-  line-height: var(--wo-touch);
-}
-
-html[data-pointer="touch"] .wo-arrival-close {
-  min-width: var(--wo-touch);
-}
-
 @media print {
   .wo-arrival {
     display: none;
@@ -139,7 +125,9 @@ html {
   --wo-foot-line: 52px; /* a line at the foot and the gap over it */
 }
 
-html[data-pointer="touch"] {
+/* A visit's line is 44 px tall by mouse too (K1). */
+html[data-pointer="touch"],
+html.wo-arrival-foot {
   --wo-foot-line: 58px;
 }
 
@@ -165,7 +153,30 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
   transform: translate(-50%, calc(-2 * var(--wo-foot-line)));
 }
 
+/* The weekly recap clears the lines at the foot, and on a phone the bar (K1). */
+html.wo-arrival-foot .wo-recap-card,
+html.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
+  bottom: calc(20px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
+html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
+  bottom: calc(20px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+}
+
 @media (max-width: 640px) {
+  .wo-recap-card {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + env(safe-area-inset-bottom, 0px));
+  }
+
+  html.wo-arrival-foot .wo-recap-card,
+  html.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+
+  html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
+    bottom: calc(var(--wo-phone-bar-h) + 12px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+
   html.wo-start-foot:not([data-chrome="minimal"]) .wo-arrival,
   html.wo-arrival-foot .wo-toasts,
   html.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {

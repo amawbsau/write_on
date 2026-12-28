@@ -136,7 +136,7 @@ function library(page) {
       b.words = Array.prototype.filter.call(row.querySelectorAll('.wo-draft-select-title, .wo-draft-select-meta, .wo-draft-mark, .wo-draft-tags, .wo-draft-first-line'), shown)
         .map(function (n) { return n.innerText; });
       b.more = more ? box(more) : null;
-      b.select = box(row.querySelector('.wo-draft-select'));
+      b.select = box(row.querySelector('.wo-draft-select, .wo-draft-gone'));
       return b;
     });
     var search = document.getElementById('draftsSearchInput');
@@ -158,6 +158,7 @@ function library(page) {
         return inside - pen.measureText(search.placeholder).width;
       })(),
       searchName: search.getAttribute('aria-label'),
+      searchSize: parseFloat(getComputedStyle(search).fontSize),
       newDraft: part('#newDraftBtn'),
       newFolder: part('#newFolderBtn'),
       newName: document.getElementById('newDraftBtn').textContent,
@@ -315,6 +316,8 @@ THEMES.forEach(function (theme) {
           for (var a = 1; a < row.length; a += 1) {
             for (var b2 = a + 1; b2 < row.length; b2 += 1) assert.ok(!overlap(row[a].target, row[b2].target), where + ': the targets of ' + names[a] + ' and ' + names[b2] + ' don\'t overlap');
           }
+          assert.ok(lib.searchSize >= 16, where + ': the search is ' + lib.searchSize + ' px, so iOS does not zoom when it takes the focus');
+          if (theme === 'jason-midnight') assert.ok(lib.search.left - lib.ink.right >= 8, where + ': room between "Library" and the search (' + (lib.search.left - lib.ink.right).toFixed(1) + ' px)');
           assert.equal(lib.placeholder, 'Search…', where);
           assert.ok(lib.placeholderRoom >= SEARCH_SPARE && lib.search.width >= 64, where + ': the search (' + lib.search.width + ' px) has room for its word, ' + lib.placeholderRoom.toFixed(1) + ' px to spare');
           assert.equal(lib.newName, '+ New', where + ': + New keeps its name');
@@ -417,11 +420,28 @@ test('C: a row is its title and one line; a long title wraps and is not clipped;
     await s.page.tap('.wo-draft-row .wo-draft-more');
     await s.page.tap('.wo-popup-menu .wo-menu-danger');
     await s.page.tap('.wo-drafts-list-tab[data-list="deleted"]');
-    var acts = await s.page.$$eval('#draftsList .wo-draft-row .wo-draft-act', function (n) {
-      return n.map(function (b) { var r = b.getBoundingClientRect(); return { text: b.textContent, height: r.height, width: r.width }; });
+    var gone = await library(s.page);
+    assert.equal(gone.rows.length, 1);
+    assert.ok(gone.rows[0].height >= 44 && gone.rows[0].height <= 52, 'a deleted row is as short as the others (' + gone.rows[0].height + ' px)');
+    assert.equal(gone.rows[0].words.length, 2, 'its title and one line: ' + JSON.stringify(gone.rows[0].words));
+    assert.ok(gone.rows[0].more && gone.rows[0].more.shown && gone.rows[0].more.width >= 44 && gone.rows[0].more.height >= 44, 'its "…" is a 44 px target');
+    var bare = await s.page.$$eval('#draftsList .wo-draft-row .wo-draft-act:not(.wo-draft-more)', function (n) {
+      return n.filter(function (b) { return b.getClientRects().length > 0; }).length;
     });
-    assert.deepEqual(acts.map(function (a) { return a.text; }), ['Restore', 'Delete now'], 'a deleted row keeps its own actions');
-    acts.forEach(function (a) { assert.ok(a.height >= 44 && a.width >= 44, a.text + ' is a 44 px target'); });
+    assert.equal(bare, 0, 'Restore and Delete now are behind "…"');
+    await s.page.tap('.wo-draft-row .wo-draft-more');
+    assert.deepEqual(await s.page.$$eval('.wo-popup-menu .wo-menu-item', function (n) { return n.map(function (b) { return b.textContent; }); }), ['Restore', 'Delete now']);
+    await s.page.tap('.wo-popup-menu .wo-menu-item:text-is("Restore")');
+    assert.equal((await library(s.page)).rows.length, 0, 'restored: gone from the list');
+    await s.page.tap('.wo-drafts-list-tab[data-list="drafts"]');
+    await s.page.tap('.wo-draft-row:has-text("Against the average day") .wo-draft-more');
+    await s.page.tap('.wo-popup-menu .wo-menu-danger');
+    await s.page.tap('.wo-drafts-list-tab[data-list="deleted"]');
+    await s.page.tap('.wo-draft-row .wo-draft-more');
+    await s.page.tap('.wo-popup-menu .wo-menu-item:text-is("Delete now")');
+    assert.equal(await s.page.evaluate(function () {
+      return window.WriteOnApp.getState().docs.filter(function (d) { return d.title === 'Against the average day'; }).length;
+    }), 0, 'deleted for good');
 
     await s.page.tap('.wo-drafts-list-tab[data-list="drafts"]');
     await s.page.fill('#draftsSearchInput', 'no such words anywhere');

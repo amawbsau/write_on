@@ -32,6 +32,11 @@ html[data-pointer="touch"] .wo-gutter-btn {
   font-size: 16px;
 }
 
+/* The Library's search too (stream #259, K1): named by its id, so no later rule for the field wins. */
+html[data-pointer="touch"] #draftsSearchInput {
+  font-size: 16px;
+}
+
 /* On a phone the writing box keeps 16 px too; on the iPad and wider it is in the cards' size. */
 @media (max-width: 640px) {
   :where(html[data-pointer="touch"]) .wo-overflow-form textarea {

@@ -35,6 +35,29 @@
     file: 'Link copied: it opens this draft from this file, in this browser only.'
   };
 
+  var ABSENT = 'That link names a draft that isn’t in this browser.';
+  /** What is said of a link whose draft is not opened, by why: `kind` is one of these. */
+  var MISSING = {
+    here: ABSENT,
+    signedOut: ABSENT + ' Sign in to look for it in your account.',
+    account: ABSENT + ' Your account has no draft by that link either.',
+    offline: ABSENT + ' Your account could not be reached: follow the link again when you are online.',
+    deleted: 'That link’s draft is in Recently deleted. Restore it there to open it.'
+  };
+  /** A draft the sync brought after the writer had started on another: offered, never opened over them. */
+  var ARRIVED = { note: 'The draft your link names has arrived from your account.', open: 'Open it' };
+
+  /**
+   * Why a link's draft is not here: `deleted` says it is, in Recently deleted; `hosted` and `user`, this
+   * page's account; `run`, what the sync just did (null where it did not run).
+   */
+  function missing(state) {
+    if (state.deleted) return MISSING.deleted;
+    if (!state.hosted) return MISSING.here;
+    if (!state.user) return MISSING.signedOut;
+    return state.run && state.run.status === 'ok' ? MISSING.account : MISSING.offline;
+  }
+
   function decoded(text) {
     try {
       return decodeURIComponent(text.replace(/\+/g, ' '));
@@ -222,6 +245,9 @@
     draftIn: draftIn,
     syncedId: syncedId,
     linkTo: linkTo,
+    MISSING: MISSING,
+    ARRIVED: ARRIVED,
+    missing: missing,
     offerLine: offerLine,
     backLabel: backLabel,
     themeNote: themeNote,
