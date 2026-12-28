@@ -170,6 +170,31 @@ test('marks an input method composes make the paragraph what they say once the w
   assert.equal(ctx.App.getDoc().blocks[0].type, 'h2');
 });
 
+test('a hidden space stays while a word is composed beside it, and goes once it is done; a caret left in a piece comes out of it', function () {
+  show([block('a', 'p', '{a || b} after')]);
+  var text = on(0).firstChild;
+  assert.equal(text.nodeValue, '\u200B');
+  text.nodeValue = '\u200Bh';
+  ctx.win.getSelection().collapse(text, 2);
+  says(on(0), 'input', { isComposing: true, inputType: 'insertCompositionText' });
+  assert.equal(text.nodeValue, '\u200Bh');
+  assert.equal(words()[0], 'h{a || b} after');
+  says(on(0), 'compositionend');
+  assert.equal(text.nodeValue, 'h');
+
+  var take = on(0).querySelector('.wo-alt');
+  var label = take.querySelector('.wo-alt-label').firstChild;
+  [[1, 2], [0, 1]].forEach(function (way) { // after its letters, or before them
+    ctx.win.getSelection().collapse(label, way[0]);
+    says(on(0), 'compositionend');
+    var sel = ctx.win.getSelection();
+    assert.deepEqual([sel.anchorNode === on(0), sel.anchorOffset], [true, way[1]]);
+  });
+  ctx.win.getSelection().removeAllRanges();
+  says(on(0), 'compositionend');
+  assert.equal(words()[0], 'h{a || b} after');
+});
+
 test('a heading\'s marks before words already there name the draft; those of a second paragraph don\'t', function () {
   ['a', 'b'].forEach(function (id, row) {
     show([block('a', 'p', 'Quay'), block('b', 'p', 'Quay')]);

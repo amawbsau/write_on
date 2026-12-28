@@ -2407,9 +2407,12 @@ html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo
   vertical-align: super;
 }
 
-/* Variation Dots (shown under/after active phrasing in organic styles) */
+/* Variation Dots (shown under/after active phrasing in organic styles). The joiner before them is hidden, and each dot
+ * is drawn by its ::before, not as a box: Chromium puts the caret in either, and then drops or doubles the letters of
+ * a word an input method composes straight after the take. */
 .wo-alt-dots {
   display: none;
+  visibility: hidden;
   white-space: nowrap;
   margin-left: 3px;
   vertical-align: middle;
@@ -2417,6 +2420,16 @@ html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo
 }
 
 .wo-alt-dot {
+  font-style: normal;
+}
+
+.wo-alt-dot + .wo-alt-dot {
+  margin-left: 2.5px;
+}
+
+.wo-alt-dot::before {
+  content: "";
+  visibility: visible;
   display: inline-block;
   vertical-align: middle;
   width: 3.5px;
@@ -2427,18 +2440,14 @@ html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo
   transition: opacity 0.12s ease, transform 0.12s ease, background 0.12s ease;
 }
 
-.wo-alt-dot + .wo-alt-dot {
-  margin-left: 2.5px;
-}
-
-.wo-alt-dot.is-active {
+.wo-alt-dot.is-active::before {
   width: 4.5px;
   height: 4.5px;
   background: var(--wo-accent);
   opacity: 1;
 }
 
-.wo-alt-dot.is-variation {
+.wo-alt-dot.is-variation::before {
   background: var(--wo-heading-ink, var(--wo-accent));
   box-shadow: 0 0 0 1px var(--wo-accent-wash-strong);
 }
@@ -7660,8 +7669,8 @@ html[data-theme="jason-midnight"][data-hl="squiggle"] .wo-alt:where(:not(.wo-mar
   line-height: 0;
 }
 
-html[data-theme="jason-midnight"] .wo-alt-dot,
-html[data-theme="jason-midnight"] .wo-alt-dot.is-active {
+html[data-theme="jason-midnight"] .wo-alt-dot::before,
+html[data-theme="jason-midnight"] .wo-alt-dot.is-active::before {
   width: 3px;
   height: 3px;
   background: transparent;
@@ -7673,7 +7682,7 @@ html[data-theme="jason-midnight"] .wo-alt-dot + .wo-alt-dot {
   margin-left: 2px;
 }
 
-html[data-theme="jason-midnight"] .wo-alt-dot.is-active {
+html[data-theme="jason-midnight"] .wo-alt-dot.is-active::before {
   background: var(--wo-accent);
   box-shadow: none;
 }
@@ -80732,6 +80741,8 @@ module.exports = {
   function setShown(block, text) { block.variants[block.activeVariant] = text; }
 
   function install(app) {
+    var besideWord = []; // the ghosted words out of sight while a word is composed (unseenPlaces)
+
     function unseen(selector) { return app.currentViewMode() === 'write' ? selector : null; }
 
     /** The selection as far as it is in the paragraph, or null when none of it is. */
@@ -81062,12 +81073,46 @@ module.exports = {
 
     /** The same for a word an input method is about to compose over what is chosen: only what shows goes, before it does. */
     function composeSeen(editable, blockId) {
+      takeOutSeen(editable, blockId);
+      besideWord = unseenPlaces(editable);
+    }
+
+    function takeOutSeen(editable, blockId) {
       var hidden = unseen('.wo-ghost');
       var range = hidden && editable.querySelector(hidden) ? rangeIn(editable) : null;
       if (!range || range.collapsed) return;
       app.caretUi.beforeTyping(blockId);
       var at = takeOut(editable, range);
       putCaret([at.startContainer, at.startOffset]);
+      told(editable, 'deleteContentBackward', null);
+    }
+
+    /** The ghosted words out of sight in a paragraph, and the spaces beside them, each with where it stands. */
+    function unseenPlaces(editable) {
+      var hidden = unseen('.wo-ghost, .wo-ghost-gap');
+      return Array.from(hidden ? editable.querySelectorAll(hidden) : []).map(function (node) {
+        return { node: node, parent: node.parentNode, next: node.nextSibling };
+      });
+    }
+
+    /** One the browser took goes back before what it stood before, or, with that gone too, after the caret. */
+    function putBack(editable, was) {
+      var stands = editable.contains(was.parent) && (!was.next || was.next.parentNode === was.parent);
+      if (stands) return void was.parent.insertBefore(was.node, was.next);
+      var range = rangeIn(editable) || inside(editable);
+      range.collapse(false);
+      range.insertNode(was.node);
+    }
+
+    /**
+     * The word is done. Deleted while it was composed, the browser takes the ghosted words just after it too, out of
+     * sight, and can't be kept from it: nobody chose them, so they are put back.
+     */
+    function composedSeen(editable) {
+      var taken = besideWord.filter(function (was) { return !editable.contains(was.node); });
+      besideWord = [];
+      if (!taken.length) return;
+      taken.reverse().forEach(function (was) { putBack(editable, was); }); // the last first: each may stand before the next
       told(editable, 'deleteContentBackward', null);
     }
 
@@ -81094,6 +81139,7 @@ module.exports = {
     return {
       changeSeen: changeSeen,
       composeSeen: composeSeen,
+      composedSeen: composedSeen,
       deleteSeveral: deleteSeveral,
       lettersOf: lettersOf,
       onInputAhead: onInputAhead,
@@ -81161,6 +81207,18 @@ module.exports = {
     var before = node.nodeValue.slice(0, sel.getRangeAt(0).startOffset).replace(HIDDEN_SPACE, '');
     node.nodeValue = node.nodeValue.replace(HIDDEN_SPACE, '');
     sel.collapse(node, before.length);
+  }
+
+  /** A word deleted as it was composed leaves the caret in the piece beside it, where no letter can go: it goes out, to the side it was. */
+  function leavePiece(editable) {
+    var sel = window.getSelection();
+    var at = sel.rangeCount && sel.isCollapsed ? sel.getRangeAt(0) : null;
+    var piece = at && editable.contains(at.startContainer) ? Places.pieceRound(at.startContainer, editable) : null;
+    if (!piece) return;
+    var place = document.createRange();
+    if (at.startOffset) place.setStartAfter(piece);
+    else place.setStartBefore(piece);
+    sel.collapse(place.startContainer, place.startOffset);
   }
 
   function install(app) {
@@ -81281,7 +81339,7 @@ module.exports = {
     function onInput(ev, editable, blockId) {
       var block = app.findBlock(app.activeDoc(), blockId);
       if (!block) return;
-      dropHiddenSpaces();
+      if (!ev.isComposing) dropHiddenSpaces(); // text changed under a word being composed makes the browser begin another
       if (setsType(ev, block)) app.mediaUi.applyLiveSmartTypographyAtCaret(editable, block);
       markTouched(editable, blockId);
       if (block.type === 'code') {
@@ -81301,6 +81359,9 @@ module.exports = {
 
     /** A word an input method composed is done: marks it began with make the paragraph what they say now, not while it was composed. */
     function onComposed(ev, editable, blockId) {
+      app.breaksUi.composedSeen(editable);
+      leavePiece(editable);
+      dropHiddenSpaces();
       var block = app.findBlock(app.activeDoc(), blockId);
       var words = block && block.type === 'p' ? Core.shownVariant(block) : '';
       var prefix = Formats.typedPrefix(words);

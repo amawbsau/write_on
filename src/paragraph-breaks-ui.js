@@ -53,6 +53,8 @@
   function setShown(block, text) { block.variants[block.activeVariant] = text; }
 
   function install(app) {
+    var besideWord = []; // the ghosted words out of sight while a word is composed (unseenPlaces)
+
     function unseen(selector) { return app.currentViewMode() === 'write' ? selector : null; }
 
     /** The selection as far as it is in the paragraph, or null when none of it is. */
@@ -383,12 +385,46 @@
 
     /** The same for a word an input method is about to compose over what is chosen: only what shows goes, before it does. */
     function composeSeen(editable, blockId) {
+      takeOutSeen(editable, blockId);
+      besideWord = unseenPlaces(editable);
+    }
+
+    function takeOutSeen(editable, blockId) {
       var hidden = unseen('.wo-ghost');
       var range = hidden && editable.querySelector(hidden) ? rangeIn(editable) : null;
       if (!range || range.collapsed) return;
       app.caretUi.beforeTyping(blockId);
       var at = takeOut(editable, range);
       putCaret([at.startContainer, at.startOffset]);
+      told(editable, 'deleteContentBackward', null);
+    }
+
+    /** The ghosted words out of sight in a paragraph, and the spaces beside them, each with where it stands. */
+    function unseenPlaces(editable) {
+      var hidden = unseen('.wo-ghost, .wo-ghost-gap');
+      return Array.from(hidden ? editable.querySelectorAll(hidden) : []).map(function (node) {
+        return { node: node, parent: node.parentNode, next: node.nextSibling };
+      });
+    }
+
+    /** One the browser took goes back before what it stood before, or, with that gone too, after the caret. */
+    function putBack(editable, was) {
+      var stands = editable.contains(was.parent) && (!was.next || was.next.parentNode === was.parent);
+      if (stands) return void was.parent.insertBefore(was.node, was.next);
+      var range = rangeIn(editable) || inside(editable);
+      range.collapse(false);
+      range.insertNode(was.node);
+    }
+
+    /**
+     * The word is done. Deleted while it was composed, the browser takes the ghosted words just after it too, out of
+     * sight, and can't be kept from it: nobody chose them, so they are put back.
+     */
+    function composedSeen(editable) {
+      var taken = besideWord.filter(function (was) { return !editable.contains(was.node); });
+      besideWord = [];
+      if (!taken.length) return;
+      taken.reverse().forEach(function (was) { putBack(editable, was); }); // the last first: each may stand before the next
       told(editable, 'deleteContentBackward', null);
     }
 
@@ -415,6 +451,7 @@
     return {
       changeSeen: changeSeen,
       composeSeen: composeSeen,
+      composedSeen: composedSeen,
       deleteSeveral: deleteSeveral,
       lettersOf: lettersOf,
       onInputAhead: onInputAhead,

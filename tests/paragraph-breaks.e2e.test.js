@@ -245,6 +245,40 @@ test('in Write, letters typed over ghosted words out of sight leave them, by a k
   await pin.close(ctx);
 });
 
+test('in Write, ghosted words out of sight that the browser takes with a word deleted as it was composed are put back', async function () {
+  var ctx = await pin.open();
+  function says(type) { ctx.doc.activeElement.dispatchEvent(new ctx.win.CompositionEvent(type, { bubbles: true })); }
+  function ghosts() { return Array.from(ctx.doc.activeElement.querySelectorAll('.wo-ghost, .wo-ghost-gap')); }
+  /** The draft once a word is composed `at` letters in, and `takes`, what the browser takes with it, is done. */
+  function after(words, at, takes, mode) {
+    show(ctx, [['p', words]], mode || 'write');
+    choose(ctx, 0, at);
+    says('compositionstart');
+    takes(ghosts());
+    ctx.doc.activeElement.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, isComposing: true, inputType: 'insertCompositionText', data: '' }));
+    says('compositionend');
+    return stored(ctx)[0][1];
+  }
+  function all(nodes) { nodes.forEach(function (node) { node.remove(); }); }
+
+  assert.equal(after('One {~~two~~}', 4, all), 'One {~~two~~}');
+  assert.equal(after('One {~~two~~}{~~three~~} {~~four~~} five', 4, all), 'One {~~two~~}{~~three~~} {~~four~~} five');
+  // What they stood before, or in, went too: after the caret, and at the end when that is nowhere.
+  assert.equal(after('One {~~two~~} x', 3, function (nodes) {
+    ctx.doc.activeElement.lastChild.remove();
+    all(nodes);
+  }), 'One {~~two~~}');
+  assert.equal(after('One {~~two~~}', 4, function (nodes) {
+    ctx.doc.activeElement.lastChild.remove();
+    all(nodes);
+    ctx.win.getSelection().removeAllRanges();
+  }), 'One {~~two~~}');
+  // Nothing taken, and ghosted words in sight, which the writer sees go.
+  assert.equal(after('One {~~two~~}', 4, function () {}), 'One {~~two~~}');
+  assert.equal(after('One {~~two~~}', 4, all, 'review'), 'One ');
+  await pin.close(ctx);
+});
+
 /* ---- typing-fixes-3 ---- */
 
 /** Words pasted where the selection is, as the browser tells of them. */
