@@ -38,6 +38,18 @@
   border-color: var(--wo-accent);
 }
 
+/* On a narrow screen the words have their own line, and the buttons theirs. */
+@media (max-width: 760px) {
+  .wo-file-alert {
+    flex-wrap: wrap;
+    width: calc(100vw - 32px);
+  }
+
+  .wo-file-alert-words {
+    flex-basis: 100%;
+  }
+}
+
 /* Where the draft's file is, in the save status's popout (EE-02): the whole path, broken anywhere. */
 .wo-save-tip > .wo-save-tip-path {
   overflow-wrap: anywhere;
@@ -50,4 +62,11 @@
 
 .wo-save-tip-path + div > .wo-save-tip-action {
   min-height: 24px;
+}
+
+@media (pointer: coarse) {
+  .wo-file-alert .wo-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }
