@@ -185,3 +185,13 @@ test('LaTeX: a tabular with booktabs rules, alignment kept', function () {
 test('plain text: a row a line, its cells parted by a bar', function () {
   assert.equal(Tables.text(model(), String), 'Name | Role | Start\nAda | Engineer | 1843\nGrace | Admiral | 1952');
 });
+
+test('words put over ghosted ones in a cell leave them, before what is typed; chosen alone they are changed (typing-fixes-3)', function () {
+  var text = 'Say {~~never~~} now {~~or later~~} on';
+  assert.deepEqual(Tables.putOver(text, 0, text.length, 'X'), { text: '{~~never~~}{~~or later~~}X', caret: 26 });
+  assert.deepEqual(Tables.putOver(text, 2, 17, 'X'), { text: 'Sa{~~never~~}Xow {~~or later~~} on', caret: 14 });
+  assert.deepEqual(Tables.putOver(text, 0, 8, 'X'), { text: '{~~never~~}X now {~~or later~~} on', caret: 12 }, 'one reached in part stays whole');
+  assert.equal(Tables.putOver(text, 4, 15, 'X'), null);
+  assert.equal(Tables.putOver(text, 6, 9, 'X'), null);
+  assert.equal(Tables.putOver(text, 0, 4, 'X'), null);
+});

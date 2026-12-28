@@ -272,7 +272,7 @@
 
     function pasteWords(box, range) {
       var blk = blockOf(box);
-      var parts = app.splitEditable(box, app.caretOutsidePiece(box, range), true);
+      var parts = app.breaksUi.withUnseen(app.splitEditable(box, app.caretOutsidePiece(box, range), true));
       var words = /^(p|quote)$/.test(blk.type) ? kept.words : Places.onOneLine(kept.words);
       var left = kept.cut && kept.cut.id === blk.id ? kept.cut.left : null;
       app.pushUndoSnapshot();
@@ -283,7 +283,7 @@
 
     /** What stands before the range in a paragraph and after it; '' where there is nothing but a quotation's own marks. */
     function sidesOf(box, range) {
-      var parts = app.splitEditable(box, app.caretOutsidePiece(box, range), true);
+      var parts = app.breaksUi.withUnseen(app.splitEditable(box, app.caretOutsidePiece(box, range), true));
       return {
         before: parts.beforeMd === app.hiddenQuoteMark(box) ? '' : parts.beforeMd,
         after: parts.afterMd === app.withQuoteClosing(box, '') ? '' : parts.afterMd

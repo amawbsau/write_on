@@ -13,19 +13,17 @@
   vertical-align: middle;
 }
 
-.wo-inline-image[data-card-width="wide"] {
-  display: flex;
-  width: 100%;
-}
-
+/* Inline still, so there is a place for a caret beside it (as with an equation on a line of its own, bars.css). */
+.wo-inline-image[data-card-width="wide"],
 .wo-inline-image[data-card-width="full"] {
-  display: flex;
   width: 100%;
+  vertical-align: top;
 }
 
 .wo-inline-image img {
   display: block;
   max-width: 100%;
+  min-height: 1px; /* one that can't be drawn has some height still: there is no place for a caret beside nothing */
   max-height: 460px;
   height: auto;
   object-fit: contain;

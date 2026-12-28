@@ -96,6 +96,7 @@
         app.formatUi.toggleFormatOnSelection(marker);
         return;
       }
+      if (app.breaksUi.deleteSeveral(ev)) return;
       if (!/^delete/.test(ev.inputType)) letGoOfSeveral();
       if (app.breaksUi.onInputAhead(ev, editable)) return;
       app.caretUi.beforeTyping(blockId);

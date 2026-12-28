@@ -223,12 +223,42 @@
       var box = caretCell(blockId);
       if (!text || !box) return false;
       app.pushUndoSnapshot();
-      var range = window.getSelection().getRangeAt(0);
-      range.deleteContents();
-      range.insertNode(document.createTextNode(text.replace(/\s*\n\s*/g, ' ')));
-      range.collapse(false);
+      var words = text.replace(/\s*\n\s*/g, ' ');
+      if (!putOverGhosts(box, words)) {
+        var range = window.getSelection().getRangeAt(0);
+        range.deleteContents();
+        range.insertNode(document.createTextNode(words));
+        range.collapse(false);
+      }
       typed(box, blockId, Number(box.getAttribute('data-r')), Number(box.getAttribute('data-c')));
       return true;
+    }
+
+    /**
+     * In Write, words in place of what is chosen in a cell, the ghosted words among it left, as in a paragraph
+     * (src/paragraph-breaks-ui.js), and the caret after them. Whether there were any to leave.
+     */
+    function putOverGhosts(box, words) {
+      var over = app.currentViewMode() === 'write' ? chosenIn(box) : null;
+      var next = over && Tables.putOver(box.textContent, over.start, over.end, words);
+      if (!next) return false;
+      box.textContent = next.text;
+      app.placeCaretAt(box, next.caret);
+      return true;
+    }
+
+    /** Letters about to be typed over what is chosen. */
+    function typeOver(ev, box, blockId, r, c) {
+      var letters = ev.cancelable ? app.breaksUi.lettersOf(ev) : null;
+      if (!letters || !putOverGhosts(box, letters)) return;
+      ev.preventDefault();
+      typed(box, blockId, r, c);
+    }
+
+    function beforeInput(ev, box, blockId, r, c) {
+      if (app.breaksUi.deleteSeveral(ev)) return;
+      format(ev, box, blockId, r, c);
+      typeOver(ev, box, blockId, r, c);
     }
 
     function paste(ev, blockId) {
@@ -295,7 +325,9 @@
       box.addEventListener('input', function () { typed(box, id, r, c); });
       box.addEventListener('keydown', function (ev) { key(ev, id, r, c); });
       box.addEventListener('paste', function (ev) { paste(ev, id); });
-      box.addEventListener('beforeinput', function (ev) { format(ev, box, id, r, c); });
+      box.addEventListener('beforeinput', function (ev) { beforeInput(ev, box, id, r, c); });
+      // An input method's word: what is chosen goes before it begins, as its `beforeinput` can't be stopped.
+      box.addEventListener('compositionstart', function () { if (putOverGhosts(box, '')) typed(box, id, r, c); });
       // The editor never follows a link itself.
       box.addEventListener('click', function (ev) { if (ev.target.closest('a')) ev.preventDefault(); });
       cell.appendChild(box);

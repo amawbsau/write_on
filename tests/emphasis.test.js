@@ -284,3 +284,15 @@ test('trims inside nested emphasis ghost the phrase in its own style and keep th
   assert.equal(swapped.text, '{~~*In order to*~~} *To **really** test*');
   assert.equal(Core.resolveInlineClean(swapped.text), '*To **really** test*');
 });
+
+test('writing: beside a typed mark, a sign that marks can’t stand against next to a word is left out of them (typing-fixes-3)', function () {
+  function near(pieces, md) { return Emphasis.writeNear(pieces, Core.INLINE_ATOMS, md); }
+  var STAR = { md: '\\*' };
+  assert.equal(near([{ text: 'E.g. o, ', bold: true }, { md: '\\*', bold: true }, { text: 'Plain' }], '**E.g. o, \\***Plain'), '**E.g. o,** \\*Plain');
+  assert.equal(near([STAR, { text: ' ' }, { text: 'Stop!', bold: true }, { text: 'Plain' }], '\\* **Stop!**Plain'), '\\* **Stop**!Plain');
+  assert.equal(near([STAR, { text: ' Plain' }, { text: '(so) it', italic: true }], '\\* Plain*(so) it*'), '\\* Plain(*so) it*');
+  assert.equal(near([STAR, { text: 'Stop!', bold: true, italic: true }, { text: 'or', bold: true }], '\\****Stop!*or**'), '\\****Stop*!or**', 'the sign keeps what the word has');
+  assert.equal(near([STAR, { text: 'a', bold: true }, { text: 'b' }], '\\***a**b'), '\\***a**b', 'what reads right is kept');
+  assert.equal(near([STAR, { md: '`x`', bold: true }, { text: 'b' }], '\\***`x`**b'), '\\***`x`**b', 'code, links and pictures are not cut');
+  assert.equal(near([{ text: 'Stop!', bold: true }, { text: 'Plain' }], '**Stop!**Plain'), '**Stop!**Plain', 'with no typed mark the page shows it as it is');
+});

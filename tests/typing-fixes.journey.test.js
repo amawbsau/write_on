@@ -267,3 +267,234 @@ test('Insert’s items, notes and the paragraph’s menu say why they do nothing
   await page.evaluate(function () { document.getElementById('insertTableBtn').click(); });
   assert.equal((await look(page)).blocks[1][0], 'table');
 });
+
+/* ---- typing-fixes-3 ---- */
+
+/** A key as a phone's keyboard may send it: with no name, and then `beforeinput`. */
+async function pressUnnamed(on, command) {
+  await on.cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Unidentified', windowsVirtualKeyCode: 229, commands: [command] });
+  await on.cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Unidentified', windowsVirtualKeyCode: 229 });
+}
+
+/** The caret at the very start of the nth paragraph, before anything in it. */
+function chooseStart(page, n) {
+  return page.evaluate(function (at) {
+    var root = document.querySelector('.wo-editable[data-block-id="b' + at + '"]');
+    root.focus();
+    window.getSelection().collapse(root, 0);
+  }, n);
+}
+
+/** What the nth paragraph shows as text, nothing of an equation's or a picture's. */
+function shownText(page, n) {
+  return page.evaluate(function (at) {
+    var copy = document.querySelector('.wo-editable[data-block-id="b' + at + '"]').cloneNode(true);
+    copy.querySelectorAll('.wo-math, .wo-inline-image').forEach(function (piece) { piece.remove(); });
+    return copy.textContent.replace(/[\u200B\u2060]/g, '');
+  }, n);
+}
+
+test('letters go beside an equation on a line of its own, or a wide picture, that begins or ends a paragraph', async function (t) {
+  var on = await open();
+  var page = on.page;
+
+  await t.test('typed, one Undo step, and the marks they begin with do as they do elsewhere', async function () {
+    for (var type of ['p', 'h2', 'ul', 'quote']) {
+      for (var words of ['$$x^2$$ after', '**$$x$$** y', '[$$x$$](https://example.com) y', '$$x$$$$y$$', '$$x$$']) {
+        await show(page, [['p', 'Up.'], [type, words]]);
+        await chooseStart(page, 1);
+        await page.keyboard.type('So ');
+        assert.equal((await look(page)).blocks[1][1], 'So ' + words.replace(/\*\*/g, ''), type); // an equation in bold looks no different: the marks go, as anywhere
+        await page.keyboard.press('Control+z');
+        assert.equal((await look(page)).blocks[1][1], words, type + ': undone');
+      }
+    }
+    await show(page, [['p', '$$x$$ after']]);
+    await chooseStart(page, 0);
+    await page.keyboard.type('- ');
+    assert.deepEqual((await look(page)).blocks, [['ul', '$$x$$ after']]);
+  });
+
+  await t.test('with no key, as from an emoji panel; and between two of them, after the last, and over all of it', async function () {
+    for (var at of [[0, 0, 'ß$$x$$$$y$$'], [1, 1, '$$x$$ß$$y$$'], [2, 2, '$$x$$$$y$$ß'], [0, 2, 'ß']]) {
+      await show(page, [['p', '$$x$$$$y$$']]);
+      await page.evaluate(function (want) {
+        var root = document.querySelector('.wo-editable[data-block-id="b0"]');
+        root.focus();
+        window.getSelection().setBaseAndExtent(root, want[0], root, want[1]);
+      }, at);
+      await on.cdp.send('Input.insertText', { text: 'ß' });
+      assert.deepEqual((await look(page)).blocks, [['p', at[2]]]);
+    }
+  });
+
+  await t.test('a picture the width of the page', async function () {
+    await show(page, [['p', '![](wo-img://wide) after']]);
+    await page.evaluate(function (dot) {
+      window.WriteOnApp.getDoc().meta.images = { wide: { dataUri: 'data:image/png;base64,' + dot, cardWidth: 'full' } };
+      window.WriteOnApp.toggleSpineView(false);
+    }, DOT);
+    await chooseStart(page, 0);
+    await page.keyboard.type('Z');
+    assert.deepEqual(await drawn(page), [['p', 'Z(picture) after']]);
+    await show(page, [['p', '![](data:image/png;base64,iVBORw0KGgo=) after']]);
+    await chooseStart(page, 0);
+    await page.keyboard.type('Z');
+    assert.deepEqual(await drawn(page), [['p', 'Z(picture) after']], 'one that can’t be drawn');
+  });
+
+  await t.test('and an IME’s', async function () {
+    await show(page, [['p', '$$x$$ after']]);
+    await chooseStart(page, 0);
+    await on.cdp.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 });
+    await on.cdp.send('Input.imeSetComposition', { text: '日', selectionStart: 1, selectionEnd: 1 });
+    await on.cdp.send('Input.insertText', { text: '日' });
+    assert.deepEqual((await look(page)).blocks, [['p', '日$$x$$ after']]);
+  });
+
+  await t.test('and Backspace there still joins', async function () {
+    await show(page, [['p', 'Up.'], ['p', '$$x$$ after']]);
+    await chooseStart(page, 1);
+    await page.keyboard.press('Backspace');
+    assert.deepEqual((await look(page)).blocks, [['p', 'Up.$$x$$ after']]);
+  });
+});
+
+test('in Write, words pasted over ghosted words out of sight leave them', async function (t) {
+  var page = (await open()).page;
+  var SAY = 'Say {~~never~~} now';
+
+  async function pasted(blocks, text, mode, from, to) {
+    await show(page, blocks, mode);
+    await choose(page, 0, from || 0, to === undefined ? -1 : to);
+    await copy(page, { 'text/plain': text });
+    await page.keyboard.press('Control+v');
+    return (await look(page)).blocks;
+  }
+
+  await t.test('one line, and the caret after it; one Undo step', async function () {
+    assert.deepEqual(await pasted([['p', SAY]], 'Gulls', 'write'), [['p', '{~~never~~}Gulls']]);
+    await page.keyboard.type('Z');
+    assert.deepEqual((await look(page)).blocks, [['p', '{~~never~~}GullsZ']]);
+    await page.keyboard.press('Control+z');
+    await page.keyboard.press('Control+z');
+    assert.deepEqual((await look(page)).blocks, [['p', SAY]]);
+  });
+
+  await t.test('in bold, what is left still shows as it did', async function () {
+    assert.deepEqual(await pasted([['p', '**One two** {~~never~~} **three four**']], 'Gulls', 'write', 4, 13), [['p', '**One **{~~never~~}Gulls **three four**']]);
+  });
+
+  await t.test('several lines, each the kind it is', async function () {
+    assert.deepEqual(await pasted([['p', SAY]], '# Tides\n\nLow at ten.', 'write'), [['h1', '{~~never~~}Tides'], ['p', 'Low at ten.']]);
+    assert.deepEqual(await pasted([['p', SAY]], '```\nx = 1\n```\n\nLow at ten.', 'write'), [['p', '{~~never~~}'], ['code', 'x = 1'], ['p', 'Low at ten.']]);
+  });
+
+  await t.test('an address links the words chosen, the ghosted among them', async function () {
+    assert.deepEqual(await pasted([['p', SAY]], 'https://example.com', 'write'), [['p', '[Say {~~never~~} now](https://example.com)']]);
+  });
+
+  await t.test('words copied from the page, and whole paragraphs', async function () {
+    await show(page, [['p', SAY], ['p', 'Two *terns*.'], ['p', 'Three.']], 'write');
+    await choose(page, 1, 0, -1);
+    await page.keyboard.press('Control+c');
+    await choose(page, 0, 0, -1);
+    await page.keyboard.press('Control+v');
+    assert.deepEqual((await look(page)).blocks[0], ['p', '{~~never~~}Two *terns*.']);
+
+    await show(page, [['p', SAY], ['p', 'Two.'], ['p', 'Three.']], 'write');
+    await choose(page, 1, 0);
+    await page.keyboard.press('Shift+ArrowDown');
+    await page.keyboard.press('Control+c');
+    await choose(page, 0, 0, -1);
+    await page.evaluate(function () { window.WriteOnApp.clearMultiBlockSelection(); });
+    await choose(page, 0, 0, -1);
+    await page.keyboard.press('Control+v');
+    assert.deepEqual((await look(page)).blocks.slice(0, 3), [['p', '{~~never~~}'], ['p', 'Two.'], ['p', 'Three.']]);
+  });
+
+  await t.test('where they are in sight they are replaced', async function () {
+    assert.deepEqual(await pasted([['p', SAY]], 'Gulls', 'review'), [['p', 'Gulls']]);
+  });
+});
+
+test('in Write, ghosted words among those typed or pasted over in a table’s cell stay', async function (t) {
+  var on = await open();
+  var page = on.page;
+
+  async function cellOf(words, from, to, mode) {
+    await show(page, [['table', '| A | B |\n|---|---|\n| ' + words + ' | z |']], mode || 'write');
+    await page.evaluate(function (want) {
+      var box = document.querySelector('.wo-cell[data-r="1"][data-c="0"]');
+      box.focus();
+      window.getSelection().setBaseAndExtent(box.firstChild, want.from, box.firstChild, want.to === -1 ? box.textContent.length : want.to);
+    }, { from: from, to: to });
+  }
+  async function row() { return (await look(page)).blocks[0][1].split('\n')[2]; }
+
+  await t.test('a letter, the caret after it, and one Undo step', async function () {
+    await cellOf('Say {~~never~~} now', 0, -1);
+    await page.keyboard.type('Xy');
+    assert.equal(await row(), '| {~~never~~}Xy | z |');
+    await page.keyboard.press('Control+z');
+    assert.equal(await row(), '| Say {~~never~~} now | z |');
+  });
+
+  await t.test('a paste, and an IME’s word', async function () {
+    await cellOf('Say {~~never~~} now', 0, -1);
+    await copy(page, { 'text/plain': 'Gulls' });
+    await page.keyboard.press('Control+v');
+    await page.keyboard.type('Z');
+    assert.equal(await row(), '| {~~never~~}GullsZ | z |');
+
+    await cellOf('Say {~~never~~} now', 0, -1);
+    await on.cdp.send('Input.imeSetComposition', { text: 'に', selectionStart: 1, selectionEnd: 1 });
+    await on.cdp.send('Input.imeSetComposition', { text: '日', selectionStart: 1, selectionEnd: 1 });
+    await on.cdp.send('Input.insertText', { text: '日' });
+    assert.equal(await row(), '| {~~never~~}日 | z |');
+  });
+
+  await t.test('chosen by themselves, their Markdown is the writer’s to change; and in Review as any words are', async function () {
+    await cellOf('Say {~~never~~} now', 4, 15);
+    await page.keyboard.type('X');
+    assert.equal(await row(), '| Say X now | z |');
+    await cellOf('Say {~~never~~} now', 0, -1, 'review');
+    await page.keyboard.type('X');
+    assert.equal(await row(), '| X | z |');
+  });
+});
+
+test('Backspace and Delete with several paragraphs chosen delete them from a keyboard that names no key', async function () {
+  var on = await open();
+  var page = on.page;
+  for (var command of ['deleteBackward', 'deleteForward', 'deleteWordBackward']) {
+    await show(page, [['p', 'One.'], ['p', 'Two.'], ['p', 'Three.']]);
+    await choose(page, 0, 0);
+    await page.keyboard.press('Shift+ArrowDown');
+    await pressUnnamed(on, command);
+    assert.deepEqual((await look(page)).blocks, [['p', 'Three.']], command);
+    assert.equal(await page.locator('.wo-block.is-multi-selected').count(), 0);
+    await page.keyboard.press('Control+z');
+    assert.deepEqual((await look(page)).blocks, [['p', 'One.'], ['p', 'Two.'], ['p', 'Three.']], command + ', undone');
+  }
+  await show(page, [['table', '| A | B |\n|---|---|\n| y | z |'], ['p', 'Two.'], ['p', 'Three.']]);
+  await page.evaluate(function () {
+    document.querySelector('.wo-cell[data-r="1"]').focus();
+    window.WriteOnApp.setMultiBlockSelection('b0', 'b1');
+  });
+  await pressUnnamed(on, 'deleteBackward');
+  assert.deepEqual((await look(page)).blocks, [['p', 'Three.']], 'the caret in a table’s cell');
+});
+
+test('bold, italic or struck words that end in a sign, joined to a word, show no mark', async function () {
+  var page = (await open()).page;
+  for (var pair of [['**E.g. o, \\***', 'Plain'], ['**A \\* or not?**', 'Plain'], ['\\* Plain', '*(so) it* is'], ['**Stop!**', 'Plain'], ['*Stop?*', 'Plain'], ['***Stop!***', 'Plain'], ['Plain', '**(so) it** is'], ['~~Stop!~~', 'Plain'], ['**Stop**', 'Plain']]) {
+    await show(page, [['p', pair[0]], ['p', pair[1]]]);
+    var shown = await shownText(page, 0) + await shownText(page, 1);
+    await chooseStart(page, 1);
+    await page.keyboard.press('Backspace');
+    assert.equal((await look(page)).blocks.length, 1);
+    await page.evaluate(function () { window.WriteOnApp.toggleSpineView(false); }); // drawn again from what is stored
+    assert.equal(await shownText(page, 0), shown, pair.join(' + ') + ': ' + (await look(page)).blocks[0][1]);
+  }
+});

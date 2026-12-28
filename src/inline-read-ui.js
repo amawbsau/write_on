@@ -212,8 +212,10 @@
    * a piece keeps its edge spaces inside, so pieces joined back together keep their looks.
    */
   function serializeDomNodes(rootNode, standard) {
-    var written = standard ? writeAll(flatten(rootNode, PLAIN, [])) : null;
-    return written !== null ? written : joinChildren(rootNode);
+    if (!standard) return joinChildren(rootNode);
+    var pieces = flatten(rootNode, PLAIN, []);
+    var written = writeAll(pieces);
+    return written !== null ? written : Emphasis.writeNear(pieces, Core.INLINE_ATOMS, joinChildren(rootNode));
   }
 
   /** The pieces in standard Markdown: together, else, as marks in a new thought are its own, on each side of every new thought. */
