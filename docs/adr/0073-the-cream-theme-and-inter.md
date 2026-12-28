@@ -67,4 +67,4 @@ The owner asked for "a theme to match fizzy.do" with "a smooth transition from o
 - When the theme shown changes on a page already drawn, `src/look-ui.js` puts `wo-look-easing` on `<html>` for 260 ms; `src/styles/look-ease.css` then eases colours, borders, outlines and shadows over 200 ms. Nothing that takes room is eased. The theme is set at once, as before, so code and tests read the new one straight away.
 - None with reduced motion, on paper, at the first paint, or when the desktop app first says whether the system is dark.
 - The View Transitions API was not used: its update runs later, so what reads the theme straight after a change would read the old one. In Chromium an inherited colour under `* { transition }` keeps pace with its parent (measured), so the class is enough. Safari and Firefox were not measured.
-- A journey that measures colours after changing the theme waits for `html:not(.wo-look-easing)`.
+- A transition already running carries on after the class is gone, so a journey that measures colours after changing the theme waits for the transitions to finish (`tests/helpers/look-settled.js`), not for the class.

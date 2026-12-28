@@ -15,6 +15,7 @@
 // theme; the cards added, grouped, each saying "Readwise"; the picker again with them dimmed; one
 // added to the essay with its citation; Midnight blue's card at 280 px; Disconnect, and the cards stay.
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var path = require('node:path');
 var hostedApp = require('./helpers/chromium.js').hostedApp;
@@ -74,7 +75,7 @@ function theme(page, id) {
     document.querySelector('#settingTheme input[value="' + t + '"]').click();
     return document.documentElement.dataset.theme;
   }, id).then(async function (shown) {
-    await page.waitForSelector('html:not(.wo-look-easing)'); // measured once the change has crossed over
+    await lookSettled(page); // measured once the change has crossed over
     return shown;
   });
 }

@@ -9,6 +9,7 @@
 // PNG an export takes; and a colour the writer gave the canvas is kept, the page showing it as
 // the canvas does.
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var path = require('node:path');
@@ -47,7 +48,7 @@ async function draftWith(page, svg) {
 
 function pickTheme(page, theme) {
   return page.evaluate(function (id) { document.querySelector('#settingTheme input[value="' + id + '"]').click(); }, theme)
-    .then(function () { return page.waitForSelector('html:not(.wo-look-easing)'); }); // measured once the change has crossed over
+    .then(function () { return lookSettled(page); }); // measured once the change has crossed over
 }
 
 /** The colour of the screen at a point, [r, g, b]. */

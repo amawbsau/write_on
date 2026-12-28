@@ -8,6 +8,7 @@
 // theme, in one line of plain time. WRITE_ON_CHROMIUM names a Chromium binary when Playwright's
 // own build isn't installed.
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
@@ -37,7 +38,7 @@ async function open(theme, blocks, opts) {
     window.WriteOnApp.switchDraft(doc.id);
     document.querySelector('#settingTheme input[value="' + a.theme + '"]').click();
   }, { blocks: blocks, theme: theme });
-  await page.waitForSelector('html:not(.wo-look-easing)'); // measured once the change of theme has crossed over
+  await lookSettled(page); // measured once the change of theme has crossed over
   await page.evaluate(function () {
     return document.fonts.load('20px "IBM Plex Mono"').then(function () { return document.fonts.ready; }).then(function () { return true; });
   });

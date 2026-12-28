@@ -9,6 +9,7 @@
 // quotation with its citation, one reference for two cards, "In the essay" (Midnight blue's own
 // line), "•••", and on the phone the panel closing and Undo. Rules and wiring: source-cards.e2e.test.js.
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 var LOW_TEXTS = require('./helpers/low-texts.js').LOW_TEXTS;
@@ -38,7 +39,7 @@ function theme(page, id) {
     document.querySelector('#settingTheme input[value="' + t + '"]').click();
     return document.documentElement.dataset.theme;
   }, id).then(async function (shown) {
-    await page.waitForSelector('html:not(.wo-look-easing)'); // measured once the change has crossed over
+    await lookSettled(page); // measured once the change has crossed over
     return shown;
   });
 }

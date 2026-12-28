@@ -4,6 +4,7 @@
 // visibility. Opens the built write_on.html over http://localhost, as the Windows launcher does.
 // WRITE_ON_CHROMIUM names a Chromium binary when Playwright's own build isn't installed.
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 var Days = require('../src/days.js');
@@ -2587,7 +2588,7 @@ test('Shift+Down extends to the start of the next line, and from the last line i
         App.switchDraft(doc.id);
         App.toggleLabLens('filler', true);
       }, theme);
-      await s.page.waitForSelector('html:not(.wo-look-easing)');
+      await lookSettled(s.page);
       var look = function () {
         return s.page.evaluate(function () {
           var marked = function (n) {

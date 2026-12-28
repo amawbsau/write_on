@@ -43,7 +43,8 @@ async function headings(options) {
       select.value = o.font;
       select.dispatchEvent(new Event('change', { bubbles: true }));
     }
-    var crossed = new Promise(function (resolve) { setTimeout(resolve, 300); }); // a change of theme is eased
+    // A change of theme is eased (tests/helpers/look-settled.js): read once it has finished.
+    var crossed = Promise.all(document.getAnimations().filter(function (x) { return x.transitionProperty; }).map(function (x) { return x.finished.catch(function () {}); }));
     return Promise.all([document.fonts.ready, crossed]).then(function () {
       function read(type) {
         var s = getComputedStyle(document.querySelector('.wo-block[data-type="' + type + '"] .wo-editable'));

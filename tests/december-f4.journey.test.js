@@ -9,6 +9,7 @@
 // counted in characters, and reduced motion. The two seconds and the pause are a clock the test
 // moves (Playwright's), never a sleep. Branches and wiring: december-f4.e2e.test.js.
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
@@ -332,7 +333,7 @@ test('at 1440 px: the three line lengths in characters, at the usual and the lar
     document.querySelector('#settingTheme input[value="jason-midnight"]').click();
   });
   await page.waitForFunction(function () { return document.documentElement.getAttribute('data-theme') === 'jason-midnight'; });
-  await page.waitForSelector('html:not(.wo-look-easing)');
+  await lookSettled(page);
   var columns = {};
   for (var id of ['narrow', 'medium', 'wide']) {
     await chooseLength(page, id);

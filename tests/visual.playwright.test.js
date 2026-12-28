@@ -1,6 +1,7 @@
 'use strict';
 
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var os = require('node:os');
@@ -654,7 +655,7 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
       App.setViewMode('write', true); // the kit starts in Review (tests/helpers/sample-first.js); a first launch starts here, in Write
       document.getElementById('chromeToggleBtn').click();
     });
-    await page.waitForSelector('html:not(.wo-look-easing)');
+    await lookSettled(page);
     await page.evaluate(function () { return document.fonts.load('20px "IBM Plex Mono"').then(function () { return document.fonts.ready; }).then(function () { return true; }); });
     await page.waitForFunction(function () { return !document.querySelector('.wo-toast:not(.wo-hidden)'); }, null, { timeout: 6000 }).catch(function () {});
     var midnightShot = await page.screenshot({ path: outShot('visual_check_7_midnight_focus.png') });
