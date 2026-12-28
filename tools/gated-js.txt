@@ -107,8 +107,8 @@ src/commands.js
 src/consistency.js
 src/context-menu-ui.js
 src/core.js
-src/critic-markup.js
 src/critic-marks.js
+src/critic-markup.js
 src/critic-read.js
 src/damaged-ui.js
 src/damaged.js
