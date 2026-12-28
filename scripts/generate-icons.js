@@ -165,81 +165,140 @@ function fillPolygon(rgba, size, pts, color) {
   }
 }
 
-function drawQuadBezier(rgba, size, x0, y0, cx, cy, x1, y1, radius, color) {
-  var steps = 16;
-  var px = x0;
-  var py = y0;
-  for (var i = 1; i <= steps; i += 1) {
-    var t = i / steps;
-    var u = 1 - t;
-    var nx = u * u * x0 + 2 * u * t * cx + t * t * x1;
-    var ny = u * u * y0 + 2 * u * t * cy + t * t * y1;
-    drawSegment(rgba, size, px, py, nx, ny, radius, color);
-    px = nx;
-    py = ny;
-  }
+/*
+ * The mark (the owner's N2, 28 December 2026): a fountain nib seen head-on, its slit cut through the
+ * point, standing at the end of the line it has written. Drawn in a 64-unit box, the point at
+ * (41, 50); src/template.html draws the top bar's logo from the same paths (tests/toolbar.e2e.test.js).
+ * At 32 px and under the icon is drawn for the size: a bigger hole, no slit, a heavier line.
+ */
+var MARK = {
+  nib: 'M 41 50 L 24.5 27 Q 22 15 31 8 L 51 8 Q 60 15 57.5 27 Z',
+  line: 'M 5 57 C 10 52.5 16 52 22 54.5 C 28 57 34 55.5 41 50.5 L 42 53.5 C 36 60.5 28 62 21.5 59.5 C 16 57.5 11 58.5 6 61 Q 3.5 59.5 5 57 Z',
+  slit: 'M 41 28 L 41 53',
+  slitWidth: 3.2,
+  outline: 3,
+  hole: { cx: 41, cy: 25, r: 4.6 },
+  smallHole: { cx: 41, cy: 25, r: 8 },
+  // The small drawing's line is this much taller, measured from the nib's point.
+  smallLineScale: 1.35,
+  pointY: 50
+};
+
+// Where the 64-unit box sits on the 512-unit tile.
+var MARK_AT = 80;
+var MARK_SCALE = 5.5;
+var SMALL_UP_TO = 32;
+
+var PALETTES = {
+  light: { bg: '#FAF8F5', border: '#D8D1C5', ink: '#1C1B18', accent: '#C86D1F' },
+  dark: { bg: '#181715', border: '#3E3A33', ink: '#ECE8E1', accent: '#E58E3C' }
+};
+
+/** A point of the mark's box, in the pixels of an icon `size` wide. */
+function markPoint(x, y, size) {
+  var k = size / 512;
+  return [(MARK_AT + MARK_SCALE * x) * k, (MARK_AT + MARK_SCALE * y) * k];
 }
 
-function getIconSvgString(variant) {
-  if (variant === 'light' || variant === 'dark') {
-    var isDark = variant === 'dark';
-    var bg = isDark ? '#181715' : '#FAF8F5';
-    var border = isDark ? '#3E3A33' : '#D8D1C5';
-    var nib = isDark ? '#ECE8E1' : '#1C1B18';
-    var accent = isDark ? '#E58E3C' : '#C86D1F';
-    return (
-      "<svg viewBox='0 0 512 512' width='512' height='512' xmlns='http://www.w3.org/2000/svg'>" +
-      "<rect x='16' y='16' width='480' height='480' rx='108' fill='" + bg + "' stroke='" + border + "' stroke-width='12'/>" +
-      "<path d='M 332 112 L 398 178 L 284 316 L 154 344 L 182 214 Z' fill='" + nib + "'/>" +
-      "<path d='M 346 98 L 412 164' fill='none' stroke='" + accent + "' stroke-width='22' stroke-linecap='round'/>" +
-      "<path d='M 260 244 L 154 344' fill='none' stroke='" + bg + "' stroke-width='10' stroke-linecap='round'/>" +
-      "<circle cx='260' cy='244' r='18' fill='" + bg + "'/>" +
-      "<path d='M 118 392 Q 152 358 186 392 T 254 392 T 322 392' fill='none' stroke='" + accent + "' stroke-width='22' stroke-linecap='round'/>" +
-      "<circle cx='362' cy='392' r='12' fill='" + accent + "'/>" +
-      "<circle cx='394' cy='392' r='9' fill='" + accent + "' fill-opacity='0.62'/>" +
-      '</svg>'
-    );
+function curvePoint(p0, controls, p1, t) {
+  var u = 1 - t;
+  if (controls.length === 1) {
+    return [0, 1].map(function (i) { return u * u * p0[i] + 2 * u * t * controls[0][i] + t * t * p1[i]; });
   }
+  return [0, 1].map(function (i) {
+    return u * u * u * p0[i] + 3 * u * u * t * controls[0][i] + 3 * u * t * t * controls[1][i] + t * t * t * p1[i];
+  });
+}
+
+/** The corners of a closed path of M, L, Q, C and Z with absolute coordinates, its curves in 12 steps. */
+function flattenPath(d) {
+  var pairs = { M: 1, L: 1, Q: 2, C: 3 };
+  var points = [];
+  d.replace(/([MLQC])([^MLQCZ]*)/g, function (all, command, numbers) {
+    var n = numbers.trim().split(/\s+/).map(Number);
+    var at = [];
+    for (var i = 0; i < pairs[command] * 2; i += 2) at.push([n[i], n[i + 1]]);
+    var end = at.pop();
+    var start = points[points.length - 1];
+    for (var step = 1; at.length && step < 12; step += 1) points.push(curvePoint(start, at, end, step / 12));
+    points.push(end);
+    return all;
+  });
+  return points;
+}
+
+/** The mark's parts for one drawing: the regular one, or the small one. */
+function markParts(small) {
+  return {
+    hole: small ? MARK.smallHole : MARK.hole,
+    slit: !small,
+    lineScale: small ? MARK.smallLineScale : 1
+  };
+}
+
+function markSvg(parts, attrs) {
+  var hole = parts.hole;
+  var lineAt = parts.lineScale === 1 ? '' :
+    " transform='translate(0 " + MARK.pointY + ') scale(1 ' + parts.lineScale + ') translate(0 -' + MARK.pointY + ")'";
+  return (
+    "<g transform='translate(" + MARK_AT + ' ' + MARK_AT + ') scale(' + MARK_SCALE + ")'>" +
+    '<path ' + attrs.line + lineAt + " d='" + MARK.line + "'/>" +
+    '<path ' + attrs.nib + " d='" + MARK.nib + "' stroke-width='" + MARK.outline + "' stroke-linejoin='round'/>" +
+    (parts.slit ? '<path ' + attrs.slit + " d='" + MARK.slit + "' fill='none' stroke-width='" + MARK.slitWidth + "'/>" : '') +
+    '<circle ' + attrs.hole + " cx='" + hole.cx + "' cy='" + hole.cy + "' r='" + hole.r + "'/>" +
+    '</g>'
+  );
+}
+
+function fixedSvg(palette, parts) {
+  return (
+    "<rect x='16' y='16' width='480' height='480' rx='108' fill='" + palette.bg + "' stroke='" + palette.border + "' stroke-width='12'/>" +
+    markSvg(parts, {
+      line: "fill='" + palette.accent + "'",
+      nib: "fill='" + palette.ink + "' stroke='" + palette.ink + "'",
+      slit: "stroke='" + palette.bg + "'",
+      hole: "fill='" + palette.bg + "'"
+    })
+  );
+}
+
+function adaptiveSvg(parts) {
+  var rules = function (p) {
+    return '.bg{fill:' + p.bg + ';stroke:' + p.border + '}.nib{fill:' + p.ink + ';stroke:' + p.ink + '}.cut{stroke:' + p.bg + '}.hole{fill:' + p.bg + '}.acc-f{fill:' + p.accent + '}';
+  };
+  return (
+    '<style>' + rules(PALETTES.light) + '@media (prefers-color-scheme:dark){' + rules(PALETTES.dark) + '}</style>' +
+    "<rect class='bg' x='16' y='16' width='480' height='480' rx='108' stroke-width='12'/>" +
+    markSvg(parts, { line: "class='acc-f'", nib: "class='nib'", slit: "class='cut'", hole: "class='hole'" })
+  );
+}
+
+/** The icon as SVG: 'light', 'dark', or (no variant) one that follows the reader's scheme. `options.small` draws it for 32 px and under. */
+function getIconSvgString(variant, options) {
+  var parts = markParts(Boolean(options && options.small));
+  var palette = PALETTES[variant];
   return (
     "<svg viewBox='0 0 512 512' width='512' height='512' xmlns='http://www.w3.org/2000/svg'>" +
-    '<style>' +
-    '.bg{fill:#FAF8F5;stroke:#D8D1C5}.nib{fill:#1C1B18}.cut{stroke:#FAF8F5}.hole{fill:#FAF8F5}.acc-s{stroke:#C86D1F}.acc-f{fill:#C86D1F}' +
-    '@media (prefers-color-scheme:dark){.bg{fill:#181715;stroke:#3E3A33}.nib{fill:#ECE8E1}.cut{stroke:#181715}.hole{fill:#181715}.acc-s{stroke:#E58E3C}.acc-f{fill:#E58E3C}}' +
-    '</style>' +
-    "<rect class='bg' x='16' y='16' width='480' height='480' rx='108' stroke-width='12'/>" +
-    "<path class='nib' d='M 332 112 L 398 178 L 284 316 L 154 344 L 182 214 Z'/>" +
-    "<path class='acc-s' d='M 346 98 L 412 164' fill='none' stroke-width='22' stroke-linecap='round'/>" +
-    "<path class='cut' d='M 260 244 L 154 344' fill='none' stroke-width='10' stroke-linecap='round'/>" +
-    "<circle class='hole' cx='260' cy='244' r='18'/>" +
-    "<path class='acc-s' d='M 118 392 Q 152 358 186 392 T 254 392 T 322 392' fill='none' stroke-width='22' stroke-linecap='round'/>" +
-    "<circle class='acc-f' cx='362' cy='392' r='12'/>" +
-    "<circle class='acc-f' cx='394' cy='392' r='9' fill-opacity='0.62'/>" +
+    (palette ? fixedSvg(palette, parts) : adaptiveSvg(parts)) +
     '</svg>'
   );
 }
 
+/** A browser draws a tab's icon at 16 to 32 px: the small drawing. */
 function getInlineSvgFaviconDataUri(variant) {
-  return 'data:image/svg+xml,' + encodeURIComponent(getIconSvgString(variant));
+  return 'data:image/svg+xml,' + encodeURIComponent(getIconSvgString(variant, { small: true }));
 }
 
-/**
- * Rasterizes Option 2 ("Warm Paper & Fountain Nib") Write_On icon into a square RGBA PNG buffer.
- */
-function generateIconPngBuffer(size, variant) {
-  var isDark = variant === 'dark';
-  var s = Math.max(16, Number(size) || 180);
+function rgb(hex) {
+  return [1, 3, 5].map(function (i) { return parseInt(hex.slice(i, i + 2), 16); });
+}
+
+/** The tile: a rounded square in the border's colour with the paper laid over it. */
+function drawTile(rgba, s, palette) {
   var scale = s / 512;
-  var rgba = Buffer.alloc(s * s * 4);
-
-  var paper = isDark ? [0x18, 0x17, 0x15] : [0xfa, 0xf8, 0xf5];
-  var borderCol = isDark ? [0x3e, 0x3a, 0x33] : [0xd8, 0xd1, 0xc5];
-  var ink = isDark ? [0xec, 0xe8, 0xe1] : [0x1c, 0x1b, 0x18];
-  var accent = isDark ? [0xe5, 0x8e, 0x3c] : [0xc8, 0x6d, 0x1f];
-
-  // Squircle background with subtle tactile border
-  fillRoundedSquare(rgba, s, Math.max(0, 10 * scale), 108 * scale, borderCol, 255);
+  fillRoundedSquare(rgba, s, Math.max(0, 10 * scale), 108 * scale, rgb(palette.border), 255);
   var innerBg = Buffer.alloc(s * s * 4);
-  fillRoundedSquare(innerBg, s, Math.max(1, 22 * scale), 96 * scale, paper, 255);
+  fillRoundedSquare(innerBg, s, Math.max(1, 22 * scale), 96 * scale, rgb(palette.bg), 255);
   for (var p = 0; p < innerBg.length; p += 4) {
     if (innerBg[p + 3] > 0) {
       var a = innerBg[p + 3] / 255;
@@ -249,36 +308,43 @@ function generateIconPngBuffer(size, variant) {
       rgba[p + 3] = Math.max(rgba[p + 3], innerBg[p + 3]);
     }
   }
+}
 
-  // Charcoal fountain-pen nib polygon
-  fillPolygon(
-    rgba,
-    s,
-    [
-      [332 * scale, 112 * scale],
-      [398 * scale, 178 * scale],
-      [284 * scale, 316 * scale],
-      [154 * scale, 344 * scale],
-      [182 * scale, 214 * scale]
-    ],
-    ink
-  );
+function drawMark(rgba, s, palette, parts) {
+  var unit = (MARK_SCALE * s) / 512;
+  var at = function (pt) { return markPoint(pt[0], pt[1], s); };
+  var ink = rgb(palette.ink);
+  var paper = rgb(palette.bg);
 
-  // Burnt-amber nib collar
-  drawSegment(rgba, s, 346 * scale, 98 * scale, 412 * scale, 164 * scale, Math.max(0.9, 11 * scale), accent);
+  var line = flattenPath(MARK.line).map(function (pt) {
+    return at([pt[0], MARK.pointY + (pt[1] - MARK.pointY) * parts.lineScale]);
+  });
+  fillPolygon(rgba, s, line, rgb(palette.accent));
 
-  // Nib breather hole + ink slit
-  drawSegment(rgba, s, 260 * scale, 244 * scale, 154 * scale, 344 * scale, Math.max(0.65, 5 * scale), paper);
-  fillCircle(rgba, s, 260 * scale, 244 * scale, Math.max(1.0, 18 * scale), paper, 1);
+  var nib = flattenPath(MARK.nib).map(at);
+  fillPolygon(rgba, s, nib, ink);
+  nib.forEach(function (pt, i) {
+    var next = nib[(i + 1) % nib.length];
+    drawSegment(rgba, s, pt[0], pt[1], next[0], next[1], (MARK.outline / 2) * unit, ink);
+  });
 
-  // Flowing burnt-amber squiggle ink trail + 2 variation dots
-  var sqR = Math.max(0.8, 11 * scale);
-  drawQuadBezier(rgba, s, 118 * scale, 392 * scale, 152 * scale, 358 * scale, 186 * scale, 392 * scale, sqR, accent);
-  drawQuadBezier(rgba, s, 186 * scale, 392 * scale, 220 * scale, 426 * scale, 254 * scale, 392 * scale, sqR, accent);
-  drawQuadBezier(rgba, s, 254 * scale, 392 * scale, 288 * scale, 358 * scale, 322 * scale, 392 * scale, sqR, accent);
-  fillCircle(rgba, s, 362 * scale, 392 * scale, Math.max(0.8, 12 * scale), accent, 1);
-  fillCircle(rgba, s, 394 * scale, 392 * scale, Math.max(0.65, 9 * scale), accent, 0.62);
+  if (parts.slit) {
+    var slit = flattenPath(MARK.slit).map(at);
+    drawSegment(rgba, s, slit[0][0], slit[0][1], slit[1][0], slit[1][1], Math.max(0.65, (MARK.slitWidth / 2) * unit), paper);
+  }
+  var hole = at([parts.hole.cx, parts.hole.cy]);
+  fillCircle(rgba, s, hole[0], hole[1], parts.hole.r * unit, paper, 1);
+}
 
+/**
+ * Rasterizes the Write_On icon (the head-on nib on warm paper) into a square RGBA PNG buffer.
+ */
+function generateIconPngBuffer(size, variant) {
+  var s = Math.max(16, Number(size) || 180);
+  var rgba = Buffer.alloc(s * s * 4);
+  var palette = PALETTES[variant === 'dark' ? 'dark' : 'light'];
+  drawTile(rgba, s, palette);
+  drawMark(rgba, s, palette, markParts(s <= SMALL_UP_TO));
   return encodeRgbaPng(s, s, rgba);
 }
 
@@ -344,6 +410,8 @@ function writeIconsToDir(iconsDir) {
 }
 
 module.exports = {
+  MARK: MARK,
+  markPoint: markPoint,
   getIconSvgString: getIconSvgString,
   getInlineSvgFaviconDataUri: getInlineSvgFaviconDataUri,
   generateIconPngBuffer: generateIconPngBuffer,

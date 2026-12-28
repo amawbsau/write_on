@@ -430,8 +430,8 @@ test('on a phone, every visible control is at least 44 px tall and wide, the sav
             height: box.height,
             inside: box.top >= bar.top && box.bottom <= bar.bottom,
             nib: contrast(rgba(getComputedStyle(nib).fill), bg),
-            wave: contrast(rgba(getComputedStyle(brand.querySelector('.wo-brand-accent')).stroke), bg),
-            accent: getComputedStyle(brand.querySelector('.wo-brand-accent')).stroke,
+            wave: contrast(rgba(getComputedStyle(brand.querySelector('.wo-brand-line')).fill), bg),
+            accent: getComputedStyle(brand.querySelector('.wo-brand-line')).fill,
             themeAccent: (function () {
               var probe = document.createElement('span');
               probe.style.color = 'var(--wo-accent)';
@@ -451,9 +451,9 @@ test('on a phone, every visible control is at least 44 px tall and wide, the sav
           if (/dark|midnight/.test(themes[t])) {
             // The owner (13 December 2026): in the dark themes the logo blends in, as the bar's icons do.
             assert.ok(look.nib <= 5, label + ': the nib is quiet, not bright: ' + look.nib.toFixed(2));
-            assert.ok(look.wave >= 3 && look.wave <= 5, label + ': the wave is the accent, muted: ' + look.wave.toFixed(2));
+            assert.ok(look.wave >= 3 && look.wave <= 5, label + ': the line is the accent, muted: ' + look.wave.toFixed(2));
           } else {
-            assert.equal(look.accent, look.themeAccent, label + ': the wave and cap band are drawn in the theme\'s accent');
+            assert.equal(look.accent, look.themeAccent, label + ': the nib\'s line is drawn in the theme\'s accent');
           }
         }
         assert.deepEqual(errors, []);

@@ -164,6 +164,8 @@ html[data-theme="jason-midnight"] .wo-title-input {
  * kept here when DR8 raised the theme's muted ink for its words. */
 html[data-theme="jason-midnight"] .wo-brand {
   color: #79707a;
+  /* A deeper red than the other themes': 3:1 against this theme's peach ink as well as its bar. */
+  --wo-nib-alert: #cf3524;
 }
 
 html[data-theme="jason-midnight"] .wo-topbar .wo-btn-accent {
@@ -1118,11 +1120,7 @@ html[data-theme="jason-midnight"] .wo-topbar .wo-btn-publish {
   background: transparent;
 }
 
-html[data-theme="jason-midnight"] .wo-brand-accent {
-  stroke: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
-}
-
-html[data-theme="jason-midnight"] .wo-brand-dot {
+html[data-theme="jason-midnight"] .wo-brand-line {
   fill: color-mix(in srgb, var(--wo-accent) 80%, var(--wo-chrome));
 }
 

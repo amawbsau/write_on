@@ -240,6 +240,7 @@ test('typing on a touch screen scrolls the page just enough to keep the caret ab
 // Slice U4 (issue #21, owner 13 December 2026): the top bar shows the app's logo, the pen nib and
 // wave of electron/icon.png, as an inline SVG in the theme's colours, in place of the wordmark.
 // Slice U12 (owner, 14 December 2026): the logo is now the save status's button, named by the status.
+// 28 December 2026: redrawn as the head-on nib at the end of its line (the owner's N2).
 test('the top bar shows the logo in place of the wordmark, as the save status\'s button', async function () {
   var ctx = open();
   var brand = ctx.doc.querySelector('.wo-topbar .wo-brand');
@@ -252,13 +253,22 @@ test('the top bar shows the logo in place of the wordmark, as the save status\'s
   assert.ok(svg, 'the logo is an inline SVG');
   assert.equal(svg.getAttribute('aria-hidden'), 'true', 'the SVG itself is not announced twice');
   assert.equal(svg.querySelector('image, use[href^="http"]'), null, 'nothing loaded from elsewhere');
-  var icon = require('../scripts/generate-icons.js').getIconSvgString('light');
+  var Icons = require('../scripts/generate-icons.js');
+  var icon = Icons.getIconSvgString('light');
   var drawn = Array.prototype.map.call(svg.querySelectorAll('path'), function (p) { return p.getAttribute('d'); });
-  ['nib', 'cap band', 'wave'].forEach(function (part, i) {
-    var d = [/M 332 112 L 398 178 L 284 316 L 154 344 L 182 214 Z/, /M 346 98 L 412 164/, /M 118 392 Q 152 358 186 392 T 254 392 T 322 392/][i];
-    assert.ok(d.test(icon), 'the app icon draws the ' + part + ' so');
-    assert.ok(drawn.some(function (x) { return d.test(x); }), 'the logo draws the ' + part + ' as the app icon does');
+  // The owner's N2 and X1 (28 December 2026): the nib head-on at the end of its line, the slit through
+  // the point; and, hidden until the writer is needed, an exclamation mark standing in the slit.
+  ['nib', 'line', 'slit'].forEach(function (part) {
+    assert.ok(icon.includes("d='" + Icons.MARK[part] + "'"), 'the app icon draws the ' + part + ' so');
+    assert.ok(drawn.indexOf(Icons.MARK[part]) !== -1, 'the logo draws the ' + part + ' as the app icon does');
   });
+  var hole = svg.querySelector('mask circle');
+  assert.deepEqual([hole.getAttribute('cx'), hole.getAttribute('cy'), hole.getAttribute('r')].map(Number), [Icons.MARK.hole.cx, Icons.MARK.hole.cy, Icons.MARK.hole.r], 'the hole too');
+  var bang = svg.querySelector('.wo-nib-bang');
+  assert.ok(bang.querySelector('path') && bang.querySelector('circle'), 'the exclamation mark: a bar and its dot');
+  assert.equal(bang.querySelector('path').getAttribute('d'), 'M 41 21 L 41 49', 'the bar stands in the slit, from the hole to the point');
+  assert.ok(Number(bang.querySelector('circle').getAttribute('cy')) > 50, 'its dot under the point');
+  assert.equal(svg.querySelector('.wo-nib-zigzag, .wo-brand-cap, .wo-brand-wave'), null, 'the diagonal nib\'s parts are gone');
   assert.equal(svg.querySelector(':scope > rect'), null, 'without the rounded-square tile');
   await appDom.closeApp(ctx.dom);
 });
@@ -294,7 +304,7 @@ test('the nib is a button named by the save status, before the title, and its po
   await appDom.closeApp(ctx.dom);
 });
 
-test('saving and saved leave the nib\'s look unchanged; a failed save lights the tile, and the nib retries', async function () {
+test('saving and saved leave the nib\'s look unchanged; a failed save shows the exclamation mark, and the nib retries', async function () {
   var ctx = open();
   var p = ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable');
   var before = nibLook(ctx);
@@ -311,7 +321,7 @@ test('saving and saved leave the nib\'s look unchanged; a failed save lights the
   await wait(260);
   var nib = ctx.doc.getElementById('saveNib');
   assert.equal(nib.getAttribute('data-look'), 'needs');
-  assert.ok(nib.classList.contains('is-needs'), 'the tile lights up');
+  assert.ok(nib.classList.contains('is-needs'), 'the exclamation mark shows');
   var status = ctx.doc.getElementById('saveStatus');
   assert.match(status.textContent, /Save failed/, 'the problem\'s words beside the title stay');
   assert.equal(status.getAttribute('tabindex'), '0', 'and can be reached, as before');

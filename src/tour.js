@@ -61,7 +61,7 @@
   /** The tour's steps, in order: each names its controls, best first, and its words by context. */
   var STEPS = [
     { id: 'page', title: 'Your draft', controls: ['docTitleInput'], also: ['saveNib'],
-      text: fixed('This is your draft. Write here; it saves as you go. The pen nib by the title lights up only when something needs you.') },
+      text: fixed('This is your draft. Write here; it saves as you go. The pen nib by the title shows a red exclamation mark only when something needs you.') },
     { id: 'views', title: 'Three views', controls: ['viewModeSwitch', MORE], text: viewsText },
     { id: 'drafts', title: 'Library', controls: ['draftsMenuBtn'],
       text: fixed('Your Library keeps every draft you start. Switch, search or start a new one.') },
