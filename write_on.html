@@ -62018,11 +62018,13 @@ module.exports = {
         list.releaseAltWidth();
         finishTakeEdit();
         list.setAsideHeld(el('altPopover'));
-        // Closed (its ×, Keep, Cancel) with the keyboard left nowhere, or on the take itself: the caret is
-        // back where it was, so the next key types (fq-34). By touch it stays away: the caret would
-        // bring the on-screen keyboard up.
-        if (!app.typingOnTouch()) app.backFromTakes();
       }).observe(el('altPopover'), { attributes: true, attributeFilter: ['class'] });
+      // The list closed by a control of its own (its ×, Keep, Cancel) leaves the keyboard nowhere, or on
+      // the take itself: the caret is back where it was, so the next key types (fq-34; Esc does the same
+      // in app.js). By touch it stays away: the caret would bring the on-screen keyboard up.
+      el('altPopover').addEventListener('click', function () {
+        if (el('altPopover').classList.contains('wo-hidden') && !app.typingOnTouch()) app.backFromTakes();
+      });
       el('altMoreBtn').addEventListener('click', function () {
         setAltMoreOpen(el('altMoreMenu').classList.contains('wo-hidden'));
       });
