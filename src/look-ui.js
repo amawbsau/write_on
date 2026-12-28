@@ -16,12 +16,12 @@
 
   var FULL_SCREEN_TIP_MS = 6000; // the iPad's full-screen tip is a sentence to read (U13)
   var EASING = 'wo-look-easing'; // on <html> while a change of theme crosses over (look-ease.css)
-  var EASE_MS = 260; // a little past the stylesheet's 200 ms
   var VALID_THEMES = SettingsView.THEME_IDS;
   var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
 
   function install(app) {
-    var easeTimer = null;
+    var pending = null; // the look waiting for the browser to have pictured the old one
+    var fade = null; // the view transition running
     var launching = false; // the desktop app's first word on the system, which only puts the launch right
     var state = app.state;
     var el = app.el;
@@ -75,6 +75,7 @@
     /** At boot: the favicon, then both it and a theme that follows the device go with its light or dark. */
     function followDevice() {
       syncFaviconForColorScheme();
+      document.addEventListener('visibilitychange', dropFade);
       if (!hasMatchMedia()) return;
       try {
         var darkMq = systemDarkQuery();
@@ -87,7 +88,12 @@
 
     /** Whether the theme the page shows has one of its own behaviours (SettingsView.themeHas). */
     function shownThemeHas(flag) {
-      return SettingsView.themeHas(document.documentElement.getAttribute('data-theme'), flag);
+      return SettingsView.themeHas(shownTheme(), flag);
+    }
+
+    /** The theme the page shows, or is about to: a fading change sets it a frame late. */
+    function shownTheme() {
+      return pending ? pending.theme : document.documentElement.getAttribute('data-theme');
     }
 
     /** The stored theme, font and marker, as drawn: an unknown one falls back; a visit's comes first, unsaved. */
@@ -113,21 +119,58 @@
       return !hasMatchMedia() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
 
-    /** A change of theme crosses over (look-ease.css): the class is on <html> for the change alone. */
-    function easeLook(html, theme) {
+    /** Whether this change of theme is faded: a drawn page, in view, with motion welcome and a browser that can. */
+    function fades(html, theme) {
       var page = { booted: html.hasAttribute('data-booted'), still: launching || prefersStill() };
-      if (!SettingsView.eases(html.getAttribute('data-theme'), theme, page)) return;
-      html.classList.add(EASING);
-      window.clearTimeout(easeTimer);
-      easeTimer = window.setTimeout(function () { html.classList.remove(EASING); }, EASE_MS);
+      return typeof document.startViewTransition === 'function' && document.visibilityState !== 'hidden' &&
+        SettingsView.eases(shownTheme(), theme, page);
     }
 
-    function setLookOnRoot(html, look) {
-      easeLook(html, look.theme);
+    function paintLook(html, look) {
       html.setAttribute('data-theme', look.theme);
       html.setAttribute('data-scheme', SettingsView.scheme(look.theme));
       html.setAttribute('data-font', look.font);
       html.setAttribute('data-hl', look.drawnHl);
+    }
+
+    function paintPending(html) {
+      if (!pending) return;
+      var look = pending;
+      pending = null;
+      paintLook(html, look);
+    }
+
+    /**
+     * The whole page crosses over as one picture (the View Transitions API, look-ease.css), so it
+     * costs the same however long the draft is. The browser pictures the old look first, so the
+     * new one is set a frame later.
+     */
+    function fadeTo(html, look) {
+      pending = look;
+      html.classList.add(EASING);
+      var mine = document.startViewTransition(function () { paintPending(html); });
+      fade = mine;
+      mine.ready.catch(function () {}); // skipped: the look is set all the same
+      mine.finished.then(function () {
+        if (fade !== mine) return;
+        fade = null;
+        html.classList.remove(EASING);
+      });
+    }
+
+    /** A hidden tab draws no frames: the fade is dropped and the new look set. */
+    function dropFade() {
+      if (document.visibilityState !== 'hidden' || !fade) return;
+      paintPending(document.documentElement);
+      document.documentElement.classList.remove(EASING);
+      fade.skipTransition();
+      fade = null;
+    }
+
+    function setLookOnRoot(html, look) {
+      if (fades(html, look.theme)) fadeTo(html, look);
+      else if (pending) pending = look; // still to be set, when the old look has been pictured
+      else paintLook(html, look);
       checkChoice('settingTheme', look.chosenTheme);
       checkChoice('settingHighlight', look.hl);
     }
@@ -418,6 +461,7 @@
       buildAppearanceChoices: buildAppearanceChoices,
       followDevice: followDevice,
       followSystemScheme: followSystemScheme,
+      shownTheme: shownTheme,
       shownThemeHas: shownThemeHas,
       syncFaviconForColorScheme: syncFaviconForColorScheme,
       syncOpenDrawersLayout: syncOpenDrawersLayout,

@@ -64,7 +64,8 @@ The owner asked for "a theme to match fizzy.do" with "a smooth transition from o
 
 ### An eased change of look, in every theme
 
-- When the theme shown changes on a page already drawn, `src/look-ui.js` puts `wo-look-easing` on `<html>` for 260 ms; `src/styles/look-ease.css` then eases colours, borders, outlines and shadows over 200 ms. Nothing that takes room is eased. The theme is set at once, as before, so code and tests read the new one straight away.
-- None with reduced motion, on paper, at the first paint, or when the desktop app first says whether the system is dark.
-- The View Transitions API was not used: its update runs later, so what reads the theme straight after a change would read the old one. In Chromium an inherited colour under `* { transition }` keeps pace with its parent (measured), so the class is enough. Safari and Firefox were not measured.
-- A transition already running carries on after the class is gone, so a journey that measures colours after changing the theme waits until the class is gone and no transition is left (`tests/helpers/look-settled.js`).
+- When the theme shown changes on a page already drawn, the whole page crosses over as one picture: `src/look-ui.js` starts a view transition (`document.startViewTransition`) and sets the new theme inside it, and `src/styles/look-ease.css` gives the fade 200 ms. `wo-look-easing` is on `<html>` while it runs. Nothing moves. Its cost does not grow with the draft.
+- The first build eased every element's colours with a transition on `*`. On a long draft it stuttered (a review measured frames of 476, 317 and 194 ms at 300 paragraphs, against 142 and 101 for the instant change), so it was replaced.
+- The theme is set a frame after the choice, once the browser has pictured the old page. What needs it sooner asks `lookUi.shownTheme()`.
+- None with reduced motion, on paper, at the first paint, in a hidden tab (and dropped if the tab is hidden during it), when the desktop app first says whether the system is dark, or in a browser with no view transitions: there the theme changes at once, as before.
+- A journey that measures colours after changing the theme waits until the class is gone and no transition is left (`tests/helpers/look-settled.js`): some elements have short transitions of their own.

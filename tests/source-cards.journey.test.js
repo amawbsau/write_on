@@ -37,10 +37,10 @@ function sideways(page) {
 function theme(page, id) {
   return page.evaluate(function (t) {
     document.querySelector('#settingTheme input[value="' + t + '"]').click();
-    return document.documentElement.dataset.theme;
-  }, id).then(async function (shown) {
-    await lookSettled(page); // measured once the change has crossed over
-    return shown;
+  }, id).then(function () {
+    return lookSettled(page); // read once the change has crossed over
+  }).then(function () {
+    return page.evaluate(function () { return document.documentElement.dataset.theme; });
   });
 }
 

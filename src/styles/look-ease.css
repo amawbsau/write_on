@@ -1,15 +1,16 @@
-/* A change of theme crosses over instead of flashing (stream #309, T8; ADR 0073, amended):
- * src/look-ui.js puts `wo-look-easing` on <html> for the length of the change and takes it off, so
- * nothing else is ever slowed. Colours, borders and shadows only, so nothing moves. None with
- * reduced motion, and none on paper. */
-@media screen and (prefers-reduced-motion: no-preference) {
-  html.wo-look-easing,
-  html.wo-look-easing *,
-  html.wo-look-easing *::before,
-  html.wo-look-easing *::after {
-    transition-property: color, background-color, border-color, outline-color, box-shadow, text-decoration-color, caret-color, fill, stroke !important;
-    transition-duration: 200ms !important;
-    transition-timing-function: ease !important;
-    transition-delay: 0s !important;
+/* A change of theme crosses over instead of flashing (stream #309, T8; ADR 0073, amended): the
+ * old page and the new are faded as two pictures (the View Transitions API, src/look-ui.js), so it
+ * costs the same however long the draft is and nothing moves. `wo-look-easing` is on <html> for
+ * the length of it. None with reduced motion (look-ui.js starts none) and none on paper. */
+@media screen {
+  html.wo-look-easing::view-transition-group(root),
+  html.wo-look-easing::view-transition-old(root),
+  html.wo-look-easing::view-transition-new(root) {
+    animation-duration: 200ms;
+  }
+
+  /* The page is used as it fades: the pictures take no press. */
+  html.wo-look-easing::view-transition {
+    pointer-events: none;
   }
 }

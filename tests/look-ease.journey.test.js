@@ -1,9 +1,10 @@
 'use strict';
 
 // Stream #309, slice T8 (ADR 0073, amended), in Chromium: a change of theme crosses over instead of
-// flashing. The page takes `wo-look-easing` on <html> for the change alone and lets it go; colours,
-// borders and shadows move in about 200 ms and nothing else does; with reduced motion there is
-// none, the first paint has none, and nothing is left running after.
+// flashing. The whole page is faded as one picture (the View Transitions API), so it costs the same
+// however long the draft is; `wo-look-easing` is on <html> while it runs. Nothing moves, nothing is
+// left after, none with reduced motion or at the first paint, and where there is no such API the
+// theme changes at once.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
@@ -34,61 +35,94 @@ function choose(page, theme) {
   return page.evaluate(function (id) { document.querySelector('input[name="settingTheme"][value="' + id + '"]').click(); }, theme);
 }
 
-/** What the page is doing in the same task as the change, and half way through it. */
+/** The change of theme as it runs: what is fading, and how the page stands before, during and after. */
 function sample(page, theme) {
   return page.evaluate(function (id) {
+    var root = document.documentElement;
     var sheet = document.querySelector('.wo-page-sheet');
     var box = function () { var r = sheet.getBoundingClientRect(); return [r.left, r.top, r.width].join(); };
-    var before = { colour: getComputedStyle(sheet).backgroundColor, box: box() };
-    document.querySelector('input[name="settingTheme"][value="' + id + '"]').click();
-    var style = getComputedStyle(sheet);
-    var out = {
-      eased: document.documentElement.classList.contains('wo-look-easing'),
-      theme: document.documentElement.getAttribute('data-theme'),
-      property: style.transitionProperty, duration: style.transitionDuration, before: before
+    var fading = function () {
+      return document.getAnimations().filter(function (a) { return /view-transition/.test(a.effect.pseudoElement || ''); });
     };
+    var before = { box: box() };
+    document.querySelector('input[name="settingTheme"][value="' + id + '"]').click();
+    var out = { eased: root.classList.contains('wo-look-easing'), before: before };
     return new Promise(function (resolve) {
       setTimeout(function () {
-        out.during = getComputedStyle(sheet).backgroundColor;
+        out.theme = root.getAttribute('data-theme');
+        out.fading = fading().map(function (a) { return a.effect.getTiming().duration; });
+        out.elements = document.getAnimations().filter(function (a) { return !a.effect.pseudoElement && a.transitionProperty; }).length;
         out.duringBox = box();
         setTimeout(function () {
-          out.after = getComputedStyle(sheet).backgroundColor;
-          out.stillOn = document.documentElement.classList.contains('wo-look-easing');
-          out.running = document.getAnimations().filter(function (a) { return a.transitionProperty; }).length;
+          out.stillOn = root.classList.contains('wo-look-easing');
+          out.left = fading().length;
           resolve(out);
-        }, 500);
-      }, 80);
+        }, 600);
+      }, 90);
     });
   }, theme);
 }
 
+function eased(page) { return page.evaluate(function () { return window.__eased; }); }
+function shown(page) { return page.evaluate(function () { return document.documentElement.getAttribute('data-theme'); }); }
+
 test('the first paint is not eased', async function () {
   var s = await open('fizzy-dark');
   try {
-    assert.equal(await s.page.evaluate(function () { return window.__eased; }), 0);
-    assert.equal(await s.page.evaluate(function () { return document.documentElement.getAttribute('data-theme'); }), 'fizzy-dark');
+    assert.equal(await eased(s.page), 0);
+    assert.equal(await shown(s.page), 'fizzy-dark');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
   }
 });
 
-test('choosing another theme crosses the colours over, moves nothing and leaves nothing running', async function () {
+test('choosing another theme fades the page over in 200 ms, moves nothing and leaves nothing running', async function () {
   var s = await open('light');
   try {
+    assert.equal(await eased(s.page), 0, 'none at rest');
     var got = await sample(s.page, 'dark');
     assert.equal(got.eased, true);
-    assert.equal(got.theme, 'dark', 'the theme is set at once');
-    assert.match(got.property, /background-color/);
-    assert.match(got.property, /border-color/);
-    assert.match(got.property, /box-shadow/);
-    assert.doesNotMatch(got.property, /all|width|height|padding|margin|transform/);
-    assert.match(got.duration, /^0\.2s/);
-    assert.notEqual(got.during, got.before.colour, 'half way: it has left the old colour');
-    assert.notEqual(got.during, got.after, 'half way: it has not reached the new one');
+    assert.equal(got.theme, 'dark');
+    assert.ok(got.fading.length >= 2, 'the old page and the new cross: ' + got.fading);
+    assert.deepEqual(got.fading.filter(function (d) { return d !== 200; }), []);
     assert.equal(got.duringBox, got.before.box, 'nothing moves');
     assert.equal(got.stillOn, false, 'the class is gone');
-    assert.equal(got.running, 0, 'no transition is left');
+    assert.equal(got.left, 0, 'nothing is left fading');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('two changes one after the other end on the second, with nothing left', async function () {
+  var s = await open('light');
+  try {
+    await choose(s.page, 'dark');
+    await choose(s.page, 'fizzy-light');
+    await s.page.waitForSelector('html[data-theme="fizzy-light"]:not(.wo-look-easing)');
+    await s.page.waitForTimeout(400);
+    assert.equal(await shown(s.page), 'fizzy-light');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+test('a tab hidden during the change drops the fade and keeps the new theme', async function () {
+  var s = await open('light');
+  try {
+    var got = await s.page.evaluate(function () {
+      document.querySelector('input[name="settingTheme"][value="dark"]').click();
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: function () { return 'hidden'; } });
+      document.dispatchEvent(new Event('visibilitychange'));
+      return new Promise(function (resolve) {
+        setTimeout(function () {
+          resolve({ theme: document.documentElement.getAttribute('data-theme'), on: document.documentElement.classList.contains('wo-look-easing') });
+        }, 80); // well inside the fade's 200 ms
+      });
+    });
+    assert.deepEqual(got, { theme: 'dark', on: false });
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -99,11 +133,11 @@ test('the device going dark is eased too', async function () {
   var s = await open('light', { colorScheme: 'light' }, '#theme=fizzy');
   try {
     await s.page.waitForSelector('html[data-theme="fizzy-light"]');
-    assert.equal(await s.page.evaluate(function () { return window.__eased; }), 0, 'a link\'s theme is there at the first paint');
+    assert.equal(await eased(s.page), 0, 'a link\'s theme is there at the first paint');
     await s.page.emulateMedia({ colorScheme: 'dark' });
     await s.page.waitForSelector('html[data-theme="fizzy-dark"]');
     await s.page.waitForSelector('html:not(.wo-look-easing)');
-    assert.ok(await s.page.evaluate(function () { return window.__eased; }) > 0);
+    assert.ok(await eased(s.page) > 0);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -115,23 +149,93 @@ test('with reduced motion there is no easing at all', async function () {
   try {
     var got = await sample(s.page, 'dark');
     assert.equal(got.eased, false);
-    assert.equal(got.during, got.after, 'the new colour at once');
-    assert.equal(await s.page.evaluate(function () { return window.__eased; }), 0);
+    assert.deepEqual(got.fading, []);
+    assert.equal(got.theme, 'dark');
+    assert.equal(await eased(s.page), 0);
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
   }
 });
 
-test('nothing but a change of theme is eased, and paper is not', async function () {
+test('a browser with no view transitions changes the theme at once', async function () {
+  var context = await app.browser.newContext();
+  try {
+    var page = await context.newPage();
+    await page.addInitScript(function () { Document.prototype.startViewTransition = undefined; });
+    await page.goto(app.baseUrl);
+    await page.waitForSelector('html[data-booted]');
+    var got = await page.evaluate(function () {
+      document.querySelector('input[name="settingTheme"][value="dark"]').click();
+      return { theme: document.documentElement.getAttribute('data-theme'), on: document.documentElement.classList.contains('wo-look-easing') };
+    });
+    assert.deepEqual(got, { theme: 'dark', on: false });
+  } finally {
+    await context.close();
+  }
+});
+
+test('a theme chosen again, or the look applied again, fades nothing', async function () {
   var s = await open('light');
   try {
     await choose(s.page, 'light');
-    assert.equal(await s.page.evaluate(function () { return window.__eased; }), 0);
-    await choose(s.page, 'dark');
-    await s.page.emulateMedia({ media: 'print' });
-    assert.equal(await s.page.evaluate(function () { return getComputedStyle(document.querySelector('.wo-page-sheet')).transitionDuration; }), '0s');
+    assert.equal(await eased(s.page), 0);
     assert.deepEqual(s.errors, []);
+  } finally {
+    await s.context.close();
+  }
+});
+
+/** The time lost to long frames (what each took over 50 ms, added up) in the 900 ms after choosing `theme`. */
+function lostTime(page, theme) {
+  return page.evaluate(function (id) {
+    return new Promise(function (resolve) {
+      var last = 0;
+      var lost = 0;
+      var until = 0;
+      function tick(now) {
+        if (last) lost += Math.max(0, now - last - 50);
+        last = now;
+        if (!until) {
+          until = now + 900;
+          document.querySelector('input[name="settingTheme"][value="' + id + '"]').click();
+        }
+        if (now < until) requestAnimationFrame(tick);
+        else resolve(lost);
+      }
+      requestAnimationFrame(function () { requestAnimationFrame(tick); });
+    });
+  }, theme);
+}
+
+/** The median of the time lost over five changes between light and dark. */
+async function stutter(page) {
+  var seen = [];
+  for (var i = 0; i < 5; i += 1) {
+    seen.push(await lostTime(page, (await shown(page)) === 'dark' ? 'light' : 'dark')); // always a change
+    await page.waitForTimeout(300);
+  }
+  return seen.sort(function (a, b) { return a - b; })[2];
+}
+
+test('on a 300-paragraph draft in Review the fade costs no more than the change itself', async function () {
+  var s = await open('light', { reducedMotion: 'reduce' });
+  try {
+    await s.page.evaluate(function () {
+      var C = window.WriteOnCore;
+      var App = window.WriteOnApp;
+      var doc = App.getDoc();
+      doc.blocks = [];
+      for (var i = 0; i < 300; i += 1) doc.blocks.push(C.createBlock('p', ['Paragraph ' + i + ' says that the lane was very basically not mended, and {asks || begs} again.']));
+      App.switchDraft(doc.id);
+      App.setViewMode('review');
+    });
+    await s.page.waitForTimeout(800);
+    var without = await stutter(s.page);
+    await s.page.emulateMedia({ reducedMotion: 'no-preference' });
+    var withFade = await stutter(s.page);
+    assert.ok(await eased(s.page) >= 5, 'each of those changes was faded');
+    assert.ok(withFade <= without * 1.4 + 60, 'long frames lost ' + Math.round(withFade) + ' ms with the fade, ' + Math.round(without) + ' ms without');
   } finally {
     await s.context.close();
   }

@@ -88,8 +88,7 @@ async function close(ctx) { await appDom.closeApp(ctx.dom); }
 
 function attributes(node) {
   var out = {};
-  // wo-look-easing is on for a moment after a change of theme (tests/look-ease.journey.test.js): not a state.
-  Array.from(node.attributes).forEach(function (a) { if (a.name !== 'data-booted') out[a.name] = a.value.replace('wo-look-easing ', ''); });
+    Array.from(node.attributes).forEach(function (a) { if (a.name !== 'data-booted') out[a.name] = a.value; });
   return out;
 }
 
