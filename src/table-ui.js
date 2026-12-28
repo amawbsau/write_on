@@ -358,10 +358,11 @@
     }
 
     /** A paragraph that is a typed row of pipes becomes a table at Enter, the caret in its first empty row. True when it did. */
-    function startFromTyped(block, text) {
+    function startFromTyped(typedIn, text, roomFor) {
       var table = Tables.fromTyped(text);
       if (!table) return false;
       app.pushUndoSnapshot();
+      var block = roomFor(typedIn);
       block.type = 'table';
       block.variants[block.activeVariant] = table;
       show(app.activeDoc(), block, 1);

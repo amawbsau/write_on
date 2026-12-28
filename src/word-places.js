@@ -25,6 +25,9 @@
   /** The place to write a node is in, or null. */
   function placeOf(node) { return around(node, PLACES); }
 
+  /** Whether an element is one of the page's own pieces. */
+  function isPiece(element) { return element.matches(PIECES); }
+
   function isField(node) { return Boolean(node) && /^(INPUT|TEXTAREA)$/.test(node.tagName); }
 
   function takesMarkdown(field) { return field.matches(MARKDOWN_FIELDS); }
@@ -165,6 +168,7 @@
     isCell: isCell,
     isCode: isCode,
     isField: isField,
+    isPiece: isPiece,
     letters: letters,
     onOneLine: onOneLine,
     pieceRound: pieceRound,

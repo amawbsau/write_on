@@ -365,18 +365,14 @@
   var caretUi = globalThis.WriteOnCaretUi.install(appContext);
   var caretOnEdgeLine = caretUi.caretOnEdgeLine;
   var caretRect = caretUi.caretRect;
-  var codeEnter = caretUi.codeEnter;
   var focusBlock = caretUi.focusBlock;
   var indentListItem = caretUi.indentListItem;
   var isCaretAtEnd = caretUi.isCaretAtEnd;
   var isCaretAtStart = caretUi.isCaretAtStart;
-  var isWholeBlock = caretUi.isWholeBlock;
   var markCaretBlock = caretUi.markCaretBlock;
   var moveCaretAcrossBlock = caretUi.moveCaretAcrossBlock;
   var moveCaretByLine = caretUi.moveCaretByLine;
   var pageSelection = caretUi.pageSelection;
-  var startCodeBlock = caretUi.startCodeBlock;
-  var titleLeadsToEmptyParagraph = caretUi.titleLeadsToEmptyParagraph;
   var touchMode = caretUi.touchMode;
   var typeAfterTheDraft = caretUi.typeAfterTheDraft;
   var visibleWritingArea = caretUi.visibleWritingArea;
@@ -385,10 +381,13 @@
     caretRect: caretRect,
     focusBlock: focusBlock,
     isCaretAtEnd: isCaretAtEnd,
-    isWholeBlock: isWholeBlock,
+    isCaretAtStart: isCaretAtStart,
+    indentListItem: indentListItem,
+    isWholeBlock: caretUi.isWholeBlock,
     markCaretBlock: markCaretBlock,
     pageSelection: pageSelection,
     syncPointerMode: caretUi.syncPointerMode,
+    titleLeadsToEmptyParagraph: caretUi.titleLeadsToEmptyParagraph,
     touchMode: touchMode,
     typeAfterTheDraft: typeAfterTheDraft,
     typeInBlock: caretUi.typeInBlock,
@@ -2054,12 +2053,14 @@
         toggleFormatOnSelection('*');
         return;
       }
+      if (breaksUi.onInputAhead(ev, editable)) return;
       var now = Date.now();
       if (now - state.lastTypingUndoAt > 1200) {
         pushUndoSnapshot();
         state.lastTypingUndoAt = now;
         markSessionActivity(blockId, 'drafted');
       }
+      breaksUi.deleteSeen(ev, editable);
     });
 
     editable.addEventListener('input', function (ev) {
@@ -2194,107 +2195,11 @@
         }
       }
 
-      if (block.type === 'code' && ev.key === 'Enter' && !ev.ctrlKey && !ev.metaKey) {
-        ev.preventDefault();
-        codeEnter(editable, block, idx, ev.shiftKey);
-        return;
-      }
+      if (breaksUi.onKey(ev, editable)) return;
 
       if (ev.key === 'Tab' && !ev.ctrlKey && !ev.metaKey && !ev.altKey && Formats.isItem(block)) {
         if (indentListItem(editable, idx, ev.shiftKey ? -1 : 1)) ev.preventDefault();
         return;
-      }
-
-      if (ev.key === 'Enter' && ev.shiftKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-        ev.preventDefault();
-        if (block.type === 'p' || block.type === 'quote') insertHardBreak(editable);
-        return;
-      }
-
-      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && block.type === 'p' && Formats.codeTrigger(serializeEditableDom(editable))) {
-        ev.preventDefault();
-        startCodeBlock(block, Formats.codeTrigger(serializeEditableDom(editable)).lang);
-        return;
-      }
-
-      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && block.type === 'p' && tableUi.startFromTyped(block, serializeEditableDom(editable))) {
-        ev.preventDefault();
-        return;
-      }
-
-      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey && titleLeadsToEmptyParagraph(doc, idx) && isCaretAtEnd(editable)) {
-        ev.preventDefault();
-        focusBlock(doc.blocks[1].id, false);
-        return;
-      }
-
-      if (ev.key === 'Enter' && !ev.shiftKey && !ev.ctrlKey && !ev.metaKey) {
-        ev.preventDefault();
-        pushUndoSnapshot();
-        var nextType = block.type === 'ul' || block.type === 'ol' ? block.type : 'p';
-        var tailText = '';
-        try {
-          var sel = window.getSelection();
-          if (sel && sel.rangeCount > 0) {
-            var range = sel.getRangeAt(0);
-            var afterRange = range.cloneRange();
-            afterRange.setStart(range.endContainer, range.endOffset);
-            afterRange.setEnd(editable, editable.childNodes.length);
-            var frag = afterRange.extractContents();
-            var tmp = document.createElement('div');
-            tmp.appendChild(frag);
-            tailText = serializeEditableDom(tmp);
-            block.variants[block.activeVariant] = serializeEditableDom(editable);
-          }
-        } catch (_) {
-          // fallback: create empty paragraph below
-        }
-        if ((block.type === 'ul' || block.type === 'ol') && block.variants[block.activeVariant].trim() === '' && tailText === '') {
-          // An empty item: back a level, or, at the top, the list ends
-          if (!Formats.indent(doc.blocks, idx, -1)) Formats.retype(block, 'p');
-          Formats.settleStarts(doc.blocks);
-          renderPageBlocks();
-          focusBlock(block.id, false);
-          scheduleSave();
-          return;
-        }
-        var newBlk = Core.createBlock(nextType, [tailText]);
-        if (Formats.isItem(newBlk) && block.indent) newBlk.indent = block.indent;
-        doc.blocks.splice(idx + 1, 0, newBlk);
-        renderPageBlocks();
-        focusBlock(newBlk.id, false);
-        scheduleSave();
-        return;
-      }
-
-      if (ev.key === 'Backspace' && isCaretAtStart(editable)) {
-        if (Formats.isItem(block) && Formats.levelOf(block) > 0) {
-          ev.preventDefault();
-          indentListItem(editable, idx, -1);
-          return;
-        }
-        if (block.type !== 'p') {
-          ev.preventDefault();
-          pushUndoSnapshot();
-          Formats.retype(block, 'p');
-          Formats.settleStarts(doc.blocks);
-          renderPageBlocks();
-          focusBlock(block.id, false);
-          scheduleSave();
-          return;
-        }
-        if (idx > 0 && !isWholeBlock(doc.blocks[idx - 1])) {
-          ev.preventDefault();
-          pushUndoSnapshot();
-          var prev = doc.blocks[idx - 1];
-          var curText = serializeEditableDom(editable);
-          prev.variants[prev.activeVariant] = (prev.variants[prev.activeVariant] || '') + curText;
-          doc.blocks.splice(idx, 1);
-          renderPageBlocks();
-          focusBlock(prev.id, true);
-          scheduleSave();
-          return;
-        }
       }
 
       if (!state.hoveredAlt && moveCaretByLine(editable, idx, ev)) return;
@@ -4368,7 +4273,7 @@
         return;
       }
 
-      if (state.multiBlockSelection && (ev.key === 'Backspace' || ev.key === 'Delete')) {
+      if (!state.sourceMode && state.multiBlockSelection && (ev.key === 'Backspace' || ev.key === 'Delete')) {
         var aeDel = document.activeElement;
         var inInputDel = aeDel && (aeDel.tagName === 'INPUT' || aeDel.tagName === 'TEXTAREA' || aeDel.tagName === 'SELECT');
         if (!inInputDel) {
@@ -4517,6 +4422,9 @@
     putWords: linksUi.putWords
   });
   var dropUi = globalThis.WriteOnDropUi.install(appContext);
+  // Enter, Shift+Enter and Backspace at a paragraph's start (src/paragraph-breaks-ui.js).
+  Object.assign(appContext, { insertHardBreak: insertHardBreak, tableUi: tableUi });
+  var breaksUi = globalThis.WriteOnParagraphBreaksUi.install(appContext);
   // The page for the keyboard and a screen reader: one Tab stop, named handles and their menu's key,
   // headings, the view switch's arrows (src/page-keys-ui.js, ADR 0062).
   appContext.blockKind = inlineRenderUi.blockKind;
