@@ -77125,8 +77125,23 @@ module.exports = {
       el('altNewInput').focus();
     }
 
+    /**
+     * The take a caret stands straight after, where closing its list leaves the caret (fq-34): Add a take
+     * there is that take's list again, ready for a new take (ED-01), not a take of the next word.
+     */
+    function takeBeforeCaret() {
+      var sel = window.getSelection();
+      if (!sel.rangeCount || !sel.isCollapsed) return null;
+      var node = sel.anchorNode;
+      var before = node.nodeType === 1 ? node.childNodes[sel.anchorOffset - 1] : sel.anchorOffset === 0 && node.previousSibling;
+      var isTake = before && before.nodeType === 1 && before.classList.contains('wo-alt');
+      return isTake && before.closest('#editorContainer .wo-editable') ? before : null;
+    }
+
     /** Add a take, by its key or from a list of commands: of the words chosen, the word at the caret, or the paragraph. */
     function takeOfChosen() {
+      var beside = takeBeforeCaret();
+      if (beside) return void openTake(beside.closest('.wo-block').getAttribute('data-block-id'), beside);
       var info = chosenNow() || expandCaretToWordIfCollapsed();
       if (info) makeInlineAltFromSelection(info);
       else if (state.activeBlockId) app.openBlockAltPopover(state.activeBlockId);

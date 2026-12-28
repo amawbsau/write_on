@@ -171,3 +171,38 @@ test('a paragraph\'s own takes: the caret at the paragraph\'s end; a list closed
   assert.notEqual(around(other).indexOf('|'), 0, 'its paragraph gone: no caret is made up at a start');
   await appDom.closeApp(other.dom);
 });
+
+test('Add a take with the caret straight after a take (where closing its list leaves it) opens that take\'s list again, and wraps nothing (ED-01, fq-34)', async function () {
+  var ctx = open(GREY);
+  await openTake(ctx);
+  byId(ctx, 'altCloseBtn').click();
+  await tick();
+  assert.equal(around(ctx), 'The new| boat came in at dusk.');
+  ctx.App.runCommand({ run: 'inlineAlt' });
+  assert.equal(appDom.shown(ctx, 'altPopover'), true);
+  assert.equal(ctx.doc.activeElement.id, 'altNewInput');
+  assert.equal(raw(ctx, 1), 'The {old || >new || greyish} boat came in at dusk.');
+  byId(ctx, 'altCloseBtn').click();
+  await tick();
+
+  // The caret at the start of the words after the take is beside it too; a selection, or a caret elsewhere, is not.
+  var box = ctx.doc.querySelectorAll('#editorContainer .wo-editable')[1];
+  var range = ctx.doc.createRange();
+  range.setStart(box.lastChild, 0);
+  range.collapse(true);
+  ctx.win.getSelection().removeAllRanges();
+  ctx.win.getSelection().addRange(range);
+  ctx.App.runCommand({ run: 'inlineAlt' });
+  assert.equal(ctx.doc.activeElement.id, 'altNewInput');
+  assert.equal(raw(ctx, 1), 'The {old || >new || greyish} boat came in at dusk.');
+  byId(ctx, 'altCloseBtn').click();
+  await tick();
+  range.setStart(box.lastChild, 6);
+  range.setEnd(box.lastChild, 10);
+  ctx.win.getSelection().removeAllRanges();
+  ctx.win.getSelection().addRange(range);
+  ctx.doc.dispatchEvent(new ctx.win.Event('selectionchange'));
+  ctx.App.runCommand({ run: 'inlineAlt' });
+  assert.match(raw(ctx, 1), /boat \{came \|\| >?came\} in at dusk\.$/, 'chosen words become a take as before');
+  await appDom.closeApp(ctx.dom);
+});
