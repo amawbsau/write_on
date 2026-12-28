@@ -208,9 +208,10 @@
     function pastPiece(editable) {
       if (!onPiece(editable)) return;
       var sel = window.getSelection();
-      var node = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
-      var piece = node.closest('[contenteditable="false"]');
-      while (piece.parentElement.closest('[contenteditable="false"]') && editable.contains(piece.parentElement.closest('[contenteditable="false"]'))) piece = piece.parentElement.closest('[contenteditable="false"]');
+      var piece = null; // the outermost: a picture or an equation may be inside a take
+      for (var node = sel.anchorNode; node !== editable; node = node.parentNode) {
+        if (node.nodeType === 1 && node.getAttribute('contenteditable') === 'false') piece = node;
+      }
       var range = document.createRange();
       range.setStartAfter(piece);
       range.collapse(true);
@@ -271,7 +272,8 @@
       var take = editable.querySelectorAll('.wo-alt')[order] || null;
       var from = take ? lettersBefore(editable, take) : 0;
       var to = take ? from + take.textContent.length : total;
-      atTake = { docId: state.activeDocId, blockId: target.blockId, fromEnd: total - to, order: order };
+      // `astray`: the caret is on the take as the list opens (a press on it); it has no place of its own to stay at.
+      atTake = { docId: state.activeDocId, blockId: target.blockId, fromEnd: total - to, order: order, astray: caretAstray() };
       if (Starting.placeHolds(kept, state.activeDocId, [target.blockId])) holdFromEnd(total, from, to);
     }
 
@@ -310,7 +312,8 @@
      * scrolled away from what the writer is looking at. With no place known, nothing moves.
      */
     function backFromTakes() {
-      if (!(focusLost() || caretAstray()) || !Starting.placeHolds(kept, state.activeDocId, pageBlockIds())) return false;
+      var astray = focusLost() || caretAstray() || Boolean(atTake && atTake.astray && document.activeElement === editableOf(atTake.blockId));
+      if (!astray || !Starting.placeHolds(kept, state.activeDocId, pageBlockIds())) return false;
       if (keptInSight() || !Starting.placeHolds(atTake, state.activeDocId, pageBlockIds())) return backToCaret();
       if (afterTake()) return true;
       kept = atTake; // the take is words again (Keep): where it ended
