@@ -45,6 +45,6 @@ Write_On exports a draft as CriticMarkup for a reviewer (`src/critic-markup.js`)
 - `src/critic-marks.js` finds the marks, `src/critic-read.js` reads and judges them, `src/critic-place.js` says where one is left, `src/review-marks.js` holds which pieces are the reviewer's and settles them; `src/review-ui.js` is the notice. `tests/critic-exact.test.js` holds the standard over thousands of made-up drafts with marks at every place (`CRITIC_SEED`, `CRITIC_DRAFTS` for others).
 - A document that is about CriticMarkup and shows marks outside code has them read as changes; its file is untouched, and Undo takes back a paste.
 - Margin notes are published, and the notice says so; it doesn't say to delete them, since one may hold a wording of the writer's. They stay after Take all and Refuse all, and a highlight with no comment brings a sentence of the app's own as one.
-- The notice counts pieces: an insertion of two paragraphs is 2 changes.
+- The notice counts pieces: an insertion of two paragraphs is 2 changes. It counts them as the draft now is, those still to choose and the comments still there, at every save while the page is open; one that can't be told is counted while a piece like it is in the draft.
 - After a reload the changes are ordinary takes and ghosts under the app's ordinary rules, whoever made them: Take all and Refuse all are gone, a heading emptied by hand stays, empty, and "a" and "an" are matched before them. Keeping them would mean storing which takes were the reviewer's.
 - CriticMarkup names no reviewer, so neither does the draft.

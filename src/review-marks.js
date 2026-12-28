@@ -48,9 +48,10 @@
     });
   }
 
-  /** A text as letters and pieces, { key, role } each, added to `out`: a role only where a mark stands before it. */
-  function symbolsOf(md, Core, out) {
+  /** A text as letters and pieces, { key, role } each, added to `out`: a role only where a mark stands before it. What its notes say goes to `notes`. */
+  function symbolsOf(md, Core, out, notes) {
     tokensOf(md, Core).forEach(function (tok) {
+      if (tok.kind === 'note') notes.push(tok.text);
       var mark = ROLES[out[out.length - 1]] || '';
       if (mark && isPiece(tok)) out.pop();
       if (isPiece(tok)) out.push({ key: keyOf(tok), role: mark });
@@ -59,11 +60,12 @@
     return out;
   }
 
-  /** A block as it is now: { id, text, symbols }, and `whole` once a piece of it that had the block's own mark was the reviewer's (follow). */
+  /** A block as it is now: { id, text, symbols, notes }, and `whole` once a piece of it that had the block's own mark was the reviewer's (follow). */
   function lookAt(block, Core) {
     var symbols = [];
-    (block.type === 'code' ? [] : block.variants).forEach(function (md) { symbolsOf(md, Core, symbols).push(END); });
-    return { id: block.id, text: JSON.stringify(block.variants), symbols: symbols };
+    var notes = [];
+    (block.type === 'code' ? [] : block.variants).forEach(function (md) { symbolsOf(md, Core, symbols, notes).push(END); });
+    return { id: block.id, text: JSON.stringify(block.variants), symbols: symbols, notes: notes };
   }
 
   function pieces(entries) {
@@ -150,20 +152,33 @@
     });
   }
 
-  /** How many of the reviewer's pieces in `was` are not known in `now`, though ones alike are there. One that is nowhere was settled by hand. */
+  /** How many pieces there are of each key, those that are the reviewer's (`known`) or those that aren't. */
+  function tally(symbols, known) {
+    return onlyPieces(symbols).reduce(function (n, p) {
+      if (Boolean(p.role) === known) n[p.key] = (n[p.key] || 0) + 1;
+      return n;
+    }, {});
+  }
+
+  /** The reviewer's pieces in `was` that are not known in `now`, though ones alike are there: how many of each key. One that is nowhere was settled by hand. */
   function lostIn(was, now) {
-    function tally(symbols, known) {
-      return onlyPieces(symbols).reduce(function (n, p) {
-        if (Boolean(p.role) === known) n[p.key] = (n[p.key] || 0) + 1;
-        return n;
-      }, {});
-    }
     var had = tally(was, true);
     var has = tally(now, true);
-    var open = tally(now, false);
-    return Object.keys(had).reduce(function (n, key) {
-      return n + Math.min(had[key] - (has[key] || 0), open[key] || 0);
-    }, 0);
+    Object.keys(had).forEach(function (key) { had[key] -= has[key] || 0; });
+    return had;
+  }
+
+  /** Those that can't be told, `lost` and `more` of them, as many of each as `now` still has ones alike. */
+  function stillLost(lost, more, now) {
+    var all = Object.assign({}, lost);
+    Object.keys(more).forEach(function (key) { if (more[key] > 0) all[key] = (all[key] || 0) + more[key]; });
+    if (!Object.keys(all).length) return all;
+    var has = tally(join(now), false);
+    Object.keys(all).forEach(function (key) {
+      all[key] = Math.min(all[key], has[key] || 0);
+      if (!all[key]) delete all[key];
+    });
+    return all;
   }
 
   function ids(entries) {
@@ -188,7 +203,7 @@
     if (ids(old) === ids(fresh)) fresh.forEach(function (e) { carry(was[e.id].symbols, e.symbols); });
     else carry(join(old), join(fresh));
     fresh.forEach(function (e) { e.whole = Boolean(was[e.id]) && isWhole(was[e.id]); });
-    now.unsure = unsure(held) + lostIn(join(old), join(fresh));
+    now.lost = stillLost(held.lost, lostIn(join(old), join(fresh)), now);
     return now;
   }
 
@@ -198,7 +213,8 @@
 
   /** How many of the reviewer's pieces can't be told from the writer's own any more. */
   function unsure(held) {
-    return held.unsure || 0;
+    var lost = held.lost || {};
+    return Object.keys(lost).reduce(function (n, key) { return n + lost[key]; }, 0);
   }
 
   /**
@@ -222,7 +238,7 @@
       to -= 1;
     }
     if (places.length === 1) giveRoles(pasted, places[0]);
-    else now.unsure = pasted.filter(function (p) { return p.role; }).length;
+    else now.lost = tally(pasted, true);
     return now;
   }
 
@@ -383,7 +399,7 @@
       e.whole = isWhole(was[e.id].entry);
       if (sameKeys(was[e.id].pieces, pieces([e]))) giveRoles(was[e.id].pieces, pieces([e]));
     });
-    now.unsure = unsure(held);
+    now.lost = stillLost(held.lost, {}, now);
     return now;
   }
 
@@ -443,6 +459,31 @@
     });
   }
 
+  /**
+   * How many of the reviewer's comments are in the draft: a function of what is held of it. `marked` is
+   * what was read, its marks still in it, and `start` what was held of the draft with that first in it,
+   * where any more that say the same are the writer's. One the writer has changed is the writer's too.
+   */
+  function commentsIn(marked, start, Core) {
+    var flags = notesIn(marked, Core);
+    var given = countEach(look(marked, Core).map(function (e, i) { return e.notes.filter(function (_, k) { return flags[i][k]; }); }));
+    function notes(held) { return countEach(held.map(function (e) { return e.notes; })); }
+    var first = notes(start);
+    return function (held) {
+      var now = notes(held);
+      return Object.keys(given).reduce(function (n, words) {
+        return n + Math.max(0, Math.min(given[words], (now[words] || 0) - (first[words] || 0) + given[words]));
+      }, 0);
+    };
+  }
+
+  function countEach(lists) {
+    return [].concat.apply([], lists).reduce(function (n, words) {
+      n[words] = (n[words] || 0) + 1;
+      return n;
+    }, Object.create(null));
+  }
+
   /** Whether a paragraph would be saved with a block's mark first in it, as one of lines run together can ("3." and a note under it), and read again as that block. */
   function turnsInto(block) {
     return block.type === 'p' && block.variants.some(function (md) { return /^(?:#{1,6}|>|[-*+]|\d{1,9}[.)])[ \t]/.test(strip(md)); });
@@ -487,7 +528,7 @@
   var WriteOnReviewMarks = {
     MARK: MARK, MARK_WHOLE: MARK_WHOLE, NOTE: NOTE,
     bare: bare, notesIn: notesIn, reloads: reloads, settleSafely: settleSafely, storedAs: storedAs,
-    claim: claim, claimPasted: claimPasted, count: count, follow: follow, chosen: chosen, heldAfter: heldAfter, theirs: theirs, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
+    claim: claim, claimPasted: claimPasted, commentsIn: commentsIn, count: count, follow: follow, chosen: chosen, heldAfter: heldAfter, theirs: theirs, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
   };
 
   root.WriteOnReviewMarks = WriteOnReviewMarks;

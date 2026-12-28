@@ -679,11 +679,6 @@
       ' Take all and Refuse all settle every change here, your own takes and ghosted words too if this came from your export.' + unsureWords(unsure);
   }
 
-  /** The notice brought back, `count` changes still open and `unsure` more that can't be told. */
-  function leftOpen(count, unsure, pasted) {
-    return 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + plural(count + unsure, 'change') + ' left.' + changeWords({ changes: count + unsure }, unsure);
-  }
-
   /** Said as the notice is hidden, `n` changes still open. */
   function hiddenWords(n) {
     return plural(n, 'change') + ' left to choose. The command “Reviewer’s marks” brings this back';
@@ -695,15 +690,27 @@
       (review.wordings ? ' One that starts “Another take” or “Other takes” holds more wordings of the take before it.' : '');
   }
 
-  /** What a reading brought in, for the writer, from a file or `pasted`; `unsure` of its changes can't be told from the draft's own marks any more. */
-  function words(review, unsure, pasted) {
-    if (review.unsafe) return (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: ' + plural(review.plain, 'mark') + '.';
+  /** The changes still to choose and the comments still there, of those there were: '' when there were none. */
+  function countWords(review, now) {
+    var left = now.changes < review.changes ? ' left' : '';
     var parts = [];
-    if (review.changes) parts.push(plural(review.changes, 'change'));
-    if (review.comments) parts.push(plural(review.comments, 'comment'));
-    var said = parts.length ? 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + parts.join(' and ') + '.' :
+    if (review.changes) parts.push((now.changes ? plural(now.changes, 'change') : 'no changes') + left);
+    if (now.comments) parts.push(plural(now.comments, 'comment'));
+    return parts.join(' and ') || (review.comments ? 'no comments left' : '');
+  }
+
+  /**
+   * What a reading brought in, for the writer, from a file or `pasted`, as the draft is `now`: { changes,
+   * comments } still there, all of them where it isn't given. `unsure` of the changes can't be told from
+   * the draft's own marks any more.
+   */
+  function words(review, unsure, pasted, now) {
+    if (review.unsafe) return (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: ' + plural(review.plain, 'mark') + '.';
+    var is = Object.assign({}, review, now);
+    var counts = countWords(review, is);
+    var said = counts ? 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + counts + '.' :
       (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it.';
-    said += changeWords(review, unsure) + commentWords(review);
+    said += changeWords(is, unsure) + commentWords(is);
     if (review.plain) said += ' ' + plural(review.plain, 'mark') + ' couldn’t be read, so ' + (review.plain === 1 ? 'it is' : 'they are') + ' in the text as typed.';
     return said + movedWords(review.moved, review.plain, review.far);
   }
@@ -724,7 +731,7 @@
     return (taken ? 'Took ' : 'Refused ') + plural(count, 'change') + (left ? '; ' + left : '');
   }
 
-  var WriteOnCriticRead = { read: read, found: found, words: words, leftOpen: leftOpen, hiddenWords: hiddenWords, settledWords: settledWords, fallBack: fallBack };
+  var WriteOnCriticRead = { read: read, found: found, words: words, hiddenWords: hiddenWords, settledWords: settledWords, fallBack: fallBack };
 
   root.WriteOnCriticRead = WriteOnCriticRead;
   if (typeof module !== 'undefined' && module.exports) {

@@ -138,7 +138,7 @@ test('the writer\'s own takes and ghosts of the same words are never the reviewe
   var p = ctx.App.getDoc().blocks[2];
   p.variants[0] = 'The end' + p.variants[0].slice(3);
   await save(ctx);
-  assert.match(said(ctx), /1 can’t be told from your own marks now, so Take all and Refuse all leave it/);
+  assert.match(said(ctx), /^Marks in what you pasted: 3 changes\. .* 1 can’t be told from your own marks now, so Take all and Refuse all leave it/);
   await press(ctx, 'Take all');
   assert.deepEqual(variants(ctx).slice(1), ['A {~~very~~} long {a || >b} start.', 'The end {~~very~~}. Not {~~very~~} b or .']);
   assert.match(toasts(ctx), /Took 2 changes; 1 change is left for you to choose/);
@@ -264,6 +264,52 @@ test('one by one, a heading or item of the reviewer\'s refused is gone, and one 
     assert.deepEqual(await choose('# {++New++}', way), ['p One.', 'h1 ', 'p End.']);
   }
   for (var button of ['ghostDeleteBtn', 'ghostToOverflowBtn']) assert.deepEqual(await choose('{--## Old--}', button), ['p One.', 'p End.']);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('the notice says what is so now: fewer as they are chosen, the same once it is back, and true when one can\'t be told', async function () {
+  var ctx = await open();
+  function start() { return said(ctx).split('. ')[0]; }
+  async function settle(button) {
+    ctx.doc.querySelector('#pageView .wo-ghost').click();
+    ctx.doc.getElementById(button).click();
+    await wait(300);
+  }
+  async function back() {
+    await press(ctx, 'Close');
+    ctx.App.runCommand(ctx.win.WriteOnCommands.COMMANDS.filter(function (c) { return c.id === 'tools.reviewMarks'; })[0]);
+  }
+  await openFile(ctx, 'A {--one--} b {--two--} c {++three++}{>>why<<}.\n');
+  assert.equal(start(), 'Marks in this file: 3 changes and 1 comment');
+  await back();
+  assert.equal(start(), 'Marks in this file: 3 changes and 1 comment');
+  await settle('ghostDeleteBtn');
+  assert.equal(start(), 'Marks in this file: 2 changes left and 1 comment');
+  await back();
+  assert.equal(start(), 'Marks in this file: 2 changes left and 1 comment');
+  ctx.App.performUndo();
+  await wait(300);
+  assert.equal(start(), 'Marks in this file: 3 changes and 1 comment', 'an Undo gives it back');
+  await settle('ghostDeleteBtn');
+  // The writer's own ghost of the same words, typed in the same go as the words round it change.
+  var block = ctx.App.getDoc().blocks[0];
+  block.variants[0] = 'So {~~two~~}, ' + block.variants[0].replace('[why]{.marginnote}', '') + ' End';
+  await save(ctx);
+  var words = said(ctx);
+  assert.match(words, /^Marks in this file: 2 changes left\. .* 2 can’t be told from your own marks now, so Take all and Refuse all leave them for you to choose\.$/);
+  await back();
+  assert.equal(said(ctx), words, 'the same words, not the opening ones');
+  await settle('ghostRestoreBtn');
+  await settle('ghostRestoreBtn');
+  assert.match(said(ctx), /^Marks in this file: 1 change left\. /);
+  ctx.doc.querySelector('#pageView .wo-alt').click();
+  ctx.App.settleActiveAlt(false);
+  await wait(300);
+  assert.equal(said(ctx), 'Marks in this file: no changes left.');
+  await openFile(ctx, 'A{>>why<<} b{>>who<<}.\n');
+  ctx.App.getDoc().blocks[0].variants[0] = 'A b[who]{.marginnote}.';
+  await save(ctx);
+  assert.equal(start(), 'Marks in this file: 1 comment');
   await appDom.closeApp(ctx.dom);
 });
 

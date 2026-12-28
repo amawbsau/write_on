@@ -476,8 +476,13 @@ test('it is said in plain words', function () {
   assert.equal(Read.words(read('A {++b++}'), 0, true), 'Marks in what you pasted: 1 change.' + each);
   assert.equal(Read.words(read('A `{++b++}`'), 0, true), 'What you pasted has a reviewer’s kind of marks in it. 1 mark couldn’t be read, so it is in the text as typed.');
   assert.match(Read.words(read('{~~a~>b~~}{>>Another take: c<<}'), 0), /published with the draft\. One that starts “Another take” or “Other takes” holds more wordings of the take before it\.$/);
-  assert.equal(Read.leftOpen(2, 1, false), 'Marks in this file: 3 changes left.' + each + ' 1 can’t be told from your own marks now, so Take all and Refuse all leave it for you to choose.');
-  assert.match(Read.leftOpen(1, 0, true), /^Marks in what you pasted: 1 change left\./);
+  function now(changes, comments, unsure) { return Read.words({ changes: 3, comments: 2, plain: 0 }, unsure || 0, false, { changes: changes, comments: comments }).split('. ')[0]; }
+  assert.equal(now(3, 2), 'Marks in this file: 3 changes and 2 comments');
+  assert.equal(now(1, 1), 'Marks in this file: 1 change left and 1 comment');
+  assert.equal(now(0, 2), 'Marks in this file: no changes left and 2 comments');
+  assert.equal(now(0, 0), 'Marks in this file: no changes left.');
+  assert.equal(Read.words({ changes: 0, comments: 2, plain: 0 }, 0, false, { changes: 0, comments: 0 }), 'Marks in this file: no comments left.');
+  assert.equal(Read.words({ changes: 4, comments: 0, plain: 0 }, 1, false, { changes: 3, comments: 0 }), 'Marks in this file: 3 changes left.' + each + ' 1 can’t be told from your own marks now, so Take all and Refuse all leave it for you to choose.');
   assert.equal(Read.hiddenWords(1), '1 change left to choose. The command “Reviewer’s marks” brings this back');
   assert.match(Read.words({ changes: 3, comments: 0, plain: 0 }, 1), /from your export\. 1 can’t be told from your own marks now, so Take all and Refuse all leave it for you to choose\.$/);
   assert.match(Read.words({ changes: 3, comments: 0, plain: 0 }, 2), / 2 can’t .* leave them for you/);

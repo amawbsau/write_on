@@ -157,7 +157,7 @@ test('a reviewed file\'s notice, at its longest, fits them too', async function 
       assert.ok(at.x >= 0 && at.x + at.width <= SCREENS[i][0].width, 'how to have it back fits: ' + JSON.stringify(at));
       if (process.env.K7_SHOT) await s.page.screenshot({ path: process.env.K7_SHOT + '-closed-' + SCREENS[i][0].width + '.png' });
       await toast.locator('button').click();
-      assert.match(await s.page.textContent('#fileAlert'), /^Marks in this file: 3 changes left\..*Take allRefuse allClose$/);
+      assert.match(await s.page.textContent('#fileAlert'), /^Marks in this file: 3 changes and 2 comments\..*Take allRefuse allClose$/);
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();

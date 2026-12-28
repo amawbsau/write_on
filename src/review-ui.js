@@ -25,13 +25,17 @@
       return FileStatus.fingerprint(JSON.stringify(doc.blocks.map(function (b) { return [b.id, b.type, b.variants]; })));
     }
 
-    /** What is the reviewer's in the draft as it is now: as it was held when the draft was last so, an Undo's return, or followed from the last change. The notice counts what can't be told. */
+    /** What is the reviewer's in the draft as it is now: as it was held when the draft was last so, an Undo's return, or followed from the last change. The notice says what is left. */
     function followOne(review, doc) {
       var state = stateOf(doc);
       holds(review, state, review.known.get(state) || ReviewMarks.follow(review.held, doc.blocks, Core));
-      if (ReviewMarks.unsure(review.held) === review.unsure) return;
       review.unsure = ReviewMarks.unsure(review.held);
-      if (review.notice) review.notice.say(CriticRead.words(review.read, review.unsure, review.pasted));
+      if (review.notice) review.notice.say(wordsOf(review));
+    }
+
+    /** What the notice of a review says, as the draft now is. */
+    function wordsOf(review) {
+      return CriticRead.words(review.said, review.unsure, review.pasted, { changes: leftOf(review), comments: review.commentsLeft(review.held) });
     }
 
     /** What is held at this state of the draft, the last one known. */
@@ -58,7 +62,7 @@
     function follow() {
       open.forEach(function (review) {
         var doc = app.draftById(review.id);
-        if (doc && review.read.changes) followOne(review, doc);
+        if (doc && review.read.changes + review.read.comments) followOne(review, doc);
       });
     }
 
@@ -83,7 +87,7 @@
     }
 
     /** The notice of a review, with the two that settle every change where there are any. Closed, it is only hidden. */
-    function show(review, text) {
+    function show(review) {
       function done(then) {
         return function () {
           if (then && then() === false) return;
@@ -96,7 +100,7 @@
         { label: 'Take all', run: done(function () { return settleAll(review, true); }) },
         { label: 'Refuse all', run: done(function () { return settleAll(review, false); }) }
       ] : [];
-      review.notice = app.fileUi.notice(text, all.concat({ label: 'Close', run: done() }));
+      review.notice = app.fileUi.notice(wordsOf(review), all.concat({ label: 'Close', run: done() }));
     }
 
     /** Said once the notice is hidden with changes still open: how to have it back. */
@@ -112,15 +116,20 @@
       var left = reviewsOf(app.activeDoc()).filter(leftOf);
       if (!left.length) app.showToast('No marks of a reviewer’s are left to choose in this draft');
       left.forEach(function (review) {
-        if (!review.notice) show(review, CriticRead.leftOpen(ReviewMarks.count(review.held), review.unsure, review.pasted));
+        if (review.notice) return;
+        review.said = Object.assign({}, review.read, { plain: 0, moved: 0 }); // of those left as typed it was said once
+        show(review);
       });
     }
 
-    /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's. */
-    function tell(doc, read, held, pasted) {
-      var review = { id: doc.id, held: held, known: new Map([[stateOf(doc), held]]), read: read, pasted: pasted, unsure: ReviewMarks.unsure(held), notice: null };
+    /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's; `marked` is what was read, its marks still in it. */
+    function tell(doc, read, held, marked, pasted) {
+      var review = {
+        id: doc.id, held: held, known: new Map([[stateOf(doc), held]]), read: read, said: read, pasted: pasted,
+        unsure: ReviewMarks.unsure(held), commentsLeft: ReviewMarks.commentsIn(marked, held, Core), notice: null
+      };
       open.push(review);
-      show(review, CriticRead.words(read, review.unsure, pasted));
+      show(review);
     }
 
     /**
@@ -145,7 +154,7 @@
 
     /** A file's text read (`review`) and shown as the draft `doc`: its marks said, when it has any. `marked` is the same draft with them still marked. */
     function opened(doc, review, marked) {
-      if (CriticRead.found(review)) tell(doc, review, review.changes ? ReviewMarks.claim(doc.blocks, marked.blocks, Core) : [], false);
+      if (CriticRead.found(review)) tell(doc, review, ReviewMarks.claim(doc.blocks, marked.blocks, Core), marked.blocks, false);
     }
 
     /**
@@ -183,7 +192,8 @@
         setTimeout(function () {
           var doc = app.activeDoc();
           if (!doc || JSON.stringify(doc.blocks) === JSON.stringify(before)) return;
-          tell(doc, review, review.changes ? ReviewMarks.claimPasted(before, doc.blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core) : [], true);
+          var marked = Core.parseWorkingMarkdown(review.marked).blocks;
+          tell(doc, review, ReviewMarks.claimPasted(before, doc.blocks, marked, Core), marked, true);
         }, 0);
       }
       return review.text;

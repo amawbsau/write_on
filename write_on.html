@@ -22282,9 +22282,10 @@ module.exports = {
     });
   }
 
-  /** A text as letters and pieces, { key, role } each, added to `out`: a role only where a mark stands before it. */
-  function symbolsOf(md, Core, out) {
+  /** A text as letters and pieces, { key, role } each, added to `out`: a role only where a mark stands before it. What its notes say goes to `notes`. */
+  function symbolsOf(md, Core, out, notes) {
     tokensOf(md, Core).forEach(function (tok) {
+      if (tok.kind === 'note') notes.push(tok.text);
       var mark = ROLES[out[out.length - 1]] || '';
       if (mark && isPiece(tok)) out.pop();
       if (isPiece(tok)) out.push({ key: keyOf(tok), role: mark });
@@ -22293,11 +22294,12 @@ module.exports = {
     return out;
   }
 
-  /** A block as it is now: { id, text, symbols }, and `whole` once a piece of it that had the block's own mark was the reviewer's (follow). */
+  /** A block as it is now: { id, text, symbols, notes }, and `whole` once a piece of it that had the block's own mark was the reviewer's (follow). */
   function lookAt(block, Core) {
     var symbols = [];
-    (block.type === 'code' ? [] : block.variants).forEach(function (md) { symbolsOf(md, Core, symbols).push(END); });
-    return { id: block.id, text: JSON.stringify(block.variants), symbols: symbols };
+    var notes = [];
+    (block.type === 'code' ? [] : block.variants).forEach(function (md) { symbolsOf(md, Core, symbols, notes).push(END); });
+    return { id: block.id, text: JSON.stringify(block.variants), symbols: symbols, notes: notes };
   }
 
   function pieces(entries) {
@@ -22384,20 +22386,33 @@ module.exports = {
     });
   }
 
-  /** How many of the reviewer's pieces in `was` are not known in `now`, though ones alike are there. One that is nowhere was settled by hand. */
+  /** How many pieces there are of each key, those that are the reviewer's (`known`) or those that aren't. */
+  function tally(symbols, known) {
+    return onlyPieces(symbols).reduce(function (n, p) {
+      if (Boolean(p.role) === known) n[p.key] = (n[p.key] || 0) + 1;
+      return n;
+    }, {});
+  }
+
+  /** The reviewer's pieces in `was` that are not known in `now`, though ones alike are there: how many of each key. One that is nowhere was settled by hand. */
   function lostIn(was, now) {
-    function tally(symbols, known) {
-      return onlyPieces(symbols).reduce(function (n, p) {
-        if (Boolean(p.role) === known) n[p.key] = (n[p.key] || 0) + 1;
-        return n;
-      }, {});
-    }
     var had = tally(was, true);
     var has = tally(now, true);
-    var open = tally(now, false);
-    return Object.keys(had).reduce(function (n, key) {
-      return n + Math.min(had[key] - (has[key] || 0), open[key] || 0);
-    }, 0);
+    Object.keys(had).forEach(function (key) { had[key] -= has[key] || 0; });
+    return had;
+  }
+
+  /** Those that can't be told, `lost` and `more` of them, as many of each as `now` still has ones alike. */
+  function stillLost(lost, more, now) {
+    var all = Object.assign({}, lost);
+    Object.keys(more).forEach(function (key) { if (more[key] > 0) all[key] = (all[key] || 0) + more[key]; });
+    if (!Object.keys(all).length) return all;
+    var has = tally(join(now), false);
+    Object.keys(all).forEach(function (key) {
+      all[key] = Math.min(all[key], has[key] || 0);
+      if (!all[key]) delete all[key];
+    });
+    return all;
   }
 
   function ids(entries) {
@@ -22422,7 +22437,7 @@ module.exports = {
     if (ids(old) === ids(fresh)) fresh.forEach(function (e) { carry(was[e.id].symbols, e.symbols); });
     else carry(join(old), join(fresh));
     fresh.forEach(function (e) { e.whole = Boolean(was[e.id]) && isWhole(was[e.id]); });
-    now.unsure = unsure(held) + lostIn(join(old), join(fresh));
+    now.lost = stillLost(held.lost, lostIn(join(old), join(fresh)), now);
     return now;
   }
 
@@ -22432,7 +22447,8 @@ module.exports = {
 
   /** How many of the reviewer's pieces can't be told from the writer's own any more. */
   function unsure(held) {
-    return held.unsure || 0;
+    var lost = held.lost || {};
+    return Object.keys(lost).reduce(function (n, key) { return n + lost[key]; }, 0);
   }
 
   /**
@@ -22456,7 +22472,7 @@ module.exports = {
       to -= 1;
     }
     if (places.length === 1) giveRoles(pasted, places[0]);
-    else now.unsure = pasted.filter(function (p) { return p.role; }).length;
+    else now.lost = tally(pasted, true);
     return now;
   }
 
@@ -22617,7 +22633,7 @@ module.exports = {
       e.whole = isWhole(was[e.id].entry);
       if (sameKeys(was[e.id].pieces, pieces([e]))) giveRoles(was[e.id].pieces, pieces([e]));
     });
-    now.unsure = unsure(held);
+    now.lost = stillLost(held.lost, {}, now);
     return now;
   }
 
@@ -22677,6 +22693,31 @@ module.exports = {
     });
   }
 
+  /**
+   * How many of the reviewer's comments are in the draft: a function of what is held of it. `marked` is
+   * what was read, its marks still in it, and `start` what was held of the draft with that first in it,
+   * where any more that say the same are the writer's. One the writer has changed is the writer's too.
+   */
+  function commentsIn(marked, start, Core) {
+    var flags = notesIn(marked, Core);
+    var given = countEach(look(marked, Core).map(function (e, i) { return e.notes.filter(function (_, k) { return flags[i][k]; }); }));
+    function notes(held) { return countEach(held.map(function (e) { return e.notes; })); }
+    var first = notes(start);
+    return function (held) {
+      var now = notes(held);
+      return Object.keys(given).reduce(function (n, words) {
+        return n + Math.max(0, Math.min(given[words], (now[words] || 0) - (first[words] || 0) + given[words]));
+      }, 0);
+    };
+  }
+
+  function countEach(lists) {
+    return [].concat.apply([], lists).reduce(function (n, words) {
+      n[words] = (n[words] || 0) + 1;
+      return n;
+    }, Object.create(null));
+  }
+
   /** Whether a paragraph would be saved with a block's mark first in it, as one of lines run together can ("3." and a note under it), and read again as that block. */
   function turnsInto(block) {
     return block.type === 'p' && block.variants.some(function (md) { return /^(?:#{1,6}|>|[-*+]|\d{1,9}[.)])[ \t]/.test(strip(md)); });
@@ -22721,7 +22762,7 @@ module.exports = {
   var WriteOnReviewMarks = {
     MARK: MARK, MARK_WHOLE: MARK_WHOLE, NOTE: NOTE,
     bare: bare, notesIn: notesIn, reloads: reloads, settleSafely: settleSafely, storedAs: storedAs,
-    claim: claim, claimPasted: claimPasted, count: count, follow: follow, chosen: chosen, heldAfter: heldAfter, theirs: theirs, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
+    claim: claim, claimPasted: claimPasted, commentsIn: commentsIn, count: count, follow: follow, chosen: chosen, heldAfter: heldAfter, theirs: theirs, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
   };
 
   root.WriteOnReviewMarks = WriteOnReviewMarks;
@@ -24187,11 +24228,6 @@ module.exports = {
       ' Take all and Refuse all settle every change here, your own takes and ghosted words too if this came from your export.' + unsureWords(unsure);
   }
 
-  /** The notice brought back, `count` changes still open and `unsure` more that can't be told. */
-  function leftOpen(count, unsure, pasted) {
-    return 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + plural(count + unsure, 'change') + ' left.' + changeWords({ changes: count + unsure }, unsure);
-  }
-
   /** Said as the notice is hidden, `n` changes still open. */
   function hiddenWords(n) {
     return plural(n, 'change') + ' left to choose. The command “Reviewer’s marks” brings this back';
@@ -24203,15 +24239,27 @@ module.exports = {
       (review.wordings ? ' One that starts “Another take” or “Other takes” holds more wordings of the take before it.' : '');
   }
 
-  /** What a reading brought in, for the writer, from a file or `pasted`; `unsure` of its changes can't be told from the draft's own marks any more. */
-  function words(review, unsure, pasted) {
-    if (review.unsafe) return (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: ' + plural(review.plain, 'mark') + '.';
+  /** The changes still to choose and the comments still there, of those there were: '' when there were none. */
+  function countWords(review, now) {
+    var left = now.changes < review.changes ? ' left' : '';
     var parts = [];
-    if (review.changes) parts.push(plural(review.changes, 'change'));
-    if (review.comments) parts.push(plural(review.comments, 'comment'));
-    var said = parts.length ? 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + parts.join(' and ') + '.' :
+    if (review.changes) parts.push((now.changes ? plural(now.changes, 'change') : 'no changes') + left);
+    if (now.comments) parts.push(plural(now.comments, 'comment'));
+    return parts.join(' and ') || (review.comments ? 'no comments left' : '');
+  }
+
+  /**
+   * What a reading brought in, for the writer, from a file or `pasted`, as the draft is `now`: { changes,
+   * comments } still there, all of them where it isn't given. `unsure` of the changes can't be told from
+   * the draft's own marks any more.
+   */
+  function words(review, unsure, pasted, now) {
+    if (review.unsafe) return (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: ' + plural(review.plain, 'mark') + '.';
+    var is = Object.assign({}, review, now);
+    var counts = countWords(review, is);
+    var said = counts ? 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + counts + '.' :
       (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it.';
-    said += changeWords(review, unsure) + commentWords(review);
+    said += changeWords(is, unsure) + commentWords(is);
     if (review.plain) said += ' ' + plural(review.plain, 'mark') + ' couldn’t be read, so ' + (review.plain === 1 ? 'it is' : 'they are') + ' in the text as typed.';
     return said + movedWords(review.moved, review.plain, review.far);
   }
@@ -24232,7 +24280,7 @@ module.exports = {
     return (taken ? 'Took ' : 'Refused ') + plural(count, 'change') + (left ? '; ' + left : '');
   }
 
-  var WriteOnCriticRead = { read: read, found: found, words: words, leftOpen: leftOpen, hiddenWords: hiddenWords, settledWords: settledWords, fallBack: fallBack };
+  var WriteOnCriticRead = { read: read, found: found, words: words, hiddenWords: hiddenWords, settledWords: settledWords, fallBack: fallBack };
 
   root.WriteOnCriticRead = WriteOnCriticRead;
   if (typeof module !== 'undefined' && module.exports) {
@@ -54664,13 +54712,17 @@ module.exports = {
       return FileStatus.fingerprint(JSON.stringify(doc.blocks.map(function (b) { return [b.id, b.type, b.variants]; })));
     }
 
-    /** What is the reviewer's in the draft as it is now: as it was held when the draft was last so, an Undo's return, or followed from the last change. The notice counts what can't be told. */
+    /** What is the reviewer's in the draft as it is now: as it was held when the draft was last so, an Undo's return, or followed from the last change. The notice says what is left. */
     function followOne(review, doc) {
       var state = stateOf(doc);
       holds(review, state, review.known.get(state) || ReviewMarks.follow(review.held, doc.blocks, Core));
-      if (ReviewMarks.unsure(review.held) === review.unsure) return;
       review.unsure = ReviewMarks.unsure(review.held);
-      if (review.notice) review.notice.say(CriticRead.words(review.read, review.unsure, review.pasted));
+      if (review.notice) review.notice.say(wordsOf(review));
+    }
+
+    /** What the notice of a review says, as the draft now is. */
+    function wordsOf(review) {
+      return CriticRead.words(review.said, review.unsure, review.pasted, { changes: leftOf(review), comments: review.commentsLeft(review.held) });
     }
 
     /** What is held at this state of the draft, the last one known. */
@@ -54697,7 +54749,7 @@ module.exports = {
     function follow() {
       open.forEach(function (review) {
         var doc = app.draftById(review.id);
-        if (doc && review.read.changes) followOne(review, doc);
+        if (doc && review.read.changes + review.read.comments) followOne(review, doc);
       });
     }
 
@@ -54722,7 +54774,7 @@ module.exports = {
     }
 
     /** The notice of a review, with the two that settle every change where there are any. Closed, it is only hidden. */
-    function show(review, text) {
+    function show(review) {
       function done(then) {
         return function () {
           if (then && then() === false) return;
@@ -54735,7 +54787,7 @@ module.exports = {
         { label: 'Take all', run: done(function () { return settleAll(review, true); }) },
         { label: 'Refuse all', run: done(function () { return settleAll(review, false); }) }
       ] : [];
-      review.notice = app.fileUi.notice(text, all.concat({ label: 'Close', run: done() }));
+      review.notice = app.fileUi.notice(wordsOf(review), all.concat({ label: 'Close', run: done() }));
     }
 
     /** Said once the notice is hidden with changes still open: how to have it back. */
@@ -54751,15 +54803,20 @@ module.exports = {
       var left = reviewsOf(app.activeDoc()).filter(leftOf);
       if (!left.length) app.showToast('No marks of a reviewer’s are left to choose in this draft');
       left.forEach(function (review) {
-        if (!review.notice) show(review, CriticRead.leftOpen(ReviewMarks.count(review.held), review.unsure, review.pasted));
+        if (review.notice) return;
+        review.said = Object.assign({}, review.read, { plain: 0, moved: 0 }); // of those left as typed it was said once
+        show(review);
       });
     }
 
-    /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's. */
-    function tell(doc, read, held, pasted) {
-      var review = { id: doc.id, held: held, known: new Map([[stateOf(doc), held]]), read: read, pasted: pasted, unsure: ReviewMarks.unsure(held), notice: null };
+    /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's; `marked` is what was read, its marks still in it. */
+    function tell(doc, read, held, marked, pasted) {
+      var review = {
+        id: doc.id, held: held, known: new Map([[stateOf(doc), held]]), read: read, said: read, pasted: pasted,
+        unsure: ReviewMarks.unsure(held), commentsLeft: ReviewMarks.commentsIn(marked, held, Core), notice: null
+      };
       open.push(review);
-      show(review, CriticRead.words(read, review.unsure, pasted));
+      show(review);
     }
 
     /**
@@ -54784,7 +54841,7 @@ module.exports = {
 
     /** A file's text read (`review`) and shown as the draft `doc`: its marks said, when it has any. `marked` is the same draft with them still marked. */
     function opened(doc, review, marked) {
-      if (CriticRead.found(review)) tell(doc, review, review.changes ? ReviewMarks.claim(doc.blocks, marked.blocks, Core) : [], false);
+      if (CriticRead.found(review)) tell(doc, review, ReviewMarks.claim(doc.blocks, marked.blocks, Core), marked.blocks, false);
     }
 
     /**
@@ -54822,7 +54879,8 @@ module.exports = {
         setTimeout(function () {
           var doc = app.activeDoc();
           if (!doc || JSON.stringify(doc.blocks) === JSON.stringify(before)) return;
-          tell(doc, review, review.changes ? ReviewMarks.claimPasted(before, doc.blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core) : [], true);
+          var marked = Core.parseWorkingMarkdown(review.marked).blocks;
+          tell(doc, review, ReviewMarks.claimPasted(before, doc.blocks, marked, Core), marked, true);
         }, 0);
       }
       return review.text;

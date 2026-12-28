@@ -151,6 +151,26 @@ test('after a settling, what is still the reviewer\'s is known by its place, for
   assert.deepEqual(Marks.theirs(theirs[0], 0, Core.parseInlineTokens(out.blocks[0].variants[0])), [true, false], out.blocks[0].variants[0]);
 });
 
+test('a piece that can\'t be told is counted only while one like it is in the draft', function () {
+  var state = Marks.follow(held([['a', 'x {~~b~~}'], ['z', 'M{~~b~~} y']]), blocks([['n', 'x {~~b~~} {~~b~~} y']]), Core);
+  assert.deepEqual([Marks.count(state), Marks.unsure(state)], [0, 1]);
+  state = Marks.follow(state, blocks([['n', 'x {~~b~~} b y']]), Core);
+  assert.equal(Marks.unsure(state), 1, 'which of the two it was is not known');
+  state = Marks.follow(state, blocks([['n', 'x b b y']]), Core);
+  assert.equal(Marks.unsure(state), 0);
+});
+
+test('how many of the reviewer\'s comments are still in the draft, not the writer\'s own alike', function () {
+  var n = Marks.NOTE;
+  var marked = blocks([['a', 'x[own]{.marginnote} y' + n + '[why]{.marginnote}' + n], ['b', n + '[why]{.marginnote}' + n + n + '[own]{.marginnote}' + n]]);
+  var given = marked.map(function (b) { return Object.assign({}, b, { variants: [Marks.strip(b.variants[0])] }); });
+  var start = Marks.claim(given, marked, Core);
+  var left = Marks.commentsIn(marked, start, Core);
+  assert.equal(left(start), 3);
+  assert.equal(left(Marks.follow(start, blocks([['a', 'x[own]{.marginnote} y[why]{.marginnote}'], ['b', '[own]{.marginnote}']]), Core)), 2);
+  assert.equal(left(Marks.follow(start, blocks([['a', 'x[own]{.marginnote}[mine]{.marginnote} y'], ['b', '']]), Core)), 0);
+});
+
 test('which of a paragraph\'s tokens are the reviewer\'s, in each of its takes', function () {
   var given = blocks([['a', '']]);
   given[0].variants = ['{~~x~~} a', 'b {~~x~~} {c || >d}'];
