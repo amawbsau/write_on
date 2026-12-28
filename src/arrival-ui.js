@@ -21,6 +21,8 @@
   var TYPED_IN = '#editorContainer .wo-editable, #docTitleInput';
   /** On the page's root while the line is at the foot of the window, for whatever shares the foot. */
   var AT_FOOT = 'wo-arrival-foot';
+  /** How long what is said of a link's draft stays. */
+  var SAID_MS = 12000;
 
   function install(app) {
     var el = app.el;
@@ -90,6 +92,35 @@
     function settled(source) {
       var id = source === 'recovery' ? draftAsked() : null;
       if (id && id !== state.activeDocId) app.chooseDraft(id);
+      if (visit.draft && !draftAsked() && !sought) seek();
+    }
+
+    /* A link to a draft that is not here yet (stream #259, K1; ADR 0072, amended) ---------------- */
+
+    var sought = false; // looked for once in the account, or said to be nowhere
+    var typed = false; // a key has been typed in the page since it opened
+
+    /** The account's sync may bring it: looked for again after that pass, and said plainly if it is not there. */
+    function seek() {
+      sought = true;
+      var was = state.activeDocId;
+      Promise.resolve(state.accountReady).then(app.syncNow, app.syncNow).then(function (run) {
+        var id = draftAsked();
+        if (!id) sayMissing(run);
+        else if (state.activeDocId === was && !typed) app.chooseDraft(id);
+        else app.showToast(Arrival.ARRIVED.note, { label: Arrival.ARRIVED.open, run: function () { app.chooseDraft(id); } }, SAID_MS);
+      });
+    }
+
+    function sayMissing(run) {
+      var account = app.account();
+      var note = Arrival.missing({
+        deleted: Boolean(Arrival.draftIn(state.docs, visit.draft, books())),
+        hosted: account.hosted,
+        user: account.user,
+        run: run
+      });
+      app.showToast(note, null, SAID_MS);
     }
 
     /* The line at the foot: the sprint offered, the way back ------------------------------------- */
@@ -134,7 +165,9 @@
 
     /** The first key in the page starts the sprint offered; either way the line goes. */
     function onInput(ev) {
-      if (!ev.target.closest(TYPED_IN) || el('arrivalOffer').classList.contains('wo-hidden')) return;
+      if (!ev.target.closest(TYPED_IN)) return;
+      typed = true;
+      if (el('arrivalOffer').classList.contains('wo-hidden')) return;
       if (line.sprint) startSprint();
       else clearLine();
     }
@@ -203,6 +236,11 @@
       el('arrivalCloseBtn').addEventListener('click', function () {
         decline();
         backToThePage();
+      });
+      el('menuCopyLink').classList.toggle('wo-hidden', !linkTo('x')); // the desktop app has no address
+      el('menuCopyLink').addEventListener('click', function () {
+        app.modal.closePopovers();
+        copyLink(state.activeDocId);
       });
       el('visitSprintsNote').textContent = Arrival.SPRINTS_NOTE; // shown by keep-writing-ui.js, with the ways in
       document.addEventListener('input', onInput);

@@ -409,11 +409,12 @@
 
     function runPopupItem(run) {
       var label = popupMenu.label;
+      var anchor = popupMenu.anchor;
       closePopupMenu(false);
       run();
       var active = document.activeElement;
       if (active && active !== document.body && document.contains(active)) return;
-      var again = sidebarButton(label);
+      var again = label === null ? (document.contains(anchor) && anchor) : sidebarButton(label);
       if (again) again.focus();
     }
 
@@ -521,28 +522,35 @@
       });
     }
 
-    /** A row's `…` (DR2b): by touch it stands for the row's actions, which hide (src/styles/, ADR 0033). */
-    function rowMoreButton(r, listName, folders) {
+    /** A row's `…` (DR2b): by touch it stands for the row's actions, which hide (src/styles/, ADR 0033).
+     *  `items` gives the menu's entries as it opens. */
+    function rowMoreButton(r, items) {
       var label = 'Actions for ' + r.title;
       var btn = rowAction('…', label, function () {
         if (popupMenu && popupMenu.anchor === btn) closePopupMenu(true);
-        else openPopupMenu(btn, label, rowMenuItems(r, listName, folders));
+        else openPopupMenu(btn, label, items());
       }, 'wo-icon-btn wo-icon-btn-sm wo-draft-more');
       btn.setAttribute('aria-haspopup', 'menu');
       btn.setAttribute('aria-expanded', 'false');
       return btn;
     }
 
-    /** A row in Recently deleted: when it goes for good, Restore and Delete now (WH17). */
+    /** A row in Recently deleted: when it goes for good, Restore and Delete now (WH17); on a phone the two
+     *  are behind its `…` (src/styles/library-phone.css). */
     function deletedRow(r, now) {
       var row = document.createElement('div');
-      row.className = 'wo-draft-row';
+      row.className = 'wo-draft-row is-gone';
       var what = draftSpan('wo-draft-gone', '');
       what.appendChild(draftSpan('wo-draft-select-title', r.title));
       what.appendChild(draftSpan('wo-draft-select-meta', r.words + ' · ' + DraftLists.goneIn(r.doc, now)));
       row.appendChild(what);
-      row.appendChild(rowAction('Restore', 'Restore ' + r.title, function () { app.restoreDraft(r.id, false); }));
-      row.appendChild(rowAction('Delete now', 'Delete now ' + r.title, function () { app.deleteDraft(r.id); }));
+      function restore() { app.restoreDraft(r.id, false); }
+      function deleteNow() { app.deleteDraft(r.id); }
+      row.appendChild(rowAction('Restore', 'Restore ' + r.title, restore));
+      row.appendChild(rowAction('Delete now', 'Delete now ' + r.title, deleteNow));
+      row.appendChild(rowMoreButton(r, function () {
+        return [{ label: 'Restore', run: restore }, { label: 'Delete now', danger: true, run: deleteNow }];
+      }));
       return row;
     }
 
@@ -602,13 +610,23 @@
       return acts;
     }
 
+    /** By mouse a row has no room for "Copy link" (ADR 0072): a right-click (or Shift+F10) opens the row's menu. */
+    function bindRowMenu(row, r, listName, folders) {
+      row.addEventListener('contextmenu', function (ev) {
+        if (ev.target.closest('input, select')) return;
+        ev.preventDefault();
+        openPopupMenu(row.querySelector('.wo-draft-select'), 'Actions for ' + r.title, rowMenuItems(r, listName, folders));
+      });
+    }
+
     function draftRow(r, listName, folders) {
       var current = r.id === state.activeDocId;
       var row = document.createElement('div');
       row.className = 'wo-draft-row' + (current ? ' is-current' : '');
       row.appendChild(draftRowButton(r, current));
       row.appendChild(draftRowActs(r, listName, folders));
-      row.appendChild(rowMoreButton(r, listName, folders));
+      row.appendChild(rowMoreButton(r, function () { return rowMenuItems(r, listName, folders); }));
+      bindRowMenu(row, r, listName, folders);
       return row;
     }
 

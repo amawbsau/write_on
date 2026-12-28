@@ -27,6 +27,7 @@
     var sampleId = null; // the sample this launch made, for "Open the sample draft"
     var kept = null; // where the caret was when the focus last left the page
     var owed = false; // the line is still to be answered, and may be shown in this opening
+    var done = false; // answered in this opening, before or after it could be offered
     var counted = false; // this opening is one of those the line was shown at
     var waits = false; // offered again after a sprint: a key typed does not take it away
 
@@ -51,7 +52,7 @@
 
     /** A first launch owes the line from now until it is answered, whatever comes before it can be shown. */
     function owe(boot) {
-      if (Starting.owes(boot)) keep(Starting.owing(boot.sampleId));
+      if (!done && Starting.owes(boot)) keep(Starting.owing(boot.sampleId));
     }
 
     /** The line shown; the sample only while it is still a draft here. `staying`: a key typed leaves it. */
@@ -73,7 +74,7 @@
      */
     function offer(boot, held) {
       var mark = Starting.owed(state.settings);
-      if (!Starting.offers(Object.assign({}, boot, { owed: mark.left > 0, edited: boot.edited && !held }))) return false;
+      if (done || !Starting.offers(Object.assign({}, boot, { owed: mark.left > 0, edited: boot.edited && !held }))) return false;
       sampleId = boot.sampleId || mark.sample || null;
       owed = true;
       if (held) return false;
@@ -86,10 +87,11 @@
       if (owed) show(afterSprint);
     }
 
-    /** The line used or closed, or the tour taken from anywhere: it is not owed again, at this opening or a later one. */
+    /** The line used or closed, the tour taken from anywhere, or drafts brought by signing in: it is not owed again. */
     function answered() {
       hideOffer();
       owed = false;
+      done = true;
       keep(Starting.ANSWERED);
     }
 

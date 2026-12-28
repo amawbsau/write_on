@@ -169,3 +169,12 @@ Slice T1 left two questions with the owner (in the pull request they were its de
 - *(No longer so since T6: decision 45.)* **At a later ordinary opening in a new tab the line is not offered**, whether or not the session completed: a first launch is a boot that finds no drafts stored (ADR 0067, decision 1), and the visit saved its two drafts as any first launch does. This is how every first launch left unanswered already behaves; T1's holding the line back marked nothing as answered, because nothing is marked at all. Offering it then needs a stored flag, which is the owner's to ask for.
 - Going back to the check-in and following its button again ~~is a new history entry: the mark is not on it~~ finds the line still owed, since T6, and holds it for that session too. The tour stays in Help.
 - A toast shown while a line is at the foot sits above the line, where it sat on it before.
+
+## Amended, 27 December 2026: the check-in's last things (stream #259, slice K1)
+
+The owner's answers of 27 December to the last open questions (`docs/reviews/2026-12-27-last-questions/`, fq-20 and fq-44).
+
+46. **A link to a draft this browser does not have says so** (replaces the "says nothing" of decision 18). Where someone is signed in the account's sync is waited for first: a draft it brings is opened, or, when a key has been typed or another draft chosen meanwhile, offered in a toast ("Open it") and never opened over the writer. Otherwise the page says which case it is: not in this browser; sign in to look for it; the account has none by that link; the account could not be reached; or it is in Recently deleted. The words are `Arrival.MISSING`. Nothing more is stored or sent: the sync is the one that runs anyway.
+47. **"Copy link" is also in the File menu**, for the open draft, **and by mouse on a Library row**, where a right-click (or Shift+F10) opens the menu the row's `…` opens by touch (decision 19 otherwise stands: a row still has no room for another button). The desktop app has neither.
+48. **The line's Start and × are 44 px by mouse too**, as by touch.
+49. **A sign-in that brings drafts ends the offer of the tour on that device** ([ADR 0067](0067-starting-a-blank-page-first-where-you-left-off-and-write-first.md)): when a sync pass brings any draft from the account, the line is answered (`startOwed` cleared) and not shown again. An account with no drafts keeps the offer. It is a guess that whoever has drafts is not new; the tour stays in Help.
