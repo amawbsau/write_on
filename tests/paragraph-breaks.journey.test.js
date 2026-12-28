@@ -361,8 +361,10 @@ test('on made-up drafts only the words chosen go, a key is one step for Undo, an
       if (key === LETTER) await on.page.keyboard.type(key);
       else await on.press(key);
       var now = await on.page.evaluate(readDraft);
-      // Chromium neither deletes nor tells of a key when an equation on a line of its own is first or last in what is chosen, nor types before one.
-      var untold = (before.chosen.length || key === LETTER) && now.stored === before.stored && /\$\$/.test(before.stored) && (on === roads[1] || !/Enter/.test(key));
+      // Chromium neither deletes nor tells of a key when an equation on a line of its own is first or last in what is chosen,
+      // and types nothing before one, or before a picture, that begins a paragraph.
+      var same = now.stored === before.stored;
+      var untold = before.chosen.length ? same && /\$\$/.test(before.stored) && (on === roads[1] || !/Enter/.test(key)) : same && key === LETTER && /\$\$|!\[/.test(before.stored);
       var why = untold ? '' : wrong(key, JSON.parse(before.stored).find(function (b) { return b.id === id; }).type, before, now);
       if (now.stored !== before.stored) {
         await on.page.evaluate(function () { window.WriteOnApp.performUndo(); });
