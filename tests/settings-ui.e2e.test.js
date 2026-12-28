@@ -25,7 +25,8 @@ function today() {
 
 /** `actual` is what was kept when this was written on the code before the move. */
 function asKept(name, seen) {
-  var actual = JSON.parse(JSON.stringify(seen).split(today()).join('<today>'));
+  // wo-look-easing is on for a moment after a change of theme (tests/look-ease.journey.test.js): not a state.
+  var actual = JSON.parse(JSON.stringify(seen).split(today()).join('<today>').split('wo-look-easing ').join(''));
   var kept = fs.existsSync(KEPT) ? JSON.parse(fs.readFileSync(KEPT, 'utf8')) : {};
   if (process.env.PIN_SETTINGS) {
     kept[name] = actual;

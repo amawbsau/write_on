@@ -6,7 +6,7 @@
 // preview, and a reader finds the page there; their index can be previewed as a link (fq-42). A drawing whose SVG
 // the server doesn't keep goes out as the plain PNG, and the tab says so (ADR 0077). The Account tab lists what
 // the account holds, and Sync now sends what is waiting (HE-06). And every button that can't be pressed looks it,
-// in all seven themes (fq-41). jsdom and the stand-in server: december-k3.e2e.test.js.
+// in all nine themes (fq-41). jsdom and the stand-in server: december-k3.e2e.test.js.
 var fs = require('node:fs');
 var path = require('node:path');
 var test = require('node:test');
