@@ -267,9 +267,11 @@ function wrong(key, type, before, after) {
   if (made.join('') !== (key === LETTER ? LETTER : '')) return 'something new shows: ' + made.join('');
   if (key === 'Shift+Enter' && before.stored === after.stored && !/^(p|quote)$/.test(type)) return ''; // no line breaks in a heading or an item
   if (before.chosen.length) {
-    // A flag chosen in half goes whole.
-    if (missing(gone, before.chosen).filter(function (one) { return !/^\p{RI}$/u.test(one); }).length) return 'gone, and not chosen: ' + missing(gone, before.chosen).join('');
-    if (missing(before.chosen, gone).length) return 'chosen, and not gone: ' + missing(before.chosen, gone).join('');
+    // A flag chosen in half goes, or stays, whole.
+    var beside = missing(gone, before.chosen).join('').replace(/^\p{RI}$/u, '');
+    var left = missing(before.chosen, gone).join('').replace(/^\p{RI}$/u, '');
+    if (beside) return 'gone, and not chosen: ' + beside;
+    if (left) return 'chosen, and not gone: ' + left;
   } else if (/Enter/.test(key) || /^Not joined/.test(after.said)) {
     if (gone.length) return 'gone: ' + gone.join('');
   } else if (key === LETTER ? gone.length : gone.length > 1 && !/^[\p{M}\p{Extended_Pictographic}\p{RI}\p{Cs}\u200D]+$/u.test(gone.join(''))) return 'more than one gone: ' + gone.join('');
