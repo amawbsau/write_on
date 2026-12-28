@@ -148,9 +148,16 @@ test('a reviewed file\'s notice, at its longest, fits them too', async function 
       await onDisk(s.page, REVIEWED + '\nIt {++is } || so++} here{>>Another take: c<<}.\n\n{>>Which?<<}\n| a |\n|---|\n');
       await s.page.evaluate(function () { document.getElementById('menuOpenMd').click(); });
       await s.page.waitForSelector('#fileAlert:not(.wo-hidden)');
-      assert.match(await s.page.textContent('#fileAlert'), /4 changes and 2 comments\..*1 addition no take can hold.*holds more wordings.*1 mark couldn’t be read.*It was moved.*Take allRefuse allClose/);
+      assert.match(await s.page.textContent('#fileAlert'), /3 changes and 2 comments\..*holds more wordings.*2 marks couldn’t be read, so they are in the text as typed\. 1 of them was moved.*Take allRefuse allClose/);
       if (process.env.K7_SHOT) await s.page.screenshot({ path: process.env.K7_SHOT + '-' + SCREENS[i][0].width + '.png' });
       await fitsInAll(s.page, SCREENS[i]);
+      await s.page.locator('#fileAlert button', { hasText: 'Close' }).click();
+      var toast = s.page.locator('.wo-toast', { hasText: '3 changes left to choose' });
+      var at = await toast.boundingBox();
+      assert.ok(at.x >= 0 && at.x + at.width <= SCREENS[i][0].width, 'how to have it back fits: ' + JSON.stringify(at));
+      if (process.env.K7_SHOT) await s.page.screenshot({ path: process.env.K7_SHOT + '-closed-' + SCREENS[i][0].width + '.png' });
+      await toast.locator('button').click();
+      assert.match(await s.page.textContent('#fileAlert'), /^Marks in this file: 3 changes left\..*Take allRefuse allClose$/);
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();
