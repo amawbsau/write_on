@@ -246,7 +246,10 @@
       }, DRESS_AFTER_MS);
     }
 
-    /** The cards the draft has now, where the board has them; where the two disagree the draft wins unless `keep`. */
+    /**
+     * The cards the draft has now, where the board has them; where the two disagree the draft wins
+     * unless `keep` (true, or the columns the draft has left as they were: a move there still waits).
+     */
     function sync(keep) {
       var places = board.canvas.setCards(items());
       board.dressKey = '';
@@ -318,11 +321,56 @@
       else moveCard(cardOf(btn), move, move);
     }
 
+    function cardName(pick) {
+      return pick.getAttribute('aria-label').replace(/^Move | to column…$/g, '');
+    }
+
+    /** A column the arrows passed is let go: the list says "To column…" again. */
+    function letGo(pick) {
+      pick.removeAttribute('data-held');
+      pick.value = '';
+    }
+
+    /**
+     * "To column…" changed. From the open list, the choice is the move. An arrow on the closed list
+     * changes it at each press (Chromium on Windows and Linux): that column is held, and Enter moves.
+     */
+    function onColumn(pick) {
+      if (!pick.value) return letGo(pick);
+      if (board.keyed !== pick) return moveCard(cardOf(pick), pick.value, 'column');
+      pick.setAttribute('data-held', 'true');
+      say(pick.options[pick.selectedIndex].textContent + ': press Enter to move ' + cardName(pick) + ' there, Esc to leave it.');
+    }
+
     /** "To column…" chosen, or a new card's line typed: the list stays as it is under the writer's hands. */
     function onListChange(ev) {
-      var id = cardOf(ev.target);
-      if (ev.target.matches('select')) return ev.target.value ? moveCard(id, ev.target.value, 'column') : null;
-      touched(board.canvas.setWords(id, Board.newText(Board.intent(ev.target.value))), true);
+      if (ev.target.matches('select')) return onColumn(ev.target);
+      touched(board.canvas.setWords(cardOf(ev.target), Board.newText(Board.intent(ev.target.value))), true);
+    }
+
+    /** A key on "To column…": Enter moves the card to the column showing, Esc lets a held one go; any other may change it. */
+    function onListKeydown(ev) {
+      var pick = ev.target.closest('select[data-move]');
+      if (!pick) return;
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        if (pick.value) moveCard(cardOf(pick), pick.value, 'column');
+      } else if (ev.key === 'Escape') {
+        if (!pick.hasAttribute('data-held')) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        letGo(pick);
+        say(cardName(pick) + ' stays where it is.');
+      } else {
+        // A change this key makes comes before the next turn; one from an open list comes later.
+        board.keyed = pick;
+        setTimeout(function () { if (board && board.keyed === pick) board.keyed = null; }, 0);
+      }
+    }
+
+    /** Left with a column held and no Enter: nothing was chosen. */
+    function onListFocusout(ev) {
+      if (ev.target.matches('select[data-held]')) letGo(ev.target);
     }
 
     function storeNotes(doc, notes) {
@@ -385,7 +433,7 @@
         mine.canvas = canvas;
         setNote('', false);
         if (canvas.leftOut) app.showToast(Board.LEFT_OUT, null, Drawings.LEFT_OUT_MS);
-        sync(mine.plan.inStep);
+        sync(mine.plan.inStep || mine.plan.kept);
         if (!stored) canvas.fit();
       });
     }
@@ -419,6 +467,8 @@
       el('boardNewBtn').addEventListener('click', newCard);
       el('boardList').addEventListener('click', onListClick);
       el('boardList').addEventListener('change', onListChange);
+      el('boardList').addEventListener('keydown', onListKeydown);
+      el('boardList').addEventListener('focusout', onListFocusout);
       el('boardCloseBtn').addEventListener('click', close);
       el('boardApplyBtn').addEventListener('click', apply);
       el('boardUndoBtn').addEventListener('click', undo);

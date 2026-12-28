@@ -405,7 +405,12 @@
 
       var badge = document.createElement('sup');
       badge.className = 'wo-alt-badge';
-      badge.textContent = tok.active + 1 + '/' + tok.options.length;
+      // Drawn by the stylesheet from this attribute, so the count is no part of the page's text: a
+      // heading with a take is not named "The quay2/2 by the sea" to a screen reader (fq-33).
+      badge.setAttribute('data-count', tok.active + 1 + '/' + tok.options.length);
+      badge.setAttribute('aria-hidden', 'true');
+      // Said once, as the take's own description, never in the name of the heading or paragraph it is in.
+      span.setAttribute('aria-description', 'take ' + (tok.active + 1) + ' of ' + tok.options.length);
 
       span.appendChild(label);
       span.appendChild(badge);

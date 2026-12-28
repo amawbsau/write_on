@@ -431,3 +431,40 @@ test('a file that is not what the app writes is refused whole', function () {
   Cards.restoreFrom(doc, long, 1, ids());
   assert.deepEqual([doc.meta.sourceCards.cards[0].excerpt.length, doc.meta.sourceCards.cards[0].note.length, doc.meta.sourceCards.sources[0].title.length], [5000, 1000, 300], 'and what it holds is held to the cards\' lengths');
 });
+
+// Stream #259 slice K4, fq-19 B: the page's Undo puts a source's details back too.
+test('a draft with the details some of its sources had before: the cards and every other source as now', function () {
+  var older = fromReadwise();
+  var now = JSON.parse(JSON.stringify(older));
+  Cards.updateSource(now, 'src1', { title: 'Wanderlust: A History of Walking', author: 'Solnit, R.', year: '2000', url: 'https://example.org/w' });
+  now.meta.sourceCards.sources[0].key = 'solnit2000';
+  Cards.add(now, { excerpt: 'Made since.', source: { title: 'Another', year: '2019' } }, 300, function () { return 'later' + (now.meta.sourceCards.cards.length + now.meta.sourceCards.sources.length); });
+  var kept = JSON.stringify(now);
+  var back = Cards.withDetailsOf(now, older, ['src1']);
+  assert.equal(JSON.stringify(now), kept, 'the draft given is not changed');
+  assert.deepEqual(back.meta.sourceCards.sources[0], { id: 'src1', title: 'Wanderlust', author: 'Solnit, Rebecca', year: '', url: '', readwise: '101', key: 'solnit2000' },
+    'title, author, year and address as they were; its id, Readwise\'s id and its key as now');
+  var bare = Cards.withDetailsOf(now, { meta: { sourceCards: { sources: [{ id: 'src1', title: 'Old' }], cards: [] } } }, ['src1']).meta.sourceCards.sources[0];
+  assert.deepEqual(Object.keys(bare).sort(), ['id', 'key', 'readwise', 'title'], 'a detail it had not then is no member');
+  assert.deepEqual(back.meta.sourceCards.sources.slice(1), now.meta.sourceCards.sources.slice(1));
+  assert.deepEqual(back.meta.sourceCards.cards, now.meta.sourceCards.cards, 'a card made since stays');
+  assert.equal(back.title, now.title);
+
+  assert.equal(Cards.withDetailsOf(now, older, []), now, 'no source named: the draft as given');
+  assert.equal(Cards.withDetailsOf(now, older, ['nope']), now, 'a source neither has');
+  assert.equal(Cards.withDetailsOf(now, { meta: {} }, ['src1']), now, 'a source the older draft had not');
+  var gone = JSON.parse(kept);
+  delete gone.meta.sourceCards;
+  assert.equal(Cards.withDetailsOf(gone, older, ['src1']), gone, 'a source removed since stays removed');
+});
+
+test('a source\'s details as one string: the same for the same four, whatever else the source holds; empty for none', function () {
+  var doc = fromReadwise();
+  var key = Cards.detailsKey(doc, 'src1');
+  assert.equal(key, JSON.stringify(['Wanderlust', 'Solnit, Rebecca', '', '']));
+  doc.meta.sourceCards.sources[0].key = 'solnit';
+  assert.equal(Cards.detailsKey(doc, 'src1'), key);
+  doc.meta.sourceCards.sources[0].year = '2000';
+  assert.notEqual(Cards.detailsKey(doc, 'src1'), key);
+  assert.equal(Cards.detailsKey(doc, 'nope'), '');
+});

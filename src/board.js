@@ -121,17 +121,55 @@
   }
 
   /**
+   * An order's cards by column, of the ids `both` has: { cols: { column id: [card ids] }, lost:
+   * { column id: true } where an id the other lacks was }. `heads` says which ids are columns.
+   */
+  function columnsOf(order, heads, both) {
+    var cols = {};
+    var lost = {};
+    var own = TOP;
+    order.forEach(function (id) {
+      if (heads[id]) { own = id; cols[own] = []; } else if (both[id]) (cols[own] = cols[own] || []).push(id);
+      else lost[own] = true;
+    });
+    return { cols: cols, lost: lost };
+  }
+
+  /**
+   * The columns whose cards are as they were when the board was stored (`was`: the draft's order
+   * then): { column id: whether }. A paragraph written since changes no order (its card is new);
+   * what has gone since gives its column back to the draft, as a heading that went takes its
+   * cards elsewhere. None when the headings are not in the order they had.
+   */
+  function keptColumns(list, was) {
+    var heads = {};
+    var here = {};
+    var then = {};
+    var now = realIds(list);
+    list.forEach(function (item) { here[item.id] = true; if (isHeading(item)) heads[item.id] = true; });
+    was.forEach(function (id) { then[id] = true; });
+    function isHead(id) { return heads[id]; }
+    if (!same(now.filter(isHead), was.filter(isHead))) return {};
+    var before = columnsOf(was, heads, here);
+    var after = columnsOf(now, heads, then).cols;
+    var kept = {};
+    Object.keys(after).forEach(function (col) { kept[col] = !before.lost[col] && same(before.cols[col] || [], after[col]); });
+    return kept;
+  }
+
+  /**
    * The board for this draft: { items, order (the draft's headings and cards by id), renames (a
    * stored card's old block id to its new one), inStep (the draft's order is what it was when the
-   * board was stored, so the writer's arrangement is kept as it is) }.
+   * board was stored, so the writer's arrangement is kept as it is), kept (the columns whose cards
+   * the draft has left in the order they had then: { column id: true }, for `arrange`) }.
    */
   function plan(blocks, stored, notes) {
     var list = items(blocks, notes);
     var order = realIds(list);
-    if (!stored) return { items: list, order: order, renames: {}, inStep: false };
+    if (!stored) return { items: list, order: order, renames: {}, inStep: false, kept: {} };
     var renames = renamesFor(list, stored);
     var was = stored.order.map(function (id) { return renames[id] || id; });
-    return { items: list, order: order, renames: renames, inStep: same(was, order) };
+    return { items: list, order: order, renames: renames, inStep: same(was, order), kept: keptColumns(list, was) };
   }
 
   function centre(p) {
@@ -196,7 +234,9 @@
    * column it is nearest. With no heading at all they get the "Opening" column.
    */
   function withNew(list, places) {
-    var fresh = places.filter(function (p) { return p.kind === 'new'; }).sort(function (a, b) { return a.y - b.y || a.x - b.x; });
+    var has = {};
+    list.forEach(function (item) { has[item.id] = true; });
+    var fresh = places.filter(function (p) { return p.kind === 'new' && !has[p.id]; }).sort(function (a, b) { return a.y - b.y || a.x - b.x; });
     if (!fresh.length) return list;
     var out = list.some(isHeading) ? list.slice() : [heading(TOP, 'Opening', '')].concat(list);
     var at = {};
@@ -325,29 +365,68 @@
   }
 
   /**
+   * The columns to stack again: one with a card just made, or whose cards (those the draft has)
+   * sit in another order than the draft's, unless it is `held` as the writer arranged it.
+   */
+  function toStack(cols, at, seats, held) {
+    return Object.keys(cols.whole).filter(function (col) {
+      if (!at[col]) return false;
+      if (cols.whole[col].length !== cols.wanted[col].length) return true;
+      return !held[col] && !same((seats[col] || []).filter(function (id) { return cols.known[id]; }), cols.wanted[col]);
+    });
+  }
+
+  /** The column each card sits in on the canvas: { card id: column id }. */
+  function seatsById(seats) {
+    var at = {};
+    Object.keys(seats).forEach(function (col) { seats[col].forEach(function (id) { at[id] = col; }); });
+    return at;
+  }
+
+  /**
+   * What is stacked under each column stacked again: the draft's cards for it, less one whose move to
+   * a column left as it is still waits (it stays where the writer put it), then what sits there that
+   * the draft does not have there: a new card, or a card whose move waits and whose own column is
+   * left as it is. Those go at the column's foot, clear of the others.
+   */
+  function stackOf(seats, cols, again, held) {
+    var own = {};
+    var sits = seatsById(seats);
+    Object.keys(cols.whole).forEach(function (col) { cols.whole[col].forEach(function (id) { own[id] = col; }); });
+    function left(col) { return again.indexOf(col) === -1; }
+    function away(id, col) { return Boolean(held[col]) && sits[id] !== undefined && sits[id] !== col && left(sits[id]); }
+    return function (col) {
+      var mine = cols.whole[col].filter(function (id) { return !away(id, col); });
+      var guests = (seats[col] || []).filter(function (id) { return own[id] !== col && (left(own[id]) || away(id, own[id])); });
+      return mine.concat(guests);
+    };
+  }
+
+  /**
    * Where things must go for the board to agree with the draft: [{ id, x, y }]. `places` are the
    * canvas's cards and headings ([{ id, kind, x, y, width, height, fresh }], fresh when just made).
    * New headings go to the right; a column whose cards are not in the draft's order, or that has a
-   * new card, is stacked again under its heading. With `keep` (the draft's order is as it was) and
-   * nothing new, nothing moves: the writer's arrangement stays, applied or not.
+   * card just made, is stacked again under its heading, what else sits there (a card not written
+   * yet, a card whose move waits) at its foot. With `keep` true (the draft's order is as it was)
+   * and nothing new, nothing moves: the writer's arrangement stays, applied or not. `keep` may be
+   * the columns to leave so ({ column id: true }, `plan().kept`) when the draft changed in others.
    */
   function arrange(list, places, keep) {
     var at = {};
     var fresh = {};
     places.forEach(function (p) { at[p.id] = p; if (p.fresh) fresh[p.id] = true; });
-    if (keep && !Object.keys(fresh).length) return [];
+    if (keep === true && !Object.keys(fresh).length) return [];
     var moves = [];
     placeHeadings(list, at, moves);
     var settled = places.filter(function (p) { return !fresh[p.id] || p.kind === 'heading'; })
       .map(function (p) { return at[p.id]; });
-    var seats = seated(list, settled, false);
-    var wanted = draftColumns(list, fresh);
-    var whole = draftColumns(list, {});
-    Object.keys(whole).forEach(function (col) {
-      var hasNew = whole[col].some(function (id) { return fresh[id]; });
-      if (!at[col] || (!hasNew && same(seats[col] || [], wanted[col]))) return;
-      stack(at[col], whole[col], at, moves);
-    });
+    var seats = seated(withNew(list, settled), settled, false);
+    var cols = { wanted: draftColumns(list, fresh), whole: draftColumns(list, {}), known: {} };
+    list.forEach(function (item) { cols.known[item.id] = true; });
+    var held = keep && keep !== true ? keep : {};
+    var again = toStack(cols, at, seats, held);
+    var under = stackOf(seats, cols, again, held);
+    again.forEach(function (col) { stack(at[col], under(col), at, moves); });
     return moves;
   }
 

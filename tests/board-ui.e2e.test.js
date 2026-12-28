@@ -274,14 +274,24 @@ test('the board is stored as it changes, kept across a close, in no file, and a 
   assert.equal(byId(ctx, 'boardChangeTitle').textContent, '1 paragraph moved');
   byId(ctx, 'boardCloseBtn').click();
 
-  // The draft changes elsewhere: the draft wins, and the note stays.
+  // A paragraph written since, in the column the moved card came from: its card is added there, the
+  // move still waits (slice K4, fq-32, after the review of #400), and the note stays.
   var doc = draft(ctx);
   doc.blocks.push(ctx.Core.createBlock('p', ['A paragraph written since.']));
   await openBoard(ctx);
-  assert.equal(ctx.bridge.cards[boats].x, 2 * (260 + Board.GAP_X), 'the cards are back in the draft\'s order');
-  assert.equal(shown(ctx, 'boardChange'), false);
-  assert.equal(Boolean(cardId(ctx, 'A paragraph written since.')), true);
+  assert.deepEqual([ctx.bridge.cards[boats].x, ctx.bridge.cards[boats].y], [0, 30], 'the moved card is where the writer left it');
+  assert.equal(byId(ctx, 'boardChangeTitle').textContent, '1 paragraph moved');
+  assert.equal(ctx.bridge.cards[cardId(ctx, 'A paragraph written since.')].x, 2 * (260 + Board.GAP_X), 'the new card is under its heading');
   assert.deepEqual(here(ctx.bridge.extra.pop()), { note: 'ask Priya for the chart' });
+  byId(ctx, 'boardCloseBtn').click();
+
+  // The draft's own order changed (two paragraphs of a column swapped): there the draft wins.
+  var wall = doc.blocks.findIndex(function (b) { return words(ctx, b) === 'Gulls sat along the wall.'; });
+  var nets = doc.blocks.findIndex(function (b) { return words(ctx, b) === 'Nets were drying on it.'; });
+  var moved = doc.blocks.splice(nets, 1)[0];
+  doc.blocks.splice(wall, 0, moved);
+  await openBoard(ctx);
+  assert.ok(ctx.bridge.cards[cardId(ctx, 'Nets were')].y < ctx.bridge.cards[cardId(ctx, 'Gulls sat')].y, 'that column is stacked in the draft\'s order');
 });
 
 function cardIdIn(doc, id) {
@@ -624,4 +634,112 @@ test('a board opened without something it held says so, stores nothing by openin
   byId(ctx, 'boardCloseBtn').click();
   assert.equal(draft(ctx).meta.board, undefined);
   await appDom.closeApp(ctx.dom);
+});
+
+// Stream #259 slice K4, fq-32: the Board's three smaller faults.
+function key(ctx, node, name) {
+  var ev = new ctx.win.KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true });
+  node.dispatchEvent(ev);
+  return ev;
+}
+
+/** An arrow on the closed list, as Chromium on Windows and Linux answers it: the choice changes at once. */
+function arrowTo(ctx, pick, value) {
+  key(ctx, pick, 'ArrowDown');
+  choose(ctx, pick, value);
+}
+
+test('"To column…" by the arrow keys waits for Enter: the card moves once, to the column chosen (fq-32)', async function () {
+  var ctx = await open();
+  await openBoard(ctx);
+  var tide = cardId(ctx, 'The tide');
+  var was = Object.assign({}, ctx.bridge.cards[tide]);
+  var to = named(ctx, 'Move ¶ 1 to column…');
+  to.focus();
+  arrowTo(ctx, to, to.options[1].value);
+  assert.equal(ctx.bridge.cards[tide].x, was.x, 'passing "The wall" moves nothing');
+  assert.equal(shown(ctx, 'boardChange'), false);
+  assert.equal(byId(ctx, 'boardSaid').textContent, '2 · The wall: press Enter to move ¶ 1 there, Esc to leave it.');
+  assert.equal(named(ctx, 'Move ¶ 1 to column…'), to, 'the list is not made again under the writer\'s hands');
+  arrowTo(ctx, to, to.options[2].value);
+  assert.equal(ctx.bridge.cards[tide].x, was.x);
+  assert.equal(byId(ctx, 'boardSaid').textContent, '3 · The boats: press Enter to move ¶ 1 there, Esc to leave it.');
+  var enter = key(ctx, to, 'Enter');
+  assert.equal(enter.defaultPrevented, true);
+  assert.deepEqual(listed(ctx), [['1 · Tides'], ['2 · The wall', '¶ 2 Gulls sat along the wall.', '¶ 3 Nets were drying on it.'], ['3 · The boats', '¶ 4 Two boats were in.', '¶ 1 The tide was out when we came.']]);
+  assert.equal(byId(ctx, 'boardSaid').textContent, '¶ 1 is 2 of 2 under “The boats”.');
+  assert.equal(ctx.doc.activeElement, named(ctx, 'Move ¶ 1 to column…'), 'the keyboard is where it was');
+  assert.equal(ctx.bridge.cards[tide].x, 2 * (260 + Board.GAP_X));
+});
+
+test('a column passed with the arrows is let go by Esc or by leaving; a choice from the open list moves at once (fq-32)', async function () {
+  var ctx = await open();
+  await openBoard(ctx);
+  var tide = cardId(ctx, 'The tide');
+  var to = named(ctx, 'Move ¶ 1 to column…');
+  to.focus();
+  arrowTo(ctx, to, to.options[1].value);
+  var esc = key(ctx, to, 'Escape');
+  assert.equal(to.value, '', 'back to "To column…"');
+  assert.equal(ctx.bridge.cards[tide].x, 0);
+  assert.equal(shown(ctx, 'boardView'), true, 'Esc let the choice go; it did not leave the Board');
+  assert.equal(esc.defaultPrevented, true);
+  assert.equal(byId(ctx, 'boardSaid').textContent, '¶ 1 stays where it is.');
+  key(ctx, to, 'Enter');
+  assert.equal(ctx.bridge.cards[tide].x, 0, 'Enter with no column chosen moves nothing');
+
+  arrowTo(ctx, to, to.options[2].value);
+  named(ctx, 'Move ¶ 2 down').focus();
+  to.dispatchEvent(new ctx.win.FocusEvent('focusout', { bubbles: true }));
+  assert.equal(to.value, '', 'left without Enter: nothing chosen');
+  assert.equal(ctx.bridge.cards[tide].x, 0);
+
+  // The open list (a pointer, or a Mac's menu, opened by a key some time before): choosing is the move.
+  key(ctx, to, 'ArrowDown');
+  await tick();
+  choose(ctx, to, to.options[1].value);
+  assert.equal(ctx.bridge.cards[tide].x, 260 + Board.GAP_X);
+  assert.equal(byId(ctx, 'boardSaid').textContent, '¶ 1 is 3 of 3 under “The wall”.');
+
+  key(ctx, byId(ctx, 'boardCloseBtn'), 'Escape');
+  assert.equal(shown(ctx, 'boardView'), false, 'Esc with nothing held leaves the Board as before');
+});
+
+function addParagraph(ctx, after, text) {
+  var doc = draft(ctx);
+  var at = doc.blocks.findIndex(function (b) { return words(ctx, b) === after; });
+  doc.blocks.splice(at + 1, 0, ctx.Core.createBlock('p', [text]));
+}
+
+test('a move not yet applied waits through a change to another part of the draft (fq-32)', async function () {
+  var ctx = await open();
+  await openBoard(ctx);
+  var boats = cardId(ctx, 'Two boats');
+  ctx.bridge.drag(boats, { x: 0, y: 30 });
+  assert.equal(byId(ctx, 'boardChangeTitle').textContent, '1 paragraph moved');
+  byId(ctx, 'boardCloseBtn').click();
+  addParagraph(ctx, 'Nets were drying on it.', 'Written since, under The wall.');
+  await openBoard(ctx);
+  assert.deepEqual([ctx.bridge.cards[boats].x, ctx.bridge.cards[boats].y], [0, 30], 'the card is where the writer left it');
+  assert.equal(byId(ctx, 'boardChangeTitle').textContent, '1 paragraph moved', 'and its move still waits');
+  assert.deepEqual(listed(ctx)[1], ['2 · The wall', '¶ 2 Gulls sat along the wall.', '¶ 3 Nets were drying on it.', '¶ 4 Written since, under The wall.']);
+  byId(ctx, 'boardApplyBtn').click();
+  assert.deepEqual(here(paragraphs(ctx)), ['Tides', 'Two boats were in.', 'The tide was out when we came.', 'The wall', 'Gulls sat along the wall.', 'one gull', 'Nets were drying on it.', 'Written since, under The wall.', 'The boats']);
+});
+
+test('a new card is not left under a paragraph written since, when its column is stacked again (fq-32)', async function () {
+  var ctx = await open();
+  await openBoard(ctx);
+  byId(ctx, 'boardNewBtn').click();
+  var fresh = Board.NEW + '1';
+  var boats = cardId(ctx, 'Two boats');
+  byId(ctx, 'boardCloseBtn').click();
+  addParagraph(ctx, 'Two boats were in.', 'A third came in at dusk.');
+  await openBoard(ctx);
+  var third = cardId(ctx, 'A third came');
+  var made = Object.keys(ctx.bridge.cards).filter(function (id) { return ctx.bridge.cards[id].kind === 'new'; })[0];
+  assert.equal(Boolean(made || fresh), true);
+  var ys = [ctx.bridge.cards[boats].y, ctx.bridge.cards[third].y, ctx.bridge.cards[made].y];
+  assert.equal(ys[0] < ys[1] && ys[1] + 60 <= ys[2], true, 'each below the one before, the new card last: ' + ys.join(', '));
+  assert.deepEqual(listed(ctx)[2], ['3 · The boats', '¶ 4 Two boats were in.', '¶ 5 A third came in at dusk.', 'new: ']);
 });

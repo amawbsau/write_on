@@ -238,6 +238,12 @@
   font: inherit;
 }
 
+/* A column the arrow keys passed, waiting for Enter (fq-32). */
+.wo-board-to[data-held] {
+  border-color: var(--wo-accent);
+  font-weight: 600;
+}
+
 .wo-board-row :focus-visible,
 .wo-board-cards summary:focus-visible {
   outline: 2px solid var(--wo-accent);
