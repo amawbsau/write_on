@@ -361,7 +361,7 @@ test('on made-up drafts only the words chosen go, a key is one step for Undo, an
       var now = await on.page.evaluate(readDraft);
       // Chromium neither deletes nor tells of a key when an equation on a line of its own is first or last in what is chosen.
       var untold = before.chosen.length && now.stored === before.stored && /\$\$/.test(before.stored) && (on === roads[1] || !/Enter/.test(key));
-      var why = untold ? '' : wrong(key, blocks.find(function (b) { return b.id === id; }).type, before, now);
+      var why = untold ? '' : wrong(key, JSON.parse(before.stored).find(function (b) { return b.id === id; }).type, before, now);
       if (now.stored !== before.stored) {
         await on.page.evaluate(function () { window.WriteOnApp.performUndo(); });
         if ((await on.page.evaluate(readDraft)).stored !== before.stored) why += ' Undo does not put it back';
