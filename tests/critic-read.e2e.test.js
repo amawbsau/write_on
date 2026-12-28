@@ -73,7 +73,7 @@ test('Take all and Refuse all settle what is left, each as one undo step', async
   await openFile(ctx, REVIEWED);
   ctx.App.getDoc().blocks[0].variants[0] = 'Report {mine || >my own}';
   await press(ctx, 'Take all');
-  assert.deepEqual(variants(ctx), ['Report {mine || >my own}', 'The plan is fast and cheap[Says who?]{.marginnote}.', 'A new end.']);
+  assert.deepEqual(variants(ctx), ['Report {mine || >my own}', 'The plan is fast and  cheap[Says who?]{.marginnote}.', 'A new end.']);
   assert.match(toasts(ctx), /Took 3 changes/);
   assert.equal(said(ctx), '');
   assert.equal(ctx.App.performUndo(), true);
@@ -126,14 +126,32 @@ test('from Source, what was typed there is kept; a finished draft is left as it 
 
 test('the writer\'s own takes and ghosts of the same words are never the reviewer\'s', async function () {
   var ctx = await open();
-  await openFile(ctx, '# Notes\n\nA {~~very~~} long {a || >b} start.\n', 'notes.md');
-  await paste(ctx, ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable'), ' Not {--very--} {~~a~>b~~}.');
-  assert.match(said(ctx), /2 changes\./);
-  var p = ctx.App.getDoc().blocks[1];
-  p.variants[0] = p.variants[0].replace('A ', 'My {~~very~~} ');
+  await openFile(ctx, '# Notes\n\nA {~~very~~} long {a || >b} start.\n\nEnd {~~very~~}.\n', 'notes.md');
+  await paste(ctx, ctx.doc.querySelectorAll('.wo-block[data-type="p"] .wo-editable')[1], ' Not {--very--} {~~a~>b~~} or {--so--}.');
+  assert.match(said(ctx), /3 changes\./);
+  var p = ctx.App.getDoc().blocks[2];
+  p.variants[0] = 'The end' + p.variants[0].slice(3);
   await save(ctx);
+  assert.match(said(ctx), /1 can’t be told from your own marks now, so Take all and Refuse all leave it/);
   await press(ctx, 'Take all');
-  assert.equal(variants(ctx)[1], 'My {~~very~~} {~~very~~} long {a || >b} start. Not b.');
+  assert.deepEqual(variants(ctx).slice(1), ['A {~~very~~} long {a || >b} start.', 'The end {~~very~~}. Not {~~very~~} b or .']);
+  assert.match(toasts(ctx), /Took 2 changes; 1 change is left for you to choose/);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a fault in the review\'s notice never stops the draft being stored', async function () {
+  var ctx = await open();
+  await openFile(ctx, REVIEWED);
+  var errors = [];
+  ctx.win.console.error = function (words) { errors.push(words); };
+  var follow = ctx.win.WriteOnReviewMarks.follow;
+  ctx.win.WriteOnReviewMarks.follow = function () { throw new Error('made up'); };
+  ctx.App.getDoc().blocks[0].variants[0] = 'Stored all the same';
+  await save(ctx);
+  assert.match(ctx.win.localStorage.getItem(appDom.KEYS.docs), /Stored all the same/);
+  assert.match(ctx.doc.getElementById('saveStatus').textContent, /^Saved/);
+  assert.match(errors[0], /review notice/);
+  ctx.win.WriteOnReviewMarks.follow = follow;
   await appDom.closeApp(ctx.dom);
 });
 
@@ -147,7 +165,7 @@ test('one settled by hand and undone is the reviewer\'s again', async function (
   ctx.App.performUndo();
   await wait();
   await press(ctx, 'Take all');
-  assert.equal(variants(ctx)[1], 'It is cheap.');
+  assert.equal(variants(ctx)[1], 'It is  cheap.');
   assert.match(toasts(ctx), /Took 1 change/);
   await appDom.closeApp(ctx.dom);
 });
@@ -228,7 +246,7 @@ test('in the desktop app a draft\'s file that came back reviewed opens beside it
   await wait(80);
   await press(ctx, 'Load');
   assert.notEqual(ctx.App.getDoc().id, mine.id);
-  assert.equal(variants(ctx)[1], '{ || >Not} Mine.');
+  assert.equal(variants(ctx)[1], '{Mine. || >Not Mine.}');
   assert.match(said(ctx), /1 change\./);
   disk.menu('save-md');
   await wait(80);

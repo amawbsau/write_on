@@ -440,14 +440,21 @@
       });
     }
 
-    /** News in the alert's place, until closed, whatever is said of a file meanwhile: `actions` are its buttons, { label, run }. Gives what closes it. */
+    /** News in the alert's place, until closed, whatever is said of a file meanwhile: `actions` are its buttons, { label, run }. Gives { say(text), close }: other words for it, and its end. */
     function notice(text, actions) {
       var news = { text: text, actions: actions };
       notices.push(news);
       if (!aboutFile) showNews();
-      return function close() {
-        notices.splice(notices.indexOf(news), 1);
-        if (!aboutFile) clear();
+      return {
+        say: function (words) {
+          news.text = words;
+          var shown = el('fileAlert').querySelector('.wo-file-alert-words');
+          if (!aboutFile && shown && notices[notices.length - 1] === news) shown.textContent = words;
+        },
+        close: function () {
+          notices.splice(notices.indexOf(news), 1);
+          if (!aboutFile) clear();
+        }
       };
     }
 

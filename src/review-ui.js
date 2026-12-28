@@ -22,14 +22,17 @@
       return FileStatus.fingerprint(JSON.stringify(doc.blocks.map(function (b) { return [b.id, b.type, b.variants]; })));
     }
 
-    /** What is the reviewer's in the draft as it is now: as it was held when the draft was last so, an Undo's return, or followed from the last change. */
+    /** What is the reviewer's in the draft as it is now: as it was held when the draft was last so, an Undo's return, or followed from the last change. The notice counts what can't be told. */
     function followOne(review, doc) {
       var state = stateOf(doc);
       if (!review.known[state]) review.known[state] = ReviewMarks.follow(review.held, doc.blocks, Core);
       review.held = review.known[state];
+      if (ReviewMarks.unsure(review.held) === review.unsure) return;
+      review.unsure = ReviewMarks.unsure(review.held);
+      review.notice.say(CriticRead.words(review.read, review.unsure));
     }
 
-    /** The draft is being saved: each open review of it goes on with it. */
+    /** The draft was saved: each open review of it goes on with it. */
     function follow() {
       open.forEach(function (review) {
         var doc = app.draftById(review.id);
@@ -47,31 +50,31 @@
       doc = app.activeDoc();
       followOne(review, doc);
       var left = ReviewMarks.settle(doc.blocks, review.held, taken, Core);
-      if (!left.count) return void app.showToast('No changes are left to choose');
+      if (!left.count) return void app.showToast(CriticRead.settledWords(0, taken, review.unsure));
       app.pushUndoSnapshot();
       doc.blocks = left.blocks;
       app.renderPageBlocks();
       app.saveToStorage();
-      app.showToast(CriticRead.settledWords(left.count, taken));
+      app.showToast(CriticRead.settledWords(left.count, taken, review.unsure));
     }
 
     /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's, with the two that settle every change. */
     function tell(doc, read, held) {
-      var review = { id: doc.id, held: held, known: {} };
+      var review = { id: doc.id, held: held, known: {}, read: read, unsure: ReviewMarks.unsure(held), notice: null };
       review.known[stateOf(doc)] = held;
       open.push(review);
       function done(then) {
         return function () {
           if (then && then() === false) return;
           open.splice(open.indexOf(review), 1);
-          close();
+          review.notice.close();
         };
       }
-      var all = ReviewMarks.count(held) ? [
+      var all = ReviewMarks.count(held) + review.unsure ? [
         { label: 'Take all', run: done(function () { return settleAll(review, true); }) },
         { label: 'Refuse all', run: done(function () { return settleAll(review, false); }) }
       ] : [];
-      var close = app.fileUi.notice(CriticRead.words(read), all.concat({ label: 'Close', run: done() }));
+      review.notice = app.fileUi.notice(CriticRead.words(read, review.unsure), all.concat({ label: 'Close', run: done() }));
     }
 
     function read(text) {

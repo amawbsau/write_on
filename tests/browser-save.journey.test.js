@@ -98,7 +98,7 @@ test('a reviewed file: one change chosen by hand, the rest at once, and the revi
     await page.click('#altSettleBtn');
     assert.match((await texts(page))[1], /^The plan is quick and \{~~very~~\}/, 'refused by hand');
     await page.locator('#fileAlert button', { hasText: 'Take all' }).click();
-    assert.deepEqual(await texts(page), ['Report', 'The plan is quick and cheap[Says who?]{.marginnote}.', 'A new end.']);
+    assert.deepEqual(await texts(page), ['Report', 'The plan is quick and  cheap[Says who?]{.marginnote}.', 'A new end.']);
     await page.keyboard.press('Control+z');
     assert.match((await texts(page))[1], /\{~~very~~\}/);
     assert.equal(await onDisk(page), REVIEWED);

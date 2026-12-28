@@ -19,60 +19,62 @@ function held(pairs) { return Marks.claim(blocks(pairs), blocks(pairs, true), Co
 function taken(pairs, state) {
   return Marks.settle(blocks(pairs), state, true, Core).blocks.map(function (b) { return b.variants.join('/'); });
 }
-/** The draft changed from one to the next: what Take all then leaves. */
+/** The draft changed from one to the next: what Take all then leaves, and how many it can't tell. */
 function after(states) {
   var state = held(states[0]);
   states.slice(1).forEach(function (s) { state = Marks.follow(state, blocks(s), Core); });
-  return taken(states[states.length - 1], state);
+  return [taken(states[states.length - 1], state), Marks.unsure(state)];
 }
 
-test('a word the writer ghosted is never taken for the reviewer\'s of the same words', function () {
-  var draft = [['a', 'A {~~very~~} big M{~~very~~} plan.'], ['b', 'And {~~very~~}, {x || >y} M{x || >y}.']];
-  assert.deepEqual(taken(draft, held(draft)), ['A {~~very~~} big plan.', 'And {~~very~~}, {x || >y} y.']);
-  assert.equal(Marks.count(held(draft)), 2);
+test('they are followed through a change before, inside or after them, a paragraph split, joined or moved', function () {
+  var last = ['c', 'Last {~~w~~}.'];
+  var start = [['a', 'One M{~~v~~} end.'], ['b', 'Two M{p || >q}.'], last];
+  [
+    [[['a', 'New One {~~v~~} end.'], ['b', 'Two {p || >q}, more.'], last], ['New One  end.', 'Two q, more.', last[1]]],
+    [[['a', 'One'], ['n', '{~~v~~} end.'], ['b', 'Two {p || >q}.'], last], ['One', 'end.', 'Two q.', last[1]]],
+    [[['a', 'One {~~v~~} end. Two {p || >q}.'], last], ['One  end. Two q.', last[1]]],
+    [[['b', 'Two {p || >q}.'], last, ['a', 'One {~~v~~} end.']], ['Two q.', last[1], 'One  end.']],
+    [[['a', 'One {~~v~~} end.'], ['b', 'Two {p || q}.'], last], ['One  end.', 'Two q.', last[1]]],
+    [[['a', 'One {~~v~~} end.'], ['b', 'Two {p || >mine}.'], last], ['One  end.', 'Two {p || >mine}.', last[1]]],
+    [[['a', 'One {~~v~~} end.'], ['b', 'Two {p || >q}.'], ['c', 'Last {~~w~~} {~~v~~}.']], ['One  end.', 'Two q.', 'Last {~~w~~} {~~v~~}.']],
+    [[['x', 'All one {~~v~~} end.'], ['y', 'Two {p || >q}.'], ['z', last[1]]], ['All one  end.', 'Two q.', last[1]]]
+  ].forEach(function (c) { assert.deepEqual(after([start, c[0]]), [c[1], 0], JSON.stringify(c[0])); });
+  assert.deepEqual(after([start, [['a', 'One end.'], ['b', 'Two {~~v~~} {p || >q}.'], last]]), [['One end.', 'Two {~~v~~} q.', last[1]], 1], 'moved to another paragraph: open, and counted');
 });
 
-test('they are followed through a change before, between, inside a paragraph split, joined or moved', function () {
-  var start = [['a', 'One {~~v~~} and M{~~v~~} end.'], ['b', 'Two M{p || >q}.'], ['c', 'Last.']];
-  var cases = [
-    [[['a', 'New One {~~v~~} and {~~v~~} end.'], ['b', 'Two {p || >q}.'], ['c', 'Last.']], ['New One {~~v~~} and end.', 'Two q.', 'Last.']],
-    [[['a', 'One {~~v~~} and'], ['n', '{~~v~~} end.'], ['b', 'Two {p || >q}.'], ['c', 'Last.']], ['One {~~v~~} and', 'end.', 'Two q.', 'Last.']],
-    [[['a', 'One {~~v~~} and {~~v~~} end. Two {p || >q}.'], ['c', 'Last.']], ['One {~~v~~} and end. Two q.', 'Last.']],
-    [[['b', 'Two {p || >q}.'], ['c', 'Last.'], ['a', 'One {~~v~~} and {~~v~~} end.']], ['Two q.', 'Last.', 'One {~~v~~} and end.']],
-    [[['a', 'One {~~v~~} and {~~v~~} end.'], ['b', 'Two {>p || q}.'], ['c', 'Last.']].map(function (p) { return [p[0], p[1].replace('>p', 'p')]; }), ['One {~~v~~} and end.', 'Two q.', 'Last.']],
-    [[['a', 'One {~~v~~} and {~~v~~} end.'], ['b', 'Two {p || >mine}.'], ['c', 'Last.']], ['One {~~v~~} and end.', 'Two {p || >mine}.', 'Last.']],
-    [[['a', 'One {~~v~~} and {~~v~~} end.'], ['b', 'Two {p || >q}.'], ['c', 'Last {~~v~~}.']], ['One {~~v~~} and end.', 'Two q.', 'Last {~~v~~}.']]
-  ];
-  cases.forEach(function (c) { assert.deepEqual(after([start, c[0]]), c[1], JSON.stringify(c[0])); });
-});
-
-test('one settled by hand and the writer\'s own made of the same words: the writer\'s is left', function () {
-  assert.deepEqual(after([[['a', 'A M{~~v~~} b c.']], [['a', 'A b c.']], [['a', 'A b {~~v~~} c.']]]), ['A b {~~v~~} c.']);
-});
-
-test('where one change leaves it unsure which is the reviewer\'s, neither is taken', function () {
-  assert.deepEqual(after([[['a', 'x M{~~v~~} y']], [['a', 'p {~~v~~} q {~~v~~} r']]]), ['p {~~v~~} q {~~v~~} r']);
-  assert.deepEqual(after([[['a', 'x M{~~v~~} y M{~~v~~} z']], [['a', 'p {~~v~~} q']]]), ['p q'], 'both were the reviewer\'s, so the one left is');
-  assert.deepEqual(after([[['a', 'x {~~v~~} y M{~~v~~} z']], [['a', 'p {~~v~~} q']]]), ['p {~~v~~} q']);
+test('an edit never hands the reviewer\'s mark to the writer\'s own of the same words', function () {
+  [
+    ['A M{~~very~~} big and very long day.', 'A very big and {~~very~~} long day.', 'A very big and {~~very~~} long day.', 1],
+    ['{~~very~~} good and M{~~very~~} bad.', 'It was good and {~~very~~} bad, not {~~very~~}.', 'It was good and {~~very~~} bad, not {~~very~~}.', 1],
+    ['{~~v~~} and M{~~v~~} b', '{~~v~~} and {~~v~~} b, more', '{~~v~~} and {~~v~~} b, more', 1],
+    ['x M{~~v~~} y', 'x {~~v~~} y x {~~v~~} y', 'x {~~v~~} y x {~~v~~} y', 1],
+    ['x M{~~v~~} y', 'p {~~v~~} q {~~v~~} r', 'p {~~v~~} q {~~v~~} r', 1],
+    ['A M{~~v~~} b M{p || >q} c', 'A {~~v~~} b {p || >q} c {~~w~~}', 'A  b q c {~~w~~}', 0]
+  ].forEach(function (c) {
+    assert.deepEqual(after([[['a', c[0]]], [['a', c[1]]]]), [[c[2]], c[3]], c[0] + ' → ' + c[1]);
+  });
+  assert.deepEqual(after([[['a', 'A M{~~v~~} b c.']], [['a', 'A b c.']], [['a', 'A b {~~v~~} c.']]]), [['A b {~~v~~} c.'], 0], 'settled by hand, then one of the writer\'s made');
+  assert.deepEqual(after([[['a', '{~~v~~} M{~~v~~}'], ['b', 'M{~~v~~} b']], [['a', '{~~v~~} {~~v~~}!'], ['b', '{~~v~~} b']]]), [['{~~v~~} {~~v~~}!', 'b'], 1], 'another paragraph\'s is as sure as it was');
 });
 
 test('a paste is found where it went, the same words beside it or not', function () {
   function pasted(before, words, now) {
     var review = Read.read(words, Core);
     var state = Marks.claimPasted(blocks([['a', before]]), blocks([['a', now]]), Core.parseWorkingMarkdown(review.marked).blocks, Core);
-    return [Marks.count(state), taken([['a', now]], state)[0]];
+    return [Marks.count(state), taken([['a', now]], state)[0], Marks.unsure(state)];
   }
-  assert.deepEqual(pasted('A {~~v~~} b.', '{--v--}', 'A {~~v~~} b{~~v~~}.'), [1, 'A {~~v~~} b.']);
-  assert.deepEqual(pasted('{~~v~~} b', '{--v--} c {++d++} ', '{~~v~~} c { || >d} {~~v~~} b'), [2, 'c d {~~v~~} b'], 'before the writer\'s own');
-  assert.deepEqual(pasted('A b', '{--v--}', 'Something else {~~w~~}'), [0, 'Something else {~~w~~}'], 'not found: none is claimed');
+  assert.deepEqual(pasted('A {~~v~~} b.', '{--v--}', 'A {~~v~~} b{~~v~~}.'), [1, 'A {~~v~~} b.', 0]);
+  assert.deepEqual(pasted('{~~v~~} b', '{--v--} c {++d++} ', '{~~v~~} c { || >d} {~~v~~} b'), [2, 'c d {~~v~~} b', 0], 'before the writer\'s own');
+  assert.deepEqual(pasted('A b', '{--v--}', 'Something else {~~w~~}'), [0, 'Something else {~~w~~}', 1], 'not found: none is claimed');
+  assert.deepEqual(pasted('x {~~v~~} y ', 'x {--v--} y ', 'x {~~v~~} y x {~~v~~} y '), [0, 'x {~~v~~} y x {~~v~~} y ', 1], 'before it or after it: no telling');
 });
 
 test('code, a table and a paragraph\'s other takes', function () {
   var draft = [['a', '`M{~~v~~}`', 'code'], ['t', '| {~~v~~} | M{~~v~~} |\n|---|---|\n| M{a || >b} | c |', 'table'], ['p', ['One M{~~v~~}.', 'Two {~~v~~}.']], ['e', '']];
   var out = taken(draft, held(draft));
   assert.equal(out[0], '`{~~v~~}`');
-  assert.match(out[1], /^\| \{~~v~~\} \|\s+\|\n.*\n\| b\s+\| c/);
-  assert.deepEqual(out.slice(2), ['One./Two {~~v~~}.', ''], 'an empty paragraph of the writer\'s stays');
+  assert.equal(out[1], '| {~~v~~} |  |\n|---|---|\n| b | c |', 'the table as it was typed');
+  assert.deepEqual(out.slice(2), ['One ./Two {~~v~~}.', ''], 'an empty paragraph of the writer\'s stays');
 });
 
 test('text that no longer matches what was read claims nothing; a draft keeps a paragraph', function () {

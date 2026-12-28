@@ -788,6 +788,15 @@
     }
   }
 
+  /** Which takes and ghosts are a reviewer's, as the draft changes (ADR 0079): once it is stored, and never in the way of that. */
+  function followReviews() {
+    try {
+      appContext.reviewUi.follow();
+    } catch (err) {
+      console.error('The review notice could not follow the draft', err);
+    }
+  }
+
   async function saveToStorage() {
     finishUi.guard(); // nothing writes a change to a finished draft's text (OQ-09, ADR 0065)
     windowsUi.noteEdits();
@@ -805,8 +814,8 @@
     }
     warnOnce('drafts', Snapshots.fullWarning(Snapshots.fullness(payload.length, Snapshots.LOCAL_LIMIT), 'drafts'));
 
-    appContext.reviewUi.follow(); // which takes and ghosts are a reviewer's, as the draft changes (ADR 0079)
     var localOk = windowsUi.storeLocal(payload);
+    followReviews();
     var bridge = syncScriptableState();
     var idbOk = (await storeRecoveryCopy(payload)) || (!localOk && await bridge);
 

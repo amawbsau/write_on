@@ -14,15 +14,18 @@ function read(md) { return Read.read(md, Core); }
 function text(md) { return read(md).text; }
 function blocksOf(md) { return Core.parseWorkingMarkdown(md).blocks; }
 
-/** The clean words once every mark is taken, or refused, without the margin notes; every piece must be known for the reviewer's. */
-function settled(md, taken) {
+/** The blocks once every mark is taken, or refused; every piece must be known for the reviewer's. */
+function settledBlocks(md, taken) {
   var review = read(md);
   var blocks = blocksOf(review.text);
   var held = Marks.claim(blocks, blocksOf(review.marked), Core);
   assert.equal(Marks.count(held), review.changes, 'each piece is known in ' + JSON.stringify(review.text));
-  return clean(Marks.settle(blocks, held, taken, Core).blocks);
+  return Marks.settle(blocks, held, taken, Core).blocks;
 }
-function clean(blocks) { return blocks.map(function (b) { return Core.resolveInlineClean(b.variants[0]); }).join('\n'); }
+/** Their text to the letter, the margin notes made of comments taken out. */
+function settled(md, taken) {
+  return settledBlocks(md, taken).map(function (b) { return b.variants[0]; }).join('\n').replace(/\[[^\]]*\]\{\.marginnote\}/g, '');
+}
 
 test('each mark becomes what the app has for it', function () {
   assert.equal(text('The plan is {~~quick~>fast~~}.\n'), 'The plan is {quick || >fast}.\n');
@@ -66,11 +69,16 @@ test('code, maths, escapes and what is under the draft are not read', function (
 });
 
 test('a space that belongs to one wording only is settled with it', function () {
-  assert.equal(text('A{++ very++} big plan.'), 'A { || >very} big plan.');
+  assert.equal(text('A{++ very++} big plan.'), '{A || >A very} big plan.');
   assert.equal(text('ropes{~~,~> and~~} nets'), '{ropes, || >ropes and} nets');
-  assert.equal(text('(a){~~,~> and~~} b'), '(a){~~,~~} { || >and} b', 'no word beside it to take in');
+  assert.equal(text('(a){~~,~> and~~} b'), '(a){~~,~~}{~~ and~~}[The reviewer added the ghosted words before this]{.marginnote} b', 'no word beside it to take in');
   [
     ['A{++ very++} big plan.', 'A big plan.', 'A very big plan.'],
+    ['A {++very++} big plan.', 'A  big plan.', 'A very big plan.'],
+    ['Il dit {++bien++}: oui', 'Il dit : oui', 'Il dit bien: oui'],
+    ['use {++the++}.NET', 'use .NET', 'use the.NET'],
+    ['_u_{--_u_--}', '_u__u_', '_u_'],
+    ['**a**{++**b**++} {a||b}  c', '**a** {a||b}  c', '**a****b** {a||b}  c'],
     ['ropes{~~,~> and~~} nets', 'ropes, nets', 'ropes and nets'],
     ['(a){~~,~> and~~} b', '(a), b', '(a) and b'],
     ['in{-- --}to and{++ ++}so', 'in to andso', 'into and so'],
@@ -90,7 +98,6 @@ test('a mark over several paragraphs is one in each, inside its heading, item or
   assert.equal(text('{--wrapped\nline--} and {--hard\\\nbreak--}, {--two  \nspaces--}'), '{~~wrapped line~~} and {~~hard\\\nbreak~~}, {~~two\\\nspaces~~}');
   assert.equal(text('{~~## Old~>## New~~}'), '## {Old || >New}');
   assert.equal(text('{~~One.\n\nTwo.~>Three.~~}'), '{~~One.~~}\n\n{~~Two.~~}\n\n{ || >Three.}');
-  assert.equal(text('So {~~one.\n\nTwo.~>three.~~}'), 'So {~~one.~~}\n\n{~~Two.~~} { || >three.}');
   assert.equal(text('{~~gone~>~~}{~~~>come~~}'), '{~~gone~~}{ || >come}');
 });
 
@@ -99,7 +106,7 @@ test('what a take can\'t hold is ghosted with a note, and settled as the rest ar
   assert.equal(add.text, 'Say {~~a || b~~}[The reviewer added the ghosted words before this]{.marginnote} now.');
   assert.deepEqual([add.changes, add.ghosted, add.plain], [1, 1, 0]);
   assert.equal(settled('Say {++a || b++} now.', true), 'Say a || b now.');
-  assert.equal(settled('Say {++a || b++} now.', false), 'Say now.');
+  assert.equal(settled('Say {++a || b++} now.', false), 'Say  now.');
   assert.equal(settled('Say {~~a } b~>c } d~~} now.', true), 'Say c } d now.');
   assert.equal(settled('Say {~~a } b~>c } d~~} now.', false), 'Say a } b now.');
   assert.equal(settled('{~~#g:a~>b~~} c', false), '#g:a c', 'not taken for a linked take');
@@ -108,6 +115,9 @@ test('what a take can\'t hold is ghosted with a note, and settled as the rest ar
 test('a mark that can\'t be read, or holds others, is left as typed and counted, never in silence', function () {
   [
     ['{--Before.\n\n---\n\nAfter.--}', 1], ['{~~| a |\n|---|~>Words.~~}', 1], ['{++\n```\ncode\n```\n++}', 1],
+    ['{++# ++}Costs this year', 1], ['{~~# ~>## ~~}Head', 1], ['{--> --}Quoted', 1], ['{--# --}Title', 1], ['{++- ++}item', 1], ['{~~- ~>1. ~~}item', 1],
+    ['{++    ++}- item', 1], ['a\n{++b++}\nc', 1], ['So {~~one.\n\nTwo.~>three.~~}', 1],
+    ['{++\n```\n{--code--}\n```++}', 1], ['{==\n```\ncode\n```\n==}', 1],
     ['End.{++\n\nNew.\n\n++}Next', 1], ['one{--\n\n--}two', 1],
     ['{++a {--b--} c++}', 2], ['{--a {>>b<<} c {++d++}--}', 3],
     ['{a || {++b++}} x', 1], ['^[n {++b++}] {>>c<<}', 1], ['{~~gone {++x++}~~}', 2]
@@ -120,6 +130,10 @@ test('a mark that can\'t be read, or holds others, is left as typed and counted,
   assert.equal(lit.text, 'It is some { || >new} text[c]{.marginnote}.', 'marks in a highlight are read');
   assert.deepEqual([lit.changes, lit.comments, lit.plain], [1, 1, 0]);
   assert.equal(settled('[l {++b++}](http://x.y)', true), '[l b](http://x.y)', 'part of a link');
+  var after = read('One {++1++}.\n\n{++```js\ncode\n```++}\n\nTwo {--2--}.');
+  assert.equal(after.text, 'One { || >1}.\n\n{++```js\ncode\n```++}\n\nTwo {--2--}.', 'typed so, the code runs on: what is before it is read, the rest counted');
+  assert.deepEqual([after.changes, after.plain], [1, 2]);
+  assert.equal(read('```\na\n```\n\n{++```++} {++b++}').plain, 1);
   assert.equal(text('{>>two\nlines ] and {++ here<<}'), '[two lines ) and {++ here]{.marginnote}');
 });
 
@@ -148,14 +162,23 @@ function maker(seed) {
   }
   return function (list) { return list[next() % list.length]; };
 }
-/** Words as they compare: a gap closed by the app is one space, and none before a stop. */
-function plain(md) { return clean(blocksOf(md)).replace(/\s+/g, ' ').replace(/ (?=[,.])/g, '').trim(); }
+var NONE = '\uE020'; // where a mark leaves nothing
+/** A side as a reader of the marks has it: a heading, item or quote left with no words goes, line and all. */
+function without(side) {
+  return side.replace(/^[ \t]*(?:(?:#|>|-)[ \t]+)+\uE020+[ \t]*(?:\n|$)/gm, '').split(NONE).join('');
+}
+/** Blocks as they are stored, to the letter, but for their ids and the notes made of comments. */
+function exact(blocks) {
+  return JSON.stringify(blocks.map(function (b) {
+    return Object.assign({}, b, { id: '', variants: b.variants.map(function (v) { return v.replace(/\[[^\]]*\]\{\.marginnote\}/g, '').trim(); }) });
+  }).filter(function (b) { return !/^(?:#{1,6}|>|[-*+])?$/.test(b.variants[0]); })); // a heading or item left with no words goes
+}
 
 test('made-up drafts: Refuse all gives back the words before the marks, Take all the reviewer\'s', function () {
   var pick = maker(11);
   var n = 0;
   var left = 0;
-  function some() { return pick(['', '', ' ']) + 'w' + (n += 1) + pick(['', '', ' x', ' || y', ' } z', ',', '\n\nv', '\n- i', '{--}', '{==}']) + pick(['', '', ' ']); }
+  function some() { return pick(['', '', ' ']) + 'w' + (n += 1) + pick(['', '', ' x', ' || y', ' } z', ',', ' : ', '# ', '_u_', '**b**', '\n\nv', '\n- i', '{--}', '{==}']) + pick(['', '', ' ']); }
   for (var i = 0; i < 1500; i += 1) {
     var given = '';
     var yours = '';
@@ -165,10 +188,10 @@ test('made-up drafts: Refuse all gives back the words before the marks, Take all
       var b = some();
       var kind = pick(['', '', '+', '-', '~', '>', '=', '=+']);
       var put = {
-        '': [a, a, a], '+': ['{++' + a + '++}', '', a], '-': ['{--' + a + '--}', a, ''], '~': ['{~~' + a + '~>' + b + '~~}', a, b],
-        '>': ['{>>' + a + '<<}', '', ''], '=': ['{==' + a + '==}', a, a], '=+': ['{==' + a + '{++' + b + '++}==}', a, a + b]
+        '': [a, a, a], '+': ['{++' + a + '++}', NONE, a], '-': ['{--' + a + '--}', a, NONE], '~': ['{~~' + a + '~>' + b + '~~}', a, b],
+        '>': ['{>>' + a + '<<}', NONE, NONE], '=': ['{==' + a + '==}', a, a], '=+': ['{==' + a + '{++' + b + '++}==}', a, a + b]
       }[kind];
-      var gap = pick([' ', ' ', '', '\n\n', '.', ' {--}', '{++} ']);
+      var gap = pick([' ', ' ', '', '\n\n', '.', ' {--}', '{++} ', '\n# ', '\n\n> ', '_u_', ': ', '\n- ']);
       given += put[0] + gap;
       yours += put[1] + gap;
       theirs += put[2] + gap;
@@ -178,10 +201,10 @@ test('made-up drafts: Refuse all gives back the words before the marks, Take all
       left += 1;
       continue;
     }
-    assert.equal(plain(settled(given, false)), plain(yours), 'refused: ' + JSON.stringify(given));
-    assert.equal(plain(settled(given, true)), plain(theirs), 'taken: ' + JSON.stringify(given));
+    assert.equal(exact(settledBlocks(given, false)), exact(blocksOf(without(yours))), 'refused: ' + JSON.stringify(given));
+    assert.equal(exact(settledBlocks(given, true)), exact(blocksOf(without(theirs))), 'taken: ' + JSON.stringify(given));
   }
-  assert.ok(left < 900, 'most are read: ' + left);
+  assert.ok(left < 1300, 'enough are read whole: ' + left);
 });
 
 test('made-up text of openers and closers: every letter is still there, and without a mark in balance nothing moves', function () {
@@ -203,7 +226,8 @@ test('a long text of marks that never close is read at once, and so is one of ma
   var md = new Array(30000).join('{++ {-- {>> ') + new Array(30000).join('~~} ');
   assert.equal(text(md), md);
   assert.equal(read(new Array(500).join('One {++two++} three.\n\n')).changes, 499);
-  assert.ok(Date.now() - from < 8000);
+  assert.equal(read(new Array(1001).join('one {++two++} three ')).changes, 1000, 'in one paragraph');
+  assert.ok(Date.now() - from < 6000);
 });
 
 test('it is said in plain words', function () {
@@ -212,6 +236,10 @@ test('it is said in plain words', function () {
   assert.equal(said(0, 2, 0, 1), 'A reviewer’s marks are in this draft: 2 comments. Comments are margin notes; delete them before you publish. 1 mark couldn’t be read, so it is in the text as typed.');
   assert.equal(said(2, 0, 1, 2), 'A reviewer’s marks are in this draft: 2 changes. Each change is a take or ghosted words: click one to choose. 1 addition no take can hold is ghosted, with a note beside. 2 marks couldn’t be read, so they are in the text as typed.');
   assert.match(said(2, 0, 2, 0), /2 additions no take can hold are ghosted/);
-  assert.equal(Read.settledWords(3, true), 'Took 3 changes');
-  assert.equal(Read.settledWords(1, false), 'Refused 1 change');
+  assert.match(Read.words({ changes: 3, comments: 0, ghosted: 0, plain: 0 }, 1), /click one to choose\. 1 can’t be told from your own marks now, so Take all and Refuse all leave it for you to choose\.$/);
+  assert.match(Read.words({ changes: 3, comments: 0, ghosted: 0, plain: 0 }, 2), / 2 can’t .* leave them for you/);
+  assert.equal(Read.settledWords(3, true, 0), 'Took 3 changes');
+  assert.equal(Read.settledWords(1, false, 2), 'Refused 1 change; 2 changes are left for you to choose');
+  assert.equal(Read.settledWords(0, true, 1), '1 change is left for you to choose');
+  assert.equal(Read.settledWords(0, true, 0), 'No changes are left to choose');
 });

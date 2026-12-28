@@ -2,14 +2,13 @@
  * Which takes and ghosted words of a draft are a reviewer's (stream #259, slice K5; docs/adr/0079).
  * They are known by where they are, never by what they say: the writer may have ghosted the same
  * word. claim() notes them as they are read in, follow() keeps hold of them from one state of the
- * draft to the next, and settle() takes or refuses them all. Where a change leaves it unsure which of
- * two alike is the reviewer's, neither is, and it stays open. Nothing is stored: what is known is a
+ * draft to the next, and settle() takes or refuses them all. A change of a paragraph that held one of
+ * the writer's own alike, or that may have moved one, leaves it unsure which is the reviewer's: none
+ * is then, and `unsure` counts them. Nothing is stored: what is known is a
  * value the page holds (src/review-ui.js). Pure: Core is passed in.
  */
 (function (root) {
   'use strict';
-
-  var Tables = root.WriteOnTables || require('./tables.js');
 
   // Stand before a piece while a text is being read (src/critic-read.js), and never reach a draft:
   // a take or struck words, and words the reviewer added that no take can hold, so they are ghosted.
@@ -17,36 +16,49 @@
   var ADDED = '\uE011';
   var ROLES = { '\uE010': 'theirs', '\uE011': 'added' };
   var UNHELD = 'The reviewer added the ghosted words before this';
-  var END = '\u0000'; // between a paragraph's takes, a table's cells and paragraphs
+  var NOTE = '\uE012'; // on each side of a note made of the reviewer's comment, or of the app's own words
+  var END = '\u0000'; // between a paragraph's takes, and between paragraphs
 
   function isPiece(tok) {
     return tok.kind === 'alt' || tok.kind === 'ghost';
   }
 
-  /** The texts a block holds, each read on its own: its takes, or its table's cells; none in code. */
-  function textsOf(block) {
-    if (block.type === 'code') return [];
-    if (block.type !== 'table') return block.variants;
-    return block.variants.reduce(function (all, md) {
-      return all.concat.apply(all, Tables.parse(md).rows);
-    }, []);
+  /** Where the brace that closes the one at `at` ends. */
+  function braceEnd(md, at) {
+    for (var depth = 0; at < md.length; at += 1) {
+      if (md[at] === '{') depth += 1;
+      else if (md[at] === '}' && (depth -= 1) === 0) break;
+    }
+    return at + 1;
+  }
+
+  /** A text's tokens, each with the letters it is written in (`raw`): together they are the text, to the letter. */
+  function tokensOf(md, Core) {
+    var at = 0;
+    return Core.parseInlineTokens(md).map(function (tok) {
+      var from = at;
+      if (tok.kind === 'text') at += tok.value.length;
+      else if (tok.kind === 'ghost') at += tok.text.length + 6;
+      else at = tok.kind === 'alt' ? braceEnd(md, at) : tok.end;
+      return Object.assign(tok, { raw: md.slice(from, at) });
+    });
   }
 
   /** A text as letters and pieces, { key, role } each: a role only where a mark stands before it. */
   function symbolsOf(md, Core) {
     var out = [];
-    Core.parseInlineTokens(md).forEach(function (tok) {
+    tokensOf(md, Core).forEach(function (tok) {
       var mark = ROLES[out[out.length - 1]] || '';
       if (mark && isPiece(tok)) out.pop();
       if (isPiece(tok)) out.push({ key: JSON.stringify(tok.kind === 'ghost' ? tok.text : tok.options), role: mark });
-      else out = out.concat(Core.serializeInlineTokens([tok]).split(''));
+      else out = out.concat(tok.raw.split(''));
     });
     return out;
   }
 
   /** A block as it is now: { id, text, symbols }. */
   function lookAt(block, Core) {
-    var symbols = textsOf(block).reduce(function (all, md) { return all.concat(symbolsOf(md, Core), END); }, []);
+    var symbols = (block.type === 'code' ? [] : block.variants).reduce(function (all, md) { return all.concat(symbolsOf(md, Core), END); }, []);
     return { id: block.id, text: JSON.stringify(block.variants), symbols: symbols };
   }
 
@@ -94,45 +106,64 @@
     return entries.reduce(function (all, e) { return all.concat(e.symbols); }, []);
   }
 
-  /** Where two texts differ: how many symbols are the same before that, and after it. */
-  function difference(a, b) {
-    var most = Math.min(a.length, b.length);
-    var before = 0;
-    while (before < most && same(a[before], b[before])) before += 1;
-    var after = 0;
-    while (after < most - before && same(a[a.length - 1 - after], b[b.length - 1 - after])) after += 1;
-    return { before: before, after: after };
+  /** How many symbols are the same at the start of two texts, or at the end, `most` at the most. */
+  function alikeFrom(a, b, most, atEnd) {
+    var n = 0;
+    while (n < most && (atEnd ? same(a[a.length - 1 - n], b[b.length - 1 - n]) : same(a[n], b[n]))) n += 1;
+    return n;
   }
 
-  function byKey(list) {
-    return list.filter(function (s) { return typeof s !== 'string'; }).reduce(function (all, p) {
-      (all[p.key] = all[p.key] || []).push(p);
-      return all;
-    }, Object.create(null));
+  function onlyPieces(symbols) {
+    return symbols.filter(function (s) { return typeof s !== 'string'; });
   }
 
-  /** The roles in a part that changed: in order where as many alike are there as were, and where all alike were the reviewer's; else none. */
-  function carryChanged(was, now) {
-    var old = byKey(was);
-    var fresh = byKey(now);
-    Object.keys(fresh).forEach(function (key) {
-      var a = old[key] || [];
-      var b = fresh[key];
-      var allTheirs = a.every(function (p) { return p.role; });
-      if (a.length === b.length || (allTheirs && b.length < a.length)) giveRoles(a, b);
-    });
+  /** The keys that are both a piece of the reviewer's and one of the writer's. */
+  function sharedKeys(symbols) {
+    var ours = {};
+    var theirs = {};
+    onlyPieces(symbols).forEach(function (p) { (p.role ? theirs : ours)[p.key] = true; });
+    return Object.keys(theirs).filter(function (key) { return ours[key]; });
   }
 
-  /** The roles of the text `was` given to `now`, as it stands after one change. */
+  /**
+   * The roles of the text `was` given to `now`, as it stands after one change. What changed is found
+   * twice, as much as can be being the same before it, then after it: a piece is the reviewer's only
+   * where both say so, and where none of the writer's own was alike.
+   */
   function carry(was, now) {
-    var d = difference(was, now);
+    var most = Math.min(was.length, now.length);
+    var shared = sharedKeys(was);
     var shift = was.length - now.length;
+    var start = alikeFrom(was, now, most, false);
+    var end = alikeFrom(was, now, most, true);
+    function role(i) {
+      var head = i < start ? was[i].role : i >= now.length - Math.min(end, most - start) ? was[i + shift].role : '';
+      var tail = i >= now.length - end ? was[i + shift].role : i < Math.min(start, most - end) ? was[i].role : '';
+      return head === tail ? head : '';
+    }
     now.forEach(function (s, i) {
-      if (typeof s === 'string') return;
-      if (i < d.before) s.role = was[i].role;
-      else if (i >= now.length - d.after) s.role = was[i + shift].role;
+      if (typeof s !== 'string') s.role = shared.indexOf(s.key) === -1 ? role(i) : '';
     });
-    carryChanged(was.slice(d.before, was.length - d.after), now.slice(d.before, now.length - d.after));
+  }
+
+  /** How many of the reviewer's pieces in `was` are not known in `now`, though ones alike are there. One that is nowhere was settled by hand. */
+  function lostIn(was, now) {
+    function tally(symbols, known) {
+      return onlyPieces(symbols).reduce(function (n, p) {
+        if (Boolean(p.role) === known) n[p.key] = (n[p.key] || 0) + 1;
+        return n;
+      }, {});
+    }
+    var had = tally(was, true);
+    var has = tally(now, true);
+    var open = tally(now, false);
+    return Object.keys(had).reduce(function (n, key) {
+      return n + Math.min(had[key] - (has[key] || 0), open[key] || 0);
+    }, 0);
+  }
+
+  function ids(entries) {
+    return entries.map(function (e) { return e.id; }).sort().join('\n');
   }
 
   /** The reviewer's pieces after a change of the draft: `held` as it was before, and the blocks as they are now. */
@@ -147,33 +178,43 @@
       return e;
     });
     var changed = function (e) { return !stayed[e.id]; };
-    carry(join(held.filter(changed)), join(now.filter(changed)));
+    var old = held.filter(changed);
+    var fresh = now.filter(changed);
+    // The same paragraphs, each changed: each by itself. Else one was split, joined, made or lost: all as one text.
+    if (ids(old) === ids(fresh)) fresh.forEach(function (e) { carry(was[e.id].symbols, e.symbols); });
+    else carry(join(old), join(fresh));
+    now.unsure = unsure(held) + lostIn(join(old), join(fresh));
     return now;
+  }
+
+  /** How many of the reviewer's pieces can't be told from the writer's own any more. */
+  function unsure(held) {
+    return held.unsure || 0;
   }
 
   /**
    * The reviewer's pieces after a paste: `before` and `blocks` are the draft before it and after, and
    * `marked` is what was pasted, its marks still in it. The place is found by the difference; where
-   * what was pasted repeats the words beside it, by the pieces' order.
+   * it could be more than one, since what was pasted repeats the words beside it, none is claimed.
    */
   function claimPasted(before, blocks, marked, Core) {
     var now = clear(look(blocks, Core));
     var a = join(look(before, Core));
     var b = join(now);
     var pasted = pieces(look(marked, Core));
-    var d = difference(a, b);
-    var from = d.before;
-    var to = b.length - d.after;
+    var from = alikeFrom(a, b, Math.min(a.length, b.length), false);
+    var to = b.length - alikeFrom(a, b, Math.min(a.length, b.length) - from, true);
+    var places = [];
     for (;;) {
-      var here = pieces([{ symbols: b.slice(from, to) }]);
-      if (sameKeys(pasted, here)) {
-        giveRoles(pasted, here);
-        return now;
-      }
-      if (from === 0 || !same(b[from - 1], b[to - 1])) return now;
+      var here = onlyPieces(b.slice(from, to));
+      if (sameKeys(pasted, here) && (!places.length || places[0][0] !== here[0])) places.unshift(here);
+      if (from === 0 || !same(b[from - 1], b[to - 1])) break;
       from -= 1;
       to -= 1;
     }
+    if (places.length === 1) giveRoles(pasted, places[0]);
+    else now.unsure = pasted.filter(function (p) { return p.role; }).length;
+    return now;
   }
 
   /* Settling them ------------------------------------------------------------------------------ */
@@ -184,56 +225,43 @@
     return taken === (role === 'added') ? tok.text : '';
   }
 
-  /** A block's texts put through `fn`, in textsOf's order. */
-  function mapTexts(block, fn) {
-    if (block.type === 'code') return block;
-    return Object.assign({}, block, { variants: block.variants.map(function (md) { return block.type === 'table' ? Tables.map(md, fn) : fn(md); }) });
-  }
-
   function hasWords(block) {
     return block.variants.join('').trim() !== '';
   }
 
   /**
    * The blocks with every piece of the reviewer's settled, their words when `taken` and the writer's
-   * when not: { blocks, count }. All else is as it was; a paragraph left with no words goes. `held` is
-   * what claim or follow gave for these blocks.
+   * when not: { blocks, count }. All else is as it was, to the letter: no gap is closed, as the marks
+   * themselves would leave it. A paragraph left with no words goes. `held` is what claim or follow gave
+   * for these blocks.
    */
   function settle(blocks, held, taken, Core) {
-    var n = count(held);
-    var next = pieces(held).values();
-    function settled(md) {
+    function settled(md, next) {
       var after = '';
-      var hit = false;
-      var parts = Core.parseInlineTokens(md).map(function (tok) {
+      return tokensOf(md, Core).map(function (tok) {
         var role = isPiece(tok) ? next.next().value.role : '';
         var stale = after === 'added' && tok.kind === 'note' && tok.text === UNHELD;
         after = role;
-        hit = hit || Boolean(role);
         if (stale) return '';
-        return role ? left(tok, role, taken) : Core.serializeInlineTokens([tok]);
-      });
-      return hit ? Core.joinPieces(parts) : md;
+        return role ? left(tok, role, taken) : tok.raw;
+      }).join('').trim();
     }
     var out = blocks.map(function (b, i) {
-      return count([held[i]]) ? mapTexts(b, settled) : skip(b, held[i]);
+      if (!count([held[i]])) return b;
+      var next = pieces([held[i]]).values();
+      return Object.assign({}, b, { variants: b.variants.map(function (md) { return settled(md, next); }) });
     }).filter(function (b, i) { return hasWords(b) || !hasWords(blocks[i]); });
-    /** A block with none of the reviewer's: kept as it is, its own pieces passed over. */
-    function skip(b, entry) {
-      pieces([entry]).forEach(function () { next.next(); });
-      return b;
-    }
-    return { blocks: out.length ? out : [Core.createBlock('p', [''])], count: n };
+    return { blocks: out.length ? out : [Core.createBlock('p', [''])], count: count(held) };
   }
 
   /** The text without the marks that stand in it while it is read. */
   function strip(text) {
-    return text.replace(/[\uE010\uE011]/g, '');
+    return text.replace(/[\uE010-\uE012]/g, '');
   }
 
   var WriteOnReviewMarks = {
-    MARK: MARK, ADDED: ADDED, UNHELD: UNHELD,
-    claim: claim, claimPasted: claimPasted, count: count, follow: follow, settle: settle, strip: strip
+    MARK: MARK, ADDED: ADDED, NOTE: NOTE, UNHELD: UNHELD,
+    claim: claim, claimPasted: claimPasted, count: count, follow: follow, settle: settle, strip: strip, unsure: unsure
   };
 
   root.WriteOnReviewMarks = WriteOnReviewMarks;
