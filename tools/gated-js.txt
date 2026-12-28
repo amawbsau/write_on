@@ -188,6 +188,7 @@ src/page-keys-ui.js
 src/page-keys.js
 src/pages-ui.js
 src/pages.js
+src/paragraph-breaks-ui.js
 src/paragraph-menu-ui.js
 src/part-format.js
 src/phrase-lists.js
