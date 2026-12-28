@@ -252,10 +252,10 @@ function open(options) {
         initialData: {
           elements: scene.elements,
           files: scene.files,
-          // Virgil is the hand-drawn face the bundle ships (Excalifont's licence is not established).
+          // New words are in Excalifont; a drawing's own words keep the face they were made in.
           appState: {
             viewBackgroundColor: groundOf(scene) || 'transparent',
-            currentItemFontFamily: FONT_FAMILY.Virgil
+            currentItemFontFamily: FONT_FAMILY.Excalifont
           },
           scrollToContent: true
         },
@@ -606,7 +606,7 @@ function openBoard(options) {
       initialData: {
         elements: stored.elements,
         files: stored.files,
-        appState: { viewBackgroundColor: stored.background || '#faf8f4', currentItemFontFamily: FONT_FAMILY.Virgil },
+        appState: { viewBackgroundColor: stored.background || '#faf8f4', currentItemFontFamily: FONT_FAMILY.Excalifont },
         scrollToContent: true
       },
       theme: options.theme === 'dark' ? 'dark' : 'light',

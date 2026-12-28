@@ -1,8 +1,8 @@
 {
   "bundle": "write-on-drawing.js",
-  "bytes": 2016077,
-  "sha256": "eb5381e0379909af7dbb18a6c738d53ebe7a0ec77e018d654c9d6411efb2e9b7",
-  "inputs": "5c87de97a5f3df533372ea98cff369b48146ae1bf9713e07b840793b2886b56e",
+  "bytes": 2102453,
+  "sha256": "db0e31da3100c8180720ceb0de0eb98b9fd2fd37064aa6b28dff571e7de437f8",
+  "inputs": "2114eb6f5c976b448ced96f3b42dd12864156de2c5f75ed3658a14f435a94fc2",
   "engine": {
     "name": "@excalidraw/excalidraw",
     "version": "0.18.1"
@@ -25,6 +25,11 @@
       "copyright": "Copyright (c) 2018 Shannon Miwa and contributors",
       "source": "the font's own copyright record; shannpersand/comic-shanns LICENSE"
     },
+    "Excalifont": {
+      "licence": "SIL OFL 1.1",
+      "copyright": "Copyright (c) 2024 by Excalidraw",
+      "source": "https://plus.excalidraw.com/excalifont, read 27 December 2026"
+    },
     "Lilita": {
       "licence": "SIL OFL 1.1",
       "copyright": "Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz), with Reserved Font Name Lilita",
@@ -42,7 +47,6 @@
     }
   },
   "fontsLeftOut": {
-    "Excalifont": "its file says \"All rights reserved\" and no licence for it could be established",
     "Liberation": "the file is Liberation Sans 1.05, older than the OFL release, and says only \"the license agreement under which you accepted\" it",
     "Xiaolai": "13 MB of CJK glyphs"
   },
