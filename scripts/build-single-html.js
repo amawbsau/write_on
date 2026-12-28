@@ -169,6 +169,7 @@ var SOURCE_SCRIPTS = [
   'takes-ui.js',
   'takes-list-ui.js',
   'takes-popover-ui.js',
+  'takes-caret-ui.js',
   'drawing-ui.js',
   'board-ui.js',
   'table-ui.js',

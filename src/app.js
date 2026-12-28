@@ -1188,12 +1188,15 @@
     renderAltPopoverContent: function () { takesListUi.renderAltPopoverContent(); },
     wireAccessibleMenu: wireAccessibleMenu
   });
+  // The caret once the takes list closes (src/takes-caret-ui.js).
+  appContext.takesCaret = globalThis.WriteOnTakesCaretUi.install(appContext);
   var takesPopoverUi = globalThis.WriteOnTakesPopoverUi.install(appContext);
   var syncAltTargetDomIdsForBlock = takesPopoverUi.syncAltTargetDomIdsForBlock;
   // The other takes parts and the Lab's shorter take, installed after, read and write a word's takes through these.
   Object.assign(appContext, {
     commitChosenTake: takesPopoverUi.commitChosenTake,
     commitInlineTokens: takesPopoverUi.commitInlineTokens,
+    commitWords: takesPopoverUi.commitWords,
     getAltTokenContext: takesPopoverUi.getAltTokenContext
   });
   var altAnchorEl = takesPopoverUi.altAnchorEl;
@@ -3722,6 +3725,7 @@
     formatUi.bind(selectionUi.keepSelection);
 
     takesPopoverUi.bind(takesUi, takesListUi);
+    appContext.takesCaret.bind();
 
     paragraphMenuUi.bind();
     contextMenuUi.bind();
@@ -3800,7 +3804,7 @@
         var popoverWasOpen = anyPopoverOpen();
         closeAllPopoversExcept(null);
         // A popover that closed under the focus leaves it nowhere: back to the caret (FW-03; P5's takes list).
-        if (popoverWasOpen && !activeModalContext) startingUi.backIfLost();
+        if (popoverWasOpen && !activeModalContext && !appContext.takesCaret.closed(true)) startingUi.backIfLost();
         clearMultiBlockSelection();
         if (settingsUi.escapeSettingsSection()) return;
         if (activeModalContext) closeAccessibleModal(activeModalContext.id);
