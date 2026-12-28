@@ -9,10 +9,12 @@
 (function (root) {
   'use strict';
 
+  var Clips = root.WriteOnClips;
   var Core = root.WriteOnCore;
   var DraftLists = root.WriteOnDraftLists;
   var Formats = root.WriteOnFormats;
   var LineNav = root.WriteOnLineNav;
+  var Places = root.WriteOnWordPlaces;
 
   var HIDDEN_SPACE = /\u200B/g; // where a format was begun with nothing chosen
   var FORMAT_OF = { formatBold: '**', formatItalic: '*' };
@@ -27,6 +29,12 @@
   function picturesOf(items) {
     return Array.from(items).filter(function (item) { return item.kind === 'file' && isPicture(item); })
       .map(function (item) { return item.getAsFile(); }).filter(Boolean);
+  }
+
+  /** Whether what is pasted is words, and the pictures with them are only of them. */
+  function isOfWords(data, pictures) {
+    var html = data.getData('text/html');
+    return Clips.wordsWithPicture(data.getData('text/plain'), html ? Places.wordsInHtml(html) : null, pictures.map(function (file) { return file.name; }));
   }
 
   /** The text the caret is in, when a hidden space is there with letters beside it, else null. */
@@ -78,6 +86,9 @@
 
     /* ---- Letters ---- */
 
+    /** Several paragraphs are chosen no more once something goes in one of them, or Delete would take them all with it. */
+    function letGoOfSeveral() { if (state.multiBlockSelection) app.clearMultiBlockSelection(); }
+
     function onBeforeInput(ev, editable, blockId) {
       var marker = FORMAT_OF[ev.inputType];
       if (marker) {
@@ -85,14 +96,22 @@
         app.formatUi.toggleFormatOnSelection(marker);
         return;
       }
+      if (!/^delete/.test(ev.inputType)) letGoOfSeveral();
       if (app.breaksUi.onInputAhead(ev, editable)) return;
       app.caretUi.beforeTyping(blockId);
-      app.breaksUi.deleteSeen(ev, editable);
+      app.breaksUi.changeSeen(ev, editable);
     }
 
-    /** The paragraph is the kind its first letters make it, and typing goes on in it, or below a rule. */
-    function become(block, prefix) {
+    /** An input method begins a word over what is chosen, which its `beforeinput` can't keep from the browser. */
+    function onComposing(ev, editable, blockId) { app.breaksUi.composeSeen(editable, blockId); }
+
+    /**
+     * The paragraph is the kind its first letters make it, and typing goes on in it, `caret` letters in, or below
+     * a rule. A rule holds no words, so it goes below a paragraph that has other takes.
+     */
+    function become(block, prefix, caret) {
       var blocks = app.activeDoc().blocks;
+      if (prefix.type === 'hr') block = app.breaksUi.roomFor(block);
       var next = block;
       block.type = prefix.type;
       setShown(block, prefix.rest);
@@ -102,8 +121,10 @@
         next = Core.createBlock('p', ['']);
         blocks.splice(blocks.indexOf(block) + 1, 0, next);
       }
+      nameFromHeading(block);
       app.renderPageBlocks();
-      app.focusBlock(next.id, false);
+      if (caret > 0 && next === block) app.placeCaretAt(app.blockEditable(block.id), caret);
+      else app.focusBlock(next.id, false);
       app.scheduleSave();
     }
 
@@ -160,12 +181,20 @@
         return;
       }
       var words = readWords(ev, editable, block);
-      var prefix = block.type === 'p' ? Formats.typedPrefix(words) : null;
-      if (prefix) return void become(block, prefix);
+      var prefix = block.type === 'p' && !ev.isComposing ? Formats.typedPrefix(words) : null;
+      if (prefix) return void become(block, prefix, 0);
       nameFromHeading(block);
       app.countSoon();
       keepTakesInStep(block);
       app.scheduleSave();
+    }
+
+    /** A word an input method composed is done: marks it began with make the paragraph what they say now, not while it was composed. */
+    function onComposed(ev, editable, blockId) {
+      var block = app.findBlock(app.activeDoc(), blockId);
+      var words = block && block.type === 'p' ? Core.shownVariant(block) : '';
+      var prefix = Formats.typedPrefix(words);
+      if (prefix) become(block, prefix, app.caretOffsetIn(editable) - (words.length - prefix.rest.length));
     }
 
     /* ---- Keys ---- */
@@ -235,7 +264,9 @@
       if (ev.altKey && ev.key === 'Enter') return;
       var idx = app.findBlockIndex(app.activeDoc(), blockId);
       if (idx === -1) return;
-      if (onSeveral(ev, editable, idx) || app.breaksUi.onKey(ev, editable) || onTab(ev, editable, idx) || onArrow(ev, editable, idx)) return;
+      if (onSeveral(ev, editable, idx)) return;
+      if (app.breaksUi.onKey(ev, editable)) return void letGoOfSeveral();
+      if (onTab(ev, editable, idx) || onArrow(ev, editable, idx)) return;
       pastTheEdge(ev, editable, idx);
     }
 
@@ -290,11 +321,14 @@
     function takePictures(ev, files, blockId) {
       if (!files.length) return;
       ev.preventDefault();
+      letGoOfSeveral();
       app.mediaUi.insertImageFiles(files, blockId);
     }
 
     function onPaste(ev, editable, blockId) {
-      if (ev.clipboardData && ev.clipboardData.items) takePictures(ev, picturesOf(ev.clipboardData.items), blockId);
+      var data = ev.clipboardData;
+      var pictures = data && data.items ? picturesOf(data.items) : [];
+      if (pictures.length && !isOfWords(data, pictures)) takePictures(ev, pictures, blockId);
     }
 
     function onDrop(ev, editable, blockId) {
@@ -325,6 +359,8 @@
         changed = true;
         onInput(ev, editable, blockId);
       });
+      on('compositionstart', onComposing);
+      on('compositionend', onComposed);
       on('keydown', onKeyDown);
       on('click', onClick);
       on('paste', onPaste);

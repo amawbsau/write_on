@@ -80,13 +80,14 @@
      */
     function cutFromBlock(blk, editable, range, fallback) {
       var parts = splitEditableSelectionMarkdown(editable, range);
+      var shown = blk.type === 'code' ? parts : parts.asShown();
       var before = parts.beforeMd === hiddenQuoteMark(editable) ? '' : parts.beforeMd;
       var after = parts.afterMd === withQuoteClosing(editable, '') ? '' : parts.afterMd;
       var stays = currentViewMode() === 'write' ? Core.resolveInlineClean(before + after, { keepNotes: true }) : before + after;
       if (!stays.trim()) return { kept: blk, left: null };
-      var kept = OverflowCards.part(blk, parts.selectedMd.trim() ? parts.selectedMd : fallback);
+      var kept = OverflowCards.part(blk, shown.selectedMd.trim() ? shown.selectedMd : fallback);
       if (blk.type === 'code') return { kept: kept, left: (parts.beforeMd + parts.afterMd).replace(/\n$/, '') };
-      return { kept: kept, left: Core.closeGap(parts.beforeMd, parts.afterMd) };
+      return { kept: kept, left: parts.left() };
     }
 
     /** What a selection covers of each paragraph it reaches, first to last; nothing when one has gone from the draft. */

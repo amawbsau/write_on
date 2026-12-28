@@ -196,7 +196,8 @@ test('typing, the keys, clicks, pastes and drops in a paragraph do what they did
     async function brings(kind, r, files, words) {
       await caret(r);
       await page.evaluate(bring, { type: kind, files: files, words: words, picture: PICTURE });
-      await page.waitForFunction(function (n) { return Object.keys(window.WriteOnApp.getDoc().meta.images).length === n; }, 1 + files.filter(function (f) { return /^image/.test(f[1]); }).length);
+      var pictures = kind === 'paste' && words ? [] : files.filter(function (f) { return /^image/.test(f[1]); }); // pasted with words, they are of the words
+      await page.waitForFunction(function (n) { return Object.keys(window.WriteOnApp.getDoc().meta.images).length === n; }, 1 + pictures.length);
       await settled(page);
     }
     /** A click on the middle of one of these, where the page shows it. */

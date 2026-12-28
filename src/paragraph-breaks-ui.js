@@ -2,7 +2,7 @@
  * Write_On's keys that part and join paragraphs (ADR 0037; stream #188, typing-fixes): Enter, Shift+Enter and
  * Backspace at a paragraph's start, whether they come as keys by name or, as a phone's keyboard may send them,
  * as `beforeinput` alone; the words chosen go with them, and nothing else does; code or a table begun by Enter;
- * and, in Write, letters deleted beside ghosted words, which are out of sight there. What can't be joined
+ * and, in Write, letters deleted, or typed over, beside ghosted words, which are out of sight there. What can't be joined
  * without a loss is left as it was, and a message says why. Each key is one step for Undo.
  * A UI part: app.js builds the app context and calls install(app) once.
  */
@@ -10,6 +10,7 @@
   'use strict';
 
   var Core = root.WriteOnCore;
+  var FormatMarks = root.WriteOnFormatMarks;
   var Formats = root.WriteOnFormats;
   var Places = root.WriteOnWordPlaces;
 
@@ -300,7 +301,9 @@
       }
       if (block.type === 'p') return join(editable, block, idx);
       app.pushUndoSnapshot();
+      var wasCode = block.type === 'code';
       Formats.retype(block, 'p');
+      if (wasCode) block.variants = block.variants.map(FormatMarks.literal); // the marks that showed still do
       Formats.settleStarts(app.activeDoc().blocks);
       drawnAt(block.id);
       return true;
@@ -331,22 +334,59 @@
       return true;
     }
 
-    /**
-     * Letters about to be deleted in Write, in a paragraph with ghosted words: the browser drops a ghost it
-     * passes, unseen, so only what shows is taken out here.
-     */
-    function deleteSeen(ev, editable) {
-      var hidden = unseen('.wo-ghost');
-      if (!hidden || !ev.cancelable || !/^delete/.test(ev.inputType) || !editable.querySelector(hidden) || !ev.getTargetRanges) return;
-      var over = ev.getTargetRanges()[0];
-      if (!over) return;
-      ev.preventDefault();
-      var at = takeOut(editable, Places.rangeOf(over.startContainer, over.startOffset, over.endContainer, over.endOffset));
-      putCaret([at.startContainer, at.startOffset]);
-      editable.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: ev.inputType }));
+    /** The page's own change told of as the browser tells of its own. */
+    function told(editable, inputType, data) {
+      editable.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: inputType, data: data }));
     }
 
-    return { deleteSeen: deleteSeen, onInputAhead: onInputAhead, onKey: onKey };
+    /** What the browser is about to put in place of the words chosen: letters typed, or a correction; null for none. */
+    function lettersOf(ev) {
+      if (ev.inputType === 'insertText') return ev.data;
+      return ev.inputType === 'insertReplacementText' && ev.dataTransfer ? ev.dataTransfer.getData('text/plain') : null;
+    }
+
+    /** The range a change is about to be made over, or null when it is none of ours: a deletion, or `letters` in place of words. */
+    function changedRange(ev, letters) {
+      var over = (/^delete/.test(ev.inputType) || letters) && ev.getTargetRanges ? ev.getTargetRanges()[0] : null;
+      var range = over && Places.rangeOf(over.startContainer, over.startOffset, over.endContainer, over.endOffset);
+      return !range || (letters && range.collapsed) ? null : range;
+    }
+
+    function putLetters(at, letters) {
+      var node = document.createTextNode(letters);
+      at.insertNode(node);
+      putCaret([node, node.length]);
+    }
+
+    /**
+     * Letters about to be deleted, or typed over, in Write, in a paragraph with ghosted words: the browser drops
+     * a ghost it passes, unseen, so only what shows is taken out here, and what is typed put in its place.
+     */
+    function changeSeen(ev, editable) {
+      var hidden = unseen('.wo-ghost');
+      if (!hidden || !ev.cancelable || !editable.querySelector(hidden)) return;
+      var letters = lettersOf(ev);
+      var over = changedRange(ev, letters);
+      if (!over) return;
+      ev.preventDefault();
+      var at = takeOut(editable, over);
+      if (letters) putLetters(at, letters);
+      else putCaret([at.startContainer, at.startOffset]);
+      told(editable, ev.inputType, letters);
+    }
+
+    /** The same for a word an input method is about to compose over what is chosen: only what shows goes, before it does. */
+    function composeSeen(editable, blockId) {
+      var hidden = unseen('.wo-ghost');
+      var range = hidden && editable.querySelector(hidden) ? rangeIn(editable) : null;
+      if (!range || range.collapsed) return;
+      app.caretUi.beforeTyping(blockId);
+      var at = takeOut(editable, range);
+      putCaret([at.startContainer, at.startOffset]);
+      told(editable, 'deleteContentBackward', null);
+    }
+
+    return { changeSeen: changeSeen, composeSeen: composeSeen, onInputAhead: onInputAhead, onKey: onKey, roomFor: roomFor };
   }
 
   root.WriteOnParagraphBreaksUi = { install: install };

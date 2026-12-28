@@ -77,6 +77,8 @@ var CASES = [
   ['one out of sight is stepped over', [['p', 'One.'], GHOSTED, ['p', 'Three.']], [2, 0], 'Backspace', [['p', 'One.|Three.'], ['p', 'Gone.']], null, 'write'],
   ['with only one out of sight above, nothing', [GHOSTED, ['p', 'Two.']], [1, 0], 'Backspace', [['p', 'Gone.'], ['p', '|Two.']], null, 'write'],
   ['nothing joins a rule', [['hr', '---'], ['p', 'Two.']], [1, 0], 'Backspace', [['hr', '---'], ['p', '|Two.']]],
+  ['code with marks in it becomes words that show them', [['code', '{a || b}\n*c*', '# d']], [0, 0], 'Backspace', [['p', '|\\{a \\|\\| b\\} \\*c\\*', '\\# d']]],
+  ['code without them becomes the same words', [['code', 'x = a * 2;']], [0, 0], 'Backspace', [['p', '|x = a * 2;']]],
   ['a heading becomes a paragraph', [['p', 'One.'], ['h2', 'Two']], [1, 0], 'Backspace', [['p', 'One.'], ['p', '|Two']]],
   ['words chosen in code', [['code', 'let boat = late;']], [0, 8, 4], 'Enter', [['code', 'let \n| = late;']]],
   ['a new line in code', [['code', 'let boat']], [0, 3], 'Shift+Enter', [['code', 'let\n| boat']]],
@@ -195,5 +197,50 @@ test('with Source open, Delete and Backspace leave the paragraphs chosen on the 
     assert.equal(pin.press(ctx, key), true, 'on the page they go');
     assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx))), [['p', 'three']]);
   });
+  await pin.close(ctx);
+});
+
+test('in Write, letters typed over ghosted words out of sight leave them, by a keyboard, a correction or an input method', async function () {
+  var ctx = await pin.open();
+  var SAY = ['p', 'Say {~~never~~} now'];
+  function over(from, to) {
+    var a = place(ctx, 0, from);
+    var b = place(ctx, 0, to);
+    return [{ startContainer: a.node, startOffset: a.offset, endContainer: b.node, endOffset: b.offset }];
+  }
+  function shown(mode) {
+    show(ctx, [SAY], mode || 'write');
+    choose(ctx, 0, 0, -1);
+  }
+  shown();
+  assert.equal(byInput(ctx, 'insertText', over(0, -1), { data: 'X' }), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx, true))), [['p', '{~~never~~}X|']]);
+  ctx.App.performUndo();
+  assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx))), [SAY]);
+
+  shown();
+  ctx.doc.activeElement.dispatchEvent(new ctx.win.CompositionEvent('compositionstart', { bubbles: true }));
+  assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx))), [['p', '{~~never~~}']]);
+  ctx.App.performUndo();
+  assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx))), [SAY]);
+
+  shown();
+  var ev = new ctx.win.InputEvent('beforeinput', { bubbles: true, cancelable: true, inputType: 'insertReplacementText' });
+  ev.dataTransfer = { getData: function () { return 'Tell'; } };
+  ev.getTargetRanges = function () { return over(0, 3); };
+  ctx.doc.activeElement.dispatchEvent(ev);
+  assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx))), [['p', 'Tell {~~never~~} now']]);
+
+  // Left to the browser: a caret, something that isn't letters, ghosted words in sight, and none.
+  shown();
+  assert.equal(byInput(ctx, 'insertText', over(3, 3), { data: 'X' }), false);
+  assert.equal(byInput(ctx, 'insertReplacementText', over(0, 3)), false);
+  assert.equal(byInput(ctx, 'insertFromPaste', over(0, 3)), false);
+  choose(ctx, 0, 3);
+  ctx.doc.activeElement.dispatchEvent(new ctx.win.CompositionEvent('compositionstart', { bubbles: true }));
+  shown('review');
+  assert.equal(byInput(ctx, 'insertText', over(0, -1), { data: 'X' }), false);
+  ctx.doc.activeElement.dispatchEvent(new ctx.win.CompositionEvent('compositionstart', { bubbles: true }));
+  assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx))), [SAY]);
   await pin.close(ctx);
 });

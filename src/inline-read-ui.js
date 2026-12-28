@@ -605,6 +605,13 @@
           var cut = FormatMarks.cutAsShown(leaves, parts);
           return { beforeMd: app.hiddenQuoteMark(editable) + cut[0], selectedMd: cut[1], afterMd: app.withQuoteClosing(editable, cut[2]) };
         },
+        /** What stays on the page once the chosen words go, still reading as it did. */
+        left: function () {
+          var joined = Core.closeGap(parts[0], parts[2]);
+          var left = FormatMarks.leftAsShown(leaves, joined);
+          if (left === joined) return Core.closeGap(app.hiddenQuoteMark(editable) + parts[0], app.withQuoteClosing(editable, parts[2]));
+          return app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, left);
+        },
         toggle: function (format) { return toggledPart(editable, leaves, parts, format); },
         format: partFormat(editable, leaves)
       };
