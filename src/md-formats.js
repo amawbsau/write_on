@@ -282,6 +282,25 @@
     return m ? { lang: m[1] } : null;
   }
 
+  /** What a paragraph's first letters make of it as they are typed, and the type they make: a heading's (null) is by how many there are. */
+  var PREFIXES = [
+    { at: /^(#{1,6})\s/, type: null },
+    { at: /^>\s/, type: 'quote' },
+    { at: /^[-*]\s/, type: 'ul' },
+    { at: /^(\d{1,9})\.\s/, type: 'ol' }
+  ];
+
+  /** The kind of block a paragraph that begins so becomes: { type, rest, start }, `rest` its words without the marks, `start` a numbered item's number; or null. */
+  function typedPrefix(text) {
+    if (/^---\s*$/.test(text)) return { type: 'hr', rest: '---' };
+    var prefix = PREFIXES.find(function (one) { return one.at.test(text); });
+    if (!prefix) return null;
+    var m = prefix.at.exec(text);
+    var out = { type: prefix.type || 'h' + m[1].length, rest: text.slice(m[0].length) };
+    if (out.type === 'ol') out.start = Number(m[1]);
+    return out;
+  }
+
   /**
    * A block made another kind: code's lines join into one when it stops being code; a list item
    * keeps its level, a numbered one its start, and anything else loses both. A table stays a table
@@ -395,6 +414,7 @@
     collectFence: collectFence,
     fence: fence,
     codeTrigger: codeTrigger,
+    typedPrefix: typedPrefix,
     retype: retype,
     toggleStrike: toggleStrike,
     quoteOpening: quoteOpening,
