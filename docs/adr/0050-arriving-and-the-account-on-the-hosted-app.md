@@ -47,4 +47,4 @@ The review found four places where the hosted app said less than it knew, or mor
 - A stored key saved before this reads "hasn't been tried yet" instead of "Ready". That is the truth the finding asked for; saving it again tries it.
 - A provider that is down when a key is saved leaves it `unreachable` until it is saved again. A later slice could try it again from the relay's first successful call; it was not asked for.
 - The popout of the save status now can hold a control, so it takes the pointer and is held open while the keyboard's focus is on that control. Everywhere but the hosted app signed out it is as it was.
-- An invitation link pasted into a tab that already shows the app only changes the fragment and is not read (as before this slice): the page reads the fragment as it loads.
+- An invitation link pasted into a tab that already shows the app only changes the fragment, so nothing reloads. Since 27 December 2026 (stream #259, slice K3; fq-41) the page reads it then too, on `hashchange`, exactly as at a load: checked, taken out of the address bar and the Account tab opened.

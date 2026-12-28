@@ -156,3 +156,16 @@ test('HE-02: the index is headed by the writer\'s name, and its feed is titled w
   assert.match(plain, /<h1>@hazel<\/h1>/);
   assert.match(pageIndex.feed({ handle: 'hazel', origin: 'https://write.example', pages: [] }), /<title>@hazel<\/title>/);
 });
+
+test('K3 (fq-42): a link to the index can be previewed: its writer, what it is and its whole address, each escaped', function () {
+  var page = pageIndex.indexPage({ handle: 'bo', name: 'Bo "B" <Reed>', canonical: 'https://write.example/@bo', pages: [piece()] });
+  var name = 'Bo &quot;B&quot; &lt;Reed&gt;';
+  assert.match(page, /<link rel="canonical" href="https:\/\/write\.example\/@bo" \/>/);
+  [['name', 'description', 'Pieces by ' + name + ', published with Write_On.'], ['name', 'author', name],
+    ['property', 'og:type', 'website'], ['property', 'og:title', name], ['property', 'og:description', 'Pieces by ' + name + ', published with Write_On.'],
+    ['property', 'og:url', 'https://write.example/@bo'], ['name', 'twitter:card', 'summary']].forEach(function (m) {
+    assert.ok(page.indexOf('<meta ' + m[0] + '="' + m[1] + '" content="' + m[2] + '" />\n') !== -1, m[1]);
+  });
+  assert.doesNotMatch(page, /og:image/, 'an index shows no image');
+  assert.doesNotMatch(pageIndex.indexPage({ handle: 'bo', pages: [] }), /og:url|canonical/, 'no address, none said');
+});

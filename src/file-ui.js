@@ -66,7 +66,7 @@
 
     function statusOf(doc) {
       if (!doc) return { file: '', fileBehind: '' };
-      if (!keepsFileOf(doc)) return { file: FileStatus.baseName(doc.filePath), fileBehind: '' };
+      if (!keepsFileOf(doc)) return { file: '', fileBehind: '', fileElsewhere: Boolean(doc.filePath) };
       return FileStatus.status(filed(doc), textOf(doc), failed[doc.id] || '');
     }
 
@@ -82,7 +82,7 @@
       if (document.title !== want) document.title = want;
     }
 
-    /** What the save status names after a save to the app's storage: { file, fileBehind }. */
+    /** What the save status names after a save to the app's storage: { file, fileBehind }, and `fileElsewhere` where its file is never written (fq-09). */
     function saved(doc) {
       var said = statusOf(doc);
       if (doc) behind[doc.id] = Boolean(said.fileBehind);

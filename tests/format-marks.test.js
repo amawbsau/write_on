@@ -79,3 +79,25 @@ test('in Source the marks go round the selection, or come off from round it or i
     assert.equal(source(one[0], one[1]), one[2], one[1] + ' on ' + one[0]);
   });
 });
+
+test('ghosted words are words again, in a take and a note too, reading as they did', function () {
+  [['a {~~b~~} c', 'a b c'], ['{~~a {~~b~~} c', 'a {~~b c'], ['{x {~~y~~} || >z} ^[n {~~m~~}]', '{x y || >z} ^[n m]'], ['no ghost', 'no ghost'],
+    ['{a || \u00a0 || b} ^[{a || \u00a0}]', '{a ||  || b} ^[{a || \u00a0}]'], ['{{~~~~y~~~~} || z}', '{{~~~~y~~~~} || z}'], ['{~~__one__~~}two', '**one**two'], ['{~~2 *~~}3* 4', '2 \\*3\\* 4']].forEach(function (row) {
+    assert.equal(Marks.unghosted(row[0]), row[1], row[0]);
+  });
+  assert.equal(Marks.unghosted('`{~~a~~}`'), '\\`a\\`', 'two marks with no pair until then');
+  assert.equal(Marks.unghosted('x{~~\\~~}[ y'), null, 'the backslash would be lost');
+});
+
+test('a paragraph cut in three: each part reads by itself as it did in the whole', function () {
+  function leaves(md, from, to) {
+    return Marks.read(md).reduce(function (out, leaf) {
+      return out.concat(Array.from(leaf.text, function (c) { return Object.assign({}, leaf, { text: c }); }));
+    }, []).map(function (leaf, i) { return Object.assign(leaf, { chosen: i >= from && i < to }); });
+  }
+  assert.deepEqual(Marks.cutAsShown(leaves('one two three', 4, 7), ['one ', 'two', ' three']), ['one ', 'two', ' three']);
+  assert.deepEqual(Marks.cutAsShown(leaves('2 *3* 4', 0, 1), ['', '2', ' *3 4']), ['', '2', ' *3* 4'], 'written again where it would read otherwise');
+  var slash = Object.assign(leaves('x', 0, 0)[0], { text: '\\[' });
+  assert.deepEqual(Marks.cutAsShown([slash].concat(leaves('y', 0, 1)), ['\\[', 'y', '']), ['\\[', 'y', ''], 'as it was where it can\'t be');
+  assert.deepEqual(Marks.cutAsShown(leaves('one', 3, 3), ['one', '', '']), ['one', '', ''], 'nothing chosen');
+});

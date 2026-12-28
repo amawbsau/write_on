@@ -130,19 +130,25 @@
     return (oldSlugs || []).indexOf(slugOf(slug)) !== -1 ? OLD_ASK : '';
   }
 
+  /** Where the writer's pages are or, before an @name is claimed, will be: a subdomain where the server writes theirs so (fq-42, ADR 0029). */
+  function siteBefore(kept, o) {
+    if (kept.site) return kept.site;
+    var name = kept.handle || handleOf(o.typed) || 'yourname';
+    return kept.siteFor ? kept.siteFor.before + name + kept.siteFor.after : o.origin + '/@' + name;
+  }
+
   /**
    * Before a draft's first publish (HO-13): where its page will be. `kept` is what the server says of my pages
-   * ({ handle, site, pages, oldSlugs }); `o.typed` the @name being typed before one is claimed, `o.chosen` the last
+   * ({ handle, site, siteFor, pages, oldSlugs }); `o.typed` the @name being typed before one is claimed, `o.chosen` the last
    * part as the writer has typed it (null until they do). Gives { prefix, slug, problem, note, old }: `old` is the
    * question to ask before publishing at one of their own old addresses (OQ-13), '' for any other.
    */
   function newAddress(kept, doc, o) {
     var title = String((doc && doc.title) || '').trim();
     var chosen = typeof o.chosen === 'string';
-    var name = kept.handle || handleOf(o.typed) || 'yourname';
     var slug = chosen ? o.chosen : freeSlug(slugFor(title), kept.pages, kept.oldSlugs);
     return {
-      prefix: (kept.site || o.origin + '/@' + name) + '/',
+      prefix: siteBefore(kept, o) + '/',
       slug: slug,
       old: oldAsk(kept.oldSlugs, slug),
       problem: chosen ? slugProblem(o.chosen) : '',
@@ -224,9 +230,11 @@
     return TYPEFACES.some(function (f) { return f.id === id; }) ? id : DEFAULT_TYPEFACE;
   }
 
-  /** With the writer's site, when the server gives one (their subdomain's address, issue #175). */
+  /** With the writer's site, when the server gives one (their subdomain's address, issue #175), or how one is written before their @name is claimed. */
   function withSite(out, json) {
+    var around = json.siteFor || {};
     if (json.site) out.site = json.site;
+    if (typeof around.before === 'string' && typeof around.after === 'string') out.siteFor = { before: around.before, after: around.after };
     return out;
   }
 
@@ -366,12 +374,20 @@
     return failed;
   }
 
-  /** Publishes: { ok, page, created }, or why not. An address that can't be one isn't sent. */
+  /** What the tab says once published: a drawing that went as the plain PNG, its SVG not one the server keeps, is said too (docs/adr/0077). */
+  function publishedLine(created, plain) {
+    var line = created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.';
+    if (!plain) return line;
+    return line + (plain === 1 ? ' One drawing went as a plain picture, so it won’t' : ' ' + plain + ' drawings went as plain pictures, so they won’t') + ' follow a reader’s dark mode.';
+  }
+
+  /** Publishes: { ok, page, created, plainDrawings? }, or why not. An address that can't be one isn't sent. */
   function publish(api, sent) {
     if (slugProblem(sent.slug)) return Promise.resolve({ ok: false, signedOut: false, about: 'address', message: SLUG_FORM });
     return api.post(ROUTE, sent).then(function (result) {
       var a = Account.answer(result, [200, 201]);
-      return a.ok && 'page' in a.json ? { ok: true, page: a.json.page, created: result.status === 201 } : publishFailed(result);
+      if (!a.ok || !('page' in a.json)) return publishFailed(result);
+      return Object.assign({ ok: true, page: a.json.page, created: result.status === 201 }, a.json.plainDrawings ? { plainDrawings: a.json.plainDrawings } : {});
     });
   }
 
@@ -418,6 +434,12 @@
   /** A page's address: the server's, when it gives one (a writer's subdomain, issue #175), else its path here. */
   function addressOf(page, origin) {
     return page.address || origin + page.path;
+  }
+
+  /** Above the preview (fq-42): the page's address, or the one a first publish would have (`shown`: newAddress); '' while that can't be one. */
+  function previewAddress(page, origin, shown) {
+    if (page) return (page.state === 'published' ? 'Published at ' : 'Will be published at ') + addressOf(page, origin);
+    return shown.problem ? '' : 'Will be published at ' + shown.prefix + slugOf(shown.slug);
   }
 
   /** What the tab says of a draft's page, and which buttons it offers; `changed` is whether the draft has moved on since (HE-01). */
@@ -496,6 +518,8 @@
     behind: behind,
     metaFields: metaFields,
     previewDoc: previewDoc,
+    previewAddress: previewAddress,
+    publishedLine: publishedLine,
     claim: claim,
     publish: publish,
     unpublish: unpublish,

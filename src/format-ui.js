@@ -39,10 +39,6 @@
     return rest.toString().replace(NO_WIDTH, '').length === 0;
   }
 
-  function isSamePlace(a, b) {
-    return a.startContainer === b.startContainer && a.startOffset === b.startOffset && a.endContainer === b.endContainer && a.endOffset === b.endOffset;
-  }
-
   function putCaret(node, offset) {
     var range = document.createRange();
     range.setStart(node, offset);
@@ -101,13 +97,7 @@
       app.scheduleSave();
     }
 
-    /** The words chosen now. The browser says a selection moved a moment after it has, and a key can come first: then the app still holds the last. */
-    function chosenWords() {
-      var held = state.selectionState;
-      var sel = window.getSelection();
-      if (held && held.range && sel.rangeCount && !isSamePlace(held.range, sel.getRangeAt(0))) app.updateSelectionToolbar();
-      return state.selectionState || app.expandCaretToWordIfCollapsed();
-    }
+    function chosenWords() { return app.chosenNow() || app.expandCaretToWordIfCollapsed(); }
 
     /** The caret in a paragraph with nothing selected: { range, editable }, or null. */
     function caretAlone() {

@@ -346,6 +346,18 @@
   }
 
   /**
+   * Whether the paragraph written before + ghosted `words` + after reads back so: the ghost's marks have no
+   * escape either, so a ~~} in the words would end it early, and a {~~ before it begin it there.
+   */
+  function newGhostHolds(before, words, after) {
+    function read(md) {
+      return parseInlineTokens(md).map(function (tok) { return [tok.kind, serializeInlineTokens([tok])]; });
+    }
+    var ghost = serializeInlineTokens([{ kind: 'ghost', text: words }]);
+    return JSON.stringify(read(before + ghost + after)) === JSON.stringify(read(before).concat([['ghost', ghost]], read(after)));
+  }
+
+  /**
    * Resolve a raw inline variant string to settled clean Markdown text:
    * - picks only the active option from inline alternatives
    * - strips ghosted spans cleanly without leaving doubled spaces or stray space before punctuation
@@ -1197,6 +1209,7 @@
     serializeInlineTokens: serializeInlineTokens,
     takeHolds: takeHolds,
     newTakesHold: newTakesHold,
+    newGhostHolds: newGhostHolds,
     resolveInlineClean: resolveInlineClean,
     parseInlineRuns: parseInlineRuns,
     linkRuns: InlineRuns.linkRuns,

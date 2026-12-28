@@ -401,11 +401,11 @@
   var clearMultiBlockSelection = selectionUi.clearMultiBlockSelection;
   var deleteMultiSelectedBlocks = selectionUi.deleteMultiSelectedBlocks;
   var expandCaretToWordIfCollapsed = selectionUi.expandCaretToWordIfCollapsed;
-  var makeInlineAltFromSelection = selectionUi.makeInlineAltFromSelection;
   var positionFloatingElement = selectionUi.positionFloatingElement;
   var toggleGhostBlock = selectionUi.toggleGhostBlock;
   var updateSelectionToolbar = selectionUi.updateSelectionToolbar;
   Object.assign(appContext, {
+    chosenNow: selectionUi.chosenNow,
     clearBrowserSelection: selectionUi.clearBrowserSelection,
     clearMultiBlockSelection: clearMultiBlockSelection,
     deleteMultiSelectedBlocks: deleteMultiSelectedBlocks,
@@ -414,7 +414,7 @@
     getMultiSelectedText: selectionUi.getMultiSelectedText,
     ghostInlineSelection: selectionUi.ghostInlineSelection,
     ghostSelectionOrActiveBlock: selectionUi.ghostSelectionOrActiveBlock,
-    makeInlineAltFromSelection: makeInlineAltFromSelection,
+    makeInlineAltFromSelection: selectionUi.makeInlineAltFromSelection,
     positionFloatingElement: positionFloatingElement,
     refreshMultiBlockSelectionClasses: selectionUi.refreshMultiBlockSelectionClasses,
     setMultiBlockSelection: selectionUi.setMultiBlockSelection,
@@ -824,7 +824,7 @@
       // The file the draft is kept in, and whether it holds these words (slice U10; EL-02, src/file-ui.js).
       var kept = fileUi.saved(doc);
       showSave(localOk ? 'saved' : 'recovery', kept.file || (localOk ? 'Saved locally' : 'Saved on this device'),
-        localOk ? recoveryUi.note() : 'Primary storage was unavailable; a recovery copy was saved.', { at: Date.now(), file: kept.file, fileBehind: kept.fileBehind });
+        localOk ? recoveryUi.note() : 'Primary storage was unavailable; a recovery copy was saved.', Object.assign({ at: Date.now() }, kept));
       accountUi.syncSoon();
       noteDraftsSaved();
       return true;
@@ -3040,7 +3040,7 @@
   }
 
   // Command palette (Ctrl+K / Cmd+K): the registry in src/commands.js, grouped and fuzzy-matched.
-  var palette = { results: [], index: -1 };
+  var palette = { results: [], index: -1, backToPlace: null };
 
   function inFormField() {
     var ae = document.activeElement;
@@ -3125,11 +3125,7 @@
     undo: performUndo,
     redo: performRedo,
     publishBlog: function () { openPublishModal('ghost'); },
-    inlineAlt: function () {
-      var selInfo = state.selectionState || expandCaretToWordIfCollapsed();
-      if (selInfo) makeInlineAltFromSelection(selInfo);
-      else if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
-    },
+    inlineAlt: selectionUi.takeOfChosen,
     paragraphAlt: function () {
       if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
     },
@@ -3190,6 +3186,7 @@
       return;
     }
     if (Commands.changesText(cmd) && finishUi.refuses()) return;
+    if (Commands.actsOnPage(cmd) && selectionUi.refusesInSource()) return;
     if (cmd.run) {
       commandActions[cmd.run]();
       return;
@@ -3338,6 +3335,7 @@
     }
     if (activeModalContext) return;
     closeAllPopoversExcept(null);
+    palette.backToPlace = selectionUi.keepPlace(); // a command chosen here acts on what was chosen before its field had the focus
     el('paletteInput').value = '';
     renderPalette();
     openAccessibleModal('commandPalette', document.activeElement);
@@ -3348,6 +3346,7 @@
     var cmd = palette.results[index];
     if (!cmd) return;
     closeAccessibleModal('commandPalette');
+    palette.backToPlace();
     runCommand(cmd);
   }
 
@@ -3871,6 +3870,7 @@
 
     // Publish Studio
     pagesUi.bind();
+    accountHoldsUi.bind();
     publishUi.bind();
     finishUi.bind();
     sourceCardsUi.bind();
@@ -4477,7 +4477,7 @@
   appContext.sourceCardsUi = sourceCardsUi;
   globalThis.WriteOnReadwisePickerUi.install(appContext);
   // Starting (src/starting-ui.js): the first launch's line, and the caret put back when a place closes.
-  Object.assign(appContext, { startTour: startTour, skipToPage: skipToPage });
+  Object.assign(appContext, { startTour: startTour, endTour: endTour, skipToPage: skipToPage });
   var startingUi = globalThis.WriteOnStartingUi.install(appContext);
   // The quiet page (src/quiet-page-ui.js, ADR 0068): the resting bar, the room under the line, the draft's foot.
   Object.assign(appContext, {
@@ -4523,6 +4523,10 @@
   appContext.hostedUi = hostedUi;
   appContext.draftSpan = draftSpan;
   var pagesUi = globalThis.WriteOnPagesUi.install(appContext);
+  // What the account holds, and Sync now, in Settings' Account tab (src/account-holds-ui.js, HE-06).
+  appContext.pagesHeld = pagesUi.held;
+  var accountHoldsUi = globalThis.WriteOnAccountHoldsUi.install(appContext);
+  appContext.hosted.renderHolds = accountHoldsUi.render;
   // A table's cells and its tools in the block menu (src/table-ui.js, ADR 0053).
   var tableUi = globalThis.WriteOnTableUi.install(appContext);
   // Words dragged into the draft and within it (src/drop-ui.js).
