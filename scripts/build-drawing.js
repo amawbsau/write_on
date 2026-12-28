@@ -25,13 +25,13 @@ var FONTS = {
   Assistant: { licence: 'SIL OFL 1.1', copyright: 'Copyright 2020 The Assistant Project Authors (https://github.com/hafontia/Assistant)', source: 'the font\'s own licence record; google/fonts ofl/assistant/OFL.txt' },
   Cascadia: { licence: 'SIL OFL 1.1', copyright: 'Copyright (c) 2019 - Present, Microsoft Corporation, with Reserved Font Name Cascadia Code', source: 'microsoft/cascadia-code LICENSE' },
   ComicShanns: { licence: 'MIT', copyright: 'Copyright (c) 2018 Shannon Miwa and contributors', source: 'the font\'s own copyright record; shannpersand/comic-shanns LICENSE' },
+  Excalifont: { licence: 'SIL OFL 1.1', copyright: 'Copyright (c) 2024 by Excalidraw', source: 'https://plus.excalidraw.com/excalifont, read 27 December 2026' },
   Lilita: { licence: 'SIL OFL 1.1', copyright: 'Copyright (c) 2011 Juan Montoreano (juan@remolacha.biz), with Reserved Font Name Lilita', source: 'google/fonts ofl/lilitaone/OFL.txt' },
   Nunito: { licence: 'SIL OFL 1.1', copyright: 'Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito)', source: 'google/fonts ofl/nunito/OFL.txt' },
   Virgil: { licence: 'SIL OFL 1.1', copyright: 'Copyright (c) 2021 - Present, Ellinor Rapp, with Reserved Font Name Virgil', source: 'the font\'s own licence record; excalidraw/virgil LICENSE.md' }
 };
 // Left out, and why (ADR 0044).
 var FONTS_LEFT_OUT = {
-  Excalifont: 'its file says "All rights reserved" and no licence for it could be established',
   Liberation: 'the file is Liberation Sans 1.05, older than the OFL release, and says only "the license agreement under which you accepted" it',
   Xiaolai: '13 MB of CJK glyphs'
 };

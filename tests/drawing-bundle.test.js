@@ -64,12 +64,12 @@ test('a package under a licence that is not on the list stops the build', functi
 });
 
 test('only fonts under the SIL OFL 1.1 or MIT are shipped; the rest are left out, each with its reason', function () {
-  assert.deepEqual(Object.keys(manifest.fonts).sort(), ['Assistant', 'Cascadia', 'ComicShanns', 'Lilita', 'Nunito', 'Virgil']);
+  assert.deepEqual(Object.keys(manifest.fonts).sort(), ['Assistant', 'Cascadia', 'ComicShanns', 'Excalifont', 'Lilita', 'Nunito', 'Virgil']);
   Object.keys(manifest.fonts).forEach(function (family) {
     assert.match(manifest.fonts[family].licence, /^(SIL OFL 1\.1|MIT)$/, family);
     assert.ok(manifest.fonts[family].copyright && manifest.fonts[family].source, family + ' names its copyright and where its licence was read');
   });
-  assert.deepEqual(Object.keys(manifest.fontsLeftOut).sort(), ['Excalifont', 'Liberation', 'Xiaolai']);
+  assert.deepEqual(Object.keys(manifest.fontsLeftOut).sort(), ['Liberation', 'Xiaolai']);
   var families = fs.readdirSync(path.join(ROOT, 'node_modules', '@excalidraw', 'excalidraw', 'dist', 'prod', 'fonts')).sort();
   assert.deepEqual(families, Object.keys(manifest.fonts).concat(Object.keys(manifest.fontsLeftOut)).sort(), 'every font family in Excalidraw\'s package is either shipped or left out by name');
 });
@@ -77,7 +77,8 @@ test('only fonts under the SIL OFL 1.1 or MIT are shipped; the rest are left out
 test('a shipped font\'s address becomes the font itself, a font left out becomes no font, and the CDN is pointed nowhere', function () {
   var shipped = builder.inlineFonts('url("./fonts/Virgil/Virgil-Regular.woff2")');
   assert.match(shipped, /^url\("data:font\/woff2;base64,[A-Za-z0-9+/]{1000,}=*"\)$/);
-  assert.equal(builder.inlineFonts('var a="./fonts/Excalifont/Excalifont-Regular-349fac6ca4700ffec595a7150a0d1e1d.woff2";'), 'var a="data:font/woff2;base64,";');
+  assert.match(builder.inlineFonts('var a="./fonts/Excalifont/Excalifont-Regular-349fac6ca4700ffec595a7150a0d1e1d.woff2";'), /^var a="data:font\/woff2;base64,[A-Za-z0-9+/]{1000,}=*";$/);
+  assert.equal(builder.inlineFonts('var a="./fonts/Liberation/anything.woff2";'), 'var a="data:font/woff2;base64,";');
   assert.equal(builder.inlineFonts('var a="./fonts/Xiaolai/anything.woff2";'), 'var a="data:font/woff2;base64,";');
 });
 
