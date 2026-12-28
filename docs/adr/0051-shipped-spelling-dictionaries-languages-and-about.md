@@ -68,3 +68,15 @@ In the desktop app Settings says "Closing Write_On forgets API, Ghost and Linked
 - `window-prefs.json` holds one more field, `spellLanguages`. A profile from before this has none and starts as a new one does. Chromium's own `Preferences` file in the profile also records the languages, as it always did.
 - Dictionaries Chromium downloaded into a profile before this (for a language no longer asked for) stay there unused.
 - What ADR 0003 allows main to read grows by its own shipped files under `dictionaries/` and `drawing/THIRD-PARTY-LICENSES.txt`; what it writes, by the copies in the profile's `Dictionaries` folder. The page names none of these paths.
+
+## Amendment, 27 December 2026: the dictionaries' suggestions in the page's right-click menu (fq-08 A)
+
+**Status: decided by the owner, 27 December 2026 (stream #259, slice K2); the detail decided by Claude and easy to undo.**
+
+What the app did: the page's own right-click menu had a place for the dictionary's suggestions and main sent them, but the page stopped each right-click (`preventDefault`), and Chromium looks a word up only for one that is let go on. So `context-menu` never reached main from the draft, and the menu showed the page's own short list of slips (`src/spellcheck.js`), or nothing. The native menu (Shift and a right-click) had no word to offer for either.
+
+- **In the desktop app the page lets a right-click in the draft go on.** Electron draws no menu of its own, so the page's is still the only one. Main sends the word and up to five suggestions as before, and the menu shows them first. Nothing is fetched, no channel is new, `electron/` is unchanged for this.
+- **The caret goes back.** Chromium selects the misspelt word as it looks it up; with nothing selected before, the page puts the caret back where the pointer was, so Esc and a key do not type over the word.
+- **The native menu is asked for once main has the word pointed at**, or it would offer the last word's suggestions.
+- In a browser nothing changes: the page's menu stands in for the browser's, whose suggestions a page cannot read.
+- Known limit: words typed in the first moment of a start, before Chromium has read the dictionary, are checked when their paragraph is next typed in.

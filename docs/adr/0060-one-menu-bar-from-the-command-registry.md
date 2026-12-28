@@ -44,7 +44,7 @@ The registry is logic in `src/`, built into `write_on.html`. Main cannot `requir
 - The menu bar is the page's a moment after the window is shown, not before; the journeys wait for it.
 - A page that sent nonsense would get the short menu, or a bar of commands that only run in that page. Open Recent and Quit stay reachable whatever it sends.
 - `src/app.js` still hears main's older action names; main now sends only `open-md` of them (a file handed over). The rest are dead until the Page lane removes them.
-- Settings' Shortcuts list shows the registry's `keys`, not `desktopKeys`: Ctrl+N and the zoom keys are in the menu bar but not in that list.
+- Settings' Shortcuts list shows the registry's `keys`, not `desktopKeys`: Ctrl+N and the zoom keys are in the menu bar but not in that list. *(Amended 27 December 2026, stream #259, slice K2, fq-43 A: in the desktop app it lists them, `Commands.shortcuts(list, desktop)`; in a browser, which keeps those keys for itself, it doesn't. The page's File menu has Open Recent: ADR 0057's amendment.)*
 - Zoom is kept by Chromium for the page's origin, as before; a stored half-step from the old 0.5-level steps is moved to the nearest step at the next change.
 - On macOS (not shipped) the bar would register its accelerators whatever `registerAccelerator` says, and the system would take them before the page: still once each.
 - A second window action that the page can call often (`goalProgress`) is bounded by the page sending only a changed fraction.

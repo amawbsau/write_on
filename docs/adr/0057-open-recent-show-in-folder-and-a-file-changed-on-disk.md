@@ -50,7 +50,7 @@ The rule so far (ADR 0003's amendment of 20 December, ADR 0043): main reads a fi
 - The check runs when the window regains focus, not while it has it: a file changed while the writer is typing is noticed the next time they come back.
 - A draft kept in a file but not shown is not looked at. When it is shown and the window next regains focus, it is.
 - Load when the draft had no changes of its own leaves two drafts of the same file in the library, the older reading "not updated". Replacing in place was not chosen: it would discard a draft without the writer asking. *(The owner has since chosen it for that one case: ADR 0058.)*
-- Open Recent is in the app's menu bar only (Alt brings it where the bar is hidden); the page's own File & Export menu does not list it, because the page cannot read the list.
+- Open Recent is in the app's menu bar only (Alt brings it where the bar is hidden); the page's own File & Export menu does not list it, because the page cannot read the list. *(Amended 27 December 2026, below.)*
 - The Windows taskbar's jump list (EE-01 B) was not chosen: nothing is handed to Windows.
 
 ## Amendment, 25 December 2026: after a restart, a path in Open Recent is trusted for reading (OQ-30 B)
@@ -82,3 +82,10 @@ After a restart main had been given nothing, so a draft kept in a file had no Sh
 - Main reads `window-prefs.json` once more at each `activeFile`, focus and Show in folder (the list is not cached, so Clear holds at once).
 - `disk-check.js`'s `takeChanged()` now answers `{ filePath, given }`; `createKnownFiles(fs, listed)` is passed the list's lookup. No channel and no bridge method was added; `electron/preload.js` is unchanged.
 
+## Amendment, 27 December 2026: the page's File menu opens the same list (fq-43 A)
+
+**Status: decided by the owner, 27 December 2026 (stream #259, slice K2); how, decided by Claude and easy to undo.**
+
+22. **The page's File menu has Open Recent, and main draws the list.** The row asks `windowAction('openRecent', { x, y })`; main pops up the very submenu the menu bar has (`recentMenu()`), there, and answers what is chosen in it itself. The page gives a place and is told nothing of the list; a file chosen reaches it as one chosen in the menu bar does (`openHandedFile`). So decisions 1, 2 and 18 stand, no channel reads the list (`tests/architecture.test.js` still says so), and a file chosen there is *given*, saved without asking, because the writer chose it in main's own menu.
+23. **Why not a list drawn by the page.** The page would then hold the paths, and would name one to be opened. Either that made the file given, and a page run by an attacker could have a listed file written without a dialog (decision 20 refuses exactly that), or it did not, and the same words in two menus would do two things at the next Ctrl+S.
+- `writeon:windowAction` gains one action; `electron/preload.js` is unchanged.

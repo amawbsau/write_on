@@ -1839,7 +1839,8 @@ function titleBarFacts(win) {
 async function widenWindow(s) {
   await s.app.evaluate(function (electron) { electron.BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1600, height: 800 }); });
   // The bar has taken the new width too: under Windows' caption buttons its end follows a moment later.
-  await s.win.waitForFunction(function () { return document.querySelector('.wo-topbar-right').getBoundingClientRect().right >= 1400; });
+  // It ends before the window's buttons and the 120 px beside them that are always bare (fq-06).
+  await s.win.waitForFunction(function () { return document.querySelector('.wo-topbar-right').getBoundingClientRect().right >= 1300; });
 }
 
 /**
@@ -2359,5 +2360,411 @@ test('a draft loads nothing in the desktop app: pictures and pages kept elsewher
   } finally {
     await s.app.close();
     ear.close();
+  }
+});
+
+// Slice K2 of stream #259 (27 December 2026): the owner's last answers for the desktop app.
+
+/** The middle of `word` in the draft's paragraph. */
+function placeOfWord(win, word) {
+  return win.evaluate(function (wanted) {
+    var walker = document.createTreeWalker(document.querySelector('.wo-block[data-type="p"] .wo-editable'), NodeFilter.SHOW_TEXT);
+    var node = walker.nextNode();
+    while (node.nodeValue.indexOf(wanted) === -1) node = walker.nextNode();
+    var range = document.createRange();
+    range.setStart(node, node.nodeValue.indexOf(wanted));
+    range.setEnd(node, node.nodeValue.indexOf(wanted) + wanted.length);
+    var box = range.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  }, word);
+}
+
+function spellingRows(win) {
+  return win.locator('#ctxSpellSection:not(.wo-hidden) .wo-ctx-spell-suggestion').allTextContents();
+}
+
+/**
+ * Right-click `word` until the shipped dictionary offers `wanted`. Words typed before it is read, a
+ * moment after the start, are checked when the paragraph is next typed in: so type on, as a writer does.
+ */
+async function suggestionsFor(win, word, wanted) {
+  var rows = [];
+  for (var i = 0; i < 40 && rows.indexOf(wanted) === -1; i += 1) {
+    await win.keyboard.press('Escape');
+    if (i) {
+      await win.keyboard.press('Control+End');
+      await win.keyboard.type('a ');
+      await pause(process.platform === 'win32' ? 1000 : 200); // Windows' own speller takes longer (waitForMisspelt)
+    }
+    var at = await placeOfWord(win, word);
+    await win.mouse.click(at.x, at.y, { button: 'right' });
+    await win.waitForSelector('#contextMenu:not(.wo-hidden)');
+    await pause(250);
+    rows = await spellingRows(win);
+  }
+  return rows;
+}
+
+test('a right-click on a misspelt word in the draft offers the shipped dictionary\'s suggestions in the page\'s own menu; one replaces the word, in one Undo, and nothing is fetched (fq-08)', { skip: needsDisplay && 'no display' }, async function () {
+  var proxy = await refusingProxy();
+  var s = await launch(null, null, [proxy.arg]);
+  try {
+    await s.win.keyboard.type('Walks');
+    await s.win.keyboard.press('Enter');
+    await s.win.keyboard.type('Along the towpathh in the light. ');
+    // A word the page's own short list of slips doesn't know: only Chromium's dictionary does.
+    var rows = await suggestionsFor(s.win, 'towpathh', 'towpath');
+    assert.equal(rows[0], 'towpath', rows.join(', '));
+    assert.match(await s.win.textContent('#ctxSpellAddDictLabel'), /^Add "towpathh"/);
+    // Chromium selects the word it looks up: Esc and a key must not type over it.
+    assert.equal(await s.win.evaluate(function () { return String(window.getSelection()); }), '');
+
+    // Shift asks for the native menu: it is about the word pointed at now, not the one before.
+    await s.win.keyboard.press('Escape');
+    await s.app.evaluate(function (electron) {
+      globalThis.__native = [];
+      var real = electron.Menu.buildFromTemplate;
+      electron.Menu.buildFromTemplate = function (template) {
+        globalThis.__native.push(template.map(function (i) { return i.label || i.role || '-'; }));
+        electron.Menu.buildFromTemplate = real;
+        return { popup: function () {} };
+      };
+    });
+    var right = await placeOfWord(s.win, 'light');
+    await s.win.keyboard.down('Shift');
+    await s.win.mouse.click(right.x, right.y, { button: 'right' });
+    await s.win.keyboard.up('Shift');
+    await pause(400);
+    var native = await s.app.evaluate(function () { return globalThis.__native; });
+    assert.equal(native.length, 1, 'the native menu, once');
+    assert.equal(native[0].indexOf('towpath'), -1, native[0].join(', '));
+
+    await s.win.mouse.click(right.x, right.y); // Shift had stretched the selection over both words
+    assert.equal((await suggestionsFor(s.win, 'towpathh', 'towpath'))[0], 'towpath');
+    await s.win.locator('.wo-ctx-spell-suggestion', { hasText: /^towpath$/ }).click();
+    assert.match(await s.win.textContent('.wo-block[data-type="p"] .wo-editable'), /^Along the towpath in the light\./);
+    await s.win.keyboard.press('Control+z');
+    await s.win.waitForFunction(function () { return /towpathh/.test(document.querySelector('.wo-block[data-type="p"] .wo-editable').textContent); });
+    assert.deepEqual(proxy.asked, [], 'nothing was asked of the network');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+    proxy.close();
+  }
+});
+
+var STRIP = 120;
+
+/**
+ * The strip beside the window's buttons: what is found at points all along it, and whether each
+ * drags; where the buttons start; and any two of the bar's own controls that overlap.
+ */
+function stripFacts(win) {
+  return win.evaluate(function (strip) {
+    function region(node) {
+      var style = getComputedStyle(node);
+      return style.getPropertyValue('-webkit-app-region') || style.webkitAppRegion;
+    }
+    var overlay = document.documentElement.classList.contains('wo-titlebar-overlay');
+    var buttons = overlay ? navigator.windowControlsOverlay.getTitlebarAreaRect().right : document.getElementById('minWinMinBtn').getBoundingClientRect().left;
+    var focus = document.documentElement.getAttribute('data-chrome') === 'minimal';
+    var row = (focus ? document.querySelector('.wo-frameless-drag') : document.querySelector('.wo-topbar')).getBoundingClientRect();
+    var middle = row.top + row.height / 2;
+    var bad = [];
+    for (var x = buttons - strip + 1; x < buttons; x += 7) {
+      [middle - 8, middle, middle + 8].forEach(function (y) {
+        var hit = document.elementFromPoint(x, y);
+        if (!hit || hit.closest('button, input, a') || region(hit) !== 'drag') bad.push(Math.round(x) + ',' + Math.round(y) + ' ' + (hit && (hit.id || hit.className)));
+      });
+    }
+    var shown = Array.prototype.filter.call(document.querySelectorAll('.wo-topbar button, .wo-topbar input'), function (n) {
+      return n.checkVisibility() && !n.closest('.wo-menu, .wo-win-controls') && n.getBoundingClientRect().width > 0;
+    }).map(function (n) { return { id: n.id || n.textContent.trim(), box: n.getBoundingClientRect() }; }).sort(function (a, b) { return a.box.left - b.box.left; });
+    var crowded = shown.filter(function (c, i) { return i && c.box.left < shown[i - 1].box.right - 0.5; }).map(function (c) { return c.id; });
+    var modes = Array.prototype.filter.call(document.querySelectorAll('#viewModeSwitch [role="radio"]'), function (n) {
+      var box = n.getBoundingClientRect();
+      var hit = box.width && document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return Boolean(hit && hit.closest('[role="radio"]') === n);
+    }).map(function (n) { return n.getAttribute('data-mode'); });
+    return { modes: modes, bad: bad, crowded: crowded, buttons: Math.round(buttons), width: window.innerWidth, title: Math.round(document.getElementById('docTitleInput').getBoundingClientRect().width) };
+  }, STRIP);
+}
+
+async function setWidth(s, width) {
+  await s.app.evaluate(function (electron, w) { electron.BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: w, height: 640 }); }, width);
+  await s.win.waitForFunction(function (w) {
+    var end = document.querySelector('.wo-topbar-right').getBoundingClientRect().right;
+    return Math.abs(window.innerWidth - w) <= 20 && end <= w - 200 && end >= w - 340;
+  }, width);
+}
+
+function chooseTheme(win, theme) {
+  return win.evaluate(function (id) {
+    document.getElementById('settingsBtn').click();
+    document.querySelector('#settingTheme input[value="' + id + '"]').click();
+    document.getElementById('saveSettingsBtn').click();
+  }, theme);
+}
+
+/** Between 1260 and 1459 px what left the bar is in More: the words and their target, and Source. */
+async function assertMoreHasTheRest(s) {
+  await setWidth(s, 1280);
+  await s.win.click('#mobileMoreBtn');
+  var rows = await s.win.evaluate(function () {
+    return Array.prototype.filter.call(document.querySelectorAll('#mobileActions button'), function (b) { return b.checkVisibility(); }).map(function (b) { return b.textContent.trim(); });
+  });
+  assert.deepEqual(rows, ['Words & target', 'Source']);
+  await s.win.click('#mobileStatsBtn');
+  await s.win.waitForSelector('#targetWordsInput', { state: 'visible' });
+  var box = await s.win.locator('#statsPopover').boundingBox();
+  assert.ok(box.x >= 0 && box.x + box.width <= 1280, 'the count opens in the window ' + JSON.stringify(box));
+  await s.win.keyboard.press('Escape');
+  await s.win.locator('.wo-editable').first().click();
+  await s.win.waitForSelector('#targetWordsInput', { state: 'hidden' });
+}
+
+var LARGEST_TEXT = 23;
+
+/** Settings › Appearance › Text size, which the bar's words follow a step at a time. */
+function setTextSize(win, size) {
+  return win.evaluate(function (px) {
+    var range = document.getElementById('settingFontSize');
+    range.value = String(px);
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    range.dispatchEvent(new Event('change', { bubbles: true }));
+    if (Number(range.value) !== px) throw new Error('the text size is ' + range.value);
+  }, size);
+}
+
+async function assertStripAtEveryWidth(s, how) {
+  await onTheSample(s.win); // its counts beside Lab, Overflow and Sources: the fullest bar
+  for (var theme of ['light', 'jason-midnight', 'gwilym-light']) {
+    await chooseTheme(s.win, theme);
+    for (var textSize of [19, LARGEST_TEXT]) {
+      await setTextSize(s.win, textSize);
+      for (var width of [1700, 1620, 1619, 1536, 1460, 1459, 1440, 1366, 1280, 1260, 1259, 1000, 961, 960, 720]) {
+        await setWidth(s, width);
+        var facts = await stripFacts(s.win);
+        var at = how + ', ' + theme + ', text at ' + textSize + ', ' + width + ' px: ';
+        assert.deepEqual(facts.bad, [], at + 'the strip beside the window\'s buttons is bare and drags');
+        assert.deepEqual(facts.crowded, [], at + 'no control over another');
+        assert.ok(facts.title >= 72, at + 'the title has ' + facts.title + ' px');
+        // The way into Review is the last thing the strip may cost: here down to a 1280 px window's page on Windows.
+        if (width >= 1260) assert.deepEqual(facts.modes, ['write', 'edits', 'review'], at + 'the view switch is in the bar and takes a press');
+      }
+    }
+    await setTextSize(s.win, 19);
+    // Under 961 px the bar scrolls sideways when it must: nothing goes under the strip.
+    await s.win.evaluate(function () { document.querySelector('.wo-topbar').scrollLeft = 1000; });
+    assert.deepEqual((await stripFacts(s.win)).bad, [], how + ', ' + theme + ', scrolled');
+  }
+  await chooseTheme(s.win, 'light');
+  await assertMoreHasTheRest(s);
+}
+
+async function assertStripInFocusMode(s, how) {
+  await s.win.keyboard.press('Control+Shift+M');
+  await s.win.waitForSelector('#minimalHud:not(.wo-hidden)');
+  for (var theme of ['light', 'jason-midnight']) {
+    await chooseTheme(s.win, theme);
+    for (var width of [1280, 720]) {
+      await s.app.evaluate(function (electron, w) { electron.BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: w, height: 640 }); }, width);
+      await s.win.waitForFunction(function (w) { return Math.abs(window.innerWidth - w) <= 20; }, width);
+      await pause(200);
+      assert.deepEqual((await stripFacts(s.win)).bad, [], how + ', focus mode, ' + theme + ' at ' + width + ' px');
+      assert.equal(await s.win.evaluate(function () {
+        var box = document.getElementById('minExpandChromeBtn').getBoundingClientRect();
+        var hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        return Boolean(hit && hit.closest('#minExpandChromeBtn'));
+      }), true, how + ', ' + theme + ' at ' + width + ' px: "Leave focus" takes a press');
+    }
+  }
+}
+
+test('with the frame hidden, 120 px beside the window\'s own buttons are bare to drag by at every width, in focus mode too; the buttons are large and named (fq-06, EL-17)', { skip: needsDisplay && 'no display' }, async function () {
+  var userData = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-electron-'));
+  fs.writeFileSync(path.join(userData, 'window-prefs.json'), JSON.stringify({ frameless: true }));
+  var s = await launch(userData);
+  try {
+    await s.win.waitForFunction(function () { return document.documentElement.classList.contains('wo-frameless'); });
+    await assertStripAtEveryWidth(s, 'frame hidden');
+    var group = s.win.getByRole('group', { name: 'Window controls' });
+    for (var name of ['Minimise', 'Maximise', 'Close window']) {
+      var box = await group.getByRole('button', { name: name, exact: true }).boundingBox();
+      assert.ok(box.width >= 46 && box.height >= 32, name + ' is ' + box.width + ' by ' + box.height);
+    }
+    // Maximised, by whatever means, the same button is Restore.
+    await s.app.evaluate(function (electron) {
+      var w = electron.BrowserWindow.getAllWindows()[0];
+      w.isMaximized = function () { return Boolean(globalThis.__maximised); }; // the test's display has no window manager to maximise with
+      globalThis.__maximised = true;
+      w.setBounds({ x: 0, y: 0, width: 1200, height: 700 });
+    });
+    await group.getByRole('button', { name: 'Restore', exact: true }).waitFor();
+    await s.app.evaluate(function (electron) {
+      globalThis.__maximised = false;
+      electron.BrowserWindow.getAllWindows()[0].setBounds({ x: 0, y: 0, width: 1100, height: 700 });
+    });
+    await group.getByRole('button', { name: 'Maximise', exact: true }).waitFor();
+    await assertStripInFocusMode(s, 'frame hidden');
+    // Beside an open panel in a narrow window, the buttons are not under it.
+    await s.win.evaluate(function () { window.WriteOnApp.toggleLabDrawer(true); });
+    await pause(200);
+    for (var theme of ['light', 'jason-midnight']) {
+      await chooseTheme(s.win, theme);
+      assert.equal(await s.win.evaluate(function () {
+        return ['minWinMinBtn', 'minWinMaxBtn', 'minWinCloseBtn'].every(function (id) {
+          var b = document.getElementById(id).getBoundingClientRect();
+          var hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+          return Boolean(hit && hit.closest('#' + id));
+        });
+      }), true, theme + ': each takes a press beside the Lab');
+    }
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('as Windows 11, 120 px beside Windows\' own buttons are bare to drag by at every width, in focus mode too, and an open panel\'s Close is clear of them (fq-06)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch(null, AS_WINDOWS_11);
+  try {
+    await s.win.waitForFunction(function () { return document.documentElement.classList.contains('wo-titlebar-overlay'); });
+    await assertStripAtEveryWidth(s, 'as Windows 11');
+    await assertStripInFocusMode(s, 'as Windows 11');
+    for (var theme of ['light', 'jason-midnight']) {
+      await chooseTheme(s.win, theme);
+      await s.win.evaluate(function () { window.WriteOnApp.toggleLabDrawer(true); });
+      await pause(200);
+      var panel = await s.win.evaluate(function () {
+        var drawer = document.getElementById('labDrawer').getBoundingClientRect();
+        return { close: document.getElementById('closeLabBtn').getBoundingClientRect().top, foot: drawer.bottom, caption: navigator.windowControlsOverlay.getTitlebarAreaRect().bottom, height: window.innerHeight };
+      });
+      assert.ok(panel.close >= panel.caption, theme + ': the Lab\'s Close is under Windows\' buttons ' + JSON.stringify(panel));
+      assert.ok(panel.foot <= panel.height + 1, theme + ': the Lab ends in the window ' + JSON.stringify(panel));
+    }
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('when the frame is hidden or shown the old window stays until the new one shows, and words typed in it meanwhile are kept (fq-07)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  try {
+    await s.win.keyboard.type('Slow walks');
+    await s.win.keyboard.press('Enter');
+    await s.win.keyboard.type('First words.');
+    await s.app.evaluate(function (electron) {
+      var old = electron.BrowserWindow.getAllWindows()[0];
+      globalThis.__swap = [];
+      function seen() { return electron.BrowserWindow.getAllWindows().filter(function (w) { return w.isVisible(); }).length; }
+      old.on('close', function () { globalThis.__swap.push('old closes, ' + seen() + ' on screen'); });
+      electron.app.on('browser-window-created', function (_ev, w) {
+        globalThis.__swap.push('new made, ' + seen() + ' on screen');
+        // Held back a moment, so there is time to type in the old one: the page asks for its last words while it loads.
+        w.once('ready-to-show', function () { globalThis.__swap.push('new ready, ' + seen() + ' on screen'); });
+        w.once('show', function () { globalThis.__swap.push('new shown'); });
+      });
+    });
+    var next = s.app.waitForEvent('window');
+    await s.win.evaluate(function () { return window.electronAPI.windowAction('setFramelessWindow', { frameless: true }); });
+    await s.win.evaluate(function () {
+      var p = document.activeElement;
+      p.textContent += ' Typed as it changed.';
+      p.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+    }).catch(function () { /* the new one was quicker: there was no gap to type in */ });
+    var win = await next;
+    await win.waitForSelector('.wo-editable');
+    for (var i = 0; i < 100; i += 1) {
+      var order = await s.app.evaluate(function () { return globalThis.__swap; });
+      if (order.length === 5) break;
+      await pause(50);
+    }
+    // (The ready-to-show listener here is added after main's own, which has shown the window by then.)
+    assert.deepEqual(order.filter(function (o) { return !/ready/.test(o); }), ['new made, 1 on screen', 'new shown', 'old closes, 2 on screen']);
+    await win.waitForFunction(function () { return /First words\./.test(document.getElementById('editorContainer').textContent); });
+    await win.waitForFunction(function () { return /Typed as it changed\./.test(document.getElementById('editorContainer').textContent); }, null, { timeout: 5000 });
+    assert.equal(await win.evaluate(function () { return window.WriteOnApp.getState().docs.filter(function (d) { return d.title === 'Slow walks'; }).length; }), 1, 'one draft of it');
+
+    // Set back and forth faster than a window is drawn: the last choice stands, in one window.
+    await s.app.evaluate(function (electron) {
+      var w = electron.BrowserWindow.getAllWindows()[0];
+      w.webContents.executeJavaScript('window.electronAPI.windowAction("setFramelessWindow", { frameless: false }); window.electronAPI.windowAction("setFramelessWindow", { frameless: true }); 0');
+    });
+    await pause(2500);
+    var left = await s.app.evaluate(async function (electron) {
+      var all = electron.BrowserWindow.getAllWindows();
+      return { count: all.length, visible: all[0].isVisible(), state: await all[0].webContents.executeJavaScript('window.electronAPI.windowAction("getWindowState")') };
+    });
+    assert.deepEqual([left.count, left.visible, left.state.frameless], [1, true, true]);
+  } finally {
+    await s.app.close();
+  }
+});
+
+test('the old window closed before the new one shows takes it with it: Write_On ends (fq-07)', { skip: needsDisplay && 'no display' }, async function () {
+  var s = await launch();
+  var closed = new Promise(function (resolve) { s.app.on('close', function () { resolve(true); }); });
+  await s.app.evaluate(function (electron) {
+    var old = electron.BrowserWindow.getAllWindows()[0];
+    electron.app.on('browser-window-created', function () { setTimeout(function () { old.close(); }, 0); });
+    old.webContents.executeJavaScript('window.electronAPI.windowAction("setFramelessWindow", { frameless: true }); 0');
+  }).catch(function () { /* it went as it answered */ });
+  var ended = await Promise.race([closed, pause(8000)]);
+  if (!ended) await s.app.close();
+  assert.equal(ended, true, 'no window comes back after the writer closed Write_On');
+});
+
+test('the page\'s File menu has Open Recent: main\'s own list, opened where the row is; a file chosen there opens and is saved without asking; Settings lists the desktop\'s keys (fq-43)', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-recent-'));
+  var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
+  var userData = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-electron-'));
+  fs.writeFileSync(path.join(userData, 'window-prefs.json'), JSON.stringify({ recentFiles: [file] }));
+  var s = await launch(userData);
+  try {
+    await s.app.evaluate(function (electron) {
+      electron.BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(1.25);
+      var real = electron.Menu.buildFromTemplate;
+      electron.Menu.buildFromTemplate = function (template) {
+        electron.Menu.buildFromTemplate = real;
+        globalThis.__recent = { template: template };
+        return { popup: function (at) { globalThis.__recent.at = { x: at.x, y: at.y }; } };
+      };
+    });
+    await pause(200);
+    await s.win.click(await s.win.isVisible('#fileMenuBtn') ? '#fileMenuBtn' : '#mobileMoreBtn');
+    if (await s.win.isVisible('#mobileFileBtn')) await s.win.click('#mobileFileBtn');
+    var row = await s.win.evaluate(function () {
+      var box = document.getElementById('menuOpenRecent').getBoundingClientRect();
+      return { x: Math.round(box.left * 1.25), y: Math.round(box.top * 1.25) };
+    });
+    await s.win.click('#menuOpenRecent');
+    assert.equal(await s.win.isVisible('#fileMenu'), false, 'the File menu gives way to the list');
+    var asked;
+    for (var i = 0; i < 50 && !(asked && asked.at); i += 1) {
+      await pause(20);
+      asked = await s.app.evaluate(function () {
+        return globalThis.__recent && { rows: globalThis.__recent.template.map(function (r) { return r.label || '-'; }), at: globalThis.__recent.at };
+      });
+    }
+    assert.deepEqual(asked.rows, ['report.md — ' + dir, '-', 'Clear Recent']);
+    assert.deepEqual(asked.at, row, 'where the row was, at this zoom');
+    await s.app.evaluate(function () { globalThis.__recent.template[0].click(); });
+    await waitForDraftFrom(s.win, file);
+    await typeAtEndOfDraft(s.win, ' And more.');
+    await s.win.keyboard.press('Control+s');
+    await waitForStatus(s.win, /^Saved to report\.md/);
+    assert.match(fs.readFileSync(file, 'utf8'), /And more\./, 'written with no dialog');
+
+    await s.win.keyboard.press('Control+,');
+    await s.win.click('#settingsTab-shortcuts');
+    var keys = await s.win.locator('#shortcutsList li').allTextContents();
+    ['New draftCtrl+N', 'Print…Ctrl+P', 'Open settingsCtrl+,', 'Zoom inCtrl+=', 'Zoom outCtrl+-', 'Actual sizeCtrl+0', 'Full screenF11'].forEach(function (wanted) {
+      assert.ok(keys.indexOf(wanted) !== -1, wanted + ' is listed');
+    });
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
   }
 });
