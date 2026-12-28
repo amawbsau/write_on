@@ -29,6 +29,7 @@
   var MARKED = 'The words before this were highlighted';
   var WORDINGS = /\{>>(?:Another take|Other takes): /; // how the export writes a take's third wording and on
   var MOST_IN_ONE = 12; // marks looked for one by one in a stretch that doesn't come out, then the rest is left
+  var LONG = 40000; // letters in a stretch where only one is looked for
   var MOST_STRETCHES = 8; // the same for stretches, in the text
 
   /* Making the pieces ---------------------------------------------------------------------- */
@@ -334,11 +335,11 @@
     return read;
   }
 
-  /** A highlight read with the marks in it, or left with them all when one that stays in it could cut a fence. */
+  /** A highlight read with the marks in it, or left with them all when one can't be. */
   function readLight(s, u, closely) {
     readUnits(s, u.inside, u.start + 3, u.end - 3, closely);
     u.read = lightRead(s, u);
-    u.plain = !u.inside.every(isRead) && CriticPlace.mayHurt(s, u);
+    u.plain = !u.inside.every(isRead);
     if (!u.plain && closely && !u.inside.length) u.plain = !fits(s, u.read);
   }
 
@@ -420,7 +421,7 @@
     units.forEach(function (u) { u.plain = u.kept; });
     readUnits(s, units, stretch.lo, stretch.hi, true);
     place();
-    weed(units.map(function (u) { return [u]; }), judge, place, MOST_IN_ONE);
+    weed(units.map(function (u) { return [u]; }), judge, place, stretch.hi - stretch.lo > LONG ? 1 : MOST_IN_ONE);
   }
 
   /* Going through the text ------------------------------------------------------------------- */
@@ -531,11 +532,19 @@
     });
   }
 
+  /** Where the marks that were moved out of the way went, the 'end' of the draft or its 'start'; '' when none were. */
+  function farOf(units) {
+    var far = units.filter(function (u) { return !isRead(u) && u.left && u.left.far; })[0];
+    return far ? far.left.far : '';
+  }
+
   /** The body read: { out, made, ghosted, comments, plain, moved }. */
   function readBody(body, tail, Core) {
     var found = CriticMarks.find(body);
     var s = { src: body, units: [], apart: false, side: 'old', closely: false, spent: { letters: 0 }, fences: found.fences, Core: Core };
-    var units = s.units = unitsOf(found.marks, heldByOwn(body, found.marks, Core));
+    var open = found.unclosed.filter(function (m) { return !m.held; });
+    var units = s.units = unitsOf(found.marks, heldByOwn(body, found.marks, Core))
+      .concat(open.map(function (m) { return unitOf(m, true, []); })).sort(function (a, b) { return a.start - b.start; });
     var stretches = stretchesOf(body, found.breaks, units);
     function judge() { return standsUp(s, 0, body.length, units) && endsAlike(s, tail, units); }
     function place(from, to) { stretches.slice(from, to).forEach(function (stretch) { placeIn(s, stretch); }); }
@@ -549,31 +558,31 @@
     return {
       out: textOf(s, 0, body.length, units, 'out'), moved: movedIn(s, units),
       made: tally(units, 'made'), ghosted: tally(units, 'ghosted'), comments: tally(units, 'comments'),
-      plain: found.unclosed + leftIn(units)
+      far: farOf(units), plain: found.unclosed.length - open.length + leftIn(units)
     };
   }
 
   function marksIn(text) {
     var found = CriticMarks.find(text);
-    return CriticMarks.count(found.marks) + found.unclosed;
+    return CriticMarks.count(found.marks) + found.unclosed.length;
   }
 
   /**
    * A text with a reviewer's marks as the working .md has them: { text, marked, changes, comments,
-   * ghosted, plain, moved }. `marked` is the text with each piece marked for src/review-marks.js, never for
+   * ghosted, plain, moved, far, wordings }. `marked` is the text with each piece marked for src/review-marks.js, never for
    * a draft; `ghosted` counts additions no take could hold; `plain`, marks left as they were typed,
    * those in the Overflow under the draft too, and `moved` those of them now on lines of their own. Text with no marks comes back as it was.
    */
   function read(text, Core) {
     var raw = String(text == null ? '' : text);
-    var as = { text: raw, marked: raw, changes: 0, comments: 0, ghosted: 0, plain: 0, moved: 0, wordings: WORDINGS.test(raw) };
+    var as = { text: raw, marked: raw, changes: 0, comments: 0, ghosted: 0, plain: 0, moved: 0, far: '', wordings: WORDINGS.test(raw) };
     if (!OPENER.test(raw)) return as;
     var given = raw.replace(/\r\n?/g, '\n');
     if (STANDS_IN.test(given)) return Object.assign(as, { plain: marksIn(given) });
     var parts = MdSections.sections(given);
     var tail = given.slice(parts.body.length);
     var s = readBody(parts.body, tail, Core);
-    Object.assign(as, { changes: s.made, comments: s.comments, ghosted: s.ghosted, moved: s.moved, plain: s.plain + marksIn(parts.overflow) + marksIn(parts.overflowNotes) });
+    Object.assign(as, { changes: s.made, comments: s.comments, ghosted: s.ghosted, moved: s.moved, far: s.far, plain: s.plain + marksIn(parts.overflow) + marksIn(parts.overflowNotes) });
     return s.out === parts.body ? as : Object.assign(as, { text: Marks.strip(s.out) + tail, marked: s.out + tail });
   }
 
@@ -593,10 +602,10 @@
   }
 
   /** How many marks were moved, `n` of the `of` left as typed. */
-  function movedWords(n, of) {
+  function movedWords(n, of, far) {
     if (!n) return '';
     var which = of === 1 ? 'It was' : n === of ? 'They were' : n === 1 ? '1 of them was' : n + ' of them were';
-    return ' ' + which + ' moved to lines of ' + (n === 1 ? 'its' : 'their') + ' own, so that what is around stays as it was.';
+    return ' ' + which + ' moved to lines of ' + (n === 1 ? 'its' : 'their') + ' own' + (far ? ', at the ' + far + ' of the draft where marks were too many or too tangled to stay near' : '') + ', so that what is around stays as it was.';
   }
 
   /** What the changes are and what the two buttons do to them: an export of the writer's own holds the writer's takes and ghosts as changes too. */
@@ -623,7 +632,7 @@
       (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it.';
     said += changeWords(review, unsure) + commentWords(review);
     if (review.plain) said += ' ' + plural(review.plain, 'mark') + ' couldn’t be read, so ' + (review.plain === 1 ? 'it is' : 'they are') + ' in the text as typed.';
-    return said + movedWords(review.moved, review.plain);
+    return said + movedWords(review.moved, review.plain, review.far);
   }
 
   /** What Take all or Refuse all did, and how many changes it left because they can't be told from the writer's own marks. */

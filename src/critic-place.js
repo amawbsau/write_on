@@ -1,7 +1,7 @@
 /*
  * Where a reviewer's mark that can't be read is left (stream #259, slice K7: EN-05; docs/adr/0079): as
- * typed, where it was, unless that would cost the writer another block, or the mark its own letters
- * once saved. A comment on the line above a table would make the table words; a mark straight after a
+ * typed, where it was, only while this holds: the draft saved and read again, with the marks left in
+ * it taken out, is the writer's own blocks, every one, its kind, its words and where it breaks. A comment on the line above a table would make the table words; a mark straight after a
  * fence would make the rest of the draft code, and one on its opening line be lost. Then the writer's words stay as they were, and the mark's own text
  * goes on lines of its own beside them, every letter of it; in a code block of its own when it would
  * itself leave code open. Pure: Core is passed in.
@@ -12,15 +12,14 @@
   var CriticMarks = root.WriteOnCriticMarks || require('./critic-marks.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
 
-  var PROBE = '\n\nwords after';
+  var AFTER = 'words after';
+  var PROBE = '\n\n' + AFTER + '\n\n' + AFTER; // two paragraphs: one that never closes makes them one
   var FENCES = /`{3}|~{3}|:::/;
-  var EDGES = /\{(?:\+\+|--|~~|==|>>)|(?:\+\+|--|~~|==|<<)\}|~>/g;
-  var HALF = /\{(?:\+\+|--|~~|==|>>)|(?:\+\+|--|~~|==|<<)\}/;
-  var NO_WORDS = /^(?:[#>*+=-]*|\d+[.)])$/; // a block of nothing, or of its own mark with its words gone
   var HANGS_ON = /\||^\s*(?:-+|=+)\s*$/; // a line that is a table's, or underlines the one above
+  var AT_START = /^[^\p{L}\p{N}]*(?:\d+[.)]\s*)?$/u; // where a block's own mark stands, or could
   var NEAR = 1200; // how much of the text beside a mark is looked at first
   var MOST_PLACES = 24;
-  var MOST_READ = 8e6; // letters parsed to place marks one by one in a text; what is left then is only looked at together
+  var MOST_READ = 2e7; // letters parsed to place marks one by one in a text; past it, all are moved to its end at once
 
   function lineStart(src, at) {
     return src.lastIndexOf('\n', at - 1) + 1;
@@ -32,7 +31,7 @@
   }
 
   function parsed(s, text) {
-    s.spent.letters += text.length;
+    s.spent.letters += text.length * Math.max(1, text.length / 5000); // a long paragraph of braces costs more than its length
     return s.Core.parseWorkingMarkdown(text).blocks;
   }
 
@@ -73,7 +72,9 @@
   /** The text from `lo` to `hi` with the marks that are read or moved refused, and those left as typed there. `u` itself is refused, or `typed`. */
   function writers(s, u, lo, hi, typed) {
     var out = '';
-    unitsIn(s, lo, hi).forEach(function (other) {
+    var near = unitsIn(s, lo, hi);
+    s.spent.letters += near.length * 100;
+    near.forEach(function (other) {
       if (other.start < lo || other.end > hi) return;
       var as = other !== u ? beside(s, u, other) : typed ? null : { from: u.start, to: u.end, text: oldOf(s.src, u) };
       if (!as) return;
@@ -97,32 +98,34 @@
   }
 
   /**
-   * Whether a mark left here could change another block, or be changed itself: only one of several
-   * lines, on a line with a fence (cut by a mark beside it too), or above a table or an underline.
+   * Whether a mark left here could change a block, or be changed itself. One with words before it on
+   * its line can't, unless it is of several lines, on a line with a fence (cut by a mark beside it
+   * too), above a table or an underline, or at a line's hard break.
    */
   function mayHurt(s, u) {
     var span = linesOf(s, u);
     var below = s.src.slice(span.to + 1, lineEnd(s.src, span.to + 1));
-    if (HANGS_ON.test(below) || s.src.slice(u.start, u.end).indexOf('\n') !== -1 || FENCES.test(s.src.slice(span.from, span.to))) return true;
+    if (AT_START.test(s.src.slice(span.from, u.start)) || /(?: {2}|\\)$/.test(s.src.slice(span.from, u.start)) || HANGS_ON.test(below) || s.src.slice(u.start, u.end).indexOf('\n') !== -1 || FENCES.test(s.src.slice(span.from, span.to))) return true;
     return FENCES.test(writers(Object.assign({}, s, { apart: true }), u, span.from, span.to));
   }
 
-  /** Whether the words after are still a paragraph of their own. */
+  /** Whether the words after are still paragraphs of their own. */
   function endsWell(blocks) {
-    var last = blocks[blocks.length - 1];
-    return last.variants[0] === PROBE.trim() && frameOf(last) === frameOf({ variants: [''] });
+    return blocks.length > 1 && blocks.slice(-2).every(function (b) { return b.variants[0] === AFTER && !b.ghosted && !b.fullwidth; });
   }
 
   /** Whether something is so of the writer's side of the text, or of the reviewer's: the marks that are read are refused, then taken. */
   function onSides(s, how, test) {
-    return ['old', 'now'][how](function (side) { return test(Object.assign({}, s, { side: side })); });
+    var sides = s.units.some(function (u) { return u.read && !u.plain; }) ? ['old', 'now'] : ['old'];
+    return sides[how](function (side) { return test(Object.assign({}, s, { side: side })); });
   }
 
-  /** Whether the unit, left where it is, costs the writer a block, before it or after, or isn't there to the letter once saved. */
+  /** Whether the unit, left where it is, costs the writer a block or a break, or isn't there to the letter once saved. */
   function hurts(all, u, lo, hi) {
     return onSides(all, 'some', function (s) {
-      var now = blocksOf(s, writers(s, u, lo, hi, true));
-      return !allThere(s, blocksOf(s, writers(s, u, lo, hi)), now) || !isSaved(s, u, now);
+      var before = writers(s, u, lo, u.start, true);
+      var out = without(s, [u], s.Core.writeBlocks(blocksOf(s, writers(s, u, lo, hi, true))), before);
+      return out === null || !sameBlocks(s, writers(s, u, lo, hi) + PROBE, out);
     });
   }
 
@@ -153,18 +156,24 @@
   function moved(all, u, lo, hi) {
     var typed = all.src.slice(u.start, u.end);
     var places = placesFor(all, u, lo, hi);
-    function fits(at, lines, loosely) {
+    /** In a code block of its own (`fenced`) it is whole; as it is, it must also leave nothing behind once taken out. */
+    function isClean(s, now, at, fenced) {
+      if (fenced) return isSaved(s, u, now);
+      var out = without(s, [u], s.Core.writeBlocks(now), writers(s, u, lo, at), true);
+      return out !== null && sameBlocks(s, writers(s, u, lo, hi) + PROBE, out);
+    }
+    function fits(at, lines, loosely, fenced) {
       return onSides(all, 'every', function (s) {
         var now = blocksOf(s, writers(s, u, lo, at) + lines + writers(s, u, at, hi));
-        return isSaved(s, u, now) && keeps(blocksOf(s, writers(s, u, lo, hi)), now, loosely);
+        return isClean(s, now, at, fenced) && keeps(blocksOf(s, writers(s, u, lo, hi)), now, loosely);
       });
     }
     var found = null;
     [false, true].some(function (loosely) {
-      return [typed, Formats.fence(typed)].some(function (text) {
+      return [typed, Formats.fence(typed)].some(function (text, fenced) {
         return places.some(function (at) {
           var lines = '\n\n' + text + '\n\n';
-          if (fits(at, lines, loosely)) found = { at: at, text: lines };
+          if (fits(at, lines, loosely, Boolean(fenced))) found = { at: at, text: lines };
           return Boolean(found);
         });
       });
@@ -184,7 +193,8 @@
    * now stand (src/critic-read.js), `closely` when every one is looked at, `spent` what was parsed so far, and `apart`, whether units on one line are looked at each alone.
    */
   function place(s, u, lo, hi) {
-    if (s.spent.letters > MOST_READ || !(s.closely || mayHurt(s, u))) return null;
+    if (isSpent(s)) return u.left;
+    if (!(s.closely || mayHurt(s, u))) return null;
     var near = [
       hi - lo < 2 * NEAR ? lo : Math.max(lo, outOfCode(s, lineStart(s.src, Math.max(lo, u.start - NEAR)), 0)),
       hi - lo < 2 * NEAR ? hi : Math.min(hi, outOfCode(s, lineEnd(s.src, Math.min(hi, u.end + NEAR)), 1))
@@ -194,106 +204,100 @@
     return to && Object.assign(to, { old: oldOf(s.src, u) });
   }
 
-  /** Whether the blocks are all in `now`, one after another, with others between them. */
+  /** Whether the blocks are all in `now`, one after another, with others between them, none an empty code block. */
   function inOrder(blocks, now) {
     function plain(b) { return JSON.stringify([b.type, Boolean(b.ghosted), Boolean(b.fullwidth), b.variants]); }
     var want = blocks.filter(function (b) { return b.type !== 'p' || b.variants.join(''); }).map(plain);
     var at = 0;
-    now.forEach(function (b) { if (at < want.length && plain(b) === want[at]) at += 1; });
-    return at === want.length;
+    var clean = now.every(function (b) {
+      if (at < want.length && plain(b) === want[at]) at += 1;
+      else return b.variants.join('').trim() !== '' || b.type !== 'code';
+      return true;
+    });
+    return clean && at === want.length;
   }
 
-  /** What a ::: fence round a block makes of it: ghosted, full width. */
-  function wrapped(b) {
-    return Boolean(b.ghosted) + ' ' + Boolean(b.fullwidth);
+  /** How long the words are at `at`, a space or a line end between each two; 0 when they aren't there. */
+  function lengthAt(text, words, at) {
+    var end = at;
+    var there = words.every(function (word, i) {
+      if (i) {
+        var from = end;
+        while (/\s/.test(text[end] || '')) end += 1;
+        if (end === from) return false;
+      }
+      if (!text.startsWith(word, end)) return false;
+      end += word.length;
+      return true;
+    });
+    return there ? end - at : 0;
   }
 
-  /** Text with its spaces and line ends out: where a paragraph's lines break is the app's to choose. */
-  function letters(text) {
-    return text.replace(/\s+/g, '');
+  /**
+   * Where a unit's own text next is in a saved draft, from `from`: { at, end }, or null. It is there to
+   * the letter, but that a line end may be a space, since a paragraph's lines are the app's to join.
+   */
+  function findTyped(s, u, text, from) {
+    var words = s.src.slice(u.start, u.end).trim().split(/\s+/);
+    for (var at = text.indexOf(words[0], from); at !== -1; at = text.indexOf(words[0], at + 1)) {
+      var length = lengthAt(text, words, at);
+      if (length) return { at: at, end: at + length };
+    }
+    return null;
   }
 
   /** Whether the unit is in the blocks to the letter as they are saved. */
   function isSaved(s, u, blocks) {
-    return letters(s.Core.writeBlocks(blocks)).indexOf(letters(s.src.slice(u.start, u.end))) !== -1;
+    return findTyped(s, u, s.Core.writeBlocks(blocks), 0) !== null;
   }
 
-  /** A block a mark is in: `words`, a take of the paragraph each, has the marks in it refused. */
-  function holding(b) {
-    var words = b.variants.map(function (v) { return CriticMarks.refusedIn(v).replace(EDGES, ''); });
-    return { type: b.type, frame: frameOf(b), words: words, runsOn: !isWhole(b) && words.some(function (w) { return /[^\\]\n/.test(w); }) };
-  }
-
-  function isWhole(b) {
-    return b.type === 'code' || b.type === 'table';
-  }
-
-  /** What stands round a block's words: a ::: fence, and how many takes the paragraph has. */
-  function frameOf(b) {
-    return wrapped(b) + ' ' + b.variants.length;
-  }
-
-  /** Whether `other`, which a mark is in, still has the writer's block `b`: as the kind it was, or as a paragraph when the mark stands at the block's own. */
-  function has(other, b) {
-    if (other.frame !== frameOf(b) || other.runsOn) return false;
-    var whole = isWhole(b);
-    if (other.type !== b.type && (whole || other.type !== 'p')) return false;
-    return b.variants.every(function (v, i) {
-      var text = letters(v.replace(EDGES, ''));
-      return whole ? letters(other.words[i]) === text : (text !== '' || other.type === b.type) && letters(other.words[i]).indexOf(text) !== -1;
-    });
-  }
-
-  /** Whether the block is there in pieces, one after another, a mark at its start or in it: a quote whose first line a mark makes a paragraph. */
-  function inPieces(b, now, seen) {
-    var text = letters(b.variants[0]);
-    return seen.some(function (first, i) {
-      if (!first || first.frame !== frameOf(b) || first.runsOn || (first.type !== 'p' && first.type !== b.type)) return false;
-      var next = now[i + 1];
-      return Boolean(next) && next.type === b.type && frameOf(next) === first.frame && letters(first.words[0] + next.variants[0]).indexOf(text) !== -1;
-    });
-  }
-
-  /** Whether each of the writer's blocks is there in `now`: as it was, whatever its level and number, or with a mark in it. */
-  function allThere(s, blocks, now) {
-    function plain(b) { return JSON.stringify([b.type, wrapped(b), b.variants]); }
-    var there = {};
-    now.forEach(function (b) { there[plain(b)] = true; });
-    var held = null;
-    var seen = null;
-    return blocks.every(function (b) {
-      if (there[plain(b)] || (!isWhole(b) && b.type !== 'hr' && NO_WORDS.test(b.variants.join('').trim()))) return true;
-      seen = seen || now.map(function (n) { return HALF.test(n.variants.join('\n')) ? holding(n) : null; });
-      held = held || seen.filter(Boolean);
-      return held.some(function (other) { return has(other, b); }) || (!isWhole(b) && inPieces(b, now, seen));
-    });
-  }
-
-  /** The units that aren't there to the letter once the whole is saved. */
-  function notSaved(s, units, blocks) {
-    var text = letters(s.Core.writeBlocks(blocks));
+  /** The saved text with these units' marks refused, in order; the first is after `before`; or `gone`, words and all. null when one isn't there to the letter. */
+  function without(s, units, saved, before, gone) {
+    var out = '';
     var at = 0;
-    return units.filter(function (u) {
-      var typed = letters(s.src.slice(u.start, u.end));
-      var next = text.indexOf(typed, at);
-      if (next === -1) return text.indexOf(typed) === -1;
-      at = next;
+    var missing = units.some(function (u, i) {
+      var found = findTyped(s, u, saved, at);
+      // others that say the same stand before it
+      for (var other = i ? null : findTyped(s, u, before, 0); found && other; other = findTyped(s, u, before, other.end)) found = findTyped(s, u, saved, found.end);
+      if (!found) return true;
+      out += saved.slice(at, found.at) + (gone || u.marks[0].unclosed ? '' : CriticMarks.refusedIn(saved.slice(found.at, found.end)));
+      at = found.end;
       return false;
+    });
+    return missing ? null : out + saved.slice(at);
+  }
+
+  /** Whether two texts are the same blocks, the first once it is saved as the second was: the kind, the words, the level and the number of each. */
+  function sameBlocks(s, text, other) {
+    function plain(blocks) {
+      return blocks.map(function (b) { return JSON.stringify(Object.assign({}, b, { id: '' })); }).join('\n');
+    }
+    return plain(parsed(s, s.Core.writeBlocks(parsed(s, text)))) === plain(parsed(s, other));
+  }
+
+  /** Whether each of the units is in the saved text to the letter; quick where they stand in order. */
+  function allSaved(s, units, saved) {
+    var from = 0;
+    return units.every(function (u) {
+      var found = findTyped(s, u, saved, from) || findTyped(s, u, saved, 0);
+      from = found ? found.end : from;
+      return Boolean(found);
     });
   }
 
   /**
-   * Whether every block of the writer's is still there with these units left as they are, those moved
-   * among them: `text` gives a side of the whole as it now is. Marks that cut the same fence in several
-   * places can get past place(), which looks at one at a time. Units not there to the letter are moved here.
+   * Whether the whole, saved and read again with the marks left in it taken out, is the writer's own
+   * blocks, and those moved stand among them: `text` gives a side of the whole as it now is.
    */
   function allKept(all, units, text) {
     var left = units.filter(function (u) { return !u.read || u.plain; });
-    if (!left.length) return true;
-    outOfTheWay(all, notSaved(all, left, parsed(all, text('old'))));
-    return onSides(all, 'every', function (s) {
-      var stay = parsed(s, writers(s, null, 0, s.src.length));
-      return inOrder(stay, parsed(s, text(s.side))) && allThere(s, parsed(s, refusedAll(s, units)), stay);
+    var stay = left.filter(function (u) { return !u.left; });
+    return !left.length || onSides(all, 'every', function (s) {
+      var blocks = parsed(s, writers(s, null, 0, s.src.length));
+      var out = without(s, stay, s.Core.writeBlocks(blocks), '');
+      var real = parsed(s, text(s.side));
+      return out !== null && sameBlocks(s, refusedAll(s, units), out) && inOrder(blocks, real) &&
+        allSaved(s, left.filter(function (u) { return u.left; }), s.Core.writeBlocks(real));
     });
   }
 
@@ -310,12 +314,16 @@
 
   /** These units' text at the end of the draft, each in a code block of its own, where nothing is left for it to change; at its start when the writer's own code never closes. */
   function outOfTheWay(s, units) {
-    if (!units.length) return;
     var ends = onSides(s, 'every', function (side) { return endsWell(blocksOf(side, refusedAll(side, s.units))); });
     var at = ends ? s.src.length : 0;
     units.forEach(function (u) {
-      u.left = { at: at, text: '\n\n' + Formats.fence(s.src.slice(u.start, u.end)) + '\n\n', old: oldOf(s.src, u) };
+      u.left = { at: at, text: '\n\n' + Formats.fence(s.src.slice(u.start, u.end)) + '\n\n', far: ends ? 'end' : 'start', old: oldOf(s.src, u) };
     });
+  }
+
+  /** Whether so much was read to place marks one by one that the rest go together. */
+  function isSpent(s) {
+    return s.spent.letters > MOST_READ;
   }
 
   var WriteOnCriticPlace = { allKept: allKept, mayHurt: mayHurt, outOfTheWay: outOfTheWay, place: place };

@@ -130,7 +130,8 @@ test('a mark that can\'t be read, or holds others, is left as typed and counted,
   ].forEach(function (c) {
     var r = read(c[0]);
     assert.equal(r.plain, c[1], c[0]);
-    assert.ok(r.text.indexOf(c[0].replace(/ \{>>c<<\}$/, '')) !== -1, 'as typed: ' + r.text);
+    var mark = /\{(?:\+\+|--|~~|>>|==)[^]*(?:\+\+|--|~~|<<|==)\}/.exec(c[0].replace(/ \{>>c<<\}$/, ''))[0];
+    assert.ok(r.text.indexOf(mark) !== -1, 'as typed: ' + r.text);
   });
   var lit = read('It is {==some {++new++} text==}{>>c<<}.');
   assert.equal(lit.text, 'It is some { || >new} text[c]{.marginnote}.', 'marks in a highlight are read');
@@ -158,9 +159,10 @@ test('the app\'s own export, read back, is the draft it was made from', function
 });
 
 test('a comment or a highlight never costs a block its kind: one that would is left as typed, and counted', function () {
-  ['3.\n{>>c<<}', '-\n{==b==}', '{>>c<<}# Title', '{>>c<<}- item', '{>>c<<}> quote', '---{>>c<<}', '{==# ==}Title', '#{>>c<<} Title',     'a\n{>>c<<}\nb', '1. a\n\n{>>c<<}\n\n2. b', ':::ghost\n{>>c<<}\n:::', 'Said {quick || {>>c<<}fast}.', '| a | b |\n|---|---|\n| c{>>x | y<<} | d |', '[Some {>>c<<}words]{.newthought} here'].forEach(function (md) {
+  ['{>>c<<}# Title', '{>>c<<}- item', '{>>c<<}> quote', '---{>>c<<}', '{==# ==}Title', '#{>>c<<} Title',     '1. a\n\n{>>c<<}\n\n2. b', ':::ghost\n{>>c<<}\n:::', 'Said {quick || {>>c<<}fast}.', '| a | b |\n|---|---|\n| c{>>x | y<<} | d |', '[Some {>>c<<}words]{.newthought} here'].forEach(function (md) {
     assert.deepEqual([read(md).text, read(md).plain, read(md).comments], [md, 1, 0]);
   });
+  assert.deepEqual([read('3.\n{>>c<<}').plain, read('-\n{==b==}').plain], [1, 1], 'saved, the line under it would make it an item');
   var all = read('{>>All of it<<}\n\n# {>>a<<}Title{>>b<<}\n\n- {>>c<<}item\n> q{==w==}\n\n{>>d<<}\n```\nx\n```\n');
   assert.deepEqual([all.comments, all.plain], [6, 0]);
   assert.deepEqual(blocksOf(all.text).map(function (b) { return b.type; }), ['p', 'h1', 'ul', 'quote', 'p', 'code'], 'one that can stand where it is, a paragraph of its own before code, is read');
@@ -277,7 +279,7 @@ test('a mark left as typed is there to the letter once saved, and every block of
     ['```js{>>is this right?<<}\nx\n```\n\nAfter.', '{>>is this right?<<}', 1, '```js\nx\n```'],
     ['```js {>>is this right?<<}\nx\n```', '{>>is this right?<<}', 1, '```js\nx\n```'],
     ['~~~{--py--}\nx\n~~~', '{--py--}', 0, '```{--py--}\nx\n```'],
-    ['End.{++\n\nNew.\n\n++}Next', '{++\n\nNew.\n\n++}', 1, 'End.Next'],
+    ['End.{++\n\nNew.\n\n++}Next', '{++\n\nNew.\n\n++}', 0, 'End.'],
     ['Above.\n:::alt [2]{>>why?<<}\nOne\n---\nTwo\n:::\n\nAfter.', '{>>why?<<}', 1, ':::alt [2]\nOne\n---\nTwo\n:::'],
     [':::alt [2]\nOne\n---\nTwo\n:::{>>why?<<}\n\nAfter.', '{>>why?<<}', 1, ':::alt [2]\nOne\n---\nTwo\n:::'],
     ['::: {.fullwidth}{>>why?<<}\nWide\n:::\n\nAfter.', '{>>why?<<}', 1, '::: {.fullwidth}\nWide\n:::'],
@@ -285,7 +287,7 @@ test('a mark left as typed is there to the letter once saved, and every block of
     ['Some text.\n{--\n---\n--}\nMore.', '{--\n---\n--}', 1, '```\n\n---\n\nMore.'],
     ['Some text.\n{--\n---\n--}\nMore.', '{--\n---\n--}', 1, 'Some text.\n\n'],
     [':::alt [2]\nOne{-- x\n---\nTwo\n::--}:{++a++}\n\n> Quote', '{-- x\n---\nTwo\n::--}', 2, '> Quote'],
-    [':::ghost\nw{++1\n:::\n\n++}The end.', '{++1\n:::\n\n++}', 1, 'wThe end.']
+    [':::ghost\nw{++1\n:::\n\n++}The end.', '{++1\n:::\n\n++}', 0, 'The end.']
   ].forEach(function (c) {
     assert.ok(saved(c[0]).indexOf(c[1]) !== -1, 'the mark, in ' + JSON.stringify(saved(c[0])));
     assert.ok(saved(c[0]).indexOf(c[3]) !== -1, 'the writer\'s, in ' + JSON.stringify(saved(c[0])));
@@ -293,19 +295,78 @@ test('a mark left as typed is there to the letter once saved, and every block of
   });
 });
 
-test('marks on lines of their own are placed in time that grows with the draft, not with its square', function () {
-  function timed(n) {
-    var given = new Array(n + 1).join('{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n\n');
-    var from = process.cpuUsage();
-    var r = read(given);
-    var used = process.cpuUsage(from);
-    assert.deepEqual([r.plain, r.moved], [n, n]);
-    return used.user + used.system;
+test('a mark left as typed never joins two of the writer\'s blocks: saved, and taken out, the text is the writer\'s, breaks and all', function () {
+  [
+    ['{>>why?<<}# Title\nBody text.', '# Title\nBody text.', '{>>why?<<}'],
+    ['Intro:\n{>>why?<<}- one', 'Intro:\n- one', '{>>why?<<}'],
+    ['End one.\n{--\nDelete me. --}Keep me.', 'End one.\n\nDelete me. Keep me.', '{-- Delete me. --}'],
+    ['a\n{>>c<<}> q', 'a\n> q', '{>>c<<}'],
+    ['a\n{>>c<<}***\nb', 'a\n***\nb', '{>>c<<}'],
+    ['a\n{>>c<<}\nb', 'a\n\nb', '{>>c<<}']
+  ].forEach(function (c) {
+    var r = read(c[0]);
+    var saved = Core.serializeWorkingMarkdown(Core.parseWorkingMarkdown(r.text));
+    var without = Core.serializeWorkingMarkdown(Core.parseWorkingMarkdown(saved.split(c[2]).join('')));
+    assert.ok(saved.indexOf(c[2]) !== -1 && r.moved > 0, c[0] + ' → ' + saved);
+    assert.equal(without, Core.serializeWorkingMarkdown(Core.parseWorkingMarkdown(c[1])), c[0] + ' → ' + saved);
+  });
+  assert.equal(read('{>>why?<<}# Title\n\nBody text.').moved, 0, 'alone on its lines it can stay');
+});
+
+test('a long mark left as typed is found again, however many words it has', function () {
+  var words = new Array(20001).join('word\n');
+  var r = read('# T\n\n{--' + words + '{++x++}--} End.\n\nMore {--y--}.');
+  assert.deepEqual([r.changes, r.plain], [1, 2]);
+});
+
+test('a mark never closed is kept to the letter too', function () {
+  [
+    ['```js {>>is this right\ncode\n```', '{>>is this right', '```js\ncode\n```'],
+    [':::alt [2]{>>why\nOne\n---\nTwo\n:::', '{>>why', ':::alt [2]\nOne\n---\nTwo\n:::'],
+    ['```js {++is this right\ncode\n```', '{++is this right', '```js\ncode\n```'],
+    [':::ghost {--why\nOne\n:::', '{--why', ':::ghost\nOne\n:::']
+  ].forEach(function (c) {
+    var r = read(c[0]);
+    var saved = Core.serializeWorkingMarkdown(Core.parseWorkingMarkdown(r.text));
+    assert.ok(saved.indexOf(c[1]) !== -1 && saved.indexOf(c[2]) !== -1, c[0] + ' → ' + saved);
+    assert.deepEqual([r.plain, r.moved], [1, 1]);
+  });
+  assert.equal(read('A{>>note<} end.').moved, 0);
+});
+
+test('thousands of marks with no blank line between them are read in a moment, moved to the end together', function () {
+  var given = new Array(3001).join('{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n');
+  var from = process.cpuUsage();
+  var r = read(given);
+  var used = process.cpuUsage(from);
+  assert.deepEqual([r.plain, r.moved, r.far], [3000, 3000, 'end']);
+  assert.equal(blocksOf(r.text).filter(function (b) { return b.type === 'table'; }).length, blocksOf(given.replace(/\{>>c<<\}/g, '')).length);
+  assert.ok(used.user + used.system < 30e6, 'in ' + (used.user + used.system) / 1e6 + ' s of work');
+});
+
+/** In a process of its own, so that the tests before it don't weigh on the measure: ten times the marks, how many times the work. */
+function growth() {
+  var path = require('node:path');
+  function measure(Core, Read) {
+    function timed(n) {
+      var given = new Array(n + 1).join('{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n\n');
+      var from = process.cpuUsage();
+      var moved = Read.read(given, Core).moved;
+      var used = process.cpuUsage(from);
+      return moved === n ? used.user + used.system : NaN;
+    }
+    timed(500); // the code warm
+    var few = Math.min(timed(500), timed(500));
+    console.log(timed(5000) / few);
   }
-  timed(500); // the code warm
-  var few = Math.min(timed(500), timed(500));
-  var many = timed(5000);
-  assert.ok(many < 12 * few, 'ten times the marks in ' + (many / few).toFixed(1) + ' times the work'); // 7 to 8, on a busy machine too; 15 when each mark looked at all the others
+  var src = path.join(__dirname, '..', 'src');
+  var code = '(' + measure + ')(' + ['core.js', 'critic-read.js'].map(function (f) { return 'require(' + JSON.stringify(path.join(src, f)) + ')'; }).join(', ') + ')';
+  return Number(require('node:child_process').execFileSync(process.execPath, ['-e', code], { encoding: 'utf8' }));
+}
+
+test('marks on lines of their own are placed in time that grows with the draft, not with its square', function () {
+  var times = growth();
+  assert.ok(times < 12, 'ten times the marks in ' + times.toFixed(1) + ' times the work'); // 7 to 8, on a busy machine too; 15 when each mark looked at all the others
 });
 
 test('a comment is a margin note, whatever its words', function () {
@@ -315,10 +376,11 @@ test('a comment is a margin note, whatever its words', function () {
 test('a mark in code, or that cuts code, is left as typed and counted', function () {
   [
     ['`npm {--i--}{++install++}`', 2], ['`foo{--`--}', 1], ['```js{--\nw3\n\nw4\n```--}w8', 1], ['`{==`{++,++}==}', 2], ['`{++a++}`', 1], ['```\n{++a++}\n```\n\nb', 1],
-    ['{--see `--}` here--} now', 1], ['`a\n{++b++} c`', 1], ['a {++b `c++} d`', 1]
+    ['{--see `--}` here--} now', 1], ['a {++b `c++} d`', 1]
   ].forEach(function (c) {
     assert.deepEqual([text(c[0]), read(c[0]).plain, read(c[0]).changes], [c[0], c[1], 0]);
   });
+  assert.deepEqual([read('`a\n{++b++} c`').plain, read('`a\n{++b++} c`').changes], [1, 0]);
   assert.equal(text('Use {++`npm`++} {--or `yarn`--}{>>a ` tick<<} `x`.'), 'Use { || >`npm`} {~~or `yarn`~~}[a ` tick]{.marginnote} `x`.', 'code whole in a mark is read');
 });
 

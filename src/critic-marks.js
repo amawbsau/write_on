@@ -166,6 +166,8 @@
         open.push({ open: opener, start: at });
         waiting[CLOSES[opener]] = (waiting[CLOSES[opener]] || 0) + 1;
       },
+      /** Where the marks still open start. */
+      left: function () { return open.map(function (m) { return m.start; }); },
       /** Whether these letters at `at` are a brace of the words' and the only closer of the innermost mark. */
       endsInBrace: function (text, at) {
         var top = open[open.length - 1];
@@ -244,7 +246,29 @@
 
     EDGE.lastIndex = 0;
     for (var m = EDGE.exec(src); m; m = EDGE.exec(src)) EDGE.lastIndex = edge(m);
+    found.open = open.left();
+    found.open = open.left();
     return found;
+  }
+
+  /**
+   * The marks never closed that must be kept to the letter, each to its line's end or the next mark:
+   * a comment, and any other on a fence's line, where the app would take its words for no words.
+   */
+  function neverClosed(src, found) {
+    var fenced = Array.from(src.matchAll(/^.*(?:`{3}|~{3}|:::).*$/gm), function (m) { return [m.index, m.index + m[0].length]; });
+    var starts = found.unclosed.concat(found.open.filter(function (at) { return isIn(fenced, { start: at, end: at + 3 }); })).sort(function (a, b) { return a - b; });
+    var places = found.marks.map(function (m) { return [m.start, m.end]; });
+    return starts.map(function (at, i) {
+      var next = found.marks[firstAfter(places, at)];
+      var end = Math.min(lineEnd(src, at), i + 1 < starts.length ? starts[i + 1] : src.length, next ? Math.max(next.start, at) : src.length);
+      return { open: src.slice(at, at + 3), start: at, end: end, inside: [], within: 0, own: false, crossed: false, unclosed: true, held: Boolean(next) && next.start < at };
+    });
+  }
+
+  function lineEnd(src, at) {
+    var end = src.indexOf('\n', at);
+    return end === -1 ? src.length : end;
   }
 
   function inCode(code, place) {
@@ -278,7 +302,7 @@
   /**
    * What is in the text, as typed and as each side of it has it: { marks, breaks, fences, unclosed }. A mark is { open, start, end, inside, within,
    * own, crossed, code }: `inside` the marks in a highlight or a ghost, `within` how many of the reviewer's any holds, `code` when it is in code or maths or cuts code; `breaks` are the blank lines
-   * outside code; `unclosed` counts the comments that never close.
+   * outside code; `unclosed` are the marks that never close and are counted, `held` when in another.
    */
   function find(src) {
     var found = pair(src);
@@ -302,7 +326,7 @@
     }
     return {
       marks: found.marks, fences: code.fences, breaks: breaks.filter(outside),
-      unclosed: found.unclosed.length
+      unclosed: neverClosed(src, found)
     };
   }
 
@@ -319,6 +343,7 @@
 
   /** The writer's words where a mark is. */
   function without(src, m) {
+    if (m.unclosed) return '';
     return m.open === '{==' ? refused(src, m.start + 3, m.end - 3, m.inside) : m.own ? '{~~' + refused(src, m.start + 3, m.end - 3, m.inside) + '~~}' : meaning(src, m).old;
   }
 

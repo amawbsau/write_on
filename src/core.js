@@ -117,7 +117,7 @@
 
   /** An inline alternative {a || >b} (with an optional #group: prefix) starting at i: its token and end, or null. */
   function readAltAt(str, i) {
-    if (str[i] !== '{') return null;
+    if (str[i] !== '{' || str.indexOf('||', i) === -1) return null;
     var close = closingBraceFrom(str, i);
     if (close === -1) return null;
     var rawInner = str.slice(i + 1, close);
@@ -793,12 +793,11 @@
    * (`\` and a newline, slice M4) where the line above ends in a backslash or two spaces.
    */
   function joinLines(lines) {
-    return lines.reduce(function (out, line, k) {
-      var text = k === lines.length - 1 ? line.trim() : line.replace(/^\s+/, '');
-      if (k === 0) return text;
-      var hard = endsInBreak(lines[k - 1]);
-      return hard ? out.replace(/(\\| +)$/, '') + '\\\n' + text : out.replace(/\s+$/, '') + ' ' + text;
-    }, '');
+    return lines.map(function (line, k) {
+      if (k === lines.length - 1) return line.trim();
+      var text = line.trimStart();
+      return endsInBreak(line) ? text.replace(/(\\| +)$/, '') + '\\\n' : text.trimEnd() + ' ';
+    }).join('');
   }
 
   /** Whether a line ends in a hard break: two spaces or more, or a backslash that isn't itself escaped. */

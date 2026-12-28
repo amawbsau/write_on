@@ -201,22 +201,80 @@ function bareOf(blocks) {
   return plain === '[nothing]' ? [] : plain.split('\n').map(function (line) { return bare(JSON.parse(line)); });
 }
 
-/** A block of the writer's no mark touches that isn't there any more as the block it was: its lines are in the draft whole, and `meant` has it so. */
-function lostKind(parts, meant, real) {
-  var given = parts.map(function (p) { return typeof p === 'string' ? p : '\uE000'; }).join('');
-  var has = real.map(bare);
-  return meant.filter(function (b) {
-    if (b.type === 'ul' || b.type === 'ol' || (b.type === 'p' && !b.ghosted && !b.fullwidth && b.variants.length === 1) || b.type === 'quote' || b.type === 'hr') return false;
-    var lines = Core.writeBlocks([b]).trim();
-    return ('\n' + given + '\n').replace(/\n\uE000/g, '\uE000').indexOf('\n' + lines + '\n') !== -1 && has.indexOf(bare(b)) === -1;
-  }).map(bare)[0];
+/** Blocks as they are once saved and read again, whole: kind, words, level, number. An empty paragraph is none. */
+function kept(md) {
+  return Core.parseWorkingMarkdown(md).blocks.filter(function (b) { return b.type !== 'p' || b.ghosted || b.fullwidth || b.variants.join(''); })
+    .map(function (b) { return JSON.stringify(Object.assign({}, b, { id: '' }, b.type === 'table' ? { variants: [b.variants[0].replace(/[ \t]+$/gm, '')] } : {})); }).join('\n');
+}
+
+/** Where a mark is in a saved text, each place: [from, to]. A paragraph's line ends are spaces there. */
+function placesOf(part, saved) {
+  var words = typed(part).split(/\s+/).map(function (w) { return w.replace(/[^\w]/g, '\\$&'); });
+  return Array.from(saved.matchAll(new RegExp(words.join('\\s+'), 'g')), function (m) { return [m.index, m.index + m[0].length]; });
+}
+
+/** The writer's words of a mark, `there` its text as saved: broken where the saved text breaks them. */
+function oldIn(part, there) {
+  var words = there.slice(3, -3);
+  if (!part.inside) return !part.old ? '' : /^\{~~/.test(part.lit) ? words.slice(0, words.indexOf('~>')) : words;
+  var at = 0;
+  return part.inside.filter(function (p) { return typeof p !== 'string'; }).map(function (p) {
+    var place = placesOf(p, words).filter(function (there) { return there[0] >= at; })[0] || [at, at];
+    var before = words.slice(at, place[0]);
+    at = place[1];
+    return before + oldIn(p, words.slice(place[0], place[1]));
+  }).join('') + words.slice(at);
+}
+
+/**
+ * The ways the marks left could stand in the saved text, `test` asked of each: a list of [from, to, the
+ * writer's words there]. One of those moved has its words back where they were, and leaves none.
+ */
+var GONE = '\uE002';
+function someWay(left, saved, moved, test) {
+  var most = 4000; // ways tried
+  function next(k, done, n) {
+    if (k === left.length) return n === moved && test(done);
+    return placesOf(left[k], saved).some(function (place) {
+      if ((most -= 1) < 0 || done.some(function (d) { return d[0] < place[1] && place[0] < d[1]; })) return false;
+      var more = n + countOf([left[k]]);
+      return next(k + 1, done.concat([[place[0], place[1], oldIn(left[k], saved.slice(place[0], place[1]))]]), n) || (more <= moved && next(k + 1, done.concat([[place[0], place[1], GONE]]), more));
+    });
+  }
+  return next(0, [], 0);
+}
+
+/** Whether the draft saved, with the marks left in it taken out, is the writer's own blocks, every one: '' or what it is. */
+function lostIn(parts, left, review, side, real) {
+  var want = kept(Core.writeBlocks(Core.parseWorkingMarkdown(sideOf(parts, side, [], left)).blocks));
+  // The notes made are out, with the space before one at a line's end, but for the space of a bare item's mark.
+  var saved = Core.writeBlocks(real).replace(NOTE, '\uE003').replace(/^(.*?)[ \t]*\uE003[\uE003 \t]*$/gm, function (line, words) {
+    return (/^[ \t]*(?:[-+*#>]+|\d+\.)$/.test(words) ? line : words).replace(/\uE003/g, '');
+  }).replace(/\uE003/g, '');
+  var got = '';
+  var good = someWay(left, saved, review.moved, function (way) {
+    var at = 0;
+    var text = way.slice().sort(function (a, b) { return a[0] - b[0]; }).map(function (d) {
+      var before = saved.slice(at, d[0]);
+      at = d[1];
+      return before + d[2];
+    }).join('') + saved.slice(at);
+    // The code block one was moved in goes with it, and the ::: fence round that.
+    text = text.replace(/^(`{3,})\n\uE002+\n\1$/gm, GONE)
+      .replace(/^(`{3,})\n\{~~(?:(?!~~\})[^])*\uE002(?:(?!~~\})[^])*~~\}\n\1$/gm, GONE) // a ghost of the writer's a mark is in, whole
+      .replace(/(^|\n\n)\{~~(?:(?!~~\})[^])*\uE002(?:(?!~~\})[^])*~~\}(?=\n\n|$)/g, '$1' + GONE)
+      .replace(/\n\n\uE002+(?=\n\n|$)/g, '').replace(/^(?::::ghost|::: \{\.fullwidth\})\n[\uE002\s]*\uE002[\uE002\s]*\n:::$/gm, '');
+    got = kept(text.split(GONE).join(''));
+    return got === want;
+  });
+  return good ? '' : 'saved: ' + JSON.stringify(saved) + '\n the marks left taken out, one way: ' + got + '\n not ' + want;
 }
 
 /**
  * What is wrong with a reading (`review`) of the draft `parts`: '' when Refuse all leaves the writer's
  * text and Take all the reviewer's, in the blocks as they are stored and in the .md they are saved as;
- * each mark left as typed counted, one in code never read, and every block no mark is in the kind it
- * was. null when there is no telling.
+ * each mark left as typed counted, one in code never read, and the draft saved, the marks left in it
+ * taken out, the writer's own blocks. null when there is no telling.
  */
 function faultIn(parts, review) {
   var given = textOf(parts);
@@ -229,14 +287,11 @@ function faultIn(parts, review) {
   var blocks = Core.parseWorkingMarkdown(review.text).blocks;
   var held = Marks.claim(blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core);
   if (Marks.count(held) !== review.changes) return 'knows ' + Marks.count(held) + ' of ' + review.changes + ' changes';
-  var text = Core.writeBlocks(blocks).replace(/\s+/g, '');
-  var lost = left.filter(function (p) { return text.indexOf(typed(p).replace(/\s+/g, '')) === -1; })[0];
-  if (lost) return 'not there once saved: ' + typed(lost);
   return ['old', 'now'].map(function (side) {
     var real = Marks.settle(blocks, held, side === 'now', Core).blocks;
     var fault = review.moved ? movedFault(parts, side, left, review, real) : sideFault(sideOf(parts, side, left), real);
-    var kind = side === 'old' && lostKind(parts, Core.parseWorkingMarkdown(sideOf(parts, side, [])).blocks, real);
-    return (fault || kind) && side + ': ' + (fault || 'the writer\'s block is another kind: ' + kind);
+    fault = fault || (left.length ? lostIn(parts, left, review, side, real) : '');
+    return fault && side + ': ' + fault;
   }).filter(Boolean).join('\n');
 }
 

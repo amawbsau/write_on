@@ -53,6 +53,7 @@
 
   /** A row's cells, or null for a line with no pipe. The outer pipes are optional. */
   function rowCells(line) {
+    if (String(line).indexOf('|') === -1) return null;
     var cells = [''];
     pieces(String(line).trim()).forEach(function (p) {
       if (p === '|') cells.push('');
