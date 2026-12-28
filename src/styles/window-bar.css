@@ -34,6 +34,9 @@ html:is(.wo-frameless, .wo-titlebar-overlay) .wo-title-input {
   flex: 0 1 auto;
 }
 
+/* What Settings says under "Hide window frame" goes with its row, which only the desktop app shows. */
+#framelessSettingRow.wo-hidden + #framelessSettingNote { display: none; }
+
 /* The window's own buttons (EL-17), as large as Windows' at the corner of the window, after the
    strip. In focus mode they end its top line, the strip with them. */
 .wo-win-controls {

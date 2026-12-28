@@ -39,6 +39,8 @@ function $(ctx, id) { return ctx.doc.getElementById(id); }
 function named(ctx, id) { return [$(ctx, id).getAttribute('aria-label'), $(ctx, id).title]; }
 function hidden(ctx, id) { return $(ctx, id).classList.contains('wo-hidden'); }
 
+function noteShown(ctx) { return ctx.win.getComputedStyle($(ctx, 'framelessSettingNote')).display; }
+
 async function resized(ctx) {
   ctx.win.dispatchEvent(new ctx.win.Event('resize'));
   await wait();
@@ -77,12 +79,12 @@ test('with the frame, the window draws its own buttons and is not asked its stat
   var asked = desk.asked;
   await resized(ctx);
   assert.equal(desk.asked, asked);
-  assert.equal(hidden(ctx, 'framelessSettingNote'), false, 'Settings says how the menu is reached without the frame');
+  assert.notEqual(noteShown(ctx), 'none', 'Settings says how the menu is reached without the frame');
   assert.match($(ctx, 'framelessSettingNote').textContent, /Alt brings the menu/);
   await appDom.closeApp(ctx.dom);
 });
 
-test('File › Open Recent asks the desktop app for its list where the row is, and closes the File menu (fq-43)', async function () {
+test('File › Open recent asks the desktop app for its list where the row is, and closes the File menu (fq-43)', async function () {
   var desk = { window: { frameless: false } };
   var ctx = await open(desk);
   assert.equal(hidden(ctx, 'menuOpenRecent'), false);
@@ -118,11 +120,11 @@ test('Settings\' Shortcuts has Ctrl+N, Ctrl+P, Ctrl+comma, F11 and zoom in the d
   await appDom.closeApp(ctx.dom);
 });
 
-test('in a browser there is no Open Recent, no window button and no desktop key', async function () {
+test('in a browser there is no Open recent, no window button and no desktop key', async function () {
   var ctx = await open({});
   assert.equal(hidden(ctx, 'menuOpenRecent'), true);
   assert.equal(hidden(ctx, 'minWinControls'), true);
-  assert.equal(hidden(ctx, 'framelessSettingNote'), true);
+  assert.equal(noteShown(ctx), 'none');
   var rows = shortcutRows(ctx);
   assert.equal(rows['New draft'], undefined);
   assert.equal(rows['Zoom in'], undefined);

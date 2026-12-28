@@ -11539,6 +11539,9 @@ html:is(.wo-frameless, .wo-titlebar-overlay) .wo-title-input {
   flex: 0 1 auto;
 }
 
+/* What Settings says under "Hide window frame" goes with its row, which only the desktop app shows. */
+#framelessSettingRow.wo-hidden + #framelessSettingNote { display: none; }
+
 /* The window's own buttons (EL-17), as large as Windows' at the corner of the window, after the
    strip. In focus mode they end its top line, the strip with them. */
 .wo-win-controls {
@@ -14119,7 +14122,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
           </button>
           <div id="fileMenu" class="wo-menu wo-menu-right wo-hidden" role="menu" aria-label="File">
             <button id="menuOpenMd" class="wo-menu-item" type="button"><span>Open .md…</span><kbd></kbd></button>
-            <button id="menuOpenRecent" class="wo-menu-item wo-hidden" type="button" aria-haspopup="menu" title="The files last opened and saved"><span>Open Recent</span><svg class="wo-icon wo-menu-more" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <button id="menuOpenRecent" class="wo-menu-item wo-hidden" type="button" aria-haspopup="menu" title="The files last opened and saved"><span>Open recent</span><svg class="wo-icon wo-menu-more" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
             <button id="menuSaveMd" class="wo-menu-item" type="button"><span>Save</span><kbd></kbd></button>
             <button id="menuSaveMdAs" class="wo-menu-item" type="button"><span>Save as…</span><kbd></kbd></button>
             <div class="wo-menu-divider"></div>
@@ -16093,7 +16096,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-left-off-not
               <input id="settingFramelessWindow" class="wo-switch" type="checkbox" role="switch" aria-describedby="framelessSettingNote" />
               <label for="settingFramelessWindow">Hide window frame and menu bar</label>
             </div>
-            <p id="framelessSettingNote" class="wo-setting-note wo-hidden">With them hidden, Alt brings the menu, and the bare part of the toolbar drags the window.</p>
+            <p id="framelessSettingNote" class="wo-setting-note">With them hidden, Alt brings the menu, and the bare part of the toolbar drags the window.</p>
             <div class="wo-setting-row">
               <button id="settingFullScreenBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" title="As a browser's F11; F11 or Esc leaves">Full screen</button>
             </div>
@@ -51862,8 +51865,6 @@ module.exports = {
       el('minWinCloseBtn').addEventListener('click', function () { act('close'); });
       // Whoever maximises it (this button, a double-click on the bar, the system's keys), its size changes.
       window.addEventListener('resize', readState);
-      // The controls are shown once the page knows it has no frame.
-      new MutationObserver(readState).observe(el('minWinControls'), { attributes: true, attributeFilter: ['class'] });
     }
 
     /** The list opens where the row was; the File menu closes, and its button has the focus when the list goes. */
@@ -51879,9 +51880,13 @@ module.exports = {
       el('menuOpenRecent').addEventListener('click', openRecent);
     }
 
-    if (!window.electronAPI || typeof window.electronAPI.windowAction !== 'function') return;
-    wireButtons();
-    wireRecent();
+    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
+      wireButtons();
+      wireRecent();
+    }
+
+    /** The state the window has at the start, which app.js asks for once, is handed to nameMaximise. */
+    return { nameMaximise: nameMaximise };
   }
 
   root.WriteOnWindowControlsUi = { install: install };
@@ -73555,7 +73560,7 @@ module.exports = {
       var hasElectronWin = desktopHas('windowAction');
       if (el('minimalHud')) el('minimalHud').classList.toggle('wo-hidden', !minimal);
       app.keepFocusTimeTicking(minimal);
-      ['framelessSettingRow', 'framelessSettingNote'].forEach(function (id) { if (el(id)) el(id).classList.toggle('wo-hidden', !hasElectronWin); });
+      if (el('framelessSettingRow')) el('framelessSettingRow').classList.toggle('wo-hidden', !hasElectronWin);
       placeWindowControls(hasElectronWin && Boolean(state.settings.frameless), minimal);
       syncTitleBarColors(theme);
     }
@@ -78761,7 +78766,7 @@ module.exports = {
   // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
   // The desktop window's own buttons, and Open Recent in the File menu (src/window-controls-ui.js, EL-17, fq-43).
-  globalThis.WriteOnWindowControlsUi.install(appContext);
+  var windowControlsUi = globalThis.WriteOnWindowControlsUi.install(appContext);
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
@@ -83033,6 +83038,7 @@ module.exports = {
             state.settings.frameless = ws.frameless;
             if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = ws.frameless;
             lookUi.applyWindowLook(ws);
+            windowControlsUi.nameMaximise(Boolean(ws.isMaximized));
             lookUi.followSystemScheme(ws.systemDark);
           }
         }).catch(function () {});

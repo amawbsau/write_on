@@ -37,8 +37,6 @@
       el('minWinCloseBtn').addEventListener('click', function () { act('close'); });
       // Whoever maximises it (this button, a double-click on the bar, the system's keys), its size changes.
       window.addEventListener('resize', readState);
-      // The controls are shown once the page knows it has no frame.
-      new MutationObserver(readState).observe(el('minWinControls'), { attributes: true, attributeFilter: ['class'] });
     }
 
     /** The list opens where the row was; the File menu closes, and its button has the focus when the list goes. */
@@ -54,9 +52,13 @@
       el('menuOpenRecent').addEventListener('click', openRecent);
     }
 
-    if (!window.electronAPI || typeof window.electronAPI.windowAction !== 'function') return;
-    wireButtons();
-    wireRecent();
+    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
+      wireButtons();
+      wireRecent();
+    }
+
+    /** The state the window has at the start, which app.js asks for once, is handed to nameMaximise. */
+    return { nameMaximise: nameMaximise };
   }
 
   root.WriteOnWindowControlsUi = { install: install };

@@ -97,7 +97,7 @@ test('Tools opens from the keyboard and Escape returns to its button', async fun
 
 function visibleFileItems(doc) {
   return Array.prototype.filter.call(doc.querySelectorAll('#fileMenu .wo-menu-item'), function (n) {
-    return !n.parentElement.closest('.wo-hidden:not(#fileMenu)');
+    return !n.closest('.wo-hidden:not(#fileMenu)');
   }).map(function (n) { return n.id; });
 }
 
