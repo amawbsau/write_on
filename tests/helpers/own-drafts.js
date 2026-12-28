@@ -231,7 +231,7 @@ function withoutLeft(text, typed) {
     if (at === -1) return;
     var from = text.lastIndexOf('\n\n```\n', at);
     var to = text.indexOf('\n```', at);
-    var isMoved = from !== -1 && to !== -1 && text.slice(from + 6, at).indexOf('\n```') === -1;
+    var isMoved = from !== -1 && to !== -1 && !/\n(?:```|\n)/.test(text.slice(from + 6, to));
     text = isMoved ? text.slice(0, from) + text.slice(to + 4) : text.slice(0, at) + mark.old + text.slice(at + mark.text.length);
   });
   return text;
