@@ -162,6 +162,11 @@
     return line.outerHTML;
   }
 
+  /** The words some HTML shows, on one line. Read apart from the page, so nothing in it loads or runs. */
+  function wordsInHtml(html) {
+    return new DOMParser().parseFromString(html, 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+  }
+
   root.WriteOnWordPlaces = {
     holdsPieces: holdsPieces,
     holdsMoreThanShows: holdsMoreThanShows,
@@ -178,6 +183,7 @@
     shownHtml: shownHtml,
     takenBy: takenBy,
     takesMarkdown: takesMarkdown,
-    typeInField: typeInField
+    typeInField: typeInField,
+    wordsInHtml: wordsInHtml
   };
 })(globalThis);

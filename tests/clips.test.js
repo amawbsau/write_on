@@ -49,3 +49,15 @@ test('a picture with no words round it is known by the page\'s own HTML of it, a
   assert.equal(Clips.samePictures(md, '<span class="wo-inline-image" data-img-src="wo-img%3A%2F%2Fb"><img></span>'), false);
   assert.equal(Clips.samePictures('One', '<b>One</b>'), false);
 });
+
+test('a picture on the clipboard is only of words when the words beside it say more than which picture it is', function () {
+  assert.equal(Clips.wordsWithPicture('Boat\tTide\r\nGull\tlow', 'Boat Tide Gull low', ['image.png']), true, 'a spreadsheet\'s cells');
+  assert.equal(Clips.wordsWithPicture('Gulls wait', null, ['image.png']), true, 'and as text alone');
+  assert.equal(Clips.wordsWithPicture('', '', ['image.png']), false, 'Copy image: an img with no words');
+  assert.equal(Clips.wordsWithPicture('https://example.com/a.png', '', ['image.png']), false, 'with its address as text');
+  assert.equal(Clips.wordsWithPicture('https://example.com/a.png', null, ['image.png']), false, 'or its address alone');
+  assert.equal(Clips.wordsWithPicture('gull one.png\rtern', null, ['gull one.png', 'tern.jpg']), false, 'files copied by name');
+  assert.equal(Clips.wordsWithPicture('gull one.png\rtern notes', null, ['gull one.png', 'tern.jpg']), true);
+  assert.equal(Clips.wordsWithPicture(' \r\n', 'x', ['image.png']), false, 'no text for a paste to put in');
+  assert.equal(Clips.wordsWithPicture('', null, ['image.png']), false);
+});

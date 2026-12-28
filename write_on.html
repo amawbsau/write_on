@@ -26194,6 +26194,7 @@ module.exports = {
   'use strict';
 
   var InlineRuns = root.WriteOnInlineRuns || require('./inline-runs.js');
+  var Citations = root.WriteOnCitations || require('./citations.js');
   var Core = root.WriteOnCore || require('./core.js');
   var Formats = root.WriteOnFormats || require('./md-formats.js');
   var PartFormat = root.WriteOnPartFormat || require('./part-format.js');
@@ -26254,11 +26255,20 @@ module.exports = {
   /** Whether two texts read alike: the same words and pieces, in the same looks. */
   function sameLooks(a, b) { return shown(read(a)) === shown(read(b)); }
 
-  /** The text as leaves like `leaf`, each star, tilde and backtick one of its own, written as itself. */
-  function marksApart(leaf, text) {
-    return text.split(/([*~`])/).filter(Boolean).map(function (part) {
-      return Object.assign({}, leaf, { text: part, kind: /[*~`]/.test(part) ? 'mark' : '' });
+  /** The text as leaves like `leaf`, each star, tilde and backtick (or each of `marks`) one of its own, written as itself. */
+  function marksApart(leaf, text, marks) {
+    var at = marks || /([*~`])/;
+    return text.split(at).filter(Boolean).map(function (part) {
+      return Object.assign({}, leaf, { text: part, kind: at.test(part) ? 'mark' : '' });
     });
+  }
+
+  // Every sign that can begin or end something inside a line.
+  var ANY_MARK = /([\\`*_~$[\]{}|<^@!])/;
+
+  /** The leaves with every such sign in their words written as itself. */
+  function allMarksKept(leaves) {
+    return leaves.reduce(function (out, leaf) { return out.concat(leaf.kind === '' ? marksApart(leaf, leaf.text, ANY_MARK) : leaf); }, []);
   }
 
   function isChosen(leaf) { return Boolean(leaf) && leaf.chosen; }
@@ -26311,6 +26321,20 @@ module.exports = {
     });
   }
 
+  function withoutBreaks(leaves) { return leaves.filter(function (leaf) { return leaf.kind !== 'break'; }); }
+
+  /**
+   * What is left once the chosen words go: `joined`, the Markdown on both sides of them put together, when it
+   * still reads as they showed (a line break where they met may go); else the two written as one so that it
+   * does. Marks with no pair on either side can find each other once nothing is between them.
+   */
+  function leftAsShown(leaves, joined) {
+    var rest = leaves.filter(function (leaf) { return !isChosen(leaf); });
+    if (shown(withoutBreaks(read(joined))) === shown(withoutBreaks(rest))) return joined;
+    var md = readingAs(rest, joined) || readingAs(rest, PartFormat.write(allMarksKept(rest)));
+    return md === null ? joined : Core.closeGap(Core.closeGap('', md), '');
+  }
+
   /** A piece's Markdown with no ghost in it: ghosted words are words again, in a take or a note too. As it was where it would be no take without them: one can't begin with ~~. */
   function withoutGhosts(tok) {
     var was = Core.serializeInlineTokens([tok]);
@@ -26321,6 +26345,20 @@ module.exports = {
     else if (tok.kind === 'note') own.text = pieces(tok.text).join('');
     var md = Core.serializeInlineTokens([own]);
     return Core.parseInlineTokens(md)[0].kind === tok.kind ? md : was;
+  }
+
+  /** Whether Markdown reads as these very letters, in a paragraph: no marks, takes, notes or citations, and no other kind of block, here or in the working .md. */
+  function readsAs(md, text) {
+    var blocks = Core.readBlocks(md);
+    return shown(read(md)) === shown([Object.assign({}, PLAIN, { text: text })]) && !Citations.split(md, function () { return true; }).some(function (seg) { return seg.kind === 'cite'; }) &&
+      blocks.length === 1 && blocks[0].type === 'p' && blocks[0].variants[0] === md;
+  }
+
+  /** Text as Markdown that shows it as it is: as it stands, else with the marks in it escaped, else every sign. */
+  function literal(text) {
+    if (!text.trim()) return text;
+    var ways = [text, PartFormat.write(allMarksKept([Object.assign({}, PLAIN, { text: text })]))];
+    return ways.find(function (md) { return readsAs(md, text); }) || Formats.escapeMarks(text);
   }
 
   function pieces(md) { return Core.parseInlineTokens(md).map(withoutGhosts); }
@@ -26591,7 +26629,7 @@ module.exports = {
     return onWords(text, at.start, at.end, marker);
   }
 
-  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, cutAsShown: cutAsShown, unghosted: unghosted, tailApart: tailApart, nearly: nearly, inSource: inSource };
+  var api = { sameLooks: sameLooks, read: read, toggled: toggled, toggledAll: toggledAll, cutAsShown: cutAsShown, leftAsShown: leftAsShown, unghosted: unghosted, literal: literal, tailApart: tailApart, nearly: nearly, inSource: inSource };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.WriteOnFormatMarks = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -33838,6 +33876,11 @@ module.exports = {
     return line.outerHTML;
   }
 
+  /** The words some HTML shows, on one line. Read apart from the page, so nothing in it loads or runs. */
+  function wordsInHtml(html) {
+    return new DOMParser().parseFromString(html, 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
+  }
+
   root.WriteOnWordPlaces = {
     holdsPieces: holdsPieces,
     holdsMoreThanShows: holdsMoreThanShows,
@@ -33854,7 +33897,8 @@ module.exports = {
     shownHtml: shownHtml,
     takenBy: takenBy,
     takesMarkdown: takesMarkdown,
-    typeInField: typeInField
+    typeInField: typeInField,
+    wordsInHtml: wordsInHtml
   };
 })(globalThis);
 
@@ -34237,13 +34281,30 @@ module.exports = {
     return found.length > 0 && found.every(function (m) { return html.indexOf('data-img-src="' + encodeURIComponent(m[1]) + '"') !== -1; });
   }
 
+  /** Whether a line names a picture and says no more: its address, or its file's name, with or without the ending. */
+  function namesPicture(line, names) {
+    return /^(?:https?|file|data|blob):\S+$/i.test(line) || names.some(function (name) { return line === name || line === name.replace(/\.[^.]+$/, ''); });
+  }
+
+  /**
+   * Whether a clipboard that holds a picture is of words, and the picture only shows them, as a spreadsheet's
+   * cells come: `shown`, the words its HTML shows (null without any), or `text`, when that says more than which
+   * picture it is. A copied picture brings an img with no words, its address, or the names of its files.
+   */
+  function wordsWithPicture(text, shown, names) {
+    var lines = String(text).split(/[\r\n]+/).map(function (line) { return line.trim(); }).filter(Boolean);
+    if (!lines.length || shown !== null) return lines.length > 0 && shown.trim() !== '';
+    return !lines.every(function (line) { return namesPicture(line, names); });
+  }
+
   var WriteOnClips = {
     blocksHoldMore: blocksHoldMore,
     ownGroups: ownGroups,
     pictures: pictures,
     plainWords: plainWords,
     same: same,
-    samePictures: samePictures
+    samePictures: samePictures,
+    wordsWithPicture: wordsWithPicture
   };
 
   root.WriteOnClips = WriteOnClips;
@@ -35355,17 +35416,25 @@ module.exports = {
     return CHANGING.test(c.id) || CHANGING_TOO.indexOf(c.id) !== -1;
   }
 
-  /** Whether a command acts on the page's words as takes, ghosted words or Overflow: it does nothing while Source is shown. */
+  // Those that act on the page's own paragraphs: takes, notes, what Insert puts in, the paragraph's menu.
+  var ON_PAGE = /^(alt|insert|notes|block)\./;
+  var ON_PAGE_TOO = ['edit.ghost', 'edit.sweep', 'tools.typography'];
+
+  /** Whether a command acts on the page's paragraphs: it does nothing while Source is shown. */
   function actsOnPage(c) {
-    return /^alt\./.test(c.id) || c.id === 'edit.ghost' || c.id === 'edit.sweep';
+    return ON_PAGE.test(c.id) || ON_PAGE_TOO.indexOf(c.id) !== -1;
+  }
+
+  /** The ids of the controls that run or stand for these commands. */
+  function controlsOf(list) {
+    return list.reduce(function (ids, c) { return ids.concat(c.controls, c.labels || []); }, []);
   }
 
   /** The ids of the controls that run or stand for a command that changes the text. */
-  function changingControls(list) {
-    return (list || COMMANDS).filter(changesText).reduce(function (ids, c) {
-      return ids.concat(c.controls, c.labels || []);
-    }, []);
-  }
+  function changingControls(list) { return controlsOf((list || COMMANDS).filter(changesText)); }
+
+  /** The same for a command that acts on the page's paragraphs. */
+  function pageControls() { return controlsOf(COMMANDS.filter(actsOnPage)); }
 
   function inPalette(c) {
     return c.palette !== false;
@@ -35479,6 +35548,7 @@ module.exports = {
     changesText: changesText,
     actsOnPage: actsOnPage,
     changingControls: changingControls,
+    pageControls: pageControls,
     BROWSER_KEYS: BROWSER_KEYS,
     keyLabels: keyLabels,
     isMac: isMac,
@@ -71017,14 +71087,10 @@ module.exports = {
   /** Words given by another page or app; null when there are none. A link dragged as one keeps its words and its address. */
   function fromElsewhere(data) {
     var url = Links.normalizeUrl(String(data.getData('text/uri-list') || '').split(/\r?\n/)[0]);
-    var words = url ? linkWords(data) : Drops.trimmedLines(data.getData('text/plain') || '');
+    var words = url ? Places.wordsInHtml(data.getData('text/html') || '') : Drops.trimmedLines(data.getData('text/plain') || '');
     if (url && !Links.looksLikeUrl(words || url)) return { words: Links.markdown(words, url), plain: url, shown: words, whole: true, written: true };
     words = url || words;
     return words ? { words: words, plain: words, shown: words, whole: true, written: false } : null;
-  }
-
-  function linkWords(data) {
-    return new DOMParser().parseFromString(data.getData('text/html') || '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
   }
 
   function install(app) {
@@ -71845,13 +71911,14 @@ module.exports = {
      */
     function cutFromBlock(blk, editable, range, fallback) {
       var parts = splitEditableSelectionMarkdown(editable, range);
+      var shown = blk.type === 'code' ? parts : parts.asShown();
       var before = parts.beforeMd === hiddenQuoteMark(editable) ? '' : parts.beforeMd;
       var after = parts.afterMd === withQuoteClosing(editable, '') ? '' : parts.afterMd;
       var stays = currentViewMode() === 'write' ? Core.resolveInlineClean(before + after, { keepNotes: true }) : before + after;
       if (!stays.trim()) return { kept: blk, left: null };
-      var kept = OverflowCards.part(blk, parts.selectedMd.trim() ? parts.selectedMd : fallback);
+      var kept = OverflowCards.part(blk, shown.selectedMd.trim() ? shown.selectedMd : fallback);
       if (blk.type === 'code') return { kept: kept, left: (parts.beforeMd + parts.afterMd).replace(/\n$/, '') };
-      return { kept: kept, left: Core.closeGap(parts.beforeMd, parts.afterMd) };
+      return { kept: kept, left: parts.left() };
     }
 
     /** What a selection covers of each paragraph it reaches, first to last; nothing when one has gone from the draft. */
@@ -72614,6 +72681,7 @@ module.exports = {
           curAnchor = res.blockId;
         }
       }
+      if (inserted.length) app.focusBlock(curAnchor, true); // typing goes on after the picture
       return inserted;
     }
 
@@ -78775,6 +78843,7 @@ module.exports = {
   var Audio = root.WriteOnAudio;
   var Core = root.WriteOnCore;
   var FormatMarks = root.WriteOnFormatMarks;
+  var Commands = root.WriteOnCommands;
   var Formats = root.WriteOnFormats;
   var Toolbar = root.WriteOnToolbar;
 
@@ -79140,6 +79209,16 @@ module.exports = {
       return state.sourceMode;
     }
 
+    /** Insert's items and the like, clicked while Source is shown: refused before their own listeners hear of it. */
+    function bindInSource() {
+      var controls = Commands.pageControls().map(function (id) { return '#' + id; }).join(', ');
+      document.addEventListener('click', function (ev) {
+        if (ev.defaultPrevented || !ev.target.closest(controls) || !refusesInSource()) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+      }, true);
+    }
+
     function showForWords(chosen, range) {
       if (!chosen.multiBlock && state.multiBlockSelection) {
         state.multiBlockSelection = null;
@@ -79337,6 +79416,7 @@ module.exports = {
 
     /** The toolbar's buttons but the formats (src/format-ui.js). */
     function bind() {
+      bindInSource();
       var buttons = {
         selAltBtn: takeWith(function () {}),
         selSuggestBtn: takeWith(function () { app.triggerSuggestForCurrentAlt('', { collapsePlaceholderOnEmpty: true }); }),
@@ -79894,7 +79974,7 @@ module.exports = {
  * Write_On's keys that part and join paragraphs (ADR 0037; stream #188, typing-fixes): Enter, Shift+Enter and
  * Backspace at a paragraph's start, whether they come as keys by name or, as a phone's keyboard may send them,
  * as `beforeinput` alone; the words chosen go with them, and nothing else does; code or a table begun by Enter;
- * and, in Write, letters deleted beside ghosted words, which are out of sight there. What can't be joined
+ * and, in Write, letters deleted, or typed over, beside ghosted words, which are out of sight there. What can't be joined
  * without a loss is left as it was, and a message says why. Each key is one step for Undo.
  * A UI part: app.js builds the app context and calls install(app) once.
  */
@@ -79902,6 +79982,7 @@ module.exports = {
   'use strict';
 
   var Core = root.WriteOnCore;
+  var FormatMarks = root.WriteOnFormatMarks;
   var Formats = root.WriteOnFormats;
   var Places = root.WriteOnWordPlaces;
 
@@ -80192,7 +80273,9 @@ module.exports = {
       }
       if (block.type === 'p') return join(editable, block, idx);
       app.pushUndoSnapshot();
+      var wasCode = block.type === 'code';
       Formats.retype(block, 'p');
+      if (wasCode) block.variants = block.variants.map(FormatMarks.literal); // the marks that showed still do
       Formats.settleStarts(app.activeDoc().blocks);
       drawnAt(block.id);
       return true;
@@ -80223,22 +80306,59 @@ module.exports = {
       return true;
     }
 
-    /**
-     * Letters about to be deleted in Write, in a paragraph with ghosted words: the browser drops a ghost it
-     * passes, unseen, so only what shows is taken out here.
-     */
-    function deleteSeen(ev, editable) {
-      var hidden = unseen('.wo-ghost');
-      if (!hidden || !ev.cancelable || !/^delete/.test(ev.inputType) || !editable.querySelector(hidden) || !ev.getTargetRanges) return;
-      var over = ev.getTargetRanges()[0];
-      if (!over) return;
-      ev.preventDefault();
-      var at = takeOut(editable, Places.rangeOf(over.startContainer, over.startOffset, over.endContainer, over.endOffset));
-      putCaret([at.startContainer, at.startOffset]);
-      editable.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: ev.inputType }));
+    /** The page's own change told of as the browser tells of its own. */
+    function told(editable, inputType, data) {
+      editable.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: inputType, data: data }));
     }
 
-    return { deleteSeen: deleteSeen, onInputAhead: onInputAhead, onKey: onKey };
+    /** What the browser is about to put in place of the words chosen: letters typed, or a correction; null for none. */
+    function lettersOf(ev) {
+      if (ev.inputType === 'insertText') return ev.data;
+      return ev.inputType === 'insertReplacementText' && ev.dataTransfer ? ev.dataTransfer.getData('text/plain') : null;
+    }
+
+    /** The range a change is about to be made over, or null when it is none of ours: a deletion, or `letters` in place of words. */
+    function changedRange(ev, letters) {
+      var over = (/^delete/.test(ev.inputType) || letters) && ev.getTargetRanges ? ev.getTargetRanges()[0] : null;
+      var range = over && Places.rangeOf(over.startContainer, over.startOffset, over.endContainer, over.endOffset);
+      return !range || (letters && range.collapsed) ? null : range;
+    }
+
+    function putLetters(at, letters) {
+      var node = document.createTextNode(letters);
+      at.insertNode(node);
+      putCaret([node, node.length]);
+    }
+
+    /**
+     * Letters about to be deleted, or typed over, in Write, in a paragraph with ghosted words: the browser drops
+     * a ghost it passes, unseen, so only what shows is taken out here, and what is typed put in its place.
+     */
+    function changeSeen(ev, editable) {
+      var hidden = unseen('.wo-ghost');
+      if (!hidden || !ev.cancelable || !editable.querySelector(hidden)) return;
+      var letters = lettersOf(ev);
+      var over = changedRange(ev, letters);
+      if (!over) return;
+      ev.preventDefault();
+      var at = takeOut(editable, over);
+      if (letters) putLetters(at, letters);
+      else putCaret([at.startContainer, at.startOffset]);
+      told(editable, ev.inputType, letters);
+    }
+
+    /** The same for a word an input method is about to compose over what is chosen: only what shows goes, before it does. */
+    function composeSeen(editable, blockId) {
+      var hidden = unseen('.wo-ghost');
+      var range = hidden && editable.querySelector(hidden) ? rangeIn(editable) : null;
+      if (!range || range.collapsed) return;
+      app.caretUi.beforeTyping(blockId);
+      var at = takeOut(editable, range);
+      putCaret([at.startContainer, at.startOffset]);
+      told(editable, 'deleteContentBackward', null);
+    }
+
+    return { changeSeen: changeSeen, composeSeen: composeSeen, onInputAhead: onInputAhead, onKey: onKey, roomFor: roomFor };
   }
 
   root.WriteOnParagraphBreaksUi = { install: install };
@@ -80256,10 +80376,12 @@ module.exports = {
 (function (root) {
   'use strict';
 
+  var Clips = root.WriteOnClips;
   var Core = root.WriteOnCore;
   var DraftLists = root.WriteOnDraftLists;
   var Formats = root.WriteOnFormats;
   var LineNav = root.WriteOnLineNav;
+  var Places = root.WriteOnWordPlaces;
 
   var HIDDEN_SPACE = /\u200B/g; // where a format was begun with nothing chosen
   var FORMAT_OF = { formatBold: '**', formatItalic: '*' };
@@ -80274,6 +80396,12 @@ module.exports = {
   function picturesOf(items) {
     return Array.from(items).filter(function (item) { return item.kind === 'file' && isPicture(item); })
       .map(function (item) { return item.getAsFile(); }).filter(Boolean);
+  }
+
+  /** Whether what is pasted is words, and the pictures with them are only of them. */
+  function isOfWords(data, pictures) {
+    var html = data.getData('text/html');
+    return Clips.wordsWithPicture(data.getData('text/plain'), html ? Places.wordsInHtml(html) : null, pictures.map(function (file) { return file.name; }));
   }
 
   /** The text the caret is in, when a hidden space is there with letters beside it, else null. */
@@ -80325,6 +80453,9 @@ module.exports = {
 
     /* ---- Letters ---- */
 
+    /** Several paragraphs are chosen no more once something goes in one of them, or Delete would take them all with it. */
+    function letGoOfSeveral() { if (state.multiBlockSelection) app.clearMultiBlockSelection(); }
+
     function onBeforeInput(ev, editable, blockId) {
       var marker = FORMAT_OF[ev.inputType];
       if (marker) {
@@ -80332,14 +80463,22 @@ module.exports = {
         app.formatUi.toggleFormatOnSelection(marker);
         return;
       }
+      if (!/^delete/.test(ev.inputType)) letGoOfSeveral();
       if (app.breaksUi.onInputAhead(ev, editable)) return;
       app.caretUi.beforeTyping(blockId);
-      app.breaksUi.deleteSeen(ev, editable);
+      app.breaksUi.changeSeen(ev, editable);
     }
 
-    /** The paragraph is the kind its first letters make it, and typing goes on in it, or below a rule. */
-    function become(block, prefix) {
+    /** An input method begins a word over what is chosen, which its `beforeinput` can't keep from the browser. */
+    function onComposing(ev, editable, blockId) { app.breaksUi.composeSeen(editable, blockId); }
+
+    /**
+     * The paragraph is the kind its first letters make it, and typing goes on in it, `caret` letters in, or below
+     * a rule. A rule holds no words, so it goes below a paragraph that has other takes.
+     */
+    function become(block, prefix, caret) {
       var blocks = app.activeDoc().blocks;
+      if (prefix.type === 'hr') block = app.breaksUi.roomFor(block);
       var next = block;
       block.type = prefix.type;
       setShown(block, prefix.rest);
@@ -80349,8 +80488,10 @@ module.exports = {
         next = Core.createBlock('p', ['']);
         blocks.splice(blocks.indexOf(block) + 1, 0, next);
       }
+      nameFromHeading(block);
       app.renderPageBlocks();
-      app.focusBlock(next.id, false);
+      if (caret > 0 && next === block) app.placeCaretAt(app.blockEditable(block.id), caret);
+      else app.focusBlock(next.id, false);
       app.scheduleSave();
     }
 
@@ -80407,12 +80548,20 @@ module.exports = {
         return;
       }
       var words = readWords(ev, editable, block);
-      var prefix = block.type === 'p' ? Formats.typedPrefix(words) : null;
-      if (prefix) return void become(block, prefix);
+      var prefix = block.type === 'p' && !ev.isComposing ? Formats.typedPrefix(words) : null;
+      if (prefix) return void become(block, prefix, 0);
       nameFromHeading(block);
       app.countSoon();
       keepTakesInStep(block);
       app.scheduleSave();
+    }
+
+    /** A word an input method composed is done: marks it began with make the paragraph what they say now, not while it was composed. */
+    function onComposed(ev, editable, blockId) {
+      var block = app.findBlock(app.activeDoc(), blockId);
+      var words = block && block.type === 'p' ? Core.shownVariant(block) : '';
+      var prefix = Formats.typedPrefix(words);
+      if (prefix) become(block, prefix, app.caretOffsetIn(editable) - (words.length - prefix.rest.length));
     }
 
     /* ---- Keys ---- */
@@ -80482,7 +80631,9 @@ module.exports = {
       if (ev.altKey && ev.key === 'Enter') return;
       var idx = app.findBlockIndex(app.activeDoc(), blockId);
       if (idx === -1) return;
-      if (onSeveral(ev, editable, idx) || app.breaksUi.onKey(ev, editable) || onTab(ev, editable, idx) || onArrow(ev, editable, idx)) return;
+      if (onSeveral(ev, editable, idx)) return;
+      if (app.breaksUi.onKey(ev, editable)) return void letGoOfSeveral();
+      if (onTab(ev, editable, idx) || onArrow(ev, editable, idx)) return;
       pastTheEdge(ev, editable, idx);
     }
 
@@ -80537,11 +80688,14 @@ module.exports = {
     function takePictures(ev, files, blockId) {
       if (!files.length) return;
       ev.preventDefault();
+      letGoOfSeveral();
       app.mediaUi.insertImageFiles(files, blockId);
     }
 
     function onPaste(ev, editable, blockId) {
-      if (ev.clipboardData && ev.clipboardData.items) takePictures(ev, picturesOf(ev.clipboardData.items), blockId);
+      var data = ev.clipboardData;
+      var pictures = data && data.items ? picturesOf(data.items) : [];
+      if (pictures.length && !isOfWords(data, pictures)) takePictures(ev, pictures, blockId);
     }
 
     function onDrop(ev, editable, blockId) {
@@ -80572,6 +80726,8 @@ module.exports = {
         changed = true;
         onInput(ev, editable, blockId);
       });
+      on('compositionstart', onComposing);
+      on('compositionend', onComposed);
       on('keydown', onKeyDown);
       on('click', onClick);
       on('paste', onPaste);
@@ -81629,6 +81785,13 @@ module.exports = {
         asShown: function () {
           var cut = FormatMarks.cutAsShown(leaves, parts);
           return { beforeMd: app.hiddenQuoteMark(editable) + cut[0], selectedMd: cut[1], afterMd: app.withQuoteClosing(editable, cut[2]) };
+        },
+        /** What stays on the page once the chosen words go, still reading as it did. */
+        left: function () {
+          var joined = Core.closeGap(parts[0], parts[2]);
+          var left = FormatMarks.leftAsShown(leaves, joined);
+          if (left === joined) return Core.closeGap(app.hiddenQuoteMark(editable) + parts[0], app.withQuoteClosing(editable, parts[2]));
+          return app.hiddenQuoteMark(editable) + app.withQuoteClosing(editable, left);
         },
         toggle: function (format) { return toggledPart(editable, leaves, parts, format); },
         format: partFormat(editable, leaves)

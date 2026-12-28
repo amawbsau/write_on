@@ -101,3 +101,39 @@ test('a paragraph cut in three: each part reads by itself as it did in the whole
   assert.deepEqual(Marks.cutAsShown([slash].concat(leaves('y', 0, 1)), ['\\[', 'y', '']), ['\\[', 'y', ''], 'as it was where it can\'t be');
   assert.deepEqual(Marks.cutAsShown(leaves('one', 3, 3), ['one', '', '']), ['one', '', ''], 'nothing chosen');
 });
+
+test('text as Markdown that shows it as it is: as it stands where it can, else its marks escaped', function () {
+  var same = ['', '  ', 'x = 1;', 'if (a > 2) go();', 'a * b', 'snake_case_name', 'me@'];
+  same.forEach(function (text) { assert.equal(Marks.literal(text), text); });
+  var made = {
+    '{a || b}': '\\{a \\|\\| b\\}',
+    'let *b* = `c`;': 'let \\*b\\* = \\`c\\`;',
+    'see [@doe2019].': 'see \\[\\@doe2019\\].',
+    '# late': '\\# late',
+    '- item.': '\\- item\\.',
+    '---': '\\-\\-\\-'
+  };
+  Object.keys(made).forEach(function (text) { assert.equal(Marks.literal(text), made[text]); });
+  ['{~~x~~} ^[y] [z]{.newthought} $a$ ![b](c.png) [d](https://example.com) <https://example.com> ~~e~~ \\* f\\\\', '1. {#g: a || >b}', '> **x** _y_', ':::ghost', '| a | b |'].forEach(function (text) {
+    var shown = Marks.read(Marks.literal(text));
+    assert.equal(shown.map(function (leaf) { return leaf.text; }).join(''), text);
+    assert.ok(shown.every(function (leaf) { return leaf.kind === '' || leaf.kind === 'mark'; }), text);
+  });
+});
+
+test('what is left when words between marks go reads as it did: the marks on either side don\'t find each other', function () {
+  function left(before, chosen, after) {
+    var rest = Marks.read(before).concat(Object.assign({}, Marks.read(chosen)[0]), Marks.read(after)).map(function (leaf, i, all) {
+      return Object.assign({}, leaf, { chosen: i === all.length - Marks.read(after).length - 1 });
+    });
+    return Marks.leftAsShown(rest, before + after);
+  }
+  assert.equal(left('One ', 'two', 'three'), 'One three', 'as it stands where it can');
+  assert.equal(left('a *b', 'x', 'c* d'), 'a \\*bc\\* d');
+  assert.equal(left('a _', 'x', 'b_ d'), 'a \\_b\\_ d');
+  assert.equal(left('[a](javascript:b', '(1)', ')'), '\\[a\\](javascript:b)');
+  assert.equal(left('One\\\n', 'two', ''), 'One\\\n', 'a line break where they met is no difference');
+  assert.equal(left('*One', 'two', '*\\\n'), '\\*One\\*', 'nor is it left at an end');
+  assert.equal(left('`a', 'x', ' {~~b~~}`'), '`a {~~b~~}`');
+  assert.equal(left('{~', '~~', '~b~~}'), '{\\~\\~b\\~\\~}', 'nor made a ghost');
+});

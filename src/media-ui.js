@@ -355,6 +355,7 @@
           curAnchor = res.blockId;
         }
       }
+      if (inserted.length) app.focusBlock(curAnchor, true); // typing goes on after the picture
       return inserted;
     }
 

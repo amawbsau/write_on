@@ -340,7 +340,16 @@ test('the commands that change the text are known, with their controls: a finish
   assert.deepEqual(Commands.changingControls([{ id: 'format.x', controls: ['a'], labels: ['b'] }, { id: 'view.x', controls: ['c'] }]), ['a', 'b']);
 });
 
-test('a take, a ghost and a sweep are the page\'s: Source refuses them, and none that Source has of its own', function () {
-  assert.deepEqual(Commands.COMMANDS.filter(Commands.actsOnPage).map(function (c) { return c.id; }),
-    ['alt.inline', 'alt.paragraph', 'edit.ghost', 'edit.sweep', 'alt.settle', 'alt.previous', 'alt.next']);
+test('what acts on the page\'s paragraphs is refused in Source, by its command and by its button, and nothing Source has of its own', function () {
+  var ids = Commands.COMMANDS.filter(Commands.actsOnPage).map(function (c) { return c.id; });
+  ['insert.image', 'insert.drawing', 'insert.table', 'insert.citation', 'insert.equation', 'tools.typography', 'notes.side', 'notes.margin', 'notes.fullwidth',
+    'alt.inline', 'alt.paragraph', 'edit.ghost', 'edit.sweep', 'block.menu', 'alt.settle', 'alt.previous', 'alt.next'].forEach(function (id) {
+    assert.ok(ids.indexOf(id) !== -1, id);
+  });
+  ['edit.undo', 'edit.find', 'edit.replace', 'format.bold', 'format.italic', 'view.source', 'tools.references'].forEach(function (id) {
+    assert.equal(ids.indexOf(id), -1, id);
+  });
+  var controls = Commands.pageControls();
+  ['insertImageBtn', 'insertTableBtn', 'menuFormatTypography'].forEach(function (id) { assert.ok(controls.indexOf(id) !== -1, id); });
+  assert.equal(controls.indexOf('sourceToggleBtn'), -1);
 });

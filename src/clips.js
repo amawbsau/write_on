@@ -81,13 +81,30 @@
     return found.length > 0 && found.every(function (m) { return html.indexOf('data-img-src="' + encodeURIComponent(m[1]) + '"') !== -1; });
   }
 
+  /** Whether a line names a picture and says no more: its address, or its file's name, with or without the ending. */
+  function namesPicture(line, names) {
+    return /^(?:https?|file|data|blob):\S+$/i.test(line) || names.some(function (name) { return line === name || line === name.replace(/\.[^.]+$/, ''); });
+  }
+
+  /**
+   * Whether a clipboard that holds a picture is of words, and the picture only shows them, as a spreadsheet's
+   * cells come: `shown`, the words its HTML shows (null without any), or `text`, when that says more than which
+   * picture it is. A copied picture brings an img with no words, its address, or the names of its files.
+   */
+  function wordsWithPicture(text, shown, names) {
+    var lines = String(text).split(/[\r\n]+/).map(function (line) { return line.trim(); }).filter(Boolean);
+    if (!lines.length || shown !== null) return lines.length > 0 && shown.trim() !== '';
+    return !lines.every(function (line) { return namesPicture(line, names); });
+  }
+
   var WriteOnClips = {
     blocksHoldMore: blocksHoldMore,
     ownGroups: ownGroups,
     pictures: pictures,
     plainWords: plainWords,
     same: same,
-    samePictures: samePictures
+    samePictures: samePictures,
+    wordsWithPicture: wordsWithPicture
   };
 
   root.WriteOnClips = WriteOnClips;

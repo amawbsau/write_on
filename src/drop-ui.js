@@ -58,14 +58,10 @@
   /** Words given by another page or app; null when there are none. A link dragged as one keeps its words and its address. */
   function fromElsewhere(data) {
     var url = Links.normalizeUrl(String(data.getData('text/uri-list') || '').split(/\r?\n/)[0]);
-    var words = url ? linkWords(data) : Drops.trimmedLines(data.getData('text/plain') || '');
+    var words = url ? Places.wordsInHtml(data.getData('text/html') || '') : Drops.trimmedLines(data.getData('text/plain') || '');
     if (url && !Links.looksLikeUrl(words || url)) return { words: Links.markdown(words, url), plain: url, shown: words, whole: true, written: true };
     words = url || words;
     return words ? { words: words, plain: words, shown: words, whole: true, written: false } : null;
-  }
-
-  function linkWords(data) {
-    return new DOMParser().parseFromString(data.getData('text/html') || '', 'text/html').body.textContent.replace(/\s+/g, ' ').trim();
   }
 
   function install(app) {
