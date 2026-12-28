@@ -26,7 +26,8 @@
   var NEXT_ITEM = /^\s*(?:\{(?:\+\+|--|~~|==)\s*)*(?:[-*+]|\d{1,9}[.)])[ \t]/;
   var LAST_WORD = /[^\s{}|[\]()*_~`$\\]{1,60}$/;
   var NEXT_WORD = /^[^\s{}|[\]()*_~`$\\]{1,60}/;
-  var MARKED = 'The reviewer highlighted the words before this';
+  var MARKED = 'The words before this were highlighted';
+  var WORDINGS = /\{>>(?:Another take|Other takes): /; // how the export writes a take's third wording and on
   var MOST_IN_ONE = 12; // marks looked for one by one in a stretch that doesn't come out, then the rest is left
   var MOST_STRETCHES = 8; // the same for stretches, in the text
 
@@ -565,7 +566,7 @@
    */
   function read(text, Core) {
     var raw = String(text == null ? '' : text);
-    var as = { text: raw, marked: raw, changes: 0, comments: 0, ghosted: 0, plain: 0, moved: 0 };
+    var as = { text: raw, marked: raw, changes: 0, comments: 0, ghosted: 0, plain: 0, moved: 0, wordings: WORDINGS.test(raw) };
     if (!OPENER.test(raw)) return as;
     var given = raw.replace(/\r\n?/g, '\n');
     if (STANDS_IN.test(given)) return Object.assign(as, { plain: marksIn(given) });
@@ -598,18 +599,31 @@
     return ' ' + which + ' moved to lines of ' + (n === 1 ? 'its' : 'their') + ' own, so that what is around stays as it was.';
   }
 
-  /** What a reading brought in, for the writer; `unsure` of its changes can't be told from the writer's own marks any more. */
-  function words(review, unsure) {
+  /** What the changes are and what the two buttons do to them: an export of the writer's own holds the writer's takes and ghosts as changes too. */
+  function changeWords(review, unsure) {
+    if (!review.changes) return '';
+    var said = ' Each change is a take or ghosted words: click one to choose.' +
+      ' Take all and Refuse all settle every change here, your own takes and ghosted words too if this came from your export.' + unsureWords(unsure);
+    if (review.ghosted) said += ' ' + plural(review.ghosted, 'addition') + ' no take can hold ' + (review.ghosted === 1 ? 'is' : 'are') + ' ghosted, with a note beside.';
+    return said;
+  }
+
+  function commentWords(review) {
+    if (!review.comments) return '';
+    return ' Comments are margin notes, which are published with the draft.' +
+      (review.wordings ? ' One that starts “Another take” or “Other takes” holds more wordings of the take before it.' : '');
+  }
+
+  /** What a reading brought in, for the writer, from a file or `pasted`; `unsure` of its changes can't be told from the draft's own marks any more. */
+  function words(review, unsure, pasted) {
     var parts = [];
     if (review.changes) parts.push(plural(review.changes, 'change'));
     if (review.comments) parts.push(plural(review.comments, 'comment'));
-    var said = 'A reviewer’s marks are in this draft' + (parts.length ? ': ' + parts.join(' and ') + '.' : '.');
-    if (review.changes) said += ' Each change is a take or ghosted words: click one to choose.' + unsureWords(unsure);
-    if (review.ghosted) said += ' ' + plural(review.ghosted, 'addition') + ' no take can hold ' + (review.ghosted === 1 ? 'is' : 'are') + ' ghosted, with a note beside.';
-    if (review.comments) said += ' Comments are margin notes; delete them before you publish.';
+    var said = parts.length ? 'Marks in ' + (pasted ? 'what you pasted' : 'this file') + ': ' + parts.join(' and ') + '.' :
+      (pasted ? 'What you pasted' : 'This file') + ' has a reviewer’s kind of marks in it.';
+    said += changeWords(review, unsure) + commentWords(review);
     if (review.plain) said += ' ' + plural(review.plain, 'mark') + ' couldn’t be read, so ' + (review.plain === 1 ? 'it is' : 'they are') + ' in the text as typed.';
-    said += movedWords(review.moved, review.plain);
-    return said;
+    return said + movedWords(review.moved, review.plain);
   }
 
   /** What Take all or Refuse all did, and how many changes it left because they can't be told from the writer's own marks. */

@@ -29,7 +29,7 @@
       review.held = review.known[state];
       if (ReviewMarks.unsure(review.held) === review.unsure) return;
       review.unsure = ReviewMarks.unsure(review.held);
-      review.notice.say(CriticRead.words(review.read, review.unsure));
+      review.notice.say(CriticRead.words(review.read, review.unsure, review.pasted));
     }
 
     /** The draft was saved: each open review of it goes on with it. */
@@ -65,8 +65,8 @@
     }
 
     /** Say what a reading brought into the draft `doc`, where `held` is the reviewer's, with the two that settle every change. */
-    function tell(doc, read, held) {
-      var review = { id: doc.id, held: held, known: {}, read: read, unsure: ReviewMarks.unsure(held), notice: null };
+    function tell(doc, read, held, pasted) {
+      var review = { id: doc.id, held: held, known: {}, read: read, pasted: pasted, unsure: ReviewMarks.unsure(held), notice: null };
       review.known[stateOf(doc)] = held;
       open.push(review);
       function done(then) {
@@ -80,7 +80,7 @@
         { label: 'Take all', run: done(function () { return settleAll(review, true); }) },
         { label: 'Refuse all', run: done(function () { return settleAll(review, false); }) }
       ] : [];
-      review.notice = app.fileUi.notice(CriticRead.words(read, review.unsure), all.concat({ label: 'Close', run: done() }));
+      review.notice = app.fileUi.notice(CriticRead.words(read, review.unsure, pasted), all.concat({ label: 'Close', run: done() }));
     }
 
     function read(text) {
@@ -89,7 +89,7 @@
 
     /** A file's text read (`review`) and shown as the draft `doc`: its marks said, when it has any. `marked` is the same draft with them still marked. */
     function opened(doc, review, marked) {
-      if (CriticRead.found(review)) tell(doc, review, review.changes ? ReviewMarks.claim(doc.blocks, marked.blocks, Core) : []);
+      if (CriticRead.found(review)) tell(doc, review, review.changes ? ReviewMarks.claim(doc.blocks, marked.blocks, Core) : [], false);
     }
 
     /** Pasted text with its marks read, and said once the words are in the draft. */
@@ -100,7 +100,7 @@
         setTimeout(function () {
           var doc = app.activeDoc();
           if (!doc || JSON.stringify(doc.blocks) === JSON.stringify(before)) return;
-          tell(doc, review, review.changes ? ReviewMarks.claimPasted(before, doc.blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core) : []);
+          tell(doc, review, review.changes ? ReviewMarks.claimPasted(before, doc.blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core) : [], true);
         }, 0);
       }
       return review.text;

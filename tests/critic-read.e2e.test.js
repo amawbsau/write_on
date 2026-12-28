@@ -39,7 +39,8 @@ function save(ctx) {
 }
 function toasts(ctx) { return ctx.doc.getElementById('toastContainer').textContent; }
 
-function paste(ctx, editable, text) {
+/** Text pasted at the paragraph's end; `more` is what else is on the clipboard, { html, picture }. */
+function paste(ctx, editable, text, more) {
   var r = ctx.doc.createRange();
   r.selectNodeContents(editable);
   r.collapse(false);
@@ -47,7 +48,12 @@ function paste(ctx, editable, text) {
   sel.removeAllRanges();
   sel.addRange(r);
   var ev = new ctx.win.Event('paste', { bubbles: true, cancelable: true });
-  ev.clipboardData = { items: [], files: [], getData: function (type) { return type === 'text/plain' ? text : ''; } };
+  var with_ = more || {};
+  var files = with_.picture ? [new ctx.win.File(['x'], with_.picture, { type: 'image/png' })] : [];
+  ev.clipboardData = {
+    items: files.map(function (file) { return { kind: 'file', type: file.type, getAsFile: function () { return file; } }; }),
+    files: files, getData: function (type) { return type === 'text/plain' ? text : type === 'text/html' ? with_.html || '' : ''; }
+  };
   editable.dispatchEvent(ev);
   return wait();
 }
@@ -60,7 +66,7 @@ test('a reviewed file opens as a draft of its own, its marks takes, ghosts and n
   assert.equal(ctx.doc.querySelectorAll('#pageView .wo-alt').length, 2);
   assert.equal(ctx.doc.querySelectorAll('#pageView .wo-ghost').length, 1);
   assert.equal(ctx.doc.querySelectorAll('#pageView .wo-note').length, 1);
-  assert.match(said(ctx), /^A reviewer’s marks are in this draft: 3 changes and 1 comment\./);
+  assert.match(said(ctx), /^Marks in this file: 3 changes and 1 comment\. .*Take all and Refuse all settle every change here, your own takes/);
   assert.deepEqual(labels(ctx), ['Take all', 'Refuse all', 'Close']);
   await press(ctx, 'Close');
   assert.equal(said(ctx), '');
@@ -158,7 +164,7 @@ test('marks that can\'t be read are as typed on the page, and the notice counts 
   var ctx = await open();
   await openFile(ctx, '{>>c<<}# Title\n\nPlain {quick||{==fast==}}.\n\n```\nx\n```{>>why<<}');
   assert.deepEqual(variants(ctx), ['{>>c<<}# Title', 'Plain {quick||{==fast==}}.', 'x', '{>>why<<}']);
-  assert.equal(said(ctx), 'A reviewer’s marks are in this draft. 3 marks couldn’t be read, so they are in the text as typed. 1 of them was moved to lines of its own, so that what is around stays as it was.');
+  assert.equal(said(ctx), 'This file has a reviewer’s kind of marks in it. 3 marks couldn’t be read, so they are in the text as typed. 1 of them was moved to lines of its own, so that what is around stays as it was.');
   assert.deepEqual(labels(ctx), ['Close']);
   await press(ctx, 'Close');
   await openFile(ctx, '# Title\n\n- {++new++}\n- b\n');
@@ -251,6 +257,31 @@ test('pasted into a draft, the marks come in the same way, and one Undo takes th
   ctx.App.performUndo();
   ctx.App.performUndo();
   assert.deepEqual(variants(ctx), ['Notes', 'Start.']);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('marks copied from Word or a spreadsheet, with a picture of them on the clipboard, are read as any paste is', async function () {
+  var ctx = await open();
+  await openFile(ctx, '# Notes\n\nStart.\n', 'notes.md');
+  var marks = ' It is {~~quick~>fast~~}{>>Is it?<<}.';
+  await paste(ctx, ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable'), marks, {
+    html: '<p>' + marks.replace('~>', '~&gt;').replace('{>>', '{&gt;&gt;').replace('<<}', '&lt;&lt;}') + '</p>', picture: 'image.png'
+  });
+  assert.deepEqual(variants(ctx), ['Notes', 'Start. It is {quick || >fast}[Is it?]{.marginnote}.']);
+  assert.match(said(ctx), /^Marks in what you pasted: 1 change and 1 comment\./);
+  ctx.App.performUndo();
+  assert.deepEqual(variants(ctx), ['Notes', 'Start.']);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('an export of the writer\'s own, read back, says before a button is pressed that its takes and ghosts are among the changes', async function () {
+  var ctx = await open();
+  var Core = ctx.win.WriteOnCore;
+  var out = ctx.win.WriteOnCritic.markdown(Core.parseWorkingMarkdown('A {quick || >fast || rapid} plan, {~~very~~} big.\n'), Core);
+  await openFile(ctx, out);
+  assert.deepEqual(variants(ctx), ['A {quick || >fast}[Another take: rapid]{.marginnote} plan, {~~very~~} big.']);
+  assert.match(said(ctx), /2 changes and 1 comment\..*your own takes and ghosted words too if this came from your export\..*holds more wordings of the take before it\.$/);
+  assert.equal(said(ctx).indexOf('delete'), -1);
   await appDom.closeApp(ctx.dom);
 });
 

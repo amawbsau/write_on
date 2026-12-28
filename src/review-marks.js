@@ -21,7 +21,7 @@
   var MARK_WHOLE = '\uE013';
   var ADDED_WHOLE = '\uE014';
   var ROLES = { '\uE010': 'theirs', '\uE011': 'added', '\uE013': 'theirs whole', '\uE014': 'added whole' };
-  var UNHELD = 'The reviewer added the ghosted words before this';
+  var UNHELD = 'The ghosted words before this were added';
   var NOTE = '\uE012'; // on each side of a note made of the reviewer's comment, or of the app's own words
   var END = '\u0000'; // between a paragraph's takes, and between paragraphs
 

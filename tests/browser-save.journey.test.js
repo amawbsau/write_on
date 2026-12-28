@@ -145,10 +145,10 @@ test('a reviewed file\'s notice, at its longest, fits them too', async function 
   for (var i = 0; i < SCREENS.length; i += 1) {
     var s = await open(SCREENS[i][0], SCREENS[i][1]);
     try {
-      await onDisk(s.page, REVIEWED + '\nIt {++is } || so++} here.\n\n{>>Which?<<}# A title\n');
+      await onDisk(s.page, REVIEWED + '\nIt {++is } || so++} here{>>Another take: c<<}.\n\n{>>Which?<<}\n| a |\n|---|\n');
       await s.page.evaluate(function () { document.getElementById('menuOpenMd').click(); });
       await s.page.waitForSelector('#fileAlert:not(.wo-hidden)');
-      assert.match(await s.page.textContent('#fileAlert'), /4 changes and 1 comment\..*1 addition no take can hold.*1 mark couldn’t be read.*Take allRefuse allClose/);
+      assert.match(await s.page.textContent('#fileAlert'), /4 changes and 2 comments\..*1 addition no take can hold.*holds more wordings.*1 mark couldn’t be read.*It was moved.*Take allRefuse allClose/);
       if (process.env.K7_SHOT) await s.page.screenshot({ path: process.env.K7_SHOT + '-' + SCREENS[i][0].width + '.png' });
       await fitsInAll(s.page, SCREENS[i]);
       assert.deepEqual(s.errors, []);
