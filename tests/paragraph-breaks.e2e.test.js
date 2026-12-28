@@ -180,3 +180,20 @@ test('in Write, letters deleted beside ghosted words leave them; elsewhere the b
   assert.equal(byInput(ctx, 'Backspace', rangeOver(4, 5)), false, 'no ghosted words');
   await pin.close(ctx);
 });
+
+test('with Source open, Delete and Backspace leave the paragraphs chosen on the page behind it', async function () {
+  var ctx = await pin.open();
+  ['Delete', 'Backspace'].forEach(function (key) {
+    show(ctx, [['p', 'One'], ['p', 'two'], ['p', 'three']]);
+    ctx.App.setMultiBlockSelection('b0', 'b1');
+    ctx.App.toggleSourceMode();
+    ctx.doc.activeElement.blur();
+    assert.equal(pin.press(ctx, key), false);
+    assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx))), [['p', 'One'], ['p', 'two'], ['p', 'three']]);
+    ctx.App.toggleSourceMode();
+    ctx.App.setMultiBlockSelection('b0', 'b1');
+    assert.equal(pin.press(ctx, key), true, 'on the page they go');
+    assert.deepEqual(JSON.parse(JSON.stringify(draft(ctx))), [['p', 'three']]);
+  });
+  await pin.close(ctx);
+});

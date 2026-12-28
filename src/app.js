@@ -4284,7 +4284,7 @@
         return;
       }
 
-      if (state.multiBlockSelection && (ev.key === 'Backspace' || ev.key === 'Delete')) {
+      if (!state.sourceMode && state.multiBlockSelection && (ev.key === 'Backspace' || ev.key === 'Delete')) {
         var aeDel = document.activeElement;
         var inInputDel = aeDel && (aeDel.tagName === 'INPUT' || aeDel.tagName === 'TEXTAREA' || aeDel.tagName === 'SELECT');
         if (!inInputDel) {
