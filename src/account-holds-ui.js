@@ -17,7 +17,7 @@
     var account = accountUi.account;
 
     function draftsHeld() {
-      return Holds.drafts(app.state.docs, Sync.book(accountUi.syncBooks(), account.user.id).map, accountUi.syncItems());
+      return Holds.drafts(app.state.docs, Sync.book(accountUi.syncBooks(), account.user.id).map, accountUi.syncItems(), account.draftsRead);
     }
 
     function rowOf(row) {

@@ -23,12 +23,14 @@
   }
 
   /**
-   * This device's drafts by where the account has them: { kept, deleted, waiting }. `map` is the sync book's (the
+   * This device's drafts by where the account has them: { read, kept, deleted, waiting }. `read` is whether a sync has
+   * brought all the account holds here since signing in: until then what this device knows is no count of it. `map` is the sync book's (the
    * drafts sent, by their id here); `items` what a sync would send, so `waiting` counts those never sent or changed since.
    */
-  function drafts(docs, map, items) {
+  function drafts(docs, map, items, read) {
     var there = (docs || []).filter(function (doc) { return Boolean(map[doc.id]); });
     return {
+      read: Boolean(read),
       kept: there.length,
       deleted: there.filter(function (doc) { return DraftLists.listOf(doc) === 'deleted'; }).length,
       waiting: (items || []).filter(function (item) {
@@ -37,11 +39,14 @@
     };
   }
 
-  function draftsLine(d) {
-    var kept = d.kept ? counted(d.kept, 'draft', 'drafts') + ', with every version' : 'None yet';
+  function draftsKept(d) {
     var deleted = d.deleted ? '; ' + d.deleted + ' of them in Recently deleted' : '';
+    return (d.kept ? counted(d.kept, 'draft', 'drafts') : 'None yet') + deleted + '.';
+  }
+
+  function draftsLine(d) {
     var waiting = d.waiting ? ' ' + counted(d.waiting, 'draft here has', 'drafts here have') + ' words still to send.' : '';
-    return kept + deleted + '.' + waiting;
+    return (d.read ? draftsKept(d) : UNREAD) + waiting;
   }
 
   /** `kept` as the server last said it: { handle, index, pages }; null until it has. A page taken down is not there. */

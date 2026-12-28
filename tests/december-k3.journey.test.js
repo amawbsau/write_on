@@ -118,7 +118,7 @@ test('a pasted invitation joins without a reload; the address shown is where the
   assert.equal(await page.textContent('#accountSyncStatus'), 'Synced: everything here is in your account.');
   assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'accountSyncBtn', 'the button keeps the focus');
   var held = await holds(page);
-  assert.match(held.Drafts, /^\d drafts?, with every version\.$/);
+  assert.match(held.Drafts, /^\d drafts?\.$/);
   assert.equal(held['Published pages'], '1 page at @hazel, listed on your index.');
   assert.equal(held.Keys, 'None.');
   await shot(page, 'k3-account.png');
@@ -144,8 +144,7 @@ test('fq-41: a button that can\'t be pressed looks it, wherever it is and in eve
       var select = document.getElementById('settingTheme');
       select.value = theme;
       select.dispatchEvent(new Event('change', { bubbles: true }));
-      // Focus mode's strip, a paragraph's handle and the Lab Guide's link set their own look, and are never disabled.
-      var buttons = Array.prototype.slice.call(document.querySelectorAll('button:not([id^="min"], .wo-gutter-btn, #labGuideFullBtn)'));
+      var buttons = Array.prototype.slice.call(document.querySelectorAll('button'));
       var was = buttons.map(function (b) { return b.disabled; });
       buttons.forEach(function (b) { b.disabled = true; b.style.transition = 'none'; });
       var out = buttons.filter(function (b) {

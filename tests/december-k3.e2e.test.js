@@ -151,7 +151,7 @@ test('HE-06: the Account tab lists the drafts, pages and keys the account holds,
     var asked = server.calls.slice(before).map(function (c) { return c.key; }).sort();
     assert.deepEqual(asked, ['GET /api/account', 'GET /api/pages'], 'what the tab asked before, and no more');
     assert.deepEqual(holds(ctx), {
-      Drafts: '2 drafts, with every version; 1 of them in Recently deleted.',
+      Drafts: '2 drafts; 1 of them in Recently deleted.',
       'Published pages': '1 page at @hazel, listed on your index.',
       Keys: 'Your OpenAI key and Readwise token. Encrypted, and never shown again.'
     });
@@ -179,12 +179,12 @@ test('HE-06: Sync now sends what is waiting and says so; offline or with Source 
     assert.equal(await sync(), 'Synced: everything here is in your account.');
     assert.equal(saves(), sent + 1);
     assert.match($(ctx, 'accountSyncedAt').textContent, /^ · synced at \d\d:\d\d$/);
-    assert.equal(holds(ctx).Drafts, '1 draft, with every version.');
+    assert.equal(holds(ctx).Drafts, '1 draft.');
 
     server.down = true;
     ctx.App.getDoc().blocks[1].variants[0] = 'And at its head.';
     assert.match(await sync(), /^Offline/);
-    assert.equal(holds(ctx).Drafts, '1 draft, with every version. 1 draft here has words still to send.');
+    assert.equal(holds(ctx).Drafts, '1 draft. 1 draft here has words still to send.');
     server.down = false;
 
     ctx.App.toggleSourceMode();
@@ -217,6 +217,66 @@ test('HE-06: Sync now when the server has ended the session signs the page out a
     assert.equal(ctx.doc.querySelector('[data-account-view="signedOut"]').classList.contains('wo-hidden'), false);
     assert.doesNotMatch($(ctx, 'accountSyncStatus').textContent, /Synced/);
   } finally { await appDom.closeApp(ctx.dom); }
+});
+
+test('HE-06: on a new device that can\'t reach the drafts, the account\'s drafts are not read yet, not none; once a pass is through they are counted', async function () {
+  var server = fakeServer(WRITER);
+  var first = open(server);
+  await ready(first);
+  await appDom.closeApp(first.dom);
+  var reached = server.fetch;
+  var out = true;
+  server.fetch = function (route, init) {
+    return out && /^\/api\/drafts/.test(route) ? Promise.reject(new TypeError('Failed to fetch')) : reached(route, init);
+  };
+  var second = open(server, { drafts: [draft('z', 'Written on the train.')] });
+  try {
+    await ready(second);
+    await openAccount(second);
+    assert.equal(holds(second).Drafts, 'Not read from the server yet. 1 draft here has words still to send.');
+    $(second, 'accountSyncBtn').click();
+    await second.App.getState().syncAsked;
+    assert.match($(second, 'accountSyncStatus').textContent, /^Offline/);
+    assert.match(holds(second).Drafts, /^Not read from the server yet\./);
+
+    out = false;
+    $(second, 'accountSyncBtn').click();
+    await second.App.getState().syncAsked;
+    assert.equal(holds(second).Drafts, '2 drafts.');
+
+    out = true;
+    $(second, 'accountSyncBtn').click();
+    await second.App.getState().syncAsked;
+    assert.equal(holds(second).Drafts, '2 drafts.', 'read once, a later failure does not unread them');
+  } finally { await appDom.closeApp(second.dom); }
+});
+
+test('HE-06: a draft that couldn\'t be fetched leaves the count unread', async function () {
+  var server = fakeServer(WRITER);
+  var first = open(server);
+  await ready(first);
+  await appDom.closeApp(first.dom);
+  var reached = server.fetch;
+  server.fetch = function (route, init) {
+    if (init.method === 'GET' && /^\/api\/drafts\/./.test(route)) return Promise.resolve({ status: 500, headers: { get: function () { return null; } }, text: function () { return Promise.resolve('{"error":"server_error"}'); } });
+    return reached(route, init);
+  };
+  var second = open(server, { drafts: [draft('z', 'Written on the train.')] });
+  try {
+    await ready(second);
+    await openAccount(second);
+    assert.match(holds(second).Drafts, /^Not read from the server yet\./);
+  } finally { await appDom.closeApp(second.dom); }
+
+  // One that couldn't be saved is only waiting: what the account holds is known all the same.
+  server.fetch = reached;
+  server.saveRefused = [500, 'server_error'];
+  var third = open(server, { drafts: [draft('y', 'Another.')] });
+  try {
+    await ready(third);
+    await openAccount(third);
+    assert.match(holds(third).Drafts, /^\d drafts?\. 1 draft here has words still to send\.$/);
+  } finally { await appDom.closeApp(third.dom); }
 });
 
 test('fq-35: as the page is about to print, what was typed in Source is in the draft and on the page, one step to undo; nothing typed changes nothing', async function () {

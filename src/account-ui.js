@@ -56,8 +56,9 @@
      * ------------------------------------------------------------------------*/
 
     // `links` holds the invitation links made since signing in, by invitation id: in memory only, for their rows' Copy (HO-03).
+    // `draftsRead`: a pass has brought here all the account holds, since signing in (HE-06).
     // `passkeys` is the list as last read, and `renaming` the id of the one whose name is being typed (HO-09).
-    var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null, links: {}, passkeys: [], renaming: null };
+    var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null, links: {}, passkeys: [], renaming: null, draftsRead: false };
 
     function accountKeys() {
       var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
@@ -1007,8 +1008,14 @@
       sendAgainAfter(run);
     }
 
+    /** Whether this pass leaves here all the account holds: it was whole, every draft was fetched, and what came is taken now. */
+    function noteDraftsRead(run) {
+      if (run.status === 'ok' && !run.failed && !(run.changes.length && showsOlder())) account.draftsRead = true;
+    }
+
     function afterSyncPass(user, run) {
       var book = syncBooks()[user.id];
+      noteDraftsRead(run);
       if (showsOlder()) run.changes = []; // the next pass fetches them again
       var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
       whoseUi.keep(user.id);
@@ -1151,6 +1158,7 @@
       clearInterval(sync.every);
       clearTimeout(sync.soon);
       clearTimeout(sync.retry);
+      account.draftsRead = false;
       sync.limits = Sync.limits();
       sync.every = null;
       window.removeEventListener('online', syncNow);

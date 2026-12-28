@@ -951,6 +951,12 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* These fade by themselves, or are dressed by a theme, with rules stronger than that one. */
+button:is([id^="min"], .wo-gutter-btn, .wo-lab-guide-full):disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+}
+
 .wo-btn {
   color: var(--wo-ink);
   display: inline-flex;
@@ -43956,6 +43962,7 @@ module.exports = {
         run.changes.push(kind(r.json.draft));
       } else if (!halt(r)) {
         run.failed += 1;
+        run.unread = true;
       }
       return halt(r);
     });
@@ -44028,7 +44035,7 @@ module.exports = {
    * not worth sending). Saves and deletions update the book as they land; what came from other
    * devices is in `changes`, for `apply`. Resolves to { status, changes, saved, failed, full, busy },
    * status 'ok', 'offline', 'signedOut' or 'failed'; `full` counts the drafts the account had no room
-   * for, `busy` says saves are waiting out a 429. `kept` is `limits()`, the same one from pass to
+   * for, `busy` says saves are waiting out a 429, and `unread` that a draft of the account's couldn't be fetched. `kept` is `limits()`, the same one from pass to
    * pass, and `now` the time (ms).
    */
   function pass(api, b, items, kept, now) {
@@ -46822,12 +46829,14 @@ module.exports = {
   }
 
   /**
-   * This device's drafts by where the account has them: { kept, deleted, waiting }. `map` is the sync book's (the
+   * This device's drafts by where the account has them: { read, kept, deleted, waiting }. `read` is whether a sync has
+   * brought all the account holds here since signing in: until then what this device knows is no count of it. `map` is the sync book's (the
    * drafts sent, by their id here); `items` what a sync would send, so `waiting` counts those never sent or changed since.
    */
-  function drafts(docs, map, items) {
+  function drafts(docs, map, items, read) {
     var there = (docs || []).filter(function (doc) { return Boolean(map[doc.id]); });
     return {
+      read: Boolean(read),
       kept: there.length,
       deleted: there.filter(function (doc) { return DraftLists.listOf(doc) === 'deleted'; }).length,
       waiting: (items || []).filter(function (item) {
@@ -46836,11 +46845,14 @@ module.exports = {
     };
   }
 
-  function draftsLine(d) {
-    var kept = d.kept ? counted(d.kept, 'draft', 'drafts') + ', with every version' : 'None yet';
+  function draftsKept(d) {
     var deleted = d.deleted ? '; ' + d.deleted + ' of them in Recently deleted' : '';
+    return (d.kept ? counted(d.kept, 'draft', 'drafts') : 'None yet') + deleted + '.';
+  }
+
+  function draftsLine(d) {
     var waiting = d.waiting ? ' ' + counted(d.waiting, 'draft here has', 'drafts here have') + ' words still to send.' : '';
-    return kept + deleted + '.' + waiting;
+    return (d.read ? draftsKept(d) : UNREAD) + waiting;
   }
 
   /** `kept` as the server last said it: { handle, index, pages }; null until it has. A page taken down is not there. */
@@ -53909,8 +53921,9 @@ module.exports = {
      * ------------------------------------------------------------------------*/
 
     // `links` holds the invitation links made since signing in, by invitation id: in memory only, for their rows' Copy (HO-03).
+    // `draftsRead`: a pass has brought here all the account holds, since signing in (HE-06).
     // `passkeys` is the list as last read, and `renaming` the id of the one whose name is being typed (HO-09).
-    var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null, links: {}, passkeys: [], renaming: null };
+    var account = { hosted: false, user: null, api: null, invitation: null, codes: [], view: 'signedOut', confirm: null, links: {}, passkeys: [], renaming: null, draftsRead: false };
 
     function accountKeys() {
       var creds = typeof navigator !== 'undefined' ? navigator.credentials : undefined;
@@ -54860,8 +54873,14 @@ module.exports = {
       sendAgainAfter(run);
     }
 
+    /** Whether this pass leaves here all the account holds: it was whole, every draft was fetched, and what came is taken now. */
+    function noteDraftsRead(run) {
+      if (run.status === 'ok' && !run.failed && !(run.changes.length && showsOlder())) account.draftsRead = true;
+    }
+
     function afterSyncPass(user, run) {
       var book = syncBooks()[user.id];
+      noteDraftsRead(run);
       if (showsOlder()) run.changes = []; // the next pass fetches them again
       var applied = Sync.apply(book, state.docs, run.changes, { sumOf: syncSum, make: draftFromSync });
       whoseUi.keep(user.id);
@@ -55004,6 +55023,7 @@ module.exports = {
       clearInterval(sync.every);
       clearTimeout(sync.soon);
       clearTimeout(sync.retry);
+      account.draftsRead = false;
       sync.limits = Sync.limits();
       sync.every = null;
       window.removeEventListener('online', syncNow);
@@ -64567,7 +64587,7 @@ module.exports = {
     var account = accountUi.account;
 
     function draftsHeld() {
-      return Holds.drafts(app.state.docs, Sync.book(accountUi.syncBooks(), account.user.id).map, accountUi.syncItems());
+      return Holds.drafts(app.state.docs, Sync.book(accountUi.syncBooks(), account.user.id).map, accountUi.syncItems(), account.draftsRead);
     }
 
     function rowOf(row) {
