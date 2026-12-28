@@ -13,6 +13,7 @@ var build = require('../scripts/build-single-html.js');
 
 var STYLES = path.resolve(__dirname, '..', 'src', 'styles');
 var TOCK = 'themes/tock.css';
+var FIZZY = 'themes/fizzy.css';
 
 /** The numbers every theme but the cream one has. */
 var DEFAULTS = {
@@ -39,6 +40,19 @@ var CREAM = {
   '--wo-radius-card': '20px',
   '--wo-radius-dialog': '20px',
   '--wo-radius-sheet': '20px'
+};
+
+/** The Fizzy look's (stream #309, T8): cards nearly square, fields and menus 8, dialogs 16, as Fizzy's source has them. */
+var BOARD = {
+  '--wo-radius-sm': '4px',
+  '--wo-radius': '6px',
+  '--wo-radius-lg': '4px',
+  '--wo-radius-inner': '5px',
+  '--wo-radius-field': '8px',
+  '--wo-radius-menu': '8px',
+  '--wo-radius-card': '4px',
+  '--wo-radius-dialog': '16px',
+  '--wo-radius-sheet': '16px'
 };
 
 /** Numbers kept on purpose, as "file selector": why. */
@@ -97,10 +111,10 @@ test('the corner tokens keep the numbers the stylesheets had', function () {
   assert.deepEqual(tokensSetBy('tokens.css', function (selector) { return selector === ':root'; }), DEFAULTS);
 });
 
-test('only the cream theme sets a corner token: the other themes keep the root\'s', function () {
+test('only the cream and Fizzy themes set a corner token: the other themes keep the root\'s', function () {
   build.CSS_FILES.forEach(function (name) {
     var set = tokensSetBy(name, function (selector) { return selector !== ':root'; });
-    if (name === TOCK) return;
+    if (name === TOCK || name === FIZZY) return;
     assert.deepEqual(set, {}, name + ' sets a corner token');
   });
 });
@@ -110,6 +124,13 @@ test('the cream theme rounds the app by the tokens: cards 20, fields 14, small c
     return selector === 'html[data-theme="tock-light"], html[data-theme="tock-dark"]';
   });
   assert.deepEqual(set, CREAM);
+});
+
+test('the Fizzy theme rounds the app by the tokens: cards 4, fields 8, dialogs 16', function () {
+  var set = tokensSetBy(FIZZY, function (selector) {
+    return selector === 'html[data-theme="fizzy-light"], html[data-theme="fizzy-dark"]';
+  });
+  assert.deepEqual(set, BOARD);
 });
 
 test('outside a theme\'s own stylesheet a corner is a token; a number stays only for nothing, a circle, a mark, or a listed reason', function () {

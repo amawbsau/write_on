@@ -26,16 +26,16 @@ test('any other key, or an empty list, moves nowhere', function () {
 // Slice 8b: Appearance shows themes as swatches and markers as examples, named by look.
 var SOURCES = /37signals|jason|gwilym|tufte|marginalia|video|blog|default|tock|check-in/i;
 
-test('the themes are seven swatches, each named by its look and with its paper, ink and accent', function () {
-  assert.deepEqual(View.THEMES.map(function (t) { return t.id; }), ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark']);
-  assert.deepEqual(View.THEMES.map(function (t) { return t.name; }), ['Light, warm paper', 'Dark, warm paper', 'Dark, midnight blue', 'Light, ivory with red', 'Dark, charcoal with rose', 'Light, cream with highlighter', 'Dark, umber with highlighter']);
+test('the themes are nine swatches, each named by its look and with its paper, ink and accent', function () {
+  assert.deepEqual(View.THEMES.map(function (t) { return t.id; }), ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark']);
+  assert.deepEqual(View.THEMES.map(function (t) { return t.name; }), ['Light, warm paper', 'Dark, warm paper', 'Dark, midnight blue', 'Light, ivory with red', 'Dark, charcoal with rose', 'Light, cream with highlighter', 'Dark, umber with highlighter', 'Light, Fizzy white with blue', 'Dark, Fizzy navy with blue']);
   View.THEMES.forEach(function (t) {
     ['paper', 'ink', 'accent'].forEach(function (k) { assert.match(t[k], /^#[0-9a-f]{6}$/, t.id + ' ' + k); });
     assert.doesNotMatch(t.name, SOURCES);
     assert.match(t.name, /^(Light|Dark), /, t.id + ' says whether it is light or dark');
   });
   var papers = View.THEMES.map(function (t) { return t.paper; });
-  assert.equal(new Set(papers).size, 7, 'seven different papers');
+  assert.equal(new Set(papers).size, 9, 'nine different papers');
 });
 
 // Slice 15: Midnight blue's swatch is the measured page, body ink and accent.
@@ -87,7 +87,7 @@ test('"tock" follows the device to the cream theme\'s light or dark row; it is n
 });
 
 test('the cream theme\'s swatches are its paper and ink, with the highlighter as the accent', function () {
-  var rows = View.THEMES.slice(5).map(function (t) { return [t.paper, t.ink, t.accent]; });
+  var rows = View.THEMES.slice(5, 7).map(function (t) { return [t.paper, t.ink, t.accent]; });
   assert.deepEqual(rows, [['#faf6ee', '#1d1a16', '#ffd75e'], ['#171512', '#f3eee4', '#ffd75e']]);
 });
 
@@ -102,28 +102,28 @@ test('scrollToShow brings a tab into a sideways row, and leaves one already in v
 
 // Stream #189, slice 4 (`themes`): the table says what each theme brings, and the rest of the app
 // reads it from here instead of naming theme ids.
-var IDS = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var IDS = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 var PLAIN = { font: 'serif', fontSize: 19, highlight: 'squiggle' };
 var GWILYM = { font: 'alegreya', fontSize: 21, highlight: 'dotted' };
 var MIDNIGHT = { font: 'mono', fontSize: 20, highlight: 'squiggle' };
 var CREAM = { font: 'sans', fontSize: 19, highlight: 'squiggle' };
 
 test('each theme says whether it is dark, and the page\'s scheme follows it', function () {
-  assert.deepEqual(View.THEMES.map(function (t) { return t.dark; }), [false, true, true, false, true, false, true]);
+  assert.deepEqual(View.THEMES.map(function (t) { return t.dark; }), [false, true, true, false, true, false, true, false, true]);
   View.THEMES.forEach(function (t) {
     assert.equal(t.dark, /^Dark, /.test(t.name), t.id + ': its name and its darkness agree');
   });
-  assert.deepEqual(IDS.map(View.scheme), ['light', 'dark', 'dark', 'light', 'dark', 'light', 'dark']);
+  assert.deepEqual(IDS.map(View.scheme), ['light', 'dark', 'dark', 'light', 'dark', 'light', 'dark', 'light', 'dark']);
   assert.equal(View.scheme('system'), 'light', 'unresolved, as a theme no one knows');
   assert.equal(View.scheme('nonsense'), 'light');
 });
 
-test('the stored theme ids are System and the seven, in the order offered', function () {
+test('the stored theme ids are System and the nine, in the order offered', function () {
   assert.deepEqual(View.THEME_IDS, ['system'].concat(IDS));
 });
 
 test('each theme brings its font, size and marker', function () {
-  assert.deepEqual(View.THEMES.map(function (t) { return t.pairs; }), [PLAIN, PLAIN, MIDNIGHT, GWILYM, GWILYM, CREAM, CREAM]);
+  assert.deepEqual(View.THEMES.map(function (t) { return t.pairs; }), [PLAIN, PLAIN, MIDNIGHT, GWILYM, GWILYM, CREAM, CREAM, CREAM, CREAM]);
   assert.deepEqual(View.pairsFor('system'), PLAIN, 'System is Warm or Dark paper, both plain');
   assert.deepEqual(View.pairsFor(undefined), PLAIN);
 });
@@ -151,7 +151,7 @@ test('no theme names a view to start in: Write is where every theme starts (FW-0
 });
 
 test('the browser\'s colour for each theme is its paper, Warm paper\'s for any other', function () {
-  assert.deepEqual(IDS.map(View.browserColour), ['#faf8f5', '#161513', '#070a1e', '#fffff8', '#161614', '#faf6ee', '#171512']);
+  assert.deepEqual(IDS.map(View.browserColour), ['#faf8f5', '#161513', '#070a1e', '#fffff8', '#161614', '#faf6ee', '#171512', '#ffffff', '#0d181d']);
   assert.equal(View.browserColour('system'), '#faf8f5');
   assert.equal(View.browserColour('nonsense'), '#faf8f5');
 });
@@ -183,4 +183,26 @@ test('ED-13: the chrome grows a step for every 2 px of page text over the usual,
   assert.equal(View.chromeStep(undefined), 0, 'no stored size is the usual one');
   assert.equal(View.chromeStep('21'), 1, 'a stored string counts');
   assert.equal(View.chromeStep(40), 2, 'no further than two steps');
+});
+
+// Stream #309, slice T8 (ADR 0073, amended): the look of a Fizzy board, in two rows, and `fizzy` for a link.
+test('"fizzy" follows the device to the Fizzy look\'s light or dark row; it is not a stored theme', function () {
+  assert.equal(View.resolveTheme('fizzy', false), 'fizzy-light');
+  assert.equal(View.resolveTheme('fizzy', true), 'fizzy-dark');
+  assert.equal(View.followsDevice('fizzy'), true);
+  assert.equal(View.followsDevice('fizzy-light'), false);
+  assert.equal(View.THEME_IDS.indexOf('fizzy'), -1);
+  assert.ok(View.THEME_IDS.indexOf('fizzy-light') !== -1 && View.THEME_IDS.indexOf('fizzy-dark') !== -1);
+  assert.deepEqual(View.pairsFor('fizzy'), { font: 'sans', fontSize: 19, highlight: 'squiggle' });
+  assert.equal(View.pairsOnChange('fizzy-light', 'fizzy-dark'), null);
+  assert.equal(View.pairsOnChange('tock-light', 'fizzy-light'), null, 'the same face, size and marker');
+});
+
+test('a change of theme is eased only on a drawn page, from one theme to another, with motion welcome', function () {
+  var drawn = { booted: true, still: false };
+  assert.equal(View.eases('light', 'dark', drawn), true);
+  assert.equal(View.eases('light', 'light', drawn), false, 'no change');
+  assert.equal(View.eases('light', 'dark', { booted: false, still: false }), false, 'the first paint');
+  assert.equal(View.eases('light', 'dark', { booted: true, still: true }), false, 'reduced motion, or a page that cannot ask');
+  assert.equal(View.eases(null, 'dark', drawn), false, 'a page with no theme yet');
 });

@@ -10,7 +10,7 @@ var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
-var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark'];
+var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 
 async function open(viewport, touch) {
   var context = await app.browser.newContext({ viewport: viewport, hasTouch: Boolean(touch), isMobile: Boolean(touch) });

@@ -43,7 +43,8 @@ async function headings(options) {
       select.value = o.font;
       select.dispatchEvent(new Event('change', { bubbles: true }));
     }
-    return document.fonts.ready.then(function () {
+    var crossed = new Promise(function (resolve) { setTimeout(resolve, 300); }); // a change of theme is eased
+    return Promise.all([document.fonts.ready, crossed]).then(function () {
       function read(type) {
         var s = getComputedStyle(document.querySelector('.wo-block[data-type="' + type + '"] .wo-editable'));
         return { style: s.fontStyle, weight: s.fontWeight, size: parseFloat(s.fontSize), color: s.color };

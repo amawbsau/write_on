@@ -37,7 +37,10 @@ function theme(page, id) {
   return page.evaluate(function (t) {
     document.querySelector('#settingTheme input[value="' + t + '"]').click();
     return document.documentElement.dataset.theme;
-  }, id);
+  }, id).then(async function (shown) {
+    await page.waitForSelector('html:not(.wo-look-easing)'); // measured once the change has crossed over
+    return shown;
+  });
 }
 
 function actionsOpacity(page) {

@@ -40,6 +40,7 @@ async function open(size) {
     window.WriteOnApp.switchDraft(doc.id);
     document.querySelector('#settingTheme input[value="jason-midnight"]').click();
   });
+  await page.waitForSelector('html:not(.wo-look-easing)'); // measured once the change of theme has crossed over
   await page.evaluate(function () { return document.fonts.ready.then(function () { return true; }); });
   await settled(page);
   return { context: context, page: page, errors: errors };

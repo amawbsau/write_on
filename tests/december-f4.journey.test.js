@@ -332,6 +332,7 @@ test('at 1440 px: the three line lengths in characters, at the usual and the lar
     document.querySelector('#settingTheme input[value="jason-midnight"]').click();
   });
   await page.waitForFunction(function () { return document.documentElement.getAttribute('data-theme') === 'jason-midnight'; });
+  await page.waitForSelector('html:not(.wo-look-easing)');
   var columns = {};
   for (var id of ['narrow', 'medium', 'wide']) {
     await chooseLength(page, id);

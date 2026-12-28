@@ -13,7 +13,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 var DESKTOP = { width: 1366, height: 900 };
 var PHONE = { width: 390, height: 844 };
 var SEED = '# Roads and the council\n\nThe {first || >opening || plainest} line of the piece.\n\nA paragraph with {~~a ghosted phrase~~} still in it.\n';
@@ -49,19 +49,19 @@ var LOW_TEXTS = require('./helpers/low-texts.js').LOW_TEXTS;
 
 // Corners (stream #309, slice T3): what each place's corner is, as [selector, in the four themes
 // that keep the tokens' own numbers (the numbers main had before corners were tokens), in Midnight
-// blue, in the cream theme]. Measured on the walk below, so it costs no page of its own.
+// blue, in the cream theme, in the Fizzy look]. Measured on the walk below, so it costs no page of its own.
 var CORNERS = {
-  page: [['.wo-page-sheet', '10px', '10px', '20px'], ['#draftsMenuBtn', '6px', '6px', '999px'], ['.wo-mode-btn', '999px', '999px', '999px'],
-    ['.wo-block', '6px', '6px', '6px'], ['.wo-menu', '9px', '6px', '14px'], ['.wo-menu-item', '6px', '4px', '14px']],
-  lab: [['#labDrawer .wo-finding-card', '8px', '8px', '20px'], ['#labDrawer .wo-lab-score', '8px', '8px', '20px']],
-  library: [['.wo-drafts-search', '7px', '7px', '14px'], ['.wo-draft-row', '6px', '6px', '14px'], ['.wo-drafts-list-tab', '5px', '5px', '10px']],
-  takes: [['#altPopover', '10px', '0px', '20px'], ['.wo-alt-option-row', '7px', '7px', '14px']],
-  publish: [['#publishModal .wo-modal', '12px', '12px', '20px'], ['#publishModal .wo-btn-accent', '6px', '6px', '999px'], ['.wo-switch', '10px', '10px', '10px']]
+  page: [['.wo-page-sheet', '10px', '10px', '20px', '4px'], ['#draftsMenuBtn', '6px', '6px', '999px', '999px'], ['.wo-mode-btn', '999px', '999px', '999px', '999px'],
+    ['.wo-block', '6px', '6px', '6px', '6px'], ['.wo-menu', '9px', '6px', '14px', '8px'], ['.wo-menu-item', '6px', '4px', '14px', '6px']],
+  lab: [['#labDrawer .wo-finding-card', '8px', '8px', '20px', '4px'], ['#labDrawer .wo-lab-score', '8px', '8px', '20px', '4px']],
+  library: [['.wo-drafts-search', '7px', '7px', '14px', '8px'], ['.wo-draft-row', '6px', '6px', '14px', '6px'], ['.wo-drafts-list-tab', '5px', '5px', '10px', '5px']],
+  takes: [['#altPopover', '10px', '0px', '20px', '4px'], ['.wo-alt-option-row', '7px', '7px', '14px', '8px']],
+  publish: [['#publishModal .wo-modal', '12px', '12px', '20px', '16px'], ['#publishModal .wo-btn-accent', '6px', '6px', '999px', '999px'], ['.wo-switch', '10px', '10px', '10px', '10px']]
 };
 
 /** The corners of `place` that are not what the theme should have, as "theme selector: found, not wanted". */
 async function wrongCorners(page, theme, place) {
-  var column = /^tock-/.test(theme) ? 3 : theme === 'jason-midnight' ? 2 : 1;
+  var column = /^fizzy-/.test(theme) ? 4 : /^tock-/.test(theme) ? 3 : theme === 'jason-midnight' ? 2 : 1;
   var found = await page.evaluate(function (selectors) {
     return selectors.map(function (selector) { return getComputedStyle(document.querySelector(selector)).borderTopLeftRadius; });
   }, CORNERS[place].map(function (row) { return row[0]; }));
@@ -86,14 +86,18 @@ function placeName(page, selector) {
 
 var MARKED = { ground: 'rgb(255, 215, 94)', ink: 'rgb(29, 26, 22)', weight: '800', turned: true, alone: true };
 
-/** What is wrong with the names of the open place: the cream theme marks them with the highlighter, no other theme does, and nothing marks the draft's own title. */
+var TAGGED = {
+  'fizzy-light': { ground: 'rgb(28, 97, 212)', ink: 'rgb(255, 255, 255)', weight: '800', turned: false, alone: true },
+  'fizzy-dark': { ground: 'rgb(114, 173, 251)', ink: 'rgb(13, 24, 29)', weight: '800', turned: false, alone: true }
+};
+
+/** What is wrong with the names of the open place: the cream theme marks them with the highlighter and the Fizzy look with a tag, no other theme does, and nothing marks the draft's own title. */
 async function wrongNames(page, theme, selectors) {
   var wrong = [];
-  var cream = /^tock-/.test(theme);
+  var mark = /^tock-/.test(theme) ? MARKED : TAGGED[theme];
   for (var i = 0; i < selectors.length; i += 1) {
     var name = await placeName(page, selectors[i]);
-    var marked = JSON.stringify(name) === JSON.stringify(MARKED);
-    if (cream ? !marked : (name.ground !== 'rgba(0, 0, 0, 0)' || name.turned)) wrong.push(theme + ' ' + selectors[i] + ': ' + JSON.stringify(name));
+    if (mark ? JSON.stringify(name) !== JSON.stringify(mark) : (name.ground !== 'rgba(0, 0, 0, 0)' || name.turned)) wrong.push(theme + ' ' + selectors[i] + ': ' + JSON.stringify(name));
   }
   var title = await page.evaluate(function () {
     var own = getComputedStyle(document.querySelector('.wo-block[data-type="h1"] .wo-editable'));
@@ -108,7 +112,7 @@ async function lowIn(page, theme, where, root, onlyIn) {
   return low.map(function (l) { return theme + ' ' + where + ': ' + l; });
 }
 
-test('in every theme, the top bar, Drafts, the Lab, the takes popover and Publish read at 4.5:1 at 1366, their corners are the theme\'s, and only the cream theme marks a place\'s name', async function () {
+test('in every theme, the top bar, Drafts, the Lab, the takes popover and Publish read at 4.5:1 at 1366, their corners are the theme\'s, and only the cream theme and the Fizzy look mark a place\'s name', async function () {
   var low = [];
   var corners = [];
   var names = [];

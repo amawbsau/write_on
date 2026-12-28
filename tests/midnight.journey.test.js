@@ -103,6 +103,7 @@ async function openSample(theme, mode) {
     document.querySelector('#settingTheme input[value="' + a.theme + '"]').click();
     if (a.mode) window.WriteOnApp.setViewMode(a.mode);
   }, { s: SAMPLE, theme: theme, mode: mode || null });
+  await page.waitForSelector('html:not(.wo-look-easing)'); // measured once the change of theme has crossed over
   await page.evaluate(function () {
     return document.fonts.load('20px "IBM Plex Mono"').then(function () { return document.fonts.ready; }).then(function () { return true; });
   });

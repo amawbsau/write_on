@@ -15,10 +15,14 @@
   var ViewMode = root.WriteOnViewMode;
 
   var FULL_SCREEN_TIP_MS = 6000; // the iPad's full-screen tip is a sentence to read (U13)
+  var EASING = 'wo-look-easing'; // on <html> while a change of theme crosses over (look-ease.css)
+  var EASE_MS = 260; // a little past the stylesheet's 200 ms
   var VALID_THEMES = SettingsView.THEME_IDS;
   var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
 
   function install(app) {
+    var easeTimer = null;
+    var launching = false; // the desktop app's first word on the system, which only puts the launch right
     var state = app.state;
     var el = app.el;
     var showToast = app.showToast;
@@ -104,7 +108,22 @@
       return state.settings.highlight;
     }
 
+    /** Reduced motion, or a page that can't ask. */
+    function prefersStill() {
+      return !hasMatchMedia() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    /** A change of theme crosses over (look-ease.css): the class is on <html> for the change alone. */
+    function easeLook(html, theme) {
+      var page = { booted: html.hasAttribute('data-booted'), still: launching || prefersStill() };
+      if (!SettingsView.eases(html.getAttribute('data-theme'), theme, page)) return;
+      html.classList.add(EASING);
+      window.clearTimeout(easeTimer);
+      easeTimer = window.setTimeout(function () { html.classList.remove(EASING); }, EASE_MS);
+    }
+
     function setLookOnRoot(html, look) {
+      easeLook(html, look.theme);
       html.setAttribute('data-theme', look.theme);
       html.setAttribute('data-scheme', SettingsView.scheme(look.theme));
       html.setAttribute('data-font', look.font);
@@ -233,8 +252,10 @@
 
     /** The desktop app's word on the system's light or dark, which "System" follows. */
     function followSystemScheme(dark) {
+      launching = typeof state.systemDark !== 'boolean';
       if (typeof dark === 'boolean') state.systemDark = dark;
       applySettingsToDom();
+      launching = false;
     }
 
     /** Windows' caption buttons are drawn in the theme's ink, over a clear title bar. */

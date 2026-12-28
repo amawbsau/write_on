@@ -47,3 +47,24 @@ The owner's weekly check-in opens Write_On for a ninety-minute session (ADR 0072
 - The theme's bar is the same width on every machine, since its face is embedded: with the title's 130 px floor, it has 108 px to spare at 741 px, 133 at 1,100 and 69 at 1,280, in Review with counts.
 - The page listens for the device changing between light and dark only while the stored theme is "System" (`src/app.js`). A visit that shows `tock` gets the device's scheme as the page opens; following a change during the visit is for the slice that applies it (T1 or after), with `followsDevice`.
 - `src/fonts.css` is now written by two scripts: `build-inter-font.js` replaces only its own block.
+
+## Amendment (28 December 2026, stream #309, slice T8): a Fizzy look, and an eased change of look
+
+The owner asked for "a theme to match fizzy.do" with "a smooth transition from one to the other".
+
+### The Fizzy look
+
+- Two more rows, `fizzy-light` ("Light, Fizzy white with blue") and `fizzy-dark` ("Dark, Fizzy navy with blue"), and `fizzy`, which follows the device and which a link may ask for (`#theme=fizzy`, ADR 0072), never stored. What is stored gains only the two ids as values of the theme setting.
+- The values were read from the stylesheets of github.com/basecamp/fizzy (`app/assets/stylesheets`, commit 3ef3edc, 28 December 2026): `_global.css` for the OKLCH colours of light and dark, type and the focus ring; `buttons.css`, `inputs.css`, `cards.css`, `card-columns.css`, `popup.css`, `panels.css` and `header.css` for shapes. They were checked the same day against computed styles on www.fizzy.do and on the sign-in page at app.fizzy.do, at 1280 and 384 px, light and dark (the values are in `docs/reviews/2026-12-28-fizzy-theme/matched-against.md`); the boards behind sign-in were not seen, so their look is the source's. They are written as Write_On's own tokens in `src/styles/themes/fizzy.css`. None of Fizzy's files, logo, icons or marks are in the app (its licence is O'Saasy).
+- Where a value was changed for contrast: the link blue `#2d71e5` is `#1c61d4` (4.5:1 on a hovered row), muted ink `#70757d` is `#666b73`, and red and green are deepened in light.
+- Fonts. The app asks for `"Adwaita Sans"` and then the device's own faces, so the theme asks for the same stack (with `"Segoe UI Variable Text"` where Fizzy defines an alias of its own), and titles are weight 900 as Fizzy's are. Nothing is embedded or fetched.
+- Not taken: the marketing site's faces, which the app does not use. Read from each file's own name table on 28 December 2026: **Allo** (Josh Puckett, from Inter) says SIL OFL 1.1 and could be shipped if the site's look were wanted; **Cartridge** and **Scorekard** (SimpleBits) carry no licence text and are commercial faces, so were not copied. **Martian Mono** (OFL) is declared by the site and not used by this theme.
+- A drawer's or dialog's title is drawn as a card's tag (a filled block, small capitals); smaller in the phone's Library head, so the search keeps its word.
+- Not reached by tokens: the Board's canvas is the drawing bundle's own paper (`drawing-src/entry.js`, the same in every theme).
+
+### An eased change of look, in every theme
+
+- When the theme shown changes on a page already drawn, `src/look-ui.js` puts `wo-look-easing` on `<html>` for 260 ms; `src/styles/look-ease.css` then eases colours, borders, outlines and shadows over 200 ms. Nothing that takes room is eased. The theme is set at once, as before, so code and tests read the new one straight away.
+- None with reduced motion, on paper, at the first paint, or when the desktop app first says whether the system is dark.
+- The View Transitions API was not used: its update runs later, so what reads the theme straight after a change would read the old one. In Chromium an inherited colour under `* { transition }` keeps pace with its parent (measured), so the class is enough. Safari and Firefox were not measured.
+- A journey that measures colours after changing the theme waits for `html:not(.wo-look-easing)`.

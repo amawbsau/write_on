@@ -533,7 +533,7 @@ test('as Windows 11, the toolbar is the title bar: caption buttons over it, the 
       document.getElementById('settingsBtn').click();
       document.querySelector('#settingTheme input[value="dark"]').click();
     });
-    await s.win.waitForTimeout(200);
+    await s.win.waitForTimeout(300);
     var overlays = await s.app.evaluate(function () { return globalThis.__overlays; });
     assert.deepEqual(overlays, [{ color: '#00000000', symbolColor: '#ece8e1', height: 52 }]);
 

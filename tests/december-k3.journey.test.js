@@ -16,7 +16,7 @@ var runInvite = require('../server/invite.js').run;
 
 var app = hostedApp({ env: { WRITE_ON_PAGES_DOMAIN: 'localhost' } });
 var SHOTS = process.env.WRITE_ON_SHOTS || '';
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 // A picture in the drawing that is itself an SVG: not one the server keeps (server/lib/page-drawings.js).
 var SVG_INSIDE = 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>').toString('base64');
 var DRAWN = fs.readFileSync(path.join(__dirname, 'fixtures', 'drawing-as-main.svg'), 'utf8').replace(/data:image\/png;base64,[A-Za-z0-9+/=]+/, SVG_INSIDE);
