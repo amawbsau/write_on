@@ -25,37 +25,6 @@ html[data-theme="gwilym-dark"] .wo-topbar {
   border-bottom-color: var(--wo-border);
 }
 
-/* The desktop app. Without the window's frame, the toolbar is where the window is dragged from. */
-html.wo-frameless .wo-topbar {
-  -webkit-app-region: drag;
-}
-
-html.wo-frameless .wo-topbar button,
-html.wo-frameless .wo-topbar input,
-html.wo-frameless .wo-topbar .wo-menu {
-  -webkit-app-region: no-drag;
-}
-
-/* Windows draws its caption buttons over the toolbar's end, which is where the window drags from. */
-html.wo-titlebar-overlay .wo-topbar {
-  -webkit-app-region: drag;
-  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 14px);
-}
-
-html.wo-titlebar-overlay .wo-topbar button,
-html.wo-titlebar-overlay .wo-topbar input,
-html.wo-titlebar-overlay .wo-topbar .wo-menu {
-  -webkit-app-region: no-drag;
-}
-
-/* Where the toolbar is the title bar, the title is only as wide as its words (EL-08), so the bar
-   beside it is bare: it drags the window, and a double-click there maximises it. */
-html.wo-frameless .wo-title-input,
-html.wo-titlebar-overlay .wo-title-input {
-  field-sizing: content;
-  flex: 0 1 auto;
-}
-
 /* Mica behind the window: the chrome is translucent over it. */
 html.wo-mica .wo-topbar {
   background: color-mix(in srgb, var(--wo-chrome) 72%, transparent);
