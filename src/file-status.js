@@ -13,13 +13,16 @@
   var MARK = '● '; // before the window's title while the file is behind, as editors mark unsaved changes
   var SAFE = ' Your draft is still safe in Write_On.';
 
-  // What main's reason codes (Node's, electron/ipc-guard.js fileFailure) mean to a writer.
+  // What main's reason codes (Node's, electron/ipc-guard.js fileFailure) mean to a writer; REFUSED and
+  // GONE are a browser's (src/browser-files.js).
   var READING = {
     ENOENT: 'it is no longer there',
     EACCES: 'Write_On isn\'t allowed to read it',
     EPERM: 'Write_On isn\'t allowed to read it',
     EBUSY: 'another program is using it',
-    EISDIR: 'it is a folder, not a file'
+    EISDIR: 'it is a folder, not a file',
+    REFUSED: 'the browser wasn\'t given leave to read it',
+    GONE: 'it is no longer there'
   };
   var WRITING = {
     ENOENT: 'its folder is no longer there',
@@ -29,7 +32,9 @@
     ENOSPC: 'the disk is full',
     EBUSY: 'another program is using it',
     EISDIR: 'a folder has that name',
-    ENAMETOOLONG: 'its name is too long'
+    ENAMETOOLONG: 'its name is too long',
+    REFUSED: 'the browser wasn\'t given leave to write to it',
+    GONE: 'it is no longer there'
   };
 
   function mix(text, seed, factor) {
