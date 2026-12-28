@@ -235,8 +235,7 @@ test('made-up text of openers and closers: every letter is still there, and with
   }
 });
 
-test('a long text of marks that never close is read at once, and so is one of many that do', function () {
-  var from = Date.now();
+test('a long text of marks that never close is read, and so is one of many that do', function () {
   var md = new Array(30000).join('{++ {-- {>> ') + new Array(30000).join('~~} ');
   assert.equal(text(md), md);
   assert.equal(read(new Array(500).join('One {++two++} three.\n\n')).changes, 499);
@@ -251,7 +250,6 @@ test('a long text of marks that never close is read at once, and so is one of ma
   assert.equal(read(new Array(101).join('{==') + 'x' + new Array(101).join('==}')).plain, 100);
   assert.equal(read('{++a' + new Array(50001).join(' ') + 'b++}' + new Array(50001).join(' ') + '{--c--}').changes, 2);
   assert.equal(read('{++ ' + new Array(20001).join('` \\ $ ')).plain, 0);
-  assert.ok(Date.now() - from < 8000);
 });
 
 test('a comment that never closes is counted and costs nothing after it', function () {
@@ -380,13 +378,6 @@ test('a highlight and the comment said of it are read or left as one, and counte
   });
 });
 
-test('a hundred thousand odd letters in a mark are read at once', function () {
-  var from = process.cpuUsage();
-  read('{>>' + new Array(20001).join('$&*([') + '<<}\n| a |\n|---|');
-  var used = process.cpuUsage(from);
-  assert.ok(used.user + used.system < 6e6, (used.user + used.system) / 1e6 + ' s');
-});
-
 test('a file whose marks can\'t be read safely is put in as typed, and says so', function () {
   var words = Read.words({ changes: 0, comments: 0, plain: 3, moved: 0, unsafe: true }, 0);
   assert.equal(words, 'This file has a reviewer’s kind of marks in it, but they could not be read safely, so it is exactly as typed: 3 marks.');
@@ -417,39 +408,84 @@ test('a mark never closed is kept to the letter too', function () {
   assert.equal(read('A{>>note<} end.').moved, 0);
 });
 
-test('thousands of marks with no blank line between them are read in a moment, moved to the end together', function () {
+test('thousands of marks with no blank line between them are moved to the end together', function () {
   var given = new Array(3001).join('{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n');
-  var from = process.cpuUsage();
   var r = read(given);
-  var used = process.cpuUsage(from);
   assert.deepEqual([r.plain, r.moved, r.far], [3000, 3000, 'end']);
   assert.equal(blocksOf(r.text).filter(function (b) { return b.type === 'table'; }).length, blocksOf(given.replace(/\{>>c<<\}/g, '')).length);
-  assert.ok(used.user + used.system < 30e6, 'in ' + (used.user + used.system) / 1e6 + ' s of work');
 });
 
-/** In a process of its own, so that the tests before it don't weigh on the measure: ten times the marks, how many times the work. */
+/** In a process of its own, where it can count: ten times the marks, how many times the work. The same on any machine. */
 function growth() {
   var path = require('node:path');
   function measure(Core, Read) {
-    function timed(n) {
-      var given = new Array(n + 1).join('{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n\n');
-      var from = process.cpuUsage();
-      var moved = Read.read(given, Core).moved;
-      var used = process.cpuUsage(from);
-      return moved === n ? used.user + used.system : NaN;
+    var work = 0; // the letters parsed and the things in lists gone through
+    ['forEach', 'map', 'filter', 'some', 'every', 'reduce', 'findIndex', 'concat'].forEach(function (name) {
+      var own = Array.prototype[name];
+      Object.defineProperty(Array.prototype, name, { value: function () { work += this.length; return own.apply(this, arguments); } });
+    });
+    var parse = Core.parseWorkingMarkdown;
+    Core.parseWorkingMarkdown = function (text) { work += text.length; return parse.apply(this, arguments); };
+    function counted(n) {
+      work = 0;
+      var moved = Read.read('{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n\n'.repeat(n), Core).moved;
+      return moved === n ? work : NaN;
     }
-    timed(500); // the code warm
-    var few = Math.min(timed(500), timed(500));
-    console.log(timed(5000) / few);
+    console.log(counted(5000) / counted(500));
   }
   var src = path.join(__dirname, '..', 'src');
   var code = '(' + measure + ')(' + ['core.js', 'critic-read.js'].map(function (f) { return 'require(' + JSON.stringify(path.join(src, f)) + ')'; }).join(', ') + ')';
   return Number(require('node:child_process').execFileSync(process.execPath, ['-e', code], { encoding: 'utf8' }));
 }
 
-test('marks on lines of their own are placed in time that grows with the draft, not with its square', function () {
+test('marks on lines of their own are placed in work that grows with the draft, not with its square', function () {
   var times = growth();
-  assert.ok(times < 12, 'ten times the marks in ' + times.toFixed(1) + ' times the work'); // 7 to 8, on a busy machine too; 15 when each mark looked at all the others
+  assert.ok(times < 50, 'ten times the marks in ' + times.toFixed(1) + ' times the work'); // 28; 81 when each mark looked at all the others
+});
+
+/** Long texts of each kind that was once slow, `n` pieces long; the size measured first beside each. */
+var LONG = {
+  'marks that never close': [600, function (n) { return '{++ {-- {>> '.repeat(n) + '~~} '.repeat(n); }],
+  'a mark in each paragraph': [200, function (n) { return 'One {++two++} three.\n\n'.repeat(n); }],
+  'marks in one paragraph': [500, function (n) { return 'one {++two++} three '.repeat(n); }],
+  'marks after code left open': [100, function (n) { return '{++```js\ncode\n```++}\n\n' + 'One {++two++} three.\n\n'.repeat(n); }],
+  'marks one in another': [300, function (n) { return '{++'.repeat(n) + 'x' + '++}'.repeat(n); }],
+  'spaces': [5000, function (n) { return '{++a' + ' '.repeat(n) + 'b++}' + ' '.repeat(n) + '{--c--}'; }],
+  'ticks, slashes and dollars': [2000, function (n) { return '{++ ' + '` \\ $ '.repeat(n); }],
+  'odd letters in a comment': [2000, function (n) { return '{>>' + '$&*(['.repeat(n) + '<<}\n| a |\n|---|'; }],
+  'tables with no blank line between them': [300, function (n) { return '{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n'.repeat(n); }]
+};
+
+test('ten times as long a text takes some ten times the work, never a hundred, whatever is in it', function () {
+  // Work against work in the same process, so that a slow or busy machine decides nothing.
+  function measure(Core, Read, LONG) {
+    function work(md, times) {
+      var least = Infinity;
+      for (var i = 0; i < times; i += 1) {
+        var from = process.cpuUsage();
+        Read.read(md, Core);
+        var used = process.cpuUsage(from);
+        least = Math.min(least, used.user + used.system);
+      }
+      return least;
+    }
+    var grown = {};
+    Object.keys(LONG).forEach(function (kind) {
+      var n = LONG[kind][0];
+      var make = LONG[kind][1];
+      work(make(n), 1); // the code warm
+      grown[kind] = work(make(10 * n), 2) / work(make(n), 4);
+    });
+    console.log(JSON.stringify(grown));
+  }
+  var modules = ['core', 'critic-read'].map(function (name) { return 'require(' + JSON.stringify(require('node:path').join(__dirname, '..', 'src', name + '.js')) + ')'; });
+  var long = '{' + Object.keys(LONG).map(function (kind) { return JSON.stringify(kind) + ': [' + LONG[kind][0] + ', ' + LONG[kind][1] + ']'; }).join(', ') + '}';
+  var code = '(' + measure + ')(' + modules.concat(long).join(', ') + ')';
+  // The time limit is only a guard against a hang, many times what a slow machine needs.
+  var grown = JSON.parse(require('node:child_process').execFileSync(process.execPath, ['-e', code], { encoding: 'utf8', timeout: 600000 }));
+  Object.keys(LONG).forEach(function (kind) {
+    assert.ok(grown[kind] < 30, kind + ': ' + grown[kind].toFixed(1) + ' times the work'); // 2 to 14; 93 for the odd letters when each looked at all the rest
+  });
 });
 
 test('a comment is a margin note, whatever its words', function () {
