@@ -1016,6 +1016,7 @@
         app.refreshBrief();
         saveToStorage();
       }
+      if (applied.touched.length) app.tourAnswered(); // a writer whose account has drafts is not new (ADR 0067, amended)
       if (applied.kept.length) showToast('Changed here and on another device: both kept as drafts (' + applied.kept.join(', ') + ')');
       var kept = ((state.syncShown && state.syncShown.kept) || []).concat(applied.kept);
       noteSync({ status: run.status, waiting: run.status === 'offline' && Sync.waiting(book, syncItems()), kept: kept, at: new Date(), full: run.full > 0, busy: run.busy });

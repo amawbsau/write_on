@@ -220,3 +220,13 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-sprint-modal .w
   align-self: flex-start;
   padding: 6px 14px;
 }
+
+/* The tour's "Next" is a short word in a 44 px target: without room of its own the pill is a circle. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-tour-card .wo-tour-next {
+  padding-inline: 22px;
+}
+
+/* The weekly recap is a card as the others are, on the sheet and not on the paper behind it. */
+html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-recap-card {
+  background: var(--wo-sheet);
+}

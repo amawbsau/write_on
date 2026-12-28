@@ -58,6 +58,7 @@ var KEPT = {
   'dialogs.css .wo-typeface-note': SAMPLE,
   'dialogs.css .wo-blind-prose': SAMPLE,
   'phone.css :where(html[data-pointer="touch"]) .wo-title-input, :where(html[data-pointer="touch"]) .wo-alt-option-input, :where(html[data-pointer="touch"]) .wo-alt-add-form input, :where(html[data-pointer="touch"]) .wo-overflow-scratchpad, :where(html[data-pointer="touch"]) .wo-card-editor, :where(html[data-pointer="touch"]) .wo-budget-row input, :where(html[data-pointer="touch"]) .wo-modal input[type="text"], :where(html[data-pointer="touch"]) .wo-modal input[type="password"], :where(html[data-pointer="touch"]) .wo-modal select': TOUCH,
+  'phone.css html[data-pointer="touch"] #draftsSearchInput': TOUCH,
   'readwise.css :where(html[data-pointer="touch"]) .wo-rw-search input': TOUCH,
   'source-cards.css html[data-pointer="touch"] .wo-source-field :is(input, select, textarea)': TOUCH,
   'themes/midnight.css html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #overflowInput': TOUCH

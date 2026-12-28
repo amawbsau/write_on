@@ -214,3 +214,13 @@ test('the words: the offer, the way back, the visit\'s theme', function () {
   assert.match(Arrival.themeNote('Tock'), /^This visit is shown in “Tock”/);
   assert.equal(Arrival.SPRINTS_NOTE, 'On for this visit, as the link that opened it asked. Your own choice is this switch; using it ends the visit’s.');
 });
+
+test('a link’s draft that is not opened is said plainly, by why', function () {
+  var m = Arrival.MISSING;
+  assert.equal(Arrival.missing({ deleted: true, hosted: true, user: {}, run: { status: 'ok' } }), m.deleted);
+  assert.equal(Arrival.missing({ hosted: false }), m.here);
+  assert.equal(Arrival.missing({ hosted: true, user: null }), m.signedOut);
+  assert.equal(Arrival.missing({ hosted: true, user: {}, run: { status: 'ok' } }), m.account);
+  assert.equal(Arrival.missing({ hosted: true, user: {}, run: { status: 'offline' } }), m.offline);
+  assert.equal(Arrival.missing({ hosted: true, user: {}, run: null }), m.offline);
+});
