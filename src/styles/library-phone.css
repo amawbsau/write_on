@@ -167,7 +167,7 @@
   /* Midnight blue's script "Library" is smaller here, so there is room before the search (K1). */
   html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header h2 {
     margin-right: 8px;
-    font-size: 20px;
+    font-size: max(19px, calc(18px + var(--wo-chrome-step)));
   }
 
   /* A small phone (under 375 px): the head keeps its one line by drawing "+ New" as "+" (its
