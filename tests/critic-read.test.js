@@ -136,7 +136,7 @@ test('a mark that can\'t be read, or holds others, is left as typed and counted,
     ['{++\n```\n{--code--}\n```++}', 2], ['{==\n```\ncode\n```\n==}', 1],
     ['one{--\n\n--}two', 1],
     ['{++a {--b--} c++}', 2], ['{--a {>>b<<} c {++d++}--}', 3],
-    ['{a || {++b++}} x', 1], ['^[n {++b++}] {>>c<<}', 1], ['{~~gone {++x++}~~}', 1], ['{>> <<} a', 1], ['A line\\{--\nand more--} b', 1], ['## {++New++}', 1]
+    ['{a || {++b++}} x', 1], ['^[n {++b++}] {>>c<<}', 1], ['{~~gone {++x++}~~}', 1], ['{>> <<} a', 1], ['A line\\{--\nand more--} b', 1]
   ].forEach(function (c) {
     var r = read(c[0]);
     assert.equal(r.plain, c[1], c[0]);
@@ -151,6 +151,25 @@ test('a mark that can\'t be read, or holds others, is left as typed and counted,
   assert.deepEqual([after.changes, after.plain, after.moved], [2, 1, 1], 'typed so, the code would run on: it is moved, and the marks after it are read');
   assert.equal(read('```\na\n```\n\n{++```++} {++b++}').plain, 2, 'in code once the first is taken');
   assert.equal(text('{>>two\nlines ] and {++ here<<}'), '[two lines ) and {++ here]{.marginnote}');
+});
+
+test('a heading of any level whose words are all marked is read: refused or taken, it stays, empty where the words go', function () {
+  ['#', '##', '######'].forEach(function (marks) {
+    var type = 'h' + marks.length;
+    [['{++New++}', '', 'New'], ['{--Old--}', 'Old', '']].forEach(function (c) {
+      var given = 'Before.\n\n' + marks + ' ' + c[0] + '\n\nAfter.';
+      var r = read(given);
+      assert.deepEqual([r.changes, r.plain], [1, 0], given);
+      [false, true].forEach(function (taken) {
+        var blocks = Core.parseWorkingMarkdown(r.text).blocks;
+        var held = Marks.claim(blocks, Core.parseWorkingMarkdown(r.marked).blocks, Core);
+        var after = Marks.settleSafely(blocks, held, taken, Core).blocks;
+        [after, Core.readBlocks(Core.writeBlocks(after))].forEach(function (list) {
+          assert.deepEqual(list.map(function (b) { return [b.type, b.variants[0]]; }), [['p', 'Before.'], [type, c[taken ? 2 : 1]], ['p', 'After.']], given);
+        });
+      });
+    });
+  });
 });
 
 test('the app\'s own export, read back, is the draft it was made from', function () {

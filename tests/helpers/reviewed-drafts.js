@@ -28,7 +28,8 @@ function maker(seed) {
       'W W W.', 'W W W.', 'W\nW W', 'W  \nW', 'W\\\nW', '# W W', '## W', '- W\n- W\n- W', '1. W\n2. W\n3. W', '- W\n    - W\n- W', '4. W\n5. W',
       '> W W', '> W\n> W\n>\n> W', '---', '```js\nW\n\nW\n```', '```\nW\n```\nW', '~~~\nW\n~~~', '| W | W |\n|---|---|\n| W | W |',
       'W {W || >W} W', 'W {~~W~~} W', 'W **W** _W_ `W`', 'W^[side W] W', 'W [l W](http://x.y) W', ':::ghost\nW W\n:::',
-      ':::alt [2]\nW\n---\nW W\n:::', '::: {.fullwidth}\nW W\n:::', 'W\n===', '#', '- ', 'It is $5 W $6.'
+      ':::alt [2]\nW\n---\nW W\n:::', '::: {.fullwidth}\nW W\n:::', 'W\n===', '#', '- ', 'It is $5 W $6.',
+      '## ', ':::alt\n## W\n---\n## \n:::', ':::alt [2]\n- \n---\n- W\n:::'
     ]);
   }
 
