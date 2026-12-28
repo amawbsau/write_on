@@ -143,6 +143,49 @@ test('the desktop\'s suggestions lead, arriving before or after the menu, and Ad
   });
 });
 
+// fq-08: Chromium looks a word up, and main hears of it, only when the right-click is let go on.
+test('in the desktop app a right-click goes on to the spellchecker, and the caret it moves goes back; in a browser it is the page\'s', async function () {
+  var box = bridge();
+  await withApp({ beforeParse: desktop(box) }, async function (ctx) {
+    var sel = ctx.win.getSelection();
+    select(ctx, 0, TEH + 1);
+    assert.equal(rightClick(ctx, editableOf(ctx, 0), { clientX: 0, clientY: 0 }).defaultPrevented, false);
+    assert.equal(hidden(ctx, 'contextMenu'), false, 'the page\'s own menu opens');
+    select(ctx, 0, TEH, TEH + 3); // as Chromium selects the word it looked up
+    box.report({ misspelledWord: 'teh', suggestions: ['tea'] });
+    assert.equal(suggestions(ctx)[0], 'tea');
+    assert.deepEqual([sel.toString(), sel.anchorOffset], ['', TEH + 1], 'no word is left selected for the next key to replace');
+
+    menuOn(ctx, 0, TEH, TEH + 3); // the writer's own selection stays
+    box.report({ misspelledWord: 'teh', suggestions: ['tea'] });
+    assert.equal(sel.toString(), 'teh');
+
+    select(ctx, 0, TEH + 1);
+    rightClick(ctx, editableOf(ctx, 0), { clientX: 0, clientY: 0 });
+    ctx.App.getState().contextTarget.caretRange = null;
+    select(ctx, 0, 0, 2);
+    box.report({ misspelledWord: '', suggestions: [] });
+    assert.equal(sel.toString(), 'We', 'no place to go back to: left as it is');
+  });
+  await withApp({}, async function (ctx) {
+    select(ctx, 0, 1);
+    assert.equal(rightClick(ctx, editableOf(ctx, 0)).defaultPrevented, true);
+  });
+});
+
+test('Shift and a right-click ask for the desktop\'s own menu once main has the word pointed at, not the last one', async function () {
+  var box = bridge();
+  await withApp({ beforeParse: desktop(box) }, async function (ctx) {
+    rightClick(ctx, editableOf(ctx, 0), { shiftKey: true, clientX: 12, clientY: 34 });
+    assert.deepEqual(box.native, [], 'main does not have the word yet');
+    box.report({ misspelledWord: 'teh', suggestions: ['the'] });
+    assert.deepEqual(JSON.parse(JSON.stringify(box.native)), [{ x: 12, y: 34 }]);
+    assert.equal(hidden(ctx, 'contextMenu'), true);
+    box.report({ misspelledWord: '', suggestions: [] });
+    assert.equal(box.native.length, 1, 'once for each time it is asked for');
+  });
+});
+
 test('Ignore word, and the two spelling buttons with no word under the menu, do what they say', async function () {
   await withApp({ settings: { customDictionary: ['teh'] } }, async function (ctx) {
     press(ctx, 'ctxSpellAddDictBtn');
@@ -569,7 +612,8 @@ test('where the menu opens: the pointer\'s place, kept on screen, and not in Sou
     assert.equal(menu.style.top, (ctx.win.innerHeight - 420 - 8) + 'px');
     // Shift asks for the desktop's own menu.
     var ev = rightClick(ctx, editableOf(ctx, 0), { shiftKey: true, clientX: 7, clientY: 9 });
-    assert.equal(ev.defaultPrevented, true);
+    assert.equal(ev.defaultPrevented, false, 'let go on, so that main has the word (fq-08)');
+    box.report({ misspelledWord: '', suggestions: [] });
     assert.equal(box.native.length, 1);
     assert.equal(box.native[0].x, 7);
     // On the page but outside any paragraph: the active one, or the first.

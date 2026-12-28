@@ -129,7 +129,7 @@
       var list = el('shortcutsList');
       if (!list) return;
       list.textContent = '';
-      Commands.shortcuts(Commands.COMMANDS).forEach(function (item) {
+      Commands.shortcuts(Commands.COMMANDS, Boolean(window.electronAPI)).forEach(function (item) {
         var row = document.createElement('li');
         row.className = 'wo-shortcut-row';
         var label = document.createElement('span');

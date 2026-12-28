@@ -15,7 +15,9 @@ if (!args.length) {
   process.exit(2);
 }
 if (process.platform === 'linux' && !env.DISPLAY) {
-  args = ['-a'].concat(args);
+  // The screen is xvfb-run's own default. -noreset: Xvfb otherwise resets when its last client leaves,
+  // and refuses whoever connects meanwhile, so now and then an app started as another closed had no display.
+  args = ['-a', '-s', '-screen 0 1280x1024x24 -noreset'].concat(args);
   args.unshift('xvfb-run');
 }
 var result = spawnSync(args[0], args.slice(1), { stdio: 'inherit', env: env });

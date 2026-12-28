@@ -51,7 +51,6 @@ var KEPT = {
   'buttons.css .wo-icon-btn': GLYPH,
   'buttons.css .wo-icon-btn-sm': GLYPH,
   'dialogs.css .wo-settings-tab::after': GLYPH,
-  'minimal-chrome.css .wo-win-btn': GLYPH,
   'lab-beside-page.css .wo-min-leave .wo-min-leave-x': GLYPH,
   'dialogs.css .wo-marker-sample': SAMPLE,
   'dialogs.css .wo-typeface-sample': SAMPLE,

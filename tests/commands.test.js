@@ -139,6 +139,24 @@ test('the shortcuts list has every registered command with a key, and its keys',
   assert.deepEqual(Commands.allKeys({ id: 'b' }), []);
 });
 
+// fq-43: a browser keeps these keys for itself, so its list leaves them out; the desktop window answers them.
+test('in the desktop app the shortcuts list has the keys only its window answers too', function () {
+  function keysOf(desktop) {
+    var found = {};
+    Commands.shortcuts(Commands.COMMANDS, desktop).forEach(function (s) { found[s.id] = s.keys; });
+    return found;
+  }
+  var there = keysOf(true);
+  assert.deepEqual([there['drafts.new'], there['file.print'], there['settings.open'], there['view.fullScreen']], [['Mod+N'], ['Mod+P'], ['Mod+,'], ['F11']]);
+  assert.deepEqual([there['view.zoomIn'], there['view.zoomOut'], there['view.zoomReset']], [['Mod+='], ['Mod+-'], ['Mod+0']], 'each once: Ctrl+Shift+= is the same key');
+  var browser = keysOf(false);
+  Object.keys(there).forEach(function (id) {
+    var cmd = Commands.COMMANDS.filter(function (c) { return c.id === id; })[0];
+    assert.equal(id in browser, Boolean(cmd.keys), id);
+  });
+  assert.deepEqual(there['file.save'], browser['file.save']);
+});
+
 test('the palette opens on Ctrl+K or Cmd+K, and on nothing else', function () {
   assert.equal(Commands.isPaletteKey(key('k', { ctrl: true })), true);
   assert.equal(Commands.isPaletteKey(key('K', { meta: true })), true);
