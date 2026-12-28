@@ -90,7 +90,8 @@
       if (kind === 'none' || !range || !blk) return false;
       pushUndoSnapshot();
       markSessionActivity(blockId, 'drafted');
-      putWords(blk, splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range)), kind, text);
+      var parts = splitEditableSelectionMarkdown(editable, caretOutsidePiece(editable, range));
+      putWords(blk, kind === 'link' ? parts : app.breaksUi.withUnseen(parts), kind, text);
       return true;
     }
 
@@ -158,9 +159,18 @@
       return Tables.fromTabbed(text) || text;
     }
 
-    /** The pasted block that joins the words before the caret, taken off the list; a table can't join words, so an empty one stands in and the table follows. */
-    function pastedLead(pasted, beforeMd) {
-      return pasted[0].type === 'table' && beforeMd.trim() ? Core.createBlock('p', ['']) : pasted.shift();
+    /**
+     * The pasted block that joins the words before the caret, taken off the list; a table can't join words, so an empty
+     * one stands in and the table follows. The same for code and a rule, where only ghosted words out of sight are before it.
+     */
+    function pastedLead(pasted, parts, begins) {
+      var apart = begins ? /^(?:table|code|hr)$/ : /^table$/;
+      return apart.test(pasted[0].type) && parts.beforeMd.trim() ? Core.createBlock('p', ['']) : pasted.shift();
+    }
+
+    /** Whether nothing that shows is before the caret. */
+    function beginsBlock(parts) {
+      return !(parts.kept ? Core.resolveInlineClean(parts.beforeMd, { keepNotes: true }) : parts.beforeMd).trim();
     }
 
     /** The block the words after the caret close: the last one pasted, or a new paragraph after a table (always) or a rule (when there are words). */
@@ -175,9 +185,10 @@
     function pasteBlocks(blk, parts, text) {
       var doc = activeDoc();
       var pasted = Core.parseWorkingMarkdown(text).blocks;
-      var first = pastedLead(pasted, parts.beforeMd);
+      var begins = beginsBlock(parts);
+      var first = pastedLead(pasted, parts, begins);
       var lead = /^\s/.test(text) && /\S$/.test(parts.beforeMd) ? ' ' : '';
-      if (!parts.beforeMd.trim() && blk.type === 'p') blk.type = first.type;
+      if (begins && blk.type === 'p') blk.type = first.type;
       blk.variants[blk.activeVariant] = parts.beforeMd + lead + first.variants[first.activeVariant];
       var last = pastedTail(pasted, blk, parts.afterMd);
       if (!isWholeBlock(last)) last.variants[last.activeVariant] += parts.afterMd;

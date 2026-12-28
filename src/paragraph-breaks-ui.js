@@ -2,7 +2,8 @@
  * Write_On's keys that part and join paragraphs (ADR 0037; stream #188, typing-fixes): Enter, Shift+Enter and
  * Backspace at a paragraph's start, whether they come as keys by name or, as a phone's keyboard may send them,
  * as `beforeinput` alone; the words chosen go with them, and nothing else does; code or a table begun by Enter;
- * and, in Write, letters deleted, or typed over, beside ghosted words, which are out of sight there. What can't be joined
+ * several paragraphs deleted from such a keyboard; and, in Write, letters deleted,
+ * or typed or pasted over, beside ghosted words, which are out of sight there. What can't be joined
  * without a loss is left as it was, and a message says why. Each key is one step for Undo.
  * A UI part: app.js builds the app context and calls install(app) once.
  */
@@ -74,6 +75,12 @@
       return out;
     }
 
+    /** Copies of the ghosted words in a range, when they are out of sight. */
+    function unseenIn(range) {
+      var hidden = unseen('.wo-ghost');
+      return hidden ? Array.from(range.cloneContents().querySelectorAll(hidden)) : [];
+    }
+
     /**
      * What a range covers leaves the page, and, in Write, the ghosted words in it stay, as nobody saw them
      * chosen. The place it leaves, after any that stay.
@@ -81,8 +88,7 @@
     function takeOut(editable, range) {
       var cut = pastPieces(editable, range);
       if (!cut.collapsed) cut = Places.takenBy(editable, cut);
-      var hidden = unseen('.wo-ghost');
-      var stay = hidden ? Array.from(cut.cloneContents().querySelectorAll(hidden)) : [];
+      var stay = unseenIn(cut);
       cut.deleteContents();
       stay.forEach(function (ghost) {
         cut.insertNode(ghost);
@@ -386,7 +392,36 @@
       told(editable, 'deleteContentBackward', null);
     }
 
-    return { changeSeen: changeSeen, composeSeen: composeSeen, onInputAhead: onInputAhead, onKey: onKey, roomFor: roomFor };
+    /**
+     * The parts a paragraph is cut in for a paste (app.splitEditable's), the ghosted words out of sight in what is
+     * pasted over kept after the words before it: `kept` says there are some.
+     */
+    function withUnseen(parts) {
+      var stay = unseenIn(parts.range);
+      if (!stay.length) return parts;
+      var ghosts = document.createElement('div');
+      ghosts.append.apply(ghosts, stay);
+      var shown = parts.asShown();
+      return { beforeMd: shown.beforeMd + app.serializeDomNodes(ghosts), afterMd: shown.afterMd, kept: true };
+    }
+
+    /** Several paragraphs chosen, and a deletion from a keyboard that names no key: they go, as by the key. Whether they did. */
+    function deleteSeveral(ev) {
+      if (!app.state.multiBlockSelection || !/^delete(?!By)/.test(ev.inputType)) return false;
+      ev.preventDefault();
+      return app.deleteMultiSelectedBlocks();
+    }
+
+    return {
+      changeSeen: changeSeen,
+      composeSeen: composeSeen,
+      deleteSeveral: deleteSeveral,
+      lettersOf: lettersOf,
+      onInputAhead: onInputAhead,
+      onKey: onKey,
+      roomFor: roomFor,
+      withUnseen: withUnseen
+    };
   }
 
   root.WriteOnParagraphBreaksUi = { install: install };

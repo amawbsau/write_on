@@ -354,10 +354,25 @@ test('security: Q6: an article can\'t write a picture, a source or an SVG of its
 });
 
 // Bounded work (docs/adr/0083): the reading is one pass whatever a body's shape, so one at the size limit is quick.
+// What is measured is the processor's time, not the clock's: a busy machine keeps the reading waiting, and its clock
+// runs on. One can slow the processor a little too, so a shape has five tries: one that isn't read in one pass is
+// slow at each of them.
 var LIMIT = 1000000;
 
 function filled(piece) {
   return piece.repeat(Math.floor(LIMIT / piece.length));
+}
+
+/** The processor's time, in ms, a body takes to be read: the first try under the limit, or the least of five (one, when it is far past it). */
+function quickest(body) {
+  var least = Infinity;
+  for (var tries = 0; tries < 5 && least >= 900 && !(tries && least > 9000); tries += 1) {
+    var before = process.cpuUsage();
+    clean(body);
+    var spent = process.cpuUsage(before);
+    least = Math.min(least, (spent.user + spent.system) / 1000);
+  }
+  return least;
 }
 
 test('a body at the size limit is read well under a second, whatever its shape', function () {
@@ -373,10 +388,8 @@ test('a body at the size limit is read well under a second, whatever its shape',
     'stray signs': filled('<&>')
   };
   Object.keys(shapes).forEach(function (name) {
-    var started = Date.now();
-    clean(shapes[name]);
-    var ms = Date.now() - started;
-    assert.ok(ms < 900, name + ' took ' + ms + ' ms');
+    var ms = quickest(shapes[name]);
+    assert.ok(ms < 900, name + ' took ' + ms + ' ms of the processor, at its quickest');
   });
 });
 

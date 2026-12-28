@@ -570,7 +570,9 @@ html[data-todays-ink="on"] .wo-block.is-todays-ink:not(.is-ink-end)::after {
 }
 
 .wo-math.is-display {
-  display: flex;
+  /* Inline, and as wide as the line: drawn as a block, Chromium has no place for a caret beside it, and drops what is typed there. */
+  display: inline-flex;
+  vertical-align: top;
   justify-content: center;
   width: 100%;
   margin: 8px 0;

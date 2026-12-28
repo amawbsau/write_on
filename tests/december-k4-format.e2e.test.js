@@ -129,3 +129,22 @@ test('in Source, bold over several paragraphs goes on each one\'s words and come
   assert.deepEqual(stored(ctx), ['Pioneers', 'Two of them were first.', 'And more are to come.', 'one', 'two'], 'given again: off them all');
   await appDom.closeApp(ctx.dom);
 });
+
+// Several paragraphs ------------------------------------------------------------------------------
+
+test('strikethrough goes on each of several paragraphs, and given again off them all; code and tables are left alone, one Undo step each (typing-fixes-3)', async function () {
+  var ctx = await open('# Pioneers\n\nTwo of **them** were.\n\n' + TABLE + '\n\n```\nx = 1\n```\n\n~~Struck~~ and not.\n\nThe last.');
+  var before = stored(ctx);
+  var all = blocks(ctx);
+  var button = ctx.doc.getElementById('selStrikeBtn');
+  ctx.App.setMultiBlockSelection(all[0].id, all[4].id);
+  button.click();
+  assert.deepEqual(stored(ctx), ['~~Pioneers~~', '~~Two of **them** were.~~', before[2], before[3], '~~Struck and not.~~', 'The last.']);
+  assert.equal(ctx.doc.querySelectorAll('.wo-block.is-multi-selected').length, 5, 'still chosen');
+  button.click();
+  assert.deepEqual(stored(ctx), ['Pioneers', 'Two of **them** were.', before[2], before[3], 'Struck and not.', 'The last.']);
+  ctx.App.performUndo();
+  ctx.App.performUndo();
+  assert.deepEqual(stored(ctx), before, 'two presses, two steps');
+  await appDom.closeApp(ctx.dom);
+});
