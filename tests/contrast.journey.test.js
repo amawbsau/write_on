@@ -13,7 +13,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 var DESKTOP = { width: 1366, height: 900 };
 var PHONE = { width: 390, height: 844 };
 var SEED = '# Roads and the council\n\nThe {first || >opening || plainest} line of the piece.\n\nA paragraph with {~~a ghosted phrase~~} still in it.\n';
@@ -49,19 +49,19 @@ var LOW_TEXTS = require('./helpers/low-texts.js').LOW_TEXTS;
 
 // Corners (stream #309, slice T3): what each place's corner is, as [selector, in the four themes
 // that keep the tokens' own numbers (the numbers main had before corners were tokens), in Midnight
-// blue, in the cream theme]. Measured on the walk below, so it costs no page of its own.
+// blue, in the cream theme, in the Fizzy look]. Measured on the walk below, so it costs no page of its own.
 var CORNERS = {
-  page: [['.wo-page-sheet', '10px', '10px', '20px'], ['#draftsMenuBtn', '6px', '6px', '999px'], ['.wo-mode-btn', '999px', '999px', '999px'],
-    ['.wo-block', '6px', '6px', '6px'], ['.wo-menu', '9px', '6px', '14px'], ['.wo-menu-item', '6px', '4px', '14px']],
-  lab: [['#labDrawer .wo-finding-card', '8px', '8px', '20px'], ['#labDrawer .wo-lab-score', '8px', '8px', '20px']],
-  library: [['.wo-drafts-search', '7px', '7px', '14px'], ['.wo-draft-row', '6px', '6px', '14px'], ['.wo-drafts-list-tab', '5px', '5px', '10px']],
-  takes: [['#altPopover', '10px', '0px', '20px'], ['.wo-alt-option-row', '7px', '7px', '14px']],
-  publish: [['#publishModal .wo-modal', '12px', '12px', '20px'], ['#publishModal .wo-btn-accent', '6px', '6px', '999px'], ['.wo-switch', '10px', '10px', '10px']]
+  page: [['.wo-page-sheet', '10px', '10px', '20px', '4px'], ['#draftsMenuBtn', '6px', '6px', '999px', '999px'], ['.wo-mode-btn', '999px', '999px', '999px', '999px'],
+    ['.wo-block', '6px', '6px', '6px', '6px'], ['.wo-menu', '9px', '6px', '14px', '8px'], ['.wo-menu-item', '6px', '4px', '14px', '6px']],
+  lab: [['#labDrawer .wo-finding-card', '8px', '8px', '20px', '4px'], ['#labDrawer .wo-lab-score', '8px', '8px', '20px', '4px']],
+  library: [['.wo-drafts-search', '7px', '7px', '14px', '8px'], ['.wo-draft-row', '6px', '6px', '14px', '6px'], ['.wo-drafts-list-tab', '5px', '5px', '10px', '5px']],
+  takes: [['#altPopover', '10px', '0px', '20px', '4px'], ['.wo-alt-option-row', '7px', '7px', '14px', '8px']],
+  publish: [['#publishModal .wo-modal', '12px', '12px', '20px', '16px'], ['#publishModal .wo-btn-accent', '6px', '6px', '999px', '999px'], ['.wo-switch', '10px', '10px', '10px', '10px']]
 };
 
 /** The corners of `place` that are not what the theme should have, as "theme selector: found, not wanted". */
 async function wrongCorners(page, theme, place) {
-  var column = /^tock-/.test(theme) ? 3 : theme === 'jason-midnight' ? 2 : 1;
+  var column = /^fizzy-/.test(theme) ? 4 : /^tock-/.test(theme) ? 3 : theme === 'jason-midnight' ? 2 : 1;
   var found = await page.evaluate(function (selectors) {
     return selectors.map(function (selector) { return getComputedStyle(document.querySelector(selector)).borderTopLeftRadius; });
   }, CORNERS[place].map(function (row) { return row[0]; }));
@@ -86,14 +86,18 @@ function placeName(page, selector) {
 
 var MARKED = { ground: 'rgb(255, 215, 94)', ink: 'rgb(29, 26, 22)', weight: '800', turned: true, alone: true };
 
-/** What is wrong with the names of the open place: the cream theme marks them with the highlighter, no other theme does, and nothing marks the draft's own title. */
+var TAGGED = {
+  'fizzy-light': { ground: 'rgb(28, 97, 212)', ink: 'rgb(255, 255, 255)', weight: '800', turned: false, alone: true },
+  'fizzy-dark': { ground: 'rgb(114, 173, 251)', ink: 'rgb(13, 24, 29)', weight: '800', turned: false, alone: true }
+};
+
+/** What is wrong with the names of the open place: the cream theme marks them with the highlighter and the Fizzy look with a tag, no other theme does, and nothing marks the draft's own title. */
 async function wrongNames(page, theme, selectors) {
   var wrong = [];
-  var cream = /^tock-/.test(theme);
+  var mark = /^tock-/.test(theme) ? MARKED : TAGGED[theme];
   for (var i = 0; i < selectors.length; i += 1) {
     var name = await placeName(page, selectors[i]);
-    var marked = JSON.stringify(name) === JSON.stringify(MARKED);
-    if (cream ? !marked : (name.ground !== 'rgba(0, 0, 0, 0)' || name.turned)) wrong.push(theme + ' ' + selectors[i] + ': ' + JSON.stringify(name));
+    if (mark ? JSON.stringify(name) !== JSON.stringify(mark) : (name.ground !== 'rgba(0, 0, 0, 0)' || name.turned)) wrong.push(theme + ' ' + selectors[i] + ': ' + JSON.stringify(name));
   }
   var title = await page.evaluate(function () {
     var own = getComputedStyle(document.querySelector('.wo-block[data-type="h1"] .wo-editable'));
@@ -108,7 +112,7 @@ async function lowIn(page, theme, where, root, onlyIn) {
   return low.map(function (l) { return theme + ' ' + where + ': ' + l; });
 }
 
-test('in every theme, the top bar, Drafts, the Lab, the takes popover and Publish read at 4.5:1 at 1366, their corners are the theme\'s, and only the cream theme marks a place\'s name', async function () {
+test('in every theme, the top bar, Drafts, the Lab, the takes popover and Publish read at 4.5:1 at 1366, their corners are the theme\'s, and only the cream theme and the Fizzy look mark a place\'s name', async function () {
   var low = [];
   var corners = [];
   var names = [];
@@ -201,4 +205,78 @@ test('in all five themes, the phone\'s bottom bar and the page\'s tags line read
     }
   }
   assert.deepEqual(low, [], 'below 4.5:1 (3:1 for large text)');
+});
+
+// Stream #309, T8 (a review of #408): the pairs the walk above does not reach, held in the Fizzy look,
+// whose colours are its own: the phone's take badge and "⋮", ghosted words, a search's placeholder,
+// and the edge of a field (3:1, the mark for a control's boundary).
+var FIELD_EDGES = function (root) {
+  function rgb(c) { return (c.match(/[\d.]+/g) || []).map(Number); }
+  function lum(c) {
+    return c.slice(0, 3).map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+      .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+  }
+  function ratio(a, b) { var x = lum(a); var y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  function ground(node) {
+    for (var n = node; n; n = n.parentElement) {
+      var c = rgb(getComputedStyle(n).backgroundColor);
+      if (c.length && (c.length < 4 || c[3] === 1)) return c;
+    }
+    return rgb(getComputedStyle(document.body).backgroundColor);
+  }
+  var seen = 0;
+  var low = [];
+  Array.prototype.forEach.call(document.querySelector(root).querySelectorAll('input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, select'), function (node) {
+    var style = getComputedStyle(node);
+    var edge = rgb(style.borderTopColor);
+    if (!node.getClientRects().length || style.borderTopStyle === 'none' || !parseFloat(style.borderTopWidth) || (edge.length > 3 && edge[3] === 0)) return;
+    seen += 1;
+    var name = node.id || node.className || node.tagName;
+    var out = ratio(edge, ground(node.parentElement));
+    if (out < 3) low.push(name + ' edge ' + out.toFixed(2));
+    if (node.getAttribute('placeholder') && !node.value) {
+      var words = ratio(rgb(getComputedStyle(node, '::placeholder').color), ground(node));
+      if (words < 4.5) low.push(name + ' placeholder ' + words.toFixed(2));
+    }
+  });
+  return { seen: seen, low: low };
+};
+
+test('in the Fizzy look, the phone\'s take badge and ⋮, ghosted words, placeholders and the edges of fields meet AA', async function () {
+  var low = [];
+  for (var theme of ['fizzy-light', 'fizzy-dark']) {
+    for (var size of [Object.assign({ touch: true }, PHONE), DESKTOP]) {
+      var s = await open(theme, size);
+      try {
+        var page = s.page;
+        var where = theme + ' ' + size.width;
+        await seedDraft(page);
+        await page.evaluate(function () {
+          var App = window.WriteOnApp;
+          var C = window.WriteOnCore;
+          var doc = App.getDoc();
+          var ghosted = C.createBlock('p', ['A whole paragraph put aside.']);
+          ghosted.ghosted = true;
+          doc.blocks = [C.createBlock('p', ['One way to say it.', 'Another way.']), C.createBlock('p', ['Plain words with {~~some ghosted~~} among them.']), ghosted];
+          App.switchDraft(doc.id);
+          App.setViewMode('edits');
+        });
+        await page.waitForSelector('.wo-gutter-btn.has-alts');
+        low = low.concat(await lowIn(page, where, 'the page', '#editorContainer'));
+        for (var place of [['draftsMenuBtn', '#draftsSidebar'], ['publishModalBtn', '#publishModal'], ['settingsBtn', '#settingsModal']]) {
+          await page.evaluate(function (id) { document.getElementById(id).click(); }, place[0]);
+          await page.waitForSelector(place[1] + ':not(.wo-hidden)');
+          var fields = await page.evaluate(FIELD_EDGES, place[1]);
+          if (place[1] === '#draftsSidebar') assert.ok(fields.seen > 0, where + ': the search is measured');
+          low = low.concat(fields.low.map(function (l) { return where + ' ' + place[1] + ': ' + l; }));
+          await page.evaluate(function () { document.activeElement.blur(); });
+          await page.keyboard.press('Escape');
+        }
+        assert.deepEqual(s.errors, []);
+      } finally {
+        await s.context.close();
+      }
+    }
+  }
+  assert.deepEqual(low, [], 'below AA');
 });

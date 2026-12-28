@@ -6,6 +6,7 @@
 // table. The sample text is our own. WRITE_ON_CHROMIUM names a Chromium binary when Playwright's
 // own build isn't installed.
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
@@ -103,6 +104,7 @@ async function openSample(theme, mode) {
     document.querySelector('#settingTheme input[value="' + a.theme + '"]').click();
     if (a.mode) window.WriteOnApp.setViewMode(a.mode);
   }, { s: SAMPLE, theme: theme, mode: mode || null });
+  await lookSettled(page); // measured once the change of theme has crossed over
   await page.evaluate(function () {
     return document.fonts.load('20px "IBM Plex Mono"').then(function () { return document.fonts.ready; }).then(function () { return true; });
   });

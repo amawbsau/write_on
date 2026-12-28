@@ -9,6 +9,7 @@
 // PNG an export takes; and a colour the writer gave the canvas is kept, the page showing it as
 // the canvas does.
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var path = require('node:path');
@@ -18,8 +19,8 @@ var kit = require('./helpers/chromium.js');
 var app = kit.staticPage();
 var FILE = pathToFileURL(path.resolve(__dirname, '..', 'write_on.html')).href;
 var OLD = fs.readFileSync(path.join(__dirname, 'fixtures', 'drawing-as-main.svg'), 'utf8');
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
-var DARK = { dark: true, 'jason-midnight': true, 'gwilym-dark': true, 'tock-dark': true };
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
+var DARK = { dark: true, 'jason-midnight': true, 'gwilym-dark': true, 'tock-dark': true, 'fizzy-dark': true };
 // Points of the fixture, in its own 260 by 170: nothing drawn, the dark box's edge, the blue
 // fill, the red edge, the picture.
 var AT = { ground: [125, 85], ink: [150, 40], fill: [60, 40], red: [10, 40], picture: [180, 130] };
@@ -46,7 +47,8 @@ async function draftWith(page, svg) {
 }
 
 function pickTheme(page, theme) {
-  return page.evaluate(function (id) { document.querySelector('#settingTheme input[value="' + id + '"]').click(); }, theme);
+  return page.evaluate(function (id) { document.querySelector('#settingTheme input[value="' + id + '"]').click(); }, theme)
+    .then(function () { return lookSettled(page); }); // measured once the change has crossed over
 }
 
 /** The colour of the screen at a point, [r, g, b]. */

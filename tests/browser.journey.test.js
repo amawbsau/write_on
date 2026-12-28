@@ -4,6 +4,7 @@
 // visibility. Opens the built write_on.html over http://localhost, as the Windows launcher does.
 // WRITE_ON_CHROMIUM names a Chromium binary when Playwright's own build isn't installed.
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 var Days = require('../src/days.js');
@@ -387,7 +388,7 @@ test('on a phone, every visible control is at least 44 px tall and wide, the sav
 // gave way to the title, as the wordmark did, until U12 made it the save status: now it stays.
 [DESKTOP, { width: 1024, height: 768 }, { width: 820, height: 1180 }, PHONE].forEach(function (viewport) {
   test('at ' + viewport.width + ' px the top bar\'s logo fits the bar and its nib reads in all five themes', async function () {
-    var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+    var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
     for (var t = 0; t < themes.length; t += 1) {
       var context = await app.browser.newContext({ viewport: viewport });
       var page = await context.newPage();
@@ -1756,14 +1757,14 @@ function appearanceLooks(page) {
   });
 }
 
-test('Appearance shows seven swatches in seven colours and three markers that each look different', async function () {
+test('Appearance shows nine swatches in nine colours and three markers that each look different', async function () {
   var s = await openApp();
   try {
     await clickById(s.page, 'settingsBtn');
     var looks = await appearanceLooks(s.page);
-    assert.equal(looks.swatches.length, 7);
+    assert.equal(looks.swatches.length, 9);
     looks.swatches.forEach(function (w) { assert.ok(w.width >= 16 && w.height >= 16, 'a swatch is shown: ' + JSON.stringify(w)); });
-    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 7, JSON.stringify(looks.swatches));
+    assert.equal(new Set(looks.swatches.map(function (w) { return w.paper; })).size, 9, JSON.stringify(looks.swatches));
     assert.equal(looks.markers.length, 3);
     assert.equal(new Set(looks.markers).size, 3, JSON.stringify(looks.markers, null, 1));
 
@@ -2587,6 +2588,7 @@ test('Shift+Down extends to the start of the next line, and from the last line i
         App.switchDraft(doc.id);
         App.toggleLabLens('filler', true);
       }, theme);
+      await lookSettled(s.page);
       var look = function () {
         return s.page.evaluate(function () {
           var marked = function (n) {
@@ -2627,7 +2629,7 @@ test('Shift+Down extends to the start of the next line, and from the last line i
 // top bar has no room for the switch beside the title, so More shows there too, its sheet holding
 // only the View row, opened under the button.
 var VIEW_BAND = [1099, 1100, 1180, 1279, 1280];
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
 
 /** The view switches a person can see now: the top bar's and More's row. */
 function shownSwitches(page) {
@@ -2864,7 +2866,7 @@ test('side and margin notes sit in the margin on a wide screen and inline on a p
 // every section, is readable on its own background in all five themes. The marker samples are
 // left out: they are aria-hidden and copy the page's own marks.
 test('in all five themes, every text in every section of Settings has a contrast of at least 4.5:1', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: { width: 1280, height: 900 } });
     var page = await context.newPage();
@@ -3852,7 +3854,7 @@ test('a paragraph\'s shorter take shows each take once, whole and in its row, in
 // with no weight at all, added first, is what the browser's own default would be: no button may
 // keep it. The colours chosen on purpose stay: the ink on the accent buttons, Midnight blue's muted top bar.
 test('every button takes its text colour from the theme, in every theme, keeping the accent and the top bar\'s own', async function () {
-  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark'];
+  var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'tock-light', 'tock-dark', 'fizzy-light', 'fizzy-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var app = await openShorterTake(themes[t], TAKE_SCREENS[0].options);
     try {

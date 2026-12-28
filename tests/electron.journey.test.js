@@ -5,6 +5,7 @@
 // WRITE_ON_ELECTRON_APP runs them against a packaged app instead of the checkout, e.g.
 // dist/Write_On-win32-x64/resources/app.asar (`npm run test:packaged`).
 var test = require('node:test');
+var lookSettled = require('./helpers/look-settled.js').lookSettled;
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var os = require('node:os');
@@ -533,7 +534,7 @@ test('as Windows 11, the toolbar is the title bar: caption buttons over it, the 
       document.getElementById('settingsBtn').click();
       document.querySelector('#settingTheme input[value="dark"]').click();
     });
-    await s.win.waitForTimeout(200);
+    await s.win.waitForTimeout(300);
     var overlays = await s.app.evaluate(function () { return globalThis.__overlays; });
     assert.deepEqual(overlays, [{ color: '#00000000', symbolColor: '#ece8e1', height: 52 }]);
 
@@ -655,6 +656,7 @@ test('with Match the system in dark, the tour\'s card is drawn in the dark theme
       document.getElementById('settingsTourBtn').click();
     });
     await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
+    await lookSettled(s.win); // the theme is set a frame late, and no press lands while it fades
     assert.equal(await s.win.evaluate(function () { return document.documentElement.getAttribute('data-theme'); }), 'dark');
     assert.equal(await s.win.isVisible('#settingsModal'), false, 'Settings closed before the tour');
     var controls = await walkTour(s.win, 'Match the system, dark', null);
@@ -2503,7 +2505,7 @@ function chooseTheme(win, theme) {
     document.getElementById('settingsBtn').click();
     document.querySelector('#settingTheme input[value="' + id + '"]').click();
     document.getElementById('saveSettingsBtn').click();
-  }, theme);
+  }, theme).then(function () { return lookSettled(win); }); // the theme is set a frame late
 }
 
 /** Between 1260 and 1459 px what left the bar is in More: the words and their target, and Source. */

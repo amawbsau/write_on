@@ -1,0 +1,11 @@
+/* A change of theme crosses over instead of flashing (stream #309, T8; ADR 0073, amended): the
+ * old page and the new are faded as two pictures (the View Transitions API, src/look-ui.js), so it
+ * costs the same however long the draft is and nothing moves. `wo-look-easing` is on <html> for
+ * the length of it. None with reduced motion (look-ui.js starts none) and none on paper. */
+@media screen {
+  html.wo-look-easing::view-transition-group(root),
+  html.wo-look-easing::view-transition-old(root),
+  html.wo-look-easing::view-transition-new(root) {
+    animation-duration: 200ms;
+  }
+}

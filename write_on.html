@@ -9244,6 +9244,271 @@ html:is([data-theme="tock-light"], [data-theme="tock-dark"]) .wo-recap-card {
   background: var(--wo-sheet);
 }
 
+/* ==========================================================================
+ * The Fizzy look (stream #309, T8; ADR 0073, amended): Write_On beside a Fizzy board, light
+ * ("fizzy-light") and dark ("fizzy-dark"). The values were read from the stylesheets of
+ * github.com/basecamp/fizzy and written here as Write_On's own tokens; none of its files, logo or
+ * icons are copied. White (or deep slate) canvas, navy ink, one blue, cards nearly square under a
+ * soft layered shadow, pill buttons, heavy titles and small capitals on labels. The face is the
+ * Fizzy app's own stack of the device's faces (checked on app.fizzy.do), so nothing is embedded for
+ * it: "Segoe UI Variable Text" stands where Fizzy names an alias of its own for that face.
+ * ========================================================================*/
+html[data-theme="fizzy-light"],
+html[data-theme="fizzy-dark"] {
+  --wo-font-sans: "Adwaita Sans", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  /* Corners: cards nearly square, fields and menus 8, dialogs 16; buttons are pills (below). */
+  --wo-radius-sm: 4px;
+  --wo-radius: 6px;
+  --wo-radius-lg: 4px;
+  --wo-radius-inner: 5px;
+  --wo-radius-field: 8px;
+  --wo-radius-menu: 8px;
+  --wo-radius-card: 4px;
+  --wo-radius-dialog: 16px;
+  --wo-radius-sheet: 16px;
+}
+
+html[data-theme="fizzy-light"] {
+  color-scheme: light;
+  /* The edge of a field, at 3:1 or more (Fizzy draws its inputs in ink-medium). */
+  --wo-fizzy-field: #8f9297;
+  --wo-bg: #ffffff;
+  --wo-sheet: #ffffff;
+  --wo-popover-bg: #ffffff;
+  --wo-chrome: #ffffff;
+  --wo-chrome-hover: #f1f2f3;
+  --wo-border: #e3e5e6;
+  --wo-border-strong: #c8cbce;
+  --wo-ink: #17233c;
+  --wo-ink-muted: #666b73;
+  --wo-ink-soft: #404856;
+  --wo-ghost-ink: rgba(23, 35, 60, 0.22);
+  /* Fizzy's link blue (#2d71e5), deepened to read as words at 4.5:1 on a hovered row. */
+  --wo-accent: #1c61d4;
+  --wo-accent-ink: var(--wo-accent);
+  --wo-accent-hover: #15499f;
+  --wo-accent-fill: var(--wo-accent);
+  --wo-accent-fill-hover: var(--wo-accent-hover);
+  --wo-on-accent: #ffffff;
+  --wo-accent-label: var(--wo-accent);
+  --wo-accent-dotted: rgba(28, 97, 212, 0.50);
+  --wo-accent-wash: rgba(45, 113, 229, 0.09);
+  --wo-accent-wash-strong: rgba(45, 113, 229, 0.17);
+  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 5.9 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%231c61d4' stroke-opacity='0.6' stroke-width='1.25' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --wo-hl: #f8e3ab;
+  --wo-warn-wash: rgba(242, 145, 0, 0.13);
+  --wo-danger: #b93100;
+  --wo-danger-wash: rgba(213, 69, 7, 0.10);
+  --wo-spell-line: rgba(213, 69, 7, 0.62);
+  --wo-spell-bg: rgba(213, 69, 7, 0.045);
+  --wo-grammar-line: rgba(112, 117, 125, 0.55);
+  --wo-success: #007928;
+  /* A card: a hairline ring and a soft, stacked shadow. */
+  --wo-shadow-sm: 0 0 0 1px rgba(0, 0, 0, 0.05), 0 2px 3px rgba(0, 0, 0, 0.05), 0 5px 7px rgba(0, 0, 0, 0.05), 0 12px 14px rgba(0, 0, 0, 0.04);
+  --wo-shadow-lg: 0 0 0 1px rgba(23, 35, 60, 0.07), 0 8px 20px rgba(23, 35, 60, 0.12), 0 20px 40px rgba(23, 35, 60, 0.08);
+}
+
+html[data-theme="fizzy-dark"] {
+  color-scheme: dark;
+  /* The edge of a field, at 3:1 or more (Fizzy draws its inputs in ink-medium). */
+  --wo-fizzy-field: #82868e;
+  --wo-bg: #0d181d;
+  --wo-sheet: #111e27;
+  --wo-popover-bg: #111e27;
+  --wo-chrome: #0d181d;
+  --wo-chrome-hover: #1c222c;
+  --wo-border: #292e37;
+  --wo-border-strong: #434850;
+  --wo-ink: #f0f2f4;
+  --wo-ink-muted: #a7abb0;
+  --wo-ink-soft: #cfd1d5;
+  --wo-ghost-ink: rgba(240, 242, 244, 0.18);
+  --wo-accent: #72adfb;
+  --wo-accent-ink: var(--wo-accent);
+  --wo-accent-hover: #b3d4fd;
+  --wo-accent-fill: var(--wo-accent);
+  --wo-accent-fill-hover: var(--wo-accent-hover);
+  --wo-on-accent: #0d181d;
+  --wo-accent-label: var(--wo-accent);
+  --wo-accent-dotted: rgba(114, 173, 251, 0.55);
+  --wo-accent-wash: rgba(114, 173, 251, 0.11);
+  --wo-accent-wash-strong: rgba(114, 173, 251, 0.21);
+  --wo-squiggle-svg: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='6' viewBox='0 0 22 6' preserveAspectRatio='none'%3E%3Cpath d='M-5.5 3.5 Q -2.75 5.9 0 3.5 T 5.5 3.5 T 11 3.5 T 16.5 3.5 T 22 3.5 T 27.5 3.5' fill='none' stroke='%2372adfb' stroke-opacity='0.75' stroke-width='1.25' stroke-linecap='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
+  --wo-hl: rgba(216, 160, 51, 0.24);
+  --wo-warn-wash: rgba(216, 160, 51, 0.15);
+  --wo-danger: #f38b61;
+  --wo-danger-label: #f7a584;
+  --wo-danger-wash: rgba(243, 139, 97, 0.15);
+  --wo-spell-line: rgba(243, 139, 97, 0.60);
+  --wo-spell-bg: rgba(243, 139, 97, 0.065);
+  --wo-grammar-line: rgba(167, 171, 176, 0.55);
+  --wo-success: #7abe7c;
+  --wo-shadow-sm: 0 0 0 1px #292e37;
+  --wo-shadow-lg: 0 0 0 1px #292e37, 0 14px 36px rgba(0, 0, 0, 0.6);
+}
+
+/* The draft's own words are dressed on the screen alone: paper is the same in every theme (F5, ADR 0065). */
+@media screen {
+  /* The page in a sans sits a little closer than a serif does. */
+  html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"])[data-font="sans"] {
+    --wo-editor-lh: 1.55;
+  }
+
+  /* Titles are heavy and drawn tight, as a card's is. */
+  html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-block:is([data-type="h1"], [data-type="h2"]) .wo-editable {
+    font-weight: 900;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Labels in small capitals. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :is(.wo-lab-section-title, .wo-settings-group h3, .wo-menu-section-label, .wo-palette-group-label, .wo-source-group-head, .wo-mobile-group-label) {
+  font-size: calc(12px + var(--wo-chrome-step));
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Buttons are pills; the plain ones that are not stay as they are. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-btn {
+  border-radius: var(--wo-radius-pill);
+}
+
+/* The view you are in is a checked toggle: ink, with the canvas for its word. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-mode-btn[aria-checked="true"] {
+  background: var(--wo-ink);
+  color: var(--wo-bg);
+}
+
+/* The ring is close on the control, and inside a field's edge. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :focus-visible:not(.wo-editable) {
+  outline-offset: 1px;
+}
+
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select):focus-visible {
+  outline-offset: -1px;
+}
+
+/* A Lab card is tinted with a little of the blue, as a board's cards are. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-finding-card {
+  background: color-mix(in srgb, var(--wo-accent) 4%, var(--wo-sheet));
+  box-shadow: var(--wo-shadow-sm);
+}
+
+/* A place's name is the tag a board's card carries: a filled block, heavy small capitals. On
+ * drawers' and dialogs' titles and on the open tab of Overflow and Sources; never on the draft's
+ * own title, which is the writer's. A block as wide as its words. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :is(.wo-drawer-header h2:not(.wo-panel-tabs), .wo-modal-head h2, .wo-panel-tab[aria-selected="true"] > span) {
+  display: block;
+  width: fit-content;
+  margin: 0 0 4px;
+  padding: 3px 9px;
+  border-radius: var(--wo-radius-sm);
+  background: var(--wo-accent-fill);
+  color: var(--wo-on-accent);
+  font-style: normal;
+  font-weight: 800;
+  font-size: calc(13px + var(--wo-chrome-step));
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The two tabs upright; the tag stands where the squiggle was. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :is(.wo-panel-tabs, .wo-panel-tab) {
+  font-style: normal;
+}
+
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-panel-tab[aria-selected="false"] > span {
+  display: block;
+  padding: 3px 0;
+}
+
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-panel-tab .wo-overflow-squiggle {
+  display: none;
+}
+
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-panel-tab[aria-selected="true"] .wo-panel-tab-count {
+  color: var(--wo-on-accent);
+}
+
+/* In the dark row the logo blends in, as it does in the other dark themes (topbar.css). */
+html[data-theme="fizzy-dark"] .wo-brand {
+  color: var(--wo-ink-muted);
+  color: color-mix(in srgb, var(--wo-ink-muted) 75%, var(--wo-chrome));
+}
+
+html[data-theme="fizzy-dark"] .wo-brand-accent {
+  stroke: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
+}
+
+html[data-theme="fizzy-dark"] .wo-brand-dot {
+  fill: color-mix(in srgb, var(--wo-accent) 75%, var(--wo-chrome));
+}
+
+/* The sprint dialog's buttons and the tour's "Next" need room of their own as pills. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-sprint-modal .wo-modal-body .wo-btn {
+  align-self: flex-start;
+  padding: 6px 14px;
+}
+
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-tour-card .wo-tour-next {
+  padding-inline: 22px;
+}
+
+/* The weekly recap is a card as the others are, on the sheet and not on the paper behind it. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-recap-card {
+  background: var(--wo-sheet);
+}
+
+/* On a phone the Library's head is one line: its tag is drawn smaller and not in capitals, so that the search keeps its word in a wider face. */
+@media (max-width: 640px) {
+  html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) #draftsSidebar .wo-drawer-header h2 {
+    margin: 0;
+    padding: 3px 4px;
+    font-size: calc(11px + var(--wo-chrome-step));
+    letter-spacing: 0;
+    text-transform: none;
+  }
+}
+
+/* The Board's buttons are a board's: white (or deep slate) pills with a hairline, not the browser's grey. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :is(.wo-board-bar, .wo-board-panel) .wo-btn:not(.wo-btn-accent) {
+  background: var(--wo-sheet);
+  border-color: var(--wo-border-strong);
+}
+
+/* The Library's rows are buttons: in the theme's face, not the browser's own. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) .wo-draft-row button {
+  font-family: var(--wo-font-sans);
+}
+
+/* AA where the shared rules fall short of it (held by tests/contrast.journey.test.js). */
+
+/* A field's edge is the boundary of a control; its placeholder is words. The tokens are set on the
+ * field itself, so an edge drawn clear stays clear. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea, select) {
+  --wo-border: var(--wo-fizzy-field);
+  --wo-border-strong: var(--wo-fizzy-field);
+}
+
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"]) :is(input, textarea)::placeholder {
+  color: var(--wo-ink-muted);
+  opacity: 1;
+}
+
+/* By touch the gutter's "⋮" and take count are drawn in full, not dimmed. */
+html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"])[data-pointer="touch"] .wo-gutter-btn {
+  opacity: 1;
+}
+
+/* Ghosted words are read through the writer's own "ghost visibility": on white they need the
+ * deepest navy under it to stay at 4.5:1 at the usual setting. */
+@media screen {
+  html[data-theme="fizzy-light"] :is(.wo-ghost, .wo-block.is-ghosted .wo-editable) {
+    color: #000a1e;
+  }
+}
+
 /* Settings > Writing: the Lab's phrase lists, the watch list and "never check" (writing help 4b). */
 .wo-setting-subhead {
   margin-top: 14px;
@@ -14086,6 +14351,18 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
 
   html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-toasts {
     bottom: calc(var(--wo-phone-bar-h) + 12px + 2 * var(--wo-foot-line) + env(safe-area-inset-bottom, 0px) + var(--wo-kb-offset, 0px));
+  }
+}
+
+/* A change of theme crosses over instead of flashing (stream #309, T8; ADR 0073, amended): the
+ * old page and the new are faded as two pictures (the View Transitions API, src/look-ui.js), so it
+ * costs the same however long the draft is and nothing moves. `wo-look-easing` is on <html> for
+ * the length of it. None with reduced motion (look-ui.js starts none) and none on paper. */
+@media screen {
+  html.wo-look-easing::view-transition-group(root),
+  html.wo-look-easing::view-transition-old(root),
+  html.wo-look-easing::view-transition-new(root) {
+    animation-duration: 200ms;
   }
 }
 
@@ -37077,6 +37354,11 @@ module.exports = {
     { id: 'tock-light', name: 'Light, cream with highlighter', paper: '#faf6ee', ink: '#1d1a16', accent: '#ffd75e',
       dark: false, pairs: CREAM },
     { id: 'tock-dark', name: 'Dark, umber with highlighter', paper: '#171512', ink: '#f3eee4', accent: '#ffd75e',
+      dark: true, pairs: CREAM },
+    // The look of a Fizzy board (stream #309, T8; ADR 0073, amended), in the same marker.
+    { id: 'fizzy-light', name: 'Light, Fizzy white with blue', paper: '#ffffff', ink: '#17233c', accent: '#1c61d4',
+      dark: false, pairs: CREAM },
+    { id: 'fizzy-dark', name: 'Dark, Fizzy navy with blue', paper: '#0d181d', ink: '#f0f2f4', accent: '#72adfb',
       dark: true, pairs: CREAM }
   ];
 
@@ -37127,9 +37409,9 @@ module.exports = {
 
   /**
    * The ids that name a light and a dark row and follow the device between them: "System", and
-   * `tock`, which a visit from the check-in asks for (ADR 0073) and which is never stored.
+   * `tock` and `fizzy`, which a link asks for (ADR 0073) and which are never stored.
    */
-  var FOLLOWS = { system: ['light', 'dark'], tock: ['tock-light', 'tock-dark'] };
+  var FOLLOWS = { system: ['light', 'dark'], tock: ['tock-light', 'tock-dark'], fizzy: ['fizzy-light', 'fizzy-dark'] };
 
   /** Whether a theme id follows the device's light or dark. */
   function followsDevice(id) {
@@ -37140,6 +37422,14 @@ module.exports = {
   function resolveTheme(id, prefersDark) {
     if (!followsDevice(id)) return id;
     return FOLLOWS[id][prefersDark ? 1 : 0];
+  }
+
+  /**
+   * Whether a change of the theme shown, from `prev` to `next`, is eased (ADR 0073): only on a page
+   * already drawn (`booted`), from one theme to another, where motion is welcome (`still` is false).
+   */
+  function eases(prev, next, page) {
+    return Boolean(prev) && prev !== next && page.booted && !page.still;
   }
 
   /**
@@ -37189,6 +37479,7 @@ module.exports = {
     SYSTEM_THEME: SYSTEM_THEME,
     resolveTheme: resolveTheme,
     followsDevice: followsDevice,
+    eases: eases,
     MARKERS: MARKERS,
     markerDrawn: markerDrawn,
     chromeStep: chromeStep
@@ -53526,9 +53817,9 @@ module.exports = {
   var KEYS = ['session', 'draft', 'theme', 'back'];
   /**
    * The theme ids a link may ask for, for the visit only. A theme not named here is never shown by a link.
-   * `tock` is the check-in's look (ADR 0073): light or dark by the device, never stored.
+   * `tock` is the check-in's look and `fizzy` a Fizzy board's (ADR 0073): light or dark by the device, never stored.
    */
-  var THEMES = ['tock'];
+  var THEMES = ['tock', 'fizzy'];
   var MAX_FRAGMENT = 4096;
   var MAX_BACK = 2048;
   var WHOLE = /^[1-9]\d{0,2}$/;
@@ -70550,7 +70841,7 @@ module.exports = {
 
     function renderThemeNote() {
       hide('visitThemeNote', !visit.theme);
-      var shown = SettingsView.themeFor(document.documentElement.getAttribute('data-theme'));
+      var shown = SettingsView.themeFor(app.shownTheme());
       if (visit.theme) el('visitThemeNote').textContent = Arrival.themeNote((shown || themeDrawn(visit.theme, false)).name);
     }
 
@@ -77583,10 +77874,14 @@ module.exports = {
   var ViewMode = root.WriteOnViewMode;
 
   var FULL_SCREEN_TIP_MS = 6000; // the iPad's full-screen tip is a sentence to read (U13)
+  var EASING = 'wo-look-easing'; // on <html> while a change of theme crosses over (look-ease.css)
   var VALID_THEMES = SettingsView.THEME_IDS;
   var VALID_FONTS = ['serif', 'sans', 'mono', 'alegreya', 'source-sans', 'inter-mono'];
 
   function install(app) {
+    var pending = null; // the look waiting for the browser to have pictured the old one
+    var fade = null; // the view transition running
+    var launching = false; // the desktop app's first word on the system, which only puts the launch right
     var state = app.state;
     var el = app.el;
     var showToast = app.showToast;
@@ -77639,6 +77934,7 @@ module.exports = {
     /** At boot: the favicon, then both it and a theme that follows the device go with its light or dark. */
     function followDevice() {
       syncFaviconForColorScheme();
+      document.addEventListener('visibilitychange', dropFade);
       if (!hasMatchMedia()) return;
       try {
         var darkMq = systemDarkQuery();
@@ -77651,7 +77947,12 @@ module.exports = {
 
     /** Whether the theme the page shows has one of its own behaviours (SettingsView.themeHas). */
     function shownThemeHas(flag) {
-      return SettingsView.themeHas(document.documentElement.getAttribute('data-theme'), flag);
+      return SettingsView.themeHas(shownTheme(), flag);
+    }
+
+    /** The theme the page shows, or is about to: a fading change sets it a frame late. */
+    function shownTheme() {
+      return pending ? pending.theme : document.documentElement.getAttribute('data-theme');
     }
 
     /** The stored theme, font and marker, as drawn: an unknown one falls back; a visit's comes first, unsaved. */
@@ -77672,11 +77973,63 @@ module.exports = {
       return state.settings.highlight;
     }
 
-    function setLookOnRoot(html, look) {
+    /** Reduced motion, or a page that can't ask. */
+    function prefersStill() {
+      return !hasMatchMedia() || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    /** Whether this change of theme is faded: a drawn page, in view, with motion welcome and a browser that can. */
+    function fades(html, theme) {
+      var page = { booted: html.hasAttribute('data-booted'), still: launching || prefersStill() };
+      return typeof document.startViewTransition === 'function' && document.visibilityState !== 'hidden' &&
+        SettingsView.eases(shownTheme(), theme, page);
+    }
+
+    function paintLook(html, look) {
       html.setAttribute('data-theme', look.theme);
       html.setAttribute('data-scheme', SettingsView.scheme(look.theme));
       html.setAttribute('data-font', look.font);
       html.setAttribute('data-hl', look.drawnHl);
+    }
+
+    function paintPending(html) {
+      if (!pending) return;
+      var look = pending;
+      pending = null;
+      paintLook(html, look);
+    }
+
+    /**
+     * The whole page crosses over as one picture (the View Transitions API, look-ease.css), so it
+     * costs the same however long the draft is. The browser pictures the old look first, so the
+     * new one is set a frame later.
+     */
+    function fadeTo(html, look) {
+      pending = look;
+      html.classList.add(EASING);
+      var mine = document.startViewTransition(function () { paintPending(html); });
+      fade = mine;
+      mine.ready.catch(function () {}); // skipped: the look is set all the same
+      mine.finished.then(function () {
+        if (fade !== mine) return;
+        fade = null;
+        html.classList.remove(EASING);
+      });
+    }
+
+    /** A hidden tab draws no frames: the fade is dropped and the new look set. */
+    function dropFade() {
+      if (document.visibilityState !== 'hidden' || !fade) return;
+      paintPending(document.documentElement);
+      document.documentElement.classList.remove(EASING);
+      fade.skipTransition();
+      fade = null;
+    }
+
+    function setLookOnRoot(html, look) {
+      if (fades(html, look.theme)) fadeTo(html, look);
+      else if (pending) pending = look; // still to be set, when the old look has been pictured
+      else paintLook(html, look);
       checkChoice('settingTheme', look.chosenTheme);
       checkChoice('settingHighlight', look.hl);
     }
@@ -77801,8 +78154,10 @@ module.exports = {
 
     /** The desktop app's word on the system's light or dark, which "System" follows. */
     function followSystemScheme(dark) {
+      launching = typeof state.systemDark !== 'boolean';
       if (typeof dark === 'boolean') state.systemDark = dark;
       applySettingsToDom();
+      launching = false;
     }
 
     /** Windows' caption buttons are drawn in the theme's ink, over a clear title bar. */
@@ -77965,6 +78320,7 @@ module.exports = {
       buildAppearanceChoices: buildAppearanceChoices,
       followDevice: followDevice,
       followSystemScheme: followSystemScheme,
+      shownTheme: shownTheme,
       shownThemeHas: shownThemeHas,
       syncFaviconForColorScheme: syncFaviconForColorScheme,
       syncOpenDrawersLayout: syncOpenDrawersLayout,
@@ -84094,6 +84450,7 @@ module.exports = {
   Object.assign(appContext, {
     applySettingsToDom: applySettingsToDom,
     shownThemeHas: shownThemeHas,
+    shownTheme: lookUi.shownTheme,
     currentViewMode: currentViewMode,
     renderViewMode: renderViewMode,
     setViewMode: setViewMode,

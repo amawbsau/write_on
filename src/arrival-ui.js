@@ -198,7 +198,7 @@
 
     function renderThemeNote() {
       hide('visitThemeNote', !visit.theme);
-      var shown = SettingsView.themeFor(document.documentElement.getAttribute('data-theme'));
+      var shown = SettingsView.themeFor(app.shownTheme());
       if (visit.theme) el('visitThemeNote').textContent = Arrival.themeNote((shown || themeDrawn(visit.theme, false)).name);
     }
 
