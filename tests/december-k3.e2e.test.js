@@ -193,6 +193,32 @@ test('HE-06: Sync now sends what is waiting and says so; offline or with Source 
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
+test('HE-06: Sync now when the server has ended the session signs the page out and says so; the button gets back a focus it lost', async function () {
+  var server = fakeServer(WRITER);
+  var ctx = open(server);
+  try {
+    await ready(ctx);
+    await openAccount(ctx);
+    var btn = $(ctx, 'accountSyncBtn');
+    btn.focus();
+    btn.click();
+    btn.blur(); // as Chromium does to a button that is disabled
+    await ctx.App.getState().syncAsked;
+    assert.equal(ctx.doc.activeElement, btn);
+    btn.blur();
+    btn.click();
+    await ctx.App.getState().syncAsked;
+    assert.notEqual(ctx.doc.activeElement, btn, 'one it did not have, it does not take');
+
+    server.user = null;
+    btn.click();
+    await ctx.App.getState().syncAsked;
+    assert.equal(ctx.App.getState().syncShown.status, 'signedOut');
+    assert.equal(ctx.doc.querySelector('[data-account-view="signedOut"]').classList.contains('wo-hidden'), false);
+    assert.doesNotMatch($(ctx, 'accountSyncStatus').textContent, /Synced/);
+  } finally { await appDom.closeApp(ctx.dom); }
+});
+
 test('fq-35: as the page is about to print, what was typed in Source is in the draft and on the page, one step to undo; nothing typed changes nothing', async function () {
   var ctx = appDom.open({ drafts: [draft('a')] });
   try {
