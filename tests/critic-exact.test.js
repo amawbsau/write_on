@@ -1,0 +1,33 @@
+'use strict';
+
+// The standard a reviewer's CriticMarkup is read to (stream #259, slice K7: EN-05; ADR 0079): Refuse
+// all gives back the writer's text character for character, Take all the reviewer's, in the same kinds
+// of paragraph, and a mark that can't be held so is left as typed and counted. Thousands of made-up
+// drafts of every kind of block, marks anywhere in them, nothing set aside but the notes made. For
+// other drafts: CRITIC_SEED=7 CRITIC_DRAFTS=40000 node --test tests/critic-exact.test.js
+var test = require('node:test');
+var assert = require('node:assert/strict');
+var Core = require('../src/core.js');
+var Read = require('../src/critic-read.js');
+var Drafts = require('./helpers/reviewed-drafts.js');
+
+test('made-up drafts, marks at every place: refused, the writer\'s text; taken, the reviewer\'s; the rest as typed and counted', function () {
+  var make = Drafts.maker(Number(process.env.CRITIC_SEED || 259));
+  var drafts = Number(process.env.CRITIC_DRAFTS || 5000);
+  var seen = { read: 0, changes: 0, comments: 0, untold: 0 };
+  var faults = [];
+  for (var i = 0; i < drafts; i += 1) {
+    var parts = make();
+    var given = Drafts.textOf(parts);
+    var review = Read.read(given, Core);
+    var fault = Drafts.faultIn(parts, review);
+    if (fault) faults.push(JSON.stringify(given) + '\n ' + fault);
+    seen.untold += fault === null ? 1 : 0;
+    seen.read += review.plain ? 0 : 1;
+    seen.changes += review.changes;
+    seen.comments += review.comments;
+  }
+  assert.equal(faults.length, 0, faults.length + ' of ' + drafts + ' drafts: ' + faults.slice(0, 3).join('\n'));
+  assert.ok(seen.untold < drafts / 100, 'nearly every draft is judged');
+  assert.ok(seen.read > drafts / 10 && seen.changes > drafts / 2 && seen.comments > drafts / 2, 'and enough is read: ' + JSON.stringify(seen));
+});

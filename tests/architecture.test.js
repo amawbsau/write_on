@@ -93,6 +93,9 @@ var LOGIC_MODULES = {
   'src/preflight.js': [],
   'src/notes.js': [],
   'src/critic-markup.js': [],
+  'src/critic-marks.js': [], // where a reviewer's marks are in a text (ADR 0079)
+  'src/critic-read.js': [], // a reviewer's CriticMarkup read back in (ADR 0079)
+  'src/review-marks.js': [], // which takes and ghosts are the reviewer's, while the page is open (ADR 0079)
   'src/browser-files.js': [], // the browser's two pickers are passed in (ADR 0078)
   'src/lab-view.js': [],
   'src/focus-view.js': [],
