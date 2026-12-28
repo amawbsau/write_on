@@ -43,6 +43,8 @@ var systemPreferences = electron.systemPreferences;
 var nativeTheme = electron.nativeTheme;
 
 var mainWindow = null;
+// The windows createWindow made that are still open: the only ones it closes, once a newer one shows.
+var ownWindows = [];
 var APP_ROOT = path.join(__dirname, '..');
 var APP_PAGE = path.join(APP_ROOT, 'write_on.html');
 var APP_URL = require('url').pathToFileURL(APP_PAGE).href;
@@ -185,6 +187,7 @@ function createWindow(explicitBounds) {
 
   var win = new BrowserWindow(winOpts);
   mainWindow = win;
+  ownWindows.push(win);
   mainWindowOptions = winOpts;
   limitNavigation(win);
   if (mainWindow.webContents.session && typeof mainWindow.webContents.session.setSpellCheckerEnabled === 'function') {
@@ -203,7 +206,7 @@ function createWindow(explicitBounds) {
     if (win !== mainWindow) return;
     if (!explicitBounds && prefs.maximized) win.maximize();
     win.show();
-    BrowserWindow.getAllWindows().forEach(function (other) { if (other !== win) other.close(); });
+    ownWindows.slice().forEach(function (other) { if (other !== win) other.close(); });
   });
   // The window's place is kept as it closes (EL-15, ADR 0043): its bounds when not maximised.
   win.on('close', function () {
@@ -235,6 +238,7 @@ function createWindow(explicitBounds) {
   // shown: only forget the window that actually closed. Closed by the writer before that, it takes
   // the one being made with it.
   win.on('closed', function () {
+    ownWindows.splice(ownWindows.indexOf(win), 1);
     if (mainWindow === win) mainWindow = null;
     else if (mainWindow && !mainWindow.isVisible()) mainWindow.close();
   });
