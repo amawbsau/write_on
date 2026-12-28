@@ -160,6 +160,14 @@ test('a piece that can\'t be told is counted only while one like it is in the dr
   assert.equal(Marks.unsure(state), 0);
 });
 
+test('one settled by hand is no longer counted, though the writer has one alike in another paragraph', function () {
+  var pairs = [['a', 'A {~~very~~} good day.'], ['b', 'It is M{~~very~~} cheap.']];
+  ['It is  cheap.', 'It is very cheap.'].forEach(function (after) {
+    var state = Marks.follow(held(pairs), blocks([['a', 'A {~~very~~} good day.'], ['b', after]]), Core);
+    assert.deepEqual([Marks.count(state), Marks.unsure(state)], [0, 0]);
+  });
+});
+
 test('how many of the reviewer\'s comments are still in the draft, not the writer\'s own alike', function () {
   var n = Marks.NOTE;
   var marked = blocks([['a', 'x[own]{.marginnote} y' + n + '[why]{.marginnote}' + n], ['b', n + '[why]{.marginnote}' + n + n + '[own]{.marginnote}' + n]]);

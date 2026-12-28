@@ -313,6 +313,26 @@ test('the notice says what is so now: fewer as they are chosen, the same once it
   await appDom.closeApp(ctx.dom);
 });
 
+test('the notice is written again only when its words change, so a screen reader says it once', async function () {
+  var ctx = await open();
+  await openFile(ctx, 'A {~~very~~} good day.\n\nIt is {--very--} cheap{>>Is it?<<}.\n');
+  var writes = 0;
+  var seen = new ctx.win.MutationObserver(function (list) { writes += list.length; });
+  seen.observe(box(ctx), { childList: true, characterData: true, subtree: true });
+  for (var i = 0; i < 5; i += 1) {
+    ctx.App.getDoc().blocks[0].variants[0] += ' More.';
+    await save(ctx);
+  }
+  assert.equal(writes, 0);
+  ctx.doc.querySelectorAll('#pageView .wo-ghost')[1].click();
+  ctx.doc.getElementById('ghostDeleteBtn').click();
+  await wait(300);
+  assert.match(said(ctx), /^Marks in this file: no changes left and 1 comment\./, 'the writer\'s own alike is not counted');
+  assert.ok(writes > 0);
+  seen.disconnect();
+  await appDom.closeApp(ctx.dom);
+});
+
 test('Close hides the notice and nothing else: a choice by hand is as it was, and the command brings the notice back', async function () {
   var ctx = await open();
   for (var button of ['ghostDeleteBtn', 'ghostToOverflowBtn']) {

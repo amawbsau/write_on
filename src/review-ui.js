@@ -30,7 +30,10 @@
       var state = stateOf(doc);
       holds(review, state, review.known.get(state) || ReviewMarks.follow(review.held, doc.blocks, Core));
       review.unsure = ReviewMarks.unsure(review.held);
-      if (review.notice) review.notice.say(wordsOf(review));
+      var words = review.notice ? wordsOf(review) : review.words;
+      if (words === review.words) return; // an alert written again is read out again
+      review.words = words;
+      review.notice.say(words);
     }
 
     /** What the notice of a review says, as the draft now is. */
@@ -100,7 +103,8 @@
         { label: 'Take all', run: done(function () { return settleAll(review, true); }) },
         { label: 'Refuse all', run: done(function () { return settleAll(review, false); }) }
       ] : [];
-      review.notice = app.fileUi.notice(wordsOf(review), all.concat({ label: 'Close', run: done() }));
+      review.words = wordsOf(review);
+      review.notice = app.fileUi.notice(review.words, all.concat({ label: 'Close', run: done() }));
     }
 
     /** Said once the notice is hidden with changes still open: how to have it back. */

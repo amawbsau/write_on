@@ -164,7 +164,8 @@
   function lostIn(was, now) {
     var had = tally(was, true);
     var has = tally(now, true);
-    Object.keys(had).forEach(function (key) { had[key] -= has[key] || 0; });
+    var open = tally(now, false);
+    Object.keys(had).forEach(function (key) { had[key] = Math.min(had[key] - (has[key] || 0), open[key] || 0); });
     return had;
   }
 
