@@ -128,15 +128,11 @@
      * Show a working .md's text as a draft: a new one, or, given `into` (a draft kept in that file
      * with no changes of its own, ADR 0058), that draft brought up to date where it is, keeping what
      * the file doesn't hold as Source view does. Source is left first, with what was typed there.
-     * A file with a reviewer's CriticMarkup is a new draft with the marks read, kept in no file: Save
-     * would write over the reviewer's copy (ADR 0079). Gives the draft shown.
+     * Gives the draft shown.
      */
     function loadOpenedMarkdown(content, filePath, into) {
       if (state.sourceMode) toggleSourceMode();
-      var review = app.reviewUi.read(content);
-      var reviewed = app.reviewUi.found(review);
-      var doc = parseOpenedMarkdown(review.text, reviewed ? null : filePath);
-      if (reviewed) into = null;
+      var doc = parseOpenedMarkdown(content, filePath);
       if (state.docs.indexOf(into) === -1) {
         state.docs.unshift(doc);
       } else {
@@ -150,7 +146,6 @@
       app.fileUi.written(doc);
       saveToStorage();
       showToast('Opened ' + (filePath ? baseName(filePath) : doc.title));
-      app.reviewUi.opened(doc, review, parseOpenedMarkdown(review.marked, null));
       return doc;
     }
 

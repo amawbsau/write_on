@@ -1,16 +1,15 @@
 'use strict';
 
-// Files in a browser (stream #259, slice K5), in real Chromium. EN-02 (ADR 0078): the browser's own
+// Files in a browser (stream #259, slice K5; EN-02, ADR 0078), in real Chromium. The browser's own
 // file handles, from its private file system (navigator.storage.getDirectory), stand behind the
-// picker, which no test can press; everything after the picker is the browser's. EN-05 (ADR 0079): a
-// reviewed file, its notice on a desktop and on a phone by touch in every theme and text size, and
-// the changes taken one by one and all at once. The rules: browser-save.e2e and critic-read.e2e.
+// picker, which no test can press; everything after the picker is the browser's. The notice of a
+// changed file is looked at on a desktop and on a phone by touch, in every theme and text size.
+// The rules: browser-files.test.js and browser-save.e2e.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
-var REVIEWED = '# Report\n\nThe plan is {~~quick~>fast~~} and {--very--} cheap{>>Says who?<<}.\n\n{++A new end.++}\n';
 var THEMES = ['light', 'dark', 'gwilym-light', 'gwilym-dark', 'jason-midnight', 'tock-light', 'tock-dark'];
 
 async function open(viewport, touch) {
@@ -40,10 +39,6 @@ function onDisk(page, text) { return page.evaluate(function (t) { return window.
 function says(page, words) {
   return page.waitForFunction(function (w) { return document.getElementById('saveStatus').textContent.indexOf(w) !== -1; }, words);
 }
-function texts(page) {
-  return page.evaluate(function () { return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.variants[0]; }); });
-}
-
 test('Ctrl+O, a change and Ctrl+S write the browser\'s real file; one changed meanwhile is asked about, not written over', async function () {
   var s = await open({ width: 1280, height: 800 });
   var page = s.page;
@@ -83,31 +78,6 @@ test('Ctrl+O, a change and Ctrl+S write the browser\'s real file; one changed me
   }
 });
 
-test('a reviewed file: one change chosen by hand, the rest at once, and the reviewer\'s file as it was', async function () {
-  var s = await open({ width: 1280, height: 800 });
-  var page = s.page;
-  try {
-    await onDisk(page, REVIEWED);
-    await page.keyboard.press('Control+o');
-    await page.waitForSelector('#fileAlert:not(.wo-hidden)');
-    assert.equal(await page.locator('#pageView .wo-alt').count(), 2);
-    assert.equal(await page.locator('#pageView .wo-note').count(), 1);
-    await page.locator('#pageView .wo-alt', { hasText: 'fast' }).click();
-    await page.waitForSelector('#altPopover:not(.wo-hidden)');
-    await page.locator('#altOptionsList .wo-alt-radio').first().click();
-    await page.click('#altSettleBtn');
-    assert.match((await texts(page))[1], /^The plan is quick and \{~~very~~\}/, 'refused by hand');
-    await page.locator('#fileAlert button', { hasText: 'Take all' }).click();
-    assert.deepEqual(await texts(page), ['Report', 'The plan is quick and  cheap[Says who?]{.marginnote}.', 'A new end.']);
-    await page.keyboard.press('Control+z');
-    assert.match((await texts(page))[1], /\{~~very~~\}/);
-    assert.equal(await onDisk(page), REVIEWED);
-    assert.deepEqual(s.errors, []);
-  } finally {
-    await s.context.close();
-  }
-});
-
 /** What is wrong with the notice as drawn: outside the screen, a button too small or cut, one over another. */
 function faults(page, least) {
   return page.evaluate(function (min) {
@@ -130,8 +100,17 @@ test('the notice fits a phone by touch and a desktop, in every theme and text si
   for (var i = 0; i < cases.length; i += 1) {
     var s = await open(cases[i][0], cases[i][1]);
     try {
-      await onDisk(s.page, REVIEWED);
+      await onDisk(s.page, '# Report\n\nAs it is on disk.\n');
       await s.page.evaluate(function () { document.getElementById('menuOpenMd').click(); });
+      await says(s.page, 'Saved to report.md');
+      await s.page.evaluate(function () {
+        var p = document.querySelector('.wo-block[data-type="p"] .wo-editable');
+        p.textContent += ' Mine.';
+        p.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+      });
+      await says(s.page, 'report.md not updated');
+      await onDisk(s.page, '# Report\n\nTheirs.\n');
+      await s.page.evaluate(function () { document.getElementById('menuSaveMd').click(); });
       await s.page.waitForSelector('#fileAlert:not(.wo-hidden)');
       for (var t = 0; t < THEMES.length; t += 1) {
         for (var step = 0; step <= 2; step += 1) {
@@ -142,7 +121,6 @@ test('the notice fits a phone by touch and a desktop, in every theme and text si
           assert.deepEqual(await faults(s.page, cases[i][2]), [], THEMES[t] + ' ' + step + ' ' + cases[i][0].width);
         }
       }
-      if (process.env.K5_SHOT) await s.page.screenshot({ path: process.env.K5_SHOT + '-' + cases[i][0].width + '.png' });
       assert.deepEqual(s.errors, []);
     } finally {
       await s.context.close();
