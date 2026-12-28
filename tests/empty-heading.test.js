@@ -130,7 +130,7 @@ test('an Overflow card that says only ## is words, and one that keeps an emptied
   });
   var takes = [block('h2', ['', 'two'])];
   var card = Cards.write(takes);
-  assert.equal(card, '<!-- kept whole -->\n:::alt\n## \n---\n## two\n:::');
+  assert.equal(card, '<!-- kept whole [{"type":"h2","variants":["","two"]}] -->');
   assert.deepEqual(Cards.read(card).map(shape), takes.map(shape));
 });
 
@@ -246,4 +246,22 @@ test('a quotation that had gained > signs opens with those its text now has, and
 
 test('a paragraph\'s take that begins with > in a line of its own, among takes that don\'t, is read as it was', function () {
   assert.deepEqual(Core.readBlocks(':::alt\nwords\n---\none\\\n> two\n:::').map(shape), [block('p', ['words', 'one\\\n> two'])].map(shape));
+});
+
+/* Overflow's cards hold their paragraphs as 1.0.0 wrote and read them ----------------------- */
+
+test('a card kept before is known, and the same one is written still, so 1.0.0 knows it too', function () {
+  [
+    [block('h2', ['two', '']), '<!-- kept whole [{"type":"h2","variants":["two",""]}] -->', '## two'],
+    [block('ul', ['two', '']), '<!-- kept whole [{"type":"ul","variants":["two",""]}] -->', '- two'],
+    [block('quote', ['a\\\nb', 'x']), '<!-- kept whole [{"type":"quote","variants":["a\\\\\\nb","x"]}] -->', '> a\\\n> b'],
+    [block('p', ['##', 'x']), '<!-- kept whole -->\n:::alt\n##\n---\nx\n:::', '##'],
+    [block('p', ['x', '##']), '<!-- kept whole -->\n:::alt\nx\n---\n##\n:::', 'x'],
+    [block('p', '##', { ghosted: true }), '<!-- kept whole -->\n:::ghost\n##\n:::', '##']
+  ].forEach(function (one) {
+    assert.equal(Cards.write([one[0]]), one[1]);
+    assert.equal(Cards.shown(one[1]), one[2]);
+    assert.deepEqual(Cards.read(one[1]).map(shape), [one[0]].map(shape));
+    assert.equal(Cards.edited(one[1], Cards.editable(one[1]) + ' '), one[1], 'edited and left as it was');
+  });
 });

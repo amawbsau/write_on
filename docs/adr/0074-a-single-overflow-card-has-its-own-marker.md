@@ -29,3 +29,5 @@ In a file saved before, `##` alone on its line could be either. It is read as a 
 A list item's takes are read the same way, with nothing new written: where they all begin with the same mark (`-`, or one number), a mark alone is a take with no words. As `-` or `1.` can also be a paragraph's words, that holds only where the space after the mark is still there in one of the takes; else they stay words.
 
 A quotation's takes had each lost only their first line's `>`, so one with a line break in it gained a `>` at every opening. Each line's own `>` now goes, and nothing else: what is written hasn't changed, and a `>` the writer typed, or one gained before this, stays.
+
+**Overflow's whole cards stay as they were, written and read** (`inCard` in `Core.readBlocks` and `writeBlocks`). A card under `<!-- kept whole -->` is known by being exactly what would be written for what it holds, so any change to that would show the raw mark on cards already kept, and in an older app. What such a card can't hold as Markdown, a heading with an empty take among them, it holds as JSON, as before.

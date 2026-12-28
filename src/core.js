@@ -626,6 +626,11 @@
     });
   }
 
+  /** Each take as a card's reader has it (`readBlocks`): its first line's mark goes, if words follow it. */
+  function readCardTakes(takes) {
+    return takes.map(function (take) { return stripBlockPrefix(take.trim()); });
+  }
+
   function parseAltInnerLines(lines, active1Based, ctx) {
     var variantsRaw = [];
     var current = [];
@@ -641,7 +646,7 @@
     }
     variantsRaw.push(current.join('\n'));
 
-    var stripped = readTakes(variantsRaw);
+    var stripped = (ctx.inCard ? readCardTakes : readTakes)(variantsRaw);
     var first = stripped[0];
     var variants = stripped.map(function (take) { return take.text; });
     var active = 0;
@@ -733,11 +738,12 @@
     ctx.stack.length = 0;
 
     var heading = HEADING_LINE.exec(trimmed);
+    if (heading && ctx.inCard && /^##+$/.test(trimmed)) heading = null;
     if (heading) return found([createBlock('h' + heading[1].length, [trimmed.slice(heading[0].length)], 0, false)], i + 1);
     if (RULE_LINE.test(trimmed)) return found([createBlock('hr', ['---'], 0, false)], i + 1);
 
     // Blockquote (consecutive > lines; a blank > line starts its next paragraph, slice M3)
-    var read = /^>\s?/.test(trimmed) ? readQuotes(lines, i) : readParagraph(lines, i);
+    var read = /^>\s?/.test(trimmed) ? readQuotes(lines, i) : readParagraph(lines, i, ctx);
     return found(read.blocks, read.next);
   }
 
@@ -777,10 +783,12 @@
 
   /**
    * Blocks read from a piece of a working .md that is no whole file (an Overflow card's): no title
-   * comment, and a nested item first in it keeps its level, as if its list were above it.
+   * comment, and a nested item first in it keeps its level, as if its list were above it. `inCard`: as
+   * 1.0.0 read them. A card kept whole is known by being what would be written for what it holds, so
+   * how a card is written and read never changes (ADR 0074); one it can't hold so is kept as JSON.
    */
-  function readBlocks(text) {
-    return Formats.settleStarts(parseBodyBlocks(text, { stack: [0, 4], titled: true }).blocks);
+  function readBlocks(text, inCard) {
+    return Formats.settleStarts(parseBodyBlocks(text, { stack: [0, 4], titled: true, inCard: inCard }).blocks);
   }
 
   /** Consecutive > lines from i: a quote block for each paragraph, split at blank > lines. */
@@ -815,7 +823,7 @@
    * A paragraph from i, its wrapped lines joined until a blank line or another block; with a line
    * of = or - under it (an underlined heading, slice M3), heading 1 or 2.
    */
-  function readParagraph(lines, i) {
+  function readParagraph(lines, i, ctx) {
     var pLines = [lines[i]];
     for (i += 1; i < lines.length; i += 1) {
       var under = /^(=+|-+)\s*$/.exec(lines[i].trim());
@@ -826,7 +834,7 @@
       if (endsParagraph(lines[i])) break;
       pLines.push(lines[i]);
     }
-    return { blocks: [createBlock('p', [readSigns(joinLines(pLines))], 0, false)], next: i };
+    return { blocks: [createBlock('p', [ctx.inCard ? joinLines(pLines) : readSigns(joinLines(pLines))], 0, false)], next: i };
   }
 
   /**
@@ -921,9 +929,9 @@
     });
   }
 
-  function serializeBlockWorking(block, olCounter, forComparing) {
+  function serializeBlockWorking(block, olCounter, asBefore) {
     var inner;
-    var asWritten = block.type === 'p' && !forComparing ? writeSigns : unchanged;
+    var asWritten = block.type === 'p' && !asBefore ? writeSigns : unchanged;
     if (block.variants.length > 1) {
       var header = block.activeVariant > 0 ? ':::alt [' + (block.activeVariant + 1) + ']' : ':::alt';
       var body = block.variants
@@ -946,14 +954,14 @@
     return Boolean(b.ghosted);
   }
 
-  function blockChunks(blocks, forComparing) {
+  function blockChunks(blocks, asBefore) {
     var nums = Formats.numbers(blocks, isGhosted);
-    return blocks.map(function (b, i) { return { text: serializeBlockWorking(b, nums[i], forComparing), fullwidth: Boolean(b.fullwidth) }; });
+    return blocks.map(function (b, i) { return { text: serializeBlockWorking(b, nums[i], asBefore), fullwidth: Boolean(b.fullwidth) }; });
   }
 
-  /** Blocks as the working .md writes them, for a piece of one (an Overflow card's). */
-  function writeBlocks(blocks) {
-    return Notes.joinFenced(blockChunks(blocks));
+  /** Blocks as the working .md writes them, for a piece of one; `inCard`, as an Overflow card holds them (see `readBlocks`). */
+  function writeBlocks(blocks, inCard) {
+    return Notes.joinFenced(blockChunks(blocks, inCard));
   }
 
   function collectReferencedImageIds(doc) {
