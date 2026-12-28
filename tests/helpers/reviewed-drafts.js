@@ -206,7 +206,7 @@ function lostKind(parts, meant, real) {
   var given = parts.map(function (p) { return typeof p === 'string' ? p : '\uE000'; }).join('');
   var has = real.map(bare);
   return meant.filter(function (b) {
-    if (!/^(?:code|table|h\d)$/.test(b.type) || b.ghosted || b.fullwidth || b.variants.length > 1) return false;
+    if (b.type === 'ul' || b.type === 'ol' || (b.type === 'p' && !b.ghosted && !b.fullwidth && b.variants.length === 1) || b.type === 'quote' || b.type === 'hr') return false;
     var lines = Core.writeBlocks([b]).trim();
     return ('\n' + given + '\n').replace(/\n\uE000/g, '\uE000').indexOf('\n' + lines + '\n') !== -1 && has.indexOf(bare(b)) === -1;
   }).map(bare)[0];
@@ -229,11 +229,14 @@ function faultIn(parts, review) {
   var blocks = Core.parseWorkingMarkdown(review.text).blocks;
   var held = Marks.claim(blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core);
   if (Marks.count(held) !== review.changes) return 'knows ' + Marks.count(held) + ' of ' + review.changes + ' changes';
+  var text = Core.writeBlocks(blocks).replace(/\s+/g, '');
+  var lost = left.filter(function (p) { return text.indexOf(typed(p).replace(/\s+/g, '')) === -1; })[0];
+  if (lost) return 'not there once saved: ' + typed(lost);
   return ['old', 'now'].map(function (side) {
     var real = Marks.settle(blocks, held, side === 'now', Core).blocks;
     var fault = review.moved ? movedFault(parts, side, left, review, real) : sideFault(sideOf(parts, side, left), real);
-    var lost = side === 'old' && lostKind(parts, Core.parseWorkingMarkdown(sideOf(parts, side, [])).blocks, real);
-    return (fault || lost) && side + ': ' + (fault || 'the writer\'s block is another kind: ' + lost);
+    var kind = side === 'old' && lostKind(parts, Core.parseWorkingMarkdown(sideOf(parts, side, [])).blocks, real);
+    return (fault || kind) && side + ': ' + (fault || 'the writer\'s block is another kind: ' + kind);
   }).filter(Boolean).join('\n');
 }
 

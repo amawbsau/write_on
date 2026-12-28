@@ -68,7 +68,7 @@ test('code, maths, escapes and what is under the draft are not read', function (
   assert.equal(text('It costs {~~$5~>$6~~} or `x` ```.'), 'It costs {$5 || >$6} or `x` ```.');
   assert.equal(text('It costs {--$5--} and {++$x++} now.'), 'It costs {~~$5~~} and { || >$x} now.', 'two prices are not maths');
   assert.equal(text('{--a\n\n```\n--}\n```\n\nb'), '{--a\n\n```\n--}\n```\n\nb');
-  [['`{++a++}`', 1], ['```\n{++a++}\n```', 1], ['\\{++a++}', 0], ['$$\n{--a--}\n$$', 1], ['$x = {~~2~>3~~}$', 1], ['$x^{++}$', 0], ['Body.\n\n<!-- overflow -->\n\n{++a card++}\n', 1],
+  [['`{++a++}`', 1], ['```\n{++a++}\n```', 1], ['\\{++a++}', 0], ['$$\n{--a--}\n$$', 1], ['$x = {~~2~>3~~}$', 1], ['$x{--^2$ a--} b', 1], ['```\nx {>>open\n```', 1], ['$x^{++}$', 0], ['Body.\n\n<!-- overflow -->\n\n{++a card++}\n', 1],
     ['Body.\n\n<!-- overflow-notes -->\n\n{>>a card<<}\n', 1]].forEach(function (c) {
     assert.equal(read(c[0]).plain, c[1], 'in code, in maths and in the Overflow it is counted: ' + c[0]);
   });
@@ -124,7 +124,7 @@ test('a mark that can\'t be read, or holds others, is left as typed and counted,
     ['{++# ++}Costs this year', 1], ['{~~# ~>## ~~}Head', 1], ['{--> --}Quoted', 1], ['{--# --}Title', 1], ['{++- ++}item', 1], ['{~~- ~>1. ~~}item', 1],
     ['{++    ++}- item', 1], ['a\n{++b++}\nc', 1], ['So {~~one.\n\nTwo.~>three.~~}', 1],
     ['{++\n```\n{--code--}\n```++}', 2], ['{==\n```\ncode\n```\n==}', 1],
-    ['End.{++\n\nNew.\n\n++}Next', 1], ['one{--\n\n--}two', 1],
+    ['one{--\n\n--}two', 1],
     ['{++a {--b--} c++}', 2], ['{--a {>>b<<} c {++d++}--}', 3],
     ['{a || {++b++}} x', 1], ['^[n {++b++}] {>>c<<}', 1], ['{~~gone {++x++}~~}', 1], ['{>> <<} a', 1], ['A line\\{--\nand more--} b', 1], ['## {++New++}', 1]
   ].forEach(function (c) {
@@ -269,6 +269,35 @@ test('a mark left as typed never changes the kind of the writer\'s other blocks:
   });
   assert.equal(read('```\nx\n```{>>why<<}\n\nB {--b--}').changes, 1, 'and what is after it is read');
   assert.equal(read('{>>c<<}# Title').moved, 0, 'its own block is left as typed');
+});
+
+test('a mark left as typed is there to the letter once saved, and every block of the writer\'s with it, before it and after', function () {
+  function saved(md) { return Core.serializeWorkingMarkdown(Core.parseWorkingMarkdown(read(md).text)); }
+  [
+    ['```js{>>is this right?<<}\nx\n```\n\nAfter.', '{>>is this right?<<}', 1, '```js\nx\n```'],
+    ['```js {>>is this right?<<}\nx\n```', '{>>is this right?<<}', 1, '```js\nx\n```'],
+    ['~~~{--py--}\nx\n~~~', '{--py--}', 0, '```{--py--}\nx\n```'],
+    ['End.{++\n\nNew.\n\n++}Next', '{++\n\nNew.\n\n++}', 1, 'End.Next'],
+    ['Above.\n:::alt [2]{>>why?<<}\nOne\n---\nTwo\n:::\n\nAfter.', '{>>why?<<}', 1, ':::alt [2]\nOne\n---\nTwo\n:::'],
+    [':::alt [2]\nOne\n---\nTwo\n:::{>>why?<<}\n\nAfter.', '{>>why?<<}', 1, ':::alt [2]\nOne\n---\nTwo\n:::'],
+    ['::: {.fullwidth}{>>why?<<}\nWide\n:::\n\nAfter.', '{>>why?<<}', 1, '::: {.fullwidth}\nWide\n:::'],
+    [':::ghost{>>why?<<}\nGone\n:::\n\nAfter.', '{>>why?<<}', 1, ':::ghost\nGone\n:::'],
+    ['Some text.\n{--\n---\n--}\nMore.', '{--\n---\n--}', 1, '```\n\n---\n\nMore.'],
+    ['Some text.\n{--\n---\n--}\nMore.', '{--\n---\n--}', 1, 'Some text.\n\n'],
+    [':::alt [2]\nOne{-- x\n---\nTwo\n::--}:{++a++}\n\n> Quote', '{-- x\n---\nTwo\n::--}', 2, '> Quote'],
+    [':::ghost\nw{++1\n:::\n\n++}The end.', '{++1\n:::\n\n++}', 1, 'wThe end.']
+  ].forEach(function (c) {
+    assert.ok(saved(c[0]).indexOf(c[1]) !== -1, 'the mark, in ' + JSON.stringify(saved(c[0])));
+    assert.ok(saved(c[0]).indexOf(c[3]) !== -1, 'the writer\'s, in ' + JSON.stringify(saved(c[0])));
+    assert.deepEqual([read(c[0]).plain >= 1, read(c[0]).moved], [true, c[2]], c[0]);
+  });
+});
+
+test('thousands of marks on lines of their own are placed in a moment', function () {
+  var from = Date.now();
+  var r = read(new Array(5001).join('{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n\n'));
+  assert.deepEqual([r.plain, r.moved], [5000, 5000]);
+  assert.ok(Date.now() - from < 6000, 'in ' + (Date.now() - from) + ' ms');
 });
 
 test('a comment is a margin note, whatever its words', function () {

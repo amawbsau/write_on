@@ -248,7 +248,7 @@
   }
 
   function inCode(code, place) {
-    return touches(code.fences, place) || touches(code.spans, place);
+    return touches(code.fences, place) || touches(code.spans, place) || touches(code.maths, place);
   }
 
   /** One side of the text, 'old' or 'now', and noted in each mark where its words are in that. */
@@ -278,7 +278,7 @@
   /**
    * What is in the text, as typed and as each side of it has it: { marks, breaks, fences, unclosed }. A mark is { open, start, end, inside, within,
    * own, crossed, code }: `inside` the marks in a highlight or a ghost, `within` how many of the reviewer's any holds, `code` when it is in code or maths or cuts code; `breaks` are the blank lines
-   * outside code; `unclosed` counts the comments that never close, outside code.
+   * outside code; `unclosed` counts the comments that never close.
    */
   function find(src) {
     var found = pair(src);
@@ -302,7 +302,7 @@
     }
     return {
       marks: found.marks, fences: code.fences, breaks: breaks.filter(outside),
-      unclosed: found.unclosed.filter(function (at) { return !isIn(code.fences, { start: at, end: at + 1 }) && !isIn(code.spans, { start: at, end: at + 3 }); }).length
+      unclosed: found.unclosed.length
     };
   }
 
@@ -322,7 +322,12 @@
     return m.open === '{==' ? refused(src, m.start + 3, m.end - 3, m.inside) : m.own ? '{~~' + refused(src, m.start + 3, m.end - 3, m.inside) + '~~}' : meaning(src, m).old;
   }
 
-  var WriteOnCriticMarks = { find: find, count: count, meaning: meaning, without: without };
+  /** A piece of text with the marks in it refused. */
+  function refusedIn(text) {
+    return refused(text, 0, text.length, pair(text).marks);
+  }
+
+  var WriteOnCriticMarks = { find: find, count: count, meaning: meaning, refusedIn: refusedIn, without: without };
 
   root.WriteOnCriticMarks = WriteOnCriticMarks;
   if (typeof module !== 'undefined' && module.exports) {

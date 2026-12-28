@@ -521,6 +521,9 @@
   /** Where every unit that isn't read is left, and, when a block of the writer's is still not what it was, those that could do it out of the way; then all. */
   function placeAll(s, place) {
     place(0, Infinity);
+    s.closely = !CriticPlace.allKept(s, s.units, sideOf);
+    if (s.closely) place(0, Infinity);
+    s.closely = false;
     function sideOf(name) { return textOf(s, 0, s.src.length, s.units, name); }
     [function (u) { return CriticPlace.mayHurt(s, u); }, Boolean].forEach(function (which) {
       if (!CriticPlace.allKept(s, s.units, sideOf)) CriticPlace.outOfTheWay(s, s.units.filter(function (u) { return !isRead(u) && which(u); }));
@@ -530,7 +533,7 @@
   /** The body read: { out, made, ghosted, comments, plain, moved }. */
   function readBody(body, tail, Core) {
     var found = CriticMarks.find(body);
-    var s = { src: body, units: [], apart: false, side: 'old', fences: found.fences, Core: Core };
+    var s = { src: body, units: [], apart: false, side: 'old', closely: false, spent: { letters: 0 }, fences: found.fences, Core: Core };
     var units = s.units = unitsOf(found.marks, heldByOwn(body, found.marks, Core));
     var stretches = stretchesOf(body, found.breaks, units);
     function judge() { return standsUp(s, 0, body.length, units) && endsAlike(s, tail, units); }
