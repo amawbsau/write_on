@@ -1007,6 +1007,12 @@ input[aria-invalid="true"] {
   font-size: calc(14px + var(--wo-chrome-step));
 }
 
+/* fq-42: where the page is, or will be: an address is long, and breaks where it must. */
+.wo-page-preview-address {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 /* As on a desk: the frame is twice the stage's width, shown at half size, so the page's notes sit in its
    margin as they do for a reader at a desk. As on a phone: 390 px wide, at its own size. */
 .wo-page-preview-widths {

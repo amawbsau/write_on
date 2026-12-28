@@ -26,11 +26,16 @@ function streams(pdf) {
   return out;
 }
 
-/** For each page, in order, how many pieces of text it draws. */
-function textsPerPage(pdf) {
+/** For each page, in order, the pieces of text it draws, as the PDF writes them (the font's glyphs, not letters). */
+function drawnPerPage(pdf) {
   return streams(pdf)
     .filter(function (stream) { return /\bBT\b/.test(stream) && !/begincmap/.test(stream); })
-    .map(function (stream) { return (stream.match(/\b(Tj|TJ)\b/g) || []).length; });
+    .map(function (stream) { return stream.match(/(?:<[^>]*>|\([^)]*\)|\[[^\]]*\])\s*(?:Tj|TJ)\b/g) || []; });
 }
 
-module.exports = { pageCount: pageCount, textsPerPage: textsPerPage };
+/** For each page, in order, how many pieces of text it draws. */
+function textsPerPage(pdf) {
+  return drawnPerPage(pdf).map(function (texts) { return texts.length; });
+}
+
+module.exports = { pageCount: pageCount, drawnPerPage: drawnPerPage, textsPerPage: textsPerPage };

@@ -32,13 +32,16 @@ test('jsdom reads the page\'s stylesheet, the print rules included', function ()
 
 var NUMBER_STYLE = /<style id="pageNumberStyle" media="print">([^<]*)<\/style>/;
 
-test('the page number is a margin box in a style element of its own, after the stylesheet, and nothing else is in it', function () {
+test('the page number is margin boxes in a style element of its own, after the stylesheet, and nothing else is in it', function () {
   var template = fs.readFileSync(path.join(__dirname, '..', 'src', 'template.html'), 'utf8');
   var own = NUMBER_STYLE.exec(template);
   assert.ok(own, 'template.html has <style id="pageNumberStyle" media="print">');
   assert.ok(template.indexOf('/*__INLINE_CSS__*/') < own.index, 'after the page\'s stylesheet');
   assert.equal(own[1].replace(/\/\*[^]*?\*\//g, '').replace(/\s+/g, ' ').trim(),
-    '@page { @bottom-center { content: counter(page); font: 9pt Georgia, \'Times New Roman\', serif; color: #000; } }');
+    '@page { @bottom-center { content: counter(page); font: 9pt Georgia, \'Times New Roman\', serif; color: #000; } } ' +
+    '@page :first { @bottom-center { content: counter(pages, wo-first-page); } } ' +
+    '@counter-style wo-first-page { system: cyclic; symbols: "1"; range: 2 infinite; fallback: wo-only-page; } ' +
+    '@counter-style wo-only-page { system: cyclic; symbols: ""; }', 'the first page\'s number is the count of pages written as 1, or as nothing for one page (fq-02)');
   assert.doesNotMatch(own[1], /url\(|@import|@font-face/, 'it fetches nothing');
   assert.doesNotMatch(PRINT.replace(/\/\*[^]*?\*\//g, ''), /@(top|bottom|left|right)-/, 'print.css itself has no margin box');
   assert.equal(build.buildHtmlString(undefined, { omitScripts: true }).split('<style').length - 1, 2, 'the built page has the two style elements and no more');

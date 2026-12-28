@@ -71,3 +71,7 @@ A file handed over by a launch, as one chosen in File › Open or Open Recent, g
 ## Amendment, 25 December 2026: the mark is the file's, not the words' (stream #188, `undo-saved`)
 
 Undo and Redo keep the draft's `filePath` and `fileMark` as they are now ([ADR 0035](0035-a-drafts-meta-fields-kept-by-one-list.md)), so the status, the title's mark and "changed outside" stay true of the file; undone back to exactly what the file holds, the draft is saved to it again. A save marks the draft with the words that were written, not with what the draft holds by the time main answers.
+
+## Amendment, 27 December 2026 (stream #259, slice K3; the owner's fq-09 A): no file is claimed where none is written
+
+In a browser and on the iPad a draft opened from report.md read "Saved to report.md", though Write_On can't write that file there. It now reads "Saved on this device", with the time, and names no file. `statusOf` in `src/file-ui.js` says which case it is (`fileElsewhere`), and every word is in `savedLine` in `src/toolbar.js`: a browser that can write the file has only to answer `file` instead.
