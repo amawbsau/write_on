@@ -293,11 +293,19 @@ test('a mark left as typed is there to the letter once saved, and every block of
   });
 });
 
-test('thousands of marks on lines of their own are placed in a moment', function () {
-  var from = Date.now();
-  var r = read(new Array(5001).join('{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n\n'));
-  assert.deepEqual([r.plain, r.moved], [5000, 5000]);
-  assert.ok(Date.now() - from < 6000, 'in ' + (Date.now() - from) + ' ms');
+test('marks on lines of their own are placed in time that grows with the draft, not with its square', function () {
+  function timed(n) {
+    var given = new Array(n + 1).join('{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n\n');
+    var from = process.cpuUsage();
+    var r = read(given);
+    var used = process.cpuUsage(from);
+    assert.deepEqual([r.plain, r.moved], [n, n]);
+    return used.user + used.system;
+  }
+  timed(500); // the code warm
+  var few = Math.min(timed(500), timed(500));
+  var many = timed(5000);
+  assert.ok(many < 12 * few, 'ten times the marks in ' + (many / few).toFixed(1) + ' times the work'); // 7 to 8, on a busy machine too; 15 when each mark looked at all the others
 });
 
 test('a comment is a margin note, whatever its words', function () {
