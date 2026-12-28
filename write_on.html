@@ -22424,19 +22424,23 @@ module.exports = {
     blocks.forEach(function (b, i) { byId[b.id] = i; });
     var real = settle(blocks, held, taken, Core).blocks;
     var stored = storedAs(real);
-    var out = [];
-    real.forEach(function (b, i) {
-      var at = byId[b.id];
-      if (at !== undefined && b !== blocks[at] && turnsInto(b)) return void out.push('another kind of block');
-      if (at === undefined || !notes[at].some(Boolean)) return void out.push(stored[i]);
+
+    /** The block without its notes, where it had any of the reviewer's; '' when nothing else was in it. */
+    function without(b, at, whole) {
+      if (!notes[at].some(Boolean)) return whole;
       var flags = notes[at].values();
       var texts = settledTexts(blocks[at], held[at], taken, function () { return flags.next().value; }, Core);
-      if (!texts.join('') && (b.type !== blocks[at].type || goesEmpty(blocks[at], held[at]))) {
-        if (b.ghosted || b.fullwidth) out.push('a note alone in a fence');
-        return;
+      if (texts.join('') || (b.type === blocks[at].type && !goesEmpty(blocks[at], held[at]))) {
+        return JSON.stringify(Object.assign(JSON.parse(whole), { variants: texts }));
       }
-      out.push(JSON.stringify(Object.assign(JSON.parse(stored[i]), { variants: texts })));
-    });
+      return b.ghosted || b.fullwidth ? 'a note alone in a fence' : '';
+    }
+
+    var out = real.map(function (b, i) {
+      var at = byId[b.id];
+      if (at === undefined) return stored[i];
+      return b !== blocks[at] && turnsInto(b) ? 'another kind of block' : without(b, at, stored[i]);
+    }).filter(Boolean);
     return out.length ? out : storedAs([Core.createBlock('p', [''])]);
   }
 
