@@ -149,7 +149,9 @@
     function stepBack(snap, was, json, restored) {
       var back = { docId: was.id, json: json };
       if (!snap.sources) return back;
-      if (sourcesOf(snap, was).length < snap.sources.length) showToast('A source changed since then keeps its details');
+      // Said only of a source that is still here: one removed since (its last card gone) has no details to keep.
+      var here = snap.sources.filter(function (id) { return Cards.detailsKey(was, id) !== ''; });
+      if (sourcesOf(snap, was).filter(function (id) { return here.indexOf(id) !== -1; }).length < here.length) showToast('A source changed since then keeps its details');
       return Object.assign(back, { sources: snap.sources, after: detailsNow(restored, snap.sources) });
     }
 

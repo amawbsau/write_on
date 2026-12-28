@@ -168,3 +168,21 @@ test('Undo leaves a source alone when its details have changed since the edit by
   ctx.App.performUndo();
   assert.equal(source(1).title, 'Legs, corrected elsewhere');
 });
+
+test('a source edited, then its only card removed, then Undo: nothing is said of a source that is no longer here (second review of #400)', function () {
+  $('newSourceCardBtn').click();
+  $('sourceCardSource').value = '';
+  $('sourceCardSource').dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
+  fill({ sourceCardExcerpt: 'Only card of its source.', sourceCardTitle: 'Alone', sourceCardYear: '1990' });
+  submit();
+  var n = activeDoc().meta.sourceCards.sources.length - 1;
+  groupEdit(n).click();
+  fill({ sourceCardYear: '1991' });
+  submit();
+  var only = cards()[cards().length - 1];
+  act(only, 'Remove').click();
+  Array.from(ctx.doc.querySelectorAll('.wo-toast')).forEach(function (t) { t.remove(); });
+  assert.equal(ctx.App.performUndo(), true);
+  var said = Array.from(ctx.doc.querySelectorAll('.wo-toast'), function (t) { return t.textContent; });
+  assert.equal(said.some(function (text) { return /A source changed since then/.test(text); }), false, said.join(' | '));
+});

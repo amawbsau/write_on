@@ -4237,8 +4237,7 @@
     typewriterOn: function () { return focusHelpUi.focusHelp().typewriter; },
     chooseView: chooseViewMode,
     backToCaret: startingUi.backToCaret,
-    backFromTakes: startingUi.backFromTakes, // a takes list closed (src/takes-popover-ui.js)
-    steadyCaret: startingUi.steadyCaret // and opened
+    takesCaret: { opened: startingUi.takeOpened, closed: startingUi.takeClosed, after: startingUi.afterTheTake } // the caret after a takes list (src/takes-popover-ui.js)
   });
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
   appContext.quietUi = quietUi;

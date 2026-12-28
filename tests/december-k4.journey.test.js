@@ -122,27 +122,7 @@ test('fq-33: a heading with a take is named by its words alone; its count still 
   await t.context.close();
 });
 
-// fq-34 -----------------------------------------------------------------------------------------
-
-test('fq-34: the takes list closed by × or by Keep this take leaves the keyboard at the caret: the next key types there', async function () {
-  var t = await openPage(QUAY);
-  var page = t.page;
-  var closers = ['#altCloseBtn', '#altSettleBtn'];
-  for (var i = 0; i < closers.length; i += 1) {
-    await page.click('#editorContainer .wo-block:nth-child(3) .wo-editable');
-    await page.keyboard.press('End');
-    await page.click('#editorContainer .wo-block:nth-child(2) .wo-alt');
-    await page.waitForSelector('#altPopover:not(.wo-hidden)');
-    await page.click(closers[i]);
-    await page.waitForSelector('#altPopover', { state: 'hidden' });
-    await page.waitForFunction(function () { return document.activeElement.classList.contains('wo-editable'); });
-    await page.keyboard.type(' X' + i);
-    assert.equal(await blockText(page, 2), 'Nets were drying on the wall.' + (i ? ' X0 X1' : ' X0'), closers[i]);
-  }
-  assert.equal(await blockText(page, 1), 'The new boat came in at dusk.', 'Keep kept the take showing');
-  assert.deepEqual(t.errors, []);
-  await t.context.close();
-});
+// fq-34 is held further down, by the rule the second review set: "the caret after a takes list".
 
 // fq-37 -----------------------------------------------------------------------------------------
 
@@ -285,7 +265,7 @@ test('fq-40: bold and italic on paragraphs dragged over go on each, and off agai
 
 var GREY = 'The {old || >new || greyish} boat came in at dusk.';
 
-/** The caret just before `word` in the page's paragraph `n`, by a real click and the selection moved there. */
+/** The caret just before `word` in the page's paragraph `n` (a `.wo-editable`), outside any take. */
 async function caretBefore(page, n, word) {
   await page.evaluate(function (at) {
     var box = document.querySelectorAll('#editorContainer .wo-editable')[at.n];
@@ -301,66 +281,176 @@ async function caretBefore(page, n, word) {
   }, { n: n, word: word });
 }
 
-async function openTake(page) {
-  await page.click('#editorContainer .wo-block:nth-child(2) .wo-alt');
-  await page.waitForSelector('#altPopover:not(.wo-hidden)');
+function storedNow(page) {
+  return page.evaluate(function () { return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.variants[b.activeVariant]; }); });
 }
 
-async function closedThenType(page, closer) {
-  await page.click(closer);
+/** The ways a takes list closes. Each leaves the list hidden. */
+var CLOSERS = {
+  '×': async function (page) { await page.click('#altCloseBtn'); },
+  'Keep': async function (page) { await page.click('#altSettleBtn'); },
+  'Set the others aside': async function (page) { await page.click('#altMoreBtn'); await page.click('#altStashUnusedBtn'); },
+  'Esc': async function (page) { await page.keyboard.press('Escape'); },
+  'a pick then ×': async function (page) { await page.keyboard.press('ArrowUp'); await page.click('#altCloseBtn'); },
+  'a pick then Keep': async function (page) { await page.keyboard.press('ArrowUp'); await page.click('#altSettleBtn'); }
+};
+
+/**
+ * Close the open list by `way`, type a letter, and hold the rule on what is stored: the letter is the
+ * only change, and it stands straight after the take (after its closing brace), or after the words
+ * the take has become (`words`, tried in turn when the take is gone).
+ */
+async function closeAndType(page, way, block, words) {
+  await CLOSERS[way](page);
   await page.waitForSelector('#altPopover', { state: 'hidden' });
+  var before = (await storedNow(page))[block];
+  var all = await storedNow(page);
   await page.keyboard.type('X');
+  var after = await storedNow(page);
+  var where = way + ' → ' + JSON.stringify(after[block]);
+  assert.equal(after[block].replace('X', ''), before, 'the letter is the only change: ' + where);
+  after.forEach(function (text, i) { if (i !== block) assert.equal(text, all[i], 'no other paragraph changed'); });
+  var at = after[block].indexOf('X');
+  var head = after[block].slice(0, at);
+  var ends = ['}'].concat(words || []);
+  assert.ok(ends.some(function (end) { return head.endsWith(end); }), 'straight after the take or its words (' + ends.join(', ') + '): ' + where);
+  assert.notEqual(at, 0, 'never at the paragraph\'s start');
 }
 
-[['dusk', 'after the take'], ['The', 'before the take']].forEach(function (pair) {
-  test('fq-34: the caret ' + pair[1] + ' in its own paragraph is at the same word after Keep, a new pick then ×, and Set the others aside', async function () {
-    var word = pair[0];
-    var typed = word === 'dusk' ? /at Xdusk\.$/ : /^XThe /;
-    var ways = [
-      { close: '#altSettleBtn', stored: word === 'dusk' ? 'The new boat came in at Xdusk.' : 'XThe new boat came in at dusk.' },
-      { pick: 2, close: '#altCloseBtn', stored: word === 'dusk' ? 'The {old || new || >greyish} boat came in at Xdusk.' : 'XThe {old || new || >greyish} boat came in at dusk.' },
-      { more: true, close: '#altStashUnusedBtn', stored: word === 'dusk' ? 'The new boat came in at Xdusk.' : 'XThe new boat came in at dusk.' }
-    ];
-    for (var i = 0; i < ways.length; i += 1) {
-      var t = await openPage('# Boats\n\n' + GREY + '\n');
-      var page = t.page;
-      await caretBefore(page, 1, word);
-      await openTake(page);
-      if (ways[i].pick) await page.locator('#altOptionsList .wo-alt-option-row').nth(ways[i].pick).locator('.wo-alt-read, .wo-alt-option-input').first().click();
-      if (ways[i].more) await page.click('#altMoreBtn');
-      await closedThenType(page, ways[i].close);
-      var stored = await blockText(page, 1);
-      assert.match(stored, typed, ways[i].close + ': ' + stored);
-      assert.equal(stored, ways[i].stored);
+async function fresh(markdown) {
+  return openPage('# Boats\n\n' + markdown + '\n\nNets were drying on the wall.\n');
+}
+
+[['before the take', 'The'], ['after the take', 'dusk'], ['in another paragraph', 'drying']].forEach(function (pair) {
+  test('fq-34: with the caret ' + pair[0] + ', a list opened by a click and closed each way leaves the caret straight after the take', async function () {
+    for (var way of Object.keys(CLOSERS)) {
+      var t = await fresh(GREY);
+      await caretBefore(t.page, pair[1] === 'drying' ? 2 : 1, pair[1]);
+      await t.page.click('#editorContainer .wo-block:nth-child(2) .wo-alt');
+      await t.page.waitForSelector('#altPopover:not(.wo-hidden)');
+      await closeAndType(t.page, way, 1, ['The new', 'The old', 'The greyish']);
       assert.deepEqual(t.errors, []);
       await t.context.close();
     }
   });
 });
 
-test('fq-34: closing a takes list far from the kept caret does not scroll the page away; the caret is then at the take', async function () {
-  var many = '# Long\n\nFirst paragraph here.\n\n' + Array.from({ length: 45 }, function (_, i) { return 'Paragraph number ' + (i + 1) + ' goes on for a while so the page is long.'; }).join('\n\n') + '\n\nThe {old || >new} boat came in at dusk.\n';
-  var t = await openPage(many);
+test('fq-34: a click on the take\'s last pixels, a pick and × or Keep: the letter is straight after the take, never inside the next word', async function () {
+  for (var way of ['a pick then ×', 'a pick then Keep', '×', 'Keep']) {
+    var t = await fresh('The {old || new || >greyish} boat came in at dusk.');
+    var box = await t.page.locator('#editorContainer .wo-block:nth-child(2) .wo-alt .wo-alt-label').boundingBox();
+    await t.page.mouse.click(box.x + box.width - 1, box.y + box.height / 2);
+    await t.page.waitForSelector('#altPopover:not(.wo-hidden)');
+    await closeAndType(t.page, way, 1, ['The new', 'The old', 'The greyish']);
+    await t.context.close();
+  }
+});
+
+[['a caret in the word', false], ['the word double-clicked', true]].forEach(function (pair) {
+  test('fq-34: Ctrl+/ on ' + pair[0] + ', then each way of closing, with and without a take written: the letter is straight after the word or its take', async function () {
+    for (var written of [false, true]) {
+      for (var way of ['×', 'Keep', 'Esc']) {
+        var t = await fresh('The old boat came in at dusk.');
+        var page = t.page;
+        if (pair[1]) await page.dblclick('#editorContainer .wo-block:nth-child(2) .wo-editable', { position: await wordSpot(page, 'came') });
+        else await caretBefore(page, 1, 'me in');
+        await page.keyboard.press('Control+/');
+        await page.waitForSelector('#altPopover:not(.wo-hidden)');
+        if (written) {
+          await page.keyboard.type('sailed');
+          await page.keyboard.press('Enter');
+        }
+        await closeAndType(page, way, 1, ['boat came', 'boat sailed']);
+        assert.deepEqual(t.errors, []);
+        await t.context.close();
+      }
+    }
+  });
+});
+
+/** Where the middle of `word` is in the second block's text box, for a real double click. */
+function wordSpot(page, word) {
+  return page.evaluate(function (w) {
+    var box = document.querySelectorAll('#editorContainer .wo-editable')[1];
+    var node = box.firstChild;
+    var range = document.createRange();
+    range.setStart(node, node.nodeValue.indexOf(w));
+    range.setEnd(node, node.nodeValue.indexOf(w) + w.length);
+    var r = range.getBoundingClientRect();
+    var b = box.getBoundingClientRect();
+    return { x: r.left + r.width / 2 - b.left, y: r.top + r.height / 2 - b.top };
+  }, word);
+}
+
+test('fq-34: a take in a heading and in a list item, and the first of two takes in a paragraph: straight after it, the other take untouched', async function () {
+  var pages = [
+    { md: '## The {quay || >pier} wall', block: 1, words: ['The pier', 'The quay'] },
+    { md: '- a {red || >blue} boat', block: 1, words: ['a blue', 'a red'] },
+    { md: 'The {old || >new} boat and the {low || >high} tide.', block: 1, words: ['The new', 'The old'], other: /\{low \|\| >high\}/ }
+  ];
+  for (var one of pages) {
+    for (var way of ['×', 'Keep', 'Esc', 'a pick then ×']) {
+      var t = await openPage('# Boats\n\n' + one.md + '\n\nNets were drying on the wall.\n');
+      await t.page.locator('#editorContainer .wo-block:nth-child(2) .wo-alt').first().click();
+      await t.page.waitForSelector('#altPopover:not(.wo-hidden)');
+      await closeAndType(t.page, way, one.block, one.words);
+      if (one.other) assert.match((await storedNow(t.page))[1], one.other);
+      assert.deepEqual(t.errors, []);
+      await t.context.close();
+    }
+  }
+});
+
+test('fq-34: the Paragraph and Sentence tabs looked at and the list closed: the caret is straight after the take it was opened on', async function () {
+  for (var tab of ['paragraph', 'sentence']) {
+    for (var way of ['×', 'Esc']) {
+      var t = await fresh(GREY);
+      await caretBefore(t.page, 1, 'dusk');
+      await t.page.click('#editorContainer .wo-block:nth-child(2) .wo-alt');
+      await t.page.waitForSelector('#altPopover:not(.wo-hidden)');
+      await t.page.evaluate(function (name) { window.WriteOnApp.switchAltGranularityTab(name); }, tab);
+      await closeAndType(t.page, way, 1, []);
+      assert.match((await storedNow(t.page))[1], /^The \{old \|\| >new \|\| greyish\}X boat came in at dusk\.$/, tab + ', ' + way);
+      await t.context.close();
+    }
+  }
+});
+
+test('fq-34: a paragraph\'s own takes closed: the caret is at the paragraph\'s end; and closing a list never scrolls the page away', async function () {
+  var t = await fresh('The boat came in at dusk.');
   var page = t.page;
-  await caretBefore(page, 1, 'paragraph');
-  var take = page.locator('#editorContainer .wo-alt');
-  await take.scrollIntoViewIfNeeded();
-  await page.waitForTimeout(200);
-  await take.click();
+  await caretBefore(page, 1, 'boat');
+  await page.evaluate(function () {
+    var doc = window.WriteOnApp.getDoc();
+    window.WriteOnApp.openBlockAltPopover(doc.blocks[1].id);
+  });
   await page.waitForSelector('#altPopover:not(.wo-hidden)');
-  var was = await page.evaluate(function () { return document.scrollingElement.scrollTop + (document.getElementById('pageScroll') || document.body).scrollTop; });
-  var top = await take.evaluate(function (node) { return node.getBoundingClientRect().top; });
   await page.click('#altCloseBtn');
   await page.waitForSelector('#altPopover', { state: 'hidden' });
-  await page.waitForTimeout(300);
-  var now = await take.evaluate(function (node) { return node.getBoundingClientRect().top; });
-  assert.ok(Math.abs(now - top) < 40, 'the take is where it was on screen: ' + top + ' → ' + now + ' (was scrolled ' + was + ')');
   await page.keyboard.type('X');
-  var blocks = await page.evaluate(function () { return window.WriteOnApp.getDoc().blocks.map(function (b) { return b.variants[b.activeVariant]; }); });
-  assert.equal(blocks[blocks.length - 1], 'The {old || >new}X boat came in at dusk.', 'typing goes on at the take\'s end');
-  assert.equal(blocks[1], 'First paragraph here.');
-  assert.deepEqual(t.errors, []);
+  assert.equal((await storedNow(page))[1], 'The boat came in at dusk.X');
   await t.context.close();
+
+  var many = '# Long\n\nFirst paragraph here.\n\n' + Array.from({ length: 45 }, function (_, i) { return 'Paragraph number ' + (i + 1) + ' goes on for a while so the page is long.'; }).join('\n\n') + '\n\nThe {old || >new} boat came in at dusk.\n';
+  var far = await openPage(many);
+  await caretBefore(far.page, 1, 'paragraph');
+  var take = far.page.locator('#editorContainer .wo-alt');
+  await take.scrollIntoViewIfNeeded();
+  await far.page.waitForTimeout(200);
+  await take.click();
+  await far.page.waitForSelector('#altPopover:not(.wo-hidden)');
+  var top = await take.evaluate(function (node) { return node.getBoundingClientRect().top; });
+  await far.page.click('#altCloseBtn');
+  await far.page.waitForSelector('#altPopover', { state: 'hidden' });
+  await far.page.waitForTimeout(300);
+  var now = await take.evaluate(function (node) { return node.getBoundingClientRect().top; });
+  assert.ok(Math.abs(now - top) < 40, 'the take is where it was on screen: ' + top + ' → ' + now);
+  await far.page.keyboard.type('X');
+  var blocks = await storedNow(far.page);
+  assert.equal(blocks[blocks.length - 1], 'The {old || >new}X boat came in at dusk.');
+  assert.equal(blocks[1], 'First paragraph here.');
+  assert.deepEqual(far.errors, []);
+  await far.context.close();
 });
 
 test('fq-33: a take says its count once, as its own description, and the heading\'s name is still its words', async function () {

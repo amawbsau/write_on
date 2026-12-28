@@ -337,26 +337,37 @@
       .replace(/`[^`]*`/g, 'x').replace(/\\\*/g, 'x');
   }
 
-  /** Whether each run of stars in the words opens what a later run of the same length closes: none is half a pair. */
-  function starsPair(words) {
+  /**
+   * The lengths of the runs of stars in the words that are marks (not a star with a space on each side),
+   * when each opens what a later run of the same length closes; null when one is half a pair.
+   */
+  function pairedRuns(words) {
     var text = marksOnly(words);
     var open = [];
-    var runs = text.matchAll(/\*+/g);
-    for (var run of runs) {
-      var closes = run.index > 0 && /\S/.test(text[run.index - 1]);
-      var opens = /\S/.test(text[run.index + run[0].length] || ' ');
-      if (closes && open[open.length - 1] === run[0].length) open.pop();
-      else if (opens) open.push(run[0].length);
-      else if (closes) return false;
-    }
-    return open.length === 0;
+    var runs = [];
+    var halved = false;
+    Array.from(text.matchAll(/\*+/g)).forEach(function (run) {
+      var size = run[0].length;
+      var closes = /\S/.test(text[run.index - 1] || ' ');
+      var opens = /\S/.test(text[run.index + size] || ' ');
+      if (!opens && !closes) return;
+      runs.push(size);
+      if (closes && open[open.length - 1] === size) open.pop();
+      else if (opens) open.push(size);
+      else halved = true;
+    });
+    return halved || open.length ? null : runs;
   }
 
-  /** Whether the marker can stand round the words and be told from their own marks: none of its kind at their ends, and all of theirs in pairs. */
+  /**
+   * Whether the marker can stand round the words and be told from their own marks: all of theirs in
+   * pairs, and none of the marker's own kind among them (bold round words with bold in them would
+   * take that bold off, and its marks would pile up).
+   */
   function takesRound(words, marker) {
-    var ends = [starsAtStart(words), starsAtEnd(words)];
-    var fits = marker === '**' ? function (n) { return n <= 1; } : function (n) { return n === 0 || n === 2; };
-    return Boolean(words.trim()) && ends.every(fits) && starsPair(words);
+    var runs = words.trim() ? pairedRuns(words) : null;
+    var other = marker === '**' ? 1 : 2;
+    return Boolean(runs) && runs.every(function (n) { return n === other; });
   }
 
   /** Whether a line's words stand in the marker, written round them whole: marks that are only a part's ("**a** b **c**") are not the whole's. */

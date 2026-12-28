@@ -109,3 +109,13 @@ test('a line the marks would not read right on is left as it is, and the rest ta
   var mixed = thrice('**One.**\n\nTwo.', '**');
   assert.deepEqual(mixed.slice(1, 3), ['**One.**\n\n**Two.**', 'One.\n\nTwo.'], 'one had it: the other gets it; then off both');
 });
+
+test('a line with the same format on some of its words is left alone; the other format goes round it (second review of #400)', function () {
+  var text = 'One **very** long day.\n\nGulls waited.';
+  var bold = thrice(text, '**');
+  assert.deepEqual(bold.slice(1, 3), ['One **very** long day.\n\n**Gulls waited.**', text], '"very" keeps its bold');
+  var italic = thrice(text, '*');
+  assert.deepEqual(italic.slice(1, 3), ['*One **very** long day.*\n\n*Gulls waited.*', text]);
+  var slanted = thrice('One *very* long day.\n\nGulls waited.', '*');
+  assert.deepEqual(slanted.slice(1, 3), ['One *very* long day.\n\n*Gulls waited.*', 'One *very* long day.\n\nGulls waited.']);
+});

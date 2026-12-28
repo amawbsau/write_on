@@ -61,114 +61,18 @@ test('typing in a heading with a take keeps the take and stores no count; the ne
 });
 
 // fq-34 ------------------------------------------------------------------------------------------
-
-function editables(ctx) { return ctx.doc.querySelectorAll('#editorContainer .wo-editable'); }
-
-function caretAt(ctx, n, offset) {
-  var box = editables(ctx)[n];
-  box.focus();
-  var range = ctx.doc.createRange();
-  range.setStart(box.firstChild, offset);
-  range.collapse(true);
-  var sel = ctx.win.getSelection();
-  sel.removeAllRanges();
-  sel.addRange(range);
-}
-
-/** Where the keyboard is: [paragraph, letters before the caret], or the id of the control that has it. */
-function caret(ctx) {
-  var at = ctx.doc.activeElement;
-  var n = Array.prototype.indexOf.call(editables(ctx), at);
-  if (n === -1) return at === ctx.doc.body ? 'nowhere' : at.id || at.tagName;
-  var sel = ctx.win.getSelection();
-  var range = ctx.doc.createRange();
-  range.selectNodeContents(at);
-  range.setEnd(sel.focusNode, sel.focusOffset);
-  return [n, range.toString().length];
-}
-
-function tick() { return new Promise(function (resolve) { setTimeout(resolve, 20); }); }
-
-/** The caret in the third paragraph, then the takes list of the second paragraph's word opened and the keyboard in it. */
-function openTakes(ctx, offset) {
-  caretAt(ctx, 2, offset);
-  ctx.doc.querySelectorAll('#editorContainer .wo-block')[1].querySelector('.wo-alt').click();
-  assert.equal(appDom.shown(ctx, 'altPopover'), true);
-  byId(ctx, 'altNewInput').focus();
-}
-
-test('the takes list closed by its ×, by Keep this take or by setting the others aside: the keyboard is back at the caret (fq-34)', async function () {
-  var ctx = open();
-  var closers = ['altCloseBtn', 'altSettleBtn', 'altStashUnusedBtn'];
-  for (var i = 0; i < closers.length; i += 1) {
-    openTakes(ctx, 5 + i);
-    byId(ctx, closers[i]).focus();
-    byId(ctx, closers[i]).click();
-    await tick();
-    assert.equal(appDom.shown(ctx, 'altPopover'), false, closers[i]);
-    assert.deepEqual(caret(ctx), [2, 5 + i], closers[i] + ': typing goes on where it was');
-    if (i === 0) assert.equal(raw(ctx, 1), 'The {old || >new || grey} boat came in at dusk.', '× keeps the takes');
-    else assert.equal(raw(ctx, 1), 'The new boat came in at dusk.');
-    draft(ctx).blocks[1].variants = ['The {old || >new || grey} boat came in at dusk.'];
-    ctx.App.switchDraft(ctx.id);
-  }
-  await appDom.closeApp(ctx.dom);
-});
-
-test('a list closed by going somewhere else leaves the keyboard there; with no caret known it is left alone (fq-34)', async function () {
-  var ctx = open();
-  openTakes(ctx, 7);
-  // The writer clicks into the title: the list closes under it, and the title keeps the keyboard.
-  byId(ctx, 'docTitleInput').focus();
-  byId(ctx, 'altCloseBtn').click();
-  await tick();
-  assert.equal(caret(ctx), 'docTitleInput');
-
-  var fresh = open();
-  fresh.doc.querySelectorAll('#editorContainer .wo-block')[1].querySelector('.wo-alt').click();
-  byId(fresh, 'altCloseBtn').focus();
-  byId(fresh, 'altCloseBtn').click();
-  await tick();
-  assert.notEqual(Array.isArray(caret(fresh)), true, 'no caret was ever in the page: none is made up');
-  await appDom.closeApp(ctx.dom);
-  await appDom.closeApp(fresh.dom);
-});
-
-// The review of #400: the caret kept through a take's change, in jsdom (real typing is the Chromium journey's).
+// When a takes list closes by a control of its own or Esc, the caret goes straight after the take it
+// was opened on, or after the words it has become. Real typing after each way is the Chromium journey's.
 
 var GREY = '# Boats\n\nThe {old || >new || greyish} boat came in at dusk.\n\nNets were drying on the wall.\n';
 
-/** The caret in paragraph `n`, just before `word` in its own words (not a take's). */
-function caretBefore(ctx, n, word) {
-  var box = editables(ctx)[n];
-  box.focus();
-  var walker = ctx.doc.createTreeWalker(box, ctx.win.NodeFilter.SHOW_TEXT);
-  var node = walker.nextNode();
-  while (node.nodeValue.indexOf(word) === -1 || node.parentElement.closest('[contenteditable="false"]')) node = walker.nextNode();
-  var range = ctx.doc.createRange();
-  range.setStart(node, node.nodeValue.indexOf(word));
-  range.collapse(true);
-  ctx.win.getSelection().removeAllRanges();
-  ctx.win.getSelection().addRange(range);
-}
+function tick() { return new Promise(function (resolve) { setTimeout(resolve, 20); }); }
 
-/** A press on the take as a mouse gives it: the caret goes onto the take, then the click opens its list. */
-function pressTake(ctx) {
-  var take = ctx.doc.querySelector('#editorContainer .wo-alt');
-  take.dispatchEvent(new ctx.win.MouseEvent('mousedown', { bubbles: true, cancelable: true }));
-  var range = ctx.doc.createRange();
-  range.setStart(take.querySelector('.wo-alt-label').firstChild, 1);
-  range.collapse(true);
-  ctx.win.getSelection().removeAllRanges();
-  ctx.win.getSelection().addRange(range);
-  take.click();
-  assert.equal(appDom.shown(ctx, 'altPopover'), true);
-}
-
-/** The words of the paragraph the caret is in, with | where it stands; a take's dots and joiner left out. */
+/** The words of the paragraph the caret is in, with | where it stands; a take's count, dots and joiner left out. */
 function around(ctx) {
   var sel = ctx.win.getSelection();
   var box = ctx.doc.activeElement;
+  if (!box.classList || !box.classList.contains('wo-editable')) return box === ctx.doc.body ? 'nowhere' : box.id;
   var before = ctx.doc.createRange();
   before.selectNodeContents(box);
   before.setEnd(sel.anchorNode, sel.anchorOffset);
@@ -178,71 +82,92 @@ function around(ctx) {
   return (before.toString() + '|' + after.toString()).replace(/\u2060/g, '');
 }
 
-test('after Keep, a new pick then ×, or Cancel-like closing, the caret is at the same word of the take\'s own paragraph (review of #400)', async function () {
-  var cases = [
-    { word: 'dusk', close: 'altSettleBtn', at: 'The new boat came in at |dusk.' },
-    { word: 'The', close: 'altSettleBtn', at: '|The new boat came in at dusk.' },
-    { word: 'dusk', close: 'altStashUnusedBtn', at: 'The new boat came in at |dusk.' },
-    { word: 'dusk', close: 'altCloseBtn', at: 'The new boat came in at |dusk.' }
+async function openTake(ctx, n) {
+  ctx.doc.querySelectorAll('#editorContainer .wo-alt')[n || 0].click();
+  assert.equal(appDom.shown(ctx, 'altPopover'), true);
+  byId(ctx, 'altNewInput').focus();
+  await tick();
+}
+
+test('the takes list closed by ×, Keep, Set the others aside or Esc: the caret is straight after the take, or the words it became (fq-34)', async function () {
+  var ways = [
+    ['altCloseBtn', 'The new| boat came in at dusk.', 'The {old || >new || greyish} boat came in at dusk.'],
+    ['altSettleBtn', 'The new| boat came in at dusk.', 'The new boat came in at dusk.'],
+    ['altStashUnusedBtn', 'The new| boat came in at dusk.', 'The new boat came in at dusk.'],
+    ['Escape', 'The new| boat came in at dusk.', 'The {old || >new || greyish} boat came in at dusk.']
   ];
-  for (var i = 0; i < cases.length; i += 1) {
+  for (var i = 0; i < ways.length; i += 1) {
     var ctx = open(GREY);
-    caretBefore(ctx, 1, cases[i].word);
-    pressTake(ctx);
+    await openTake(ctx);
+    if (ways[i][0] === 'Escape') ctx.doc.body.dispatchEvent(new ctx.win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    else byId(ctx, ways[i][0]).click();
     await tick();
-    byId(ctx, cases[i].close).click();
-    await tick();
-    assert.equal(around(ctx), cases[i].at, cases[i].close + ' with the caret before ' + cases[i].word);
+    assert.equal(appDom.shown(ctx, 'altPopover'), false, ways[i][0]);
+    assert.equal(around(ctx), ways[i][1], ways[i][0]);
+    assert.equal(raw(ctx, 1), ways[i][2]);
     await appDom.closeApp(ctx.dom);
   }
 });
 
-test('a pick that makes the take longer leaves the caret at its word; with the kept place out of sight the caret goes after the take (review of #400)', async function () {
-  var ctx = open(GREY);
-  caretBefore(ctx, 1, 'dusk');
-  pressTake(ctx);
+test('the second of two takes, a take looked at on the Paragraph tab, and a list moved to another take (fq-34)', async function () {
+  var ctx = open('# Boats\n\nThe {old || >new} boat and the {low || >high} tide came.\n');
+  await openTake(ctx, 1);
+  byId(ctx, 'altSettleBtn').click();
   await tick();
-  ctx.App.activateAltIndex ? ctx.App.activateAltIndex(2) : null;
-  draft(ctx).blocks[1].variants = ['The {old || new || >greyish} boat came in at dusk.'];
-  ctx.App.getState().altTarget = null;
-  ctx.doc.querySelectorAll('#editorContainer .wo-alt-label')[0].textContent = 'greyish';
-  byId(ctx, 'altCloseBtn').click();
-  await tick();
-  assert.equal(around(ctx).replace(/\d\/\d/, ''), 'The greyish boat came in at |dusk.');
+  assert.equal(around(ctx), 'The new boat and the high| tide came.', 'Keep on the second: after its words, the first untouched');
+  assert.equal(raw(ctx, 1), 'The {old || >new} boat and the high tide came.');
   await appDom.closeApp(ctx.dom);
 
-  // The caret was in the third paragraph, which is now far off screen: closing must not scroll to it.
-  var far = open(GREY);
-  caretBefore(far, 2, 'drying');
-  editables(far)[2].getBoundingClientRect = function () { return { top: -900, bottom: -860 }; };
-  pressTake(far);
+  var first = open('# Boats\n\nThe {old || >new} boat and the {low || >high} tide came.\n');
+  await openTake(first, 0);
+  byId(first, 'altSettleBtn').click();
   await tick();
-  byId(far, 'altCloseBtn').click();
+  assert.equal(around(first), 'The new| boat and the high tide came.', 'Keep on the first: the take left is not taken for it');
+  await appDom.closeApp(first.dom);
+
+  var tabbed = open(GREY);
+  await openTake(tabbed);
+  tabbed.App.switchAltGranularityTab('paragraph');
   await tick();
-  assert.equal(around(far), 'The new| boat came in at dusk.', '× : straight after the take, which is still there');
-  editables(far)[1].blur();
-  caretBefore(far, 2, 'drying');
-  editables(far)[2].getBoundingClientRect = function () { return { top: 5000, bottom: 5040 }; };
-  pressTake(far);
+  byId(tabbed, 'altCloseBtn').click();
   await tick();
-  byId(far, 'altSettleBtn').click();
+  assert.equal(around(tabbed), 'The new| boat came in at dusk.', 'a tab of the same list is the same take');
+  await appDom.closeApp(tabbed.dom);
+
+  var moved = open('# Boats\n\nThe {old || >new} boat and the {low || >high} tide came.\n');
+  await openTake(moved, 0);
+  await openTake(moved, 1);
+  byId(moved, 'altCloseBtn').click();
   await tick();
-  assert.equal(around(far), 'The new| boat came in at dusk.', 'Keep: where the take ended, now words');
-  await appDom.closeApp(far.dom);
+  assert.equal(around(moved), 'The new boat and the high| tide came.', 'the list moved to another take: after that one');
+  await appDom.closeApp(moved.dom);
 });
 
-test('a paragraph\'s own takes: the caret kept in that paragraph goes to its end when its list closes (review of #400)', async function () {
+test('a paragraph\'s own takes: the caret at the paragraph\'s end; a list closed by something else moves nothing; a paragraph gone, nothing (fq-34)', async function () {
   var ctx = open('# Boats\n\nThe boat came in at dusk.\n\nNets were drying on the wall.\n');
   var block = draft(ctx).blocks[1];
   block.variants.push('A boat came in late.');
   ctx.App.switchDraft(ctx.id);
-  caretBefore(ctx, 1, 'boat');
   ctx.App.openBlockAltPopover(block.id);
-  byId(ctx, 'altNewInput').focus();
   await tick();
-  byId(ctx, 'altCloseBtn').focus();
   byId(ctx, 'altCloseBtn').click();
   await tick();
-  assert.equal(around(ctx).replace(/\d\/\d/, ''), 'The boat came in at dusk.|');
+  assert.equal(around(ctx), 'The boat came in at dusk.|');
   await appDom.closeApp(ctx.dom);
+
+  var other = open(GREY);
+  byId(other, 'docTitleInput').focus();
+  await openTake(other);
+  byId(other, 'docTitleInput').focus();
+  other.App.closeAllPopovers ? other.App.closeAllPopovers() : byId(other, 'altPopover').classList.add('wo-hidden');
+  await tick();
+  assert.equal(around(other), 'docTitleInput', 'closed by something else: the keyboard stays where it is');
+  await openTake(other);
+  draft(other).blocks.splice(1, 1);
+  other.App.switchDraft(other.id);
+  byId(other, 'altPopover').classList.remove('wo-hidden');
+  byId(other, 'altCloseBtn').click();
+  await tick();
+  assert.notEqual(around(other).indexOf('|'), 0, 'its paragraph gone: no caret is made up at a start');
+  await appDom.closeApp(other.dom);
 });

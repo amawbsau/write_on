@@ -489,17 +489,19 @@
       el('altAnotherBtn').addEventListener('click', list.writeAnotherVersion);
       // However the popover closes, the word's held width goes with it (slice U11a), and a take's edit ends.
       new MutationObserver(function () {
-        // Open: the caret kept in the take's paragraph is held through the take's changes (fq-34).
-        if (!el('altPopover').classList.contains('wo-hidden')) return void app.steadyCaret(state.altTarget);
+        // Open: which take the list is on, for where the caret goes when it closes (fq-34).
+        if (!el('altPopover').classList.contains('wo-hidden')) return void app.takesCaret.opened(state.altTarget);
         list.releaseAltWidth();
         finishTakeEdit();
         list.setAsideHeld(el('altPopover'));
+        // Whoever closed it and wants the caret (the click or key still being answered) takes it first.
+        setTimeout(function () { if (el('altPopover').classList.contains('wo-hidden')) app.takesCaret.closed(); }, 0);
       }).observe(el('altPopover'), { attributes: true, attributeFilter: ['class'] });
-      // The list closed by a control of its own (its ×, Keep, Cancel) leaves the keyboard nowhere, or on
-      // the take itself: the caret is back where it was, so the next key types (fq-34; Esc does the same
-      // in app.js). By touch it stays away: the caret would bring the on-screen keyboard up.
+      // The list closed by a control of its own (its ×, Keep, Cancel, a pick): the caret goes straight
+      // after the take it was opened on, so the next key types there (fq-34; Esc does the same through
+      // app.js's backIfLost). By touch it stays away: the caret would bring the on-screen keyboard up.
       el('altPopover').addEventListener('click', function () {
-        if (el('altPopover').classList.contains('wo-hidden') && !app.typingOnTouch()) app.backFromTakes();
+        if (el('altPopover').classList.contains('wo-hidden') && !app.typingOnTouch()) app.takesCaret.after();
       });
       el('altMoreBtn').addEventListener('click', function () {
         setAltMoreOpen(el('altMoreMenu').classList.contains('wo-hidden'));
