@@ -124,9 +124,12 @@ html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo
   vertical-align: super;
 }
 
-/* Variation Dots (shown under/after active phrasing in organic styles) */
+/* Variation Dots (shown under/after active phrasing in organic styles). The joiner before them is hidden, and each dot
+ * is drawn by its ::before, not as a box: Chromium puts the caret in either, and then drops or doubles the letters of
+ * a word an input method composes straight after the take. */
 .wo-alt-dots {
   display: none;
+  visibility: hidden;
   white-space: nowrap;
   margin-left: 3px;
   vertical-align: middle;
@@ -134,6 +137,16 @@ html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo
 }
 
 .wo-alt-dot {
+  font-style: normal;
+}
+
+.wo-alt-dot + .wo-alt-dot {
+  margin-left: 2.5px;
+}
+
+.wo-alt-dot::before {
+  content: "";
+  visibility: visible;
   display: inline-block;
   vertical-align: middle;
   width: 3.5px;
@@ -144,18 +157,14 @@ html[data-hl="superscript"] .wo-alt:where(:not(.wo-marker-sample *)).is-open .wo
   transition: opacity 0.12s ease, transform 0.12s ease, background 0.12s ease;
 }
 
-.wo-alt-dot + .wo-alt-dot {
-  margin-left: 2.5px;
-}
-
-.wo-alt-dot.is-active {
+.wo-alt-dot.is-active::before {
   width: 4.5px;
   height: 4.5px;
   background: var(--wo-accent);
   opacity: 1;
 }
 
-.wo-alt-dot.is-variation {
+.wo-alt-dot.is-variation::before {
   background: var(--wo-heading-ink, var(--wo-accent));
   box-shadow: 0 0 0 1px var(--wo-accent-wash-strong);
 }

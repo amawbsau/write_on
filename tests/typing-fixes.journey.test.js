@@ -498,3 +498,202 @@ test('bold, italic or struck words that end in a sign, joined to a word, show no
     assert.equal(await shownText(page, 0), shown, pair.join(' + ') + ': ' + (await look(page)).blocks[0][1]);
   }
 });
+
+/* ---- composing-fix ---- */
+
+// A word as a phone's keyboard composes it: a letter more, or fewer, at each update, and then done.
+var PIECES = {
+  'a take': '{a || b}',
+  'ghosted words': '{~~gone~~}',
+  'a note': '^[y]',
+  'a citation': '[@doe2019]',
+  'an equation': '$x$',
+  'an equation on a line of its own': '$$x$$',
+  'a picture': '![](data:image/png;base64,iVBORw0KGgo=)'
+};
+/** The updates, what is put at the end (nothing when it was cancelled), and the word there is. */
+var WAYS = {
+  'done': [['h', 'he', 'hel'], 'hello', 'hello'],
+  'changed': [['h', 'he', 'he\'l'], 'Tom', 'Tom'],
+  'taken back a letter, and done': [['h', 'he', 'h', 'ha'], 'hat', 'hat'],
+  'cancelled': [['h', 'he', 'h', ''], null, '']
+};
+
+async function compose(on, updates, done, over) {
+  for (var text of updates) {
+    await on.cdp.send('Input.imeSetComposition', Object.assign({ text: text, selectionStart: text.length, selectionEnd: text.length }, over));
+    over = null; // only the first takes words that are there
+  }
+  if (done !== null) await on.cdp.send('Input.insertText', { text: done });
+}
+
+/** The caret among the first paragraph's own parts: at its start, its end, or straight after its first piece. */
+function chooseBeside(page, where) {
+  return page.evaluate(function (at) {
+    var root = document.querySelector('.wo-editable[data-block-id="b0"]');
+    var first = root.querySelector('.wo-alt, .wo-ghost, .wo-note, .wo-cite, .wo-math, .wo-inline-image');
+    root.focus();
+    var child = { start: 0, end: root.childNodes.length, after: Array.from(root.childNodes).indexOf(first) + 1 }[at];
+    window.getSelection().collapse(root, child);
+  }, where);
+}
+
+async function words(page) { return (await look(page)).blocks[0][1]; }
+
+test('a word composed beside a take, ghosted words, a note, an equation or a picture is that word', async function (t) {
+  var on = await open();
+  var page = on.page;
+
+  for (var name of Object.keys(PIECES)) {
+    var piece = PIECES[name];
+    // [where the caret is, the paragraph, ^^ where the word goes]
+    var places = [['start', '^^' + piece + ' after'], ['start', '^^' + piece], ['end', 'before ' + piece + '^^'], ['end', piece + '^^'], ['after', 'one ' + piece + '^^ two'], ['after', piece + '^^' + piece]];
+    await t.test(name, async function () {
+      for (var place of places) {
+        for (var way of Object.keys(WAYS)) {
+          // For a word deleted beside an equation or a picture, by keys too, the browser leaves a line break, read as a space.
+          var seen = way === 'cancelled' && /\$|!/.test(piece) ? function (md) { return md.replace(/ /g, ''); } : String;
+          var said = [name, place[1], way].join(', ');
+          await show(page, [['p', place[1].replace('^^', '')]]);
+          await chooseBeside(page, place[0]);
+          await compose(on, WAYS[way][0].slice(0, 2), null);
+          assert.equal(await words(page), place[1].replace('^^', 'he'), said + ': while it is composed');
+          await compose(on, WAYS[way][0].slice(2), WAYS[way][1]);
+          assert.equal(seen(await words(page)), seen(place[1].replace('^^', WAYS[way][2])), said);
+          await compose(on, ['o', 'ok'], 'ok');
+          assert.equal(seen(await words(page)), seen(place[1].replace('^^', WAYS[way][2] + 'ok')), said + ', and one after it');
+        }
+      }
+    });
+  }
+});
+
+test('a word already there, straight after a take, is composed again', async function () {
+  var on = await open();
+  for (var way of [[['ca', 'c', ''], null, ''], [['cat', 'cats'], 'cats', 'cats'], [['cat'], 'dog', 'dog']]) {
+    for (var md of ['{a || b}cat', 'one {a || b}cat two', '{a || b}cat{c || d}']) {
+      await show(on.page, [['p', md]]);
+      var from = await on.page.evaluate(function () {
+        var root = document.querySelector('.wo-editable[data-block-id="b0"]');
+        var word = Array.from(root.childNodes).find(function (node) { return node.nodeType === 3 && /^cat/.test(node.nodeValue); });
+        var sel = window.getSelection();
+        root.focus();
+        sel.setBaseAndExtent(root, 0, word, 0);
+        var letters = sel.toString().length;
+        sel.collapse(word, 3);
+        return letters;
+      });
+      await compose(on, way[0], way[1], { replacementStart: from, replacementEnd: from + 3 });
+      assert.equal(await words(on.page), md.replace('cat', way[2]), md + ' to ' + way[2]);
+    }
+  }
+});
+
+test('a word composed where bold or italic was begun, or in an empty paragraph, is that word', async function () {
+  var on = await open();
+  var page = on.page;
+  for (var type of ['p', 'h2', 'ul', 'quote']) {
+    for (var start of [['', null, ''], ['', 'Control+b', '**'], ['one ', 'Control+b', '**'], ['one ', 'Control+i', '*'], ['{a || b}', 'Control+b', '**'], ['{a || b}{c || d}', 'Control+b', '**']]) {
+      for (var way of Object.keys(WAYS)) {
+        await show(page, [[type, start[0]]]);
+        await chooseBeside(page, 'end');
+        if (start[1]) await page.keyboard.press(start[1]);
+        await compose(on, WAYS[way][0].slice(0, 2), null);
+        assert.equal(await words(page), start[0] + start[2] + 'he' + start[2], [type, start, way].join(', '));
+        await compose(on, WAYS[way][0].slice(2), WAYS[way][1]);
+        var word = WAYS[way][2] && start[2] + WAYS[way][2] + start[2];
+        assert.equal(await words(page), start[0] + word, [type, start, way].join(', '));
+      }
+    }
+  }
+});
+
+test('in Write, a word composed beside ghosted words out of sight, and deleted, leaves them', async function () {
+  var on = await open();
+  var page = on.page;
+  for (var md of ['{~~g~~}', '{~~g~~}{~~h~~}', '{~~g~~} {~~h~~}', '{~~g~~} two', 'one {~~g~~}', 'one {~~g~~} two', '*one *{~~g~~}', 'one{a || b}{~~g~~}', '{a || b}{~~g~~}']) {
+    for (var where of ['start', 'end']) {
+      await show(page, [['p', md]], 'write');
+      await chooseBeside(page, where);
+      await compose(on, ['h', 'he', 'h', ''], null);
+      assert.equal(await words(page), md.replace('*one *', '*one* '), md + ', at its ' + where);
+      await compose(on, ['o', 'ok'], 'ok');
+      assert.equal((await words(page)).replace(/ok/, '').replace('*one *', '*one* '), md.replace('*one *', '*one* '), md + ': and one after it');
+    }
+  }
+  // Over all the words, and then deleted: one step for Undo.
+  await show(page, [['p', 'Say {~~never~~} now']], 'write');
+  await choose(page, 0, 0, -1);
+  await compose(on, ['h', ''], null);
+  assert.equal(await words(page), '{~~never~~}');
+  await page.keyboard.press('Control+z');
+  assert.equal(await words(page), 'Say {~~never~~} now');
+});
+
+test('nothing else changes the words while they are composed: quotes, dashes, an address, a quotation’s marks, a list of takes', async function (t) {
+  var on = await open();
+  var page = on.page;
+
+  async function composed(block, updates, done, typed) {
+    await show(page, [block]);
+    await chooseBeside(page, 'end');
+    for (var text of updates) {
+      await compose(on, [text], null);
+      assert.ok((await words(page)).indexOf(text) !== -1, text + ': ' + await words(page));
+    }
+    await compose(on, [], done);
+    await page.keyboard.type(typed);
+    return words(page);
+  }
+
+  await t.test('quotes and dashes stay as they were composed, and those typed after are made as ever', async function () {
+    assert.equal(await composed(['p', 'said '], ['"', '"h', '"hey', '"hey"'], '"hey"', ' "x"'), 'said "hey" “x”');
+    assert.equal(await composed(['p', 'a'], ['-', '--', '--b', '--b...'], '--b...', ' c...'), 'a--b... c…');
+  });
+  await t.test('an address is a link at the space typed after it, not before', async function () {
+    assert.equal(await composed(['p', '{a || b}'], ['https', 'https://example.com'], 'https://example.com', ' ok'), '{a || b}[https://example.com](https://example.com) ok');
+  });
+  await t.test('a quotation’s marks', async function () {
+    assert.equal(await composed(['quote', '“Gulls”'], [' w', ' wait'], ' wait', '.'), '“Gulls wait”.');
+    assert.equal(await composed(['quote', '“{a || b}”'], ['h', 'he'], 'hey', ' x'), '“{a || b}hey x”');
+    assert.equal(await composed(['quote', ''], ['“', '“G', '“Gu”'], '“Gu”', '.'), '“Gu”.');
+  });
+  await t.test('code', async function () {
+    await show(page, [['code', 'x = 1']]);
+    await choose(page, 0, 5);
+    await compose(on, ['h', 'he'], 'hey');
+    assert.equal(await words(page), 'x = 1hey');
+  });
+  await t.test('a take’s list open beside it, and pauses the counts and the save run in', async function () {
+    await show(page, [['p', 'one {a || b}{c || d} two']]);
+    await page.locator('.wo-editable .wo-alt').first().click();
+    await chooseBeside(page, 'after');
+    for (var text of ['h', 'he', 'hel']) {
+      await compose(on, [text], null);
+      await page.waitForTimeout(400);
+    }
+    await compose(on, [], 'hello');
+    assert.equal(await words(page), 'one {a || b}hello{c || d} two');
+    await page.keyboard.press('Escape');
+  });
+});
+
+test('a draft saved in the middle of a word has the letters there are, and nothing hidden', async function () {
+  await open();
+  var context = await app.browser.newContext();
+  var page = await context.newPage();
+  await page.goto(app.baseUrl);
+  await page.waitForSelector('.wo-editable');
+  await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+  var on = { page: page, cdp: await context.newCDPSession(page) };
+  await show(page, [['p', '{a || b} after'], ['p', 'Two.']]);
+  await chooseBeside(page, 'start');
+  await compose(on, ['h', 'he'], null);
+  await page.waitForTimeout(400); // the save after typing
+  assert.equal(await page.evaluate(function () { return /\u200B/.test(JSON.stringify(window.WriteOnApp.getDoc())); }), false);
+  await page.reload();
+  await page.waitForSelector('.wo-editable');
+  await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+  assert.deepEqual((await look(page)).blocks, [['p', 'he{a || b} after'], ['p', 'Two.']]);
+  await context.close();
+});
