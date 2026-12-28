@@ -6,15 +6,17 @@
 // only the pages store's public reads and the faces' files: they read no session, set no cookie and
 // answer under their own policies (no script).
 //
-//   GET    /api/pages                               -> { handle, name, index, typeface, pages, oldSlugs, site? }   handle null until claimed;
-//                                                      site and each page's address with writers' subdomains on; oldSlugs the addresses
+//   GET    /api/pages                               -> { handle, name, index, typeface, pages, oldSlugs, site?, siteFor? }   handle null until claimed;
+//                                                      site and each page's address with writers' subdomains on, and until an
+//                                                      @name is claimed siteFor { before, after } it (ADR 0029); oldSlugs the addresses
 //                                                      their pages had before, which a new page takes only by saying so (ADR 0061)
 //   PUT    /api/pages/handle  { handle }            -> { handle, site? }   claims it, or changes it (old one redirects); 409 handle_taken,
 //                                                      old_names_kept (three lead to their pages); 429 too_many_names (ADR 0088)
 //   POST   /api/pages  { draftId, title, slug, html, images?, drawings?, hideFromSearch?, takeOldSlug? }
-//                                                   -> 201 { page } new, at the slug asked for (400 bad_slug, 409 slug_taken: one a page of
+//                                                   -> 201 { page, plainDrawings? } new, at the slug asked for (400 bad_slug, 409 slug_taken: one a page of
 //                                                      theirs has, or had unless takeOldSlug is true: the old address then leads to this
-//                                                      page, no longer to the one that moved); 200 { page } published again, where it is
+//                                                      page, no longer to the one that moved); 200 { page, plainDrawings? } published
+//                                                      again, where it is; plainDrawings how many went as the PNG alone (ADR 0077)
 //   PUT    /api/pages/page?draftId=  { slug, hideFromSearch } -> { page }   400 bad_slug, 409 slug_taken
 //   DELETE /api/pages/page?draftId=                 -> { page }   state 'gone': the address answers 410
 //   PUT    /api/pages/index  { on }                 -> { index }   the writer's index on or off; 409 no_handle
@@ -62,7 +64,7 @@ var SVG_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; fon
 // Where it is served (`at`): on the main host, { origin } alone; on a writer's subdomain, its home (''), site and canonical address too.
 var INDEX_FILES = {
   '': function (index, at) {
-    return { type: 'text/html; charset=utf-8', csp: pageHtml.cspFor(index.typeface), body: pageIndex.indexPage(Object.assign({ home: at.home, canonical: at.site && at.site + '/' }, index)) };
+    return { type: 'text/html; charset=utf-8', csp: pageHtml.cspFor(index.typeface), body: pageIndex.indexPage(Object.assign({ home: at.home, canonical: at.site ? at.site + '/' : at.origin + '/@' + index.handle }, index)) };
   },
   '/feed.xml': function (index, at) { return { type: 'application/rss+xml; charset=utf-8', csp: FILE_CSP, body: pageIndex.feed(Object.assign({ origin: at.origin, site: at.site }, index)) }; },
   '/sitemap.xml': function (index, at) { return { type: 'application/xml; charset=utf-8', csp: FILE_CSP, body: pageIndex.sitemap(Object.assign({ origin: at.origin, site: at.site }, index)) }; }
@@ -265,11 +267,17 @@ function pagesRoutes(options) {
     return on ? Object.assign({ address: pagesHost.addressOf(page.path, on, options.origin) }, page) : page;
   }
 
+  /** A publish's answer: the page and, when there are any, how many of its drawings went as the plain PNG. */
+  function published(done) {
+    return Object.assign({ page: shown(done.page) }, done.plainDrawings ? { plainDrawings: done.plainDrawings } : {});
+  }
+
   /** The person's pages, @name, the name on them, index and typeface; with their site's address, when writers' subdomains are on. */
   function mine(userId) {
     var handle = pages.handle(userId);
     var json = { handle: handle, name: pages.name(userId), index: pages.indexOn(userId), typeface: pages.typeface(userId), pages: pages.list(userId).map(shown), oldSlugs: pages.oldSlugs(userId) };
     if (on) json.site = handle ? pagesHost.siteOf(handle, on, options.origin) : null;
+    if (on && !handle) json.siteFor = pagesHost.siteFor(on, options.origin);
     return json;
   }
 
@@ -293,7 +301,7 @@ function pagesRoutes(options) {
         POST: async function (req) {
           var userId = changer(req);
           var done = pages.publish(userId, await http.readJson(req, PAGE_LIMIT));
-          return { status: done.created ? 201 : 200, json: { page: shown(done.page) } };
+          return { status: done.created ? 201 : 200, json: published(done) };
         }
       },
       '/api/pages/handle': {

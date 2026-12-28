@@ -378,7 +378,7 @@ test('Save sends the draft\'s own path, so main can open the dialog on it after 
   await appDom.closeApp(ctx.dom);
 });
 
-test('in a browser there is no file to be behind: the status and the title are as they were', async function () {
+test('in a browser no file is written, so none is claimed: the draft is saved on this device, and the title is as it was (fq-09)', async function () {
   var ctx = appDom.open({ width: 1400 });
   await appDom.settle(ctx);
   var input = ctx.doc.getElementById('browserFileInput');
@@ -389,7 +389,8 @@ test('in a browser there is no file to be behind: the status and the title are a
   assert.equal(ctx.App.getDoc().title, 'Quarterly report');
   typeMore(ctx, ' More.');
   await wait(260);
-  assert.match(status(ctx), /^Saved to report\.md/);
+  assert.match(status(ctx), /^Saved on this device just now$/);
+  assert.doesNotMatch(ctx.doc.getElementById('saveStatusTip').textContent, /report\.md/);
   assert.equal(ctx.doc.title, 'Quarterly report — Write_On');
   assert.equal(ctx.App.getDoc().meta.fileMark, undefined, 'nothing new is stored where there is no file');
   await appDom.closeApp(ctx.dom);

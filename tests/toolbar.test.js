@@ -138,6 +138,12 @@ test('a draft kept in a file names it, in the same plain time', function () {
   assert.equal(Toolbar.saveStatus(save, null, now).text, 'Saved to notes.md 3 minutes ago');
 });
 
+test('fq-09: a draft opened from a file Write_On can\'t write says it is on this device, and names no file', function () {
+  var now = new Date(2026, 11, 13, 21, 30).getTime();
+  var save = { state: 'saved', text: 'Saved locally', title: '', at: now - 3 * 60000, file: '', fileBehind: '', fileElsewhere: true };
+  assert.equal(Toolbar.saveStatus(save, null, now).text, 'Saved on this device 3 minutes ago');
+});
+
 test('a draft whose file is behind says where the words are and that the file is not (EL-02, EL-03)', function () {
   var now = new Date(2026, 11, 23, 21, 30).getTime();
   var behind = { state: 'saved', text: 'report.md', title: '', at: now - 3 * 60000, file: 'report.md', fileBehind: 'not updated' };

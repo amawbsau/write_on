@@ -44,11 +44,17 @@ function labelOf(header, pages, origin) {
   return host.slice(0, -suffix.length);
 }
 
+/** How a writer's subdomain is written, around their @name: the origin's scheme before it, the pages domain and the origin's port after. */
+function siteFor(pages, origin) {
+  var url = new URL(origin);
+  return { before: url.protocol + '//', after: '.' + pages.domain + (url.port ? ':' + url.port : '') };
+}
+
 /** A writer's site: their subdomain (the origin's scheme and port) when on and theirs may be one, else /@name on the origin. */
 function siteOf(name, pages, origin) {
   if (!pages || !hasSubdomain(name)) return origin + '/@' + name;
-  var url = new URL(origin);
-  return url.protocol + '//' + name + '.' + pages.domain + (url.port ? ':' + url.port : '');
+  var around = siteFor(pages, origin);
+  return around.before + name + around.after;
 }
 
 /** A public path on the main host (/@name, /@name/rest) as the address it has now. */
@@ -90,6 +96,6 @@ function providerConfig(names, pages) {
 }
 
 module.exports = {
-  RESERVED_HOSTS: RESERVED_HOSTS, hasSubdomain: hasSubdomain, labelOf: labelOf, siteOf: siteOf, addressOf: addressOf,
+  RESERVED_HOSTS: RESERVED_HOSTS, hasSubdomain: hasSubdomain, labelOf: labelOf, siteFor: siteFor, siteOf: siteOf, addressOf: addressOf,
   homeOf: homeOf, providerConfig: providerConfig
 };

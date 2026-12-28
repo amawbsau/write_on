@@ -44,6 +44,7 @@
       if (!result.ok) return accountUi.serverFailed(result, function (r) { say(r.message); });
       shown.readwise = result.readwise;
       draw();
+      app.hosted.renderHolds();
       return true;
     }
 
@@ -111,6 +112,8 @@
     return {
       // What account-ui.js calls as the account changes (app.js adds it to the context's `hosted`).
       forAccount: { renderReadwise: render },
+      /** The connection as the server last described it, or null before it has. */
+      connection: function () { return shown.readwise; },
       /** Has the server said it is not? ("From Readwise…" then leads to Connections; until it has said, the picker asks.) */
       disconnected: function () { return Boolean(shown.readwise) && !shown.readwise.connected; }
     };

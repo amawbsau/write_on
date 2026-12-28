@@ -272,4 +272,4 @@ function missing(o) {
     body: '<main class="wo-index">\n<h1>' + words[0] + '</h1>\n<p>' + words[1] + '</p>' + more + '\n</main>' });
 }
 
-module.exports = { sanitise: sanitise, canonicalOf: pageShell.canonicalOf, writerOf: writerOf, page: pageShell.page, frame: pageShell.frame, missing: missing, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: pageShell.dateOf, CSP: CSP, STYLE: STYLE, cspFor: cspFor, styleFor: styleFor };
+module.exports = { sanitise: sanitise, canonicalOf: pageShell.canonicalOf, meta: pageShell.meta, writerOf: writerOf, page: pageShell.page, frame: pageShell.frame, missing: missing, shell: shell, escapeText: escapeText, escapeAttr: escapeAttr, dateOf: pageShell.dateOf, CSP: CSP, STYLE: STYLE, cspFor: cspFor, styleFor: styleFor };
