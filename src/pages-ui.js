@@ -123,6 +123,9 @@
       var shown = await app.exportDoc('page', doc);
       var made = Pages.previewDoc(root.WriteOnPageShell, pagesKept, { page: activePage(), origin: location.origin, now: Date.now(), css: appCss(),
         images: (shown.meta || {}).images, pictures: Drawings.pagePictures(doc) }, Notes.article(shown, Core, Publish.renderScreenRuns));
+      var address = Pages.previewAddress(activePage(), location.origin, addressShown());
+      el('pagePreviewAddress').textContent = address;
+      el('pagePreviewAddress').classList.toggle('wo-hidden', !address);
       showPreview(made.html);
       el('pagePreviewFaceNote').classList.toggle('wo-hidden', made.faceShown);
       return el('pagePreviewHeading').focus();
@@ -148,7 +151,7 @@
 
     /** What the server says of my pages, kept for the tab and the account's settings. */
     function keepPagesLoaded(res) {
-      pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, oldSlugs: res.oldSlugs, site: res.site };
+      pagesKept = { handle: res.handle, name: res.name, index: res.index, typeface: res.typeface, pages: res.pages, oldSlugs: res.oldSlugs, site: res.site, siteFor: res.siteFor };
     }
 
     /** A radio per typeface, named and previewed in its own face (the app embeds each), built once (PP5). */
@@ -211,6 +214,7 @@
         if (res.ok) keepPagesLoaded(res);
         app.state.accountPagesLoaded = res.ok;
         renderAccountTypeface();
+        app.hosted.renderHolds();
       });
       return app.state.accountPagesReady;
     }
@@ -425,7 +429,7 @@
       chosen = { docId: null, slug: null };
       // Undo may have replaced the draft's object while the publish was away (stream #188): the one now among the drafts is marked.
       await published(app.draftById(doc.id) || doc);
-      keepPage(res.page, res.created ? 'Published. Anyone with the address can read it.' : 'Published again, at the same address.');
+      keepPage(res.page, Pages.publishedLine(res.created, res.plainDrawings));
       if (doc.id === app.state.activeDocId) app.wentOut({ kind: 'page' }); // the end is offered after a publish (FW-15, ADR 0065)
     }
 
@@ -553,7 +557,9 @@
       open: openPagePanel,
       opensFirst: opensFirst,
       renderPublishButton: renderPublishButton,
-      loadAccount: loadAccountPages
+      loadAccount: loadAccountPages,
+      /** My pages as the server last said, or null before the account's settings have read them. */
+      held: function () { return app.state.accountPagesLoaded ? pagesKept : null; }
     };
   }
 

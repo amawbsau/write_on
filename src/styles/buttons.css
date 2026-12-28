@@ -6,6 +6,19 @@ button {
   color: inherit;
 }
 
+/* A button that can't be pressed looks it, everywhere and in every theme (HO-10 in the account, fq-41 for the
+ * rest): faded, and no pointer. A place with its own look for one (the menus, the table's bar) keeps it. */
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* These fade by themselves, or are dressed by a theme, with rules stronger than that one. */
+button:is([id^="min"], .wo-gutter-btn, .wo-lab-guide-full):disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+}
+
 .wo-btn {
   color: var(--wo-ink);
   display: inline-flex;

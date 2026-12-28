@@ -237,3 +237,34 @@ test('the provider in wildcard mode: one router and the wildcard certificate', a
     assert.deepEqual(routers['write-on-pages'].tls, { certResolver: 'dns', domains: [{ main: '*.localhost' }] });
   } finally { await s.running.close(); }
 });
+
+test('K3 (fq-42): before an @name is claimed the app is told how a writer\'s subdomain is written; claimed, or off, it is not', async function () {
+  var s = await h.server({ env: ON });
+  var off = await h.server({});
+  try {
+    var bo = (await h.twoPeople(s)).bo;
+    var before = (await call(s, 'GET', '/api/pages', undefined, { cookie: bo })).json;
+    assert.equal(before.site, null);
+    assert.deepEqual(before.siteFor, { before: 'http://', after: '.localhost:8080' });
+    var claimed = (await call(s, 'PUT', '/api/pages/handle', { handle: 'bo' }, { cookie: bo })).json;
+    assert.equal(claimed.site, before.siteFor.before + 'bo' + before.siteFor.after, 'the address shown is the one the claim gives');
+    assert.equal('siteFor' in (await call(s, 'GET', '/api/pages', undefined, { cookie: bo })).json, false);
+    var there = (await call(off, 'GET', '/api/pages', undefined, { cookie: (await h.twoPeople(off)).bo })).json;
+    assert.equal('siteFor' in there, false);
+  } finally {
+    await s.running.close();
+    await off.running.close();
+  }
+});
+
+test('K3 (fq-42): the index names its own address for a link preview, on the subdomain or under /@name', async function () {
+  var on = await published(ON);
+  var off = await published({});
+  try {
+    assert.match((await visit(on.url, '/', 'bo.localhost')).body, /<meta property="og:url" content="http:\/\/bo\.localhost:8080\/" \/>/);
+    assert.match((await visit(off.url, '/@bo', 'localhost')).body, /<meta property="og:url" content="http:\/\/localhost:8080\/@bo" \/>/);
+  } finally {
+    await on.s.running.close();
+    await off.s.running.close();
+  }
+});
