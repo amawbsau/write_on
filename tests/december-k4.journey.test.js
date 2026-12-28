@@ -2,7 +2,7 @@
 
 // Stream #259 slice K4 (the owner's last answers of 27 December), in real Chromium. fq-32: "To
 // column…" by the arrow keys moves a card once, at Enter. fq-33: a heading with a take is named by
-// its words alone, and the count still shows. fq-34's takes-list part is left: what main does is held. fq-37: on a finished page the Lab's, Overflow's and
+// its words alone, and the count still shows. fq-34's takes list: the cases found hardest. fq-37: on a finished page the Lab's, Overflow's and
 // the Board's changing actions are greyed, say why, and are still Tab stops, at 1440 and 390 px and
 // in every theme. fq-40: a format in a table's cell goes on and off; in Source a format over
 // several paragraphs leaves no mark showing. The branches are in jsdom (tests/december-k4-*.e2e.test.js).
@@ -260,22 +260,21 @@ test('fq-40: bold and italic on paragraphs dragged over go on each, and off agai
 
 // The review of #400 ------------------------------------------------------------------------------
 
-// After a takes list closes (fq-34's takes-list part, left out of K4 after three reviews: see the
-// pull request's "Next slice"). What is stored once a letter is typed after closing is held as it is
-// on main today, for the cases the reviews found hardest: a take at the paragraph's end, inside bold,
-// against a ghost or another take, and linked takes. After Keep, or a pick and ×, the key types
-// nothing; after Esc on a take made by Ctrl+/ and never written, it types after the word.
+// After a takes list closes (fq-34's takes-list part; stream #188, caret-after-takes): a letter typed goes
+// straight after the take, or the words that were it. The cases the reviews of #400 found hardest: a take
+// at the paragraph's end, inside bold, against a ghost or another take, and linked takes. Every way of
+// opening and closing is in tests/caret-after-takes.journey.test.js.
 var AFTER_A_LIST = [
-  { name: 'a take at the paragraph\'s end, Keep', md: 'Boats came {early || >late}', open: 'click', close: 'Keep', stored: 'Boats came late' },
+  { name: 'a take at the paragraph\'s end, Keep', md: 'Boats came {early || >late}', open: 'click', close: 'Keep', stored: 'Boats came lateX' },
   { name: 'Ctrl+/ on the last word, Esc', md: 'The old boat came late', open: 'late', close: 'Esc', stored: 'The old boat came lateX' },
-  { name: 'a paragraph that is one take, Keep', md: '{Old boat || >New boat}', open: 'click', close: 'Keep', stored: 'New boat' },
-  { name: 'a take inside bold, Keep', md: 'The **{old || >new}** boat.', open: 'click', close: 'Keep', stored: 'The **new** boat.' },
-  { name: 'a take against another take, Keep', md: 'The {old || >new}{low || >high} tide.', open: 'click', close: 'Keep', stored: 'The new{low || >high} tide.' },
+  { name: 'a paragraph that is one take, Keep', md: '{Old boat || >New boat}', open: 'click', close: 'Keep', stored: 'New boatX' },
+  { name: 'a take inside bold, Keep', md: 'The **{old || >new}** boat.', open: 'click', close: 'Keep', stored: 'The **newX** boat.' },
+  { name: 'a take against another take, Keep', md: 'The {old || >new}{low || >high} tide.', open: 'click', close: 'Keep', stored: 'The newX{low || >high} tide.' },
   { name: 'Ctrl+/ on a word against a ghost, Esc', md: 'The boat{~~gone~~} came.', open: 'boat', close: 'Esc', stored: 'The boatX{~~gone~~} came.' },
-  { name: 'linked takes, a pick then ×', md: 'The {#g:old || >new} boat and the {#g:elderly || >x} tide.', open: 'click', close: 'pick', stored: 'The {#g:old || new} boat and the {#g:elderly || x} tide.' }
+  { name: 'linked takes, a pick then ×', md: 'The {#g:old || >new} boat and the {#g:elderly || >x} tide.', open: 'click', close: 'pick', stored: 'The {#g:old || new}X boat and the {#g:elderly || x} tide.' }
 ];
 
-test('after a takes list closes, a letter typed stores what it does on main today: never inside a word (fq-34, held as it is)', async function () {
+test('after a takes list closes, a letter typed goes straight after the take or its words: never inside a word (fq-34)', async function () {
   for (var one of AFTER_A_LIST) {
     var t = await openPage('# Boats\n\n' + one.md + '\n');
     var page = t.page;

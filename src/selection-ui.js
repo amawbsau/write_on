@@ -482,9 +482,19 @@
       el('altNewInput').focus();
     }
 
+    /** What + Take acts on: the words chosen, the take the caret is straight after (ED-01), or the word it is in. */
+    function toTake() {
+      var chosen = chosenNow();
+      var take = chosen ? null : app.takesCaret.takeAtCaret();
+      if (!take) return chosen || expandCaretToWordIfCollapsed();
+      var on = document.createRange();
+      on.selectNode(take);
+      return wordsOf(editableOf(take), on);
+    }
+
     /** Add a take, by its key or from a list of commands: of the words chosen, the word at the caret, or the paragraph. */
     function takeOfChosen() {
-      var info = chosenNow() || expandCaretToWordIfCollapsed();
+      var info = toTake();
       if (info) makeInlineAltFromSelection(info);
       else if (state.activeBlockId) app.openBlockAltPopover(state.activeBlockId);
     }
@@ -563,7 +573,7 @@
     function takeWith(then) {
       return function (ev) {
         ev.stopPropagation();
-        var info = chosenNow() || expandCaretToWordIfCollapsed();
+        var info = toTake();
         if (!info || info.multiBlock) return;
         makeInlineAltFromSelection(info);
         then();

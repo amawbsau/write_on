@@ -4,7 +4,7 @@
  * arrow keys and the pointer, dropping a new take nothing was typed into, reading and writing a word's
  * takes (and the choices linked to it), and wiring the list's controls. A UI part: app.js builds the
  * app context, calls install(app) once, then bind(takes, list) with the parts that act on its takes
- * (takes-ui.js) and draw them (takes-list-ui.js). Undo is app.js's.
+ * (takes-ui.js) and draw them (takes-list-ui.js). Undo is app.js's; the caret once the list closes, takes-caret-ui.js's.
  */
 (function (root) {
   'use strict';
@@ -24,7 +24,6 @@
     var finishTakeEdit = app.finishTakeEdit;
     var holdAltWidth = app.holdAltWidth;
     var openTakeEditor = app.openTakeEditor;
-    var placeCaretAt = app.placeCaretAt;
     var pushUndoSnapshot = app.pushUndoSnapshot;
     var renderAltPopoverContent = app.renderAltPopoverContent;
     var renderSingleBlock = app.renderSingleBlock;
@@ -163,7 +162,15 @@
       blk.variants[blk.activeVariant] = serializeTakes(Guides.syncArticlesInTokens(tokens).tokens);
       renderSingleBlock(blockId);
       if (rebinds) rebindAltMarks(blockId, domOrderToRebind);
+      app.takesCaret.changed();
       scheduleSave();
+    }
+
+    /** The take of `ctx` is words now, and its list is done with: the caret goes after them (src/takes-caret-ui.js). */
+    function commitWords(ctx, words, domOrderToRebind) {
+      ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: words };
+      app.takesCaret.becameWords(ctx.block.id, Guides.syncArticlesInTokens(ctx.tokens).tokens, ctx.tokenIndex, serializeTakes);
+      commitInlineTokens(ctx.block.id, ctx.tokens, domOrderToRebind);
     }
 
     /**
@@ -322,6 +329,7 @@
       el('altPopover').classList.remove('wo-hidden');
       holdAltWidth();
       positionAltPopover();
+      app.takesCaret.opened();
     }
 
     /** What the popover points at: the alternative's word, or the paragraph's badge. */
@@ -450,22 +458,7 @@
     function dropUntouchedInlineTake(target) {
       var ctx = getAltTokenContext(target.blockId, target.altId);
       if (!ctx || !Alternatives.isUntouched(ctx.token.options, ctx.token.chordGroup)) return;
-      var after = caretAfterTake();
-      ctx.tokens[ctx.tokenIndex] = { kind: 'text', value: ctx.token.options[ctx.token.active] || ctx.token.options[0] };
-      takeCopyAway(function () { commitInlineTokens(target.blockId, ctx.tokens); });
-      if (after) placeCaretAt(after.editable, after.offset);
-    }
-
-    /** Where the caret goes once the open take's mark is gone: after its word, in its paragraph. */
-    function caretAfterTake() {
-      var span = altAnchorEl();
-      var editable = span && span.closest('.wo-editable');
-      if (!editable) return null;
-      var before = document.createRange();
-      before.setStart(editable, 0);
-      before.setEndBefore(span);
-      var label = span.querySelector('.wo-alt-label') || span;
-      return { editable: editable, offset: before.toString().length + label.textContent.length };
+      takeCopyAway(function () { commitWords(ctx, ctx.token.options[ctx.token.active] || ctx.token.options[0]); });
     }
 
     function dropUntouchedCopy(blockId) {
@@ -625,6 +618,7 @@
       cycleBlockAlt: cycleBlockAlt,
       commitChosenTake: commitChosenTake,
       commitInlineTokens: commitInlineTokens,
+      commitWords: commitWords,
       cycleInlineAlt: cycleInlineAlt,
       dropUntouchedTake: dropUntouchedTake,
       getAltTokenContext: getAltTokenContext,

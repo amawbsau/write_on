@@ -251,6 +251,7 @@ src/sync.js
 src/table-ui.js
 src/tables.js
 src/tags.js
+src/takes-caret-ui.js
 src/takes-list-ui.js
 src/takes-popover-ui.js
 src/takes-ui.js
