@@ -16,9 +16,10 @@ var OPTIONS = { skip: process.platform === 'linux' && !process.env.DISPLAY && 'n
 
 function pause(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms); }); }
 
-/** The app's own windows, and whether the one made outside it is still there. */
+/** The app's own windows, and whether the one made outside it is still there. It may be asked while Electron is still making either. */
 function windows(app) {
   return app.evaluate(function (electron) {
+    if (!globalThis.woOutside) return { own: [], outside: 'not made yet' };
     var own = electron.BrowserWindow.getAllWindows().filter(function (w) { return w !== globalThis.woOutside; });
     return {
       own: own.map(function (w) { return w.isVisible() ? 'shown' : 'hidden'; }),
