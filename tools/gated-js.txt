@@ -92,6 +92,7 @@ src/bibtex.js
 src/board-ui.js
 src/board.js
 src/brief.js
+src/browser-files.js
 src/bytes.js
 src/caret-ui.js
 src/channel-preview.js
