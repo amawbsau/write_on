@@ -1,8 +1,8 @@
 /*
  * Where the CriticMarkup marks of a text are (stream #259, slice K7: EN-05; docs/adr/0079): each mark
- * that opens and closes, with those inside it. Found as the reviewer meant them, so a fence is whole
- * where a mark stands straight after it ("```++}"), though the app, reading it as typed, would let the
- * code run on. Code and escapes are passed over; marks in maths are only counted. What they become is
+ * that opens and closes, with those inside it, whatever it stands in; and where code and maths are,
+ * since a mark in either, or that cuts it, is never read. Code is found as the reviewer meant it: a
+ * fence is whole where a mark stands straight after it ("```++}"). What the marks become is
  * src/critic-read.js. Pure: text in.
  */
 (function (root) {
@@ -11,102 +11,135 @@
   var Formats = root.WriteOnFormats || require('./md-formats.js');
 
   var CLOSES = { '{++': '++}', '{--': '--}', '{~~': '~~}', '{>>': '<<}', '{==': '==}' };
-  // {--} (a dash in TeX) and the like, which are text; an opener; a closer.
-  var EDGE = /\{(?:\+\+|--|~~|>>|==)\}|(\{(?:\+\+|--|~~|>>|==))|(\+\+|--|~~|<<|==)\}/y;
-  // Read whole: an escape (not the backslash of a hard break, its line end in a mark), a code span, maths (in one paragraph).
-  var ATOM = /\\(?!\{(?:\+\+|--|~~|==)\n)[\s\S]|(`+)(?!`)[^\n]*?[^`\n]\1(?!`)|`+|\$\$(?:(?!\n[ \t]*\n)[\s\S])+?\$\$|\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)/y;
-  var OPENS = /\{(?:\+\+|--|~~|>>|==)/;
-  var HALF = /\{(?:\+\+|--|~~|>>|==)|(?:\+\+|--|~~|<<|==)\}/;
-  var DASH = /\{(?:\+\+|--|~~|>>|==)\}/g;
-  // What may stand before a fence on its line, once whole comments are out: edges and spaces.
-  var COMMENT = /\{>>[^\n]*?<<\}/g;
-  var ONLY_EDGES = /^(?:\{(?:\+\+|--|~~|>>|==)|(?:\+\+|--|~~|<<|==)\}|[ \t])*$/;
-  var AFTER_FENCE = /^( {0,3}(`{3,}|~{3,})[ \t]*)(?:\{(?:\+\+|--|~~|>>|==)|(?:\+\+|--|~~|<<|==)\}|~>)/;
-  var BLANK = /\n[ \t]*(?=\n)/y;
+  // A backslash before a brace or another; {--} (a dash in TeX) and the like, which are text; an opener; a closer.
+  // The backslash of a hard break, its line end in a mark, is none of these.
+  var EDGE = /\\(?!\{(?:\+\+|--|~~|==)\n)[\\{]|\{(?:\+\+|--|~~|>>|==)\}|(\{(?:\+\+|--|~~|>>|==))|(\+\+|--|~~|<<|==)\}/g;
+  var COMMENT = /\{>>(?!\})(?:(?!\n[ \t]*\n|<<\}|\{>>)[^])*<<\}/y;
+  var COMMENTS = /\{>>[^\n]*?<<\}/g;
+  var CODE_SPAN = /\\`|(`+)(?!`)(?:(?!\n[ \t]*\n)[^])*?[^`]\1(?!`)|`+/g;
+  var MATHS = /\\[^]|\$\$(?:(?!\n[ \t]*\n)[^])+?\$\$|\$(?!\s)(?:\\.|[^$\\\n])+?(?<!\s|\\)\$(?!\d)/g;
+  var ONLY_EDGES = /^(?:\{(?:\+\+|--|~~|>>|==)|(?:\+\+|--|~~|<<|==)\}|~>|[ \t])*$/;
+  var FENCE = /(?:`{3,}|~{3,}(?!\}))/;
+  var AFTER_FENCE = /^( {0,3}(`{3,}|~{3,}(?!\}))[ \t]*)(?:\{(?:\+\+|--|~~|>>|==)|(?:\+\+|--|~~|<<|==)\}|~>)/;
 
-  function lineEnd(src, at) {
-    var end = src.indexOf('\n', at);
-    return end === -1 ? src.length : end;
+  var DEEPEST = 20; // highlights in highlights, past which all of it is left as typed
+
+  /* Code and maths --------------------------------------------------------------------------- */
+
+  /** The fence a line opens, once only marks stand before it: { open, at }, `at` where it is on the line. null when none does. */
+  function openingFence(line) {
+    var m = FENCE.exec(line);
+    if (!m || !ONLY_EDGES.test(line.slice(0, m.index).replace(COMMENTS, '')) || AFTER_FENCE.test(line.slice(m.index))) return null;
+    var open = Formats.fenceOpen(line.slice(m.index));
+    return open ? { open: open, at: m.index } : null;
   }
 
-  /** Whether only marks stand before `at` on its line, which starts at `line`. */
-  function atLineStart(src, at, line) {
-    return line === at || (at - line < 400 && ONLY_EDGES.test(src.slice(line, at).replace(COMMENT, '')));
-  }
-
-  /** Where some words next stand from a place on: src.indexOf, but not searched for again while going through the text. */
-  function finder(src) {
-    var known = {};
-    return function (words, at) {
-      var k = known[words];
-      if (!k || at < k.from || (k.at !== -1 && at > k.at)) k = known[words] = { from: at, at: src.indexOf(words, at) };
-      return k.at;
-    };
-  }
-
-  /** How long the closing fence at `at` is, when the line closes `open`: up to a mark straight after it. */
+  /** How much of a line closes the fence `open`: up to a mark straight after it. 0 when it doesn't. */
   function closingFence(open, line) {
     var before = AFTER_FENCE.exec(line);
     var fence = before && Formats.closesFence(open, before[2]) ? before[1] : line;
     return Formats.closesFence(open, fence) ? fence.length : 0;
   }
 
-  /** A fenced code block that starts at `at`, whole; '' when none starts, or when it never closes: marks after it are the reviewer's all the same. */
-  function fenceAt(src, at, line) {
-    if (!/[`~ ]/.test(src[at]) || !atLineStart(src, at, line)) return '';
-    var end = lineEnd(src, at);
-    var first = src.slice(at, end);
-    var open = AFTER_FENCE.test(first) ? null : Formats.fenceOpen(first);
-    if (!open) return '';
-    while (end < src.length) {
-      var from = end + 1;
-      end = lineEnd(src, from);
-      var closed = closingFence(open, src.slice(from, end));
-      if (closed) return src.slice(at, from + closed);
+  /** The fenced code blocks, [from, to] each; one that never closes runs to the end. */
+  function fencesIn(src) {
+    var fences = [];
+    var open = null;
+    var at = 0;
+    src.split('\n').forEach(function (line) {
+      if (open) {
+        var closed = closingFence(open, line);
+        if (closed) {
+          fences[fences.length - 1][1] = at + closed;
+          open = null;
+        }
+      } else {
+        var found = openingFence(line);
+        if (found) {
+          open = found.open;
+          fences.push([at + found.at, src.length]);
+        }
+      }
+      at += line.length + 1;
+    });
+    return fences;
+  }
+
+  function blank(src, from, to) {
+    return src.slice(0, from) + src.slice(from, to).replace(/[^\n]/g, '.') + src.slice(to);
+  }
+
+  /** Where code and maths are: { fences, spans, maths }, [from, to] each. What stands in a comment is no code of the text's. */
+  function codeIn(src, comments) {
+    var fences = fencesIn(src);
+    var rest = '';
+    var at = 0;
+    fences.concat(comments).sort(function (a, b) { return a[0] - b[0]; }).forEach(function (r) {
+      if (r[1] <= at) return;
+      rest += src.slice(at, Math.max(at, r[0])) + blank(src.slice(Math.max(at, r[0]), r[1]), 0, r[1]);
+      at = r[1];
+    });
+    rest += src.slice(at);
+    function all(pattern, letter) {
+      return Array.from(rest.matchAll(pattern)).filter(function (m) { return m[0][0] === letter && !/^`+$/.test(m[0]); })
+        .map(function (m) { return [m.index, m.index + m[0].length]; });
     }
-    return '';
+    return { fences: fences, spans: all(CODE_SPAN, '`'), maths: all(MATHS, '$') };
   }
 
-  /** Code, maths or an escape at `at`; '' when there is none. Maths on a line can't hold half a mark: two prices are not maths. */
-  function atomAt(src, at, line) {
-    var fence = fenceAt(src, at, line);
-    if (fence && !holdsHalf(fence.slice(fence.indexOf('\n')))) return fence;
-    var stray = /[`~]/.test(src[at]) && at - line < 4 ? AFTER_FENCE.exec(src.slice(line, line + 40)) : null;
-    if (stray) return stray[2];
-    ATOM.lastIndex = at;
-    var m = ATOM.exec(src);
-    if (!m) return '';
-    return /^\$(?!\$)/.test(m[0]) && holdsHalf(m[0].replace(/\$/g, ' ')) ? '' : m[0];
+  /** The first of the places that ends after `at`; they are in order, and none is over another. */
+  function firstAfter(places, at) {
+    var lo = 0;
+    var hi = places.length;
+    while (lo < hi) {
+      var mid = Math.floor((lo + hi) / 2);
+      if (places[mid][1] > at) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
   }
 
-  /**
-   * Whether the code (or escape) from `at` hides the closer of the mark that is open, and so is no code
-   * to the reviewer: the only closer, one with another mark after it, or a comment's, whose words are no code.
-   */
-  function hidesCloser(src, next, at, end, opener) {
-    var closer = CLOSES[opener];
-    var here = next(closer, at);
-    if (here === -1 || here >= end) return false;
-    if (opener === '{>>' || OPENS.test(src.slice(here, end))) return true;
-    var later = next(closer, end);
-    var another = next(opener, end);
-    return later === -1 || (another !== -1 && another < later);
+  /** Whether the mark is in one of these, or cuts one: it reaches into it and isn't all round it. */
+  function cuts(places, m) {
+    for (var i = firstAfter(places, m.start); i < places.length && places[i][0] < m.end; i += 1) {
+      if (places[i][0] < m.start || places[i][1] > m.end) return true;
+    }
+    return false;
   }
 
-  /** An opener or a closer at `at`; {{-- so --}} is a template's comment, and text. */
-  function edgeAt(src, at, next) {
-    EDGE.lastIndex = at;
-    var m = EDGE.exec(src);
-    if (!m || m[1] !== '{--' || src[at - 1] !== '{' || /\S/.test(src[at + 3] || '')) return m;
-    var close = next('--}', at + 3);
-    return close === -1 || src[close + 3] === '}' ? [m[0]] : m;
+  /** Whether a stretch, which may be empty, starts or ends inside one of the places and isn't all round it. */
+  function touches(places, stretch) {
+    for (var i = firstAfter(places, stretch.start); i < places.length && places[i][0] < stretch.end + 1; i += 1) {
+      var from = places[i][0];
+      var to = places[i][1];
+      var starts = from < stretch.start && stretch.start < to;
+      if (starts || (from < stretch.end && stretch.end < to)) return true;
+    }
+    return false;
   }
 
-  /** The app's own ghosted words, {~~so~~}, are no reviewer's: no ~> of their own. */
-  function isOwn(src, mark) {
+  function isIn(places, m) {
+    var first = places[firstAfter(places, m.start)];
+    return Boolean(first) && first[0] <= m.start && first[1] >= m.end;
+  }
+
+  /* The marks -------------------------------------------------------------------------------- */
+
+  /** What a mark says: the words before it and after it, or a comment. */
+  function meaning(src, m) {
+    var inner = src.slice(m.start + 3, m.end - 3);
+    if (m.open === '{>>') return { old: '', now: '', comment: inner };
+    if (m.open === '{++') return { old: '', now: inner };
+    if (m.open === '{--') return { old: inner, now: '' };
+    var arrow = inner.indexOf('~>');
+    return { old: inner.slice(0, arrow), now: inner.slice(arrow + 2) };
+  }
+
+  /** The app's own ghosted words, {~~so~~}, are no reviewer's: no ~> of their own, outside the marks `inside` them. */
+  function isOwn(src, mark, inside) {
     if (mark.open !== '{~~') return false;
     var at = mark.start + 3;
-    var said = mark.inside.map(function (m) {
+    var said = inside.map(function (m) {
       var before = src.slice(at, m.start);
       at = m.end;
       return before;
@@ -116,102 +149,180 @@
 
   /** How many of the reviewer's marks these are, those inside them counted. */
   function count(marks) {
-    return marks.reduce(function (n, m) { return n + (m.own ? 0 : 1) + count(m.inside); }, 0);
+    return marks.reduce(function (n, m) { return n + (m.own ? 0 : 1) + m.within; }, 0);
   }
 
-  /** The mark the closer `close` at `end` closes; one opened inside it and never closed makes it `crossed`. null when it closes none, or one with nothing in it, or a ghost of the writer's a mark starts in. */
-  function closeOne(src, open, close, end) {
-    var i = open.length - 1;
-    if (!open.waiting[close]) return null;
-    while (CLOSES[open[i].open] !== close) i -= 1;
-    if (i < open.length - 1 && close === '~~}' && src.slice(open[i].start, end).indexOf('~>') === -1) {
-      open.waiting[close] -= 1;
-      open.splice(i, 1);
-      return null;
+  /** The marks opened and not closed yet, innermost last. */
+  function pile(src) {
+    var open = [];
+    var waiting = {}; // how many wait for each closer
+
+    function drop(from, n) {
+      open.splice(from, n).forEach(function (m) { waiting[CLOSES[m.open]] -= 1; });
     }
-    open.slice(i).forEach(function (m) { open.waiting[CLOSES[m.open]] -= 1; });
-    var mark = Object.assign(open[i], { end: end, crossed: i < open.length - 1 });
-    open.length = i;
-    return end > mark.start + 6 ? mark : null;
+
+    return {
+      open: function (opener, at) {
+        open.push({ open: opener, start: at });
+        waiting[CLOSES[opener]] = (waiting[CLOSES[opener]] || 0) + 1;
+      },
+      /** Whether these letters at `at` are a brace of the words' and the only closer of the innermost mark. */
+      endsInBrace: function (text, at) {
+        var top = open[open.length - 1];
+        return Boolean(top) && text.slice(1) === CLOSES[top.open] && src.indexOf(CLOSES[top.open], at + 4) === -1;
+      },
+      /**
+       * The mark the closer `close` at `end` closes; one opened inside it and never closed makes it
+       * `crossed`. null when it closes none, or one with nothing in it, or a ghost of the writer's a mark starts in.
+       */
+      close: function (close, end) {
+        if (!waiting[close]) return null;
+        var i = open.length - 1;
+        while (CLOSES[open[i].open] !== close) i -= 1;
+        var mark = Object.assign(open[i], { end: end, crossed: i < open.length - 1 });
+        if (mark.crossed && close === '~~}' && src.slice(mark.start, end).indexOf('~>') === -1) {
+          drop(i, 1);
+          return null;
+        }
+        drop(i, open.length);
+        return end > mark.start + 6 ? mark : null;
+      }
+    };
   }
 
-  /** Whether half a mark is in some code or maths, its other half outside it: then that is no code to the reviewer. */
-  function holdsHalf(code) {
-    if (!HALF.test(code)) return false;
-    var at = 0;
-    var rest = find(code).marks.map(function (m) {
-      var before = code.slice(at, m.start);
-      at = m.end;
-      return before;
-    }).join(' ') + ' ' + code.slice(at);
-    return HALF.test(rest.replace(DASH, ''));
+  /** Whether the opener at `at` is a template's comment, {{-- so --}}. */
+  function isTemplates(src, at) {
+    if (src.slice(at - 1, at + 3) !== '{{--' || /\S/.test(src[at + 3] || '')) return false;
+    var close = src.indexOf('--}', at + 3);
+    return close === -1 || src[close + 3] === '}';
   }
 
-  /**
-   * Every mark that opens and closes, the outermost ones, in order: { marks, breaks, passed }. A mark is
-   * { open, start, end, inside, own, crossed }; `breaks` are the places of the blank lines outside code,
-   * `passed` counts the marks in maths, and `codes` are the code blocks with marks in them, { text, count }.
-   */
-  function find(src) {
-    var open = Object.assign([], { waiting: {} }); // the marks not closed yet, and how many wait for each closer
-    var next = finder(src);
-    var line = 0; // where the line `at` is on starts
-    var found = { marks: [], breaks: [], passed: 0, codes: [] };
-    var at = 0;
-
-    function top() { return open[open.length - 1]; }
+  /** Every mark that opens and closes, the outermost ones, in order, the comments among them, and the places of comments never closed: { marks, comments, unclosed }. */
+  function pair(src) {
+    var open = pile(src);
+    var found = { marks: [], comments: [], unclosed: [] };
 
     function closed(mark) {
-      var marks = found.marks;
-      while (marks.length && marks[marks.length - 1].start > mark.start) mark.inside.unshift(marks.pop());
-      mark.own = isOwn(src, mark);
-      marks.push(mark);
+      if (!mark) return;
+      var first = found.marks.length;
+      while (first && found.marks[first - 1].start > mark.start) first -= 1;
+      var inside = found.marks.splice(first);
+      mark.within = count(inside);
+      mark.own = isOwn(src, mark, inside);
+      mark.depth = 1 + inside.reduce(function (n, m) { return Math.max(n, m.depth); }, 0);
+      if (mark.depth > DEEPEST) mark.crossed = true;
+      mark.inside = (mark.own || mark.open === '{==') && !mark.crossed ? inside : [];
+      found.marks.push(mark);
     }
 
-    /** An edge read, unless it is a word in a comment. How far it goes. */
+    /** A comment is one paragraph's, and holds no other: its words are read whole. Where it ends. */
+    function comment(at) {
+      COMMENT.lastIndex = at;
+      var m = COMMENT.exec(src);
+      if (!m) {
+        found.unclosed.push(at);
+        return at + 3;
+      }
+      if (m[0].length > 6) {
+        closed({ open: '{>>', start: at, end: at + m[0].length, crossed: false });
+        found.comments.push([at, at + m[0].length]);
+      }
+      return at + m[0].length;
+    }
+
     function edge(m) {
-      var inComment = Boolean(top()) && top().open === '{>>';
-      if (m[1] && !inComment) {
-        open.push({ open: m[1], start: at, inside: [] });
-        open.waiting[CLOSES[m[1]]] = (open.waiting[CLOSES[m[1]]] || 0) + 1;
+      var at = m.index;
+      if (m[1] === '{>>') return comment(at);
+      if (m[1]) {
+        if (!isTemplates(src, at)) open.open(m[1], at);
+        return at + 3;
       }
-      var mark = m[2] && (!inComment || m[2] === '<<') ? closeOne(src, open, m[0], at + 3) : null;
-      if (mark) closed(mark);
-      return m[0].length;
+      if (m[2]) closed(open.close(m[0], at + 3));
+      else if (m[0][0] === '{' && open.endsInBrace(m[0], at)) return at + 1;
+      return at + m[0].length;
     }
 
-    function passOver(atom) {
-      if (atom[0] === '$') found.passed += count(find(atom.replace(/\$/g, ' ')).marks);
-      if (atom.indexOf('\n') === -1 || !/^ {0,3}[`~]/.test(atom)) return;
-      var text = atom.slice(atom.indexOf('\n') + 1, atom.lastIndexOf('\n'));
-      var n = count(find(text).marks);
-      if (n) found.codes.push({ text: text, count: n });
-    }
-
-    function step() {
-      var m = edgeAt(src, at, next);
-      if (m && top() && m[0].slice(1) === CLOSES[top().open] && next(CLOSES[top().open], at + 4) === -1) return 1; // words that end in a brace, then their closer
-      if (m) return edge(m);
-      var atom = atomAt(src, at, line);
-      if (atom && !(top() && hidesCloser(src, next, at, at + atom.length, top().open))) {
-        passOver(atom);
-        return atom.length;
-      }
-      BLANK.lastIndex = at;
-      if (BLANK.test(src)) found.breaks.push(at);
-      return 1;
-    }
-
-    while (at < src.length) {
-      var end = at + step();
-      var last = src.slice(at, end).lastIndexOf('\n');
-      if (last !== -1) line = at + last + 1;
-      at = end;
-    }
+    EDGE.lastIndex = 0;
+    for (var m = EDGE.exec(src); m; m = EDGE.exec(src)) EDGE.lastIndex = edge(m);
     return found;
   }
 
-  var WriteOnCriticMarks = { find: find, count: count };
+  function inCode(code, place) {
+    return touches(code.fences, place) || touches(code.spans, place);
+  }
+
+  /** One side of the text, 'old' or 'now', and noted in each mark where its words are in that. */
+  function settledPlaces(src, marks, side) {
+    var out = [];
+    var length = 0;
+    function put(words) {
+      out.push(words);
+      length += words.length;
+    }
+    (function each(list, lo, hi) {
+      list.forEach(function (m) {
+        put(src.slice(lo, m.start));
+        var start = length;
+        if (m.own) put('{~~');
+        if (m.own || m.open === '{==') each(m.inside, m.start + 3, m.end - 3);
+        else put(meaning(src, m)[side]);
+        if (m.own) put('~~}');
+        m[side] = { start: start, end: length };
+        lo = m.end;
+      });
+      put(src.slice(lo, hi));
+    })(marks, 0, src.length);
+    return out.join('');
+  }
+
+  /**
+   * What is in the text, as typed and as each side of it has it: { marks, breaks, fences, unclosed }. A mark is { open, start, end, inside, within,
+   * own, crossed, code }: `inside` the marks in a highlight or a ghost, `within` how many of the reviewer's any holds, `code` when it is in code or maths or cuts code; `breaks` are the blank lines
+   * outside code; `unclosed` counts the comments that never close, outside code.
+   */
+  function find(src) {
+    var found = pair(src);
+    var code = codeIn(src, found.comments);
+    var writersCode = codeIn(settledPlaces(src, found.marks, 'old'), []);
+    var theirCode = codeIn(settledPlaces(src, found.marks, 'now'), []);
+    (function each(marks) {
+      marks.forEach(function (m) {
+        m.code = cuts(code.fences, m) || cuts(code.spans, m) || isIn(code.maths, m) ||
+          inCode(writersCode, m.old) || inCode(theirCode, m.now);
+        each(m.inside);
+      });
+    })(found.marks);
+    var breaks = Array.from(src.matchAll(/\n[ \t]*(?=\n)/g), function (m) { return m.index; });
+    var beforeIt = 0; // how many of the marks end before the place asked of, which only goes on
+    function outside(at) {
+      while (beforeIt < found.marks.length && found.marks[beforeIt].end <= at) beforeIt += 1;
+      var last = found.marks[beforeIt - 1];
+      var there = last ? last.old.end + at - last.end : at;
+      return !isIn(code.fences, { start: at, end: at + 1 }) && !isIn(writersCode.fences, { start: there, end: there + 1 });
+    }
+    return {
+      marks: found.marks, fences: code.fences, breaks: breaks.filter(outside),
+      unclosed: found.unclosed.filter(function (at) { return !isIn(code.fences, { start: at, end: at + 1 }) && !isIn(code.spans, { start: at, end: at + 3 }); }).length
+    };
+  }
+
+  /** The text from `lo` to `hi` with the marks between them refused. */
+  function refused(src, lo, hi, marks) {
+    var out = '';
+    marks.forEach(function (m) {
+      if (m.own && !m.inside.length) return;
+      out += src.slice(lo, m.start) + without(src, m);
+      lo = m.end;
+    });
+    return out + src.slice(lo, hi);
+  }
+
+  /** The writer's words where a mark is. */
+  function without(src, m) {
+    return m.open === '{==' ? refused(src, m.start + 3, m.end - 3, m.inside) : m.own ? '{~~' + refused(src, m.start + 3, m.end - 3, m.inside) + '~~}' : meaning(src, m).old;
+  }
+
+  var WriteOnCriticMarks = { find: find, count: count, meaning: meaning, without: without };
 
   root.WriteOnCriticMarks = WriteOnCriticMarks;
   if (typeof module !== 'undefined' && module.exports) {

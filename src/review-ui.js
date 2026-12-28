@@ -36,7 +36,7 @@
     function follow() {
       open.forEach(function (review) {
         var doc = app.draftById(review.id);
-        if (doc) followOne(review, doc);
+        if (doc && review.read.changes) followOne(review, doc);
       });
     }
 
@@ -89,7 +89,7 @@
 
     /** A file's text read (`review`) and shown as the draft `doc`: its marks said, when it has any. `marked` is the same draft with them still marked. */
     function opened(doc, review, marked) {
-      if (CriticRead.found(review)) tell(doc, review, ReviewMarks.claim(doc.blocks, marked.blocks, Core));
+      if (CriticRead.found(review)) tell(doc, review, review.changes ? ReviewMarks.claim(doc.blocks, marked.blocks, Core) : []);
     }
 
     /** Pasted text with its marks read, and said once the words are in the draft. */
@@ -100,7 +100,7 @@
         setTimeout(function () {
           var doc = app.activeDoc();
           if (!doc || JSON.stringify(doc.blocks) === JSON.stringify(before)) return;
-          tell(doc, review, ReviewMarks.claimPasted(before, doc.blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core));
+          tell(doc, review, review.changes ? ReviewMarks.claimPasted(before, doc.blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core) : []);
         }, 0);
       }
       return review.text;

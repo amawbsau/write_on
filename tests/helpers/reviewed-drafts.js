@@ -37,22 +37,27 @@ function maker(seed) {
     return text + pick(['', '\n']);
   }
 
+  /** Whether this draft may have a loose fence or backtick added, which would leave it open what is code. */
+  var ticks = true;
   function added() {
-    return some([
+    return some(!ticks ? ['W', ' W', 'W W ', '\n\nW', '# W', '- W\n', 'W || W', 'W } W', '---', ' '] : [
       'W', 'W W', ' W', 'W ', '\n\nW', 'W\n\n', '# W', '- W\n', '\n- W', 'W || W', 'W } W', '```\nW\n```', '\n```\nW\n```\n', '> W',
       '| W | W |\n|---|---|\n', '---', ' ', '1. W\n2. W\n', 'W`', '$W'
     ]);
   }
 
   function comment() {
-    return { lit: '{>>' + some(['W', 'W W?', 'W | W', 'W\nW', '[W] W', 'W ] W', '`W W', '# W']) + '<<}', old: '', now: '' };
+    return { lit: '{>>' + some(['W', 'W W?', 'W | W', 'W\nW', '[W] W', 'W ] W', ticks ? '`W W' : 'W', '# W']) + '<<}', old: '', now: '' };
   }
 
-  /** Whether a place is in what no reviewer's mark starts or ends in: code, a hard break, half of a ghost's own marks. */
-  function closedTo(text) {
-    var shut = Array.from(text.matchAll(/^(```|~~~)[^]*?^\1$|`[^`\n]+`|\\\n|\{~~|~~\}/gm));
-    return function (i) { return shut.some(function (m) { return i > m.index && i < m.index + m[0].length; }); };
+  function inside(text, pattern) {
+    var places = Array.from(text.matchAll(pattern));
+    return function (i) { return places.some(function (m) { return i > m.index && i < m.index + m[0].length; }); };
   }
+  /** Whether a place is in what no reviewer's mark starts or ends in: a hard break, half of a ghost's own marks. */
+  function closedTo(text) { return inside(text, /\\\n|\{~~|~~\}/g); }
+  /** Whether a place is in code. */
+  function codeOf(text) { return inside(text, /^(```|~~~)[^]*?^\1$|`[^`\n]+`/gm); }
 
   /** Where a mark may start or end: each place, the start of a line and either side of a block's own mark four times over. */
   function placesIn(text) {
@@ -86,10 +91,13 @@ function maker(seed) {
     ends.sort(function (a, b) { return a - b; });
     var parts = [];
     var at = 0;
+    var inCode = codeOf(text);
     for (var k = 0; k < ends.length; k += 2) {
       var end = next(3) && holds(text.slice(ends[k], ends[k + 1])) ? ends[k + 1] : ends[k];
       if (text[ends[k]] === '}') end = ends[k];
-      parts.push(text.slice(at, ends[k]), markRound(text.slice(ends[k], end), deeper));
+      var mark = markRound(text.slice(ends[k], end), deeper);
+      mark.code = !ticks && (inCode(ends[k]) || inCode(end));
+      parts.push(text.slice(at, ends[k]), mark);
       if (next(5) === 0) parts.push(comment());
       at = end;
     }
@@ -98,7 +106,8 @@ function maker(seed) {
 
   return function () {
     words = 0;
-    return marked(draft(), true);
+    ticks = next(3) > 0;
+    return marked(draft() + '\n\nThe end.', true);
   };
 }
 
@@ -120,20 +129,40 @@ function isLeft(part, given, out) {
   return n === 0 ? false : n === times(given, typed(part)) ? true : undefined;
 }
 
-/** What reading `given` as `out` left as typed: { count, old, now }, the sides with those marks in them. null when there is no telling. */
-function sidesOf(parts, given, out) {
-  var all = { count: 0, old: '', now: '' };
-  function allIn(list) { return list.reduce(function (n, p) { return n + (typeof p === 'string' ? 0 : 1 + allIn(p.inside || [])); }, 0); }
+/** The marks of the draft left as typed, outermost only; null when there is no telling. */
+function leftIn(parts, given, out) {
+  var left = [];
   var told = parts.every(function (part) {
-    var left = typeof part === 'string' ? false : isLeft(part, given, out);
-    if (left === undefined) return false;
-    var said = part.inside && !left ? sidesOf(part.inside, given, out) : { count: left ? allIn([part]) : 0, old: part.old, now: part.now };
-    if (!said) return false;
-    all.count += said.count;
-    ['old', 'now'].forEach(function (side) { all[side] += typeof part === 'string' || left ? typed(part) : said[side]; });
-    return true;
+    var is = typeof part === 'string' ? false : isLeft(part, given, out);
+    if (is) left.push(part);
+    var within = !is && part.inside ? leftIn(part.inside, given, out) : [];
+    if (within) left = left.concat(within);
+    return is !== undefined && Boolean(within);
   });
-  return told ? all : null;
+  return told ? left : null;
+}
+
+function countOf(parts) {
+  return parts.reduce(function (n, p) { return n + (typeof p === 'string' ? 0 : 1 + countOf(p.inside || [])); }, 0);
+}
+
+/** One side of the draft, 'old' or 'now', the marks in `left` as typed, those in `moved` the writer's words. */
+function sideOf(parts, side, left, moved) {
+  return parts.map(function (part) {
+    if (typeof part === 'string' || left.indexOf(part) !== -1) return typed(part);
+    var as = moved && moved.indexOf(part) !== -1 ? 'old' : side;
+    return part.inside ? sideOf(part.inside, as, left, moved) : part[as];
+  }).join('');
+}
+
+/** The marks that could be the ones moved, `n` marks in all: each choice as [those that stay, those that moved]. */
+function choices(left, n) {
+  var out = [];
+  for (var bits = 0; bits < 1 << left.length; bits += 1) {
+    var moved = left.filter(function (_, i) { return bits & (1 << i); });
+    if (countOf(moved) === n) out.push([left.filter(function (_, i) { return !(bits & (1 << i)); }), moved]);
+  }
+  return out;
 }
 
 /** Each block as it is stored, but for its id. `noted`: the notes made for the reviewer are taken out, and a paragraph or quote of nothing else. */
@@ -157,27 +186,71 @@ function saved(blocks, noted) {
   return md.replace(/[ \t]+/g, ' ').replace(/^ | $/gm, '').replace(/\n{3,}/g, '\n\n');
 }
 
+function bare(b) { return JSON.stringify([b.type, b.ghosted, Boolean(b.fullwidth), b.variants]); }
+
+/** Whether the blocks `meant` are all in `real`, in order. `real` has more: the marks on lines of their own. */
+function allIn(real, meant) {
+  var at = 0;
+  real.forEach(function (b) { if (at < meant.length && b === meant[at]) at += 1; });
+  return at === meant.length;
+}
+
+/** The real blocks with the notes made for the reviewer taken out, as bare() has them. */
+function bareOf(blocks) {
+  var plain = stored(blocks, true);
+  return plain === '[nothing]' ? [] : plain.split('\n').map(function (line) { return bare(JSON.parse(line)); });
+}
+
+/** A block of the writer's no mark touches that isn't there any more as the block it was: its lines are in the draft whole, and `meant` has it so. */
+function lostKind(parts, meant, real) {
+  var given = parts.map(function (p) { return typeof p === 'string' ? p : '\uE000'; }).join('');
+  var has = real.map(bare);
+  return meant.filter(function (b) {
+    if (!/^(?:code|table|h\d)$/.test(b.type) || b.ghosted || b.fullwidth || b.variants.length > 1) return false;
+    var lines = Core.writeBlocks([b]).trim();
+    return ('\n' + given + '\n').replace(/\n\uE000/g, '\uE000').indexOf('\n' + lines + '\n') !== -1 && has.indexOf(bare(b)) === -1;
+  }).map(bare)[0];
+}
+
 /**
  * What is wrong with a reading (`review`) of the draft `parts`: '' when Refuse all leaves the writer's
- * text and Take all the reviewer's, in the blocks as they are stored and in the .md they are saved as,
- * with each mark left as typed counted; null when there is no telling.
+ * text and Take all the reviewer's, in the blocks as they are stored and in the .md they are saved as;
+ * each mark left as typed counted, one in code never read, and every block no mark is in the kind it
+ * was. null when there is no telling.
  */
 function faultIn(parts, review) {
   var given = textOf(parts);
-  var want = sidesOf(parts, given, review.text);
-  if (!want) return null;
-  if (want.count !== review.plain) return 'counts ' + review.plain + ' left, not ' + want.count;
+  var left = leftIn(parts, given, review.text);
+  if (!left || left.length > 8) return null;
+  if (countOf(left) !== review.plain) return 'counts ' + review.plain + ' left, not ' + countOf(left);
+  var alone = countOf(parts) === 1; // another mark could change what is code
+  var read = parts.filter(function (p) { return alone && p.code && left.indexOf(p) === -1; })[0];
+  if (read) return 'read in code: ' + typed(read);
   var blocks = Core.parseWorkingMarkdown(review.text).blocks;
   var held = Marks.claim(blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core);
   if (Marks.count(held) !== review.changes) return 'knows ' + Marks.count(held) + ' of ' + review.changes + ' changes';
   return ['old', 'now'].map(function (side) {
     var real = Marks.settle(blocks, held, side === 'now', Core).blocks;
-    var meant = Core.parseWorkingMarkdown(want[side]).blocks;
-    var nothing = meant.length === 1 && meant[0].type === 'p' && !meant[0].variants.join('');
-    var same = nothing ? /^\[nothing\]$|"variants":\[""\]/.test(stored(real, true)) : stored(real, true) === stored(meant, false);
-    if (!same) return side + ': ' + stored(real, true) + '\n not ' + stored(meant, false);
-    return saved(real, true) === saved(meant, false) ? '' : side + ' saved: ' + JSON.stringify(saved(real, true)) + '\n not ' + JSON.stringify(saved(meant, false));
+    var fault = review.moved ? movedFault(parts, side, left, review, real) : sideFault(sideOf(parts, side, left), real);
+    var lost = side === 'old' && lostKind(parts, Core.parseWorkingMarkdown(sideOf(parts, side, [])).blocks, real);
+    return (fault || lost) && side + ': ' + (fault || 'the writer\'s block is another kind: ' + lost);
   }).filter(Boolean).join('\n');
+}
+
+function movedFault(parts, side, left, review, real) {
+  var has = bareOf(real);
+  var good = choices(left, review.moved).some(function (c) {
+    return allIn(has, Core.parseWorkingMarkdown(sideOf(parts, side, c[0], c[1])).blocks.filter(function (b) { return b.type !== 'p' || b.variants.join(''); }).map(bare));
+  });
+  return good ? '' : 'moved, not all there: ' + has.join('\n');
+}
+
+function sideFault(want, real) {
+  var meant = Core.parseWorkingMarkdown(want).blocks;
+  var nothing = meant.length === 1 && meant[0].type === 'p' && !meant[0].variants.join('');
+  if (nothing && /^\[nothing\]$|"variants":\[""\]/.test(stored(real, true))) return '';
+  if (stored(real, true) !== stored(meant, false)) return stored(real, true) + '\n not ' + stored(meant, false);
+  return saved(real, true) === saved(meant, false) ? '' : 'saved ' + JSON.stringify(saved(real, true)) + '\n not ' + JSON.stringify(saved(meant, false));
 }
 
 module.exports = { maker: maker, textOf: textOf, faultIn: faultIn };

@@ -157,8 +157,8 @@ test('the writer\'s own ghost of the same words is not said to be left; it is, t
 test('marks that can\'t be read are as typed on the page, and the notice counts them, round code and at a block\'s mark', async function () {
   var ctx = await open();
   await openFile(ctx, '{>>c<<}# Title\n\nPlain {quick||{==fast==}}.\n\n```\nx\n```{>>why<<}');
-  assert.deepEqual(variants(ctx), ['{>>c<<}# Title', 'Plain {quick||{==fast==}}.', 'x\n```{>>why<<}']);
-  assert.equal(said(ctx), 'A reviewer’s marks are in this draft. 3 marks couldn’t be read, so they are in the text as typed.');
+  assert.deepEqual(variants(ctx), ['{>>c<<}# Title', 'Plain {quick||{==fast==}}.', 'x', '{>>why<<}']);
+  assert.equal(said(ctx), 'A reviewer’s marks are in this draft. 3 marks couldn’t be read, so they are in the text as typed. 1 of them was moved to lines of its own, so that what is around stays as it was.');
   assert.deepEqual(labels(ctx), ['Close']);
   await press(ctx, 'Close');
   await openFile(ctx, '# Title\n\n- {++new++}\n- b\n');

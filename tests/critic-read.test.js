@@ -44,7 +44,7 @@ test('what is not a mark in balance is text, exactly as typed', function () {
   [
     '', 'Plain.\r\n', '{a || >b} and {~~gone~~}.\n', '{ + + }\n', '{++++} {>><<}',
     'In 1990{--}1995 and 2000{--}2005.', 'a {==} b {==} c', 'x {++} y {++} z {>>} w {~~} v {~~}', '{{-- a template --}}',
-    'An {++ open mark.\n', 'closed ++} --} ~~} <<} ==}', 'A {-- b {++ c {>> e'
+    'An {++ open mark.\n', 'closed ++} --} ~~} <<} ==}', 'A {-- b {++ c'
   ].forEach(function (md) {
     var r = read(md);
     assert.equal(r.text, md);
@@ -52,7 +52,7 @@ test('what is not a mark in balance is text, exactly as typed', function () {
     assert.equal(Read.found(r), false, md);
   });
   assert.equal(read(null).text, '');
-  ['A {++ b {-- c ++} d', 'A {-- b {++ c --} d {>> e', 'a \uE010 b {++c++}'].forEach(function (md) {
+  ['A {++ b {-- c ++} d', 'A {-- b {++ c --} d', 'a \uE010 b {++c++}'].forEach(function (md) {
     assert.deepEqual([read(md).text, read(md).plain], [md, 1], 'one that closes over an open one is counted, as is one beside the app\'s own marks');
   });
   assert.equal(text('A {++ b {++c++} d 1990{--}95 {--e--}'), 'A {++ b { || >c} d 1990{--}95 {~~e~~}', 'a mark in balance beside them is read');
@@ -67,11 +67,10 @@ test('code, maths, escapes and what is under the draft are not read', function (
   assert.equal(text('```\n{++a++}\n```\n{++b++}\n\n<!-- overflow -->\n\n{++c++}\n'), '```\n{++a++}\n```\n{ || >b}\n\n<!-- overflow -->\n\n{++c++}\n');
   assert.equal(text('It costs {~~$5~>$6~~} or `x` ```.'), 'It costs {$5 || >$6} or `x` ```.');
   assert.equal(text('It costs {--$5--} and {++$x++} now.'), 'It costs {~~$5~~} and { || >$x} now.', 'two prices are not maths');
-  assert.equal(text('{--see `--}` here--} now'), '{~~see `--}` here~~} now', 'a closer in code closes nothing');
   assert.equal(text('{--a\n\n```\n--}\n```\n\nb'), '{--a\n\n```\n--}\n```\n\nb');
-  [['`{++a++}`', 0], ['```\n{++a++}\n```', 0], ['\\{++a++}', 0], ['$$\n{--a--}\n$$', 1], ['$x = {~~2~>3~~}$', 1], ['$x^{++}$', 0], ['Body.\n\n<!-- overflow -->\n\n{++a card++}\n', 1],
+  [['`{++a++}`', 1], ['```\n{++a++}\n```', 1], ['\\{++a++}', 0], ['$$\n{--a--}\n$$', 1], ['$x = {~~2~>3~~}$', 1], ['$x^{++}$', 0], ['Body.\n\n<!-- overflow -->\n\n{++a card++}\n', 1],
     ['Body.\n\n<!-- overflow-notes -->\n\n{>>a card<<}\n', 1]].forEach(function (c) {
-    assert.equal(read(c[0]).plain, c[1], 'in code it is no mark; in maths and the Overflow it is one, counted: ' + c[0]);
+    assert.equal(read(c[0]).plain, c[1], 'in code, in maths and in the Overflow it is counted: ' + c[0]);
   });
 });
 
@@ -124,31 +123,29 @@ test('a mark that can\'t be read, or holds others, is left as typed and counted,
     ['{--Before.\n\n---\n\nAfter.--}', 1], ['{~~| a |\n|---|~>Words.~~}', 1], ['{++\n```\ncode\n```\n++}', 1],
     ['{++# ++}Costs this year', 1], ['{~~# ~>## ~~}Head', 1], ['{--> --}Quoted', 1], ['{--# --}Title', 1], ['{++- ++}item', 1], ['{~~- ~>1. ~~}item', 1],
     ['{++    ++}- item', 1], ['a\n{++b++}\nc', 1], ['So {~~one.\n\nTwo.~>three.~~}', 1],
-    ['{++\n```\n{--code--}\n```++}', 1], ['{==\n```\ncode\n```\n==}', 1],
+    ['{++\n```\n{--code--}\n```++}', 2], ['{==\n```\ncode\n```\n==}', 1],
     ['End.{++\n\nNew.\n\n++}Next', 1], ['one{--\n\n--}two', 1],
     ['{++a {--b--} c++}', 2], ['{--a {>>b<<} c {++d++}--}', 3],
     ['{a || {++b++}} x', 1], ['^[n {++b++}] {>>c<<}', 1], ['{~~gone {++x++}~~}', 1], ['{>> <<} a', 1], ['A line\\{--\nand more--} b', 1], ['## {++New++}', 1]
   ].forEach(function (c) {
     var r = read(c[0]);
     assert.equal(r.plain, c[1], c[0]);
-    assert.equal(r.text.indexOf(c[0].replace(/ \{>>c<<\}$/, '')), 0, 'as typed: ' + r.text);
+    assert.ok(r.text.indexOf(c[0].replace(/ \{>>c<<\}$/, '')) !== -1, 'as typed: ' + r.text);
   });
   var lit = read('It is {==some {++new++} text==}{>>c<<}.');
   assert.equal(lit.text, 'It is some { || >new} text[c]{.marginnote}.', 'marks in a highlight are read');
   assert.deepEqual([lit.changes, lit.comments, lit.plain], [1, 1, 0]);
   assert.equal(settled('[l {++b++}](http://x.y)', true), '[l b](http://x.y)', 'part of a link');
   var after = read('One {++1++}.\n\n{++```js\ncode\n```++}\n\nTwo {--2--}.');
-  assert.equal(after.text, 'One { || >1}.\n\n{++```js\ncode\n```++}\n\nTwo {--2--}.', 'typed so, the code runs on: what is before it is read, the rest counted');
-  assert.deepEqual([after.changes, after.plain], [1, 2]);
-  assert.equal(read('```\na\n```\n\n{++```++} {++b++}').plain, 1);
+  assert.deepEqual([after.changes, after.plain, after.moved], [2, 1, 1], 'typed so, the code would run on: it is moved, and the marks after it are read');
+  assert.equal(read('```\na\n```\n\n{++```++} {++b++}').plain, 2, 'in code once the first is taken');
   assert.equal(text('{>>two\nlines ] and {++ here<<}'), '[two lines ) and {++ here]{.marginnote}');
 });
 
 test('the app\'s own export, read back, is the draft it was made from', function () {
   [
     '# Review\n\nThe plan is {quick || >fast} and {~~very~~} cheap[Says who?]{.marginnote}.\n',
-    'A {quick || >fast || rapid} plan, { || >very} big.\n',
-    'A {fast || >quick || rapid || swift} plan.\n',
+    'A {quick || >fast} plan, { || >very} big.\n',
     '## {~~Gone~~} title\n\n- one {a || >b}\n- {~~two~~}\n\n> {c || >d} said\n',
     '| Name | Role |\n|---|---|\n| {Ann || >Bea} | {~~cook~~} |\n'
   ].forEach(function (md) {
@@ -157,13 +154,11 @@ test('the app\'s own export, read back, is the draft it was made from', function
     assert.equal(Critic.markdown(back, Core), out, out);
     assert.equal(Core.serializeWorkingMarkdown(back), Core.serializeWorkingMarkdown(Core.parseWorkingMarkdown(md)));
   });
-  assert.equal(text('x{>>Another take: y<<}'), 'x[Another take: y]{.marginnote}', 'only straight after a take');
-  assert.equal(text('{~~a~>b~~}{>>Another take: c } d<<}'), '{a || >b}[Another take: c } d]{.marginnote}', 'a take that can\'t be one is a note');
+  assert.equal(text(Critic.markdown(Core.parseWorkingMarkdown('A {quick || >fast || rapid} plan.\n'), Core)), 'A {quick || >fast}[Another take: rapid]{.marginnote} plan.\n', 'a third take is a note');
 });
 
 test('a comment or a highlight never costs a block its kind: one that would is left as typed, and counted', function () {
-  ['3.\n{>>c<<}', '-\n{==b==}', '{>>c<<}# Title', '{>>c<<}- item', '{>>c<<}> quote', '---{>>c<<}', '{==# ==}Title', '#{>>c<<} Title', '{>>c<<}\n| a | b |\n|---|---|\n| c | d |', '{>>c<<}```js\nx\n```', '```\nx\n```{>>c<<}',
-    'a\n{>>c<<}\nb', '1. a\n\n{>>c<<}\n\n2. b', ':::ghost\n{>>c<<}\n:::', 'Said {quick || {>>c<<}fast}.', '| a | b |\n|---|---|\n| c{>>x | y<<} | d |', '[Some {>>c<<}words]{.newthought} here'].forEach(function (md) {
+  ['3.\n{>>c<<}', '-\n{==b==}', '{>>c<<}# Title', '{>>c<<}- item', '{>>c<<}> quote', '---{>>c<<}', '{==# ==}Title', '#{>>c<<} Title',     'a\n{>>c<<}\nb', '1. a\n\n{>>c<<}\n\n2. b', ':::ghost\n{>>c<<}\n:::', 'Said {quick || {>>c<<}fast}.', '| a | b |\n|---|---|\n| c{>>x | y<<} | d |', '[Some {>>c<<}words]{.newthought} here'].forEach(function (md) {
     assert.deepEqual([read(md).text, read(md).plain, read(md).comments], [md, 1, 0]);
   });
   var all = read('{>>All of it<<}\n\n# {>>a<<}Title{>>b<<}\n\n- {>>c<<}item\n> q{==w==}\n\n{>>d<<}\n```\nx\n```\n');
@@ -175,9 +170,9 @@ test('marks round a code block and straight after one are read, or counted', fun
   [
     ['A\n\n{++\n```js\ncode\n```\n++}\n\n{--y--}', 'A\n\n{++\n```js\ncode\n```\n++}\n\n{~~y~~}', 1],
     ['```\nx\n```{++\n\nNew paragraph.++}', '```\nx\n```\n\n{ || >New paragraph.}', 0],
-    ['```\nx\n```{>>why<<}\n\nB {--b--}', '```\nx\n```{>>why<<}\n\nB {--b--}', 2],
-    ['{++a++}```\nx\n```\n\nB {--b--}\n\n```\ny\n```', '{++a++}```\nx\n```\n\nB {--b--}\n\n```\ny\n```', 2],
-    ['{++a++}```\nx\n```{++```\ny\n```++}', '{++a++}```\nx\n```{++```\ny\n```++}', 2],
+    ['```\nx\n```{>>why<<}\n\nB {--b--}', '```\nx\n```\n\n{>>why<<}\n\n\n\nB {~~b~~}', 1],
+    ['{++a++}```\nx\n```', '\n\n{++a++}\n\n```\nx\n```', 1],
+    ['A\n\n```\nx\n```{++```\ny\n```++}', 'A\n\n```\nx\n```\n\n````\n{++```\ny\n```++}\n````\n\n', 1],
     ['Never closed\n\n```\nx {++a++}', 'Never closed\n\n```\nx {++a++}', 1]
   ].forEach(function (c) {
     assert.deepEqual([text(c[0]), read(c[0]).plain], [c[1], c[2]]);
@@ -240,10 +235,54 @@ test('a long text of marks that never close is read at once, and so is one of ma
   var held = Marks.claim(blocks, blocksOf(long.marked), Core);
   assert.equal(Marks.count(Marks.follow(held, [Object.assign({}, blocks[0], { variants: ['x' + blocks[0].variants[0]] })], Core)), 5000, 'and followed');
   var never = read('{++```js\ncode\n```++}\n\n' + new Array(501).join('One {++two++} three.\n\n'));
-  assert.deepEqual([never.changes, never.plain], [0, 501], 'swallowed by code left open');
+  assert.deepEqual([never.changes, never.plain, never.moved], [500, 1, 1], 'nothing is swallowed by code left open');
+  assert.equal(read(new Array(3001).join('{++') + 'x' + new Array(3001).join('++}')).plain, 3000, 'one in another, however deep');
+  assert.equal(read(new Array(101).join('{==') + 'x' + new Array(101).join('==}')).plain, 100);
   assert.equal(read('{++a' + new Array(50001).join(' ') + 'b++}' + new Array(50001).join(' ') + '{--c--}').changes, 2);
   assert.equal(read('{++ ' + new Array(20001).join('` \\ $ ')).plain, 0);
   assert.ok(Date.now() - from < 8000);
+});
+
+test('a comment that never closes is counted and costs nothing after it', function () {
+  var open = read('A{>>note<} end.\n\n## H\n\nMore {++x++}.');
+  assert.deepEqual([open.text, open.changes, open.plain], ['A{>>note<} end.\n\n## H\n\nMore { || >x}.', 1, 1]);
+  var later = read('A{>>note<} end.\n\n## H\n\nMore{>>why<<}.');
+  assert.deepEqual([later.text, later.comments, later.plain], ['A{>>note<} end.\n\n## H\n\nMore[why]{.marginnote}.', 1, 1], 'not closed by a later one\'s end');
+  var gap = read('A{>>one\n\ntwo<<} b {--c--}');
+  assert.deepEqual([gap.text, gap.plain], ['A{>>one\n\ntwo<<} b {~~c~~}', 1], 'nor across a blank line');
+});
+
+test('a mark left as typed never changes the kind of the writer\'s other blocks: it goes on lines of its own, and is said to have moved', function () {
+  function kinds(md) { return blocksOf(read(md).text).map(function (b) { return b.type; }); }
+  [
+    ['{>>c<<}\n| a | b |\n|---|---|\n| c | d |\n\nAfter.', ['p', 'table', 'p'], '{>>c<<}'],
+    ['```\nx\n```{>>why<<}\n\n# After {--b--}', ['code', 'p', 'h1'], '{>>why<<}'],
+    ['```\nx\n```{>>why<<}', ['code', 'p'], '{>>why<<}'],
+    ['A\n\n{++```js\ncode\n```++}\n\nB {--b--}', ['p', 'code', 'p'], '{++```js\ncode\n```++}'],
+    ['{++\n```\ncode++}\n\n- d', ['code', 'ul'], '{++\n```\ncode++}'],
+    ['{>>\n<<}\n---\n\nb', ['p', 'hr', 'p'], '{>>\n<<}']
+  ].forEach(function (c) {
+    var r = read(c[0]);
+    assert.deepEqual(kinds(c[0]), c[1], r.text);
+    assert.ok(r.text.indexOf(c[2]) !== -1, 'every letter of it: ' + r.text);
+    assert.deepEqual([r.plain, r.moved], [1, 1], c[0]);
+  });
+  assert.equal(read('```\nx\n```{>>why<<}\n\nB {--b--}').changes, 1, 'and what is after it is read');
+  assert.equal(read('{>>c<<}# Title').moved, 0, 'its own block is left as typed');
+});
+
+test('a comment is a margin note, whatever its words', function () {
+  assert.equal(text('{~~quick~>fast~~}{>>Another take: I would cut this<<}'), '{quick || >fast}[Another take: I would cut this]{.marginnote}');
+});
+
+test('a mark in code, or that cuts code, is left as typed and counted', function () {
+  [
+    ['`npm {--i--}{++install++}`', 2], ['`foo{--`--}', 1], ['```js{--\nw3\n\nw4\n```--}w8', 1], ['`{==`{++,++}==}', 2], ['`{++a++}`', 1], ['```\n{++a++}\n```\n\nb', 1],
+    ['{--see `--}` here--} now', 1], ['`a\n{++b++} c`', 1], ['a {++b `c++} d`', 1]
+  ].forEach(function (c) {
+    assert.deepEqual([text(c[0]), read(c[0]).plain, read(c[0]).changes], [c[0], c[1], 0]);
+  });
+  assert.equal(text('Use {++`npm`++} {--or `yarn`--}{>>a ` tick<<} `x`.'), 'Use { || >`npm`} {~~or `yarn`~~}[a ` tick]{.marginnote} `x`.', 'code whole in a mark is read');
 });
 
 test('it is said in plain words', function () {
@@ -254,6 +293,12 @@ test('it is said in plain words', function () {
   assert.match(said(2, 0, 2, 0), /2 additions no take can hold are ghosted/);
   assert.match(Read.words({ changes: 3, comments: 0, ghosted: 0, plain: 0 }, 1), /click one to choose\. 1 can’t be told from your own marks now, so Take all and Refuse all leave it for you to choose\.$/);
   assert.match(Read.words({ changes: 3, comments: 0, ghosted: 0, plain: 0 }, 2), / 2 can’t .* leave them for you/);
+  function moved(n, of) { return Read.words({ changes: 0, comments: 0, ghosted: 0, plain: of, moved: n }).split('as typed.')[1]; }
+  assert.equal(moved(1, 1), ' It was moved to lines of its own, so that what is around stays as it was.');
+  assert.equal(moved(2, 2), ' They were moved to lines of their own, so that what is around stays as it was.');
+  assert.equal(moved(1, 2), ' 1 of them was moved to lines of its own, so that what is around stays as it was.');
+  assert.equal(moved(2, 3), ' 2 of them were moved to lines of their own, so that what is around stays as it was.');
+  assert.equal(moved(0, 3), '');
   assert.equal(Read.settledWords(3, true, 0), 'Took 3 changes');
   assert.equal(Read.settledWords(1, false, 2), 'Refused 1 change; 2 changes are left for you to choose');
   assert.equal(Read.settledWords(0, true, 1), '1 change is left for you to choose');

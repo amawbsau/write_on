@@ -32,6 +32,7 @@ var SOURCE_SCRIPTS = [
   'critic-markup.js',
   'review-marks.js',
   'critic-marks.js',
+  'critic-place.js',
   'critic-read.js',
   'thesaurus-data.js',
   'thesaurus.js',
