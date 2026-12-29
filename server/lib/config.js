@@ -30,12 +30,12 @@ function isBareOrigin(url) {
 /** The origin passkeys and cookies are bound to: scheme, host and port, nothing more. */
 function parseOrigin(raw, port, production, problems) {
   if (raw === undefined) {
-    if (production) problems.push('WRITE_ON_ORIGIN must be set in production, e.g. https://keepwriti.ng');
+    if (production) problems.push('WRITE_ON_ORIGIN must be set in production, e.g. https://drafti.ng');
     return 'http://localhost:' + port;
   }
   var url = URL.canParse(raw) ? new URL(raw) : null;
   if (!url || !isBareOrigin(url)) {
-    problems.push('WRITE_ON_ORIGIN must be an origin such as https://keepwriti.ng, not "' + raw + '"');
+    problems.push('WRITE_ON_ORIGIN must be an origin such as https://drafti.ng, not "' + raw + '"');
     return raw;
   }
   if (url.protocol === 'http:' && LOCAL_HOSTS.indexOf(url.hostname) === -1) {
@@ -126,7 +126,7 @@ function parsePagesDomain(raw, origin, problems) {
   var domain = raw.toLowerCase();
   var host = URL.canParse(origin) ? new URL(origin).hostname : '';
   var ok = (domain === 'localhost' || DOMAIN.test(domain)) && (host === domain || host.endsWith('.' + domain));
-  if (!ok) problems.push('WRITE_ON_PAGES_DOMAIN must be a host name that is the origin\'s host or a parent of it, e.g. keepwriti.ng, not "' + raw + '"');
+  if (!ok) problems.push('WRITE_ON_PAGES_DOMAIN must be a host name that is the origin\'s host or a parent of it, e.g. drafti.ng, not "' + raw + '"');
   return domain;
 }
 

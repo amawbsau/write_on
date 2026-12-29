@@ -19,7 +19,7 @@ function directives(csp) {
 }
 
 test('the page may talk only to its own origin', function () {
-  var csp = directives(securityHeaders('https://keepwriti.ng')['Content-Security-Policy']);
+  var csp = directives(securityHeaders('https://drafti.ng')['Content-Security-Policy']);
   assert.deepEqual(csp['default-src'], ["'self'"]);
   assert.deepEqual(csp['connect-src'], ["'self'"]);
   assert.deepEqual(csp['object-src'], ["'none'"]);
@@ -29,7 +29,7 @@ test('the page may talk only to its own origin', function () {
 });
 
 test('styles, data: fonts and pasted images still work', function () {
-  var csp = directives(securityHeaders('https://keepwriti.ng')['Content-Security-Policy']);
+  var csp = directives(securityHeaders('https://drafti.ng')['Content-Security-Policy']);
   assert.deepEqual(csp['script-src'], ["'self'", "'unsafe-inline'"]);
   assert.deepEqual(csp['style-src'], ["'self'", "'unsafe-inline'"]);
   assert.deepEqual(csp['font-src'], ["'self'", 'data:']);
@@ -37,7 +37,7 @@ test('styles, data: fonts and pasted images still work', function () {
 });
 
 test('no sniffing, no referrer, no framing, its own browsing context', function () {
-  var h = securityHeaders('https://keepwriti.ng');
+  var h = securityHeaders('https://drafti.ng');
   assert.equal(h['X-Content-Type-Options'], 'nosniff');
   assert.equal(h['Referrer-Policy'], 'no-referrer');
   assert.equal(h['X-Frame-Options'], 'DENY');
@@ -47,7 +47,7 @@ test('no sniffing, no referrer, no framing, its own browsing context', function 
 });
 
 test('HTTPS is held for two years once served over it, never on plain http', function () {
-  assert.equal(securityHeaders('https://keepwriti.ng')['Strict-Transport-Security'], 'max-age=63072000; includeSubDomains');
+  assert.equal(securityHeaders('https://drafti.ng')['Strict-Transport-Security'], 'max-age=63072000; includeSubDomains');
   assert.equal('Strict-Transport-Security' in securityHeaders('http://localhost:8080'), false);
 });
 
@@ -56,7 +56,7 @@ function hashOf(text) { return "'sha256-" + crypto.createHash('sha256').update(t
 test('the app\'s page runs only the scripts it came with, and one from its own origin; the rest of its policy is every response\'s', function () {
   var own = directives(headers.pagePolicy(Buffer.from('<head><script>one("é $&");</script></head><script type="module">\r\ntwo()\r</script>')));
   assert.deepEqual(own['script-src'], ["'self'", hashOf('one("é $&");'), hashOf('\ntwo()\n')], 'each as a browser reads it, its lines ended by one \\n');
-  var every = directives(securityHeaders('https://keepwriti.ng')['Content-Security-Policy']);
+  var every = directives(securityHeaders('https://drafti.ng')['Content-Security-Policy']);
   assert.deepEqual(Object.assign(own, { 'script-src': null }), Object.assign(every, { 'script-src': null }));
   assert.deepEqual(directives(headers.pagePolicy(Buffer.from('<p>page</p>')))['script-src'], ["'self'"], 'a page with none runs none');
 });

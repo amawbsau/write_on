@@ -32,7 +32,7 @@ function hostName(header) {
 }
 
 /**
- * What a request's Host puts in front of the pages domain ('jane' for jane.keepwriti.ng; 'a.jane' for a deeper
+ * What a request's Host puts in front of the pages domain ('jane' for jane.drafti.ng; 'a.jane' for a deeper
  * host, which hasSubdomain() refuses), or null for the main host's routes: off, the origin's own host, the
  * domain itself, or a host outside it.
  */

@@ -1,12 +1,13 @@
 # Running Write_On on the KVM4
 
-This is the owner's guide to putting the hosted Write_On on the internet at `keepwriti.ng`, and
+This is the owner's guide to putting the hosted Write_On on the internet at `drafti.ng`, and
 looking after it. It follows [ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md) as
 amended: no new server. Write_On runs on **MUAM's KVM4** as a Docker Compose project of its own
 (`write_on`, in `/opt/write_on`), behind the KVM4's **existing Traefik**, which answers on ports
 80 and 443 and gets the HTTPS certificate. **The Node server** keeps everything in one SQLite
 file. It shares no container, volume, network or data with MUAM, so it can move to a server of
-its own later. Nothing here has been deployed yet; each step says what it costs.
+its own later. It has run there since December 2026, at `keepwriti.ng` until 29 December 2026 and at
+`drafti.ng` since (step 15, "Changing the domain"). Each step says what it costs.
 
 **Never run Write_On on muam-build or the KVM2.** muam-build runs pull requests' code in CI, so
 anything kept there should be thought of as exposed: no drafts, keys or backups. The KVM2 is the
@@ -32,7 +33,7 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 | The compile worker | The `pdf` service: TeX Live and `server/pdf-worker.js`, built by the same `deploy/Dockerfile` (its `pdf` target: about 830 MB on disk, against the server image's 240 MB). Turns a signed-in person's LaTeX export into a PDF. No network at all, no keys, no data; the server reaches it through a socket on the `pdf_socket` volume (`server/README.md`, "PDF from LaTeX") | nothing: each compile's folder is deleted when it ends |
 | The keys | `WRITE_ON_DRAFT_KEYS` (seal drafts), `WRITE_ON_AI_KEYS` (seal people's stored AI keys and Readwise tokens) and `WRITE_ON_BACKUP_KEYS` (seal backups) | `/etc/write_on/secrets.env` on the KVM4, mode 600, and your password manager |
 | Backups | Encrypted copies of the database, made nightly | `/var/backups/write_on` (the newest 14), and off-site |
-| Writers' subdomains | Off until step 14: each writer's pages at `<name>.keepwriti.ng`. Traefik learns which hosts to route from the server's port 8081 (its HTTP provider), which only Traefik can reach | nothing of its own: the writers' @names and pages are in the database; their certificates in Traefik's |
+| Writers' subdomains | Off until step 14: each writer's pages at `<name>.drafti.ng`. Traefik learns which hosts to route from the server's port 8081 (its HTTP provider), which only Traefik can reach | nothing of its own: the writers' @names and pages are in the database; their certificates in Traefik's |
 | (Caddy) | Only on a server of your own: does Traefik's job there (`deploy/Caddyfile`) | the `caddy_data` volume (certificates) |
 
 ## Costs, roughly (December 2026: check at purchase)
@@ -42,13 +43,13 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 | The server: MUAM's KVM4 (Hostinger, 4 vCPUs, 16 GB) | nothing new; Write_On is small beside what runs there |
 | Off-site copies: a sub-account on MUAM's existing Hetzner Storage Box | nothing extra; the backups count against that box's space (a few MB) |
 | (or, instead, an S3-compatible bucket) | a few cents a month; some have a monthly minimum |
-| `keepwriti.ng` at Dynadot | a yearly fee; `.ng` names cost more than `.com`, so check first. **The only new cost** |
+| `drafti.ng` at Dynadot | a yearly fee; `.ng` names cost more than `.com`, so check first. **The only new cost** |
 | Let's Encrypt, Traefik, Node, SQLite | free |
 
 ## 1. Buy the domain at Dynadot
 
 1. Sign in at dynadot.com (make an account if you have none; turn on two-factor sign-in).
-2. Search for `keepwriti.ng`, check the yearly price **and the renewal price**, and buy it.
+2. Search for `drafti.ng`, check the yearly price **and the renewal price**, and buy it.
    Turn on auto-renew, so it can't lapse.
 3. Leave its DNS on Dynadot's own name servers: you set the records in step 3.
 
@@ -87,12 +88,12 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 4. Nothing to open: ports 80 and 443 are already open for Traefik, and Write_On publishes no
    port of its own. The KVM4's own updates and firewall stay MUAM's to look after.
 5. (Optional, your choice.) Uptime Kuma on the KVM2 can watch Write_On: an HTTP(s) – Keyword
-   monitor on `https://keepwriti.ng/api/health` with the keyword `"ok"`, once step 7 is done, and
+   monitor on `https://drafti.ng/api/health` with the keyword `"ok"`, once step 7 is done, and
    a second one for the backups (step 10, "Hearing about a failure").
 
 ## 3. Point the domain at the server
 
-In Dynadot: **My Domains → keepwriti.ng → DNS Settings**, choose **Dynadot DNS**, and add:
+In Dynadot: **My Domains → drafti.ng → DNS Settings**, choose **Dynadot DNS**, and add:
 
 | Type | Host | Value |
 |---|---|---|
@@ -104,8 +105,8 @@ sometimes an hour) before step 7, or Traefik can't get the certificate. (`ip -br
 or hPanel's overview, gives its addresses.)
 
 ```bash
-dig +short A keepwriti.ng
-dig +short AAAA keepwriti.ng
+dig +short A drafti.ng
+dig +short AAAA drafti.ng
 ```
 
 ## 4. Docker
@@ -132,7 +133,7 @@ sudo docker compose version      # 2.24 or later
 ```bash
 sudo git clone https://github.com/amawbsau/write_on.git /opt/write_on
 cd /opt/write_on/deploy
-sudo cp env.example .env         # holds WRITE_ON_DOMAIN=keepwriti.ng; nothing secret
+sudo cp env.example .env         # holds WRITE_ON_DOMAIN=drafti.ng; nothing secret
 echo 'COMPOSE_FILE=compose.yaml:compose.traefik.yml' | sudo tee -a .env
 ```
 
@@ -187,7 +188,7 @@ by the server's user (uid 1000) in its container.
 cd /opt/write_on/deploy
 sudo docker compose up -d --build
 sudo docker compose ps                         # the server and pdf "healthy" (and Caddy, on your own server)
-curl -s https://keepwriti.ng/api/health        # {"status":"ok","version":"…"}
+curl -s https://drafti.ng/api/health        # {"status":"ok","version":"…"}
 ```
 
 The first build takes a few minutes (TeX Live, for the `pdf` image, is most of it). Traefik sees the server's labels at once and gets the
@@ -200,7 +201,7 @@ try again (and see "If something breaks").
 sudo docker compose logs server | grep '"listening"'
 ```
 
-The line must say `"drafts":"sealed"`, `"ai":"sealed"`, `"pdf":"on"`, and `"origin":"https://keepwriti.ng"`. If it says
+The line must say `"drafts":"sealed"`, `"ai":"sealed"`, `"pdf":"on"`, and `"origin":"https://drafti.ng"`. If it says
 anything else, stop the server (`sudo docker compose stop server`) and look at step 6 again.
 
 ## 9. Make the first admin invitation
@@ -324,7 +325,7 @@ MUAM's files too, and deletes everything made since.
 
 ### Hearing about a failure
 
-`https://keepwriti.ng/api/health/backup` answers 200 while a good backup was made in the last 26
+`https://drafti.ng/api/health/backup` answers 200 while a good backup was made in the last 26
 hours, and 503 otherwise. A backup counts only once the server has read it back whole. The address
 is open to anyone and says nothing more; `/api/health` never depends on the backups.
 
@@ -522,7 +523,7 @@ the same steps by hand:
 sudo sh /opt/write_on/deploy/backup.sh
 cd /opt/write_on && sudo git pull
 cd deploy && sudo docker compose up -d --build
-curl -s https://keepwriti.ng/api/health        # the new version
+curl -s https://drafti.ng/api/health        # the new version
 sudo docker compose logs server | grep '"listening"' | tail -1
 sudo docker image prune -f                     # remove the old image
 ```
@@ -594,9 +595,9 @@ once no backup sealed with it is left anywhere, and keep it in your password man
 
 ## 14. Writers' subdomains
 
-Each writer's published pages at an address of their own: `jane.keepwriti.ng` is Jane's index (when
-she has turned it on) and `jane.keepwriti.ng/settling-in` a page, each with its own HTTPS
-certificate, and today's `keepwriti.ng/@jane/…` addresses answer 301 to them
+Each writer's published pages at an address of their own: `jane.drafti.ng` is Jane's index (when
+she has turned it on) and `jane.drafti.ng/settling-in` a page, each with its own HTTPS
+certificate, and today's `drafti.ng/@jane/…` addresses answer 301 to them
 ([ADR 0029](../docs/adr/0029-writers-subdomains.md); `server/README.md`, "Writers' subdomains").
 It is off until you turn it on here, and costs nothing. Write_On tells Traefik which writers'
 hosts to route through **Traefik's HTTP provider**: Traefik asks the server, every 30 seconds,
@@ -605,7 +606,7 @@ and no router of Traefik's points at it). Traefik then gets an ordinary Let's En
 certificate for each writer's host with the resolver it already has: no DNS password anywhere.
 
 Only writers with a page (or their index on) get a host, so no certificate is asked for a name
-no one reads. Let's Encrypt allows **50 new certificates a week** for keepwriti.ng (renewals
+no one reads. Let's Encrypt allows **50 new certificates a week** for drafti.ng (renewals
 don't count): more new writers than that in a week wait for theirs, and that is the time to
 move to a wildcard certificate (14.7). An old @name keeps a host too, so its redirect works.
 
@@ -673,7 +674,7 @@ certificate of MUAM's and ask Let's Encrypt for all of them again. Ask MUAM's ad
 
 **Names that won't get a subdomain.** A writer's @name claimed before subdomains that is now a
 reserved host name (`www`, `mail`, `status` and the like) or has `--` in places 3–4 keeps its
-`keepwriti.ng/@name/…` addresses and gets no subdomain. To see whether any does:
+`drafti.ng/@name/…` addresses and gets no subdomain. To see whether any does:
 
 ```bash
 cd /opt/write_on/deploy
@@ -691,20 +692,20 @@ Nothing breaks for them; tell those writers if you like.
 
 ### 14.2 DNS: every subdomain to the KVM4
 
-In Dynadot: **My Domains → keepwriti.ng → DNS Settings**, and under the subdomain records add:
+In Dynadot: **My Domains → drafti.ng → DNS Settings**, and under the subdomain records add:
 
 | Type | Subdomain | Value |
 |---|---|---|
-| A | `*` | the KVM4's IPv4 (the same as keepwriti.ng's A record) |
-| AAAA | `*` | the KVM4's IPv6 (the same as keepwriti.ng's AAAA record) |
+| A | `*` | the KVM4's IPv4 (the same as drafti.ng's A record) |
+| AAAA | `*` | the KVM4's IPv6 (the same as drafti.ng's AAAA record) |
 
-That is `*.keepwriti.ng`. Records you already have (keepwriti.ng itself, any `www` or mail
+That is `*.drafti.ng`. Records you already have (drafti.ng itself, any `www` or mail
 records) still win for their own names; the wildcard answers only names with none. Wait until a
 made-up name answers with the KVM4's addresses (minutes, sometimes an hour):
 
 ```bash
-dig +short A jane.keepwriti.ng        # the KVM4's IPv4, as dig +short A keepwriti.ng
-dig +short AAAA jane.keepwriti.ng     # the KVM4's IPv6
+dig +short A jane.drafti.ng        # the KVM4's IPv4, as dig +short A drafti.ng
+dig +short AAAA jane.drafti.ng     # the KVM4's IPv6
 ```
 
 Nothing is served at those names yet: Traefik has no router for them until 14.4.
@@ -748,7 +749,7 @@ sudo docker compose ps --services             # Traefik's service name, say trae
 sudo docker compose up -d                     # recreates Traefik if its Compose file changed
 sudo docker compose restart <service>         # only if you changed traefik.yml: up -d doesn't see that
 sudo docker ps --filter name=traefik-traefik-1 --format '{{.Status}}'   # Up <n> seconds
-curl -s https://keepwriti.ng/api/health       # {"status":"ok",…}: Write_On still answers
+curl -s https://drafti.ng/api/health       # {"status":"ok",…}: Write_On still answers
 ```
 
 Check one of MUAM's own sites answers too. Until 14.4, Traefik's log says it can't reach the
@@ -767,9 +768,12 @@ deploy of Traefik will drop them.
 
 ```bash
 cd /opt/write_on/deploy
-sudo cp .env .env.before-subdomains
-echo 'WRITE_ON_PAGES_DOMAIN=keepwriti.ng' | sudo tee -a .env
+sudo cp .env /etc/write_on/env.before-subdomains
+echo 'WRITE_ON_PAGES_DOMAIN=drafti.ng' | sudo tee -a .env
 ```
+
+The copy goes beside the keys, not in `deploy/`: a file Git doesn't know there counts as a local
+change, and `deploy.sh upgrade` stops at one.
 
 With Traefik on the `host` network, also add `compose.traefik-host.yml` to `COMPOSE_FILE` (and
 `WRITE_ON_PROVIDER_HOST_PORT=<port>` if 14.1 found 8081 taken):
@@ -789,9 +793,9 @@ sudo docker compose up -d server
 sudo docker compose logs server | grep '"listening"' | tail -1
 ```
 
-`config` shows `WRITE_ON_PAGES_DOMAIN: keepwriti.ng`, `WRITE_ON_PROVIDER_PORT: "8081"`, the
+`config` shows `WRITE_ON_PAGES_DOMAIN: drafti.ng`, `WRITE_ON_PROVIDER_PORT: "8081"`, the
 entrypoint and resolver, and, on `host`, `host_ip: 127.0.0.1` with `target: 8081` (never
-another address). The `listening` line says `"pages":"keepwriti.ng (per-host)"` and
+another address). The `listening` line says `"pages":"drafti.ng (per-host)"` and
 `"traefik":8081`. Then ask the provider as Traefik does:
 
 ```bash
@@ -800,23 +804,23 @@ sudo docker run --rm --network <network> --entrypoint node write_on-server:local
 ```
 
 Both print `{"http":{"routers":{…}}}`: one `write-on-page-<name>` router for each writer with a
-page, `Host(\`<name>.keepwriti.ng\`)` (`{"http":{"routers":{}}}` if no one has published yet).
+page, `Host(\`<name>.drafti.ng\`)` (`{"http":{"routers":{}}}` if no one has published yet).
 On `host`, `sudo ss -ltnp | grep ':8081 '` shows `127.0.0.1:8081` and nothing else.
 
 **From your own computer, not the KVM4**, the provider must not answer:
 
 ```bash
 curl --max-time 5 http://<KVM4 IPv4>:8081/traefik      # fails: timed out or connection refused
-curl -s https://keepwriti.ng/traefik | head -c 200     # never {"http":{"routers":…}}
+curl -s https://drafti.ng/traefik | head -c 200     # never {"http":{"routers":…}}
 ```
 
 If the first prints JSON, undo this step at once and look at the KVM4's firewall and Docker's
 version (14.1).
 
-From now on `keepwriti.ng/@<name>/…` answers 301 to the writer's subdomain.
+From now on `drafti.ng/@<name>/…` answers 301 to the writer's subdomain.
 
-**Undo:** `sudo cp .env.before-subdomains .env && sudo docker compose up -d server`. Addresses
-go back to `keepwriti.ng/@name/…`; the redirects were sent with `Cache-Control: no-cache`, so
+**Undo:** `sudo cp /etc/write_on/env.before-subdomains .env && sudo docker compose up -d server`. Addresses
+go back to `drafti.ng/@name/…`; the redirects were sent with `Cache-Control: no-cache`, so
 readers' browsers ask again and follow. Traefik's routers for the writers go within 30 seconds.
 
 ### 14.5 Check a writer's address
@@ -826,21 +830,21 @@ Pick a writer from the provider's list (14.4), and one of their pages' addresses
 list every 30 seconds, then asks Let's Encrypt):
 
 ```bash
-curl -v https://<writer>.keepwriti.ng/<slug> -o /dev/null
+curl -v https://<writer>.drafti.ng/<slug> -o /dev/null
 ```
 
-prints, among much else, `subject: CN=<writer>.keepwriti.ng`, `issuer: C=US; O=Let's Encrypt`,
+prints, among much else, `subject: CN=<writer>.drafti.ng`, `issuer: C=US; O=Let's Encrypt`,
 `SSL certificate verify ok` and `HTTP/2 200`. (`/` alone is 200 if they have turned their index
 on, else 404.) A certificate for `TRAEFIK DEFAULT CERT` means it isn't there yet: wait a minute
-and try again; if it stays, `sudo docker logs traefik-traefik-1 2>&1 | grep -iE 'acme|keepwriti' | tail`
+and try again; if it stays, `sudo docker logs traefik-traefik-1 2>&1 | grep -iE 'acme|drafti' | tail`
 says why (usually DNS, 14.2). Let's Encrypt limits failed attempts (5 an hour per name), so fix
 the cause before retrying again and again.
 
 ```bash
-curl -sI https://keepwriti.ng/@<writer>/<slug> | grep -iE '^HTTP|^location'
+curl -sI https://drafti.ng/@<writer>/<slug> | grep -iE '^HTTP|^location'
 ```
 
-prints `HTTP/2 301` and `location: https://<writer>.keepwriti.ng/<slug>`.
+prints `HTTP/2 301` and `location: https://<writer>.drafti.ng/<slug>`.
 
 Optional: Uptime Kuma (step 2) can watch one writer's page as it watches `/api/health`.
 
@@ -853,8 +857,8 @@ their own; nothing of Write_On's stored data changes either way.
 ### 14.7 Later: one wildcard certificate instead
 
 When there are more new writers a week than Let's Encrypt's 50, or you'd rather not wait for
-each new writer's certificate, move to one certificate for `*.keepwriti.ng`. That needs Let's
-Encrypt's DNS challenge, so Traefik needs a token that can change keepwriti.ng's DNS. Write_On's
+each new writer's certificate, move to one certificate for `*.drafti.ng`. That needs Let's
+Encrypt's DNS challenge, so Traefik needs a token that can change drafti.ng's DNS. Write_On's
 side is the same each time: no address or stored data changes. Each option:
 
 1. **The DNS step**, its own (below).
@@ -893,26 +897,26 @@ side is the same each time: no address or stored data changes. Each option:
    ```
 
    `curl -s http://127.0.0.1:8081/traefik` now prints one router, `write-on-pages`, with
-   `HostRegexp(…keepwriti\\.ng$)` and `"domains":[{"main":"*.keepwriti.ng"}]`. Check with 14.5:
-   the certificate's subject is now `CN=*.keepwriti.ng`.
+   `HostRegexp(…drafti\\.ng$)` and `"domains":[{"main":"*.drafti.ng"}]`. Check with 14.5:
+   the certificate's subject is now `CN=*.drafti.ng`.
 
 **Undo:** remove the two lines from `deploy/.env` and `sudo docker compose up -d server`: back to
 a certificate per writer (14.5 again). Then remove the resolver and the token file from
 Traefik's settings if you're done with them, and revoke the token at the DNS provider.
 
 **B. Keep the domain at Dynadot, its DNS at Cloudflare.** Make a free Cloudflare account, add
-keepwriti.ng, and check every record Dynadot has (A, AAAA, the two `*`, any mail records) is
-there. In Dynadot, set keepwriti.ng's name servers to the two Cloudflare names; `dig +short NS
-keepwriti.ng` shows them once it has moved (up to a day). Set each record to **DNS only** (grey
+drafti.ng, and check every record Dynadot has (A, AAAA, the two `*`, any mail records) is
+there. In Dynadot, set drafti.ng's name servers to the two Cloudflare names; `dig +short NS
+drafti.ng` shows them once it has moved (up to a day). Set each record to **DNS only** (grey
 cloud, not proxied). In Cloudflare, **My Profile → API Tokens → Create Token → Edit zone DNS**,
-for keepwriti.ng alone. Provider `cloudflare`; `/etc/traefik/dns.env` holds
+for drafti.ng alone. Provider `cloudflare`; `/etc/traefik/dns.env` holds
 `CF_DNS_API_TOKEN=<token>`. Undo: name servers back to Dynadot's in Dynadot (its records are
 still there), and delete the token.
 
 **C. Move the domain to Gandi.** First check Gandi takes `.ng` transfers and the price (usually a
-year's renewal). Unlock keepwriti.ng and get its transfer code at Dynadot, start the transfer at
+year's renewal). Unlock drafti.ng and get its transfer code at Dynadot, start the transfer at
 Gandi (days), and copy every record into Gandi's LiveDNS. At Gandi, **Organization → Personal
-Access Tokens**, a token for keepwriti.ng's DNS. Provider `gandiv5`; `/etc/traefik/dns.env` holds
+Access Tokens**, a token for drafti.ng's DNS. Provider `gandiv5`; `/etc/traefik/dns.env` holds
 `GANDIV5_PERSONAL_ACCESS_TOKEN=<token>`. Undo is a transfer back: slow, so decide before starting.
 
 **D. Keep Dynadot, with Dynadot's API.** Lego, the library inside Traefik that speaks to DNS
@@ -924,6 +928,69 @@ provider `dynadot`, and `/etc/traefik/dns.env` holds the variables lego's
 is a separate certificate helper beside Traefik that renews the wildcard and hands Traefik the
 file: more moving parts (if it stops, every writer's page breaks when the certificate runs out),
 so ask for a slice to build it rather than improvising one. Undo: remove the key in Dynadot.
+
+## 15. Changing the domain
+
+The domain is one setting, `WRITE_ON_DOMAIN` in `deploy/.env` (and `WRITE_ON_PAGES_DOMAIN`, with
+writers' subdomains on). Nothing stored changes, and one command undoes it. It was done once, from
+`keepwriti.ng` to `drafti.ng` on 29 December 2026; the steps below are that move, with `<old>` and
+`<new>` for the two domains.
+
+**What it costs the people who write there:**
+
+- **Everyone signs in again with a recovery code, then makes a new passkey.** A passkey belongs
+  to the domain it was made at, and so does the sign-in cookie. Someone with no unused recovery
+  code is locked out, so count them first (below) and have them make new codes at the old address.
+- **The old address stops answering** (Traefik's "404 page not found"), links to published pages
+  included. Nothing in this repository redirects it: if the old domain should send people on, do
+  that where its DNS is kept, and keep the old domain registered so that no one else can put a
+  sign-in page there.
+- **A draft that was only in a browser at the old address stays there.** Before the move, open
+  the app on each device and let it sync.
+- An invitation not yet used has to be made again (its link carried the old address), and an icon
+  on an iPad's home screen is removed and added again from the new one.
+
+**Before:**
+
+```bash
+cd /opt/write_on/deploy
+sudo sh deploy.sh status                       # All well.
+sudo docker compose exec -T server node -e "
+  var d = new (require('node:sqlite').DatabaseSync)('/data/write_on.sqlite', { readOnly: true });
+  var q = function (s) { return d.prepare(s).get().n; };
+  console.log(q('SELECT COUNT(*) n FROM users') + ' people; ' +
+    q('SELECT COUNT(*) n FROM users WHERE id NOT IN (SELECT user_id FROM recovery_codes WHERE used_at IS NULL)') + ' with no recovery code left; ' +
+    q('SELECT COUNT(*) n FROM pages') + ' published pages');"
+```
+
+Point `<new>` at the server as in step 3 (and its `*` records as in 14.2, with subdomains on), and
+wait until `dig +short A <new>` and `dig +short AAAA <new>` give the same addresses as `<old>`:
+Let's Encrypt allows five failed tries an hour for a name.
+
+**The move:**
+
+```bash
+sudo sh /opt/write_on/deploy/deploy.sh backup                       # Backup complete: …
+cd /opt/write_on/deploy
+sudo cp .env /etc/write_on/env.before-<new>
+sudo sed -i -E 's/^(WRITE_ON_DOMAIN|WRITE_ON_PAGES_DOMAIN)=<old>$/\1=<new>/' .env    # each dot of <old> as \.
+grep -E '^WRITE_ON_(PAGES_)?DOMAIN=' .env                           # <new>
+sudo docker compose config | grep -E 'WRITE_ON_ORIGIN|Host\('       # https://<new>, Host(`<new>`)
+sudo docker compose up -d                                           # the switch: <old> stops answering here
+curl -s https://<new>/api/health                                    # {"status":"ok",…}
+sudo docker compose logs server | grep '"listening"' | tail -1      # "origin":"https://<new>"
+sudo sh deploy.sh status                                            # All well.
+```
+
+If `curl` complains about the certificate, wait a minute and try again; if it stays,
+`sudo docker logs traefik-traefik-1 2>&1 | grep -iE 'acme|<new>' | tail` says why (usually DNS).
+
+**After:** sign in at `<new>` with a recovery code ("Lost your passkey? Use a recovery code") and
+add a passkey in Account; tell the other writers to do the same; point the two Uptime Kuma
+monitors (steps 2 and 10) at `https://<new>/api/health` and `https://<new>/api/health/backup`.
+
+**Undo:** `cd /opt/write_on/deploy && sudo cp /etc/write_on/env.before-<new> .env && sudo docker compose up -d`.
+The old address answers again and the passkeys made there work; ones made at `<new>` stop.
 
 ## Everyday commands
 
@@ -949,12 +1016,12 @@ and whether off-site copies are set up. It ends with "All well." or the number o
 
 | What you see | What to do |
 |---|---|
-| The site doesn't load, or a certificate warning | `dig +short A keepwriti.ng` must give the KVM4's address (step 3); `sudo docker logs traefik-traefik-1 2>&1 \| grep -iE 'write_on\|acme\|keepwriti'` says why a certificate failed (on a server of your own, `sudo docker compose logs caddy`, and its firewall must allow TCP 80, 443 and UDP 443). Let's Encrypt limits retries, so fix DNS before restarting again and again |
+| The site doesn't load, or a certificate warning | `dig +short A drafti.ng` must give the KVM4's address (step 3); `sudo docker logs traefik-traefik-1 2>&1 \| grep -iE 'write_on\|acme\|drafti'` says why a certificate failed (on a server of your own, `sudo docker compose logs caddy`, and its firewall must allow TCP 80, 443 and UDP 443). Let's Encrypt limits retries, so fix DNS before restarting again and again |
 | Traefik answers "404 page not found" | Traefik has no router for the domain. `sudo docker compose config --services` must say `pdf` and `server` (no `caddy`) and `sudo docker inspect write_on-server-1 --format '{{json .Config.Labels}}'` must show the `traefik.…` labels: if not, the `COMPOSE_FILE` line is missing from `deploy/.env` (step 5); then `sudo docker compose up -d`. If the labels are there, check `WRITE_ON_DOMAIN`, `WRITE_ON_ENTRYPOINT` and `WRITE_ON_CERTRESOLVER` against step 2; `sudo docker logs traefik-traefik-1` names a router or resolver it rejected |
 | Traefik answers "Bad Gateway" or "Gateway Timeout" | Traefik found the router but can't reach the server: the wrong network. If Traefik's NetworkMode isn't `host` (step 2), set `WRITE_ON_TRAEFIK_NETWORK` and add `compose.traefik-network.yml` to `COMPOSE_FILE` (step 5), then `sudo docker compose up -d`. The log line says which address it tried |
 | "Download PDF" isn't offered, or says PDF is unavailable | `sudo docker compose ps pdf` must say "healthy"; `sudo docker compose logs pdf` shows its start and each compile's outcome (never what was in it). `sudo docker compose up -d pdf` starts it again. "The compile did not start" there means the machine's kernel has no Landlock, which a compile runs inside: `cat /sys/kernel/security/lsm` must list `landlock` (Ubuntu 22.04 and later, Debian 12 and later). Writing, sync and everything else carry on without it |
-| A writer's subdomain shows "404 page not found" (Traefik's) | Traefik has no router for it. `curl -s http://127.0.0.1:8081/traefik` (step 14.4) must list `Host(\`<name>.keepwriti.ng\`)`: if the name isn't there, the writer has no page, or their @name gets no subdomain (14.1). If it is, `sudo docker logs traefik-traefik-1 2>&1 \| grep -i 'providers.http\|8081' \| tail` says whether Traefik reaches the provider: check the endpoint against 14.1's table and `COMPOSE_FILE` against 14.4 |
-| A writer's subdomain has a certificate warning (`TRAEFIK DEFAULT CERT`) | Its certificate isn't there yet, or Let's Encrypt refused it: step 14.5. `dig +short A <name>.keepwriti.ng` must give the KVM4's address (14.2) |
+| A writer's subdomain shows "404 page not found" (Traefik's) | Traefik has no router for it. `curl -s http://127.0.0.1:8081/traefik` (step 14.4) must list `Host(\`<name>.drafti.ng\`)`: if the name isn't there, the writer has no page, or their @name gets no subdomain (14.1). If it is, `sudo docker logs traefik-traefik-1 2>&1 \| grep -i 'providers.http\|8081' \| tail` says whether Traefik reaches the provider: check the endpoint against 14.1's table and `COMPOSE_FILE` against 14.4 |
+| A writer's subdomain has a certificate warning (`TRAEFIK DEFAULT CERT`) | Its certificate isn't there yet, or Let's Encrypt refused it: step 14.5. `dig +short A <name>.drafti.ng` must give the KVM4's address (14.2) |
 | The server keeps restarting | `sudo docker compose logs server`: "The server's settings need fixing" lists every problem (a missing or malformed key in `secrets.env`, the domain in `.env`). If instead `sudo docker inspect -f '{{.State.OOMKilled}}' $(sudo docker compose ps -aq server)` says `true`, it reached its memory limit (`mem_limit` in `deploy/compose.yaml`, 3 GB, three times what its largest work needed when measured): raise it, and tell the next session what was going on |
 | `docker compose` says the secrets file is missing | Step 6, or recreate it from your password manager (step 11, "On a new server") |
 | The `listening` line doesn't say `"drafts":"sealed"` and `"ai":"sealed"` | Stop the server and check `secrets.env` (step 8) |

@@ -188,13 +188,13 @@ test('sign out, and the admin makes, lists and revokes invitations', async funct
   var list = [{ id: 'i1', admin: false, state: 'pending', expiresAt: Date.UTC(2026, 11, 20, 12) }];
   var fetchImpl = fakeFetch({
     'POST /api/auth/signout': { status: 200, json: { signedOut: true } },
-    'POST /api/invitations': { status: 201, json: { url: 'https://keepwriti.ng/#invite=t', admin: true, expiresAt: 1 } },
+    'POST /api/invitations': { status: 201, json: { url: 'https://drafti.ng/#invite=t', admin: true, expiresAt: 1 } },
     'GET /api/invitations': { status: 200, json: { invitations: list } },
     'DELETE /api/invitations/invitation?id=a%2Fb': { status: 200, json: { revoked: true } }
   });
   var api = Account.client(fetchImpl);
   assert.deepEqual(await Account.signOut(api), { ok: true, signedOut: true });
-  assert.deepEqual(await Account.invite(api, true), { ok: true, url: 'https://keepwriti.ng/#invite=t', admin: true, expiresAt: 1 });
+  assert.deepEqual(await Account.invite(api, true), { ok: true, url: 'https://drafti.ng/#invite=t', admin: true, expiresAt: 1 });
   assert.deepEqual(fetchImpl.calls[1].body, { admin: true });
   await Account.invite(api, 'yes');
   assert.deepEqual(fetchImpl.calls[2].body, { admin: false }, 'only true makes an admin');
