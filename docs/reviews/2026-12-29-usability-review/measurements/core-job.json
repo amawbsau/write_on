@@ -1,0 +1,17 @@
+{ "name": "core-job-desktop", "start": "/",
+  "steps": [
+    { "fill": ["role=textbox[name=\"Heading 1\"]", "Why I keep a paper notebook"], "note": "first visit: name the piece" },
+    { "press": "Enter", "note": "first visit: to the first paragraph" },
+    { "fill": ["#editorContainer .wo-editable >> nth=1", "I have tried every notes app there is, and I still carry a paper notebook. It is not nostalgia. I cannot search a notebook, and I have lost two of them on trains."], "note": "first visit: write" },
+    { "wait": 2500 },
+    { "click": "#saveNib", "note": "first visit: is it kept? open the save status" },
+    { "press": "Escape" },
+    { "click": "role=button[name=\"Publish…\"]", "note": "first visit: publish" },
+    { "click": "role=button[name=\"Copy the text\"]", "note": "first visit: copy it out" },
+    { "click": "role=button[name=\"Mark as finished\"]", "note": "first visit: mark as finished" },
+    { "reload": true, "note": "second visit: come back" },
+    { "click": "#draftsMenuBtn", "note": "second visit: open the Library" },
+    { "fill": ["#draftsSearchInput", "trains"], "note": "second visit: search for a word in the piece" },
+    { "click": "button.wo-drafts-list-tab >> nth=1", "note": "second visit: look under Finished" },
+    { "click": ".wo-draft-select >> nth=0", "note": "second visit: open it again" }
+  ] }

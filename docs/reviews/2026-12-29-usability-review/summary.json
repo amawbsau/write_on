@@ -1,0 +1,682 @@
+{
+  "review": "Usability review of Write_On, the whole app, 29 December 2026",
+  "page_title": "Write_On usability decisions, 29 December",
+  "date": "2026-12-29",
+  "document": "docs/reviews/2026-12-29-usability-review.md",
+  "unanswered": "wait",
+  "commit": "e1b05f8",
+  "severity_key": {
+    "P1": "blocks a task",
+    "P2": "a new user is likely to fail, give up or read a wrong result",
+    "P3": "slows or confuses",
+    "P4": "polish"
+  },
+  "slices": [
+    {
+      "rank": 1,
+      "title": "Everything reachable by touch",
+      "kind": "routine",
+      "findings": [
+        "PH-01",
+        "PH-03",
+        "PH-04"
+      ]
+    },
+    {
+      "rank": 2,
+      "title": "Find it again, and know where it is kept",
+      "kind": "routine",
+      "findings": [
+        "LB-01",
+        "PG-02"
+      ]
+    },
+    {
+      "rank": 3,
+      "title": "One name and one way out",
+      "kind": "routine",
+      "findings": [
+        "WD-01",
+        "PB-01",
+        "WD-02",
+        "PG-03"
+      ]
+    },
+    {
+      "rank": 4,
+      "title": "The bar between a phone and a wide window",
+      "kind": "routine",
+      "findings": [
+        "PG-01"
+      ]
+    },
+    {
+      "rank": 5,
+      "title": "Joining and publishing on the hosted app",
+      "kind": "routine",
+      "findings": [
+        "AC-01",
+        "PB-03",
+        "PB-02"
+      ]
+    },
+    {
+      "rank": 6,
+      "title": "Settings, pruned",
+      "kind": "design",
+      "findings": [
+        "SE-01"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "PH-01",
+      "title": "On a phone or an upright iPad there is no way to Find or Replace, or to add a table, a citation or paragraph notes",
+      "severity": "P2",
+      "area": "Phone and iPad",
+      "kind": "workflow",
+      "job": "the core job",
+      "step": "first visit: write",
+      "pattern": true,
+      "slice": "1",
+      "note": "Find, Replace, Table, Citation, References, Paragraph notes and Format typography are only in Tools and in the command palette. Below 1240 px by touch neither is shown: More lists 15 things and none of these. Checked in the page: every one of those buttons has no size at 390 and 820 px.",
+      "options": [
+        {
+          "key": "A",
+          "name": "A \"Search commands\" row at the top of More",
+          "size": "S",
+          "detail": "It opens the command palette, which already holds every command. One row, and nothing can be left out again."
+        },
+        {
+          "key": "B",
+          "name": "Add the missing rows to More",
+          "size": "S",
+          "detail": "Find…, Table, Citation… and Paragraph notes join More's lists. More grows from 15 rows to about 20."
+        },
+        {
+          "key": "C",
+          "name": "Both: the palette row, and Find… by name",
+          "size": "S",
+          "detail": "Find is the one people look for by name; the rest are reached through the palette row."
+        }
+      ],
+      "recommended": "C",
+      "standards": [
+        "ISO 9241-110 suitability for the user's tasks",
+        "Nielsen H7 Flexibility and efficiency of use",
+        "Nielsen H4 Consistency and standards",
+        "WCAG 2.2 3.2.3 Consistent Navigation (AA)"
+      ],
+      "screenshots": [
+        {
+          "file": "ph-01-more-has-no-find-390.png",
+          "caption": "A phone's More menu, whole (outlined): no Find, no Table, no Citation.",
+          "alt": "The More menu on a phone listing view, read and review, insert, file and help entries."
+        },
+        {
+          "file": "ph-01-more-has-no-find-820.png",
+          "caption": "The same on an upright iPad, where the bar has no Tools or File either.",
+          "alt": "The More menu on an 820 px wide iPad."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false
+    },
+    {
+      "id": "LB-01",
+      "title": "The Library's search looks only in the list that is open: it says \"No drafts match\" for a piece that is under Finished",
+      "severity": "P2",
+      "area": "Library",
+      "kind": "workflow",
+      "job": "the core job",
+      "step": "second visit: search for a word in the piece",
+      "pattern": true,
+      "slice": "2",
+      "note": "Marking a piece finished moves it to another list and takes it out of the count in \"Library (1)\". A search for a word in it then finds nothing, with no hint that it is one tab away. This is the \"find it again\" step of the core job.",
+      "options": [
+        {
+          "key": "A",
+          "name": "Say where the matches are",
+          "size": "S",
+          "detail": "\"No drafts match. 1 in Finished.\" as a link that switches the list and keeps the search."
+        },
+        {
+          "key": "B",
+          "name": "Search all three lists at once",
+          "size": "M",
+          "detail": "Results grouped under Drafts, Finished and Recently deleted while a search is typed; the tabs come back when it is cleared."
+        }
+      ],
+      "recommended": "B",
+      "standards": [
+        "Nielsen H1 Visibility of system status",
+        "ISO 9241-110 conformity with user expectations",
+        "Nielsen H6 Recognition rather than recall",
+        "Nielsen H9 Help users recognise, diagnose and recover from errors"
+      ],
+      "screenshots": [
+        {
+          "file": "lb-01-search-misses-finished-1366.png",
+          "caption": "\"trains\" is in the piece on the right. The search (outlined) says \"No drafts match\"; the piece is under Finished (1), and the Library button counts 1.",
+          "alt": "The Library open with a search for trains, no results, beside the finished piece that contains the word."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false
+    },
+    {
+      "id": "PG-01",
+      "title": "Between a phone and 1240 px wide the bar has three menus, More, Tools and File, and Write, Edits and Review are inside More",
+      "severity": "P3",
+      "area": "The page and its bar",
+      "kind": "interaction",
+      "job": "the core job",
+      "step": "first visit: write",
+      "pattern": true,
+      "slice": "4",
+      "note": "Measured: at 1280 px the view switch is in the bar; at 1240 px it has gone into More while Lab, Overflow, Sources, Source, Tools and File stay. A window beside another on a laptop is this width.",
+      "options": [
+        {
+          "key": "A",
+          "name": "Keep the view switch; fold Sources and Source into Tools",
+          "size": "S",
+          "detail": "At these widths the bar gives up its two least used words, not the control used most. More is then only for touch."
+        },
+        {
+          "key": "B",
+          "name": "One menu at these widths",
+          "size": "M",
+          "detail": "Tools and File fold into More below 1240 px, as on an iPad, and the view switch stays in the bar."
+        }
+      ],
+      "recommended": "A",
+      "standards": [
+        "Nielsen H4 Consistency and standards",
+        "Nielsen H7 Flexibility and efficiency of use",
+        "Nielsen H8 Aesthetic and minimalist design",
+        "ISO 9241-110 conformity with user expectations"
+      ],
+      "screenshots": [
+        {
+          "file": "pg-01-more-tools-file-1100.png",
+          "caption": "At 1100 px: three menus (outlined). More holds only the view switch, which was in the bar at 1280 px.",
+          "alt": "The toolbar at 1100 px with More open showing Write, Edits, Review and Board."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false
+    },
+    {
+      "id": "WD-01",
+      "title": "\"Sources\" and \"Source\" sit side by side in the bar and are different things",
+      "severity": "P3",
+      "area": "Words",
+      "kind": "surface",
+      "pattern": true,
+      "slice": "3",
+      "note": "Sources is the passages from your reading; Source is the Markdown underneath the page. One letter apart, next to each other. No check looks for near-identical names: a test over the bar's labels would.",
+      "options": [
+        {
+          "key": "A",
+          "name": "Call the second one \"Markdown\"",
+          "size": "S",
+          "detail": "The bar, More, the palette and the shortcut list say Markdown; Sources keeps its name."
+        },
+        {
+          "key": "B",
+          "name": "Move Source out of the bar",
+          "size": "S",
+          "detail": "It becomes \"Markdown source\" in Tools and More. The bar loses a word."
+        },
+        {
+          "key": "C",
+          "name": "Both: renamed, and in Tools",
+          "size": "S",
+          "detail": "Renamed and moved. Ctrl+U still opens it."
+        }
+      ],
+      "recommended": "C",
+      "standards": [
+        "Nielsen H4 Consistency and standards",
+        "Nielsen H2 Match between system and the real world",
+        "ISO 9241-110 self-descriptiveness",
+        "WCAG 2.2 2.4.6 Headings and Labels (AA)"
+      ],
+      "screenshots": [
+        {
+          "file": "wd-01-sources-beside-source-1366.png",
+          "caption": "The two buttons (outlined) at 1366 px.",
+          "alt": "The toolbar with Sources and Source next to each other."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false
+    },
+    {
+      "id": "PB-01",
+      "title": "There are two ways out with different words: File's \"Export the settled text\" and Publish's \"Copy or save a file\"",
+      "severity": "P3",
+      "area": "Publish and export",
+      "kind": "workflow",
+      "job": "the core job",
+      "step": "first visit: publish",
+      "pattern": true,
+      "slice": "3",
+      "note": "Eight of File's twelve entries are the same exports that Publish… now leads with (FW-13). Only Publish says what each is for and offers \"Mark as finished\" afterwards; File calls them \"the settled text\" and \"what's still open\".",
+      "options": [
+        {
+          "key": "A",
+          "name": "File keeps Open, Save, Save as and one \"Export…\"",
+          "size": "S",
+          "detail": "\"Export…\" opens Publish on its first tab. Ctrl+Shift+E still saves Markdown. File goes from 12 entries to 5."
+        },
+        {
+          "key": "B",
+          "name": "Keep both lists, in the same words and order",
+          "size": "S",
+          "detail": "File's headings become \"Copy\" and \"Save a file\", and every export from File offers \"Mark as finished\" too."
+        }
+      ],
+      "recommended": "A",
+      "standards": [
+        "Nielsen H4 Consistency and standards",
+        "Nielsen H8 Aesthetic and minimalist design",
+        "ISO 9241-110 self-descriptiveness"
+      ],
+      "screenshots": [
+        {
+          "file": "pb-01-file-menu-exports-1366.png",
+          "caption": "File: eight exports under two headings in the app's own vocabulary.",
+          "alt": "The File menu open with export entries."
+        },
+        {
+          "file": "pb-01-publish-copy-or-save-1366.png",
+          "caption": "Publish…: the same exports, each with a line saying what it is for.",
+          "alt": "The Publish dialog on its Copy or save a file tab."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false
+    },
+    {
+      "id": "AC-01",
+      "title": "Joining from an invitation happens inside \"Settings: changes apply as you make them\", and ends in Account settings with no way on but Close",
+      "severity": "P3",
+      "area": "Account and hosted app",
+      "kind": "workflow",
+      "job": "joining the hosted app",
+      "step": "first visit: join",
+      "slice": "5",
+      "note": "A new writer's first screen is a settings dialog with nine other sections. After the recovery codes they are left looking at passkeys, export and \"Delete the account…\". Seen on the local server at 390 and 1366 px.",
+      "options": [
+        {
+          "key": "A",
+          "name": "Name the dialog for what is happening, and end with \"Start writing\"",
+          "size": "S",
+          "detail": "While an invitation is open the dialog is headed \"Join Write_On\" and hides the other sections; after the codes one button closes it with the caret in the title."
+        },
+        {
+          "key": "B",
+          "name": "A join dialog of its own",
+          "size": "M",
+          "detail": "Joining and signing in leave Settings for a small dialog; Settings › Account is only for a signed-in writer."
+        }
+      ],
+      "recommended": "A",
+      "standards": [
+        "Nielsen H2 Match between system and the real world",
+        "ISO 9241-110 suitability for the user's tasks",
+        "Nielsen H8 Aesthetic and minimalist design",
+        "ISO 9241-110 learnability"
+      ],
+      "screenshots": [
+        {
+          "file": "ac-01-join-is-inside-settings-390.png",
+          "caption": "An invitation link opens this: \"Settings\" (outlined), then the join form.",
+          "alt": "The Settings dialog on a phone showing the invitation form."
+        },
+        {
+          "file": "ac-01-after-joining-account-settings-390.png",
+          "caption": "After \"I've kept them\": the whole of Account settings. The only way to the page is Close.",
+          "alt": "Account settings after joining, on a phone."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false,
+      "pattern": false
+    },
+    {
+      "id": "PG-02",
+      "title": "In a browser the save status says \"Saved just now\" and a slogan, never where the words are kept or that they have never been backed up",
+      "severity": "P3",
+      "area": "The page and its bar",
+      "kind": "trust",
+      "job": "the core job",
+      "step": "first visit: is it kept? open the save status",
+      "slice": "2",
+      "note": "The words are in this browser's storage. \"Never backed up\" is said only at the foot of the Library. The hosted app (HO-05) and files (EL-02, fq-09) already say the place; the plain offline page does not.",
+      "options": [
+        {
+          "key": "A",
+          "name": "Say the place and the backup in the popout",
+          "size": "S",
+          "detail": "\"Saved in this browser, on this device · Never backed up · Back up now\" replaces the slogan line."
+        },
+        {
+          "key": "B",
+          "name": "Say the place only",
+          "size": "S",
+          "detail": "\"Saved in this browser, on this device\". The backup line stays in the Library."
+        }
+      ],
+      "recommended": "A",
+      "standards": [
+        "Nielsen H1 Visibility of system status",
+        "ISO 9241-110 self-descriptiveness",
+        "Nielsen H5 Error prevention"
+      ],
+      "screenshots": [
+        {
+          "file": "pg-02-save-status-says-no-place-1366.png",
+          "caption": "The save status opened (outlined): \"Saved just now\", then \"Write_On — Alternative control, not version control\".",
+          "alt": "The save status popout under the pen nib."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false,
+      "pattern": false
+    },
+    {
+      "id": "PB-03",
+      "title": "Publishing a page without an @name puts the reason at the foot of the dialog, not under the field",
+      "severity": "P3",
+      "area": "Publish and export",
+      "kind": "interaction",
+      "job": "the core job",
+      "step": "first visit: publish (hosted)",
+      "slice": "5",
+      "note": "The field takes focus, but the message is a box above the buttons, away from it, and says the rule without saying \"choose an @name\". HO-07 put sign-in errors under their fields; this form was not part of it.",
+      "options": [
+        {
+          "key": "A",
+          "name": "Under the field, saying what to do",
+          "size": "S",
+          "detail": "\"Choose an @name: 2 to 30 letters, digits or hyphens\" under Your @name, tied to it for a screen reader."
+        },
+        {
+          "key": "B",
+          "name": "Ask for the @name first",
+          "size": "S",
+          "detail": "Until an @name is typed the button reads \"Choose an @name to publish\" and moves focus to the field; the rule sits under the field from the start."
+        }
+      ],
+      "recommended": "A",
+      "standards": [
+        "GOV.UK Design System: error message under the field",
+        "WCAG 2.2 3.3.1 Error Identification (A)",
+        "WCAG 2.2 3.3.3 Error Suggestion (AA)",
+        "Nielsen H9 Help users recognise, diagnose and recover from errors"
+      ],
+      "screenshots": [
+        {
+          "file": "pb-03-name-error-at-the-foot-390.png",
+          "caption": "The empty field (outlined, top) and its message (outlined, bottom), a screen apart on a phone.",
+          "alt": "The Write_On page tab with an error box above the Publish button."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false,
+      "pattern": false
+    },
+    {
+      "id": "PH-03",
+      "title": "On a phone, Format opens its toolbar on top of the Lab, where there is no text to format",
+      "severity": "P3",
+      "area": "Phone and iPad",
+      "kind": "interaction",
+      "slice": "1",
+      "note": "The Lab covers the page on a phone. Format in the bar still opens its fourteen buttons over it; what they would change is out of sight. The same happens over Overflow.",
+      "options": [
+        {
+          "key": "A",
+          "name": "Format goes back to the page first",
+          "size": "S",
+          "detail": "Tapping Format closes the open panel and shows the toolbar at the caret."
+        },
+        {
+          "key": "B",
+          "name": "Format rests while a panel covers the page",
+          "size": "S",
+          "detail": "The button is dimmed and says \"Close the Lab to format\" when tapped."
+        }
+      ],
+      "recommended": "A",
+      "standards": [
+        "Nielsen H1 Visibility of system status",
+        "Nielsen H5 Error prevention",
+        "ISO 9241-110 conformity with user expectations"
+      ],
+      "screenshots": [
+        {
+          "file": "ph-03-format-over-the-lab-390.png",
+          "caption": "The formatting toolbar (outlined) over the Lab at 390 px.",
+          "alt": "A dark toolbar of formatting buttons lying over the Lab panel on a phone."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false,
+      "pattern": false
+    },
+    {
+      "id": "PH-04",
+      "title": "The title in the phone's bar is a field set in 13.5 px, the size at which an iPhone zooms the page when it is tapped",
+      "severity": "P3",
+      "area": "Phone and iPad",
+      "kind": "surface",
+      "slice": "1",
+      "note": "Measured by the audit script (visual.body-text-size) at 390 px. The zoom itself was not seen: no iPhone here. fq-22 fixed the same thing for the Library's search; a check that every field is 16 px or more by touch would have caught this one.",
+      "options": [
+        {
+          "key": "A",
+          "name": "16 px by touch, with a check for every field",
+          "size": "S",
+          "detail": "The bar's title is 16 px on touch screens, and a journey fails any field under 16 px at 390 px."
+        },
+        {
+          "key": "B",
+          "name": "The bar's title is not a field on a phone",
+          "size": "S",
+          "detail": "It becomes a button that scrolls to the page's own title, which is where the name is typed."
+        }
+      ],
+      "recommended": "A",
+      "standards": [
+        "WCAG 2.2 1.4.4 Resize Text (AA)",
+        "Nielsen H4 Consistency and standards",
+        "ISO 9241-110 conformity with user expectations"
+      ],
+      "screenshots": [
+        {
+          "file": "ph-04-bar-title-13px-390.png",
+          "caption": "The title field in the bar (outlined): 13.5 px as set, on a 390 px screen.",
+          "alt": "A phone with the draft title in the top bar outlined."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false,
+      "pattern": false
+    },
+    {
+      "id": "SE-01",
+      "title": "Settings holds 79 options in ten sections: nine themes, six typefaces, three take markers, and 21 controls for goals and habits",
+      "severity": "P3",
+      "area": "Settings",
+      "kind": "workflow",
+      "pattern": true,
+      "needs_owner": true,
+      "slice": "6",
+      "note": "Counted in the page: Appearance 22, Goals & habits 21, Checks 11, Writing 9, Suggestions & AI 9, Account 6, Connections 1. Whether anyone would miss an option is yours to say: there is no usage data, so this is unmeasured. Each option multiplies the states no journey runs.",
+      "options": [
+        {
+          "key": "A",
+          "name": "Fold the rare ones away",
+          "size": "M",
+          "detail": "Each section shows what most writers change (theme, text size, daily goal) and keeps the rest under \"More options\". Nothing is removed."
+        },
+        {
+          "key": "B",
+          "name": "Cut what you would not miss",
+          "size": "M",
+          "detail": "You name the options to drop (candidates: take marker, freeze days, counting the chain by week, confetti, three of the typefaces); their defaults become the behaviour."
+        },
+        {
+          "key": "C",
+          "name": "Offer options where they matter",
+          "size": "L",
+          "detail": "The chain's options move to the chain calendar, the Lab's lists to the Lab. Settings keeps looks, keys and the account."
+        }
+      ],
+      "recommended": "A",
+      "standards": [
+        "Nielsen H8 Aesthetic and minimalist design",
+        "ISO 9241-110 learnability",
+        "ISO 9241-110 suitability for the user's tasks"
+      ],
+      "screenshots": [
+        {
+          "file": "se-01-goals-and-habits-1366.png",
+          "caption": "Goals & habits (outlined): the first nine of its 21 controls.",
+          "alt": "The Goals and habits section of Settings."
+        },
+        {
+          "file": "se-01-appearance-1366.png",
+          "caption": "Appearance: nine themes, six typefaces, three take markers, before text size.",
+          "alt": "The Appearance section of Settings."
+        }
+      ],
+      "status": "open"
+    },
+    {
+      "id": "PB-02",
+      "title": "On a phone Publish's four tabs wrap to three lines each, and \"Hide from search engines\" has its tick box alone on the next line",
+      "severity": "P4",
+      "area": "Publish and export",
+      "kind": "surface",
+      "slice": "5",
+      "note": "Hosted app, 390 px. No journey looks at this dialog's tabs on a phone with the fourth tab present; one asserting each tab is one line would catch it.",
+      "options": [
+        {
+          "key": "A",
+          "name": "Shorter names on a phone",
+          "size": "S",
+          "detail": "\"File\", \"Blog\", \"LinkedIn\", \"Page\" below 480 px, with the full names for a screen reader; the tick box beside its label."
+        },
+        {
+          "key": "B",
+          "name": "A list, not tabs, on a phone",
+          "size": "M",
+          "detail": "Publish opens on four rows, each with its line of explanation; a tap opens one, Back returns, as Settings does."
+        }
+      ],
+      "recommended": "A",
+      "standards": [
+        "WCAG 2.2 1.4.10 Reflow (AA)",
+        "Nielsen H8 Aesthetic and minimalist design",
+        "Nielsen H4 Consistency and standards"
+      ],
+      "screenshots": [
+        {
+          "file": "pb-02-four-tabs-wrap-390.png",
+          "caption": "The four tabs (outlined) at 390 px; lower down, the lone tick box under \"Hide from search engines\".",
+          "alt": "The Publish dialog on a phone with tab labels wrapped over three lines."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false,
+      "pattern": false
+    },
+    {
+      "id": "WD-02",
+      "title": "Three counts that do not read true: \"0 of 11 Long sentences\", \"Target budget\" beside \"No target cap set\", and \"Session: +1 edits\" after 134 words",
+      "severity": "P4",
+      "area": "Words",
+      "kind": "surface",
+      "pattern": true,
+      "slice": "3",
+      "note": "One thing has two names (budget, cap, and \"target\" in More), and a tile leaves out its noun. The source lint (copy rules) does not look for two names for one thing; a short list of the project's terms in design-review.json would.",
+      "options": [
+        {
+          "key": "A",
+          "name": "Reword the three",
+          "size": "S",
+          "detail": "\"0 long sentences of 11\"; \"Word target\" and \"No target set\"; the session line counts words, or goes."
+        },
+        {
+          "key": "B",
+          "name": "Reword, and take the session line out",
+          "size": "S",
+          "detail": "As A, and the \"Session:\" line leaves the popout: Today's Ink beside it shows the same thing."
+        }
+      ],
+      "recommended": "B",
+      "standards": [
+        "Nielsen H2 Match between system and the real world",
+        "Nielsen H4 Consistency and standards",
+        "ISO 9241-110 self-descriptiveness"
+      ],
+      "screenshots": [
+        {
+          "file": "wd-02-zero-of-eleven-1366.png",
+          "caption": "The Lab's first tile (outlined): \"0 of 11\", then \"Long sentences\".",
+          "alt": "The Lab with a tile reading 0 of 11 Long sentences."
+        },
+        {
+          "file": "wd-02-budget-cap-session-1366.png",
+          "caption": "The word count's popout: \"Target budget\", \"No target cap set\", \"Session: +1 edits\" (outlined).",
+          "alt": "The word count popout with three lines outlined."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false
+    },
+    {
+      "id": "PG-03",
+      "title": "Changing view raises a \"View: Review\" message that repeats what the switch shows, and they stack over the page",
+      "severity": "P4",
+      "area": "The page and its bar",
+      "kind": "interaction",
+      "pattern": true,
+      "slice": "3",
+      "note": "Two view changes and a copy leave three messages one above another. The switch in the bar already shows the view.",
+      "options": [
+        {
+          "key": "A",
+          "name": "No message while the switch is on screen",
+          "size": "S",
+          "detail": "The message is kept for focus mode and for a view chosen from the palette or a key, where nothing else shows it."
+        },
+        {
+          "key": "B",
+          "name": "One message at a time",
+          "size": "S",
+          "detail": "A new message replaces the one showing, everywhere."
+        }
+      ],
+      "recommended": "A",
+      "standards": [
+        "Nielsen H8 Aesthetic and minimalist design",
+        "Nielsen H1 Visibility of system status"
+      ],
+      "screenshots": [
+        {
+          "file": "pg-03-view-toasts-stack-1366.png",
+          "caption": "\"View: Review\" and \"View: Write\" (outlined) above \"Copied as text\".",
+          "alt": "Three stacked messages at the foot of the window."
+        }
+      ],
+      "status": "open",
+      "needs_owner": false
+    }
+  ]
+}

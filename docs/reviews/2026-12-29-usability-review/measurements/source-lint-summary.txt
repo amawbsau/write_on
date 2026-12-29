@@ -1,0 +1,22 @@
+
+281 files: 14 high, 57 medium, 762 low. 202 distinct hex colours, 34 distinct font sizes in stylesheets.
+CSS written in JavaScript (styled-components, sx and style props beyond the inline-style check) is not read.
+   449  system.off-scale-spacing
+   210  system.important
+    50  system.raw-font-size
+    49  system.raw-colour
+    15  system.computed-colour
+     9  copy.long-sentence
+     8  behaviour.no-select
+     8  behaviour.focus-removed
+     7  copy.vague-action
+     6  copy.debris
+     6  copy.placeholder-instructions
+     5  copy.vague-quantity
+     5  copy.long-action
+     2  behaviour.slow-motion
+     1  behaviour.native-dialog
+     1  copy.hype-buzzword
+     1  copy.system-speak
+     1  copy.readability
+lint exit 0
