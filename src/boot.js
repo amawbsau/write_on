@@ -30,4 +30,4 @@
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnBoot;
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
+})(globalThis);
