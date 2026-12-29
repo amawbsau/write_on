@@ -79,6 +79,18 @@ test('the Ghost CORS line only from a file, Share only where it can share', func
   assert.doesNotMatch(Tutorial.markdown(ctx()), /Share/);
 });
 
+test('the publishing lesson and the closing say where things are today', function () {
+  [ctx(), ctx({ touch: true })].forEach(function (c) {
+    var publishing = Tutorial.lessons(c)[4];
+    assert.match(publishing.why, /copies a draft, saves it or sends it to your blog or LinkedIn/, 'Publish also copies and saves');
+    assert.doesNotMatch(publishing.steps.join(' '), /above Send/, 'Publish opens on Copy or save a file, which has no Send');
+    assert.match(publishing.steps[0], /its foot counts what’s still open/);
+  });
+  assert.match(Tutorial.markdown(ctx()), /Time-Lapse and read aloud are in Tools;/);
+  var touch = Tutorial.markdown(ctx({ touch: true }));
+  assert.match(touch, /Time-Lapse and read aloud are in Tools or More;/, 'by touch, Tools may be More');
+});
+
 test('one name per thing (DR4), short lessons, under about 600 words', function () {
   CONTEXTS.forEach(function (c) {
     var md = Tutorial.markdown(c);

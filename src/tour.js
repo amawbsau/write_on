@@ -22,22 +22,37 @@
   }
 
   function settingsHolds(ctx) {
-    return 'themes' + (ctx.desktop ? ' (or Match the system)' : '') + ', shortcuts' + (ctx.hosted ? ' and your account' : '');
+    return 'themes' + (ctx.desktop ? ' (or Match the system)' : '') + (ctx.hosted ? ', shortcuts and your account' : ' and shortcuts');
   }
 
   function viewsText(ctx, via) {
     return (via ? 'Under More, three views. ' : '') +
-      'Write shows the text only, Edits your takes and ghosts, Review everything. Hiding a mark never removes it.';
+      'Write shows the text only, Edits your takes and ghosts, Review everything. Hiding a mark never removes it. ' +
+      'Board, with them, plans the piece as cards.';
+  }
+
+  /** Tools' own step; under More (which has no Find, and fewer things to insert) the step is More's. */
+  function toolsTitle(ctx, via) {
+    return via ? 'More' : 'Tools';
   }
 
   function toolsText(ctx, via) {
-    if (via) return 'More holds the rest: Time-Lapse, read aloud, Find, and File, which opens, saves and exports ' + exportsList(ctx) + '.' + shareLine(ctx);
-    return 'Tools holds Time-Lapse, read aloud and Find. File opens, saves and exports ' + exportsList(ctx) + '.' + shareLine(ctx);
+    if (via) return 'More holds the rest: Time-Lapse, read aloud and Focus mode. Insert, in it, adds an image, an equation or a drawing. Help is at its foot.';
+    return 'Tools holds Time-Lapse, read aloud and Find. Insert, in it, adds an image, a table, a drawing or a citation. Help is at its foot.';
+  }
+
+  function fileText(ctx, via) {
+    return (via ? 'Under More: Open, save & export, for ' : 'File opens, saves and exports ') + exportsList(ctx) + '.' + shareLine(ctx);
+  }
+
+  /** Where Publish sends: a Write_On page too, signed in on the hosted app. */
+  function sendsTo(ctx) {
+    return ctx.pages ? 'your blog, LinkedIn or a Write_On page' : 'your blog or LinkedIn';
   }
 
   function publishText(ctx, via) {
-    return (via ? 'Under More: ' : '') + 'Publish… sends to your blog or LinkedIn, after a check of what’s still open. ' +
-      'Settings holds ' + settingsHolds(ctx) + '.';
+    return fileText(ctx, via) + ' ' + (via ? 'Publish' : 'Publish…') + ' copies the finished text or sends it to ' + sendsTo(ctx) +
+      ', and says first what’s still open. Settings holds ' + settingsHolds(ctx) + '.';
   }
 
   function commandsControls(ctx) {
@@ -67,10 +82,10 @@
       text: fixed('Your Library keeps every draft you start. Switch, search or start a new one.') },
     { id: 'lab', title: 'The Lab', controls: ['labToggleBtn', 'mobileBarLabBtn', MORE],
       text: fixed('The Lab lists what’s worth a look: long sentences, repeats, filler. It changes nothing until you choose.') },
-    { id: 'overflow', title: 'Overflow', controls: ['overflowToggleBtn', 'mobileBarOverflowBtn', MORE],
-      text: fixed('Sweep a passage out and it waits here as a card, out of the count, until you bring it back.') },
-    { id: 'tools', title: 'Tools and File', controls: ['toolsMenuBtn', MORE], also: ['fileMenuBtn'], text: toolsText },
-    { id: 'publish', title: 'Publish and Settings', controls: ['publishModalBtn', MORE], also: ['settingsBtn'], text: publishText },
+    { id: 'overflow', title: 'Overflow and Sources', controls: ['overflowToggleBtn', 'mobileBarOverflowBtn', MORE], also: ['sourcesToggleBtn'],
+      text: fixed('Sweep a passage out and it waits here as a card, out of the count, until you bring it back. Sources, in the same panel, keeps passages from your reading.') },
+    { id: 'tools', title: toolsTitle, controls: ['toolsMenuBtn', MORE], text: toolsText },
+    { id: 'publish', title: 'File, Publish and Settings', controls: ['publishModalBtn', MORE], also: ['fileMenuBtn', 'settingsBtn'], text: publishText },
     { id: 'commands', title: commandsTitle, controls: commandsControls, text: commandsText }
   ];
 
@@ -92,7 +107,7 @@
     var via = found.control === MORE && !found.best;
     return {
       id: step.id,
-      title: valueOf(step.title, ctx),
+      title: typeof step.title === 'function' ? step.title(ctx, via) : step.title,
       text: step.text(ctx, via, found.control),
       control: found.control,
       also: found.best ? (step.also || []).filter(visible) : [],
@@ -101,7 +116,7 @@
   }
 
   /**
-   * The steps to show, from ctx `{ touch, hosted, desktop, file, mac, canShare, pdf }` and
+   * The steps to show, from ctx `{ touch, hosted, pages, desktop, file, mac, canShare, pdf }` and
    * `visible(id)`: each pointed at its first visible control, left out when none is.
    */
   function steps(ctx, visible) {

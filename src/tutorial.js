@@ -106,11 +106,11 @@
       : '';
     return {
       heading: '5. Publishing',
-      why: 'Publish… sends a draft to your blog or LinkedIn, but first it says what’s still open.',
+      why: 'Publish… copies a draft, saves it or sends it to your blog or LinkedIn, but first it says what’s still open.',
       practice: [],
       steps: [
         w.pick('Open Publish…', 'Open Publish… (under More on a phone)') +
-          ': above Send, a line counts what’s still open, such as this draft’s takes. Review lists each one.',
+          ': its foot counts what’s still open, such as this draft’s takes. Review lists each one.',
         exportStep(ctx, w)
       ],
       after: ['Ghost and LinkedIn are set up in Settings › Publishing.' + cors]
@@ -137,21 +137,24 @@
 
   var INTRO = 'Write_On is for drafts you’re still deciding about. This one is yours to practise on: change it, ghost it, or delete it when you’re done.';
 
-  var CLOSING = [
-    '## Where next',
-    '',
-    'Take the tour again from Tools › Help (More › Help on a phone) or Settings › Writing. Settings › Shortcuts lists every shortcut. Time-Lapse and read aloud are in Tools; goals and AI keys in Settings. The README explains the .md format drafts are kept in.',
-    '',
-    '<!-- overflow -->',
-    '',
-    'A card already waiting: Overflow keeps what you sweep out until you use it or let it go.'
-  ];
+  function closing(ctx) {
+    var tools = words(ctx).pick('Tools', 'Tools or More');
+    return [
+      '## Where next',
+      '',
+      'Take the tour again from Tools › Help (More › Help on a phone) or Settings › Writing. Settings › Shortcuts lists every shortcut. Time-Lapse and read aloud are in ' + tools + '; goals and AI keys in Settings. The README explains the .md format drafts are kept in.',
+      '',
+      '<!-- overflow -->',
+      '',
+      'A card already waiting: Overflow keeps what you sweep out until you use it or let it go.'
+    ];
+  }
 
   /** The tutorial draft's text, in the working .md format. */
   function markdown(ctx) {
     var lines = ['# ' + TITLE, '', INTRO, ''];
     lessons(ctx).forEach(function (lesson) { lines = lines.concat(lessonLines(lesson)); });
-    return lines.concat(CLOSING).join('\n');
+    return lines.concat(closing(ctx || {})).join('\n');
   }
 
   /** The tutorial draft to open again: titled exactly so, on the Drafts list; else null. */

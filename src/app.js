@@ -4024,6 +4024,7 @@
     return {
       touch: touchMode(),
       hosted: account.hosted,
+      pages: globalThis.WriteOnPages.available(account),
       desktop: Boolean(window.electronAPI),
       file: location.protocol === 'file:',
       mac: Commands.isMac(navigator.platform),

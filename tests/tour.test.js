@@ -6,7 +6,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Tour = require('../src/tour.js');
 
-var DESKTOP_IDS = ['docTitleInput', 'saveNib', 'viewModeSwitch', 'draftsMenuBtn', 'labToggleBtn', 'overflowToggleBtn', 'toolsMenuBtn', 'fileMenuBtn', 'publishModalBtn', 'settingsBtn'];
+var DESKTOP_IDS = ['docTitleInput', 'saveNib', 'viewModeSwitch', 'draftsMenuBtn', 'labToggleBtn', 'overflowToggleBtn', 'sourcesToggleBtn', 'toolsMenuBtn', 'fileMenuBtn', 'publishModalBtn', 'settingsBtn'];
 var PHONE_IDS = ['docTitleInput', 'saveNib', 'draftsMenuBtn', 'mobileBarLabBtn', 'mobileBarOverflowBtn', 'mobileFormatBtn', 'mobileMoreBtn'];
 
 function visibleOf(ids) {
@@ -26,8 +26,9 @@ test('with a fine pointer on a wide screen every step shows, each at its first c
   assert.deepEqual(steps.map(function (s) { return s.id; }), ['page', 'views', 'drafts', 'lab', 'overflow', 'tools', 'publish', 'commands']);
   assert.deepEqual(steps.map(function (s) { return s.control; }), ['docTitleInput', 'viewModeSwitch', 'draftsMenuBtn', 'labToggleBtn', 'overflowToggleBtn', 'toolsMenuBtn', 'publishModalBtn', null]);
   assert.deepEqual(steps[0].also, ['saveNib'], 'the save status nib is in the first step (U12)');
-  assert.deepEqual(steps[5].also, ['fileMenuBtn']);
-  assert.deepEqual(steps[6].also, ['settingsBtn']);
+  assert.deepEqual(steps[4].also, ['sourcesToggleBtn'], 'Sources is ringed with Overflow: they open the same panel');
+  assert.deepEqual(steps[5].also, [], 'Tools alone: Focus mode and Settings sit between it and File');
+  assert.deepEqual(steps[6].also, ['fileMenuBtn', 'settingsBtn'], 'Settings, File and Publish… sit together at the end of the bar');
   assert.ok(steps.length <= 8, 'eight steps or fewer');
   assert.equal(steps[7].last, true);
   assert.equal(steps[0].last, false);
@@ -49,6 +50,38 @@ test('a step whose controls are all hidden is left out; a later control stands i
   var none = Tour.steps(ctx(), visibleOf(['docTitleInput']));
   assert.deepEqual(none.map(function (s) { return s.id; }), ['page', 'commands'], 'nothing else to point at');
   assert.deepEqual(none[0].also, [], 'the nib only when it shows');
+});
+
+test('the steps say what the bar holds today: the Board, Sources, Insert, and Publish that also copies and saves', function () {
+  var steps = Tour.steps(ctx(), visibleOf(DESKTOP_IDS));
+  var titles = steps.map(function (s) { return s.title; });
+  assert.deepEqual(titles, ['Your draft', 'Three views', 'Library', 'The Lab', 'Overflow and Sources', 'Tools', 'File, Publish and Settings', 'Any command']);
+  var by = {};
+  steps.forEach(function (s) { by[s.id] = s.text; });
+  assert.match(by.views, /Board/);
+  assert.match(by.overflow, /Sources/);
+  assert.match(by.tools, /Insert/);
+  assert.doesNotMatch(by.tools, /File/, 'File is the next step\'s');
+  assert.match(by.publish, /^File opens, saves and exports/);
+  assert.match(by.publish, /Publish… copies the finished text or sends it to your blog or LinkedIn/);
+  assert.match(by.publish, /Settings holds themes and shortcuts\.$/, 'a list of two is joined by "and"');
+  assert.match(Tour.steps(ctx({ hosted: true }), visibleOf(DESKTOP_IDS))[6].text, /themes, shortcuts and your account\.$/);
+  assert.doesNotMatch(by.publish, /Write_On page/);
+  assert.match(Tour.steps(ctx({ hosted: true, pages: true }), visibleOf(DESKTOP_IDS))[6].text, /your blog, LinkedIn or a Write_On page/, 'signed in on the hosted app');
+});
+
+test('under More the words name what More holds: no Find, File by its name there, and the phone\'s Sources tab', function () {
+  var steps = Tour.steps(ctx({ touch: true }), visibleOf(PHONE_IDS));
+  var by = {};
+  steps.forEach(function (s) { by[s.id] = s; });
+  assert.equal(by.tools.title, 'More');
+  assert.doesNotMatch(by.tools.text, /Find/, 'Find is not in More');
+  assert.match(by.tools.text, /Time-Lapse, read aloud and Focus mode/);
+  assert.match(by.publish.text, /^Under More: Open, save & export, for Markdown, Word, LaTeX, HTML\./);
+  assert.match(by.publish.text, /Publish copies/, 'More\'s Publish has no ellipsis');
+  assert.match(by.views.text, /Board/);
+  assert.equal(by.overflow.title, 'Overflow and Sources');
+  assert.match(by.overflow.text, /Sources, in the same panel/);
 });
 
 test('by touch no step names a key; with a fine pointer no step says tap', function () {
