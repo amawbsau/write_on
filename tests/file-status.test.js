@@ -65,10 +65,10 @@ test('the mark is the draft\'s own meta field, kept through Source view', functi
 });
 
 test('the window title carries a mark while the file is behind, and loses it after', function () {
-  assert.equal(FileStatus.windowTitle('Report — Write_On', true), '● Report — Write_On');
-  assert.equal(FileStatus.windowTitle('● Report — Write_On', true), '● Report — Write_On');
-  assert.equal(FileStatus.windowTitle('● Report — Write_On', false), 'Report — Write_On');
-  assert.equal(FileStatus.windowTitle('Report — Write_On', false), 'Report — Write_On');
+  assert.equal(FileStatus.windowTitle('Report — drafti.ng', true), '● Report — drafti.ng');
+  assert.equal(FileStatus.windowTitle('● Report — drafti.ng', true), '● Report — drafti.ng');
+  assert.equal(FileStatus.windowTitle('● Report — drafti.ng', false), 'Report — drafti.ng');
+  assert.equal(FileStatus.windowTitle('Report — drafti.ng', false), 'Report — drafti.ng');
   assert.equal(FileStatus.windowTitle(null, true), '● ');
 });
 
@@ -83,7 +83,7 @@ test('a failed open is said in plain words (EL-03)', function () {
   assert.equal(FileStatus.failureWords('open', { reason: 'ENOENT', filePath: '/x/report.md' }),
     'Couldn\'t open report.md: it is no longer there.');
   assert.equal(FileStatus.failureWords('open', { reason: 'EACCES', filePath: '/x/report.md' }),
-    'Couldn\'t open report.md: Write_On isn\'t allowed to read it.');
+    'Couldn\'t open report.md: drafti.ng isn\'t allowed to read it.');
   assert.equal(FileStatus.failureWords('open', { reason: 'EBUSY', filePath: '/x/report.md' }),
     'Couldn\'t open report.md: another program is using it.');
   assert.equal(FileStatus.failureWords('open', { reason: 'EISDIR', filePath: '/x/notes.md' }),
@@ -91,7 +91,7 @@ test('a failed open is said in plain words (EL-03)', function () {
 });
 
 test('a failed save or export says why, and that the draft is safe (EL-03)', function () {
-  var safe = ' Your draft is still safe in Write_On.';
+  var safe = ' Your draft is still safe in drafti.ng.';
   assert.equal(FileStatus.failureWords('save', { reason: 'ENOENT', filePath: '/gone/report.md' }),
     'Couldn\'t save report.md: its folder is no longer there.' + safe);
   assert.equal(FileStatus.failureWords('save', { reason: 'EACCES', filePath: '/x/report.md' }),
@@ -112,15 +112,15 @@ test('a failed save or export says why, and that the draft is safe (EL-03)', fun
 
 test('a reason nobody listed is still said, with its code; a reply without a name says "the file"', function () {
   assert.equal(FileStatus.failureWords('save', { reason: 'EIO', filePath: '/x/report.md' }),
-    'Couldn\'t save report.md: the system refused (EIO). Your draft is still safe in Write_On.');
+    'Couldn\'t save report.md: the system refused (EIO). Your draft is still safe in drafti.ng.');
   assert.equal(FileStatus.failureWords('open', { reason: '<b>', filePath: '' }), 'Couldn\'t open the file: the system refused.');
   assert.equal(FileStatus.failureWords('open', null), 'Couldn\'t open the file: the system refused.');
-  assert.equal(FileStatus.failureWords('export', {}), 'Couldn\'t export the file: the system refused. Your draft is still safe in Write_On.');
+  assert.equal(FileStatus.failureWords('export', {}), 'Couldn\'t export the file: the system refused. Your draft is still safe in drafti.ng.');
   // A name nobody wrote as a property is not a reason either.
   assert.equal(FileStatus.failureWords('open', { reason: 'constructor', filePath: 'a.md' }), 'Couldn\'t open a.md: the system refused.');
 });
 
-test('a file that changed outside Write_On: the draft\'s mark goes, so the status stops saying the file holds its words (EE-03)', function () {
+test('a file that changed outside drafti.ng: the draft\'s mark goes, so the status stops saying the file holds its words (EE-03)', function () {
   var doc = FileStatus.written({ filePath: '/a/report.md', meta: {} }, 'words');
   assert.equal(FileStatus.status(doc, 'words', '').fileBehind, '');
   assert.equal(FileStatus.stale(doc), doc);
@@ -131,10 +131,10 @@ test('a file that changed outside Write_On: the draft\'s mark goes, so the statu
 
 test('the change is said in plain words, and what Load will do: bring the draft up to date, or open a new one beside changes of its own (EE-03, EL-05)', function () {
   assert.equal(FileStatus.changedWords('/home/ann/report.md', false),
-    'report.md changed outside Write_On. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
+    'report.md changed outside drafti.ng. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
   assert.equal(FileStatus.changedWords('C:\\Users\\ann\\report.md', true),
-    'report.md changed outside Write_On, and this draft has changes it doesn\'t hold. Load opens what it holds now as a new draft; this draft stays in your library.');
-  assert.match(FileStatus.changedWords('', false), /^The file changed outside Write_On\./);
+    'report.md changed outside drafti.ng, and this draft has changes it doesn\'t hold. Load opens what it holds now as a new draft; this draft stays in your library.');
+  assert.match(FileStatus.changedWords('', false), /^The file changed outside drafti.ng\./);
 });
 
 test('a file opened again that differs from its draft is said so, in the same two ways (EL-05)', function () {

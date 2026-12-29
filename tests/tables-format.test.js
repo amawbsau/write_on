@@ -60,7 +60,7 @@ test('a table inside a code fence is code', function () {
   assert.deepEqual(types(parse('```\n| a |\n|---|\n```\n')), ['code']);
 });
 
-test('an older Write_On, which reads no tables, still shows every word of one', function () {
+test('an older drafti.ng, which reads no tables, still shows every word of one', function () {
   // What the parser did before this slice: a table's lines joined as a paragraph.
   var asParagraph = TABLE.split('\n').join(' ');
   ['Ada', 'Engineer', '1843', 'Grace', 'Admiral', '1952'].forEach(function (word) {

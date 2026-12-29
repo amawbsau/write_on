@@ -3,7 +3,7 @@
 // Arriving by a link (slices T1 and T4 of stream #309, ADR 0072), its parameters in the fragment
 // (`#session=90&theme=tock&back=…&draft=…`) so that the server is never told them, in real Chromium on the hosted app, at
 // 1440 and 390 px: arrive, the offer at the foot, the first key starts the sprint, a reload opens
-// Write_On as usual, a bad length, the line beside "You left off at", a way back shown, pressed and
+// drafti.ng as usual, a bad length, the line beside "You left off at", a way back shown, pressed and
 // refused, a draft's own link, and nothing sent because of the link; T5: the sprint timer on for the
 // visit and the first launch's line after the session; and T6: that line owed at later openings, in a
 // new window on the same storage, until it is answered. Branches: arrival.e2e.test.js.
@@ -47,7 +47,7 @@ async function open(width) {
 }
 
 /**
- * Follow a link in this tab. Where Write_On is already open there, only the fragment changes and the browser
+ * Follow a link in this tab. Where drafti.ng is already open there, only the fragment changes and the browser
  * loads nothing: the page loads itself again, so this waits for a page that has read the link and tidied it.
  */
 async function arrive(person, fragment) {
@@ -123,7 +123,7 @@ function look(page) {
 }
 
 WIDTHS.forEach(function (width) {
-  test(width.name + ': arrive with #session=90, the offer waits, the first key starts it, and a reload opens Write_On as usual', async function () {
+  test(width.name + ': arrive with #session=90, the offer waits, the first key starts it, and a reload opens drafti.ng as usual', async function () {
     var person = await open(width);
     var page = person.page;
     var from = serverLog.length;
@@ -202,7 +202,7 @@ WIDTHS.forEach(function (width) {
     await page.clock.fastForward(1000);
     assert.equal((await look(page)).sprint, null);
 
-    // A link followed in the tab where Write_On is already open: the page loads again and arrives by it.
+    // A link followed in the tab where drafti.ng is already open: the page loads again and arrives by it.
     await arrive(person, '#session=25&back=' + encodeURIComponent('javascript:alert(1)'));
     await page.waitForSelector('#arrivalOffer:not(.wo-hidden)');
     at = await look(page);

@@ -117,7 +117,7 @@ test('Windows\' line ends are no change; a line wrapped is one, and said, the dr
   var wrapped = read(file.replace('fast and', 'fast\nand').replace('2/2 ', '2/2\n'));
   assert.equal(Core.writeBlocks(blocksOf(wrapped.text)), md.trim());
   assert.equal(CriticFile.found(wrapped), true);
-  assert.equal(Read.words(wrapped, 0, false), 'This file differs from what Write_On exported, first at “and cheap~>fast and dear~~}{>>”.');
+  assert.equal(Read.words(wrapped, 0, false), 'This file differs from what drafti.ng exported, first at “and cheap~>fast and dear~~}{>>”.');
 });
 
 /* Marked up by a reviewer --------------------------------------------------------------------- */
@@ -352,7 +352,7 @@ test('an outline\'s note on a paragraph with nothing in it costs the draft no ta
 test('a change that is only blank is said too, with no words of it', function () {
   var review = read('\n'.repeat(40) + exported('A {b || c} d'));
   assert.deepEqual([review.own, CriticFile.found(review), review.first], ['told', true, '']);
-  assert.equal(Read.words(review, 0, false), 'This file differs from what Write_On exported.');
+  assert.equal(Read.words(review, 0, false), 'This file differs from what drafti.ng exported.');
 });
 
 test('a tag no one read ends the use of the others, whatever is left of it', function () {

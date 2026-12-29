@@ -1,7 +1,7 @@
 'use strict';
 
 // H5 of stream #259 (the owner's choices of 24 December 2026, ADR 0061) in jsdom, against the
-// stand-in server. Publish… opens on the Write_On page tab for a draft that has a page, or for a
+// stand-in server. Publish… opens on the drafti.ng page tab for a draft that has a page, or for a
 // writer with an @name and no blog, and its button names the page too (HO-12). Before a draft's
 // first publish the tab says where its page will be, the last part the writer's to change, and
 // what is wrong with it is said under its field (HO-13). The panel's links are styled as one
@@ -80,12 +80,12 @@ function kept(draftId, slug, state) {
   return { draftId: draftId, slug: slug, path: '/@hazel/' + slug, title: 'Kept', state: state || 'published', publishedAt: 1700000000000, updatedAt: 1700000000000, hideFromSearch: false };
 }
 
-test('HO-12: Publish opens on its first tab for a writer with no @name, and on the Write_On page once this draft has one', async function () {
+test('HO-12: Publish opens on its first tab for a writer with no @name, and on the drafti.ng page once this draft has one', async function () {
   var server = fakeServer(WRITER);
   var ctx = open(server);
   try {
     await ready(ctx);
-    assert.match($(ctx, 'publishModalBtn').getAttribute('title'), /^Publish to your blog, LinkedIn or a Write_On page \((Ctrl\+Shift\+B|⇧⌘B)\)$/, 'the button names the third place, its shortcut still at the end');
+    assert.match($(ctx, 'publishModalBtn').getAttribute('title'), /^Publish to your blog, LinkedIn or a drafti.ng page \((Ctrl\+Shift\+B|⇧⌘B)\)$/, 'the button names the third place, its shortcut still at the end');
     await openPublish(ctx);
     assert.equal(tab(ctx), 'File', 'no @name, no page: the tab that needs no set-up (FW-13)');
     $(ctx, 'pubTabPage').click();
@@ -329,7 +329,7 @@ test('HO-13: an address the server refuses is said under its field; any other fa
     server.down = true;
     type(ctx, 'pageNewSlugInput', 'damp-walls');
     await press(ctx, 'pagePublishBtn');
-    assert.match($(ctx, 'pagePublishResult').textContent, /Can’t reach Write_On’s server/);
+    assert.match($(ctx, 'pagePublishResult').textContent, /Can’t reach drafti.ng’s server/);
     assert.equal(hidden(ctx, 'pageNewSlugProblem'), true);
     server.down = false;
     await press(ctx, 'pagePublishBtn');

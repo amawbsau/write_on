@@ -122,7 +122,7 @@ test('an invitation put aside, or a dead one, holds the line only until Settings
   await appDom.closeApp(dead.dom);
 });
 
-test('without an invitation, or where the page is not Write_On\'s server, the first launch offers its line at once (HO-06)', async function () {
+test('without an invitation, or where the page is not drafti.ng\'s server, the first launch offers its line at once (HO-06)', async function () {
   var plain = open(fakeServer(null), 'http://localhost/', { firstRun: true });
   await ready(plain);
   assert.equal(shown(plain, 'startOffer'), true);
@@ -215,7 +215,7 @@ test('a recovery code that is missing or wrong is said under its box, which is m
 
   server.down = true;
   await press(ctx, 'accountRecoveryCode', 'Enter');
-  assert.match(text(ctx, 'accountRecoveryCodeError'), /Can’t reach Write_On’s server/);
+  assert.match(text(ctx, 'accountRecoveryCodeError'), /Can’t reach drafti.ng’s server/);
   assert.equal($(ctx, 'accountRecoveryCode').hasAttribute('aria-invalid'), false, 'the code is not what is wrong');
   server.down = false;
 

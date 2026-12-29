@@ -728,7 +728,7 @@
     var foot = document.createElement('div');
     foot.className = 'wo-save-tip-foot';
     foot.setAttribute('aria-hidden', 'true');
-    foot.textContent = 'Write_On — Alternative control, not version control';
+    foot.textContent = 'drafti.ng — Alternative control, not version control';
     return foot;
   }
 

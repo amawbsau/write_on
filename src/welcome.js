@@ -29,7 +29,7 @@
       '',
       '## Places to Think Without Clutter',
       '',
-      'Write_On separates the page into calm places. Keep active prose up front, {~~fade doubtful lines into the background with Ghosting instead of deleting them outright,~~} and sweep spare paragraphs into **Overflow** whenever they deserve a safe pocket nearby.',
+      'drafti.ng separates the page into calm places. Keep active prose up front, {~~fade doubtful lines into the background with Ghosting instead of deleting them outright,~~} and sweep spare paragraphs into **Overflow** whenever they deserve a safe pocket nearby.',
       '',
       'In order to actually keep your momentum going, it is important to note that you should really open **The Lab** to inspect winding sentences that wander past twenty-five or thirty-five words with extra filler words and passive phrasing that was written in haste.',
       '',

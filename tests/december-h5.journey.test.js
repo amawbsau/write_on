@@ -4,7 +4,7 @@
 // real server. One writer joins, writes a draft and opens Publish at once: the tab says where the
 // page will be as the @name is typed, the last part is changed, a bad one is said under its field,
 // and the page goes out where the tab said (HO-13), the draft having been synced first. The
-// panel's links are one colour (HO-17). Opened again, Publish is on the Write_On page (HO-12). A
+// panel's links are one colour (HO-17). Opened again, Publish is on the drafti.ng page (HO-12). A
 // second device, signed in as the same writer, finds the page and publishes it again: one page.
 // And a reader who mistypes the address, or follows it once the page is taken down, gets a small
 // page of the pages' own, with a way on while the index is on (HO-14). jsdom and the stand-in
@@ -107,7 +107,7 @@ test('a writer sees and changes a new page\'s address before publishing; Publish
   await page.click('#publishModalBtn');
   await listed(page);
   assert.equal(await shownTab(page), 'File', 'HO-12: no @name and no page yet, so the first tab (FW-13)');
-  assert.match(await page.getAttribute('#publishModalBtn', 'title'), /^Publish to your blog, LinkedIn or a Write_On page/);
+  assert.match(await page.getAttribute('#publishModalBtn', 'title'), /^Publish to your blog, LinkedIn or a drafti.ng page/);
   await page.click('#pubTabPage');
 
   // HO-13: where the page will be, before anything is public.

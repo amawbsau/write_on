@@ -728,13 +728,13 @@ test('on Scriptable, the first launch (no saved state) is a first run and offers
     var last = await tapToLastStep(page, 'Scriptable');
     assert.equal(last.title, 'Bold, takes and ghosts');
     await page.tap('#tourTutorialBtn');
-    await page.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn Write_On by doing'; });
+    await page.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn drafti.ng by doing'; });
     var text = await draftText(page);
     assert.doesNotMatch(text, /Ghost refuses this page/, 'no CORS help on Scriptable');
     assert.doesNotMatch(text, /Ctrl|⌘|Alt\+/, 'made by touch, it names no key');
     await page.waitForFunction(function () {
       var s = window.__scriptableSaves[window.__scriptableSaves.length - 1];
-      return s.docs.some(function (d) { return d.title === 'Learn Write_On by doing'; });
+      return s.docs.some(function (d) { return d.title === 'Learn drafti.ng by doing'; });
     });
     assert.deepEqual(errors, []);
 
@@ -793,7 +793,7 @@ test('the home-screen app served by serve:ipad runs the tour on its first load, 
       assert.equal((await tourLook.lookAtStep(page)).count.slice(0, 2), '1 ', 'offline, from ' + via[1] + ', at step 1');
       await tapToLastStep(page, 'the PWA, offline');
       await page.tap('#tourTutorialBtn');
-      await page.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn Write_On by doing'; });
+      await page.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn drafti.ng by doing'; });
       var share = await page.evaluate(function () { return window.WriteOnToolbar.canShare(navigator); });
       var text = await draftText(page);
       assert.equal(/Share/.test(text), share, 'lesson 5 names Share only where the page can share');

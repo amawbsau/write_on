@@ -97,7 +97,7 @@ test('a backup made before December 2026 still opens, and is refused damaged or 
   assert.ok(open(sealOld(Buffer.alloc(0), keys), keys).equals(Buffer.alloc(0)));
   assert.throws(function () { open(sealed, parseKeys(newKey('b1'))); }, /could not be opened \(wrong key or damaged\)/);
   assert.throws(function () { open(sealed.subarray(0, sealed.length - 1), keys); }, /could not be opened/, 'cut short');
-  assert.throws(function () { open(sealed.subarray(0, 40), keys); }, /not a Write_On backup|could not be opened/, 'cut in its header');
+  assert.throws(function () { open(sealed.subarray(0, 40), keys); }, /not a drafti.ng backup|could not be opened/, 'cut in its header');
   sealed[sealed.length - 1] ^= 1;
   assert.throws(function () { open(sealed, keys); }, /could not be opened/, 'changed');
 });
@@ -107,12 +107,12 @@ test('a backup refuses to open with another key, damaged, or when it is not a ba
   var sealed = seal(Buffer.from('data'), keys);
   assert.throws(function () { open(sealed, parseKeys(newKey('b1'))); }, /could not be opened \(wrong key or damaged\)/);
   assert.throws(function () { open(sealed, parseKeys(newKey('b9'))); }, /needs backup key "b1", which is not in WRITE_ON_BACKUP_KEYS/);
-  assert.throws(function () { open(Buffer.from('SQLite format 3'), keys); }, /not a Write_On backup/);
-  assert.throws(function () { open(Buffer.alloc(0), keys); }, /not a Write_On backup/);
+  assert.throws(function () { open(Buffer.from('SQLite format 3'), keys); }, /not a drafti.ng backup/);
+  assert.throws(function () { open(Buffer.alloc(0), keys); }, /not a drafti.ng backup/);
   var renamed = Buffer.from(sealed);
   renamed[backup.MAGIC.length + 1] = 'x'.charCodeAt(0);
   assert.throws(function () { open(renamed, parseKeys('x1:' + keys.byId.b1.toString('base64'))); }, /could not be opened/, 'the key id is bound in');
-  assert.throws(function () { open(sealed.subarray(0, backup.MAGIC.length + 2), keys); }, /not a Write_On backup/, 'cut inside its key id');
+  assert.throws(function () { open(sealed.subarray(0, backup.MAGIC.length + 2), keys); }, /not a drafti.ng backup/, 'cut inside its key id');
 });
 
 test('a backup cut short, changed, added to or out of order is refused', function () {

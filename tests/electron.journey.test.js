@@ -104,7 +104,7 @@ function windowShown(app) {
   });
 }
 
-/** Start Write_On again on the same profile, as a second double-click would; resolves with its exit code. */
+/** Start drafti.ng again on the same profile, as a second double-click would; resolves with its exit code. */
 function launchAgain(userData, extraArgs, cwd) {
   return new Promise(function (resolve, reject) {
     var child = spawn(require('electron'), BASE_ARGS.concat(extraArgs || []), {
@@ -171,11 +171,11 @@ async function waitForFullScreen(app, wanted) {
 test('the desktop app boots the editor with its bridge and no page errors', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
-    assert.match(await s.win.title(), /Write_On/);
+    assert.match(await s.win.title(), /drafti.ng/);
     // The window takes the page's title: the draft's name, then the app's (DR10, finding 10).
     var draft = await s.win.evaluate(function () { return window.WriteOnApp.getDoc().title; });
     var windowTitle = await s.app.evaluate(function (electron) { return electron.BrowserWindow.getAllWindows()[0].getTitle(); });
-    assert.equal(windowTitle, (draft || 'Untitled draft') + ' — Write_On');
+    assert.equal(windowTitle, (draft || 'Untitled draft') + ' — drafti.ng');
     assert.equal(await s.win.evaluate(function () { return typeof window.electronAPI.saveFile; }), 'function');
     var state = await s.win.evaluate(function () { return window.electronAPI.windowAction('getWindowState'); });
     assert.equal(state.frameless, false);
@@ -211,7 +211,7 @@ test('a fresh profile opens an empty page with the caret in its title, in Write,
     await s.win.keyboard.press('Enter');
     await s.win.keyboard.type('Most mornings I walk to work the long way.');
     assert.equal(await s.win.evaluate(function () { return window.WriteOnApp.getDoc().title; }), 'Notes from the towpath');
-    assert.equal(await windowTitle(s.app), 'Notes from the towpath — Write_On');
+    assert.equal(await windowTitle(s.app), 'Notes from the towpath — drafti.ng');
     await s.win.waitForFunction(function () { return /the long way\./.test(localStorage.getItem('writeon_docs_v1') || ''); });
     assert.deepEqual(s.errors, []);
   } finally {
@@ -286,7 +286,7 @@ test('the bridge\'s clipboard, spelling and zoom calls answer (the APIs an Elect
   try {
     var result = await s.win.evaluate(async function () {
       var api = window.electronAPI;
-      await api.writeClipboardText('Write_On clipboard check');
+      await api.writeClipboardText('drafti.ng clipboard check');
       var clip = await api.readClipboardText();
       var spellOff = await api.setSpellcheck(false);
       var spellOn = await api.setSpellcheck(true);
@@ -296,7 +296,7 @@ test('the bridge\'s clipboard, spelling and zoom calls answer (the APIs an Elect
       return { clip: clip, spellOff: spellOff, spellOn: spellOn, added: added, zoomed: zoomed, reset: reset };
     });
     assert.deepEqual(result, {
-      clip: 'Write_On clipboard check',
+      clip: 'drafti.ng clipboard check',
       spellOff: false,
       spellOn: true,
       added: true,
@@ -632,13 +632,13 @@ test('as Windows 11, a fresh profile\'s tour, taken from the line it offers, is 
     assert.match((await tourLook.lookAtStep(s.win)).words, /Ctrl\+K/, 'by keyboard on Windows, Ctrl+K');
 
     await s.win.click('#tourTutorialBtn');
-    await s.win.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn Write_On by doing'; });
+    await s.win.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn drafti.ng by doing'; });
     assert.equal(await s.win.isVisible('#tourCard'), false);
     var draft = await s.win.evaluate(function () {
       var docs = window.WriteOnApp.getState().docs;
       return { titles: docs.map(function (d) { return d.title; }), text: document.getElementById('editorContainer').textContent };
     });
-    assert.deepEqual(draft.titles, ['Learn Write_On by doing', '', 'Settling Into the Right Words'], 'the first launch\'s empty draft and the sample stay');
+    assert.deepEqual(draft.titles, ['Learn drafti.ng by doing', '', 'Settling Into the Right Words'], 'the first launch\'s empty draft and the sample stay');
     assert.doesNotMatch(draft.text, /Ghost refuses this page/, 'no CORS help in the desktop app');
     assert.deepEqual(s.errors, []);
   } finally {
@@ -668,7 +668,7 @@ test('with Match the system in dark, the tour\'s card is drawn in the dark theme
   }
 });
 
-test('starting Write_On a second time starts no second copy: the first window comes forward with its drafts (EL-01)', { skip: needsDisplay && 'no display' }, async function () {
+test('starting drafti.ng a second time starts no second copy: the first window comes forward with its drafts (EL-01)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
     assert.equal(await s.app.evaluate(function (electron) { return electron.app.hasSingleInstanceLock(); }), true);
@@ -865,17 +865,17 @@ test('the status says "Saved to report.md" only while the file holds the words; 
     await menuAction(s.app, 'open-md');
     await waitForDraftFrom(s.win, file);
     await waitForStatus(s.win, /^Saved to report\.md/);
-    assert.equal(await windowTitle(s.app), 'Quarterly report — Write_On');
+    assert.equal(await windowTitle(s.app), 'Quarterly report — drafti.ng');
 
     await typeAtEndOfDraft(s.win, ' Twelve more words, typed after it was opened.');
     await waitForStatus(s.win, /^Saved on this device · report\.md not updated$/);
-    assert.equal(await windowTitle(s.app), '● Quarterly report — Write_On');
+    assert.equal(await windowTitle(s.app), '● Quarterly report — drafti.ng');
     assert.equal(fs.readFileSync(file, 'utf8'), onDisk, 'the file is as it was, as the status says');
 
     await menuAction(s.app, 'save-md');
     await waitForStatus(s.win, /^Saved to report\.md/);
     assert.match(fs.readFileSync(file, 'utf8'), /Twelve more words, typed after it was opened\./);
-    assert.equal(await windowTitle(s.app), 'Quarterly report — Write_On');
+    assert.equal(await windowTitle(s.app), 'Quarterly report — drafti.ng');
     assert.deepEqual(await s.app.evaluate(function () { return global.woSaveDialogs; }), [], 'the open dialog gave the path: no dialog');
     assert.deepEqual(s.errors, []);
   } finally {
@@ -896,12 +896,12 @@ test('a file that can\'t be saved, exported or opened is said in an alert on scr
     await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
     var said = await fileAlert(s.win);
     assert.equal(said.role, 'alert');
-    assert.equal(said.words, 'Couldn\'t save report.md: its folder is no longer there. Your draft is still safe in Write_On.');
+    assert.equal(said.words, 'Couldn\'t save report.md: its folder is no longer there. Your draft is still safe in drafti.ng.');
     assert.deepEqual(said.buttons, ['Save as…', 'Dismiss']);
     assert.equal(said.onScreen, true);
     said.buttonHeights.forEach(function (h) { assert.ok(h >= 24, 'a button of ' + h + ' px'); });
     await waitForStatus(s.win, /^Saved on this device · report\.md not written$/);
-    assert.equal(await windowTitle(s.app), '● Quarterly report — Write_On');
+    assert.equal(await windowTitle(s.app), '● Quarterly report — drafti.ng');
     assert.doesNotMatch(await s.win.evaluate(function () { return document.getElementById('toastContainer').textContent; }), /Saved report\.md/);
 
     // Dismiss by the keyboard: the alert goes and the caret is back in the page.
@@ -914,7 +914,7 @@ test('a file that can\'t be saved, exported or opened is said in an alert on scr
     await standInDialogs(s.app, file, dir);
     await menuAction(s.app, 'export-clean-md');
     await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
-    assert.equal((await fileAlert(s.win)).words, 'Couldn\'t export ' + path.basename(dir) + ': a folder has that name. Your draft is still safe in Write_On.');
+    assert.equal((await fileAlert(s.win)).words, 'Couldn\'t export ' + path.basename(dir) + ': a folder has that name. Your draft is still safe in drafti.ng.');
     assert.doesNotMatch(await s.win.evaluate(function () { return document.getElementById('toastContainer').textContent; }), /Exported|Saved/);
 
     // Open a file deleted since it was listed.
@@ -1282,10 +1282,10 @@ test('the spelling languages are chosen in Settings, kept for the next start, an
   }
 });
 
-// EL-12: Help › About Write_On says which version this is and the licences of what is shipped; the
+// EL-12: Help › About drafti.ng says which version this is and the licences of what is shipped; the
 // version is at the foot of Settings too. It names where new versions are published (the Releases
 // page): the link goes to the default browser when clicked, and nothing is fetched before or after.
-test('Help › About Write_On shows the version, the licences and where new versions are published; the version is at the foot of Settings (EL-12)', { skip: needsDisplay && 'no display' }, async function () {
+test('Help › About drafti.ng shows the version, the licences and where new versions are published; the version is at the foot of Settings (EL-12)', { skip: needsDisplay && 'no display' }, async function () {
   var proxy = await refusingProxy();
   var s = await launch(null, null, [proxy.arg]);
   try {
@@ -1297,11 +1297,11 @@ test('Help › About Write_On shows the version, the licences and where new vers
       electron.shell.openExternal = function (url) { globalThis.__opened.push(url); return Promise.resolve(); };
     });
     var help = (await menuBar(s.app)).bar.Help.map(function (item) { return item.label || item; });
-    assert.deepEqual(help, ['Tour of the controls', 'Tutorial draft', 'Shortcuts', '-', 'About Write_On']);
-    await chooseMenu(s.app, ['Help', 'About Write_On']);
+    assert.deepEqual(help, ['Tour of the controls', 'Tutorial draft', 'Shortcuts', '-', 'About drafti.ng']);
+    await chooseMenu(s.app, ['Help', 'About drafti.ng']);
     await s.win.waitForSelector('#aboutModal:not(.wo-hidden)');
     assert.equal(await s.win.textContent('#aboutVersion'), 'Version ' + version);
-    assert.equal(await s.win.innerText('#aboutReleases'), 'New versions are published at github.com/amawbsau/write_on/releases. Write_On never looks for them itself.');
+    assert.equal(await s.win.innerText('#aboutReleases'), 'New versions are published at github.com/amawbsau/write_on/releases. drafti.ng never looks for them itself.');
     assert.equal(await s.win.getAttribute('#aboutReleasesLink', 'href'), releases);
     assert.deepEqual(await s.app.evaluate(function () { return globalThis.__opened; }), [], 'opening About opens nothing');
     await s.win.click('#aboutReleasesLink');
@@ -1318,7 +1318,7 @@ test('Help › About Write_On shows the version, the licences and where new vers
     await s.win.keyboard.press('Escape');
     assert.equal(await s.win.locator('#aboutModal').evaluate(function (m) { return m.classList.contains('wo-hidden'); }), true);
     await s.win.click('#settingsBtn');
-    assert.equal(await s.win.textContent('#settingsVersion'), 'Write_On ' + version);
+    assert.equal(await s.win.textContent('#settingsVersion'), 'drafti.ng ' + version);
     await s.win.click('#aboutBtn');
     await s.win.waitForSelector('#aboutModal:not(.wo-hidden)');
     assert.deepEqual(proxy.asked, [], 'nothing was asked of the network');
@@ -1331,13 +1331,13 @@ test('Help › About Write_On shows the version, the licences and where new vers
 
 // EL-14: the desktop app has no tab and no browser; a chosen provider's empty key box says the
 // key was forgotten on purpose, at every start.
-test('the desktop app says "Closing Write_On forgets…", and after a restart the empty key box says keys are never kept (EL-14)', { skip: needsDisplay && 'no display' }, async function () {
+test('the desktop app says "Closing drafti.ng forgets…", and after a restart the empty key box says keys are never kept (EL-14)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   var userData = s.userData;
   try {
     await s.win.click('#settingsBtn');
     await s.win.click('#settingsTab-ai');
-    assert.equal(await s.win.textContent('#aiCredentialsNote'), 'Credentials are session-only. Closing Write_On forgets API, Ghost and LinkedIn secrets.');
+    assert.equal(await s.win.textContent('#aiCredentialsNote'), 'Credentials are session-only. Closing drafti.ng forgets API, Ghost and LinkedIn secrets.');
     assert.doesNotMatch(await s.win.textContent('#settingsPanel-ai'), /this tab|browser storage/);
     await s.win.selectOption('#settingProvider', 'anthropic');
     await s.win.waitForSelector('#aiKeyForgotNote:not(.wo-hidden)');
@@ -1356,7 +1356,7 @@ test('the desktop app says "Closing Write_On forgets…", and after a restart th
     assert.equal(await s.win.inputValue('#settingProvider'), 'anthropic');
     assert.equal(await s.win.inputValue('#settingApiKey'), '');
     assert.equal(await s.win.isVisible('#aiKeyForgotNote'), true);
-    assert.equal(await s.win.textContent('#aiKeyForgotNote'), 'Write_On never keeps keys: type it again each time you start.');
+    assert.equal(await s.win.textContent('#aiKeyForgotNote'), 'drafti.ng never keeps keys: type it again each time you start.');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.app.close();
@@ -1364,7 +1364,7 @@ test('the desktop app says "Closing Write_On forgets…", and after a restart th
 });
 
 // Slice D4 (stream #259, ADR 0057): File › Open Recent (EE-01), where the file is and Show in
-// folder (EE-02), and a file that changed outside Write_On (EE-03). The files are real; dialogs
+// folder (EE-02), and a file that changed outside drafti.ng (EE-03). The files are real; dialogs
 // and the file manager are stood in for in main. Xvfb has no window manager, so the window
 // "regains focus" by main emitting its window's own focus event.
 function recentRows(app) {
@@ -1531,7 +1531,7 @@ test('the save status\'s popout says where the file is; Show in folder shows tha
   }
 });
 
-test('back at the window, a file changed outside Write_On is said once, with Load and Keep mine; Write_On\'s own save and a touched file are not changes (EE-03)', { skip: needsDisplay && 'no display' }, async function () {
+test('back at the window, a file changed outside drafti.ng is said once, with Load and Keep mine; drafti.ng\'s own save and a touched file are not changes (EE-03)', { skip: needsDisplay && 'no display' }, async function () {
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-changed-'));
   var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
   var s = await launch();
@@ -1562,12 +1562,12 @@ test('back at the window, a file changed outside Write_On is said once, with Loa
     await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
     var said = await fileAlert(s.win);
     assert.equal(said.role, 'alert');
-    assert.equal(said.words, 'report.md changed outside Write_On. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
+    assert.equal(said.words, 'report.md changed outside drafti.ng. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
     assert.deepEqual(said.buttons, ['Load', 'Keep mine']);
     assert.equal(said.onScreen, true);
     said.buttonHeights.forEach(function (h) { assert.ok(h >= 24, 'a button of ' + h + ' px'); });
     await waitForStatus(s.win, /^Saved on this device · report\.md not updated$/);
-    assert.equal(await windowTitle(s.app), '● Quarterly report — Write_On');
+    assert.equal(await windowTitle(s.app), '● Quarterly report — drafti.ng');
 
     // Keep mine, by the keyboard: the alert goes, the draft is as it was, and focus coming back says nothing more.
     await s.win.focus('#fileAlert button:last-of-type');
@@ -1579,7 +1579,7 @@ test('back at the window, a file changed outside Write_On is said once, with Loa
     await pause(300);
     assert.equal(await hidden(), true, 'said once');
 
-    // Mine goes over it with Save; Write_On's own write is not a change.
+    // Mine goes over it with Save; drafti.ng's own write is not a change.
     await menuAction(s.app, 'save-md');
     await waitForStatus(s.win, /^Saved to report\.md/);
     assert.match(fs.readFileSync(file, 'utf8'), /As it is on disk\./);
@@ -1595,7 +1595,7 @@ test('back at the window, a file changed outside Write_On is said once, with Loa
     changeOutside(file, '# Quarterly report\n\nPulled from the repository.\n');
     await regainFocus(s.app);
     await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
-    assert.match((await fileAlert(s.win)).words, /^report\.md changed outside Write_On, and this draft has changes it doesn't hold\./);
+    assert.match((await fileAlert(s.win)).words, /^report\.md changed outside drafti.ng, and this draft has changes it doesn't hold\./);
     await pressAlertButton(s.win, 'Load');
     await s.win.waitForFunction(function (n) { return window.WriteOnApp.getState().docs.length === n + 1; }, count);
     assert.match(await s.win.textContent('.wo-block[data-type="p"] .wo-editable'), /Pulled from the repository\./);
@@ -1643,7 +1643,7 @@ test('a .md that begins with a byte-order mark opens without it: a first list is
     await menuAction(s.app, 'save-md');
     await waitForStatus(s.win, /^Saved to list\.md/);
     var written = fs.readFileSync(file, 'utf8');
-    assert.match(written, /^- item\n/, 'written without the mark, as every file Write_On writes');
+    assert.match(written, /^- item\n/, 'written without the mark, as every file drafti.ng writes');
     assert.equal(await asked(), false, 'its own save');
     assert.deepEqual(s.errors, []);
   } finally {
@@ -1658,7 +1658,7 @@ test('a .md that begins with a byte-order mark opens without it: a first list is
 test('after a restart, a draft whose file is in Open Recent has Show in folder and is told when the file changes; nothing is written without Save\'s dialog, and no other path is shown or read (OQ-30)', { skip: needsDisplay && 'no display' }, async function () {
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-trusted-'));
   var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
-  var secret = writeMarkdown(dir, 'never-opened.md', '# Not Write_On\'s\n\nNobody opened this.\n');
+  var secret = writeMarkdown(dir, 'never-opened.md', '# Not drafti.ng\'s\n\nNobody opened this.\n');
   var first = await launch();
   try {
     await standInDialogs(first.app, file);
@@ -1714,7 +1714,7 @@ test('after a restart, a draft whose file is in Open Recent has Show in folder a
     changeOutside(file, '# Quarterly report\n\nRewritten in another editor.\n');
     await regainFocus(s.app);
     await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
-    assert.equal((await fileAlert(s.win)).words, 'report.md changed outside Write_On. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
+    assert.equal((await fileAlert(s.win)).words, 'report.md changed outside drafti.ng. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
     await pressAlertButton(s.win, 'Load');
     await s.win.waitForFunction(function () { return /Rewritten in another editor\./.test(document.querySelector('.wo-block[data-type="p"] .wo-editable').textContent); });
     await waitForStatus(s.win, /^Saved to report\.md/);
@@ -1728,7 +1728,7 @@ test('after a restart, a draft whose file is in Open Recent has Show in folder a
     await pause(300);
     assert.deepEqual(await s.app.evaluate(function () { return global.woDialogs; }), [file], 'the Save dialog, once');
     assert.equal(fs.readFileSync(file, 'utf8'), '# Quarterly report\n\nRewritten in another editor.\n', 'the file was not written');
-    assert.equal(fs.readFileSync(secret, 'utf8'), '# Not Write_On\'s\n\nNobody opened this.\n');
+    assert.equal(fs.readFileSync(secret, 'utf8'), '# Not drafti.ng\'s\n\nNobody opened this.\n');
     assert.deepEqual(fs.readdirSync(dir).sort(), ['never-opened.md', 'report.md']);
 
     // Clear Recent ends it: the file is no longer shown, nor looked at.
@@ -1777,7 +1777,7 @@ test('opening a file that is already a draft goes to that draft; changed on disk
     assert.deepEqual(await draftsIn(s.win, file), [mine], 'no second draft of the file');
     assert.equal(await s.win.evaluate(function () { return document.getElementById('fileAlert').classList.contains('wo-hidden'); }), true);
 
-    // The file changes while Write_On has the focus, and is opened again: the draft, and a question.
+    // The file changes while drafti.ng has the focus, and is opened again: the draft, and a question.
     changeOutside(file, '# Quarterly report\n\nRewritten in another editor.\n');
     await menuAction(s.app, 'open-md');
     await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
@@ -2069,7 +2069,7 @@ test('the menu bar is the command registry\'s: File, Edit, View, Tools, Help, wi
     ['Focus mode', 'Outline & reorder', 'Overflow', 'Source', 'Lab', 'Library'].forEach(function (label) { row('View', label); });
     assert.equal(row('View', 'Outline & reorder').raw.indexOf('&&') !== -1, true, 'an ampersand in a name is shown');
     assert.equal(row('Tools', 'Command palette…').accelerator, 'CmdOrCtrl+K');
-    assert.deepEqual(bar.Help.map(function (i) { return i.label || i; }), ['Tour of the controls', 'Tutorial draft', 'Shortcuts', '-', 'About Write_On']);
+    assert.deepEqual(bar.Help.map(function (i) { return i.label || i; }), ['Tour of the controls', 'Tutorial draft', 'Shortcuts', '-', 'About drafti.ng']);
     Object.keys(bar).forEach(function (top) {
       bar[top].forEach(function (i) {
         if (i !== '-' && i.label) assert.match(i.raw.replace(/&&/g, ''), /&\S/, top + ' › ' + i.label + ' has an access key');
@@ -2742,7 +2742,7 @@ test('when the frame is hidden or shown the old window stays until the new one s
   }
 });
 
-test('the old window closed before the new one shows takes it with it: Write_On ends (fq-07)', { skip: needsDisplay && 'no display' }, async function () {
+test('the old window closed before the new one shows takes it with it: drafti.ng ends (fq-07)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   var closed = new Promise(function (resolve) { s.app.on('close', function () { resolve(true); }); });
   await s.app.evaluate(function (electron) {
@@ -2752,7 +2752,7 @@ test('the old window closed before the new one shows takes it with it: Write_On 
   }).catch(function () { /* it went as it answered */ });
   var ended = await Promise.race([closed, pause(8000)]);
   if (!ended) await s.app.close();
-  assert.equal(ended, true, 'no window comes back after the writer closed Write_On');
+  assert.equal(ended, true, 'no window comes back after the writer closed drafti.ng');
 });
 
 test('the page\'s File menu has Open Recent: main\'s own list, opened where the row is; a file chosen there opens and is saved without asking; Settings lists the desktop\'s keys (fq-43)', { skip: needsDisplay && 'no display' }, async function () {

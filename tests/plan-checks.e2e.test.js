@@ -218,7 +218,7 @@ test('the persona reader reads as one of them, only when asked and with a provid
     };
     await ctx.App.askAiReaderAs(readers[0]);
     assert.equal(asked.length, 1);
-    assert.match(asked[0], /reading a draft in Write_On as this reader: Planning officer \(can block; cares about street elevation\)/);
+    assert.match(asked[0], /reading a draft in drafti.ng as this reader: Planning officer \(can block; cares about street elevation\)/);
     assert.match(byId(ctx, 'aiReadersTitle').textContent, /Planning officer/);
     assert.match(byId(ctx, 'planReadersStatus').textContent, /Marketing/);
   } finally {

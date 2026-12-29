@@ -18,7 +18,7 @@
   var KEY = Sync.STORAGE_KEY;
   // The calls that are about the account itself, whoever's; every other is made only in that account's turn.
   var ANYONES = /^\/api\/(health|session|auth|invitations|account)\b/;
-  var NO_ROOM = 'This device’s storage for Write_On is full, so another account’s work can’t be kept apart from yours. Nothing syncs here until there is room.';
+  var NO_ROOM = 'This device’s storage for drafti.ng is full, so another account’s work can’t be kept apart from yours. Nothing syncs here until there is room.';
 
   function install(app) {
     var state = app.state;

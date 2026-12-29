@@ -96,7 +96,7 @@ test('the shelves setting is off by default and says what it sends and where', a
     assert.match(note, /proof shelf/);
     assert.match(note, /customer words/);
     assert.match(note, /AI provider/);
-    assert.match(note, /Write_On’s server/);
+    assert.match(note, /drafti.ng’s server/);
   } finally {
     await appDom.closeApp(ctx.dom);
   }

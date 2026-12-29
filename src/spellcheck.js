@@ -385,7 +385,7 @@
 
   var EXTRA_FORMS =
     'ok okays okayed okaying okay judgement dependant ' +
-    'write_on javascript html css api url urls json xml pdf png jpg svg http https ' +
+    'drafti write_on javascript html css api url urls json xml pdf png jpg svg http https ' +
     'gmail linkedin whatsapp iphone ipad macos windows linux chrome safari firefox';
 
   var CONTRACTIONS =

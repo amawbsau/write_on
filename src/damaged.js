@@ -194,7 +194,7 @@
 
   /** What the writer is told of values whose copies were kept, or of values left as they are because none could be. */
   function message(ofs, held) {
-    var found = 'Something Write_On had stored on this device was damaged and couldn’t all be read: ' + names(ofs) + '. ';
+    var found = 'Something drafti.ng had stored on this device was damaged and couldn’t all be read: ' + names(ofs) + '. ';
     return found + (held
       ? 'There was no room to put a copy aside, so it is left as it is and nothing is saved over it until you choose, in Settings, what to do with it.'
       : 'A copy is kept as it was found. You can save it as a file, or delete it, in Settings.');

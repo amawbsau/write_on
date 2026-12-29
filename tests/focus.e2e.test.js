@@ -3,7 +3,7 @@
 // Focus mode and small polish (slice 10 of docs/reviews/2026-12-11-ui-slices.md, mockups 7 and 8),
 // in jsdom: focus mode shows a hairline filling towards the word target, one quiet line (words,
 // session time, words added, saved) and a small dock (Drafts, Lab, Overflow, palette); Esc leaves
-// it; "Write_On ON" and "Bar" are gone. Overflow's "Insert into Draft" is an outline button, and
+// it; "drafti.ng ON" and "Bar" are gone. Overflow's "Insert into Draft" is an outline button, and
 // Settings says what ghost visibility does.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -61,7 +61,7 @@ test('focus mode shows one quiet line: words, session time, words added and save
   assert.equal(text(ctx, 'minWordsAdded'), '+5 added');
   assert.equal(text(ctx, 'minSessionTime'), '25 min');
 
-  assert.doesNotMatch(hud.textContent, /Write_On ON/);
+  assert.doesNotMatch(hud.textContent, /drafti.ng ON/);
   assert.doesNotMatch(hud.textContent, /\bBar\b/);
   assert.equal(ctx.doc.getElementById('minWordCountSwitch'), null);
 });
@@ -231,7 +231,7 @@ test('the focus icons run their commands from the registry', function () {
   assert.match(ctx.doc.getElementById('minSaveBtn').title, /^Save \((Ctrl\+S|⌘S)\)$/, 'the tooltip names the key');
 });
 
-// Slice 15d, his narration: clicking the word count turns Write_On's marks on, as the three dots
+// Slice 15d, his narration: clicking the word count turns drafti.ng's marks on, as the three dots
 // do; since slice 16 both step through the view modes.
 test('clicking the count line steps through the view modes', function () {
   var ctx = open();

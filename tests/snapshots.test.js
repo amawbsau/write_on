@@ -157,7 +157,7 @@ test('storage nearly full is warned about at 80 %, with what to do', function ()
   assert.equal(Snap.fullness(80, 100), 80);
   assert.equal(Snap.fullness(5, 0), 0);
   assert.equal(Snap.fullness(null, 100), 0);
-  assert.match(Snap.fullWarning(91, 'device'), /^This device’s storage for Write_On is 91 % full\./);
+  assert.match(Snap.fullWarning(91, 'device'), /^This device’s storage for drafti.ng is 91 % full\./);
   assert.match(Snap.fullWarning(91, 'device'), /time limit for snapshots in Settings/);
   assert.match(Snap.fullWarning(85, 'drafts'), /^The drafts’ storage is 85 % full\./);
   assert.equal(Snap.fullWarning(0, 'device'), '');

@@ -517,7 +517,7 @@ test('online, a refused account request still says so in the account\'s status',
   server.down = true;
   ctx.doc.getElementById('accountSignOutBtn').click();
   await settle();
-  assert.match(ctx.doc.getElementById('accountStatus').textContent, /Can’t reach Write_On’s server/,
+  assert.match(ctx.doc.getElementById('accountStatus').textContent, /Can’t reach drafti.ng’s server/,
     'a request that failed while the page thought it was online keeps its words');
   server.down = false;
   await appDom.closeApp(ctx.dom);

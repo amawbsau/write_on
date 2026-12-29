@@ -52,7 +52,7 @@ async function openTutorial(page, touch) {
     await press('#toolsMenuBtn');
     await press('#menuTutorial');
   }
-  await page.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn Write_On by doing'; });
+  await page.waitForFunction(function () { return window.WriteOnApp.getDoc().title === 'Learn drafti.ng by doing'; });
 }
 
 /** The centre of the first visible element matching `selector` that contains `text`. */

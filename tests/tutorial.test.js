@@ -29,7 +29,7 @@ function words(text) {
 test('the draft parses with a word take, a paragraph take, a ghosted phrase and paragraph, and an Overflow card', function () {
   CONTEXTS.forEach(function (c) {
     var doc = parse(c);
-    assert.equal(doc.title, 'Learn Write_On by doing');
+    assert.equal(doc.title, 'Learn drafti.ng by doing');
     var source = doc.blocks.map(function (b) { return b.variants.join('\n'); }).join('\n');
     assert.match(source, /\{[^}]*\|\|[^}]*\}/, 'a word take');
     assert.ok(doc.blocks.some(function (b) { return b.variants.length === 2; }), 'a paragraph with two takes');
@@ -98,7 +98,7 @@ test('find opens a draft on the Drafts shelf by its exact title, never a finishe
   var tut = { id: 'a', title: Tutorial.TITLE, meta: {} };
   var finished = { id: 'b', title: Tutorial.TITLE, meta: { finished: true } };
   var deleted = { id: 'c', title: Tutorial.TITLE, meta: { deletedAt: 5 } };
-  var renamed = { id: 'd', title: 'Learn Write_On by doing, mine', meta: {} };
+  var renamed = { id: 'd', title: 'Learn drafti.ng by doing, mine', meta: {} };
   assert.equal(Tutorial.find([finished, deleted, renamed, tut]), tut);
   assert.equal(Tutorial.find([finished, deleted, renamed]), null);
   assert.equal(Tutorial.find([]), null);

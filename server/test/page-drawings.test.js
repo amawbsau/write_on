@@ -2,7 +2,7 @@
 
 // A published page's drawings as SVG (stream #259, Q6; docs/adr/0077). A drawing goes as its PNG, as before, and
 // beside it as the SVG the page shows, so it can follow the reader's light or dark. The SVG is markup from outside:
-// it is kept only if every element, attribute and value in it is one Write_On's own export writes, and it can name
+// it is kept only if every element, attribute and value in it is one drafti.ng's own export writes, and it can name
 // nothing outside itself. The "security:" tests feed it what must never be kept.
 var test = require('node:test');
 var assert = require('node:assert/strict');

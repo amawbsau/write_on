@@ -60,7 +60,7 @@ function sent(page) {
   return page.evaluate(function () { return window.WriteOnApp.getState().pageSent; });
 }
 
-/** A new draft whose one figure is this stored drawing, with Publish open on the Write_On page tab. */
+/** A new draft whose one figure is this stored drawing, with Publish open on the drafti.ng page tab. */
 async function draftAtPageTab(page, title, svg) {
   await page.evaluate(function (o) {
     var piece = window.WriteOnCore.parseWorkingMarkdown('# ' + o.title + '\n\nA figure.\n\n![Figure 1](wo-img://d1)\n\nAnd after it.\n', { title: o.title });

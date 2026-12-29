@@ -259,7 +259,7 @@ test('the warnings about full storage are each said once', async function () {
   } });
   await ctx.App.checkStorageSpace();
   await ctx.App.checkStorageSpace();
-  assert.equal(said(ctx, /This device’s storage for Write_On is 92 % full/), 1);
+  assert.equal(said(ctx, /This device’s storage for drafti.ng is 92 % full/), 1);
   ctx.App.getDoc().blocks[1].variants[0] = 'x'.repeat(4100000);
   await ctx.App.saveNow();
   await ctx.App.saveNow();

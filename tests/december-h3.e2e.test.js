@@ -1,7 +1,7 @@
 'use strict';
 
 // H3 of stream #259 (the owner's choices of 23 December 2026, ADR 0054) in jsdom, against the
-// stand-in server: the Write_On page tab says when a published page is behind its draft (HE-01);
+// stand-in server: the drafti.ng page tab says when a published page is behind its draft (HE-01);
 // the writer gives a name for their pages beside the typeface (HE-02); Preview shows the draft in
 // the server's own page, in a frame that can run nothing, with nothing of the draft sent (HE-04);
 // the recovery codes can be downloaded as a text file and printed as a sheet of their own (HE-05);
@@ -319,7 +319,7 @@ test('HE-05: the recovery codes are downloaded as a text file named for the site
     assert.equal(ctx.seen.downloads[0].name, 'write-on-recovery-codes-localhost-hazel-marsh.txt');
     assert.equal(ctx.seen.downloads[0].blob.type, 'text/plain;charset=utf-8');
     var text = await textOf(ctx, ctx.seen.downloads[0].blob);
-    assert.match(text, /^Write_On recovery codes\nFor Hazel Marsh at localhost\nMade \d+ [A-Z][a-z]{2} \d{4}\n\nEach code signs you in once/);
+    assert.match(text, /^drafti.ng recovery codes\nFor Hazel Marsh at localhost\nMade \d+ [A-Z][a-z]{2} \d{4}\n\nEach code signs you in once/);
     codes.forEach(function (code, i) { assert.ok(text.indexOf((i + 1) + '. ' + code + '\n') !== -1, code); });
     assert.equal(server.calls.length, before, 'nothing is sent');
   } finally { await appDom.closeApp(ctx.dom); }
@@ -335,7 +335,7 @@ test('HE-05: Print makes a sheet of the codes and what they are for, alone on th
     assert.equal(ctx.seen.marked, true, 'the page is marked, so the print style shows the sheet alone');
     assert.equal(ctx.seen.sheet.parentNode, ctx.doc.body, 'a child of the body, so everything else can be left off the paper');
     assert.equal(ctx.seen.sheet.className, 'wo-print-sheet');
-    assert.match(ctx.seen.sheetText, /^Write_On recovery codesFor Hazel Marsh at localhostMade .*Each code signs you in once if you lose your passkey\./);
+    assert.match(ctx.seen.sheetText, /^drafti.ng recovery codesFor Hazel Marsh at localhostMade .*Each code signs you in once if you lose your passkey\./);
     codes.forEach(function (code) { assert.ok(ctx.seen.sheetText.indexOf(code) !== -1, code); });
     ctx.win.dispatchEvent(new ctx.win.Event('afterprint'));
     assert.equal($(ctx, 'accountCodesSheet'), null, 'gone once printed');

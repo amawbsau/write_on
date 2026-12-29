@@ -40,7 +40,7 @@ var M = {
   columnWidth: 780,
   titleTop: 212.5,
   sidebarWidth: 280,
-  bar: 52, // Write_On's toolbar, which the reference doesn't have: the sidebars start under it
+  bar: 52, // drafti.ng's toolbar, which the reference doesn't have: the sidebars start under it
   menuItemFont: 13,
   menuRow: 31,
   // Slice 15b, from the same frames. Positions in the sidebars are from the title's line top,
@@ -79,7 +79,7 @@ var M = {
     minPaletteBtn: { cx: 1513, cy: 32.25, w: 25, h: 17.5 },
     minSaveBtn: { cx: 31.25, cy: 944.25, w: 17.5, h: 17.5 },
     minOpenBtn: { cx: 65.5, cy: 944.25, w: 17.5, h: 17.5 },
-    minLinkedinBtn: { cx: 100.75, cy: 944.25, w: 17.5, h: 17.5 }, // his third slot is X, which Write_On doesn't post to
+    minLinkedinBtn: { cx: 100.75, cy: 944.25, w: 17.5, h: 17.5 }, // his third slot is X, which drafti.ng doesn't post to
     minOverflowBtn: { cx: 1513, cy: 944.25, w: 25, h: 17.5 } // his XYZ box, lit while Overflow is open
   }
 };
@@ -539,7 +539,7 @@ test('Midnight blue: the sidebars end with short hints, and the count line shows
     assert.equal(hint.color, M.muted, 'hint ink');
     near(hint.left, M.takesHintLeft, 1.5, 'takes hint left');
     near(hint.mid, M.hintMid, 1.5, 'takes hint height');
-    assert.equal((await rangeBox(s.page, '#altKeys')).shown, false, 'Write_On\'s key list gives way to the hint');
+    assert.equal((await rangeBox(s.page, '#altKeys')).shown, false, 'drafti.ng\'s key list gives way to the hint');
 
     var over = await s.page.evaluate(function (m) {
       var r = document.getElementById('minCountText').getBoundingClientRect();
@@ -809,7 +809,7 @@ test('Midnight blue in focus mode: LAB opens the Lab as his menu, the trims a ro
     assert.equal(hint.size, LAB_MENU.hintSize);
     assert.equal(hint.color, M.muted);
     var hidden = await box(s.page, '#labGuideOverlay .wo-lab-guide-head > :not(#labGuideFullBtn)');
-    assert.deepEqual(hidden.map(function (h) { return h.shown; }), [false, false, false], 'Write_On\'s title, line and × give way');
+    assert.deepEqual(hidden.map(function (h) { return h.shown; }), [false, false, false], 'drafti.ng\'s title, line and × give way');
 
     var lenses = await box(s.page, '#labGuideOverlay .wo-guide-check');
     assert.equal(lenses.length, 6);

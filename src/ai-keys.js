@@ -44,17 +44,17 @@
     bad_endpoint: 'The server didn’t accept that Azure OpenAI endpoint. Use https://your-resource.openai.azure.com.',
     bad_version: 'The server didn’t accept that API version. Use a date, like 2024-10-21.',
     too_many_requests: 'Too many tries. Wait a minute, then try again.',
-    no_key: 'No key for this provider is kept on Write_On’s server. Keep one in Settings, AI, or choose another provider.',
-    provider_unreachable: 'Write_On’s server couldn’t reach the provider. Try again in a moment.',
+    no_key: 'No key for this provider is kept on drafti.ng’s server. Keep one in Settings, AI, or choose another provider.',
+    provider_unreachable: 'drafti.ng’s server couldn’t reach the provider. Try again in a moment.',
     provider_timeout: 'The provider didn’t answer within a minute. Try again, or with less text.',
     reply_too_large: 'The provider’s reply was too large to pass on.',
-    too_large: 'That request is too large to send through Write_On’s server.',
+    too_large: 'That request is too large to send through drafti.ng’s server.',
     bad_model: 'The server didn’t accept that model name. Choose a model from the list.',
     bad_body: 'The server didn’t accept that request.',
     bad_call: 'The server didn’t accept that request.'
   };
 
-  var OFFLINE = 'Can’t reach Write_On’s server.'; // no "try again": the app retries (DR12)
+  var OFFLINE = 'Can’t reach drafti.ng’s server.'; // no "try again": the app retries (DR12)
 
   var failure = Account.failureWith({
     offline: OFFLINE,
@@ -237,7 +237,7 @@
   function transport(api, onSignedOut) {
     return function (url, options) {
       var req = relayRequest(url, options);
-      if (!req) return Promise.resolve({ ok: false, status: 0, text: 'This call can’t go through Write_On’s server.' });
+      if (!req) return Promise.resolve({ ok: false, status: 0, text: 'This call can’t go through drafti.ng’s server.' });
       return api.post('/api/ai/relay', req).then(function (result) {
         if (result.status === 401 && onSignedOut) onSignedOut();
         return relayed(result);

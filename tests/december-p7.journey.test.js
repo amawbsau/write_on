@@ -249,7 +249,7 @@ test('ED-16: a right-click on plain text shows + Take, Ghost, Overflow and the n
     await para.click({ button: 'right', position: { x: 60, y: 12 } });
     var look = await menuLook(s.page);
     assert.deepEqual(withoutSuggest(look.entries), TEXT.concat(CLIPBOARD));
-    assert.deepEqual(look.labels, ['Write_On']);
+    assert.deepEqual(look.labels, ['drafti.ng']);
     assert.ok(look.height < 400, 'short: ' + look.height + ' px');
     assert.equal(look.scrolls, false);
     assert.equal(await s.page.locator('#contextMenu .wo-type-chip').count(), 0, 'formatting is on the selection toolbar');

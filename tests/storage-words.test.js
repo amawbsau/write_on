@@ -49,7 +49,7 @@ test('hosted and signed in: drafts sync, and a key may be kept on the server', f
 
 test('hosted and signed in with a key kept: the notes say it stays on the server, encrypted, never sent back (W13)', function () {
   var w = Words.words(Object.assign({}, IN, { keptKey: true }));
-  assert.equal(w.keys, 'The built-in rules work offline. With a provider chosen below, what you ask the AI about is sent to it. Keys kept on your account are encrypted on Write_On’s server and never sent back to this page: AI calls go through the server with them.');
+  assert.equal(w.keys, 'The built-in rules work offline. With a provider chosen below, what you ask the AI about is sent to it. Keys kept on your account are encrypted on drafti.ng’s server and never sent back to this page: AI calls go through the server with them.');
   assert.equal(w.credentials, 'Closing this tab forgets the Ghost and LinkedIn secrets and any key typed here. Your key kept on the server stays there, encrypted, until you delete it.');
 });
 
@@ -61,9 +61,9 @@ test('no context at all reads as the file', function () {
   assert.deepEqual(Words.words(), Words.words(FILE));
 });
 
-test('in the desktop app the words name Write_On, not a tab or a browser (EL-14)', function () {
+test('in the desktop app the words name drafti.ng, not a tab or a browser (EL-14)', function () {
   var w = Words.words({ desktop: true, provider: 'anthropic' });
-  assert.equal(w.credentials, 'Credentials are session-only. Closing Write_On forgets API, Ghost and LinkedIn secrets.');
-  assert.match(w.keys, /kept in memory until you close Write_On and are never written to this device\.$/);
+  assert.equal(w.credentials, 'Credentials are session-only. Closing drafti.ng forgets API, Ghost and LinkedIn secrets.');
+  assert.match(w.keys, /kept in memory until you close drafti.ng and are never written to this device\.$/);
   assert.doesNotMatch(w.keys + w.credentials + w.drafts, /tab|browser/);
 });

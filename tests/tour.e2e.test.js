@@ -214,12 +214,12 @@ test('each replay starts at step 1 and closes what it came from', async function
   assert.equal(appDom.shown(ctx, 'tourCard'), true);
   click(ctx, 'tourSkipBtn');
 
-  // Settings' "Learn Write_On" row, on the Writing tab.
+  // Settings' "Learn drafti.ng" row, on the Writing tab.
   click(ctx, 'settingsBtn');
   assert.equal(appDom.shown(ctx, 'settingsModal'), true);
   var row = ctx.doc.getElementById('settingsTourBtn');
   assert.equal(row.closest('[role="tabpanel"]').id, 'settingsPanel-writing');
-  assert.match(row.parentElement.textContent, /Learn Write_On/);
+  assert.match(row.parentElement.textContent, /Learn drafti.ng/);
   click(ctx, 'settingsTourBtn');
   assert.equal(appDom.shown(ctx, 'settingsModal'), false, 'Settings closes');
   await tick();

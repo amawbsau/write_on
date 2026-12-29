@@ -290,7 +290,7 @@ test('the desktop window\'s keys find their commands: Ctrl+=, with Shift or the 
   assert.equal(Commands.forDesktopKey(list, key('n')), null, 'a letter alone is typing');
   assert.equal(Commands.forDesktopKey(list, key('s', { ctrl: true })), null, 'Ctrl+S is every window\'s, not only the desktop\'s');
   assert.equal(Commands.forDesktopKey(list, {}), null);
-  assert.equal(Commands.forKey(list, key('n', { ctrl: true })), null, 'in a browser Ctrl+N is not Write_On\'s');
+  assert.equal(Commands.forKey(list, key('n', { ctrl: true })), null, 'in a browser Ctrl+N is not drafti.ng\'s');
   assert.equal(Commands.forKey(list, key('F11')), null);
   var desktop = list.reduce(function (all, c) { return all.concat(c.desktopKeys || []); }, []);
   var every = list.reduce(function (all, c) { return all.concat(Commands.allKeys(c)); }, desktop);

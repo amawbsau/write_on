@@ -72,7 +72,7 @@ test('opened with the picker, a draft says when its file is behind, and Save wri
   await press(ctx, 'menuSaveMd');
   assert.equal(pick.file.text, '# Quarterly report\n\nAs it is on disk. More.\n');
   assert.match(status(ctx), /^Saved to report\.md/);
-  assert.equal(ctx.doc.title, 'Quarterly report — Write_On');
+  assert.equal(ctx.doc.title, 'Quarterly report — drafti.ng');
   assert.deepEqual(pick.downloads, [], 'nothing is downloaded');
   assert.equal(ctx.App.getDoc().meta.fileMark, undefined, 'nothing new is stored');
   await appDom.closeApp(ctx.dom);
@@ -109,7 +109,7 @@ test('a file changed meanwhile is not written over by Save: the writer is asked,
   pick.file.outside('# Quarterly report\n\nTheirs.\n');
   await press(ctx, 'menuSaveMd');
   assert.equal(pick.file.text, '# Quarterly report\n\nTheirs.\n');
-  assert.match(alertBox(ctx).textContent, /^report\.md changed outside Write_On, and this draft has changes/);
+  assert.match(alertBox(ctx).textContent, /^report\.md changed outside drafti.ng, and this draft has changes/);
   var before = ctx.App.getState().docs.length;
   await choose(ctx, 'Load');
   assert.equal(ctx.App.getState().docs.length, before + 1);
@@ -232,7 +232,7 @@ test('after Load beside, the first draft\'s Save asks before it writes over the 
   ctx.App.switchDraft(id);
   await press(ctx, 'menuSaveMd');
   assert.equal(pick.file.text, '# Quarterly report\n\nTheirs.\n');
-  assert.match(alertBox(ctx).textContent, /report\.md changed outside Write_On/);
+  assert.match(alertBox(ctx).textContent, /report\.md changed outside drafti.ng/);
   await choose(ctx, 'Keep mine');
   await press(ctx, 'menuSaveMd');
   assert.match(pick.file.text, /Mine\./, 'the writer has now chosen');
@@ -252,7 +252,7 @@ test('a held file that came back reviewed is not written over from the draft it 
   await type(ctx, ' Mine.');
   await press(ctx, 'menuSaveMd');
   assert.equal(pick.file.text, reviewed);
-  assert.match(alertBox(ctx).textContent, /report\.md changed outside Write_On/);
+  assert.match(alertBox(ctx).textContent, /report\.md changed outside drafti.ng/);
   await choose(ctx, 'Keep mine');
   await press(ctx, 'menuSaveMd');
   assert.match(pick.file.text, /Mine\./, 'the writer has now chosen');

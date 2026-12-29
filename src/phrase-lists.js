@@ -92,7 +92,7 @@
       notice: 'Contains public sector information licensed under the Open Government Licence v3.0.\n' +
         'https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/\n\n' +
         '© Crown copyright. Words chosen by hand from the list, with GOV.UK’s plainer words; ' +
-        'GOV.UK does not endorse Write_On. The licence: licences/open-government-licence-v3.md.'
+        'GOV.UK does not endorse drafti.ng. The licence: licences/open-government-licence-v3.md.'
     },
     {
       id: 'plainlanguage', name: 'plainlanguage.gov (digital.gov’s plain language guide)', version: 'read 13 December 2026',
@@ -102,9 +102,9 @@
         'Its “say / instead of” phrases, carried forward from plainlanguage.gov.'
     },
     {
-      id: 'write-on', name: 'Write_On', version: 'this build', licence: 'All rights reserved',
+      id: 'write-on', name: 'drafti.ng', version: 'this build', licence: 'All rights reserved',
       url: 'https://github.com/amawbsau/write_on',
-      notice: 'Hedges, weasel attributions, zombie nouns and some redundancies, written for Write_On. No licence is granted for reuse; all rights reserved.'
+      notice: 'Hedges, weasel attributions, zombie nouns and some redundancies, written for drafti.ng. No licence is granted for reuse; all rights reserved.'
     }
   ];
 

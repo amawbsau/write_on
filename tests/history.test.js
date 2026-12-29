@@ -75,7 +75,7 @@ test('a failure says what happened; a 401 says the session ended', async functio
 
 test('a call that never reached the server says so', async function () {
   var api = { get: function () { return Promise.resolve({ status: 0, json: null }); } };
-  assert.match((await History.versions(api, 'S1')).message, /Can’t reach Write_On’s server/);
+  assert.match((await History.versions(api, 'S1')).message, /Can’t reach drafti.ng’s server/);
 });
 
 test('an answer without the expected shape is a failure, not a crash', async function () {

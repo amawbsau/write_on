@@ -17,7 +17,7 @@
   'use strict';
 
   var ONE_LANGUAGE = 'Spelling is checked in at least one language. To stop the underlines, turn Spellcheck off.';
-  var SHIPPED = 'Their dictionaries come with Write_On: nothing is downloaded.';
+  var SHIPPED = 'Their dictionaries come with drafti.ng: nothing is downloaded.';
   var NOT_ASKED = 'The AI was not asked: its key is not typed in.';
 
   function install(app) {
@@ -57,7 +57,7 @@
 
     /** What the desktop app told: its version, where new ones are (if anywhere), the licences of its shipped files. */
     function showAbout(info) {
-      el('settingsVersion').textContent = 'Write_On ' + info.version;
+      el('settingsVersion').textContent = 'drafti.ng ' + info.version;
       el('aboutVersion').textContent = 'Version ' + info.version;
       showReleases(typeof info.releases === 'string' && /^https:\/\//.test(info.releases) ? info.releases : '');
       var shipped = el('aboutShipped');

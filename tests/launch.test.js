@@ -9,7 +9,7 @@ var path = require('node:path');
 var L = require('../electron/launch.js');
 
 test('a packaged launch with a file hands that file over, resolved', function () {
-  assert.equal(L.handedFile(['/opt/Write_On/write_on', '/home/a/chapter.md'], '/tmp'), path.resolve('/home/a/chapter.md'));
+  assert.equal(L.handedFile(['/opt/drafti.ng/write_on', '/home/a/chapter.md'], '/tmp'), path.resolve('/home/a/chapter.md'));
 });
 
 test('a path is read against the folder the launch came from', function () {

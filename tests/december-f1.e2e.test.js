@@ -3,9 +3,9 @@
 // Publish, the ways out that need no set-up first (focused writing review FW-13 A and FW-14 A;
 // docs/adr/0065; src/publish-ui.js), in jsdom. "Copy or save a file" is Publish…'s first tab: the two
 // copies, Word, Markdown, HTML and "More formats…", each with a line saying what it is for; the
-// dialog reopens on the tab last used, after HO-12's rule for a draft that has a Write_On page. The
+// dialog reopens on the tab last used, after HO-12's rule for a draft that has a drafti.ng page. The
 // LinkedIn tab leads with the post; what needs a developer app is folded under it, and "Post
-// directly" with no token opens that set-up. A publish as a Write_On page offers the end (FW-15).
+// directly" with no token opens that set-up. A publish as a drafti.ng page offers the end (FW-15).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -173,7 +173,7 @@ test('FW-13: the dialog reopens on the tab last used, kept with this device\'s s
     assert.equal(reopen(ctx), 'File');
 
     ctx.App.getState().settings.publishTab = 'page';
-    assert.equal(reopen(ctx), 'File', 'the Write_On page was last used where it could publish; here it cannot');
+    assert.equal(reopen(ctx), 'File', 'the drafti.ng page was last used where it could publish; here it cannot');
     ctx.App.getState().settings.publishTab = 'fax';
     assert.equal(reopen(ctx), 'File', 'not a tab');
   } finally { await appDom.closeApp(ctx.dom); }
@@ -204,7 +204,7 @@ test('FW-13: a way out asked for by name opens there whatever was last used, and
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
-test('FW-13 after HO-12: a draft with a Write_On page opens on that tab before the tab last used; without one, the tab last used', async function () {
+test('FW-13 after HO-12: a draft with a drafti.ng page opens on that tab before the tab last used; without one, the tab last used', async function () {
   var server = fakeServer(WRITER);
   server.pages.handle = 'hazel';
   var ctx = open({ server: server, meta: { pageMark: 'abc123' }, settings: { publishTab: 'linkedin', ghost: { siteUrl: 'https://blog.example' } } });
@@ -229,7 +229,7 @@ test('FW-13 after HO-12: a draft with a Write_On page opens on that tab before t
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
-test('FW-15: publishing as a Write_On page offers the end, once Publish is closed', async function () {
+test('FW-15: publishing as a drafti.ng page offers the end, once Publish is closed', async function () {
   var server = fakeServer(WRITER);
   server.pages.handle = 'hazel';
   var ctx = open({ server: server });
@@ -246,7 +246,7 @@ test('FW-15: publishing as a Write_On page offers the end, once Publish is close
     assert.equal(publishOpen(ctx), true);
     assert.equal(message(ctx), null, 'the tab says it was published; the message waits for the dialog to close');
     await press(ctx, 'closePublishModalBtn');
-    assert.equal(message(ctx), 'Published as a Write_On page · 6 words');
+    assert.equal(message(ctx), 'Published as a drafti.ng page · 6 words');
     byId(ctx, 'wayOutMessage').querySelector('button').click();
     assert.equal(ctx.App.getDoc().meta.finished, true);
     assert.equal(ctx.App.getDoc().meta.wayOut, 'page');
@@ -267,7 +267,7 @@ test('FW-14: the LinkedIn tab leads with "Your post" and the line that it needs 
     assert.match(byId(ctx, 'liNoSetupLine').textContent, /^No set-up needed: Copy & open LinkedIn composer puts this text on the clipboard/);
     var guide = byId(ctx, 'linkedinGuideDetails');
     assert.equal(guide.open, false, 'folded');
-    assert.equal(guide.querySelector('summary').textContent, 'Post straight from Write_On (needs a LinkedIn developer app; set up once)');
+    assert.equal(guide.querySelector('summary').textContent, 'Post straight from drafti.ng (needs a LinkedIn developer app; set up once)');
     ['liClientIdInput', 'liClientSecretInput', 'liAccessTokenInput', 'liAuthorUrnInput', 'liMentionChips', 'liContactNameInput'].forEach(function (id) {
       assert.ok(guide.contains(byId(ctx, id)), id + ' is in the fold');
     });

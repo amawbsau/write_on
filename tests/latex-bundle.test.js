@@ -121,7 +121,7 @@ test('a failed compile says where LaTeX stopped; other failures say what happene
   assert.equal((await failing(503, { error: 'pdf_unavailable' })).message, 'PDF isn’t available on this server just now.');
   assert.equal((await failing(500, 'not json')).message, 'The PDF could not be made (500). Try again.');
   var offline = await Bundle.requestPdf(function () { return Promise.reject(new Error('offline')); }, { tex: 'x' });
-  assert.deepEqual(offline, { ok: false, status: 0, message: 'Write_On’s server can’t be reached. Check the connection and try again.' });
+  assert.deepEqual(offline, { ok: false, status: 0, message: 'drafti.ng’s server can’t be reached. Check the connection and try again.' });
 });
 
 test('PDF is offered only when the server says a compile worker answers', async function () {

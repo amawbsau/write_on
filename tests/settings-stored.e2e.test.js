@@ -40,7 +40,7 @@ test("today's stored settings come back from a reload unchanged, byte for byte",
   settings.highContrast = true;
   settings.smartTypography = false;
   settings.ghostOpacity = 40;
-  settings.customDictionary = ['Write_On'];
+  settings.customDictionary = ['drafti.ng'];
   settings.provider = 'openai';
   settings.model = 'gpt-test';
   settings.ghost.siteUrl = 'https://blog.example';

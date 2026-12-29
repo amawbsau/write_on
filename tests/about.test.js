@@ -1,6 +1,6 @@
 'use strict';
 
-// What Help › About Write_On is told by the desktop app (EL-12, ADR 0051): the version, where new
+// What Help › About drafti.ng is told by the desktop app (EL-12, ADR 0051): the version, where new
 // versions are published, and the licences of the files shipped beside the page.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -20,7 +20,7 @@ function readFrom(files) {
 
 test('About is told the name and the version; where new versions are published is this repository\'s Releases page', function () {
   var info = A.aboutInfo('1.2.3', readFrom({}));
-  assert.equal(info.name, 'Write_On');
+  assert.equal(info.name, 'drafti.ng');
   assert.equal(info.version, '1.2.3');
   assert.equal(info.releases, 'https://github.com/amawbsau/write_on/releases');
 });

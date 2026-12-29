@@ -127,7 +127,7 @@
 
   /** The tab's and the window's name: the draft's, then the app's (DR10, finding 10). */
   function windowTitle(t) {
-    return title(t) + ' — Write_On';
+    return title(t) + ' — drafti.ng';
   }
 
   /** A draft stored with the old literal title "Untitled Draft": an empty title (and heading) instead. True if changed. */

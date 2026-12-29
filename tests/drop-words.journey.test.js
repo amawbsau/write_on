@@ -15,7 +15,7 @@ var PICTURE = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAYAAACNMs+
 var TWO = '<p>One <b>end</b></p><p>Two start</p>';
 var pages = {};
 
-/** Write_On on its own, or in a frame under another page's words. */
+/** drafti.ng on its own, or in a frame under another page's words. */
 async function open(where) {
   if (pages[where]) return pages[where];
   var context = await app.browser.newContext({ viewport: { width: 1280, height: 900 } });
