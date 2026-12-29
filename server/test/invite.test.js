@@ -20,9 +20,9 @@ function tempDir() {
 test('makes an invitation in the data directory and prints its link', function () {
   var dir = tempDir();
   var out = [];
-  var made = run({ WRITE_ON_ORIGIN: 'https://keepwriti.ng', WRITE_ON_DATA_DIR: dir }, ['--admin'], function (t) { out.push(t); });
+  var made = run({ WRITE_ON_ORIGIN: 'https://drafti.ng', WRITE_ON_DATA_DIR: dir }, ['--admin'], function (t) { out.push(t); });
   assert.equal(made.admin, true);
-  assert.match(out.join(''), /^Admin invitation, valid until \d{4}-\d\d-\d\dT[^:]+:\d\d:\d\d\.\d{3}Z:\nhttps:\/\/keepwriti\.ng\/#invite=[A-Za-z0-9_-]{43}\n$/);
+  assert.match(out.join(''), /^Admin invitation, valid until \d{4}-\d\d-\d\dT[^:]+:\d\d:\d\d\.\d{3}Z:\nhttps:\/\/drafti\.ng\/#invite=[A-Za-z0-9_-]{43}\n$/);
   var store = openDatabase(path.join(dir, 'write_on.sqlite'));
   assert.equal(store.invitation(hashToken(made.url.split('#invite=')[1]), Date.now()).admin, true);
   store.close();

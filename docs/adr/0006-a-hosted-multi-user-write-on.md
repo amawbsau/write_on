@@ -47,7 +47,7 @@ Write_On is an offline page, a desktop app and iPad builds; nothing it does toda
 ### 1. What runs where
 
 - **One small VPS of its own** (no shared hosting with MUAM): Docker Compose runs **Caddy** (HTTPS with Let's Encrypt, HTTP/2, compression) in front of **the Node server**, which keeps its data in **one SQLite file** on a volume. Nightly backups of that file, encrypted under a backup key of their own (never a drafts key), go off the machine to a storage box or an S3-compatible bucket, the owner's choice (W7, `deploy/RUNBOOK.md`).
-- **The domain is `keepwriti.ng`**, which the owner registers (at Dynadot). It is configuration, never code: one setting, `WRITE_ON_ORIGIN`, names the origin that passkeys and cookies are bound to. The server refuses plain `http` for anything but `localhost`, and refuses to start in production without the setting (`server/lib/config.js`).
+- **The domain is `drafti.ng`**, which the owner registers (at Dynadot). It is configuration, never code: one setting, `WRITE_ON_ORIGIN`, names the origin that passkeys and cookies are bound to. The server refuses plain `http` for anything but `localhost`, and refuses to start in production without the setting (`server/lib/config.js`).
 - **Nothing is deployed until the owner has the domain and the server.** Until then everything runs and is proved locally and in CI; W7 writes the runbook (buy the domain, point DNS, create the VPS, invite the first admin).
 
 ### 2. The server: `server/`, plain JavaScript on Node, no framework
@@ -171,7 +171,7 @@ Estimates for December 2026, to confirm at purchase:
 |---|---|
 | A small VPS (2 vCPU, 4 GB, 40 GB disk; Hetzner's CX22 class) | €4–8 a month |
 | Off-machine backups (the provider's backups, or a small object-storage bucket) | €1–3 a month |
-| The domain `keepwriti.ng` at Dynadot | a yearly fee; `.ng` names cost more than `.com`, so check the price before buying |
+| The domain `drafti.ng` at Dynadot | a yearly fee; `.ng` names cost more than `.com`, so check the price before buying |
 | Let's Encrypt certificates, Caddy, Node, SQLite | free |
 
 So about **€5–11 a month plus the domain**. Nothing is spent until the owner buys the domain and the server (W7's runbook).

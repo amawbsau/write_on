@@ -35,7 +35,7 @@ and exits 1.
 |---|---|---|
 | `PORT` | `8080` | Port to listen on; `0` takes any free port (the tests use it) |
 | `HOST` | `127.0.0.1` | Address to listen on; `0.0.0.0` inside a container |
-| `WRITE_ON_ORIGIN` | `http://localhost:<PORT>` | The origin people use, e.g. `https://keepwriti.ng`. Passkeys and cookies are bound to it. `https` except for `localhost`; required when `NODE_ENV=production` |
+| `WRITE_ON_ORIGIN` | `http://localhost:<PORT>` | The origin people use, e.g. `https://drafti.ng`. Passkeys and cookies are bound to it. `https` except for `localhost`; required when `NODE_ENV=production` |
 | `WRITE_ON_PAGE` | `../write_on.html` | The built page to serve, read once at start; its policy allows its script by hash, worked out then ([ADR 0084](../docs/adr/0084-a-draft-loads-nothing.md)), so a proxy in front must not rewrite the page |
 | `WRITE_ON_DRAWING` | `../drawing` | The drawing bundle's folder ([ADR 0044](../docs/adr/0044-drawings-excalidraw-as-a-bundle-beside-the-page.md)), read once at start and served at `/drawing/…`. Absent, the server starts without it and drawings can't be edited there; incomplete, it refuses to start |
 | `WRITE_ON_DATA_DIR` | `server/data` | Where the SQLite database lives (`write_on.sqlite`), created mode 700; required in production |
@@ -50,7 +50,7 @@ and exits 1.
 | `WRITE_ON_SAVES_PER_MINUTE` | `240` | How many saves of drafts one writer may make in a minute; past it, 429 `too_many_requests` with `Retry-After` |
 | `WRITE_ON_WRITER_STORAGE_MB` | `5120` | What one writer's drafts, their history and pictures may take in the database, in MB; a save past it is 507 `storage_full` |
 | `WRITE_ON_PDF_SOCKET` | | The compile worker's Unix socket ("PDF from LaTeX"), for the server and for `pdf-worker.js`. Unset, the server offers no PDF (`GET /api/pdf` says `available: false`). The image sets `/run/write_on-pdf/pdf.sock` |
-| `WRITE_ON_PAGES_DOMAIN` | | Writers' subdomains ("Writers' subdomains" below): the domain whose subdomains are writers' sites, the origin's host or a parent of it (`keepwriti.ng`). Unset, they are off and pages stay at `/@name/…` |
+| `WRITE_ON_PAGES_DOMAIN` | | Writers' subdomains ("Writers' subdomains" below): the domain whose subdomains are writers' sites, the origin's host or a parent of it (`drafti.ng`). Unset, they are off and pages stay at `/@name/…` |
 | `WRITE_ON_PAGES_MODE` | `per-host` | `per-host` (a certificate per writer's host) or `wildcard` (one `*.<domain>` certificate, by a DNS challenge) |
 | `WRITE_ON_PAGES_ENTRYPOINT`, `WRITE_ON_PAGES_RESOLVER`, `WRITE_ON_PAGES_SERVICE` | `websecure`, `letsencrypt`, `write_on@docker` | The Traefik entrypoint, certificate resolver and service the writers' routers use |
 | `WRITE_ON_PROVIDER_PORT` | | The port of Traefik's HTTP provider (`GET /traefik`), its own and never `PORT`; only with `WRITE_ON_PAGES_DOMAIN`. Unset, no provider |

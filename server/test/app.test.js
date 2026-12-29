@@ -21,7 +21,7 @@ function quietLog() {
 }
 
 var handler = createApp({
-  config: { origin: 'https://keepwriti.ng' },
+  config: { origin: 'https://drafti.ng' },
   page: PAGE,
   version: '0.1.0',
   log: quietLog(),
@@ -76,7 +76,7 @@ test('the page\'s own policy goes with it, and with the 304 that keeps a browser
   assert.equal(again.status, 304);
   assert.equal(again.headers['content-security-policy'], policy, 'a browser takes the 304\'s headers for the copy it has');
   assert.equal((await request('HEAD', '/')).headers['content-security-policy'], policy);
-  var every = securityHeaders('https://keepwriti.ng')['Content-Security-Policy'];
+  var every = securityHeaders('https://drafti.ng')['Content-Security-Policy'];
   assert.notEqual(every, policy);
   for (var path of ['/api/health', '/missing', '/api/missing']) {
     assert.equal((await request('GET', path)).headers['content-security-policy'], every, path);
@@ -200,7 +200,7 @@ function fakeResponse() {
 // Routes with their own methods, the CSRF check and async handlers (W2).
 function appWith(routes, log) {
   return createApp({
-    config: { origin: 'https://keepwriti.ng' },
+    config: { origin: 'https://drafti.ng' },
     page: PAGE,
     version: '0.1.0',
     log: log || { info: function () {}, error: function () {} },
@@ -208,7 +208,7 @@ function appWith(routes, log) {
   });
 }
 
-var FROM_APP = { origin: 'https://keepwriti.ng', 'x-write-on': '1' };
+var FROM_APP = { origin: 'https://drafti.ng', 'x-write-on': '1' };
 
 test('a route that takes only POST says so on any other method', function () {
   var app = appWith({ '/api/thing': { POST: function () { return { json: {} }; } } });
@@ -221,7 +221,7 @@ test('a route that takes only POST says so on any other method', function () {
 test('security: a POST from another origin, or without X-Write-On, never reaches its handler', function () {
   var reached = 0;
   var app = appWith({ '/api/thing': { POST: function () { reached += 1; return { json: { ok: true } }; } }, '/form': { POST: function () { reached += 1; } } });
-  [{}, { origin: 'https://keepwriti.ng' }, { 'x-write-on': '1' }, { origin: 'https://evil.example', 'x-write-on': '1' }].forEach(function (headers) {
+  [{}, { origin: 'https://drafti.ng' }, { 'x-write-on': '1' }, { origin: 'https://evil.example', 'x-write-on': '1' }].forEach(function (headers) {
     var res = fakeResponse();
     app({ method: 'POST', url: '/api/thing', headers: headers }, res);
     assert.equal(res.statusCode, 403);
@@ -269,7 +269,7 @@ test('an error with a wait says when to come back; one with no text of its own s
 
 test('a prefix route answers paths under it that no route has; an exact route still wins', function () {
   var app = createApp({
-    config: { origin: 'https://keepwriti.ng' }, page: PAGE, version: '0.1.0', log: { info: function () {}, error: function () {} },
+    config: { origin: 'https://drafti.ng' }, page: PAGE, version: '0.1.0', log: { info: function () {}, error: function () {} },
     routes: { '/@exact': { GET: function () { return { json: { exact: true } }; } } },
     prefixes: { '/@': { GET: function (req) { return { json: { prefixed: req.url } }; } } }
   });
@@ -284,7 +284,7 @@ test('a prefix route answers paths under it that no route has; an exact route st
   assert.equal(outside.statusCode, 404);
   var gone = fakeResponse();
   var HttpError = require('../lib/http.js').HttpError;
-  createApp({ config: { origin: 'https://keepwriti.ng' }, page: PAGE, version: '0.1.0', log: { info: function () {}, error: function () {} },
+  createApp({ config: { origin: 'https://drafti.ng' }, page: PAGE, version: '0.1.0', log: { info: function () {}, error: function () {} },
     prefixes: { '/@': { GET: function () { throw new HttpError(410, 'gone'); } } } })({ method: 'GET', url: '/@a/b', headers: {} }, gone);
   assert.equal(gone.statusCode, 410);
   assert.equal(gone.body, 'Gone');

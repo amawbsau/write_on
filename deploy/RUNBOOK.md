@@ -50,8 +50,7 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 
 1. Sign in at dynadot.com (make an account if you have none; turn on two-factor sign-in).
 2. Search for `drafti.ng`, check the yearly price **and the renewal price**, and buy it.
-   Turn on auto-renew, so it can't lapse. (At another registrar the records in step 3 are the
-   same; only the menus differ.)
+   Turn on auto-renew, so it can't lapse.
 3. Leave its DNS on Dynadot's own name servers: you set the records in step 3.
 
 ## 2. Prepare the KVM4
