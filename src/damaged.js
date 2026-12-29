@@ -24,6 +24,7 @@
   var Shelves = part('WriteOnShelves', './shelves.js');
   var Starter = part('WriteOnStarter', './starter.js');
   var Sync = part('WriteOnSync', './sync.js');
+  var SyncedLists = part('WriteOnSyncedLists', './synced-lists.js');
   var WritingLog = part('WriteOnWritingLog', './writing-log.js');
 
   var KEY = 'writeon_damaged_v1';
@@ -72,13 +73,21 @@
     return list.filter(function (item) { return typeof item === 'string'; });
   }
 
-  // The settings that hold the writer's own words, each with its reader; an entry its reader drops is lost.
-  var LISTS = {
+  /** The six synced lists, each read as it is carried: none of its entries is dropped (src/synced-lists.js). */
+  function carried() {
+    var out = {};
+    SyncedLists.NAMES.forEach(function (name) { out[name] = SyncedLists.list; });
+    return out;
+  }
+
+  // The settings that hold the writer's own words, each with its reader; an entry its reader drops is
+  // lost. A synced list is checked though its screen is gone: one that isn't a list would sync as emptied.
+  var LISTS = Object.assign(carried(), {
     proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
     problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list, jargonGlossary: Jargon.stored,
     draftFolders: words, phraseWatchList: words, phraseNeverCheck: words, customDictionary: words,
     linkedinContacts: function (list) { return list.filter(isObject); }
-  };
+  });
 
   function settingsLose(stored) {
     return wrong(stored.ghost) || wrong(stored.linkedin) || Object.keys(LISTS).some(function (name) {

@@ -254,6 +254,7 @@ src/storage-words.js
 src/strategy.js
 src/style-guides.js
 src/sync.js
+src/synced-lists.js
 src/table-ui.js
 src/tables.js
 src/tags.js

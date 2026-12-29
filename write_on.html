@@ -48731,6 +48731,82 @@ module.exports = {
 
 ;
 /*
+ * Write_On Synced Lists
+ * The six lists of the settings that sync with a signed-in author's account (docs/adr/0014, 0021,
+ * 0026): their names, what makes two entries of each one, and each list read from the settings as
+ * it is. Kept apart from the screens that fill the lists (the cut, P2; docs/adr/0094), so a list
+ * outlives its screen: with the screen gone the page still reads the list from the settings,
+ * merges it with the account's and sends it back, every entry untouched. While a list has a
+ * screen, the screen may tidy it (`stored`'s `tidy`); a list with none is never tidied. Pure.
+ */
+(function (root) {
+  'use strict';
+
+  var NAMES = ['proofShelf', 'customerWords', 'swipeFile', 'problemLog', 'positioning', 'lawWeek'];
+
+  function part(entry, field) {
+    return String((entry && entry[field]) || '');
+  }
+
+  /** An entry's text, whatever its case: a line on a shelf is its own text. */
+  function byText(entry) {
+    return (typeof entry === 'string' ? entry : part(entry, 'text')).toLowerCase();
+  }
+
+  /** The positioning card's: by kind and text, as a word may be both used and avoided. */
+  function byKindAndText(entry) {
+    return part(entry, 'kind') + '\n' + part(entry, 'text').toLowerCase();
+  }
+
+  /** A law a week's: by kind and law, one start and one note a law. */
+  function byKindAndLaw(entry) {
+    return part(entry, 'kind') + '\n' + part(entry, 'law');
+  }
+
+  // What makes two entries of a list the same one; the merge reads it (src/shelf-sync.js).
+  var KEYS = {
+    proofShelf: byText,
+    customerWords: byText,
+    swipeFile: byText,
+    problemLog: byText,
+    positioning: byKindAndText,
+    lawWeek: byKindAndLaw
+  };
+
+  /** A list as it is carried: every entry, in order, copied; what isn't a list is empty. */
+  function list(value) {
+    return Array.isArray(value) ? value.slice() : [];
+  }
+
+  /**
+   * The six lists of `settings`, each as it is, or as `tidy[name]` returns it for a list whose
+   * screen is still in the app. Nothing else of the settings.
+   */
+  function stored(settings, tidy) {
+    var own = settings || {};
+    var screens = tidy || {};
+    var out = {};
+    NAMES.forEach(function (name) {
+      out[name] = screens[name] ? screens[name](own[name]) : list(own[name]);
+    });
+    return out;
+  }
+
+  var WriteOnSyncedLists = {
+    NAMES: NAMES,
+    KEYS: KEYS,
+    list: list,
+    stored: stored
+  };
+
+  root.WriteOnSyncedLists = WriteOnSyncedLists;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnSyncedLists;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+;
+/*
  * Write_On Shelf Sync
  * The proof shelf, customer words and swipe file synced with a signed-in author's account on the
  * hosted app (issue #42, CM12; docs/adr/0014), beside the drafts' sync (src/sync.js), and with them
@@ -48748,39 +48824,20 @@ module.exports = {
 
   var Account = root.WriteOnAccount || (typeof require === 'function' ? require('./account.js') : null);
 
-  function sibling(name, file) {
-    return root[name] || require(file);
-  }
-
-  var Shelves = sibling('WriteOnShelves', './shelves.js');
-  var ProblemLog = sibling('WriteOnProblemLog', './problem-log.js');
-  var Positioning = sibling('WriteOnPositioning', './positioning.js');
-  var LawWeek = sibling('WriteOnLawWeek', './law-week.js');
+  var SyncedLists = root.WriteOnSyncedLists || require('./synced-lists.js');
 
   var ROUTE = '/api/shelves';
-  // The three shelves (CM12), the problem log and positioning card (#147 TS3, docs/adr/0021), and a
-  // law a week (#166 ML1, docs/adr/0026).
-  var NAMES = ['proofShelf', 'customerWords', 'swipeFile', 'problemLog', 'positioning', 'lawWeek'];
+  // The six lists, and what makes two entries of each one: held apart from the screens that fill
+  // them, so a list is carried though its screen is gone (src/synced-lists.js, docs/adr/0094).
+  var NAMES = SyncedLists.NAMES;
+  var KEYS = SyncedLists.KEYS;
   // A save that meets another device's save reads, merges and saves once more; then the next pass.
   var TRIES = 2;
 
   /** The lists of `settings` that sync, copied: a list that isn't one is empty. */
   function pick(settings) {
-    var own = settings || {};
-    var out = {};
-    NAMES.forEach(function (name) { out[name] = Array.isArray(own[name]) ? own[name].slice() : []; });
-    return out;
+    return SyncedLists.stored(settings);
   }
-
-  // Each list owns what makes two of its entries the same; the merge reads it (docs/adr/0014, 0021, 0026).
-  var KEYS = {
-    proofShelf: Shelves.keyOf,
-    customerWords: Shelves.keyOf,
-    swipeFile: Shelves.keyOf,
-    problemLog: ProblemLog.keyOf,
-    positioning: Positioning.keyOf,
-    lawWeek: LawWeek.keyOf
-  };
 
   function same(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
@@ -55324,6 +55381,7 @@ module.exports = {
   var Shelves = part('WriteOnShelves', './shelves.js');
   var Starter = part('WriteOnStarter', './starter.js');
   var Sync = part('WriteOnSync', './sync.js');
+  var SyncedLists = part('WriteOnSyncedLists', './synced-lists.js');
   var WritingLog = part('WriteOnWritingLog', './writing-log.js');
 
   var KEY = 'writeon_damaged_v1';
@@ -55372,13 +55430,21 @@ module.exports = {
     return list.filter(function (item) { return typeof item === 'string'; });
   }
 
-  // The settings that hold the writer's own words, each with its reader; an entry its reader drops is lost.
-  var LISTS = {
+  /** The six synced lists, each read as it is carried: none of its entries is dropped (src/synced-lists.js). */
+  function carried() {
+    var out = {};
+    SyncedLists.NAMES.forEach(function (name) { out[name] = SyncedLists.list; });
+    return out;
+  }
+
+  // The settings that hold the writer's own words, each with its reader; an entry its reader drops is
+  // lost. A synced list is checked though its screen is gone: one that isn't a list would sync as emptied.
+  var LISTS = Object.assign(carried(), {
     proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
     problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list, jargonGlossary: Jargon.stored,
     draftFolders: words, phraseWatchList: words, phraseNeverCheck: words, customDictionary: words,
     linkedinContacts: function (list) { return list.filter(isObject); }
-  };
+  });
 
   function settingsLose(stored) {
     return wrong(stored.ghost) || wrong(stored.linkedin) || Object.keys(LISTS).some(function (name) {
@@ -58989,10 +59055,7 @@ module.exports = {
   var Sync = root.WriteOnSync;
   var SourceText = root.WriteOnSourceText;
   var ShelfSync = root.WriteOnShelfSync;
-  var Shelves = root.WriteOnShelves;
-  var ProblemLog = root.WriteOnProblemLog;
-  var Positioning = root.WriteOnPositioning;
-  var LawWeek = root.WriteOnLawWeek;
+  var SyncedLists = root.WriteOnSyncedLists;
 
   /**
    * The part, wired to the app context. Returns the account the rest of app.js reads (`account`), and the
@@ -60042,18 +60105,14 @@ module.exports = {
      * The shelves (CM12, ADR 0015; logic in src/shelf-sync.js): after the drafts, the proof shelf,
      * customer words and swipe file are merged with the account's and saved there. Only those three
      * lists go; the rest of the settings, the AI switch that sends the shelves to a provider among
-     * them, stay on this device. What came in is merged with any change made here meanwhile.
+     * them, stay on this device. What came in is merged with any change made here meanwhile, and a
+     * list is tidied only by a screen it still has (app.listScreens; src/synced-lists.js, ADR 0094).
      */
-    var SHELF_SETTINGS = {
-      proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
-      problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list
-    };
-
     function takeShelves(sent, merged) {
       var here = ShelfSync.pick(state.settings);
       var next = ShelfSync.merge(sent, here, merged);
       if (ShelfSync.same(next, here)) return;
-      ShelfSync.NAMES.forEach(function (name) { state.settings[name] = SHELF_SETTINGS[name](next[name]); });
+      Object.assign(state.settings, SyncedLists.stored(next, app.listScreens));
       saveSettings();
       refreshStatsAndLabIndicators();
       app.fields.listsCame();
@@ -85421,11 +85480,21 @@ module.exports = {
    * shared state and the few things every place needs. A member that serves one part names what
    * app.js still owns for it, and leaves when that owner moves into a part.
    */
+  // The synced lists whose screens are in the app, each with how its screen tidies it. A list with
+  // no screen here is carried as it is (src/synced-lists.js, docs/adr/0094): removing a screen
+  // removes its line, never the list.
+  var SyncedLists = globalThis.WriteOnSyncedLists;
+  var LIST_SCREENS = {
+    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
+    problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list
+  };
+
   var appContext = {
     state: state,
     el: el,
     showToast: showToast,
     saveSettings: saveSettings,
+    listScreens: LIST_SCREENS,
     scheduleSave: scheduleSave,
     activeDoc: activeDoc,
     modal: { open: openAccessibleModal, close: closeAccessibleModal, closePopovers: closeAllPopoversExcept.bind(null, null) },
@@ -86113,12 +86182,7 @@ module.exports = {
     state.settings.phraseNeverCheck = WatchList.stored(state.settings.phraseNeverCheck);
     state.settings.phraseListsOff = WatchList.listsOff(state.settings.phraseListsOff, phraseListIds());
     state.settings.jargonGlossary = Jargon.stored(state.settings.jargonGlossary);
-    state.settings.proofShelf = Shelves.proofShelf(state.settings.proofShelf);
-    state.settings.customerWords = Shelves.customerWords(state.settings.customerWords);
-    state.settings.swipeFile = Shelves.swipeFile(state.settings.swipeFile);
-    state.settings.problemLog = ProblemLog.list(state.settings.problemLog);
-    state.settings.positioning = Positioning.list(state.settings.positioning);
-    state.settings.lawWeek = LawWeek.list(state.settings.lawWeek);
+    Object.assign(state.settings, SyncedLists.stored(state.settings, LIST_SCREENS));
     state.settings.readAloudVoice = ReadAloud.storedVoice(state.settings.readAloudVoice);
     state.settings.snapshotKeepDays = Snapshots.storedKeepDays(state.settings.snapshotKeepDays);
     state.settings.draftFolders = Folders.stored(state.settings.draftFolders);
