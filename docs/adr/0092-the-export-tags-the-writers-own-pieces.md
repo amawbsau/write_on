@@ -42,8 +42,8 @@ Over made-up drafts that hold every kind of piece:
 | nothing | all |
 | marks in and between the words of paragraphs, headings, lists and quotes, round and beside the writer's pieces | 98 % |
 | the same anywhere outside the pieces, across lines and in the bars of tables and fences too | 94 % |
-| marks inside the pieces, or between one and its tag | 81 % |
-| marks, typing and cuts anywhere, in tags, notes and code too | 8 % |
+| marks inside the pieces, or between one and its tag | 82 % |
+| marks, typing and cuts anywhere, in tags, notes and code too | 7 % |
 
 Words typed or taken out with no mark round them always end the use of the tags, since the draft is then another.
 
