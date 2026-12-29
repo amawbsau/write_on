@@ -201,7 +201,7 @@
   }
 
   function fileName(copy, day) {
-    return 'write_on-damaged-' + FILES[copy.of] + '-' + day + '.txt';
+    return 'drafting-damaged-' + FILES[copy.of] + '-' + day + '.txt';
   }
 
   function size(copy) {

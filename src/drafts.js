@@ -107,7 +107,7 @@
 
   /** The backup's file name, for the day it was made. */
   function backupName(now) {
-    return 'write-on-drafts-' + Days.dayKey(new Date(now)) + '.zip';
+    return 'drafting-drafts-' + Days.dayKey(new Date(now)) + '.zip';
   }
 
   /* Back in from a backup (stream #259, slice Q4) --------------------------------------------- */

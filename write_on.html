@@ -32765,7 +32765,7 @@ module.exports = {
     if (!bin) {
       throw new Error('Could not decode inline image binary for upload.');
     }
-    var fname = filename || 'write-on-image.' + bin.ext;
+    var fname = filename || 'drafting-image.' + bin.ext;
     var mp = buildMultipartFormData(
       { purpose: 'image', ref: fname },
       { fieldName: 'file', filename: fname, mimeType: bin.mimeType, bytes: bin.bytes }
@@ -35044,7 +35044,7 @@ module.exports = {
 
   /** The backup's file name, for the day it was made. */
   function backupName(now) {
-    return 'write-on-drafts-' + Days.dayKey(new Date(now)) + '.zip';
+    return 'drafting-drafts-' + Days.dayKey(new Date(now)) + '.zip';
   }
 
   /* Back in from a backup (stream #259, slice Q4) --------------------------------------------- */
@@ -47973,7 +47973,7 @@ module.exports = {
   function codesFile(codes, o) {
     var who = [o.name && 'For ' + o.name, o.host && 'at ' + o.host].filter(Boolean).join(' ');
     var lines = (who ? [who] : []).concat(['Made ' + day(o.now)]);
-    var parts = ['write-on-recovery-codes', namePart(String(o.host || '').replace(/:\d+$/, '')), namePart(o.name)].filter(Boolean);
+    var parts = ['drafting-recovery-codes', namePart(String(o.host || '').replace(/:\d+$/, '')), namePart(o.name)].filter(Boolean);
     return {
       name: parts.join('-') + '.txt',
       lines: lines,
@@ -55501,7 +55501,7 @@ module.exports = {
   }
 
   function fileName(copy, day) {
-    return 'write_on-damaged-' + FILES[copy.of] + '-' + day + '.txt';
+    return 'drafting-damaged-' + FILES[copy.of] + '-' + day + '.txt';
   }
 
   function size(copy) {
@@ -86695,7 +86695,7 @@ module.exports = {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
-    return (clean || 'write-on-draft') + '.' + ext;
+    return (clean || 'drafting-draft') + '.' + ext;
   }
 
   /* --------------------------------------------------------------------------

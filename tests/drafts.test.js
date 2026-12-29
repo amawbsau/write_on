@@ -119,8 +119,8 @@ test('the backup has one .md per draft, named after its title, never twice the s
 });
 
 test('the backup file is named for the day it was made', function () {
-  assert.equal(Drafts.backupName(NOW), 'write-on-drafts-2026-12-11.zip');
-  assert.equal(Drafts.backupName(new Date(2027, 0, 5).getTime()), 'write-on-drafts-2027-01-05.zip');
+  assert.equal(Drafts.backupName(NOW), 'drafting-drafts-2026-12-11.zip');
+  assert.equal(Drafts.backupName(new Date(2027, 0, 5).getTime()), 'drafting-drafts-2027-01-05.zip');
 });
 
 // The meta of a draft brought up to date from its text (ADR 0035's amendment): everything is kept

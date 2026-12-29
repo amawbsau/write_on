@@ -21,6 +21,10 @@ test('an @name is trimmed, loses its @ and its capitals; anything but text is re
   pagesLib.RESERVED.forEach(function (name) {
     assert.throws(function () { pagesLib.handleOf(name); }, { code: 'reserved_handle' }, name);
   });
+  // The app's own name, as an @name can spell it, is nobody's to claim (stream #416).
+  ['drafti', 'drafting', 'write-on', 'writeon'].forEach(function (name) {
+    assert.throws(function () { pagesLib.handleOf(name); }, { code: 'reserved_handle' }, name);
+  });
 });
 
 test('HO-13: a first publish takes the address asked for, at its full length, or is refused: never another', function () {

@@ -18,6 +18,15 @@ Changing the words is easy to undo. Changing a stored name is not: a page that l
 6. **Past records keep the old name**: accepted ADRs, dated reviews and briefs, and release notes say what was true when they were written.
 7. **The spellchecker knows the name** (`drafti` in `src/spellcheck.js`), so the Welcome draft and the tour are not marked.
 
+## Amended, 29 December 2026: the owner's answers on the stored names
+
+The owner answered the questions of decision 4 on stream #416: "Follow the advice, and leave the exe and iPad".
+
+8. **New downloads are named `drafting-…`**: `drafting-draft.md` for a draft whose title leaves no name, `drafting-drafts-<day>.zip`, `drafting-recovery-codes-…txt`, `drafting-damaged-…txt`, the account export `drafting-export-<day>.json`, and `drafting-image.<ext>` for a picture sent to Ghost. Nothing reads these names back: a backup named `write-on-drafts-…zip` restores as before, and the export's `"format":"write_on-export"` inside is unchanged.
+9. **A new passkey's site name is drafti.ng.** Passkeys already made keep working, since they are tied to the address, and keep their old label where a password manager shows one.
+10. **`drafti` and `drafting` are @names nobody can claim**, beside `write-on` and `writeon`.
+11. **Kept**: the browser's stored names, the cookie and the `X-Write-On` header, the backup format and its files' names, the server's paths and variables, and the repository's name. **Left as they are**: the desktop app's exe and the iPad app's labels, which the cut (stream #420) removes.
+
 ## Considered
 
 - *"Drafti.ng" at the start of a sentence.* The owner wrote it lower case, and one form is easier to keep the same everywhere than two.

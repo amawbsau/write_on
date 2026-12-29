@@ -9,7 +9,7 @@ function createProvider(config, store) {
   if (config.authProvider === 'oidc') {
     return createOidcProvider({ origin: config.origin, issuer: config.oidc.issuer, clientId: config.oidc.clientId });
   }
-  return createPasskeyProvider({ store: store, origin: config.origin, rpId: config.rpId, rpName: 'Write_On' });
+  return createPasskeyProvider({ store: store, origin: config.origin, rpId: config.rpId, rpName: 'drafti.ng' });
 }
 
 module.exports = { createProvider: createProvider };
