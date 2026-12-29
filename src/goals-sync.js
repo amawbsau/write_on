@@ -20,7 +20,7 @@
   var ROUTE = '/api/settings/goals';
 
   var FOLLOWING = 'Signed in, your Goals & habits follow your account on every device you sign in on.';
-  var OFFLINE = 'Can’t reach Write_On’s server, so your Goals & habits weren’t kept with your account. They’re kept on this device.';
+  var OFFLINE = 'Can’t reach drafti.ng’s server, so your Goals & habits weren’t kept with your account. They’re kept on this device.';
   var SIGNED_OUT = 'You’ve been signed out, so your Goals & habits weren’t kept with your account. Sign in again.';
   var FAILED = 'Your Goals & habits couldn’t be kept with your account just now. They’re kept on this device.';
 

@@ -100,7 +100,7 @@
     pdf_unavailable: 'PDF isn’t available on this server just now.',
     bad_tex: 'The export could not be read.'
   };
-  var OFFLINE = 'Write_On’s server can’t be reached. Check the connection and try again.';
+  var OFFLINE = 'drafti.ng’s server can’t be reached. Check the connection and try again.';
 
   /** What POST /api/pdf is sent: the zip in base64 when there are images, else the LaTeX. */
   function pdfBody(made) {

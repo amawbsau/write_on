@@ -125,9 +125,9 @@ test('an old draft titled "Untitled Draft" is shown as an empty title with the p
 });
 
 test('the tab and the window are named by the draft, then the app (DR10, finding 10)', function () {
-  assert.equal(DraftLists.windowTitle('Roads and the council'), 'Roads and the council — Write_On');
-  assert.equal(DraftLists.windowTitle('  Spaced  '), 'Spaced — Write_On');
-  assert.equal(DraftLists.windowTitle(''), 'Untitled draft — Write_On');
-  assert.equal(DraftLists.windowTitle(undefined), 'Untitled draft — Write_On');
-  assert.equal(DraftLists.windowTitle('Untitled Draft'), 'Untitled draft — Write_On');
+  assert.equal(DraftLists.windowTitle('Roads and the council'), 'Roads and the council — drafti.ng');
+  assert.equal(DraftLists.windowTitle('  Spaced  '), 'Spaced — drafti.ng');
+  assert.equal(DraftLists.windowTitle(''), 'Untitled draft — drafti.ng');
+  assert.equal(DraftLists.windowTitle(undefined), 'Untitled draft — drafti.ng');
+  assert.equal(DraftLists.windowTitle('Untitled Draft'), 'Untitled draft — drafti.ng');
 });

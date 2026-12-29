@@ -111,7 +111,7 @@ test("stored round-trips today's stored settings unchanged, key order included",
   s.fontSize = 22;
   s.highContrast = true;
   s.ghostOpacity = 40;
-  s.customDictionary = ['Write_On'];
+  s.customDictionary = ['drafti.ng'];
   s.ghost.siteUrl = 'https://blog.example';
   s.linkedin.clientId = 'client-1';
   s.linkedin.authorName = 'A. Writer';

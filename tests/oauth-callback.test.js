@@ -26,7 +26,7 @@ test('an address that is not LinkedIn\'s sign-in, or has no state worth checking
 test('a return with the state gives the code', function () {
   var said = O.answer(BACK + '&code=code-9', STATE);
   assert.equal(said.status, 200);
-  assert.match(said.body, /Write_On Connected to LinkedIn/);
+  assert.match(said.body, /drafti.ng Connected to LinkedIn/);
   assert.deepEqual(said.result, { code: 'code-9', state: STATE, redirectUri: 'http://127.0.0.1:43821/linkedin/callback' });
   assert.equal(said.error, undefined);
 });

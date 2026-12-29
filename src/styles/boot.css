@@ -14,3 +14,50 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   .wo-phone-slot[data-phone-slot="draftsMenuBtn"]::before { content: "Library"; }
   .wo-phone-slot[data-phone-slot="mobileMoreBtn"]::before { content: "More"; }
 }
+
+/* The page before its script (slice loading; src/boot.js, the note at the top of template.html).
+ * On a slow connection the template is drawn long before the script at its foot arrives, and no
+ * control works until it has: so until the root says the script has started, the note is the one
+ * thing shown. Everything else is not displayed (not merely covered: nothing takes focus or is
+ * read out), and comes back in the task that draws the page, so nothing is seen to jump. The same
+ * note stands, with other words, when the script stops before the page is drawn. */
+.wo-boot { display: none; }
+html:not([data-boot="started"]) body > :not(.wo-boot) { display: none !important; }
+html:not([data-boot="started"]) .wo-boot {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-size: calc(17px + var(--wo-chrome-step));
+  line-height: 1.45;
+  text-align: center;
+}
+.wo-boot p { margin: 0; max-width: 32em; }
+.wo-boot .wo-boot-late { font-size: calc(14px + var(--wo-chrome-step)); color: var(--wo-ink-soft); }
+/* The stored theme can't be read without the script: the note goes by the device, in Paper or in
+ * Dark paper (tokens.css's values). Once the script has started the theme is the writer's own. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-boot]) {
+    color-scheme: dark;
+    --wo-bg: #161513;
+    --wo-ink: #ece8e1;
+    --wo-ink-soft: #aaa49b;
+  }
+}
+/* A while in, the note says what to do if nothing changes (a script that never arrives, or is
+ * refused, leaves the page here). It appears at once, after a wait: a change of words, not motion,
+ * so it is the same with reduced motion. */
+.wo-boot-late { visibility: hidden; animation: wo-boot-late 0s linear 15s forwards; }
+@keyframes wo-boot-late { to { visibility: visible; } }
+.wo-boot-failed { display: none; }
+html[data-boot="failed"] .wo-boot-failed { display: block; }
+html[data-boot="failed"] .wo-boot-loading,
+html[data-boot="failed"] .wo-boot-late { display: none; }
+/* With scripts off the browser reads the noscript line as markup: it stands alone. */
+.wo-boot:has(.wo-boot-noscript) > p { display: none; }

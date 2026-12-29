@@ -149,7 +149,7 @@ test('--check says why a backup does not open, and leaves no plain copy behind',
   fs.writeFileSync(junk, 'not a backup');
   var notBackup = await exec(RESTORE, [junk, '--check'], Object.assign({ TMPDIR: tmp }, env));
   assert.equal(notBackup.code, 1);
-  assert.match(notBackup.err, /not a Write_On backup/);
+  assert.match(notBackup.err, /not a drafti.ng backup/);
   var plain = path.join(root, 'plain');
   fs.writeFileSync(plain, 'SQLite format 3\0 but nothing more');
   require('../lib/backup.js').seal(plain, junk, require('../lib/encryption.js').parseKeys(env.WRITE_ON_BACKUP_KEYS, 'x'));

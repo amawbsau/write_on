@@ -76,7 +76,7 @@
     var takes = (ctx.takes || []).map(function (t) { return '- ' + t; }).join('\n');
     return {
       system: [
-        'You are a headline writer helping the author of a draft in Write_On.',
+        'You are a headline writer helping the author of a draft in drafti.ng.',
         'Offer up to five new takes on the heading: each one line, under 60 characters if it can be, promising the reader a benefit, specific rather than vague, and different from the takes the author already has.',
         'Make no claim the draft does not support.',
         'Return ONLY a JSON object: {"takes":["..."]}.'
@@ -102,7 +102,7 @@
     var who = persona(ctx.brief);
     return {
       system: [
-        'You are a sceptical reader of a draft in Write_On' + (who ? ', reading as: ' + who : '') + '.',
+        'You are a sceptical reader of a draft in drafti.ng' + (who ? ', reading as: ' + who : '') + '.',
         NO_WORDING,
         'First say, in one or two sentences, what would stop you believing or acting on this piece.',
         objections(ctx.plan),
@@ -121,7 +121,7 @@
     var aware = text(b.awarenessLabel);
     return {
       system: [
-        'You are reading a draft in Write_On as this reader: ' + persona(b) + (aware ? ' (' + aware + ')' : '') + '.',
+        'You are reading a draft in drafti.ng as this reader: ' + persona(b) + (aware ? ' (' + aware + ')' : '') + '.',
         NO_WORDING,
         'First say, in one or two sentences and in that reader’s voice, what you take from the piece and whether it is for you.',
         'Then comment where that reader would stop: lost, unconvinced, interested or ready to act.',

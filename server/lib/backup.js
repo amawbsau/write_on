@@ -131,7 +131,7 @@ function readHeader(fd) {
   var start = readNext(fd, MAGIC.length + 1);
   var magic = [MAGIC, MAGIC_1].filter(function (m) { return start.length > m.length && start.subarray(0, m.length).equals(m); })[0];
   var id = magic ? readNext(fd, start[MAGIC.length]) : Buffer.alloc(0);
-  if (!magic || id.length !== start[MAGIC.length]) throw new Error('This file is not a Write_On backup');
+  if (!magic || id.length !== start[MAGIC.length]) throw new Error('This file is not a drafti.ng backup');
   return { magic: magic, head: Buffer.concat([start, id]), keyId: id.toString() };
 }
 
@@ -166,7 +166,7 @@ function openPieces(input, output, key, head) {
 function openWhole(input, output, key, head) {
   var iv = readNext(input, IV_BYTES);
   var tag = readNext(input, TAG_BYTES);
-  if (tag.length < TAG_BYTES) throw new Error('This file is not a Write_On backup');
+  if (tag.length < TAG_BYTES) throw new Error('This file is not a drafti.ng backup');
   var decipher = decipherFor(key, iv, tag).setAAD(head);
   eachPiece(input, CHUNK, function (piece) { writeAll(output, decipher.update(piece)); });
   finish(decipher);

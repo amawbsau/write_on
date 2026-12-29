@@ -126,7 +126,7 @@ test('each failure says what happened; a 401 marks the page signed out', async f
     [[400, { error: 'bad_provider' }], /Anthropic, Azure OpenAI, Gemini or OpenAI/],
     [[400, { error: 'bad_endpoint' }], /Azure OpenAI endpoint/],
     [[400, { error: 'bad_version' }], /API version/],
-    [[0, null], /^Can’t reach Write_On’s server\.$/], // the app retries (DR12)
+    [[0, null], /^Can’t reach drafti.ng’s server\.$/], // the app retries (DR12)
     [[500, { error: 'boom' }], /\(500\)/]
   ];
   for (var i = 0; i < cases.length; i += 1) {

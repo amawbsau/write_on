@@ -96,7 +96,7 @@ test('load: the @name and pages, or a failure in words', async function () {
   assert.equal((await Pages.load(older)).typeface, 'serif', 'an answer without the typeface: the default');
   var none = await Pages.load(fakeApi({}));
   assert.equal(none.ok, false);
-  assert.match(none.message, /reach Write_On/);
+  assert.match(none.message, /reach drafti.ng/);
   var out = await Pages.load(fakeApi({ 'GET /api/pages': { status: 401, json: { error: 'not_signed_in' } } }));
   assert.equal(out.signedOut, true);
   assert.match(out.message, /signed out/);
@@ -268,7 +268,7 @@ test('setIndex: turns the index on or off, or says why not', async function () {
   var early = await Pages.setIndex(fakeApi({ 'PUT /api/pages/index': { status: 409, json: { error: 'no_handle' } } }), true);
   assert.equal(early.ok, false);
   assert.match(early.message, /@name first/);
-  assert.match((await Pages.setIndex(fakeApi({}), false)).message, /reach Write_On/);
+  assert.match((await Pages.setIndex(fakeApi({}), false)).message, /reach drafti.ng/);
 });
 
 test('what the tab says of the index: hidden before an @name; its address and feed when on', function () {
@@ -306,7 +306,7 @@ test('setTypeface: the face now chosen, or why not; nothing sent for a face not 
   assert.match(refused.message, /isn’t one of the typefaces/);
   var early = await Pages.setTypeface(fakeApi({ 'PUT /api/pages/typeface': { status: 409, json: { error: 'no_handle' } } }), 'serif');
   assert.match(early.message, /@name first/);
-  assert.match((await Pages.setTypeface(fakeApi({}), 'serif')).message, /reach Write_On/);
+  assert.match((await Pages.setTypeface(fakeApi({}), 'serif')).message, /reach drafti.ng/);
 });
 
 // Writers' subdomains (issue #175, SD1): when the server gives a page's address and the writer's site, they are shown.
@@ -496,10 +496,10 @@ test('HO-12: Publish opens on the Write_On page tab for a draft that has a page,
 });
 
 test('HO-12: the button says where Publish can send a draft', function () {
-  assert.equal(Pages.publishTitle(true), 'Publish to your blog, LinkedIn or a Write_On page');
+  assert.equal(Pages.publishTitle(true), 'Publish to your blog, LinkedIn or a drafti.ng page');
   assert.equal(Pages.publishTitle(false), 'Publish to your blog or LinkedIn');
-  assert.equal(Pages.publishTitle(true, 'Publish to your blog or LinkedIn (Ctrl+Shift+B)'), 'Publish to your blog, LinkedIn or a Write_On page (Ctrl+Shift+B)', 'its shortcut stays at the end');
-  assert.equal(Pages.publishTitle(false, 'Publish to your blog, LinkedIn or a Write_On page (⇧⌘B)'), 'Publish to your blog or LinkedIn (⇧⌘B)', 'signed out again');
+  assert.equal(Pages.publishTitle(true, 'Publish to your blog or LinkedIn (Ctrl+Shift+B)'), 'Publish to your blog, LinkedIn or a drafti.ng page (Ctrl+Shift+B)', 'its shortcut stays at the end');
+  assert.equal(Pages.publishTitle(false, 'Publish to your blog, LinkedIn or a drafti.ng page (⇧⌘B)'), 'Publish to your blog or LinkedIn (⇧⌘B)', 'signed out again');
 });
 
 test('HO-13: load gives the writer\'s old addresses, [] from a server that sends none', async function () {

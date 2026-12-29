@@ -92,7 +92,7 @@ function item(home, p) {
 
 /** What the index and its feed say they are. */
 function about(o) {
-  return 'Pieces by ' + pageHtml.writerOf(o) + ', published with Write_On.';
+  return 'Pieces by ' + pageHtml.writerOf(o) + ', published with drafti.ng.';
 }
 
 /** What a link preview of the index is made from, as a page's is (HE-03; fq-42, docs/adr/0054): every value escaped, nothing fetched. */
@@ -124,7 +124,7 @@ function indexPage(o) {
     head: previewMeta(o) + '<link rel="alternate" type="application/rss+xml" title="' + pageHtml.escapeAttr(name) + '" href="' + feedPath + '" />\n',
     byline: pageHtml.escapeText(name),
     body: '<main class="wo-index">\n<h1>' + pageHtml.escapeText(name) + '</h1>\n' + list + '\n</main>',
-    foot: 'Published with Write_On. <a href="' + feedPath + '">RSS feed</a>'
+    foot: 'Published with drafti.ng. <a href="' + feedPath + '">RSS feed</a>'
   });
 }
 

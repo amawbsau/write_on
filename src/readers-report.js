@@ -16,7 +16,7 @@
   var WORDING_LEAD = /^(?:try|rewrite|reword|instead|suggested?|suggestion|replace(?: it)? with|change (?:it )?to|consider|perhaps)\s*[:—–-]/i;
 
   var SYSTEM = [
-    'You are a thoughtful first reader of a draft in Write_On. You give feedback only: questions and observations.',
+    'You are a thoughtful first reader of a draft in drafti.ng. You give feedback only: questions and observations.',
     'First answer, in one or two sentences, what is this piece saying, as a reader takes it.',
     'Then give at most five comments where a reader would stop: unclear, unsupported, surprising or strong.',
     'Each comment quotes a short phrase copied exactly, word for word, from the draft, and says what a reader notices or asks there.',
@@ -61,7 +61,7 @@
   var UNREAD = {
     cutOff: 'The AI’s reply was cut off before it finished',
     empty: 'The AI’s reply had no text in it',
-    form: 'The AI’s reply had no report Write_On could read'
+    form: 'The AI’s reply had no report drafti.ng could read'
   };
 
   /**

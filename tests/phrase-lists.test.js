@@ -51,7 +51,7 @@ test('each source says what it is, at which version, under which licence, with i
   assert.equal(byId.proselint.licence, 'BSD-3-Clause');
   // Write_On's own lists grant no licence; the third-party ones keep theirs (#188, no-licence-label).
   assert.equal(byId['write-on'].licence, 'All rights reserved');
-  assert.equal(byId['write-on'].notice, 'Hedges, weasel attributions, zombie nouns and some redundancies, written for Write_On. ' +
+  assert.equal(byId['write-on'].notice, 'Hedges, weasel attributions, zombie nouns and some redundancies, written for drafti.ng. ' +
     'No licence is granted for reuse; all rights reserved.');
 });
 

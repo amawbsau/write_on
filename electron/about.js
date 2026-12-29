@@ -5,7 +5,7 @@
 // inside the page are credited by the page itself. main.js gives the version and a reader of the
 // app's own files; nothing is asked of the network.
 
-var NAME = 'Write_On';
+var NAME = 'drafti.ng';
 // Where new versions are published (owner decision, 26 December 2026): an https address, or ''
 // for nowhere. About draws its line and link only for an https address; Write_On never looks
 // there itself. How a release is made: docs/RELEASING.md.

@@ -12,7 +12,7 @@ var tourLook = require('./helpers/tour-look.js');
 var lookAtStep = tourLook.lookAtStep;
 var runInvite = require('../server/invite.js').run;
 
-var TUTORIAL = 'Learn Write_On by doing';
+var TUTORIAL = 'Learn drafti.ng by doing';
 var app = kit.hostedApp({ firstRun: true });
 
 async function device(options) {

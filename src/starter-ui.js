@@ -403,7 +403,7 @@
 
     function bindLawWeek() {
       app.fields.whenListsCome(renderLawWeek);
-      el('lawWeekCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In Write_On’s own words.';
+      el('lawWeekCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In drafti.ng’s own words.';
       el('settingLawWeek').addEventListener('change', function (e) {
         var list = state.settings.lawWeek;
         setLawWeek(e.target.checked ? LawWeek.begin(list, new Date()) : LawWeek.stop(list));

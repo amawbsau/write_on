@@ -7,7 +7,7 @@ var fs = require('node:fs');
 var path = require('node:path');
 var B = require('../electron/bridge-calls.js');
 
-var APP = 'file:///opt/Write_On/resources/app.asar/write_on.html';
+var APP = 'file:///opt/drafti.ng/resources/app.asar/write_on.html';
 var PAGE = { url: APP + '#draft', parent: null };
 
 function refused(channel, payload) { return B.refusal('writeon:' + channel, PAGE, payload, APP) !== null; }

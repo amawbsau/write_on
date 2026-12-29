@@ -314,7 +314,7 @@
    * suggests something else; nothing of the author's own writing is sent.
    */
   var AI_SYSTEM =
-    'You suggest things to write for the author using Write_On, a writing app. ' +
+    'You suggest things to write for the author using drafti.ng, a writing app. ' +
     'Suggest three starters: pieces the author could write next about their own work, thinking or life. ' +
     'Never fiction: no stories, characters or invented events. ' +
     'Kinds: work (work and marketing), thinking (a thinking piece), personal (personal writing), ' +

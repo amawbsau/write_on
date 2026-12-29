@@ -83,8 +83,8 @@ test('a file touched but holding the same words is not a change', function () {
 test('Write_On\'s own save is not a change', function () {
   var s = opened();
   s.known.setActive(REPORT);
-  s.d.files[REPORT] = { text: 'Saved by Write_On.', mtimeMs: 2000 };
-  s.known.note(REPORT, 'Saved by Write_On.');
+  s.d.files[REPORT] = { text: 'Saved by drafti.ng.', mtimeMs: 2000 };
+  s.known.note(REPORT, 'Saved by drafti.ng.');
   assert.equal(s.known.check(), null);
   assert.equal(s.d.reads, 0);
 });

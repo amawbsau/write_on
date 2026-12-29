@@ -26,7 +26,7 @@
   };
 
   var failure = Account.failureWith({
-    offline: 'Can’t reach Write_On’s server. Check the connection and try again.',
+    offline: 'Can’t reach drafti.ng’s server. Check the connection and try again.',
     codes: FAILURES,
     other: function (status) { return 'Something went wrong (' + status + '). Try again.'; }
   });

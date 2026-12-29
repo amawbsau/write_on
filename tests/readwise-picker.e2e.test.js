@@ -209,7 +209,7 @@ test('what can go wrong with a source is said in its pane, with a way on; the ti
 test('what can go wrong with a search is said over the list; only the latest answer is shown; Esc while the box waits asks nothing', async function () {
   server.readwiseReadFails = [502, 'readwise_unreachable'];
   await search('gros');
-  assert.equal(text('readwiseSourcesSaid'), 'Write_On’s server couldn’t reach Readwise. Try again in a moment.');
+  assert.equal(text('readwiseSourcesSaid'), 'drafti.ng’s server couldn’t reach Readwise. Try again in a moment.');
   assert.deepEqual([text('readwiseSourcesAct'), text('readwiseMatchLine'), options().length], ['Try again', '', 0]);
   server.readwiseReadFails = null;
   $('readwiseSourcesAct').click();

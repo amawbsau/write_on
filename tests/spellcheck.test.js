@@ -46,6 +46,9 @@ test('isKnownWord knows stems, hyphenated compounds and curly apostrophes', func
   assert.equal(Spell.isKnownWord('well-known'), true);
   assert.equal(Spell.isKnownWord('it’s'), true);
   assert.equal(Spell.isKnownWord('foo-zzqxv'), false);
+  // The app's own name, whole and as the word a right-click finds before its dot (ADR 0093).
+  assert.equal(Spell.isKnownWord('drafti.ng'), true);
+  assert.equal(Spell.isKnownWord('drafti'), true);
 });
 
 test('matchCase follows the original word: all caps, capitalised or lower', function () {

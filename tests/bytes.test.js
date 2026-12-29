@@ -65,7 +65,7 @@ test('fromBase64 reads base64, skipping spaces, line breaks, padding and any str
 });
 
 test('base64 goes both ways, whatever the length (moved from tests/latex-bundle.test.js)', function () {
-  ['', 'a', 'ab', 'abc', 'abcd', 'Write_On é'].forEach(function (s) {
+  ['', 'a', 'ab', 'abc', 'abcd', 'drafti.ng é'].forEach(function (s) {
     var bytes = Uint8Array.from(Buffer.from(s, 'utf8'));
     var b64 = Bytes.toBase64(bytes);
     assert.equal(b64, Buffer.from(s, 'utf8').toString('base64'));
