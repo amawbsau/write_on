@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terms and notes: three ways</title>
+<meta name="claude:search" content="Three mock-ups for a writing app of how a quick typed note to develop later, and a glossary term, could behave: tucked away like a ghost, left in place and dimmed, or moved at once to a list beside the page. Each shows the moment of typing, the page after moving on, and where the notes are found again. The reader picks one and can add a comment.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+.opt{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:8px;padding:1rem;margin:1rem 0}
+.opt[data-on=true]{border-left-color:var(--accent)}
+.frames{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:.75rem;margin:.75rem 0}
+.fr{border:1px solid var(--line);border-radius:6px;overflow:hidden;display:flex;flex-direction:column}
+.fr .cap{font-size:.78rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--soft);padding:.35rem .6rem;border-bottom:1px solid var(--line)}
+/* the mock page keeps one paper colour in both themes: it is a picture of the app */
+.pg{background:#faf8f5;color:#1c1b18;font:400 .98rem/1.6 Charter,Georgia,serif;padding:.8rem .9rem;flex:1;position:relative}
+.pg .bar{font:500 .72rem/1 var(--body);color:#8a857c;margin-bottom:.5rem;display:flex;gap:.6rem}
+.pg .bar b{color:#1c1b18}
+.typed{background:#fff3c4;border-radius:2px;font-family:ui-monospace,Menlo,monospace;font-size:.86em}
+.dim{color:#a9a49a}
+.term{border-bottom:1.5px dotted #c86d1f}
+.dot{position:absolute;left:.25rem;width:.5rem;height:.5rem;border-radius:50%;background:#c86d1f}
+.list{font:400 .85rem/1.4 var(--body);border:1px solid #dcd7cd;border-radius:6px;padding:.45rem .6rem;margin-top:.5rem;background:#fff}
+.list h4{margin:0 0 .25rem;font:600 .78rem/1.2 var(--body);color:#6b665e}
+.list div{padding:.15rem 0;border-top:1px solid #eee9df}
+.list div:first-of-type{border-top:0}
+.list a{color:#c86d1f;text-decoration:none;font-weight:600;white-space:nowrap}
+.caret{display:inline-block;width:1.5px;height:1.05em;background:#1c1b18;vertical-align:-.15em}
+.gives{font-size:.92rem;color:var(--soft)}
+.pick{width:100%;margin-top:.4rem}
+</style>
+</head>
+<body>
+<main>
+<p class="meta">29 December 2026 · for the owner · stream #420</p>
+<h1>Terms and notes: three ways</h1>
+<p>You are mid-sentence in a report. A claim needs a reference, and a term will need defining. You type a quick bracket and keep writing. The three mock-ups differ in one thing: what the page shows once you have moved on. Pick the one that feels right, or say what is wrong with all three.</p>
+<p class="meta">The same in all three: the note is saved in the <code>.md</code> file, is never counted as words, and never leaves in an export. A term's own words stay in the sentence and do export; only its mark is hidden. The brackets shown (<code>[? …]</code> and <code>[= …]</code>) are stand-ins; the exact marks are settled after this.</p>
+<div id="tally" role="status"><span id="tPick">Nothing picked yet</span><span class="sp"></span><span id="status">Saving on this device</span></div>
+
+<section class="opt" id="opt-a">
+<h3>A. Tucked away, like a ghost</h3>
+<p>The note shows while you are in its paragraph. When you move on, Write hides it and leaves a small dot in the margin. Edits and Review show it in place again.</p>
+<div class="frames">
+ <div class="fr"><div class="cap">As you type</div><div class="pg"><div class="bar"><b>Write</b><span>Edits</span><span>Review</span></div>The slab edge loses 15 kWh/m² a year <span class="typed">[? find a reference]</span> through the <span class="typed">[= thermal bridge]</span><span class="caret"></span></div></div>
+ <div class="fr"><div class="cap">When you move on</div><div class="pg"><div class="bar"><b>Write</b><span>Edits</span><span>Review</span></div><span class="dot" style="top:2.6rem"></span>The slab edge loses 15 kWh/m² a year through the thermal bridge at the junction.<br><br>The next paragraph carries on<span class="caret"></span></div></div>
+ <div class="fr"><div class="cap">Finding them again</div><div class="pg"><div class="bar"><span>Write</span><b>Edits</b><span>Review</span></div>The slab edge loses 15 kWh/m² a year <span class="dim">[? find a reference]</span> through the <span class="term">thermal bridge</span> at the junction.<div class="list"><h4>The Lab · To develop (1) · Glossary (1)</h4><div>find a reference <a>Show me</a></div><div>thermal bridge <a>Define</a></div></div></div></div>
+</div>
+<p class="gives"><b>Gives up:</b> the note is out of sight while you write, so the dot and the Lab's list are the only reminders. Middle-sized to build: it reuses how ghosts hide.</p>
+<button class="pick" type="button" data-p="a" aria-pressed="false">Pick A</button>
+</section>
+
+<section class="opt" id="opt-b">
+<h3>B. Left in place, dimmed</h3>
+<p>The note stays where you typed it, in grey, in every view. It is simply never counted and never exported. Before you send the piece out, the app lists what is still open.</p>
+<div class="frames">
+ <div class="fr"><div class="cap">As you type</div><div class="pg"><div class="bar"><b>Write</b><span>Edits</span><span>Review</span></div>The slab edge loses 15 kWh/m² a year <span class="typed">[? find a reference]</span> through the <span class="typed">[= thermal bridge]</span><span class="caret"></span></div></div>
+ <div class="fr"><div class="cap">When you move on</div><div class="pg"><div class="bar"><b>Write</b><span>Edits</span><span>Review</span></div>The slab edge loses 15 kWh/m² a year <span class="dim">[? find a reference]</span> through the <span class="term">thermal bridge</span> at the junction.<br><br>The next paragraph carries on<span class="caret"></span></div></div>
+ <div class="fr"><div class="cap">Finding them again</div><div class="pg"><div class="bar"><span>Write</span><span>Edits</span><b>Review</b></div><div class="list" style="margin-top:0"><h4>Before this goes out</h4><div>1 note still open: find a reference <a>Show me</a></div><div>1 term with no definition: thermal bridge <a>Define</a></div></div></div></div>
+</div>
+<p class="gives"><b>Gives up:</b> the focused page is not clean; grey brackets sit in your sentences as you reread. The smallest to build, about half of A, and nothing is ever hidden from you.</p>
+<button class="pick" type="button" data-p="b" aria-pressed="false">Pick B</button>
+</section>
+
+<section class="opt" id="opt-c">
+<h3>C. Straight to a list beside the page</h3>
+<p>When you close the bracket, the note leaves the sentence for a list beside the page, next to Overflow. The text keeps nothing. Each entry leads back to its paragraph.</p>
+<div class="frames">
+ <div class="fr"><div class="cap">As you type</div><div class="pg"><div class="bar"><b>Write</b><span>Edits</span><span>Review</span></div>The slab edge loses 15 kWh/m² a year <span class="typed">[? find a reference]</span><span class="caret"></span></div></div>
+ <div class="fr"><div class="cap">The moment you close it</div><div class="pg"><div class="bar"><b>Write</b><span>Edits</span><span>Review</span></div>The slab edge loses 15 kWh/m² a year<span class="caret"></span><div class="list"><h4>To develop · 1 added</h4></div></div></div>
+ <div class="fr"><div class="cap">Finding them again</div><div class="pg"><div class="bar"><span>Write</span><b>Edits</b><span>Review</span></div><div class="list" style="margin-top:0"><h4>Beside the page · To develop (1)</h4><div>find a reference<br><span class="dim">“The slab edge loses 15 kWh…”</span> <a>Go there</a></div></div><div class="list"><h4>Glossary (1)</h4><div>thermal bridge <a>Define</a></div></div></div></div>
+</div>
+<p class="gives"><b>Gives up:</b> the note is tied to a paragraph, not to the exact words, and the tie can break when the paragraph is rewritten or split. The largest to build: a new list to keep, sync and back up.</p>
+<button class="pick" type="button" data-p="c" aria-pressed="false">Pick C</button>
+</section>
+
+<h2>My recommendation</h2>
+<p><b>A</b>, because it is what you asked for in your own words ("disappear from the text in the focused writing view") and the app already hides ghosts this way. If the two weeks run short, B is the fallback: it is A without the hiding.</p>
+<p class="meta">Already in the app, and reused by any of the three: a glossary list in Settings (term = definition) that the Lab asks about, and a check before export that finds TK and TODO.</p>
+
+<h2>Anything to add</h2>
+<textarea id="note" aria-label="A note on the three ways" placeholder="For example: A, but keep the term underlined in Write"></textarea>
+<p><button id="copy" type="button">Copy my answer</button> <span id="copied" class="meta"></span></p>
+</main>
+<script>
+const KEY='terms-notes-pick-v1';const $=i=>document.getElementById(i);
+const NAME={a:'A. Tucked away, like a ghost',b:'B. Left in place, dimmed',c:'C. Straight to a list beside the page'};
+let st={pick:'',note:'',at:''};try{st=Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+let db=null,timer=0;
+function paint(){document.querySelectorAll('.pick').forEach(b=>{const on=b.dataset.p===st.pick;b.setAttribute('aria-pressed',String(on));b.textContent=(on?'Picked ':'Pick ')+b.dataset.p.toUpperCase();$('opt-'+b.dataset.p).dataset.on=String(on)});
+  $('tPick').textContent=st.pick?'Picked: '+NAME[st.pick]:'Nothing picked yet'}
+function save(slow){st.at=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}clearTimeout(timer);timer=setTimeout(push,slow?900:0)}
+async function push(){if(!db)return;try{await db.doc('choices/where').set(st);$('status').textContent='Saved to your account'}catch(e){$('status').textContent='Saved on this device only'}}
+document.querySelectorAll('.pick').forEach(b=>b.addEventListener('click',()=>{st.pick=st.pick===b.dataset.p?'':b.dataset.p;save();paint()}));
+$('note').value=st.note||'';$('note').addEventListener('input',()=>{st.note=$('note').value;save(true)});
+$('copy').addEventListener('click',async()=>{const s='Terms and notes: '+(st.pick?NAME[st.pick]:'(nothing picked)')+(st.note?'\nNote: '+st.note:'');
+  try{await navigator.clipboard.writeText(s);$('copied').textContent='Copied.'}catch(e){$('copied').textContent=s}});
+paint();
+(async()=>{try{db=self.claude&&claude.use?await claude.use('db'):null;if(!db)return;const snap=await db.doc('choices/where').get();
+  if(snap.exists){const v=snap.data();if(v&&(!st.at||(v.at&&v.at>st.at))){st={pick:v.pick||'',note:v.note||'',at:v.at||''};$('note').value=st.note;paint()}else if(st.at)push()}else if(st.at)push();
+  $('status').textContent='Saved to your account'}catch(e){$('status').textContent='Saved on this device only'}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# The polish list
+
+Status: shaped (item 1); items 2 and 3 are not shaped yet. Comes last: after the cut and the new pieces.
+
+## 1. A lighter third-level bullet
+**Today:** levels are `•`, `◦`, `▪` in the editor, print and Word. The solid square reads heavier than the two above it (the owner, 29 December). The HTML page and published pages use the browser's own disc, circle and square.
+
+**Change:** level 3 becomes an en dash, `–`, in the same muted colour as the others, in the editor, print and Word; the HTML page and published pages get the same three marks so every way out agrees. (The mark is taken by default: easy to undo.)
+
+**Size:** small, one brief with nothing else in it. One test pins the three glyphs and changes with it.
+
+**Not in it:** numbered lists, a fourth level, a setting for the marks.
+
+## 2. Easy ways to type other symbols (added by the owner, 29 December)
+"Easy shortcuts for other symbols, like the approximately equal to symbol, equivalent to symbol, degree centigrade, and I'm sure there'll be a few others." So far: ≈, ≡, °C. Not shaped yet: how they are typed (the app already turns `--` into a dash as you type, which is the likely pattern), and the full list.
+
+## More
+Add lines here before the bet; anything that is not a one-line change gets its own pitch.
+
+## 3. The quiet page and focus mode (added by the owner, 29 December)
+"Keep, then review under the polish section, to see which elements are worth refining." Not shaped yet: a look at each part (the blank first page, the resting bar, where you left off, focus mode, typewriter scrolling) with the owner, then one line per refinement.

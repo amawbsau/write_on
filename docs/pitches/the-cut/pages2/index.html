@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The cut: last things to see</title>
+<meta name="claude:search" content="A decisions page for the Write_On (drafti.ng) writing app's cut. It shows pictures of the take markers, line lengths, ghost visibility, the rhythm bars and the readability gauge, and asks a few short questions about AI providers, posting to a blog, published pages and the outline. The reader taps an answer under each; a recommendation is marked. Answers are saved and can be copied as text.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+.q{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:8px;padding:1rem;margin:1rem 0}
+.q[data-done=true]{border-left-color:var(--accent)}
+.pics{display:grid;grid-template-columns:1fr;gap:.6rem;margin:.6rem 0}
+.pics figure{margin:0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:#faf6ee}
+.pics img,.wide img{display:block;width:100%;height:auto}
+.pics figcaption{font-size:.85rem;font-weight:600;padding:.35rem .6rem;background:var(--card);border-top:1px solid var(--line)}
+.wide{margin:.6rem 0;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.opts{display:grid;gap:.45rem;margin-top:.6rem}
+.opts button{text-align:left;font-weight:500;line-height:1.35;padding:.6rem .8rem}
+.opts button b{font-weight:600}
+.rec{font-size:.75rem;font-weight:600;border:1px solid currentColor;border-radius:99px;padding:0 .45rem;margin-left:.35rem;white-space:nowrap}
+.why{color:var(--soft);font-size:.93rem}
+</style>
+</head>
+<body>
+<main>
+<p class="meta">29 December 2026 · for the owner · the cut, stream #420</p>
+<h1>The cut: last things to see</h1>
+<p>You asked to see five things before they are fixed, and your marks raised four short questions. Tap one answer under each; mine is marked. All pictures are the app today in the check-in look.</p>
+<div id="tally" role="status"><span><b id="tN">0</b> of 9 answered</span><span class="sp"></span><span id="status">Saving on this device</span></div>
+
+<h2>To see before fixing</h2>
+
+<section class="q" data-q="marker">
+<h3>1. The mark under a phrase that has other takes</h3>
+<div class="pics">
+<figure><img src="img/marker-squiggle.jpg" alt="Squiggle and dots under phrases with takes"><figcaption>Squiggle and dots</figcaption></figure>
+<figure><img src="img/marker-dotted.jpg" alt="Dotted underline under phrases with takes"><figcaption>Dotted underline</figcaption></figure>
+<figure><img src="img/marker-superscript.jpg" alt="A small number after phrases with takes"><figcaption>Small number only</figcaption></figure>
+</div>
+<p class="why">Today the check-in look brings the squiggle and the gwilym.blog look brings the dotted line.</p>
+<div class="opts">
+<button data-v="per-look">Each look keeps the one it has today: squiggle in the check-in look, dotted in the blog look <span class="rec">my pick</span></button>
+<button data-v="squiggle">Squiggle and dots in both</button>
+<button data-v="dotted">Dotted underline in both</button>
+<button data-v="superscript">Small number only in both</button>
+</div></section>
+
+<section class="q" data-q="line">
+<h3>2. Line length</h3>
+<div class="pics">
+<figure><img src="img/line-narrow.jpg" alt="The page with a narrow line"><figcaption>Narrow</figcaption></figure>
+<figure><img src="img/line-medium.jpg" alt="The page with a medium line"><figcaption>Medium (today's default)</figcaption></figure>
+<figure><img src="img/line-wide.jpg" alt="The page with a wide line"><figcaption>Wide</figcaption></figure>
+</div>
+<div class="opts">
+<button data-v="medium">Medium <span class="rec">my pick</span></button>
+<button data-v="narrow">Narrow</button>
+<button data-v="wide">Wide</button>
+<button data-v="keep-setting">Keep the choice in Settings after all</button>
+</div></section>
+
+<section class="q" data-q="ghost">
+<h3>3. How faint a ghosted passage is</h3>
+<div class="pics">
+<figure><img src="img/ghost-35.jpg" alt="A ghosted passage at its faintest"><figcaption>Faintest</figcaption></figure>
+<figure><img src="img/ghost-58.jpg" alt="A ghosted passage at today's default"><figcaption>Today's default</figcaption></figure>
+<figure><img src="img/ghost-80.jpg" alt="A ghosted passage at its strongest"><figcaption>Strongest</figcaption></figure>
+</div>
+<div class="opts">
+<button data-v="58">Today's default <span class="rec">my pick</span></button>
+<button data-v="35">Faintest</button>
+<button data-v="80">Strongest</button>
+<button data-v="keep-setting">Keep the slider in Settings after all</button>
+</div></section>
+
+<section class="q" data-q="rhythm">
+<h3>4. Rhythm: a bar per sentence</h3>
+<div class="wide"><img src="img/rhythm2.jpg" alt="The page with a bar beside each sentence showing its length, and the Lab's key"></div>
+<p class="why"><b>What it is for:</b> a bar beside each sentence, as long as the sentence, so a run of same-length sentences or one very long one shows at a glance. <b>Against:</b> the Lab's long-sentence card already points at the longest and offers a remedy; the bars add a column of marks and tell you little you then act on.</p>
+<div class="opts">
+<button data-v="cut">Cut the rhythm bars <span class="rec">my pick</span></button>
+<button data-v="keep">Keep them</button>
+</div></section>
+
+<section class="q" data-q="readability">
+<h3>5. The readability gauge</h3>
+<div class="wide"><img src="img/readability.jpg" alt="The word count's panel with reading ease, grade, words a sentence and the hardest paragraphs"></div>
+<p class="why"><b>What it is for:</b> inside the word count: a reading-ease score, a school grade, words a sentence, and the three hardest paragraphs. <b>For:</b> it is out of sight until you tap the count, and "hardest paragraphs" points at where to look, which suits reports for clients. <b>Against:</b> a score invites writing to the score.</p>
+<div class="opts">
+<button data-v="keep">Keep the gauge <span class="rec">my pick, less sure</span></button>
+<button data-v="hardest-only">Keep only "hardest paragraphs" and words a sentence; drop the two scores</button>
+<button data-v="cut">Cut it</button>
+</div></section>
+
+<h2>Four short questions from your marks</h2>
+
+<section class="q" data-q="ai">
+<h3>6. AI providers: Anthropic and which other?</h3>
+<p class="why">You marked Keep, which I read as "Anthropic and one more". The other three go.</p>
+<div class="opts">
+<button data-v="azure">Azure OpenAI: the one a company is most likely to allow <span class="rec">my pick, less sure</span></button>
+<button data-v="openai">OpenAI</button>
+<button data-v="gemini">Gemini</button>
+<button data-v="ollama">Ollama: runs on the writer's own machine, nothing leaves it (works in the standalone page only)</button>
+<button data-v="all">Keep all five</button>
+</div></section>
+
+<section class="q" data-q="post">
+<h3>7. Posting to your blog and LinkedIn from drafti.ng</h3>
+<p class="why">You want to keep posting in the web app. Checked in the code: it has never worked there. The hosted app may talk only to its own server, and the server has no way to pass a post on. It works today only in the desktop app and the launcher, which are both going. So keeping it means building something new: the server passes your post to Ghost or LinkedIn, with your key going through it for that moment and never stored.</p>
+<div class="opts">
+<button data-v="relay-ghost">Build it for Ghost only, as its own small pitch after the cut; LinkedIn stays copy and paste <span class="rec">my pick</span></button>
+<button data-v="relay-both">Build it for both, as its own pitch after the cut</button>
+<button data-v="copy">Leave both as copy and paste</button>
+</div></section>
+
+<section class="q" data-q="pages">
+<h3>8. Published pages: you marked Cut. What happens to pages already published?</h3>
+<p class="why">I had suggested keeping a page by link. Cutting the whole feature removes about 5,600 lines, most of them on the server. Pages already published are public addresses someone may hold.</p>
+<div class="opts">
+<button data-v="keep-serving">Stop publishing new pages; the server keeps showing the ones already out <span class="rec">my pick</span></button>
+<button data-v="gone">Take them all down; old links say the page is gone</button>
+<button data-v="none">I have published nothing that matters: cut everything</button>
+<button data-v="keep-link">On reflection, keep a page by link</button>
+</div></section>
+
+<section class="q" data-q="outline">
+<h3>9. Outline and Skim: you marked Not sure</h3>
+<p class="why">With the Board cut, Outline is the one place to see the argument paragraph by paragraph and move paragraphs, which is thinking. Skim shows first lines only, a second view of the same thing, and its questions hang on the brief's switch, which is going. Nobody has measured how often either is used.</p>
+<div class="opts">
+<button data-v="outline-only">Keep Outline and reorder; cut Skim <span class="rec">my pick</span></button>
+<button data-v="both">Keep both</button>
+<button data-v="neither">Cut both</button>
+</div></section>
+
+<h2>How I read your other notes</h2>
+<ul>
+<li><b>Starter ideas stay</b>, with the 22 laws as one deck of cards among them and a place to read all 22. The law-a-week course and the rest of that row go. A rework is a later pitch.</li>
+<li><b>The daily goal:</b> the bar and confetti go. Sprints, the link from the check-in and the record of what you wrote stay.</li>
+<li><b>The tour goes</b> once there is one sample draft that shows every kept feature. It sits in the Library on first opening, behind today's blank page.</li>
+<li><b>Positioning card and problem log:</b> you left this unmarked, so I take my suggestion: cut.</li>
+<li><b>Drawn figures, source cards, Readwise and the PDF on the server stay</b>, as you marked.</li>
+<li><b>The quiet page</b> goes on the polish list for a look at which parts are worth refining.</li>
+</ul>
+
+<h2>Anything to add or correct</h2>
+<textarea id="note" aria-label="Anything to add or correct"></textarea>
+<p><button id="copy" type="button">Copy my answers</button> <span id="copied" class="meta"></span></p>
+</main>
+<script>
+const KEY='cut-last-things-v1';const $=i=>document.getElementById(i);
+let st={a:{},note:'',at:''};try{st=Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+let db=null,timer=0;
+function paint(){let n=0;document.querySelectorAll('.q').forEach(q=>{const v=st.a[q.dataset.q]||'';if(v)n++;q.dataset.done=String(!!v);q.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===v)))});$('tN').textContent=n}
+function save(slow){st.at=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}clearTimeout(timer);timer=setTimeout(push,slow?900:0)}
+async function push(){if(!db)return;try{await db.doc('choices/last').set(st);$('status').textContent='Saved to your account'}catch(e){$('status').textContent='Saved on this device only'}}
+document.querySelectorAll('.q').forEach(q=>q.querySelectorAll('button').forEach(b=>{b.type='button';b.addEventListener('click',()=>{const k=q.dataset.q;st.a[k]=st.a[k]===b.dataset.v?'':b.dataset.v;save();paint()})}));
+$('note').value=st.note||'';$('note').addEventListener('input',()=>{st.note=$('note').value;save(true)});
+$('copy').addEventListener('click',async()=>{let s='The cut, last things:\n';document.querySelectorAll('.q').forEach(q=>{s+='- '+q.querySelector('h3').textContent+' '+(st.a[q.dataset.q]||'(no answer)')+'\n'});if(st.note)s+='Note: '+st.note;
+  try{await navigator.clipboard.writeText(s);$('copied').textContent='Copied.'}catch(e){$('copied').textContent='Could not copy; tell me your answers in the chat.'}});
+paint();
+(async()=>{try{db=self.claude&&claude.use?await claude.use('db'):null;if(!db)return;const snap=await db.doc('choices/last').get();
+  if(snap.exists){const v=snap.data();if(v&&(!st.at||(v.at&&v.at>st.at))){st={a:Object.assign({},v.a||{}),note:v.note||'',at:v.at||''};$('note').value=st.note;paint()}else if(st.at)push()}else if(st.at)push();
+  $('status').textContent='Saved to your account'}catch(e){$('status').textContent='Saved on this device only'}})();
+</script>
+</body>
+</html>

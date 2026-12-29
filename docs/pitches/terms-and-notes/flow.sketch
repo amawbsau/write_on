@@ -1,0 +1,13 @@
+breadboard "A note and a term"
+place The paragraph you are in
+  Type a note in brackets !
+  Type a term in brackets !
+  Move on -> Write view
+place Write view
+  Note hidden, a dot in the margin !
+  Term shown as plain words
+  Open the Lab -> The Lab
+place The Lab
+  To develop: Show me !
+  Glossary: each term once !
+  Insert glossary, into the draft
