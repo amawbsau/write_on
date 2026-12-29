@@ -338,7 +338,7 @@ function status(ctx) {
   return { text: node.textContent, needs: node.classList.contains('is-needs'), act: node.getAttribute('data-act') };
 }
 
-// Slice U12: the pen nib carries the same status: its look, calm or needs (the lit tile).
+// Slice U12: the pen nib carries the same status: its look, calm or needs (the exclamation mark).
 function nibLook(ctx) {
   return ctx.doc.getElementById('saveNib').getAttribute('data-look');
 }

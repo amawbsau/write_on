@@ -10,5 +10,17 @@
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "gwilma-skills": {
+      "source": {
+        "source": "github",
+        "repo": "amawbsau/gwilma-skills"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "gwilma@gwilma-skills": true,
+    "design-review@gwilma-skills": true
   }
 }
