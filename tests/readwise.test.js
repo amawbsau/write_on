@@ -72,7 +72,7 @@ test('each failure in words: refused by Readwise, Readwise busy or away, signed 
   assert.deepEqual([out.ok, out.signedOut], [false, true]);
   assert.match(out.message, /signed out/);
   t.s.down = true;
-  assert.equal((await Readwise.status(t.api)).message, 'Can’t reach Write_On’s server.');
+  assert.equal((await Readwise.status(t.api)).message, 'Can’t reach drafti.ng’s server.');
 });
 
 test('the connected line counts highlights and sources, one or many, and says only Connected before they are counted', function () {
@@ -149,7 +149,7 @@ test('each thing that can go wrong with a read, in words, with where it leads', 
   assert.equal(said.too_many_requests.message, 'Too many tries. Wait a minute, then try again.');
   assert.equal(said.server_error.message, 'Something went wrong (500). Try again.');
   t.s.down = true;
-  assert.equal((await Readwise.sources(t.api, 'x')).message, 'Can’t reach Write_On’s server.');
+  assert.equal((await Readwise.sources(t.api, 'x')).message, 'Can’t reach drafti.ng’s server.');
   t.s.down = false;
   t.s.user = null;
   assert.deepEqual([(await Readwise.sources(t.api, 'x')).signedOut, (await Readwise.sources(t.api, 'x')).connect], [true, false]);

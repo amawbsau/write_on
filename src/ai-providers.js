@@ -523,7 +523,7 @@
     var cleanTarget = Core.stripMarkdownFormatting(String(p.targetText || '').trim());
     var avoidList = avoidListOf(cleanTarget, p.existingOptions);
     var system =
-      'You are an editorial assistant inside Write_On. ' +
+      'You are an editorial assistant inside drafti.ng. ' +
       'Study the surrounding prose and section context carefully (where <<...>> marks the target inside its sentence and neighboring paragraphs). ' +
       (own(LEVEL_GUIDANCE, lvl) || LEVEL_GUIDANCE.phrase) + ' ' +
       'Every suggestion MUST be genuinely different from the current text and every existing option listed. ' +
@@ -616,7 +616,7 @@
     }
 
     var systemPrompt =
-      'You are an editor inside Write_On Lab. Identify specific substrings in the active prose to trim or tighten by roughly ' +
+      'You are an editor inside drafti.ng Lab. Identify specific substrings in the active prose to trim or tighten by roughly ' +
       (p.targetPercent || 20) +
       '%. Return ONLY a JSON array of objects: [{"blockId":"...","phrase":"exact substring","replacement":"","reason":"short reason"}].';
 

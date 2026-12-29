@@ -61,13 +61,13 @@
     images_too_large: 'This draft’s images are too many or too large for one page: at most 40 images, 15 MB in all.',
     no_handle: 'Choose your @name first: it’s part of the page’s address.',
     bad_name: NAME_FORM,
-    bad_typeface: 'That isn’t one of the typefaces Write_On offers for pages.',
+    bad_typeface: 'That isn’t one of the typefaces drafti.ng offers for pages.',
     bad_page: 'This draft couldn’t be published as it is.',
     too_large: 'This draft is too long to publish as one page.',
     too_many_requests: 'That’s a lot of publishing for one minute. Wait a moment and try again.',
     not_found: 'This draft’s page isn’t published.'
   };
-  var OFFLINE = 'Can’t reach Write_On’s server just now. Nothing was changed.';
+  var OFFLINE = 'Can’t reach drafti.ng’s server just now. Nothing was changed.';
   var SIGNED_OUT = 'You’ve been signed out. Sign in again to publish.';
   var FAILED = 'The page couldn’t be changed just now. Try again.';
   // A new page can't take an address one of the writer's pages has, nor one it had unless they say so (the server's rule, docs/adr/0061).
@@ -168,7 +168,7 @@
   /** What the Publish… button says it does: the page too, where one can be published; the shortcut at the end of `was` is kept. */
   function publishTitle(canPublishPage, was) {
     var keys = / \([^)]*\)$/.exec(String(was || ''));
-    var words = canPublishPage ? PUBLISH_TITLE.replace(' or LinkedIn', ', LinkedIn or a Write_On page') : PUBLISH_TITLE;
+    var words = canPublishPage ? PUBLISH_TITLE.replace(' or LinkedIn', ', LinkedIn or a drafti.ng page') : PUBLISH_TITLE;
     return words + (keys ? keys[0] : '');
   }
 

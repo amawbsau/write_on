@@ -251,7 +251,7 @@ test('the Lab’s trims go through the relay while a key is kept, and the Lab na
   await ctx.App.runLabTrim(20);
   var calls = relayCalls(server);
   assert.equal(calls.length, 1);
-  assert.match(calls[0].body.body.system, /Write_On Lab/);
+  assert.match(calls[0].body.body.system, /drafti.ng Lab/);
   ctx.App.toggleLabDrawer(true);
   assert.equal($(ctx, 'labTrimSourceTag').textContent, 'ANTHROPIC');
   await appDom.closeApp(ctx.dom);

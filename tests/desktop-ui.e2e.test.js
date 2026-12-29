@@ -11,7 +11,7 @@ var path = require('node:path');
 var appDom = require('./helpers/app-dom.js');
 
 var ABOUT = {
-  name: 'Write_On',
+  name: 'drafti.ng',
   version: '1.2.3',
   releases: require('../electron/about.js').aboutInfo('', function () { return ''; }).releases,
   licences: [{ title: 'The drawing bundle', text: 'MIT words' }, { title: 'The spelling dictionaries', text: 'Dictionary words' }]
@@ -144,7 +144,7 @@ test('in the desktop app, Help › About says the version and the shipped files\
   ctx.doc.getElementById('aboutDoneBtn').click();
   assert.ok(!appDom.shown(ctx, 'aboutModal'), 'asked for twice, it is open once and closes once');
   openSettings(ctx);
-  assert.equal(text(ctx, 'settingsVersion'), 'Write_On 1.2.3', 'the version is at the foot of Settings too');
+  assert.equal(text(ctx, 'settingsVersion'), 'drafti.ng 1.2.3', 'the version is at the foot of Settings too');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -154,7 +154,7 @@ test('when the desktop app names where new versions are published, About says so
   await wait();
   desk.menu('about');
   assert.ok(appDom.shown(ctx, 'aboutReleases'));
-  assert.equal(text(ctx, 'aboutReleases'), 'New versions are published at example.org/write_on/releases. Write_On never looks for them itself.');
+  assert.equal(text(ctx, 'aboutReleases'), 'New versions are published at example.org/write_on/releases. drafti.ng never looks for them itself.');
   assert.equal(ctx.doc.getElementById('aboutReleasesLink').href, 'https://example.org/write_on/releases');
   await appDom.closeApp(ctx.dom);
   for (var bad of ['', 'javascript:alert(1)', 'file:///etc/passwd', 'http://example.org', 7, null, undefined]) {
@@ -214,7 +214,7 @@ test('the desktop app\'s words name Write_On, not a tab or a browser (EL-14)', a
   var ctx = desktop({});
   await wait();
   openSettings(ctx, 'ai');
-  assert.equal(text(ctx, 'aiCredentialsNote'), 'Credentials are session-only. Closing Write_On forgets API, Ghost and LinkedIn secrets.');
+  assert.equal(text(ctx, 'aiCredentialsNote'), 'Credentials are session-only. Closing drafti.ng forgets API, Ghost and LinkedIn secrets.');
   assert.doesNotMatch(text(ctx, 'aiKeysNote'), /tab|browser/);
   await appDom.closeApp(ctx.dom);
 });
@@ -226,7 +226,7 @@ test('a provider chosen with its key box empty says keys are never kept; a key t
   await wait();
   var box = ctx.doc.getElementById('settingApiKey');
   assert.ok(appDom.shown(ctx, 'aiKeyForgotNote'));
-  assert.equal(text(ctx, 'aiKeyForgotNote'), 'Write_On never keeps keys: type it again each time you start.');
+  assert.equal(text(ctx, 'aiKeyForgotNote'), 'drafti.ng never keeps keys: type it again each time you start.');
   assert.equal(box.getAttribute('aria-describedby'), 'aiKeyForgotNote');
   typeKey(ctx, 'sk-test');
   assert.ok(!appDom.shown(ctx, 'aiKeyForgotNote'));

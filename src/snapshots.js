@@ -283,7 +283,7 @@
   /** The warning for storage `percent` full: 'device' for the browser's storage, 'drafts' for the drafts' own. */
   function fullWarning(percent, where) {
     if (!percent) return '';
-    var what = where === 'drafts' ? 'The drafts’ storage is ' : 'This device’s storage for Write_On is ';
+    var what = where === 'drafts' ? 'The drafts’ storage is ' : 'This device’s storage for drafti.ng is ';
     return what + percent + ' % full. Nothing has been dropped: export a backup, delete drafts you no longer need, or set a time limit for snapshots in Settings.';
   }
 

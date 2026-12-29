@@ -105,12 +105,12 @@ test('opened from a file, the draft is saved to it; edited, the status and the w
   var ctx = await openReport(disk);
   assert.equal(ctx.App.getDoc().filePath, REPORT);
   assert.match(status(ctx), /^Saved to report\.md/);
-  assert.equal(ctx.doc.title, 'Quarterly report — Write_On');
+  assert.equal(ctx.doc.title, 'Quarterly report — drafti.ng');
 
   typeMore(ctx, ' Twelve more words.');
   await wait(260);
   assert.equal(status(ctx), 'Saved on this device · report.md not updated');
-  assert.equal(ctx.doc.title, '● Quarterly report — Write_On', 'the usual mark for unsaved changes');
+  assert.equal(ctx.doc.title, '● Quarterly report — drafti.ng', 'the usual mark for unsaved changes');
   assert.equal(disk.files[REPORT], ON_DISK, 'the file is as it was: the status is true');
 
   // Typing on resets the title's words; the mark stays.
@@ -122,7 +122,7 @@ test('opened from a file, the draft is saved to it; edited, the status and the w
   await wait(60);
   assert.match(disk.files[REPORT], /Twelve more words\. And more\./);
   assert.match(status(ctx), /^Saved to report\.md/);
-  assert.equal(ctx.doc.title, 'Quarterly report — Write_On');
+  assert.equal(ctx.doc.title, 'Quarterly report — drafti.ng');
   assert.match(toasts(ctx), /Saved report\.md/);
   assert.equal(alertShown(ctx), false);
   await appDom.closeApp(ctx.dom);
@@ -140,7 +140,7 @@ test('taking the words back to what the file holds is in step again, and Source 
   p.dispatchEvent(new ctx.win.InputEvent('input', { bubbles: true, inputType: 'deleteContentBackward' }));
   await wait(260);
   assert.match(status(ctx), /^Saved to report\.md/);
-  assert.equal(ctx.doc.title, 'Quarterly report — Write_On');
+  assert.equal(ctx.doc.title, 'Quarterly report — drafti.ng');
 
   ctx.App.toggleSourceMode();
   ctx.App.toggleSourceMode();
@@ -167,7 +167,7 @@ test('the mark is stored with the draft and never guessed: after a restart the s
   saveAgain(again);
   await wait(260);
   assert.match(status(again), /^Saved to report\.md/);
-  assert.equal(again.doc.title, 'Quarterly report — Write_On');
+  assert.equal(again.doc.title, 'Quarterly report — drafti.ng');
   await appDom.closeApp(again.dom);
 
   storage[appDom.KEYS.docs] = behind;
@@ -176,7 +176,7 @@ test('the mark is stored with the draft and never guessed: after a restart the s
   saveAgain(late);
   await wait(260);
   assert.equal(status(late), 'Saved on this device · report.md not updated');
-  assert.equal(late.doc.title, '● Quarterly report — Write_On');
+  assert.equal(late.doc.title, '● Quarterly report — drafti.ng');
   await appDom.closeApp(late.dom);
 });
 
@@ -211,7 +211,7 @@ test('a draft with one card, saved by an app before the card had its marker, sti
   saveAgain(again);
   await wait(260);
   assert.match(status(again), /^Saved to report\.md/);
-  assert.equal(again.doc.title, 'Quarterly report — Write_On');
+  assert.equal(again.doc.title, 'Quarterly report — drafti.ng');
   await appDom.closeApp(again.dom);
 });
 
@@ -227,7 +227,7 @@ test('switching to a draft with no file takes the mark off the title, and back p
   assert.equal(ctx.doc.title.indexOf('● '), -1);
   ctx.App.switchDraft(report);
   await wait(20);
-  assert.equal(ctx.doc.title, '● Quarterly report — Write_On');
+  assert.equal(ctx.doc.title, '● Quarterly report — drafti.ng');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -243,7 +243,7 @@ test('a save that fails is said in an alert that stays, the status says not writ
   assert.equal(box.getAttribute('role'), 'alert');
   assert.equal(alertShown(ctx), true);
   assert.equal(box.querySelector('.wo-file-alert-words').textContent,
-    'Couldn\'t save report.md: it can\'t be written to there. Your draft is still safe in Write_On.');
+    'Couldn\'t save report.md: it can\'t be written to there. Your draft is still safe in drafti.ng.');
   assert.equal(status(ctx), 'Saved on this device · report.md not written');
   assert.doesNotMatch(toasts(ctx), /Saved report\.md/, 'nothing says it was saved');
   assert.equal(disk.files[REPORT], ON_DISK);
@@ -314,7 +314,7 @@ test('an export that fails is said, not toasted as done; so is a backup of all d
   disk.menu('export-docx');
   await wait(80);
   assert.equal(alertBox(ctx).querySelector('.wo-file-alert-words').textContent,
-    'Couldn\'t export quarterly-report.docx: it can\'t be written to there. Your draft is still safe in Write_On.');
+    'Couldn\'t export quarterly-report.docx: it can\'t be written to there. Your draft is still safe in drafti.ng.');
   assert.doesNotMatch(toasts(ctx), /Exported/);
   assert.match(status(ctx), /^Saved to report\.md/, 'an export is not the draft\'s file: the status is unchanged');
 
@@ -334,7 +334,7 @@ test('a bridge that throws (an older main, or a fault nobody named) is still sai
   disk.menu('save-md');
   await wait(60);
   assert.equal(alertBox(ctx).querySelector('.wo-file-alert-words').textContent,
-    'Couldn\'t save report.md: the system refused. Your draft is still safe in Write_On.');
+    'Couldn\'t save report.md: the system refused. Your draft is still safe in drafti.ng.');
   assert.equal(status(ctx), 'Saved on this device · report.md not written');
   disk.menu('open-md');
   await wait(60);
@@ -391,7 +391,7 @@ test('in a browser no file is written, so none is claimed: the draft is saved on
   await wait(260);
   assert.match(status(ctx), /^Saved on this device just now$/);
   assert.doesNotMatch(ctx.doc.getElementById('saveStatusTip').textContent, /report\.md/);
-  assert.equal(ctx.doc.title, 'Quarterly report — Write_On');
+  assert.equal(ctx.doc.title, 'Quarterly report — drafti.ng');
   assert.equal(ctx.App.getDoc().meta.fileMark, undefined, 'nothing new is stored where there is no file');
   await appDom.closeApp(ctx.dom);
 });
@@ -515,10 +515,10 @@ test('a file changed outside Write_On is said, with Load and Keep mine; Keep min
   assert.equal(alertBox(ctx).getAttribute('role'), 'alert');
   assert.equal(alertBox(ctx).classList.contains('is-notice'), true, 'a notice, not a failure');
   assert.equal(alertBox(ctx).querySelector('.wo-file-alert-words').textContent,
-    'report.md changed outside Write_On. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
+    'report.md changed outside drafti.ng. Load brings this draft up to date with it; Keep mine leaves the draft as it is.');
   assert.deepEqual(alertButtons(ctx), ['Load', 'Keep mine']);
   assert.equal(status(ctx), 'Saved on this device · report.md not updated', 'the file no longer holds this draft\'s words');
-  assert.equal(ctx.doc.title, '● Quarterly report — Write_On');
+  assert.equal(ctx.doc.title, '● Quarterly report — drafti.ng');
   assert.equal(disk.loads, 0, 'the file\'s new words are not asked for until Load');
 
   alertBox(ctx).querySelector('button:last-of-type').focus();
@@ -549,7 +549,7 @@ test('Load opens what the file holds now as a new draft, and the draft that was 
   changeOutside(disk, '# Quarterly report\n\nRewritten in another editor.\n');
   await wait(60);
   assert.match(alertBox(ctx).querySelector('.wo-file-alert-words').textContent,
-    /^report\.md changed outside Write_On, and this draft has changes it doesn't hold\. Load opens/);
+    /^report\.md changed outside drafti.ng, and this draft has changes it doesn't hold\. Load opens/);
   pressAlert(ctx, 'Load');
   await wait(260);
   assert.equal(disk.loads, 1);
@@ -611,7 +611,7 @@ test('Load, when the draft had no changes of its own, brings that draft up to da
   assert.match(paragraph(ctx), /Rewritten in another editor\./);
   assert.equal(ctx.App.getDoc().meta.wordBudget, 900);
   assert.match(status(ctx), /^Saved to report\.md/);
-  assert.equal(ctx.doc.title, 'Quarterly report — Write_On');
+  assert.equal(ctx.doc.title, 'Quarterly report — drafti.ng');
   assert.equal(alertShown(ctx), false);
   await appDom.closeApp(ctx.dom);
 });

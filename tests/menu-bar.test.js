@@ -52,7 +52,7 @@ test('each command has the registry\'s menu name and its one shortcut', function
 test('what the review found missing is there: Help, Find, Replace, Print, Settings, the Library and the palette', function () {
   var described = MenuBar.describe(Commands, {});
   assert.deepEqual(menu(described, 'Help').items.map(function (i) { return i.label || '-'; }),
-    ['Tour of the controls', 'Tutorial draft', 'Shortcuts', '-', 'About Write_On']);
+    ['Tour of the controls', 'Tutorial draft', 'Shortcuts', '-', 'About drafti.ng']);
   ['edit.find', 'edit.replace', 'file.print', 'settings.open', 'drafts.show', 'tools.palette', 'tools.readAloud'].forEach(function (id) {
     assert.ok(item(described, id), id + ' is in the bar');
   });

@@ -65,7 +65,7 @@ test('reading: the account\'s goals, none, or a failure said plainly', async fun
   var offline = await GoalsSync.read(fakeApi({ 'GET /api/settings/goals': [0, null] }));
   assert.equal(offline.ok, false);
   assert.equal(offline.signedOut, false);
-  assert.match(offline.message, /Can’t reach Write_On’s server/);
+  assert.match(offline.message, /Can’t reach drafti.ng’s server/);
   var out = await GoalsSync.read(fakeApi({ 'GET /api/settings/goals': [401, { error: 'not_signed_in' }] }));
   assert.equal(out.signedOut, true);
   assert.match(out.message, /signed out/);

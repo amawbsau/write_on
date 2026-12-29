@@ -7,6 +7,9 @@
 (function () {
   'use strict';
 
+  // The script has arrived: the template's "Loading" note gives way to the page drawn below (src/boot.js).
+  if (typeof document !== 'undefined') globalThis.WriteOnBoot.start(document, window);
+
   var Bytes = globalThis.WriteOnBytes;
   var Core = globalThis.WriteOnCore;
   var AiProviders = globalThis.WriteOnAiProviders;
@@ -728,7 +731,7 @@
     var foot = document.createElement('div');
     foot.className = 'wo-save-tip-foot';
     foot.setAttribute('aria-hidden', 'true');
-    foot.textContent = 'Write_On — Alternative control, not version control';
+    foot.textContent = 'drafti.ng — Alternative control, not version control';
     return foot;
   }
 

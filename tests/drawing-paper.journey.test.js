@@ -183,7 +183,7 @@ test('the canvas opens on the sheet; Done stores the drawing on white and export
     await done(page);
 
     var stored = await storedSvg(page);
-    assert.match(stored, /<\/defs><rect x="0" y="0" width="[\d.]+" height="[\d.]+" fill="#ffffff"\/>/, 'stored on white, as before: an older Write_On shows it as it always did');
+    assert.match(stored, /<\/defs><rect x="0" y="0" width="[\d.]+" height="[\d.]+" fill="#ffffff"\/>/, 'stored on white, as before: an older drafti.ng shows it as it always did');
     var after = await figurePixels(page);
     assert.deepEqual(after.ground, navy);
     assert.ok(near(after.ink, onPage.ink, 6), 'ink as it was');

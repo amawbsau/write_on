@@ -61,7 +61,7 @@ test('focus mode shows one quiet line: words, session time, words added and save
   assert.equal(text(ctx, 'minWordsAdded'), '+5 added');
   assert.equal(text(ctx, 'minSessionTime'), '25 min');
 
-  assert.doesNotMatch(hud.textContent, /Write_On ON/);
+  assert.doesNotMatch(hud.textContent, /drafti.ng ON/);
   assert.doesNotMatch(hud.textContent, /\bBar\b/);
   assert.equal(ctx.doc.getElementById('minWordCountSwitch'), null);
 });

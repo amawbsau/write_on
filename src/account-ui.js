@@ -342,7 +342,7 @@
       var sheet = document.createElement('section');
       sheet.id = 'accountCodesSheet';
       sheet.className = 'wo-print-sheet';
-      sheet.appendChild(sheetLine('h1', 'Write_On recovery codes'));
+      sheet.appendChild(sheetLine('h1', 'drafti.ng recovery codes'));
       file.lines.forEach(function (line) { sheet.appendChild(sheetLine('p', line)); });
       sheet.appendChild(sheetLine('p', Account.CODES_FOR));
       var list = document.createElement('ol');

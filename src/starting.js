@@ -13,7 +13,7 @@
 
   /** The first launch's one line, at the foot of the window. */
   var OFFER = {
-    name: 'New to Write_On',
+    name: 'New to drafti.ng',
     lead: 'New here?',
     tour: 'Take the tour',
     sample: 'Open the sample draft',

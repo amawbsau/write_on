@@ -20,7 +20,7 @@
   var SAVE_LINES = { saved: 'Saved on this device only', saving: 'Saving…' };
 
   var FAILURES = {
-    offline: 'Can’t reach Write_On’s server. Check the connection and try again.',
+    offline: 'Can’t reach drafti.ng’s server. Check the connection and try again.',
     too_many_requests: 'Too many tries. Wait a minute, then try again.',
     ceremony_expired: 'That took too long. Try again.',
     name_required: 'Type your name, then press “Make a passkey and join”.',
@@ -324,8 +324,8 @@
    * "Sign in" or "Account settings"; either opens the account dialog.
    */
   function button(user) {
-    if (!user) return { text: 'Sign in', who: 'No one is signed in on this device.', title: 'Your Write_On account: sign in, sign out, account settings, invitations' };
-    return { text: 'Account settings', who: 'Signed in as ' + user.name + '.', title: 'Your Write_On account: sign out, account settings, invitations' };
+    if (!user) return { text: 'Sign in', who: 'No one is signed in on this device.', title: 'Your drafti.ng account: sign in, sign out, account settings, invitations' };
+    return { text: 'Account settings', who: 'Signed in as ' + user.name + '.', title: 'Your drafti.ng account: sign out, account settings, invitations' };
   }
 
   // What the codes are for, on the file and the printed sheet.
@@ -333,7 +333,7 @@
 
   /** The recovery codes as text to copy or keep. */
   function codesText(codes) {
-    return 'Write_On recovery codes (each works once)\n\n' + codes.join('\n') + '\n';
+    return 'drafti.ng recovery codes (each works once)\n\n' + codes.join('\n') + '\n';
   }
 
   /** Part of a file's name from any words: lower case, accents dropped, hyphens for the rest. */
@@ -354,7 +354,7 @@
     return {
       name: parts.join('-') + '.txt',
       lines: lines,
-      text: ['Write_On recovery codes'].concat(lines).join('\n') + '\n\n' + CODES_FOR + '\n\n' +
+      text: ['drafti.ng recovery codes'].concat(lines).join('\n') + '\n\n' + CODES_FOR + '\n\n' +
         codes.map(function (code, i) { return (i + 1) + '. ' + code; }).join('\n') + '\n'
     };
   }

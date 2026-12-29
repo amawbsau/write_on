@@ -69,7 +69,7 @@ test('signed in on the hosted app: claim an @name, publish, copy the address, pu
     await ready(ctx);
     await openPublish(ctx);
     assert.equal(hidden(ctx, 'pubTabPage'), false, 'the third tab shows');
-    assert.equal($(ctx, 'pubTabPage').textContent, 'Write_On page');
+    assert.equal($(ctx, 'pubTabPage').textContent, 'drafti.ng page');
     assert.equal(hidden(ctx, 'pubPanelPage'), true, 'Ghost stays the first tab');
     $(ctx, 'pubTabPage').click();
     assert.equal(hidden(ctx, 'pubPanelPage'), false);

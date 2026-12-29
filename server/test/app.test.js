@@ -8,7 +8,7 @@ var createApp = require('../lib/app.js').createApp;
 var pagePolicy = require('../lib/headers.js').pagePolicy;
 var securityHeaders = require('../lib/headers.js').securityHeaders;
 
-var PAGE = Buffer.from('<!doctype html><title>Write_On</title><script>start()</script>');
+var PAGE = Buffer.from('<!doctype html><title>drafti.ng</title><script>start()</script>');
 var server;
 var base;
 var logged = [];

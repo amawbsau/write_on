@@ -88,7 +88,7 @@ async function close(ctx) { await appDom.closeApp(ctx.dom); }
 
 function attributes(node) {
   var out = {};
-    Array.from(node.attributes).forEach(function (a) { if (a.name !== 'data-booted') out[a.name] = a.value; });
+    Array.from(node.attributes).forEach(function (a) { if (a.name !== 'data-booted' && a.name !== 'data-boot') out[a.name] = a.value; });
   return out;
 }
 

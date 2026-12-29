@@ -46,8 +46,8 @@ function returned(query, state) {
   var code = query.get('code');
   if (!code) return { title: 'LinkedIn Authorization Cancelled', words: 'LinkedIn sent no code.', error: 'LinkedIn callback did not contain an authorization code.' };
   return {
-    title: 'Write_On Connected to LinkedIn',
-    words: 'You can close this browser tab and return to Write_On.',
+    title: 'drafti.ng Connected to LinkedIn',
+    words: 'You can close this browser tab and return to drafti.ng.',
     result: { code: code, state: state, redirectUri: CALLBACK }
   };
 }
@@ -60,7 +60,7 @@ function answer(requestUrl, state) {
   if (!URL.canParse(requestUrl, CALLBACK)) return refused(400, 'Bad request');
   var url = new URL(requestUrl, CALLBACK);
   if (url.pathname !== '/linkedin/callback') return refused(404, 'Not found');
-  if (!sameState(url.searchParams.get('state') || '', state)) return refused(400, 'This is not the sign-in Write_On is waiting for.');
+  if (!sameState(url.searchParams.get('state') || '', state)) return refused(400, 'This is not the sign-in drafti.ng is waiting for.');
   var r = returned(url.searchParams, state);
   return { status: 200, type: 'text/html; charset=utf-8', body: page(r.title, r.words), result: r.result, error: r.error };
 }

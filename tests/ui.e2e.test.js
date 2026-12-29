@@ -257,7 +257,7 @@ test('Right-click context menu provides Write_On actions and Cut, Copy and Paste
   assert.equal(doc.getElementById('ctxBrowserSubmenu'), null);
   assert.deepEqual(Array.prototype.map.call(ctxMenu.querySelectorAll('#ctxTextSection ~ .wo-ctx-section button'), function (b) { return b.textContent; }),
     ['Cut', 'Copy', 'Paste'].map(function (w, i) { return w + ['Ctrl+X', 'Ctrl+C', 'Ctrl+V'][i]; }));
-  assert.equal(doc.getElementById('ctxTextSection').classList.contains('wo-hidden'), false, 'plain text: Write_On\'s actions');
+  assert.equal(doc.getElementById('ctxTextSection').classList.contains('wo-hidden'), false, 'plain text: drafti.ng\'s actions');
   assert.equal(doc.getElementById('ctxTokenSection').classList.contains('wo-hidden'), true);
 
   // 4. Shift + Right-Click always passes through to native browser menu
@@ -935,7 +935,7 @@ test('Suggest ?? on Clutter uses surrounding non-ghost context and rejects repli
     tokenIndex: hAltIdx
   });
   assert.ok(uiCtx.includes('Places to Think Without <<Clutter>>'));
-  assert.ok(uiCtx.includes('Write_On separates the page into calm places.'));
+  assert.ok(uiCtx.includes('drafti.ng separates the page into calm places.'));
   assert.ok(!uiCtx.includes('fade doubtful lines'), 'Ghosted inline span must be stripped from context');
 
   // Direct UI gate rejects duplicate, case-variant, and (alt)/Take: replicas before adding rows
@@ -972,7 +972,7 @@ test('Suggest ?? on Clutter uses surrounding non-ghost context and rejects repli
     };
   };
   var aiAdded = await App.triggerSuggestForCurrentAlt('tighter');
-  assert.ok(capturedFetchBody.includes('Write_On separates the page into calm places.'), 'Live UI AI query must send surrounding prose context');
+  assert.ok(capturedFetchBody.includes('drafti.ng separates the page into calm places.'), 'Live UI AI query must send surrounding prose context');
   assert.ok(!capturedFetchBody.includes('fade doubtful lines'), 'Live UI AI query must exclude ghosted text');
   assert.deepEqual(Array.from(aiAdded), ['Friction', 'Static']);
 

@@ -474,7 +474,7 @@
       .join('; ');
 
     var system =
-      'You are an editorial copy desk for Write_On enforcing these selected style guides: ' +
+      'You are an editorial copy desk for drafti.ng enforcing these selected style guides: ' +
       guideNames +
       '. Inspect ONLY the active prose below. Return ONLY a JSON array of up to 8 findings: ' +
       '[{"guideId":"orwell|economist|strunk|zinsser|tufte|plain|hemingway","blockId":"...","ruleLabel":"short rule","phrase":"exact substring","suggestion":"concise alternative or empty string","message":"brief rationale"}].';

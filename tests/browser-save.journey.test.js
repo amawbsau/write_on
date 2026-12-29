@@ -67,7 +67,7 @@ test('Ctrl+O, a change and Ctrl+S write the browser\'s real file; one changed me
     await onDisk(page, '# Report\n\nTheirs.\n');
     await page.keyboard.press('Control+s');
     await page.waitForSelector('#fileAlert:not(.wo-hidden)');
-    assert.match(await page.locator('#fileAlert p').innerText(), /^report\.md changed outside Write_On/);
+    assert.match(await page.locator('#fileAlert p').innerText(), /^report\.md changed outside drafti.ng/);
     assert.equal(await onDisk(page), '# Report\n\nTheirs.\n');
     await page.locator('#fileAlert button', { hasText: 'Keep mine' }).click();
     await page.keyboard.press('Control+s');

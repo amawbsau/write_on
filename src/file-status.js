@@ -11,14 +11,14 @@
   'use strict';
 
   var MARK = '● '; // before the window's title while the file is behind, as editors mark unsaved changes
-  var SAFE = ' Your draft is still safe in Write_On.';
+  var SAFE = ' Your draft is still safe in drafti.ng.';
 
   // What main's reason codes (Node's, electron/ipc-guard.js fileFailure) mean to a writer; REFUSED and
   // GONE are a browser's (src/browser-files.js).
   var READING = {
     ENOENT: 'it is no longer there',
-    EACCES: 'Write_On isn\'t allowed to read it',
-    EPERM: 'Write_On isn\'t allowed to read it',
+    EACCES: 'drafti.ng isn\'t allowed to read it',
+    EPERM: 'drafti.ng isn\'t allowed to read it',
     EBUSY: 'another program is using it',
     EISDIR: 'it is a folder, not a file',
     REFUSED: 'the browser wasn\'t given leave to read it',
@@ -127,8 +127,8 @@
    */
   function changedWords(filePath, own) {
     var name = baseName(filePath) || 'The file';
-    if (!own) return name + ' changed outside Write_On. ' + IN_PLACE;
-    return name + ' changed outside Write_On, and this draft has changes it doesn\'t hold. Load opens what it holds now as a new draft' + BESIDE;
+    if (!own) return name + ' changed outside drafti.ng. ' + IN_PLACE;
+    return name + ' changed outside drafti.ng, and this draft has changes it doesn\'t hold. Load opens what it holds now as a new draft' + BESIDE;
   }
 
   /** A file opened again whose words are not its draft's (EL-05, ADR 0058); `own` as for changedWords. */

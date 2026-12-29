@@ -20,8 +20,8 @@
   var TOLD_MS = 20000;
 
   var SAY = {
-    only: 'The drafts stored on this device couldn’t be read just now. Nothing will be written over them. You can write: your words are kept beside them, and Write_On keeps trying.',
-    second: 'The second copy of your drafts on this device couldn’t be read just now, and it may hold newer words than these. Nothing will be written over it. You can write: your words are kept beside it, and Write_On keeps trying.',
+    only: 'The drafts stored on this device couldn’t be read just now. Nothing will be written over them. You can write: your words are kept beside them, and drafti.ng keeps trying.',
+    second: 'The second copy of your drafts on this device couldn’t be read just now, and it may hold newer words than these. Nothing will be written over it. You can write: your words are kept beside it, and drafti.ng keeps trying.',
     damaged: 'The second copy of your drafts on this device is damaged and can’t be read. It is left as it is, and what you write is saved in the first copy, until you choose to use these drafts for both.'
   };
 

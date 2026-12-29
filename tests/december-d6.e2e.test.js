@@ -191,7 +191,7 @@ test('Edit › Undo and Redo from the menu bar run the app\'s own undo and redo 
 test('a command chosen in the menu bar runs as it does from the palette: Help, Settings, Print, New draft', async function () {
   var ctx = await desktop();
   ctx.choose('help.about');
-  assert.equal(hidden(ctx, 'aboutModal'), false, 'Help › About Write_On');
+  assert.equal(hidden(ctx, 'aboutModal'), false, 'Help › About drafti.ng');
   click(ctx, 'aboutDoneBtn');
 
   ctx.choose('help.shortcuts');

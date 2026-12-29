@@ -148,7 +148,7 @@ test('every refusal is a reason with words, and the file is as it was', async fu
     file.fail[cases[i][0]] = cases[i][1];
     var res = await files.save('d1', 'two');
     assert.equal(res.ok, false);
-    assert.equal(FileStatus.failureWords('save', res), 'Couldn\'t save report.md: ' + cases[i][2] + '. Your draft is still safe in Write_On.');
+    assert.equal(FileStatus.failureWords('save', res), 'Couldn\'t save report.md: ' + cases[i][2] + '. Your draft is still safe in drafti.ng.');
     assert.equal(file.text, 'one');
     assert.equal(file.aborted, cases[i][0] === 'write' ? 1 : 0);
   }

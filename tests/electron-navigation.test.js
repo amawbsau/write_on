@@ -6,7 +6,7 @@ var assert = require('node:assert/strict');
 
 var Nav = require('../electron/navigation.js');
 
-var APP = 'file:///opt/Write_On/resources/app.asar/write_on.html';
+var APP = 'file:///opt/drafti.ng/resources/app.asar/write_on.html';
 
 test('the app page itself, with any hash or query, stays in the window', function () {
   assert.equal(Nav.navigationAction(APP, APP), 'allow');
@@ -30,7 +30,7 @@ test('web links open in the default browser, never in the window', function () {
 test('anything else is refused: other local files, scripts, data and unknown schemes', function () {
   [
     'file:///etc/passwd',
-    'file:///opt/Write_On/resources/app.asar/other.html',
+    'file:///opt/drafti.ng/resources/app.asar/other.html',
     'javascript:alert(1)',
     'data:text/html,<p>x</p>',
     'chrome://settings',

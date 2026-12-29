@@ -178,7 +178,7 @@ test('in the desktop app and the iPad Scriptable build, where the proxy URL does
     function (win) { win.scriptableAPI = { httpRequest: function () { return Promise.resolve({ ok: true, status: 200, text: '' }); } }; }
   ];
   for (var i = 0; i < stubs.length; i++) {
-    var ctx = openAt('file:///Applications/Write_On/write_on.html', stubs[i]);
+    var ctx = openAt('file:///Applications/drafti.ng/write_on.html', stubs[i]);
     try {
       ctx.App.openPublishModal('blog');
       assert.equal(shown(ctx, 'blogCorsDetails'), false);

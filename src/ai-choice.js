@@ -20,7 +20,7 @@
   var MODEL_MAX = 200;
   var ROUTE = '/api/settings/ai';
 
-  var OFFLINE = 'Can’t reach Write_On’s server, so your AI choice wasn’t kept with your account. It’s kept on this device.';
+  var OFFLINE = 'Can’t reach drafti.ng’s server, so your AI choice wasn’t kept with your account. It’s kept on this device.';
   var SIGNED_OUT = 'You’ve been signed out, so your AI choice wasn’t kept with your account. Sign in again.';
   var FAILED = 'Your AI choice couldn’t be kept with your account just now. It’s kept on this device.';
 
