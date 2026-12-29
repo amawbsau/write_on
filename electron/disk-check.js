@@ -19,8 +19,14 @@ function isFullPath(p) {
   return typeof p === 'string' && p !== '' && path.isAbsolute(p);
 }
 
+/** A file's text without the byte-order mark some editors begin it with (Windows Notepad's "UTF-8 with BOM"): it is not a word of the file. */
+function withoutMark(text) {
+  return String(text).replace(/^\ufeff/, '');
+}
+
+/** Of a file's words: the same whether or not the file, as read here, begins with the mark. */
 function hashOf(text) {
-  return crypto.createHash('sha256').update(String(text), 'utf8').digest('hex');
+  return crypto.createHash('sha256').update(withoutMark(text), 'utf8').digest('hex');
 }
 
 function createKnownFiles(fs, listed) {
@@ -128,5 +134,6 @@ function createKnownFiles(fs, listed) {
 }
 
 module.exports = {
-  createKnownFiles: createKnownFiles
+  createKnownFiles: createKnownFiles,
+  withoutMark: withoutMark
 };

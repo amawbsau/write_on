@@ -227,3 +227,24 @@ test('a list that answers with something that is not a full path is not believed
   });
   assert.equal(d.reads, 0);
 });
+
+// A UTF-8 byte-order mark (U+FEFF), as Windows Notepad writes one, is not part of a file's words:
+// main drops it as it reads a file to open it, and here, so both see the same text.
+test('a byte-order mark is not part of a file\'s words: only the one at the start is dropped', function () {
+  assert.equal(D.withoutMark('\ufeff- item'), '- item');
+  assert.equal(D.withoutMark('\ufeff\ufeffa\ufeff'), '\ufeffa\ufeff');
+  assert.equal(D.withoutMark('plain'), 'plain');
+});
+
+test('a file that begins with a byte-order mark, touched or listed, is not a change; new words are', function () {
+  var files = {};
+  files[REPORT] = { text: '\ufeffAs opened.', mtimeMs: 1000 };
+  var d = disk(files);
+  var known = D.createKnownFiles(d);
+  known.note(REPORT, 'As opened.'); // the words as main gave them to the page
+  known.setActive(REPORT);
+  d.files[REPORT].mtimeMs = 2000;
+  assert.equal(known.check(), null);
+  d.files[REPORT] = { text: '\ufeffChanged.', mtimeMs: 3000 };
+  assert.equal(known.check(), REPORT);
+});

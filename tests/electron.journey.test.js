@@ -1614,6 +1614,43 @@ test('back at the window, a file changed outside Write_On is said once, with Loa
   }
 });
 
+// A UTF-8 byte-order mark, as Windows Notepad's "UTF-8 with BOM" writes one, is dropped as the file
+// is read, by what opens it and by what looks for a change alike.
+test('a .md that begins with a byte-order mark opens without it: a first list is a list; nothing is asked back at the window, and Save writes no mark', { skip: needsDisplay && 'no display' }, async function () {
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-mark-'));
+  var file = writeMarkdown(dir, 'list.md', '\ufeff- item\n- two\n');
+  var s = await launch();
+  try {
+    await standInDialogs(s.app, file);
+    await menuAction(s.app, 'open-md');
+    await waitForDraftFrom(s.win, file);
+    assert.deepEqual(await s.win.evaluate(function () {
+      return window.WriteOnApp.getDoc().blocks.map(function (b) { return [b.type, b.variants[0]]; });
+    }), [['ul', 'item'], ['ul', 'two']]);
+    await s.win.waitForSelector('#saveStatusTip button', { state: 'attached' }); // main knows which file is shown
+    var asked = async function () {
+      await regainFocus(s.app);
+      await pause(300);
+      return s.win.evaluate(function () { return !document.getElementById('fileAlert').classList.contains('wo-hidden'); });
+    };
+    assert.equal(await asked(), false, 'just opened');
+    var later = new Date(Date.now() + 3000);
+    fs.utimesSync(file, later, later);
+    assert.equal(await asked(), false, 'touched, so read again: the same words');
+
+    await typeAtEndOfDraft(s.win, ' more');
+    await waitForStatus(s.win, /list\.md not updated$/);
+    await menuAction(s.app, 'save-md');
+    await waitForStatus(s.win, /^Saved to list\.md/);
+    var written = fs.readFileSync(file, 'utf8');
+    assert.match(written, /^- item\n/, 'written without the mark, as every file Write_On writes');
+    assert.equal(await asked(), false, 'its own save');
+    assert.deepEqual(s.errors, []);
+  } finally {
+    await s.app.close();
+  }
+});
+
 // Q7 (stream #259, OQ-30 B; ADR 0057's amendment of 25 December 2026): after a restart nothing was
 // given to main, and a file in Open Recent's stored list is trusted for reading: shown in its
 // folder, looked at again for a change, loaded. It is not written without the Save dialog, a path
