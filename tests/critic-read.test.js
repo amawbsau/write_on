@@ -8,6 +8,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
 var Critic = require('../src/critic-markup.js');
+var CriticFile = require('../src/critic-file.js');
 var Marks = require('../src/review-marks.js');
 var Read = require('../src/critic-read.js');
 
@@ -180,7 +181,7 @@ test('the app\'s own export, read back, is the draft it was made from', function
     '| Name | Role |\n|---|---|\n| {Ann || >Bea} | {~~cook~~} |\n'
   ].forEach(function (md) {
     var out = Critic.markdown(Core.parseWorkingMarkdown(md), Core);
-    var back = Core.parseWorkingMarkdown(text(out));
+    var back = Core.parseWorkingMarkdown(CriticFile.read(out, Core).text);
     assert.equal(Critic.markdown(back, Core), out, out);
     assert.equal(Core.serializeWorkingMarkdown(back), Core.serializeWorkingMarkdown(Core.parseWorkingMarkdown(md)));
   });
@@ -476,6 +477,7 @@ var LONG = {
   // The writer's own, tagged (ADR 0092), and tags that agree with nothing.
   'tagged takes and ghosts': [1500, function (n) { return 'A {~~quick~>fast~~}{>>wo:take 2/2 fqtu3n<<} b {--very--}{>>wo:ghost 0x5hav<<}\n\n'.repeat(n); }],
   'tagged in one paragraph': [1000, function (n) { return 'A {~~quick~>fast~~}{>>wo:take 2/2 fqtu3n<<} b '.repeat(n); }],
+  'an export of a draft with takes and ghosts': [500, function (n) { return globalThis.WriteOnCritic.markdown(globalThis.WriteOnCore.parseWorkingMarkdown('A {quick || >fast} b {~~very~~}\n\n'.repeat(n)), globalThis.WriteOnCore); }],
   'tags alone': [300, function (n) { return '{--a '.repeat(n) + 'b--}{>>wo:ghost aaaaaa<<}\n\n{>>wo:block aaaaaa<<} '.repeat(n); }]
 };
 
@@ -501,7 +503,7 @@ test('ten times as long a text takes some ten times the work, never a hundred, w
     });
     console.log(JSON.stringify(grown));
   }
-  var modules = ['core', 'critic-read'].map(function (name) { return 'require(' + JSON.stringify(require('node:path').join(__dirname, '..', 'src', name + '.js')) + ')'; });
+  var modules = ['core', 'critic-file'].map(function (name) { return 'require(' + JSON.stringify(require('node:path').join(__dirname, '..', 'src', name + '.js')) + ')'; });
   var long = '{' + Object.keys(LONG).map(function (kind) { return JSON.stringify(kind) + ': [' + LONG[kind][0] + ', ' + LONG[kind][1] + ']'; }).join(', ') + '}';
   var code = '(' + measure + ')(' + modules.concat(long).join(', ') + ')';
   // The time limit is only a guard against a hang, many times what a slow machine needs.

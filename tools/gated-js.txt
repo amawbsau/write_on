@@ -107,12 +107,14 @@ src/commands.js
 src/consistency.js
 src/context-menu-ui.js
 src/core.js
+src/critic-file.js
 src/critic-marks.js
 src/critic-markup.js
 src/critic-own.js
 src/critic-place.js
 src/critic-plain.js
 src/critic-read.js
+src/critic-tagged.js
 src/critic-tags.js
 src/damaged-ui.js
 src/damaged.js

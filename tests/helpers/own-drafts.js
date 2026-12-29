@@ -6,6 +6,7 @@
 // put in its place from the draft and never from the reader it tests. The same seed makes the same drafts.
 var Core = require('../../src/core.js');
 var Critic = require('../../src/critic-markup.js');
+var CriticMarks = require('../../src/critic-marks.js');
 var Marks = require('../../src/review-marks.js');
 
 /** Picks made from `seed`, and new words. */
@@ -127,7 +128,7 @@ function exported(draft) {
 
 /* A reviewer's marks ------------------------------------------------------------------------- */
 
-var LAST = /\n\{>>wo:all[^<]*<<\}\n$/;
+var LAST = /\n\{>>wo:all[^<]*<<\}\n$/; // the file's last tag
 var PIECE = /(?:(?:\{--(?:(?!--\})[^])*--\}|\{\+\+(?:(?!\+\+\})[^])*\+\+\}|\{~~(?:(?!~~\})[^])*~~\})(?:\{>>(?:Another take|Other takes): (?:(?!<<\})[^])*<<\})?|\{>>(?:(?!<<\})[^])*<<\}|\{==(?:(?!==\})[^])*==\})?\{>>wo:(\w+)[^<]*<<\}/g;
 var LINE_KINDS = { takes: true, ghosted: true, hidden: true, block: true };
 
@@ -229,7 +230,7 @@ function reviewed(draft, r) {
   return out;
 }
 
-var NOTES = /\[(?:r\d+|The words before this were highlighted)\]\{\.marginnote\}/g;
+var NOTES = /\[(?:(?:r\d+)+(?:\s*\{(?:\+\+|>>)[^\]]*\})?|The words before this were highlighted)\]\{\.marginnote\}/g;
 
 /** A saved text with these marks, those left as they were typed, refused: { text, old } each. The code block one was moved to goes with it. */
 function withoutLeft(text, typed) {
@@ -305,4 +306,49 @@ function faultIn(draft, sent, review) {
   return gone.length ? 'taken, without ' + gone.join(' and ') + ': ' + taken : '';
 }
 
-module.exports = { cut: cut, faultIn: faultIn, exported: exported, hasOwn: hasOwn, markedInside: markedInside, maker: maker, picker: picker, reviewed: reviewed, steady: steady, stored: stored };
+/** An export with a reviewer's marks, or words typed or taken out, anywhere at all in it: in notes, tags, tables and code too. */
+function scribbled(draft, r) {
+  var file = exported(draft);
+  var typed = [];
+  for (var n = 1 + r.next(3); n > 0; n -= 1) {
+    var at = r.next(file.length + 1);
+    var to = Math.min(file.length, r.next(3) ? at : at + r.next(r.next(4) ? 25 : 200));
+    var old = file.slice(at, to);
+    var put = r.pick(old ? ['{--O--}', '{~~O~>R~~}', '{==O==}', '{==O==}{>>R<<}', '', 'R'] : ['{++R++}', '{>>R<<}', '{++R ++}', '{++\n\nR++}', 'R', '\n', '|', '{>>R<<}\n', '\n{++| R | R |++}'])
+      .replace(/[OR]/g, function (c) { return c === 'O' ? old : r.word(); });
+    file = file.slice(0, at) + put + file.slice(to);
+    if (/^\{/.test(put)) typed.unshift({ text: put, old: old });
+  }
+  return { file: file, typed: typed };
+}
+
+/** What Refuse all leaves of a reading of the draft by its tags, the reviewer's notes out of it and the marks left as typed refused: '' when it is the draft. */
+function refusedFault(draft, review, typed) {
+  var blocks = Core.parseWorkingMarkdown(review.text).blocks;
+  var held = Marks.claim(blocks, Core.parseWorkingMarkdown(review.marked).blocks, Core);
+  if (Marks.count(held) !== review.changes) return 'knows ' + Marks.count(held) + ' of ' + review.changes;
+  var settled = Marks.settleSafely(blocks, held, false, Core);
+  if (settled.count !== review.changes) return 'leaves ' + (review.changes - settled.count) + ' by hand';
+  var text = Core.writeBlocks(settled.blocks).replace(NOTES, '');
+  if (!review.plain) return same(shapeOf(Core.parseWorkingMarkdown(text).blocks), shapeOf(draft.blocks));
+  if (typed && !same(shapeOf(Core.parseWorkingMarkdown(withoutLeft(text, typed)).blocks), shapeOf(draft.blocks))) return '';
+  // with marks left as they were typed and half a mark in the writer's own words, which goes with which can't be told here: the words are asked of
+  var before = Core.writeBlocks(draft.blocks);
+  var now = CriticMarks.refusedIn(text);
+  if (/\{(?:--|\+\+|~~|>>|==)|(?:--|\+\+|~~|<<|==)\}/.test(before.replace(/\{~~[^{}~]*~~\}/g, ''))) return same(wordsOf(now), wordsOf(CriticMarks.refusedIn(before)));
+  return same(shapeOf(Core.parseWorkingMarkdown(now).blocks), shapeOf(draft.blocks));
+}
+
+/** A text with no letter in it that a mark is made of, and no space. */
+function wordsOf(text) {
+  return text.replace(/[-{}+~<>=\s]/g, '');
+}
+
+function same(got, wanted) { return got === wanted ? '' : got + '\nnot ' + wanted; }
+
+/** Blocks as they are stored, but for a paragraph with nothing in it. */
+function shapeOf(blocks) {
+  return stored(steady(blocks).filter(function (b) { return b.type !== 'p' || b.ghosted || b.fullwidth || b.variants.join('').trim(); }));
+}
+
+module.exports = { scribbled: scribbled, refusedFault: refusedFault, cut: cut, faultIn: faultIn, exported: exported, hasOwn: hasOwn, markedInside: markedInside, maker: maker, picker: picker, reviewed: reviewed, steady: steady, stored: stored };

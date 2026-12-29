@@ -15,13 +15,13 @@
   var Notes = root.WriteOnNotes || require('./notes.js');
 
   // Of words: a take, ghosted words, a side or margin note, a new thought, text that only looks like a mark, and one
-  // that shows nothing. Of a whole line: a paragraph's takes, one ghosted. On a line of its own, the whole block in it: one that is shown above it, or
-  // one the reviewer isn't shown. And a paragraph's note from the outline.
+  // that shows nothing. Of a whole line: a paragraph's takes, one ghosted. On a line of its own: said of the block above, or a
+  // block the reviewer isn't shown. And a paragraph's note from the outline.
   var KINDS = ['takes', 'take', 'ghosted', 'ghost', 'side', 'margin', 'thought', 'text', 'bare', 'block', 'hidden', 'outline'];
   var OF_LINES = { takes: true, ghosted: true, block: true, hidden: true };
   // Between its parts a space, or the end of a line a tool wrapped there: no other space, since the writer's may be in the edits.
   var TAG = new RegExp('\\{>>wo:(' + KINDS.join('|') + ')(?:[ \\n](\\d{1,4})/(\\d{1,4}))?(?:[ \\n]#([A-Za-z0-9_-]+))?[ \\n]([0-9a-z]{6})(?:[ \\n]([^<>{}]*))?<<\\}', 'g');
-  var ALL = /\{>>wo:all((?:,?[ \n][a-z]+[ \n]\d{1,6})*)[ \n]([0-9a-z]{6})[ \n]([0-9a-z]{6})<<\}/g; // the last tag of a file: how many of each kind it was written with
+  var ALL = /\{>>wo:all[ \n]([0-9a-z]{6})[ \n]([0-9a-z]{6})<<\}/g; // the last tag of a file: what the draft was
   var LOOKS = new RegExp('^\\{>>\\s*wo:(?:all|' + KINDS.join('|') + ')\\b');
   var BETWEEN = '\n---\n'; // between a paragraph's takes, as the working .md has them
   var AWKWARD = /[%;{}<>|~`$\\\n\t]|^ | $| (?= )/g;
@@ -104,48 +104,15 @@
     });
   }
 
-  /** How many tags of each kind there are, in words: 'ghost 2, take 1'. */
-  function tally(tags, untagged) {
-    var n = {};
-    tags.forEach(function (tag) { n[tag.kind] = (n[tag.kind] || 0) + 1; });
-    if (untagged) n.untagged = untagged;
-    return Object.keys(n).sort().map(function (kind) { return kind + ' ' + n[kind]; }).join(', ');
+  /** The last tag of a file: what says which draft it was made from (`print`), and a check of that, so that one typed by hand is told from it. */
+  function writeAll(print) {
+    return '{>>wo:all ' + print + ' ' + check(['all', print]) + '<<}';
   }
 
-  /** What says these are the same tags, in whatever order: a paragraph may have been put elsewhere. */
-  function checkAll(counts, tags) {
-    return check([counts].concat(tags.map(function (tag) { return tag.kind + tag.sum; }).sort()));
-  }
-
-  /** The last tag of a file that was written with these, and with `untagged` blocks that have none: a check of them, and one of itself, so that one typed by hand is told from it. */
-  function writeAll(tags, untagged) {
-    var counts = tally(tags, untagged);
-    var sum = checkAll(counts, tags);
-    return '{>>wo:all' + (counts ? ' ' + counts : '') + ' ' + sum + ' ' + check([counts, sum]) + '<<}';
-  }
-
-  /** The last such tag in a text: { counts: { kind: n }, sum, start, end }, or null. */
+  /** The last such tag in a text: { print, start, end }, or null. */
   function findAll(text) {
-    var m = Array.from(text.matchAll(ALL)).filter(function (m) { return check([m[1].replace(/\n/g, ' ').trim(), m[2]]) === m[3]; }).pop();
-    if (!m) return null;
-    var counts = {};
-    m[1].replace(/([a-z]+)[ \n](\d+)/g, function (_, kind, n) { counts[kind] = Number(n); });
-    return { counts: counts, sum: m[2], start: m.index, end: m.index + m[0].length };
-  }
-
-  /** What doesn't add up between the tags a file has and those `all` says it was written with: { wrote, has, missing: { kind: n } }; null when they are the same ones. */
-  function amiss(all, tags) {
-    var untagged = all.counts.untagged || 0;
-    if (checkAll(tally(tags, untagged), tags) === all.sum) return null;
-    var missing = {};
-    var wrote = 0;
-    Object.keys(all.counts).forEach(function (kind) {
-      if (kind === 'untagged') return;
-      var has = tags.filter(function (tag) { return tag.kind === kind; }).length;
-      wrote += all.counts[kind];
-      if (has < all.counts[kind]) missing[kind] = all.counts[kind] - has;
-    });
-    return { wrote: wrote, has: tags.length, missing: missing };
+    var m = Array.from(text.matchAll(ALL)).filter(function (m) { return check(['all', m[1]]) === m[2]; }).pop();
+    return m ? { print: m[1], start: m.index, end: m.index + m[0].length } : null;
   }
 
   /** Whether a comment is a tag, or was one before it was changed or marked. */
@@ -231,12 +198,6 @@
     return text !== null && checkOf(tag, words, text) === tag.sum ? text : null;
   }
 
-  /** What makes `now` of `was` made of `given`, which is `was` with a reviewer's marks in it: null when it isn't, or where those are in the way. */
-  function round(given, was, now) {
-    var seen = CriticMarks.refusedPlaces(given);
-    return seen.text === was ? editedRound(seen, given, editsOf(was, now)) : null;
-  }
-
   /** The tag of a piece, `is` { kind, at, of, group }, that the marks beside it show as `words` and the draft has as `text`. */
   function write(is, words, text) {
     var tag = { kind: is.kind, at: is.at || 1, of: is.of || 1, group: is.group || '' };
@@ -245,7 +206,7 @@
       checkOf(tag, words, text) + (edits ? ' ' + edits : '') + '<<}';
   }
 
-  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, amiss: amiss, find: find, findAll: findAll, isTag: isTag, piece: piece, round: round, write: write, writeAll: writeAll };
+  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, check: check, find: find, findAll: findAll, isTag: isTag, piece: piece, write: write, writeAll: writeAll };
 
   root.WriteOnCriticTags = WriteOnCriticTags;
   if (typeof module !== 'undefined' && module.exports) {

@@ -553,18 +553,18 @@ test('an export of the writer\'s own, opened again, is the draft it was, in that
   await appDom.closeApp(ctx.dom);
 });
 
-test('a tagged paragraph pasted comes in as the writer\'s, its note of the outline as a comment', async function () {
+test('a tagged paragraph pasted comes in as the writer\'s; one with a note of the outline as from a file with no tags, and that is said', async function () {
   var ctx = await open();
   var Core = ctx.win.WriteOnCore;
   var doc = Core.parseWorkingMarkdown('A {quick || >fast} plan.\n');
   await openFile(ctx, '# Notes\n\nStart.\n', 'notes.md');
   var p = ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable');
-  await paste(ctx, p, ' ' + ctx.win.WriteOnCritic.markdown(doc, Core).trim());
-  assert.deepEqual(variants(ctx), ['Notes', 'Start. A {quick || >fast} plan.']);
+  await paste(ctx, p, ctx.win.WriteOnCritic.markdown(doc, Core).trim());
+  assert.deepEqual(variants(ctx), ['Notes', 'Start.A {quick || >fast} plan.']);
   assert.equal(said(ctx), '');
   await paste(ctx, ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable'), ' ' + ctx.win.WriteOnCritic.markdown(doc, Core, { paragraphNotes: [{ blockId: doc.blocks[0].id, note: 'its job' }] }).trim());
   assert.match(variants(ctx)[1], /plan\. \[its job\]\{\.marginnote\}$/);
-  assert.match(said(ctx), /^Marks in what you pasted: 1 comment\./);
+  assert.match(said(ctx), /^Marks in what you pasted: 1 change and 1 comment\..*couldn’t be told apart in it/);
   await appDom.closeApp(ctx.dom);
 });
 

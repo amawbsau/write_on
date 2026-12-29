@@ -88,7 +88,7 @@ test('a paragraph note is a comment at the end of its paragraph', function () {
   var out = Critic.markdown(doc, Core, {
     paragraphNotes: [{ blockId: second.id, note: 'Says why.' }, { blockId: 'gone', note: 'Orphan.' }, null]
   });
-  assert.equal(out, '# Title\n\nThe first paragraph.\n\nThe second paragraph. {>>Says why.<<}{>>wo:outline 4bvx7x<<}\n\n{>>wo:all outline 1 hiqafa 8dttos<<}\n');
+  assert.equal(out, '# Title\n\nThe first paragraph.\n\nThe second paragraph. {>>Says why.<<}{>>wo:outline 4bvx7x<<}\n\n{>>wo:all 6zup5v 8jyajz<<}\n');
 });
 
 test('marks in a take or a note cannot close the markup early', function () {
