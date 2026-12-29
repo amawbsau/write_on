@@ -1247,3 +1247,12 @@ test('closeGap: a piece taken out leaves one space, no line of its own, and all 
     ['', '\\\ntwo', 'two'], ['one ', ', two', 'one, two'], ['one ', ' , two', 'one , two'], ['`a  b` ', ' `c  d`', '`a  b` `c  d`'], ['**a**', '**b**', '**ab**']
   ].forEach(function (c) { assert.equal(Core.closeGap(c[0], c[1]), c[2], JSON.stringify(c)); });
 });
+
+test('a byte-order mark at the start of a text, as a paste can bring one, is not read as a word', function () {
+  ['- item\n- two', '1. one\n2. two', '```\nx\n```', '| a | b |\n|---|---|\n| 1 | 2 |'].forEach(function (md) {
+    var read = function (text) {
+      return Core.parseWorkingMarkdown(text).blocks.map(function (b) { return [b.type, b.variants]; });
+    };
+    assert.deepEqual(read('\ufeff' + md), read(md), JSON.stringify(md));
+  });
+});
