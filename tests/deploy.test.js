@@ -278,15 +278,33 @@ test('the env example names the pages settings, off until the domain is set', fu
   assert.doesNotMatch(env, /^WRITE_ON_PAGES_DOMAIN=/m, 'off by default');
 });
 
+// 29 December 2026: the hosted app moved from keepwriti.ng to drafti.ng. The runbook and the example
+// settings name the new domain, say how a domain is changed and what that costs, and keep no copy
+// of the settings inside the checkout, where it would stop the next `deploy.sh upgrade`.
+test('the runbook and the example settings name drafti.ng, and say how the domain is changed', function () {
+  var runbook = read('RUNBOOK.md');
+  assert.match(read('env.example'), /^WRITE_ON_DOMAIN=drafti\.ng$/m, 'the example settings');
+  assert.ok(read('env.example').indexOf('keepwriti') === -1, 'and nowhere the old one');
+  var start = runbook.indexOf('## 15. Changing the domain');
+  assert.ok(start !== -1, 'the runbook has the section');
+  var section = runbook.slice(start, runbook.indexOf('\n## ', start + 1));
+  assert.ok(runbook.replace(section, '').split('keepwriti.ng').length - 1 <= 1, 'outside it the old domain is named once, as history');
+  ['recovery code', 'passkey', 'deploy.sh backup', '/etc/write_on/env.before-', "sed -i -E 's/^(WRITE_ON_DOMAIN|WRITE_ON_PAGES_DOMAIN)=", 'docker compose up -d',
+    '"origin"', 'deploy.sh status', 'Undo', 'Uptime Kuma', '404'].forEach(function (s) {
+    assert.ok(section.indexOf(s) !== -1, 'the section says ' + s);
+  });
+  assert.ok(!/cp \.env \.env\./.test(runbook), 'no copy of the settings is kept in deploy/: an untracked file there stops the next upgrade');
+});
+
 test('the runbook turns on writers\' subdomains by hand, each step with its check and its undo', function () {
   var runbook = read('RUNBOOK.md');
   var start = runbook.indexOf('## 14. Writers\' subdomains');
   assert.ok(start !== -1, 'the runbook has the section');
   var section = runbook.slice(start, runbook.indexOf('\n## ', start + 1));
-  ['*.keepwriti.ng', 'A', 'AAAA', 'dig +short A jane.keepwriti.ng', 'traefik version', 'NetworkMode',
+  ['*.drafti.ng', 'A', 'AAAA', 'dig +short A jane.drafti.ng', 'traefik version', 'NetworkMode',
     '--providers.http.endpoint=http://127.0.0.1:8081/traefik', '--providers.http.endpoint=http://write_on-server-1:8081/traefik',
     '--providers.http.pollInterval=30s', 'compose.traefik-host.yml', 'acme.json', 'com.docker.compose.project.working_dir',
-    'WRITE_ON_PAGES_DOMAIN=keepwriti.ng', 'curl -v https://', '/@', '301', 'http://<KVM4 IPv4>:8081/traefik',
+    'WRITE_ON_PAGES_DOMAIN=drafti.ng', 'curl -v https://', '/@', '301', 'http://<KVM4 IPv4>:8081/traefik',
     'Undo', 'WRITE_ON_PAGES_MODE=wildcard', 'Cloudflare', 'Gandi', 'Dynadot', 'dnsChallenge', '50', 'docs/adr/0029'].forEach(function (s) {
     assert.ok(section.indexOf(s) !== -1, 'the section says ' + s);
   });
