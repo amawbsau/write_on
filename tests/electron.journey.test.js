@@ -1618,7 +1618,7 @@ test('back at the window, a file changed outside Write_On is said once, with Loa
 // is read, by what opens it and by what looks for a change alike.
 test('a .md that begins with a byte-order mark opens without it: a first list is a list; nothing is asked back at the window, and Save writes no mark', { skip: needsDisplay && 'no display' }, async function () {
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-mark-'));
-  var file = writeMarkdown(dir, 'list.md', '\ufeff- item\n- two\n');
+  var file = writeMarkdown(dir, 'list.md', '\ufeff- item\n- two\n\nAfter the list.\n');
   var s = await launch();
   try {
     await standInDialogs(s.app, file);
@@ -1626,7 +1626,7 @@ test('a .md that begins with a byte-order mark opens without it: a first list is
     await waitForDraftFrom(s.win, file);
     assert.deepEqual(await s.win.evaluate(function () {
       return window.WriteOnApp.getDoc().blocks.map(function (b) { return [b.type, b.variants[0]]; });
-    }), [['ul', 'item'], ['ul', 'two']]);
+    }), [['ul', 'item'], ['ul', 'two'], ['p', 'After the list.']]);
     await s.win.waitForSelector('#saveStatusTip button', { state: 'attached' }); // main knows which file is shown
     var asked = async function () {
       await regainFocus(s.app);
