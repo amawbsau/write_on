@@ -13,7 +13,7 @@ var FUSES = {
   EnableCookieEncryption: true, // the app keeps no cookie; if one is ever kept, it is encrypted
   // Stays on: with it off the page may not use localStorage, where the drafts are.
   GrantFileProtocolExtraPrivileges: true,
-  LoadBrowserProcessSpecificV8Snapshot: false, // Electron's own setting: Write_On ships no snapshot of its own
+  LoadBrowserProcessSpecificV8Snapshot: false, // Electron's own setting: drafti.ng ships no snapshot of its own
   WasmTrapHandlers: true // Electron's own setting
 };
 

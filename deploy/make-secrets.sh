@@ -16,7 +16,7 @@ umask 077
 mkdir -p "$(dirname "$file")"
 month=$(date -u +%Y%m)
 {
-  echo "# Write_On's keys, made $(date -u +%Y-%m-%d). Keep a copy off this server (RUNBOOK.md, \"Secrets\")."
+  echo "# drafti.ng's keys, made $(date -u +%Y-%m-%d). Keep a copy off this server (RUNBOOK.md, \"Secrets\")."
   echo "WRITE_ON_DRAFT_KEYS=d$month:$(openssl rand -base64 32)"
   echo "WRITE_ON_AI_KEYS=a$month:$(openssl rand -base64 32)"
   echo "WRITE_ON_BACKUP_KEYS=b$month:$(openssl rand -base64 32)"

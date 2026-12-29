@@ -1,4 +1,4 @@
-# Working in Write_On (for agents other than Claude)
+# Working in drafti.ng (for agents other than Claude)
 
 The project's rules are in [`CLAUDE.md`](CLAUDE.md). Read it first and follow it: it applies to
 every agent, whatever its name. How work is divided into slices, the checks and the proof are in

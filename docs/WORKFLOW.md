@@ -1,6 +1,6 @@
 # How development runs
 
-Write_On is built by Claude sessions that the owner starts and steers, through the owner's
+drafti.ng is built by Claude sessions that the owner starts and steers, through the owner's
 orchestrating session. This page says how the work is divided, where its status lives and how
 sessions ask the owner for decisions. It follows MUAM's `docs/WORKFLOW.md`, adapted
 ([ADR 0005](adr/0005-slices-on-streams-and-merging-as-muam-does.md), which amends
@@ -244,7 +244,7 @@ Never push directly to `main`. One feature per pull request.
 
 ## Revisions made outside the repository
 
-Write_On has been revised by editing a built `write_on.html` (rev_04 was). Bring such a copy
+drafti.ng has been revised by editing a built `write_on.html` (rev_04 was). Bring such a copy
 back with `node scripts/import-build.js <copy> --write`, then rebuild and run the checks
 ([ADR 0004](adr/0004-src-is-the-source.md)). A copy built from older sources than `src/` must
 be imported onto the commit it was built from and merged; the script says how.

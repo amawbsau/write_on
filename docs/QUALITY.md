@@ -1,6 +1,6 @@
 # Quality gates
 
-Write_On holds its code to the gates MUAM uses (MUAM's `docs/QUALITY.md`), adapted to plain
+drafti.ng holds its code to the gates MUAM uses (MUAM's `docs/QUALITY.md`), adapted to plain
 JavaScript and `node:test` ([ADR 0001](adr/0001-adopt-muam-quality-gates.md)). The tools are
 MUAM's, ported: `tools/crap.mjs` is MUAM's `frontend/tools/crap.mjs` without TypeScript.
 

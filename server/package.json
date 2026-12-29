@@ -2,7 +2,7 @@
   "name": "write-on-server",
   "version": "0.1.0",
   "private": true,
-  "description": "The hosted Write_On: serves the built page and, from W2, accounts, drafts and history (docs/adr/0006).",
+  "description": "The hosted drafti.ng: serves the built page and, from W2, accounts, drafts and history (docs/adr/0006).",
   "main": "main.js",
   "license": "UNLICENSED",
   "engines": {

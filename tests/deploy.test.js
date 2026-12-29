@@ -240,7 +240,7 @@ test('the runbook copies backups off-site to a sub-account of the existing Stora
 
 // Writers' subdomains (issue #175, SD2; docs/adr/0029): the server's pages settings come from
 // deploy/.env through the Traefik overlay, and Traefik's HTTP provider reads the writers' hosts
-// from port 8081 on Write_On's own network. That port is never public: `expose` only in the
+// from port 8081 on drafti.ng's own network. That port is never public: `expose` only in the
 // overlay, no Traefik label names it, and for a Traefik on the host network a third overlay
 // publishes it on 127.0.0.1 alone.
 test('the Traefik overlay passes the pages settings from .env and exposes the provider port, publishing nothing', function () {

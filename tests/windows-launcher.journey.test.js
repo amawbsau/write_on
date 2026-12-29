@@ -84,7 +84,7 @@ test('a double click on the launcher serves the page beside it; a second one fin
 
 test('the relay refuses another page and any private address', OPTIONS, async function () {
   var stranger = await relay('https://relay.write-on.test/', 'GET', '', { Origin: 'https://elsewhere.example' });
-  assert.deepEqual([stranger.status, stranger.body.toString()], [403, 'The relay answers only Write_On']);
+  assert.deepEqual([stranger.status, stranger.body.toString()], [403, 'The relay answers only drafti.ng']);
   for (var url of ['https://127.0.0.1/', 'https://10.0.0.1/', 'https://[::1]/', 'https://localhost/', 'http://relay.write-on.test/']) {
     assert.equal((await relay(url)).status, 403, url);
   }

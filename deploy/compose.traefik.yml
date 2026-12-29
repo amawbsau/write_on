@@ -1,4 +1,4 @@
-# Write_On behind an existing Traefik (docs/adr/0006, decision 1 as amended; deploy/RUNBOOK.md,
+# drafti.ng behind an existing Traefik (docs/adr/0006, decision 1 as amended; deploy/RUNBOOK.md,
 # step 2): on MUAM's KVM4, Traefik already holds ports 80 and 443 and gets the certificates, so
 # Caddy stays off and the server is found by its labels. Nothing is published on the host. The
 # runbook names this file in deploy/.env (COMPOSE_FILE=compose.yaml:compose.traefik.yml), so
@@ -11,7 +11,7 @@
 #
 # Writers' subdomains (docs/adr/0029; RUNBOOK.md, step 14) are off until WRITE_ON_PAGES_DOMAIN is
 # set in deploy/.env. Then the server also answers Traefik's HTTP provider (GET /traefik) on port
-# 8081, which is only exposed on Write_On's own network: never published here, and no label of
+# 8081, which is only exposed on drafti.ng's own network: never published here, and no label of
 # Traefik's names it, so no public router can reach it. A Traefik on the host network reads it
 # through compose.traefik-host.yml, which publishes it on 127.0.0.1 alone. The writers' routers
 # use the main router's entrypoint and resolver unless .env names others.

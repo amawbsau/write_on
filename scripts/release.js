@@ -181,7 +181,7 @@ function fetchZip(edge, run, commit, version) {
 /** Draft, upload, publish. Whatever fails after the draft leaves it a draft. */
 function publish(edge, commit, version, zip, notes) {
   var name = names(version);
-  var draft = edge.api('releases', { method: 'POST', body: { tag_name: name.tag, target_commitish: commit, name: 'Write_On ' + version, body: notes, draft: true } });
+  var draft = edge.api('releases', { method: 'POST', body: { tag_name: name.tag, target_commitish: commit, name: 'drafti.ng ' + version, body: notes, draft: true } });
   try {
     checkUpload(edge.upload(draft.id, zip.file, name.file), zip.sha256);
     return edge.api('releases/' + draft.id, { method: 'PATCH', body: { draft: false } });
@@ -207,7 +207,7 @@ function release(asked, ref, newest, edge) {
 
 /** What the run's summary says of a release. */
 function summary(done) {
-  return ['### Write_On ' + done.version + ' is published', '', done.url, '',
+  return ['### drafti.ng ' + done.version + ' is published', '', done.url, '',
     '- Commit: `' + done.commit + '`', '- SHA-256: `' + done.sha256 + '`', '- Tested on Windows: ' + done.tested, ''].join('\n');
 }
 

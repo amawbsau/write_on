@@ -4,7 +4,7 @@ set "WO_DIR=%~dp0"
 set "WO_BAT=%~f0"
 where powershell >nul 2>&1
 if errorlevel 1 (
-  echo PowerShell is required to run Write_On local server.
+  echo PowerShell is required to run drafti.ng local server.
   pause
   exit /b 1
 )
@@ -77,7 +77,7 @@ function Send-HttpResponse {
   $Stream.Flush()
 }
 
-# Whether Write_On's own page asked, with src/transport.js (the same rules as scripts/serve-ipad.js)
+# Whether drafti.ng's own page asked, with src/transport.js (the same rules as scripts/serve-ipad.js)
 function Test-FromWriteOn {
   param([hashtable]$H)
   if ($H['x-writeon-relay'] -ne '1' -or $H.ContainsKey('service-worker')) { return $false }
@@ -201,7 +201,7 @@ $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopba
 $listener.Start()
 
 Write-Host ""
-Write-Host "Write_On Browser Server is running at $baseUrl" -ForegroundColor Green
+Write-Host "drafti.ng Browser Server is running at $baseUrl" -ForegroundColor Green
 Write-Host "Keep this window open while publishing to gwilym.blog or LinkedIn."
 Write-Host "Your drafts are saved to $baseUrl in your browser."
 Write-Host "Press Ctrl+C to stop."
@@ -286,7 +286,7 @@ try {
 
       if ($reqHeaders['service-worker'] -eq 'script') {
         if ("localhost:$port", "127.0.0.1:$port" -notcontains $reqHeaders['host']) {
-          Send-Relay -Stream $stream -StatusCode 403 -Text 'The relay answers only Write_On'
+          Send-Relay -Stream $stream -StatusCode 403 -Text 'The relay answers only drafti.ng'
           continue
         }
         Send-HttpResponse -Stream $stream -StatusCode 200 -ReasonPhrase 'OK' -Headers @{ 'Content-Type' = 'application/javascript; charset=utf-8'; 'Cache-Control' = 'no-store'; 'X-Content-Type-Options' = 'nosniff' } -BodyBytes ([System.Text.Encoding]::UTF8.GetBytes($leavingWorker.Replace("`r`n", "`n")))
@@ -306,7 +306,7 @@ try {
 
       if ($reqPath -eq '/__writeon_proxy') {
         if (-not (Test-FromWriteOn $reqHeaders)) {
-          Send-Relay -Stream $stream -StatusCode 403 -Text 'The relay answers only Write_On'
+          Send-Relay -Stream $stream -StatusCode 403 -Text 'The relay answers only drafti.ng'
           continue
         }
         $targetParam = ''

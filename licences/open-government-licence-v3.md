@@ -1,12 +1,12 @@
 GOV.UK's "Words to avoid", from its A to Z style guide (Crown copyright; read 14 December 2026 at
 https://guidance.publishing.service.gov.uk/writing-to-gov-uk-standards/style-guides/a-to-z-style-guide/,
-reached from www.gov.uk/guidance/style-guide), is used in Write_On's phrase lists
+reached from www.gov.uk/guidance/style-guide), is used in drafti.ng's phrase lists
 (src/phrase-lists.js: the govuk list and BUZZWORDS) under the licence below. The app shows its
 attribution in the Lab, under "Phrase lists: sources and licences":
 
 Contains public sector information licensed under the Open Government Licence v3.0.
 
-GOV.UK does not endorse Write_On. The licence text below is version 3.0 as published by The
+GOV.UK does not endorse drafti.ng. The licence text below is version 3.0 as published by The
 National Archives (https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/),
 taken from the SPDX licence list (OGL-UK-3.0, spdx-license-list 6.9.0).
 
