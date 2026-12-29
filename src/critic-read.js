@@ -27,7 +27,7 @@
   var NEXT_ITEM = /^\s*(?:\{(?:\+\+|--|~~|==)\s*)*(?:[-*+]|\d{1,9}[.)])[ \t]/;
   var LAST_WORD = /[^\s{}|[\]()*_~`$\\]{1,60}$/;
   var NEXT_WORD = /^[^\s{}|[\]()*_~`$\\]{1,60}/;
-  var UNTOLD = ' Your own takes, ghosted words and notes couldn’t be told apart in it, so any of them may be among the marks here.';
+  var UNTOLD = ' Your own takes, ghosted words and notes couldn’t be told apart in it, so any of them may be among the marks here. What the file didn’t show, such as a ghosted table, isn’t in this draft: it is still in the one you exported.';
   var MARKED = 'The words before this were highlighted';
   var WORDINGS = /\{>>(?:Another take|Other takes): /; // how the export writes a take's third wording and on
   var MOST_IN_ONE = 12; // marks looked for one by one in a stretch that doesn't come out, then the rest is left

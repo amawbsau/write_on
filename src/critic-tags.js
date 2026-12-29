@@ -109,6 +109,11 @@
     return '{>>wo:all ' + print + ' ' + check(['all', print]) + '<<}';
   }
 
+  /** Every tag in a text that has the form of a file's last one, its check aside: { start, end }. */
+  function findEnds(text) {
+    return Array.from(text.matchAll(ALL), function (m) { return { start: m.index, end: m.index + m[0].length }; });
+  }
+
   /** The last such tag in a text: { print, start, end }, or null. */
   function findAll(text) {
     var m = Array.from(text.matchAll(ALL)).filter(function (m) { return check(['all', m[1]]) === m[2]; }).pop();
@@ -206,7 +211,7 @@
       checkOf(tag, words, text) + (edits ? ' ' + edits : '') + '<<}';
   }
 
-  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, check: check, find: find, findAll: findAll, isTag: isTag, piece: piece, write: write, writeAll: writeAll };
+  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, check: check, find: find, findAll: findAll, findEnds: findEnds, isTag: isTag, piece: piece, write: write, writeAll: writeAll };
 
   root.WriteOnCriticTags = WriteOnCriticTags;
   if (typeof module !== 'undefined' && module.exports) {

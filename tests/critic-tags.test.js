@@ -265,12 +265,58 @@ test('of a file read so, every kind of tag is gone, and its piece as the export 
   assert.doesNotMatch(review.text, /wo:|The words before this/);
 });
 
-test('with a reviewer\'s mark in a piece, its tag goes and the mark stays; a tag its piece doesn\'t fit is left', function () {
+test('with a reviewer\'s mark in a piece, its tag goes and the mark stays; a tag its piece doesn\'t fit goes too', function () {
   var file = exported('A {quick || >fast} plan.\n\n[New one]{.newthought} b');
   assert.equal(CriticOwn.strip(file.replace('fast', '{++very ++}fast').replace('New', 'New{-- one--}').replace(' one=', '='), Core), 'A {~~quick~>{++very ++}fast~~} plan.\n\nNew{-- one--} b\n');
-  assert.match(CriticOwn.strip(file.replace('fast', 'faster'), Core), /^A \{~~quick~>faster~~\}\{>>wo:take 2\/2 \w+<<\} plan\.\n\nNew one b\n$/);
+  assert.match(CriticOwn.strip(file.replace('fast', 'faster'), Core), /^A \{~~quick~>faster~~\} plan\.\n\nNew one b\n$/);
   assert.equal(CriticOwn.strip(exported('| a \\| b |\n|---|\n| [c]{.newthought} {c \\| d || >c \\| d} |'), Core), '| a \\| b |\n|---|\n| c c \\| d |\n', 'a bar in a cell stays the words\'');
   assert.equal(CriticOwn.strip(exported('::: {.fullwidth}\n:::ghost\n---\n:::\n:::\n\nx {~~y~~}'), Core), 'x {--y--}\n');
+});
+
+test('each kind of piece typed over: the words that stand there stay, and no tag', function () {
+  var file = everyKind();
+  function from(md) { return file.indexOf(md) === -1 ? assert.fail(md) : md; }
+  [
+    ['take', from('~>fast'), '~>faster', '{quick || >faster}'], ['ghost', from('{--very'), '{--so very', '{~~so very~~}'],
+    ['side', from('{>>why'), '{>>why that', '[why that]{.marginnote}'], ['margin', from('{>>aside'), '{>>an aside', '[an aside]{.marginnote}'],
+    ['text', from('{==') + '{', '{==so {', 'so { ++ x'], ['thought', from('{==New'), '{==Newer', '\nNewer '],
+    ['ghosted', from('{--gone'), '{--long gone', '{~~long gone now~~}'], ['takes', from('{~~One'), '{~~One more', '{One more. || >Two.}'],
+    ['block', from('| g |'), '| gg |', '| gg | i |'], ['outline', from('{>>its job'), '{>>its new job', '[its new job]{.marginnote}'],
+    ['bare', from('{>>wo:bare '), '{>>wo:bare zz', ''], ['hidden', from('::::ghost%0a'), '::::ghost%0axx', '']
+  ].forEach(function (c) {
+    var sent = file.replace(c[1], function () { return c[2]; });
+    var review = read(c[0] === 'bare' ? file.replace(/(\{>>wo:bare )\w{6}/, '$1aaaaaa') : sent);
+    assert.equal(review.own, 'untold', c[0]);
+    assert.doesNotMatch(review.text, /wo:|The words before this/, c[0]);
+    assert.ok(review.text.indexOf(c[3]) !== -1, c[0] + ': ' + review.text);
+  });
+  var one = exported('A {b || c}');
+  assert.equal(CriticOwn.strip(one + '\n' + one, Core), 'A {~~c~>b~~}\n\nA {~~c~>b~~}\n', 'and each last tag, of two exports in one file');
+  assert.equal(CriticOwn.strip(exported('[New one]{.newthought} b').replace('New one==}', 'New {==two==} one==}{>>r<<}'), Core), 'New {==two==} one{>>r<<} b\n', 'a highlight in it and a comment after it are the reviewer\'s');
+});
+
+test('what the writer typed that looks like a tag is left as typed', function () {
+  var tag = exported('{~~x~~}').match(TAG)[0];
+  ['A {b || >c} d.\n\n```\n' + tag + '\n```', 'A {b || >c} d. It is wo:take 2/2, or {>>wo:take<<}.', 'A {b || >c} d, `' + tag + '` in code.'].forEach(function (md) {
+    var file = exported(md);
+    assert.equal(Core.writeBlocks(blocksOf(read(file).text)), md);
+    var review = read(file.replace('A ', 'Ah '));
+    assert.equal(review.own, 'untold');
+    assert.equal(Core.writeBlocks(blocksOf(review.text)), md.replace('A ', 'Ah '));
+  });
+});
+
+test('made-up drafts with a word typed anywhere in what they show: it is there, and no tag', function () {
+  var r = Own.picker(SEED + 6, 'r');
+  eachDraft(Own.maker(SEED + 6, 'all'), DRAFTS / 2, function (draft) {
+    var out = Own.exported(draft);
+    var words = Array.from(out.replace(TAG, function (tag) { return ' '.repeat(tag.length); }).matchAll(/w\d+/g));
+    if (!words.length || !CriticOwn.isTagged(out)) return null;
+    var at = r.next(words.length);
+    var typed = r.word();
+    var review = read(out.slice(0, words[at].index) + typed + out.slice(words[at].index));
+    return review.own !== 'untold' || /wo:|The words before this/.test(review.text) || review.text.indexOf(typed) === -1 ? out + '\n→ ' + review.text : '';
+  });
 });
 
 test('made-up drafts with a paragraph typed under them: no tag, and no word of the app\'s, comes in', function () {

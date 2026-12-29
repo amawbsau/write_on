@@ -377,11 +377,29 @@
     return { start: start, end: end + /^\n*/.exec(s.src.slice(end, end + 2))[0].length };
   }
 
-  /** What a tag and its piece were in the file before there were tags: { start, end, text }; null where the piece isn't beside it. */
+  /** Where the highlight that ends at `end` starts, one inside it passed over; -1 when it isn't there. */
+  function lightStart(s, end) {
+    var depth = 0;
+    var edges = Array.from(s.src.slice(s.floor, end).matchAll(/\{==|==\}/g)).reverse();
+    var open = edges.find(function (m) {
+      depth += m[0] === '==}' ? 1 : -1;
+      return !depth;
+    });
+    return open ? s.floor + open.index : -1;
+  }
+
+  /** A tag that its words, typed over, don't fit: it goes, and the highlight the export put before it, and what stands there stays. */
+  function withoutTag(s, tag) {
+    var end = MARKS[tag.kind] && MARKS[tag.kind][0] === '{==' ? endsAt(s, tag.start).find(function (at) { return s.src.slice(at - 3, at) === '==}'; }) : 0;
+    var start = end ? lightStart(s, end) : -1;
+    if (start === -1) return Object.assign(placeOfNothing(s, tag), { text: '' });
+    return { start: start, end: tag.end, text: s.src.slice(start + 3, end - 3) + s.src.slice(end, tag.start) };
+  }
+
+  /** What a tag and its piece were in the file before there were tags, as far as that can be told: { start, end, text }. */
   function beforeTags(s, tag) {
-    var piece = pieceOf(s, tag);
-    if (!piece) return null;
-    if (tag.kind === 'hidden' || tag.kind === 'bare') return Object.assign(placeOfNothing(s, tag), { text: '' });
+    var piece = tag.kind === 'hidden' || tag.kind === 'bare' ? null : pieceOf(s, tag);
+    if (!piece) return withoutTag(s, tag);
     if (piece.start < s.floor) return { start: tag.start, end: tag.end, text: '' }; // a code block with tags in it
     var text = piece.marked === piece.text ? plainly(s, tag, piece) : markedPlainly(s, tag, piece);
     if (tag.kind === 'block' && piece.between) text = text.trimEnd() + '\n\n';
@@ -395,34 +413,41 @@
     return Boolean(is.all && !is.body.slice(is.all.end).trim()) || tagsOutside(is).length > 0;
   }
 
-  function tagsOutside(is) {
+  /** Those of these tags that are in none of the body's code blocks. */
+  function outside(is, tags) {
     var fences = CriticMarks.fencesIn(is.body);
-    return CriticTags.find(is.body).concat(is.all || []).filter(function (tag) {
+    return tags.filter(function (tag) {
       return !fences.some(function (f) { return f[0] <= tag.start && tag.end <= f[1]; });
     });
   }
 
+  function tagsOutside(is) {
+    return outside(is, CriticTags.find(is.body).concat(is.all || []));
+  }
+
   /**
-   * A file as it was written before there were tags, as far as that can be told: each tag gone whose piece is beside it, and the
-   * piece as the export wrote it then, a new thought its words alone and a ghosted table left out. The other tags are left.
+   * A file as it was written before there were tags, as far as that can be told. Every tag outside a code block goes. Where its piece is
+   * beside it, that is put as the export wrote it then: a new thought its words alone, a ghosted table left out. Where
+   * it isn't, or was typed over, what stands there stays, and what only the tag has is gone, as it never was in such a file.
    */
   function strip(given, Core) {
     var is = parts(given);
-    var tags = tagsOutside(is);
-    if (is.all && tags.indexOf(is.all) === -1) is.all = null;
+    var tags = outside(is, CriticTags.find(is.body).concat(CriticTags.findEnds(is.body))).sort(function (a, b) { return b.start - a.start; });
+    var isLast = function (tag) { return Boolean(is.all) && tag.start === is.all.start; };
+    var hasLast = tags.some(isLast);
     var to = is.body.length;
     var kept = [];
     var s = { src: is.body, Core: Core, floor: 0, lineAt: Infinity, knownTo: 0 };
-    tags.filter(function (tag) { return tag.kind && !(is.all && tag.start > is.all.start); }).reverse().forEach(function (tag, i, list) {
-      s.floor = i + 1 < list.length ? list[i + 1].end : 0;
-      var was = tag.end <= to ? beforeTags(s, tag) : null;
-      if (!was) return;
+    tags.forEach(function (tag, i) {
+      s.floor = i + 1 < tags.length ? tags[i + 1].end : 0;
+      if (isLast(tag) || tag.end > to) return;
+      var was = beforeTags(s, tag);
       kept.push(was.text + is.body.slice(Math.min(was.end, to), to));
       to = was.start;
     });
     kept.push(is.body.slice(0, to));
     var body = kept.reverse().join('');
-    return (is.all ? withoutLast({ body: body, all: CriticTags.findAll(body) }) : body) + is.tail;
+    return (hasLast ? withoutLast({ body: body, all: CriticTags.findAll(body) }) : body) + is.tail;
   }
 
   /* What a draft is ---------------------------------------------------------------------------- */
