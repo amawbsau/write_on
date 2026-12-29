@@ -44,3 +44,4 @@ The owner's answers in their words, and what the dig found. The pitch is pitch.m
 - **The owner (29 Dec):** "Bet on the cut". The other three pitches are not yet bet on.
 - **The owner (29 Dec):** agreed the list of briefs and asked for the pitches to be committed to a branch (claude/the-cut-pitches).
 - **The owner (29 Dec):** "Bet on superscript, terms and notes, come back to me to shape the polish list once the rest is done, and I've used the revised app".
+- **The owner (29 Dec):** agreed both short lists of briefs (superscript and subscript; terms and notes).
