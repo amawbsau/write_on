@@ -112,7 +112,7 @@ function fields(ctx) {
 
 function attributes(node) {
   var out = {};
-  Array.from(node.attributes).forEach(function (a) { if (a.name !== 'data-booted' && a.name !== 'style') out[a.name] = a.value; });
+  Array.from(node.attributes).forEach(function (a) { if (a.name !== 'data-booted' && a.name !== 'data-boot' && a.name !== 'style') out[a.name] = a.value; });
   return out;
 }
 

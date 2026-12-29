@@ -12719,6 +12719,53 @@ html:not([data-booted]) .wo-page-footer-actions { visibility: hidden; }
   .wo-phone-slot[data-phone-slot="mobileMoreBtn"]::before { content: "More"; }
 }
 
+/* The page before its script (slice loading; src/boot.js, the note at the top of template.html).
+ * On a slow connection the template is drawn long before the script at its foot arrives, and no
+ * control works until it has: so until the root says the script has started, the note is the one
+ * thing shown. Everything else is not displayed (not merely covered: nothing takes focus or is
+ * read out), and comes back in the task that draws the page, so nothing is seen to jump. The same
+ * note stands, with other words, when the script stops before the page is drawn. */
+.wo-boot { display: none; }
+html:not([data-boot="started"]) body > :not(.wo-boot) { display: none !important; }
+html:not([data-boot="started"]) .wo-boot {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: var(--wo-bg);
+  color: var(--wo-ink);
+  font-size: calc(17px + var(--wo-chrome-step));
+  line-height: 1.45;
+  text-align: center;
+}
+.wo-boot p { margin: 0; max-width: 32em; }
+.wo-boot .wo-boot-late { font-size: calc(14px + var(--wo-chrome-step)); color: var(--wo-ink-soft); }
+/* The stored theme can't be read without the script: the note goes by the device, in Paper or in
+ * Dark paper (tokens.css's values). Once the script has started the theme is the writer's own. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-boot]) {
+    color-scheme: dark;
+    --wo-bg: #161513;
+    --wo-ink: #ece8e1;
+    --wo-ink-soft: #aaa49b;
+  }
+}
+/* A while in, the note says what to do if nothing changes (a script that never arrives, or is
+ * refused, leaves the page here). It appears at once, after a wait: a change of words, not motion,
+ * so it is the same with reduced motion. */
+.wo-boot-late { visibility: hidden; animation: wo-boot-late 0s linear 15s forwards; }
+@keyframes wo-boot-late { to { visibility: visible; } }
+.wo-boot-failed { display: none; }
+html[data-boot="failed"] .wo-boot-failed { display: block; }
+html[data-boot="failed"] .wo-boot-loading,
+html[data-boot="failed"] .wo-boot-late { display: none; }
+/* With scripts off the browser reads the noscript line as markup: it stands alone. */
+.wo-boot:has(.wo-boot-noscript) > p { display: none; }
+
 /* The tour of the controls (slice T1): a small card beside each control and a 2 px accent ring
    round it, in the theme's own colours; above the page and its menus, never taking clicks from
    the control under the ring. */
@@ -14357,6 +14404,15 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
 <!-- What this page may load (docs/adr/0084). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src 'self' blob:; manifest-src 'self'; connect-src https: http:; form-action 'none'; base-uri 'none'" />
 <body>
+  <!-- All a slow connection shows until the script at the foot of the page has arrived and started
+       (styles/boot.css, src/boot.js): words, and nothing to press. The second line comes after a
+       while; the third stands in for both when the script stops before the page is drawn. -->
+  <div id="bootNote" class="wo-boot" role="status">
+    <noscript><p class="wo-boot-noscript">Write_On needs JavaScript. Turn it on for this page, then reload.</p></noscript>
+    <p class="wo-boot-loading">Loading Write_On…</p>
+    <p class="wo-boot-late">Still loading. On a slow connection this can take a minute or more. If nothing changes, reload the page.</p>
+    <p class="wo-boot-failed">Write_On did not start. Reload the page to try again.</p>
+  </div>
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
   <div id="nudgeEdges" class="wo-nudge-edges" aria-hidden="true"></div>
@@ -17563,6 +17619,41 @@ module.exports = {
 })();
   root.WriteOnPageShell = module.exports;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
+;
+/*
+ * Write_On Boot
+ * The page before its script has run (stream #21, slice loading). The template's first element is
+ * a note, "Loading Write_On…", and the stylesheet (styles/boot.css) shows it and nothing else until
+ * the page's root says the script has started: on a slow connection a browser draws the template
+ * long before the script at its end arrives, and none of its controls work until then. The app's
+ * first lines call start(), in the same task that draws the page, so nothing is painted between.
+ * A script that stops before the page is drawn (app.js sets data-booted) says so in the same place
+ * rather than leave a half-made page. The document and the window are passed in.
+ */
+(function (root) {
+  'use strict';
+
+  var ATTRIBUTE = 'data-boot';
+  var STARTED = 'started';
+  var FAILED = 'failed';
+  var DRAWN = 'data-booted';
+
+  function start(doc, win) {
+    var html = doc.documentElement;
+    html.setAttribute(ATTRIBUTE, STARTED);
+    win.addEventListener('error', function () {
+      if (!html.hasAttribute(DRAWN)) html.setAttribute(ATTRIBUTE, FAILED);
+    });
+  }
+
+  var WriteOnBoot = { ATTRIBUTE: ATTRIBUTE, STARTED: STARTED, FAILED: FAILED, start: start };
+
+  root.WriteOnBoot = WriteOnBoot;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = WriteOnBoot;
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
 ;
 /*
  * Write_On bytes
@@ -85096,6 +85187,9 @@ module.exports = {
  */
 (function () {
   'use strict';
+
+  // The script has arrived: the template's "Loading" note gives way to the page drawn below (src/boot.js).
+  if (typeof document !== 'undefined') globalThis.WriteOnBoot.start(document, window);
 
   var Bytes = globalThis.WriteOnBytes;
   var Core = globalThis.WriteOnCore;

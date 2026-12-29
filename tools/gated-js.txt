@@ -91,6 +91,7 @@ src/backups.js
 src/bibtex.js
 src/board-ui.js
 src/board.js
+src/boot.js
 src/brief.js
 src/browser-files.js
 src/bytes.js
