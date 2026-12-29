@@ -95,7 +95,7 @@ function isOwnHost(req) {
 }
 
 /**
- * Whether drafti.ng's own page asked, with src/transport.js: with its header, to this server by its own
+ * Whether Write_On's own page asked, with src/transport.js: with its header, to this server by its own
  * name, from this origin. The Sec-Fetch headers aren't sent over the network's plain http; sent, they must agree.
  */
 function isFromWriteOn(req) {

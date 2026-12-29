@@ -158,9 +158,9 @@ test('a service worker that answers every page address itself gives way to the r
   await context.close();
 });
 
-test('opened on localhost, the page removes a service worker that isn’t drafti.ng’s own and keeps the home-screen app’s', async function () {
+test('opened on localhost, the page removes a service worker that isn’t Write_On’s own and keeps the home-screen app’s', async function () {
   var context = await browser.newContext();
-  // From a page that isn't drafti.ng: a worker over the page alone, and it takes charge of the next one opened there.
+  // From a page that isn't Write_On: a worker over the page alone, and it takes charge of the next one opened there.
   var before = await context.newPage();
   await before.goto(home + 'icons/icon-192.png');
   await withAnotherServer('self.addEventListener("fetch", function () {});', function () { return registered(before, '/other.js', '/index.html'); });

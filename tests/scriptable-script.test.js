@@ -1,7 +1,7 @@
 'use strict';
 
 // The iPad's Scriptable script (scripts/build-ipad-scriptable.js), run with stand-ins for Scriptable's
-// own objects: it never opens drafti.ng without the drafts it couldn't read, since the first save would
+// own objects: it never opens Write_On without the drafts it couldn't read, since the first save would
 // then write over them (stream #188, failed-reads; ADR 0080).
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -59,7 +59,7 @@ async function run(state, answers, download, asked) {
   return seen;
 }
 
-test('with its drafts read, or with none stored, drafti.ng opens', async function () {
+test('with its drafts read, or with none stored, Write_On opens', async function () {
   var seen = await run('{"docs":[{"id":"a"}]}', []);
   assert.match(seen.opened, /__WRITE_ON_SCRIPTABLE_BOOT__ = \{"docs":\[\{"id":"a"\}\]\}/);
   assert.match((await run(undefined, [])).opened, /__WRITE_ON_SCRIPTABLE_BOOT__ = null/);

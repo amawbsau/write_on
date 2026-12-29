@@ -1,7 +1,7 @@
 'use strict';
 
 // The two local servers' relay, /__writeon_proxy (scripts/serve-ipad.js and Start_Write_On_Browser.bat):
-// it answers only drafti.ng's own page, as plain text, from the address it checked. The page's side of it
+// it answers only Write_On's own page, as plain text, from the address it checked. The page's side of it
 // is in tests/transport.test.js, a real browser's in tests/local-builds.journey.test.js.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -134,7 +134,7 @@ async function served(names, answer, run) {
 
 var HTML_ANSWER = { status: 201, headers: { 'content-type': 'text/html', 'x-restli-id': 'urn:li:share:1', 'set-cookie': ['a=b'], location: '/x' }, body: '<p>caf\u00e9</p>' };
 
-test('serve-ipad’s relay refuses whatever drafti.ng’s own page doesn’t send', async function () {
+test('serve-ipad’s relay refuses whatever Write_On’s own page doesn’t send', async function () {
   await served({ 'blog.example': ['93.184.216.34'] }, HTML_ANSWER, async function (port, seen) {
     await assertRefusals(port);
     assert.equal(seen.length, 0, 'nothing went out');

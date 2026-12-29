@@ -14,7 +14,7 @@
 # also turns writers' subdomains on (docs/adr/0029; RUNBOOK.md, step 14): Traefik's HTTP provider
 # reads the hosts from the server's port 8081, published on 127.0.0.1 alone
 # (compose.traefik-host.yml); a writer's host serves their page, /@name/… on the main host 301s
-# there, and GET /traefik answers on drafti.ng's network but never through Traefik. Needs Docker,
+# there, and GET /traefik answers on Write_On's network but never through Traefik. Needs Docker,
 # curl, openssl and Node.
 set -eu
 
@@ -277,7 +277,7 @@ compose exec -T server node -e "
   pages.publish('smoke-jane', { draftId: 'smoke-d1', title: 'Settling in', slug: 'settling-in', html: '<p>Settling in, slowly.</p>' });
   store.close();"
 
-# Inside drafti.ng's network the provider answers with jane's router; Traefik polls it every 2 s.
+# Inside Write_On's network the provider answers with jane's router; Traefik polls it every 2 s.
 inside=$(docker run --rm --network write_on_smoke_default --entrypoint node write_on-server:local -e "
   fetch('http://server:8081/traefik').then(function (r) { return r.text(); }).then(console.log, function (e) { console.log('failed: ' + e.message); });")
 echo "$inside" | grep -qF 'Host(`jane.localhost`)' || { echo "smoke: the provider on write_on_smoke_default answered: $inside" >&2; exit 1; }

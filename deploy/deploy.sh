@@ -1,5 +1,5 @@
 #!/bin/sh
-# The owner's everyday commands for the hosted drafti.ng (deploy/RUNBOOK.md, "Everyday commands"),
+# The owner's everyday commands for the hosted Write_On (deploy/RUNBOOK.md, "Everyday commands"),
 # run on the server's machine:
 #   sudo sh /opt/write_on/deploy/deploy.sh upgrade     back up, pull, rebuild, restart, check
 #   sudo sh /opt/write_on/deploy/deploy.sh status      check everything, change nothing

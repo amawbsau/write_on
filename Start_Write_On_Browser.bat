@@ -77,7 +77,7 @@ function Send-HttpResponse {
   $Stream.Flush()
 }
 
-# Whether drafti.ng's own page asked, with src/transport.js (the same rules as scripts/serve-ipad.js)
+# Whether Write_On's own page asked, with src/transport.js (the same rules as scripts/serve-ipad.js)
 function Test-FromWriteOn {
   param([hashtable]$H)
   if ($H['x-writeon-relay'] -ne '1' -or $H.ContainsKey('service-worker')) { return $false }

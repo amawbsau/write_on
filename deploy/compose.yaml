@@ -1,4 +1,4 @@
-# The hosted drafti.ng on one machine (docs/adr/0006, decision 1; deploy/RUNBOOK.md): Caddy for
+# The hosted Write_On on one machine (docs/adr/0006, decision 1; deploy/RUNBOOK.md): Caddy for
 # HTTPS in front of the Node server, which keeps one SQLite file on the `data` volume, and the
 # compile worker for PDF from LaTeX, walled off in a container of its own. Run from
 # this folder: docker compose up -d --build. Non-secret settings are here; the keys come from

@@ -337,7 +337,7 @@ function drawMark(rgba, s, palette, parts) {
 }
 
 /**
- * Rasterizes the drafti.ng icon (the head-on nib on warm paper) into a square RGBA PNG buffer.
+ * Rasterizes the Write_On icon (the head-on nib on warm paper) into a square RGBA PNG buffer.
  */
 function generateIconPngBuffer(size, variant) {
   var s = Math.max(16, Number(size) || 180);
