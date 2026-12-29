@@ -57,7 +57,7 @@ test('the relay answers the page, and no navigation, frame, script or worker', a
     });
     return { ours: await ours.text(), plain: await plain.text(), type: ours.headers.get('content-type'), script: script };
   }, RELAY);
-  assert.deepEqual(asked, { ours: 'Blocked private or local target', plain: 'The relay answers only drafti.ng', type: 'text/plain; charset=utf-8', script: 'refused' });
+  assert.deepEqual(asked, { ours: 'Blocked private or local target', plain: 'The relay answers only Write_On', type: 'text/plain; charset=utf-8', script: 'refused' });
 
   var other = await context.newPage();
   var answer = await other.goto(home + RELAY);
@@ -158,9 +158,9 @@ test('a service worker that answers every page address itself gives way to the r
   await context.close();
 });
 
-test('opened on localhost, the page removes a service worker that isn’t drafti.ng’s own and keeps the home-screen app’s', async function () {
+test('opened on localhost, the page removes a service worker that isn’t Write_On’s own and keeps the home-screen app’s', async function () {
   var context = await browser.newContext();
-  // From a page that isn't drafti.ng: a worker over the page alone, and it takes charge of the next one opened there.
+  // From a page that isn't Write_On: a worker over the page alone, and it takes charge of the next one opened there.
   var before = await context.newPage();
   await before.goto(home + 'icons/icon-192.png');
   await withAnotherServer('self.addEventListener("fetch", function () {});', function () { return registered(before, '/other.js', '/index.html'); });
@@ -185,11 +185,11 @@ test('opened on localhost, the page removes a service worker that isn’t drafti
 /** The page as the Scriptable script opens it with `state` stored: its HTML. */
 async function openedByScriptable(state) {
   var html = null;
-  var files = { '/write_on.html': kit.SHIPPED, '/drafti.ng/write_on_state.json': state };
+  var files = { '/write_on.html': kit.SHIPPED, '/Write_On/write_on_state.json': state };
   var fm = {
     documentsDirectory: function () { return ''; },
     joinPath: function (a, b) { return a + '/' + b; },
-    fileExists: function (p) { return p === '/drafti.ng' || p in files; },
+    fileExists: function (p) { return p === '/Write_On' || p in files; },
     readString: function (p) { return files[p]; }
   };
   function WebView() {}
