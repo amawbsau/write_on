@@ -435,6 +435,46 @@ test('a tag gives its piece back only from the words it was written of', functio
   assert.deepEqual([Tags.isTag('{>>wo:ghost gone<<}'), Tags.isTag('{>>woe<<}')], [true, false]);
 });
 
+test('a block is asked of a tag only where it could be one: by how it starts, or by its length where the tag has other takes round it', function () {
+  function may(edits, words) { return Tags.mayBeBlock(Tags.find('{>>wo:block abcdef' + edits + '<<}')[0], words); }
+  ['```js\na\n```', '~~~\na\n~~~', '  ```\na\n  ```', '| a |\n|---|', 'a | b\n:-- | --:\nc | d', ':a'].forEach(function (words) { assert.equal(may('', words), true, words); });
+  ['', 'A', 'A | b', '| c | d |\n| e | f |', '| c |\n\n|---|', 'x\n```\na\n```', '---'].forEach(function (words) { assert.equal(may('', words), false, words); });
+  assert.deepEqual([may(' 0::::alt%0a;5:b', 'words'), may(' 0::::alt%0a;5:b', 'word'), may(' 0::::alt%0a;5:b', 'words;'), may(' 0::::alt%0a;5:b', 'words:')], [true, false, false, true]);
+  assert.deepEqual([may(' 2-3:x', '| a |\n|---|'), may(' 2-3:x', 'a b'), may(' x', '| a |\n|---|')], [true, false, false], 'and none of one whose edits aren\'t any');
+});
+
+test('made-up tables and code blocks with takes of their own, marked up: each that a tag is of could be one', function () {
+  var seen = 0;
+  eachDraft(Own.maker(SEED + 7), DRAFTS, function (draft) {
+    var out = Own.exported(draft);
+    return Tags.find(out).map(function (tag) {
+      var above = out.slice(0, tag.start).replace(/\n\n$/, '');
+      for (var at = tag.kind === 'block' ? above.length : 0; at > 0;) {
+        at = above.lastIndexOf('\n', at - 1);
+        if (!Tags.piece(tag, [above.slice(at + 1)])) continue;
+        seen += 1;
+        return Tags.mayBeBlock(tag, above.slice(at + 1)) ? '' : out;
+      }
+      return '';
+    }).join('');
+  });
+  assert.ok(seen > DRAFTS / 40, String(seen));
+});
+
+test('a code block with tags in it is found by the tag under it, also with marks of a reviewer\'s in it and over its lines', function () {
+  var ghost = exported('{~~x~~}').match(TAG)[0];
+  var md = 'A {b || >c} d.\n\n:::alt [2]\n```\nold\n```\n---\n```\nfirst\n' + ghost + '\nthen\n\nlast\n```\n:::\n\nEnd.';
+  var file = exported(md);
+  assert.equal(Core.writeBlocks(blocksOf(read(file).text)), md);
+  function found(text) { return CriticOwn.putPieces(text, Core).count; }
+  assert.equal(found(file), 2);
+  var doubled = edited(md.replace(ghost + '\n', ''), '```\nfirst', '```\nfirst' + ghost);
+  assert.equal(found(doubled.replace('last', 'last{++ word++}')), 2, 'a tag put in it, and a mark');
+  assert.equal(found(doubled.replace('then\n\nlast', 'then{++\n\nmore++}\n\nlast')), 2, 'a mark over its lines');
+  assert.equal(found(doubled.replace('A ', '{++A\n\nB++}A ')), 2, 'one over the lines above');
+  assert.equal(found(doubled.replace('last', 'lost')), 1, 'none, a word of it changed');
+});
+
 /* What is in a piece --------------------------------------------------------------------------- */
 
 function sameAgain(md) {

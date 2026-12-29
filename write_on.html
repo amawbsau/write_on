@@ -23371,6 +23371,8 @@ module.exports = {
   var ALL = /\{>>wo:all[ \n]([0-9a-z]{6})[ \n]([0-9a-z]{6})<<\}/g; // the last tag of a file: what the draft was
   var LOOKS = new RegExp('^\\{>>\\s*wo:(?:all|' + KINDS.join('|') + ')\\b');
   var BETWEEN = '\n---\n'; // between a paragraph's takes, as the working .md has them
+  // How a code block or a table starts, as the export writes them; a colon may be a take's that starts as the fence round the takes does.
+  var BLOCK = /^[ \t]*(?:`{3}|~{3})|^:|^[^\n|]*\|[^\n]*\n(?=[^\n]*-)[^\S\n]*[|:-](?:[^\S\n]|[|:-])*(?:\n|$)/;
   var AWKWARD = /[%;{}<>|~`$\\\n\t]|^ | $| (?= )/g;
   var MARKUP = {
     ghost: function (words) { return '{~~' + words + '~~}'; },
@@ -23550,6 +23552,17 @@ module.exports = {
     return text !== null && checkOf(tag, words, text) === tag.sum ? text : null;
   }
 
+  /**
+   * Whether a tag could be of the block these words are, by how the export writes one, before its check is worked out: a code
+   * block or a table; or, when the tag's edits put other takes round it, any words of the length those say.
+   */
+  function mayBeBlock(tag, words) {
+    var edits = tag.edits || [];
+    if (!edits.length || edits[0].from > 0 || !/^:::alt/.test(edits[0].text)) return Boolean(tag.edits) && BLOCK.test(words);
+    var length = edits[edits.length - 1].to;
+    return words.length === length || (words.length > length && words.slice(-1) === ':'); // the end that is the same as the takes' own fence is in no edit
+  }
+
   /** The tag of a piece, `is` { kind, at, of, group }, that the marks beside it show as `words` and the draft has as `text`. */
   function write(is, words, text) {
     var tag = { kind: is.kind, at: is.at || 1, of: is.of || 1, group: is.group || '' };
@@ -23558,7 +23571,7 @@ module.exports = {
       checkOf(tag, words, text) + (edits ? ' ' + edits : '') + '<<}';
   }
 
-  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, check: check, find: find, findAll: findAll, findEnds: findEnds, isTag: isTag, piece: piece, write: write, writeAll: writeAll };
+  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, check: check, find: find, findAll: findAll, findEnds: findEnds, isTag: isTag, mayBeBlock: mayBeBlock, piece: piece, write: write, writeAll: writeAll };
 
   root.WriteOnCriticTags = WriteOnCriticTags;
   if (typeof module !== 'undefined' && module.exports) {
@@ -23806,16 +23819,55 @@ module.exports = {
     });
   }
 
-  /** The block above a tag on a line of its own: from each line that starts one, the nearest first, then from any line of the paragraph above. */
+  /**
+   * A text read once with the marks in it refused, for each of the places in it that its lines start at: what gives the rest of
+   * the text from there as it would be with only that read; null where a mark is over the place, which may then read otherwise.
+   * Places are asked of from the end on.
+   */
+  function refusedFrom(text) {
+    var seen = CriticMarks.refusedPlaces(text);
+    var n = seen.marks.length;
+    return function (at) {
+      while (n && seen.marks[n - 1].start >= at) n -= 1;
+      var before = seen.marks[n - 1];
+      if (!before) return seen.text.slice(at);
+      return before.end > at ? null : seen.text.slice(before.old.end + at - before.end);
+    };
+  }
+
+  /** Whether a block with other tags in it, from `start` to `end`, could be a tag's: by how it starts, as typed and with a reviewer's marks refused. The text from `top` on is read once for all of them. */
+  function mayHold(s, tag, top, end) {
+    var refused = null;
+    return function (start) {
+      if (CriticTags.mayBeBlock(tag, s.src.slice(start, end))) return true;
+      refused = refused || refusedFrom(s.src.slice(top, end));
+      var plain = refused(start - top);
+      return plain === null || CriticTags.mayBeBlock(tag, plain);
+    };
+  }
+
+  /** Where the lines above `end` start, the nearest first. */
+  function linesAbove(s, end) {
+    var starts = [];
+    for (var at = end; at > 0 && starts.length < MOST_LINES;) {
+      at = s.src.lastIndexOf('\n', at - 1);
+      starts.push(at + 1);
+    }
+    return starts;
+  }
+
+  /**
+   * The block above a tag on a line of its own: from each line that starts one, the nearest first, then from any line of the paragraph above.
+   * Past the tag before, each line would be looked at again for every tag under it: there only one a block could start at is.
+   */
   function someBlock(s, tag, test) {
     return endsAt(s, tag.start).some(function (end) {
       if (s.src.slice(end - 2, end) !== '\n\n') return false;
-      var starts = [];
-      for (var at = end - 2; at > 0 && starts.length < MOST_LINES;) {
-        at = s.src.lastIndexOf('\n', at - 1);
-        starts.push(at + 1);
-      }
-      return starts.some(function (start) { return test([s.src.slice(start, end - 2)], start, s.src.slice(end, tag.start)); });
+      var starts = linesAbove(s, end - 2);
+      var may = mayHold(s, tag, starts[starts.length - 1], end - 2);
+      return starts.some(function (start) {
+        return (start >= s.floor || may(start)) && test([s.src.slice(start, end - 2)], start, s.src.slice(end, tag.start));
+      });
     });
   }
 
