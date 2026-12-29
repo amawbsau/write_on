@@ -215,7 +215,7 @@ test('a recovery code that is missing or wrong is said under its box, which is m
 
   server.down = true;
   await press(ctx, 'accountRecoveryCode', 'Enter');
-  assert.match(text(ctx, 'accountRecoveryCodeError'), /Can’t reach Write_On’s server/);
+  assert.match(text(ctx, 'accountRecoveryCodeError'), /Can’t reach drafti.ng’s server/);
   assert.equal($(ctx, 'accountRecoveryCode').hasAttribute('aria-invalid'), false, 'the code is not what is wrong');
   server.down = false;
 

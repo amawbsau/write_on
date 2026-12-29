@@ -35,7 +35,7 @@ function windowOptions(prefs, bounds, look) {
     y: b.y,
     minWidth: 720,
     minHeight: 520,
-    title: 'Write_On',
+    title: 'drafti.ng',
     backgroundColor: SOLID_BACKGROUND,
     // Made hidden: main shows it once the page has drawn, so no theme opens on this colour (EL-19).
     show: false,

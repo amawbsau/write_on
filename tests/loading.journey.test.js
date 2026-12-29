@@ -51,7 +51,7 @@ Object.keys(SIZES).forEach(function (name) {
   test('before the script arrives the ' + name + ' shows the loading words and nothing to press', async function () {
     var at = await open('cut', SIZES[name]);
     var seen = await onShow(at.page);
-    assert.deepEqual(seen.lines, ['Loading Write_On…']);
+    assert.deepEqual(seen.lines, ['Loading drafti.ng…']);
     assert.equal(seen.covers, true, 'the note fills the window');
     assert.equal(seen.font, true, 'in the app\'s own type');
     assert.equal(seen.paper, PAPER.light);
@@ -78,7 +78,7 @@ test('on a device set to dark the note is on dark paper', async function () {
   var at = await open('cut', SIZES.phone, { colorScheme: 'dark' });
   var seen = await onShow(at.page);
   assert.equal(seen.paper, PAPER.dark);
-  assert.deepEqual(seen.lines, ['Loading Write_On…']);
+  assert.deepEqual(seen.lines, ['Loading drafti.ng…']);
   await at.ctx.close();
 });
 
@@ -101,7 +101,7 @@ test('after a while the note says it is still loading, with reduced motion too, 
 test('with scripts off the note says what the page needs, not that it is loading', async function () {
   var at = await open('', SIZES.phone, { javaScriptEnabled: false });
   var seen = await onShow(at.page);
-  assert.deepEqual(seen.lines, ['Write_On needs JavaScript. Turn it on for this page, then reload.']);
+  assert.deepEqual(seen.lines, ['drafti.ng needs JavaScript. Turn it on for this page, then reload.']);
   assert.deepEqual(seen.pressable, []);
   await at.ctx.close();
 });
@@ -110,7 +110,7 @@ test('a script that stops before the page is drawn says the app did not start', 
   var at = await open('stops', SIZES.desk);
   await at.page.waitForSelector('html[data-boot="failed"]');
   var seen = await onShow(at.page);
-  assert.deepEqual(seen.lines, ['Write_On did not start. Reload the page to try again.']);
+  assert.deepEqual(seen.lines, ['drafti.ng did not start. Reload the page to try again.']);
   assert.equal(seen.covers, true);
   assert.deepEqual(seen.pressable, []);
   await at.ctx.close();

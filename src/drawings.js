@@ -21,9 +21,9 @@
   // One drawing at most: the hosted app holds a draft's images, all together, to 24 MiB.
   var MAX_BYTES = 2 * 1024 * 1024;
   var BUNDLE = 'drawing/write-on-drawing.js';
-  var WHERE = 'Drawings are made and changed in the desktop app, the hosted app and the iPad home-screen app. This copy of Write_On shows them as they are.';
+  var WHERE = 'Drawings are made and changed in the desktop app, the hosted app and the iPad home-screen app. This copy of drafti.ng shows them as they are.';
   // Said once when a drawing opens without something it held (docs/adr/0084).
-  var LEFT_OUT = 'This drawing held another page, or a picture that is not in the draft. Write_On loads neither, so it is left out here. Cancel keeps the drawing as it was; Done keeps it as you see it.';
+  var LEFT_OUT = 'This drawing held another page, or a picture that is not in the draft. drafti.ng loads neither, so it is left out here. Cancel keeps the drawing as it was; Done keeps it as you see it.';
   var LEFT_OUT_MS = 12000;
   // The exports that take PNG and JPEG only, a published page (ADR 0024), and a post sent to Ghost or LinkedIn,
   // neither of which takes an SVG as an image (stream #259, H3).

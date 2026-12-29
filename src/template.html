@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-title" content="Write_On" />
   <meta id="themeColorMeta" name="theme-color" content="#faf8f5" />
   <!--__PWA_HEAD__-->
-  <title>Write_On</title>
+  <title>drafti.ng</title>
   <style>
 /*__INLINE_CSS__*/
   </style>
@@ -30,10 +30,10 @@
        (styles/boot.css, src/boot.js): words, and nothing to press. The second line comes after a
        while; the third stands in for both when the script stops before the page is drawn. -->
   <div id="bootNote" class="wo-boot" role="status">
-    <noscript><p class="wo-boot-noscript">Write_On needs JavaScript. Turn it on for this page, then reload.</p></noscript>
-    <p class="wo-boot-loading">Loading Write_On…</p>
+    <noscript><p class="wo-boot-noscript">drafti.ng needs JavaScript. Turn it on for this page, then reload.</p></noscript>
+    <p class="wo-boot-loading">Loading drafti.ng…</p>
     <p class="wo-boot-late">Still loading. On a slow connection this can take a minute or more. If nothing changes, reload the page.</p>
-    <p class="wo-boot-failed">Write_On did not start. Reload the page to try again.</p>
+    <p class="wo-boot-failed">drafti.ng did not start. Reload the page to try again.</p>
   </div>
   <div id="goalBar" class="wo-goal-bar wo-hidden" role="progressbar" aria-label="Today's words against the daily goal" aria-valuemin="0"><div id="goalBarFill" class="wo-goal-bar-fill"></div></div>
   <div id="sprintBar" class="wo-sprint-bar wo-hidden" role="progressbar" aria-label="Sprint" aria-valuemin="0" aria-valuemax="100"><div id="sprintBarFill" class="wo-sprint-bar-fill"></div></div>
@@ -206,7 +206,7 @@
             <div class="wo-menu-divider"></div>
             <div class="wo-menu-section-label">Help</div>
             <button id="menuTour" class="wo-menu-item" type="button" title="Tour of the controls: where things are, one at a time"><span>Tour of the controls</span></button>
-            <button id="menuTutorial" class="wo-menu-item" type="button" title="Tutorial draft: learn Write_On by doing, in a draft of its own"><span>Tutorial draft</span></button>
+            <button id="menuTutorial" class="wo-menu-item" type="button" title="Tutorial draft: learn drafti.ng by doing, in a draft of its own"><span>Tutorial draft</span></button>
           </div>
         </div>
 
@@ -309,7 +309,7 @@
       </div>
       <div class="wo-min-top">
         <p id="minFocusLine" class="wo-min-line">
-          <button id="minCountText" class="wo-min-count" type="button" title="Write_On marks on or off" aria-pressed="true">0 words 0 chars</button><span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
+          <button id="minCountText" class="wo-min-count" type="button" title="drafti.ng marks on or off" aria-pressed="true">0 words 0 chars</button><span id="minWordsText">0 words</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSessionTime" title="Time this session">0 min</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minWordsAdded" title="Words added this session">+0 added</span><span class="wo-min-sep" aria-hidden="true">·</span><span id="minSavedText">Saved</span>
         </p>
         <!-- Midnight blue's view icons (slice 15c): Write_On's marks on or off, and the Markdown -->
         <nav id="minMidViews" class="wo-mid-views" aria-label="View">
@@ -914,7 +914,7 @@
       <button id="selH3Btn" class="wo-float-btn wo-touch-only" type="button" title="Heading 3" aria-label="Heading 3">H3</button>
       <button id="selMathBtn" class="wo-float-btn" type="button" title="Wrap selection as LaTeX equation ($…$)">∑</button>
       <span class="wo-float-sep"></span>
-      <button id="selMoreBtn" class="wo-float-btn" type="button" title="More Write_On &amp; editing actions">•••</button>
+      <button id="selMoreBtn" class="wo-float-btn" type="button" title="More drafti.ng &amp; editing actions">•••</button>
     </div>
 
     <!-- Alternative Stack Popover (Inline or Paragraph level, auto-docks left on wide screens) -->
@@ -1164,7 +1164,7 @@
       </div>
 
       <div id="ctxTextSection" class="wo-ctx-section">
-        <div class="wo-menu-section-label">Write_On</div>
+        <div class="wo-menu-section-label">drafti.ng</div>
         <button id="ctxAddAltBtn" class="wo-menu-item" type="button"><span id="ctxAddAltLabel">+ Take</span><kbd></kbd></button>
         <button id="ctxSuggestBtn" class="wo-menu-item" type="button"><span>?? Suggest phrasings</span></button>
         <button id="ctxGhostBtn" class="wo-menu-item" type="button"><span id="ctxGhostLabel">Ghost paragraph</span><kbd></kbd></button>
@@ -1487,7 +1487,7 @@
           <section id="ideasLadder" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabLadder" data-ideas-panel="ladder">
             <p id="ideasLadderNote"></p>
             <div id="ideasRungs" class="wo-ideas-rungs"></div>
-            <p class="wo-ideas-small">The rungs stay while Write_On is open. Keep one in Overflow to keep it with the draft.</p>
+            <p class="wo-ideas-small">The rungs stay while drafti.ng is open. Keep one in Overflow to keep it with the draft.</p>
           </section>
           <!-- The shelves (issue #42, CM10; src/shelves.js): kept on this device as settings, for every draft -->
           <section id="ideasProof" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabProof" data-ideas-panel="proof">
@@ -1727,7 +1727,7 @@
           <button id="pubTabFile" class="wo-alt-tab is-active" type="button">Copy or save a file</button>
           <button id="pubTabBlog" class="wo-alt-tab" type="button">Your blog (Ghost)</button>
           <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn post</button>
-          <button id="pubTabPage" class="wo-alt-tab wo-hidden" type="button">Write_On page</button>
+          <button id="pubTabPage" class="wo-alt-tab wo-hidden" type="button">drafti.ng page</button>
         </div>
 
         <div id="pubPanelFile" class="wo-modal-body">
@@ -1930,7 +1930,7 @@
 
           <!-- FW-14 (docs/adr/0065): what needs a developer app is folded, under the post -->
           <details id="linkedinGuideDetails" class="wo-cors-details">
-            <summary>Post straight from Write_On (needs a LinkedIn developer app; set up once)</summary>
+            <summary>Post straight from drafti.ng (needs a LinkedIn developer app; set up once)</summary>
             <ol class="wo-guide-steps">
               <li>Create a free app at <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a> and add products <strong>Share on LinkedIn</strong> + <strong>Sign In with LinkedIn using OpenID Connect</strong>.</li>
               <li>In the app’s <em>Auth</em> tab, add Redirect URL <code>http://127.0.0.1:43821/linkedin/callback</code> and copy your Client ID &amp; Secret below.</li>
@@ -1999,7 +1999,7 @@
             </div>
             <p id="pagePreviewAddress" class="wo-setting-status wo-page-preview-address wo-hidden"></p>
             <p class="wo-setting-note">This draft as a reader would see it. Nothing has been sent: the page is made here, and is public only once you publish.</p>
-            <p id="pagePreviewFaceNote" class="wo-setting-note wo-hidden">The published page will be set in the typeface you chose. This copy of Write_On doesn’t hold it, so the preview shows the nearest one on this device.</p>
+            <p id="pagePreviewFaceNote" class="wo-setting-note wo-hidden">The published page will be set in the typeface you chose. This copy of drafti.ng doesn’t hold it, so the preview shows the nearest one on this device.</p>
             <div class="wo-page-preview-widths" role="group" aria-label="Show the page as on">
               <button id="pagePreviewDeskBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="true">A desk</button>
               <button id="pagePreviewPhoneBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-pressed="false">A phone</button>
@@ -2009,7 +2009,7 @@
           </section>
           <section class="wo-settings-group">
             <h3>A page of this draft</h3>
-            <p class="wo-setting-note">A public, read-only page in Write_On’s typography, notes in the margin: no tracking, no scripts. It changes only when you publish again. Its images are copied with it: PNG, JPEG, GIF or WebP, up to 5 MB each.</p>
+            <p class="wo-setting-note">A public, read-only page in drafti.ng’s typography, notes in the margin: no tracking, no scripts. It changes only when you publish again. Its images are copied with it: PNG, JPEG, GIF or WebP, up to 5 MB each.</p>
             <div id="pageHandleRow" class="wo-setting-row wo-hidden">
               <label for="pageHandleInput">Your @name</label>
               <input id="pageHandleInput" type="text" placeholder="yourname" autocomplete="off" spellcheck="false" maxlength="31" aria-describedby="pageHandleNote" />
@@ -2224,7 +2224,7 @@
             <fieldset id="spellLanguages" class="wo-setting-row wo-setting-choices wo-spell-languages wo-hidden" aria-describedby="spellLanguagesNote">
               <legend class="wo-setting-choices-label">Spelling languages</legend>
               <div id="spellLanguageList" class="wo-spell-language-list"></div>
-              <p id="spellLanguagesNote" class="wo-setting-note" role="status">Their dictionaries come with Write_On: nothing is downloaded.</p>
+              <p id="spellLanguagesNote" class="wo-setting-note" role="status">Their dictionaries come with drafti.ng: nothing is downloaded.</p>
             </fieldset>
             <div class="wo-setting-row wo-setting-switch">
               <input id="settingAudio" class="wo-switch" type="checkbox" role="switch" />
@@ -2277,7 +2277,7 @@
               <button id="formatDraftTypographyBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Format draft typography</button>
             </div>
             <div class="wo-setting-row">
-              <span class="wo-setting-status">Learn Write_On</span>
+              <span class="wo-setting-status">Learn drafti.ng</span>
               <button id="settingsTourBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Take the tour</button>
               <button id="settingsTutorialBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open the tutorial draft</button>
             </div>
@@ -2431,7 +2431,7 @@
               <input id="settingApiKey" type="password" placeholder="sk-…" autocomplete="off" />
             </div>
             <!-- Where keys are session-only (src/desktop-ui.js, EL-14): shown while a provider is chosen and its key box is empty. -->
-            <p id="aiKeyForgotNote" class="wo-setting-note wo-key-forgot wo-hidden">Write_On never keeps keys: type it again each time you start.</p>
+            <p id="aiKeyForgotNote" class="wo-setting-note wo-key-forgot wo-hidden">drafti.ng never keeps keys: type it again each time you start.</p>
             <div id="aiStoredRow" class="wo-setting-row wo-setting-row-stack wo-hidden">
               <p class="wo-setting-status wo-ai-stored-line"><span id="aiStoredTick" class="wo-ai-stored-tick wo-hidden" aria-hidden="true">✓</span> <span id="aiStoredStatus" role="status"></span></p>
               <div class="wo-model-select-row">
@@ -2471,10 +2471,10 @@
               <input id="settingAiSendShelves" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingAiSendShelvesNote" />
               <label for="settingAiSendShelves">Send the proof shelf and customer words with AI options</label>
             </div>
-            <p id="settingAiSendShelvesNote" class="wo-setting-note">Off: a sceptic’s objections and the brief’s reader send only the draft and its brief. On: they also send your proof shelf (to the sceptic) and your customer words (to the brief’s reader) to your AI provider above, or to it through Write_On’s server when your key is kept there. Only when you ask.</p>
+            <p id="settingAiSendShelvesNote" class="wo-setting-note">Off: a sceptic’s objections and the brief’s reader send only the draft and its brief. On: they also send your proof shelf (to the sceptic) and your customer words (to the brief’s reader) to your AI provider above, or to it through drafti.ng’s server when your key is kept there. Only when you ask.</p>
             <details id="thesaurusSource" class="wo-lab-sources">
               <summary>Offline synonyms: source and licence</summary>
-              <p class="wo-setting-note">Offline, <code>??</code> offers Write_On’s own short list first, then synonyms from Open English WordNet 2024 (github.com/globalwordnet/english-wordnet) by the Open English Wordnet team, derived from Princeton WordNet. Licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). Write_On keeps its one-word headwords and up to eight plain synonyms each. They are built into the app, so nothing is sent.</p>
+              <p class="wo-setting-note">Offline, <code>??</code> offers drafti.ng’s own short list first, then synonyms from Open English WordNet 2024 (github.com/globalwordnet/english-wordnet) by the Open English Wordnet team, derived from Princeton WordNet. Licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0). drafti.ng keeps its one-word headwords and up to eight plain synonyms each. They are built into the app, so nothing is sent.</p>
               <pre class="wo-lab-source-notice">WordNet 3.0 license: WordNet Release 3.0 This software and database is being provided to you, the LICENSEE, by Princeton University under the following license. By obtaining, using and/or copying this software and database, you agree that you have read, understood, and will comply with these terms and conditions.: Permission to use, copy, modify and distribute this software and database and its documentation for any purpose and without fee or royalty is hereby granted, provided that you agree to comply with the following copyright notice and statements, including the disclaimer, and that the same appear on ALL copies of the software, database and documentation, including modifications that you make for internal use or for distribution. WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved. THIS SOFTWARE AND DATABASE IS PROVIDED "AS IS" AND PRINCETON UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR IMPLIED. BY WAY OF EXAMPLE, BUT NOT LIMITATION, PRINCETON UNIVERSITY MAKES NO REPRESENTATIONS OR WARRANTIES OF MERCHANT- ABILITY OR FITNESS FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF THE LICENSED SOFTWARE, DATABASE OR DOCUMENTATION WILL NOT INFRINGE ANY THIRD PARTY PATENTS, COPYRIGHTS, TRADEMARKS OR OTHER RIGHTS. The name of Princeton University or Princeton may not be used in advertising or publicity pertaining to distribution of the software and/or database. Title to copyright in this software, database and any associated documentation shall at all times remain with Princeton University and LICENSEE agrees to preserve same.</pre>
             </details>
             <div id="aiTestRow" class="wo-setting-row wo-hidden">
@@ -2496,7 +2496,7 @@
 
           <section id="settingsPanel-connections" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-connections">
             <h3>Readwise</h3>
-            <p class="wo-setting-note">Bring highlights from your Readwise library into an essay as source cards. Write_On only reads your highlights: it changes nothing in Readwise.</p>
+            <p class="wo-setting-note">Bring highlights from your Readwise library into an essay as source cards. drafti.ng only reads your highlights: it changes nothing in Readwise.</p>
             <div id="readwiseConnect">
               <div class="wo-setting-row">
                 <label for="readwiseToken">Access token</label>
@@ -2529,7 +2529,7 @@
             </div>
             <!-- Stored values found damaged, each kept as it was found (docs/adr/0082, src/damaged-ui.js); not shown while there are none -->
             <div id="damagedCopies" class="wo-hidden" role="group" aria-labelledby="damagedNote">
-              <p id="damagedNote" class="wo-setting-note wo-damaged-note">Damaged copies: what Write_On had stored on this device and couldn’t all read, kept as it was found. They stay on this device and are not part of a backup.</p>
+              <p id="damagedNote" class="wo-setting-note wo-damaged-note">Damaged copies: what drafti.ng had stored on this device and couldn’t all read, kept as it was found. They stay on this device and are not part of a backup.</p>
               <ul id="damagedList" class="wo-damaged-list"></ul>
               <p id="damagedOthers" class="wo-setting-note"></p>
             </div>
@@ -2556,7 +2556,7 @@
             </section>
 
             <section data-account-view="register" class="wo-account-view wo-hidden" aria-label="Join from an invitation">
-              <p>You’ve been invited to Write_On. Give your name, then make a passkey on this device: it’s how you’ll sign in.</p>
+              <p>You’ve been invited to drafti.ng. Give your name, then make a passkey on this device: it’s how you’ll sign in.</p>
               <div class="wo-setting-stack">
                 <label for="accountName">Your name</label>
                 <input id="accountName" class="wo-setting-textarea" type="text" maxlength="100" autocomplete="name" aria-describedby="accountNameError" />
@@ -2615,7 +2615,7 @@
                 <p class="wo-setting-note">Every page and your index change at once.</p>
               </fieldset>
               <p id="accountPagesStatus" class="wo-account-status" role="status"></p>
-              <p id="accountTypefaceNone" class="wo-hidden">Your pages’ typeface is chosen once you have an @name: claim it at your first page, in Publish › Write_On page.</p>
+              <p id="accountTypefaceNone" class="wo-hidden">Your pages’ typeface is chosen once you have an @name: claim it at your first page, in Publish › drafti.ng page.</p>
               <h4>Your drafts</h4>
               <p>Every draft kept on the server, with every version, and your published pages with their images, in one file.</p>
               <a id="accountExportLink" class="wo-btn wo-btn-outline wo-btn-sm" download>Export everything</a>
@@ -2660,7 +2660,7 @@
         <div class="wo-modal-foot">
           <!-- About, and in the desktop app its version (src/desktop-ui.js, EL-12). -->
           <span id="settingsVersion" class="wo-setting-status wo-settings-version"></span>
-          <button id="aboutBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-about-btn" type="button">About Write_On</button>
+          <button id="aboutBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-about-btn" type="button">About drafti.ng</button>
           <button id="saveSettingsBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Close</button>
         </div>
       </div>
@@ -2671,14 +2671,14 @@
       <div class="wo-modal wo-about-modal">
         <div class="wo-modal-head">
           <div>
-            <h2 id="aboutHeading">About Write_On</h2>
+            <h2 id="aboutHeading">About drafti.ng</h2>
             <span id="aboutVersion" class="wo-setting-status"></span>
           </div>
           <button id="closeAboutBtn" class="wo-icon-btn" type="button" aria-label="Close">×</button>
         </div>
         <div class="wo-modal-body wo-about-body">
-          <p class="wo-setting-note">Write_On is a writing app that works offline: your drafts stay on this device unless you send them somewhere.</p>
-          <p id="aboutReleases" class="wo-setting-note wo-hidden">New versions are published at <a id="aboutReleasesLink" href="#" target="_blank" rel="noopener"></a>. Write_On never looks for them itself.</p>
+          <p class="wo-setting-note">drafti.ng is a writing app that works offline: your drafts stay on this device unless you send them somewhere.</p>
+          <p id="aboutReleases" class="wo-setting-note wo-hidden">New versions are published at <a id="aboutReleasesLink" href="#" target="_blank" rel="noopener"></a>. drafti.ng never looks for them itself.</p>
           <h3>Licences</h3>
           <details id="aboutFonts" class="wo-about-licence">
             <summary>The fonts in the page</summary>

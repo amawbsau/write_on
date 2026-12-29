@@ -104,7 +104,7 @@ test('hosted and signed in: drafts sync, a key may be kept on the server, and no
   await click(ctx, 'aiStoreKeyBtn');
   var kept = words(ctx, 'settingsPanel-ai');
   assert.match(kept, /Your key kept on the server stays there, encrypted, until you delete it\./);
-  assert.match(kept, /Keys kept on your account are encrypted on Write_On’s server and never sent back to this page/);
+  assert.match(kept, /Keys kept on your account are encrypted on drafti.ng’s server and never sent back to this page/);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -142,7 +142,7 @@ test('an invitation leads with its welcome, not "No one is signed in"', async fu
   var ctx = open(fakeServer(null), 'http://localhost/#invite=abcdefghijklmnopqrstuvwx');
   await ready(ctx);
   var account = words(ctx, 'settingsPanel-account');
-  assert.match(account, /^You’ve been invited to Write_On\./);
+  assert.match(account, /^You’ve been invited to drafti.ng\./);
   assert.doesNotMatch(account, /No one is signed in/);
   await appDom.closeApp(ctx.dom);
 });

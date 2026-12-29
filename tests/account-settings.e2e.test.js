@@ -297,13 +297,13 @@ test('HO-02: a result is said beside the button that asked: signing out everywhe
   await openSettings(ctx);
   server.down = true;
   await click(ctx, 'accountSignOutEverywhereBtn');
-  assert.match(line(ctx, 'accountSignOutEverywhereStatus'), /Can’t reach|reach Write_On/);
+  assert.match(line(ctx, 'accountSignOutEverywhereStatus'), /Can’t reach|reach drafti.ng/);
   assert.equal(status(ctx), '');
   assert.deepEqual(view(ctx), ['signedIn']);
   await click(ctx, 'accountNewCodesBtn');
   await click(ctx, 'accountConfirmBtn');
   assert.equal(hidden(ctx, 'accountConfirm'), false, 'the question stays open');
-  assert.match(line(ctx, 'accountConfirmStatus'), /reach Write_On/);
+  assert.match(line(ctx, 'accountConfirmStatus'), /reach drafti.ng/);
   assert.equal(line(ctx, 'accountSignOutEverywhereStatus'), '', 'the last result gives way to the next');
   server.down = false;
   await click(ctx, 'accountConfirmBtn');

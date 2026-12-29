@@ -172,7 +172,7 @@ test('main answers the app\'s own page only: not a frame in it, nor another page
         other: await answers(function (w) { return w.loadFile(otherPage); })
       };
     }, other);
-    assert.equal(said.app[0], 'Write_On');
+    assert.equal(said.app[0], 'drafti.ng');
     assert.match(said.app[1], /only to the app's own page/);
     said.other.forEach(function (answer) { assert.match(answer, /only to the app's own page/); });
     assert.equal(said.other.length, 2);
@@ -300,7 +300,7 @@ test('with the fuses it ships with, the app starts as itself, with its drafts, f
         };
       } + ')()').catch(function () { return null; });
     }
-    assert.deepEqual(out, { page: true, titles: true, fonts: true, bundle: 'object', name: 'Write_On', developer: false });
+    assert.deepEqual(out, { page: true, titles: true, fonts: true, bundle: 'object', name: 'drafti.ng', developer: false });
     assert.ok(!fs.existsSync(marker), 'NODE_OPTIONS is not read');
     await assert.rejects(fetch('http://127.0.0.1:43999/json/version'), 'nothing listens for --inspect');
   } finally {

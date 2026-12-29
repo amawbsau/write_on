@@ -298,7 +298,7 @@ test('the nib is a button named by the save status, before the title, and its po
   var lines = Array.prototype.map.call(ctx.doc.querySelectorAll('#saveStatusTip > div:not(.wo-save-tip-foot)'), function (n) { return n.textContent; });
   assert.deepEqual(lines, ['Saved just now'], 'the popout says the detail');
   var foot = ctx.doc.querySelector('#saveStatusTip > .wo-save-tip-foot');
-  assert.equal(foot.textContent, 'Write_On — Alternative control, not version control', 'the logo\'s line stays, in the popout\'s foot');
+  assert.equal(foot.textContent, 'drafti.ng — Alternative control, not version control', 'the logo\'s line stays, in the popout\'s foot');
   assert.equal(foot.getAttribute('aria-hidden'), 'true', 'and is not read out with every status');
   assert.equal(status.hasAttribute('tabindex'), false, 'calm, the words are not a second tab stop');
   await appDom.closeApp(ctx.dom);

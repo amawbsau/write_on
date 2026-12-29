@@ -13,7 +13,7 @@
   var Commands = root.WriteOnCommands || require('./commands.js');
   var DraftLists = root.WriteOnDraftLists || require('./draft-lists.js');
 
-  var TITLE = 'Learn Write_On by doing';
+  var TITLE = 'Learn drafti.ng by doing';
 
   /** A step's words: by touch, or with the keys as this keyboard shows them. */
   function words(ctx) {
@@ -135,7 +135,7 @@
     return lines;
   }
 
-  var INTRO = 'Write_On is for drafts you’re still deciding about. This one is yours to practise on: change it, ghost it, or delete it when you’re done.';
+  var INTRO = 'drafti.ng is for drafts you’re still deciding about. This one is yours to practise on: change it, ghost it, or delete it when you’re done.';
 
   var CLOSING = [
     '## Where next',

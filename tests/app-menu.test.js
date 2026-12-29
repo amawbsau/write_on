@@ -64,7 +64,7 @@ test('the registry\'s menu is drawn: File, Edit, View, Tools, Help, each with an
   assert.equal(fullScreen.registerAccelerator, true, 'a function key alone is the menu\'s to answer');
   assert.equal(row(template, 'Image…').accelerator, undefined);
   assert.deepEqual(top(template, 'Help').submenu.map(function (i) { return i.label || '-'; }),
-    ['&Tour of the controls', 'Tutorial &draft', '&Shortcuts', '-', '&About Write_On']);
+    ['&Tour of the controls', 'Tutorial &draft', '&Shortcuts', '-', '&About drafti.ng']);
   assert.deepEqual(top(template, 'File').submenu.map(function (i) { return i.label || i.role || '-'; }), [
     '&New draft', '&Open .md…', 'Open &Recent', '&Save', 'Save &as…', '-', '&Export', '&Publish…', '-', 'Pr&int…', '-', 'Se&ttings…', '-', '&Quit'
   ]);
@@ -87,7 +87,7 @@ test('choosing a command tells the page its id; Edit › Undo and Redo are the a
   undo.click();
   redo.click();
   row(template, 'Markdown (.md)').click();
-  row(template, 'About Write_On').click();
+  row(template, 'About drafti.ng').click();
   assert.deepEqual(o.sent, ['edit.undo', 'edit.redo', 'export.md', 'help.about']);
 });
 

@@ -95,7 +95,7 @@
     command('help.tour', 'Settings', 'Help: tour of the controls', [], { run: 'tour', words: 'tutorial guide tips learn walkthrough', menu: 'Tour of the controls' }),
     command('help.tutorial', 'Settings', 'Help: open the tutorial draft', [], { run: 'tutorial', words: 'guide tips learn lessons practise practice', menu: 'Tutorial draft' }),
     command('help.shortcuts', 'Settings', 'Help: keyboard shortcuts', ['settingsBtn', 'settingsTab-shortcuts'], { words: 'keys hotkeys list', menu: 'Shortcuts' }),
-    command('help.about', 'Settings', 'About Write_On', [], { run: 'about', words: 'version licence license fonts release' }),
+    command('help.about', 'Settings', 'About drafti.ng', [], { run: 'about', words: 'version licence license fonts release' }),
     // "Publish…" opens the dialog as its button does, on its usual tab; the blog has a command of its own (OQ-11, ADR 0065's amendment).
     command('publish.ghost', 'Publish', 'Publish…', ['publishModalBtn'], { words: 'blog linkedin page share', keys: 'Mod+Shift+B' }),
     command('publish.blog', 'Publish', 'Publish to your blog', [], { run: 'publishBlog', hint: 'Ghost', words: 'post' }),

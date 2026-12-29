@@ -233,7 +233,7 @@ test('a time limit kept in Settings applies at boot; a stored value that is not 
 test('the writer is warned before storage is full: the device’s, and the drafts’ own', async function () {
   var ctx = await open({ idb: {}, estimate: { usage: 92, quota: 100 } });
   assert.equal(await ctx.App.checkStorageSpace(), 92);
-  assert.match(toasts(ctx).join('\n'), /This device’s storage for Write_On is 92 % full\. Nothing has been dropped/);
+  assert.match(toasts(ctx).join('\n'), /This device’s storage for drafti.ng is 92 % full\. Nothing has been dropped/);
   ctx.App.getDoc().blocks[0].variants[0] = 'x'.repeat(4100000);
   ctx.App.recordHistorySnapshot('Big');
   ctx.App.getDoc().meta.historySnapshots = [];

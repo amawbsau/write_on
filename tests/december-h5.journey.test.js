@@ -107,7 +107,7 @@ test('a writer sees and changes a new page\'s address before publishing; Publish
   await page.click('#publishModalBtn');
   await listed(page);
   assert.equal(await shownTab(page), 'File', 'HO-12: no @name and no page yet, so the first tab (FW-13)');
-  assert.match(await page.getAttribute('#publishModalBtn', 'title'), /^Publish to your blog, LinkedIn or a Write_On page/);
+  assert.match(await page.getAttribute('#publishModalBtn', 'title'), /^Publish to your blog, LinkedIn or a drafti.ng page/);
   await page.click('#pubTabPage');
 
   // HO-13: where the page will be, before anything is public.

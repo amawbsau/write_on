@@ -224,7 +224,7 @@ function shell(o) {
     (o.noindex ? '<meta name="robots" content="noindex" />\n' : '') + '<title>' + escapeText(o.title) + '</title>\n' +
     '<link rel="icon" href="data:," />\n' + (o.head || '') + '<style>' + styleFor(o.typeface) + '</style>\n</head>\n<body>\n<header class="wo-page-head"><span>' + o.byline +
     '</span>' + themeSwitch() + '</header>\n' + o.body + '\n' +
-    '<footer class="wo-page-foot">' + (o.foot || 'Published with Write_On.') + '</footer>\n</body>\n</html>\n';
+    '<footer class="wo-page-foot">' + (o.foot || 'Published with drafti.ng.') + '</footer>\n</body>\n</html>\n';
 }
 
 /** A page's canonical address, when it has one (issue #175: a writer's subdomain). */

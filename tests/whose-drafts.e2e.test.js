@@ -458,7 +458,7 @@ test('with no room to keep the other account’s lists apart, nothing of either 
   await signOut(ctx);
   at.shared.limit = at.shared.data[KEYS.sync].length - 1;
   await signIn(ctx, 'Ben');
-  assert.match(el(ctx, 'accountSyncStatus').textContent, /storage for Write_On is full/);
+  assert.match(el(ctx, 'accountSyncStatus').textContent, /storage for drafti.ng is full/);
   assert.deepEqual(seen(ctx), [], 'hers aren’t shown all the same');
   write(ctx, 'Ben’s.');
   await ctx.App.syncNow();

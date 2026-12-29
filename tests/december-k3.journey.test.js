@@ -106,7 +106,7 @@ test('a pasted invitation joins without a reload; the address shown is where the
   await reader.goto(site + '/');
   function meta(name) { return reader.getAttribute('meta[property="' + name + '"]', 'content'); }
   assert.deepEqual([await meta('og:title'), await meta('og:description'), await meta('og:url'), await meta('og:type')],
-    ['@hazel', 'Pieces by @hazel, published with Write_On.', site + '/', 'website']);
+    ['@hazel', 'Pieces by @hazel, published with drafti.ng.', site + '/', 'website']);
   await reader.context().close();
 
   // HE-06: what the account holds, and Sync now.

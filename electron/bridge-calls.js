@@ -81,7 +81,7 @@ function isAppPage(frame, appUrl) {
 
 /** Why a call is refused, or null when it may be answered. */
 function refusal(channel, frame, payload, appUrl) {
-  if (!Object.prototype.hasOwnProperty.call(CALLS, channel)) return 'Write_On has no such call: ' + channel;
+  if (!Object.prototype.hasOwnProperty.call(CALLS, channel)) return 'drafti.ng has no such call: ' + channel;
   if (!isAppPage(frame, appUrl)) return channel + ' is answered only to the app\'s own page.';
   return CALLS[channel](payload) ? null : channel + ' was called with something it doesn\'t take.';
 }

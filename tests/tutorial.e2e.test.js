@@ -10,7 +10,7 @@ var appDom = require('./helpers/app-dom.js');
 var shown = appDom.shown;
 var byId = appDom.byId;
 
-var TITLE = 'Learn Write_On by doing';
+var TITLE = 'Learn drafti.ng by doing';
 
 function open(options) {
   return appDom.open(options);
@@ -143,7 +143,7 @@ test('Tools › Help, More › Help and Settings open it and close what they cam
     click(ctx, 'settingsBtn');
     var row = byId(ctx, 'settingsTutorialBtn');
     assert.equal(row.closest('[role="tabpanel"]').id, 'settingsPanel-writing');
-    assert.match(row.parentElement.textContent, /Learn Write_On/);
+    assert.match(row.parentElement.textContent, /Learn drafti.ng/);
     assert.equal(row.textContent, 'Open the tutorial draft');
     click(ctx, 'settingsTutorialBtn');
     assert.equal(shown(ctx, 'settingsModal'), false, 'Settings closes');
@@ -265,7 +265,7 @@ test('the CORS line is in the draft only where Publish… shows its help: from f
   }
   var page = await booted(open({ url: 'file:///home/writer/write_on.html' }));
   var desktop = await booted(open({
-    url: 'file:///opt/Write_On/resources/app.asar/write_on.html',
+    url: 'file:///opt/drafti.ng/resources/app.asar/write_on.html',
     beforeParse: function (win) {
       appDom.stubBrowserServices(win);
       win.electronAPI = { saveFile: function () { return Promise.resolve(null); } };

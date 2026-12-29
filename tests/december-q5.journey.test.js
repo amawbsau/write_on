@@ -167,7 +167,7 @@ test('a writer publishes a new page at one of their own old addresses after bein
   await page.waitForSelector('#pagePreview:not(.wo-hidden)');
   var texts = await previewFrame.frameTexts(w);
   assert.ok(texts.indexOf('Lime plaster') !== -1 && texts.indexOf('A side note in the margin.') !== -1, 'the draft as its page: ' + texts.join(' | '));
-  assert.ok(texts.some(function (t) { return /^@hazel · \d+ [A-Z][a-z]+ \d{4}$/.test(t); }) && texts.indexOf('Published with Write_On.') !== -1, 'in the pages\' own shell, headed as the writer\'s pages are');
+  assert.ok(texts.some(function (t) { return /^@hazel · \d+ [A-Z][a-z]+ \d{4}$/.test(t); }) && texts.indexOf('Published with drafti.ng.') !== -1, 'in the pages\' own shell, headed as the writer\'s pages are');
   // A picture of the frame makes the browser paint it, which is when it would fetch a typeface.
   await shot(page.locator('#pagePreviewFrame'), 'q5-preview-alegreya.png');
   assert.deepEqual(await facesUsed(w), ['Alegreya Sans (in the document)'], 'set in the chosen typeface, from the app\'s own copy of it');

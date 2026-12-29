@@ -36,7 +36,7 @@
     'linkedin-copy': ['Copied', 'copied for LinkedIn'],
     linkedin: ['Posted to', 'posted to LinkedIn'],
     ghost: ['Published to', 'published to your blog'],
-    page: ['Published as', 'published as a Write_On page']
+    page: ['Published as', 'published as a drafti.ng page']
   };
 
   // What a refused change says, and the way to change the piece that it offers.

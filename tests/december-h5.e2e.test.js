@@ -85,7 +85,7 @@ test('HO-12: Publish opens on its first tab for a writer with no @name, and on t
   var ctx = open(server);
   try {
     await ready(ctx);
-    assert.match($(ctx, 'publishModalBtn').getAttribute('title'), /^Publish to your blog, LinkedIn or a Write_On page \((Ctrl\+Shift\+B|⇧⌘B)\)$/, 'the button names the third place, its shortcut still at the end');
+    assert.match($(ctx, 'publishModalBtn').getAttribute('title'), /^Publish to your blog, LinkedIn or a drafti.ng page \((Ctrl\+Shift\+B|⇧⌘B)\)$/, 'the button names the third place, its shortcut still at the end');
     await openPublish(ctx);
     assert.equal(tab(ctx), 'File', 'no @name, no page: the tab that needs no set-up (FW-13)');
     $(ctx, 'pubTabPage').click();
@@ -329,7 +329,7 @@ test('HO-13: an address the server refuses is said under its field; any other fa
     server.down = true;
     type(ctx, 'pageNewSlugInput', 'damp-walls');
     await press(ctx, 'pagePublishBtn');
-    assert.match($(ctx, 'pagePublishResult').textContent, /Can’t reach Write_On’s server/);
+    assert.match($(ctx, 'pagePublishResult').textContent, /Can’t reach drafti.ng’s server/);
     assert.equal(hidden(ctx, 'pageNewSlugProblem'), true);
     server.down = false;
     await press(ctx, 'pagePublishBtn');

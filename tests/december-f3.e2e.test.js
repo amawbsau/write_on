@@ -141,7 +141,7 @@ test('the first launch offers the tour and the sample in one line, named for a s
   assert.equal(line.textContent.replace(/\s+/g, ' ').trim(), 'New here? Take the tour · Open the sample draft ×');
   assert.equal($(ctx, 'startOfferSampleBtn').getAttribute('aria-label'), 'Open the sample draft');
   assert.equal(line.getAttribute('role'), 'group');
-  assert.equal(line.getAttribute('aria-label'), 'New to Write_On');
+  assert.equal(line.getAttribute('aria-label'), 'New to drafti.ng');
   assert.equal($(ctx, 'startOfferCloseBtn').getAttribute('aria-label'), 'Close');
   assert.equal($(ctx, 'appRoot').contains(line), true, 'inside the app, so a dialog over it makes it inert');
   await appDom.closeApp(ctx.dom);

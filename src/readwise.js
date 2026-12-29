@@ -28,15 +28,15 @@
     bad_token: 'That doesn’t look like a Readwise access token: it is one line of letters and digits, with no spaces. Copy it again and try once more.',
     readwise_refused: 'Readwise refused this token. Copy it again from readwise.io/access_token and try once more.',
     readwise_busy: 'Readwise is asking for a pause. Wait a minute, then try again.',
-    readwise_unreachable: 'Write_On’s server couldn’t reach Readwise. Try again in a moment.',
+    readwise_unreachable: 'drafti.ng’s server couldn’t reach Readwise. Try again in a moment.',
     readwise_timeout: 'Readwise didn’t answer in time. Try again in a moment.',
-    readwise_failed: 'Readwise answered with something Write_On couldn’t read. Try again in a moment.',
+    readwise_failed: 'Readwise answered with something drafti.ng couldn’t read. Try again in a moment.',
     not_connected: 'Readwise isn’t connected. Connect it in Settings, Connections.',
     too_many_requests: 'Too many tries. Wait a minute, then try again.'
   };
 
   var EMPTY = 'Paste your Readwise access token first.';
-  var OFFLINE = 'Can’t reach Write_On’s server.'; // no "try again": the app retries (DR12)
+  var OFFLINE = 'Can’t reach drafti.ng’s server.'; // no "try again": the app retries (DR12)
 
   var KEPT = 'Kept on the server, encrypted. Never sent back to this page. Disconnect removes it';
 

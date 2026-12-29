@@ -90,7 +90,7 @@ test('a writer keeps their codes as a file and on paper, names their pages, prev
   var download = await downloading;
   assert.equal(download.suggestedFilename(), 'write-on-recovery-codes-localhost-hazel-marsh.txt');
   var file = fs.readFileSync(await download.path(), 'utf8');
-  assert.match(file, /^Write_On recovery codes\nFor Hazel Marsh at localhost:\d+\nMade \d+ [A-Z][a-z]{2} \d{4}\n\nEach code signs you in once/);
+  assert.match(file, /^drafti.ng recovery codes\nFor Hazel Marsh at localhost:\d+\nMade \d+ [A-Z][a-z]{2} \d{4}\n\nEach code signs you in once/);
   codes.forEach(function (code, i) { assert.ok(file.indexOf((i + 1) + '. ' + code + '\n') !== -1, 'code ' + (i + 1)); });
   assert.equal(w.seen.requests.length, asked, 'the file is made in the page: nothing is sent');
 
@@ -107,7 +107,7 @@ test('a writer keeps their codes as a file and on paper, names their pages, prev
   });
   assert.deepEqual(paper, ['accountCodesSheet'], 'on paper: the sheet and nothing else');
   var sheet = await page.locator('#accountCodesSheet').innerText();
-  assert.match(sheet, /Write_On recovery codes/);
+  assert.match(sheet, /drafti.ng recovery codes/);
   assert.match(sheet, /For Hazel Marsh at localhost/);
   assert.match(sheet, /Each code signs you in once if you lose your passkey/);
   codes.forEach(function (code) { assert.ok(sheet.indexOf(code) !== -1, code); });
@@ -146,7 +146,7 @@ test('a writer keeps their codes as a file and on paper, names their pages, prev
   var shown = await frameTexts(w);
   assert.ok(shown.indexOf('On walking') !== -1, 'the title: ' + shown.join(' | '));
   assert.ok(shown.indexOf('A side note in the margin.') !== -1, 'the side note');
-  assert.ok(shown.indexOf('Published with Write_On.') !== -1, 'the page\'s own foot');
+  assert.ok(shown.indexOf('Published with drafti.ng.') !== -1, 'the page\'s own foot');
   assert.ok(shown.some(function (t) { return /^\d+ [A-Z][a-z]+ \d{4}$/.test(t); }), 'before an @name the byline is the date');
   var desk = await noteAndText(w);
   assert.ok(desk.note && desk.note.x > desk.text.right - 1, 'as on a desk, the side note sits in the margin: ' + JSON.stringify(desk));

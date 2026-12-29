@@ -12,7 +12,7 @@
 
   var UNREAD = 'Not read from the server yet.';
   var SOURCE_OPEN = 'Source is open: leave it, and what you typed there is synced with the rest.';
-  var NOT_NOW = 'Not just now: another window of Write_On is busy with your drafts. Try again in a moment.';
+  var NOT_NOW = 'Not just now: another window of drafti.ng is busy with your drafts. Try again in a moment.';
 
   function counted(n, one, many) {
     return n + ' ' + (n === 1 ? one : many);

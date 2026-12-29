@@ -50,7 +50,7 @@ test('where a draft went, in words, for every way out the app has', function () 
     'tex-tufte-book': 'saved as LaTeX', 'tex-tufte-handout': 'saved as LaTeX', 'critic-md': 'saved as CriticMarkup',
     pdf: 'saved as PDF', 'share-docx': 'shared as Word', 'share-clean-md': 'shared as Markdown',
     'copy-text': 'copied as text', 'clean-md-copy': 'copied as Markdown', 'linkedin-copy': 'copied for LinkedIn',
-    linkedin: 'posted to LinkedIn', ghost: 'published to your blog', page: 'published as a Write_On page'
+    linkedin: 'posted to LinkedIn', ghost: 'published to your blog', page: 'published as a drafti.ng page'
   };
   Object.keys(said).forEach(function (kind) { assert.equal(Finish.where(kind), said[kind], kind); });
   assert.equal(Finish.where('working-md'), '', 'saving the working file is not a way out');
@@ -84,7 +84,7 @@ test('the message after a way out says what was saved, copied or sent, and how l
   assert.equal(Finish.said({ kind: 'linkedin' }, 342), 'Posted to LinkedIn · 342 words');
   assert.equal(Finish.said({ kind: 'ghost', name: 'blog.example' }, 342), 'Published to blog.example · 342 words');
   assert.equal(Finish.said({ kind: 'ghost' }, 342), 'Published to your blog · 342 words');
-  assert.equal(Finish.said({ kind: 'page' }, 342), 'Published as a Write_On page · 342 words');
+  assert.equal(Finish.said({ kind: 'page' }, 342), 'Published as a drafti.ng page · 342 words');
   assert.equal(Finish.said({ kind: 'drafts-zip' }, 342), '', 'nothing to say for what is no way out');
 });
 

@@ -74,7 +74,7 @@ test('a key kept for the chosen provider reads as ready: no empty key box, a tic
   await click(ctx, 'settingsTab-ai');
   assert.equal(hidden(ctx, 'aiModelRow'), false, 'the model row stays');
   assert.equal(hidden(ctx, 'aiKeyRow'), true, 'opening Settings keeps it ready');
-  assert.match($(ctx, 'aiKeysNote').textContent, /Keys kept on your account are encrypted on Write_On’s server and never sent back to this page/);
+  assert.match($(ctx, 'aiKeysNote').textContent, /Keys kept on your account are encrypted on drafti.ng’s server and never sent back to this page/);
   assert.doesNotMatch($(ctx, 'aiKeysNote').textContent, /kept for this tab only/);
   await appDom.closeApp(ctx.dom);
 });
