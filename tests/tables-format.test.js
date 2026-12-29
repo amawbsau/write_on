@@ -112,9 +112,9 @@ test('clean Markdown: a pipe table, its cells\' takes settled and ghosts gone', 
 
 test('CriticMarkup: the table with each cell\'s takes marked; a ghosted table shows nothing but its tag', function () {
   var doc = parse('| {Name || >Who} | Role |\n|---|---|\n| Ada | Engineer |\n');
-  assert.equal(Critic.markdown(doc, Core), '| {~~Name~>Who~~}{>>wo:take 2/2 1608k1<<} | Role |\n|---|---|\n| Ada | Engineer |\n\n{>>wo:all take 1 9nwz1n<<}\n');
+  assert.equal(Critic.markdown(doc, Core), '| {~~Name~>Who~~}{>>wo:take 2/2 1608k1<<} | Role |\n|---|---|\n| Ada | Engineer |\n\n{>>wo:all take 1 9nwz1n 4426fd<<}\n');
   doc.blocks[0].ghosted = true;
-  assert.match(Critic.markdown(doc, Core), /^\{>>wo:hidden [0-9a-z]{6} 0:[^<{}|]*<<\}\n\n\{>>wo:all hidden 1 \w{6}<<\}\n$/);
+  assert.match(Critic.markdown(doc, Core), /^\{>>wo:hidden [0-9a-z]{6} 0:[^<{}|]*<<\}\n\n\{>>wo:all hidden 1 \w{6} \w{6}<<\}\n$/);
 });
 
 test('Word: a real table, its heading row marked, alignment kept, a paragraph after it', function () {

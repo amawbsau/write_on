@@ -138,7 +138,7 @@ test('clean Markdown keeps Pandoc\'s syntax and carries the BibTeX in its sectio
 
 test('CriticMarkup keeps the syntax', function () {
   var doc = parse('A {first || >second} take [@smith2020, p. 12] and @doe2019.\n' + SECTION);
-  assert.equal(Critic.markdown(doc, Core), 'A {~~first~>second~~}{>>wo:take 2/2 6a77xv<<} take [@smith2020, p. 12] and @doe2019.\n\n{>>wo:all take 1 baump2<<}\n');
+  assert.equal(Critic.markdown(doc, Core), 'A {~~first~>second~~}{>>wo:take 2/2 6a77xv<<} take [@smith2020, p. 12] and @doe2019.\n\n{>>wo:all take 1 baump2 e9iczq<<}\n');
 });
 
 test('LaTeX: natbib\'s commands and a bibliography from references.bib', function () {

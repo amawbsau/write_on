@@ -21,7 +21,6 @@
   var Own = root.WriteOnCriticOwn || require('./critic-own.js');
   var Plain = root.WriteOnCriticPlain || require('./critic-plain.js');
   var Read = root.WriteOnCriticRead || require('./critic-read.js');
-  var Tables = root.WriteOnTables || require('./tables.js');
   var Tags = root.WriteOnCriticTags || require('./critic-tags.js');
   var Marks = root.WriteOnReviewMarks || require('./review-marks.js');
   var KEEP = ['fullwidth', 'indent', 'start', 'lang'];
@@ -146,11 +145,6 @@
     return [text ? shell(b, b.type, text) : hidden(b, Core)];
   }
 
-  /** A table as its cells settle, no mark in it: its tag has the rest. */
-  function settledTable(raw, Core) {
-    return Tables.map(raw, function (cell) { return Core.resolveInlineClean(cell); });
-  }
-
   /** A table or a code block as it shows, line for line, and, where that doesn't say all of it, a tag on a line of its own. */
   function taggedWhole(b, Core) {
     var raw = b.variants[Math.max(0, Math.min(b.activeVariant || 0, b.variants.length - 1))];
@@ -158,9 +152,8 @@
     var text = isTable ? taggedText(raw, Core) : raw;
     var saysAll = isTable ? Own.tidy(Own.restore(text, Core).text) === raw : !EDGES_IN_CODE.test(raw + (b.lang || ''));
     if (saysAll && b.variants.length === 1) return [shell(b, b.type, text)];
-    var shown = shell(b, b.type, isTable ? settledTable(raw, Core) : raw);
-    var tag = Tags.write({ kind: 'block' }, [Core.formatBlockWithPrefix(b.type, shown.text, null, b)], written(b, Core));
-    return [shown, { id: b.id, type: 'p', text: tag, fullwidth: b.fullwidth }];
+    var shown = Own.shownOf(b, Core);
+    return [shell(b, b.type, isTable ? shown : raw), { id: b.id, type: 'p', text: Tags.write({ kind: 'block' }, [], written(b, Core)), fullwidth: b.fullwidth }];
   }
 
   /** A paragraph's, heading's or item's words. One with none has nothing to show, but a heading or an item is still there. */

@@ -36,9 +36,9 @@ function settled(md, taken) {
 }
 function counts(review) { return [review.changes, review.comments, review.plain, review.loose]; }
 
-/** A text whose blank lines are one each: how many there are, between blocks, says nothing. */
+/** A text whose blank lines are one each, and no fence of a code block: a mark moved is in one of those where the writer's pieces were tagged. */
 function lined(text) {
-  return String(text).replace(/\n{2,}/g, '\n\n').trim();
+  return String(text).replace(/^`{3,}$/gm, '').replace(/\n{2,}/g, '\n\n').trim();
 }
 
 /** The same drafts with no notes in the outline. */
@@ -355,7 +355,6 @@ test('tags that don\'t add up are said: one missing, one twice, or the last one 
   });
   assert.match(Read.words(read(file.replace(hidden, '')), 0, false), /1 ghosted code block, table or rule/);
   assert.match(Read.words(read(file.replace(hidden, '').replace('End', '{++The ++}End')), 0, false), /your own takes and ghosted words too/, 'and the honest sentence is back');
-  assert.equal(Read.found(Read.read(file.replace(/\{>>wo:all.*/, ''), Core, true)), false, 'part of a file pasted is no fault');
   var moved = file.replace(hidden + '\n\n', '').replace(/(\n\n\{>>wo:all)/, '\n\n' + hidden + '$1');
   assert.equal(Read.found(read(moved)), false, 'one block put after another adds up');
 });
@@ -383,7 +382,91 @@ test('the export reads itself back: what wouldn\'t come back goes out untagged, 
   }
   var some = between('ul', '{~~-~>w2`~~}-{++```\nw3\n```++}-\n- w1\n{>>w4 | w5<<}:::\n{~~\n\n~>w6 } w7~~}The end.');
   assert.equal(some.fell, 'some');
-  assert.match(some.text, /wo:take[^]*wo:take[^]*\{>>wo:all take 2, untagged 1 \w{6}<<\}\n$/);
+  assert.match(some.text, /wo:take[^]*wo:take[^]*\{>>wo:all take 2, untagged 1 \w{6} \w{6}<<\}\n$/);
   assert.deepEqual([read(some.text).told, read(some.text).tally], [false, null], 'the notice keeps its honest sentence, and the tags add up');
   assert.equal(between('p', 'a {b || c}\n\n```\nx').fell, 'all');
+});
+
+/* What a second check found ---------------------------------------------------------------------- */
+
+test('a reviewer\'s mark on the mark of a tagged line is counted, every letter of it kept, and the line is the writer\'s', function () {
+  [['# ', '{--# --}'], ['# ', '{~~# ~>## ~~}'], ['- ', '{==- ==}{>>why?<<}'], ['> ', '{--> --}'], ['2. ', '{--2. --}'], ['# ', '#{-- --}']].forEach(function (c) {
+    var md = 'Before.\n\n:::ghost\n' + c[0] + 'Gone\n:::';
+    var review = read(edited(md, c[0] + '{--Gone', c[1] + '{--Gone'));
+    assert.equal(lined(review.text).indexOf(Core.writeBlocks(blocksOf(md))), 0, review.text);
+    assert.ok(review.text.indexOf(c[1]) !== -1, 'its letters: ' + review.text);
+    assert.equal(review.plain, c[1].split('{').length - 1);
+    assert.equal(Read.found(review), true);
+  });
+});
+
+test('a table or code block with a tag of its own is always the writer\'s again, and what stood there is at the end', function () {
+  var table = 'Top.\n\n:::alt [2]\n| a | b |\n|---|---|\n| c {d || >e} | f |\n---\n| g | h |\n|---|---|\n| i | j |\n:::\n\nEnd.';
+  var code = 'Top.\n\n```\none {++ a\ntwo\n```\n\nEnd {a || b}.';
+  var tagOf = /\n\n\{>>wo:block[^<]*<<\}/;
+  [
+    [table, function (t) { return t.replace('| g |', '{>>why?<<}\n| g |'); }],
+    [table, function (t) { return t.replace('| i | j |', '| i | j |\n{>>why?<<}'); }],
+    [table, function (t) { return t.replace('| i | j |', '{++| x | y |++}\n| i | j |'); }],
+    [table, function (t) { return t.replace('| i | j |', '| i | new |'); }],
+    [table, function (t) { return t.replace('| g |', '{--| g |').replace(/(wo:block[^<]*<<\})/, '$1--}'); }],
+    [table, function (t) { var tag = tagOf.exec(t)[0]; return t.replace(tag, '').replace('End.', 'End.' + tag); }],
+    [table, function (t) { return t.replace('| g | h |\n|---|---|\n| i | j |\n\n', ''); }],
+    [code, function (t) { return t.replace('two', '{>>why?<<}\ntwo'); }],
+    [code, function (t) { return t.replace('two', 'two {>>why?<<}'); }],
+    [code, function (t) { return t.replace('two', '{++and++}\ntwo'); }]
+  ].forEach(function (c, i) {
+    var sent = c[1](exported(c[0]));
+    assert.notEqual(sent, exported(c[0]));
+    var review = read(sent);
+    assert.equal(review.text.indexOf('wo:'), -1, i + ': ' + review.text);
+    var mine = Core.writeBlocks([blocksOf(c[0])[1]]);
+    assert.equal(review.text.split(mine).length, 2, i + ', once: ' + review.text);
+    assert.equal(blocksOf(review.text).filter(function (b) { return b.type === 'table'; }).length, c[0] === table ? 1 : 0, i + ', no other live');
+    assert.ok(i === 5 || Read.found(review), String(i));
+  });
+  assert.match(Read.words(read(exported(table).replace('| i | j |', '| i | new |')), 0, false), /didn’t fit its tag/);
+});
+
+test('hidden blocks stand where their tags do; part of an export pasted is said to be that', function () {
+  var file = exported(':::ghost\n---\n:::\n\nOne.\n\n:::ghost\n```\nx\n```\n:::');
+  var tags = file.match(/\{>>wo:hidden[^<]*<<\}/g);
+  var swapped = file.replace(tags[0], 'X').replace(tags[1], tags[0]).replace('X', tags[1]);
+  assert.deepEqual(blocksOf(read(swapped).text).map(function (b) { return b.type; }), ['code', 'p', 'hr']);
+  var pasted = Read.read(exported('A {b || >c} d').replace(/\n\n\{>>wo:all.*\n/, ''), Core, true);
+  assert.equal(pasted.text, 'A {b || >c} d');
+  assert.equal(Read.found(pasted), true);
+  assert.match(Read.words(pasted, 0, true), /part of an export of yours.*pieces of your own/);
+});
+
+test('a closing tag the writer typed is words, left and counted', function () {
+  var typed = 'Mine {>>wo:all ghost 1 abcdef<<} here.\n';
+  assert.deepEqual([read(typed).text, read(typed).plain], [typed, 1]);
+});
+
+test('a mark moved from round a piece never leaves the writer\'s words in the draft twice', function () {
+  var file = exported('1. one\n2. two {a || >b} x\n3. three').replace('2. two', '{==2. two').replace(' x', '==} x');
+  var live = blocksOf(read(file).text).filter(function (b) { return b.type !== 'code'; });
+  assert.equal(live.map(function (b) { return b.variants.join(); }).join().split('two').length, 2, read(file).text);
+});
+
+test('a fence of the writer\'s broken by hand costs the tags after it nothing', function () {
+  var md = '```\none\n```\n\n:::alt\n```\nb {++\n```\n---\n```\nc\n```\n:::\n\nA {b || c} d.';
+  var review = read(exported(md).replace('b {++\n```', 'b {++\n```mine'));
+  assert.equal(review.text.indexOf('wo:'), -1, review.text);
+  assert.match(review.text, /:::alt\n```\nb \{\+\+\n```\n---\n```\nc\n```\n:::[^]*A \{b \|\| c\} d\./);
+});
+
+test('a mark that opens in a line\'s own mark and ends after the tag is counted, and goes whole', function () {
+  [['#{== ', '==}'], ['#{-- ', '--}'], ['#{~~ ', '~>new~~}'], ['-{-- ', '--}']].forEach(function (c) {
+    var md = ':::ghost\n' + c[0][0] + ' Gone\n:::\n\nx';
+    var review = read(exported(md).replace(c[0][0] + ' ', c[0]).replace(/(wo:ghosted \w+<<\})/, '$1' + c[1]));
+    assert.equal(lined(review.text), lined(md + '\n\n' + c[0] + '{--Gone--}' + c[1]), review.text);
+    assert.deepEqual([review.plain, Read.found(review)], [1, true]);
+  });
+});
+
+test('a ghost after a backslash of the writer\'s hides no mark round it', function () {
+  var review = read(exported('One two\\{~~three~~} four').replace('two', '{~~two').replace(' four', ' four~>new~~}'));
+  assert.ok(Read.found(review) && review.changes + review.plain === 1, JSON.stringify(review));
 });

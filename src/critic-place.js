@@ -171,7 +171,9 @@
       });
     }
     var found = null;
-    [typed, Formats.fence(typed)].some(function (text, i) {
+    // With the writer's own pieces in the text, words left twice are never both the draft's: the second is in a code block.
+    [all.once && oldOf(all.src, u).trim() ? null : typed, Formats.fence(typed)].some(function (text, i) {
+      if (text === null) return false;
       return places.some(function (at) {
         var lines = '\n\n' + text + '\n\n';
         if (fits(at, lines, i === 1)) found = { at: at, text: lines, fenced: i === 1 };

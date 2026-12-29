@@ -239,18 +239,22 @@
     return Core.parseWorkingMarkdown(text).blocks;
   }
 
-  /** Whether a table's own cells hold every piece and note of the block, none cut in two by a pipe. */
+  /** Whether a table's own cells hold every piece and note of the block, none cut in two by a pipe, in each of its takes. */
   function cellsHold(block, Core) {
     function held(md) { return Core.parseInlineTokens(md).filter(function (tok) { return tok.kind !== 'text'; }).length; }
-    if (block.type !== 'table') return true;
-    var cells = Tables.parse(block.variants[0]).rows.reduce(function (all, row) { return all.concat(row); }, []);
-    return cells.reduce(function (n, cell) { return n + held(cell); }, 0) === held(block.variants[0]);
+    return block.type !== 'table' || block.variants.every(function (md) {
+      var cells = Tables.parse(md).rows.reduce(function (all, row) { return all.concat(row); }, []);
+      return cells.reduce(function (n, cell) { return n + held(cell); }, 0) === held(md);
+    });
   }
 
-  /** Whether no note of the reviewer's is a cell of its own, after a row's last pipe: `block` still has the marks round those. */
+  /** Whether no note of the reviewer's is a cell of its own, after a row's last pipe, nor in the dashes that make it a table, in any take: `block` still has the marks round those. */
   function rowsHold(block) {
-    return block.type !== 'table' || block.variants[0].indexOf(Marks.NOTE) === -1 || block.variants[0].split('\n').every(function (line) {
-      return (Tables.rowCells(line) || []).length === (Tables.rowCells(line.replace(NOTES, '')) || []).length;
+    return block.type !== 'table' || block.variants.every(function (md) {
+      if (md.indexOf(Marks.NOTE) === -1) return true;
+      return Tables.isTable(Marks.strip(md)) === Tables.isTable(md.replace(NOTES, '')) && md.split('\n').every(function (line) {
+        return (Tables.rowCells(line) || []).length === (Tables.rowCells(line.replace(NOTES, '')) || []).length;
+      });
     });
   }
 
@@ -615,9 +619,9 @@
   }
 
   /** The body read: { out, made, comments, plain, moved, far, fell }. */
-  function readBody(body, tail, Core) {
+  function readBody(body, tail, Core, once) {
     var found = CriticMarks.find(body);
-    var s = { src: body, units: [], apart: false, side: 'old', closely: false, spent: { letters: 0 }, fences: found.fences, Core: Core };
+    var s = { src: body, units: [], apart: false, side: 'old', closely: false, once: once, spent: { letters: 0 }, fences: found.fences, Core: Core };
     var open = found.unclosed.filter(function (m) { return !m.held; });
     var units = s.units = unitsOf(body, found.marks, heldByOwn(body, found.marks, Core))
       .concat(open.map(function (m) { return unitOf(m, true, []); })).sort(function (a, b) { return a.start - b.start; });
@@ -641,14 +645,14 @@
   }
 
   /** A text with a reviewer's marks as the working .md has them, as read() gives it, the writer's own pieces already in it as that has them. */
-  function readMarks(raw, Core) {
+  function readMarks(raw, Core, tagged) {
     var as = { text: raw, marked: raw, changes: 0, comments: 0, plain: 0, moved: 0, far: '', unsafe: false, fell: '', wordings: WORDINGS.test(raw) };
     if (!OPENER.test(raw)) return as;
     var given = raw.replace(/\r\n?/g, '\n');
     if (STANDS_IN.test(given)) return Object.assign(as, { plain: marksIn(given) });
     var parts = MdSections.sections(given);
     var tail = given.slice(parts.body.length);
-    var s = readBody(parts.body, tail, Core);
+    var s = readBody(parts.body, tail, Core, tagged);
     Object.assign(as, { changes: s.made, comments: s.comments, moved: s.moved, far: s.far, unsafe: s.fell === 'typed', fell: s.fell, plain: s.plain + marksIn(parts.overflow) + marksIn(parts.overflowNotes) });
     return s.out === parts.body ? as : Object.assign(as, { text: Marks.strip(s.out) + tail, marked: s.out + tail });
   }
@@ -664,8 +668,8 @@
    */
   function read(text, Core, pasted) {
     var own = CriticOwn.restore(String(text == null ? '' : text), Core, pasted);
-    var as = Object.assign(readMarks(own.text, Core), {
-      tags: own.tags, loose: own.tags - own.read, notes: [], sent: 0, tally: own.tally, told: own.tags > 0 && !own.tally && !own.untagged
+    var as = Object.assign(readMarks(own.text, Core, own.read > 0), {
+      tags: own.tags, loose: own.tags - own.read, notes: [], sent: 0, remade: own.remade, tally: own.tally, told: own.tags > 0 && !own.tally && !own.untagged
     });
     if (!own.read) return as;
     if (own.notes.length) as.notes = CriticOwn.noted(blocksOf(as.text, Core), own.notes);
@@ -677,7 +681,7 @@
 
   /** Whether a reading found a reviewer's marks, or some of the writer's own gone: what is to be said. */
   function found(review) {
-    return review.changes + review.comments + review.plain > 0 || Boolean(review.tally);
+    return review.changes + review.comments + review.plain > 0 || Boolean(review.tally || review.remade);
   }
 
   /* In words ----------------------------------------------------------------------------------- */
@@ -716,12 +720,21 @@
 
   /** The notice's first words where there is no change or comment to count. */
   function startWords(review, pasted) {
-    return (pasted ? 'What you pasted' : 'This file') + (review.tally && !review.plain ? ' is an export of yours, changed since.' : ' has a reviewer’s kind of marks in it.');
+    var is = review.plain || !(review.tally || review.remade) ? ' has a reviewer’s kind of marks in it.' :
+      review.tally && review.tally.wrote === null ? ' is part of an export of yours.' : ' is an export of yours, changed since.';
+    return (pasted ? 'What you pasted' : 'This file') + is;
   }
 
   function sentWords(n) {
     if (!n) return '';
     return n === 1 ? ' One that was inside a piece of your own is there with the words it stood in.' : ' ' + n + ' that were inside pieces of your own are there with the words they stood in.';
+  }
+
+  /** Said of tables and code blocks that were put back from their tags. */
+  function remadeWords(n) {
+    if (!n) return '';
+    return ' ' + (n === 1 ? '1 table or code block of yours didn’t fit its tag any more: it is' : n + ' tables or code blocks of yours didn’t fit their tags any more: they are') +
+      ' as you had ' + (n === 1 ? 'it' : 'them') + ', and what stood there, if anything did, is in a code block at the end.';
   }
 
   /** Said where the tags of the writer's own pieces don't add up to those the export wrote: none is ever missing, or there twice, in silence. */
@@ -732,7 +745,7 @@
       gone.hidden && plural(gone.hidden, 'ghosted code block, table or rule').replace(/(block|table|rule)s$/, '$1'),
       gone.block && 'the other takes of ' + plural(gone.block, 'table or code block')
     ].filter(Boolean).join(' and ');
-    var said = tally.wrote === null ? ' The last line of your export, which says how many pieces of your own it has, is gone' :
+    var said = tally.wrote === null ? ' The last line of your export, which says how many pieces of your own it has, is not here' :
       ' Your export tagged ' + tally.wrote + ' pieces of your own, and ' + (tally.has === tally.wrote ? 'not the same ones are' : tally.has + (tally.has === 1 ? ' tag is' : ' tags are')) + ' here';
     return said + ', so some may be missing, there twice, or counted as changes.' + (lost ? ' Not here: ' + lost + '.' : '');
   }
@@ -770,7 +783,7 @@
     said += changeWords(is, unsure) + commentWords(is);
     if (review.plain) said += ' ' + plural(review.plain, 'mark') + ' couldn’t be read, so ' + (review.plain === 1 ? 'it is' : 'they are') + ' in the text as typed.';
     if (review.plain) said += looseWords(review.loose);
-    return said + movedWords(review.moved, review.plain, review.far) + sentWords(review.sent) + tallyWords(review.tally);
+    return said + movedWords(review.moved, review.plain, review.far) + sentWords(review.sent) + remadeWords(review.remade) + tallyWords(review.tally);
   }
 
   function leftWords(which, n, why) {
