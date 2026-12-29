@@ -261,7 +261,7 @@ function bringWindowForward() {
 function readForPage(filePath, readingOnly) {
   var content;
   try {
-    content = fs.readFileSync(filePath, 'utf8');
+    content = diskCheck.withoutMark(fs.readFileSync(filePath, 'utf8'));
   } catch (err) {
     var failure = ipcGuard.fileFailure(err, filePath);
     if (recentFiles.isGone(failure)) keepRecent(recentFiles.remove(recentList(), filePath, FOLDS_CASE));

@@ -27668,7 +27668,8 @@ module.exports = {
   /** A working .md as a draft. opts.asBefore reads it as 1.0.0 did, only to tell whether a draft kept then has the same words (ADR 0074). */
   function parseWorkingMarkdown(mdText, opts) {
     var o = opts || {};
-    var sections = MdSections.sections(String(mdText == null ? '' : mdText).replace(/\r\n/g, '\n'));
+    // A byte-order mark at the start (a paste can bring one) is not a word: with it, a first list would read as a paragraph.
+    var sections = MdSections.sections(String(mdText == null ? '' : mdText).replace(/^\ufeff/, '').replace(/\r\n/g, '\n'));
     var parsedBody = parseBodyBlocks(MdImport.resolveReferences(sections.body), { stack: [], titled: false, asBefore: o.asBefore });
     var blocks = parsedBody.blocks.length > 0 ? Formats.settleStarts(parsedBody.blocks) : [createBlock('p', [''])];
     var inferredTitle = parsedBody.explicitTitle || o.title || inferTitleFromBlocks(blocks);
