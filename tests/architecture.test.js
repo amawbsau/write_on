@@ -149,6 +149,7 @@ var LOGIC_MODULES = {
   'src/tour.js': [],
   'src/tutorial.js': [],
   'src/full-screen.js': [],
+  'src/boot.js': [], // the document and the window are passed in (the page before its script, stream #21)
   'src/typing-pause.js': [], // setTimeout and clearTimeout are passed in (ED-03)
   'src/backups.js': [],
   'src/typewriter.js': [],

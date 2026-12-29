@@ -7,6 +7,9 @@
 (function () {
   'use strict';
 
+  // The script has arrived: the template's "Loading" note gives way to the page drawn below (src/boot.js).
+  if (typeof document !== 'undefined') globalThis.WriteOnBoot.start(document, window);
+
   var Bytes = globalThis.WriteOnBytes;
   var Core = globalThis.WriteOnCore;
   var AiProviders = globalThis.WriteOnAiProviders;

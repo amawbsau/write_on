@@ -37,21 +37,21 @@ test('reads each setting from its variable', function () {
     WRITE_ON_AI_KEYS: aiKeys,
     PORT: '3000',
     HOST: '0.0.0.0',
-    WRITE_ON_ORIGIN: 'https://keepwriti.ng',
+    WRITE_ON_ORIGIN: 'https://drafti.ng',
     WRITE_ON_PAGE: '/srv/write_on.html',
     WRITE_ON_DRAWING: '/srv/drawing',
     WRITE_ON_DATA_DIR: '/var/lib/write_on',
     WRITE_ON_TRUST_PROXY: '1',
     WRITE_ON_PDF_SOCKET: '/run/write_on-pdf/pdf.sock',
-    WRITE_ON_PAGES_DOMAIN: 'keepwriti.ng',
+    WRITE_ON_PAGES_DOMAIN: 'drafti.ng',
     WRITE_ON_PROVIDER_PORT: '8081',
     NODE_ENV: 'production'
   });
   assert.deepEqual(config, {
     port: 3000,
     host: '0.0.0.0',
-    origin: 'https://keepwriti.ng',
-    rpId: 'keepwriti.ng',
+    origin: 'https://drafti.ng',
+    rpId: 'drafti.ng',
     page: '/srv/write_on.html',
     drawing: '/srv/drawing',
     dataDir: '/var/lib/write_on',
@@ -65,7 +65,7 @@ test('reads each setting from its variable', function () {
     draftKeys: require('../lib/encryption.js').parseKeys(keys),
     aiKeys: require('../lib/encryption.js').parseKeys(aiKeys, 'WRITE_ON_AI_KEYS'),
     pdfSocket: '/run/write_on-pdf/pdf.sock',
-    pages: { domain: 'keepwriti.ng', mode: 'per-host', entrypoint: 'websecure', resolver: 'letsencrypt', service: 'write_on@docker' },
+    pages: { domain: 'drafti.ng', mode: 'per-host', entrypoint: 'websecure', resolver: 'letsencrypt', service: 'write_on@docker' },
     providerPort: 8081
   });
 });
@@ -85,7 +85,7 @@ test('the local origin follows the port', function () {
 });
 
 test('the origin loses a trailing slash and is kept in lower case', function () {
-  assert.equal(loadConfig({ WRITE_ON_ORIGIN: 'https://KeepWriti.NG/' }).origin, 'https://keepwriti.ng');
+  assert.equal(loadConfig({ WRITE_ON_ORIGIN: 'https://Drafti.NG/' }).origin, 'https://drafti.ng');
 });
 
 test('a port that is not a whole number from 0 to 65535 is refused', function () {
@@ -99,19 +99,19 @@ test('port 0 asks for any free port (the tests use it)', function () {
 });
 
 test('an origin that is not a bare http(s) origin is refused', function () {
-  ['keepwriti.ng', 'ftp://keepwriti.ng', 'https://keepwriti.ng/app', 'https://keepwriti.ng?x=1', 'https://user@keepwriti.ng'].forEach(function (origin) {
+  ['drafti.ng', 'ftp://drafti.ng', 'https://drafti.ng/app', 'https://drafti.ng?x=1', 'https://user@drafti.ng'].forEach(function (origin) {
     assert.throws(function () { loadConfig({ WRITE_ON_ORIGIN: origin }); }, /WRITE_ON_ORIGIN must be an origin/, origin);
   });
 });
 
 test('passkeys need HTTPS: plain http is allowed only for localhost', function () {
-  assert.throws(function () { loadConfig({ WRITE_ON_ORIGIN: 'http://keepwriti.ng' }); }, /WRITE_ON_ORIGIN must use https/);
+  assert.throws(function () { loadConfig({ WRITE_ON_ORIGIN: 'http://drafti.ng' }); }, /WRITE_ON_ORIGIN must use https/);
   assert.equal(loadConfig({ WRITE_ON_ORIGIN: 'http://127.0.0.1:8080' }).origin, 'http://127.0.0.1:8080');
 });
 
 test('in production the origin, the data directory and the drafts keys must be set, not assumed', function () {
   assert.throws(function () { loadConfig({ NODE_ENV: 'production' }); }, /WRITE_ON_ORIGIN must be set in production/);
-  assert.throws(function () { loadConfig({ NODE_ENV: 'production', WRITE_ON_ORIGIN: 'https://keepwriti.ng' }); }, /WRITE_ON_DATA_DIR must be set in production/);
+  assert.throws(function () { loadConfig({ NODE_ENV: 'production', WRITE_ON_ORIGIN: 'https://drafti.ng' }); }, /WRITE_ON_DATA_DIR must be set in production/);
   assert.throws(function () { loadConfig({ NODE_ENV: 'production' }); }, /WRITE_ON_DRAFT_KEYS must be set in production/);
 });
 
@@ -126,7 +126,7 @@ test('bad drafts keys are reported with the other problems, without the key itse
 });
 
 test('passkeys are bound to the origin\'s host name', function () {
-  assert.equal(loadConfig({ WRITE_ON_ORIGIN: 'https://keepwriti.ng' }).rpId, 'keepwriti.ng');
+  assert.equal(loadConfig({ WRITE_ON_ORIGIN: 'https://drafti.ng' }).rpId, 'drafti.ng');
   assert.equal(loadConfig({ WRITE_ON_ORIGIN: 'http://localhost:9000' }).rpId, 'localhost');
 });
 
@@ -152,7 +152,7 @@ test('every problem is reported at once', function () {
 });
 
 test('in production the AI keys\' own key must be set; it is checked and never a drafts key', function () {
-  var base = { NODE_ENV: 'production', WRITE_ON_ORIGIN: 'https://keepwriti.ng', WRITE_ON_DATA_DIR: '/var/lib/write_on', WRITE_ON_DRAFT_KEYS: draftKey('d1') };
+  var base = { NODE_ENV: 'production', WRITE_ON_ORIGIN: 'https://drafti.ng', WRITE_ON_DATA_DIR: '/var/lib/write_on', WRITE_ON_DRAFT_KEYS: draftKey('d1') };
   assert.throws(function () { loadConfig(base); }, /WRITE_ON_AI_KEYS must be set in production/);
   var short = Buffer.alloc(8).toString('base64');
   assert.throws(function () { loadConfig(Object.assign({}, base, { WRITE_ON_AI_KEYS: 'a1:' + short })); }, function (err) {
@@ -177,30 +177,30 @@ test('writers\' subdomains are off until a pages domain is set', function () {
 });
 
 test('a pages domain turns them on, per-host by default, with Traefik\'s usual names', function () {
-  var config = loadConfig({ WRITE_ON_ORIGIN: 'https://keepwriti.ng', WRITE_ON_PAGES_DOMAIN: 'KeepWriti.ng', WRITE_ON_PROVIDER_PORT: '8081' });
-  assert.deepEqual(config.pages, { domain: 'keepwriti.ng', mode: 'per-host', entrypoint: 'websecure', resolver: 'letsencrypt', service: 'write_on@docker' });
+  var config = loadConfig({ WRITE_ON_ORIGIN: 'https://drafti.ng', WRITE_ON_PAGES_DOMAIN: 'Drafti.ng', WRITE_ON_PROVIDER_PORT: '8081' });
+  assert.deepEqual(config.pages, { domain: 'drafti.ng', mode: 'per-host', entrypoint: 'websecure', resolver: 'letsencrypt', service: 'write_on@docker' });
   assert.equal(config.providerPort, 8081);
 });
 
 test('the mode, entrypoint, resolver and service are read from their variables', function () {
   var config = loadConfig({
-    WRITE_ON_ORIGIN: 'https://app.keepwriti.ng', WRITE_ON_PAGES_DOMAIN: 'keepwriti.ng', WRITE_ON_PAGES_MODE: 'wildcard',
+    WRITE_ON_ORIGIN: 'https://app.drafti.ng', WRITE_ON_PAGES_DOMAIN: 'drafti.ng', WRITE_ON_PAGES_MODE: 'wildcard',
     WRITE_ON_PAGES_ENTRYPOINT: 'https', WRITE_ON_PAGES_RESOLVER: 'cloudflare', WRITE_ON_PAGES_SERVICE: 'write-on@file'
   });
-  assert.deepEqual(config.pages, { domain: 'keepwriti.ng', mode: 'wildcard', entrypoint: 'https', resolver: 'cloudflare', service: 'write-on@file' });
+  assert.deepEqual(config.pages, { domain: 'drafti.ng', mode: 'wildcard', entrypoint: 'https', resolver: 'cloudflare', service: 'write-on@file' });
   assert.equal(config.providerPort, null, 'no provider port: Traefik is told the hosts some other way');
 });
 
 test('the pages domain must be a bare host that is the origin\'s host or a parent of it', function () {
-  ['https://keepwriti.ng', 'keepwriti.ng:443', 'keepwriti.ng/x', '*.keepwriti.ng', 'keep_writi.ng', 'example.com', 'writi.ng.evil', 'ng', ' keepwriti.ng', '.keepwriti.ng'].forEach(function (domain) {
-    assert.throws(function () { loadConfig({ WRITE_ON_ORIGIN: 'https://keepwriti.ng', WRITE_ON_PAGES_DOMAIN: domain }); }, /WRITE_ON_PAGES_DOMAIN/, domain);
+  ['https://drafti.ng', 'drafti.ng:443', 'drafti.ng/x', '*.drafti.ng', 'keep_writi.ng', 'example.com', 'writi.ng.evil', 'ng', ' drafti.ng', '.drafti.ng'].forEach(function (domain) {
+    assert.throws(function () { loadConfig({ WRITE_ON_ORIGIN: 'https://drafti.ng', WRITE_ON_PAGES_DOMAIN: domain }); }, /WRITE_ON_PAGES_DOMAIN/, domain);
   });
-  assert.throws(function () { loadConfig({ WRITE_ON_ORIGIN: 'https://notkeepwriti.ng', WRITE_ON_PAGES_DOMAIN: 'keepwriti.ng' }); }, /WRITE_ON_PAGES_DOMAIN/);
+  assert.throws(function () { loadConfig({ WRITE_ON_ORIGIN: 'https://notdrafti.ng', WRITE_ON_PAGES_DOMAIN: 'drafti.ng' }); }, /WRITE_ON_PAGES_DOMAIN/);
   assert.equal(loadConfig({ WRITE_ON_PAGES_DOMAIN: 'localhost' }).pages.domain, 'localhost', 'locally, jane.localhost');
 });
 
 test('the mode is per-host or wildcard; the names are Traefik names; the provider port is its own', function () {
-  var on = { WRITE_ON_ORIGIN: 'https://keepwriti.ng', WRITE_ON_PAGES_DOMAIN: 'keepwriti.ng' };
+  var on = { WRITE_ON_ORIGIN: 'https://drafti.ng', WRITE_ON_PAGES_DOMAIN: 'drafti.ng' };
   assert.throws(function () { loadConfig(Object.assign({ WRITE_ON_PAGES_MODE: 'dns' }, on)); }, /WRITE_ON_PAGES_MODE/);
   assert.throws(function () { loadConfig(Object.assign({ WRITE_ON_PAGES_RESOLVER: 'a`)' }, on)); }, /WRITE_ON_PAGES_RESOLVER/);
   assert.throws(function () { loadConfig(Object.assign({ WRITE_ON_PAGES_ENTRYPOINT: '' }, on)); }, /WRITE_ON_PAGES_ENTRYPOINT/);

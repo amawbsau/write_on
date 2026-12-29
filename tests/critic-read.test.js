@@ -478,10 +478,16 @@ var LONG = {
   'tagged takes and ghosts': [1500, function (n) { return 'A {~~quick~>fast~~}{>>wo:take 2/2 fqtu3n<<} b {--very--}{>>wo:ghost 0x5hav<<}\n\n'.repeat(n); }],
   'tagged in one paragraph': [1000, function (n) { return 'A {~~quick~>fast~~}{>>wo:take 2/2 fqtu3n<<} b '.repeat(n); }],
   'an export of a draft with takes and ghosts': [500, function (n) { return globalThis.WriteOnCritic.markdown(globalThis.WriteOnCore.parseWorkingMarkdown('A {quick || >fast} b {~~very~~}\n\n'.repeat(n)), globalThis.WriteOnCore); }],
-  'tags alone': [300, function (n) { return '{--a '.repeat(n) + 'b--}{>>wo:ghost aaaaaa<<}\n\n{>>wo:block aaaaaa<<} '.repeat(n); }]
+  'tags alone': [300, function (n) { return '{--a '.repeat(n) + 'b--}{>>wo:ghost aaaaaa<<}\n\n{>>wo:block aaaaaa<<} '.repeat(n); }],
+  'takes over tags of blocks that are gone': [100, function (n) { return 'A {~~x~>y~~}{>>wo:take 2/2 aaaaaa<<}\n\n{>>wo:block aaaaaa<<}\n\n'.repeat(n); }],
+  'tags of blocks with takes that are gone': [100, function (n) { return 'A {++x++} b\n\n{>>wo:block aaaaaa 0::::alt%0a;8:b<<}\n\n'.repeat(n); }],
+  'tables changed over their tags': [60, function (n) { return '| a | b |\n|---|---|\n| c | {++d++} |\n\n{>>wo:block aaaaaa<<}\n\n'.repeat(n); }]
 };
+/** Those of them that are like a file a reviewer sends back: what each letter of any other may cost is said against the cheapest of these. */
+var ORDINARY = ['a mark in each paragraph', 'marks in one paragraph', 'tagged takes and ghosts', 'an export of a draft with takes and ghosts'];
+var MOST_A_LETTER = 40; // times that
 
-test('ten times as long a text takes some ten times the work, never a hundred, whatever is in it', function () {
+test('ten times as long a text takes some ten times the work, never a hundred, and no kind of text many times the work of another for its length', function () {
   // Work against work in the same process, so that a slow or busy machine decides nothing.
   function measure(Core, Read, LONG) {
     function work(md, times) {
@@ -495,21 +501,30 @@ test('ten times as long a text takes some ten times the work, never a hundred, w
       return least;
     }
     var grown = {};
+    var letter = {}; // the work for each letter of the long one
     Object.keys(LONG).forEach(function (kind) {
       var n = LONG[kind][0];
       var make = LONG[kind][1];
       work(make(n), 1); // the code warm
-      grown[kind] = work(make(10 * n), 2) / work(make(n), 4);
+      var long = make(10 * n);
+      var most = work(long, 2);
+      grown[kind] = most / work(make(n), 4);
+      letter[kind] = most / long.length;
     });
-    console.log(JSON.stringify(grown));
+    console.log(JSON.stringify({ grown: grown, letter: letter }));
   }
   var modules = ['core', 'critic-file'].map(function (name) { return 'require(' + JSON.stringify(require('node:path').join(__dirname, '..', 'src', name + '.js')) + ')'; });
   var long = '{' + Object.keys(LONG).map(function (kind) { return JSON.stringify(kind) + ': [' + LONG[kind][0] + ', ' + LONG[kind][1] + ']'; }).join(', ') + '}';
   var code = '(' + measure + ')(' + modules.concat(long).join(', ') + ')';
   // The time limit is only a guard against a hang, many times what a slow machine needs.
-  var grown = JSON.parse(require('node:child_process').execFileSync(process.execPath, ['-e', code], { encoding: 'utf8', timeout: 600000 }));
+  var measured = JSON.parse(require('node:child_process').execFileSync(process.execPath, ['-e', code], { encoding: 'utf8', timeout: 600000 }));
+  var grown = measured.grown;
+  var least = Math.min.apply(null, ORDINARY.map(function (kind) { return measured.letter[kind]; }));
+  if (process.env.CRITIC_DRAFTS) console.log(JSON.stringify({ least: least, measured: measured }));
   Object.keys(LONG).forEach(function (kind) {
     assert.ok(grown[kind] < 30, kind + ': ' + grown[kind].toFixed(1) + ' times the work'); // 2 to 14; 93 for the odd letters when each looked at all the rest
+    var times = measured.letter[kind] / least;
+    assert.ok(times < MOST_A_LETTER, kind + ': ' + times.toFixed(1) + ' times the work a letter'); // up to 11; some 100 for the tags alone when each looked at the 200 lines above it once for every one of them
   });
 });
 

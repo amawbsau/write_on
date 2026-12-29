@@ -11,6 +11,7 @@ var outPath = path.join(rootDir, 'write_on.html');
 
 // The app's scripts, in load order (KaTeX from node_modules comes first), one to a line, so that slices adding one don't clash.
 var SOURCE_SCRIPTS = [
+  'boot.js',
   'bytes.js',
   'transport.js',
   'links.js',
