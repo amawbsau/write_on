@@ -1,6 +1,6 @@
 # The polish list
 
-Status: shaped (item 1); items 2 and 3 are not shaped yet. Comes last: after the cut and the new pieces.
+Status: waiting. The owner (29 December): "come back to me to shape the polish list once the rest is done, and I've used the revised app". Item 1 is shaped; items 2 and 3 are not. Not bet on.
 
 ## 1. A lighter third-level bullet
 **Today:** levels are `•`, `◦`, `▪` in the editor, print and Word. The solid square reads heavier than the two above it (the owner, 29 December). The HTML page and published pages use the browser's own disc, circle and square.

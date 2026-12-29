@@ -1,6 +1,6 @@
 # Leave a note or mark a term mid-sentence, and keep writing
 
-Status: shaped
+Status: bet 29 December 2026
 
 ## Problem
 Mid-sentence in a report, the owner uses a term the reader will need defined, or writes a claim that needs a reference. Stopping to deal with it breaks the sentence; not stopping means a bracket left in the text to be found by eye later, or the thought lost. The owner wants both to be "quick to add (e.g. a [ ] format in plain typed text), and then disappear from the text in the focused writing view". Why now: reports are the owner's real work, and the cut leaves room for it.

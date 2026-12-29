@@ -1,12 +1,12 @@
 # Write m² and CO₂ as you type, and have them come out right everywhere
 
-Status: shaped
+Status: bet 29 December 2026
 
 ## Problem
 The owner writes reports and bids full of units and formulae (kWh/m²a, CO₂, H₂O), and now and then an ordinal or a mark. The app cannot raise or lower a character. Today the choice is to leave them flat and fix them in Word afterwards, or to use maths (`$m^2$`), which sets italic maths letters in a chip that cannot be edited in place and reaches Word as raw TeX. Wanted "both, often" (the owner, 29 December).
 
 ## Appetite
-Medium: 2 briefs, about an hour of the owner's, mostly trying it on a real report. (Taken by default; the owner's to confirm.) Not worth more: it is two marks on an existing pattern.
+Medium: 2 briefs, about an hour of the owner's, mostly trying it on a real report. (Confirmed by the bet.) Not worth more: it is two marks on an existing pattern.
 
 ## Solution
 Pandoc's own marks, as the owner guessed: `H~2~O` and `m^2^`. They follow struck text (`~~x~~`) through the code, part for part.
