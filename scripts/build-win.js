@@ -22,7 +22,7 @@ async function buildWin() {
     throw new Error('drawing/write-on-drawing.js missing — run build:drawing first.');
   }
 
-  console.log('Packaging Write_On for Windows (win32-x64)...');
+  console.log('Packaging drafti.ng for Windows (win32-x64)...');
   var appPaths = await packager({
     dir: rootDir,
     name: 'Write_On',

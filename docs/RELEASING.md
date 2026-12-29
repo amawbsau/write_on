@@ -1,6 +1,6 @@
 # Releasing the Windows app
 
-The Windows app is published on this repository's [Releases page](https://github.com/amawbsau/write_on/releases) (owner decision, 26 December 2026). About Write_On names that page (ADR 0051). The app never looks there itself. A workflow publishes each release, when the owner starts it.
+The Windows app is published on this repository's [Releases page](https://github.com/amawbsau/write_on/releases) (owner decision, 26 December 2026). About drafti.ng names that page (ADR 0051). The app never looks there itself. A workflow publishes each release, when the owner starts it.
 
 ## The version
 
@@ -60,6 +60,6 @@ Each version's are in `docs/releases/<version>.md`, merged before the release. W
 - **What changed** since the last release, as what a writer can now do or what no longer goes wrong.
 - **Windows will warn you.** The app isn't signed, so Windows SmartScreen says "Windows protected your PC". Choose **More info**, then **Run anyway**, but only for a zip from this page whose SHA-256 matches.
 - **Check the download.** In PowerShell: `Get-FileHash .\Write_On-<version>-win32-x64.zip -Algorithm SHA256`. It must match the SHA-256 in the notes (capitals don't matter). Write `@SHA256@` in the notes.
-- **If you have an older copy.** Close it. Unzip the new one into its own folder beside the old one, not over it, and run `Write_On.exe` from there. Your drafts and settings aren't in the app's folder: they are in your Windows profile, in `%APPDATA%\Write_On`, so the new copy finds them. Make a backup first (Library › Back up all drafts). You can delete the old folder once the new one has opened your drafts.
+- **If you have an older copy.** Close it. Unzip the new one into its own folder beside the old one, not over it, and run `Write_On.exe` from there. Your drafts and settings aren't in the app's folder: they are in your Windows profile, in `%APPDATA%\drafti.ng`, so the new copy finds them. Make a backup first (Library › Back up all drafts). You can delete the old folder once the new one has opened your drafts.
 
-`%APPDATA%\Write_On` is Electron's default place for an app named `Write_On` (`productName` in `package.json`). `electron/main.js` moves it only for the tests (`WRITE_ON_USER_DATA`).
+`%APPDATA%\drafti.ng` is Electron's default place for an app named `drafti.ng` (`productName` in `package.json`). `electron/main.js` moves it only for the tests (`WRITE_ON_USER_DATA`).

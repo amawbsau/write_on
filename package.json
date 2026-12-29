@@ -2,7 +2,7 @@
   "name": "write-on",
   "productName": "Write_On",
   "version": "1.0.1",
-  "description": "Write_On — A writing tool centered on alternative control, ghosting, overflow stashing, and prose trimming.",
+  "description": "drafti.ng — A writing tool centered on alternative control, ghosting, overflow stashing, and prose trimming.",
   "main": "electron/main.js",
   "scripts": {
     "build:html": "node scripts/build-single-html.js",

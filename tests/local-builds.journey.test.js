@@ -57,7 +57,7 @@ test('the relay answers the page, and no navigation, frame, script or worker', a
     });
     return { ours: await ours.text(), plain: await plain.text(), type: ours.headers.get('content-type'), script: script };
   }, RELAY);
-  assert.deepEqual(asked, { ours: 'Blocked private or local target', plain: 'The relay answers only Write_On', type: 'text/plain; charset=utf-8', script: 'refused' });
+  assert.deepEqual(asked, { ours: 'Blocked private or local target', plain: 'The relay answers only drafti.ng', type: 'text/plain; charset=utf-8', script: 'refused' });
 
   var other = await context.newPage();
   var answer = await other.goto(home + RELAY);

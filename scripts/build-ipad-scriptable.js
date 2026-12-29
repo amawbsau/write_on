@@ -81,7 +81,7 @@ function buildScriptableScriptSource() {
     '  if (!htmlPath) {',
     '    var alert = new Alert();',
     '    alert.title = "Locate write_on.html";',
-    '    alert.message = "Pick your write_on.html file once. Write_On will copy it into iCloud Drive/Scriptable/Write_On/ for permanent offline use.";',
+    '    alert.message = "Pick your write_on.html file once. drafti.ng will copy it into iCloud Drive/Scriptable/Write_On/ for permanent offline use.";',
     '    alert.addAction("Choose write_on.html");',
     '    alert.addCancelAction("Cancel");',
     '    var choice = await alert.presentAlert();',
@@ -112,7 +112,7 @@ function buildScriptableScriptSource() {
     '      bootState = null;',
     '      var unread = new Alert();',
     '      unread.title = "Your drafts couldn\u2019t be read";',
-    '      unread.message = "Write_On can\u2019t read write_on_state.json in Scriptable/Write_On just now. It may still be downloading from iCloud. Nothing has been changed. If it can never be read, move that file somewhere safe and Write_On will start afresh.";',
+    '      unread.message = "drafti.ng can\u2019t read write_on_state.json in Scriptable/Write_On just now. It may still be downloading from iCloud. Nothing has been changed. If it can never be read, move that file somewhere safe and drafti.ng will start afresh.";',
     '      unread.addAction("Try again");',
     '      unread.addCancelAction("Close");',
     '      if ((await unread.presentAlert()) === -1) return;',
@@ -232,7 +232,7 @@ function buildScriptableScriptSource() {
 
 function buildReadmeContent() {
   return [
-    '# Running Write_On Standalone on iPad (Zero Web Server Needed)',
+    '# Running drafti.ng Standalone on iPad (Zero Web Server Needed)',
     '',
     'Because iPadOS Files opens local `.html` files in a restricted Quick Look preview that disables storage, **Scriptable** (free on the iPadOS App Store) runs `write_on.html` directly from iCloud Drive as a full-screen offline app — with drafts saved straight to **`iCloud Drive/Scriptable/Write_On/write_on_state.json`** and direct publishing to your Ghost blog & LinkedIn without CORS limits.',
     '',
@@ -246,7 +246,7 @@ function buildReadmeContent() {
     '3. In Scriptable, tap **`Write_On.scriptable`** once to import it, then run **Write_On**.',
     '4. *(Optional Home Screen App Icon)*: Inside Scriptable, tap `...` on **Write_On** -> **Share -> Add to Home Screen** (choose **`Write_On-icon.png`** from this folder as the Home Screen icon).',
     '',
-    'From then on, tapping **Write_On** on your iPad Home Screen launches Write_On full-screen offline forever — no computer, no terminal, and no web server required.',
+    'From then on, tapping **Write_On** on your iPad Home Screen launches drafti.ng full-screen offline forever — no computer, no terminal, and no web server required.',
     '',
     '**Updating:** replace both `Write_On.scriptable` (import it again) and `write_on.html`. Publishing goes only to `https://` addresses, and a redirect is not followed.',
     ''

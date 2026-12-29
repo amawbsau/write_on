@@ -1,15 +1,15 @@
-# Running Write_On on the KVM4
+# Running drafti.ng on the KVM4
 
-This is the owner's guide to putting the hosted Write_On on the internet at `drafti.ng`, and
+This is the owner's guide to putting the hosted drafti.ng on the internet at `drafti.ng`, and
 looking after it. It follows [ADR 0006](../docs/adr/0006-a-hosted-multi-user-write-on.md) as
-amended: no new server. Write_On runs on **MUAM's KVM4** as a Docker Compose project of its own
+amended: no new server. drafti.ng runs on **MUAM's KVM4** as a Docker Compose project of its own
 (`write_on`, in `/opt/write_on`), behind the KVM4's **existing Traefik**, which answers on ports
 80 and 443 and gets the HTTPS certificate. **The Node server** keeps everything in one SQLite
 file. It shares no container, volume, network or data with MUAM, so it can move to a server of
 its own later. It has run there since December 2026, at `keepwriti.ng` until 29 December 2026 and at
 `drafti.ng` since (step 15, "Changing the domain"). Each step says what it costs.
 
-**Never run Write_On on muam-build or the KVM2.** muam-build runs pull requests' code in CI, so
+**Never run drafti.ng on muam-build or the KVM2.** muam-build runs pull requests' code in CI, so
 anything kept there should be thought of as exposed: no drafts, keys or backups. The KVM2 is the
 watcher: it has to stay up and unburdened when the KVM4 isn't, to notice.
 
@@ -28,7 +28,7 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 
 | Piece | What it is | Where it keeps things |
 |---|---|---|
-| Traefik | MUAM's, already on the KVM4 (`traefik-traefik-1`): answers on ports 80 and 443, gets and renews the HTTPS certificate from Let's Encrypt, finds the server by its labels (`deploy/compose.traefik.yml`) and passes requests to it | its own; Write_On adds nothing to it |
+| Traefik | MUAM's, already on the KVM4 (`traefik-traefik-1`): answers on ports 80 and 443, gets and renews the HTTPS certificate from Let's Encrypt, finds the server by its labels (`deploy/compose.traefik.yml`) and passes requests to it | its own; drafti.ng adds nothing to it |
 | The server | `server/` in this repository, built into an image by `deploy/Dockerfile`; serves the page and the API; publishes no port on the host | the `data` volume: `/data/write_on.sqlite` |
 | The compile worker | The `pdf` service: TeX Live and `server/pdf-worker.js`, built by the same `deploy/Dockerfile` (its `pdf` target: about 830 MB on disk, against the server image's 240 MB). Turns a signed-in person's LaTeX export into a PDF. No network at all, no keys, no data; the server reaches it through a socket on the `pdf_socket` volume (`server/README.md`, "PDF from LaTeX") | nothing: each compile's folder is deleted when it ends |
 | The keys | `WRITE_ON_DRAFT_KEYS` (seal drafts), `WRITE_ON_AI_KEYS` (seal people's stored AI keys and Readwise tokens) and `WRITE_ON_BACKUP_KEYS` (seal backups) | `/etc/write_on/secrets.env` on the KVM4, mode 600, and your password manager |
@@ -40,7 +40,7 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 
 | Item | About |
 |---|---|
-| The server: MUAM's KVM4 (Hostinger, 4 vCPUs, 16 GB) | nothing new; Write_On is small beside what runs there |
+| The server: MUAM's KVM4 (Hostinger, 4 vCPUs, 16 GB) | nothing new; drafti.ng is small beside what runs there |
 | Off-site copies: a sub-account on MUAM's existing Hetzner Storage Box | nothing extra; the backups count against that box's space (a few MB) |
 | (or, instead, an S3-compatible bucket) | a few cents a month; some have a monthly minimum |
 | `drafti.ng` at Dynadot | a yearly fee; `.ng` names cost more than `.com`, so check first. **The only new cost** |
@@ -56,7 +56,7 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
 ## 2. Prepare the KVM4
 
 1. Sign in as `deploy` (the KVM4's own user with `sudo`; never root): `ssh deploy@<KVM4>`.
-   Write_On lives in `/opt/write_on`, owned by root as everything under `/opt` is (step 5).
+   drafti.ng lives in `/opt/write_on`, owned by root as everything under `/opt` is (step 5).
 2. Check Docker and Compose are there (they run MUAM):
 
    ```bash
@@ -73,21 +73,21 @@ In the commands, `<…>` is something you fill in. Lines starting with `sudo` ru
    sudo docker inspect traefik-traefik-1 --format '{{range .Mounts}}{{println .Source "->" .Destination}}{{end}}'
    ```
 
-   - **NetworkMode**: `host` (most likely) means Traefik reaches the server on Write_On's own
+   - **NetworkMode**: `host` (most likely) means Traefik reaches the server on drafti.ng's own
      network and nothing more is needed. A network's name (say `proxy`) means the server must
      join that network too: note the name for step 5.
    - **The HTTPS entrypoint** is the one whose address is `:443` (`--entrypoints.<name>.address=:443`).
-     Write_On assumes `websecure`.
-   - **The certificate resolver** (a router's `certresolver`) is `--certificatesresolvers.<name>.acme…`. Write_On assumes
+     drafti.ng assumes `websecure`.
+   - **The certificate resolver** (a router's `certresolver`) is `--certificatesresolvers.<name>.acme…`. drafti.ng assumes
      `letsencrypt`.
    - If the arguments show none of these, Traefik reads a file instead: the mounts show where
      (often a `traefik.yml`); `sudo grep -nE 'entryPoints|address|certificatesResolvers|network' <that file>`.
 
-   Note any that differ from the defaults for step 5. Nothing of Traefik's changes: Write_On
+   Note any that differ from the defaults for step 5. Nothing of Traefik's changes: drafti.ng
    only adds labels to its own container.
-4. Nothing to open: ports 80 and 443 are already open for Traefik, and Write_On publishes no
+4. Nothing to open: ports 80 and 443 are already open for Traefik, and drafti.ng publishes no
    port of its own. The KVM4's own updates and firewall stay MUAM's to look after.
-5. (Optional, your choice.) Uptime Kuma on the KVM2 can watch Write_On: an HTTP(s) – Keyword
+5. (Optional, your choice.) Uptime Kuma on the KVM2 can watch drafti.ng: an HTTP(s) – Keyword
    monitor on `https://drafti.ng/api/health` with the keyword `"ok"`, once step 7 is done, and
    a second one for the backups (step 10, "Hearing about a failure").
 
@@ -175,7 +175,7 @@ the server won't start without it. Add it, without printing it:
 then save the new line in your password manager with the others and recreate the server
 (`sudo docker compose up -d --force-recreate server`).
 
-**Now copy the file's contents into your password manager**, as a note named "Write_On keys"
+**Now copy the file's contents into your password manager**, as a note named "drafti.ng keys"
 (`sudo cat /etc/write_on/secrets.env`). Without the drafts keys, no backup's drafts can be read,
 ever; without the backup keys, no backup can be opened; without the AI keys key, people's stored
 AI keys and Readwise connections are lost (they can save them again). Never put them in the repository, an email, a chat
@@ -247,7 +247,7 @@ either is cheap), then put the matching line in `/etc/write_on/backup.conf`. The
 encrypted, so the off-site provider can't read them; the keys stay in your password manager.
 
 **A sub-account on MUAM's Hetzner Storage Box** (the owner's choice; nothing new to buy),
-copied with `rsync` over SSH. The sub-account sees only its own folder, so Write_On's backups
+copied with `rsync` over SSH. The sub-account sees only its own folder, so drafti.ng's backups
 and MUAM's stay apart:
 
 1. In Hetzner's console, open MUAM's existing Storage Box and note its user and host
@@ -599,7 +599,7 @@ Each writer's published pages at an address of their own: `jane.drafti.ng` is Ja
 she has turned it on) and `jane.drafti.ng/settling-in` a page, each with its own HTTPS
 certificate, and today's `drafti.ng/@jane/…` addresses answer 301 to them
 ([ADR 0029](../docs/adr/0029-writers-subdomains.md); `server/README.md`, "Writers' subdomains").
-It is off until you turn it on here, and costs nothing. Write_On tells Traefik which writers'
+It is off until you turn it on here, and costs nothing. drafti.ng tells Traefik which writers'
 hosts to route through **Traefik's HTTP provider**: Traefik asks the server, every 30 seconds,
 at `/traefik` on port **8081**, a port only Traefik can reach (never published to the internet,
 and no router of Traefik's points at it). Traefik then gets an ordinary Let's Encrypt
@@ -616,7 +616,7 @@ nothing on the KVM4.
 
 ### 14.1 Look first
 
-Upgrade Write_On first (step 12), so the server and these files are the ones with subdomains.
+Upgrade drafti.ng first (step 12), so the server and these files are the ones with subdomains.
 Then:
 
 ```bash
@@ -749,7 +749,7 @@ sudo docker compose ps --services             # Traefik's service name, say trae
 sudo docker compose up -d                     # recreates Traefik if its Compose file changed
 sudo docker compose restart <service>         # only if you changed traefik.yml: up -d doesn't see that
 sudo docker ps --filter name=traefik-traefik-1 --format '{{.Status}}'   # Up <n> seconds
-curl -s https://drafti.ng/api/health       # {"status":"ok",…}: Write_On still answers
+curl -s https://drafti.ng/api/health       # {"status":"ok",…}: drafti.ng still answers
 ```
 
 Check one of MUAM's own sites answers too. Until 14.4, Traefik's log says it can't reach the
@@ -764,7 +764,7 @@ deploy of Traefik will drop them.
 
 **Undo:** `sudo cp <the file>.before-write_on <the file>`, then the same `up -d` (or `restart`).
 
-### 14.4 Turn it on in Write_On
+### 14.4 Turn it on in drafti.ng
 
 ```bash
 cd /opt/write_on/deploy
@@ -850,15 +850,15 @@ Optional: Uptime Kuma (step 2) can watch one writer's page as it watches `/api/h
 
 ### 14.6 Undo it all
 
-In reverse: 14.4's undo (Write_On back to `/@name/…`), 14.3's undo (Traefik as it was), then
+In reverse: 14.4's undo (drafti.ng back to `/@name/…`), 14.3's undo (Traefik as it was), then
 14.2's (the DNS records). Certificates Traefik already got stay in its `acme.json` and expire on
-their own; nothing of Write_On's stored data changes either way.
+their own; nothing of drafti.ng's stored data changes either way.
 
 ### 14.7 Later: one wildcard certificate instead
 
 When there are more new writers a week than Let's Encrypt's 50, or you'd rather not wait for
 each new writer's certificate, move to one certificate for `*.drafti.ng`. That needs Let's
-Encrypt's DNS challenge, so Traefik needs a token that can change drafti.ng's DNS. Write_On's
+Encrypt's DNS challenge, so Traefik needs a token that can change drafti.ng's DNS. drafti.ng's
 side is the same each time: no address or stored data changes. Each option:
 
 1. **The DNS step**, its own (below).
@@ -889,7 +889,7 @@ side is the same each time: no address or stored data changes. Each option:
    Compose file, `env_file: [/etc/traefik/dns.env]` under its service, and
    `sudo install -m 600 /dev/null /etc/traefik/dns.env` then `sudo nano /etc/traefik/dns.env`.
    Keep a copy in your password manager.
-3. **Write_On**, in `deploy/.env`, then `sudo docker compose up -d server`:
+3. **drafti.ng**, in `deploy/.env`, then `sudo docker compose up -d server`:
 
    ```
    WRITE_ON_PAGES_MODE=wildcard
@@ -1038,7 +1038,7 @@ and whether off-site copies are set up. It ends with "All well." or the number o
 | A restore says the backup was "made by a newer server" | Upgrade first (step 12), then restore |
 | A restore says it "could not be opened" | The backup key that sealed it is not in `WRITE_ON_BACKUP_KEYS`: add the old one from your password manager after the current one |
 | The disk is full | `df -h`; `sudo docker image prune -f` and `sudo docker builder prune -f` free space; `deploy.sh status` says how large the newest backup is, and step 10, "Room on the disk" and "Pictures kept once", what to do about it |
-| You think the server was broken into | Take Write_On offline (`sudo docker compose down`) and follow MUAM's own runbook for the KVM4; then set Write_On up again from step 2 on a clean machine (the KVM4 once it is clean, or a server of your own) with **new** keys, restore the last good backup (with the old keys), then rotate both keys (step 13) and invite people to add new passkeys |
+| You think the server was broken into | Take drafti.ng offline (`sudo docker compose down`) and follow MUAM's own runbook for the KVM4; then set drafti.ng up again from step 2 on a clean machine (the KVM4 once it is clean, or a server of your own) with **new** keys, restore the last good backup (with the old keys), then rotate both keys (step 13) and invite people to add new passkeys |
 
 What is tested before each change merges: the server's own tests restore a backup into a fresh
 server and read a draft back (`server/test/backup-restore.test.js`), `tests/deploy-script.test.js` runs
@@ -1050,5 +1050,5 @@ that changed nothing but the image ids, a container left on an older image, roll
 and the `listening` line, rebuilds with nothing changed and checks the running images still match,
 makes the first admin invitation, backs up and restores; then starts
 it again behind a throwaway Traefik on the host network with `compose.traefik.yml`, as on the
-KVM4, and checks health there, this time with writers' subdomains on: Traefik's HTTP provider reads the server's port 8081 (published on 127.0.0.1 alone), a writer's host serves her page through Traefik, `/@name/…` answers 301 to it, and `/traefik` answers on Write_On's network but never through Traefik. Both times it checks that a client can't forge its address
+KVM4, and checks health there, this time with writers' subdomains on: Traefik's HTTP provider reads the server's port 8081 (published on 127.0.0.1 alone), a writer's host serves her page through Traefik, `/@name/…` answers 301 to it, and `/traefik` answers on drafti.ng's network but never through Traefik. Both times it checks that a client can't forge its address
 (`X-Forwarded-For`) to get round the sign-in limit: the server counts the address the proxy saw.

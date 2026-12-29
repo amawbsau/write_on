@@ -176,7 +176,7 @@ function readRequestBody(req) {
 
 async function handleProxyRequest(req, res) {
   if (!isFromWriteOn(req)) {
-    sendProxyResponse(res, 403, 'The relay answers only Write_On');
+    sendProxyResponse(res, 403, 'The relay answers only drafti.ng');
     return;
   }
   var reqUrlStr = String((req && req.url) || '/');
@@ -256,7 +256,7 @@ async function handleProxyRequest(req, res) {
 /** Answers a browser's request for a worker's script, asked by this server's own name. */
 function sendLeavingWorker(req, res) {
   if (!isOwnHost(req)) {
-    sendProxyResponse(res, 403, 'The relay answers only Write_On');
+    sendProxyResponse(res, 403, 'The relay answers only drafti.ng');
     return;
   }
   res.writeHead(200, { 'Content-Type': MIME_TYPES['.js'], 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' });
@@ -333,7 +333,7 @@ if (require.main === module) {
   // Every address of this computer, not only its own: the iPad opens it over the same network. The relay
   // checks Host for that reason (isOwnHost); the files served are the app's own, with nobody's drafts in them.
   server.listen(port, '0.0.0.0', function () {
-    console.log('\nWrite_On iPad Server running!\n');
+    console.log('\ndrafti.ng iPad Server running!\n');
     console.log('Open on your iPad in Safari (same Wi-Fi network):');
     getLanUrls(port).forEach(function (u) {
       console.log('  -> ' + u);

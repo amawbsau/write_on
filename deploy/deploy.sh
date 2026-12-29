@@ -391,7 +391,7 @@ upgrade() {
       *) say "Unknown option for upgrade: $option"; usage; exit 2 ;;
     esac
   done
-  say "Upgrading Write_On in $repo (6 steps)."
+  say "Upgrading drafti.ng in $repo (6 steps)."
   step_checks
   if [ "$dry_run" = 1 ]; then
     step_latest
@@ -421,7 +421,7 @@ upgrade() {
 
 backup_now() {
   [ $# = 0 ] || { usage; exit 2; }
-  say "Backing up Write_On."
+  say "Backing up drafti.ng."
   heading 1 "Checks"
   check_root
   step_backup 2
@@ -463,7 +463,7 @@ bad() {
 
 status() {
   [ $# = 0 ] || { usage; exit 2; }
-  say "Write_On on this server: checking, changing nothing."
+  say "drafti.ng on this server: checking, changing nothing."
   heading 1 "Code"
   check_root
   check_repo

@@ -91,7 +91,7 @@ test('with everything in order: a draft on the commit, the tested zip under its 
   var edge = standIn(await asarOf(t, '1.0.0', PACKED));
   var done = releaseWith(edge);
   assert.deepEqual(edge.calls, [
-    { url: 'releases', method: 'POST', body: { tag_name: 'v1.0.0', target_commitish: COMMIT, name: 'Write_On 1.0.0', body: NOTES.replace('@SHA256@', sha256(ZIP)), draft: true } },
+    { url: 'releases', method: 'POST', body: { tag_name: 'v1.0.0', target_commitish: COMMIT, name: 'drafti.ng 1.0.0', body: NOTES.replace('@SHA256@', sha256(ZIP)), draft: true } },
     { url: 'upload', id: 3, file: '/tmp/Write_On-1.0.0-win32-x64.zip', name: 'Write_On-1.0.0-win32-x64.zip' },
     { url: 'releases/3', method: 'PATCH', body: { draft: false } }
   ]);

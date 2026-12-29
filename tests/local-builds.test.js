@@ -74,7 +74,7 @@ async function assertRefusals(port) {
     Object.keys(headers).forEach(function (k) { if (headers[k] === undefined) delete headers[k]; });
     var res = await ask(port, RELAY + encodeURIComponent('https://blog.example/'), headers);
     assert.equal(res.status, 403, name);
-    assert.equal(res.text, 'The relay answers only Write_On', name);
+    assert.equal(res.text, 'The relay answers only drafti.ng', name);
     assertSafe(res, name);
   }
 }
