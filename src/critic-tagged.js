@@ -34,7 +34,7 @@
   }
 
   /**
-   * A tagged file read: { review, blocks }, `blocks` the writer's draft as it is with everything of the reviewer's refused; or null
+   * A tagged file read: { review, blocks, noted, count }, `count` how many tags were read, `blocks` the writer's draft as it is with everything of the reviewer's refused; or null
    * where that isn't the draft it was made from, to the letter. `review.notes` are those of the outline, { block, note }
    * each, `block` which of the draft's blocks it is on.
    */
@@ -50,7 +50,7 @@
     blocks = Core.readBlocks(Own.tidy(writers));
     review.text = Own.tidy(review.text);
     review.marked = Own.tidy(review.marked);
-    return { review: review, blocks: blocks, noted: noted.map(function (n) { return { blockId: blocks[n.block].id, note: n.note }; }) };
+    return { review: review, blocks: blocks, count: own.count, noted: noted.map(function (n) { return { blockId: blocks[n.block].id, note: n.note }; }) };
   }
 
   var WriteOnCriticTagged = { read: read };

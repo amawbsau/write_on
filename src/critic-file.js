@@ -19,11 +19,8 @@
     return text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
   }
 
-  /** Where a file is first other than the export of the draft it was made from: the words there; '' when it is that export. */
-  function firstChange(given, writers, Core) {
-    var file = plainly(given);
-    var was = plainly(Critic.markdown({ blocks: writers.blocks }, Core, { paragraphNotes: writers.noted }));
-    if (file === was) return '';
+  /** The words of a file from a little before where it is first other than `was`; '' where only blank ones are there. */
+  function firstChange(file, was) {
     var at = 0;
     while (file[at] === was[at]) at += 1;
     return file.slice(Math.max(0, at - SHOWN / 2), at + SHOWN / 2).replace(/\s+/g, ' ').trim();
@@ -34,30 +31,36 @@
     return [blocks[0], blocks[blocks.length - 1]].every(function (b) { return !b.ghosted && b.variants.length === 1; });
   }
 
-  /** A tagged file read by its tags, or null where that can't be shown to be right. Pasted, it must be an export no one has touched. */
+  /**
+   * A tagged file read by its tags, or null where that can't be shown to be right: the draft it gives must have as many
+   * tags when exported as were read in it, or one was passed over. Pasted, it must be an export no one has touched.
+   */
   function byTags(text, Core, pasted) {
     var writers = Tagged.read(text, Core);
     if (!writers) return null;
-    var changed = firstChange(text, writers, Core);
+    var was = Critic.markdown({ blocks: writers.blocks }, Core, { paragraphNotes: writers.noted });
+    var again = Own.restore(was, Core);
+    if (!again || again.count !== writers.count) return null;
+    var changed = plainly(text) !== plainly(was);
     if (pasted && (changed || writers.noted.length || !canJoin(writers.blocks))) return null;
-    return Object.assign(writers.review, { own: 'told', changed: changed });
+    return Object.assign(writers.review, { own: 'told', changed: changed, first: changed ? firstChange(plainly(text), plainly(was)) : '' });
   }
 
   /**
-   * A text with a reviewer's marks as the working .md has them, as src/critic-read.js gives it, and { own, changed, notes }: `own` is
+   * A text with a reviewer's marks as the working .md has them, as src/critic-read.js gives it, and { own, changed, first, notes }: `own` is
    * 'told' where the writer's own takes and ghosts are the writer's again and no change, 'untold' where the file has tags but those are
-   * among the changes, '' in a file with no tags; `changed`, the words where a file read by its tags is first other than it was
-   * exported; `notes`, the outline's, { block, note } each.
+   * among the changes, '' in a file with no tags; `changed`, whether a file read by its tags is other than it was exported,
+   * and `first` the words where it first is; `notes`, the outline's, { block, note } each.
    */
   function read(text, Core, pasted) {
     var raw = String(text == null ? '' : text);
-    if (!Own.isTagged(raw)) return Object.assign(Read.read(raw, Core), { own: '', changed: '', notes: [] });
-    return byTags(raw, Core, pasted) || Object.assign(Read.read(Own.strip(raw, Core), Core, Own.isTag), { own: 'untold', changed: '', notes: [] });
+    if (!Own.isTagged(raw)) return Object.assign(Read.read(raw, Core), { own: '', changed: false, first: '', notes: [] });
+    return byTags(raw, Core, pasted) || Object.assign(Read.read(Own.strip(raw, Core), Core, Own.isTag), { own: 'untold', changed: false, first: '', notes: [] });
   }
 
   /** Whether there is something to say of a reading: marks of a reviewer's, or any other change to a file of the writer's. */
   function found(review) {
-    return Read.found(review) || review.own === 'untold' || Boolean(review.changed);
+    return Read.found(review) || review.own === 'untold' || review.changed === true;
   }
 
   var WriteOnCriticFile = { read: read, found: found };

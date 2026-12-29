@@ -94,8 +94,6 @@
     thought: ['{==', '==}'], text: ['{==', '==}']
   };
 
-  var CHANGED = { take: true, takes: true };
-
   /** Each way the mark that ends at one of `ends` can be read, until `test`(words, start, end) says one is right. */
   function someMark(s, ends, howOf, test) {
     return ends.some(function (end) {
@@ -295,7 +293,9 @@
     var piece = pieceOf(s, tag);
     if (!piece) return;
     var start = tag.kind === 'outline' ? putNoted(s, piece) : CriticTags.OF_LINES[tag.kind] ? putBlock(s, tag, piece) : putWords(s, tag, piece);
-    if (start !== -1) s.from = start;
+    if (start === -1) return;
+    s.from = start;
+    s.count += 1;
   }
 
   /** The body of a file with Windows' line ends made plain, its last tag, and what is under the body: { body, all, tail }. */
@@ -311,49 +311,81 @@
   }
 
   /**
-   * A file with each tagged piece of the writer's that is there as the working .md has it: { text, print, notes }; null for one
-   * with no last tag. `text` still has the letters that stand in it while a reviewer's marks are read, which
+   * A file with each tagged piece of the writer's that is there as the working .md has it: { text, print, notes, count }; null for one
+   * with no last tag, or with sections under the body. `text` still has the letters that stand in it while a reviewer's marks are read, which
    * tidy() takes out; `print` is what the last tag says of the draft, for printOf(); `notes`, those of the outline, in the order of the letters noted() finds.
    */
   function restore(given, Core) {
     var is = parts(given);
-    if (!is.all || STANDS_IN.test(given)) return null;
+    if (!is.all || is.tail.trim() || STANDS_IN.test(given)) return null; // no export has anything under its body
     return Object.assign(putPieces(withoutLast(is), Core), { print: is.all.print });
   }
 
-  /** The pieces in a text put back: { text, notes }. */
+  /** The pieces in a text put back: { text, notes, count }, `count` how many. */
   function putPieces(body, Core) {
     var tags = CriticTags.find(body);
-    var s = { src: body, Core: Core, from: body.length, floor: 0, lineAt: Infinity, knownTo: 0, line: '', after: [], notes: [] };
+    var s = { src: body, Core: Core, from: body.length, floor: 0, lineAt: Infinity, knownTo: 0, line: '', after: [], notes: [], count: 0 };
     for (var i = tags.length - 1; i >= 0; i -= 1) {
       s.floor = i ? tags[i - 1].end : 0;
       readTag(s, tags[i]);
     }
-    return { text: s.src.slice(0, s.from) + s.line + s.after.reverse().join(''), notes: s.notes };
+    return { text: s.src.slice(0, s.from) + s.line + s.after.reverse().join(''), notes: s.notes, count: s.count };
   }
 
   /* Without the tags --------------------------------------------------------------------------- */
 
-  /** What the export wrote for a piece before there were tags. */
-  function plainly(tag, piece, prefix, Core) {
+  /** What the export wrote for a piece among words before there were tags: read between two letters, so that its own spaces stay. */
+  function plainWords(s, tag, piece) {
+    var made = Plain.block({ type: 'p', variants: ['x' + piece.text + 'x'] }, s.Core, {}).text;
+    return inCell(s, piece.start, quoted(made.slice(1, -1), quoteOf(s, tag, piece)));
+  }
+
+  /** Words as a table's cell has them: a bar in a mark is one, and in plain words has a backslash. */
+  function inCell(s, at, text) {
+    var end = s.src.indexOf('\n', at);
+    var row = s.src.slice(lineStart(s, at), end === -1 ? s.src.length : end);
+    return /^\|[^]*\|$/.test(row) && text[0] !== '{' ? text.replace(/\\?\|/g, '\\|') : text;
+  }
+
+  /** The same for a whole block: its lines, or its words alone where the line's own mark is before them. */
+  function plainBlock(s, tag, piece) {
+    var prefix = isWhole(tag) ? '' : (lineOf(s, piece.start) || { prefix: '' }).prefix;
+    var text = isWhole(tag) ? piece.text : blockText(tag, prefix, piece.text);
+    var made = Plain.block(s.Core.readBlocks(text)[0], s.Core, {});
+    if (!made) return '';
+    return isWhole(tag) ? s.Core.cleanMarkdownOf([made]).trim() : quoted(made.text, prefix);
+  }
+
+  function plainly(s, tag, piece) {
     if (tag.kind === 'outline') return '{>>' + Plain.safe(piece.text) + '<<}';
-    var text = CriticTags.OF_LINES[tag.kind] ? blockText(tag, prefix, piece.text) : piece.text;
-    var made = Plain.block(Core.readBlocks(text)[0], Core, {});
-    return made ? made.text : '';
+    return CriticTags.OF_LINES[tag.kind] ? plainBlock(s, tag, piece) : plainWords(s, tag, piece);
   }
 
-  /** A piece as it stands in the file, a reviewer's marks in it refused. */
-  function standing(s, tag, piece) {
-    return piece.words.reduce(function (text, words) {
-      return text.replace(words, function () { return CriticMarks.refusedPlaces(words).text; });
-    }, s.src.slice(piece.start, tag.start - piece.between.length));
+  /** A piece with a reviewer's marks in it: as it stands, but for a highlight, which is the tag's as the tag is. */
+  function markedPlainly(s, tag, piece) {
+    var shown = s.src.slice(piece.start, tag.start - piece.between.length);
+    return MARKS[tag.kind] && MARKS[tag.kind][0] === '{==' ? shown.slice(3, -3) : shown;
   }
 
-  /** Whether a tag can go: its piece is beside it, and is in the file what the export wrote for it when there were no tags. */
-  function canGo(s, tag) {
-    var piece = MARKS[tag.kind] || CHANGED[tag.kind] ? pieceOf(s, tag) : null;
-    var place = piece && CriticTags.OF_LINES[tag.kind] ? lineOf(s, piece.start) : { prefix: '' };
-    return Boolean(piece && place) && standing(s, tag, piece) === plainly(tag, piece, place.prefix, s.Core);
+  /** The place of a tag that has nothing to show for it: where it is all there is of its block, the fence or the blank lines that would be left with nothing in them too. */
+  function placeOfNothing(s, tag) {
+    var fence = '::: {.fullwidth}\n';
+    var isAll = s.src.endsWith(fence, tag.start) && s.src.startsWith('\n:::', tag.end);
+    var start = isAll ? tag.start - fence.length : tag.start;
+    var end = isAll ? tag.end + 4 : tag.end;
+    if (start && !s.src.endsWith('\n\n', start)) return { start: start, end: end };
+    return { start: start, end: end + /^\n*/.exec(s.src.slice(end, end + 2))[0].length };
+  }
+
+  /** What a tag and its piece were in the file before there were tags: { start, end, text }; null where the piece isn't beside it. */
+  function beforeTags(s, tag) {
+    var piece = pieceOf(s, tag);
+    if (!piece) return null;
+    if (tag.kind === 'hidden' || tag.kind === 'bare') return Object.assign(placeOfNothing(s, tag), { text: '' });
+    if (piece.start < s.floor) return { start: tag.start, end: tag.end, text: '' }; // a code block with tags in it
+    var text = piece.marked === piece.text ? plainly(s, tag, piece) : markedPlainly(s, tag, piece);
+    if (tag.kind === 'block' && piece.between) text = text.trimEnd() + '\n\n';
+    return { start: piece.start, end: tag.end, text: text + piece.between };
   }
 
   /** Whether there is a tag of the export's in a text, outside its code blocks; or it ends in an export's last tag, where a fence was typed or lost above. */
@@ -370,7 +402,10 @@
     });
   }
 
-  /** A file as it was written before there were tags, as far as that can be told: each tag gone whose piece is there and was written so then. The others are left. */
+  /**
+   * A file as it was written before there were tags, as far as that can be told: each tag gone whose piece is beside it, and the
+   * piece as the export wrote it then, a new thought its words alone and a ghosted table left out. The other tags are left.
+   */
   function strip(given, Core) {
     var is = parts(given);
     var tags = tagsOutside(is);
@@ -380,9 +415,10 @@
     var s = { src: is.body, Core: Core, floor: 0, lineAt: Infinity, knownTo: 0 };
     tags.filter(function (tag) { return tag.kind && !(is.all && tag.start > is.all.start); }).reverse().forEach(function (tag, i, list) {
       s.floor = i + 1 < list.length ? list[i + 1].end : 0;
-      if (!canGo(s, tag)) return;
-      kept.push(is.body.slice(tag.end, to));
-      to = tag.start;
+      var was = tag.end <= to ? beforeTags(s, tag) : null;
+      if (!was) return;
+      kept.push(was.text + is.body.slice(Math.min(was.end, to), to));
+      to = was.start;
     });
     kept.push(is.body.slice(0, to));
     var body = kept.reverse().join('');

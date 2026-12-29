@@ -707,7 +707,7 @@
 
   /** The notice's first words where there is no change or comment to count. */
   function startWords(review, pasted) {
-    if (review.changed && !review.plain) return 'This file differs from what Write_On exported, first at “' + review.changed + '”.';
+    if (review.changed && !review.plain) return 'This file differs from what Write_On exported' + (review.first ? ', first at “' + review.first + '”' : '') + '.';
     return (pasted ? 'What you pasted' : 'This file') + (review.own === 'untold' && !review.plain ? ' is an export of yours, changed since.' : ' has a reviewer’s kind of marks in it.');
   }
 

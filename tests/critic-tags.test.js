@@ -220,7 +220,7 @@ test('a comment on a table or code block with a tag of its own is read with the 
   var above = edited(md, '| g |', '{>>why?<<}\n| g |');
   assert.deepEqual([read(above).own, counts(read(above))], ['told', [0, 1, 0]]);
   var cell = edited(md, '| g |', '| g{++x++} |');
-  assert.deepEqual([read(cell).own, counts(read(cell))], ['untold', [1, 0, 1]], 'a mark in a cell is not in what the tag has: the change is there, the tag typed');
+  assert.deepEqual([read(cell).own, counts(read(cell))], ['untold', [1, 0, 0]], 'a mark in a cell is not in what the tag has: read as with no tags, the change there');
 });
 
 /* Read as a file with no tags -------------------------------------------------------------------- */
@@ -244,12 +244,78 @@ test('where the tags can\'t be shown to give the draft, the file is read as one 
   });
 });
 
-test('of a file read so, each tag is gone whose piece is written as it was before there were tags; what only a tag has is kept', function () {
-  var md = 'A {quick || >fast || old} {~~very~~} b^[why].\n\n## {~~all~~}\n\n:::ghost\n> gone {~~x~~} now\n:::\n\n[New]{.newthought} {~~ ~~}\n\n:::ghost\n```\ncode\n```\n:::\n\nx';
-  var stripped = CriticOwn.strip(exported(md), Core);
-  assert.match(stripped, /^A \{~~quick~>fast~~\}\{>>Another take: old<<\} \{--very--\} b\{>>why<<\}\.\n\n## \{--all--\}\n\n> \{--gone now--\}\n\n\{==New==\}\{>>wo:thought \w+<<\} \{>>wo:bare[^<]*<<\}\n\n\{>>wo:hidden[^<]*<<\}\n\nx\n$/);
-  assert.equal(CriticOwn.strip(exported(md).replace('fast', '{++very ++}fast'), Core), stripped.replace('fast', '{++very ++}fast'), 'marked, the same');
-  assert.equal(CriticOwn.strip(exported(md).replace('fast', 'faster'), Core).match(/wo:take/g).length, 1, 'one that doesn\'t fit is left');
+/** One draft with a piece of every kind of tag. */
+var EVERY = 'A {quick || >fast || old} {~~very~~} b^[why] c[aside]{.marginnote} {++ x.\n\n## {~~all~~}\n\n:::ghost\n> gone {~~x~~} now\n:::\n\n' +
+  '[New]{.newthought} {~~ ~~} end\n\n:::ghost\n```\ncode\n```\n:::\n\n:::alt [2]\nOne.\n---\nTwo.\n:::\n\n:::alt [2]\n| a |\n|---|\n---\n| g | {h || >i} |\n|---|---|\n:::\n\nLast one.';
+
+function everyKind() {
+  var doc = Core.parseWorkingMarkdown(EVERY);
+  var file = Critic.markdown(doc, Core, { paragraphNotes: [{ blockId: doc.blocks[doc.blocks.length - 1].id, note: 'its job' }] });
+  ['takes', 'take', 'ghosted', 'ghost', 'side', 'margin', 'thought', 'text', 'bare', 'block', 'hidden', 'outline'].forEach(function (kind) {
+    assert.ok(file.indexOf('{>>wo:' + kind + ' ') !== -1, kind);
+  });
+  return file;
+}
+
+test('of a file read so, every kind of tag is gone, and its piece as the export wrote it before there were tags', function () {
+  assert.equal(CriticOwn.strip(everyKind(), Core), 'A {~~quick~>fast~~}{>>Another take: old<<} {--very--} b{>>why<<} c{>>aside<<} {++ x.\n\n## {--all--}\n\n> {--gone now--}\n\n' +
+    'New  end\n\n{~~One.~>Two.~~}\n\n| g | {~~h~>i~~} |\n|---|---|\n\nLast one. {>>its job<<}\n');
+  var review = read(everyKind().replace('Last', 'The last'));
+  assert.equal(review.own, 'untold');
+  assert.doesNotMatch(review.text, /wo:|The words before this/);
+});
+
+test('with a reviewer\'s mark in a piece, its tag goes and the mark stays; a tag its piece doesn\'t fit is left', function () {
+  var file = exported('A {quick || >fast} plan.\n\n[New one]{.newthought} b');
+  assert.equal(CriticOwn.strip(file.replace('fast', '{++very ++}fast').replace('New', 'New{-- one--}').replace(' one=', '='), Core), 'A {~~quick~>{++very ++}fast~~} plan.\n\nNew{-- one--} b\n');
+  assert.match(CriticOwn.strip(file.replace('fast', 'faster'), Core), /^A \{~~quick~>faster~~\}\{>>wo:take 2\/2 \w+<<\} plan\.\n\nNew one b\n$/);
+  assert.equal(CriticOwn.strip(exported('| a \\| b |\n|---|\n| [c]{.newthought} {c \\| d || >c \\| d} |'), Core), '| a \\| b |\n|---|\n| c c \\| d |\n', 'a bar in a cell stays the words\'');
+  assert.equal(CriticOwn.strip(exported('::: {.fullwidth}\n:::ghost\n---\n:::\n:::\n\nx {~~y~~}'), Core), 'x {--y--}\n');
+});
+
+test('made-up drafts with a paragraph typed under them: no tag, and no word of the app\'s, comes in', function () {
+  eachDraft(Own.maker(SEED + 5, 'all'), DRAFTS / 2, function (draft) {
+    var out = Critic.write({ blocks: draft.blocks }, Core, { paragraphNotes: draft.notes });
+    if (!out.tagged) return null;
+    var review = read(out.text.replace(/(\{>>wo:all.*\n)$/, 'Typed.\n\n$1'));
+    return review.own !== 'untold' || /wo:|The words before this/.test(review.text) ? out.text + '\n→ ' + review.text : '';
+  });
+});
+
+test('what stands under an export\'s body is read, and counted', function () {
+  ['<!-- overflow -->\n\n{++new++} card\n', '<!-- references -->\n\n{++new++}\n', '<!-- writeon-images -->\n\n{++new++}\n'].forEach(function (tail) {
+    var file = exported('A {b || c} d') + '\n' + tail;
+    var review = read(file);
+    assert.equal(review.own, 'untold');
+    assert.ok(review.text.indexOf('{++new++}') !== -1, review.text);
+    assert.deepEqual([review.text, review.plain], [Read.read(CriticOwn.strip(file, Core), Core).text, Read.read(CriticOwn.strip(file, Core), Core).plain]);
+  });
+});
+
+test('an outline\'s note on a paragraph with nothing in it costs the draft no tags', function () {
+  var doc = Core.parseWorkingMarkdown('A {b || >c} d.\n\nx');
+  doc.blocks[1].variants = [''];
+  var out = Critic.write(doc, Core, { paragraphNotes: [{ blockId: doc.blocks[1].id, note: 'not written yet' }, { blockId: doc.blocks[0].id, note: 'its job' }] });
+  assert.equal(out.tagged, true);
+  assert.deepEqual(read(out.text).notes, [{ block: 0, note: 'its job' }]);
+  assert.equal(CriticFile.found(read(out.text)), false);
+  doc.blocks[0].variants = ['Plain.'];
+  assert.deepEqual(Critic.write(doc, Core, { paragraphNotes: [{ blockId: doc.blocks[1].id, note: 'not written yet' }] }), { text: 'Plain.\n', tagged: false });
+});
+
+test('a change that is only blank is said too, with no words of it', function () {
+  var review = read('\n'.repeat(40) + exported('A {b || c} d'));
+  assert.deepEqual([review.own, CriticFile.found(review), review.first], ['told', true, '']);
+  assert.equal(Read.words(review, 0, false), 'This file differs from what Write_On exported.');
+});
+
+test('a tag no one read ends the use of the others, whatever is left of it', function () {
+  var file = exported('A {b || >c} d.\n\n```\nwo:x {++ y\n```');
+  assert.equal(read(file).own, 'told');
+  [['{>>wo:block', '{>>o:block'], ['{>>wo:block', '{>>wo :block'], ['{>>wo:block', '{>>'], ['wo:x', 'w{++z++}o:x'], [/\{>>wo:block[^<]*<<\}\n\n/, '']].forEach(function (c) {
+    assert.equal(read(file.replace(c[0], c[1])).own, 'untold', String(c[0]) + c[1]);
+  });
+  assert.equal(read(file.replace('{>>wo:block', '{>>o:block').replace('wo:x', 'w{++z++}o:x')).own, 'untold');
 });
 
 test('a mark in an outline\'s note is said, and the note is a comment', function () {

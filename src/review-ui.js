@@ -122,7 +122,7 @@
       if (!left.length) app.showToast('No marks of a reviewer’s are left to choose in this draft');
       left.forEach(function (review) {
         if (review.notice) return;
-        review.said = Object.assign({}, review.read, { plain: 0, moved: 0, changed: '' }); // of those left as typed it was said once
+        review.said = Object.assign({}, review.read, { plain: 0, moved: 0, changed: false }); // of those left as typed it was said once
         show(review);
       });
     }

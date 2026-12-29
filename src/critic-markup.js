@@ -208,10 +208,18 @@
     });
   }
 
+  /** The outline's notes that have a paragraph in the file: one with nothing in it isn't there, and its note never was. */
+  function heldNotes(notes, blocks, Core) {
+    return blocks.reduce(function (held, b) {
+      if (notes[b.id] && taggedBlock(b, Core).length) held[b.id] = notes[b.id];
+      return held;
+    }, {});
+  }
+
   /** The draft as CriticMarkup: { text, tagged }, `tagged` false for one with none of the writer's own pieces, or that wouldn't be read by its tags as it is: those are written as they were before there were any. */
   function write(doc, Core, opts) {
     if (!doc || !Array.isArray(doc.blocks)) return { text: '', tagged: false };
-    var notes = Plain.notesById(opts && opts.paragraphNotes);
+    var notes = heldNotes(Plain.notesById(opts && opts.paragraphNotes), doc.blocks, Core);
     var text = hasOwn(doc.blocks, Core, notes) ? taggedMarkdown(doc.blocks, notes, Core) : '';
     return text && comesBack(text, Core) ? { text: text, tagged: true } : { text: Plain.markdown(doc, Core, opts), tagged: false };
   }
