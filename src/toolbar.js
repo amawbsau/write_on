@@ -186,7 +186,7 @@
   /**
    * How the pen nib draws the save status (slice U12, the owner's option D): 'calm' for every
    * state that asks nothing of the writer (saving, saved, not yet synced), the logo as it always
-   * is; 'needs' only when `shown` (from saveStatus) asks the writer to act, the danger tile.
+   * is; 'needs' only when `shown` (from saveStatus) asks the writer to act, the exclamation mark in the nib's slit.
    */
   function nibLook(shown) {
     return shown && shown.tone === 'needs' ? 'needs' : 'calm';

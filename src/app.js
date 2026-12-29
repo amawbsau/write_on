@@ -707,8 +707,8 @@
   }
 
   /**
-   * The pen nib's look (slice U12, the owner's option D): the logo, unchanged, while calm; the lit
-   * danger tile only when the writer is needed. The words beside the title are a tab stop only then.
+   * The pen nib's look (slice U12; the owner's X1 of 28 December 2026): the logo, unchanged, while calm; a red
+   * exclamation mark in its slit only when the writer is needed. The words beside the title are a tab stop only then.
    */
   function renderSaveNib(look) {
     var nib = el('saveNib');

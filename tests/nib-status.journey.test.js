@@ -1,10 +1,12 @@
 'use strict';
 
 // Slice U12 (issue #21, the owner's option D of 14 December 2026), in Chromium: the save status
-// moves into the pen nib. At 1366 px with a mouse and at 1180, 820 and 390 px by touch, in all five
-// themes: the nib shows in the bar (a 44 px target by touch); while all is well it is the logo as
-// it was, with no dot beside the title; when a save fails it sits on a filled danger tile that
-// stands out from the bar, the nib on it at 3:1 or more, the wave broken. Its focus ring shows on
+// moves into the pen nib. At 1366 px with a mouse and at 1180, 820 and 390 px by touch, in every
+// theme: the nib shows in the bar (a 44 px target by touch); while all is well it is the logo as
+// it was, with no dot beside the title. From 28 December 2026 (the owner's N2 and X1, which replace
+// option D's lit tile): when a save fails there is no tile; the line goes and a red exclamation mark
+// stands in the nib's slit, its dot under the point, at 3:1 or more against the nib and the bar,
+// the nib itself in the theme's full ink. In every theme. Its focus ring shows on
 // keyboard focus only; a tap opens its popout and Esc closes it; the bar still fits at 390 and in
 // Slide Over at 320. WRITE_ON_CHROMIUM names a Chromium binary when Playwright's own isn't installed.
 var test = require('node:test');
@@ -13,7 +15,7 @@ var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
 
-var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
+var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark', 'fizzy-light', 'fizzy-dark', 'tock-light', 'tock-dark'];
 var PLACES = [
   { name: 'desktop', viewport: { width: 1366, height: 800 }, touch: false },
   { name: 'iPad landscape', viewport: { width: 1180, height: 820 }, touch: true },
@@ -75,7 +77,6 @@ function nibLook(page) {
     var nib = document.getElementById('saveNib');
     var r = nib.getBoundingClientRect();
     var bar = document.querySelector('.wo-topbar').getBoundingClientRect();
-    var tile = background(nib);
     var behind = background(nib.parentElement);
     var part = function (sel) { return nib.querySelector(sel); };
     var shown = function (sel) { return getComputedStyle(part(sel)).display !== 'none'; };
@@ -90,20 +91,19 @@ function nibLook(page) {
       buttonBg: getComputedStyle(nib).backgroundColor,
       nibFill: getComputedStyle(part('.wo-brand-nib')).fill,
       logoInk: getComputedStyle(nib.parentElement).color,
-      wave: shown('.wo-brand-wave'),
-      dots: shown('.wo-brand-dot'),
-      zigzag: shown('.wo-nib-zigzag'),
-      tileOnBar: contrast(tile, behind),
-      nibOnTile: contrast(rgba(getComputedStyle(part('.wo-brand-nib')).fill), tile),
-      capOnTile: contrast(rgba(getComputedStyle(part('.wo-brand-cap')).stroke), tile),
-      zigzagOnTile: contrast(rgba(getComputedStyle(part('.wo-nib-zigzag')).stroke), tile),
+      line: shown('.wo-brand-line'),
+      bang: shown('.wo-nib-bang'),
+      nibOnBar: contrast(rgba(getComputedStyle(part('.wo-brand-nib')).fill), behind),
+      barOnNib: contrast(rgba(getComputedStyle(part('.wo-nib-bang path')).stroke), rgba(getComputedStyle(part('.wo-brand-nib')).fill)),
+      dotOnBar: contrast(rgba(getComputedStyle(part('.wo-nib-bang circle')).fill), behind),
+      oneRed: getComputedStyle(part('.wo-nib-bang path')).stroke === getComputedStyle(part('.wo-nib-bang circle')).fill,
       statusBox: { w: status.width, h: status.height }
     };
   });
 }
 
 PLACES.forEach(function (place) {
-  test('at ' + place.viewport.width + ' px (' + place.name + ') the nib is the logo while all is well and a lit danger tile when the writer is needed, in all five themes', async function () {
+  test('at ' + place.viewport.width + ' px (' + place.name + ') the nib is the logo while all is well and carries a red exclamation mark when the writer is needed, in every theme', async function () {
     for (var t = 0; t < THEMES.length; t += 1) {
       var s = await open(THEMES[t], place);
       var label = THEMES[t] + ' at ' + place.viewport.width + ' px';
@@ -120,16 +120,17 @@ PLACES.forEach(function (place) {
         assert.ok(calm.markH >= 22 && calm.markH <= 28, label + ': the mark keeps its size: ' + calm.markH);
         assert.equal(calm.buttonBg, 'rgba(0, 0, 0, 0)', label + ': calm, no tile behind the logo');
         assert.equal(calm.nibFill, calm.logoInk, label + ': the nib in the logo\'s ink');
-        assert.deepEqual([calm.wave, calm.dots, calm.zigzag], [true, true, false], label + ': the wave and dots, as the logo has them');
+        assert.deepEqual([calm.line, calm.bang], [true, false], label + ': the nib and its line, no exclamation mark');
         assert.ok(calm.statusBox.w <= 1 && calm.statusBox.h <= 1, label + ': the old dot is gone: ' + JSON.stringify(calm.statusBox));
 
         await failSaves(s.page, place.touch);
         var needs = await nibLook(s.page);
-        assert.ok(needs.tileOnBar >= 3, label + ': the tile stands out from the bar at 3:1: ' + needs.tileOnBar.toFixed(2));
-        assert.ok(needs.nibOnTile >= 3, label + ': the nib on the tile at 3:1: ' + needs.nibOnTile.toFixed(2));
-        assert.ok(needs.capOnTile >= 3, label + ': its cap too: ' + needs.capOnTile.toFixed(2));
-        assert.ok(needs.zigzagOnTile >= 3, label + ': and the broken wave: ' + needs.zigzagOnTile.toFixed(2));
-        assert.deepEqual([needs.wave, needs.dots, needs.zigzag], [false, false, true], label + ': the wave broken, the dots gone');
+        assert.equal(needs.buttonBg, 'rgba(0, 0, 0, 0)', label + ': no tile');
+        assert.deepEqual([needs.line, needs.bang], [false, true], label + ': the line gives way to the exclamation mark');
+        assert.ok(needs.oneRed, label + ': the bar and its dot in one colour');
+        assert.ok(needs.barOnNib >= 3, label + ': the bar on the nib at 3:1: ' + needs.barOnNib.toFixed(2));
+        assert.ok(needs.dotOnBar >= 3, label + ': the dot on the top bar at 3:1: ' + needs.dotOnBar.toFixed(2));
+        assert.ok(needs.nibOnBar >= 4.5, label + ': the nib in full ink: ' + needs.nibOnBar.toFixed(2));
         assert.deepEqual([needs.w, needs.h], [calm.w, calm.h], label + ': the nib keeps its size, so nothing moves');
         assert.ok(needs.statusBox.w > 40, label + ': the problem\'s words show beside the title');
         assert.deepEqual(s.errors, [], label);

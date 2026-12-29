@@ -986,6 +986,41 @@ test('Unit: offline spellcheck engine & light/dark adaptive SVG favicons', funct
   assert.equal(darkPng[1], 0x50);
 });
 
+// The icon of 28 December 2026 (the owner's N2): a fountain nib seen head-on, its slit cut through
+// the point, at the end of the line it has written. At 32 px and under it is drawn for the size:
+// a bigger hole, no slit, a heavier line.
+test('the app icon is the head-on nib at the end of its line, redrawn for small sizes', function () {
+  var zlib = require('node:zlib');
+  var Icons = require('../scripts/generate-icons.js');
+  var svg = Icons.getIconSvgString('light');
+  assert.ok(svg.includes(Icons.MARK.nib) && svg.includes(Icons.MARK.line), 'the nib and its line');
+  assert.ok(svg.includes(Icons.MARK.slit), 'the slit, through the point');
+  assert.ok(!/M 332 112|M 118 392/.test(svg), 'the diagonal nib and its wave are gone');
+  var small = Icons.getIconSvgString('light', { small: true });
+  assert.ok(small.includes(Icons.MARK.nib) && !small.includes(Icons.MARK.slit), 'small: no slit');
+  assert.ok(Icons.MARK.smallHole.r > Icons.MARK.hole.r * 1.5, 'small: a bigger hole');
+  assert.ok(decodeURIComponent(Icons.getInlineSvgFaviconDataUri()).includes("r='" + Icons.MARK.smallHole.r + "'"), 'the favicon, drawn in a tab at 16 px, is the small drawing');
+
+  // A pixel of a PNG the generator made (one IDAT, no filter), at a point of the 64-unit mark.
+  function pixelAt(size, variant, x, y) {
+    var png = Icons.generateIconPngBuffer(size, variant);
+    var raw = zlib.inflateSync(png.subarray(41, png.length - 16));
+    var at = Icons.markPoint(x, y, size);
+    var i = Math.floor(at[1]) * (size * 4 + 1) + 1 + Math.floor(at[0]) * 4;
+    return [raw[i], raw[i + 1], raw[i + 2]];
+  }
+  var ink = [0x1c, 0x1b, 0x18], paper = [0xfa, 0xf8, 0xf5];
+  assert.deepEqual(pixelAt(256, 'light', 32, 20), ink, 'the nib\'s shoulder, in ink');
+  assert.deepEqual(pixelAt(256, 'light', 41, 25), paper, 'the hole shows the paper');
+  assert.deepEqual(pixelAt(256, 'light', 41, 40), paper, 'the slit shows the paper');
+  assert.deepEqual(pixelAt(256, 'light', 41, 49.6), paper, 'right through the point');
+  assert.deepEqual(pixelAt(256, 'light', 20, 57), [0xc8, 0x6d, 0x1f], 'the line, in the accent');
+  assert.deepEqual(pixelAt(256, 'light', 10, 20), paper, 'nothing left of the nib');
+  assert.deepEqual(pixelAt(32, 'light', 41, 40), ink, 'at 32 px the slit is closed');
+  assert.deepEqual(pixelAt(32, 'light', 41, 25), paper, 'and the hole is open');
+  assert.deepEqual(pixelAt(256, 'dark', 41, 25), [0x18, 0x17, 0x15], 'dark: the hole shows the dark paper');
+});
+
 // Slice L2: the publishing text names the person's own blog, never the owner's. ED-06 A (review of
 // 23 December 2026): only from an address that could be one; anything else stays "your blog".
 test('a blog is named by the host of a valid address, or "your blog"', function () {
