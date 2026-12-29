@@ -24,6 +24,8 @@
   var ALL = /\{>>wo:all[ \n]([0-9a-z]{6})[ \n]([0-9a-z]{6})<<\}/g; // the last tag of a file: what the draft was
   var LOOKS = new RegExp('^\\{>>\\s*wo:(?:all|' + KINDS.join('|') + ')\\b');
   var BETWEEN = '\n---\n'; // between a paragraph's takes, as the working .md has them
+  // How a code block or a table starts, as the export writes them; a colon may be a take's that starts as the fence round the takes does.
+  var BLOCK = /^[ \t]*(?:`{3}|~{3})|^:|^[^\n|]*\|[^\n]*\n(?=[^\n]*-)[^\S\n]*[|:-](?:[^\S\n]|[|:-])*(?:\n|$)/;
   var AWKWARD = /[%;{}<>|~`$\\\n\t]|^ | $| (?= )/g;
   var MARKUP = {
     ghost: function (words) { return '{~~' + words + '~~}'; },
@@ -203,6 +205,17 @@
     return text !== null && checkOf(tag, words, text) === tag.sum ? text : null;
   }
 
+  /**
+   * Whether a tag could be of the block these words are, by how the export writes one, before its check is worked out: a code
+   * block or a table; or, when the tag's edits put other takes round it, any words of the length those say.
+   */
+  function mayBeBlock(tag, words) {
+    var edits = tag.edits || [];
+    if (!edits.length || edits[0].from > 0 || !/^:::alt/.test(edits[0].text)) return Boolean(tag.edits) && BLOCK.test(words);
+    var length = edits[edits.length - 1].to;
+    return words.length === length || (words.length > length && words.slice(-1) === ':'); // the end that is the same as the takes' own fence is in no edit
+  }
+
   /** The tag of a piece, `is` { kind, at, of, group }, that the marks beside it show as `words` and the draft has as `text`. */
   function write(is, words, text) {
     var tag = { kind: is.kind, at: is.at || 1, of: is.of || 1, group: is.group || '' };
@@ -211,7 +224,7 @@
       checkOf(tag, words, text) + (edits ? ' ' + edits : '') + '<<}';
   }
 
-  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, check: check, find: find, findAll: findAll, findEnds: findEnds, isTag: isTag, piece: piece, write: write, writeAll: writeAll };
+  var WriteOnCriticTags = { BETWEEN: BETWEEN, OF_LINES: OF_LINES, check: check, find: find, findAll: findAll, findEnds: findEnds, isTag: isTag, mayBeBlock: mayBeBlock, piece: piece, write: write, writeAll: writeAll };
 
   root.WriteOnCriticTags = WriteOnCriticTags;
   if (typeof module !== 'undefined' && module.exports) {

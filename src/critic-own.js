@@ -121,16 +121,55 @@
     });
   }
 
-  /** The block above a tag on a line of its own: from each line that starts one, the nearest first, then from any line of the paragraph above. */
+  /**
+   * A text read once with the marks in it refused, for each of the places in it that its lines start at: what gives the rest of
+   * the text from there as it would be with only that read; null where a mark is over the place, which may then read otherwise.
+   * Places are asked of from the end on.
+   */
+  function refusedFrom(text) {
+    var seen = CriticMarks.refusedPlaces(text);
+    var n = seen.marks.length;
+    return function (at) {
+      while (n && seen.marks[n - 1].start >= at) n -= 1;
+      var before = seen.marks[n - 1];
+      if (!before) return seen.text.slice(at);
+      return before.end > at ? null : seen.text.slice(before.old.end + at - before.end);
+    };
+  }
+
+  /** Whether a block with other tags in it, from `start` to `end`, could be a tag's: by how it starts, as typed and with a reviewer's marks refused. The text from `top` on is read once for all of them. */
+  function mayHold(s, tag, top, end) {
+    var refused = null;
+    return function (start) {
+      if (CriticTags.mayBeBlock(tag, s.src.slice(start, end))) return true;
+      refused = refused || refusedFrom(s.src.slice(top, end));
+      var plain = refused(start - top);
+      return plain === null || CriticTags.mayBeBlock(tag, plain);
+    };
+  }
+
+  /** Where the lines above `end` start, the nearest first. */
+  function linesAbove(s, end) {
+    var starts = [];
+    for (var at = end; at > 0 && starts.length < MOST_LINES;) {
+      at = s.src.lastIndexOf('\n', at - 1);
+      starts.push(at + 1);
+    }
+    return starts;
+  }
+
+  /**
+   * The block above a tag on a line of its own: from each line that starts one, the nearest first, then from any line of the paragraph above.
+   * Past the tag before, each line would be looked at again for every tag under it: there only one a block could start at is.
+   */
   function someBlock(s, tag, test) {
     return endsAt(s, tag.start).some(function (end) {
       if (s.src.slice(end - 2, end) !== '\n\n') return false;
-      var starts = [];
-      for (var at = end - 2; at > 0 && starts.length < MOST_LINES;) {
-        at = s.src.lastIndexOf('\n', at - 1);
-        starts.push(at + 1);
-      }
-      return starts.some(function (start) { return test([s.src.slice(start, end - 2)], start, s.src.slice(end, tag.start)); });
+      var starts = linesAbove(s, end - 2);
+      var may = mayHold(s, tag, starts[starts.length - 1], end - 2);
+      return starts.some(function (start) {
+        return (start >= s.floor || may(start)) && test([s.src.slice(start, end - 2)], start, s.src.slice(end, tag.start));
+      });
     });
   }
 
