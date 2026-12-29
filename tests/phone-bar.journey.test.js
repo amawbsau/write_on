@@ -114,20 +114,20 @@ test('the Library\'s button reads "Library"; its name keeps the count, the word 
   }
 });
 
-test('before the app has started the bottom bar\'s words are where it leaves them', async function () {
+// Until slice loading (stream #21) this held that the bar's words, drawn before the script by
+// boot.css's stand-ins, did not move as the app started. The page now shows only its "Loading" note
+// until the script has started (tests/loading.journey.test.js), so the same promise is kept another
+// way: none of the bar is on show before the app, and so none of it is there to move.
+test('before the app has started none of the bottom bar is on show, so nothing moves as it starts', async function () {
   var still = await open(OWNER, { script: false });
-  var s = await open(OWNER, { theme: 'light', fontSize: 19 });
   try {
-    var middle = BAR.slice(1, 4);
-    var before = await bar(still.page, middle);
-    var after = await bar(s.page, middle);
-    middle.forEach(function (id, i) {
-      assert.ok(Math.abs(before[i].word.left - after[i].word.left) <= 1, id + ' doesn\'t move: ' + before[i].word.left + ' then ' + after[i].word.left);
-    });
-    assert.equal(await still.page.isVisible('#publishModalBtn'), false, 'nor is Publish there to go');
+    var shown = await still.page.evaluate(function (ids) {
+      return ids.filter(function (id) { return document.getElementById(id).getClientRects().length > 0; });
+    }, BAR.concat(['mobileBar', 'publishModalBtn']));
+    assert.deepEqual(shown, [], 'no button of the bar, nor the bar, nor Publish');
+    assert.equal(await still.page.isVisible('#bootNote'), true, 'the note is what is shown');
   } finally {
     await still.context.close();
-    await s.context.close();
   }
 });
 
