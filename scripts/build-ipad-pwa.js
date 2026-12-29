@@ -23,7 +23,7 @@ function cacheName(pageHtml, drawingSha) {
  */
 function buildServiceWorkerSource(pageHtml, drawingSha) {
   return [
-    "/* drafti.ng Offline Service Worker for iPadOS PWA */",
+    "/* Write_On Offline Service Worker for iPadOS PWA */",
     "var CACHE_NAME = '" + cacheName(pageHtml || '', drawingSha) + "';",
     "var ASSETS = [",
     "  './',",

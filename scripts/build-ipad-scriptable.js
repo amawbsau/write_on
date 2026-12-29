@@ -42,7 +42,7 @@ function mayOpen(url) {
 
 function buildScriptableScriptSource() {
   return [
-    '// drafti.ng — Offline Serverless iPad Wrapper for Scriptable (https://scriptable.app)',
+    '// Write_On — Offline Serverless iPad Wrapper for Scriptable (https://scriptable.app)',
     '// Runs write_on.html offline with iCloud Drive persistence & CORS-free Ghost/LinkedIn HTTP bridge.',
     '',
     'function pickFileManager() {',
@@ -100,7 +100,7 @@ function buildScriptableScriptSource() {
     '',
     '  var statePath = fm.joinPath(dataDir, "write_on_state.json");',
     '  var bootState = null;',
-    '  // The drafts are read, or drafti.ng does not open: opened without them it would save over them.',
+    '  // The drafts are read, or Write_On does not open: opened without them it would save over them.',
     '  while (fm.fileExists(statePath) && !bootState) {',
     '    try {',
     '      if (fm.isFileStoredIniCloud && fm.isFileStoredIniCloud(statePath) && fm.downloadFileFromiCloud) {',
