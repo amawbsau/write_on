@@ -54,7 +54,7 @@ async function withApp(run) {
 
 test('unzipped and started, Write_On opens its page; a word typed is saved and there at the next start', OPTIONS, async function () {
   await withApp(async function (address) {
-    assert.match(await app.inPage(address, 'document.title'), /Write_On/);
+    assert.match(await app.inPage(address, 'document.title'), /drafti\.ng/);
     assert.match(await app.inPage(address, 'location.href'), /\/resources\/app\.asar\/write_on\.html$/);
     assert.equal(await app.inPage(address, 'window.electronAPI.about().then(function (a) { return a.version; })'), require('../package.json').version);
     await app.inPage(address, 'document.querySelector("#editorContainer .wo-editable").focus()');

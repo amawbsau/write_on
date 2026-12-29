@@ -25,15 +25,15 @@ test('before the script runs the page holds the loading words, first in the body
   assert.equal(doc.body.firstElementChild, note, 'the note comes before everything else');
   assert.equal(doc.documentElement.hasAttribute('data-boot'), false);
   assert.equal(note.getAttribute('role'), 'status');
-  assert.equal(note.querySelector('.wo-boot-loading').textContent, 'Loading Write_On…');
+  assert.equal(note.querySelector('.wo-boot-loading').textContent, 'Loading drafti.ng…');
   assert.match(note.querySelector('.wo-boot-late').textContent, /^Still loading\. .* reload the page\.$/);
-  assert.match(note.querySelector('.wo-boot-failed').textContent, /^Write_On did not start\. Reload the page/);
+  assert.match(note.querySelector('.wo-boot-failed').textContent, /^drafti.ng did not start\. Reload the page/);
   assert.equal(note.querySelector('button, a, input, select, textarea, [tabindex]'), null, 'nothing in the note to press');
 });
 
 test('with scripts off the note says what the page needs', function () {
   var line = unstarted(false).querySelector('#bootNote noscript .wo-boot-noscript');
-  assert.match(line.textContent, /^Write_On needs JavaScript\./);
+  assert.match(line.textContent, /^drafti.ng needs JavaScript\./);
 });
 
 test('the stylesheet shows the note, and nothing else, until the page says it has started', function () {
