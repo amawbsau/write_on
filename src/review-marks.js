@@ -529,7 +529,7 @@
   var WriteOnReviewMarks = {
     MARK: MARK, MARK_WHOLE: MARK_WHOLE, NOTE: NOTE,
     bare: bare, notesIn: notesIn, reloads: reloads, settleSafely: settleSafely, storedAs: storedAs,
-    claim: claim, claimPasted: claimPasted, commentsIn: commentsIn, count: count, follow: follow, chosen: chosen, heldAfter: heldAfter, theirs: theirs, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
+    claim: claim, claimPasted: claimPasted, commentsIn: commentsIn, count: count, follow: follow, chosen: chosen, heldAfter: heldAfter, theirs: theirs, tokensOf: tokensOf, settle: settle, strip: strip, turnsInto: turnsInto, unsure: unsure
   };
 
   root.WriteOnReviewMarks = WriteOnReviewMarks;

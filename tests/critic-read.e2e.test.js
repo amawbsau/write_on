@@ -514,14 +514,57 @@ test('marks copied from Word or a spreadsheet, with a picture of them on the cli
   await appDom.closeApp(ctx.dom);
 });
 
-test('an export of the writer\'s own, read back, says before a button is pressed that its takes and ghosts are among the changes', async function () {
+test('an export of the writer\'s own from before there were tags says before a button is pressed that its takes and ghosts are among the changes', async function () {
   var ctx = await open();
-  var Core = ctx.win.WriteOnCore;
-  var out = ctx.win.WriteOnCritic.markdown(Core.parseWorkingMarkdown('A {quick || >fast || rapid} plan, {~~very~~} big.\n'), Core);
-  await openFile(ctx, out);
+  await openFile(ctx, 'A {~~quick~>fast~~}{>>Another take: rapid<<} plan, {--very--} big.\n');
   assert.deepEqual(variants(ctx), ['A {quick || >fast}[Another take: rapid]{.marginnote} plan, {~~very~~} big.']);
   assert.match(said(ctx), /2 changes and 1 comment\..*your own takes and ghosted words too if this came from your export\..*holds more wordings of the take before it\.$/);
   assert.equal(said(ctx).indexOf('delete'), -1);
+  await appDom.closeApp(ctx.dom);
+});
+
+test('an export of the writer\'s own, opened again, is the draft it was, in that file, with no notice; marked up, only the reviewer\'s marks are settled', async function () {
+  var ctx = await open();
+  await openFile(ctx, 'One {quick || rapid || >fast} plan^[why], {~~very~~} big.\n\n:::ghost\n## Gone\n:::\n\n:::alt [2]\nThis.\n---\nThat.\n:::\n', 'mine.md');
+  var mine = ctx.App.getDoc();
+  function text() { return ctx.win.WriteOnCore.writeBlocks(ctx.App.getDoc().blocks); }
+  var was = text();
+  mine.meta.paragraphNotes = [{ blockId: mine.blocks[0].id, lead: '', note: 'its job' }];
+  ctx.doc.getElementById('menuExportCritic').click();
+  await wait(100);
+  ctx.doc.getElementById('preflightGoBtn').click(); // the check lists what is still open first
+  await wait(100);
+  var file = ctx.App.getLastExport().data;
+  assert.match(file, /\{>>its job<<\}\{>>wo:outline/);
+  await openFile(ctx, file, 'mine.critic.md');
+  assert.notEqual(ctx.App.getDoc().id, mine.id);
+  assert.equal(text(), was);
+  assert.equal(said(ctx), '');
+  assert.equal(ctx.App.getDoc().filePath, 'mine.critic.md');
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.App.getDoc().meta.paragraphNotes)).map(function (n) { return [n.blockId === ctx.App.getDoc().blocks[0].id, n.note]; }), [[true, 'its job']]);
+
+  for (var taken of [true, false]) {
+    await openFile(ctx, file.replace('big', '{~~big~>small~~}'));
+    assert.match(said(ctx), /: 1 change\. .*settle every change here\.$/);
+    assert.equal(ctx.App.getDoc().filePath, null);
+    await press(ctx, taken ? 'Take all' : 'Refuse all');
+    assert.equal(text(), taken ? was.replace('big', 'small') : was);
+  }
+  await appDom.closeApp(ctx.dom);
+});
+
+test('a tagged paragraph pasted comes in as the writer\'s; one with a note of the outline as from a file with no tags, and that is said', async function () {
+  var ctx = await open();
+  var Core = ctx.win.WriteOnCore;
+  var doc = Core.parseWorkingMarkdown('A {quick || >fast} plan.\n');
+  await openFile(ctx, '# Notes\n\nStart.\n', 'notes.md');
+  var p = ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable');
+  await paste(ctx, p, ctx.win.WriteOnCritic.markdown(doc, Core).trim());
+  assert.deepEqual(variants(ctx), ['Notes', 'Start.A {quick || >fast} plan.']);
+  assert.equal(said(ctx), '');
+  await paste(ctx, ctx.doc.querySelector('.wo-block[data-type="p"] .wo-editable'), ' ' + ctx.win.WriteOnCritic.markdown(doc, Core, { paragraphNotes: [{ blockId: doc.blocks[0].id, note: 'its job' }] }).trim());
+  assert.match(variants(ctx)[1], /plan\. \[its job\]\{\.marginnote\}$/);
+  assert.match(said(ctx), /^Marks in what you pasted: 1 change and 1 comment\..*couldn’t be told apart in it/);
   await appDom.closeApp(ctx.dom);
 });
 

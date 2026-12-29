@@ -512,7 +512,7 @@ test('a .bib file into an empty box is its entries alone', async function () {
   Object.defineProperty(input, 'files', { value: [file], configurable: true });
   byId(ctx, 'referencesOpenBtn').click();
   input.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-  await wait(30);
+  for (var tries = 0; tries < 200 && !byId(ctx, 'referencesInput').value; tries += 1) await wait(10); // a file takes as long to read as the machine is busy
   assert.equal(byId(ctx, 'referencesInput').value, '@misc{filed2001, title = {From a file}}');
 });
 
