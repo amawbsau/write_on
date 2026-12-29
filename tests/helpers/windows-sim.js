@@ -1,6 +1,6 @@
 'use strict';
 
-// Several windows of drafti.ng on one set of stored drafts, without a page: the real src/windows-ui.js and
+// Several windows of Write_On on one set of stored drafts, without a page: the real src/windows-ui.js and
 // src/windows.js, each window in its own globals, on a clock that jumps from one event to the next. So a
 // thousand mixed-up minutes take seconds and a seed always gives the same run. As in Chromium, what a
 // window stores in localStorage reaches the others a moment late (`lag`), and the database runs one

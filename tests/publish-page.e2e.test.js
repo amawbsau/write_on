@@ -1,6 +1,6 @@
 'use strict';
 
-// The drafti.ng page in the Publish dialog, in jsdom (issue #158, PP1; docs/adr/0023), against the
+// The Write_On page in the Publish dialog, in jsdom (issue #158, PP1; docs/adr/0023), against the
 // stand-in server: the third tab shows only on the hosted app with someone signed in; the first
 // publish claims the @name and shows the page's address with a copy button; publishing again keeps
 // the address; Unpublish takes it down; a taken @name and a failure say so and change nothing; and

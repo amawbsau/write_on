@@ -122,7 +122,7 @@ test('an invitation put aside, or a dead one, holds the line only until Settings
   await appDom.closeApp(dead.dom);
 });
 
-test('without an invitation, or where the page is not drafti.ng\'s server, the first launch offers its line at once (HO-06)', async function () {
+test('without an invitation, or where the page is not Write_On\'s server, the first launch offers its line at once (HO-06)', async function () {
   var plain = open(fakeServer(null), 'http://localhost/', { firstRun: true });
   await ready(plain);
   assert.equal(shown(plain, 'startOffer'), true);

@@ -1,8 +1,8 @@
 'use strict';
 
-// Publishing a drafti.ng page, in Chromium against the real server (issue #158, PP1;
-// docs/adr/0023): a writer signs in, opens Publish › drafti.ng page, claims an @name and publishes;
-// the page at its address, opened by a reader who isn't signed in, shows the draft in drafti.ng's
+// Publishing a Write_On page, in Chromium against the real server (issue #158, PP1;
+// docs/adr/0023): a writer signs in, opens Publish › Write_On page, claims an @name and publishes;
+// the page at its address, opened by a reader who isn't signed in, shows the draft in Write_On's
 // typography with its side note in the margin (behind a toggle on a phone), follows the reader's
 // dark setting and its own switch, and runs no script: not the writer's, not one slipped into the
 // response. Unpublished, the address answers 410 at once. PP2 (docs/adr/0024): the draft's image is
@@ -67,7 +67,7 @@ function background(page) {
   return page.evaluate(function () { return getComputedStyle(document.body).backgroundColor; });
 }
 
-test('a writer publishes a draft; a reader sees it in drafti.ng\'s typography, notes in the margin, light or dark, with no script', async function () {
+test('a writer publishes a draft; a reader sees it in Write_On\'s typography, notes in the margin, light or dark, with no script', async function () {
   var w = await writer();
   await w.page.click('#publishModalBtn');
   await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });

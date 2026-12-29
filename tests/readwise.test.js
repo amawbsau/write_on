@@ -1,7 +1,7 @@
 'use strict';
 
 // The Readwise connection's rules for the page (src/readwise.js, docs/adr/0070): what is sent to
-// drafti.ng's server, what is never sent, the words for each failure, and the connected line.
+// Write_On's server, what is never sent, the words for each failure, and the connected line.
 // The server is the jsdom stand-in; tokens are dummies made when the test runs.
 var test = require('node:test');
 var assert = require('node:assert/strict');

@@ -104,7 +104,7 @@ function windowShown(app) {
   });
 }
 
-/** Start drafti.ng again on the same profile, as a second double-click would; resolves with its exit code. */
+/** Start Write_On again on the same profile, as a second double-click would; resolves with its exit code. */
 function launchAgain(userData, extraArgs, cwd) {
   return new Promise(function (resolve, reject) {
     var child = spawn(require('electron'), BASE_ARGS.concat(extraArgs || []), {
@@ -668,7 +668,7 @@ test('with Match the system in dark, the tour\'s card is drawn in the dark theme
   }
 });
 
-test('starting drafti.ng a second time starts no second copy: the first window comes forward with its drafts (EL-01)', { skip: needsDisplay && 'no display' }, async function () {
+test('starting Write_On a second time starts no second copy: the first window comes forward with its drafts (EL-01)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   try {
     assert.equal(await s.app.evaluate(function (electron) { return electron.app.hasSingleInstanceLock(); }), true);
@@ -1282,10 +1282,10 @@ test('the spelling languages are chosen in Settings, kept for the next start, an
   }
 });
 
-// EL-12: Help › About drafti.ng says which version this is and the licences of what is shipped; the
+// EL-12: Help › About Write_On says which version this is and the licences of what is shipped; the
 // version is at the foot of Settings too. It names where new versions are published (the Releases
 // page): the link goes to the default browser when clicked, and nothing is fetched before or after.
-test('Help › About drafti.ng shows the version, the licences and where new versions are published; the version is at the foot of Settings (EL-12)', { skip: needsDisplay && 'no display' }, async function () {
+test('Help › About Write_On shows the version, the licences and where new versions are published; the version is at the foot of Settings (EL-12)', { skip: needsDisplay && 'no display' }, async function () {
   var proxy = await refusingProxy();
   var s = await launch(null, null, [proxy.arg]);
   try {
@@ -1331,7 +1331,7 @@ test('Help › About drafti.ng shows the version, the licences and where new ver
 
 // EL-14: the desktop app has no tab and no browser; a chosen provider's empty key box says the
 // key was forgotten on purpose, at every start.
-test('the desktop app says "Closing drafti.ng forgets…", and after a restart the empty key box says keys are never kept (EL-14)', { skip: needsDisplay && 'no display' }, async function () {
+test('the desktop app says "Closing Write_On forgets…", and after a restart the empty key box says keys are never kept (EL-14)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   var userData = s.userData;
   try {
@@ -1364,7 +1364,7 @@ test('the desktop app says "Closing drafti.ng forgets…", and after a restart t
 });
 
 // Slice D4 (stream #259, ADR 0057): File › Open Recent (EE-01), where the file is and Show in
-// folder (EE-02), and a file that changed outside drafti.ng (EE-03). The files are real; dialogs
+// folder (EE-02), and a file that changed outside Write_On (EE-03). The files are real; dialogs
 // and the file manager are stood in for in main. Xvfb has no window manager, so the window
 // "regains focus" by main emitting its window's own focus event.
 function recentRows(app) {
@@ -1531,7 +1531,7 @@ test('the save status\'s popout says where the file is; Show in folder shows tha
   }
 });
 
-test('back at the window, a file changed outside drafti.ng is said once, with Load and Keep mine; drafti.ng\'s own save and a touched file are not changes (EE-03)', { skip: needsDisplay && 'no display' }, async function () {
+test('back at the window, a file changed outside Write_On is said once, with Load and Keep mine; Write_On\'s own save and a touched file are not changes (EE-03)', { skip: needsDisplay && 'no display' }, async function () {
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-changed-'));
   var file = writeMarkdown(dir, 'report.md', '# Quarterly report\n\nAs it is on disk.\n');
   var s = await launch();
@@ -1579,7 +1579,7 @@ test('back at the window, a file changed outside drafti.ng is said once, with Lo
     await pause(300);
     assert.equal(await hidden(), true, 'said once');
 
-    // Mine goes over it with Save; drafti.ng's own write is not a change.
+    // Mine goes over it with Save; Write_On's own write is not a change.
     await menuAction(s.app, 'save-md');
     await waitForStatus(s.win, /^Saved to report\.md/);
     assert.match(fs.readFileSync(file, 'utf8'), /As it is on disk\./);
@@ -1777,7 +1777,7 @@ test('opening a file that is already a draft goes to that draft; changed on disk
     assert.deepEqual(await draftsIn(s.win, file), [mine], 'no second draft of the file');
     assert.equal(await s.win.evaluate(function () { return document.getElementById('fileAlert').classList.contains('wo-hidden'); }), true);
 
-    // The file changes while drafti.ng has the focus, and is opened again: the draft, and a question.
+    // The file changes while Write_On has the focus, and is opened again: the draft, and a question.
     changeOutside(file, '# Quarterly report\n\nRewritten in another editor.\n');
     await menuAction(s.app, 'open-md');
     await s.win.waitForSelector('#fileAlert:not(.wo-hidden)');
@@ -2742,7 +2742,7 @@ test('when the frame is hidden or shown the old window stays until the new one s
   }
 });
 
-test('the old window closed before the new one shows takes it with it: drafti.ng ends (fq-07)', { skip: needsDisplay && 'no display' }, async function () {
+test('the old window closed before the new one shows takes it with it: Write_On ends (fq-07)', { skip: needsDisplay && 'no display' }, async function () {
   var s = await launch();
   var closed = new Promise(function (resolve) { s.app.on('close', function () { resolve(true); }); });
   await s.app.evaluate(function (electron) {

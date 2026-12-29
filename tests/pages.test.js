@@ -1,6 +1,6 @@
 'use strict';
 
-// Publishing a draft as a drafti.ng page, the page's side (issue #158, PP1; docs/adr/0023): when the
+// Publishing a draft as a Write_On page, the page's side (issue #158, PP1; docs/adr/0023): when the
 // tab shows, the address a draft takes, the @name's form, what is sent, the server's answers in
 // words, and what the tab says of a draft's page. The dialog: publish-page.e2e.test.js; Chromium and
 // the real server: publish-page.journey.test.js.
@@ -485,7 +485,7 @@ test('a draft\'s page is found under the id it was published with: the server\'s
 
 // Stream #259, slice H5 (docs/adr/0061): where Publish opens, and the address shown before the first publish.
 
-test('HO-12: Publish opens on the drafti.ng page tab for a draft that has a page, or a writer with an @name and no blog', function () {
+test('HO-12: Publish opens on the Write_On page tab for a draft that has a page, or a writer with an @name and no blog', function () {
   var page = { draftId: 'd', slug: 's', state: 'gone' };
   assert.equal(Pages.startsOnPage({ available: true, page: page, marked: false, handle: 'hazel', blog: true }), true, 'this draft has a page, taken down or not');
   assert.equal(Pages.startsOnPage({ available: true, page: null, marked: true, handle: null, blog: true }), true, 'before the list has come: the draft keeps a mark of its publish');

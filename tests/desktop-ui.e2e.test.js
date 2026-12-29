@@ -1,6 +1,6 @@
 'use strict';
 
-// What drafti.ng says about itself and its spelling, in jsdom (stream #259, slice D3: EL-12, EL-14,
+// What Write_On says about itself and its spelling, in jsdom (stream #259, slice D3: EL-12, EL-14,
 // EE-04; ADR 0051). The desktop bridge is stood in for: About and the version at the foot of
 // Settings, the spelling languages beside the Spellcheck switch, the words for where the app runs,
 // the line under an empty key box and the first ?? that needed the key.
@@ -210,7 +210,7 @@ test('a desktop app that ships no dictionary shows no list', async function () {
   await appDom.closeApp(ctx.dom);
 });
 
-test('the desktop app\'s words name drafti.ng, not a tab or a browser (EL-14)', async function () {
+test('the desktop app\'s words name Write_On, not a tab or a browser (EL-14)', async function () {
   var ctx = desktop({});
   await wait();
   openSettings(ctx, 'ai');

@@ -61,7 +61,7 @@ test('no context at all reads as the file', function () {
   assert.deepEqual(Words.words(), Words.words(FILE));
 });
 
-test('in the desktop app the words name drafti.ng, not a tab or a browser (EL-14)', function () {
+test('in the desktop app the words name Write_On, not a tab or a browser (EL-14)', function () {
   var w = Words.words({ desktop: true, provider: 'anthropic' });
   assert.equal(w.credentials, 'Credentials are session-only. Closing drafti.ng forgets API, Ghost and LinkedIn secrets.');
   assert.match(w.keys, /kept in memory until you close drafti.ng and are never written to this device\.$/);

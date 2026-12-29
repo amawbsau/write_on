@@ -120,7 +120,7 @@ test('a reason nobody listed is still said, with its code; a reply without a nam
   assert.equal(FileStatus.failureWords('open', { reason: 'constructor', filePath: 'a.md' }), 'Couldn\'t open a.md: the system refused.');
 });
 
-test('a file that changed outside drafti.ng: the draft\'s mark goes, so the status stops saying the file holds its words (EE-03)', function () {
+test('a file that changed outside Write_On: the draft\'s mark goes, so the status stops saying the file holds its words (EE-03)', function () {
   var doc = FileStatus.written({ filePath: '/a/report.md', meta: {} }, 'words');
   assert.equal(FileStatus.status(doc, 'words', '').fileBehind, '');
   assert.equal(FileStatus.stale(doc), doc);

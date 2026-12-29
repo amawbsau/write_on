@@ -84,7 +84,7 @@ test('no way back from an address that is not plainly https', function () {
   assert.deepEqual(parse('#back=%6Aavascript:alert(1)'), {});
 });
 
-test('no way back to drafti.ng itself', function () {
+test('no way back to Write_On itself', function () {
   assert.deepEqual(parse('#back=https://write.example/?session=90'), {});
   assert.deepEqual(parse('#back=https://WRITE.example:443/x'), {});
   assert.ok(parse('#back=https://other.write.example/').back, 'another host is elsewhere');

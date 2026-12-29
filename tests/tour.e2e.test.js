@@ -214,7 +214,7 @@ test('each replay starts at step 1 and closes what it came from', async function
   assert.equal(appDom.shown(ctx, 'tourCard'), true);
   click(ctx, 'tourSkipBtn');
 
-  // Settings' "Learn drafti.ng" row, on the Writing tab.
+  // Settings' "Learn Write_On" row, on the Writing tab.
   click(ctx, 'settingsBtn');
   assert.equal(appDom.shown(ctx, 'settingsModal'), true);
   var row = ctx.doc.getElementById('settingsTourBtn');

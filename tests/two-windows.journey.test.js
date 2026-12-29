@@ -1,6 +1,6 @@
 'use strict';
 
-// drafti.ng open in two real tabs (ADR 0081), in Chromium with its own localStorage, storage events and
+// Write_On open in two real tabs (ADR 0081), in Chromium with its own localStorage, storage events and
 // IndexedDB: words typed in both are kept, an idle tab follows, a draft typed in at once in both is kept
 // twice and typing goes on, a tab closed keeps its last words, and what a save costs with a large library.
 // The rest is in tests/two-windows.e2e.test.js.

@@ -138,7 +138,7 @@ test('a draft kept in a file names it, in the same plain time', function () {
   assert.equal(Toolbar.saveStatus(save, null, now).text, 'Saved to notes.md 3 minutes ago');
 });
 
-test('fq-09: a draft opened from a file drafti.ng can\'t write says it is on this device, and names no file', function () {
+test('fq-09: a draft opened from a file Write_On can\'t write says it is on this device, and names no file', function () {
   var now = new Date(2026, 11, 13, 21, 30).getTime();
   var save = { state: 'saved', text: 'Saved locally', title: '', at: now - 3 * 60000, file: '', fileBehind: '', fileElsewhere: true };
   assert.equal(Toolbar.saveStatus(save, null, now).text, 'Saved on this device 3 minutes ago');

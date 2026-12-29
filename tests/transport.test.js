@@ -163,7 +163,7 @@ function workersWith(list, controller, removed) {
   };
 }
 
-test('on this computer, a service worker over the page that isn\u2019t drafti.ng\u2019s own is removed, and the page it was in charge of is loaded again', async function () {
+test('on this computer, a service worker over the page that isn\u2019t Write_On\u2019s own is removed, and the page it was in charge of is loaded again', async function () {
   var home = 'http://localhost:8080/';
   var own = home + 'sw.js';
   var other = home + '__writeon_proxy?url=x';

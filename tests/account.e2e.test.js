@@ -2,7 +2,7 @@
 
 // The hosted app's account in jsdom (docs/adr/0006, W4a), against a stand-in for the server and
 // for the browser's passkeys: the page shows the account only when /api/health answers as
-// drafti.ng's; an invitation link opens registration, clears the link, and shows the recovery codes
+// Write_On's; an invitation link opens registration, clears the link, and shows the recovery codes
 // once; the person signs out and in again, or in with a recovery code; an admin makes, copies and
 // revokes invitations; failures are said in Settings' Account tab, which holds the account in place
 // (U11c). Without fetch (a file, the iPad's and Electron's builds) nothing shows. The real server and

@@ -1,7 +1,7 @@
 'use strict';
 
 // H3 of stream #259 (the owner's choices of 23 December 2026, ADR 0054) in jsdom, against the
-// stand-in server: the drafti.ng page tab says when a published page is behind its draft (HE-01);
+// stand-in server: the Write_On page tab says when a published page is behind its draft (HE-01);
 // the writer gives a name for their pages beside the typeface (HE-02); Preview shows the draft in
 // the server's own page, in a frame that can run nothing, with nothing of the draft sent (HE-04);
 // the recovery codes can be downloaded as a text file and printed as a sheet of their own (HE-05);

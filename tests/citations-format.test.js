@@ -61,7 +61,7 @@ test('a draft with no references is written exactly as before', function () {
   assert.equal(Core.parseWorkingMarkdown(plain).meta.references, undefined);
 });
 
-test('an older drafti.ng shows the BibTeX at the foot of its overflow notes, and what it saves is read back whole', function () {
+test('an older Write_On shows the BibTeX at the foot of its overflow notes, and what it saves is read back whole', function () {
   // An older copy splits at the markers it knows: everything after <!-- overflow-notes --> is its notes.
   var olderNotes = PIECE.split('<!-- overflow-notes -->')[1].trim();
   assert.match(olderNotes, /^<!-- references -->\n\n```bibtex\n@article\{smith2020/);

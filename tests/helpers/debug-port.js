@@ -1,6 +1,6 @@
 'use strict';
 
-// A started drafti.ng read through Chromium's own debugging port. Playwright drives Electron through
+// A started Write_On read through Chromium's own debugging port. Playwright drives Electron through
 // --inspect, which the packaged app's fuses turn off (docs/adr/0087).
 var spawn = require('node:child_process').spawn;
 

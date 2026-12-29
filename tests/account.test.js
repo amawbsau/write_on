@@ -1,6 +1,6 @@
 'use strict';
 
-// The hosted app's sign-in, as the page does it (docs/adr/0006, W4a): whether this is drafti.ng's
+// The hosted app's sign-in, as the page does it (docs/adr/0006, W4a): whether this is Write_On's
 // server, the invitation in the link, the API's calls with the CSRF header, the passkey
 // ceremonies, recovery, sign-out, the admin's invitations, and what each failure says. Pure:
 // fetch and the browser's passkeys are passed in, so Node runs it all.

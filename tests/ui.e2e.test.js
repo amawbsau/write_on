@@ -232,7 +232,7 @@ test('Built standalone write_on.html renders Welcome draft and exercises full UI
   domMigrated.window.close();
 });
 
-test('Right-click context menu provides drafti.ng actions and Cut, Copy and Paste; Shift+Right-Click is the browser\'s own', async function () {
+test('Right-click context menu provides Write_On actions and Cut, Copy and Paste; Shift+Right-Click is the browser\'s own', async function () {
   var dom = createDom();
   var win = dom.window;
   var doc = win.document;

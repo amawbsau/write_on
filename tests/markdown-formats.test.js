@@ -1,6 +1,6 @@
 'use strict';
 
-// Slice M1 (issue #21): every Markdown format drafti.ng supports, read from a .md file, written
+// Slice M1 (issue #21): every Markdown format Write_On supports, read from a .md file, written
 // back to the working .md unchanged, and carried into the clean .md, Word, LaTeX and HTML exports.
 var test = require('node:test');
 var assert = require('node:assert/strict');

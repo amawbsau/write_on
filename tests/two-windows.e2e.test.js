@@ -1,6 +1,6 @@
 'use strict';
 
-// drafti.ng open in two windows at once (ADR 0081), in jsdom: one localStorage and one IndexedDB between
+// Write_On open in two windows at once (ADR 0081), in jsdom: one localStorage and one IndexedDB between
 // them (tests/helpers/shared-storage.js, memory-idb.js). No save writes over another window's words, a
 // draft changed in both is kept twice and once told, an idle window follows, and the page being written
 // in doesn't move. In any order, at random: tests/windows-any-order.test.js. Real tabs:

@@ -1,6 +1,6 @@
 'use strict';
 
-// What Help › About drafti.ng is told by the desktop app (EL-12, ADR 0051): the version, where new
+// What Help › About Write_On is told by the desktop app (EL-12, ADR 0051): the version, where new
 // versions are published, and the licences of the files shipped beside the page.
 var test = require('node:test');
 var assert = require('node:assert/strict');

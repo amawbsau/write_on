@@ -366,7 +366,7 @@ test('T6: a line still owed on this device is offered at an ordinary opening, as
 
 /* What is not believed: the page opens as usual. --------------------------------------------------- */
 
-test('checks 4 and 9: a length that is no sprint\'s, a theme not on the list, an http way back and a draft not here open drafti.ng as usual', async function () {
+test('checks 4 and 9: a length that is no sprint\'s, a theme not on the list, an http way back and a draft not here open Write_On as usual', async function () {
   var ctx = await arrive('#session=17&theme=dark&back=' + encodeURIComponent('http://checkin.example/') + '&draft=doc_nowhere_1', {
     settings: { viewMode: 'edits', theme: 'light', writeFirstTold: true }
   });

@@ -1,6 +1,6 @@
 'use strict';
 
-// A file changed outside drafti.ng (EE-03, ADR 0057) and the file "Show in folder" shows (EE-02):
+// A file changed outside Write_On (EE-03, ADR 0057) and the file "Show in folder" shows (EE-02):
 // what main knows of the files it read or wrote this session. The disk is stood in for.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -80,7 +80,7 @@ test('a file touched but holding the same words is not a change', function () {
   assert.equal(s.d.reads, 1, 'the new time is remembered');
 });
 
-test('drafti.ng\'s own save is not a change', function () {
+test('Write_On\'s own save is not a change', function () {
   var s = opened();
   s.known.setActive(REPORT);
   s.d.files[REPORT] = { text: 'Saved by drafti.ng.', mtimeMs: 2000 };

@@ -55,7 +55,7 @@ function sent(page) {
   return page.evaluate(function () { return window.WriteOnApp.getState().pageSent; });
 }
 
-/** A new draft, written a moment ago, with Publish open on the drafti.ng page tab once the list of pages has come. */
+/** A new draft, written a moment ago, with Publish open on the Write_On page tab once the list of pages has come. */
 async function draftAtPageTab(page, title, text) {
   await page.evaluate(function (o) {
     window.WriteOnApp.createNewDraft();

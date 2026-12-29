@@ -396,7 +396,7 @@ test('in a browser no file is written, so none is claimed: the draft is saved on
   await appDom.closeApp(ctx.dom);
 });
 
-// Slice D4 (ADR 0057): where the file is (EE-02), and a file that changed outside drafti.ng (EE-03).
+// Slice D4 (ADR 0057): where the file is (EE-02), and a file that changed outside Write_On (EE-03).
 
 function tip(ctx) { return ctx.doc.getElementById('saveStatusTip'); }
 function tipButton(ctx) { return tip(ctx).querySelector('button.wo-save-tip-action'); }
@@ -406,7 +406,7 @@ function alertButtons(ctx) {
 function pressAlert(ctx, label) {
   Array.prototype.filter.call(alertBox(ctx).querySelectorAll('button'), function (b) { return b.textContent === label; })[0].click();
 }
-/** The file changes outside drafti.ng and main says so, as it does when the window regains focus. */
+/** The file changes outside Write_On and main says so, as it does when the window regains focus. */
 function changeOutside(disk, text) {
   disk.files[REPORT] = text;
   disk.changedFile = REPORT;
@@ -502,7 +502,7 @@ test('a draft with no file, an older main and a browser show no path (EE-02)', a
   await appDom.closeApp(browser.dom);
 });
 
-test('a file changed outside drafti.ng is said, with Load and Keep mine; Keep mine leaves the draft and the status says the file is behind (EE-03)', async function () {
+test('a file changed outside Write_On is said, with Load and Keep mine; Keep mine leaves the draft and the status says the file is behind (EE-03)', async function () {
   var disk = {};
   var ctx = await openReport(disk);
   await wait(260);

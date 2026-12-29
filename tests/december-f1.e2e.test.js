@@ -3,9 +3,9 @@
 // Publish, the ways out that need no set-up first (focused writing review FW-13 A and FW-14 A;
 // docs/adr/0065; src/publish-ui.js), in jsdom. "Copy or save a file" is Publish…'s first tab: the two
 // copies, Word, Markdown, HTML and "More formats…", each with a line saying what it is for; the
-// dialog reopens on the tab last used, after HO-12's rule for a draft that has a drafti.ng page. The
+// dialog reopens on the tab last used, after HO-12's rule for a draft that has a Write_On page. The
 // LinkedIn tab leads with the post; what needs a developer app is folded under it, and "Post
-// directly" with no token opens that set-up. A publish as a drafti.ng page offers the end (FW-15).
+// directly" with no token opens that set-up. A publish as a Write_On page offers the end (FW-15).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
@@ -204,7 +204,7 @@ test('FW-13: a way out asked for by name opens there whatever was last used, and
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
-test('FW-13 after HO-12: a draft with a drafti.ng page opens on that tab before the tab last used; without one, the tab last used', async function () {
+test('FW-13 after HO-12: a draft with a Write_On page opens on that tab before the tab last used; without one, the tab last used', async function () {
   var server = fakeServer(WRITER);
   server.pages.handle = 'hazel';
   var ctx = open({ server: server, meta: { pageMark: 'abc123' }, settings: { publishTab: 'linkedin', ghost: { siteUrl: 'https://blog.example' } } });
@@ -229,7 +229,7 @@ test('FW-13 after HO-12: a draft with a drafti.ng page opens on that tab before 
   } finally { await appDom.closeApp(ctx.dom); }
 });
 
-test('FW-15: publishing as a drafti.ng page offers the end, once Publish is closed', async function () {
+test('FW-15: publishing as a Write_On page offers the end, once Publish is closed', async function () {
   var server = fakeServer(WRITER);
   server.pages.handle = 'hazel';
   var ctx = open({ server: server });
