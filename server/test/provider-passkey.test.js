@@ -15,7 +15,7 @@ function setup() {
   var db = openDatabase(':memory:');
   db.createUser({ id: 'u1', name: 'Ada', admin: false, now: 0 });
   db.addIdentity({ provider: 'passkey', subject: 'c3ViamVjdA', userId: 'u1', now: 0 });
-  var provider = createPasskeyProvider({ store: db, origin: ORIGIN, rpId: 'localhost', rpName: 'Write_On' });
+  var provider = createPasskeyProvider({ store: db, origin: ORIGIN, rpId: 'localhost', rpName: 'drafti.ng' });
   return { db: db, provider: provider, device: createAuthenticator(ORIGIN) };
 }
 
@@ -34,7 +34,7 @@ test('registration asks for a discoverable passkey with user verification, for t
   var s = setup();
   var begun = await s.provider.beginRegistration({ subject: 'c3ViamVjdA', userName: 'Ada', exclude: ['old'] });
   assert.equal(begun.options.rp.id, 'localhost');
-  assert.equal(begun.options.rp.name, 'Write_On');
+  assert.equal(begun.options.rp.name, 'drafti.ng');
   assert.equal(begun.options.user.id, 'c3ViamVjdA');
   assert.equal(begun.options.user.name, 'Ada');
   assert.equal(begun.options.authenticatorSelection.residentKey, 'required');

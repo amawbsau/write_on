@@ -344,7 +344,7 @@ test('Settings › Library & backup lists the copies: saved as a file, deleted, 
   press(rows(ctx)[0], 'Save as a file');
   await pause();
   assert.equal(await files[0].read, '{"days":{"2026');
-  assert.match(files[0].name, /^write_on-damaged-writing-log-\d{4}-\d\d-\d\d\.txt$/);
+  assert.match(files[0].name, /^drafting-damaged-writing-log-\d{4}-\d\d-\d\d\.txt$/);
   press(rows(ctx)[0], 'Delete');
   await pause();
   assert.deepEqual(values(inDb(idb)), [['place', '{"places']]);

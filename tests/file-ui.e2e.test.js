@@ -320,7 +320,7 @@ test('an export that fails is said, not toasted as done; so is a backup of all d
 
   ctx.doc.getElementById('settingsBackupBtn').click();
   await wait(80);
-  assert.match(alertBox(ctx).textContent, /Couldn't export write-on-drafts-.*\.zip/);
+  assert.match(alertBox(ctx).textContent, /Couldn't export drafting-drafts-.*\.zip/);
   assert.doesNotMatch(toasts(ctx), /Backed up/);
   await appDom.closeApp(ctx.dom);
 });

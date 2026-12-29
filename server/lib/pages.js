@@ -51,7 +51,7 @@ var BODIES = {
 var RESERVED = ['about', 'account', 'admin', 'administrator', 'api', 'app', 'assets', 'blog', 'contact', 'feed', 'help',
   'home', 'index', 'invite', 'login', 'logout', 'me', 'moderator', 'new', 'null', 'official', 'owner', 'page', 'pages',
   'privacy', 'root', 'rss', 'security', 'settings', 'signin', 'signout', 'signup', 'sitemap', 'static', 'staff',
-  'support', 'system', 'terms', 'undefined', 'user', 'users', 'webmaster', 'write-on', 'writeon', 'www'];
+  'support', 'system', 'terms', 'undefined', 'user', 'users', 'webmaster', 'write-on', 'writeon', 'www', 'drafti', 'drafting'];
 
 var IN_USE = '(h.index_on = 1 OR EXISTS (SELECT 1 FROM pages p WHERE p.user_id = h.user_id))';
 

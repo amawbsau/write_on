@@ -133,7 +133,7 @@ test('the owner and a writer manage their accounts from Settings\' Account tab',
   var downloading = owner.page.waitForEvent('download');
   await owner.page.click('#accountExportLink');
   var download = await downloading;
-  assert.match(download.suggestedFilename(), /^write_on-export-\d{4}-\d\d-\d\d\.json$/);
+  assert.match(download.suggestedFilename(), /^drafting-export-\d{4}-\d\d-\d\d\.json$/);
   var exported = JSON.parse(fs.readFileSync(await download.path(), 'utf8'));
   assert.equal(exported.format, 'write_on-export');
   assert.equal(exported.user.name, 'Owner');

@@ -95,6 +95,13 @@ function click(ctx, id) { ctx.doc.getElementById(id).click(); }
 /** The working file as the app must write it: the plain call (ADR 0074). */
 function workingFile(ctx) { return ctx.Core.serializeWorkingMarkdown(ctx.draft()); }
 
+test('a draft whose title has no letter a file name can keep is offered as drafting-draft', async function () {
+  var ctx = open();
+  ctx.draft().title = '日本語';
+  await ctx.App.saveWorkingMarkdown(false);
+  assert.equal(ctx.seen.downloads[0].name, 'drafting-draft.md');
+});
+
 test('Save in a browser downloads the working file byte for byte, the one card\u2019s marker in it, and says so', async function () {
   var ctx = open();
   var expected = workingFile(ctx);
@@ -180,10 +187,10 @@ function backupRecord(ctx) {
   return { line: ctx.doc.getElementById('backupLastLine').textContent, stored: stored.backup };
 }
 
-[['shared', {}, 0, /^Shared write-on-drafts-.*\.zip$/, true],
+[['shared', {}, 0, /^Shared drafting-drafts-.*\.zip$/, true],
   ['called off', { share: refusal('AbortError') }, 0, /^Share canceled$/, false],
-  ['downloaded when the sheet fails', { share: refusal('NotAllowedError') }, 1, /^Backed up \d+ drafts \(write-on-drafts-.*\.zip\)$/, true],
-  ['downloaded when the sheet throws', { share: function () { throw new TypeError('no'); } }, 1, /^Backed up \d+ drafts \(write-on-drafts-.*\.zip\)$/, true]].forEach(function (c) {
+  ['downloaded when the sheet fails', { share: refusal('NotAllowedError') }, 1, /^Backed up \d+ drafts \(drafting-drafts-.*\.zip\)$/, true],
+  ['downloaded when the sheet throws', { share: function () { throw new TypeError('no'); } }, 1, /^Backed up \d+ drafts \(drafting-drafts-.*\.zip\)$/, true]].forEach(function (c) {
   test('a backup in the installed app, ' + c[0] + ', says so once', async function () {
     var ctx = open(Object.assign({ installed: true }, c[1]));
     var before = backupRecord(ctx);

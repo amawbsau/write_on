@@ -125,7 +125,7 @@ test('on the owner’s phone the copies are read, saved as a file and deleted in
   var download = page.waitForEvent('download');
   await row.getByRole('button', { name: 'Save as a file' }).tap();
   var file = await download;
-  assert.match(file.suggestedFilename(), /^write_on-damaged-settings-/);
+  assert.match(file.suggestedFilename(), /^drafting-damaged-settings-/);
   assert.equal(fs.readFileSync(await file.path(), 'utf8'), raw);
   await row.getByRole('button', { name: 'Delete' }).tap();
   await page.waitForFunction(function () { return document.querySelectorAll('#damagedList li').length === 1; });

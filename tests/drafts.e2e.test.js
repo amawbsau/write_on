@@ -175,7 +175,7 @@ test('"Back up all drafts" writes one working .md per draft into a .zip, and sto
 
   var out = ctx.App.getState().lastExport;
   assert.equal(out.kind, 'drafts-zip');
-  assert.match(out.filename, /^write-on-drafts-\d{4}-\d{2}-\d{2}\.zip$/);
+  assert.match(out.filename, /^drafting-drafts-\d{4}-\d{2}-\d{2}\.zip$/);
   var all = unzip(out.data);
   var files = all.filter(function (f) { return /\.md$/.test(f.name); });
   var docs = ctx.App.getState().docs;

@@ -119,7 +119,7 @@ test('at 1440: back up all drafts, then restore the .zip in a browser with nothi
     await s.page.click('#backupDraftsBtn');
     var download = await waiting;
     saved = await download.path();
-    assert.match(download.suggestedFilename(), /^write-on-drafts-\d{4}-\d\d-\d\d\.zip$/);
+    assert.match(download.suggestedFilename(), /^drafting-drafts-\d{4}-\d\d-\d\d\.zip$/);
     assert.deepEqual(s.errors, []);
   } finally {
     var zip = saved && { name: 'write-on-drafts.zip', mimeType: 'application/zip', buffer: fs.readFileSync(saved) };

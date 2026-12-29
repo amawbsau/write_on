@@ -25,7 +25,7 @@ var BODY_LIMIT = 1024;
 var BODIES = { deleteAccount: { optional: ['confirm'] } };
 
 function exportName(now) {
-  return 'write_on-export-' + new Date(now).toISOString().slice(0, 10) + '.json';
+  return 'drafting-export-' + new Date(now).toISOString().slice(0, 10) + '.json';
 }
 
 /** Writes a chunk, waiting when the socket's buffer is full. */

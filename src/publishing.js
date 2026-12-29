@@ -725,7 +725,7 @@
     if (!bin) {
       throw new Error('Could not decode inline image binary for upload.');
     }
-    var fname = filename || 'write-on-image.' + bin.ext;
+    var fname = filename || 'drafting-image.' + bin.ext;
     var mp = buildMultipartFormData(
       { purpose: 'image', ref: fname },
       { fieldName: 'file', filename: fname, mimeType: bin.mimeType, bytes: bin.bytes }

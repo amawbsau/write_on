@@ -118,7 +118,7 @@ test('an export is every draft with every version, as one JSON download that isn
     assert.equal(res.status, 200);
     assert.equal(res.headers['cache-control'], 'no-store');
     assert.match(res.headers['content-type'], /^application\/json/);
-    assert.match(res.headers['content-disposition'], /^attachment; filename="write_on-export-\d{4}-\d{2}-\d{2}\.json"$/);
+    assert.match(res.headers['content-disposition'], /^attachment; filename="drafting-export-\d{4}-\d{2}-\d{2}\.json"$/);
     assert.equal(res.json.format, 'write_on-export');
     assert.equal(res.json.version, 1);
     assert.equal(res.json.user.name, 'Writer');

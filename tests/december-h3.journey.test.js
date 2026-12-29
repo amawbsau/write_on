@@ -88,7 +88,7 @@ test('a writer keeps their codes as a file and on paper, names their pages, prev
   var downloading = page.waitForEvent('download');
   await page.click('#accountDownloadCodesBtn');
   var download = await downloading;
-  assert.equal(download.suggestedFilename(), 'write-on-recovery-codes-localhost-hazel-marsh.txt');
+  assert.equal(download.suggestedFilename(), 'drafting-recovery-codes-localhost-hazel-marsh.txt');
   var file = fs.readFileSync(await download.path(), 'utf8');
   assert.match(file, /^drafti.ng recovery codes\nFor Hazel Marsh at localhost:\d+\nMade \d+ [A-Z][a-z]{2} \d{4}\n\nEach code signs you in once/);
   codes.forEach(function (code, i) { assert.ok(file.indexOf((i + 1) + '. ' + code + '\n') !== -1, 'code ' + (i + 1)); });

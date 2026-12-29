@@ -316,7 +316,7 @@ test('HE-05: the recovery codes are downloaded as a text file named for the site
     var before = server.calls.length;
     $(ctx, 'accountDownloadCodesBtn').click();
     assert.equal(ctx.seen.downloads.length, 1);
-    assert.equal(ctx.seen.downloads[0].name, 'write-on-recovery-codes-localhost-hazel-marsh.txt');
+    assert.equal(ctx.seen.downloads[0].name, 'drafting-recovery-codes-localhost-hazel-marsh.txt');
     assert.equal(ctx.seen.downloads[0].blob.type, 'text/plain;charset=utf-8');
     var text = await textOf(ctx, ctx.seen.downloads[0].blob);
     assert.match(text, /^drafti.ng recovery codes\nFor Hazel Marsh at localhost\nMade \d+ [A-Z][a-z]{2} \d{4}\n\nEach code signs you in once/);

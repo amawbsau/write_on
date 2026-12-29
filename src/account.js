@@ -350,7 +350,7 @@
   function codesFile(codes, o) {
     var who = [o.name && 'For ' + o.name, o.host && 'at ' + o.host].filter(Boolean).join(' ');
     var lines = (who ? [who] : []).concat(['Made ' + day(o.now)]);
-    var parts = ['write-on-recovery-codes', namePart(String(o.host || '').replace(/:\d+$/, '')), namePart(o.name)].filter(Boolean);
+    var parts = ['drafting-recovery-codes', namePart(String(o.host || '').replace(/:\d+$/, '')), namePart(o.name)].filter(Boolean);
     return {
       name: parts.join('-') + '.txt',
       lines: lines,

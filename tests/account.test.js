@@ -223,13 +223,13 @@ test('every failure has words: the server\'s codes, an unknown code, and an answ
 test('HE-05: the codes as a text file named for the site and the writer, saying what they are for and when they were made', function () {
   var made = new Date(2026, 11, 23, 9).getTime();
   var file = Account.codesFile(['AAAA-BBBB', 'CCCC-DDDD'], { name: 'Hazel Marsh', host: 'Write.Example:8443', now: made });
-  assert.equal(file.name, 'write-on-recovery-codes-write.example-hazel-marsh.txt');
+  assert.equal(file.name, 'drafting-recovery-codes-write.example-hazel-marsh.txt');
   assert.equal(file.text, 'drafti.ng recovery codes\nFor Hazel Marsh at Write.Example:8443\nMade 23 Dec 2026\n\n' +
     'Each code signs you in once if you lose your passkey. Keep them somewhere safe: anyone who has one can sign in as you.\n\n' +
     '1. AAAA-BBBB\n2. CCCC-DDDD\n');
   assert.deepEqual(file.lines, ['For Hazel Marsh at Write.Example:8443', 'Made 23 Dec 2026']);
-  assert.equal(Account.codesFile(['A'], { name: ' Zoë / <b> ', host: '', now: made }).name, 'write-on-recovery-codes-zoe-b.txt', 'a name a file can have, wherever it is saved');
-  assert.equal(Account.codesFile(['A'], { name: '', host: 'w.example', now: made }).name, 'write-on-recovery-codes-w.example.txt');
+  assert.equal(Account.codesFile(['A'], { name: ' Zoë / <b> ', host: '', now: made }).name, 'drafting-recovery-codes-zoe-b.txt', 'a name a file can have, wherever it is saved');
+  assert.equal(Account.codesFile(['A'], { name: '', host: 'w.example', now: made }).name, 'drafting-recovery-codes-w.example.txt');
   assert.match(Account.codesFile(['A'], { name: '', host: '', now: made }).text, /^drafti.ng recovery codes\nMade 23 Dec 2026\n/);
 });
 

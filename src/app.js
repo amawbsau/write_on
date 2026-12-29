@@ -1514,7 +1514,7 @@
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '');
-    return (clean || 'write-on-draft') + '.' + ext;
+    return (clean || 'drafting-draft') + '.' + ext;
   }
 
   /* --------------------------------------------------------------------------

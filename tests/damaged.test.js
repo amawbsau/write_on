@@ -127,7 +127,7 @@ test('whether drafts were found damaged since a moment, by the names alone', fun
 test('what is said of them', function () {
   assert.match(Damaged.message(['settings'], false), /couldn’t all be read: your settings\. A copy is kept as it was found\./);
   assert.match(Damaged.message(['log', 'docs', 'settings', 'log'], true), /: your drafts, your settings and your writing log\. There was no room .* nothing is saved over it until you choose/);
-  assert.equal(Damaged.fileName({ of: 'docs' }, '2026-12-26'), 'write_on-damaged-drafts-2026-12-26.txt');
+  assert.equal(Damaged.fileName({ of: 'docs' }, '2026-12-26'), 'drafting-damaged-drafts-2026-12-26.txt');
   assert.equal(Damaged.line({ of: 'place', raw: 'x' }, 'today at 09:05'), 'Where you left off, found today at 09:05 (1 KB)');
   assert.equal(Damaged.line({ of: 'settings', raw: 'x'.repeat(2500000), cleared: true }, 'yesterday at 09:05'),
     'Your settings, found yesterday at 09:05 (2.5 MB). A key or password in it was taken out.');
