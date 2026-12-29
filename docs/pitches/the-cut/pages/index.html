@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Which two themes stay</title>
+<meta name="claude:search" content="A chooser for the nine colour themes of the Write_On (drafti.ng) writing app. It shows a picture of the real app in each theme, lets the reader switch between them, and mark the two to keep. Each theme lists what keeping it costs. The choice is saved and can be copied as text.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared.css">
+<style>
+.tabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr));gap:.5rem;margin:1rem 0}
+.tabs button{display:flex;align-items:center;gap:.55rem;text-align:left;font-weight:500;font-size:.92rem;padding:.4rem .6rem}
+.tabs button[aria-current=true]{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+.sw{flex:none;width:1.6rem;height:1.6rem;border-radius:50%;border:1px solid var(--line);position:relative}
+.sw i{position:absolute;right:-2px;bottom:-2px;width:.7rem;height:.7rem;border-radius:50%;border:1px solid var(--line)}
+.kept{margin-left:auto;font-weight:600;color:var(--accent)}
+.tabs button[aria-current=true] .kept{color:var(--accent)}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+figure img{display:block;width:100%;height:auto}
+figcaption{padding:.8rem 1rem 1rem}
+.nav{display:grid;grid-template-columns:1fr 2fr 1fr;gap:.5rem;margin:.75rem 0}
+</style>
+</head>
+<body>
+<main>
+<p class="meta">29 December 2026 · for the owner · the cut, stream #420</p>
+<h1>Which two themes stay</h1>
+<p>Each picture is the app as it is today, on the sample draft in Review, at an iPad's width. Tap a name to switch, or use Previous and Next. Mark the two you want to keep; the other seven are cut.</p>
+<p class="meta">A theme brings its typeface with it. If neither cream theme stays, the link from your check-in still opens a session, in your own theme instead of the check-in's look.</p>
+<div id="tally" role="status"><span><b id="tN">0</b> of 2 chosen</span><span id="tNames"></span><span class="sp"></span><span id="status">Saving on this device</span></div>
+<div class="tabs" id="tabs"></div>
+<figure><img id="shot" alt=""><figcaption><h3 id="name"></h3><p id="cost"></p></figcaption></figure>
+<div class="nav"><button id="prev" type="button">Previous</button><button id="keep" type="button" aria-pressed="false">Keep this one</button><button id="next" type="button">Next</button></div>
+<h2>Anything to add</h2>
+<textarea id="note" aria-label="A note on the themes" placeholder="For example: keep the cream one but with the serif face"></textarea>
+<p><button id="copy" type="button">Copy my answer</button> <span id="copied" class="meta"></span></p>
+</main>
+<script>
+const T=[
+ {id:'light',n:'Light, warm paper',p:'#faf8f5',a:'#c86d1f',c:'The base every other theme is built on, so it costs nothing extra. Serif (Charter or Georgia), no embedded font.'},
+ {id:'dark',n:'Dark, warm paper',p:'#161513',a:'#e58e3c',c:'The base\'s dark partner: about 40 lines. Same serif.'},
+ {id:'jason-midnight',n:'Dark, midnight blue',p:'#070a1e',a:'#7f79cf',c:'The dearest: 1,457 lines of its own styles, a mono face (62 KB), and three behaviours of its own (the Lab as a menu, a take previewed as you type, a shorter phone bar). 54 test files name it.'},
+ {id:'gwilym-light',n:'Light, ivory with red',p:'#fffff8',a:'#b22d2a',c:'About 35 lines, plus Alegreya Sans embedded in the page (181 KB with its small caps).'},
+ {id:'gwilym-dark',n:'Dark, charcoal with rose',p:'#161614',a:'#d17f7d',c:'About 35 lines, plus the same Alegreya Sans.'},
+ {id:'tock-light',n:'Light, cream with highlighter',p:'#faf6ee',a:'#ffd75e',c:'The look of your check-in. 228 lines shared with its dark partner; Inter (67 KB). The check-in link opens in this look.'},
+ {id:'tock-dark',n:'Dark, umber with highlighter',p:'#171512',a:'#ffd75e',c:'The check-in\'s dark look. Shares the 228 lines and Inter with the cream one.'},
+ {id:'fizzy-light',n:'Light, Fizzy white with blue',p:'#ffffff',a:'#1c61d4',c:'260 lines shared with its dark partner; Inter.'},
+ {id:'fizzy-dark',n:'Dark, Fizzy navy with blue',p:'#0d181d',a:'#72adfb',c:'Shares the 260 lines and Inter with the white one.'}];
+const KEY='cut-themes-v1';const $=i=>document.getElementById(i);
+let st={keep:[],note:'',at:''};try{st=Object.assign(st,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+let cur=0,db=null,timer=0;
+function tabs(){const r=$('tabs');r.textContent='';T.forEach((t,i)=>{const b=document.createElement('button');b.type='button';b.setAttribute('aria-current',String(i===cur));
+  const s=document.createElement('span');s.className='sw';s.style.background=t.p;const d=document.createElement('i');d.style.background=t.a;s.append(d);
+  const l=document.createElement('span');l.textContent=t.n;b.append(s,l);
+  if(st.keep.includes(t.id)){const k=document.createElement('span');k.className='kept';k.textContent='Kept';b.append(k)}
+  b.addEventListener('click',()=>{cur=i;paint()});r.append(b)})}
+function paint(){const t=T[cur];$('shot').src='themes/'+t.id+'.jpg';$('shot').alt='The app in the theme '+t.n;$('name').textContent=t.n;$('cost').textContent=t.c;
+  const on=st.keep.includes(t.id);$('keep').setAttribute('aria-pressed',String(on));$('keep').textContent=on?'Kept. Tap to undo':(st.keep.length>=2?'Two chosen already':'Keep this one');
+  $('tN').textContent=st.keep.length;$('tNames').textContent=st.keep.map(id=>T.find(x=>x.id===id).n).join(' · ');tabs()}
+function save(slow){st.at=new Date().toISOString();try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}clearTimeout(timer);timer=setTimeout(push,slow?900:0)}
+async function push(){if(!db)return;try{await db.doc('choices/themes').set(st);$('status').textContent='Saved to your account'}catch(e){$('status').textContent='Saved on this device only'}}
+$('keep').addEventListener('click',()=>{const id=T[cur].id;if(st.keep.includes(id))st.keep=st.keep.filter(x=>x!==id);else if(st.keep.length<2)st.keep=st.keep.concat(id);else return;save();paint()});
+$('prev').addEventListener('click',()=>{cur=(cur+T.length-1)%T.length;paint()});
+$('next').addEventListener('click',()=>{cur=(cur+1)%T.length;paint()});
+addEventListener('keydown',e=>{if(e.target.tagName==='TEXTAREA')return;if(e.key==='ArrowLeft')$('prev').click();if(e.key==='ArrowRight')$('next').click()});
+$('note').value=st.note||'';$('note').addEventListener('input',()=>{st.note=$('note').value;save(true)});
+$('copy').addEventListener('click',async()=>{const s='Themes to keep: '+(st.keep.map(id=>T.find(x=>x.id===id).n).join('; ')||'(none chosen)')+(st.note?'\nNote: '+st.note:'');
+  try{await navigator.clipboard.writeText(s);$('copied').textContent='Copied.'}catch(e){$('copied').textContent=s}});
+paint();
+(async()=>{try{db=self.claude&&claude.use?await claude.use('db'):null;if(!db)return;const snap=await db.doc('choices/themes').get();
+  if(snap.exists){const v=snap.data();if(v&&(!st.at||(v.at&&v.at>st.at))){st={keep:(v.keep||[]).slice(0,2),note:v.note||'',at:v.at||''};$('note').value=st.note;paint()}else if(st.at)push()}else if(st.at)push();
+  $('status').textContent='Saved to your account'}catch(e){$('status').textContent='Saved on this device only'}})();
+</script>
+</body>
+</html>
