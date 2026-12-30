@@ -507,15 +507,6 @@ test('a fragment that changes while the page is open is left alone unless it hol
   await appDom.closeApp(ctx.dom);
 });
 
-test('the desktop app has no address: its rows have no "Copy link", and it copies nothing', async function () {
-  var ctx = await arrive('', { beforeParse: function (win) { win.electronAPI = { windowAction: function () {} }; } });
-  openRowMenu(ctx, 'Harbour');
-  assert.ok(menuItem(ctx, 'Tags…'));
-  assert.equal(menuItem(ctx, 'Copy link'), undefined);
-  assert.equal(await ctx.App.copyDraftLink(state(ctx).activeDocId), false);
-  await appDom.closeApp(ctx.dom);
-});
-
 test('the draft named is looked for again when the recovery copy replaces the drafts after the first draw', async function () {
   var ctx = await arrive('#draft=doc_later_1');
   assert.equal($(ctx, 'docTitleInput').value, 'Harbour');

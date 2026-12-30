@@ -33,7 +33,7 @@
   var NEW_TAG = 'new · not written yet';
   // Said once when a board opens without something it held (docs/adr/0084).
   var LEFT_OUT = 'This board held another page, or a picture that is not in the draft. drafti.ng loads neither, so it is left out here. The stored board stays as it was until you change it.';
-  var WHERE = 'The Board opens in the desktop app and the hosted app. In this copy of drafti.ng, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
+  var WHERE = 'The Board opens in the hosted app. In this copy of drafti.ng, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
 
   function heading(id, text, title) {
     return { id: id, kind: 'heading', text: text, title: title, lead: Outline.lead(title), faded: false };

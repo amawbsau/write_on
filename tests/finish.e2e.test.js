@@ -137,23 +137,6 @@ test('a copy says what was copied; a second way out replaces the message and wha
   await appDom.closeApp(ctx.dom);
 });
 
-test('the desktop app names the file the save dialog chose; a cancelled dialog says nothing', async function () {
-  var reply = { canceled: false, filePath: 'C:\\Users\\hazel\\Documents\\walk final.docx' };
-  var ctx = open(null, function (win) {
-    win.electronAPI = { exportFile: function () { return Promise.resolve(reply); } };
-  });
-  await ctx.App.exportDocxFile();
-  assert.equal(said(ctx), 'Saved walk final.docx · ' + WORDS);
-  answer(ctx, 'Keep writing');
-  reply = { canceled: true };
-  await ctx.App.exportDocxFile();
-  assert.equal(message(ctx), null);
-  reply = { canceled: false };
-  await ctx.App.exportCleanMarkdown();
-  assert.equal(said(ctx), 'Saved the-slow-walk.clean.md · ' + WORDS, 'an older main gives no path: the name offered');
-  await appDom.closeApp(ctx.dom);
-});
-
 test('a file shared from the installed app says so; a share that was cancelled says nothing', async function () {
   var fail = false;
   var ctx = open(null, function (win) {

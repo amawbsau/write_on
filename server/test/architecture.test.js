@@ -1,7 +1,7 @@
 'use strict';
 
 // The server stands alone (docs/adr/0006, "Independence"): it can be split into its own
-// repository with `git subtree split`, and the page and the desktop app never depend on it.
+// repository with `git subtree split`, and the page never depends on it.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -47,9 +47,9 @@ test('server code requires only Node built-ins, its own files and its declared d
   assert.deepEqual(problems, []);
 });
 
-test('the page, the desktop app and the build scripts never require the server', function () {
+test('the page and the build scripts never require the server', function () {
   var problems = [];
-  ['src', 'electron', 'scripts'].forEach(function (dir) {
+  ['src', 'scripts'].forEach(function (dir) {
     jsFiles(path.join(ROOT, dir)).forEach(function (file) {
       requires(file).forEach(function (spec) {
         if (/(^|\/)server(\/|$)/.test(spec)) problems.push(path.relative(ROOT, file) + ': ' + spec);

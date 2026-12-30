@@ -86,7 +86,7 @@ async function runsOnlyItsOwn(url) {
   }
 }
 
-test('opened as a file, as the desktop app opens it', function () {
+test('opened as a file', function () {
   var folder = path.join(dir, 'file');
   fs.mkdirSync(folder);
   fs.writeFileSync(path.join(folder, 'write_on.html'), kit.SHIPPED);

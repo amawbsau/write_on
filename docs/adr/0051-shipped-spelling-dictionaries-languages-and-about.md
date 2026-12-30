@@ -2,6 +2,8 @@
 
 **Status: decided by the owner, 23 December 2026 (EL-18 B, EE-04 A, EL-12 A and EL-14 A on the decisions page of the full review; stream #259, slice D3). The details below that the owner's choices did not settle were decided by Claude in that slice, each marked "(D3)".** Amends [ADR 0003](0003-electron-window-shows-only-the-app.md) (what main reads and stores) and adds to [ADR 0043](0043-one-copy-handed-files-and-the-windows-place.md)'s `window-prefs.json`.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the desktop app is gone, and with it the shipped dictionaries, the spelling languages, the version and where new versions are published (decisions on those no longer apply). About remains for the licences of what the page embeds, and so does the line under an empty key box.
+
 ## Context
 
 The full review of 23 December 2026 (`docs/reviews/2026-12-23-full-review.md`) found four things about what the desktop app says and fetches:

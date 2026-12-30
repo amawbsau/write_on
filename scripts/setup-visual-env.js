@@ -5,7 +5,6 @@ var path = require('path');
 var cp = require('child_process');
 var os = require('os');
 
-var ROOT_DIR = path.resolve(__dirname, '..');
 var PREFIX = path.join(os.homedir(), '.local', 'opt', 'browser-deps');
 var TMP_DEBS = '/tmp/writeon-debs';
 var DICT_DIR = path.join(PREFIX, 'Dictionaries');
@@ -297,8 +296,6 @@ function collectTargetBinaries() {
       }
     });
   }
-  var electronBin = path.join(ROOT_DIR, 'node_modules', 'electron', 'dist', 'electron');
-  if (fs.existsSync(electronBin)) bins.push(electronBin);
   var xvfbBin = path.join(PREFIX, 'usr', 'bin', 'Xvfb');
   if (fs.existsSync(xvfbBin)) bins.push(xvfbBin);
   return bins;

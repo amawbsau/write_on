@@ -126,7 +126,7 @@ It waits for the owner only for:
 
 - anything hard to reverse (the working `.md` format, storage keys, the file names people keep);
 - a change to what the app stores, or sends over the network, or to whom;
-- a new dependency the app ships (the page and the Electron app ship none but the drawing bundle,
+- a new dependency the app ships (the page ships none but the drawing bundle,
   [ADR 0044](adr/0044-drawings-excalidraw-as-a-bundle-beside-the-page.md));
 - a looser gate or floor, or a test deleted or skipped;
 - spending money.
@@ -162,8 +162,6 @@ npm ci                          # once (the cloud session's start hook does it);
 npm run check                   # lint, coverage (with the jsdom journeys), gates, legacy floors,
                                 # the smoke set on the built page
 npm run test:browser            # after changing storage, layout, focus or menus
-npm run test:electron           # after changing electron/
-npm run test:package            # after changing a build script
 npm run gates:table             # the per-function table for the pull request body
 ```
 
@@ -192,10 +190,9 @@ The Proof workflow (`.github/workflows/proof.yml`) fails while the block is miss
 another tree, or shows a required step failed or skipped. A new commit makes it stale: prove
 again. A later `main` doesn't: a merged proof holds while the `main` commit it merged is on the
 base branch, which it always is once there. Only `visual` may be skipped (`--skip visual`): it needs Chromium's spelling dictionary.
-The `electron` and `package` steps belong to the desktop app. They are run, and required, while the
-tree being proved has `electron/` or the `electron` dependency; a tree with neither is proved
-without them. The script reads this from the commit, not from the description. A branch that still
-has the desktop app after `main` removed it merges `main` first.
+`scripts/prove.js` still holds an `electron` and a `package` step for the desktop app, which was cut
+([CUT.md](CUT.md)). They are run, and required, only while the tree being proved has `electron/` or
+the `electron` dependency; no tree does now, unless the app is brought back.
 Each check runs once: the jsdom journeys run in the `coverage` step, on the source files, and the
 `dom` step is the smoke set on the built page ([ADR 0007](adr/0007-run-each-check-once.md)). So
 a slice runs `npm run prove` alone at the end, not `npm run check` and the suites before it.
@@ -213,13 +210,9 @@ wait on a second run of the same tree), in two jobs that don't wait on each othe
   `coverage` jobs side by side (15 minutes at most), a third of the files each; `checks` merges what
   they recorded ([QUALITY.md](QUALITY.md), "Coverage in parts"). It always runs, and fails at its first
   step unless every part passed: GitHub counts a skipped check as a passed one;
-- `journeys` (20 minutes at most): the Chromium and Electron journeys.
+- `journeys` (20 minutes at most): the Chromium journeys.
 
-A third job, `deploy`, builds and runs the hosted app's deploy (`deploy/smoke.sh`). The Windows
-package and the visual suite run only in the proof. A workflow of its own, `windows.yml`, runs the
-packaged app on Windows when a file it is made from changes; it isn't
-a required check ([RELEASING.md](RELEASING.md)). `release.yml` publishes the Windows app; only the
-owner starts it. If CI fails, reproduce it locally, fix it,
+A third job, `deploy`, builds and runs the hosted app's deploy (`deploy/smoke.sh`). The visual suite runs only in the proof. If CI fails, reproduce it locally, fix it,
 push the fix once. Re-run a job only after an infrastructure failure, and only once.
 
 Open pull requests as drafts; a session has one. Never wait on a timed check-in. Once it has
@@ -238,8 +231,6 @@ real files and real devices included.
 
 The merging session reads these protected areas line by line before merging:
 
-- `electron/main.js`, `electron/preload.js` and `electron/navigation.js`: what the window and
-  the page's bridge may reach ([ADR 0003](adr/0003-electron-window-shows-only-the-app.md));
 - `.github/workflows/`: what checks the pull requests;
 - `tools/crap.mjs` and `tools/quality-baseline.json`: the gates and the floors;
 - `.claude/`: the sessions' own settings and hooks.

@@ -328,53 +328,6 @@ test('Visual Verification Suite in Real Chromium (Scenarios 1-7 + Native Hunspel
     assert.ok(afterFixText.includes('antidisestablishmentarianism'));
     assert.ok(!afterFixText.includes('antidisestablishentarianism'));
 
-    // Also test Electron native dictionarySuggestions IPC bridging in real Chromium
-    var ipcPage = await context.newPage();
-    await ipcPage.addInitScript(function () {
-      var spellCb = null;
-      window.electronAPI = {
-        showNativeContextMenu: function () {},
-        addSpellWord: function () {},
-        setSpellcheck: function () {},
-        onSpellcheckContext: function (cb) { spellCb = cb; },
-        windowAction: async function () { return {}; },
-        __fireSpellContext: function (payload) { if (spellCb) spellCb(payload); }
-      };
-    });
-    await ipcPage.goto(HTML_URL);
-    await ipcPage.evaluate(function () {
-      var Core = window.WriteOnCore;
-      var App = window.WriteOnApp;
-      var d = Core.createDocument({
-        title: 'Electron IPC Spellcheck',
-        blocks: [Core.createBlock('h1', ['IPC']), Core.createBlock('p', ['Test flurbish word'])]
-      });
-      App.getState().docs = [d];
-      App.switchDraft(d.id);
-    });
-    var flurbPt = await ipcPage.evaluate(function () {
-      var ed = document.querySelectorAll('.wo-block .wo-editable')[1];
-      var tn = ed.firstChild;
-      var idx = tn.nodeValue.indexOf('flurbish');
-      var r = document.createRange();
-      r.setStart(tn, idx + 2);
-      r.setEnd(tn, idx + 6);
-      var rect = r.getBoundingClientRect();
-      return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    });
-    await ipcPage.mouse.click(flurbPt.x, flurbPt.y, { button: 'right' });
-    await ipcPage.evaluate(function () {
-      window.electronAPI.__fireSpellContext({
-        misspelledWord: 'flurbish',
-        suggestions: ['flourish', 'furbish']
-      });
-    });
-    var ipcSugs = await ipcPage.evaluate(function () {
-      return Array.from(document.querySelectorAll('#ctxSpellSuggestionsList .wo-ctx-spell-suggestion')).map(function (b) { return b.textContent; });
-    });
-    assert.ok(ipcSugs.includes('flourish') && ipcSugs.includes('furbish'), 'Expected Electron IPC suggestions merged: ' + JSON.stringify(ipcSugs));
-    await ipcPage.close();
-
     // ------------------------------------------------------------------------
     // Scenario 3: Live Hunspell ::spelling-error Underlines Across 3 Themes
     // ------------------------------------------------------------------------

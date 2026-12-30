@@ -563,7 +563,7 @@ test('without matchMedia the bars stay in the toolbar', async function () {
 
 test('a page without a control it may not have still opens Settings', async function () {
   var ctx = await open();
-  ['settingHighContrast', 'settingGhostOpacityVal', 'settingSpellcheck', 'settingFramelessWindow'].forEach(function (id) { byId(ctx, id).remove(); });
+  ['settingHighContrast', 'settingGhostOpacityVal', 'settingSpellcheck'].forEach(function (id) { byId(ctx, id).remove(); });
   openSettings(ctx);
   assert.equal(appDom.shown(ctx, 'settingsModal'), true);
   byId(ctx, 'settingGhostOpacity').value = '40';

@@ -1,8 +1,7 @@
 'use strict';
 
 // The network edge (src/transport.js; stream #187, core-split step 3, ADR 0040): the one logic
-// module that touches window and fetch. An AI request goes through the desktop app's bridge or
-// fetch. No key here is real.
+// module that calls fetch. No key here is real.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -39,18 +38,9 @@ function fakeFetch(seen, answer) {
   };
 }
 
-test('an AI request goes through the desktop app’s aiRequest bridge when it has one', async function () {
+test('an AI request goes through fetch, and reads the reply as text', async function () {
   var seen = [];
-  var reply = await asPage({ window: { electronAPI: { aiRequest: async function (url, options) { seen.push([url, options]); return { ok: true, status: 200, text: 'hi' }; } } } }, function () {
-    return Transport.aiRequest('https://api.example/v1', { method: 'POST', body: '{}' });
-  });
-  assert.deepEqual(reply, { ok: true, status: 200, text: 'hi' });
-  assert.deepEqual(seen, [['https://api.example/v1', { method: 'POST', body: '{}' }]]);
-});
-
-test('an AI request goes through fetch on a page with no bridge, and reads the reply as text', async function () {
-  var seen = [];
-  var reply = await asPage({ window: { electronAPI: {} }, fetch: fakeFetch(seen, function () { return { ok: false, status: 429, text: 'slow down' }; }) }, function () {
+  var reply = await asPage({ fetch: fakeFetch(seen, function () { return { ok: false, status: 429, text: 'slow down' }; }) }, function () {
     return Transport.aiRequest('https://api.example/v1', { method: 'GET', headers: {} });
   });
   assert.deepEqual(reply, { ok: false, status: 429, text: 'slow down' });
@@ -60,7 +50,7 @@ test('an AI request goes through fetch on a page with no bridge, and reads the r
 test('as a page script it needs no other module and answers as WriteOnTransport', async function () {
   var file = path.join(__dirname, '..', 'src', 'transport.js');
   var seen = [];
-  var ctx = { window: { electronAPI: { aiRequest: async function (url) { seen.push(url); return { ok: true, status: 204, text: '' }; } } } };
+  var ctx = { fetch: async function (url) { seen.push(url); return { ok: true, status: 204, text: async function () { return ''; } }; } };
   ctx.globalThis = ctx;
   vm.runInNewContext(fs.readFileSync(file, 'utf8'), ctx, { filename: file });
   var reply = await ctx.WriteOnTransport.aiRequest('https://api.example/v1', {});

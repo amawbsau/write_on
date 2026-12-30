@@ -4,7 +4,7 @@
 // browser's too, in real Chromium: words typed and the page left at once are there when it comes
 // back (EL-07). The page saves 180 ms after the last key; a reload or a closed tab sooner than
 // that used to lose them. The rule is in jsdom (tests/december-d5.e2e.test.js); the desktop
-// window's close is in tests/electron.journey.test.js.
+// window's close was the desktop app's, which was cut.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;

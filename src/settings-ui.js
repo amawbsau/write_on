@@ -125,7 +125,7 @@
       var list = el('shortcutsList');
       if (!list) return;
       list.textContent = '';
-      Commands.shortcuts(Commands.offered(Commands.COMMANDS, { publishable: app.canPublish() }), Boolean(window.electronAPI)).forEach(function (item) {
+      Commands.shortcuts(Commands.offered(Commands.COMMANDS, { publishable: app.canPublish() })).forEach(function (item) {
         var row = document.createElement('li');
         row.className = 'wo-shortcut-row';
         var label = document.createElement('span');
@@ -227,7 +227,6 @@
       app.syncPhraseSettingsFields();
       app.earPassUi.fillVoiceSelects();
       put('settingMinimalChrome', 'checked', state.settings.chrome === 'minimal');
-      put('settingFramelessWindow', 'checked', Boolean(state.settings.frameless));
     }
 
     function syncAiFields() {
@@ -361,7 +360,6 @@
     function bindWindowControls() {
       listen('formatDraftTypographyBtn', 'click', function () { app.formatDocumentTypography(); });
       listen('settingMinimalChrome', 'change', function (e) { app.toggleMinimalChrome(Boolean(e.target.checked)); });
-      listen('settingFramelessWindow', 'change', function (e) { app.toggleFramelessWindow(Boolean(e.target.checked)); });
     }
 
     function chooseModel(e) {

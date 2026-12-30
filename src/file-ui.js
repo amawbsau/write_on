@@ -1,14 +1,12 @@
 /*
- * Write_On's side of a draft's file in the desktop app (stream #259, slice D2: EL-02, EL-03; ADR
- * 0043's amendment). A UI part (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app)
- * once. It asks the bridge to open, save and export, shows a refusal in #fileAlert (role=alert,
- * until dismissed), tells the save status whether the file holds the draft's words, and keeps the
- * mark for unsaved changes on the window's title. Slice D4 (ADR 0057) adds where the file is, with
- * Show in folder, in the save status's popout (EE-02), and a file that changed outside Write_On,
- * with Load and Keep mine (EE-03). Slice D5 (ADR 0058): a file opened again goes to the draft that
- * has it (EL-05), and Load brings a draft with no changes of its own up to date in place. Slice K5
- * (ADR 0078): the same in a browser that can write a file, for a draft opened with its picker or saved
- * with Save as…, while the page is open. The rules are src/file-status.js and src/browser-files.js.
+ * Write_On's side of a draft's file (stream #259, slice D2: EL-02, EL-03). A UI part
+ * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once. In a browser that can
+ * write a file, a draft opened with its picker or saved with Save as… is kept in it while the page
+ * is open (slice K5, ADR 0078): it asks to open and save, shows a refusal in #fileAlert
+ * (role=alert, until dismissed), tells the save status whether the file holds the draft's words,
+ * keeps the mark for unsaved changes on the window's title, and says when the file changed outside
+ * Write_On, with Load and Keep mine (EE-03), or is opened again (EL-05). The rules are
+ * src/file-status.js and src/browser-files.js.
  */
 (function (root) {
   'use strict';
@@ -21,28 +19,12 @@
     var el = app.el;
     var failed = {}; // draft id: the name its last write failed for, until a write works (this session)
     var behind = {}; // draft id: whether its file is behind, as last worked out
-    var told = { path: null, known: false }; // the file main was last told is shown, and whether main knows it
-    var tipFocused = false; // Show in folder held the focus when the popout was last drawn
 
-    /** The files of a browser that can write them, held while the page is open; none in the desktop app. */
-    var files = BrowserFiles.create(window.electronAPI ? {} : {
+    /** The files of a browser that can write them, held while the page is open. */
+    var files = BrowserFiles.create({
       open: window.showOpenFilePicker && function (options) { return window.showOpenFilePicker(options); },
       save: window.showSaveFilePicker && function (options) { return window.showSaveFilePicker(options); }
     });
-
-    function bridge() {
-      return window.electronAPI || {};
-    }
-
-    /** The desktop app writes every draft's file itself. */
-    function keepsFiles() {
-      return typeof bridge().saveFile === 'function';
-    }
-
-    /** Only where the app writes a draft's file itself is there a file to be behind. */
-    function keepsFileOf(doc) {
-      return keepsFiles() || files.holds(doc.id);
-    }
 
     /** The draft as src/file-status.js reads it: in a browser the file's name and its mark are held here, not stored. */
     function filed(doc) {
@@ -51,8 +33,7 @@
 
     /** Whether the draft has changes its file never had: words typed since it was last read or written. */
     function hasOwn(doc) {
-      if (files.holds(doc.id)) return files.mark(doc.id) !== FileStatus.fingerprint(textOf(doc));
-      return Boolean(statusOf(doc).fileBehind);
+      return files.mark(doc.id) !== FileStatus.fingerprint(textOf(doc));
     }
 
     /** The draft's working Markdown, as its fingerprint is taken: without image payloads, for comparing only (ADR 0074). */
@@ -66,12 +47,12 @@
 
     function statusOf(doc) {
       if (!doc) return { file: '', fileBehind: '' };
-      if (!keepsFileOf(doc)) return { file: '', fileBehind: '', fileElsewhere: Boolean(doc.filePath) };
+      if (!files.holds(doc.id)) return { file: '', fileBehind: '', fileElsewhere: Boolean(doc.filePath) };
       return FileStatus.status(filed(doc), textOf(doc), failed[doc.id] || '');
     }
 
     function isBehind(doc) {
-      if (!doc || !keepsFileOf(doc)) return false;
+      if (!doc || !files.holds(doc.id)) return false;
       if (!(doc.id in behind)) behind[doc.id] = Boolean(statusOf(doc).fileBehind);
       return behind[doc.id];
     }
@@ -92,16 +73,9 @@
 
     /** The draft's file now holds `text`, its words when not given: opened from it, or written to it. */
     function written(doc, text) {
-      if (!keepsFileOf(doc) || !filed(doc).filePath) return;
+      if (!files.holds(doc.id)) return;
       delete failed[doc.id];
-      var words = text === undefined ? textOf(doc) : text;
-      if (files.holds(doc.id)) files.mark(doc.id, FileStatus.fingerprint(words));
-      else FileStatus.written(doc, words);
-    }
-
-    /** The draft's file no longer holds its words. In a browser src/browser-files.js knows. */
-    function stale(doc) {
-      if (!files.holds(doc.id)) FileStatus.stale(doc);
+      files.mark(doc.id, FileStatus.fingerprint(text === undefined ? textOf(doc) : text));
     }
 
     var notices = []; // other parts' news, { text, actions }, the last in front; behind a word about a file
@@ -174,23 +148,23 @@
       say(FileStatus.failureWords(action, failure), (action === 'save' ? [saveAs] : []).concat(alertButton('Dismiss', dismiss)), false);
     }
 
-    /** The bridge's answer; a call that throws (an older main, a fault nobody named) is a refusal too. */
+    /** The browser's answer; a call that throws (a fault nobody named) is a refusal too. */
     function attempt(call) {
       return Promise.resolve().then(call).catch(function () {
         return { ok: false, reason: '', filePath: '' };
       });
     }
 
-    /** True when `res` is a refusal, which is then shown; `name` stands in when main named no file. */
+    /** True when `res` is a refusal, which is then shown; `name` stands in when it named no file. */
     function refused(action, res, name) {
       if (!res || res.ok !== false) return false;
       showAlert(action, { reason: res.reason, filePath: res.filePath || name });
       return true;
     }
 
-    /** Whether File › Open is the app's own: the desktop's dialog, or the picker of a browser that can write files. */
+    /** Whether File › Open is the app's own: the picker of a browser that can write files. */
     function opens() {
-      return typeof bridge().openFile === 'function' || files.offered();
+      return files.offered();
     }
 
     /**
@@ -198,7 +172,7 @@
      * Where the browser won't show its picker (a page framed in another), `otherwise` opens one its own way.
      */
     function open(otherwise) {
-      return attempt(function () { return files.offered() ? files.open() : bridge().openFile(); }).then(function (res) {
+      return attempt(function () { return files.open(); }).then(function (res) {
         if (res === null) otherwise();
         return refused('open', res, '') ? null : res;
       });
@@ -206,17 +180,16 @@
 
     /** Whether Save writes the draft to a file here, and doesn't download it. */
     function writes(doc, saveAs) {
-      return keepsFiles() || files.holds(doc.id) || (saveAs && files.offered());
+      return files.holds(doc.id) || (saveAs && files.offered());
     }
 
-    /** The draft put in its file: main's reply, or the browser's in the same shape. */
+    /** The draft put in its file: the browser's reply. */
     function putInFile(doc, payload, saveAs) {
-      if (keepsFiles()) return bridge().saveFile(payload);
       return !saveAs && files.holds(doc.id) ? files.save(doc.id, payload.content) : files.saveAs(doc.id, payload.defaultName, payload.content);
     }
 
     /**
-     * Save the draft to its file: main's reply, with the draft marked as in its file; or null when
+     * Save the draft to its file: the browser's reply, with the draft marked as in its file; or null when
      * the file could not be written, which is said, and the save status says it was not written; or
      * null when a browser's file had changed, so nothing was written and the writer is asked. Where the
      * browser won't show where to save, `otherwise` saves its own way.
@@ -249,87 +222,10 @@
       doc.filePath = filePath;
       written(doc, text);
       dismiss();
-      told.path = null; // main knows the file now, whatever it said before: ask again
-    }
-
-    /** Export: main's reply, or null when the file could not be written (and that has been said). */
-    function exportFile(payload) {
-      return attempt(function () { return bridge().exportFile(payload); }).then(function (res) {
-        return refused('export', res, payload.defaultName) ? null : res;
-      });
-    }
-
-    /** Main can show the shown draft's file and watch it (ADR 0057); an older main can't. */
-    function showsFiles() {
-      return typeof bridge().activeFile === 'function';
     }
 
     /**
-     * Tell main which file the draft shown is kept in, when that has changed. Main keeps it only
-     * if it read or wrote that file this session, or the file is still in its Open Recent list (ADR
-     * 0057's amendment, OQ-30 B), and its answer decides whether Show in folder is offered.
-     */
-    function tellMain(filePath) {
-      if (!showsFiles() || told.path === filePath) return;
-      told = { path: filePath, known: false };
-      attempt(function () { return bridge().activeFile(filePath); }).then(function (res) {
-        if (told.path !== filePath || !res || !res.known) return;
-        told.known = true;
-        app.renderSaveStatus();
-      });
-    }
-
-    function showInFolder(ev) {
-      ev.stopPropagation();
-      attempt(function () { return bridge().showInFolder(); }); // no path: main shows the active file, or nothing
-    }
-
-    function folderButton(tip) {
-      var btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'wo-save-tip-action';
-      btn.textContent = 'Show in folder';
-      btn.addEventListener('focus', function () { tipFocused = true; });
-      // Leaving the button lets the popout go; being drawn again from under the focus does not.
-      // Chromium blurs a button as it is taken out, while it still looks connected: so look a moment later.
-      btn.addEventListener('blur', function () {
-        setTimeout(function () {
-          if (!btn.isConnected) return;
-          tipFocused = false;
-          tip.parentNode.classList.remove('is-open');
-        }, 0);
-      });
-      btn.addEventListener('click', showInFolder);
-      return btn;
-    }
-
-    /**
-     * The save status's popout, as app.js draws it (EE-02): where the draft's file is, in full, and
-     * Show in folder when main knows the file. Drawn again at every save: the button keeps the focus it had.
-     */
-    function renderSaveTip(tip) {
-      var doc = app.activeDoc();
-      var filePath = doc && keepsFiles() && doc.filePath ? doc.filePath : '';
-      tellMain(filePath);
-      if (!filePath) return;
-      var row = document.createElement('div');
-      row.className = 'wo-save-tip-path';
-      row.textContent = filePath;
-      tip.insertBefore(row, tip.querySelector('.wo-save-tip-foot'));
-      if (!told.known) return;
-      var btn = folderButton(tip);
-      var act = document.createElement('div');
-      act.appendChild(btn);
-      tip.insertBefore(act, row.nextSibling);
-      tip.classList.add('has-action');
-      if (tipFocused && document.activeElement === document.body) {
-        tip.parentNode.classList.add('is-open');
-        btn.focus();
-      }
-    }
-
-    /**
-     * The file's words shown as a draft, new or `into`: in a browser it is then kept in that file. A
+     * The file's words shown as a draft, new or `into`, which is then kept in that file. A
      * reviewer's marked copy is a draft of its own, kept in no file (ADR 0079).
      */
     function show(res, into) {
@@ -349,7 +245,6 @@
     function ask(doc, filePath, words, fetch) {
       var own = hasOwn(doc);
       var asked = FileStatus.fingerprint(textOf(doc));
-      stale(doc);
       function load() {
         dismiss();
         fetch().then(function (res) {
@@ -369,22 +264,6 @@
       app.saveToStorage();
     }
 
-    /**
-     * Main noticed that a draft's file changed outside Write_On (EE-03). The drafts kept in it no
-     * longer have their words in it, so their marks go; then the writer chooses. Main hands the
-     * file's words over only at Load.
-     */
-    function fileChanged(data) {
-      var filePath = data && data.filePath;
-      var kept = app.state.docs.filter(function (doc) { return Boolean(filePath) && doc.filePath === filePath; });
-      if (!kept.length) return;
-      var shown = kept.indexOf(app.activeDoc()) !== -1 ? app.activeDoc() : kept[0];
-      kept.forEach(function (doc) { if (doc !== shown) stale(doc); });
-      ask(shown, filePath, FileStatus.changedWords, function () {
-        return attempt(function () { return bridge().loadChangedFile(); });
-      });
-    }
-
     /** A browser's draft whose file changed outside Write_On, noticed as it was about to be written or on coming back (ADR 0078). */
     function browserFileChanged(doc) {
       ask(doc, files.nameOf(doc.id), FileStatus.changedWords, function () { return files.read(doc.id); });
@@ -398,9 +277,8 @@
       });
     }
 
-    /** The draft kept in the file `res` was read from, not deleted; null when none is. A browser's file is known by its handle: two can share a name. */
+    /** The draft kept in the file `res` was read from, not deleted; null when none is. A file is known by its handle: two can share a name. */
     async function draftIn(res) {
-      if (!res.handle) return FileStatus.draftOf(app.state.docs, res.filePath);
       var ids = await files.draftsIn(res.handle);
       return app.state.docs.filter(function (doc) { return ids.indexOf(doc.id) !== -1 && !(doc.meta && doc.meta.deletedAt); })[0] || null;
     }
@@ -413,15 +291,13 @@
     }
 
     /**
-     * A file main read for File › Open, a launch or Open Recent, or a browser's picker
-     * gave. A file no draft is kept in opens as a new draft. One a draft already has shows that draft,
+     * A file the browser's picker gave. A file no draft is kept in opens as a new draft. One a draft already has shows that draft,
      * with no second draft of it (EL-05):
      * when its words are the file's that is all; when they differ, the writer chooses.
      */
     async function opened(res) {
       var doc = await draftIn(res);
       if (!doc) return show(res, null);
-      told.path = null; // main read the file, so it knows it now, whatever it said before: ask again
       if (res.handle) files.found(doc.id, res);
       if (app.activeDoc() !== doc) app.switchDraft(doc.id);
       if (!sameWords(res, doc)) {
@@ -435,19 +311,10 @@
     }
 
     // Whoever sets the title (a draft shown, its title typed), the mark is put back before it is drawn.
-    if (keepsFiles() || files.offered()) {
+    if (files.offered()) {
       new MutationObserver(syncTitle).observe(document.querySelector('title'), { childList: true, characterData: true, subtree: true });
     }
     if (files.offered()) window.addEventListener('focus', lookAgain);
-    if (showsFiles()) {
-      bridge().onFileChanged(fileChanged);
-      // Tab from the nib reaches Show in folder: the popout is held open as the focus crosses.
-      el('saveNib').addEventListener('keydown', function (ev) {
-        var wrap = el('saveNib').parentNode;
-        if (ev.key === 'Tab' && !ev.shiftKey && el('saveStatusTip').classList.contains('has-action') && !wrap.classList.contains('is-shut')) wrap.classList.add('is-open');
-      });
-    }
-
     /** News in the alert's place, until closed, whatever is said of a file meanwhile: `actions` are its buttons, { label, run }. Gives { say(text), close }: other words for it, and its end. */
     function notice(text, actions) {
       var news = { text: text, actions: actions };
@@ -467,8 +334,8 @@
     }
 
     return {
-      opens: opens, open: open, opened: opened, writes: writes, save: save, exportFile: exportFile,
-      saved: saved, written: written, renderSaveTip: renderSaveTip, notice: notice
+      opens: opens, open: open, opened: opened, writes: writes, save: save,
+      saved: saved, written: written, notice: notice
     };
   }
 

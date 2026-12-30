@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 11 December 2026 (security hardening; easy to undo).**
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the desktop app is gone, and this decision with it.
+
 The preload script gives the page `window.electronAPI`, which can open and save files through dialogs, write the clipboard and make HTTP requests to any address (for BYOK AI and publishing without CORS). Before this decision nothing limited where the window could go: a link followed in a draft, or `window.open` (which `app.js` uses for publishing links), could put another page in a window with that bridge. Electron's security checklist asks for navigation and new windows to be limited.
 
 ## Decisions

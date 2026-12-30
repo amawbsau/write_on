@@ -661,7 +661,7 @@ test('signed out on the hosted app, a saved draft\'s line says it is on this dev
   var saved = { state: 'saved', at: 1 };
   var calm = { tone: 'calm' };
   assert.deepEqual(Account.saveLine({ hosted: true, user: null }, saved, calm), { text: 'Saved on this device only', action: 'Sign in to sync' });
-  assert.equal(Account.saveLine({ hosted: false, user: null }, saved, calm), null, 'the offline page and the desktop app say nothing of accounts');
+  assert.equal(Account.saveLine({ hosted: false, user: null }, saved, calm), null, 'the offline page says nothing of accounts');
   assert.equal(Account.saveLine({ hosted: true, user: { name: 'Ada' } }, saved, calm), null, 'signed in');
   assert.deepEqual(Account.saveLine({ hosted: true, user: null }, { state: 'saving' }, calm), { text: 'Saving…', action: 'Sign in to sync' }, 'the offer stays while a save is under way');
   assert.equal(Account.saveLine({ hosted: true, user: null }, { state: 'recovery' }, calm), null);

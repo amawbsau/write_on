@@ -277,9 +277,7 @@
     aiTransport: aiTransport,
     renderDraftsList: function () { return draftsUi.renderDraftsList(); },
     saveToStorage: saveToStorage,
-    settleTyping: settleTyping, // before Esc is watched for what it closed (EL-09, src/desktop-ui.js)
-    runCommand: runCommand, // a command chosen in the desktop app's menu bar (ADR 0060, src/desktop-ui.js)
-    commandHolds: commandHolds,
+    settleTyping: settleTyping,
     syncSoon: function () { return accountUi.syncSoon(); },
     // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
     // the layout test, and the law-a-week line the Starter draws above the list.
@@ -514,7 +512,6 @@
   var syncFaviconForColorScheme = lookUi.syncFaviconForColorScheme;
   var toggleFullScreen = lookUi.toggleFullScreen;
   var toggleMinimalChrome = lookUi.toggleMinimalChrome;
-  var toggleFramelessWindow = lookUi.toggleFramelessWindow;
   var currentViewMode = viewModesUi.currentViewMode;
   var renderViewMode = viewModesUi.renderViewMode;
   var setViewMode = viewModesUi.setViewMode;
@@ -567,7 +564,6 @@
     syncPhraseSettingsFields: syncPhraseSettingsFields,
     openModalId: function () { return activeModalContext && activeModalContext.id; },
     toggleMinimalChrome: toggleMinimalChrome,
-    toggleFramelessWindow: toggleFramelessWindow,
     setSkimView: function (on) { setSkimView(on); },
     setReviewNotes: function (notes, pen) { setReviewNotes(notes, pen); },
     applySnapshotLimit: function () { applySnapshotLimit(); },
@@ -695,7 +691,6 @@
     });
     tip.appendChild(saveTipFoot());
     if (accountUi) accountUi.renderSaveTip(tip, shown); // signed out on the hosted app: "Sign in to sync" (HO-05, src/account-ui.js)
-    if (fileUi) fileUi.renderSaveTip(tip); // the desktop app: where the draft's file is, and Show in folder (EE-02, src/file-ui.js)
     statusEl.classList.toggle('is-saved', save.state === 'saved' || save.state === 'recovery');
     statusEl.classList.toggle('is-error', save.state === 'failed');
     statusEl.classList.toggle('is-recovery', save.state === 'recovery');
@@ -1066,16 +1061,14 @@
   // sprints and the nudge, milestones and the weekly recap, and where you left off.
   var keepWriting = globalThis.WriteOnKeepWritingUi.install(appContext);
 
-  // A draft's file in the desktop app (src/file-ui.js): open, save and export through the bridge, a
+  // A draft's file (src/file-ui.js): open and save where the browser can write a file, a
   // refusal said in an alert, and whether the file holds the draft's words (EL-02, EL-03).
   var fileUi = globalThis.WriteOnFileUi.install(appContext);
   appContext.fileUi = fileUi;
   // A reviewer's CriticMarkup, opened or pasted (src/review-ui.js, ADR 0079).
   appContext.reviewUi = globalThis.WriteOnReviewUi.install(appContext);
-  // About, the spelling languages and the line under an empty key box (src/desktop-ui.js, ADR 0051).
+  // About and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
-  // The desktop window's own buttons, and Open Recent in the File menu (src/window-controls-ui.js, EL-17, fq-43).
-  var windowControlsUi = globalThis.WriteOnWindowControlsUi.install(appContext);
 
   // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
@@ -1835,14 +1828,6 @@
     var bytes = Bytes.buildStoredZip(files);
     var filename = Drafts.backupName(now);
     state.lastExport = { kind: 'drafts-zip', filename: filename, data: bytes };
-    if (window.electronAPI && typeof window.electronAPI.exportFile === 'function') {
-      var res = await fileUi.exportFile({ format: 'zip', defaultName: filename, bytes: Array.from(bytes) });
-      if (res && !res.canceled) {
-        showToast(Whose.backedUp(state.docs.length, 0));
-        noteBackedUp();
-      }
-      return bytes;
-    }
     var went = true;
     if (isStandaloneWebApp()) {
       went = await shareAndSay(filename, bytes, 'application/zip', Whose.backedUp(state.docs.length, state.apart.length, filename));
@@ -2586,7 +2571,7 @@
     tour: replayTour,
     tutorial: openTutorialDraft
   };
-  // About, Print and the desktop window's zoom (src/desktop-ui.js, ADR 0060).
+  // About and Print (src/desktop-ui.js).
   Object.assign(commandActions, desktopUi.actions);
 
   /** Whether Esc has nothing to close: no dialog, menu, popover, selection toolbar or blocks selected. */
@@ -2707,7 +2692,7 @@
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop(), linkable: arrivalUi.linkOffered(), publishable: canPublish() });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, linkable: arrivalUi.linkOffered(), publishable: canPublish() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -3279,10 +3264,6 @@
   function openExternalUrl(url) {
     var safeUrl = String(url || '').trim();
     if (!safeUrl) return;
-    if (window.electronAPI && typeof window.electronAPI.openExternal === 'function') {
-      window.electronAPI.openExternal(safeUrl);
-      return;
-    }
     if (typeof window.open === 'function') {
       window.open(safeUrl, '_blank', 'noopener');
     }
@@ -3837,29 +3818,6 @@
       }
       handleParagraphHoverArrows(ev);
     });
-
-    if (window.electronAPI && typeof window.electronAPI.onSystemScheme === 'function') {
-      window.electronAPI.onSystemScheme(function (data) { lookUi.followSystemScheme(Boolean(data && data.dark)); });
-    }
-
-    // Electron native menu IPC events
-    if (window.electronAPI && typeof window.electronAPI.onMenuAction === 'function') {
-      window.electronAPI.onMenuAction(function (action) {
-        if (action === 'new-draft') createNewDraft();
-        else if (action === 'open-md') openWorkingMarkdown();
-        else if (action === 'save-md') saveWorkingMarkdown(false);
-        else if (action === 'save-md-as') saveWorkingMarkdown(true);
-        else if (Object.prototype.hasOwnProperty.call(EXPORTS, action)) exportAfterCheck(exportFor(action))();
-        else if (action === 'toggle-source') toggleSourceMode();
-        else if (action === 'toggle-overflow') toggleOverflowDrawer();
-        else if (action === 'toggle-lab') toggleLabDrawer();
-        else if (action === 'toggle-minimal-chrome') toggleMinimalChrome();
-        else if (action === 'toggle-spine') toggleSpineView();
-        else if (action === 'about') desktopUi.openAbout();
-        else if (action === 'format-bold') toggleFormatOnSelection('**');
-        else if (action === 'format-italic') toggleFormatOnSelection('*');
-      });
-    }
   }
 
   // The hosted app's account and sync places (src/account-ui.js): sign-in, the account's settings and the
@@ -3910,7 +3868,7 @@
   var quietUi = globalThis.WriteOnQuietPageUi.install(appContext);
   appContext.quietUi = quietUi;
   // Arriving by a link (src/arrival-ui.js, ADR 0072): a sprint offered, a draft opened, a theme and a way back for the visit.
-  Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest, isDesktop: desktopUi.isDesktop });
+  Object.assign(appContext, { startSprint: keepWriting.startSprint, restBar: quietUi.rest });
   var arrivalUi = globalThis.WriteOnArrivalUi.install(appContext);
   appContext.arrivalUi = arrivalUi;
   Object.assign(appContext, { afterSprint: arrivalUi.afterSprint, copyDraftLink: arrivalUi.copyLink, draftLinkOffered: arrivalUi.linkOffered });
@@ -4000,7 +3958,6 @@
     return {
       touch: touchMode(),
       hosted: account.hosted,
-      desktop: Boolean(window.electronAPI),
       file: location.protocol === 'file:',
       mac: Commands.isMac(navigator.platform),
       canShare: Toolbar.canShare(navigator),
@@ -4316,22 +4273,6 @@
     state.recoveryReady.then(offerOnFirstRun, function () {});
     state.snapshotsReady = Promise.resolve(state.recoveryReady).then(applySnapshotLimit, applySnapshotLimit);
     state.accountReady = accountUi.startAccount();
-
-    if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
-      try {
-        Promise.resolve(window.electronAPI.windowAction('getWindowState')).then(function (ws) {
-          if (ws && typeof ws.frameless === 'boolean') {
-            state.settings.frameless = ws.frameless;
-            if (el('settingFramelessWindow')) el('settingFramelessWindow').checked = ws.frameless;
-            lookUi.applyWindowLook(ws);
-            windowControlsUi.nameMaximise(Boolean(ws.isMaximized));
-            lookUi.followSystemScheme(ws.systemDark);
-          }
-        }).catch(function () {});
-      } catch (_) {
-        // ignore
-      }
-    }
   }
 
   // Expose API for keyboard/menu integration and automated E2E testing
@@ -4399,7 +4340,6 @@
     runBudgetTrim: runBudgetTrim,
     toggleMinimalChrome: toggleMinimalChrome,
     openGlossarySetting: settingsUi.openGlossarySetting,
-    toggleFramelessWindow: toggleFramelessWindow,
     toggleSpineView: toggleSpineView,
     toggleOutlineDrawer: toggleOutlineDrawer,
     refreshStatsAndLabIndicators: refreshStatsAndLabIndicators,

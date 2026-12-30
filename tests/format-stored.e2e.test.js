@@ -64,7 +64,7 @@ function keepContext(win, kept) {
 }
 
 async function open() {
-  var kept = { menu: [] };
+  var kept = {};
   var ctx = appDom.open({
     drafts: [{ id: 'doc-a', title: 'Harbour', createdAt: 1, updatedAt: 2, editedAt: 2, overflow: [], meta: {},
       blocks: [{ id: 'first', type: 'p', variants: ['The boats came in late.'], activeVariant: 0 }] }],
@@ -73,14 +73,12 @@ async function open() {
       holdClock(win);
       holdChance(win, 0);
       keepContext(win, kept);
-      win.electronAPI = { onMenuAction: function (cb) { kept.menu.push(cb); } }; // the desktop app's menu bar
       // Nothing is laid out here, and jsdom takes most of a test to work each style out.
       win.getComputedStyle = function () { return { lineHeight: '28px', getPropertyValue: function () { return ''; } }; };
       memoryIdb().install(win);
     }
   });
   ctx.app = kept.app;
-  ctx.menu = kept.menu;
   ctx.state = ctx.App.getState();
   await ctx.state.recoveryReady;
   await ctx.state.snapshotsReady;
@@ -313,7 +311,12 @@ function press(ctx, key) {
 }
 function key(k) { return function (ctx) { press(ctx, k); }; }
 function click(id) { return function (ctx) { byId(ctx, id).click(); }; }
-function menuBar(action) { return function (ctx) { ctx.menu.forEach(function (cb) { cb(action); }); }; }
+/**
+ * The format given outright, past every check a key or a button makes: what a finished draft or
+ * Source does with it. The desktop app's menu bar gave it so, and the way keeps that name: the kept
+ * hashes are of it.
+ */
+function outright(marker) { return function (ctx) { ctx.app.formatUi.toggleFormatOnSelection(marker); }; }
 function registered(name) { return function (ctx) { ctx.App.runCommand({ id: 'format.' + name, run: name }); }; }
 
 /** The browser's own Bold, from its menu or a phone's: the page is asked before anything is typed. */
@@ -343,8 +346,8 @@ function blockMenu(type) {
 
 /** Every command, by every way it is given. */
 var COMMANDS = {
-  bold: { key: key('b'), toolbar: click('selBoldBtn'), 'menu bar': menuBar('format-bold'), command: registered('bold'), browser: fromBrowser('formatBold') },
-  italic: { key: key('i'), toolbar: click('selItalicBtn'), 'menu bar': menuBar('format-italic'), command: registered('italic'), browser: fromBrowser('formatItalic') },
+  bold: { key: key('b'), toolbar: click('selBoldBtn'), 'menu bar': outright('**'), command: registered('bold'), browser: fromBrowser('formatBold') },
+  italic: { key: key('i'), toolbar: click('selItalicBtn'), 'menu bar': outright('*'), command: registered('italic'), browser: fromBrowser('formatItalic') },
   strike: { toolbar: click('selStrikeBtn'), 'right-click': rightClick('ctxStrikeBtn') },
   quote: { key: key('\''), toolbar: click('selQuoteBtn'), command: registered('quote'), 'block menu': blockMenu('quote') },
   h1: { toolbar: click('selH1Btn'), 'block menu': blockMenu('h1') },
@@ -521,7 +524,7 @@ test('a caret in a comment a browser left takes no format, and nothing is stored
   on.focus();
   ctx.win.getSelection().collapse(comment, 0);
   var before = JSON.stringify(stored(ctx));
-  ctx.menu[0]('format-italic');
+  ctx.app.formatUi.toggleFormatOnSelection('*');
   assert.equal(on.querySelector('em'), null);
   assert.equal(ctx.state.liveFormatEntered, null);
   assert.equal(ctx.state.undoStack.length, 0);
@@ -570,7 +573,7 @@ test('a browser\'s own <b>, paragraphs already bold, words named by a menu, the 
 
   ctx.App.toggleSourceMode();
   byId(ctx, 'sourceTextarea').blur();
-  ctx.menu[0]('format-bold');
+  ctx.app.formatUi.toggleFormatOnSelection('**');
   assert.equal(ctx.doc.activeElement.id, 'sourceTextarea');
   await close(ctx);
 });

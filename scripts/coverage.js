@@ -2,7 +2,7 @@
 
 // `npm run coverage`: the unit, tool and jsdom tests under V8's coverage, with the jsdom tests running
 // each source file under its own path (tests/helpers/app-dom.js), so coverage/coverage-final.json maps
-// to src/, electron/, server/ and tools/. The gates read it (docs/QUALITY.md).
+// to src/, server/ and tools/. The gates read it (docs/QUALITY.md).
 //
 //   node scripts/coverage.js              # every file, then the report
 //   node scripts/coverage.js --part 2/3   # one part's files, recorded in coverage/part-2/; no report
@@ -43,7 +43,6 @@ function report(raw) {
     '--reporter=text-summary',
     '--report-dir=coverage',
     '--include=src/*.js',
-    '--include=electron/*.js',
     '--include=server/*.js',
     '--include=server/lib/*.js',
     '--include=tools/*.mjs',

@@ -23,7 +23,7 @@ function onDisk() {
 }
 
 test('every test file on disk falls in exactly one kind', function () {
-  var kinds = ['UNIT', 'DOM', 'SMOKE', 'BROWSER', 'ELECTRON', 'PACKAGE', 'VISUAL', 'WINDOWS'];
+  var kinds = ['UNIT', 'DOM', 'SMOKE', 'BROWSER', 'VISUAL'];
   kinds.forEach(function (kind) {
     assert.ok(Array.isArray(lists[kind]) && lists[kind].length > 0, kind + ' lists files');
   });
@@ -104,9 +104,7 @@ test('each command of Checks runs in exactly one job', function () {
   assert.deepEqual(jobs.journeys.runs, [
     'npm ci',
     'npx playwright install --with-deps chromium',
-    'npm run test:browser',
-    'sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0',
-    'npm run test:electron'
+    'npm run test:browser'
   ]);
   assert.deepEqual(Object.keys(jobs), ['coverage', 'checks', 'journeys', 'deploy']);
 });
@@ -133,15 +131,4 @@ test('the Checks jobs run side by side, and none can skip or forgive a step', fu
     assert.match(text, /uses: actions\/checkout@/, name + ' checks out');
     assert.match(text, /uses: actions\/setup-node@[^\n]*\n\s*with:\n\s*node-version-file: \.node-version/, name + ' sets up Node');
   });
-});
-
-test('the Windows workflow reads the code and nothing else, runs its steps on every head it is about, and forgives none', function () {
-  var yml = fs.readFileSync(path.join(ROOT, '.github', 'workflows', 'windows.yml'), 'utf8');
-  assert.match(yml, /\npermissions:\n {2}contents: read\n\njobs:/);
-  assert.doesNotMatch(yml, /secrets\.|continue-on-error|pull_request_target/);
-  assert.match(yml, /runs-on: windows-latest\n {4}timeout-minutes: \d+/);
-  ['electron/**', 'scripts/build-win.js', 'scripts/fuses.js', 'package.json', 'package-lock.json', '.github/workflows/windows.yml'].forEach(function (file) {
-    assert.ok(yml.includes('\n      - ' + file + '\n'), file);
-  });
-  ['build:all', 'run-tests.js windows', 'run-tests.js package', 'run-tests.js electron'].forEach(function (run) { assert.ok(yml.includes(run), run); });
 });

@@ -18,6 +18,7 @@
     font: 'serif',
     highlight: 'squiggle',
     chrome: 'full',
+    // The desktop app's, which was cut: no control sets it, and a stored value is carried untouched.
     frameless: false,
     fontSize: 19,
     audio: false,

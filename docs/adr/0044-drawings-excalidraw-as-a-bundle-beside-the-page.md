@@ -2,7 +2,7 @@
 
 **Status: decided by the owner, 23 December 2026 (DR-01 A and DR-05 A on the decisions page of the full review; stream #259, slice G1). The details below that the owner's choices did not settle were decided by Claude in that slice, each marked "(G1)".**
 
-**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the browser launcher ("Browser edition" below) is gone. So are the iPad home-screen and Scriptable builds ("iPad PWA" and "Scriptable" below): the canvas ships with the desktop app and the hosted app.
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the browser launcher ("Browser edition" below) is gone. So are the iPad home-screen and Scriptable builds ("iPad PWA" and "Scriptable" below): the canvas ships with the desktop app and the hosted app. The desktop app is gone: the bundle ships beside the page in the hosted app.
 
 The full review of 23 December 2026 (`docs/reviews/2026-12-23-full-review.md`, "A drawing canvas") proposed figures in a piece (DR-02) and a planning board (DR-03). Both need a canvas. Write_On is one file, plain JavaScript, with nothing fetched, and ships no runtime dependency. This ADR records the engine, how it reaches the page without breaking those rules more than the owner allowed, and what a drawing is when stored. It builds no drawing place in the editor: that is slice G2.
 

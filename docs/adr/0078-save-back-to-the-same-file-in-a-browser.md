@@ -2,6 +2,8 @@
 
 **Status: decided by the owner, 27 December 2026 (stream #259, slice K5: fq-27, EN-02 A); the detail below decided by Claude and easy to undo.** Does in a browser what [ADR 0043](0043-one-copy-handed-files-and-the-windows-place.md)'s amendment, [ADR 0057](0057-open-recent-show-in-folder-and-a-file-changed-on-disk.md) and [ADR 0058](0058-a-file-opened-twice-the-save-on-the-way-out-and-esc-in-full-screen.md) do in the desktop app.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the desktop app is gone: this is now the only way the app writes back to a file.
+
 ## Context
 
 In a browser, Save downloaded a new copy each time (report.md, report (1).md…). Chromium browsers have the File System Access API: a page may keep a handle to a file the writer chose, and write to it with the writer's leave. Safari and Firefox have no pickers for it.

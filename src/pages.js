@@ -80,7 +80,7 @@
   var ADDRESS_NOTE = 'The last part is yours to change before you publish. Afterwards it can still be changed: the old address then sends readers to the new one.';
   var UNTITLED_NOTE = 'This draft has no title yet, so its page would be headed “Untitled”. Give the draft a title, or choose the address here. ';
 
-  /** Only on the hosted app, signed in: the offline page and the desktop app never publish. */
+  /** Only on the hosted app, signed in: the offline page never publishes. */
   function available(account) {
     return Boolean(account && account.hosted && account.user);
   }

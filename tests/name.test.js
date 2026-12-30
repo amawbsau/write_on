@@ -13,11 +13,10 @@ var ROOT = path.resolve(__dirname, '..');
 var OLD = /Write_On/;
 
 // Where the words a person reads are written.
-var PLACES = ['src', 'src/styles', 'electron', 'server/lib'];
+var PLACES = ['src', 'src/styles', 'server/lib'];
 
 // The old name inside these is a file's name or a stored name, not the app speaking of itself.
 var KEPT = [
-  /Write_On\.exe/g, // the desktop app's file name, from package.json's productName
   /<meta name="apple-mobile-web-app-title" content="Write_On" \/>/g // an installed iPad app's name, left by the owner's decision (stream #416)
 ];
 

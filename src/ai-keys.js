@@ -7,7 +7,7 @@
  * provider: `transport` takes the call the page would have made (src/ai-providers.js, buildProviderHttpCall
  * and fetchProviderModels) and posts { provider, call, model, body } to the relay, which answers
  * { ok, status, text } as the page's own transport does, so the page's parsing is unchanged.
- * The key never comes to the page. The offline page and the desktop app never use this: their keys
+ * The key never comes to the page. The offline page never uses this: its keys
  * stay session-only. Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {

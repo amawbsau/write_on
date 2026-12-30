@@ -39,7 +39,6 @@ async function opened(options) {
     beforeParse: function (win) {
       win.fetch = opts.server ? opts.server.fetch : function () { return Promise.reject(new Error('offline')); };
       win.PublicKeyCredential = { parseCreationOptionsFromJSON: function (j) { return j; }, parseRequestOptionsFromJSON: function (j) { return j; } };
-      if (opts.desktop) win.electronAPI = { windowAction: function () {} };
     }
   }));
   await state(ctx).recoveryReady;
@@ -52,7 +51,7 @@ function returning(extra) {
   return Object.assign({ drafts: drafts(), settings: { writeFirstTold: true } }, extra);
 }
 
-test('File › Copy link copies the open draft’s address; the desktop app has no such entry', async function () {
+test('File › Copy link copies the open draft’s address', async function () {
   var ctx = await opened(returning());
   try {
     assert.equal($(ctx, 'menuCopyLink').classList.contains('wo-hidden'), false);
@@ -62,11 +61,6 @@ test('File › Copy link copies the open draft’s address; the desktop app has 
     assert.equal(await ctx.win.navigator.clipboard.readText(), 'http://localhost/#draft=' + state(ctx).activeDocId);
     assert.deepEqual(toasts(ctx), ['Link copied: it opens this draft in this browser only.']);
   } finally { await appDom.closeApp(ctx.dom); }
-
-  var desk = await opened(returning({ desktop: true }));
-  try {
-    assert.equal($(desk, 'menuCopyLink').classList.contains('wo-hidden'), true);
-  } finally { await appDom.closeApp(desk.dom); }
 });
 
 test('a right-click on a row in the Library opens its menu, "Copy link" among it', async function () {

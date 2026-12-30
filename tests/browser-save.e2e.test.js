@@ -277,3 +277,19 @@ test('where the browser won\'t show its picker, the file field opens a file as b
   assert.equal(asked, 1);
   await appDom.closeApp(ctx.dom);
 });
+
+test('a .md that begins with a byte-order mark opens without it: a first list is a list, nothing is asked on coming back, and Save writes no mark', async function () {
+  var pick = { file: disk.fileOf('list.md', '\ufeff- item\n- two\n\nAfter the list.\n') };
+  var ctx = await opened(pick);
+  assert.deepEqual(Array.from(ctx.App.getDoc().blocks, function (b) { return b.type + ' ' + b.variants[0]; }), ['ul item', 'ul two', 'p After the list.']);
+  await comeBack(ctx);
+  pick.file.at += 1; // touched, so read again: the same words
+  await comeBack(ctx);
+  assert.equal(alertShown(ctx), false);
+  await type(ctx, ' more');
+  await press(ctx, 'menuSaveMd');
+  assert.match(pick.file.text, /^- item\n/, 'written without the mark, as every file drafti.ng writes');
+  await comeBack(ctx);
+  assert.equal(alertShown(ctx), false, 'its own save');
+  await appDom.closeApp(ctx.dom);
+});

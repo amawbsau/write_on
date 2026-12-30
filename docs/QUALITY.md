@@ -19,8 +19,8 @@ Per module: at least 90 % line coverage and 90 % branch coverage.
 
 **Gated modules** are listed in `tools/gated-js.txt`, sorted, one per line
 (`tools/gated.test.mjs` keeps it so). Every function and the module as a whole must be within
-the gates. New modules start here. Today: `electron/navigation.js`, `electron/ipc-guard.js`, `electron/window-options.js`, `electron/launch.js`, `electron/spelling.js`, `electron/about.js`, `electron/recent-files.js`, `electron/disk-check.js`, `electron/app-menu.js`, `src/menu-bar.js`, `src/browser-files.js`, `src/critic-marks.js`, `src/critic-tags.js`, `src/critic-file.js`, `src/critic-tagged.js`, `src/critic-own.js`, `src/critic-plain.js`, `src/critic-place.js`, `src/critic-read.js`, `src/review-marks.js`, `src/review-ui.js`, `src/storage-policy.js`,
-`src/windows.js`, `src/windows-ui.js`, `src/open-fields-ui.js`, `src/device-db.js`, `src/recovery-ui.js`, `src/damaged.js`, `src/damaged-ui.js`, `src/whose.js`, `src/whose-ui.js`, `src/toolbar.js`, `src/drafts.js`, `src/draft-lists.js`, `src/finish.js`, `src/overflow-bin.js`, `src/overflow-cards.js`, `src/typing-pause.js`, `src/backups.js`, `src/typewriter.js`, `src/folders.js`, `src/tags.js`, `src/commands.js`, `src/find.js`, `src/alternatives.js`, `src/settings-view.js`, `src/consistency.js`, `src/slips.js`, `src/phrase-lists.js`, `src/watch-list.js`, `src/brief.js`, `src/claims.js`, `src/experiments.js`, `src/estimates.js`, `src/readers.js`, `src/marketing-checks.js`, `src/jargon.js`, `src/channel-preview.js`, `src/channels.js`, `src/channels-ui.js`, `src/lab-plan-ui.js`, `src/prompt-cards.js`, `src/piece-kinds.js`, `src/strategy.js`, `src/shelves.js`, `src/problem-log.js`, `src/positioning.js`, `src/positioning-laws.js`, `src/ladder.js`, `src/skim.js`, `src/review-ink.js`, `src/show-words.js`, `src/shown-images.js`, `src/rhythm.js`, `src/readability.js`, `src/repeats.js`, `src/read-aloud.js`, `src/preflight.js`, `src/notes.js`, `src/lab-view.js`, `src/focus-view.js`, `src/line-nav.js`, `src/thesaurus.js`, `src/thesaurus-data.js`, `src/links.js`, `src/md-formats.js`, `src/emphasis.js`, `src/part-format.js`, `src/md-import.js`, `src/md-sections.js`, `src/view-mode.js`, `src/writing-log.js`, `src/writing-chain.js`, `src/account.js`, `src/sync.js`, `src/synced-lists.js`, `src/shelf-sync.js`, `src/history.js`, `src/source-text.js`, `src/snapshots.js`, `src/outline.js`, `src/feedback-only.js`, `src/readers-report.js`, `src/ai-keys.js`, `src/latex-bundle.js`, `src/tour.js`, `src/docx.js`, `src/latex.js`, `src/welcome.js`, `src/transport.js`, `src/ai-providers.js`, `src/offline-takes.js`, every module of the hosted app's server (`server/main.js`, `server/lib/*.js`, [ADR 0006](adr/0006-a-hosted-multi-user-write-on.md)) and the gate tools themselves. The baseline's scope covers `src/`, `electron/`, `server/` and `server/lib/`, so a module in any of them that is neither gated nor recorded fails.
+the gates. New modules start here. Today: `src/browser-files.js`, `src/critic-marks.js`, `src/critic-tags.js`, `src/critic-file.js`, `src/critic-tagged.js`, `src/critic-own.js`, `src/critic-plain.js`, `src/critic-place.js`, `src/critic-read.js`, `src/review-marks.js`, `src/review-ui.js`, `src/storage-policy.js`,
+`src/windows.js`, `src/windows-ui.js`, `src/open-fields-ui.js`, `src/device-db.js`, `src/recovery-ui.js`, `src/damaged.js`, `src/damaged-ui.js`, `src/whose.js`, `src/whose-ui.js`, `src/toolbar.js`, `src/drafts.js`, `src/draft-lists.js`, `src/finish.js`, `src/overflow-bin.js`, `src/overflow-cards.js`, `src/typing-pause.js`, `src/backups.js`, `src/typewriter.js`, `src/folders.js`, `src/tags.js`, `src/commands.js`, `src/find.js`, `src/alternatives.js`, `src/settings-view.js`, `src/consistency.js`, `src/slips.js`, `src/phrase-lists.js`, `src/watch-list.js`, `src/brief.js`, `src/claims.js`, `src/experiments.js`, `src/estimates.js`, `src/readers.js`, `src/marketing-checks.js`, `src/jargon.js`, `src/channel-preview.js`, `src/channels.js`, `src/channels-ui.js`, `src/lab-plan-ui.js`, `src/prompt-cards.js`, `src/piece-kinds.js`, `src/strategy.js`, `src/shelves.js`, `src/problem-log.js`, `src/positioning.js`, `src/positioning-laws.js`, `src/ladder.js`, `src/skim.js`, `src/review-ink.js`, `src/show-words.js`, `src/shown-images.js`, `src/rhythm.js`, `src/readability.js`, `src/repeats.js`, `src/read-aloud.js`, `src/preflight.js`, `src/notes.js`, `src/lab-view.js`, `src/focus-view.js`, `src/line-nav.js`, `src/thesaurus.js`, `src/thesaurus-data.js`, `src/links.js`, `src/md-formats.js`, `src/emphasis.js`, `src/part-format.js`, `src/md-import.js`, `src/md-sections.js`, `src/view-mode.js`, `src/writing-log.js`, `src/writing-chain.js`, `src/account.js`, `src/sync.js`, `src/synced-lists.js`, `src/shelf-sync.js`, `src/history.js`, `src/source-text.js`, `src/snapshots.js`, `src/outline.js`, `src/feedback-only.js`, `src/readers-report.js`, `src/ai-keys.js`, `src/latex-bundle.js`, `src/tour.js`, `src/docx.js`, `src/latex.js`, `src/welcome.js`, `src/transport.js`, `src/ai-providers.js`, `src/offline-takes.js`, every module of the hosted app's server (`server/main.js`, `server/lib/*.js`, [ADR 0006](adr/0006-a-hosted-multi-user-write-on.md)) and the gate tools themselves. The baseline's scope covers `src/`, `server/` and `server/lib/`, so a module in any of them that is neither gated nor recorded fails.
 
 **Legacy modules** are the modules that existed when the gates were adopted. They are far from
 the gates (`src/app.js` alone has 92 functions over complexity 10), so they are held to a
@@ -31,9 +31,6 @@ may raise coverage and lower those counts, never the reverse. `npm run baseline`
 
 The baseline also refuses a module it has not recorded: a new module goes on the gated list.
 `--adopt` (record every module as it is) was used once, when the gates were adopted.
-
-**Wiring**: `electron/main.js` and `electron/preload.js` run only inside Electron, where c8
-can't measure them. Only their complexity count is held; the Electron journeys cover them.
 
 The gates are a ratchet. To bring a legacy module within them: refactor it, test-first, until
 `node tools/crap.mjs <module>` passes, then move it from the baseline to the gated list in the
@@ -80,19 +77,17 @@ part. The report is made from the same recordings either way, so what is judged 
 `tests/architecture.test.js`:
 
 - the logic modules (`core.js`, `ai-providers.js`, `publishing.js`, `spellcheck.js`, `storage-policy.js`, `windows.js`, `toolbar.js`, `drafts.js`, `draft-lists.js`, `finish.js`, `overflow-bin.js`, `overflow-cards.js`, `typing-pause.js`, `backups.js`, `typewriter.js`, `folders.js`, `tags.js`,
-  `device-db.js`, `commands.js`, `find.js`, `alternatives.js`, `settings-view.js`, `consistency.js`, `slips.js`, `phrase-lists.js`, `watch-list.js`, `brief.js`, `claims.js`, `experiments.js`, `estimates.js`, `readers.js`, `marketing-checks.js`, `jargon.js`, `channel-preview.js`, `channels.js`, `prompt-cards.js`, `piece-kinds.js`, `strategy.js`, `shelves.js`, `problem-log.js`, `positioning.js`, `positioning-laws.js`, `ladder.js`, `skim.js`, `review-ink.js`, `show-words.js`, `shown-images.js`, `rhythm.js`, `readability.js`, `repeats.js`, `read-aloud.js`, `preflight.js`, `notes.js`, `lab-view.js`, `focus-view.js`, `line-nav.js`, `thesaurus.js`, `thesaurus-data.js`, `md-formats.js`, `view-mode.js`, `writing-log.js`, `writing-chain.js`, `account.js`, `sync.js`, `whose.js`, `synced-lists.js`, `shelf-sync.js`, `history.js`, `source-text.js`, `snapshots.js`, `outline.js`, `feedback-only.js`, `readers-report.js`, `ai-keys.js`, `latex-bundle.js`, `tour.js`, `style-guides.js`, `electron/navigation.js`) use no browser globals, except the network
-  transport, `transport.js` ([ADR 0040](adr/0040-the-network-edge-is-one-module.md)), and every module is classed as logic, UI or wiring;
+  `device-db.js`, `commands.js`, `find.js`, `alternatives.js`, `settings-view.js`, `consistency.js`, `slips.js`, `phrase-lists.js`, `watch-list.js`, `brief.js`, `claims.js`, `experiments.js`, `estimates.js`, `readers.js`, `marketing-checks.js`, `jargon.js`, `channel-preview.js`, `channels.js`, `prompt-cards.js`, `piece-kinds.js`, `strategy.js`, `shelves.js`, `problem-log.js`, `positioning.js`, `positioning-laws.js`, `ladder.js`, `skim.js`, `review-ink.js`, `show-words.js`, `shown-images.js`, `rhythm.js`, `readability.js`, `repeats.js`, `read-aloud.js`, `preflight.js`, `notes.js`, `lab-view.js`, `focus-view.js`, `line-nav.js`, `thesaurus.js`, `thesaurus-data.js`, `md-formats.js`, `view-mode.js`, `writing-log.js`, `writing-chain.js`, `account.js`, `sync.js`, `whose.js`, `synced-lists.js`, `shelf-sync.js`, `history.js`, `source-text.js`, `snapshots.js`, `outline.js`, `feedback-only.js`, `readers-report.js`, `ai-keys.js`, `latex-bundle.js`, `tour.js`, `style-guides.js`) use no browser globals, except the network
+  transport, `transport.js` ([ADR 0040](adr/0040-the-network-edge-is-one-module.md)), and every module is classed as logic or UI;
 - each UI part (`src/<place>-ui.js`, [ADR 0037](adr/0037-a-ui-part-per-place.md)) is classed as UI,
   registers `WriteOn…Ui = { install }`, loads before `app.js` and is installed by it with `appContext`;
 - every `src/*.js` is in the build, and `app.js` loads last;
 - the committed `write_on.html` is a fresh build of `src/`, and loads nothing from the network;
-- the drawing bundle is apart ([ADR 0044](adr/0044-drawings-excalidraw-as-a-bundle-beside-the-page.md)): the page's modules, `electron/`, `server/` and the build of
+- the drawing bundle is apart ([ADR 0044](adr/0044-drawings-excalidraw-as-a-bundle-beside-the-page.md)): the page's modules, `server/` and the build of
   `write_on.html` import neither React, Excalidraw, esbuild nor `drawing-src/`, and `drawing-src/` imports only React, Excalidraw and
   its own files; `tests/drawing-bundle.test.js` holds the committed `drawing/` to a fresh build, shippable licences and no address on the network;
 - the server stands alone (`server/test/architecture.test.js`): it requires only Node's built-ins, its own
   files and its own dependencies, and nothing outside `server/` requires it;
-- the Electron window keeps `contextIsolation` on, `nodeIntegration` off, no sandbox or web
-  security switched off, and its navigation limited (ADR 0003).
 
 ## The checks
 
@@ -104,10 +99,7 @@ part. The report is made from the same recordings either way, so what is judged 
 | `npm run baseline` | `tools/quality-baseline.mjs` on every module | CI, proof |
 | `npm run test:dom` | the smoke set on the built `write_on.html` (the journeys ran under coverage) | CI, proof |
 | `npm run test:browser` | Chromium journeys: recovery store, phone and iPad layout, focus, menus, the page served by the server | CI, proof |
-| `npm run test:electron` | Electron journeys: boot, frameless switch, navigation, one copy, handed files, the window's place, which windows it closes; what the window, the bridge and the fused executable refuse (ADR 0087) | CI, proof |
-| `npm run test:package` | builds every distribution; checks them; Electron journeys on the packaged `app.asar` | proof |
 | `npm run test:visual` | pixel checks in Chromium (needs `npm run setup:visual` for the spelling dictionary) | proof, optional |
-| `node scripts/run-tests.js windows` | `Write_On.exe` from its zip, on Windows itself; `windows.yml` also runs the package tests and Electron journeys there | the Windows workflow, not required |
 
 `npm run check` is the first five; `npm run prove` is all of them.
 
@@ -127,4 +119,3 @@ coherent part of `app.js`) per pull request, with no change in behaviour:
 5. `src/app.js`, by place: storage and settings, the editor, alternatives, the Lab, Overflow,
    menus and modals, publishing. Each part that becomes its own module joins the gated list:
    a place a writer sees becomes a UI part, `src/<place>-ui.js` (ADR 0037).
-6. `electron/main.js`: the IPC handlers into small modules with their own tests.

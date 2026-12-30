@@ -17,16 +17,12 @@ function inDir(dir, pattern) {
 }
 
 // A test file's suffix says its kind (docs/QUALITY.md): *.e2e.test.js is a jsdom journey,
-// *.journey.test.js a Chromium or Electron journey, and every other *.test.js is a unit test.
+// *.journey.test.js a Chromium journey, and every other *.test.js is a unit test.
 // These files are singles with their own runs, named here; nothing else is listed by hand, so
 // a new test file runs the moment it exists.
 var SMOKE = ['tests/built-page.smoke.test.js'];
-var ELECTRON = ['tests/electron.journey.test.js', 'tests/electron-hardening.journey.test.js', 'tests/electron-windows.journey.test.js'];
-var PACKAGE = ['tests/package.test.js'];
 var VISUAL = ['tests/visual.playwright.test.js'];
-// The zips people download, on Windows itself (.github/workflows/windows.yml).
-var WINDOWS = inDir('tests', /^windows-.*\.journey\.test\.js$/);
-var SINGLES = SMOKE.concat(ELECTRON, PACKAGE, VISUAL, WINDOWS);
+var SINGLES = SMOKE.concat(VISUAL);
 
 function isSingle(file) { return SINGLES.indexOf(file) !== -1; }
 function isNotSingle(file) { return !isSingle(file); }
@@ -47,8 +43,5 @@ module.exports = {
   // (docs/adr/0007-run-each-check-once.md).
   SMOKE: SMOKE,
   BROWSER: BROWSER,
-  ELECTRON: ELECTRON,
-  PACKAGE: PACKAGE,
-  VISUAL: VISUAL,
-  WINDOWS: WINDOWS
+  VISUAL: VISUAL
 };

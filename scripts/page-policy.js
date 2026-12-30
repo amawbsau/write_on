@@ -1,14 +1,14 @@
 'use strict';
 
 // The Content Security Policy the page carries in a meta tag (docs/adr/0084), so that the page
-// opened as a file and the desktop app are held to what CLAUDE.md says of it: it
+// opened as a file is held to what CLAUDE.md says of it: it
 // loads nothing. The hosted app sends a header of its own (server/lib/headers.js) and both apply.
 //
-// The builds people are given allow the page's script by its hash: byHash(), written as each is made.
+// byHash() is the page with its script allowed by its hash and no other script: the journeys run the
+// page under it, and scripts/import-build.js knows a copy that was shipped so.
 // The committed page can't hold the hash: two branches that each changed src/ would merge into a page
 // with the hash of neither, which would not start.
 var crypto = require('crypto');
-var fs = require('fs');
 
 var MARKER = '<!--__CSP__-->';
 var META = /<!-- What this page may load[^>]*-->\r?\n<meta http-equiv="Content-Security-Policy" content="([^"]*)" \/>/;
@@ -55,9 +55,4 @@ function byHash(html) {
   return html.slice(0, found.index) + own + html.slice(found.index + found[0].length);
 }
 
-/** Writes the built page at `from` to `to` as it ships. */
-function writeShipped(from, to) {
-  fs.writeFileSync(to, byHash(fs.readFileSync(from, 'utf8')), 'utf8');
-}
-
-module.exports = { MARKER: MARKER, META: META, policy: policy, meta: meta, byHash: byHash, writeShipped: writeShipped };
+module.exports = { MARKER: MARKER, META: META, policy: policy, meta: meta, byHash: byHash };

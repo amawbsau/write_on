@@ -1,7 +1,7 @@
 /*
  * Write_On Offline Spellcheck Engine
  * Provides fast, deterministic spelling verification, typo suggestions,
- * and case-matched replacements across both browser and Electron builds.
+ * and case-matched replacements.
  */
 (function () {
   'use strict';

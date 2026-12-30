@@ -27,11 +27,6 @@
   border-color: var(--wo-accent);
 }
 
-/* The system accent, where Windows gives one, for focus rings and primary buttons. */
-html.wo-look-windows :focus-visible {
-  outline-color: var(--wo-system-accent, var(--wo-accent));
-}
-
 .wo-editable:focus-visible {
   outline: none;
 }

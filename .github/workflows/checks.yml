@@ -1,8 +1,8 @@
 name: Checks
 
 # The checks on every pull request and on main (docs/WORKFLOW.md, "CI"). CI confirms what the
-# proof already showed; it should never be where a failure is first found. The slow steps the
-# proof runs (the Windows package and the packaged app, the visual suite) are not repeated here.
+# proof already showed; it should never be where a failure is first found. The visual suite, which
+# the proof runs, is not repeated here.
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -97,10 +97,6 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Browser journeys (Chromium)
         run: npm run test:browser
-      - name: Let Electron's sandbox start on Ubuntu 24.04
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: Electron journeys
-        run: npm run test:electron
 
   # The hosted app's deploy (ADR 0006, slice W7), run on the runner as the owner will run it:
   # builds the image, starts Compose with Caddy (its own certificate for localhost), checks

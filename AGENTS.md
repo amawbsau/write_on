@@ -15,8 +15,8 @@ finding on its thread, so make each one a claim it can check.
   1. Lost or corrupted writing: anything that can drop, overwrite or garble a draft, an
      alternative, a ghost or an Overflow card (storage, the working `.md` format, import, export).
   2. Credentials or drafts leaving the machine where they shouldn't: a key persisted or logged,
-     Overflow or ghosted text sent to an AI provider, the Electron bridge reachable from a page
-     that isn't the app.
+     Overflow or ghosted text sent to an AI provider, anything the page sends to an
+     address the writer didn't choose.
   3. A behaviour change the description doesn't announce.
   4. Bugs, and cases the tests don't cover. Follow the code with a realistic input, not only the
      tests' fixtures: a long draft with images (near the browser's storage quota), a phone-sized

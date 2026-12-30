@@ -2,6 +2,8 @@
 
 **Status: decided by the owner, 23 December 2026 (stream #259, slice D4: EE-01 A, EE-02 A, EE-03 A on the decisions page of the full review); the detail below decided by Claude and easy to undo.** Amends [ADR 0003](0003-electron-window-shows-only-the-app.md) and [ADR 0043](0043-one-copy-handed-files-and-the-windows-place.md): main reads a path from a list it stored, looks at a file again without a fresh choice, shows a file in its folder, and `window-prefs.json` stores one more thing.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the desktop app is gone: Open Recent, Show in folder and its watching of files went with it. A browser still notices a changed file (ADR 0078).
+
 ## Context
 
 The full review of 23 December 2026 proposed three enhancements to the desktop app, and the owner chose option A of each:

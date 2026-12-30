@@ -76,9 +76,9 @@ function layOutRanges(win, on) {
   };
 }
 
-/** One window with the app in it: { win, doc, App, Core, app (its context), state, menu }. `before`, if any, is given the window before the page is read. */
+/** One window with the app in it: { win, doc, App, Core, app (its context), state }. `before`, if any, is given the window before the page is read. */
 async function open(before) {
-  var kept = { menu: [] };
+  var kept = {};
   var ctx = appDom.open({
     drafts: [{ id: 'doc-a', title: 'Harbour', createdAt: 1, updatedAt: 2, editedAt: 2, overflow: [], meta: {},
       blocks: [{ id: 'first', type: 'p', variants: ['The boats came in late.'], activeVariant: 0 }] }],
@@ -88,7 +88,6 @@ async function open(before) {
       holdChance(win, 0);
       keepContext(win, kept);
       layOut(win);
-      win.electronAPI = { onMenuAction: function (cb) { kept.menu.push(cb); } }; // the desktop app's menu bar
       // jsdom takes most of a test to work each style out.
       win.getComputedStyle = function () { return { lineHeight: '28px', getPropertyValue: function () { return ''; } }; };
       memoryIdb().install(win);
@@ -96,7 +95,6 @@ async function open(before) {
     }
   });
   ctx.app = kept.app;
-  ctx.menu = kept.menu;
   ctx.state = ctx.App.getState();
   await ctx.state.recoveryReady;
   await ctx.state.snapshotsReady;

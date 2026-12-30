@@ -3,8 +3,7 @@
  * where a signed-in writer on the hosted app gives their Readwise access token, sees that the
  * account is connected and how much is there, and disconnects. A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app)
- * once; the rules and every word are src/readwise.js. Opened as a file, as the desktop app or the
- * iPad's build, or signed out, the section is not there and nothing is fetched. The token goes to
+ * once; the rules and every word are src/readwise.js. Opened as a file or signed out, the section is not there and nothing is fetched. The token goes to
  * Write_On's own server and nowhere else: this page never talks to Readwise.
  */
 (function (root) {

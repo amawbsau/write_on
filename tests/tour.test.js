@@ -62,21 +62,20 @@ test('by touch no step names a key; with a fine pointer no step says tap', funct
   assert.equal(touchIpad[touchIpad.length - 1].control, null, 'by touch without the Format button, the page');
 });
 
-test('the words follow the build: Account only hosted, PDF only offered, Share and Match the system where they are', function () {
+test('the words follow the build: Account only hosted, PDF only offered, Share where it is', function () {
   var plain = allText(Tour.steps(ctx(), visibleOf(DESKTOP_IDS)));
   assert.doesNotMatch(plain, /account|PDF|Share|Match the system/i);
   var hosted = allText(Tour.steps(ctx({ hosted: true, pdf: true, file: false }), visibleOf(DESKTOP_IDS)));
   assert.match(hosted, /account/);
   assert.match(hosted, /PDF/);
   assert.match(allText(Tour.steps(ctx({ canShare: true }), visibleOf(DESKTOP_IDS))), /Share/);
-  assert.match(allText(Tour.steps(ctx({ desktop: true }), visibleOf(DESKTOP_IDS))), /Match the system/);
   var phone = allText(Tour.steps(ctx({ touch: true, hosted: true, pdf: true, canShare: true }), visibleOf(PHONE_IDS)));
   assert.match(phone, /PDF/);
   assert.match(phone, /account/);
 });
 
 test('every sentence is short and no step says "alternative"', function () {
-  [ctx(), ctx({ touch: true }), ctx({ hosted: true, pdf: true, canShare: true, desktop: true })].forEach(function (c) {
+  [ctx(), ctx({ touch: true }), ctx({ hosted: true, pdf: true, canShare: true })].forEach(function (c) {
     [DESKTOP_IDS, PHONE_IDS].forEach(function (ids) {
       Tour.steps(c, visibleOf(ids)).forEach(function (s) {
         assert.doesNotMatch(s.title + s.text, /alternative/i);

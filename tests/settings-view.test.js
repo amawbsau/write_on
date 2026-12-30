@@ -62,7 +62,7 @@ test('a stored marker draws as itself, a retired one as its nearest, anything el
   });
 });
 
-// Slice 13: in the desktop app, "System" follows the system's light or dark.
+// Slice 13: "System" follows the system's light or dark.
 test('"System" is Warm paper in light and Dark paper in dark; every other theme is itself', function () {
   assert.equal(View.SYSTEM_THEME.id, 'system');
   assert.equal(View.SYSTEM_THEME.name, 'Match the system');

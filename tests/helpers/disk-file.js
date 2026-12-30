@@ -2,7 +2,8 @@
 
 // A file and its handles as the File System Access API gives them, on a small disk in memory
 // (ADR 0078): fileOf(name, text), with `outside(words)` for a change by another program and `fail`
-// ({ getFile, permission, createWritable, write }) for the name of the error each throws.
+// ({ getFile, permission, createWritable, write }) for the name of the error each throws; `held`, a
+// promise, keeps a write from finishing.
 
 function named(name) { return Object.assign(new Error(name), { name: name }); }
 
@@ -27,7 +28,7 @@ function fileOf(name, text) {
         var next = '';
         return {
           write: async function (words) { check('write'); next += words; },
-          close: async function () { file.writes += 1; file.outside(next); if (file.closed) file.closed(); },
+          close: async function () { await file.held; file.writes += 1; file.outside(next); if (file.closed) file.closed(); },
           abort: function () { file.aborted += 1; return Promise.reject(named('AbortError')); }
         };
       }

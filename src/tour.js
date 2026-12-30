@@ -22,7 +22,7 @@
   }
 
   function settingsHolds(ctx) {
-    return 'themes' + (ctx.desktop ? ' (or Match the system)' : '') + ', shortcuts' + (ctx.hosted ? ' and your account' : '');
+    return 'themes, shortcuts' + (ctx.hosted ? ' and your account' : '');
   }
 
   function viewsText(ctx, via) {

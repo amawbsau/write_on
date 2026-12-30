@@ -2,6 +2,8 @@
 
 **Status: decided by the owner, 24 December 2026 (stream #259, slice D5: EL-05 A, EL-07 A, EL-08 A, EL-09 A, EL-19 A on the decisions page of the full review, second round; and D4's open question, answered with EL-05); the detail below decided by Claude and easy to undo.** Amends [ADR 0057](0057-open-recent-show-in-folder-and-a-file-changed-on-disk.md) (decision 16 and one consequence), and [ADR 0003](0003-electron-window-shows-only-the-app.md) and [ADR 0043](0043-one-copy-handed-files-and-the-windows-place.md) in one small way each. Nothing new is stored, and main reaches nothing it did not reach before.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the desktop app is gone, and Esc in full screen with it. A file opened again in a browser that can write it (ADR 0078), and the save on the way out, stand.
+
 ## Context
 
 The full review of 23 December 2026 found five faults in the desktop app, and the owner chose option A of each:

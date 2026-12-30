@@ -121,19 +121,6 @@ test('the seventh changed day turns the line; the nudge waits for the next start
   await appDom.closeApp(ctx.dom);
 });
 
-test('a cancelled save dialog in the desktop app is not a backup', async function () {
-  var answer = { canceled: true };
-  var ctx = appDom.open({ beforeParse: function (win) { win.electronAPI = { exportFile: async function () { return answer; } }; } });
-  ctx.doc.getElementById('settingsBackupBtn').click();
-  await appDom.settle(ctx);
-  assert.equal(line(ctx), 'Never backed up');
-  answer = { canceled: false };
-  ctx.doc.getElementById('settingsBackupBtn').click();
-  await appDom.settle(ctx);
-  assert.equal(line(ctx), 'Last backed up today');
-  await appDom.closeApp(ctx.dom);
-});
-
 test('the browser is asked once, at the first save, to keep this page\'s storage', async function () {
   var asked = 0;
   function persisting(win) {

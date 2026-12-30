@@ -1,8 +1,8 @@
 'use strict';
 
-// What the Board's journeys share (tests/board.journey.test.js in Chromium, the Electron journey):
+// What the Board's journeys share (tests/board.journey.test.js):
 // a draft with headings, the Board opened from Tools, and cards moved as a writer moves them. Each
-// takes a Playwright page (or an Electron window).
+// takes a Playwright page.
 
 var PIECE = '# Tides\n\nThe tide was out when we came.\n\n## The wall\n\nGulls sat along the wall.\n\nNets were drying on it.\n\n## The boats\n\nTwo boats were in.\n';
 

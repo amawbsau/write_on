@@ -3,15 +3,14 @@
 // The CriticMarkup export (writing help WH14c, issue #22), in jsdom. File's "CriticMarkup for
 // review (.md)" and the palette's "Export CriticMarkup (.md)" write the draft with what is still
 // open in it: alternatives as substitutions, ghosted words as deletions, side, margin and
-// paragraph notes as comments. It goes through the check before export like every other export,
-// and the desktop app's File menu sends it too.
+// paragraph notes as comments. It goes through the check before export like every other export.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var appDom = require('./helpers/app-dom.js');
 var shown = appDom.shown;
 
-function open(electron) {
-  return appDom.open({ width: 1400, beforeParse: electron });
+function open(beforeParse) {
+  return appDom.open({ width: 1400, beforeParse: beforeParse });
 }
 
 function openDraft(ctx, markdown) {
@@ -57,21 +56,5 @@ test('the palette lists the export, and a draft with nothing open exports at onc
   await settle();
   assert.ok(!shown(ctx, 'preflightModal'));
   assert.equal(ctx.App.getLastExport().data, '# Review\n\nAll settled.\n');
-  await appDom.closeApp(ctx.dom);
-});
-
-test('the desktop app\'s File menu sends the export to the save dialog', async function () {
-  var menu = null;
-  var saved = [];
-  var ctx = open(function (win) {
-    win.electronAPI = {
-      onMenuAction: function (cb) { menu = cb; },
-      exportFile: function (payload) { saved.push(payload); return Promise.resolve({ canceled: false }); }
-    };
-  });
-  openDraft(ctx, '# Review\n\nAll settled.\n');
-  menu('export-critic-md');
-  await settle();
-  assert.deepEqual(JSON.parse(JSON.stringify(saved)), [{ format: 'md', defaultName: 'review.critic.md', content: '# Review\n\nAll settled.\n' }]);
   await appDom.closeApp(ctx.dom);
 });

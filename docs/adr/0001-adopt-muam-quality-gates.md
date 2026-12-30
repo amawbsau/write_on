@@ -2,6 +2,8 @@
 
 **Status: proposed by Claude, 11 December 2026, for the owner to accept on the pull request that brings it.**
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the desktop app is gone, and with it the Electron journeys, the wiring tier for `electron/main.js` and `preload.js` and the Electron boundaries.
+
 The owner asked for Write_On to use the quality control MUAM uses. Write_On is about 26,000 lines of plain JavaScript in one repository: a single-page app built into one HTML file, an Electron shell and iPad builds. Until now its tests ran with `node --test`, with no lint, no coverage, no complexity limit and no record of what a change had been checked against. Five of its suites failed on a clean checkout, and rev_04 arrived as a hand-edited build, not as source.
 
 MUAM's regime (its `CLAUDE.md`, `docs/QUALITY.md`, `docs/WORKFLOW.md`) has four parts: per-function and per-module gates (complexity ≤ 10, CRAP ≤ 15, ≥ 90 % line and branch coverage), held by tools on a list of modules that only grows; floors for migrated code that only rise; journeys for every user flow; and a proof, run before merging, that names the tree it tested and that CI checks.

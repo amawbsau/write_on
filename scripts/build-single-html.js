@@ -75,7 +75,6 @@ var SOURCE_SCRIPTS = [
   'folders.js',
   'tags.js',
   'commands.js',
-  'menu-bar.js',
   'find.js',
   'alternatives.js',
   'settings-view.js',
@@ -161,7 +160,6 @@ var SOURCE_SCRIPTS = [
   'file-ui.js',
   'review-ui.js',
   'desktop-ui.js',
-  'window-controls-ui.js',
   'keep-writing-ui.js',
   'starter-ui.js',
   'drafts-ui.js',
@@ -241,7 +239,7 @@ var CSS_FILES = [
   'lab-checks.css', 'side-notes.css', 'account.css', 'versions.css', 'read-aloud.css',
   'channel-previews.css', 'outline.css', 'readers-report.css', 'skim.css', 'review-ink.css',
   'ideas.css', 'laws.css', 'shelves.css', 'positioning.css', 'lab-beside-page.css',
-  'takes-and-top-bar.css', 'phone.css', 'window-bar.css', 'library-phone.css', 'print.css', 'boot.css', 'tour.css', 'plan-checks.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css', 'look-ease.css'
+  'takes-and-top-bar.css', 'phone.css', 'library-phone.css', 'print.css', 'boot.css', 'tour.css', 'plan-checks.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css', 'look-ease.css'
 ];
 var CSS_JOIN = '\n';
 
@@ -284,7 +282,6 @@ function defaultPwaHead() {
  */
 function buildHtmlString(options) {
   var omitScripts = Boolean(options && options.omitScripts);
-  icons.ensureElectronIcons(path.join(rootDir, 'electron'));
 
   var template = fs.readFileSync(path.join(srcDir, 'template.html'), 'utf8');
   var fontsPath = path.join(srcDir, 'fonts.css');

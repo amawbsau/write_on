@@ -204,14 +204,13 @@
 
   /**
    * A draft's link from this page ({ protocol, origin, pathname }) and what it is worth: { href,
-   * note }. `draft` is { id, synced, desktop }: the id the account knows it by once synced, which
-   * every device signed in can open; else this device's. null where a link would open nothing:
-   * the desktop app, which has no address.
+   * note }. `draft` is { id, synced }: the id the account knows it by once synced, which
+   * every device signed in can open; else this device's. null where a link would open nothing.
    */
   function linkTo(loc, draft) {
     var page = LINKS[loc.protocol];
     var id = draft.synced || draft.id;
-    if (!page || draft.desktop || !DRAFT_ID.test(id)) return null;
+    if (!page || !DRAFT_ID.test(id)) return null;
     var note = loc.protocol === 'file:' ? LINK.file : draft.synced ? LINK.account : LINK.here;
     return { href: page(loc) + '#draft=' + id, note: note };
   }

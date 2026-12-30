@@ -1,7 +1,7 @@
 'use strict';
 
 // Opening, saving and writing a draft out, at the edges (stream #188, app-split step 6 part 15:
-// src/export-ui.js): the download, the share sheet and the desktop bridge, the bytes handed to
+// src/export-ui.js): the download and the share sheet, the bytes handed to
 // each, and what happens when one is cancelled, refused or missing. Written on the code as it
 // stood in app.js, before the move; tests/exports.e2e.test.js pins the formats and their names.
 var test = require('node:test');
@@ -35,12 +35,12 @@ function refusal(name) {
 }
 
 /**
- * The app on the pinned draft, with downloads, the share sheet and (given `bridge`) the desktop
- * app's bridge watched. options: installed (the iPad's home-screen app), share, takes, bridge.
+ * The app on the pinned draft, with downloads and the share sheet watched. options: installed (the
+ * iPad's home-screen app), share, takes.
  */
 function open(options) {
   var o = options || {};
-  var seen = { blobs: [], downloads: [], revoked: [], shared: [], saves: [], exports: [], opened: [], menu: null };
+  var seen = { blobs: [], downloads: [], revoked: [], shared: [] };
   var ctx = appDom.open({
     width: 1400,
     url: o.url,
@@ -52,7 +52,6 @@ function open(options) {
       };
       if (o.installed) Object.defineProperty(win.navigator, 'standalone', { value: true, configurable: true });
       if (o.installed || o.share) shareSheet(win, seen.shared, o.share, o.takes);
-      if (o.bridge) win.electronAPI = o.bridge(seen);
       if (o.fetch) win.fetch = o.fetch;
     }
   });
@@ -62,20 +61,6 @@ function open(options) {
   ctx.seen = seen;
   ctx.draft = function () { return ctx.App.getState().docs.filter(function (d) { return d.id === draft.id; })[0]; };
   return ctx;
-}
-
-/** The desktop bridge: `answers` says what each call gives back. */
-function bridge(answers) {
-  return function (seen) {
-    var api = {
-      onMenuAction: function (cb) { seen.menu = cb; },
-      openFile: function () { seen.opened.push('open'); return Promise.resolve(answers.open); },
-      saveFile: function (payload) { seen.saves.push(payload); return Promise.resolve(answers.save); },
-      exportFile: function (payload) { seen.exports.push(payload); return Promise.resolve(answers.export); }
-    };
-    if (answers.noExport) delete api.exportFile;
-    return api;
-  };
 }
 
 function bytesOf(ctx, blob) {
@@ -205,70 +190,11 @@ function backupRecord(ctx) {
   });
 });
 
-test('a desktop backup called off records nothing and says nothing', async function () {
-  var ctx = open({ bridge: bridge({ export: { canceled: true } }) });
-  var before = backupRecord(ctx);
-  click(ctx, 'backupDraftsBtn');
-  await wait();
-  assert.equal(ctx.seen.exports.length, 1);
-  assert.deepEqual(backupRecord(ctx), before);
-  assert.deepEqual(said(ctx), []);
-  await appDom.closeApp(ctx.dom);
-});
-
 test('a share sheet with no canShare is handed the file', async function () {
   var ctx = open({ installed: true });
   ctx.win.navigator.canShare = undefined;
   await ctx.App.saveWorkingMarkdown(false);
   assert.equal(ctx.seen.shared.length, 1);
-  await appDom.closeApp(ctx.dom);
-});
-
-test('desktop Save sends the draft\u2019s path and words; a path that comes back is stored and named', async function () {
-  var ctx = open({ bridge: bridge({ save: { canceled: false, filePath: '/home/ann/kept.md' } }) });
-  var expected = workingFile(ctx);
-  assert.equal(await ctx.App.saveWorkingMarkdown(false), expected);
-  assert.deepEqual(Object.assign({}, ctx.seen.saves[0]), { filePath: null, defaultName: 'pinned.md', content: expected });
-  assert.equal(ctx.draft().filePath, '/home/ann/kept.md');
-  assert.ok(ctx.win.localStorage.getItem(STORE).indexOf('/home/ann/kept.md') !== -1);
-  assert.match(toasts(ctx), /Saved kept\.md/);
-  ctx.seen.menu('save-md');
-  await wait();
-  assert.equal(ctx.seen.saves[1].filePath, '/home/ann/kept.md');
-  ctx.seen.menu('save-md-as');
-  await wait();
-  assert.equal(ctx.seen.saves[2].filePath, null, 'Save as asks where');
-  click(ctx, 'menuSaveMdAs');
-  await wait();
-  assert.equal(ctx.seen.saves[3].filePath, null);
-  click(ctx, 'menuSaveMd');
-  await wait();
-  assert.equal(ctx.seen.saves[4].filePath, '/home/ann/kept.md');
-  assert.equal(ctx.seen.downloads.length, 0);
-  await appDom.closeApp(ctx.dom);
-});
-
-test('desktop Save called off keeps the draft with no file', async function () {
-  var ctx = open({ bridge: bridge({ save: { canceled: true } }) });
-  assert.equal(await ctx.App.saveWorkingMarkdown(false), workingFile(ctx));
-  assert.ok(!ctx.draft().filePath);
-  assert.doesNotMatch(toasts(ctx), /Saved/);
-  await appDom.closeApp(ctx.dom);
-});
-
-test('desktop Open goes to the dialog: called off it changes nothing, a file is a draft', async function () {
-  var answers = { open: { canceled: true } };
-  var ctx = open({ bridge: bridge(answers) });
-  var count = ctx.App.getState().docs.length;
-  click(ctx, 'menuOpenMd');
-  await wait();
-  assert.equal(ctx.App.getState().docs.length, count);
-  answers.open = { ok: true, canceled: false, filePath: '/home/ann/report.md', content: '# Report\n\nFrom disk.\n' };
-  ctx.seen.menu('open-md');
-  await wait();
-  assert.equal(ctx.seen.opened.length, 2);
-  assert.equal(ctx.App.getState().docs.length, count + 1);
-  assert.match(toasts(ctx), /Opened report\.md/);
   await appDom.closeApp(ctx.dom);
 });
 
@@ -297,7 +223,6 @@ test('in a browser, Open clicks the file field, and the file picked in Source vi
 });
 
 var EXPORT_ITEMS = ['menuExportCleanMd', 'menuExportDocx', 'menuExportLatex', 'menuExportHtml', 'menuExportCritic'];
-var ACTIONS = ['export-clean-md', 'export-docx', 'export-tex', 'export-html', 'export-critic-md'];
 
 /** Export anyway, when the draft's open take brings up the check. */
 async function exportFrom(ctx, start) {
@@ -307,40 +232,31 @@ async function exportFrom(ctx, start) {
   return ctx.App.getLastExport();
 }
 
-test('every export writes the bytes it records: downloaded, and to the desktop\u2019s save dialog', async function () {
+test('every export downloads the bytes it records', async function () {
   var web = open();
-  var desk = open({ bridge: bridge({ export: { canceled: false, filePath: '/home/ann/out' } }) });
   for (var i = 0; i < EXPORT_ITEMS.length; i++) {
     var made = await exportFrom(web, function () { click(web, EXPORT_ITEMS[i]); });
     var down = web.seen.downloads[web.seen.downloads.length - 1];
     assert.equal(web.seen.downloads.length, i + 1, EXPORT_ITEMS[i]);
     assert.deepEqual(await bytesOf(web, down.blob), Buffer.from(made.data), EXPORT_ITEMS[i]);
-    var sent = await exportFrom(desk, function () { desk.seen.menu(ACTIONS[i]); });
-    var payload = desk.seen.exports[i];
-    var written = typeof sent.data === 'string' ? payload.content : Array.from(payload.bytes);
-    assert.deepEqual(written, typeof sent.data === 'string' ? sent.data : Array.from(sent.data), ACTIONS[i]);
-    assert.deepEqual(Object.keys(payload).sort(), [typeof sent.data === 'string' ? 'content' : 'bytes', 'defaultName', 'format'].sort());
   }
   var clean = (await exportFrom(web, function () { click(web, 'menuExportCleanMd'); })).data;
   assert.equal(clean, web.Core.serializeCleanMarkdown(web.draft()), 'no tags, no front matter');
   await appDom.closeApp(web.dom);
-  await appDom.closeApp(desk.dom);
 });
 
-test('a desktop export called off says nothing was saved', async function () {
-  var ctx = open({ bridge: bridge({ export: { canceled: true } }) });
-  await ctx.App.exportCleanMarkdown();
-  assert.equal(ctx.seen.exports.length, 1);
-  assert.doesNotMatch(toasts(ctx), /Saved/);
-  await appDom.closeApp(ctx.dom);
-});
-
-test('a bridge with no export falls back to a download', async function () {
-  var ctx = open({ bridge: bridge({ noExport: true }) });
-  await ctx.App.exportCleanMarkdown();
-  assert.equal(ctx.seen.downloads.length, 1);
-  assert.match(toasts(ctx), /Saved pinned\.clean\.md/);
-  await appDom.closeApp(ctx.dom);
+EXPORT_ITEMS.forEach(function (item) {
+  test(item + ': out of Source view, with what was typed there', async function () {
+    var web = open();
+    web.App.toggleSourceMode();
+    var source = web.doc.getElementById('sourceTextarea');
+    source.value = source.value.replace('Caf\u00e9 words', 'Caf\u00e9 sentences');
+    var made = await exportFrom(web, function () { click(web, item); });
+    assert.equal(web.App.getState().sourceMode, false);
+    assert.equal(web.seen.downloads.length, 1);
+    if (typeof made.data === 'string') assert.match(made.data, /sentences/);
+    await appDom.closeApp(web.dom);
+  });
 });
 
 var SHARED = /^Shared pinned\.clean\.md \u00b7 \d+ words$/;

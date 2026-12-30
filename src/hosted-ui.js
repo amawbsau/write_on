@@ -4,7 +4,7 @@
  * habits that follow the account (W11, W12a) and the writing log added up across devices (W12b). A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app) once; the
  * rules live in src/history.js, src/ai-keys.js, src/ai-choice.js, src/goals-sync.js and src/log-sync.js.
- * Opened as a file, or as the iPad's or the desktop app's build, none of this shows and nothing is fetched.
+ * Opened as a file, none of this shows and nothing is fetched.
  */
 (function (root) {
   'use strict';
@@ -281,7 +281,7 @@
      * calls go through POST /api/ai/relay and the key never comes to the page. A key typed in this
      * session works as before. The hosted page doesn't offer Ollama (the owner's decision of
      * 13 December 2026: its relay can't reach the writer's machine and the page talks only to its own
-     * origin). Opened as a file, as the desktop app or the iPad's build, nothing here changes anything.
+     * origin). Opened as a file, nothing here changes anything.
      * ------------------------------------------------------------------------*/
 
     var AiKeys = globalThis.WriteOnAiKeys;
@@ -311,7 +311,7 @@
     /** Where drafts and keys are kept, in words true for how the app runs now (DR3, src/storage-words.js). */
     function renderStorageWords() {
       var prov = state.settings.provider;
-      var words = StorageWords.words({ hosted: account.hosted, signedIn: Boolean(account.user), keptKey: AiKeys.has(aiKeys.keys, prov), provider: prov, desktop: Boolean(window.electronAPI) });
+      var words = StorageWords.words({ hosted: account.hosted, signedIn: Boolean(account.user), keptKey: AiKeys.has(aiKeys.keys, prov), provider: prov });
       el('settingsDraftsWhere').textContent = words.drafts;
       el('aiKeysNote').textContent = words.keys;
       el('aiCredentialsNote').textContent = words.credentials;
@@ -469,8 +469,8 @@
      * account, and every device signed in to it follows them, so a key kept on the server is used on
      * each without choosing the provider again. At sign-in the account's choice is applied here (or,
      * when it has none, this device's is sent up); a change made here is sent a moment later. Never a
-     * key. A failure says so quietly and keeps this device's choice. Signed out, opened as a file, as
-     * the desktop app or the iPad's build, nothing here runs and nothing is fetched.
+     * key. A failure says so quietly and keeps this device's choice. Signed out or opened as a file,
+     * nothing here runs and nothing is fetched.
      * ------------------------------------------------------------------------*/
 
     var AiChoice = globalThis.WriteOnAiChoice;
@@ -502,8 +502,8 @@
      * device signed in to it follows it, the AI choice's way: at sign-in the account's goals are
      * applied here (or, when it has none, this device's are sent up); a change made here is sent a
      * moment later. Only the goals' fields leave the page; look and feel and every other setting stay
-     * here. A failure says so quietly and keeps this device's goals. Signed out, opened as a file, as
-     * the desktop app or the iPad's build, nothing here runs and nothing is fetched.
+     * here. A failure says so quietly and keeps this device's goals. Signed out or opened as a file,
+     * nothing here runs and nothing is fetched.
      * ------------------------------------------------------------------------*/
 
     var GoalsSync = globalThis.WriteOnGoalsSync;
@@ -545,7 +545,7 @@
      * changed) under a random device id kept here, then reads every device's; the goal bar, confetti,
      * chain calendar, milestones and recap show them added up (shownLog). This device still writes
      * only its own log, so nothing is counted twice. A failure leaves the last logs read in place.
-     * Signed out, opened as a file, as the desktop app or the iPad's build, nothing here runs.
+     * Signed out or opened as a file, nothing here runs.
      * ------------------------------------------------------------------------*/
 
     var logSync = { sent: null };

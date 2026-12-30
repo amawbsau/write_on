@@ -7,6 +7,7 @@ var test = require('node:test');
 var assert = require('node:assert/strict');
 var crypto = require('node:crypto');
 var fs = require('node:fs');
+var os = require('node:os');
 var path = require('node:path');
 var builder = require('../scripts/build-drawing.js');
 
@@ -22,6 +23,16 @@ test('the committed drawing/ is a fresh build of drawing-src/ (run npm run build
   assert.equal(manifest.sha256, crypto.createHash('sha256').update(bundle).digest('hex'), 'write-on-drawing.js is the build its manifest names');
   assert.equal(manifest.bytes, bundle.length);
   assert.deepEqual(fs.readdirSync(DRAWING).sort(), builder.FILES.slice().sort(), 'drawing/ holds the bundle, its licences and its manifest, nothing else');
+});
+
+test('the committed drawing bundle is what a build from the pinned packages gives, byte for byte', async function () {
+  var out = fs.mkdtempSync(path.join(os.tmpdir(), 'write-on-drawing-build-'));
+  var built = await builder.buildDrawing(out);
+  var committed = require('../drawing/manifest.json');
+  assert.equal(built.sha256, committed.sha256, 'drawing/write-on-drawing.js is stale: run npm run build:drawing');
+  ['write-on-drawing.js', 'THIRD-PARTY-LICENSES.txt', 'manifest.json'].forEach(function (name) {
+    assert.ok(fs.readFileSync(path.join(out, name)).equals(fs.readFileSync(path.join(ROOT, 'drawing', name))), 'drawing/' + name + ' is a fresh build');
+  });
 });
 
 test('Excalidraw, React and esbuild are pinned to exact versions, as devDependencies: the app still ships no runtime dependency', function () {

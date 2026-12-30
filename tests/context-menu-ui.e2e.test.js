@@ -72,19 +72,16 @@ function suggestions(ctx) {
 
 var TEH = PLAIN.indexOf('teh');
 
-/** A desktop bridge with a clipboard, a native menu and Chromium's spelling reports. */
-function desktop(box) {
+/** A clipboard the test can read and fill: the browser's, standing in. */
+function clipboard(box) {
   return function (win) {
-    win.electronAPI = {
-      readClipboardText: async function () { return box.clip; },
-      writeClipboardText: async function (t) { box.clip = t; },
-      showNativeContextMenu: function (at) { box.native.push(at); },
-      addSpellWord: function (w) { box.added.push(w); },
-      onSpellcheckContext: function (fn) { box.report = fn; }
-    };
+    Object.defineProperty(win.navigator, 'clipboard', { configurable: true, value: {
+      readText: async function () { return box.clip; },
+      writeText: async function (t) { box.clip = t; }
+    } });
   };
 }
-function bridge() { return { clip: '', native: [], added: [], report: null }; }
+function emptyClip() { return { clip: '' }; }
 
 test('the spelling section suggests, keeps the word\'s punctuation and sentence capital, and replaces in one Undo', async function () {
   await withApp({ texts: ['Fine. Teh, cat sat.', 'x'] }, async function (ctx) {
@@ -123,66 +120,22 @@ test('with spelling off the section stays hidden', async function () {
   });
 });
 
-test('the desktop\'s suggestions lead, arriving before or after the menu, and Add to Dictionary reaches it', async function () {
-  var box = bridge();
-  await withApp({ beforeParse: desktop(box), settings: { customDictionary: 'broken' } }, async function (ctx) {
-    box.report(null); // a report with nothing in it, the menu closed
-    box.report({ misspelledWord: 'teh', suggestions: ['tea', 'tea', 'teh', ''] });
+test('Add to Dictionary keeps the word with the settings, and it is not asked about again', async function () {
+  await withApp({ settings: { customDictionary: 'broken' } }, async function (ctx) {
     menuOn(ctx, 0, TEH, TEH + 3);
-    assert.equal(suggestions(ctx)[0], 'tea');
-    assert.equal(suggestions(ctx).filter(function (s) { return s === 'tea'; }).length, 1);
-    assert.ok(!suggestions(ctx).includes('teh'));
-    box.report({ misspelledWord: 'teh', suggestions: ['ten'] });
-    assert.equal(suggestions(ctx)[0], 'ten', 'the open menu is drawn again');
-    box.report({ misspelledWord: 'teh' });
-    assert.ok(!suggestions(ctx).includes('ten'));
     press(ctx, 'ctxSpellAddDictBtn');
-    assert.deepEqual(box.added, ['teh']);
-    assert.ok(ctx.App.getState().settings.customDictionary.includes('teh'));
+    assert.deepEqual(Array.from(ctx.App.getState().settings.customDictionary), ['teh']);
     assert.match(toasts(ctx), /Added "teh" to dictionary/);
+    menuOn(ctx, 0, TEH, TEH + 3);
+    assert.equal(hidden(ctx, 'ctxSpellSection'), true);
   });
 });
 
-// fq-08: Chromium looks a word up, and main hears of it, only when the right-click is let go on.
-test('in the desktop app a right-click goes on to the spellchecker, and the caret it moves goes back; in a browser it is the page\'s', async function () {
-  var box = bridge();
-  await withApp({ beforeParse: desktop(box) }, async function (ctx) {
-    var sel = ctx.win.getSelection();
-    select(ctx, 0, TEH + 1);
-    assert.equal(rightClick(ctx, editableOf(ctx, 0), { clientX: 0, clientY: 0 }).defaultPrevented, false);
-    assert.equal(hidden(ctx, 'contextMenu'), false, 'the page\'s own menu opens');
-    select(ctx, 0, TEH, TEH + 3); // as Chromium selects the word it looked up
-    box.report({ misspelledWord: 'teh', suggestions: ['tea'] });
-    assert.equal(suggestions(ctx)[0], 'tea');
-    assert.deepEqual([sel.toString(), sel.anchorOffset], ['', TEH + 1], 'no word is left selected for the next key to replace');
-
-    menuOn(ctx, 0, TEH, TEH + 3); // the writer's own selection stays
-    box.report({ misspelledWord: 'teh', suggestions: ['tea'] });
-    assert.equal(sel.toString(), 'teh');
-
-    select(ctx, 0, TEH + 1);
-    rightClick(ctx, editableOf(ctx, 0), { clientX: 0, clientY: 0 });
-    ctx.App.getState().contextTarget.caretRange = null;
-    select(ctx, 0, 0, 2);
-    box.report({ misspelledWord: '', suggestions: [] });
-    assert.equal(sel.toString(), 'We', 'no place to go back to: left as it is');
-  });
+test('Shift and a right-click are left to the browser\'s own menu', async function () {
   await withApp({}, async function (ctx) {
-    select(ctx, 0, 1);
-    assert.equal(rightClick(ctx, editableOf(ctx, 0)).defaultPrevented, true);
-  });
-});
-
-test('Shift and a right-click ask for the desktop\'s own menu once main has the word pointed at, not the last one', async function () {
-  var box = bridge();
-  await withApp({ beforeParse: desktop(box) }, async function (ctx) {
-    rightClick(ctx, editableOf(ctx, 0), { shiftKey: true, clientX: 12, clientY: 34 });
-    assert.deepEqual(box.native, [], 'main does not have the word yet');
-    box.report({ misspelledWord: 'teh', suggestions: ['the'] });
-    assert.deepEqual(JSON.parse(JSON.stringify(box.native)), [{ x: 12, y: 34 }]);
+    select(ctx, 0, TEH + 1);
+    assert.equal(rightClick(ctx, editableOf(ctx, 0), { shiftKey: true }).defaultPrevented, false);
     assert.equal(hidden(ctx, 'contextMenu'), true);
-    box.report({ misspelledWord: '', suggestions: [] });
-    assert.equal(box.native.length, 1, 'once for each time it is asked for');
   });
 });
 
@@ -219,8 +172,8 @@ test('a suggestion whose paragraph or range has gone changes nothing', async fun
 });
 
 test('Copy and Cut take the selection; with none they are off', async function () {
-  var box = bridge();
-  await withApp({ beforeParse: desktop(box) }, async function (ctx) {
+  var box = emptyClip();
+  await withApp({ beforeParse: clipboard(box) }, async function (ctx) {
     menuOn(ctx, 0, 3);
     assert.equal(byId(ctx, 'ctxCopyBtn').disabled, true);
     assert.equal(byId(ctx, 'ctxCutBtn').disabled, true);
@@ -250,8 +203,8 @@ test('Copy and Cut take the selection; with none they are off', async function (
 });
 
 test('Cut and Ghost on a selection across paragraphs', async function () {
-  var box = bridge();
-  await withApp({ beforeParse: desktop(box), texts: ['First one.', 'Second one.', 'Third one.'] }, async function (ctx) {
+  var box = emptyClip();
+  await withApp({ beforeParse: clipboard(box), texts: ['First one.', 'Second one.', 'Third one.'] }, async function (ctx) {
     ctx.App.getState().multiBlockSelection = { anchorBlockId: 'b0', focusBlockId: 'b1' };
     rightClick(ctx, editableOf(ctx, 0));
     assert.equal(label(ctx, 'ctxGhostLabel'), 'Ghost Selected Blocks');
@@ -299,8 +252,8 @@ function blocksSelected(ctx, from, to) {
 }
 
 test('Paste goes over the selection, at the caret, or at the paragraph\'s end, and one Undo reverses it', async function () {
-  var box = bridge();
-  await withApp({ beforeParse: desktop(box), texts: ['Alpha beta.', 'Gamma'] }, async function (ctx) {
+  var box = emptyClip();
+  await withApp({ beforeParse: clipboard(box), texts: ['Alpha beta.', 'Gamma'] }, async function (ctx) {
     box.clip = 'two\r\n';
     menuOn(ctx, 0, 0, 5);
     await choosePaste(ctx);
@@ -329,7 +282,7 @@ test('Paste goes over the selection, at the caret, or at the paragraph\'s end, a
 });
 
 test('Paste and Ctrl+V on a take, ghosted words, a note, a citation, maths or a picture put the words after it', async function () {
-  var box = bridge();
+  var box = emptyClip();
   box.clip = 'new';
   var pieces = {
     'Say {one || two} now.': '.wo-alt',
@@ -341,7 +294,7 @@ test('Paste and Ctrl+V on a take, ghosted words, a note, a citation, maths or a 
     'A ![gull](https://example.com/g.png) here.': '.wo-inline-image'
   };
   var texts = Object.keys(pieces);
-  await withApp({ beforeParse: desktop(box), texts: texts }, async function (ctx) {
+  await withApp({ beforeParse: clipboard(box), texts: texts }, async function (ctx) {
     for (var i = 0; i < texts.length; i += 1) {
       var expected = texts[i].replace(/(\|\| two\}|~~\}|words\]|2020\]|\^2\$|png\))/, '$1new');
       assert.notEqual(expected, texts[i]);
@@ -360,9 +313,9 @@ test('Paste and Ctrl+V on a take, ghosted words, a note, a citation, maths or a 
 });
 
 test('Paste over a selection takes whole any take or citation it reaches into, as Ctrl+V does', async function () {
-  var box = bridge();
+  var box = emptyClip();
   box.clip = 'X';
-  await withApp({ beforeParse: desktop(box), texts: ['Say {one || two} now.', 'Said [@smith2020] so.'] }, async function (ctx) {
+  await withApp({ beforeParse: clipboard(box), texts: ['Say {one || two} now.', 'Said [@smith2020] so.'] }, async function (ctx) {
     async function both(i, selectIt, expected) {
       selectIt();
       rightClick(ctx, editableOf(ctx, i));
@@ -393,8 +346,8 @@ test('Paste over a selection takes whole any take or citation it reaches into, a
 });
 
 test('Paste in a link stays a link on both sides; an address over a selection links it; lines become blocks', async function () {
-  var box = bridge();
-  await withApp({ beforeParse: desktop(box), texts: ['See [the harbour](https://example.com/h) today.', 'Alpha beta.'] }, async function (ctx) {
+  var box = emptyClip();
+  await withApp({ beforeParse: clipboard(box), texts: ['See [the harbour](https://example.com/h) today.', 'Alpha beta.'] }, async function (ctx) {
     box.clip = 'X';
     caretInside(ctx, editableOf(ctx, 0).querySelector('a.wo-link'));
     rightClick(ctx, editableOf(ctx, 0).querySelector('a.wo-link'), { clientX: 0, clientY: 0 });
@@ -415,9 +368,9 @@ test('Paste in a link stays a link on both sides; an address over a selection li
 });
 
 test('Paste and Ctrl+V over a selection across paragraphs replace them, in one Undo', async function () {
-  var box = bridge();
+  var box = emptyClip();
   var texts = ['First one.', 'Second {a || b}.', 'Third one.'];
-  await withApp({ beforeParse: desktop(box), texts: texts }, async function (ctx) {
+  await withApp({ beforeParse: clipboard(box), texts: texts }, async function (ctx) {
     var before = draftWords(ctx);
     async function menuPaste(words) {
       box.clip = words;
@@ -450,9 +403,9 @@ test('Paste and Ctrl+V over a selection across paragraphs replace them, in one U
 });
 
 test('Paste looks again after the clipboard is read: a selection that has gone, a paragraph that has gone', async function () {
-  var box = bridge();
+  var box = emptyClip();
   box.clip = 'X';
-  await withApp({ beforeParse: desktop(box), texts: ['First one.', 'Second one.', 'Third one.'] }, async function (ctx) {
+  await withApp({ beforeParse: clipboard(box), texts: ['First one.', 'Second one.', 'Third one.'] }, async function (ctx) {
     function said() { return (toasts(ctx).match(/Pasted/g) || []).length; }
     // The paragraph is drawn again while the clipboard is read: its words all stay, the new ones at its end.
     menuOn(ctx, 0, 0, 5);
@@ -487,11 +440,11 @@ test('Paste looks again after the clipboard is read: a selection that has gone, 
 });
 
 test('Paste in a table goes in the cell with the caret; on a rule it says nothing was pasted; in code it stays code', async function () {
-  var box = bridge();
+  var box = emptyClip();
   var table = '| a | b |\n|---|---|\n| one | two |';
   var kinds = draft(['Lead.', table, '---', 'aa bb']);
   ['p', 'table', 'hr', 'code'].forEach(function (type, i) { kinds.blocks[i].type = type; });
-  await withApp({ beforeParse: desktop(box), drafts: [kinds] }, async function (ctx) {
+  await withApp({ beforeParse: clipboard(box), drafts: [kinds] }, async function (ctx) {
     var before = draftWords(ctx);
     function block(i) { return ctx.doc.querySelector('.wo-block[data-block-id="b' + i + '"]'); }
     box.clip = 'X\nY';
@@ -552,10 +505,10 @@ test('Ctrl+V in code puts the text in as it was copied; with nothing to paste or
 });
 
 test('Paste from the menu in code whose place has gone goes at its end, with no line break added', async function () {
-  var box = bridge();
+  var box = emptyClip();
   var code = draft(['aa bb']);
   code.blocks[0].type = 'code';
-  await withApp({ beforeParse: desktop(box), drafts: [code] }, async function (ctx) {
+  await withApp({ beforeParse: clipboard(box), drafts: [code] }, async function (ctx) {
     box.clip = '\tx\n';
     menuOn(ctx, 0, 0, 2);
     editableOf(ctx, 0).textContent = 'cc bb\n';
@@ -604,18 +557,11 @@ test('the pointer chooses the word, by either of the browser\'s two ways of find
 });
 
 test('where the menu opens: the pointer\'s place, kept on screen, and not in Source view', async function () {
-  var box = bridge();
-  await withApp({ beforeParse: desktop(box) }, async function (ctx) {
+  await withApp({}, async function (ctx) {
     rightClick(ctx, editableOf(ctx, 0), { clientX: 5000, clientY: 5000 });
     var menu = byId(ctx, 'contextMenu');
     assert.equal(menu.style.left, (ctx.win.innerWidth - 288 - 8) + 'px');
     assert.equal(menu.style.top, (ctx.win.innerHeight - 420 - 8) + 'px');
-    // Shift asks for the desktop's own menu.
-    var ev = rightClick(ctx, editableOf(ctx, 0), { shiftKey: true, clientX: 7, clientY: 9 });
-    assert.equal(ev.defaultPrevented, false, 'let go on, so that main has the word (fq-08)');
-    box.report({ misspelledWord: '', suggestions: [] });
-    assert.equal(box.native.length, 1);
-    assert.equal(box.native[0].x, 7);
     // On the page but outside any paragraph: the active one, or the first.
     rightClick(ctx, byId(ctx, 'pageView'), { clientX: 0, clientY: 0 });
     assert.equal(ctx.App.getState().contextTarget.blockId, 'b0');
@@ -790,13 +736,13 @@ test('the menu holds up with a keyboard\'s event, an empty draft and missing set
     state.contextTarget.spellTarget = { text: 'Second' };
     press(ctx, 'ctxSpellAddDictBtn');
     assert.deepEqual(Array.from(state.settings.customDictionary), ['second']);
-    // A report that names the word as `word`, and a target that kept no paragraph of its own.
+    // A target that kept no paragraph of its own.
     state.ignoredSpellWords = {};
-    ctx.App.getState().pendingElectronSpell = { word: 'second', suggestions: ['third'], at: Date.now() };
-    menuOn(ctx, 1, 2, 8);
+    state.settings.customDictionary = [];
+    menuOn(ctx, 0, TEH, TEH + 3);
     state.contextTarget.spellTarget.blockId = '';
     ctx.doc.querySelector('.wo-ctx-spell-suggestion').click();
-    assert.equal(blockText(ctx, 1), 'A third paragraph of words.');
+    assert.match(blockText(ctx, 0), /^We have the best heating system\./);
     ctx.App.getDoc().blocks = [];
     var ev = rightClick(ctx, byId(ctx, 'pageView'));
     assert.equal(ev.defaultPrevented, true);
@@ -805,9 +751,9 @@ test('the menu holds up with a keyboard\'s event, an empty draft and missing set
 });
 
 test('paste into an empty paragraph, a browser with no checker, and a page whose selection will not move', async function () {
-  var box = bridge();
+  var box = emptyClip();
   box.clip = 'new';
-  await withApp({ beforeParse: desktop(box), texts: ['', PLAIN] }, async function (ctx) {
+  await withApp({ beforeParse: clipboard(box), texts: ['', PLAIN] }, async function (ctx) {
     var state = ctx.App.getState();
     async function pasteWith(spoil) {
       rightClick(ctx, ctx.doc.querySelector('.wo-block[data-block-id="b0"]'), { clientX: 0, clientY: 0 });

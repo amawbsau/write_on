@@ -12,7 +12,7 @@ var appDom = require('./helpers/app-dom.js');
 var byId = appDom.byId;
 
 var KEPT = path.join(__dirname, 'fixtures', 'look-stored.json');
-var IDS = ['minimalHud', 'framelessSettingRow', 'minWinControls'];
+var IDS = ['minimalHud'];
 
 /** `actual` is what was kept when this was written on the code before the move. */
 function asKept(name, actual) {
@@ -49,23 +49,9 @@ function fakeMedia(width, media) {
   };
 }
 
-function fakeElectron(calls, extra) {
-  return Object.assign({
-    windowAction: function (action, data) {
-      calls.push([action, data === undefined ? null : JSON.parse(JSON.stringify(data))]);
-      return Promise.resolve(action === 'getWindowState' ? calls.windowState : null);
-    },
-    setSpellcheck: function (on) { calls.push(['setSpellcheck', on]); },
-    onSystemScheme: function (fn) { calls.scheme = fn; },
-    onMenuAction: function (fn) { calls.menu = fn; }
-  }, extra);
-}
-
 async function open(options) {
   var opts = options || {};
   var media = { dark: Boolean(opts.dark), listeners: [] };
-  var calls = [];
-  calls.windowState = opts.windowState || {};
   var ctx = appDom.open({
     drafts: [draft()],
     settings: opts.settings,
@@ -73,12 +59,10 @@ async function open(options) {
     width: opts.width || 1280,
     beforeParse: function (win) {
       win.matchMedia = fakeMedia(opts.width || 1280, media);
-      if (opts.electron) win.electronAPI = fakeElectron(calls, opts.electron);
       if (opts.beforeParse) opts.beforeParse(win);
     }
   });
   ctx.media = media;
-  ctx.calls = calls;
   ctx.state = ctx.App.getState();
   await appDom.settle(ctx);
   return ctx;
@@ -116,8 +100,7 @@ function page(ctx) {
       return on ? on.value : null;
     }),
     classes: IDS.concat(['chromeToggleBtn', 'spineViewBtn', 'minOverflowBtn']).map(function (id) { return classes(ctx, id); }),
-    controlsIn: byId(ctx, 'minWinControls').parentNode.className,
-    checks: ['settingMinimalChrome', 'settingFramelessWindow', 'craftSpineToggle', 'craftTodaysInkToggle'].map(function (id) { return byId(ctx, id).checked; }),
+    checks: ['settingMinimalChrome', 'craftSpineToggle', 'craftTodaysInkToggle'].map(function (id) { return byId(ctx, id).checked; }),
     spell: [byId(ctx, 'pageView').getAttribute('spellcheck'), byId(ctx, 'docTitleInput').getAttribute('spellcheck'),
       doc.querySelector('#editorContainer .wo-editable').getAttribute('spellcheck')],
     trim: byId(ctx, 'labTrimSourceTag') ? byId(ctx, 'labTrimSourceTag').textContent : null,
@@ -131,8 +114,7 @@ function toasts(ctx) { return Array.from(ctx.doc.querySelectorAll('#toastContain
 function stored(ctx) { return ctx.win.localStorage.getItem(appDom.KEYS.settings); }
 
 function record(name, ctx) {
-  asKept(name, { stored: stored(ctx), page: page(ctx), toasts: toasts(ctx), calls: ctx.calls.slice() });
-  ctx.calls.length = 0;
+  asKept(name, { stored: stored(ctx), page: page(ctx), toasts: toasts(ctx) });
 }
 
 /** Chosen as a writer chooses it: by a click, which also fires the change. */
@@ -294,31 +276,4 @@ test('full screen in a browser, and on an iPad', async function () {
   click(ipad, '#menuFullScreen');
   assert.deepEqual(toasts(ipad), ['On iPad, Add to Home Screen for full screen that stays while you type']);
   await close(ipad);
-});
-
-test('the desktop window: its look, its title bar, its frame and full screen', async function () {
-  var ctx = await open({
-    electron: {},
-    settings: { theme: 'system' },
-    windowState: { frameless: true, systemDark: true, accent: '#123456', look: { windows: true, titleBarOverlay: true, mica: true } }
-  });
-  record('desktop: boot', ctx);
-  ctx.calls.scheme({ dark: false });
-  record('desktop: system light', ctx);
-  ctx.calls.scheme(null);
-  record('desktop: system says nothing more', ctx);
-  choose(ctx, 'settingTheme', 'gwilym-dark');
-  record('desktop: theme', ctx);
-  set(ctx, 'settingFramelessWindow', false);
-  await appDom.settle(ctx);
-  record('desktop: framed', ctx);
-  assert.equal(await ctx.App.toggleFramelessWindow(), true);
-  record('desktop: frameless', ctx);
-  ctx.calls.menu('toggle-minimal-chrome');
-  record('desktop: minimal and frameless', ctx);
-  ctx.calls.menu('toggle-spine');
-  record('desktop: spine from the menu', ctx);
-  click(ctx, '#menuFullScreen');
-  record('desktop: full screen', ctx);
-  await close(ctx);
 });

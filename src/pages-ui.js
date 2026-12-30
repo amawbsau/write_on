@@ -14,7 +14,7 @@
  * page will be, its last part the writer's to change (HO-13); and a draft is synced once before its first
  * publish, so its page is kept under the id every device knows it by. Slice Q5: the preview asks the server nothing
  * (the pages' shell is in the build, WriteOnPageShell: OQ-14), and a first publish at one of the writer's own old
- * addresses is asked about first (OQ-13). Opened as a file, as the desktop app or signed out, the tab doesn't show
+ * addresses is asked about first (OQ-13). Opened as a file or signed out, the tab doesn't show
  * and nothing is asked. A UI part (docs/adr/0037): app.js calls install(app) once, then bind().
  */
 (function (root) {

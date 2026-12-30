@@ -1,45 +1,14 @@
 'use strict';
 
-// What Write_On says about itself and its spelling, in jsdom (stream #259, slice D3: EL-12, EL-14,
-// EE-04; ADR 0051). The desktop bridge is stood in for: About and the version at the foot of
-// Settings, the spelling languages beside the Spellcheck switch, the words for where the app runs,
-// the line under an empty key box and the first ?? that needed the key.
+// About Write_On and the line under an empty key box, in jsdom (stream #259, slice D3: EL-12,
+// EL-14; src/desktop-ui.js).
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
 var path = require('node:path');
 var appDom = require('./helpers/app-dom.js');
 
-var ABOUT = {
-  name: 'drafti.ng',
-  version: '1.2.3',
-  releases: require('../electron/about.js').aboutInfo('', function () { return ''; }).releases,
-  licences: [{ title: 'The drawing bundle', text: 'MIT words' }, { title: 'The spelling dictionaries', text: 'Dictionary words' }]
-};
-var OFFERED = [{ code: 'en-US', name: 'English (United States)' }, { code: 'en-GB', name: 'English (United Kingdom)' }];
-
 function wait(ms) { return new Promise(function (resolve) { setTimeout(resolve, ms || 10); }); }
-
-/** The app as the desktop app runs it: a bridge that answers About and the spelling languages. */
-function desktop(desk, options) {
-  desk.chosen = desk.chosen || ['en-US'];
-  desk.sets = [];
-  return appDom.open(Object.assign({
-    width: 1400,
-    beforeParse: function (win) {
-      win.electronAPI = {
-        onMenuAction: function (cb) { desk.menu = cb; },
-        about: function () { return Promise.resolve(Object.assign({}, ABOUT, desk.about || {})); },
-        spelling: function () { return Promise.resolve({ offered: desk.offered || OFFERED, chosen: desk.chosen }); },
-        setSpellLanguages: function (codes) {
-          desk.sets.push(codes);
-          desk.chosen = codes;
-          return Promise.resolve(codes);
-        }
-      };
-    }
-  }, options));
-}
 
 function openSettings(ctx, tab) {
   ctx.doc.getElementById('settingsBtn').click();
@@ -47,13 +16,7 @@ function openSettings(ctx, tab) {
 }
 
 function text(ctx, id) { return ctx.doc.getElementById(id).textContent; }
-function boxes(ctx) { return Array.prototype.slice.call(ctx.doc.querySelectorAll('#spellLanguageList input')); }
 function toasts(ctx) { return ctx.doc.getElementById('toastContainer').textContent; }
-
-function tick(ctx, box, on) {
-  box.checked = on;
-  box.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-}
 
 function choose(ctx, provider) {
   var select = ctx.doc.getElementById('settingProvider');
@@ -74,18 +37,13 @@ async function askTakes(ctx) {
   await wait(20);
 }
 
-test('opened as a file, the foot of Settings offers About, with the fonts\' licence and no version to give', async function () {
+test('the foot of Settings offers About, with the fonts\' licence', async function () {
   var ctx = appDom.open({ width: 1400 });
   openSettings(ctx);
-  assert.equal(text(ctx, 'settingsVersion'), '');
   ctx.doc.getElementById('aboutBtn').click();
   assert.ok(appDom.shown(ctx, 'aboutModal'));
   assert.equal(ctx.doc.activeElement, ctx.doc.getElementById('aboutHeading'));
-  assert.equal(text(ctx, 'aboutVersion'), '');
-  assert.ok(!appDom.shown(ctx, 'aboutReleases'), 'only the desktop app has versions to fetch');
   assert.match(text(ctx, 'aboutFonts'), /Alegreya Sans[\s\S]*IBM Plex Mono[\s\S]*Caveat[\s\S]*SIL OPEN FONT LICENSE Version 1\.1[\s\S]*OTHER DEALINGS IN THE FONT SOFTWARE\./);
-  assert.equal(ctx.doc.getElementById('aboutShipped').children.length, 0);
-  assert.ok(!appDom.shown(ctx, 'spellLanguages'), 'a browser checks spelling in its own languages');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -127,100 +85,8 @@ test('Esc and Close leave About alone, and the Settings under it stays open', as
   await appDom.closeApp(ctx.dom);
 });
 
-test('in the desktop app, Help › About says the version and the shipped files\' licences, and where new versions are published (EL-12)', async function () {
-  var desk = {};
-  var ctx = desktop(desk);
-  await wait();
-  desk.menu('about');
-  assert.ok(appDom.shown(ctx, 'aboutModal'));
-  assert.equal(text(ctx, 'aboutVersion'), 'Version 1.2.3');
-  assert.ok(appDom.shown(ctx, 'aboutReleases'));
-  assert.equal(text(ctx, 'aboutReleasesLink'), 'github.com/amawbsau/write_on/releases');
-  assert.equal(ctx.doc.getElementById('aboutReleasesLink').href, 'https://github.com/amawbsau/write_on/releases');
-  var folds = ctx.doc.querySelectorAll('#aboutShipped details');
-  assert.deepEqual(Array.prototype.map.call(folds, function (f) { return f.querySelector('summary').textContent; }), ['The drawing bundle', 'The spelling dictionaries']);
-  assert.equal(folds[1].querySelector('pre').textContent, 'Dictionary words');
-  desk.menu('about');
-  ctx.doc.getElementById('aboutDoneBtn').click();
-  assert.ok(!appDom.shown(ctx, 'aboutModal'), 'asked for twice, it is open once and closes once');
-  openSettings(ctx);
-  assert.equal(text(ctx, 'settingsVersion'), 'drafti.ng 1.2.3', 'the version is at the foot of Settings too');
-  await appDom.closeApp(ctx.dom);
-});
-
-test('when the desktop app names where new versions are published, About says so with a link; anything but an https address is not drawn', async function () {
-  var desk = { about: { releases: 'https://example.org/write_on/releases' } };
-  var ctx = desktop(desk);
-  await wait();
-  desk.menu('about');
-  assert.ok(appDom.shown(ctx, 'aboutReleases'));
-  assert.equal(text(ctx, 'aboutReleases'), 'New versions are published at example.org/write_on/releases. drafti.ng never looks for them itself.');
-  assert.equal(ctx.doc.getElementById('aboutReleasesLink').href, 'https://example.org/write_on/releases');
-  await appDom.closeApp(ctx.dom);
-  for (var bad of ['', 'javascript:alert(1)', 'file:///etc/passwd', 'http://example.org', 7, null, undefined]) {
-    var other = desktop({ about: { releases: bad } });
-    await wait();
-    assert.ok(!appDom.shown(other, 'aboutReleases'), String(bad));
-    assert.equal(other.doc.getElementById('aboutReleasesLink').getAttribute('href'), '#');
-    await appDom.closeApp(other.dom);
-  }
-});
-
-test('the spelling languages are the shipped ones, ticked as chosen; a tick is sent and kept (EE-04)', async function () {
-  var desk = { chosen: ['en-US'] };
-  var ctx = desktop(desk);
-  await wait();
-  openSettings(ctx, 'writing');
-  assert.ok(appDom.shown(ctx, 'spellLanguages'));
-  assert.deepEqual(boxes(ctx).map(function (b) { return b.parentNode.textContent + ':' + b.checked; }), ['English (United States):true', 'English (United Kingdom):false']);
-  tick(ctx, boxes(ctx)[1], true);
-  await wait();
-  assert.equal(JSON.stringify(desk.sets), '[["en-US","en-GB"]]');
-  tick(ctx, boxes(ctx)[0], false);
-  await wait();
-  assert.equal(JSON.stringify(desk.sets[1]), '["en-GB"]');
-  assert.deepEqual(boxes(ctx).map(function (b) { return b.checked; }), [false, true]);
-  assert.match(text(ctx, 'spellLanguagesNote'), /nothing is downloaded/);
-  await appDom.closeApp(ctx.dom);
-});
-
-test('the last language can\'t be cleared, and the note says how to stop the underlines; with Spellcheck off the list is set aside', async function () {
-  var desk = { chosen: ['en-GB'] };
-  var ctx = desktop(desk);
-  await wait();
-  openSettings(ctx, 'writing');
-  tick(ctx, boxes(ctx)[1], false);
-  await wait();
-  assert.deepEqual(desk.sets, []);
-  assert.equal(boxes(ctx)[1].checked, true);
-  assert.match(text(ctx, 'spellLanguagesNote'), /at least one language.*turn Spellcheck off/);
-  assert.equal(ctx.doc.getElementById('spellLanguages').disabled, false);
-  var onOff = ctx.doc.getElementById('settingSpellcheck');
-  onOff.checked = false;
-  onOff.dispatchEvent(new ctx.win.Event('change', { bubbles: true }));
-  assert.equal(ctx.doc.getElementById('spellLanguages').disabled, true);
-  await appDom.closeApp(ctx.dom);
-});
-
-test('a desktop app that ships no dictionary shows no list', async function () {
-  var ctx = desktop({ offered: [], chosen: [] });
-  await wait();
-  openSettings(ctx, 'writing');
-  assert.ok(!appDom.shown(ctx, 'spellLanguages'));
-  await appDom.closeApp(ctx.dom);
-});
-
-test('the desktop app\'s words name Write_On, not a tab or a browser (EL-14)', async function () {
-  var ctx = desktop({});
-  await wait();
-  openSettings(ctx, 'ai');
-  assert.equal(text(ctx, 'aiCredentialsNote'), 'Credentials are session-only. Closing drafti.ng forgets API secrets.');
-  assert.doesNotMatch(text(ctx, 'aiKeysNote'), /tab|browser/);
-  await appDom.closeApp(ctx.dom);
-});
-
 test('a provider chosen with its key box empty says keys are never kept; a key typed takes the line away (EL-14)', async function () {
-  var ctx = desktop({}, { settings: { provider: 'anthropic' } });
+  var ctx = appDom.open({ width: 1400, settings: { provider: 'anthropic' } });
   await wait();
   openSettings(ctx, 'ai');
   await wait();
@@ -255,7 +121,7 @@ test('opened as a file the line shows too; where an account can keep keys it doe
 });
 
 test('the first ?? that needed the key says the AI was not asked and leads to the key box; later ones don\'t repeat it (EL-14)', async function () {
-  var ctx = desktop({}, { settings: { provider: 'anthropic' } });
+  var ctx = appDom.open({ width: 1400, settings: { provider: 'anthropic' } });
   await wait();
   await askTakes(ctx);
   assert.match(toasts(ctx), /The AI was not asked: its key is not typed in\./);
@@ -275,7 +141,7 @@ test('the first ?? that needed the key says the AI was not asked and leads to th
 });
 
 test('?? with no provider, or with a local Ollama, is not a ?? that needed a key', async function () {
-  var ctx = desktop({});
+  var ctx = appDom.open({ width: 1400 });
   await wait();
   await askTakes(ctx);
   assert.doesNotMatch(toasts(ctx), /was not asked/);
