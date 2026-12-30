@@ -42,3 +42,11 @@ test('the jsdom helper opens on the fixture, and a real first launch on the appâ
   await appDom.closeApp(kit.dom);
   await appDom.closeApp(first.dom);
 });
+
+test('a test about the appâ€™s own sample asks for it, and still opens sample-first', async function () {
+  var ctx = appDom.open({ appSample: true });
+  assert.equal(ctx.win.__WRITE_ON_SAMPLE_FIRST__, true);
+  assert.equal(ctx.win.WriteOnWelcome.createWelcomeDocument.name, 'createWelcomeDocument');
+  assert.equal(ctx.App.getState().docs.length, 1);
+  await appDom.closeApp(ctx.dom);
+});

@@ -15,8 +15,9 @@ var WRITER = { id: 'u1', name: 'Writer', admin: false };
 
 var fakeServer = require('./helpers/fake-drafts-server.js').fakeServer;
 
-function open(server, url, storage) {
+function open(server, url, storage, options) {
   return appDom.open({
+    appSample: options && options.appSample,
     url: url,
     storage: storage,
     beforeParse: function (win) { if (server) win.fetch = server.fetch; }
@@ -44,7 +45,7 @@ function titles(ctx) {
 
 test('signed in, the drafts here go to the server with their meta, and an untouched Welcome stays here', async function () {
   var server = fakeServer(WRITER);
-  var ctx = open(server);
+  var ctx = open(server, undefined, undefined, { appSample: true }); // about the app's own sample
   await ready(ctx);
   assert.deepEqual(server.texts(), [], 'the Welcome draft isn\'t sent');
   var doc = write(ctx, 'A first line, written here.');

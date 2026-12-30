@@ -90,7 +90,7 @@ test('the selection toolbar offers "+ Take", Settings a "Take marker", Overflow 
 });
 
 test('the welcome draft sends the writer to Edits to try its takes', async function () {
-  var ctx = open();
+  var ctx = appDom.open({ appSample: true }); // about the words of the app's own sample
   var text = ctx.App.getDoc().blocks.map(function (b) { return b.variants.join('\n'); }).join('\n');
   assert.match(text, /In Edits, click a dotted phrase/);
   assert.doesNotMatch(text, /Click any highlighted phrasing/);
