@@ -13,44 +13,42 @@
 
   var ALL_FIELDS = ['audience', 'audienceOwn', 'awareness', 'readers', 'problem', 'oneThing', 'proof', 'callToAction', 'tone'];
   var PLAN_FIELDS = ['audience', 'audienceOwn', 'readers', 'problem', 'oneThing', 'proof', 'tone'];
-  /** The Lab's Plan parts (TS2): experiment cards, the readers the draft says nothing to, estimate pads. */
-  var ALL_PARTS = ['experiments', 'readers', 'estimates'];
   var ALL_FRAMEWORKS = ['pas', 'aida', 'bab', 'kernel'];
 
   /**
    * The kinds, in the picker's order. Each says which brief fields it shows and what it calls
    * them, the lenses it leaves out and adds, the scaffolds it offers, the prompt cards' group it
-   * opens at (Laws, first for a marketing piece or a strategy, issue #166 ML1), whether the sceptic reads it as a plan, the Lab's Plan parts (TS2), whether it
+   * opens at (Laws, first for a marketing piece or a strategy, issue #166 ML1), whether the sceptic reads it as a plan, whether it
    * speaks for the business (so the positioning card's lens reads it, #147 TS3) and the line
    * shown under the picker.
    */
   var KINDS = [
     {
       id: 'marketing', label: 'Marketing piece', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'aida', 'bab'], deck: 'laws', plan: false, positioning: true, parts: ['readers'],
+      frameworks: ['pas', 'aida', 'bab'], deck: 'laws', plan: false, positioning: true,
       note: 'Checks for this kind: claims and proof, “so what?”, jargon and a call to action.'
     },
     {
       id: 'proposal', label: 'Proposal or bid', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'bab', 'kernel'], deck: 'plans', plan: true, positioning: true, parts: ALL_PARTS,
+      frameworks: ['pas', 'bab', 'kernel'], deck: 'plans', plan: true, positioning: true,
       note: 'Checks for this kind: claims and proof, jargon and a call to action; the sceptic reads it as a plan.'
     },
     {
       id: 'problem', label: 'Problem statement', fields: PLAN_FIELDS,
       labels: { problem: 'The problem, in the words of those who have it', proof: 'How you know' },
-      off: ['benefits'], add: [], frameworks: ['bab'], deck: 'clarity', plan: false, positioning: false, parts: ['readers', 'estimates'],
+      off: ['benefits'], add: [], frameworks: ['bab'], deck: 'clarity', plan: false, positioning: false,
       note: 'Checks for this kind: claims, jargon and point first. No call to action, no “so what?”.'
     },
     {
       id: 'strategy', label: 'Strategy', fields: PLAN_FIELDS,
       labels: { problem: 'The challenge, as you diagnose it', oneThing: 'The guiding policy, in a sentence', proof: 'Evidence' },
-      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'laws', plan: true, positioning: false, parts: ALL_PARTS,
+      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'laws', plan: true, positioning: false,
       note: 'Checks for this kind: a diagnosis, a guiding policy and coherent actions (after Rumelt). No call to action.'
     },
     {
       id: 'decision', label: 'Decision memo', fields: PLAN_FIELDS,
       labels: { problem: 'The decision to make', oneThing: 'The recommendation', proof: 'Evidence' },
-      off: ['benefits'], add: [], frameworks: ['kernel'], deck: 'plans', plan: true, positioning: false, parts: ALL_PARTS,
+      off: ['benefits'], add: [], frameworks: ['kernel'], deck: 'plans', plan: true, positioning: false,
       note: 'Checks for this kind: claims, jargon and point first. No call to action; the sceptic reads it as a plan.'
     }
   ];
@@ -58,7 +56,7 @@
   /** No kind chosen: every field, lens and scaffold as before kinds existed. */
   var NONE = {
     id: '', label: 'Not set', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-    frameworks: ALL_FRAMEWORKS, deck: 'clarity', plan: false, positioning: true, parts: ALL_PARTS, note: ''
+    frameworks: ALL_FRAMEWORKS, deck: 'clarity', plan: false, positioning: true, note: ''
   };
 
   function isRecord(value) {
@@ -147,11 +145,6 @@
     return k.plan ? k.label.toLowerCase() : '';
   }
 
-  /** The Lab's Plan parts this kind shows (TS2), in order. */
-  function planParts(id) {
-    return find(id).parts.slice();
-  }
-
   var WriteOnPieceKinds = {
     KINDS: KINDS.map(function (k) { return { id: k.id, label: k.label }; }),
     FIELDS: ALL_FIELDS,
@@ -166,7 +159,6 @@
     offersFramework: offersFramework,
     deck: deck,
     planName: planName,
-    planParts: planParts,
     checksPositioning: checksPositioning
   };
 

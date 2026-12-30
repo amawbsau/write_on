@@ -3,7 +3,6 @@
 // Who else reads this (issue #147, slice TS2, option N7; after Mendelow's grid and Webster and
 // Wind's buying centre): beside the brief's reader, the people who sign, pay, use and can block,
 // each with a line on what they care about, kept in the draft's own record (doc.meta.readers).
-// A check lists which of them the draft says nothing to.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var Readers = require('../src/readers.js');
@@ -13,12 +12,6 @@ var LIST = [
   { role: 'pays', who: 'Finance', cares: 'whole-life cost' },
   { role: 'uses', who: 'Tenants', cares: 'comfort, bills' },
   { role: 'blocks', who: 'Planning officer', cares: 'street elevation' }
-];
-
-var DRAFT = [
-  { id: 'p1', text: 'The programme carries less risk: we survey before we design.' },
-  { id: 'p2', text: 'Over thirty years the whole-life costs fall by a third.' },
-  { id: 'p3', text: 'Tenants stay comfortable and their bills drop.' }
 ];
 
 test('the four roles, in order', function () {
@@ -48,16 +41,6 @@ test('what the draft stores: the rows that name someone or something, only when 
   assert.deepEqual(Readers.metaFields({ readers: [LIST[3], LIST[0]] }), { readers: [LIST[0], LIST[3]] });
 });
 
-test('the check: who the draft says nothing to', function () {
-  var missed = Readers.unaddressed(LIST, DRAFT);
-  assert.deepEqual(missed, [LIST[3]]);
-  assert.equal(Readers.missedText(missed[0]), 'Nothing in this draft for Can block: Planning officer (street elevation)');
-  assert.deepEqual(Readers.unaddressed(LIST, DRAFT.concat([{ id: 'p4', text: 'The street elevations keep their brick.' }])), []);
-  assert.deepEqual(Readers.unaddressed([{ role: 'uses', who: 'The', cares: 'and' }], []), [], 'a row with no words to look for asks nothing');
-  assert.equal(Readers.missedText({ role: 'uses', who: 'Tenants', cares: '' }), 'Nothing in this draft for Uses: Tenants');
-  assert.equal(Readers.missedText({ role: 'uses', who: '', cares: 'bills' }), 'Nothing in this draft for Uses: bills');
-});
-
 test('the persona reader as one of them: their label in place of the brief’s reader', function () {
   assert.equal(Readers.personaLabel(LIST[3]), 'Planning officer (can block; cares about street elevation)');
   assert.equal(Readers.personaLabel({ role: 'pays', who: 'Finance', cares: '' }), 'Finance (pays)');
@@ -70,9 +53,8 @@ test('the persona reader as one of them: their label in place of the brief’s r
   assert.equal(brief.audienceLabel, 'Housing association', 'the brief itself is left as it was');
 });
 
-test('a row’s concern is changed and cut to length; a draft with no paragraphs says nothing to anyone', function () {
+test('a row’s concern is changed and cut to length; anything but words is left out', function () {
   var list = Readers.change([], 'uses', 'cares', 'c'.repeat(300));
   assert.equal(Readers.named(list)[0].cares.length, Readers.MAX_CARES);
-  assert.deepEqual(Readers.unaddressed([LIST[0]]), [LIST[0]]);
   assert.deepEqual(Readers.rows([{ role: 'signs', who: { a: 1 }, cares: true }])[0], { role: 'signs', who: '', cares: '' });
 });

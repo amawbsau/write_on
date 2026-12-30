@@ -31,6 +31,8 @@
    * asks, the problem log and positioning card it wires and draws, and the Lab drawer it redraws.
    */
   function install(app) {
+    var activeMeta = app.activeMeta;
+    var labButton = app.labButton;
     var activeDoc = app.activeDoc;
     var addTake = app.addTake;
     var aiAttempt = app.aiAttempt;
@@ -53,7 +55,6 @@
     var renderLabClearWriting = app.renderLabClearWriting;
     var renderLensLegend = app.renderLensLegend;
     var renderPhraseSources = app.renderPhraseSources;
-    var renderPlan = app.renderPlan;
     var renderReadersReport = app.renderReadersReport;
     var renderRhythmSummary = app.renderRhythmSummary;
     var renderShelfList = app.renderShelfList;
@@ -161,6 +162,7 @@
       el('aiPersonaBtn').textContent = who ? 'Read as: ' + who : 'The brief’s reader';
       el('aiScepticBtn').disabled = state.aiAsking;
       el('aiPersonaBtn').disabled = state.aiAsking;
+      renderOtherReaders();
       el('aiReadersBody').classList.toggle('wo-hidden', !mine);
       var list = el('aiReadersList');
       list.innerHTML = '';
@@ -169,6 +171,18 @@
       el('aiReadersTitle').textContent = AI_READER_TITLES[r.kind] + (r.kind === 'persona' ? r.persona : '');
       el('aiReadersSaying').textContent = r.saying;
       placed.comments.forEach(function (c) { list.appendChild(readerItem(c)); });
+    }
+
+    /** A button for each other reader the brief names (who signs, pays, uses, can block): read as them. */
+    function renderOtherReaders() {
+      var holder = el('aiOtherReaders');
+      holder.innerHTML = '';
+      Readers.named(activeMeta().readers).forEach(function (row) {
+        var ask = labButton('Read as: ' + (row.who || row.cares), 'wo-btn-outline wo-btn-xs', function () { askAiReader('persona', row); });
+        ask.title = 'Ask your AI provider (Settings, AI) to read this draft as ' + Readers.personaLabel(row) + '. Sent only now.';
+        ask.disabled = state.aiAsking;
+        holder.appendChild(ask);
+      });
     }
 
     function aiReaderPrompts(kind, brief, paragraphs) {
@@ -554,7 +568,6 @@
     function renderLabDrawer() {
       renderPhraseSources();
       renderLabClearWriting();
-      renderPlan();
       if (!state.labReport) state.labReport = Lab.analyzeLab(activeDoc());
       var scoresEl = el('labScores');
       var listEl = el('labFindingsList');

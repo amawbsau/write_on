@@ -66,8 +66,6 @@ var LOGIC_MODULES = {
   'src/watch-list.js': [],
   'src/brief.js': [],
   'src/claims.js': [],
-  'src/experiments.js': [],
-  'src/estimates.js': [],
   'src/readers.js': [],
   'src/marketing-checks.js': [],
   'src/jargon.js': [],

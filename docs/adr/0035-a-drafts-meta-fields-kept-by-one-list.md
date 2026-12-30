@@ -69,3 +69,5 @@ What is sent and stored doesn't change.
 ## The cut, 30 December 2026
 
 Channel copies are gone ([CUT.md](../CUT.md)), and with them decision 3 and `Drafts.copiedToSibling`. `folders.js` and `tags.js` exported `metaFields` only for a copy, so they no longer do.
+
+Plan checks are gone too: `experiments.js` went with its `metaFields`, and `meta.experiments` is kept by the default above. `readers.js` still exports its own, which the brief calls.

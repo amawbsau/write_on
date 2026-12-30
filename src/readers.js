@@ -4,8 +4,8 @@
  * and Webster and Wind's buying centre). The brief names one reader; a proposal is read by more:
  * who signs, who pays, who uses and who can block, each with a line on what they care about. Kept
  * in the draft's own record (doc.meta.readers, the owner's decision of 15 December 2026), only the
- * rows that say something. Pure: the check lists which of them the draft says nothing to, as a
- * question; with a key and when asked, src/app.js has the persona reader read as one of them.
+ * rows that say something. Pure; with a key and when asked, the persona reader reads as one of them
+ * (src/lab-drawer-ui.js).
  */
 (function (root) {
   'use strict';
@@ -19,9 +19,6 @@
   var FIELDS = ['who', 'cares'];
   var MAX_WHO = 80;
   var MAX_CARES = 160;
-  var STOP = ['about', 'their', 'they', 'them', 'that', 'this', 'with', 'from', 'what', 'when', 'will', 'have',
-    'more', 'less', 'over', 'into', 'than', 'your', 'ours', 'some', 'each', 'very', 'most'];
-
   function isRecord(value) {
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   }
@@ -71,35 +68,6 @@
     return list.length ? { readers: list } : {};
   }
 
-  function words(s) {
-    return String(s || '').toLowerCase().match(/[a-zÀ-ɏ]+/g) || [];
-  }
-
-  /** The beginnings of a row's own words worth looking for: "elevation" looks for "elevat…". */
-  function stems(r) {
-    return words(r.who + ' ' + r.cares).filter(function (w) {
-      return w.length >= 4 && STOP.indexOf(w) === -1;
-    }).map(function (w) { return w.slice(0, Math.max(4, w.length - 3)); });
-  }
-
-  /** The named rows the draft says nothing to: none of their words appear in its paragraphs. */
-  function unaddressed(value, paragraphs) {
-    var seen = [];
-    (paragraphs || []).forEach(function (p) { seen = seen.concat(words(p.text)); });
-    return named(value).filter(function (r) {
-      var look = stems(r);
-      return look.length > 0 && !look.some(function (s) {
-        return seen.some(function (w) { return w.indexOf(s) === 0; });
-      });
-    });
-  }
-
-  /** "Nothing in this draft for Can block: Planning officer (street elevation)". */
-  function missedText(r) {
-    var who = r.who && r.cares ? r.who + ' (' + r.cares + ')' : r.who || r.cares;
-    return 'Nothing in this draft for ' + roleOf(r.role).label + ': ' + who;
-  }
-
   /** Who the persona reader reads as: "Planning officer (can block; cares about street elevation)". */
   function personaLabel(r) {
     var role = roleOf(r.role).label;
@@ -124,8 +92,6 @@
     named: named,
     change: change,
     metaFields: metaFields,
-    unaddressed: unaddressed,
-    missedText: missedText,
     personaLabel: personaLabel,
     asBrief: asBrief
   };

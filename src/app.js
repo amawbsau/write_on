@@ -338,7 +338,7 @@
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
-    renderBriefReaders: function () { labPlanUi.renderBriefReaders(); },
+    renderBriefReaders: function () { briefReadersUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
     renderLabLawWeek: function (on) { return starterUi.renderLabLawWeek(on); },
     // What the Lab's tools (src/lab-tools-ui.js: the idea tools, the shelves and Review ink) still use of app.js.
@@ -1109,7 +1109,6 @@
   var refreshSkimIfShown = labPlacesUi.refreshSkimIfShown;
   var setSkimView = labPlacesUi.setSkimView;
   var renderLabClearWriting = labPlacesUi.renderLabClearWriting;
-  var openBrief = labPlacesUi.openBrief;
   var wireBrief = labPlacesUi.wireBrief;
   var updateLabGuideLensBadges = labPlacesUi.updateLabGuideLensBadges;
   var openLabGuideOverlay = labPlacesUi.openLabGuideOverlay;
@@ -1282,12 +1281,8 @@
   var lensSwatch = labFindingsUi.lensSwatch;
   var renderThingsToVerify = labFindingsUi.renderThingsToVerify;
 
-  // Plan checks (src/lab-plan-ui.js). The drawer draws them, so they come first.
-  Object.assign(appContext, {
-    askAiReader: function (kind, row) { return askAiReader(kind, row); }, // the drawer's, installed next
-    openBrief: openBrief
-  });
-  var labPlanUi = globalThis.WriteOnLabPlanUi.install(appContext);
+  // The brief's rows for who else reads this (src/brief-readers-ui.js).
+  var briefReadersUi = globalThis.WriteOnBriefReadersUi.install(appContext);
 
   // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI options fold, the problem log, the positioning card and the drawer itself.
   Object.assign(appContext, {
@@ -1300,7 +1295,6 @@
     renderLabClearWriting: renderLabClearWriting,
     renderLensLegend: renderLensLegend,
     renderPhraseSources: renderPhraseSources,
-    renderPlan: labPlanUi.renderPlan,
     renderReadersReport: renderReadersReport,
     renderRhythmSummary: renderRhythmSummary,
     renderShelfList: renderShelfList,
@@ -3500,7 +3494,6 @@
       toggleLabDrawer(false);
     });
     wireBrief();
-    labPlanUi.bind();
 
     // File menu actions
     el('menuOpenMd').addEventListener('click', openWorkingMarkdown);
@@ -4254,7 +4247,6 @@
     askReadersReport: askReadersReport,
     askAiTakes: askAiTakes,
     askAiReader: askAiReader,
-    askAiReaderAs: labPlanUi.askAiReaderAs,
     renderReadersReport: renderReadersReport,
     setViewMode: setViewMode,
     getViewMode: currentViewMode,

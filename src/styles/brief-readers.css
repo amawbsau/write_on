@@ -1,0 +1,27 @@
+/* Who else reads this: the brief's rows, one per role (ADR 0020). */
+.wo-plan-reader {
+  display: grid;
+  grid-template-columns: 5.5em minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: baseline;
+  align-self: stretch;
+  gap: 4px 6px;
+  font-size: calc(12px + var(--wo-chrome-step));
+  color: var(--wo-ink);
+}
+
+.wo-plan-role {
+  font-weight: 600;
+}
+
+.wo-plan-readers {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-self: stretch;
+}
+
+@media (max-width: 480px) {
+  .wo-plan-reader {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
