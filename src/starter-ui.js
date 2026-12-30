@@ -1,9 +1,8 @@
 /*
- * Write_On's Starter and a-law-a-week places (slice K6; issue #166, ML1; ADR 0026): the three cards
- * dealt on the page when the author asks, and the opt-in 22-week course in Ries & Trout's laws. A UI
+ * Write_On's Starter place (slice K6): the three cards dealt on the page when the author asks. A UI
  * part (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app)
  * once; what this part draws and binds lives here, and every rule it follows lives in its gated
- * logic modules (starter.js, law-week.js, marketing-laws.js).
+ * logic module (starter.js).
  */
 (function (root) {
   'use strict';
@@ -12,13 +11,10 @@
   var OverflowCards = root.WriteOnOverflowCards;
   var AiProviders = root.WriteOnAiProviders;
   var Starter = root.WriteOnStarter;
-  var LawWeek = root.WriteOnLawWeek;
-  var MarketingLaws = root.WriteOnMarketingLaws;
-  var Brief = root.WriteOnBrief;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the entry points drawn with
-   * the settings, the starter put away, the course drawn, the settings fields filled, the controls bound.
+   * the settings, the starter put away, the settings fields filled, the controls bound.
    */
   function install(app) {
     var state = app.state;
@@ -320,116 +316,6 @@
       if (t && (t.id === 'docTitleInput' || (t.closest && t.closest('#editorContainer')))) putStarterAway();
     }
 
-    /*
-     * A law a week (issue #166, ML1; logic in src/law-week.js, ADR 0026): an opt-in 22-week course in
-     * Ries & Trout's laws (src/marketing-laws.js). Its start date and notes are a setting that syncs
-     * with the shelves; turned off, the notes stay.
-     */
-
-    function lawWeekNow() {
-      return LawWeek.current(state.settings.lawWeek, new Date());
-    }
-
-    function setLawWeek(list) {
-      state.settings.lawWeek = LawWeek.list(list);
-      app.saveSettings();
-      renderLawWeek();
-      app.syncSoon();
-    }
-
-    function renderLawWeekLine() {
-      var now = lawWeekNow();
-      el('lawWeekLine').classList.toggle('wo-hidden', !now);
-      el('lawWeekLine').textContent = now ? now.line : '';
-    }
-
-    /** The week's one question in the Lab, while the course is on and this draft has the checks on. */
-    function renderLabLawWeek(checksOn) {
-      var ask = checksOn ? LawWeek.question(state.settings.lawWeek, new Date()) : null;
-      el('labLawWeek').classList.toggle('wo-hidden', !ask);
-      el('labLawWeekText').textContent = ask ? 'Week ' + ask.week + ' · ' + ask.text : '';
-      el('labLawWeekSource').textContent = ask ? 'after ' + ask.source : '';
-    }
-
-    function renderLawWeek() {
-      renderLawWeekLine();
-      el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
-      renderLabLawWeek(Brief.checksOn(app.activeMeta()));
-      if (!el('lawWeekModal').classList.contains('wo-hidden')) renderLawWeekModal();
-    }
-
-    function renderLawWeekModal() {
-      var now = lawWeekNow();
-      if (!now) {
-        app.modal.close('lawWeekModal');
-        return;
-      }
-      el('lawWeekWhere').textContent = now.line;
-      el('lawWeekLaw').classList.toggle('wo-hidden', now.finished);
-      el('lawWeekDone').classList.toggle('wo-hidden', !now.finished);
-      if (now.finished) return;
-      el('lawWeekTitle').textContent = now.law.title;
-      el('lawWeekText').textContent = now.law.line;
-      var list = el('lawWeekQuestions');
-      list.innerHTML = '';
-      now.law.questions.forEach(function (q) {
-        var li = document.createElement('li');
-        li.textContent = q;
-        list.appendChild(li);
-      });
-      el('lawWeekExercise').textContent = 'Ten minutes: ' + now.law.exercise;
-      app.fields.follow([el('lawWeekNote')], [now.note]);
-    }
-
-    /** The course's exercise or notes as a new, ordinary draft; the draft open stays as it is. */
-    function openLawWeekDraft(made, message) {
-      app.modal.close('lawWeekModal');
-      app.createNewDraft();
-      var doc = app.activeDoc();
-      doc.title = made.title;
-      doc.blocks = made.blocks.map(function (b) { return Core.createBlock(b.type, [b.text]); });
-      app.renderPageBlocks();
-      app.renderDraftsList();
-      app.focusBlock(doc.blocks[doc.blocks.length - 1].id, true);
-      app.saveToStorage();
-      app.showToast(message);
-    }
-
-    /** The week's law, opened from the Library's line or, on a phone, from its "•••" (src/library-menu-ui.js). */
-    function openLawWeek(opener) {
-      renderLawWeekModal();
-      app.modal.open('lawWeekModal', opener);
-    }
-
-    function bindLawWeek() {
-      app.fields.whenListsCome(renderLawWeek);
-      el('lawWeekCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In drafti.ng’s own words.';
-      el('settingLawWeek').addEventListener('change', function (e) {
-        var list = state.settings.lawWeek;
-        setLawWeek(e.target.checked ? LawWeek.begin(list, new Date()) : LawWeek.stop(list));
-      });
-      el('lawWeekLine').addEventListener('click', function () { openLawWeek(el('lawWeekLine')); });
-      el('closeLawWeekBtn').addEventListener('click', function () { app.modal.close('lawWeekModal'); });
-      el('lawWeekNote').addEventListener('input', function (e) {
-        var now = lawWeekNow();
-        if (!now || !now.law) return;
-        var list = LawWeek.withNote(state.settings.lawWeek, now.law.id, e.target.value);
-        app.fields.kept(e.target, LawWeek.note(list, now.law.id));
-        setLawWeek(list);
-      });
-      el('lawWeekExerciseBtn').addEventListener('click', function () {
-        openLawWeekDraft(LawWeek.exercise(lawWeekNow()), 'This week’s exercise is in a new draft');
-      });
-      el('lawWeekNotesBtn').addEventListener('click', function () {
-        openLawWeekDraft(LawWeek.notesDraft(state.settings.lawWeek), 'Your notes on the laws are in a new draft');
-      });
-      el('lawWeekAgainBtn').addEventListener('click', function () {
-        setLawWeek(LawWeek.begin(state.settings.lawWeek, new Date()));
-        app.showToast('A law a week starts again: your notes are kept');
-      });
-      el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
-    }
-
     function bindStarter() {
       el('settingStarter').addEventListener('change', function (e) {
         state.settings.starter = Boolean(e.target.checked);
@@ -460,18 +346,10 @@
     return {
       renderEntryPoints: renderStarterEntryPoints,
       putAway: putStarterAway,
-      renderLawWeekLine: renderLawWeekLine,
-      openLawWeek: openLawWeek,
-      renderLabLawWeek: renderLabLawWeek,
-      renderLawWeek: renderLawWeek,
       syncSettingsFields: function () {
         el('settingStarter').checked = state.settings.starter;
-        el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
       },
-      bind: function () {
-        bindStarter();
-        bindLawWeek();
-      }
+      bind: bindStarter
     };
   }
 

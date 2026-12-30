@@ -30,27 +30,18 @@ test('each law has an id, the app’s one-line paraphrase, two or three question
   });
 });
 
+function law(id) {
+  return Laws.LAWS.filter(function (l) { return l.id === id; })[0];
+}
+
 test('the owner’s draft wording, as written on the options page', function () {
-  assert.equal(Laws.law('focus').line, 'Aim to be the name that comes up when a buyer thinks of one word.');
-  assert.equal(Laws.law('sacrifice').line, 'Standing for something means giving up some services, some clients or the urge to change the message.');
-  assert.equal(Laws.law('resources').line, 'An idea needs money and time behind it before it reaches buyers’ minds.');
-});
-
-test('a law is found by its id; an unknown one is none', function () {
-  assert.equal(Laws.law('line-extension').title, 'Line Extension');
-  assert.equal(Laws.law('nope'), null);
-  assert.equal(Laws.law(), null);
-});
-
-test('a law by its place, wrapping both ways', function () {
-  assert.equal(Laws.at(0).id, 'leadership');
-  assert.equal(Laws.at(22).id, 'leadership');
-  assert.equal(Laws.at(-1).id, 'resources');
-  assert.equal(Laws.at('x').id, 'leadership');
+  assert.equal(law('focus').line, 'Aim to be the name that comes up when a buyer thinks of one word.');
+  assert.equal(law('sacrifice').line, 'Standing for something means giving up some services, some clients or the urge to change the message.');
+  assert.equal(law('resources').line, 'An idea needs money and time behind it before it reaches buyers’ minds.');
 });
 
 test('credited as the margin notes credit a writer: “Ries & Trout” and the law’s title, the book in full', function () {
   assert.equal(Laws.CREDIT, 'Ries & Trout');
   assert.equal(Laws.BOOK, 'Al Ries and Jack Trout, The 22 Immutable Laws of Marketing (1993)');
-  assert.equal(Laws.source(Laws.law('ladder')), 'Ries & Trout, Ladder');
+  assert.equal(Laws.source(law('ladder')), 'Ries & Trout, Ladder');
 });

@@ -197,7 +197,6 @@ test('offline, signed out, or a server that keeps refusing: the pass says so and
 // each screen's own while it lasts (tests/synced-lists.test.js).
 var SyncedLists = require('../src/synced-lists.js');
 var Shelves = require('../src/shelves.js');
-var LawWeek = require('../src/law-week.js');
 
 test('the merge keys each list by the synced lists\' own key', function () {
   assert.equal(ShelfSync.KEYS, SyncedLists.KEYS);
@@ -211,6 +210,6 @@ test('each list\'s key is its entry\'s identity: text in any case; kind and text
   assert.equal(ShelfSync.KEYS.problemLog({ text: 'Overheating' }), 'overheating');
   assert.equal(ShelfSync.KEYS.positioning({ kind: 'avoid', text: 'Eco' }), 'avoid\neco');
   assert.equal(ShelfSync.KEYS.positioning(null), '\n');
-  assert.equal(LawWeek.keyOf({ kind: 'note', law: 'leadership', text: 'x' }), 'note\nleadership');
-  assert.equal(LawWeek.keyOf({ kind: 'start', text: '2026-01-05' }), 'start\n');
+  assert.equal(ShelfSync.KEYS.lawWeek({ kind: 'note', law: 'leadership', text: 'x' }), 'note\nleadership');
+  assert.equal(ShelfSync.KEYS.lawWeek({ kind: 'start', text: '2026-01-05' }), 'start\n');
 });

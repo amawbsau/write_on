@@ -4,33 +4,20 @@
  * all drafts", "Restore from a backup…" and when the drafts were last backed up) is not drawn under
  * the list: the same block, with the same buttons, opens as a small menu from "•••", so the list
  * runs to the phone's bar (src/styles/library-phone.css draws it; wider than a phone the block is
- * the foot it was and "•••" is not shown). Two things the menu adds: "•••" carries a dot and says
- * "backup due" when one is, and the week's law (a law a week, src/law-week.js) is opened from here,
- * because the Library's weekly line is not shown on a phone. A UI part
+ * the foot it was and "•••" is not shown). One thing the menu adds: "•••" carries a dot and says
+ * "backup due" when one is. A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once.
  */
 (function (root) {
   'use strict';
 
-  var LawWeek = root.WriteOnLawWeek;
-
   function install(app) {
-    var state = app.state;
     var el = app.el;
     var more = el('libraryMoreBtn');
     var box = el('draftsBackup');
 
     function isOpen() {
       return box.classList.contains('is-open');
-    }
-
-    /** The menu's entry for the week's law: "This week: Category…", or the course's last line once it is done. */
-    function renderWeek() {
-      var now = LawWeek.current(state.settings.lawWeek, new Date());
-      var words = '';
-      if (now) words = now.finished ? now.line : 'This week: ' + now.law.title + '…';
-      el('lawWeekMenuBtn').classList.toggle('wo-hidden', !now);
-      el('lawWeekMenuBtn').textContent = words;
     }
 
     function show(open) {
@@ -40,7 +27,6 @@
     }
 
     function open() {
-      renderWeek();
       show(true);
       el('backupDraftsBtn').focus();
     }
@@ -64,12 +50,11 @@
       close(true);
     }
 
-    /** An entry pressed: the menu closes, and the week's law opens with "•••" to go back to. */
+    /** An entry pressed: the menu closes. */
     function chosen(ev) {
       var entry = ev.target.closest('button');
       if (!entry || !isOpen()) return;
       close(true);
-      if (entry.id === 'lawWeekMenuBtn') app.openLawWeek(more);
     }
 
     /** A backup is due, or no longer: the dot on "•••", and its name for a screen reader. */

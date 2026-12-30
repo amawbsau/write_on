@@ -16,7 +16,6 @@
 
   var Core = part('WriteOnCore', './core.js');
   var Jargon = part('WriteOnJargon', './jargon.js');
-  var LawWeek = part('WriteOnLawWeek', './law-week.js');
   var LeftOff = part('WriteOnLeftOff', './left-off.js');
   var Policy = part('WriteOnStoragePolicy', './storage-policy.js');
   var Shelves = part('WriteOnShelves', './shelves.js');
@@ -82,7 +81,7 @@
   // lost. A synced list is checked though its screen is gone: one that isn't a list would sync as emptied.
   var LISTS = Object.assign(carried(), {
     proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
-    lawWeek: LawWeek.list, jargonGlossary: Jargon.stored,
+    jargonGlossary: Jargon.stored,
     draftFolders: words, phraseWatchList: words, phraseNeverCheck: words, customDictionary: words,
     linkedinContacts: function (list) { return list.filter(isObject); }
   });

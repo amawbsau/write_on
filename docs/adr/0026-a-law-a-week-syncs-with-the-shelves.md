@@ -2,6 +2,8 @@
 
 **Status: accepted, 15 December 2026.** Amends [ADR 0014](0014-the-shelves-sync-with-an-account.md) and follows [ADR 0021](0021-the-problem-log-and-positioning-card-sync-with-the-shelves.md). The owner's decision "15 December 2026, storage: yes" is recorded in issue #166: L5's start date and one-line note per law are kept with the account and synced like the shelves; without an account they stay on the device. Slice ML1 brings them.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the course is gone from the page (`src/law-week.js`), so decision 1 describes entries no screen writes or reads. They stay in the `lawWeek` list, carried as they are ([ADR 0094](0094-synced-lists-are-carried-apart-from-their-screens.md)); decisions 2 to 4 still hold. The 22 laws (`src/marketing-laws.js`) stay.
+
 ## Context
 
 A law a week (option L5, `src/law-week.js`) is an opt-in 22-week course in Al Ries and Jack Trout's 22 laws of marketing (`src/marketing-laws.js`, the app's own words, credited). It needs to remember two things: the day the author started, so every device shows the same week, and the one-line note the author leaves on each law, so that after 22 weeks the notes come out as a draft. Like the shelves, the problem log and the positioning card, they belong to the author, not to a draft, and are small: one date and at most 22 lines.

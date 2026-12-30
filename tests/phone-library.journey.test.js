@@ -6,8 +6,7 @@
 //   A  Back up, Restore and "Last backed up…" are behind one "•••" in the Library's head, which
 //      carries a cue (a dot and a name) when a backup is due; the list runs to the phone's bar.
 //   B  the head is one line: Library, the search, + New, the folder button, "•••" and ×; the three
-//      lists are drawn about 36 px tall and keep a 44 px target; the weekly line is not shown, and
-//      the week's law is opened from the "•••" menu.
+//      lists are drawn about 36 px tall and keep a 44 px target.
 //   C  a draft's row is its title and one line (words, the day, its marks, its tags).
 // And the count: how many rows are wholly in view at the owner's size, so the room can't be given
 // away again without this test noticing. Wider than a phone the Library is as it was.
@@ -44,7 +43,7 @@ function daysBefore(n) {
 
 /**
  * The app at a size with fourteen drafts, the third one open. options: theme, fontSize, touch
- * (default true), due (a backup is due), course (a law a week is on).
+ * (default true), due (a backup is due).
  */
 async function open(size, options) {
   var opts = options || {};
@@ -77,7 +76,6 @@ async function open(size, options) {
     made.forEach(function (d) { state.docs.push(d); });
     App.switchDraft(made[2].id);
   }, { titles: TITLES, now: Date.now(), day: DAY });
-  if (opts.course) await page.evaluate(function () { document.getElementById('settingLawWeek').click(); });
   await page.evaluate(function () { return document.fonts.ready.then(function () { return true; }); });
   return { context: context, page: page, errors: errors, touch: touch };
 }
@@ -170,9 +168,6 @@ function library(page) {
       close: part('#closeDraftsBtn'),
       tabs: Array.prototype.map.call(document.querySelectorAll('.wo-drafts-list-tab'), box),
       shelves: part('#draftsLists'),
-      week: part('#lawWeekLine'),
-      weekEntry: part('#lawWeekMenuBtn'),
-      weekEntryText: (document.getElementById('lawWeekMenuBtn') || document.body).textContent,
       backup: part('#backupDraftsBtn'),
       restore: part('#restoreBackupBtn'),
       when: part('#backupLastLine'),
@@ -195,7 +190,7 @@ function overlap(a, b) {
 
 ['jason-midnight', 'light'].forEach(function (theme) {
   test('the count, ' + theme + ' at 384 × 685 with fourteen drafts: ' + ROWS_FLOOR + ' rows or more are wholly in view', async function () {
-    var s = await open(OWNER, { theme: theme, course: true });
+    var s = await open(OWNER, { theme: theme });
     try {
       await openLibrary(s);
       var lib = await library(s.page);
@@ -298,7 +293,7 @@ THEMES.forEach(function (theme) {
       for (var f = 0; f < 2; f += 1) {
         var fontSize = [19, 23][f];
         var where = theme + ' at ' + WIDTHS[w] + ' px, text ' + fontSize;
-        var s = await open({ width: WIDTHS[w], height: 685 }, { theme: theme, fontSize: fontSize, course: true, due: true });
+        var s = await open({ width: WIDTHS[w], height: 685 }, { theme: theme, fontSize: fontSize, due: true });
         try {
           await openLibrary(s);
           var lib = await library(s.page);
@@ -325,7 +320,6 @@ THEMES.forEach(function (theme) {
           assert.equal(lib.folderName, '+ Folder', where + ': the folder button keeps its name');
           assert.equal(lib.folderIcon.shown, true, where + ': and is drawn as an icon');
           assert.ok(lib.newFolder.width <= 48, where + ': the folder button is an icon\'s width (' + lib.newFolder.width + ')');
-          assert.equal(lib.week.shown, false, where + ': the weekly line is not shown');
           lib.tabs.forEach(function (t) {
             assert.ok(t.height <= 38, where + ': a list\'s tab is drawn ' + t.height + ' px tall');
             assert.ok(t.target.height >= 44 && t.target.width >= 44, where + ': and is a 44 px target');
@@ -342,38 +336,6 @@ THEMES.forEach(function (theme) {
       }
     }
   });
-});
-
-test('B, adjustment 2: the week\'s law is opened from "•••", and closing it puts the focus back there', async function () {
-  var s = await open(OWNER, { theme: 'jason-midnight', course: true });
-  try {
-    await openLibrary(s);
-    await press(s, '#libraryMoreBtn');
-    var lib = await library(s.page);
-    assert.equal(lib.weekEntry.shown, true);
-    assert.match(lib.weekEntryText, /^This week: .+…$/);
-    assert.ok(lib.weekEntry.height >= 44);
-    assert.ok(lib.restore.bottom <= lib.weekEntry.top + 0.5 && lib.weekEntry.bottom <= lib.when.top + 0.5, 'between Restore and the last backup');
-    await press(s, '#lawWeekMenuBtn');
-    await s.page.waitForSelector('#lawWeekModal:not(.wo-hidden)');
-    assert.match(await s.page.textContent('#lawWeekWhere'), /^Week 1 of 22 · /);
-    await press(s, '#closeLawWeekBtn');
-    var back = await library(s.page);
-    assert.equal(back.focus, 'libraryMoreBtn');
-    assert.equal(back.backup.shown, false, 'the menu is closed');
-    assert.deepEqual(s.errors, []);
-  } finally {
-    await s.context.close();
-  }
-
-  var off = await open(OWNER, { theme: 'light' });
-  try {
-    await openLibrary(off);
-    await press(off, '#libraryMoreBtn');
-    assert.equal((await library(off.page)).weekEntry.shown, false, 'no entry while the course is off');
-  } finally {
-    await off.context.close();
-  }
 });
 
 test('C: a row is its title and one line; a long title wraps and is not clipped; every mark is kept', async function () {
@@ -504,14 +466,12 @@ test('a narrow window with a mouse has the same Library, and "•••" opens b
 });
 
 [{ width: 820, height: 1180, touch: true }, { width: 1366, height: 900, touch: false }].forEach(function (size) {
-  test('wider than a phone (' + size.width + ' px) the Library is as it was: the foot, the weekly line, three-line rows', async function () {
-    var s = await open(size, { theme: 'light', touch: size.touch, course: true, fontSize: 19 });
+  test('wider than a phone (' + size.width + ' px) the Library is as it was: the foot, three-line rows', async function () {
+    var s = await open(size, { theme: 'light', touch: size.touch, fontSize: 19 });
     try {
       await openLibrary(s);
       var lib = await library(s.page);
       assert.equal(lib.more.shown, false, 'no "•••"');
-      assert.equal(lib.weekEntry.shown, false, 'no entry for the week at the foot');
-      assert.equal(lib.week.shown, true, 'the weekly line');
       assert.equal(lib.placeholder, 'Search drafts…');
       assert.equal(lib.folderIcon.shown, false);
       assert.ok(lib.newFolder.width > 50, '+ Folder in words');

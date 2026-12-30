@@ -6411,10 +6411,6 @@ html[data-high-contrast="on"] select:focus-visible {
   outline: none;
 }
 
-.wo-law-week-line:focus-visible {
-  color: var(--wo-ink);
-  text-decoration: underline;
-}
 
 /* Keep writing (issue #26): today's words against the goal, a 2 px bar across the top of the page. */
 .wo-setting-row input.wo-input-goal {
@@ -10250,69 +10246,40 @@ html[data-scheme="dark"] {
   line-height: 1.45;
 }
 
-/* A law a week (issue #166, ML1): a quiet line in the Library, the week's question in the Lab. */
-.wo-law-week-line {
-  display: block;
-  width: 100%;
-  margin: 6px 0 0;
-  padding: 4px 2px;
-  border: 0;
-  background: none;
-  color: var(--wo-ink-soft, inherit);
-  font: italic calc(12.5px + var(--wo-chrome-step)) var(--wo-font-sans);
-  text-align: left;
+/* All 22 in one list under the deck (the cut, removal 10): the dialog's own scroll carries it. */
+.wo-ideas-all-laws summary {
+  padding: 6px 0;
+  font-weight: 600;
   cursor: pointer;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .wo-law-week-line:hover {
-    color: var(--wo-ink);
-    text-decoration: underline;
-  }
+.wo-ideas-all-laws ol {
+  margin: 8px 0 12px;
+  padding-left: 26px;
 }
 
-.wo-lab-law-week {
-  margin: 8px 0 0;
-  font-size: calc(12.5px + var(--wo-chrome-step));
-  line-height: 1.45;
+.wo-ideas-all-laws ol > li {
+  margin-bottom: 14px;
+  overflow-wrap: break-word;
 }
 
-.wo-law-week-source {
-  font-style: italic;
-  opacity: 0.8;
-}
-
-.wo-law-week-body {
-  display: grid;
-  gap: 10px;
-}
-
-.wo-law-week-title {
-  margin: 0;
-  font-family: var(--wo-font-serif);
-  font-size: calc(22px + var(--wo-chrome-step));
-}
-
-.wo-law-week-text {
-  margin: 4px 0 8px;
+.wo-ideas-all-laws h3 {
+  margin: 0 0 4px;
   font-family: var(--wo-font-serif);
   font-size: calc(17px + var(--wo-chrome-step));
-  line-height: 1.4;
 }
 
-.wo-law-week-questions {
-  margin: 0 0 8px;
+.wo-ideas-all-laws ul {
+  margin: 4px 0;
   padding-left: 18px;
 }
 
-.wo-law-week-exercise {
-  margin: 0 0 8px;
-}
-
-.wo-law-week-credit {
-  margin: 0;
-  font-size: calc(12px + var(--wo-chrome-step));
-  opacity: 0.8;
+@media (pointer: coarse) {
+  .wo-ideas-all-laws summary {
+    min-height: var(--wo-touch);
+    box-sizing: border-box;
+    padding: 12px 0;
+  }
 }
 
 .wo-ideas-frameworks {
@@ -10963,13 +10930,11 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
  * in Midnight blue showed two drafts of fourteen). At 640 px and under, by touch or by a mouse:
  *   - the head is one line: Library, the search, + New, the folder button as an icon, "•••", ×;
  *   - the three lists are drawn about 36 px tall and, by touch, keep their 44 px target (phone.css);
- *   - the weekly line is not shown (the week's law opens from "•••");
  *   - the backup block is not at the foot: it is the menu "•••" opens (src/library-menu-ui.js);
  *   - a row is its title and one line; its first line and the time of day are not shown.
  * Wider than a phone nothing here applies but the three rules that keep the phone's parts away. */
 .wo-library-more,
-.wo-library-folder-icon,
-.wo-library-week {
+.wo-library-folder-icon {
   display: none;
 }
 
@@ -11005,7 +10970,6 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
   #draftTagChips { grid-row: 3; margin-top: 6px; }
   #newFolderForm { grid-row: 4; margin-top: 8px; }
   #draftsList { grid-row: 5; align-self: stretch; margin-top: 8px; padding-bottom: 10px; }
-  #lawWeekLine { display: none; }
 
   /* The folder button is its icon, a 44 px square; its words stay its name. "•••" beside it. */
   #newFolderBtn {
@@ -11090,7 +11054,6 @@ html[data-pointer="touch"] .wo-draft-row:has(> .wo-draft-more) .wo-draft-select-
     text-align: left;
     white-space: normal;
   }
-  #draftsBackup.is-open .wo-library-week:not(.wo-hidden) { display: inline-flex; }
   #draftsBackup.is-open .wo-backup-when {
     flex-basis: auto;
     margin-top: 5px;
@@ -13526,8 +13489,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <button class="wo-drafts-list-tab" type="button" data-list="finished">Finished</button>
           <button class="wo-drafts-list-tab" type="button" data-list="deleted">Recently deleted</button>
         </nav>
-        <!-- A law a week (issue #166, ML1; src/law-week.js): one quiet line while the course is on -->
-        <button id="lawWeekLine" class="wo-law-week-line wo-hidden" type="button" aria-haspopup="dialog" aria-controls="lawWeekModal"></button>
         <!-- WH19: a chip per tag the drafts on the list use (DR2: one row that scrolls sideways); chosen chips filter the list with the search box. -->
         <div id="draftTagChips" class="wo-tag-chips wo-hidden" role="group" aria-label="Filter drafts by tag"></div>
         <datalist id="tagSuggestions"></datalist>
@@ -13547,8 +13508,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <!-- OQ-25: the way back in, beside the way out (src/restore-ui.js): drafts and their source cards, as new drafts -->
           <button id="restoreBackupBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" title="Bring back drafts with their source cards: choose a backup's .zip, or a draft's .md and its .sources.json together. Nothing here is replaced: a restored draft is a new draft.">Restore from a backup…</button>
           <input id="restoreBackupInput" type="file" multiple accept=".zip,.md,.json,application/zip,text/markdown,application/json" class="wo-hidden" aria-label="A backup's .zip, or a draft's .md and its .sources.json" />
-          <!-- L1: the week's law, on a phone, where the Library's weekly line is not shown -->
-          <button id="lawWeekMenuBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-library-week wo-hidden" type="button" aria-haspopup="dialog" aria-controls="lawWeekModal"></button>
           <span id="backupLastLine" class="wo-backup-when" role="status"></span>
         </div>
       </aside>
@@ -13865,8 +13824,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             <button id="labIdeasBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs wo-hidden" type="button" aria-haspopup="dialog" aria-controls="ideasModal">Ideas…</button>
           </div>
           <dl id="labBriefSummary" class="wo-brief-summary wo-hidden" aria-label="This draft’s brief"></dl>
-          <!-- A law a week (issue #166, ML1): the week's one question, while the course is on and the checks are -->
-          <p id="labLawWeek" class="wo-lab-law-week wo-hidden"><span id="labLawWeekText"></span> <span id="labLawWeekSource" class="wo-law-week-source"></span></p>
           <div id="labBackedClaims" class="wo-backed-claims wo-hidden">
             <span class="wo-backed-claims-label">Backed in this draft</span>
             <ul id="labBackedClaimsList" class="wo-backed-claims-list" aria-label="Claims ticked as backed in this draft"></ul>
@@ -14508,40 +14465,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
       </div>
     </div>
 
-    <!-- A law a week (issue #166, ML1; src/law-week.js): opened from the Library's line while the course is on -->
-    <div id="lawWeekModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="lawWeekHeading">
-      <div class="wo-modal wo-law-week-modal">
-        <div class="wo-modal-head">
-          <div>
-            <h2 id="lawWeekHeading">A law a week</h2>
-            <span id="lawWeekWhere" class="wo-setting-status"></span>
-          </div>
-          <button id="closeLawWeekBtn" class="wo-icon-btn" type="button" aria-label="Close a law a week">×</button>
-        </div>
-        <div class="wo-modal-body wo-law-week-body">
-          <section id="lawWeekLaw" aria-labelledby="lawWeekTitle">
-            <h3 id="lawWeekTitle" class="wo-law-week-title"></h3>
-            <p id="lawWeekText" class="wo-law-week-text"></p>
-            <ul id="lawWeekQuestions" class="wo-law-week-questions" aria-label="This week’s questions"></ul>
-            <p id="lawWeekExercise" class="wo-law-week-exercise"></p>
-            <button id="lawWeekExerciseBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Open the exercise as a draft</button>
-            <div class="wo-setting-stack">
-              <label for="lawWeekNote">Your note on this law, in one line</label>
-              <input id="lawWeekNote" class="wo-setting-textarea" type="text" maxlength="280" />
-            </div>
-          </section>
-          <section id="lawWeekDone" class="wo-hidden" aria-label="The course done">
-            <p>Twenty-two weeks done. Your notes come out as a draft, your own commentary on the laws. Then start again if you like: your notes are kept.</p>
-            <div class="wo-ideas-actions">
-              <button id="lawWeekNotesBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Put my notes in a draft</button>
-              <button id="lawWeekAgainBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Start again</button>
-            </div>
-          </section>
-          <p id="lawWeekCredit" class="wo-law-week-credit"></p>
-        </div>
-      </div>
-    </div>
-
     <!-- Idea tools (issue #42, CM9; src/prompt-cards.js): opened by the author, only while the draft has the checks on -->
     <div id="ideasModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="ideasHeading">
       <div class="wo-modal wo-ideas-modal">
@@ -14576,6 +14499,12 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
               <button id="ideasCardOverflowBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button">Answer it in Overflow</button>
               <button id="ideasRandomLawBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" title="Stuck? One of Ries &amp; Trout’s laws, drawn at random">A law at random</button>
             </div>
+            <!-- The cut (removal 10): the Laws deck's cards are dealt one at a time above, and read all together here -->
+            <details id="ideasAllLaws" class="wo-ideas-all-laws wo-hidden">
+              <summary>Read all 22 laws</summary>
+              <ol id="ideasAllLawsList"></ol>
+              <p id="ideasLawsCredit" class="wo-ideas-small"></p>
+            </details>
           </section>
           <section id="ideasScaffolds" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabScaffolds" data-ideas-panel="scaffolds">
             <p>Insert one after the caret’s paragraph as headed blocks, each heading with its question. Write under each, then remove the headings.</p>
@@ -14983,11 +14912,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
               <label for="settingStarter">Starter, from the page and the Tools menu</label>
             </div>
             <p id="settingStarterNote" class="wo-setting-note">Only when you ask: three things to write, from a built-in list, your unfinished drafts, the time of year and questions for you. Starters you keep stay on this device.</p>
-            <div class="wo-setting-row wo-setting-switch">
-              <input id="settingLawWeek" class="wo-switch" type="checkbox" role="switch" aria-describedby="settingLawWeekNote" />
-              <label for="settingLawWeek">A law a week: Ries &amp; Trout’s 22 laws of marketing</label>
-            </div>
-            <p id="settingLawWeekNote" class="wo-setting-note">A 22-week course from today: each week one law in a quiet line in the Library, its question in drafts with the checks on, a ten-minute exercise and a one-line note. The start date and your notes stay on this device, or with your account when you are signed in. Turning it off keeps your notes.</p>
           </section>
 
           <section id="settingsPanel-checks" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-checks">
@@ -37387,8 +37311,8 @@ SOFTWARE.</pre>
  * The owner's decision of 15 December 2026: the app's own words, credited. Each one-line
  * paraphrase (the draft wording the owner accepted), question and exercise is written fresh;
  * nothing quotes or closely paraphrases the book. Kept here, in one place, so the wording is easy
- * to change. Used by the prompt cards' Laws group (src/prompt-cards.js) and the course, a law a
- * week (src/law-week.js). Pure data and lookups.
+ * to change. Used by the prompt cards' Laws group (src/prompt-cards.js) and the list of all 22
+ * under it (src/lab-tools-ui.js). Pure data.
  */
 (function (root) {
   'use strict';
@@ -37400,7 +37324,7 @@ SOFTWARE.</pre>
     return { id: id, title: title, line: line, questions: questions, exercise: exercise };
   }
 
-  /** The laws, in the book's order. The first question is the one a week's draft is asked. */
+  /** The laws, in the book's order. */
   var LAWS = [
     law('leadership', 'Leadership', 'People remember who opened a field far longer than who later did it a little better.', [
       'What field could you be the first name in, even a small one?',
@@ -37493,20 +37417,6 @@ SOFTWARE.</pre>
     ], 'Write what it would cost, in time and money, to put your idea in front of a hundred of the right readers.')
   ];
 
-  /** The law with this id, or null. */
-  function find(id) {
-    for (var i = 0; i < LAWS.length; i += 1) {
-      if (LAWS[i].id === id) return LAWS[i];
-    }
-    return null;
-  }
-
-  /** The law at a place in the book's order, wrapping both ways. */
-  function at(index) {
-    var n = LAWS.length;
-    return LAWS[((Math.trunc(Number(index)) || 0) % n + n) % n];
-  }
-
   /** The credit, as the margin notes and prompt cards tag a writer: "Ries & Trout, Focus". */
   function source(l) {
     return CREDIT + ', ' + l.title;
@@ -37516,195 +37426,12 @@ SOFTWARE.</pre>
     CREDIT: CREDIT,
     BOOK: BOOK,
     LAWS: LAWS,
-    law: find,
-    at: at,
     source: source
   };
 
   root.WriteOnMarketingLaws = WriteOnMarketingLaws;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = WriteOnMarketingLaws;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On a law a week
- * Marketing laws (issue #166, slice ML1, option L5): an opt-in 22-week course in Ries & Trout's
- * laws (src/marketing-laws.js). Each week the Library shows one law in a quiet line, a draft with
- * the checks on is asked its one question, its ten-minute exercise opens as an ordinary draft, and
- * the author keeps a one-line note on it. After 22 weeks the notes come out as a draft and the
- * course can start again. Kept as one list in the settings (lawWeek), synced with an account in
- * the shelves' record (docs/adr/0026): the start date { kind: 'start', text: 'YYYY-MM-DD' } and a
- * note per law { kind: 'note', law, text }. Off until turned on: an empty list is no course.
- * Pure: today's date is passed in.
- */
-(function (root) {
-  'use strict';
-
-  var Laws = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
-
-  var Days = root.WriteOnDays || (typeof require === 'function' ? require('./days.js') : null);
-
-  var WEEKS = Laws.LAWS.length;
-  var NOTE_MAX = 280;
-  var DAY_MS = 24 * 60 * 60 * 1000;
-  var DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-  var NOTES_TITLE = 'My notes on the ' + WEEKS + ' laws';
-
-  var dateKey = Days.dayKey;
-
-  function isRecord(value) {
-    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function oneLine(text) {
-    return String(text == null ? '' : text).replace(/\s+/g, ' ').trim().slice(0, NOTE_MAX);
-  }
-
-  function isStart(e) {
-    return e.kind === 'start' && DATE.test(String(e.text));
-  }
-
-  function isNote(e) {
-    return e.kind === 'note' && Boolean(Laws.law(e.law)) && Boolean(oneLine(e.text));
-  }
-
-  /** An entry is known by its kind and law: one start, one note a law. */
-  function keyOf(e) {
-    return String((e && e.kind) || '') + '\n' + String((e && e.law) || '');
-  }
-
-  /** The list as stored: the first start that is a date, the first note on each known law; nothing else. */
-  function list(value) {
-    var seen = {};
-    var out = [];
-    (Array.isArray(value) ? value : []).filter(isRecord).forEach(function (e) {
-      var key = e.kind === 'note' ? keyOf(e) : 'start';
-      if (seen[key] || !(isStart(e) || isNote(e))) return;
-      seen[key] = true;
-      out.push(e.kind === 'start' ? { kind: 'start', text: e.text } : { kind: 'note', law: e.law, text: oneLine(e.text) });
-    });
-    return out;
-  }
-
-  function startOf(entries) {
-    var s = list(entries).filter(function (e) { return e.kind === 'start'; })[0];
-    return s ? s.text : '';
-  }
-
-  function isOn(entries) {
-    return Boolean(startOf(entries));
-  }
-
-  function notesOf(entries) {
-    return list(entries).filter(function (e) { return e.kind === 'note'; });
-  }
-
-  /** Turned on (or started again) today: the start date first, the notes kept. */
-  function begin(entries, today) {
-    return [{ kind: 'start', text: dateKey(today) }].concat(notesOf(entries));
-  }
-
-  /** Turned off: the start goes, the notes stay. */
-  function stop(entries) {
-    return notesOf(entries);
-  }
-
-  function dayNumber(key) {
-    var m = DATE.exec(key);
-    return Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / DAY_MS;
-  }
-
-  /**
-   * Where the course is today: { week (1 to 22, 23 once done), of, law (null once done), finished,
-   * line (the Library's quiet line), note (the author's note on the law) }; null while it is off.
-   */
-  function current(entries, today) {
-    var start = startOf(entries);
-    if (!start) return null;
-    var days = Math.max(0, dayNumber(dateKey(today)) - dayNumber(start));
-    var week = Math.min(Math.floor(days / 7) + 1, WEEKS + 1);
-    var finished = week > WEEKS;
-    var l = finished ? null : Laws.at(week - 1);
-    return {
-      week: week, of: WEEKS, law: l, finished: finished,
-      line: finished ? WEEKS + ' weeks done · your notes on the laws' : 'Week ' + week + ' of ' + WEEKS + ' · ' + l.title + ' · after ' + Laws.CREDIT,
-      note: l ? note(entries, l.id) : ''
-    };
-  }
-
-  /** The week's one question for a draft with the checks on, credited; null while off or once done. */
-  function question(entries, today) {
-    var now = current(entries, today);
-    if (!now || now.finished) return null;
-    return { week: now.week, law: now.law.id, text: now.law.title + ': ' + now.law.questions[0], source: Laws.source(now.law) };
-  }
-
-  function note(entries, lawId) {
-    var n = notesOf(entries).filter(function (e) { return e.law === lawId; })[0];
-    return n ? n.text : '';
-  }
-
-  /** The list with the note on a law set to one line of `text`; an empty one removes it. */
-  function withNote(entries, lawId, text) {
-    var kept = list(entries).filter(function (e) { return !(e.kind === 'note' && e.law === lawId); });
-    var line = oneLine(text);
-    if (!line || !Laws.law(lawId)) return kept;
-    return kept.concat([{ kind: 'note', law: lawId, text: line }]);
-  }
-
-  function block(type, text) {
-    return { type: type, text: text };
-  }
-
-  /** The week's exercise as an ordinary draft: the law credited, ten minutes' work, its questions, room to write. */
-  function exercise(now) {
-    var l = now.law;
-    var title = 'Week ' + now.week + ' of ' + now.of + ': ' + l.title;
-    var blocks = [
-      block('h1', title),
-      block('p', l.title + ', after ' + Laws.CREDIT + ': ' + l.line),
-      block('h2', 'Ten minutes'),
-      block('p', l.exercise),
-      block('p', ''),
-      block('h2', 'Questions to answer')
-    ].concat(l.questions.map(function (q) { return block('p', q); }), [block('p', '')]);
-    return { title: title, blocks: blocks };
-  }
-
-  /** The notes as a draft, a section a law in the book's order, crediting the book. */
-  function notesDraft(entries) {
-    var blocks = [
-      block('h1', NOTES_TITLE),
-      block('p', 'One line a week on each of the laws in ' + Laws.BOOK + '.')
-    ];
-    Laws.LAWS.forEach(function (l) {
-      var text = note(entries, l.id);
-      if (text) blocks.push(block('h2', l.title), block('p', text));
-    });
-    return { title: NOTES_TITLE, blocks: blocks };
-  }
-
-  var WriteOnLawWeek = {
-    WEEKS: WEEKS,
-    NOTE_MAX: NOTE_MAX,
-    keyOf: keyOf,
-    list: list,
-    isOn: isOn,
-    begin: begin,
-    stop: stop,
-    current: current,
-    question: question,
-    note: note,
-    withNote: withNote,
-    exercise: exercise,
-    notesDraft: notesDraft
-  };
-
-  root.WriteOnLawWeek = WriteOnLawWeek;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnLawWeek;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -49769,7 +49496,6 @@ SOFTWARE.</pre>
 
   var Core = part('WriteOnCore', './core.js');
   var Jargon = part('WriteOnJargon', './jargon.js');
-  var LawWeek = part('WriteOnLawWeek', './law-week.js');
   var LeftOff = part('WriteOnLeftOff', './left-off.js');
   var Policy = part('WriteOnStoragePolicy', './storage-policy.js');
   var Shelves = part('WriteOnShelves', './shelves.js');
@@ -49835,7 +49561,7 @@ SOFTWARE.</pre>
   // lost. A synced list is checked though its screen is gone: one that isn't a list would sync as emptied.
   var LISTS = Object.assign(carried(), {
     proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
-    lawWeek: LawWeek.list, jargonGlossary: Jargon.stored,
+    jargonGlossary: Jargon.stored,
     draftFolders: words, phraseWatchList: words, phraseNeverCheck: words, customDictionary: words,
     linkedinContacts: function (list) { return list.filter(isObject); }
   });
@@ -51531,11 +51257,10 @@ SOFTWARE.</pre>
 
 ;
 /*
- * Write_On's Starter and a-law-a-week places (slice K6; issue #166, ML1; ADR 0026): the three cards
- * dealt on the page when the author asks, and the opt-in 22-week course in Ries & Trout's laws. A UI
+ * Write_On's Starter place (slice K6): the three cards dealt on the page when the author asks. A UI
  * part (docs/adr/0037-a-ui-part-per-place.md): app.js builds the app context and calls install(app)
  * once; what this part draws and binds lives here, and every rule it follows lives in its gated
- * logic modules (starter.js, law-week.js, marketing-laws.js).
+ * logic module (starter.js).
  */
 (function (root) {
   'use strict';
@@ -51544,13 +51269,10 @@ SOFTWARE.</pre>
   var OverflowCards = root.WriteOnOverflowCards;
   var AiProviders = root.WriteOnAiProviders;
   var Starter = root.WriteOnStarter;
-  var LawWeek = root.WriteOnLawWeek;
-  var MarketingLaws = root.WriteOnMarketingLaws;
-  var Brief = root.WriteOnBrief;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the entry points drawn with
-   * the settings, the starter put away, the course drawn, the settings fields filled, the controls bound.
+   * the settings, the starter put away, the settings fields filled, the controls bound.
    */
   function install(app) {
     var state = app.state;
@@ -51852,116 +51574,6 @@ SOFTWARE.</pre>
       if (t && (t.id === 'docTitleInput' || (t.closest && t.closest('#editorContainer')))) putStarterAway();
     }
 
-    /*
-     * A law a week (issue #166, ML1; logic in src/law-week.js, ADR 0026): an opt-in 22-week course in
-     * Ries & Trout's laws (src/marketing-laws.js). Its start date and notes are a setting that syncs
-     * with the shelves; turned off, the notes stay.
-     */
-
-    function lawWeekNow() {
-      return LawWeek.current(state.settings.lawWeek, new Date());
-    }
-
-    function setLawWeek(list) {
-      state.settings.lawWeek = LawWeek.list(list);
-      app.saveSettings();
-      renderLawWeek();
-      app.syncSoon();
-    }
-
-    function renderLawWeekLine() {
-      var now = lawWeekNow();
-      el('lawWeekLine').classList.toggle('wo-hidden', !now);
-      el('lawWeekLine').textContent = now ? now.line : '';
-    }
-
-    /** The week's one question in the Lab, while the course is on and this draft has the checks on. */
-    function renderLabLawWeek(checksOn) {
-      var ask = checksOn ? LawWeek.question(state.settings.lawWeek, new Date()) : null;
-      el('labLawWeek').classList.toggle('wo-hidden', !ask);
-      el('labLawWeekText').textContent = ask ? 'Week ' + ask.week + ' · ' + ask.text : '';
-      el('labLawWeekSource').textContent = ask ? 'after ' + ask.source : '';
-    }
-
-    function renderLawWeek() {
-      renderLawWeekLine();
-      el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
-      renderLabLawWeek(Brief.checksOn(app.activeMeta()));
-      if (!el('lawWeekModal').classList.contains('wo-hidden')) renderLawWeekModal();
-    }
-
-    function renderLawWeekModal() {
-      var now = lawWeekNow();
-      if (!now) {
-        app.modal.close('lawWeekModal');
-        return;
-      }
-      el('lawWeekWhere').textContent = now.line;
-      el('lawWeekLaw').classList.toggle('wo-hidden', now.finished);
-      el('lawWeekDone').classList.toggle('wo-hidden', !now.finished);
-      if (now.finished) return;
-      el('lawWeekTitle').textContent = now.law.title;
-      el('lawWeekText').textContent = now.law.line;
-      var list = el('lawWeekQuestions');
-      list.innerHTML = '';
-      now.law.questions.forEach(function (q) {
-        var li = document.createElement('li');
-        li.textContent = q;
-        list.appendChild(li);
-      });
-      el('lawWeekExercise').textContent = 'Ten minutes: ' + now.law.exercise;
-      app.fields.follow([el('lawWeekNote')], [now.note]);
-    }
-
-    /** The course's exercise or notes as a new, ordinary draft; the draft open stays as it is. */
-    function openLawWeekDraft(made, message) {
-      app.modal.close('lawWeekModal');
-      app.createNewDraft();
-      var doc = app.activeDoc();
-      doc.title = made.title;
-      doc.blocks = made.blocks.map(function (b) { return Core.createBlock(b.type, [b.text]); });
-      app.renderPageBlocks();
-      app.renderDraftsList();
-      app.focusBlock(doc.blocks[doc.blocks.length - 1].id, true);
-      app.saveToStorage();
-      app.showToast(message);
-    }
-
-    /** The week's law, opened from the Library's line or, on a phone, from its "•••" (src/library-menu-ui.js). */
-    function openLawWeek(opener) {
-      renderLawWeekModal();
-      app.modal.open('lawWeekModal', opener);
-    }
-
-    function bindLawWeek() {
-      app.fields.whenListsCome(renderLawWeek);
-      el('lawWeekCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In drafti.ng’s own words.';
-      el('settingLawWeek').addEventListener('change', function (e) {
-        var list = state.settings.lawWeek;
-        setLawWeek(e.target.checked ? LawWeek.begin(list, new Date()) : LawWeek.stop(list));
-      });
-      el('lawWeekLine').addEventListener('click', function () { openLawWeek(el('lawWeekLine')); });
-      el('closeLawWeekBtn').addEventListener('click', function () { app.modal.close('lawWeekModal'); });
-      el('lawWeekNote').addEventListener('input', function (e) {
-        var now = lawWeekNow();
-        if (!now || !now.law) return;
-        var list = LawWeek.withNote(state.settings.lawWeek, now.law.id, e.target.value);
-        app.fields.kept(e.target, LawWeek.note(list, now.law.id));
-        setLawWeek(list);
-      });
-      el('lawWeekExerciseBtn').addEventListener('click', function () {
-        openLawWeekDraft(LawWeek.exercise(lawWeekNow()), 'This week’s exercise is in a new draft');
-      });
-      el('lawWeekNotesBtn').addEventListener('click', function () {
-        openLawWeekDraft(LawWeek.notesDraft(state.settings.lawWeek), 'Your notes on the laws are in a new draft');
-      });
-      el('lawWeekAgainBtn').addEventListener('click', function () {
-        setLawWeek(LawWeek.begin(state.settings.lawWeek, new Date()));
-        app.showToast('A law a week starts again: your notes are kept');
-      });
-      el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
-    }
-
     function bindStarter() {
       el('settingStarter').addEventListener('change', function (e) {
         state.settings.starter = Boolean(e.target.checked);
@@ -51992,18 +51604,10 @@ SOFTWARE.</pre>
     return {
       renderEntryPoints: renderStarterEntryPoints,
       putAway: putStarterAway,
-      renderLawWeekLine: renderLawWeekLine,
-      openLawWeek: openLawWeek,
-      renderLabLawWeek: renderLabLawWeek,
-      renderLawWeek: renderLawWeek,
       syncSettingsFields: function () {
         el('settingStarter').checked = state.settings.starter;
-        el('settingLawWeek').checked = LawWeek.isOn(state.settings.lawWeek);
       },
-      bind: function () {
-        bindStarter();
-        bindLawWeek();
-      }
+      bind: bindStarter
     };
   }
 
@@ -52055,7 +51659,6 @@ SOFTWARE.</pre>
     function renderDraftsList() {
       var list = el('draftsList');
       if (!list) return;
-      app.renderLawWeekLine();
       var counts = DraftLists.counts(state.docs);
       // The count is a part of its own: a phone's bar draws the word alone (phone.css), its name still says both.
       el('draftsCountLabel').innerHTML = 'Library<span class="wo-drafts-count"> (' + Number(counts.drafts) + ')</span>';
@@ -52843,33 +52446,20 @@ SOFTWARE.</pre>
  * all drafts", "Restore from a backup…" and when the drafts were last backed up) is not drawn under
  * the list: the same block, with the same buttons, opens as a small menu from "•••", so the list
  * runs to the phone's bar (src/styles/library-phone.css draws it; wider than a phone the block is
- * the foot it was and "•••" is not shown). Two things the menu adds: "•••" carries a dot and says
- * "backup due" when one is, and the week's law (a law a week, src/law-week.js) is opened from here,
- * because the Library's weekly line is not shown on a phone. A UI part
+ * the foot it was and "•••" is not shown). One thing the menu adds: "•••" carries a dot and says
+ * "backup due" when one is. A UI part
  * (docs/adr/0037-a-ui-part-per-place.md): app.js calls install(app) once.
  */
 (function (root) {
   'use strict';
 
-  var LawWeek = root.WriteOnLawWeek;
-
   function install(app) {
-    var state = app.state;
     var el = app.el;
     var more = el('libraryMoreBtn');
     var box = el('draftsBackup');
 
     function isOpen() {
       return box.classList.contains('is-open');
-    }
-
-    /** The menu's entry for the week's law: "This week: Category…", or the course's last line once it is done. */
-    function renderWeek() {
-      var now = LawWeek.current(state.settings.lawWeek, new Date());
-      var words = '';
-      if (now) words = now.finished ? now.line : 'This week: ' + now.law.title + '…';
-      el('lawWeekMenuBtn').classList.toggle('wo-hidden', !now);
-      el('lawWeekMenuBtn').textContent = words;
     }
 
     function show(open) {
@@ -52879,7 +52469,6 @@ SOFTWARE.</pre>
     }
 
     function open() {
-      renderWeek();
       show(true);
       el('backupDraftsBtn').focus();
     }
@@ -52903,12 +52492,11 @@ SOFTWARE.</pre>
       close(true);
     }
 
-    /** An entry pressed: the menu closes, and the week's law opens with "•••" to go back to. */
+    /** An entry pressed: the menu closes. */
     function chosen(ev) {
       var entry = ev.target.closest('button');
       if (!entry || !isOpen()) return;
       close(true);
-      if (entry.id === 'lawWeekMenuBtn') app.openLawWeek(more);
     }
 
     /** A backup is due, or no longer: the dot on "•••", and its name for a screen reader. */
@@ -55376,7 +54964,6 @@ SOFTWARE.</pre>
     var renderAiReaders = app.renderAiReaders;
     var renderBackedClaims = app.renderBackedClaims;
     var renderBriefReaders = app.renderBriefReaders;
-    var renderLabLawWeek = app.renderLabLawWeek;
     var renderPageBlocks = app.renderPageBlocks;
     var renderTrimProposals = app.renderTrimProposals;
     var renderViewMode = app.renderViewMode;
@@ -55540,7 +55127,6 @@ SOFTWARE.</pre>
       renderYouWeMeter(on);
       if (on) renderAiReaders();
       el('labIdeasBtn').classList.toggle('wo-hidden', !on);
-      renderLabLawWeek(on);
     }
 
     /** The brief's summary rows, its kind first, without the fields the kind doesn't ask for (#147 TS1). */
@@ -55875,6 +55461,7 @@ SOFTWARE.</pre>
   var Marketing = root.WriteOnMarketingChecks;
   var PieceKinds = root.WriteOnPieceKinds;
   var PromptCards = root.WriteOnPromptCards;
+  var MarketingLaws = root.WriteOnMarketingLaws;
   var Quotes = root.WriteOnQuotes;
   var ReviewInk = root.WriteOnReviewInk;
   var Shelves = root.WriteOnShelves;
@@ -55978,6 +55565,28 @@ SOFTWARE.</pre>
       });
       questions.classList.toggle('wo-hidden', !c.questions.length);
       el('ideasCardLine').textContent = c.line;
+      renderAllLaws();
+    }
+
+    function node(tag, text) {
+      var made = document.createElement(tag);
+      made.textContent = text;
+      return made;
+    }
+
+    /** Under the Laws deck, all 22 to read in one list; written the first time it is shown. */
+    function renderAllLaws() {
+      el('ideasAllLaws').classList.toggle('wo-hidden', ideas.deck !== 'laws');
+      var list = el('ideasAllLawsList');
+      if (ideas.deck !== 'laws' || list.firstChild) return;
+      MarketingLaws.LAWS.forEach(function (l) {
+        var item = node('li', '');
+        var questions = node('ul', '');
+        l.questions.forEach(function (q) { questions.appendChild(node('li', q)); });
+        [node('h3', l.title), node('p', l.line), questions, node('p', 'Ten minutes: ' + l.exercise)].forEach(function (n) { item.appendChild(n); });
+        list.appendChild(item);
+      });
+      el('ideasLawsCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In drafti.ng’s own words.';
     }
 
     function stepIdeaCard(delta) {
@@ -76592,7 +76201,6 @@ SOFTWARE.</pre>
   var LogSync = globalThis.WriteOnLogSync;
   var TodaysInk = globalThis.WriteOnTodaysInk;
   var Snapshots = globalThis.WriteOnSnapshots;
-  var LawWeek = globalThis.WriteOnLawWeek;
   var Outline = globalThis.WriteOnOutline;
   var FeedbackOnly = globalThis.WriteOnFeedbackOnly;
   var AiOptions = globalThis.WriteOnAiOptions;
@@ -76786,8 +76394,7 @@ SOFTWARE.</pre>
   // removes its line, never the list.
   var SyncedLists = globalThis.WriteOnSyncedLists;
   var LIST_SCREENS = {
-    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
-    lawWeek: LawWeek.list
+    proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile
   };
 
   var appContext = {
@@ -76809,7 +76416,7 @@ SOFTWARE.</pre>
     baseName: baseName,
     safeFilename: safeFilename,
     draftOutline: draftOutline,
-    // What the Starter and a law a week still use of app.js: the draft's meta, the AI settings and
+    // What the Starter still uses of app.js: the draft's meta, the AI settings and
     // transport, the draft and page actions, and where the kept starters are stored.
     activeMeta: activeMeta,
     aiReady: aiReady,
@@ -76820,13 +76427,11 @@ SOFTWARE.</pre>
     saveToStorage: saveToStorage,
     settleTyping: settleTyping,
     syncSoon: function () { return accountUi.syncSoon(); },
-    // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows,
-    // the layout test, and the law-a-week line the Starter draws above the list.
+    // What the Drafts list (src/drafts-ui.js) still uses of app.js: the draft actions behind its rows
+    // and the layout test.
     draftById: draftById,
     narrowWidth: narrowWidth,
     toggleDraftsSidebar: toggleDraftsSidebar,
-    renderLawWeekLine: function () { return starterUi.renderLawWeekLine(); },
-    openLawWeek: function (opener) { starterUi.openLawWeek(opener); },
     startersKey: STORAGE_STARTERS_KEY,
     // What Time-Lapse and the snapshot history (src/timelapse-ui.js) use of app.js: this device's database.
     device: device,
@@ -76881,7 +76486,6 @@ SOFTWARE.</pre>
     acceptTrimProposal: acceptTrimProposal,
     renderBriefReaders: function () { briefReadersUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
-    renderLabLawWeek: function (on) { return starterUi.renderLabLawWeek(on); },
     // What the Lab's tools (src/lab-tools-ui.js: the idea tools, the shelves and Review ink) still use of app.js.
     popoverIds: function () { return POPOVER_IDS; },
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
@@ -77604,7 +77208,7 @@ SOFTWARE.</pre>
   // About and the line under an empty key box (src/desktop-ui.js, ADR 0051).
   var desktopUi = globalThis.WriteOnDesktopUi.install(appContext);
 
-  // The Starter and a-law-a-week places (src/starter-ui.js): the three cards and the 22-week course.
+  // The Starter's place (src/starter-ui.js): the three cards.
   var starterUi = globalThis.WriteOnStarterUi.install(appContext);
   appContext.starterUi = starterUi;
 
@@ -79523,7 +79127,7 @@ SOFTWARE.</pre>
     var modal = el(activeModalContext.id);
     if (!modal || modal.classList.contains('wo-hidden')) return false;
     var focusable = Array.prototype.filter.call(
-      modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      modal.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'),
       function (node) { return node.offsetParent !== null; }
     );
     return FocusLoop.turn(ev, modal, focusable, document.activeElement);

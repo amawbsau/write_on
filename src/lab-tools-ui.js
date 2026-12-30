@@ -14,6 +14,7 @@
   var Marketing = root.WriteOnMarketingChecks;
   var PieceKinds = root.WriteOnPieceKinds;
   var PromptCards = root.WriteOnPromptCards;
+  var MarketingLaws = root.WriteOnMarketingLaws;
   var Quotes = root.WriteOnQuotes;
   var ReviewInk = root.WriteOnReviewInk;
   var Shelves = root.WriteOnShelves;
@@ -117,6 +118,28 @@
       });
       questions.classList.toggle('wo-hidden', !c.questions.length);
       el('ideasCardLine').textContent = c.line;
+      renderAllLaws();
+    }
+
+    function node(tag, text) {
+      var made = document.createElement(tag);
+      made.textContent = text;
+      return made;
+    }
+
+    /** Under the Laws deck, all 22 to read in one list; written the first time it is shown. */
+    function renderAllLaws() {
+      el('ideasAllLaws').classList.toggle('wo-hidden', ideas.deck !== 'laws');
+      var list = el('ideasAllLawsList');
+      if (ideas.deck !== 'laws' || list.firstChild) return;
+      MarketingLaws.LAWS.forEach(function (l) {
+        var item = node('li', '');
+        var questions = node('ul', '');
+        l.questions.forEach(function (q) { questions.appendChild(node('li', q)); });
+        [node('h3', l.title), node('p', l.line), questions, node('p', 'Ten minutes: ' + l.exercise)].forEach(function (n) { item.appendChild(n); });
+        list.appendChild(item);
+      });
+      el('ideasLawsCredit').textContent = 'After ' + MarketingLaws.CREDIT + ': ' + MarketingLaws.BOOK + '. In drafti.ng’s own words.';
     }
 
     function stepIdeaCard(delta) {

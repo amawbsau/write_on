@@ -93,7 +93,3 @@ html[data-high-contrast="on"] select:focus-visible {
   outline: none;
 }
 
-.wo-law-week-line:focus-visible {
-  color: var(--wo-ink);
-  text-decoration: underline;
-}

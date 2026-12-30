@@ -42,7 +42,6 @@
     function renderDraftsList() {
       var list = el('draftsList');
       if (!list) return;
-      app.renderLawWeekLine();
       var counts = DraftLists.counts(state.docs);
       // The count is a part of its own: a phone's bar draws the word alone (phone.css), its name still says both.
       el('draftsCountLabel').innerHTML = 'Library<span class="wo-drafts-count"> (' + Number(counts.drafts) + ')</span>';
