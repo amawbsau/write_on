@@ -26,7 +26,7 @@ function policy(ownIcons) {
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     // The AI providers, Ghost, LinkedIn, Azure, and Ollama or a blog at any address the writer types.
-    // Web addresses only: they cover the app's own server and its relay, and no file is asked for ('self' would allow one).
+    // Web addresses only: they cover the app's own server, and no file is asked for ('self' would allow one).
     'connect-src https: http:',
     "form-action 'none'",
     "base-uri 'none'"

@@ -4,8 +4,8 @@ name: Windows
 # records only the branch it was started from. Empty is GitHub's own title for the other runs.
 run-name: ${{ github.event_name == 'workflow_dispatch' && format('Windows check of {0}', inputs.ref || github.sha) || '' }}
 
-# The packaged Windows app and the browser launcher on real Windows (docs/RELEASING.md): the proof
-# and Checks run on Linux, where Write_On.exe and Windows PowerShell can't. Not a required check: it
+# The packaged Windows app on real Windows (docs/RELEASING.md): the proof
+# and Checks run on Linux, where Write_On.exe can't. Not a required check: it
 # runs when a file it is about changes, and by hand on any branch, tag or commit that has it.
 on:
   workflow_dispatch:
@@ -19,7 +19,6 @@ on:
       - electron/**
       - scripts/build-win.js
       - scripts/fuses.js
-      - Start_Write_On_Browser.bat
       - package.json
       - package-lock.json
       - .github/workflows/windows.yml
@@ -64,18 +63,9 @@ jobs:
         run: Set-DisplayResolution -Width 1920 -Height 1080 -Force
 
       # From here every step runs, whatever the one before it said, so one run shows all that Windows does.
-      - name: A place the launcher's relay may reach, on this computer alone
-        if: ${{ !cancelled() }}
-        shell: powershell
-        run: ./scripts/windows-relay-target.ps1
-      - name: Write_On.exe from the zip, and the launcher as a double click runs it
+      - name: Write_On.exe from the zip
         if: ${{ !cancelled() }}
         run: node scripts/run-tests.js windows
-      - name: The launcher's rules in Windows PowerShell 5.1
-        if: ${{ !cancelled() }}
-        env:
-          WRITE_ON_PWSH: powershell.exe
-        run: node --test tests/local-builds.test.js
       - name: The builds' own checks
         if: ${{ !cancelled() }}
         run: node scripts/run-tests.js package

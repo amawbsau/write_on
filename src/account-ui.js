@@ -13,7 +13,6 @@
   var Welcome = root.WriteOnWelcome;
   var Starting = root.WriteOnStarting;
   var Account = root.WriteOnAccount;
-  var Transport = root.WriteOnTransport;
   var Pages = root.WriteOnPages;
   var Sync = root.WriteOnSync;
   var SourceText = root.WriteOnSourceText;
@@ -841,7 +840,6 @@
       account.api = makingRoom(whoseUi.apiFor(function () { return account.user; }));
       return Account.detect(account.api, location.protocol).then(function (found) {
         account.hosted = found.hosted;
-        Transport.servedByWriteOn(found.hosted);
         if (found.user) whoseUi.arrive(found.user);
         else if (found.hosted) whoseUi.leave(); // the session ended while the page was closed
         account.user = found.user;

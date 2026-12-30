@@ -1,7 +1,7 @@
 'use strict';
 
 // The builds run from a computer of one's own, in Chromium: the home-screen app as `npm run serve:ipad`
-// serves it, whose relay answers only the page, and the page as the iPad's Scriptable script opens it.
+// serves it, and the page as the iPad's Scriptable script opens it.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var fs = require('node:fs');
@@ -14,7 +14,6 @@ var pwa = require('../scripts/build-ipad-pwa.js');
 var serveIpad = require('../scripts/serve-ipad.js');
 var scriptable = require('../scripts/build-ipad-scriptable.js');
 
-var RELAY = '__writeon_proxy?url=' + encodeURIComponent('https://127.0.0.1/'); // an address the relay refuses, once it has let the page in
 var browser;
 var server;
 var dir;
@@ -41,41 +40,6 @@ async function opened(context, url) {
   await page.waitForSelector('html[data-booted]');
   return page;
 }
-
-test('the relay answers the page, and no navigation, frame, script or worker', async function () {
-  var context = await browser.newContext({ serviceWorkers: 'block' });
-  var page = await opened(context, home);
-  var asked = await page.evaluate(async function (relay) {
-    var ours = await fetch(relay, { headers: { 'X-WriteOn-Relay': '1' } });
-    var plain = await fetch(relay);
-    var script = await new Promise(function (resolve) {
-      var s = document.createElement('script');
-      s.onload = function () { resolve('ran'); };
-      s.onerror = function () { resolve('refused'); };
-      s.src = relay;
-      document.head.appendChild(s);
-    });
-    return { ours: await ours.text(), plain: await plain.text(), type: ours.headers.get('content-type'), script: script };
-  }, RELAY);
-  assert.deepEqual(asked, { ours: 'Blocked private or local target', plain: 'The relay answers only drafti.ng', type: 'text/plain; charset=utf-8', script: 'refused' });
-
-  var other = await context.newPage();
-  var answer = await other.goto(home + RELAY);
-  assert.equal(answer.status(), 403);
-  assert.equal(await other.evaluate(function () { return document.contentType; }), 'text/plain');
-  assert.equal(await other.evaluate(function () { return self.origin; }), 'null', 'an answer shown by itself has no part in the page\u2019s origin');
-  await context.close();
-});
-
-test('the relay registered as a service worker is only the script that leaves', async function () {
-  var context = await browser.newContext();
-  var page = await opened(context, home);
-  await page.evaluate(function (relay) { return navigator.serviceWorker.register(relay, { scope: './elsewhere/' }); }, RELAY);
-  await page.waitForFunction(async function () {
-    return (await navigator.serviceWorker.getRegistrations()).every(function (r) { return !/elsewhere/.test(r.scope); });
-  });
-  await context.close();
-});
 
 /** Another server on the real one's port while `run` runs, answering every request with `script`. */
 async function withAnotherServer(script, run) {
@@ -130,7 +94,7 @@ test('a service worker that answers every page address itself gives way to the r
   assert.equal(await page.evaluate(function () { return window.WriteOnApp.getDoc().title; }), words, 'the draft is stored');
 
   await withAnotherServer(ANSWERS_EVERY_PAGE, async function () {
-    await registered(page, RELAY, './');
+    await registered(page, '/other.js', './');
     await page.goto(home);
     assert.equal(await page.title(), 'another page');
   });

@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 26 December 2026 (stream #188, `draft-loads-nothing`), carrying out the rule in `CLAUDE.md` that the built page loads nothing from the network. Amends [ADR 0044](0044-drawings-excalidraw-as-a-bundle-beside-the-page.md).** Nothing stored, saved, exported or sent changes. Decision 5 amended 27 December 2026.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the browser launcher ("browser edition", `.bat`) and the local relay are gone, and the app no longer posts to a blog.
+
 ## Context
 
 The page's own files ask for nothing, but a draft could name a picture at any address, and the offline page and the desktop app drew it from there. The hosted app's policy already refused that, so one draft looked different in the three. A draft is a file that people send each other: opening one should show what is in it and do nothing else, and it should look the same with no network.

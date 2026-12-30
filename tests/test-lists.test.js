@@ -140,8 +140,8 @@ test('the Windows workflow reads the code and nothing else, runs its steps on ev
   assert.match(yml, /\npermissions:\n {2}contents: read\n\njobs:/);
   assert.doesNotMatch(yml, /secrets\.|continue-on-error|pull_request_target/);
   assert.match(yml, /runs-on: windows-latest\n {4}timeout-minutes: \d+/);
-  ['electron/**', 'scripts/build-win.js', 'scripts/fuses.js', 'Start_Write_On_Browser.bat', 'package.json', 'package-lock.json', '.github/workflows/windows.yml'].forEach(function (file) {
+  ['electron/**', 'scripts/build-win.js', 'scripts/fuses.js', 'package.json', 'package-lock.json', '.github/workflows/windows.yml'].forEach(function (file) {
     assert.ok(yml.includes('\n      - ' + file + '\n'), file);
   });
-  ['build:all', 'run-tests.js windows', 'run-tests.js package', 'run-tests.js electron', 'local-builds.test.js'].forEach(function (run) { assert.ok(yml.includes(run), run); });
+  ['build:all', 'run-tests.js windows', 'run-tests.js package', 'run-tests.js electron'].forEach(function (run) { assert.ok(yml.includes(run), run); });
 });

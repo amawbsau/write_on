@@ -105,7 +105,7 @@ test('HTML: a link is an anchor; an unsafe one is its words alone', function () 
   var html = require('../src/notes.js').html(Core.parseWorkingMarkdown('# T\n\nRead [the harbour](https://example.com/?a=1&b="2") and [me](javascript:x).'), Core, require('../src/publishing.js').renderHtmlRuns);
   assert.match(html, /<a href="https:\/\/example\.com\/\?a=1&amp;b=&quot;2&quot;">the harbour<\/a>/);
   assert.match(html, /and me\./);
-  assert.doesNotMatch(html, /href="javascript/);
+  assert.doesNotMatch(html, /javascript/);
 });
 
 // ---------------------------------------------------------------------------------------------
