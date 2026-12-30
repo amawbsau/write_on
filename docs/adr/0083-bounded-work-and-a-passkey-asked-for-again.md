@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 26 December 2026 (stream #23, `server-hardening`), within the review the owner asked for the same day; amends ADR 0006 (decision 4), ADR 0023 and ADR 0040.** One migration (17): two columns on `sessions`, nothing else changed.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): published pages are gone, and with them what is said below of reading a page's body. The rest stands.
+
 **The cut, 30 December 2026** ([CUT.md](../CUT.md)): the local relay is gone, so decision 10 has nothing left to hold back.
 
 ## Decisions

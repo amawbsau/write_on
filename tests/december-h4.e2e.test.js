@@ -253,21 +253,21 @@ test('deleting the account: the label shows the name to type, a wrong name says 
   await appDom.closeApp(ctx.dom);
 });
 
-test('deleting the account says any pages, their index, feed and @name go too, and offers the export inside the confirmation (HO-11)', async function () {
+test('deleting the account says any pages once published go too, and offers the export inside the confirmation (HO-11)', async function () {
   var server = fakeServer(HAZEL);
   var ctx = open(server);
   await ready(ctx);
   await openAccountTab(ctx);
-  assert.match(text(ctx, 'settingsPanel-account'), /every draft and version on the server, and your published pages with their index, feed and @name: their addresses stop working at once, and no one, you included, can claim the @name again\./, 'the section says it before the question is asked');
+  assert.match(text(ctx, 'settingsPanel-account'), /every draft and version on the server, and any pages you once published, with their images\./, 'the section says it before the question is asked');
   await click(ctx, 'accountDeleteBtn');
-  assert.equal(text(ctx, 'accountConfirmText'), 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version, and any published pages with their index, feed and @name: their addresses stop working at once, and no one, you included, can claim the @name again. This can’t be undone.');
+  assert.equal(text(ctx, 'accountConfirmText'), 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version, and any pages you once published. This can’t be undone.');
   assert.equal(shown(ctx, 'accountConfirmExportRow'), true);
   var link = $(ctx, 'accountConfirmExport');
   assert.equal(link.textContent, 'Export everything first');
   assert.equal(link.getAttribute('href'), '/api/account/export');
   assert.equal(link.hasAttribute('download'), true);
   assert.ok($(ctx, 'accountConfirm').contains(link), 'inside the confirmation');
-  assert.match(text(ctx, 'accountConfirmExportRow'), /your pages with their images/);
+  assert.match(text(ctx, 'accountConfirmExportRow'), /any pages you once published, with their images/);
 
   await click(ctx, 'accountConfirmCancelBtn');
   await click(ctx, 'accountNewCodesBtn');
@@ -278,7 +278,7 @@ test('deleting the account says any pages, their index, feed and @name go too, a
   type(ctx, 'accountConfirmName', 'Hazel Marsh');
   await click(ctx, 'accountConfirmBtn');
   assert.equal(server.deleted, true);
-  assert.equal(text(ctx, 'accountStatus'), 'Your account is deleted, with its drafts and published pages on the server. The drafts on this device are still here and belong to no account: the next one to sign in here takes them.');
+  assert.equal(text(ctx, 'accountStatus'), 'Your account is deleted, with everything of it on the server. The drafts on this device are still here and belong to no account: the next one to sign in here takes them.');
   await appDom.closeApp(ctx.dom);
 });
 

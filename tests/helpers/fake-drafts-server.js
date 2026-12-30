@@ -15,11 +15,7 @@
 // is kept); a save takes `{ goals }` with only the goals' fields (server/README.md, "Goals & habits").
 // The writing log (W12b): `writingLogs` holds each device's { device, log, updatedAt } by device id;
 // a save replaces that device's alone (server/README.md, "The writing log").
-// Published pages (PP1): `pages` is { handle, index, typeface, list } (the @name, null until claimed, whether the
-// index is on (PP3; `indexFails` makes setting it fail), the pages' typeface (PP5; `typefaceFails` likewise), and each page as the server answers it); 'taken' is an @name someone else has, and an address another page has;
-// `oldSlugs` the addresses the writer's pages had before (H5, ADR 0061): a first publish at another page's, or at one of these without `takeOldSlug` (Q5), is 409 slug_taken
-// `siteFor` ({ before, after }) turns writers' subdomains on (ADR 0029), and `plainDrawings` is how many drawings a publish then says went as the PNG alone (ADR 0077)
-// (server/README.md, "Published pages"). Every body is read with the server's own field lists (`FIELDS`
+// Every body is read with the server's own field lists (`FIELDS`
 // below, stream #186): one with a field the server doesn't read is refused with the route's code, as there.
 // Registration, sign-in and recovery (server/README.md, "Signing in") answer signed out, as there: a
 // finish with the ceremony just begun signs the browser in; `recoveryCode` is the one code that works.
@@ -61,13 +57,7 @@ var FIELDS = {
   'POST /api/auth/recover': [Auth.BODIES.recovery, 'bad_auth'],
   'DELETE /api/account': [require('../../server/lib/account-routes.js').BODIES.deleteAccount, 'confirm_required'],
   'POST /api/ai/relay': [require('../../server/lib/ai-relay.js').BODIES.relay, 'bad_relay'],
-  'POST /api/pdf': [require('../../server/lib/latex.js').BODIES.job, 'bad_tex'],
-  'POST /api/pages': [require('../../server/lib/pages.js').BODIES.publish, 'bad_page'],
-  'PUT /api/pages/page': [require('../../server/lib/pages.js').BODIES.change, 'bad_page'],
-  'PUT /api/pages/handle': [require('../../server/lib/pages-routes.js').BODIES.handle, 'bad_handle'],
-  'PUT /api/pages/index': [require('../../server/lib/pages-routes.js').BODIES.index, 'bad_index'],
-  'PUT /api/pages/typeface': [require('../../server/lib/pages-routes.js').BODIES.typeface, 'bad_typeface'],
-  'PUT /api/pages/name': [require('../../server/lib/pages-routes.js').BODIES.name, 'bad_name']
+  'POST /api/pdf': [require('../../server/lib/latex.js').BODIES.job, 'bad_tex']
 };
 
 // The routes that answer signed out, as the server's do.
@@ -132,11 +122,6 @@ function fakeServer(user) {
   s.aiChoice = { provider: null, model: null, updatedAt: null };
   s.goals = { goals: null, updatedAt: null };
   s.writingLogs = {};
-  // H3 (ADR 0054): `name` is the name on the writer's pages (`nameFails` makes setting it fail). There is no route for a preview (Q5): one asked for is a 404, and a call a journey can count.
-  s.pages = { handle: null, name: '', index: false, typeface: 'serif', list: [], oldSlugs: [] };
-  function pageOf(draftId) {
-    return s.pages.list.filter(function (p) { return p.draftId === draftId; })[0];
-  }
   s.save = function (body) {
     var d = s.drafts[body.id];
     if (body.id && !d) return [404, { error: 'not_found' }];
@@ -321,63 +306,6 @@ function fakeServer(user) {
       if (!s.user.admin) return [403, { error: 'admin_only' }];
       return [201, { id: 'inv-' + s.next, url: 'https://write-on.example/#invite=FAKE-' + s.next++, admin: body.admin === true, expiresAt: '2026-12-27T00:00:00.000Z' }];
     },
-    'GET /api/pages': function () {
-      var mine = { handle: s.pages.handle, name: s.pages.name, index: s.pages.index, typeface: s.pages.typeface, pages: s.pages.list.slice(), oldSlugs: s.pages.oldSlugs.slice() };
-      if (s.pages.siteFor) mine.site = s.pages.handle ? siteOf(s.pages.handle) : null;
-      if (s.pages.siteFor && !s.pages.handle) mine.siteFor = s.pages.siteFor;
-      return [200, mine];
-    },
-    'PUT /api/pages/name': function (body) {
-      if (!s.pages.handle) return [409, { error: 'no_handle' }];
-      if (s.pages.nameFails) return [500, { error: 'server_error' }];
-      s.pages.name = body.name;
-      return [200, { name: body.name }];
-    },
-    'PUT /api/pages/typeface': function (body) {
-      if (!s.pages.handle) return [409, { error: 'no_handle' }];
-      if (s.pages.typefaceFails) return [500, { error: 'server_error' }];
-      s.pages.typeface = body.typeface;
-      return [200, { typeface: body.typeface }];
-    },
-    'PUT /api/pages/index': function (body) {
-      if (!s.pages.handle) return [409, { error: 'no_handle' }];
-      if (s.pages.indexFails) return [500, { error: 'server_error' }];
-      s.pages.index = body.on;
-      return [200, { index: body.on }];
-    },
-    'PUT /api/pages/handle': function (body) {
-      if (body.handle === 'taken') return [409, { error: 'handle_taken' }];
-      s.pages.handle = body.handle;
-      s.pages.list.forEach(function (p) { p.path = '/@' + body.handle + '/' + p.slug; });
-      return [200, s.pages.siteFor ? { handle: body.handle, site: siteOf(body.handle) } : { handle: body.handle }];
-    },
-    'PUT /api/pages/page': function (body, route) {
-      var page = pageOf(param(route, 'draftId'));
-      if (!page) return [404, { error: 'not_found' }];
-      if (body.slug === 'taken') return [409, { error: 'slug_taken' }];
-      // As the server does (ADR 0024): the address it had is an old one now, and the one it takes is old no longer.
-      s.pages.oldSlugs = s.pages.oldSlugs.concat(page.slug === body.slug ? [] : [page.slug]).filter(function (slug) { return slug !== body.slug; });
-      Object.assign(page, { slug: body.slug, path: '/@' + s.pages.handle + '/' + body.slug, hideFromSearch: body.hideFromSearch });
-      return [200, { page: page }];
-    },
-    'POST /api/pages': function (body) {
-      if (!s.pages.handle) return [409, { error: 'no_handle' }];
-      var had = pageOf(body.draftId);
-      // An old address is taken only by a publish that says so (Q5, ADR 0061 as amended); a page's own, never.
-      var used = s.pages.list.map(function (p) { return p.slug; }).concat(body.takeOldSlug === true ? [] : s.pages.oldSlugs, 'taken');
-      if (!had && used.indexOf(body.slug) !== -1) return [409, { error: 'slug_taken' }];
-      if (!had) s.pages.oldSlugs = s.pages.oldSlugs.filter(function (slug) { return slug !== body.slug; });
-      var page = had || { draftId: body.draftId, slug: body.slug, path: '/@' + s.pages.handle + '/' + body.slug, publishedAt: s.clock };
-      Object.assign(page, { title: body.title, state: 'published', updatedAt: s.clock, html: body.html, hideFromSearch: Boolean(body.hideFromSearch) });
-      if (!had) s.pages.list.push(page);
-      return [had ? 200 : 201, s.pages.plainDrawings ? { page: page, plainDrawings: s.pages.plainDrawings } : { page: page }];
-    },
-    'DELETE /api/pages/page': function (body, route) {
-      var page = pageOf(param(route, 'draftId'));
-      if (!page) return [404, { error: 'not_found' }];
-      Object.assign(page, { state: 'gone', html: '', title: '' });
-      return [200, { page: page }];
-    },
     'GET /api/account': function () {
       return [200, { user: s.user, passkeys: s.passkeys.slice(), recoveryCodesLeft: s.codesLeft }];
     },
@@ -438,9 +366,6 @@ function fakeServer(user) {
     }
   };
   /** A writer's subdomain, as the server writes it around their @name. */
-  function siteOf(name) {
-    return s.pages.siteFor.before + name + s.pages.siteFor.after;
-  }
 
   /** One of Readwise's two reads: refused while not connected, failing as `readwiseReadFails` says. */
   function readwiseRead(answer) {

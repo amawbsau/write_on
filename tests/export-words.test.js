@@ -10,7 +10,6 @@ var Docx = require('../src/docx.js');
 var Latex = require('../src/latex.js');
 var Notes = require('../src/notes.js');
 var Publish = require('../src/publishing.js');
-var PageShell = require('../server/lib/page-shell.js');
 
 var CODE = 'f( a,  b )  ;';
 var RUN = 'Run `' + CODE + '`{~~ or not~~},\\\nthen ![p](https://a.test/p.png) stop^[why] {~~now~~}.';
@@ -31,8 +30,4 @@ Object.keys(EXPORTS).forEach(function (name) {
     var out = EXPORTS[name][0](draft());
     EXPORTS[name].slice(1).forEach(function (part) { assert.ok(out.indexOf(part) !== -1, part + '\nnot in\n' + out); });
   });
-});
-
-test('a published page shows code’s spaces', function () {
-  assert.match(PageShell.styleFor(), /:not\(pre\)>code\{white-space:pre-wrap\}/);
 });
