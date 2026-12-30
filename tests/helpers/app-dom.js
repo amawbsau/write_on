@@ -14,6 +14,7 @@ require('./selector-cache.js'); // before jsdom
 var JSDOM = require('jsdom').JSDOM;
 var VirtualConsole = require('jsdom').VirtualConsole;
 var build = require('../../scripts/build-single-html.js');
+var sampleFirst = require('./sample-first.js');
 
 var ROOT = path.resolve(__dirname, '..', '..');
 var HTML_PATH = path.join(ROOT, 'write_on.html');
@@ -101,7 +102,7 @@ function openApp(options) {
     beforeParse: function (win) {
       // Most tests were written on the sample draft, open, in Review (tests/helpers/sample-first.js);
       // the tests of the first launch itself ask for it.
-      if (!opts.firstRun) win.__WRITE_ON_SAMPLE_FIRST__ = true;
+      if (!opts.firstRun) sampleFirst.windowSampleFirst(win);
       // Every place the app runs has TextEncoder (src/bytes.js); jsdom's window alone doesn't.
       if (!win.TextEncoder) win.TextEncoder = TextEncoder;
       // Nor TextDecoder, which reads a stored drawing's SVG (src/drawings.js).
