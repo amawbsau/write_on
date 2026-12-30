@@ -57,7 +57,7 @@ test('on a finished page the Lab\'s actions that change the text are greyed and 
     assert.equal(off(btn), false, btn.textContent + ' changes no word');
     assert.equal(btn.hasAttribute('aria-describedby'), false);
   });
-  ['trimWalkGhostBtn', 'trimWalkMakeCutsBtn', 'planAddEstimateBtn'].forEach(function (id) {
+  ['trimWalkGhostBtn', 'trimWalkMakeCutsBtn'].forEach(function (id) {
     assert.equal(off(byId(ctx, id)), true, id);
     assert.equal(saysWhy(ctx, byId(ctx, id)), true, id);
   });

@@ -54,6 +54,20 @@
   gap: 6px;
 }
 
+/* The brief's other readers' buttons sit in the same row as the two readers'. */
+.wo-ai-others {
+  display: contents;
+}
+
+/* A reader is named in the writer's words: a long name wraps inside the Lab. */
+.wo-ai-others > .wo-btn {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 .wo-ideas-ai-takes {
   display: grid;
   gap: 6px;

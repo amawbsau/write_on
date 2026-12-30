@@ -709,10 +709,11 @@
             <p id="labYouWeText" class="wo-you-we-text"></p>
             <!-- AI-key options (issue #42, CM11; src/ai-options.js): sent only when the author asks -->
             <div id="labAiReaders" class="wo-ai-readers">
-              <p class="wo-reader-intro">Ask your AI provider (Settings, AI) to read this draft and its brief as a doubter, or as the brief’s reader. Sent only when you ask. Feedback only: no wording is shown.</p>
+              <p class="wo-reader-intro">Ask your AI provider (Settings, AI) to read this draft and its brief as a doubter, as the brief’s reader or as another reader named there. Sent only when you ask. Feedback only: no wording is shown.</p>
               <div class="wo-ai-readers-actions">
                 <button id="aiScepticBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">A sceptic’s objections</button>
                 <button id="aiPersonaBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">The brief’s reader</button>
+                <span id="aiOtherReaders" class="wo-ai-others"></span>
               </div>
               <p id="aiReadersStatus" class="wo-reader-status" aria-live="polite"></p>
               <div id="aiReadersBody" class="wo-reader-body wo-hidden">
@@ -741,33 +742,6 @@
             <p class="wo-verify-intro">Numbers, dates, names, quotations and absolutes in this draft. Tick each once you have checked it.</p>
             <p id="labVerifySummary" class="wo-verify-summary" aria-live="polite"></p>
             <ul id="labVerifyList" class="wo-verify-list" aria-label="Things to verify in this draft"></ul>
-          </div>
-        </details>
-
-        <!-- Plan checks (issue #147, TS2): experiment cards, who else reads this, estimate pads. Only while the draft has the checks on. -->
-        <details id="labPlan" class="wo-lab-fold wo-hidden">
-          <summary>Plan <span id="labPlanCount" class="wo-badge wo-badge-muted wo-hidden"></span></summary>
-          <div class="wo-lab-section wo-plan">
-            <p class="wo-verify-intro">Checks for a plan. They ask questions; your words stay as they are.</p>
-            <div id="planExperiments" class="wo-plan-part" role="group" aria-labelledby="planExperimentsTitle">
-              <div id="planExperimentsTitle" class="wo-lab-section-title">Experiment cards</div>
-              <p class="wo-plan-note">One for each assumption you haven’t tested. Set what would change your mind before you look.</p>
-              <ol id="planExperimentsList" class="wo-plan-cards" aria-label="Experiment cards in this draft"></ol>
-              <button id="planAddExperimentBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Experiment card</button>
-            </div>
-            <div id="planReaders" class="wo-plan-part" role="group" aria-labelledby="planReadersTitle">
-              <div id="planReadersTitle" class="wo-lab-section-title">Who else reads this</div>
-              <p id="planReadersNote" class="wo-plan-note"></p>
-              <button id="planReadersBriefBtn" class="wo-btn wo-btn-plain wo-btn-quiet wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Name them in the brief…</button>
-              <ul id="planReadersMissed" class="wo-plan-questions" aria-label="Readers this draft says nothing to"></ul>
-              <p id="planReadersStatus" class="wo-reader-status" aria-live="polite"></p>
-            </div>
-            <div id="planEstimates" class="wo-plan-part" role="group" aria-labelledby="planEstimatesTitle">
-              <div id="planEstimatesTitle" class="wo-lab-section-title">Estimate pads</div>
-              <p class="wo-plan-note">A rough estimate from parts, each with a low and a high figure and where it came from (after Fermi and Hubbard). It sits in the draft as text.</p>
-              <ul id="planEstimatesList" class="wo-plan-estimates" aria-label="Estimate pads in this draft"></ul>
-              <button id="planAddEstimateBtn" data-changes-text class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Estimate pad</button>
-            </div>
           </div>
         </details>
 
@@ -1336,7 +1310,7 @@
           </div>
           <div class="wo-setting-stack wo-brief-readers">
             <label for="briefReader-signs-who" data-brief-field="readers">Who else reads this</label>
-            <p class="wo-setting-note">Beside the reader above: who signs, pays, uses and can block, and what each cares about (after Mendelow’s grid and the buying centre). The Lab’s Plan asks which of them the draft says nothing to.</p>
+            <p class="wo-setting-note">Beside the reader above: who signs, pays, uses and can block, and what each cares about (after Mendelow’s grid and the buying centre). Under Marketing in the Lab, your AI provider can read the draft as any of them.</p>
             <div id="briefReadersRows" class="wo-plan-readers"></div>
           </div>
           <div class="wo-setting-stack">

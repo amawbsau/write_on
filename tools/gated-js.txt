@@ -71,6 +71,7 @@ src/bibtex.js
 src/board-ui.js
 src/board.js
 src/boot.js
+src/brief-readers-ui.js
 src/brief.js
 src/browser-files.js
 src/bytes.js
@@ -110,8 +111,6 @@ src/drops.js
 src/ear-pass-ui.js
 src/editing-ui.js
 src/emphasis.js
-src/estimates.js
-src/experiments.js
 src/export-ui.js
 src/feedback-only.js
 src/file-status.js
@@ -138,7 +137,6 @@ src/lab-drawer-ui.js
 src/lab-findings-ui.js
 src/lab-fold-ui.js
 src/lab-places-ui.js
-src/lab-plan-ui.js
 src/lab-tools-ui.js
 src/lab-ui.js
 src/lab-view.js

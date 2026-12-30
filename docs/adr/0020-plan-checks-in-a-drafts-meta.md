@@ -2,6 +2,8 @@
 
 **Status: accepted, 15 December 2026.** The owner marked H3 (experiment cards), N6 (estimate pad) and N7 (who else reads this) "do now" on 15 December 2026, and said yes the same day to storing what those cards said they would store: the experiment cards and the readers list in each draft's own data, sealed, synced, in backups and deleted with the draft, like the brief (stream #147, "Owner decisions"). Slice TS2 builds them.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the Lab's Plan section is gone, with experiment cards, the list of readers the draft says nothing to and estimate pads (`src/experiments.js`, `estimates.js`, `lab-plan-ui.js`; `planParts` in `piece-kinds.js`), so decision 5 and the parts of decisions 1 and 4 that read them no longer hold. `meta.experiments` is carried, on the device, in sync and through Source view, read by nothing; a pad is a code block. The brief still names the other readers (`meta.readers`, `src/readers.js`, `brief-readers-ui.js`), and the persona reader still reads as one of them, asked from under Marketing in the Lab (`tests/cut-plan-checks.e2e.test.js`, `tests/sync.test.js`, `server/test/account-routes.test.js`).
+
 ## Context
 
 A draft is stored whole in `writeon_docs_v1` (with the IndexedDB recovery copy, ADR 0002); the hosted app's sync sends its title, working Markdown and `meta`, less `LOCAL_ONLY` (`src/sync.js`), and the server keeps `meta` sealed as given (ADR 0006). The brief and the switch for the clear writing and marketing checks are `meta.brief` and `meta.clearWriting` (#42, CM1); backed claims are `meta.backedClaims` (CM2). Nothing of the #42 and #147 streams shows on a draft with the checks off.

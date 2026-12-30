@@ -128,8 +128,6 @@ var SOURCE_SCRIPTS = [
   'outline.js',
   'feedback-only.js',
   'readers-report.js',
-  'experiments.js',
-  'estimates.js',
   'readers.js',
   'ai-options.js',
   'ai-keys.js',
@@ -170,7 +168,7 @@ var SOURCE_SCRIPTS = [
   'lab-findings-ui.js',
   'lab-drawer-ui.js',
   'lab-fold-ui.js',
-  'lab-plan-ui.js',
+  'brief-readers-ui.js',
   'shorter-take-ui.js',
   'takes-ui.js',
   'takes-list-ui.js',
@@ -233,7 +231,7 @@ var CSS_FILES = [
   'lab-checks.css', 'side-notes.css', 'account.css', 'versions.css', 'read-aloud.css',
   'outline.css', 'readers-report.css', 'skim.css', 'review-ink.css',
   'ideas.css', 'laws.css', 'shelves.css', 'positioning.css', 'lab-beside-page.css',
-  'takes-and-top-bar.css', 'phone.css', 'library-phone.css', 'print.css', 'boot.css', 'tour.css', 'plan-checks.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css', 'look-ease.css'
+  'takes-and-top-bar.css', 'phone.css', 'library-phone.css', 'print.css', 'boot.css', 'tour.css', 'brief-readers.css', 'about.css', 'finish.css', 'starting.css', 'quiet-page.css', 'source-cards.css', 'readwise.css', 'arrival.css', 'look-ease.css'
 ];
 var CSS_JOIN = '\n';
 
