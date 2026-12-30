@@ -4,7 +4,7 @@
 // by every form of address, in every place a draft can hold one, with a drawing and a board that hold
 // other pages, is opened, shown in every view, previewed, printed and exported; nothing but the app's
 // own files is asked for, a server that waits to be asked hears nothing, and no policy refuses
-// anything, because the page never asks. The page is opened as a file, served as the iPad app is, and
+// anything, because the page never asks. The page is opened as a file, served as static files are, and
 // served by the hosted app. Then the page's policy on its own: with the page made to ask, it refuses.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -268,13 +268,4 @@ test('the page’s own policy refuses what a page could ask for, opened as a fil
     }
   }
   kit.expectRefusals();
-});
-
-test('a copy in Scriptable, which adds its script at the head’s end, still runs it under the policy', async function () {
-  var context = await served.browser.newContext();
-  var page = await context.newPage();
-  await page.setContent(kit.SHIPPED.replace('</head>', '<script>window.fromScriptable = true;</script>\n</head>'));
-  await page.waitForSelector('.wo-editable');
-  assert.equal(await page.evaluate(function () { return window.fromScriptable; }), true);
-  await context.close();
 });

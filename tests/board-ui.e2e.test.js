@@ -391,7 +391,7 @@ test('a copy of the app without the bundle says where the Board opens, and keeps
   assert.deepEqual(toasts(ctx), [Board.WHERE]);
   assert.deepEqual(here(draft(ctx).meta.board), stored);
 
-  // A bundle from before the Board (an older copy kept by a home-screen app) is told the same.
+  // A bundle from before the Board (an older copy kept by a browser) is told the same.
   ctx.win.WriteOnDrawing = { open: function () {} };
   byId(ctx, 'boardBtn').click();
   await tick();

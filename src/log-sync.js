@@ -8,7 +8,7 @@
  * the latest), and the latest day the goal was celebrated and the recap shown. Since a device only
  * ever sends its own part, nothing is counted twice. Draft ids are this device's; what is sent uses
  * the server's (from the sync book), and a draft not yet synced keeps only its words in the day's
- * total. The offline page, the desktop app and the iPad builds never use this.
+ * total. The offline page and the desktop app never use this.
  * Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {

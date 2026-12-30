@@ -313,7 +313,7 @@
     /** What the iPad full-screen tip goes by (src/full-screen.js): the browser, and which build this is. */
     function fullScreenEnv() {
       var standalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
-      return { navigator: window.navigator, standaloneDisplay: standalone, scriptable: Boolean(window.scriptableAPI), electron: Boolean(window.electronAPI) };
+      return { navigator: window.navigator, standaloneDisplay: standalone, electron: Boolean(window.electronAPI) };
     }
 
     /**

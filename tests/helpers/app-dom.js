@@ -48,7 +48,7 @@ function sourceScripts() {
  */
 function sourcePage() {
   if (cachedSourcePage) return cachedSourcePage;
-  var html = build.buildHtmlString(undefined, { omitScripts: true });
+  var html = build.buildHtmlString({ omitScripts: true });
   var from = html.indexOf('<style>') + '<style>'.length;
   var to = html.indexOf('</style>', from);
   cachedSourcePage = { html: html, markup: html.slice(0, from) + html.slice(to), css: html.slice(from, to) };

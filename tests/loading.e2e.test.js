@@ -12,7 +12,7 @@ var appDom = require('./helpers/app-dom.js');
 
 /** The page as a browser has it before the script arrives; `scripting` false is a browser with scripts off. */
 function unstarted(scripting) {
-  var html = build.buildHtmlString(undefined, { omitScripts: true }).replace(/<style>[\s\S]*?<\/style>/, '<style></style>');
+  var html = build.buildHtmlString({ omitScripts: true }).replace(/<style>[\s\S]*?<\/style>/, '<style></style>');
   // A console of its own: jsdom can't read the page number's style element (tests/helpers/app-dom.js).
   var options = { virtualConsole: new VirtualConsole() };
   if (scripting) options.runScripts = 'outside-only';

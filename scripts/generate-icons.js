@@ -394,21 +394,6 @@ function getInlineTouchIconDataUri() {
   return 'data:image/png;base64,' + generateIconPngBuffer(180).toString('base64');
 }
 
-function writeIconsToDir(iconsDir) {
-  fs.mkdirSync(iconsDir, { recursive: true });
-  var targets = [
-    { name: 'apple-touch-icon.png', size: 180 },
-    { name: 'icon-192.png', size: 192 },
-    { name: 'icon-512.png', size: 512 }
-  ];
-  targets.forEach(function (t) {
-    fs.writeFileSync(path.join(iconsDir, t.name), generateIconPngBuffer(t.size));
-  });
-  return targets.map(function (t) {
-    return path.join(iconsDir, t.name);
-  });
-}
-
 module.exports = {
   MARK: MARK,
   markPoint: markPoint,
@@ -417,6 +402,5 @@ module.exports = {
   generateIconPngBuffer: generateIconPngBuffer,
   generateIconIcoBuffer: generateIconIcoBuffer,
   ensureElectronIcons: ensureElectronIcons,
-  getInlineTouchIconDataUri: getInlineTouchIconDataUri,
-  writeIconsToDir: writeIconsToDir
+  getInlineTouchIconDataUri: getInlineTouchIconDataUri
 };

@@ -4,7 +4,7 @@
  * tap brings up the keyboard, so on an iPad the Full screen button keeps working and also says how
  * to get full screen that stays: the home-screen app. Every browser on an iPad is Safari's engine,
  * so the tip goes by the device. iPadOS reports a Mac (`MacIntel`) with touch points; older iPads
- * name themselves in the user agent. The home-screen app, Scriptable and the desktop app get no tip.
+ * name themselves in the user agent. The home-screen app and the desktop app get no tip.
  */
 (function (root) {
   'use strict';
@@ -17,12 +17,12 @@
   }
 
   function apart(env) {
-    return Boolean(env.scriptable || env.electron || env.standaloneDisplay);
+    return Boolean(env.electron || env.standaloneDisplay);
   }
 
   /**
    * The tip to show as the Full screen button is pressed, or null. `env` is
-   * { navigator, standaloneDisplay, scriptable, electron }; `entering` is true unless the press
+   * { navigator, standaloneDisplay, electron }; `entering` is true unless the press
    * leaves full screen.
    */
   function tip(env, entering) {

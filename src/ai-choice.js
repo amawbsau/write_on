@@ -5,8 +5,8 @@
  * /api/settings/ai), and every device signed in to it follows them: at sign-in the account's choice
  * is applied here, or, when the account has none yet, this device's is sent up; a change made here
  * is sent. So a key kept on the server (src/ai-keys.js) is used on every device without choosing
- * the provider again. Never a key: only the provider and the model leave the page. The offline page,
- * the desktop app and the iPad builds never use this. Pure: the page passes in the API client
+ * the provider again. Never a key: only the provider and the model leave the page. The offline page
+ * and the desktop app never use this. Pure: the page passes in the API client
  * (WriteOnAccount.client).
  */
 (function (root) {

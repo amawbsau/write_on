@@ -475,10 +475,8 @@ var FIELDS = ['apiKey', 'ghost.adminApiKey', 'linkedin.clientSecret', 'linkedin.
 ['anthropic', 'openai', 'gemini', 'azure', 'ollama'].forEach(function (provider) {
   test('no key or token is ever stored, with ' + provider, async function () {
     var idb = memoryIdb();
-    var bridged = [];
     var ctx = await open({ beforeParse: function (win) {
       idb.install(win);
-      win.scriptableAPI = { saveState: function (kept) { bridged.push(JSON.stringify(kept)); return Promise.resolve(); }, openExternal: function () {} };
     } });
     async function none(when) {
       await ctx.App.saveNow();
@@ -486,7 +484,7 @@ var FIELDS = ['apiKey', 'ghost.adminApiKey', 'linkedin.clientSecret', 'linkedin.
       await pause(40);
       var local = Object.keys(ctx.win.localStorage).map(function (k) { return ctx.win.localStorage.getItem(k); }).join('\n');
       var backup = Buffer.from(ctx.state.lastExport.data).toString('utf8');
-      var places = { localStorage: local, indexedDb: JSON.stringify(Array.from(idb.data.entries())), bridge: bridged.join('\n'), backup: backup };
+      var places = { localStorage: local, indexedDb: JSON.stringify(Array.from(idb.data.entries())), backup: backup };
       Object.keys(places).forEach(function (place) {
         assert.ok(places[place].length > 0, place + ' was written');
         assert.doesNotMatch(places[place], /SECRET/, when + ': ' + place);

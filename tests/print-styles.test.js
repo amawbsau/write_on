@@ -44,14 +44,14 @@ test('the page number is margin boxes in a style element of its own, after the s
     '@counter-style wo-only-page { system: cyclic; symbols: ""; }', 'the first page\'s number is the count of pages written as 1, or as nothing for one page (fq-02)');
   assert.doesNotMatch(own[1], /url\(|@import|@font-face/, 'it fetches nothing');
   assert.doesNotMatch(PRINT.replace(/\/\*[^]*?\*\//g, ''), /@(top|bottom|left|right)-/, 'print.css itself has no margin box');
-  assert.equal(build.buildHtmlString(undefined, { omitScripts: true }).split('<style').length - 1, 2, 'the built page has the two style elements and no more');
+  assert.equal(build.buildHtmlString({ omitScripts: true }).split('<style').length - 1, 2, 'the built page has the two style elements and no more');
 });
 
 test('jsdom drops the page number\'s element alone: the built page keeps its whole stylesheet', function () {
   var problems = [];
   var virtualConsole = new jsdom.VirtualConsole();
   virtualConsole.on('jsdomError', function (err) { problems.push(err.message); });
-  var dom = new jsdom.JSDOM(build.buildHtmlString(undefined, { omitScripts: true }), { virtualConsole: virtualConsole });
+  var dom = new jsdom.JSDOM(build.buildHtmlString({ omitScripts: true }), { virtualConsole: virtualConsole });
   var sheets = dom.window.document.styleSheets;
   assert.equal(sheets.length, 1, 'one stylesheet read');
   assert.ok(sheets[0].cssRules.length > 1000, 'the page\'s own, whole: ' + sheets[0].cssRules.length + ' rules');

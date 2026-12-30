@@ -2,8 +2,7 @@
 
 // `npm run build:drawing` (docs/adr/0044): the drawing bundle, built from the pinned
 // devDependencies (Excalidraw, React, esbuild) into drawing/, beside the page. One classic
-// script, so it loads from file:// in the desktop app as it does from the hosted app and the
-// iPad PWA. The fonts it ships are inside it as data, and its only `fetch` refuses anything
+// script, so it loads from file:// in the desktop app as it does from the hosted app. The fonts it ships are inside it as data, and its only `fetch` refuses anything
 // else (drawing-src/fetch-shim.js), so it asks nothing of the network or of any other file.
 // drawing/ is committed, like write_on.html; tests/drawing-bundle.test.js fails a stale one.
 var fs = require('node:fs');
@@ -245,12 +244,6 @@ async function buildDrawing(outDir) {
 /** The bundle's files, as paths under drawing/: what every shape that ships it carries. */
 var FILES = [BUNDLE, LICENSES, MANIFEST];
 
-/** Copy the committed bundle beside a page (the iPad PWA does). */
-function copyDrawing(toDir) {
-  fs.mkdirSync(toDir, { recursive: true });
-  FILES.forEach(function (name) { fs.copyFileSync(path.join(OUT_DIR, name), path.join(toDir, name)); });
-}
-
 if (require.main === module) {
   buildDrawing().then(function (manifest) {
     console.log('Built drawing/' + BUNDLE + ': ' + (manifest.bytes / 1048576).toFixed(2) + ' MiB, Excalidraw ' + manifest.engine.version + ', ' + manifest.packages.length + ' packages');
@@ -262,7 +255,6 @@ if (require.main === module) {
 
 module.exports = {
   buildDrawing: buildDrawing,
-  copyDrawing: copyDrawing,
   inputsHash: inputsHash,
   inlineFonts: inlineFonts,
   localise: localise,
