@@ -192,6 +192,10 @@ The Proof workflow (`.github/workflows/proof.yml`) fails while the block is miss
 another tree, or shows a required step failed or skipped. A new commit makes it stale: prove
 again. A later `main` doesn't: a merged proof holds while the `main` commit it merged is on the
 base branch, which it always is once there. Only `visual` may be skipped (`--skip visual`): it needs Chromium's spelling dictionary.
+The `electron` and `package` steps belong to the desktop app. They are run, and required, while the
+tree being proved has `electron/` or the `electron` dependency; a tree with neither is proved
+without them. The script reads this from the commit, not from the description. A branch that still
+has the desktop app after `main` removed it merges `main` first.
 Each check runs once: the jsdom journeys run in the `coverage` step, on the source files, and the
 `dom` step is the smoke set on the built page ([ADR 0007](adr/0007-run-each-check-once.md)). So
 a slice runs `npm run prove` alone at the end, not `npm run check` and the suites before it.
