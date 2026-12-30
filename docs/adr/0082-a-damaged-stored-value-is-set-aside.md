@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 26 December 2026 (stream #188, `keep-damaged`), on the owner's yes of the same day to a new key on the writer's own device; amends ADR 0002, ADR 0080 and ADR 0081.** One new key, `writeon_damaged_v1`, in `localStorage` and in the page's database. No other value changes shape.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the Scriptable build is gone; what is said of it below no longer applies.
+
 ## Context
 
 A `localStorage` value that was there but couldn't be parsed read as empty, and the next save wrote over it: the drafts, the settings with the shelves in them, the writing log, the starters kept for later, and where each draft was left off. What each reader did with a value that parses but has the wrong shape, tried on `main`:

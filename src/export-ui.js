@@ -375,7 +375,7 @@
      * PDF on the hosted app (writing help 14d; docs/adr/0006, "PDF from LaTeX"): signed in, and only
      * while GET /api/pdf says a compile worker answers, File offers PDF beside the LaTeX exports. The
      * page sends the same export (the .tex, or the zip with images/) and saves the PDF it gets back.
-     * Opened as a file, signed out, or as the desktop or iPad build, none of it shows or is asked.
+     * Opened as a file, signed out, or as the desktop app, none of it shows or is asked.
      */
     var pdfOffer = { userId: null, available: false };
 

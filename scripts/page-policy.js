@@ -1,7 +1,7 @@
 'use strict';
 
 // The Content Security Policy the page carries in a meta tag (docs/adr/0084), so that the page
-// opened as a file, the desktop app and the iPad builds are held to what CLAUDE.md says of it: it
+// opened as a file and the desktop app are held to what CLAUDE.md says of it: it
 // loads nothing. The hosted app sends a header of its own (server/lib/headers.js) and both apply.
 //
 // The builds people are given allow the page's script by its hash: byHash(), written as each is made.
@@ -13,18 +13,17 @@ var fs = require('fs');
 var MARKER = '<!--__CSP__-->';
 var META = /<!-- What this page may load[^>]*-->\r?\n<meta http-equiv="Content-Security-Policy" content="([^"]*)" \/>/;
 
-/** The page's policy. `ownIcons`: it has icons beside it (the iPad home-screen app), which a browser may hold to img-src. */
-function policy(ownIcons) {
+/** The page's policy. */
+function policy() {
   return [
     "default-src 'none'",
     // The page's one script (by its hash in what ships, below), and the drawing bundle beside the page.
     "script-src 'self' 'unsafe-inline' file:",
     "style-src 'unsafe-inline'",
     // blob: a picture put into a drawing is made smaller as one, in a worker.
-    'img-src ' + (ownIcons ? "'self' " : '') + 'data: blob:',
+    'img-src data: blob:',
     'font-src data:',
     "worker-src 'self' blob:",
-    "manifest-src 'self'",
     // The AI providers, Ghost, LinkedIn, Azure, and Ollama or a blog at any address the writer types.
     // Web addresses only: they cover the app's own server, and no file is asked for ('self' would allow one).
     'connect-src https: http:',
@@ -34,9 +33,9 @@ function policy(ownIcons) {
 }
 
 /** The policy's lines in the page. */
-function meta(ownIcons) {
+function meta() {
   return '<!-- What this page may load (docs/adr/0084). -->\n' +
-    '<meta http-equiv="Content-Security-Policy" content="' + policy(ownIcons) + '" />';
+    '<meta http-equiv="Content-Security-Policy" content="' + policy() + '" />';
 }
 
 /** The hash that allows an inline script: of its text as a browser reads it, every line ended by one \n. */

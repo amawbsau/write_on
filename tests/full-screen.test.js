@@ -42,8 +42,7 @@ test('the home-screen app, already full screen, gets no tip', function () {
   assert.equal(FullScreen.tip(ipadSafari({ standaloneDisplay: true }), true), null);
 });
 
-test('Scriptable and the desktop app get no tip', function () {
-  assert.equal(FullScreen.tip(ipadSafari({ scriptable: true }), true), null);
+test('the desktop app gets no tip', function () {
   assert.equal(FullScreen.tip(ipadSafari({ electron: true }), true), null);
 });
 

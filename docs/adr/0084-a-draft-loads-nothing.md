@@ -2,7 +2,7 @@
 
 **Status: decided by Claude, 26 December 2026 (stream #188, `draft-loads-nothing`), carrying out the rule in `CLAUDE.md` that the built page loads nothing from the network. Amends [ADR 0044](0044-drawings-excalidraw-as-a-bundle-beside-the-page.md).** Nothing stored, saved, exported or sent changes. Decision 5 amended 27 December 2026.
 
-**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the browser launcher ("browser edition", `.bat`) and the local relay are gone, and the app no longer posts to a blog.
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the browser launcher ("browser edition", `.bat`) and the local relay are gone, and the app no longer posts to a blog. So are the iPad home-screen and Scriptable builds: nothing gives the policy `manifest-src` or `'self'` for icons, and the built page's policy no longer has `manifest-src`.
 
 ## Context
 

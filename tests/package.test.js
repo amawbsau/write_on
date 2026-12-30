@@ -52,7 +52,7 @@ test('Standalone write_on.html has zero external dependencies, embedded Alegreya
   assert.match(html, /\.wo-alt\s*\{[^}]*box-decoration-break:\s*clone;/);
 });
 
-test('Electron and iPad build scripts pass Node syntax validation', function () {
+test('Electron and build scripts pass Node syntax validation', function () {
   [
     'electron/main.js',
     'electron/preload.js',
@@ -60,28 +60,19 @@ test('Electron and iPad build scripts pass Node syntax validation', function () 
     'src/publishing.js',
     'scripts/generate-icons.js',
     'scripts/build-single-html.js',
-    'scripts/build-ipad-pwa.js',
-    'scripts/build-ipad-scriptable.js',
-    'scripts/serve-ipad.js',
     'scripts/build-win.js',
     'scripts/build-drawing.js',
     'scripts/setup-visual-env.js',
-    'scripts/with-visual-env.js',
-    'dist/Write_On-ipad-pwa/sw.js',
-    'dist/Write_On-ipad-scriptable/Write_On.js'
+    'scripts/with-visual-env.js'
   ].forEach(function (relPath) {
     execFileSync(process.execPath, ['--check', path.join(ROOT, relPath)]);
   });
 });
 
-test('every page a build ships is the committed one with its script allowed by hash', function () {
+test('the page the desktop build ships is the committed one with its script allowed by hash', function () {
   var shipped = Policy.byHash(fs.readFileSync(path.join(ROOT, 'write_on.html'), 'utf8'));
-  ['Write_On-ipad-pwa', 'Write_On-ipad-scriptable'].forEach(function (name) {
-    assert.ok(fs.readFileSync(path.join(ROOT, 'dist', name, 'write_on.html'), 'utf8') === shipped, name);
-  });
   var packed = require('@electron/asar').extractFile(path.join(ROOT, 'dist', 'Write_On-win32-x64', 'resources', 'app.asar'), 'write_on.html');
   assert.ok(packed.equals(Buffer.from(shipped)), 'app.asar');
-  assert.match(Policy.META.exec(fs.readFileSync(path.join(ROOT, 'dist', 'Write_On-ipad-pwa', 'index.html'), 'utf8'))[1], /script-src 'self' 'sha256-[^']+' file:;.*img-src 'self'/);
 });
 
 test('Windows Electron package produces valid Write_On.exe PE binary, app.asar, and zip archive', function () {
@@ -191,125 +182,7 @@ test('the committed drawing bundle is what a build from the pinned packages give
   });
 });
 
-test('iPad PWA bundle includes valid PNG icons, manifest, offline SW, zip, and local HTTP server', async function () {
-  var pwaDir = path.join(ROOT, 'dist', 'Write_On-ipad-pwa');
-  var pwaZip = path.join(ROOT, 'dist', 'Write_On-ipad-pwa.zip');
-
-  ['index.html', 'write_on.html', 'manifest.webmanifest', 'sw.js', 'README-iPad.md'].forEach(function (file) {
-    assert.ok(fs.existsSync(path.join(pwaDir, file)), 'Missing iPad PWA file: ' + file);
-  });
-
-  var pwaHtml = fs.readFileSync(path.join(pwaDir, 'index.html'), 'utf8');
-  assert.ok(pwaHtml.includes('<link rel="manifest" href="./manifest.webmanifest"'));
-  assert.ok(pwaHtml.includes('<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png"'));
-  assert.ok(pwaHtml.includes('viewport-fit=cover'));
-  assert.ok(!/<script[^>]+src=/i.test(pwaHtml));
-
-  var manifest = JSON.parse(fs.readFileSync(path.join(pwaDir, 'manifest.webmanifest'), 'utf8'));
-  assert.equal(manifest.display, 'standalone');
-  assert.equal(manifest.short_name, 'Write_On');
-  assert.equal(manifest.icons.length, 3);
-
-  var expectedIcons = [
-    { rel: 'icons/apple-touch-icon.png', size: 180 },
-    { rel: 'icons/icon-192.png', size: 192 },
-    { rel: 'icons/icon-512.png', size: 512 }
-  ];
-  expectedIcons.forEach(function (spec) {
-    var buf = fs.readFileSync(path.join(pwaDir, spec.rel));
-    assert.equal(buf[0], 0x89);
-    assert.equal(buf[1], 0x50);
-    assert.equal(buf[2], 0x4e);
-    assert.equal(buf[3], 0x47);
-    assert.equal(buf.readUInt32BE(16), spec.size, spec.rel + ' PNG width');
-    assert.equal(buf.readUInt32BE(20), spec.size, spec.rel + ' PNG height');
-  });
-
-  // The offline cache is named after the page it holds, so an installed home-screen app takes
-  // each new build on its next launch instead of keeping the first one it cached.
-  var pwaBuilder = require('../scripts/build-ipad-pwa.js');
-  var sw = fs.readFileSync(path.join(pwaDir, 'sw.js'), 'utf8');
-  var drawingSha = require('../drawing/manifest.json').sha256;
-  assert.ok(sw.includes("var CACHE_NAME = '" + pwaBuilder.cacheName(pwaHtml, drawingSha) + "';"), 'sw.js caches under the name of the page and the drawing bundle it holds');
-  assert.notEqual(pwaBuilder.cacheName(pwaHtml, drawingSha), pwaBuilder.cacheName(pwaHtml, 'another'), 'another bundle, another cache');
-  // The drawing bundle ships beside the page and is cached with it, so a drawing opens offline (docs/adr/0044).
-  ['write-on-drawing.js', 'THIRD-PARTY-LICENSES.txt', 'manifest.json'].forEach(function (name) {
-    assert.ok(fs.readFileSync(path.join(pwaDir, 'drawing', name)).equals(fs.readFileSync(path.join(ROOT, 'drawing', name))), 'the PWA holds the committed drawing/' + name);
-  });
-  assert.ok(sw.includes("'./drawing/write-on-drawing.js'"), 'the worker caches the bundle at install');
-  // Its code holds the bundle's address (src/drawings.js) and asks for it when a drawing is opened; no tag does.
-  // Its code also holds the head of a published page as text (the pages' shell, docs/adr/0054): a canonical address and a feed, which load nothing.
-  assert.ok(!/<(?:script|link)[^>]+(?:src|href)=/.test(pwaHtml.replace(/<link[^>]+rel="(?:manifest|icon|apple-touch-icon)"[^>]*>/g, '').replace(/<link rel="(?:canonical|alternate)" /g, '')), 'the page itself never names the bundle in its markup');
-  assert.ok(pwaHtml.includes("'drawing/write-on-drawing.js'"), 'the page asks for the bundle beside it');
-  assert.notEqual(pwaBuilder.cacheName(pwaHtml), pwaBuilder.cacheName(pwaHtml + ' '), 'another page, another cache');
-  assert.equal(manifest.background_color, manifest.theme_color, 'the launch screen and the status bar share the paper colour');
-
-  assert.ok(fs.existsSync(pwaZip), 'Write_On-ipad-pwa.zip must exist');
-  execFileSync('python3', ['-m', 'zipfile', '-t', pwaZip], { stdio: 'pipe' });
-
-  // Test serve-ipad HTTP handler + path traversal defense
-  var serveMod = require('../scripts/serve-ipad.js');
-  var server = serveMod.createIpadServer(pwaDir);
-
-  async function mockFetch(reqUrl) {
-    return new Promise(function (resolve) {
-      var resObj = {
-        statusCode: 0,
-        headers: {},
-        body: Buffer.alloc(0),
-        writeHead: function (code, hdrs) {
-          this.statusCode = code;
-          this.headers = hdrs || {};
-        },
-        end: function (data) {
-          this.body = Buffer.isBuffer(data) ? data : Buffer.from(String(data || ''));
-          resolve(this);
-        }
-      };
-      serveMod.handleIpadRequest(pwaDir, { url: reqUrl }, resObj);
-    });
-  }
-
-  var rootRes = await mockFetch('/');
-  assert.equal(rootRes.statusCode, 200);
-  assert.ok(rootRes.headers['Content-Type'].includes('text/html'));
-
-  var manRes = await mockFetch('/manifest.webmanifest');
-  assert.equal(manRes.statusCode, 200);
-  assert.ok(manRes.headers['Content-Type'].includes('application/manifest+json'));
-
-  var swRes = await mockFetch('/sw.js');
-  assert.equal(swRes.statusCode, 200);
-  assert.equal(swRes.headers['Service-Worker-Allowed'], '/');
-
-  var drawRes = await mockFetch('/drawing/write-on-drawing.js');
-  assert.equal(drawRes.statusCode, 200);
-  assert.ok(drawRes.headers['Content-Type'].includes('application/javascript'));
-
-  var pngRes = await mockFetch('/icons/apple-touch-icon.png');
-  assert.equal(pngRes.statusCode, 200);
-  assert.equal(pngRes.headers['Content-Type'], 'image/png');
-
-  var travRes = await mockFetch('/../package.json');
-  assert.equal(travRes.statusCode, 403);
-
-  try {
-    await new Promise(function (resolve, reject) {
-      server.once('error', reject);
-      server.listen(0, '127.0.0.1', resolve);
-    });
-    var addr = server.address();
-    var httpRes = await fetch('http://127.0.0.1:' + addr.port + '/manifest.webmanifest');
-    assert.equal(httpRes.status, 200);
-    var parsed = await httpRes.json();
-    assert.equal(parsed.short_name, 'Write_On');
-    server.close();
-  } catch (_) {
-    // Handler checks above already verified HTTP serving if sandbox disallows socket listen
-  }
-});
-
-test('Electron Option 2 icons and Serverless iPad Scriptable bundle are built and valid', function () {
+test('Electron Option 2 icons are built and valid', function () {
   var icoPath = path.join(ROOT, 'electron', 'icon.ico');
   var pngPath = path.join(ROOT, 'electron', 'icon.png');
   assert.ok(fs.existsSync(icoPath), 'electron/icon.ico must exist');
@@ -318,20 +191,4 @@ test('Electron Option 2 icons and Serverless iPad Scriptable bundle are built an
   assert.equal(icoBuf.readUInt16LE(0), 0);
   assert.equal(icoBuf.readUInt16LE(2), 1);
   assert.ok(icoBuf.readUInt16LE(4) >= 4, 'ICO should embed >= 4 icon sizes');
-
-  var scrDir = path.join(ROOT, 'dist', 'Write_On-ipad-scriptable');
-  var scrZip = path.join(ROOT, 'dist', 'Write_On-ipad-scriptable.zip');
-  // The Scriptable build is the bare page: no drawing bundle (docs/adr/0044).
-  assert.ok(!fs.existsSync(path.join(scrDir, 'drawing')), 'the Scriptable build ships no drawing bundle');
-  ['Write_On.scriptable', 'Write_On.js', 'Write_On-icon.png', 'write_on.html', 'README-iPad-Scriptable.md'].forEach(function (f) {
-    assert.ok(fs.existsSync(path.join(scrDir, f)), f + ' must exist in Write_On-ipad-scriptable');
-  });
-
-  var scrJson = JSON.parse(fs.readFileSync(path.join(scrDir, 'Write_On.scriptable'), 'utf8'));
-  assert.ok(scrJson && typeof scrJson.script === 'string' && scrJson.script.includes('scriptableAPI'));
-  var scrPng = fs.readFileSync(path.join(scrDir, 'Write_On-icon.png'));
-  assert.equal(scrPng[0], 0x89);
-  assert.equal(scrPng[1], 0x50);
-  assert.ok(fs.existsSync(scrZip), 'Write_On-ipad-scriptable.zip must exist');
-  execFileSync('python3', ['-m', 'zipfile', '-t', scrZip], { stdio: 'pipe' });
 });

@@ -649,7 +649,6 @@
 
   // Boot state for the recovery copy (src/recovery-ui.js, docs/adr/0002-boot-from-the-newer-stored-copy.md).
   var bootLocalDocsRaw = null;
-  var bootFromScriptable = false; // Scriptable's own store is authoritative on the iPad
   // A first run (FW-01, ADR 0067): this boot made the drafts, so the tour and the sample are offered.
   var firstRun = { made: false, sampleId: null };
   // The journeys written on the sample draft open on it, in Review, with nothing offered (tests/helpers/sample-first.js).
@@ -657,17 +656,6 @@
   /** What is stored of the settings: never a credential (src/settings.js). */
   function settingsForPersistence() {
     return Settings.forStorage(state.settings);
-  }
-
-  /** Scriptable's own store on the iPad, where the page runs in it. Resolves to whether it kept the drafts. */
-  function syncScriptableState() {
-    if (!window.scriptableAPI || typeof window.scriptableAPI.saveState !== 'function') return Promise.resolve(false);
-    var kept = { activeDocId: state.activeDocId, docs: state.docs, settings: settingsForPersistence() };
-    try {
-      return Promise.resolve(window.scriptableAPI.saveState(kept)).then(function () { return true; }, function () { return false; });
-    } catch (_) {
-      return Promise.resolve(false); // the bridge itself failed
-    }
   }
 
   /** Remember each draft's text as it is now, so a later save can tell whether it changed. */
@@ -830,8 +818,7 @@
 
     var localOk = windowsUi.storeLocal(payload);
     followReviews();
-    var bridge = syncScriptableState();
-    var idbOk = (await storeRecoveryCopy(payload)) || (!localOk && await bridge);
+    var idbOk = await storeRecoveryCopy(payload);
 
     if (localOk || idbOk) {
       state.saveFailed = false;
@@ -982,17 +969,6 @@
 
   function loadFromStorage() {
     damagedUi.look();
-    var scriptBoot =
-      typeof window !== 'undefined' &&
-      window.__WRITE_ON_SCRIPTABLE_BOOT__ &&
-      typeof window.__WRITE_ON_SCRIPTABLE_BOOT__ === 'object'
-        ? window.__WRITE_ON_SCRIPTABLE_BOOT__
-        : null;
-
-    if (scriptBoot && scriptBoot.settings) {
-      mergeLoadedSettings(scriptBoot.settings);
-    }
-
     loadWritingLog();
     windowsUi.beginSettings();
 
@@ -1003,13 +979,6 @@
       }
     } catch (_) {
       // ignore
-    }
-
-    if (scriptBoot && Array.isArray(scriptBoot.docs) && scriptBoot.docs.length > 0) {
-      state.docs = scriptBoot.docs.map(Core.storedDraft);
-      state.activeDocId = scriptBoot.activeDocId || scriptBoot.docs[0].id;
-      bootFromScriptable = true;
-      return;
     }
 
     try {
@@ -1457,14 +1426,13 @@
   function writeSettings() {
     var rawSet = windowsUi.settingsToStore(settingsForPersistence());
     device.put(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
-    damagedUi.write(STORAGE_SETTINGS_KEY, rawSet); // full or blocked: they stay in this window, and in Scriptable's store
+    damagedUi.write(STORAGE_SETTINGS_KEY, rawSet); // full or blocked: they stay in this window
   }
 
   /** Store the settings and nothing more: for what is kept on this device only and changes nothing on the page (the backup record, ADR 0049). */
   function storeSettings() {
     try {
       writeSettings();
-      syncScriptableState();
     } catch (_) {
       // ignore
     }
@@ -3315,10 +3283,6 @@
       window.electronAPI.openExternal(safeUrl);
       return;
     }
-    if (window.scriptableAPI && typeof window.scriptableAPI.openExternal === 'function') {
-      window.scriptableAPI.openExternal(safeUrl);
-      return;
-    }
     if (typeof window.open === 'function') {
       window.open(safeUrl, '_blank', 'noopener');
     }
@@ -4306,9 +4270,9 @@
     el('skipToPage').addEventListener('click', skipToPage);
     lookUi.buildAppearanceChoices();
     loadFromStorage();
-    windowsUi.begin(bootLocalDocsRaw, bootFromScriptable);
+    windowsUi.begin(bootLocalDocsRaw);
     whoseUi.begin();
-    if (!bootFromScriptable) recoveryUi.begin(bootLocalDocsRaw, firstRun.made);
+    recoveryUi.begin(bootLocalDocsRaw, firstRun.made);
     arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
     // is stored with the settings below, at every launch, so a new writer is never taken for one.
@@ -4348,22 +4312,10 @@
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 
-    if (!bootFromScriptable) {
-      state.recoveryReady = recoveryUi.read();
-      state.recoveryReady.then(offerOnFirstRun, function () {});
-    }
+    state.recoveryReady = recoveryUi.read();
+    state.recoveryReady.then(offerOnFirstRun, function () {});
     state.snapshotsReady = Promise.resolve(state.recoveryReady).then(applySnapshotLimit, applySnapshotLimit);
     state.accountReady = accountUi.startAccount();
-
-    if (
-      typeof navigator !== 'undefined' &&
-      'serviceWorker' in navigator &&
-      document.querySelector('link[rel="manifest"]') &&
-      typeof location !== 'undefined' &&
-      (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
-    ) {
-      navigator.serviceWorker.register('./sw.js').catch(function () {});
-    }
 
     if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
       try {

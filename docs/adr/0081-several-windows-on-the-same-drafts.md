@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 26 December 2026 (stream #188, `two-windows`; settles what ADR 0080 left open).** Nothing new is stored or sent: no new key, no new field, no new format.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the Scriptable build is gone; what is said of its own store below no longer applies.
+
 ## Context
 
 Each window or tab holds every draft in memory, and each save stores all of them, in `localStorage` and in the recovery copy. So the last window to save wrote over the other's words, even in another draft. The settings, stored whole, had the same fault, and so had the sync's books: two windows could send a draft twice, or an older draft over a newer one.

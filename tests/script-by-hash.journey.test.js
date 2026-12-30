@@ -12,8 +12,6 @@ var os = require('node:os');
 var path = require('node:path');
 var pathToFileURL = require('node:url').pathToFileURL;
 var kit = require('./helpers/chromium.js');
-var pwa = require('../scripts/build-ipad-pwa.js');
-var serveIpad = require('../scripts/serve-ipad.js');
 var securityHeaders = require('../server/lib/headers.js').securityHeaders;
 var startServer = require('../server/main.js').start;
 
@@ -94,19 +92,6 @@ test('opened as a file, as the desktop app opens it', function () {
   fs.writeFileSync(path.join(folder, 'write_on.html'), kit.SHIPPED);
   fs.cpSync(DRAWING, path.join(folder, 'drawing'), { recursive: true });
   return runsOnlyItsOwn(pathToFileURL(path.join(folder, 'write_on.html')).href);
-});
-
-test('the iPad’s home-screen app, and the page beside it, as they are served', async function () {
-  var folder = path.join(dir, 'pwa');
-  pwa.writePwaFiles(folder);
-  var server = serveIpad.createIpadServer(folder);
-  var home = 'http://localhost:' + await listening(server) + '/';
-  try {
-    await runsOnlyItsOwn(home);
-    await runsOnlyItsOwn(home + 'write_on.html');
-  } finally {
-    await stopped(server);
-  }
 });
 
 test('a copy whose script was edited by hand starts once its policy says so', async function () {

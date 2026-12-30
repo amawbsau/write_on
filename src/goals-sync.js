@@ -7,7 +7,7 @@
  * device signed in to it follows it, as the AI choice does (src/ai-choice.js): at sign-in the
  * account's goals are applied here, or, when the account has none yet, this device's are sent up; a
  * change made here is sent. Only these fields leave the page; the look and feel and every other
- * setting stay on the device. The offline page, the desktop app and the iPad builds never use this.
+ * setting stay on the device. The offline page and the desktop app never use this.
  * Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {

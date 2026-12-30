@@ -268,7 +268,7 @@ function katexScriptPath() {
   return path.join(rootDir, 'node_modules', 'katex', 'dist', 'katex.min.js');
 }
 
-/** The icon links the standalone page carries in its head (the PWA builds pass their own). */
+/** The icon links the standalone page carries in its head */
 function defaultPwaHead() {
   return [
     '<link id="woFaviconLight" rel="icon" type="image/svg+xml" media="(prefers-color-scheme: light)" href="' + icons.getInlineSvgFaviconDataUri('light') + '" />',
@@ -281,9 +281,8 @@ function defaultPwaHead() {
 /**
  * The standalone page. With options.omitScripts the inline script is left empty, so tests can
  * run each source file under its own name and coverage maps back to src/ (tests/helpers/app-dom.js).
- * options.ownIcons: the page has its icons beside it, and its policy lets them load (page-policy.js).
  */
-function buildHtmlString(pwaHeadHtml, options) {
+function buildHtmlString(options) {
   var omitScripts = Boolean(options && options.omitScripts);
   icons.ensureElectronIcons(path.join(rootDir, 'electron'));
 
@@ -312,13 +311,11 @@ function buildHtmlString(pwaHeadHtml, options) {
     throw new Error('Template is missing inline CSS or JS placeholder markers.');
   }
 
-  var pwaBlock = typeof pwaHeadHtml === 'string' ? pwaHeadHtml : defaultPwaHead();
-
   // Use split/join instead of String.prototype.replace so $& / $1 / $$ patterns in JS/LaTeX stay intact
   var html = template
-    .split('<!--__PWA_HEAD__-->').join(pwaBlock)
+    .split('<!--__PWA_HEAD__-->').join(defaultPwaHead())
     .split('/*__INLINE_CSS__*/').join(css)
-    .split(pagePolicy.MARKER).join(pagePolicy.meta(Boolean(options && options.ownIcons)))
+    .split(pagePolicy.MARKER).join(pagePolicy.meta())
     .split('/*__INLINE_JS__*/').join(combinedJs);
 
   if (/<script[^>]+src\s*=|<link[^>]+href\s*=\s*["']https?:/i.test(html)) {

@@ -50,7 +50,6 @@
     var told = {}; // { id: true }: the drafts kept apart that the writer has been told of
     var owed = false; // a save another window's makes necessary, put off
     var answered = 0; // when the last such save was made
-    var alone = false; // Scriptable: its own store is the drafts
     var localHolds = true;
     var marks = {}; // { id: how the draft was marked when last looked at }
     var open = null; // the draft shown at the last save
@@ -310,7 +309,7 @@
      * could, or wrote there late. `than`: what this window knew there before.
      */
     function keepRecovery(than) {
-      if (alone || app.recoveryUi.isUnread()) return;
+      if (app.recoveryUi.isUnread()) return;
       app.device.update(app.docsKey, function (stored) {
         var raw = read(app.docsKey);
         if (stored === raw) recovery = raw;
@@ -364,7 +363,6 @@
 
     /** Both copies looked at: before a sync, when the writer comes to this window, and when another says that only the recovery copy had room. */
     function look(ev) {
-      if (alone) return Promise.resolve();
       follow();
       if (app.recoveryUi.isUnread()) return Promise.resolve();
       return app.device.get(app.docsKey).then(function (raw) {
@@ -442,7 +440,7 @@
     function storeRecovery(raw) {
       var from = { raw: before.last, now: raw, at: Date.now(), local: before.local };
       return app.device.update(app.docsKey, function (stored) {
-        if (!alone) meetRecovery(stored, from.local, from);
+        meetRecovery(stored, from.local, from);
         return toRecover();
       }).then(sayStored);
     }
@@ -467,11 +465,10 @@
       return wrote;
     }
 
-    /** What this launch found in localStorage; with Scriptable's own store (`own`) what is there is only what the next save replaces. */
-    function begin(found, own) {
-      last = local = own ? read(app.docsKey) : found;
+    /** What this launch found in localStorage. */
+    function begin(found) {
+      last = local = found;
       knownAt = Date.now();
-      alone = own;
       open = state.activeDocId;
     }
 

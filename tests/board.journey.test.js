@@ -22,7 +22,7 @@ var app = kit.hostedApp();
 var PAGE = path.resolve(__dirname, '..', 'write_on.html');
 var FILE = pathToFileURL(PAGE).href;
 var BUNDLE = new URL('drawing/write-on-drawing.js', FILE).href;
-var WHERE = /^The Board opens in the desktop app, the hosted app and the iPad home-screen app\./;
+var WHERE = /^The Board opens in the desktop app and the hosted app\./;
 var AS_WRITTEN = ['Tides', 'The tide was out when we came.', 'The wall', 'Gulls sat along the wall.', 'Nets were drying on it.', 'The boats', 'Two boats were in.'];
 var MOVED = ['Tides', 'The tide was out when we came.', 'The wall', 'Two boats were in.', 'Gulls sat along the wall.', 'Nets were drying on it.', 'The boats'];
 

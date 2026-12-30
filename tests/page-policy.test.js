@@ -1,7 +1,7 @@
 'use strict';
 
 // The policy the page carries (ADR 0084): what it may load, said in the page itself, so the page
-// opened as a file, the desktop app and the iPad builds are held to it as the hosted app is.
+// opened as a file and the desktop app are held to it as the hosted app is.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var crypto = require('node:crypto');
@@ -38,7 +38,7 @@ test('a script is one in the page or one beside it, never one from the web', fun
   assert.deepEqual(policyOf(HTML)['script-src'], ["'self'", "'unsafe-inline'", 'file:']);
 });
 
-test('the policy stands before anything a draft is drawn in, and after the head’s end, where the Scriptable copy adds its own script', function () {
+test('the policy stands before anything a draft is drawn in, and after the head’s end', function () {
   var at = HTML.search(Policy.META);
   assert.ok(at > HTML.indexOf('</head>') && at < HTML.indexOf('<body>'));
   assert.equal(HTML.match(/http-equiv="Content-Security-Policy"/g).length, 1);
@@ -76,8 +76,5 @@ test('the hash stays out of the committed page, where two branches’ scripts ar
 });
 
 test('every build of the page carries it', function () {
-  var homeScreen = build.buildHtmlString('<link rel="manifest" href="./manifest.webmanifest" />', { ownIcons: true });
-  assert.deepEqual(policyOf(homeScreen)['img-src'], ["'self'", 'data:', 'blob:'], 'the home-screen app has icons beside it');
-  assert.deepEqual(policyOf(homeScreen)['manifest-src'], ["'self'"]);
-  assert.match(build.buildHtmlString(undefined, { omitScripts: true }), Policy.META);
+  assert.match(build.buildHtmlString({ omitScripts: true }), Policy.META);
 });

@@ -14264,7 +14264,7 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
   </style>
 </head>
 <!-- What this page may load (docs/adr/0084). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src 'self' blob:; manifest-src 'self'; connect-src https: http:; form-action 'none'; base-uri 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' file:; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; worker-src 'self' blob:; connect-src https: http:; form-action 'none'; base-uri 'none'" />
 <body>
   <!-- All a slow connection shows until the script at the foot of the page has arrived and started
        (styles/boot.css, src/boot.js): words, and nothing to press. The second line comes after a
@@ -17259,7 +17259,7 @@ module.exports = {
  * Text as bytes and bytes as text, one way each (stream #187, slice bytes): UTF-8, base64 and its
  * URL form, base64 data URLs, the CRC-32 checksum and the stored (uncompressed) zip the exports
  * make. On the platform where every place the app runs has it: TextEncoder, atob and btoa exist in
- * the offline page, Electron, the iPad builds, the hosted page and Node.
+ * the offline page, Electron, the hosted page and Node.
  * Pure: bytes and text in, bytes and text out.
  */
 (function (root) {
@@ -17502,8 +17502,7 @@ module.exports = {
  * Write_On network transport (stream #187, core-split; ADR 0040): the one logic module that
  * touches the page's network. An AI provider's request goes through Electron's aiRequest bridge
  * when the desktop app gives one, else fetch. What is sent is the caller's: this module never adds,
- * logs or keeps a header, key or body. It also clears a service worker left over the page on this
- * computer that isn't Write_On's own.
+ * logs or keeps a header, key or body.
  */
 (function (root) {
   'use strict';
@@ -17522,33 +17521,8 @@ module.exports = {
     return { ok: res.ok, status: res.status, text: text };
   }
 
-  var THIS_COMPUTER = ['localhost', '127.0.0.1'];
-
-  /** Whether a worker registration has a hold on the page and none of its workers is `own`. */
-  function isOther(registration, own, pageUrl) {
-    var scripts = [registration.installing, registration.waiting, registration.active].filter(Boolean)
-      .map(function (worker) { return worker.scriptURL; });
-    if (scripts.indexOf(own) !== -1) return false;
-    return pageUrl.indexOf(registration.scope) === 0 ||
-      scripts.some(function (url) { return new URL(url).pathname.toLowerCase() === '/__writeon_proxy'; });
-  }
-
-  /**
-   * Served from this computer (localhost), remove any service worker over the page that isn't Write_On's own,
-   * the home-screen app's sw.js beside it. `workers` is the browser's serviceWorker container, `page` the
-   * page's location. Resolves to whether one was in charge of this page, which is then to be loaded again.
-   */
-  async function removeOtherWorkers(workers, page) {
-    if (!workers || THIS_COMPUTER.indexOf(page.hostname) === -1) return false;
-    var own = new URL('./sw.js', page.href).href;
-    var others = (await workers.getRegistrations()).filter(function (r) { return isOther(r, own, page.href); });
-    var gone = await Promise.all(others.map(function (r) { return r.unregister(); }));
-    return gone.indexOf(true) !== -1 && Boolean(workers.controller) && workers.controller.scriptURL !== own;
-  }
-
   var WriteOnTransport = {
-    aiRequest: aiRequest,
-    removeOtherWorkers: removeOtherWorkers
+    aiRequest: aiRequest
   };
 
   root.WriteOnTransport = WriteOnTransport;
@@ -50325,8 +50299,8 @@ module.exports = {
  * /api/settings/ai), and every device signed in to it follows them: at sign-in the account's choice
  * is applied here, or, when the account has none yet, this device's is sent up; a change made here
  * is sent. So a key kept on the server (src/ai-keys.js) is used on every device without choosing
- * the provider again. Never a key: only the provider and the model leave the page. The offline page,
- * the desktop app and the iPad builds never use this. Pure: the page passes in the API client
+ * the provider again. Never a key: only the provider and the model leave the page. The offline page
+ * and the desktop app never use this. Pure: the page passes in the API client
  * (WriteOnAccount.client).
  */
 (function (root) {
@@ -50420,7 +50394,7 @@ module.exports = {
  * device signed in to it follows it, as the AI choice does (src/ai-choice.js): at sign-in the
  * account's goals are applied here, or, when the account has none yet, this device's are sent up; a
  * change made here is sent. Only these fields leave the page; the look and feel and every other
- * setting stay on the device. The offline page, the desktop app and the iPad builds never use this.
+ * setting stay on the device. The offline page and the desktop app never use this.
  * Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
@@ -50509,7 +50483,7 @@ module.exports = {
  * the latest), and the latest day the goal was celebrated and the recap shown. Since a device only
  * ever sends its own part, nothing is counted twice. Draft ids are this device's; what is sent uses
  * the server's (from the sync book), and a draft not yet synced keeps only its words in the day's
- * total. The offline page, the desktop app and the iPad builds never use this.
+ * total. The offline page and the desktop app never use this.
  * Pure: the page passes in the API client (WriteOnAccount.client).
  */
 (function (root) {
@@ -51669,7 +51643,7 @@ module.exports = {
   // One drawing at most: the hosted app holds a draft's images, all together, to 24 MiB.
   var MAX_BYTES = 2 * 1024 * 1024;
   var BUNDLE = 'drawing/write-on-drawing.js';
-  var WHERE = 'Drawings are made and changed in the desktop app, the hosted app and the iPad home-screen app. This copy of drafti.ng shows them as they are.';
+  var WHERE = 'Drawings are made and changed in the desktop app and the hosted app. This copy of drafti.ng shows them as they are.';
   // Said once when a drawing opens without something it held (docs/adr/0084).
   var LEFT_OUT = 'This drawing held another page, or a picture that is not in the draft. drafti.ng loads neither, so it is left out here. Cancel keeps the drawing as it was; Done keeps it as you see it.';
   var LEFT_OUT_MS = 12000;
@@ -51933,7 +51907,7 @@ module.exports = {
   var NEW_TAG = 'new · not written yet';
   // Said once when a board opens without something it held (docs/adr/0084).
   var LEFT_OUT = 'This board held another page, or a picture that is not in the draft. drafti.ng loads neither, so it is left out here. The stored board stays as it was until you change it.';
-  var WHERE = 'The Board opens in the desktop app, the hosted app and the iPad home-screen app. In this copy of drafti.ng, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
+  var WHERE = 'The Board opens in the desktop app and the hosted app. In this copy of drafti.ng, Tools › Outline & reorder moves paragraphs; a board made elsewhere stays with the draft as it is.';
 
   function heading(id, text, title) {
     return { id: id, kind: 'heading', text: text, title: title, lead: Outline.lead(title), faded: false };
@@ -53082,7 +53056,7 @@ module.exports = {
  * tap brings up the keyboard, so on an iPad the Full screen button keeps working and also says how
  * to get full screen that stays: the home-screen app. Every browser on an iPad is Safari's engine,
  * so the tip goes by the device. iPadOS reports a Mac (`MacIntel`) with touch points; older iPads
- * name themselves in the user agent. The home-screen app, Scriptable and the desktop app get no tip.
+ * name themselves in the user agent. The home-screen app and the desktop app get no tip.
  */
 (function (root) {
   'use strict';
@@ -53095,12 +53069,12 @@ module.exports = {
   }
 
   function apart(env) {
-    return Boolean(env.scriptable || env.electron || env.standaloneDisplay);
+    return Boolean(env.electron || env.standaloneDisplay);
   }
 
   /**
    * The tip to show as the Full screen button is pressed, or null. `env` is
-   * { navigator, standaloneDisplay, scriptable, electron }; `entering` is true unless the press
+   * { navigator, standaloneDisplay, electron }; `entering` is true unless the press
    * leaves full screen.
    */
   function tip(env, entering) {
@@ -74435,7 +74409,6 @@ module.exports = {
     var told = {}; // { id: true }: the drafts kept apart that the writer has been told of
     var owed = false; // a save another window's makes necessary, put off
     var answered = 0; // when the last such save was made
-    var alone = false; // Scriptable: its own store is the drafts
     var localHolds = true;
     var marks = {}; // { id: how the draft was marked when last looked at }
     var open = null; // the draft shown at the last save
@@ -74695,7 +74668,7 @@ module.exports = {
      * could, or wrote there late. `than`: what this window knew there before.
      */
     function keepRecovery(than) {
-      if (alone || app.recoveryUi.isUnread()) return;
+      if (app.recoveryUi.isUnread()) return;
       app.device.update(app.docsKey, function (stored) {
         var raw = read(app.docsKey);
         if (stored === raw) recovery = raw;
@@ -74749,7 +74722,6 @@ module.exports = {
 
     /** Both copies looked at: before a sync, when the writer comes to this window, and when another says that only the recovery copy had room. */
     function look(ev) {
-      if (alone) return Promise.resolve();
       follow();
       if (app.recoveryUi.isUnread()) return Promise.resolve();
       return app.device.get(app.docsKey).then(function (raw) {
@@ -74827,7 +74799,7 @@ module.exports = {
     function storeRecovery(raw) {
       var from = { raw: before.last, now: raw, at: Date.now(), local: before.local };
       return app.device.update(app.docsKey, function (stored) {
-        if (!alone) meetRecovery(stored, from.local, from);
+        meetRecovery(stored, from.local, from);
         return toRecover();
       }).then(sayStored);
     }
@@ -74852,11 +74824,10 @@ module.exports = {
       return wrote;
     }
 
-    /** What this launch found in localStorage; with Scriptable's own store (`own`) what is there is only what the next save replaces. */
-    function begin(found, own) {
-      last = local = own ? read(app.docsKey) : found;
+    /** What this launch found in localStorage. */
+    function begin(found) {
+      last = local = found;
       knownAt = Date.now();
-      alone = own;
       open = state.activeDocId;
     }
 
@@ -74974,7 +74945,7 @@ module.exports = {
  * and taken where it holds the newer words. Until it has been read nothing is written over it: saves
  * go to the first copy (localStorage) alone, dated so that the next launch still knows the recovery
  * copy is unread; the read is tried again, and the writer is told. Once read, what was written
- * meanwhile and what was stored are both kept. It also clears a service worker that isn't Write_On's.
+ * meanwhile and what was stored are both kept.
  * A UI part (ADR 0037): app.js builds the app context and calls install(app) once.
  */
 (function (root) {
@@ -74996,15 +74967,7 @@ module.exports = {
     damaged: 'The second copy of your drafts on this device is damaged and can’t be read. It is left as it is, and what you write is saved in the first copy, until you choose to use these drafts for both.'
   };
 
-  /** Served from this computer, the page runs under no service worker but Write_On's own (transport.js). */
-  function dropOtherWorkers() {
-    root.WriteOnTransport.removeOtherWorkers(navigator.serviceWorker, location).then(function (loadAgain) {
-      if (loadAgain) location.reload();
-    }).catch(function () {}); // a browser that won't list its workers: nothing to remove
-  }
-
   function install(app) {
-    dropOtherWorkers();
     var state = app.state;
     var unread = false;
     var bootRaw = null; // localStorage's drafts as this launch found them
@@ -76772,7 +76735,7 @@ module.exports = {
      * PDF on the hosted app (writing help 14d; docs/adr/0006, "PDF from LaTeX"): signed in, and only
      * while GET /api/pdf says a compile worker answers, File offers PDF beside the LaTeX exports. The
      * page sends the same export (the .tex, or the zip with images/) and saves the PDF it gets back.
-     * Opened as a file, signed out, or as the desktop or iPad build, none of it shows or is asked.
+     * Opened as a file, signed out, or as the desktop app, none of it shows or is asked.
      */
     var pdfOffer = { userId: null, available: false };
 
@@ -77155,7 +77118,7 @@ module.exports = {
     /** What the iPad full-screen tip goes by (src/full-screen.js): the browser, and which build this is. */
     function fullScreenEnv() {
       var standalone = typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches;
-      return { navigator: window.navigator, standaloneDisplay: standalone, scriptable: Boolean(window.scriptableAPI), electron: Boolean(window.electronAPI) };
+      return { navigator: window.navigator, standaloneDisplay: standalone, electron: Boolean(window.electronAPI) };
     }
 
     /**
@@ -83564,7 +83527,6 @@ module.exports = {
 
   // Boot state for the recovery copy (src/recovery-ui.js, docs/adr/0002-boot-from-the-newer-stored-copy.md).
   var bootLocalDocsRaw = null;
-  var bootFromScriptable = false; // Scriptable's own store is authoritative on the iPad
   // A first run (FW-01, ADR 0067): this boot made the drafts, so the tour and the sample are offered.
   var firstRun = { made: false, sampleId: null };
   // The journeys written on the sample draft open on it, in Review, with nothing offered (tests/helpers/sample-first.js).
@@ -83572,17 +83534,6 @@ module.exports = {
   /** What is stored of the settings: never a credential (src/settings.js). */
   function settingsForPersistence() {
     return Settings.forStorage(state.settings);
-  }
-
-  /** Scriptable's own store on the iPad, where the page runs in it. Resolves to whether it kept the drafts. */
-  function syncScriptableState() {
-    if (!window.scriptableAPI || typeof window.scriptableAPI.saveState !== 'function') return Promise.resolve(false);
-    var kept = { activeDocId: state.activeDocId, docs: state.docs, settings: settingsForPersistence() };
-    try {
-      return Promise.resolve(window.scriptableAPI.saveState(kept)).then(function () { return true; }, function () { return false; });
-    } catch (_) {
-      return Promise.resolve(false); // the bridge itself failed
-    }
   }
 
   /** Remember each draft's text as it is now, so a later save can tell whether it changed. */
@@ -83745,8 +83696,7 @@ module.exports = {
 
     var localOk = windowsUi.storeLocal(payload);
     followReviews();
-    var bridge = syncScriptableState();
-    var idbOk = (await storeRecoveryCopy(payload)) || (!localOk && await bridge);
+    var idbOk = await storeRecoveryCopy(payload);
 
     if (localOk || idbOk) {
       state.saveFailed = false;
@@ -83897,17 +83847,6 @@ module.exports = {
 
   function loadFromStorage() {
     damagedUi.look();
-    var scriptBoot =
-      typeof window !== 'undefined' &&
-      window.__WRITE_ON_SCRIPTABLE_BOOT__ &&
-      typeof window.__WRITE_ON_SCRIPTABLE_BOOT__ === 'object'
-        ? window.__WRITE_ON_SCRIPTABLE_BOOT__
-        : null;
-
-    if (scriptBoot && scriptBoot.settings) {
-      mergeLoadedSettings(scriptBoot.settings);
-    }
-
     loadWritingLog();
     windowsUi.beginSettings();
 
@@ -83918,13 +83857,6 @@ module.exports = {
       }
     } catch (_) {
       // ignore
-    }
-
-    if (scriptBoot && Array.isArray(scriptBoot.docs) && scriptBoot.docs.length > 0) {
-      state.docs = scriptBoot.docs.map(Core.storedDraft);
-      state.activeDocId = scriptBoot.activeDocId || scriptBoot.docs[0].id;
-      bootFromScriptable = true;
-      return;
     }
 
     try {
@@ -84372,14 +84304,13 @@ module.exports = {
   function writeSettings() {
     var rawSet = windowsUi.settingsToStore(settingsForPersistence());
     device.put(STORAGE_SETTINGS_KEY, rawSet).catch(function () {});
-    damagedUi.write(STORAGE_SETTINGS_KEY, rawSet); // full or blocked: they stay in this window, and in Scriptable's store
+    damagedUi.write(STORAGE_SETTINGS_KEY, rawSet); // full or blocked: they stay in this window
   }
 
   /** Store the settings and nothing more: for what is kept on this device only and changes nothing on the page (the backup record, ADR 0049). */
   function storeSettings() {
     try {
       writeSettings();
-      syncScriptableState();
     } catch (_) {
       // ignore
     }
@@ -86230,10 +86161,6 @@ module.exports = {
       window.electronAPI.openExternal(safeUrl);
       return;
     }
-    if (window.scriptableAPI && typeof window.scriptableAPI.openExternal === 'function') {
-      window.scriptableAPI.openExternal(safeUrl);
-      return;
-    }
     if (typeof window.open === 'function') {
       window.open(safeUrl, '_blank', 'noopener');
     }
@@ -87221,9 +87148,9 @@ module.exports = {
     el('skipToPage').addEventListener('click', skipToPage);
     lookUi.buildAppearanceChoices();
     loadFromStorage();
-    windowsUi.begin(bootLocalDocsRaw, bootFromScriptable);
+    windowsUi.begin(bootLocalDocsRaw);
     whoseUi.begin();
-    if (!bootFromScriptable) recoveryUi.begin(bootLocalDocsRaw, firstRun.made);
+    recoveryUi.begin(bootLocalDocsRaw, firstRun.made);
     arrivalUi.read(); // what a link asked for, and its parameters out of the address (ADR 0072)
     // A writer who never chose a view is told once that it is now Write (F6, ADR 0067); the flag
     // is stored with the settings below, at every launch, so a new writer is never taken for one.
@@ -87263,22 +87190,10 @@ module.exports = {
     // The page is drawn: the stylesheet's stand-ins for the phone's bars give way (slice DR1).
     document.documentElement.setAttribute('data-booted', 'true');
 
-    if (!bootFromScriptable) {
-      state.recoveryReady = recoveryUi.read();
-      state.recoveryReady.then(offerOnFirstRun, function () {});
-    }
+    state.recoveryReady = recoveryUi.read();
+    state.recoveryReady.then(offerOnFirstRun, function () {});
     state.snapshotsReady = Promise.resolve(state.recoveryReady).then(applySnapshotLimit, applySnapshotLimit);
     state.accountReady = accountUi.startAccount();
-
-    if (
-      typeof navigator !== 'undefined' &&
-      'serviceWorker' in navigator &&
-      document.querySelector('link[rel="manifest"]') &&
-      typeof location !== 'undefined' &&
-      (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')
-    ) {
-      navigator.serviceWorker.register('./sw.js').catch(function () {});
-    }
 
     if (window.electronAPI && typeof window.electronAPI.windowAction === 'function') {
       try {

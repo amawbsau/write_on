@@ -277,7 +277,7 @@ test('a copy of the app without the bundle shows the figure and says where drawi
   assert.equal(ctx.doc.body.classList.contains('wo-drawing-open'), false);
   assert.equal(bundleScript(ctx), null, 'the failed script is taken away, so another try asks again');
   assert.deepEqual(toasts(ctx).slice(-1), [Drawings.WHERE]);
-  assert.match(Drawings.WHERE, /made and changed in the desktop app, the hosted app and the iPad home-screen app/);
+  assert.match(Drawings.WHERE, /made and changed in the desktop app and the hosted app/);
 
   ctx.App.openImagePopover(made.blockId, figure);
   assert.equal(shown(ctx, 'imgEditDrawingBtn'), true, 'the page knows a drawing without the bundle');

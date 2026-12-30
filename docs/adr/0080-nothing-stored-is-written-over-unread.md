@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 26 December 2026 (stream #188, `failed-reads`; amends ADR 0002 and ADR 0009).** Nothing new is stored: no new key, no new field.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the Scriptable build is gone, and with it decision 8 and what is said of it below. The rest stands.
+
 ## Context
 
 The page's one way of reading IndexedDB answered null both for "nothing stored" and for an open or a read that failed. What came after took the null for "nothing there" and wrote over it. Reproduced on `main`:
