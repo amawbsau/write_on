@@ -1,7 +1,7 @@
 /*
  * Write_On network transport (stream #187, core-split; ADR 0040): the one logic module that
  * touches the page's network. An AI provider's request goes through Electron's aiRequest bridge
- * when the desktop app gives one, else fetch; a publishing request (Ghost, LinkedIn) through a
+ * when the desktop app gives one, else fetch; a publishing request (unused since posting was cut, docs/CUT.md; it goes with the relay) through a
  * transport the caller passes, Electron's or Scriptable's httpRequest bridge, else fetch, with a
  * proxy URL the writer set or, served over http(s), the local relay at /__writeon_proxy.
  * What is sent is the caller's: this module never adds, logs or keeps a header, key or body.

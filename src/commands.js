@@ -72,7 +72,7 @@
     command('file.print', 'Actions', 'Print…', [], { run: 'print', words: 'paper printer pdf', desktopKeys: ['Mod+P'] }),
     command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E', menu: 'Markdown (.md)' }),
     command('export.copy', 'Actions', 'Copy as Markdown', ['menuCopyCleanMd'], { words: 'clipboard' }),
-    command('export.linkedin', 'Actions', 'Copy for LinkedIn', ['menuCopyLinkedin'], { words: 'clipboard post share text' }),
+    command('export.linkedin', 'Actions', 'Copy for LinkedIn', ['menuCopyLinkedin'], { words: 'clipboard post share social paste update feed' }), // longer than Copy link's, which "copy link" should find first
     command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx'], { menu: 'Word (.docx)' }),
     command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex'], { menu: 'LaTeX (.tex)' }),
     command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin', menu: 'LaTeX, Tufte book (.tex)' }),

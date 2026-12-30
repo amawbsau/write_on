@@ -198,7 +198,7 @@ function sectionList(page) {
     try {
       var list = await sectionList(s.page);
       assert.equal(list.face, 'list', 'Settings opens on its list of sections');
-      assert.equal(list.count, 8, 'all eight');
+      assert.equal(list.count, 7, 'all seven');
       assert.equal(list.lefts.length, 1, 'one under another');
       assert.equal(list.allInSight, true, 'every section is in sight');
       assert.equal(list.scrollsSideways, false, 'nothing scrolls sideways');

@@ -3907,7 +3907,7 @@ html[data-theme="jason-midnight"] .wo-alt-popover.is-shorter .wo-alt-more {
   font-weight: 700;
 }
 
-/* Dialogs: the modal shell, the command palette, Settings, Publish Studio and Blind Settle. */
+/* Dialogs: the modal shell, the command palette, Settings, Publish and Blind Settle. */
 .wo-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -8001,7 +8001,7 @@ html[data-theme="jason-midnight"]:where([data-pointer="touch"]) #overflowList .w
  * Midnight blue, slice 15c: the sidebar headings in a handwritten script (Caveat, SIL OFL 1.1,
  * in fonts.css), short hints at the sidebars' feet, and in focus mode the reference's icons:
  * the marks and M↓ at the top centre, the keyboard (the palette) at the top right, save, open
- * and LinkedIn at the foot's left. The count line and the icons sit over open sidebars.
+ * at the foot's left. The count line and the icons sit over open sidebars.
  * ------------------------------------------------------------------------*/
 .wo-mid-views,
 .wo-mid-foot,
@@ -8693,7 +8693,7 @@ html[data-theme="jason-midnight"] #draftsSidebar .wo-drawer-header {
 }
 
 /* U16: the same rule for the foot and the dock. With a sidebar open on the left, the foot's icons
- * (save, open, LinkedIn) start 22.5 px in from its edge, as they do from the window's. With
+ * (save, open) start 22.5 px in from its edge, as they do from the window's. With
  * Overflow or the Lab open on the right, the XYZ box and the keyboard stand 22.5 px in from its
  * edge. Below 961 px, where the page doesn't narrow beside a sidebar, the dock's Library moves left
  * with them, and LAB centres in the room either sidebar leaves. */
@@ -10155,7 +10155,7 @@ html:is([data-theme="fizzy-light"], [data-theme="fizzy-dark"])[data-pointer="tou
   min-width: 0;
 }
 
-/* Channel previews (issue #42, CM8) in Publish Studio: each place's cut-off, with counts. Text in
+/* Channel previews (issue #42, CM8) in Publish: each place's cut-off, with counts. Text in
    full ink: the muted ink is under 4.5:1 in Midnight. */
 .wo-preview-panel {
   padding: 10px 18px;
@@ -17501,7 +17501,7 @@ module.exports = {
 /*
  * Write_On network transport (stream #187, core-split; ADR 0040): the one logic module that
  * touches the page's network. An AI provider's request goes through Electron's aiRequest bridge
- * when the desktop app gives one, else fetch; a publishing request (Ghost, LinkedIn) through a
+ * when the desktop app gives one, else fetch; a publishing request (unused since posting was cut, docs/CUT.md; it goes with the relay) through a
  * transport the caller passes, Electron's or Scriptable's httpRequest bridge, else fetch, with a
  * proxy URL the writer set or, served over http(s), the local relay at /__writeon_proxy.
  * What is sent is the caller's: this module never adds, logs or keeps a header, key or body.
@@ -35965,7 +35965,7 @@ module.exports = {
     command('file.print', 'Actions', 'Print…', [], { run: 'print', words: 'paper printer pdf', desktopKeys: ['Mod+P'] }),
     command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E', menu: 'Markdown (.md)' }),
     command('export.copy', 'Actions', 'Copy as Markdown', ['menuCopyCleanMd'], { words: 'clipboard' }),
-    command('export.linkedin', 'Actions', 'Copy for LinkedIn', ['menuCopyLinkedin'], { words: 'clipboard post share text' }),
+    command('export.linkedin', 'Actions', 'Copy for LinkedIn', ['menuCopyLinkedin'], { words: 'clipboard post share social paste update feed' }), // longer than Copy link's, which "copy link" should find first
     command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx'], { menu: 'Word (.docx)' }),
     command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex'], { menu: 'LaTeX (.tex)' }),
     command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin', menu: 'LaTeX, Tufte book (.tex)' }),
@@ -43167,7 +43167,7 @@ module.exports = {
     return n === 1 ? '1 thing is still open in this draft.' : n + ' things are still open in this draft.';
   }
 
-  /** Publish Studio's line above Send (DR5): "4 things still open", or nothing when all is settled. */
+  /** Publish's line above its button (DR5): "4 things still open", or nothing when all is settled. */
   function line(items) {
     var n = items.length;
     if (!n) return '';

@@ -12,7 +12,9 @@ async function signedIn(page) {
     var request = route.request();
     var url = new URL(request.url());
     var answer = await server.fetch(url.pathname + url.search, { method: request.method(), headers: request.headers(), body: request.postData() || undefined });
-    await route.fulfill({ status: answer.status, contentType: 'application/json', body: await answer.text() });
+    // What the stand-in doesn't have (server PDFs) is answered as holding nothing, so no page logs a failed request.
+    var missing = answer.status === 404;
+    await route.fulfill({ status: missing ? 200 : answer.status, contentType: 'application/json', body: missing ? '{}' : await answer.text() });
   });
   return server;
 }

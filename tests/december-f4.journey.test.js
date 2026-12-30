@@ -361,9 +361,10 @@ test('at 1440 px with reduced motion: the bar is hidden at once, with no fade (F
   assert.equal(await resting(page), true);
   var look = await barLook(page);
   assert.ok(parseFloat(look.fade) < 0.001, 'no fade: ' + look.fade); // accessibility.css leaves 0.01 ms
-  assert.deepEqual([look.title, look.publish, look.library], [0.5, 0, 0], 'the hiding still happens: ' + JSON.stringify(look));
+  assert.deepEqual([look.title, look.settings, look.library], [0.5, 0, 0], 'the hiding still happens: ' + JSON.stringify(look));
   await page.mouse.move(500, 300);
-  assert.equal((await barLook(page)).publish, 1);
+  await settled(page, 'settingsBtn', 1);
+  assert.equal((await barLook(page)).settings, 1);
   assert.deepEqual(t.problems, []);
   await t.context.close();
 });

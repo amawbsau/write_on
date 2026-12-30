@@ -195,7 +195,7 @@ async function visitPlaces(page, look) {
         places.push(name);
         (await s.page.evaluate(SMALL_TARGETS)).forEach(function (t) { small.push(name + ': ' + t); });
       });
-      assert.ok(places.length >= 22, 'every place was visited (' + places.length + '): ' + places.join(', '));
+      assert.ok(places.length >= 19, 'every place was visited (' + places.length + '): ' + places.join(', '));
       assert.deepEqual(small, [], 'targets under 24 px');
       assert.deepEqual(s.errors, []);
     } finally {
@@ -454,7 +454,7 @@ function settingsLook(page) {
       await page.tap('#settingsBackBtn');
       var again = await settingsLook(page);
       assert.equal(again.face, 'list');
-      assert.equal(again.rows.length, 8);
+      assert.equal(again.rows.length, 7);
       assert.equal(again.focus, 'settingsTab-ai', 'the focus is on the row it came from');
 
       // A setting changed in a section is kept as before, and the dialog closes from either face.
@@ -479,7 +479,7 @@ test('ED-12: turned from a phone\'s width to a tablet\'s with the list showing, 
     await page.waitForSelector('#settingsModal:not(.wo-hidden)');
     await page.setViewportSize({ width: 844, height: 390 });
     var look = await settingsLook(page);
-    assert.equal(look.rows.length, 8, 'the list');
+    assert.equal(look.rows.length, 7, 'the list');
     assert.equal(look.panel, 'settingsPanel-appearance', 'and the section beside it');
     assert.equal(look.back, false, 'no Back');
     assert.deepEqual(s.errors, []);

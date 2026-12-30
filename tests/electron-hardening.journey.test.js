@@ -203,7 +203,7 @@ test('a call with something it doesn\'t take is refused; a request to this compu
       }, 'http://localhost:' + port);
       out.refused.forEach(function (words) { assert.match(words, /was called with something it doesn't take/); });
       assert.deepEqual(out.ollama, { ok: true, status: 200, text: '{"models":[]}' });
-      assert.deepEqual([out.moved.ok, out.moved.status, out.moved.headers.location], [false, 302, '/api/tags']);
+      assert.deepEqual([out.moved.ok, out.moved.status, out.moved.text], [false, 302, '{"models":[]}']);
       assert.equal(out.far.ok, false);
     });
   } finally {

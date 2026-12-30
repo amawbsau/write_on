@@ -20,15 +20,17 @@ var DESKTOP = { width: 1280, height: 860 };
 
 
 /** A fresh browser context (its own storage) with the app open; page errors are collected. */
-async function openApp(viewport) {
+async function openApp(viewport, options) {
   var context = await app.browser.newContext({ viewport: viewport || DESKTOP });
   var page = await context.newPage();
   var errors = [];
   page.on('pageerror', function (err) { errors.push(err.message); });
   page.on('console', function (msg) { if (msg.type() === 'error') errors.push(msg.text()); });
+  if (options && options.signedIn) await signedIn(page);
   await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await waitForBoot(page);
+  if (options && options.signedIn) await accountReady(page);
   return { context: context, page: page, errors: errors };
 }
 
@@ -554,7 +556,7 @@ test('File shows open, save, save as and export, and share items only with a sha
   var s = await openApp();
   try {
     assert.deepEqual(await visibleFileMenu(s.page), ['menuOpenMd', 'menuSaveMd', 'menuSaveMdAs', 'menuCopyLink',
-      'menuExportCleanMd', 'menuCopyCleanMd', 'menuExportDocx', 'menuExportLatex',
+      'menuExportCleanMd', 'menuCopyCleanMd', 'menuCopyLinkedin', 'menuExportDocx', 'menuExportLatex',
       'menuExportTufteBook', 'menuExportTufteHandout', 'menuExportHtml', 'menuExportCritic']);
   } finally {
     await s.context.close();
@@ -987,7 +989,7 @@ function settingsGeometry(page) {
     try {
       await clickById(s.page, 'settingsBtn');
       var g = await settingsGeometry(s.page);
-      assert.equal(g.tabs.length, 8, 'Writing, Goals & habits and Checks among them (DR6)');
+      assert.equal(g.tabs.length, 7, 'Writing, Goals & habits and Checks among them (DR6)');
       g.tabs.forEach(function (t, i) { assert.ok(t.width > 0 && t.height >= (viewport === PHONE ? 44 : 28), 'section ' + i + ' is shown: ' + JSON.stringify(t)); });
       if (viewport === PHONE) {
         // A list of rows, every one whole and in sight (ED-12 A, stream #259, replacing DR12's sideways row): each is opened below.
@@ -2027,7 +2029,7 @@ function onScreen(b) {
 }
 
 test('on a phone, the top bar shows the whole title of a short draft and the save status\'s nib, and Publish is in More', async function () {
-  var s = await openApp(PHONE);
+  var s = await openApp(PHONE, { signedIn: true }); // Publish is only there for a signed-in writer
   try {
     await s.page.fill('#docTitleInput', 'A short essay on walking');
     await s.page.keyboard.press('Enter');
@@ -2131,8 +2133,8 @@ test('on a phone, More opens a sheet in five groups (Help since T1) above the bo
     assert.ok(sheet.left >= 0 && sheet.right <= sheet.vw && sheet.top >= 0, 'the sheet fits the screen: ' + JSON.stringify(sheet));
     assert.ok(sheet.bottom <= sheet.barTop, 'the sheet sits above the bottom bar: ' + JSON.stringify(sheet));
     assert.deepEqual(sheet.items, ['write', 'edits', 'review', 'mobileBoardBtn', 'mobileStatsBtn', 'mobileSourceBtn', 'mobileSpineBtn', 'mobileEarBtn',
-      'mobileTimelapseBtn', 'mobileFocusBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileDrawingBtn', 'mobileFileBtn', 'mobileSettingsBtn', 'mobilePublishBtn', 'mobileTourBtn', 'mobileTutorialBtn'],
-    'Overflow and Lab are in the bar, not in More; Publish is in More (slice phone-bar)');
+      'mobileTimelapseBtn', 'mobileFocusBtn', 'mobileImageBtn', 'mobileMathBtn', 'mobileDrawingBtn', 'mobileFileBtn', 'mobileSettingsBtn', 'mobileTourBtn', 'mobileTutorialBtn'],
+    'Overflow and Lab are in the bar, not in More');
     assert.deepEqual(s.errors, []);
   } finally {
     await s.context.close();
@@ -2830,7 +2832,7 @@ test('in all five themes, every text in every section of Settings has a contrast
       await waitForBoot(page);
       await clickById(page, 'settingsBtn');
       var tabs = await page.$$eval('#settingsSections [role="tab"]:not(.wo-hidden)', function (ns) { return ns.map(function (n) { return n.id; }); });
-      assert.ok(tabs.length >= 8, themes[t] + ': every section is visited, Goals & habits and Checks too (DR6)');
+      assert.ok(tabs.length >= 7, themes[t] + ': every section is visited, Goals & habits and Checks too (DR6)');
       var low = [];
       var measured = 0;
       for (var i = 0; i < tabs.length; i += 1) {

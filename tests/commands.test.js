@@ -308,6 +308,11 @@ test('zoom is in the palette only in the desktop window; the palette command and
   assert.equal(off.indexOf('tools.palette'), -1, 'the palette does not list itself');
 });
 
+test('"copy link" still finds the draft\'s link ahead of Copy for LinkedIn', function () {
+  var found = Commands.flatten(Commands.search(Commands.COMMANDS, 'copy link')).map(function (c) { return c.id; });
+  assert.ok(found.indexOf('draft.copyLink') < found.indexOf('export.linkedin'), found.join());
+});
+
 test('"Publish…" keeps its shortcut and is listed only where a draft can be published', function () {
   var publish = Commands.COMMANDS.filter(function (c) { return c.id === 'publish.page'; })[0];
   assert.equal(publish.label, 'Publish…');
