@@ -58,7 +58,6 @@ var BOARD = {
 /** Numbers kept on purpose, as "file selector": why. */
 var KEPT = {
   'dialogs.css .wo-switch': '10px', // half its 20 px height: a switch is round in every theme
-  'dialogs.css .wo-typeface-choice': '0.5rem', // follows the reader's own text size, as its padding does
   'finish.css .wo-toast-stay': '18px', // a toast of several lines: a pill's corner would cut its words
   'lab.css html[data-theme="jason-midnight"] .wo-lab-folded .wo-finding-card': '10px' // Midnight blue's own
 };

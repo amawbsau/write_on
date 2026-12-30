@@ -123,7 +123,6 @@ test('the review\'s labels read as finding 7 asked', function () {
     '>Echoes: a word repeated nearby<', '>Trim preview<', '>Keep phrase<',
     '>Delete paragraph<', '>Copy for LinkedIn</span>'
   ].forEach(function (label) { assert.ok(html.indexOf(label) >= 0, label); });
-  assert.match(html, /<h2 id="publishHeading">Publish<\/h2>/);
 });
 
 test('the sentence-case check flags Title Case and lets proper names and new phrases through', function () {

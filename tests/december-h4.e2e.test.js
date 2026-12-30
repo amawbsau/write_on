@@ -253,20 +253,14 @@ test('deleting the account: the label shows the name to type, a wrong name says 
   await appDom.closeApp(ctx.dom);
 });
 
-test('deleting the account says the pages, index, feed and @name go too, and offers the export inside the confirmation (HO-11)', async function () {
+test('deleting the account says any pages, their index, feed and @name go too, and offers the export inside the confirmation (HO-11)', async function () {
   var server = fakeServer(HAZEL);
-  server.pages.handle = 'hazel';
-  server.pages.list = [
-    { draftId: 'a', slug: 'one', title: 'One', publishedAt: 1, updatedAt: 1, hideFromSearch: false },
-    { draftId: 'b', slug: 'two', title: 'Two', publishedAt: 2, updatedAt: 2, hideFromSearch: false }
-  ];
   var ctx = open(server);
   await ready(ctx);
   await openAccountTab(ctx);
-  await ctx.App.getState().accountPagesReady;
   assert.match(text(ctx, 'settingsPanel-account'), /every draft and version on the server, and your published pages with their index, feed and @name: their addresses stop working at once, and no one, you included, can claim the @name again\./, 'the section says it before the question is asked');
   await click(ctx, 'accountDeleteBtn');
-  assert.equal(text(ctx, 'accountConfirmText'), 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version, and your 2 published pages, your index, its feed and your @name, @hazel: their addresses stop working at once, and no one, you included, can claim the @name again. This can’t be undone.');
+  assert.equal(text(ctx, 'accountConfirmText'), 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version, and any published pages with their index, feed and @name: their addresses stop working at once, and no one, you included, can claim the @name again. This can’t be undone.');
   assert.equal(shown(ctx, 'accountConfirmExportRow'), true);
   var link = $(ctx, 'accountConfirmExport');
   assert.equal(link.textContent, 'Export everything first');
@@ -274,19 +268,6 @@ test('deleting the account says the pages, index, feed and @name go too, and off
   assert.equal(link.hasAttribute('download'), true);
   assert.ok($(ctx, 'accountConfirm').contains(link), 'inside the confirmation');
   assert.match(text(ctx, 'accountConfirmExportRow'), /your pages with their images/);
-
-  // The pages are read as the question is asked: until they come, or if they can't be, it is said without a count.
-  $(ctx, 'accountDeleteBtn').click();
-  assert.match(text(ctx, 'accountConfirmText'), /and any published pages with their index, feed and @name/);
-  $(ctx, 'accountConfirmCancelBtn').click();
-  $(ctx, 'accountNewCodesBtn').click();
-  await settle();
-  assert.match(text(ctx, 'accountConfirmText'), /^Make ten new recovery codes\?/, 'an answer that comes after another question was asked changes nothing');
-  await click(ctx, 'accountConfirmCancelBtn');
-  server.down = true;
-  await click(ctx, 'accountDeleteBtn');
-  assert.match(text(ctx, 'accountConfirmText'), /and any published pages with their index, feed and @name/, 'the pages not read: said without a count');
-  server.down = false;
 
   await click(ctx, 'accountConfirmCancelBtn');
   await click(ctx, 'accountNewCodesBtn');

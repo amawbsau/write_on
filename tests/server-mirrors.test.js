@@ -1,8 +1,8 @@
 'use strict';
 
 // The server stands alone (ADR 0006 §8), so it keeps its own copies of rules the page owns. Each is
-// pinned here against the page's module, as tests/pages.test.js pins the page-address rules: change
-// one side without the other and this fails, instead of every hosted save answering 400.
+// pinned here against the page's module: change one side without the other and this fails, instead
+// of every hosted save answering 400.
 var test = require('node:test');
 var assert = require('node:assert/strict');
 var GoalsSync = require('../src/goals-sync.js');
@@ -41,11 +41,4 @@ test('the AI-choice providers are the page\'s', function () {
 
 test('the history retention ceiling is exported for the fake server to share', function () {
   assert.equal(typeof serverDrafts.RETENTION_MAX_DAYS, 'number');
-});
-
-test('the longest name for a writer\'s pages is the page\'s, and the field takes no more (ADR 0054)', function () {
-  var Pages = require('../src/pages.js');
-  assert.equal(require('../server/lib/pages.js').NAME_MAX, Pages.NAME_MAX);
-  var field = /<input id="pageNameInput"[^>]*maxlength="(\d+)"/.exec(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'template.html'), 'utf8'));
-  assert.equal(Number(field[1]), Pages.NAME_MAX);
 });

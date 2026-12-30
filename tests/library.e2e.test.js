@@ -116,7 +116,7 @@ test('no visible text names the place "Drafts"; the pieces stay drafts', async f
 test('the palette shows the Library in its own group', async function () {
   var ctx = open();
   var Commands = ctx.win.WriteOnCommands;
-  assert.deepEqual(Array.from(Commands.GROUPS), ['Actions', 'Library', 'Settings', 'Publish']);
+  assert.deepEqual(Array.from(Commands.GROUPS), ['Actions', 'Library', 'Settings']);
   var show = Commands.COMMANDS.filter(function (c) { return c.id === 'drafts.show'; })[0];
   assert.equal(show.label, 'Show the Library');
   assert.equal(show.group, 'Library');
