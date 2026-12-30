@@ -32,6 +32,7 @@ var END = '<!-- /write-on-proof -->';
 
 // Each step: a name, the command, and whether a proof may leave it out. Visual needs Chromium's
 // Hunspell dictionary and fonts (npm run setup:visual), so it is optional; the rest are required.
+// A `desktop` step is asked only of a tree that has the desktop app (hasDesktopApp).
 var STEPS = [
   { name: 'lint', cmd: ['npm', 'run', 'lint'] },
   { name: 'coverage', cmd: ['npm', 'run', 'coverage'] },
@@ -39,8 +40,8 @@ var STEPS = [
   { name: 'baseline', cmd: ['npm', 'run', 'baseline'] },
   { name: 'dom', cmd: ['npm', 'run', 'test:dom'] },
   { name: 'browser', cmd: ['npm', 'run', 'test:browser'] },
-  { name: 'electron', cmd: ['npm', 'run', 'test:electron'] },
-  { name: 'package', cmd: ['npm', 'run', 'test:package'] },
+  { name: 'electron', cmd: ['npm', 'run', 'test:electron'], desktop: true },
+  { name: 'package', cmd: ['npm', 'run', 'test:package'], desktop: true },
   { name: 'visual', cmd: ['npm', 'run', 'test:visual'], optional: true }
 ];
 
@@ -60,6 +61,22 @@ function git(args, cwd) {
 /** The tree a commit holds: the same after a rebase or merge that leaves the change alike. */
 function treeOf(rev, cwd) {
   return git(['rev-parse', rev + '^{tree}'], cwd);
+}
+
+/**
+ * Whether the commit's tree has the desktop app: anything at electron/, or the electron dependency.
+ * Either is enough, so both must go before its steps do. Read from the commit itself, never from the
+ * pull request's words.
+ */
+function hasDesktopApp(rev, cwd) {
+  if (git(['ls-tree', '--name-only', rev, '--', 'electron'], cwd)) return true;
+  var pkg = JSON.parse(git(['show', rev + ':package.json'], cwd));
+  return Boolean(Object.assign({}, pkg.dependencies, pkg.devDependencies).electron);
+}
+
+/** The steps a tree is proved by. */
+function stepsFor(desktop) {
+  return STEPS.filter(function (step) { return desktop || !step.desktop; });
 }
 
 /** Whether commit `a` is on `b`'s history (false for a commit this clone doesn't have). */
@@ -195,11 +212,22 @@ function mergeProblems(text, onBase) {
   return [];
 }
 
+/** Why a step's row won't do: a failure always counts; only a step the tree needs must be there and run. */
+function stepProblem(step, text, needed) {
+  var row = new RegExp('^\\| ' + step.name + ' \\| (pass|skipped|\\*\\*FAIL\\*\\*) \\|', 'm').exec(text);
+  if (row && row[1] === '**FAIL**') return 'step ' + step.name + ' failed';
+  if (!needed) return null;
+  if (!row) return 'step ' + step.name + ' is missing';
+  if (row[1] === 'skipped' && !step.optional) return 'step ' + step.name + ' was skipped; it is required';
+  return null;
+}
+
 /**
  * Why a body's proof does not prove this tree (empty when it does). `onBase(sha)` says whether a
  * commit is on the pull request's base branch; a merged proof needs its main commit to be.
+ * `desktop` is hasDesktopApp of the tree: unless it is false, the desktop steps are required.
  */
-function proofProblems(body, tree, onBase) {
+function proofProblems(body, tree, onBase, desktop) {
   var start = body.indexOf(START);
   var end = body.indexOf(END);
   if (start === -1 || end < start) return ['no proof block: run `npm run prove -- --body <file>` and paste the block'];
@@ -208,17 +236,17 @@ function proofProblems(body, tree, onBase) {
   var proved = new RegExp('^tree: `' + SHA + '`', 'm').exec(text);
   if (!proved) problems.push('the proof names no tree');
   else if (proved[1] !== tree) problems.push('the proof is of tree ' + proved[1].slice(0, 12) + ', not this one (' + tree.slice(0, 12) + '): prove again');
+  var needed = stepsFor(desktop !== false);
   STEPS.forEach(function (step) {
-    var row = new RegExp('^\\| ' + step.name + ' \\| (pass|skipped|\\*\\*FAIL\\*\\*) \\|', 'm').exec(text);
-    if (!row) problems.push('step ' + step.name + ' is missing');
-    else if (row[1] === '**FAIL**') problems.push('step ' + step.name + ' failed');
-    else if (row[1] === 'skipped' && !step.optional) problems.push('step ' + step.name + ' was skipped; it is required');
+    var problem = stepProblem(step, text, needed.indexOf(step) !== -1);
+    if (problem) problems.push(problem);
   });
   return problems;
 }
 
-function verify(body, tree, onBase) {
-  var problems = proofProblems(body, tree, onBase);
+function verify(body, rev, onBase) {
+  var tree = treeOf(rev);
+  var problems = proofProblems(body, tree, onBase, hasDesktopApp(rev));
   problems.forEach(function (p) { console.log('Proof: ' + p); });
   console.log(problems.length ? 'Proof check: FAILED' : 'Proof check: passed (tree ' + tree.slice(0, 12) + ')');
   return problems.length ? 1 : 0;
@@ -253,7 +281,8 @@ function mergeForProof(opts) {
 }
 
 function runSteps(opts, cwd) {
-  var steps = STEPS.filter(function (s) { return opts.skip.indexOf(s.name) === -1; });
+  var steps = stepsFor(hasDesktopApp('HEAD', cwd || ROOT))
+    .filter(function (s) { return opts.skip.indexOf(s.name) === -1; });
   var results = steps.map(function (step) {
     console.log('\n=== prove: ' + step.name + ' ===');
     return runStep(step, cwd);
@@ -274,6 +303,11 @@ function proveTree(opts) {
   }
   if (m.contained) return { results: runSteps(opts), skipped: opts.skip };
   try {
+    // The check judges the head's tree, which would ask for steps the merged tree can't run.
+    if (hasDesktopApp('HEAD', ROOT) && !hasDesktopApp('HEAD', m.dir)) {
+      console.error('main has removed the desktop app: merge main, commit and prove again');
+      return { results: [{ name: 'merge-main', ok: false, seconds: 0 }], skipped: [], merged: { main: m.main, tree: m.tree } };
+    }
     var results = install(m.dir, ROOT) ? runSteps(opts, m.dir) : [{ name: 'merge-main', ok: false, seconds: 0 }];
     return { results: results, skipped: opts.skip, merged: { main: m.main, tree: m.tree } };
   } finally {
@@ -313,12 +347,12 @@ function baseCheck(refs) {
 function main(argv) {
   var opts = parseArgs(argv);
   if (opts.repo) gitDir = path.resolve(opts.repo);
-  if (opts.verify) return verify(fs.readFileSync(opts.verify, 'utf8'), treeOf('HEAD'), baseCheck([opts.base || 'origin/main']));
+  if (opts.verify) return verify(fs.readFileSync(opts.verify, 'utf8'), 'HEAD', baseCheck([opts.base || 'origin/main']));
   if (opts.verifyEvent) {
     var event = JSON.parse(fs.readFileSync(opts.verifyEvent, 'utf8'));
     var pr = event.pull_request || {};
     var base = pr.base || {};
-    return verify(pr.body || '', treeOf(pr.head && pr.head.sha ? pr.head.sha : 'HEAD'),
+    return verify(pr.body || '', pr.head && pr.head.sha ? pr.head.sha : 'HEAD',
       baseCheck([base.ref ? 'origin/' + base.ref : '', base.sha]));
   }
   return prove(opts);
@@ -335,6 +369,8 @@ module.exports = {
   install: install,
   removeWorktree: removeWorktree,
   STEPS: STEPS,
+  stepsFor: stepsFor,
+  hasDesktopApp: hasDesktopApp,
   START: START,
   END: END
 };
