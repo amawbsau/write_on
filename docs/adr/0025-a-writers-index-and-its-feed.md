@@ -2,7 +2,7 @@
 
 **Status: accepted, 15 December 2026.** Builds on [ADR 0023](0023-published-pages-are-sanitised-html-served-with-no-script.md) and [ADR 0024](0024-published-pages-images-addresses-and-search.md). The owner's brief (issue #158, "Owner decisions", confirmed 13 December 2026) asks for an optional index page of a writer's published pieces at `/@name` (newest first; title, date, opening line), off until the writer turns it on, with an RSS feed when on; slice PP3 adds that pages hidden from search engines are left out of the feed and the index's sitemap.
 
-**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer publishes pages: the Publish dialog, its preview, the list of pages and their settings, and `src/pages.js`, `pages-ui.js` and `publish-ui.js` are gone. What this says of turning the index on in the app no longer applies. The server still serves what was published, until removal 6 takes its routes; tables and migrations stay.
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer publishes pages: the Publish dialog, its preview, the list of pages and their settings, and `src/pages.js`, `pages-ui.js` and `publish-ui.js` are gone. What this says of turning the index on in the app no longer applies. The server's page routes are cut too (removal 6): nothing published is served. Tables and migrations stay.
 
 **Amended 23 December 2026 (slice H3, stream #259; [ADR 0054](0054-pages-for-readers-and-writers.md)):** the index's heading and title, and the feed's title and description, are the name the writer gave for their pages (`handles.display_name`), their @name when they gave none; and each page links the feed from its head while the index is on.
 

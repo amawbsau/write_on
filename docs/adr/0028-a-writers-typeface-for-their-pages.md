@@ -2,7 +2,7 @@
 
 **Status: accepted, 15 December 2026.** Builds on [ADR 0023](0023-published-pages-are-sanitised-html-served-with-no-script.md), [ADR 0024](0024-published-pages-images-addresses-and-search.md) and [ADR 0025](0025-a-writers-index-and-its-feed.md). Two owner decisions of 15 December 2026, recorded in issue #158 ("Owner decisions"), slice PP5:
 
-**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer publishes pages: the Publish dialog, its preview, the list of pages and their settings, and `src/pages.js`, `pages-ui.js` and `publish-ui.js` are gone. What this says of choosing the typeface in the app no longer applies. The server still serves what was published, until removal 6 takes its routes; tables and migrations stay.
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer publishes pages: the Publish dialog, its preview, the list of pages and their settings, and `src/pages.js`, `pages-ui.js` and `publish-ui.js` are gone. What this says of choosing the typeface in the app no longer applies. The server's page routes are cut too (removal 6): nothing published is served. Tables and migrations stay.
 
 - *The typeface is the writer's setting:* "give the user a setting that they can use, which will persist, regardless of how they use the app to write." Kept with their account on the server, applied to all their pages and their index; the choices are the reader's own serif (today's default) and the app's embedded faces that suit reading, served from the same origin as woff2 under `font-src 'self'`, under their licences (SIL OFL 1.1).
 - *Hidden pages off the index:* "Hidden pages should stay available to the user, but shouldn't be on the index."

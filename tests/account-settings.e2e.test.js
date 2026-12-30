@@ -86,7 +86,7 @@ test('signed in, the Account tab lists the passkeys by dates and links the expor
   assert.equal($(ctx, 'accountExportLink').hasAttribute('download'), true);
   assert.equal($(ctx, 'accountExportLink').textContent, 'Export everything', 'the export holds more than drafts, and its button says so (W14)');
   assert.equal($(ctx, 'accountExportLink').previousElementSibling.textContent,
-    'Every draft kept on the server, with every version, and your published pages with their images, in one file.', 'it says the export holds the pages too (PP4)');
+    'Every draft kept on the server, with every version, and any pages you once published, with their images, in one file.', 'it says the export holds any pages too (PP4)');
   assert.match(ctx.doc.querySelector('[data-account-with="signedIn"]').textContent, /Backups keep it for a while/);
   var order = Array.prototype.map.call(ctx.doc.querySelectorAll('#settingsPanel-account #accountSignOutBtn, #settingsPanel-account #accountSettingsHeading'), function (n) { return n.id; });
   assert.deepEqual(order, ['accountSignOutBtn', 'accountSettingsHeading'], 'Sign out, then the account settings');

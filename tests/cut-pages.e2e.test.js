@@ -68,7 +68,7 @@ test('the account lists no pages and the server is asked nothing of them', async
   }
 });
 
-test('deleting the account still says that published pages go with it, without asking for them', async function () {
+test('deleting the account still says that pages once published go with it, without asking for them', async function () {
   var ctx = await signedIn();
   try {
     byId(ctx, 'settingsBtn').click();
@@ -76,7 +76,7 @@ test('deleting the account still says that published pages go with it, without a
     await tick();
     byId(ctx, 'accountDeleteBtn').click();
     await tick();
-    assert.match(byId(ctx, 'accountConfirmText').textContent, /any published pages with their index, feed and @name: their addresses stop working at once/);
+    assert.match(byId(ctx, 'accountConfirmText').textContent, /any pages you once published/);
     assert.deepEqual(ctx.server.calls.map(function (c) { return c.key; }).filter(function (k) { return /\/api\/pages/.test(k); }), []);
   } finally {
     await appDom.closeApp(ctx.dom);

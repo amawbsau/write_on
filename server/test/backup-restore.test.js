@@ -159,3 +159,27 @@ test('--check says why a backup does not open, and leaves no plain copy behind',
   assert.deepEqual(fs.readdirSync(tmp), [], 'the temporary folder, which is memory in the container, is never used');
   assert.deepEqual(fs.readdirSync(dir), ['write_on.sqlite'], 'no plain copy is left beside the database');
 });
+
+// The page tables are no longer used (docs/CUT.md), but what writers left in them is theirs: a backup carries it.
+test('a backup carries the page tables, and a restore gives back every row', function () {
+  var kept = require('./helpers/kept-pages.js');
+  var openDatabase = require('../lib/db.js').openDatabase;
+  var root = tempDir();
+  var file = path.join(root, 'data', 'write_on.sqlite');
+  var store = openDatabase(file);
+  store.prepare("INSERT INTO users (id, name, admin, created_at) VALUES ('u1', 'Bo', 0, 1)").run();
+  kept.seed(store, 'u1', 'bo');
+  var before = kept.rows(store);
+  store.close();
+  var env = { WRITE_ON_DATA_DIR: path.join(root, 'data'), WRITE_ON_BACKUP_KEYS: h.newKey('b1'), WRITE_ON_BACKUP_DIR: path.join(root, 'b') };
+  var made = backupProgram.run(env, function () {}, new Date());
+  var changed = openDatabase(file);
+  changed.prepare("DELETE FROM users WHERE id = 'u1'").run();
+  changed.close();
+  restoreProgram.run(env, [made.file, '--replace'], function () {});
+  var restored = openDatabase(file);
+  var after = kept.rows(restored);
+  restored.close();
+  assert.deepEqual(after, before);
+  assert.equal(after.pages.length, 2);
+});

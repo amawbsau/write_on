@@ -717,9 +717,9 @@ test('deleting the account: the name to type is in the label, and a wrong one sa
   assert.equal(Account.confirmHint(' Hazel Marsh ', hazel), '');
 });
 
-test('deleting the account says the published pages, their index, feed and @name go too (HO-11)', function () {
-  assert.equal(Account.DELETE_QUESTION, 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version, and any published pages with their index, feed and @name: their addresses stop working at once, and no one, you included, can claim the @name again. This can’t be undone.');
-  assert.match(Account.DELETED, /with its drafts and published pages on the server/);
+test('deleting the account says any pages once published go too, and names no address that is served (HO-11)', function () {
+  assert.equal(Account.DELETE_QUESTION, 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version, and any pages you once published. This can’t be undone.');
+  assert.match(Account.DELETED, /with everything of it on the server/);
 });
 
 /** An API that asks for a passkey again (ADR 0083) until one is used; `finish` is what the check answers. */

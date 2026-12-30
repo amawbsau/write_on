@@ -2,6 +2,8 @@
 
 **Status: decided by Claude, 26 December 2026 (stream #23, `server-hardening-2`), within the review the owner asked for the same day; follows ADR 0083 and amends ADR 0006 (its amendment "PDF from LaTeX"), ADR 0024 (a writer's @names) and ADR 0083 (decision 5).** One migration (19): one table of names, nothing else changed.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): published pages are gone, and nothing claims or changes an @name. The names already held stay, and deleting an account still puts them in `reserved_handles`. The rest stands.
+
 ## Decisions
 
 1. **A deleted writer's @names, the current one and the old, are no one's again**, theirs included. The database writes them to `reserved_handles` itself as the person's row goes, so no way of deleting misses it. The table holds the name alone, in the alphabet's order: not whose it was, or when. Someone who asks for one is told it is taken, as for any other. The page says so before the account is deleted.

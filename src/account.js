@@ -53,7 +53,7 @@
 
   // The field a failure is about (HO-07): the page says it under that field and puts the focus there.
   var FIELDS = { name_required: 'name', code_required: 'code', recovery_failed: 'code' };
-  var DELETED = 'Your account is deleted, with its drafts and published pages on the server. The drafts on this device are still here and belong to no account: the next one to sign in here takes them.';
+  var DELETED = 'Your account is deleted, with everything of it on the server. The drafts on this device are still here and belong to no account: the next one to sign in here takes them.';
 
   /** Only a page served over http or https can be the hosted app; a file never is. */
   function mayBeHosted(protocol) {
@@ -505,8 +505,8 @@
     return String(typed || '').trim() && !namesAccount(typed, user) ? 'Doesn’t match yet' : '';
   }
 
-  // What deleting asks, saying all that goes (HO-11): pages published before the cut are still up (docs/CUT.md).
-  var DELETE_QUESTION = 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version, and any published pages with their index, feed and @name: their addresses stop working at once, and no one, you included, can claim the @name again. This can’t be undone.';
+  // What deleting asks, saying all that goes (HO-11): pages published before the cut are still kept (docs/CUT.md).
+  var DELETE_QUESTION = 'Delete your account? Everything of it on the server goes: your passkeys, every draft and version, and any pages you once published. This can’t be undone.';
 
   function passkeyDetail(item) {
     return 'made ' + day(item.createdAt) + '; ' + (item.usedAt ? 'last used ' + day(item.usedAt) : 'not used yet');

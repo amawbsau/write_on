@@ -2,7 +2,7 @@
 
 **Status: accepted, 24 December 2026.** The owner's decisions HO-12 A, HO-13 A, HO-14 A and HO-17 A on the decisions page of the full review of 23 December 2026 are recorded in stream #259 ("Owner decisions, second round"). Slice H5 brings them. One changes what a publish sends and how the server answers it (a chosen address, taken as asked or refused), one what the server answers a reader who has no page to read; how each is kept safe was left to the slice and is decided here. Amends [ADR 0024](0024-published-pages-images-addresses-and-search.md) (decisions 5 and 6) and [ADR 0023](0023-published-pages-are-sanitised-html-served-with-no-script.md).
 
-**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer publishes pages: the Publish dialog, its preview, the list of pages and their settings, and `src/pages.js`, `pages-ui.js` and `publish-ui.js` are gone. What this says of the address in the app no longer applies. The server still serves what was published, until removal 6 takes its routes; tables and migrations stay.
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer publishes pages: the Publish dialog, its preview, the list of pages and their settings, and `src/pages.js`, `pages-ui.js` and `publish-ui.js` are gone. What this says of the address in the app no longer applies. The server's page routes are cut too (removal 6): nothing published is served. Tables and migrations stay.
 
 **The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer posts to Ghost or LinkedIn. The dialog holds the drafti.ng page alone, so what this says of the tab Publish opens on, and of a connected blog, no longer applies.
 
