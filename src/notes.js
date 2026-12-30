@@ -352,35 +352,90 @@
     return map;
   }
 
+  /** The draft's clean blocks for HTML, apart from the title they open with: { title, blocks }. */
+  function htmlParts(doc, Core) {
+    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'text' });
+    var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
+    var title = docTitle(doc, blocks, plain);
+    return { title: title.text, blocks: blocks.slice(title.start) };
+  }
+
+  /** The words of a line as HTML, pictures as the addresses in `imageUrlMap`: (text) → { html, containsMath }. */
+  function runsWith(Core, renderRuns, imageUrlMap) {
+    var opts = { imageUrlMap: imageUrlMap, parseInlineRuns: Core.parseInlineRuns };
+    return function (t) { return renderRuns(t, opts); };
+  }
+
+  /** Each block as HTML, a list as one: [{ from, html }]. `dress` sees each as soon as it is made. */
+  function htmlPieces(blocks, inline, dress) {
+    var out = [];
+    var i = 0;
+    while (i < blocks.length) {
+      var list = Formats.isItem(blocks[i]) ? Formats.htmlList(blocks, i, inline, '\n') : null;
+      var html = list ? list.text : htmlBlock(blocks[i], inline);
+      out.push({ from: i, html: dress ? dress(html) : html });
+      i = list ? list.next : i + 1;
+    }
+    return out;
+  }
+
   /**
    * The draft's article with its notes in the margin: { title, html }, the title '' when it has none.
    * The HTML export wraps it in a page, its images embedded; a published page (src/pages.js) sends it
    * to the server with `{ keepImageRefs: true }`, its images as the draft's wo-img://id, sent beside it.
    */
   function article(doc, Core, renderRuns, options) {
-    var blocks = Core.resolveCleanBlocks(doc, { keepNotes: true, citations: 'text' });
-    var plain = function (t) { return Core.stripMarkdownFormatting(Core.resolveInlineClean(t)); };
-    var title = docTitle(doc, blocks, plain);
-    blocks = blocks.slice(title.start);
-    var opts = { imageUrlMap: options && options.keepImageRefs ? {} : imageMap(doc), parseInlineRuns: Core.parseInlineRuns };
-    var runs = function (t) { return renderRuns(t, opts).html; };
+    var parts = htmlParts(doc, Core);
+    var blocks = parts.blocks;
+    var render = runsWith(Core, renderRuns, options && options.keepImageRefs ? {} : imageMap(doc));
+    var runs = function (t) { return render(t).html; };
     var counter = { n: 0 };
     var inline = function (t, wide) { return htmlInline(t, runs, counter, wide); };
-    var body = title.text ? ['<h1>' + escapeHtml(title.text) + '</h1>'] : [];
-    var i = 0;
-    while (i < blocks.length) {
-      body = body.concat(fenceEdge(blocks, i, '<div class="fullwidth">', '</div>').filter(Boolean));
-      if (Formats.isItem(blocks[i])) {
-        var list = Formats.htmlList(blocks, i, inline, '\n');
-        body.push(list.text);
-        i = list.next;
-      } else {
-        body.push(htmlBlock(blocks[i], inline));
-        i += 1;
-      }
-    }
+    var body = parts.title ? ['<h1>' + escapeHtml(parts.title) + '</h1>'] : [];
+    htmlPieces(blocks, inline).forEach(function (piece) {
+      body = body.concat(fenceEdge(blocks, piece.from, '<div class="fullwidth">', '</div>').filter(Boolean), piece.html);
+    });
     body = body.concat(fenceEdge(blocks, blocks.length, '', '</div>').filter(Boolean));
-    return { title: title.text, html: body.join('\n') };
+    return { title: parts.title, html: body.join('\n') };
+  }
+
+  /** Ghost's editor drops maths from what is pasted unless it is marked as HTML to keep. */
+  function kept(html) {
+    return '<!--kg-card-begin: html-->\n' + html + '\n<!--kg-card-end: html-->';
+  }
+
+  /**
+   * The draft's body as a blog editor takes it pasted (Copy as HTML): no page, styles or scripts, and
+   * no title, which the blog asks for apart. Side and margin notes are numbered and listed at the end.
+   */
+  function plainHtml(doc, Core, renderRuns) {
+    var render = runsWith(Core, renderRuns, imageMap(doc));
+    var math = false;
+    var runs = function (t) {
+      var made = render(t);
+      math = math || made.containsMath;
+      return made.html;
+    };
+    var dress = function (html) {
+      var out = math ? kept(html) : html;
+      math = false;
+      return out;
+    };
+    var notes = [];
+    var inline = function (t) {
+      return split(t).map(function (seg) {
+        if (seg.kind === 'text') return runs(seg.value);
+        if (seg.kind === 'newthought') return runs(seg.text);
+        notes.push(seg.text);
+        return '<sup>' + notes.length + '</sup>';
+      }).join('');
+    };
+    var body = htmlPieces(htmlParts(doc, Core).blocks, inline, dress).map(function (piece) { return piece.html; });
+    if (notes.length) {
+      var items = notes.map(function (text) { return '<li>' + runs(text) + '</li>'; });
+      body.push('<hr />', dress('<ol>\n' + items.join('\n') + '\n</ol>'));
+    }
+    return body.join('\n');
   }
 
   /**
@@ -441,6 +496,7 @@
     latex: latex,
     tufteLatex: tufteLatex,
     article: article,
+    plainHtml: plainHtml,
     html: html,
     docxRuns: docxRuns,
     docxFootnotesXml: docxFootnotesXml,

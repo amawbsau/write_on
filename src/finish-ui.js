@@ -18,6 +18,7 @@
   var Core = root.WriteOnCore;
   var DraftLists = root.WriteOnDraftLists;
   var Finish = root.WriteOnFinish;
+  var Notes = root.WriteOnNotes;
   var Publish = root.WriteOnPublish;
   var Commands = root.WriteOnCommands;
 
@@ -310,6 +311,10 @@
 
     async function copy(kind, text) {
       await app.writeClipboard(text);
+      return copied(kind, text);
+    }
+
+    function copied(kind, text) {
       app.state.lastExport = { kind: kind, filename: 'clipboard', data: text };
       wentOut({ kind: kind });
       return text;
@@ -325,6 +330,14 @@
     function copyForLinkedin() {
       app.settleTyping();
       return copy('linkedin-copy', Publish.stripLinkedinMentionsForClipboard(Publish.formatDraftForLinkedin(app.activeDoc()).text));
+    }
+
+    /** The draft's body as HTML, for a blog editor: formatted and as its source where the clipboard takes both. */
+    async function copyAsHtml() {
+      app.settleTyping();
+      var html = Notes.plainHtml(app.activeDoc(), Core, Publish.renderHtmlRuns);
+      var both = await app.writeClipboard(html, html);
+      return copied(both ? 'html-copy' : 'html-source-copy', html);
     }
 
     function copyMarkdown() {
@@ -359,6 +372,7 @@
       copyText: copyText,
       copyMarkdown: copyMarkdown,
       copyForLinkedin: copyForLinkedin,
+      copyAsHtml: copyAsHtml,
       dismiss: dismiss
     };
   }

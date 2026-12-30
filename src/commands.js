@@ -63,6 +63,7 @@
     command('export.md', 'Actions', 'Export Markdown (.md)', ['menuExportCleanMd'], { keys: 'Mod+Shift+E' }),
     command('export.copy', 'Actions', 'Copy as Markdown', ['menuCopyCleanMd'], { words: 'clipboard' }),
     command('export.linkedin', 'Actions', 'Copy for LinkedIn', ['menuCopyLinkedin'], { words: 'clipboard post share social paste update feed' }), // longer than Copy link's, which "copy link" should find first
+    command('export.htmlCopy', 'Actions', 'Copy as HTML', ['menuCopyHtml'], { words: 'clipboard ghost blog paste' }),
     command('export.docx', 'Actions', 'Export Word (.docx)', ['menuExportDocx']),
     command('export.latex', 'Actions', 'Export LaTeX (.tex)', ['menuExportLatex']),
     command('export.tufteBook', 'Actions', 'Export LaTeX, Tufte book (.tex)', ['menuExportTufteBook'], { words: 'side notes margin' }),

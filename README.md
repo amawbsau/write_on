@@ -87,6 +87,7 @@ drafti.ng stores working state in plain, human-readable Markdown:
 Under **File & Export**:
 - **Clean Markdown (`.md`)** / **Copy Clean Markdown**
 - **Copy for LinkedIn** — the text as a LinkedIn post takes it (no markup; a link as its words and address), on the clipboard to paste there. drafti.ng posts nothing anywhere itself
+- **Copy as HTML** — the article's body for a blog editor such as Ghost: headings, emphasis, lists, links, quotations, code, tables and pictures, with no page or styles round it and no title (the blog asks for that apart). Side and margin notes are numbered and listed at the end. It goes on the clipboard formatted, to paste into the editor, and as its source, to paste into an HTML box; where a browser takes only text, the source alone. Nothing is sent
 - **Microsoft Word (`.docx`)** — genuine OOXML package generated offline (headings, bold, italic, code, links, blockquotes, bullet & numbered lists)
 - **LaTeX (`.tex`)** — clean, compilable `article` document with full special-character escaping; notes become footnotes
 - **LaTeX, Tufte book** and **LaTeX, Tufte handout (`.tex`)** — `tufte-book` / `tufte-handout`, with `\sidenote`, `\marginnote`, `\newthought` and the `fullwidth` environment

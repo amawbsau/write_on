@@ -49,7 +49,7 @@ test('where a draft went, in words, for every way out the app has', function () 
     docx: 'saved as Word', 'clean-md': 'saved as Markdown', html: 'saved as HTML', tex: 'saved as LaTeX',
     'tex-tufte-book': 'saved as LaTeX', 'tex-tufte-handout': 'saved as LaTeX', 'critic-md': 'saved as CriticMarkup',
     pdf: 'saved as PDF', 'share-docx': 'shared as Word', 'share-clean-md': 'shared as Markdown',
-    'copy-text': 'copied as text', 'clean-md-copy': 'copied as Markdown', 'linkedin-copy': 'copied for LinkedIn',
+    'copy-text': 'copied as text', 'clean-md-copy': 'copied as Markdown', 'linkedin-copy': 'copied for LinkedIn', 'html-copy': 'copied as HTML', 'html-source-copy': 'copied as HTML source',
     linkedin: 'posted to LinkedIn', ghost: 'published to your blog', page: 'published as a drafti.ng page'
   };
   Object.keys(said).forEach(function (kind) { assert.equal(Finish.where(kind), said[kind], kind); });
