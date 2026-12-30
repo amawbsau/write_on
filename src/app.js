@@ -3548,6 +3548,10 @@
       closeAllPopoversExcept(null);
       return finishUi.copyForLinkedin();
     }));
+    el('menuCopyHtml').addEventListener('click', exportAfterCheck(function () {
+      closeAllPopoversExcept(null);
+      return finishUi.copyAsHtml();
+    }));
     [['menuPdfArticle', 'article'], ['menuPdfTufteBook', 'book'], ['menuPdfTufteHandout', 'handout']].forEach(function (pair) {
       el(pair[0]).addEventListener('click', exportAfterCheck(function () { return exportPdfFile(pair[1]); }));
     });

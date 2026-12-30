@@ -34,6 +34,8 @@
     'copy-text': ['Copied', 'copied as text'],
     'clean-md-copy': ['Copied', 'copied as Markdown'],
     'linkedin-copy': ['Copied', 'copied for LinkedIn'],
+    'html-copy': ['Copied', 'copied as HTML'],
+    'html-source-copy': ['Copied', 'copied as HTML source'],
     linkedin: ['Posted to', 'posted to LinkedIn'],
     ghost: ['Published to', 'published to your blog'],
     page: ['Published as', 'published as a drafti.ng page']

@@ -41,17 +41,34 @@
 
     /* ---- The clipboard ---- */
 
-    /** Text put on the clipboard by the app: what was kept of the last copy goes. */
-    async function writeClipboard(text) {
+    /** The words as HTML and as plain text together; false where the browser has no such clipboard or refuses. */
+    async function writeBoth(html, val) {
+      try {
+        await navigator.clipboard.write([new window.ClipboardItem({
+          'text/html': new Blob([html], { type: 'text/html' }),
+          'text/plain': new Blob([val], { type: 'text/plain' })
+        })]);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    /**
+     * Text put on the clipboard by the app: what was kept of the last copy goes. Given `html`, that goes
+     * with it where the browser takes both; true when it did.
+     */
+    async function writeClipboard(text, html) {
       var val = String(text === null || text === undefined ? '' : text);
       kept = null;
       state.internalClipboard = val; // for readClipboard, where the browser refuses
+      if (html && await writeBoth(html, val)) return true;
       try {
         if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') await navigator.clipboard.writeText(val);
       } catch (_) {
         // the browser refuses: a paste from the menu still has it
       }
-      return true;
+      return false;
     }
 
     async function readClipboard() {
