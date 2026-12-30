@@ -92,7 +92,6 @@ async function everyLabel() {
   var ctx = appDom.open();
   var win = ctx.win;
   var doc = win.document;
-  var App = win.WriteOnApp;
   var seen = labels(doc);
   doc.getElementById('toolsMenuBtn').click();
   doc.getElementById('fileMenuBtn').click();
@@ -101,12 +100,6 @@ async function everyLabel() {
   seen = seen.concat(labels(doc));
   var editable = doc.querySelector('.wo-block .wo-editable');
   editable.dispatchEvent(new win.MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
-  seen = seen.concat(labels(doc));
-  App.openPublishModal('blog');
-  await settle();
-  seen = seen.concat(labels(doc));
-  App.openPublishModal('linkedin');
-  await settle();
   seen = seen.concat(labels(doc));
   doc.getElementById('settingsBtn').click();
   Array.prototype.forEach.call(doc.querySelectorAll('#settingsSections [role="tab"]'), function (tab) {
@@ -126,9 +119,9 @@ test('every label is in sentence case, names things plainly and never says Settl
 test('the review\'s labels read as finding 7 asked', function () {
   var html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'src', 'template.html'), 'utf8');
   [
-    '>Restore this snapshot<', '>Back to now<', '>Copy as HTML for Ghost<', '>Built-in only (offline)<', '>Load models<',
-    '>Exchange code<', '>Connections only<', '>Echoes: a word repeated nearby<', '>Trim preview<', '>Keep phrase<',
-    '>Delete paragraph<', '>Open Publish<'
+    '>Restore this snapshot<', '>Back to now<', '>Built-in only (offline)<', '>Load models<',
+    '>Echoes: a word repeated nearby<', '>Trim preview<', '>Keep phrase<',
+    '>Delete paragraph<', '>Copy for LinkedIn</span>'
   ].forEach(function (label) { assert.ok(html.indexOf(label) >= 0, label); });
   assert.match(html, /<h2 id="publishHeading">Publish<\/h2>/);
 });

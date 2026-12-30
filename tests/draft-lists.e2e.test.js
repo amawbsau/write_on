@@ -164,15 +164,13 @@ test('the last draft that is not deleted keeps no ×', async function () {
   await appDom.closeApp(ctx.dom);
 });
 
-test('publishing to Ghost offers "Mark as finished?" and never does it by itself', async function () {
+test('a way out offers "Mark as finished" and never does it by itself', async function () {
   var ctx = open();
   seedHarbour(ctx);
   var harbour = ctx.App.getState().docs.filter(function (d) { return d.title === 'Harbour'; })[0];
   ctx.App.switchDraft(harbour.id);
-  ctx.win.WriteOnPublish.publishToBlog = function () {
-    return Promise.resolve({ status: 'published', url: 'https://blog.example/harbour', editorUrl: 'https://blog.example/ghost' });
-  };
-  ctx.doc.getElementById('sendBlogBtn').click();
+  ctx.doc.getElementById('menuCopyLinkedin').click();
+  ctx.doc.getElementById('preflightGoBtn').click(); // the take is still open: Export anyway
   await settle();
   assert.equal(harbour.meta.finished, undefined, 'not by itself');
   toastButton(ctx, 'Mark as finished').click();

@@ -380,33 +380,6 @@ test('a law a week: the note and the switch show the other window’s', async fu
   });
 });
 
-test('LinkedIn contacts: one saved in the other window shows, and both stay', async function () {
-  await two({}, async function (a, b, at) {
-    function add(ctx, name) {
-      byId(ctx, 'liContactNameInput').value = name;
-      byId(ctx, 'liContactUrnInput').value = 'urn:li:person:' + name;
-      click(ctx, byId(ctx, 'liAddContactBtn'));
-    }
-    add(b, 'Ann');
-    await pause();
-    assert.match(byId(a, 'liMentionChips').textContent, /Ann/);
-    add(a, 'Bea');
-    assert.deepEqual(stored(at, 'linkedinContacts').map(function (c) { return c.name; }), ['Ann', 'Bea']);
-  });
-});
-
-test('the Ghost address and the LinkedIn ids: a field typed in one window stays when the other is typed in', async function () {
-  await two({}, async function (a, b, at) {
-    put(b, 'blogSiteUrlInput', 'https://ghost.example', 'input');
-    fire(b, byId(b, 'blogSiteUrlInput'), 'change');
-    await pause();
-    put(a, 'blogProxyUrlInput', 'https://proxy.example', 'input');
-    fire(a, byId(a, 'blogProxyUrlInput'), 'change');
-    var ghost = stored(at, 'ghost');
-    assert.deepEqual([ghost.siteUrl, ghost.proxyUrl, ghost.adminApiKey], ['https://ghost.example', 'https://proxy.example', '']);
-  });
-});
-
 test('Undo of a deleted folder keeps a folder made meanwhile in the other window', async function () {
   await two({ draftFolders: ['Coast', 'Shed'] }, async function (a, b, at) {
     click(a, byId(a, 'draftsMenuBtn'));

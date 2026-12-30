@@ -101,11 +101,11 @@ test('LaTeX: a link is \\href, its address escaped', function () {
   assert.match(tex, /\\usepackage\[hidelinks\]\{hyperref\}/);
 });
 
-test('HTML for the blog: a link is an anchor; an unsafe one is its words alone', function () {
-  var html = Publish.buildGhostPostHtml(Core.parseWorkingMarkdown('# T\n\nRead [the harbour](https://example.com/?a=1&b="2") and [me](javascript:x).'), {});
+test('HTML: a link is an anchor; an unsafe one is its words alone', function () {
+  var html = require('../src/notes.js').html(Core.parseWorkingMarkdown('# T\n\nRead [the harbour](https://example.com/?a=1&b="2") and [me](javascript:x).'), Core, require('../src/publishing.js').renderHtmlRuns);
   assert.match(html, /<a href="https:\/\/example\.com\/\?a=1&amp;b=&quot;2&quot;">the harbour<\/a>/);
   assert.match(html, /and me\./);
-  assert.doesNotMatch(html, /javascript/);
+  assert.doesNotMatch(html, /href="javascript/);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -359,14 +359,6 @@ test('M2: Tufte LaTeX and the HTML page carry the same', function () {
   assert.match(html, /<pre><code class="language-js">if \(a \|\| b\) \{ go\(\); \}\n\n {2}x = `y`;<\/code><\/pre>/);
   assert.match(html, /<ol start="3">\n<li>cast off<\/li>\n<li>haul in\n<ul>\n<li>nets\n<ul>\n<li>floats<\/li>\n<\/ul><\/li>\n<\/ul><\/li>\n<li>come home<\/li>\n<\/ol>/);
   assert.match(html, /Was <s>late<\/s> on time\./);
-});
-
-test('M2: the blog\'s HTML (Ghost) carries code, nested lists with their start, and strikethrough', function () {
-  var html = Publish.buildGhostPostHtml(Core.parseWorkingMarkdown(M2 + '\n\n```\n<b>&</b>\n```'), {});
-  assert.match(html, /<pre><code class="language-js">if \(a \|\| b\) \{ go\(\); \}\n\n {2}x = `y`;<\/code><\/pre>/);
-  assert.match(html, /<pre><code>&lt;b&gt;&amp;&lt;\/b&gt;<\/code><\/pre>/);
-  assert.match(html, /<ol start="3"><li>cast off<\/li><li>haul in<ul><li>nets<ul><li>floats<\/li><\/ul><\/li><\/ul><\/li><li>come home<\/li><\/ol>/);
-  assert.match(html, /<p>Was <s>late<\/s> on time\.<\/p>/);
 });
 
 test('M2: LinkedIn: code keeps its lines, numbered items their numbers, nested items indented; strikethrough is plain words', function () {

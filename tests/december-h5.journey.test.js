@@ -56,12 +56,6 @@ function listed(page) {
   return page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
 }
 
-function shownTab(page) {
-  return page.evaluate(function () {
-    return ['File', 'Blog', 'Linkedin', 'Page'].filter(function (name) { return !document.getElementById('pubPanel' + name).classList.contains('wo-hidden'); }).join('+');
-  });
-}
-
 function colourOf(page, selector) {
   return page.evaluate(function (sel) { return getComputedStyle(document.querySelector(sel)).color; }, selector);
 }
@@ -106,9 +100,6 @@ test('a writer sees and changes a new page\'s address before publishing; Publish
   });
   await page.click('#publishModalBtn');
   await listed(page);
-  assert.equal(await shownTab(page), 'File', 'HO-12: no @name and no page yet, so the first tab (FW-13)');
-  assert.match(await page.getAttribute('#publishModalBtn', 'title'), /^Publish to your blog, LinkedIn or a drafti.ng page/);
-  await page.click('#pubTabPage');
 
   // HO-13: where the page will be, before anything is public.
   assert.equal(await page.locator('#pageNewAddressRow').isVisible(), true);
@@ -161,7 +152,6 @@ test('a writer sees and changes a new page\'s address before publishing; Publish
   });
   await page.click('#publishModalBtn');
   await listed(page);
-  assert.equal(await shownTab(page), 'Page', 'HO-12: an @name and no blog connected');
   assert.equal(await page.inputValue('#pageNewSlugInput'), 'damp-walls-2', 'the address offered is a free one');
   await page.fill('#pageNewSlugInput', 'damp-walls');
   await page.click('#pagePublishBtn');
@@ -172,12 +162,10 @@ test('a writer sees and changes a new page\'s address before publishing; Publish
   assert.equal((await (await w.context.request.get(app.origin + '/api/pages')).json()).pages.length, 1);
   await page.click('#closePublishModalBtn');
 
-  // HO-12: back on the published draft, Publish opens on its page at once.
+  // Back on the published draft, Publish shows its page.
   await page.evaluate(function (id) { window.WriteOnApp.switchDraft(id); }, local);
   await page.click('#publishModalBtn');
-  assert.equal(await shownTab(page), 'Page');
   await listed(page);
-  assert.equal(await shownTab(page), 'Page');
   assert.match(await page.textContent('#pageStatusLine'), /^Published /);
 
   // HO-17: the page's address, the index, its feed and the list's addresses are one colour, the accent.
@@ -211,7 +199,6 @@ test('a writer sees and changes a new page\'s address before publishing; Publish
   assert.ok(arrived, 'the draft came to the second device');
   await other.click('#publishModalBtn');
   await listed(other);
-  assert.equal(await shownTab(other), 'Page', 'HO-12: this draft has a page');
   assert.match(await other.textContent('#pageStatusLine'), /^Published /);
   assert.equal(await other.textContent('#pagePublishBtn'), 'Publish again');
   assert.equal(await other.textContent('#pageAddressLink'), address);

@@ -49,8 +49,8 @@ test('opened as a file, drafts stay on this device and keys in the tab, as befor
   assert.match(words(ctx, 'settingsPanel-drafts'), /^Drafts are saved as you write, on this device only\. A backup is/);
   await openTab(ctx, 'ai');
   var ai = words(ctx, 'settingsPanel-ai');
-  assert.match(ai, /Works 100% offline with built-in rules by default\. Optional API and publishing credentials are kept in memory for this tab only/);
-  assert.match(ai, /Credentials are session-only\. Closing this tab forgets API, Ghost and LinkedIn secrets\./);
+  assert.match(ai, /Works 100% offline with built-in rules by default\. Optional API credentials are kept in memory for this tab only/);
+  assert.match(ai, /Credentials are session-only\. Closing this tab forgets API secrets\./);
   assert.doesNotMatch(ai, /Save to your account/);
   await appDom.closeApp(ctx.dom);
 });

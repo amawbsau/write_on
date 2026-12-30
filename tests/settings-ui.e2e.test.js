@@ -192,7 +192,7 @@ function use(ctx, node, record) {
   return out;
 }
 
-var PANELS = ['appearance', 'writing', 'goals', 'checks', 'ai', 'publishing', 'connections', 'shortcuts', 'drafts', 'account'];
+var PANELS = ['appearance', 'writing', 'goals', 'checks', 'ai', 'connections', 'shortcuts', 'drafts', 'account'];
 
 PANELS.forEach(function (panel) {
   test('every control of the ' + panel + ' section, one at a time', async function () {
@@ -302,26 +302,22 @@ test('Load models and Test connection: what each says, and what it sets', async 
   await close(ctx);
 });
 
-test('the buttons of Settings: typography, forget, full screen, publish, back up, close and done', async function () {
+test('the buttons of Settings: typography, forget, full screen, back up, close and done', async function () {
   var ctx = await open({ settings: { apiKey: 'x', provider: 'openai' } });
   openSettings(ctx);
   var record = recorder(ctx);
   var out = {};
   byId(ctx, 'formatDraftTypographyBtn').click();
   out.typography = record();
-  ['settingApiKey', 'blogApiKeyInput', 'liClientSecretInput', 'liAccessTokenInput'].forEach(function (id) { byId(ctx, id).value = 'secret'; });
+  byId(ctx, 'settingApiKey').value = 'secret';
   ctx.state.settings.apiKey = 'secret';
   byId(ctx, 'forgetCredentialsBtn').click();
-  out.forgot = [record(), ['settingApiKey', 'blogApiKeyInput', 'liClientSecretInput', 'liAccessTokenInput'].map(function (id) { return byId(ctx, id).value; }), ctx.state.settings.apiKey];
+  out.forgot = [record(), [byId(ctx, 'settingApiKey').value], ctx.state.settings.apiKey];
   byId(ctx, 'closeSettingsBtn').click();
   out.closed = appDom.shown(ctx, 'settingsModal');
   openSettings(ctx);
   byId(ctx, 'saveSettingsBtn').click();
   out.done = appDom.shown(ctx, 'settingsModal');
-  openSettings(ctx);
-  byId(ctx, 'settingsPublishBtn').click();
-  out.publish = [appDom.shown(ctx, 'settingsModal'), appDom.shown(ctx, 'publishModal')];
-  byId(ctx, 'closePublishModalBtn').click();
   toasts(ctx);
   openSettings(ctx);
   byId(ctx, 'settingsBackupBtn').click();
@@ -472,7 +468,9 @@ test('another window\'s settings come in while Settings is open', async function
 });
 
 var SECRETS = ['SECRET-AI', 'SECRET-GHOST', 'SECRET-LICLIENT', 'SECRET-LITOKEN'];
-var FIELDS = ['settingApiKey', 'blogApiKeyInput', 'liClientSecretInput', 'liAccessTokenInput'];
+// The AI key has its box. Posting's keys have none since it was cut (docs/CUT.md): they are put where a page that
+// had them still holds them, in the stored settings' own fields, to show a save strips them all the same.
+var FIELDS = ['apiKey', 'ghost.adminApiKey', 'linkedin.clientSecret', 'linkedin.accessToken'];
 
 ['anthropic', 'openai', 'gemini', 'azure', 'ollama'].forEach(function (provider) {
   test('no key or token is ever stored, with ' + provider, async function () {
@@ -495,11 +493,13 @@ var FIELDS = ['settingApiKey', 'blogApiKeyInput', 'liClientSecretInput', 'liAcce
       });
     }
     function fill(values) {
-      FIELDS.forEach(function (id, i) {
-        byId(ctx, id).value = values[i];
-        fire(ctx, byId(ctx, id), 'input');
-        fire(ctx, byId(ctx, id), 'change');
+      FIELDS.slice(1).forEach(function (path, i) {
+        var at = path.split('.');
+        ctx.state.settings[at[0]][at[1]] = values[i + 1];
       });
+      byId(ctx, 'settingApiKey').value = values[0];
+      fire(ctx, byId(ctx, 'settingApiKey'), 'input');
+      fire(ctx, byId(ctx, 'settingApiKey'), 'change');
     }
     openSettings(ctx);
     choose(ctx, 'settingProvider', provider);

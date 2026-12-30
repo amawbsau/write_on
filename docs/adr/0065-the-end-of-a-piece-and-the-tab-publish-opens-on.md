@@ -2,6 +2,8 @@
 
 **Status: accepted, 24 December 2026.** The owner's decisions "FW-13: A", "FW-14: A" and "FW-15: A" on the decisions page of the focused writing review of 24 December 2026 (`docs/reviews/2026-12-24-focused-writing.md`) are recorded in stream #259. Slice F1 brings them. What is stored, under which names, and the order of the rules for the tab were left to the slice; they are decided here.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the app no longer posts to Ghost or LinkedIn. Publish's file, blog and LinkedIn tabs and the choice of the tab it opens on are gone; the end of a piece stands, and "Save a file…" opens File.
+
 **Amended 25 December 2026 (slice Q1 of stream #259; the owner's answers "OQ-09: B" and "OQ-11: A" on the decisions page "Write_On open questions, 25 December"):** a finished draft is read-only until it is moved back to Drafts, and the palette's command is named for what it opens. Decision 5's "a finished draft can still be edited", decision 8's "it can be edited" and the consequence that the palette words `publish.ghost` "Publish to your blog" are replaced by "Read-only while finished" below. Nothing new is stored or sent.
 
 ## Context

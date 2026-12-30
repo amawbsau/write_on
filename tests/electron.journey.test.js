@@ -630,7 +630,7 @@ test('as Windows 11, a fresh profile\'s tour, taken from the line it offers, is 
     await s.win.waitForSelector('#tourCard:not(.wo-hidden)');
     var controls = await walkTour(s.win, 'as Windows 11', caption);
     assert.deepEqual(controls.slice(0, 1), ['docTitleInput']);
-    assert.ok(controls.indexOf('settingsBtn') === -1 && controls.indexOf('publishModalBtn') !== -1, 'Publish… and Settings, at the caption buttons\' side: ' + controls.join(', '));
+    assert.ok(controls.indexOf('settingsBtn') === -1, 'Settings, at the caption buttons\' side: ' + controls.join(', '));
     assert.match((await tourLook.lookAtStep(s.win)).words, /Ctrl\+K/, 'by keyboard on Windows, Ctrl+K');
 
     await s.win.click('#tourTutorialBtn');
@@ -1339,7 +1339,7 @@ test('the desktop app says "Closing Write_On forgets…", and after a restart th
   try {
     await s.win.click('#settingsBtn');
     await s.win.click('#settingsTab-ai');
-    assert.equal(await s.win.textContent('#aiCredentialsNote'), 'Credentials are session-only. Closing drafti.ng forgets API, Ghost and LinkedIn secrets.');
+    assert.equal(await s.win.textContent('#aiCredentialsNote'), 'Credentials are session-only. Closing drafti.ng forgets API secrets.');
     assert.doesNotMatch(await s.win.textContent('#settingsPanel-ai'), /this tab|browser storage/);
     await s.win.selectOption('#settingProvider', 'anthropic');
     await s.win.waitForSelector('#aiKeyForgotNote:not(.wo-hidden)');
@@ -1967,7 +1967,7 @@ function restingBarFacts(win) {
         return [seen(b), region(b) === 'drag' ? 'drags' : 'presses', b.checkVisibility()].join(' ');
       }),
       closeTakesAPress: document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === close,
-      others: focus ? seen(document.getElementById('minExpandChromeBtn')) : seen(document.getElementById('publishModalBtn'))
+      others: focus ? seen(document.getElementById('minExpandChromeBtn')) : seen(document.getElementById('settingsBtn'))
     };
   });
 }

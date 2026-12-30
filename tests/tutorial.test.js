@@ -44,7 +44,7 @@ test('the draft parses with a word take, a paragraph take, a ghosted phrase and 
 test('five lessons, in order, each with what it is for and what to do', function () {
   var doc = parse(ctx());
   var headings = doc.blocks.filter(function (b) { return b.type === 'h2'; }).map(function (b) { return b.variants[0]; });
-  assert.deepEqual(headings, ['1. Takes', '2. Ghosting', '3. Overflow', '4. The Lab', '5. Publishing', 'Where next']);
+  assert.deepEqual(headings, ['1. Takes', '2. Ghosting', '3. Overflow', '4. The Lab', '5. Exporting', 'Where next']);
 });
 
 test('the practice text sets off what each lesson teaches', function () {
@@ -54,7 +54,7 @@ test('the practice text sets off what each lesson teaches', function () {
   assert.ok(lab.counts.filler >= 1, 'filler');
   assert.ok(lab.counts.passive >= 1, 'a passive');
   var open = Preflight.find({ blocks: doc.blocks, tokens: Core.parseInlineTokens });
-  assert.ok(open.length >= 2, 'Publish… has takes still open to list');
+  assert.ok(open.length >= 2, 'the export check has takes still open to list');
 });
 
 test('by touch it names no key; with a fine pointer, ⌘ on a Mac and Ctrl elsewhere', function () {
@@ -72,9 +72,7 @@ test('by touch it names no key; with a fine pointer, ⌘ on a Mac and Ctrl elsew
   assert.doesNotMatch(pc, /⌘|\btap\b/i);
 });
 
-test('the Ghost CORS line only from a file, Share only where it can share', function () {
-  assert.match(Tutorial.markdown(ctx({ file: true })), /Ghost refuses this page\? How to allow it/);
-  assert.doesNotMatch(Tutorial.markdown(ctx()), /refuses this page/);
+test('Share only where it can share', function () {
   assert.match(Tutorial.markdown(ctx({ canShare: true })), /Share Markdown/);
   assert.doesNotMatch(Tutorial.markdown(ctx()), /Share/);
 });

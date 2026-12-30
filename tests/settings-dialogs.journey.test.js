@@ -77,7 +77,7 @@ function focusLook(page) {
 test('a dialog opened from the keyboard focuses its heading with no ring, and its controls keep theirs', async function () {
   var s = await open('light');
   try {
-    var dialogs = [['settingsBtn', 'settingsHeading'], ['publishModalBtn', 'publishHeading']];
+    var dialogs = [['settingsBtn', 'settingsHeading']];
     for (var i = 0; i < dialogs.length; i += 1) {
       await s.page.focus('#' + dialogs[i][0]);
       await s.page.keyboard.press('Enter');

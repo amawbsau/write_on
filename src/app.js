@@ -324,8 +324,8 @@
     refreshBrief: function () { labPlacesUi.refreshBrief(); },
     // What account-ui.js calls on the hosted places: PDF stays here, pages are pages-ui.js; the rest from hosted-ui.js.
     hosted: {
-      // With the account's PDF, what the Publish… button says it can do (pages-ui.js, HO-12).
-      renderPdf: function () { renderPdfForAccount(); pagesUi.renderPublishButton(); },
+      // With the account's PDF, whether the Publish… button shows (pages-ui.js, HO-12).
+      renderPdf: function () { renderPdfForAccount(); pagesUi.renderPublishButton(); settingsUi.renderShortcutsList(); },
       loadPages: function () { return pagesUi.loadAccount(); }
     },
     // What the hosted app's server places (src/hosted-ui.js) still use of app.js.
@@ -342,7 +342,6 @@
     wireIdeas: wireIdeas,
     renderTrimProposals: renderTrimProposals,
     acceptTrimProposal: acceptTrimProposal,
-    renderChannelPreviews: function () { publishUi.renderChannelPreviews(); },
     refreshChannelPreviewsIfOpen: function () { publishUi.refreshChannelPreviewsIfOpen(); },
     renderBriefReaders: function () { labPlanUi.renderBriefReaders(); },
     focusAndPulseBlock: function (blockId) { return labUi.focusAndPulseBlock(blockId); },
@@ -1071,7 +1070,6 @@
   var exportAnyway = exportUi.exportAnyway;
   var exportCleanMarkdown = exportUi.exportCleanMarkdown;
   var exportDocxFile = exportUi.exportDocxFile;
-  var exportDraft = exportUi.exportDraft;
   var exportFor = exportUi.exportFor;
   var exportLatexFile = exportUi.exportLatexFile;
   var exportPdfFile = exportUi.exportPdfFile;
@@ -1331,7 +1329,7 @@
   // Plan checks (src/lab-plan-ui.js) and channel copies (src/channels-ui.js). The drawer draws both, so they come first.
   Object.assign(appContext, {
     askAiReader: function (kind, row) { return askAiReader(kind, row); }, // the drawer's, installed next
-    channelPreviewNode: function (c) { return publishUi.channelPreviewNode(c); }, // Publish Studio is installed later
+    channelPreviewNode: function (c) { return publishUi.channelPreviewNode(c); }, // Publish is installed later
     openBrief: openBrief
   });
   var labPlanUi = globalThis.WriteOnLabPlanUi.install(appContext);
@@ -2472,7 +2470,7 @@
     // rest of the page when that one opened: it is lifted while this one is open.
     var wasInert = modal.hasAttribute('inert');
     modal.removeAttribute('inert');
-    // A dialog opened from another (the brief from Publish Studio) hands back to it when it closes.
+    // A dialog opened from another (the brief from Publish) hands back to it when it closes.
     activeModalContext = { id: modalId, trigger: triggerEl || document.activeElement, inerted: inerted, under: activeModalContext, wasInert: wasInert };
     modal.classList.remove('wo-hidden');
     if (modalId === 'settingsModal') settingsUi.showSettingsFace('open');
@@ -2544,8 +2542,14 @@
     canRedo: function () { return undoIsThePages() && state.redoStack.length > 0; },
     canFormat: canFormat,
     canQuote: function () { return !state.sourceMode && canFormat(); },
+    canPublish: function () { return canPublish(); },
     altOpen: function () { return Boolean(state.altTarget); }
   };
+
+  /** Whether a draft can be published as a drafti.ng page here: the hosted app, signed in. */
+  function canPublish() {
+    return publishUi.offered();
+  }
 
   function commandHolds(name) {
     return Boolean(commandConditions[name] && commandConditions[name]());
@@ -2583,7 +2587,6 @@
     draftTags: draftsUi.openPageTags,
     undo: performUndo,
     redo: performRedo,
-    publishBlog: function () { openPublishModal('ghost'); },
     inlineAlt: selectionUi.takeOfChosen,
     paragraphAlt: function () {
       if (state.activeBlockId) openBlockAltPopover(state.activeBlockId);
@@ -2736,7 +2739,7 @@
   }
 
   function renderPalette() {
-    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop(), linkable: arrivalUi.linkOffered() });
+    var holds = Object.assign({}, state.settings, { clearWriting: Brief.checksOn(activeMeta()), hosted: account.hosted, desktop: desktopUi.isDesktop(), linkable: arrivalUi.linkOffered(), publishable: canPublish() });
     var listed = Commands.paletteCommands(Commands.COMMANDS, holds).concat(Commands.draftCommands(DraftLists.live(state.docs).map(function (d) {
       return { id: d.id, title: DraftLists.title(d.title) };
     }), state.activeDocId));
@@ -3302,7 +3305,7 @@
   }
 
   /* --------------------------------------------------------------------------
-   * Publish Studio (Ghost & LinkedIn), Popovers & Edge Multi-Select
+   * Publish, Popovers & Edge Multi-Select
    * ------------------------------------------------------------------------*/
 
   function openExternalUrl(url) {
@@ -3328,7 +3331,7 @@
 
     mediaUi.bindMath();
 
-    // Publish Studio
+    // Publish
     pagesUi.bind();
     accountHoldsUi.bind();
     publishUi.bind();
@@ -3378,7 +3381,7 @@
     if (el('mobileSettingsBtn')) el('mobileSettingsBtn').addEventListener('click', function () { closeMobileActions(); syncSettingsModalFields(); openAccessibleModal('settingsModal', el('mobileMoreBtn')); });
     // On the hosted app, the account (slice U10: the top bar's account button left for Settings).
     el('mobileAccountBtn').addEventListener('click', function () { closeMobileActions(); accountUi.openAccount(); });
-    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); el('mobileMoreBtn').focus(); openPublishModal('blog'); }); // closing it gives More the focus: the sheet has gone
+    if (el('mobilePublishBtn')) el('mobilePublishBtn').addEventListener('click', function () { closeMobileActions(); el('mobileMoreBtn').focus(); openPublishModal(); }); // closing it gives More the focus: the sheet has gone
     el('mobileStatsBtn').addEventListener('click', function () {
       closeMobileActions();
       closeAllPopoversExcept('statsPopover');
@@ -3529,7 +3532,7 @@
     }
     if (el('publishModalBtn')) {
       el('publishModalBtn').addEventListener('click', function () {
-        openPublishModal('blog');
+        openPublishModal();
       });
     }
     el('saveStatus').addEventListener('keydown', function (ev) {
@@ -3595,6 +3598,10 @@
     el('menuCopyCleanMd').addEventListener('click', exportAfterCheck(function () {
       closeAllPopoversExcept(null);
       return finishUi.copyMarkdown();
+    }));
+    el('menuCopyLinkedin').addEventListener('click', exportAfterCheck(function () {
+      closeAllPopoversExcept(null);
+      return finishUi.copyForLinkedin();
     }));
     [['menuPdfArticle', 'article'], ['menuPdfTufteBook', 'book'], ['menuPdfTufteHandout', 'handout']].forEach(function (pair) {
       el(pair[0]).addEventListener('click', exportAfterCheck(function () { return exportPdfFile(pair[1]); }));
@@ -3884,7 +3891,6 @@
         else if (action === 'toggle-lab') toggleLabDrawer();
         else if (action === 'toggle-minimal-chrome') toggleMinimalChrome();
         else if (action === 'toggle-spine') toggleSpineView();
-        else if (action === 'publish-modal') openPublishModal('blog');
         else if (action === 'about') desktopUi.openAbout();
         else if (action === 'format-bold') toggleFormatOnSelection('**');
         else if (action === 'format-italic') toggleFormatOnSelection('*');
@@ -3909,7 +3915,12 @@
   // The end of a piece (src/finish-ui.js, ADR 0065): the finished draft's line and the message after a way out.
   Object.assign(appContext, {
     showView: function () { renderViewMode(currentViewMode()); },
-    openPublish: function (tab) { publishUi.open(tab); }
+    openFileMenu: function (anchor) {
+      closeAllPopoversExcept('fileMenu');
+      openMenuInActiveChrome('fileMenu', anchor);
+      var items = shownMenuItems(el('fileMenu'));
+      if (items.length) items[0].focus();
+    }
   });
   var finishUi = globalThis.WriteOnFinishUi.install(appContext);
   appContext.finishUi = finishUi;
@@ -3943,25 +3954,18 @@
   Object.assign(appContext, { sprintsForVisit: arrivalUi.sprints, sprintsChosen: arrivalUi.sprintsChosen, sprintStarted: arrivalUi.sprintStarted, offerStartAgain: startingUi.again });
   // A link's draft looked for again after the account's sync, and a sign-in that brings drafts ends the tour's offer (K1).
   Object.assign(appContext, { syncNow: function () { return accountUi.syncNow(); }, account: function () { return accountUi.account; }, tourAnswered: startingUi.answered });
-  // Publish Studio (src/publish-ui.js): the Studio and its file, Ghost and LinkedIn tabs.
+  // Publish (src/publish-ui.js): the dialog that makes a draft a drafti.ng page.
   Object.assign(appContext, {
     settleTyping: settleTyping,
-    openExternalUrl: openExternalUrl,
     wentOut: finishUi.wentOut,
-    copyText: finishUi.copyText,
-    copyMarkdown: finishUi.copyMarkdown,
-    exportDraft: exportDraft,
     exportDoc: drawingUi.exportDoc,
     preflightItems: preflightItems,
     renderPreflightList: renderPreflightList,
     openPagePanel: function () { return pagesUi.open(); },
-    pageFirst: function () { return pagesUi.opensFirst(); }
+    canPublish: canPublish
   });
   var publishUi = globalThis.WriteOnPublishUi.install(appContext);
   var openPublishModal = publishUi.open;
-  var publishCurrentDraftToBlog = publishUi.publishToBlog;
-  var publishCurrentDraftToLinkedin = publishUi.publishToLinkedin;
-  var copyAndOpenLinkedinComposer = publishUi.copyAndOpenComposer;
   // The Board (src/board-ui.js, ADR 0052): planning a piece on cards, on the drawing place's canvas.
   appContext.loadCanvas = drawingUi.loadBundle;
   var boardUi = globalThis.WriteOnBoardUi.install(appContext);
@@ -4233,7 +4237,6 @@
     return {
       touch: touchMode(),
       mac: Commands.isMac(navigator.platform),
-      file: publishUi.blogHelpPlaces().corsHelp, // the CORS line only where Publish… shows its help: file://, not the desktop app (slice T3)
       canShare: Toolbar.canShare(navigator)
     };
   }
@@ -4490,9 +4493,6 @@
     insertOrWrapMathSelection: insertOrWrapMathSelection,
     openPublishModal: openPublishModal,
     formatDocumentTypography: formatDocumentTypography,
-    publishCurrentDraftToBlog: publishCurrentDraftToBlog,
-    publishCurrentDraftToLinkedin: publishCurrentDraftToLinkedin,
-    copyAndOpenLinkedinComposer: copyAndOpenLinkedinComposer,
     syncFaviconForColorScheme: syncFaviconForColorScheme
   };
 

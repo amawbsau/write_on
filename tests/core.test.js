@@ -739,19 +739,7 @@ test('Smart Typography, offline KaTeX math, inline images round-trip, DOCX & TeX
   assert.ok(!docxText.includes('PRIVATE_GHOST') && !docxText.includes('PRIVATE_OVERFLOW'));
 });
 
-test('Ghost Admin API publishing, JWT signing, HTML cards & LinkedIn API + OAuth helpers obey privacy', async function () {
-  var jwt = await Publish.createGhostAdminJwt(
-    '65abcdef0123456789abcdef:00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff',
-    1700000000
-  );
-  var jwtParts = jwt.split('.');
-  assert.equal(jwtParts.length, 3);
-  var headerJson = JSON.parse(Buffer.from(jwtParts[0], 'base64url').toString('utf8'));
-  var payloadJson = JSON.parse(Buffer.from(jwtParts[1], 'base64url').toString('utf8'));
-  assert.equal(headerJson.alg, 'HS256');
-  assert.equal(headerJson.kid, '65abcdef0123456789abcdef');
-  assert.equal(payloadJson.aud, '/admin/');
-
+test('the text copied for LinkedIn leaves ghosted words and Overflow behind, and a mention as its name', function () {
   var TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
   var doc = Core.createDocument({
     title: 'Post One',
@@ -769,144 +757,11 @@ test('Ghost Admin API publishing, JWT signing, HTML cards & LinkedIn API + OAuth
     }
   });
 
-  var ghostCalls = [];
-  var ghostRes = await Publish.publishToBlog(
-    {
-      doc: doc,
-      siteUrl: 'https://gwilym.blog',
-      adminApiKey: 'key1:00112233445566778899aabbccddeeff',
-      title: 'Post One',
-      status: 'draft',
-      tagsCsv: 'essays, math'
-    },
-    async function (url, opts) {
-      ghostCalls.push({ url: url, opts: opts });
-      if (url.includes('/images/upload/')) {
-        return {
-          ok: true,
-          status: 200,
-          text: JSON.stringify({ images: [{ url: 'https://gwilym.blog/content/images/chart.png' }] })
-        };
-      }
-      return {
-        ok: true,
-        status: 201,
-        text: JSON.stringify({
-          posts: [{
-            id: 'ghost_id_1',
-            updated_at: '2026-12-11T00:00:00.000Z',
-            status: 'draft',
-            slug: 'post-one',
-            url: 'https://gwilym.blog/p/123/'
-          }]
-        })
-      };
-    }
-  );
-
-  assert.equal(ghostCalls.length, 2);
-  assert.ok(ghostCalls[0].url.endsWith('/ghost/api/admin/images/upload/'));
-  assert.ok(ghostCalls[0].opts.headers.Authorization.startsWith('Ghost '));
-  assert.ok(ghostCalls[0].opts.bodyBytes && ghostCalls[0].opts.bodyBytes.length > 50);
-
-  var postPayload = JSON.parse(ghostCalls[1].opts.body).posts[0];
-  assert.equal(postPayload.status, 'draft');
-  assert.equal(postPayload.tags.length, 2);
-  assert.ok(postPayload.html.includes('https://gwilym.blog/content/images/chart.png'));
-  assert.ok(postPayload.html.includes('kg-width-wide'));
-  assert.ok(postPayload.html.includes('<!--kg-card-begin: html-->'));
-  assert.ok(postPayload.html.includes('<math'));
-  assert.ok(!postPayload.html.includes('SECRET_GHOST') && !postPayload.html.includes('SECRET_OVERFLOW'));
-  assert.equal(ghostRes.id, 'ghost_id_1');
-
-  // LinkedIn formatting, Little Text escaping, clipboard stripping & direct publish
   var liDraft = Publish.formatDraftForLinkedin(doc);
   assert.equal(liDraft.firstImageRef, 'wo-img://img_1');
   assert.ok(liDraft.text.includes('• First item with E = mc^2'));
   assert.ok(!liDraft.text.includes('SECRET_GHOST') && !liDraft.text.includes('SECRET_OVERFLOW'));
-
-  var escaped = Publish.escapeLinkedinCommentary('Hello @[Alice](urn:li:person:alice_1) (test) {v2}!');
-  assert.equal(escaped, 'Hello @[Alice](urn:li:person:alice_1) \\(test\\) \\{v2\\}!');
   assert.equal(Publish.stripLinkedinMentionsForClipboard('Hello @[Alice](urn:li:person:alice_1)!'), 'Hello @Alice!');
-
-  var liCalls = [];
-  var liRes = await Publish.publishToLinkedin(
-    {
-      doc: doc,
-      accessToken: 'li-tok-123',
-      imageRef: 'wo-img://img_1',
-      commentary: 'Sharing post with @[Alice](urn:li:person:alice_1) (new)!'
-    },
-    async function (url, opts) {
-      liCalls.push({ url: url, opts: opts });
-      if (url.endsWith('/v2/userinfo')) {
-        return { ok: true, status: 200, text: JSON.stringify({ sub: 'gwilym_sub', name: 'Gwilym' }) };
-      }
-      if (url.includes('initializeUpload')) {
-        return {
-          ok: true,
-          status: 200,
-          text: JSON.stringify({ value: { uploadUrl: 'https://api.linkedin.com/upload/put1', image: 'urn:li:image:999' } })
-        };
-      }
-      if (url === 'https://api.linkedin.com/upload/put1') {
-        return { ok: true, status: 201, text: '' };
-      }
-      return {
-        ok: true,
-        status: 201,
-        headers: { 'x-restli-id': 'urn:li:share:555' },
-        text: ''
-      };
-    }
-  );
-  assert.equal(liCalls.length, 4);
-  var liBody = JSON.parse(liCalls[3].opts.body);
-  assert.equal(liBody.author, 'urn:li:person:gwilym_sub');
-  assert.equal(liBody.content.media.id, 'urn:li:image:999');
-  assert.equal(liBody.commentary, 'Sharing post with @[Alice](urn:li:person:alice_1) \\(new\\)!');
-  assert.equal(liRes.postUrn, 'urn:li:share:555');
-});
-
-// What Ghost checks: HS256 over header.payload with the key's secret (hex), kid the key's id.
-var GHOST_KEY_ID = '65abcdef0123456789abcdef';
-var GHOST_SECRET = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
-var GHOST_JWT_INPUT = Buffer.from('{"alg":"HS256","typ":"JWT","kid":"' + GHOST_KEY_ID + '"}').toString('base64url') + '.' +
-  Buffer.from('{"iat":1700000000,"exp":1700000300,"aud":"/admin/"}').toString('base64url');
-var GHOST_JWT = GHOST_JWT_INPUT + '.' +
-  require('node:crypto').createHmac('sha256', Buffer.from(GHOST_SECRET, 'hex')).update(GHOST_JWT_INPUT).digest('base64url');
-
-test('Ghost\'s admin token is signed HS256 with the key\'s secret', async function () {
-  assert.equal(await Publish.createGhostAdminJwt(GHOST_KEY_ID + ':' + GHOST_SECRET, 1700000000), GHOST_JWT);
-});
-
-test('Ghost\'s admin token is signed the same on a page with no crypto.subtle (the iPad build served over the LAN)', async function () {
-  var vm = require('node:vm');
-  var src = path.resolve(__dirname, '..', 'src');
-  var ctx = { TextEncoder: TextEncoder, atob: atob, btoa: btoa, Uint8Array: Uint8Array, Uint32Array: Uint32Array, DataView: DataView, Promise: Promise, JSON: JSON, Math: Math, Date: Date, String: String, Error: Error, parseInt: parseInt, Object: Object, Array: Array };
-  ctx.globalThis = ctx;
-  ctx.WriteOnCore = Core;
-  ['bytes.js', 'transport.js', 'links.js', 'shown-images.js', 'md-formats.js', 'tables.js', 'publishing.js'].forEach(function (file) {
-    vm.runInNewContext(fs.readFileSync(path.join(src, file), 'utf8'), ctx, { filename: path.join(src, file) });
-  });
-  assert.equal(ctx.crypto, undefined);
-  assert.equal(await ctx.WriteOnPublish.createGhostAdminJwt(GHOST_KEY_ID + ':' + GHOST_SECRET, 1700000000), GHOST_JWT);
-});
-
-test('testBlogConnection validates the API key on /posts/, not just /site/', async function () {
-  // 1. Rejects when /site/ is 200 but authenticated /posts/?limit=1 fails (Ghost v6 behavior)
-  await assert.rejects(
-    Publish.testBlogConnection(
-      { siteUrl: 'https://gwilym.blog', adminApiKey: 'bad:0011223344556677' },
-      async function (url) {
-        if (url.includes('/ghost/api/admin/site/')) {
-          return { ok: true, status: 200, text: JSON.stringify({ site: { title: 'Gwilym' } }) };
-        }
-        return { ok: false, status: 400, text: JSON.stringify({ errors: [{ message: 'Invalid token' }] }) };
-      }
-    ),
-    /Ghost Admin API Key rejected \(400\)/
-  );
 });
 
 test('Unit: inline alt round-trips with formatting & chords, bold/italic transitions, and replica guard', function () {
@@ -1021,75 +876,6 @@ test('the app icon is the head-on nib at the end of its line, redrawn for small 
   assert.deepEqual(pixelAt(256, 'dark', 41, 25), [0x18, 0x17, 0x15], 'dark: the hole shows the dark paper');
 });
 
-// Slice L2: the publishing text names the person's own blog, never the owner's. ED-06 A (review of
-// 23 December 2026): only from an address that could be one; anything else stays "your blog".
-test('a blog is named by the host of a valid address, or "your blog"', function () {
-  assert.equal(Publish.ghostBlogName('https://example.com/'), 'example.com');
-  assert.equal(Publish.ghostBlogName('  blog.example.org/ghost  '), 'blog.example.org');
-  assert.equal(Publish.ghostBlogName('http://localhost:2368'), 'localhost:2368');
-  assert.equal(Publish.ghostBlogName('https://blog.example.com:8443/path?x=1#top'), 'blog.example.com:8443');
-  assert.equal(Publish.ghostBlogName(''), 'your blog');
-  assert.equal(Publish.ghostBlogName('   '), 'your blog');
-  assert.equal(Publish.ghostBlogName(undefined), 'your blog');
-});
-
-test('what is typed in Blog URL names the blog only once it is an address (ED-06)', function () {
-  ['not a url', 'blog', 'https://', 'https://blog', 'ftp://blog.example.com', 'blog..example.com', 'blog.example.com/a b',
-    'https://me@blog.example.com', '.com', 'example.', 'https://blog.example.com:port'].forEach(function (typed) {
-    assert.equal(Publish.ghostBlogName(typed), 'your blog', typed);
-  });
-});
-
-test('Test connection reports the first thing wrong, starting with the address (ED-06)', function () {
-  var KEY = 'abc123:00112233445566778899aabbccddeeff';
-  var none = Publish.ghostConnectionProblem({ siteUrl: '', adminApiKey: '' });
-  assert.equal(none.field, 'siteUrl');
-  assert.match(none.message, /^Enter your blog's Ghost URL, like https:\/\/blog\.example\.com\.$/);
-
-  var bad = Publish.ghostConnectionProblem({ siteUrl: 'not a url', adminApiKey: 'also wrong' });
-  assert.equal(bad.field, 'siteUrl', 'the address is reported before the key');
-  assert.match(bad.message, /doesn't look like a web address/);
-  assert.match(bad.message, /https:\/\/blog\.example\.com/);
-
-  var noKey = Publish.ghostConnectionProblem({ siteUrl: 'blog.example.com', adminApiKey: ' ' });
-  assert.equal(noKey.field, 'adminApiKey');
-  assert.match(noKey.message, /^Enter your Admin API key/);
-
-  var shape = Publish.ghostConnectionProblem({ siteUrl: 'blog.example.com', adminApiKey: 'justonepart' });
-  assert.equal(shape.field, 'adminApiKey');
-  assert.match(shape.message, /two parts joined by a colon/);
-  assert.equal(Publish.ghostConnectionProblem({ siteUrl: 'blog.example.com', adminApiKey: ':secret' }).field, 'adminApiKey');
-
-  var hex = Publish.ghostConnectionProblem({ siteUrl: 'blog.example.com', adminApiKey: 'abc123:not-hex' });
-  assert.equal(hex.field, 'adminApiKey');
-  assert.match(hex.message, /after the colon/);
-
-  assert.equal(Publish.ghostConnectionProblem({ siteUrl: 'https://blog.example.com', adminApiKey: KEY }), null);
-  assert.equal(Publish.ghostConnectionProblem(undefined).field, 'siteUrl');
-});
-
-test('with no Ghost URL, testing and publishing ask for one and send nothing', async function () {
-  var sent = [];
-  async function transport(url) {
-    sent.push(url);
-    return { ok: true, status: 200, text: '{}' };
-  }
-  var key = 'key1:00112233445566778899aabbccddeeff';
-  await assert.rejects(Publish.testBlogConnection({ siteUrl: '', adminApiKey: key }, transport), /blog's Ghost URL/);
-  await assert.rejects(Publish.testBlogConnection({ adminApiKey: key }, transport), /blog's Ghost URL/);
-  await assert.rejects(
-    Publish.publishToBlog({ doc: Core.createDocument({ title: 'T' }), siteUrl: '  ', adminApiKey: key }, transport),
-    /blog's Ghost URL/
-  );
-  assert.deepEqual(sent, []);
-});
-
-test('the CORS help names no one\'s blog', function () {
-  var snippet = Publish.getGhostCorsConfigSnippet('null');
-  assert.doesNotMatch(snippet, /gwilym/i);
-  assert.match(snippet, /your blog/);
-});
-
 test('an empty title line (a new draft, WH17) round-trips through the working .md as an empty heading', function () {
   var doc = Core.createDocument({ blocks: [Core.createBlock('h1', ['']), Core.createBlock('p', ['Hello'])] });
   var md = Core.serializeWorkingMarkdown(doc);
@@ -1098,17 +884,6 @@ test('an empty title line (a new draft, WH17) round-trips through the working .m
   assert.deepEqual(back.blocks.map(function (b) { return b.type + ':' + b.variants[0]; }), ['h1:', 'p:Hello']);
   var joined = Core.parseWorkingMarkdown('Some words\n#\nMore', {});
   assert.deepEqual(joined.blocks.map(function (b) { return b.type + ':' + b.variants[0]; }), ['p:Some words', 'h1:', 'p:More']);
-});
-
-test('the Ghost help goes where it applies: the CORS help on file:// only, the proxy URL wherever the page fetches Ghost itself (DR5b)', function () {
-  var places = Publish.blogHelpPlaces;
-  assert.deepEqual(places({ protocol: 'file:' }), { corsHelp: true, proxyUrl: true });
-  assert.deepEqual(places({ protocol: 'http:' }), { corsHelp: false, proxyUrl: true });
-  assert.deepEqual(places({ protocol: 'https:' }), { corsHelp: false, proxyUrl: true });
-  assert.deepEqual(places({ protocol: 'https:', hosted: true }), { corsHelp: false, proxyUrl: false });
-  assert.deepEqual(places({ protocol: 'file:', electron: true }), { corsHelp: false, proxyUrl: false });
-  assert.deepEqual(places({ protocol: 'file:', scriptable: true }), { corsHelp: false, proxyUrl: false });
-  assert.deepEqual(places(), { corsHelp: false, proxyUrl: true });
 });
 
 test('the offline style review ignores ghosted words, as the online path does', async function () {

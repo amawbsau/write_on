@@ -574,12 +574,13 @@ test('E2E Workflow 3: Full app user journey (Smart Typography, Ghost without mar
   assert.ok(texZip.includes('\\int_0^1 x^2 dx'));
   assert.match(texZip, /\\includegraphics\[[^\]]*\]\{images\/[A-Za-z0-9-]+\.png\}/);
 
-  // 8. Publish Studio preview excludes ghosted paragraph
-  user.click('#publishModalBtn');
-  assert.ok(user.isVisible('#publishModal'));
-  user.click('#pubTabLinkedin');
-  assert.ok(!doc.getElementById('liCommentaryTextarea').value.includes('But this paragraph is ghosted.'));
-  user.click('#closePublishModalBtn');
+  // 8. Copy for LinkedIn leaves the ghosted paragraph out
+  user.click('#fileMenuBtn');
+  user.click('#menuCopyLinkedin');
+  user.click('#preflightGoBtn');
+  await new Promise(function (r) { setTimeout(r, 20); });
+  assert.equal(App.getLastExport().kind, 'linkedin-copy');
+  assert.ok(!App.getLastExport().data.includes('But this paragraph is ghosted.'));
 
   await new Promise(function (r) { setTimeout(r, 140); });
   dom.window.close();

@@ -1,7 +1,7 @@
 'use strict';
 
 // What the desktop app's window, bridge and executable refuse (docs/adr/0087), against the real
-// Electron app: permissions, frames, downloads, who may call main and with what, LinkedIn's return,
+// Electron app: permissions, frames, downloads, who may call main and with what, 
 // and the app started with the fuses it ships with. Run as tests/electron.journey.test.js is, with
 // WRITE_ON_ELECTRON_APP naming a packaged app.asar to run against instead of the checkout.
 var test = require('node:test');
@@ -194,10 +194,10 @@ test('a call with something it doesn\'t take is refused; a request to this compu
         return {
           refused: [
             await why(api.saveFile({ content: 7 })), await why(api.openExternal({})), await why(api.windowAction('openDevTools')),
-            await why(api.httpRequest(base, { headers: { Host: 'example.com' } }))
+            await why(api.aiRequest(base, { headers: { Host: 'example.com' } }))
           ],
           ollama: await api.aiRequest(base + '/api/tags', { method: 'GET', headers: {} }),
-          moved: await api.httpRequest(base + '/moved', { method: 'GET' }),
+          moved: await api.aiRequest(base + '/moved', { method: 'GET' }),
           far: await api.aiRequest('http://192.168.1.5:11434/api/tags', { method: 'GET' })
         };
       }, 'http://localhost:' + port);
@@ -206,31 +206,6 @@ test('a call with something it doesn\'t take is refused; a request to this compu
       assert.deepEqual([out.moved.ok, out.moved.status, out.moved.headers.location], [false, 302, '/api/tags']);
       assert.equal(out.far.ok, false);
     });
-  } finally {
-    await s.app.close();
-  }
-});
-
-test('LinkedIn\'s return is taken only in the sign-in\'s own state; without it the wait goes on', OPTIONS, async function () {
-  var s = await launch();
-  try {
-    await s.win.evaluate(function () {
-      window.__signedIn = null;
-      window.electronAPI.startLinkedinOAuth({ authUrl: window.WriteOnPublish.buildLinkedinOAuthUrl({ clientId: 'client-1' }) })
-        .then(function (r) { window.__signedIn = r; }, function (e) { window.__signedIn = e.message; });
-    });
-    for (var i = 0; i < 50 && !(await s.opened()).length; i += 1) await new Promise(function (resolve) { setTimeout(resolve, 100); });
-    var state = new URL((await s.opened())[0]).searchParams.get('state');
-    var back = 'http://127.0.0.1:43821/linkedin/callback?code=';
-    assert.equal((await fetch(back + 'one')).status, 400);
-    assert.equal((await fetch(back + 'two&state=' + 'b2'.repeat(32))).status, 400);
-    assert.equal(await s.win.evaluate(function () { return window.__signedIn; }), null, 'still waiting');
-    assert.equal((await fetch(back + 'three&state=' + state)).status, 200);
-    await s.win.waitForFunction(function () { return window.__signedIn; });
-    assert.deepEqual(await s.win.evaluate(function () { return window.__signedIn; }), { code: 'three', state: state, redirectUri: 'http://127.0.0.1:43821/linkedin/callback' });
-    assert.match(await s.win.evaluate(function () {
-      return window.electronAPI.startLinkedinOAuth({ authUrl: 'https://www.linkedin.com/oauth/v2/authorization?state=short' }).catch(function (e) { return e.message; });
-    }), /Invalid LinkedIn authorization URL/);
   } finally {
     await s.app.close();
   }

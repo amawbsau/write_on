@@ -9,6 +9,9 @@ var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 var Days = require('../src/days.js');
 
+var signedInHelper = require('./helpers/signed-in.js');
+var signedIn = signedInHelper.signedIn;
+var accountReady = signedInHelper.accountReady;
 var app = staticPage();
 
 var PHONE = { width: 390, height: 844 };
@@ -271,8 +274,7 @@ test('on a tablet, the writing tools are in More and each reaches its tool', asy
     var items = [
       ['mobileFileBtn', 'fileMenu'],
       ['mobileSettingsBtn', 'settingsModal'],
-      ['mobileMathBtn', 'mathPopover'],
-      ['mobilePublishBtn', 'publishModal']
+      ['mobileMathBtn', 'mathPopover']
     ];
     for (var i = 0; i < items.length; i += 1) {
       await s.page.keyboard.press('Escape');
@@ -482,7 +484,7 @@ function smallControls(page) {
 /* Slice 3: the toolbar grouped by job (docs/reviews/2026-12-11-ui-slices.md, mockup 1). */
 
 var TOOLBAR_ORDER = ['draftsMenuBtn', '.wo-brand', 'docTitleInput', 'saveStatus', 'statsPillBtn', 'labToggleBtn',
-  'overflowToggleBtn', 'sourceToggleBtn', 'toolsMenuBtn', 'chromeToggleBtn', 'settingsBtn', 'fileMenuBtn', 'publishModalBtn'];
+  'overflowToggleBtn', 'sourceToggleBtn', 'toolsMenuBtn', 'chromeToggleBtn', 'settingsBtn', 'fileMenuBtn'];
 
 /** Each toolbar item's left edge, or null when it isn't shown. */
 function toolbarLefts(page, order) {
@@ -498,7 +500,7 @@ function toolbarLefts(page, order) {
 // the title about 50 px there, so the title keeps at least 180 px at 1100 and 200 px from 1280.
 [{ width: 1100, more: true, title: 180 }, { width: 1280, more: false, title: 200 }].forEach(function (bar) {
   var width = bar.width;
-  test('at ' + width + ' px the toolbar runs drafts, title, words, ' + (bar.more ? 'More, ' : '') + 'places, Tools, focus, settings, File, Publish', async function () {
+  test('at ' + width + ' px the toolbar runs drafts, title, words, ' + (bar.more ? 'More, ' : '') + 'places, Tools, focus, settings, File', async function () {
     var s = await openApp({ width: width, height: 860 });
     try {
       var order = bar.more ? TOOLBAR_ORDER.slice(0, 5).concat(['mobileMoreBtn'], TOOLBAR_ORDER.slice(5)) : TOOLBAR_ORDER;
@@ -1500,9 +1502,11 @@ test('on a phone, the check before export and publish fits and reads well in all
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
+      await signedIn(page);
       await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
+      await accountReady(page);
       await addParagraph(page, 'We could of gone on the day. The date is TK.');
       await clickById(page, 'menuExportCleanMd');
       assert.equal(await visible(page, 'preflightModal'), true, themes[t] + ': the check is shown before export');
@@ -1512,12 +1516,12 @@ test('on a phone, the check before export and publish fits and reads well in all
       assert.equal(await page.evaluate(function () { return window.WriteOnApp.getLastExport().kind; }), 'clean-md', themes[t] + ': Export anyway exports');
 
       await clickById(page, 'publishModalBtn');
-      assert.equal(await visible(page, 'publishPreflight'), true, themes[t] + ': Publish Studio lists what is open');
+      assert.equal(await visible(page, 'publishPreflight'), true, themes[t] + ': Publish lists what is open');
       await page.click('#publishPreflightReviewBtn');
-      check(themes[t], await look(page, 'publishPreflight'), 'Publish Studio’s list');
+      check(themes[t], await look(page, 'publishPreflight'), 'Publish’s list');
       await page.click('#publishPreflightGoBtn');
       assert.equal(await visible(page, 'publishPreflight'), false);
-      assert.equal(await visible(page, 'publishModal'), true, themes[t] + ': Publish anyway leaves the studio open');
+      assert.equal(await visible(page, 'publishModal'), true, themes[t] + ': Publish anyway leaves it open');
       assert.deepEqual(errors, []);
     } finally {
       await context.close();
@@ -1673,9 +1677,9 @@ test('on a phone, the jargon and comparison cards and the glossary fit and read 
   }
 });
 
-// Clear writing and marketing, CM8 (issue #42): with the checks on, Publish Studio's channel
+// Clear writing and marketing, CM8 (issue #42): with the checks on, Publish's channel
 // previews fit a phone and read well in every theme, and a long title is cut with its count.
-test('on a phone, the channel previews in Publish Studio fit and read well in all five themes', async function () {
+test('on a phone, the channel previews in Publish fit and read well in all five themes', async function () {
   var themes = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
   for (var t = 0; t < themes.length; t += 1) {
     var context = await app.browser.newContext({ viewport: PHONE });
@@ -1686,17 +1690,18 @@ test('on a phone, the channel previews in Publish Studio fit and read well in al
       if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: theme }));
     }, themes[t]);
     try {
+      await signedIn(page);
       await page.goto(app.baseUrl);
       await page.waitForSelector('.wo-editable');
       await waitForBoot(page);
+      await accountReady(page);
+      await page.fill('#docTitleInput', 'How we kept a Victorian terrace warm all winter on a fraction of the old heating bills');
       await addParagraph(page, 'The terrace was cold, damp and expensive to heat until a Passivhaus retrofit kept it at 20 degrees all winter for a fraction of the old bills.');
       await clickById(page, 'labToggleBtn');
       await page.check('#labClearWritingToggle');
       await clickById(page, 'labToggleBtn');
-      await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
+      await page.evaluate(function () { window.WriteOnApp.openPublishModal(); });
       await page.waitForSelector('#publishPreviews:not(.wo-hidden)');
-      await page.click('#pubTabBlog');
-      await page.fill('#blogTitleInput', 'How we kept a Victorian terrace warm all winter on a fraction of the old heating bills');
       await page.click('#publishPreviewsHeading');
       await page.waitForSelector('#publishPreviewsList [data-channel="email"] [data-part="subject"] .wo-preview-text');
       var look = await page.evaluate(function () {
@@ -1817,60 +1822,12 @@ test('the text size sample follows the slider', async function () {
   });
 });
 
-/** Publish Studio's tabs, its API-key field and its placeholder's width, the foot's buttons. */
-function publishGeometry(page) {
-  return page.evaluate(function () {
-    function box(n) { var r = n.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; }
-    var key = document.getElementById('blogApiKeyInput');
-    var cs = getComputedStyle(key);
-    var ctx = document.createElement('canvas').getContext('2d');
-    ctx.font = cs.fontSize + ' ' + cs.fontFamily;
-    var room = key.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
-    var foot = Array.prototype.map.call(document.querySelectorAll('#pubPanelBlog .wo-modal-foot button'), box);
-    var rows = Array.prototype.map.call(document.querySelectorAll('#pubPanelBlog .wo-setting-row'), function (row) {
-      var label = row.querySelector('label');
-      var field = row.querySelector('input[type="text"], input[type="password"], select');
-      return label && field ? { label: box(label), field: box(field), id: field.id } : null;
-    }).filter(Boolean).filter(function (r) { return r.field.right > r.field.left; });
-    return {
-      tabSizes: Array.prototype.map.call(document.querySelectorAll('.wo-pub-tabs button'), function (b) { return parseFloat(getComputedStyle(b).fontSize); }),
-      placeholder: ctx.measureText(key.placeholder).width,
-      room: room,
-      foot: foot,
-      rows: rows
-    };
-  });
-}
-
-[DESKTOP, PHONE].forEach(function (viewport) {
-  test('at ' + viewport.width + ' px Publish Studio\'s tabs are readable, its key placeholder fits and its buttons have room', async function () {
-    var s = await openApp(viewport);
-    try {
-      await clickById(s.page, 'publishModalBtn');
-      await clickById(s.page, 'pubTabBlog');
-      var g = await publishGeometry(s.page);
-      g.tabSizes.forEach(function (px) { assert.ok(px >= 13, 'tab text ' + px + ' px'); });
-      assert.ok(g.placeholder <= g.room, 'the placeholder fits: ' + g.placeholder + ' in ' + g.room);
-      assert.equal(g.foot.length, 2);
-      var sameLine = Math.abs(g.foot[0].top - g.foot[1].top) < 4;
-      var gap = sameLine ? g.foot[1].left - g.foot[0].right : g.foot[1].top - g.foot[0].bottom;
-      assert.ok(gap >= 8, 'a gap between the buttons: ' + gap);
-      if (viewport === PHONE) {
-        assert.ok(g.rows.length >= 5);
-        g.rows.forEach(function (r) { assert.ok(r.label.bottom <= r.field.top + 1, r.id + ': the label is above its input'); });
-      }
-    } finally {
-      await s.context.close();
-    }
-  });
-});
-
-// DR5: on a phone and an iPad upright, by touch, Send is on the first screen when Publish Studio
+// DR5: on a phone and an iPad upright, by touch, its button is on the first screen when Publish
 // opens, with what is still open one line above it; Review unfolds the list and Show me still works.
 [{ name: 'a phone', viewport: PHONE, isMobile: true }, { name: 'an iPad upright', viewport: { width: 820, height: 1180 }, isMobile: false }]
   .forEach(function (device) {
     ['light', 'jason-midnight'].forEach(function (theme) {
-      test('on ' + device.name + ' in ' + theme + ', Publish Studio opens with Send in view and the open items one line above it', async function () {
+      test('on ' + device.name + ' in ' + theme + ', Publish opens with its button in view and the open items one line above it', async function () {
         var context = await app.browser.newContext({ viewport: device.viewport, hasTouch: true, isMobile: device.isMobile });
         var page = await context.newPage();
         var errors = [];
@@ -1879,43 +1836,35 @@ function publishGeometry(page) {
           if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: t }));
         }, theme);
         try {
+          await signedIn(page);
           await page.goto(app.baseUrl);
           await page.waitForSelector('.wo-editable');
           await waitForBoot(page);
+          await accountReady(page);
           await addParagraph(page, 'We could of gone on the day. The date is TK.');
-          await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
-          await page.tap('#pubTabBlog');
+          await page.evaluate(function () { window.WriteOnApp.openPublishModal(); });
           var g = await page.evaluate(function () {
             function box(id) { var r = document.getElementById(id).getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }
-            var send = box('sendBlogBtn');
+            var send = box('pagePublishBtn');
             var hit = document.elementFromPoint((send.left + send.right) / 2, (send.top + send.bottom) / 2);
-            return { send: send, line: box('publishPreflightSummary'), review: box('publishPreflightReviewBtn'), sendOnTop: hit && hit.id === 'sendBlogBtn', h: innerHeight, w: innerWidth };
+            return { send: send, line: box('publishPreflightSummary'), review: box('publishPreflightReviewBtn'), sendOnTop: hit && hit.id === 'pagePublishBtn', h: innerHeight, w: innerWidth };
           });
-          assert.ok(g.send.top >= 0 && g.send.bottom <= g.h && g.send.left >= 0 && g.send.right <= g.w, 'Send is in view: ' + JSON.stringify(g.send));
-          assert.ok(g.sendOnTop, 'nothing covers Send');
-          assert.ok(g.line.bottom <= g.send.top && g.line.top >= 0, 'the line is above Send, in view');
-          assert.ok(g.review.bottom <= g.send.top, 'Review is above Send');
+          assert.ok(g.send.top >= 0 && g.send.bottom <= g.h && g.send.left >= 0 && g.send.right <= g.w, 'Publish is in view: ' + JSON.stringify(g.send));
+          assert.ok(g.sendOnTop, 'nothing covers Publish');
+          assert.ok(g.line.bottom <= g.send.top && g.line.top >= 0, 'the line is above Publish, in view');
+          assert.ok(g.review.bottom <= g.send.top, 'Review is above Publish');
           assert.equal(await visible(page, 'publishPreflightMore'), false);
 
           await page.tap('#publishPreflightReviewBtn');
           assert.equal(await visible(page, 'publishPreflightMore'), true, 'Review unfolds the list');
           var after = await page.evaluate(function () {
-            var r = document.getElementById('sendBlogBtn').getBoundingClientRect();
+            var r = document.getElementById('pagePublishBtn').getBoundingClientRect();
             return { top: r.top, bottom: r.bottom, h: innerHeight };
           });
-          assert.ok(after.top >= 0 && after.bottom <= after.h, 'Send stays in view with the list open');
+          assert.ok(after.top >= 0 && after.bottom <= after.h, 'Publish stays in view with the list open');
           await page.locator('#publishPreflightList button', { hasText: 'Show me' }).first().tap();
-          assert.equal(await visible(page, 'publishModal'), false, 'Show me closes Publish Studio and goes to the paragraph');
+          assert.equal(await visible(page, 'publishModal'), false, 'Show me closes Publish and goes to the paragraph');
 
-          await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
-          await page.tap('#pubTabLinkedin');
-          var li = await page.evaluate(function () {
-            var send = document.getElementById('liPublishDirectBtn').getBoundingClientRect();
-            var line = document.getElementById('publishPreflightSummary').getBoundingClientRect();
-            return { top: send.top, bottom: send.bottom, lineBottom: line.bottom, h: innerHeight };
-          });
-          assert.ok(li.top >= 0 && li.bottom <= li.h, 'LinkedIn\'s send is in view too');
-          assert.ok(li.lineBottom <= li.top, 'with the line above it');
           assert.deepEqual(errors, []);
         } finally {
           await context.close();

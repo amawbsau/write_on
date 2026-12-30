@@ -235,6 +235,7 @@
             <div class="wo-menu-section-label">Export the settled text</div>
             <button id="menuExportCleanMd" class="wo-menu-item" type="button"><span>Markdown (.md)</span><kbd></kbd></button>
             <button id="menuCopyCleanMd" class="wo-menu-item" type="button"><span>Copy as Markdown</span></button>
+            <button id="menuCopyLinkedin" class="wo-menu-item" type="button"><span>Copy for LinkedIn</span></button>
             <button id="menuExportDocx" class="wo-menu-item" type="button"><span>Word (.docx)</span></button>
             <button id="menuExportLatex" class="wo-menu-item" type="button"><span>LaTeX (.tex)</span></button>
             <button id="menuExportTufteBook" class="wo-menu-item" type="button"><span>LaTeX, Tufte book (.tex)</span></button>
@@ -257,7 +258,7 @@
           </div>
         </div>
 
-        <button id="publishModalBtn" class="wo-btn wo-btn-plain wo-btn-publish wo-btn-sm" type="button" title="Publish to your blog or LinkedIn">Publish…</button>
+        <button id="publishModalBtn" class="wo-btn wo-btn-plain wo-btn-publish wo-btn-sm wo-hidden" type="button" title="Publish this draft as a drafti.ng page">Publish…</button>
       </div>
     </header>
 
@@ -296,7 +297,7 @@
       <button id="mobileFileBtn" class="wo-btn wo-btn-plain" type="button">Open, save &amp; export</button>
       <button id="mobileSettingsBtn" class="wo-btn wo-btn-plain" type="button">Settings</button>
       <button id="mobileAccountBtn" class="wo-btn wo-btn-plain wo-hidden" type="button" aria-haspopup="dialog" aria-controls="settingsModal">Account</button>
-      <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary" type="button" title="Publish to your blog or LinkedIn">Publish</button>
+      <button id="mobilePublishBtn" class="wo-btn wo-btn-accent is-primary wo-hidden" type="button" title="Publish this draft as a drafti.ng page">Publish</button>
       <div class="wo-mobile-group-label">Help</div>
       <button id="mobileTourBtn" class="wo-btn wo-btn-plain" type="button">Tour of the controls</button>
       <button id="mobileTutorialBtn" class="wo-btn wo-btn-plain" type="button">Tutorial draft</button>
@@ -339,7 +340,6 @@
       <nav id="minMidFoot" class="wo-mid-foot" aria-label="File">
         <button id="minSaveBtn" class="wo-mid-icon" type="button" data-command="file.save"><svg viewBox="0 0 17.5 17.5" aria-hidden="true"><path d="M1.5 3.2c0-.9.8-1.7 1.7-1.7h9.6l3.2 3.2v9.6c0 .9-.8 1.7-1.7 1.7H3.2c-.9 0-1.7-.8-1.7-1.7z M5 1.5v4h6.5v-4 M4.5 16v-5.5h8.5V16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
         <button id="minOpenBtn" class="wo-mid-icon" type="button" data-command="file.open"><svg viewBox="0 0 17.5 17.5" aria-hidden="true"><path d="M1.5 3.2c0-.9.8-1.7 1.7-1.7h3.6l2 2.4h5.5c.9 0 1.7.8 1.7 1.7v8.6c0 .9-.8 1.7-1.7 1.7H3.2c-.9 0-1.7-.8-1.7-1.7z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg></button>
-        <button id="minLinkedinBtn" class="wo-mid-icon" type="button" data-command="publish.linkedin"><svg viewBox="0 0 17.5 17.5" aria-hidden="true"><rect x="0.8" y="0.8" width="15.9" height="15.9" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M5.2 7.6v5.2M9 12.8V7.6m0 2.2c0-1.4 1-2.3 2.1-2.3s2 .8 2 2.3v3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="5.2" cy="5" r="1" fill="currentColor"/></svg></button>
       </nav>
     </div>
 
@@ -426,7 +426,7 @@
             <span class="wo-finished-said"><span class="wo-finished-tick" aria-hidden="true">✓</span> <strong>Finished</strong> <span id="finishedLine"></span></span>
             <span class="wo-finished-acts">
               <button id="finishedCopyBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" title="Copy the text, plain, with its headings">Copy</button>
-              <button id="finishedSaveBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="publishModal">Save a file…</button>
+              <button id="finishedSaveBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-haspopup="menu" aria-controls="fileMenu">Save a file…</button>
               <button id="finishedMoveBackBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Move back to Drafts</button>
             </span>
           </p>
@@ -1216,7 +1216,6 @@
       </div>
     </div>
 
-    <!-- Publish Studio Modal (Ghost & LinkedIn) -->
     <div id="chainModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="chainHeading">
       <div class="wo-modal wo-chain-modal">
         <div class="wo-modal-head">
@@ -1701,12 +1700,13 @@
       </div>
     </div>
 
+    <!-- Publish: a draft as a drafti.ng page (the hosted app, signed in; src/publish-ui.js, src/pages-ui.js) -->
     <div id="publishModal" class="wo-modal-backdrop wo-hidden" role="dialog" aria-modal="true" aria-labelledby="publishHeading">
       <div class="wo-modal wo-publish-modal">
         <div class="wo-modal-head">
           <div>
             <h2 id="publishHeading">Publish</h2>
-            <span class="wo-setting-status">Take the finished text out: copy it, save a file, or send it to your blog or LinkedIn.</span>
+            <span class="wo-setting-status">Make this draft a page on drafti.ng. Copies and files are under File.</span>
           </div>
           <span class="wo-modal-head-actions">
             <button id="publishBriefBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button" aria-haspopup="dialog" aria-controls="briefModal">Brief…</button>
@@ -1722,275 +1722,7 @@
           <p class="wo-preview-note">Where each place typically cuts the text off, counted here. Nothing is fetched.</p>
         </details>
 
-        <div class="wo-pub-tabs" role="tablist" aria-label="Publishing destination">
-          <!-- FW-13 (docs/adr/0065): the ways out that need no set-up come first -->
-          <button id="pubTabFile" class="wo-alt-tab is-active" type="button">Copy or save a file</button>
-          <button id="pubTabBlog" class="wo-alt-tab" type="button">Your blog (Ghost)</button>
-          <button id="pubTabLinkedin" class="wo-alt-tab" type="button">LinkedIn post</button>
-          <button id="pubTabPage" class="wo-alt-tab wo-hidden" type="button">drafti.ng page</button>
-        </div>
-
-        <div id="pubPanelFile" class="wo-modal-body">
-          <section class="wo-settings-group wo-out-group" aria-labelledby="fileCopyHeading">
-            <h3 id="fileCopyHeading">Copy</h3>
-            <div class="wo-out-row">
-              <button id="fileCopyTextBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button" aria-describedby="fileCopyTextBtnFor">Copy the text</button>
-              <span id="fileCopyTextBtnFor" class="wo-out-for">Plain text with its headings, to paste into an email, a form or a document.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileCopyMdBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-describedby="fileCopyMdBtnFor">Copy as Markdown</button>
-              <span id="fileCopyMdBtnFor" class="wo-out-for">For a blog editor, a note app or a repository.</span>
-            </div>
-          </section>
-          <section class="wo-settings-group wo-out-group" aria-labelledby="fileSaveHeading">
-            <h3 id="fileSaveHeading">Save a file</h3>
-            <div class="wo-out-row">
-              <button id="fileSaveDocxBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-docx" aria-describedby="fileSaveDocxBtnFor">Word (.docx)</button>
-              <span id="fileSaveDocxBtnFor" class="wo-out-for">Headings, bold, italic, lists, links and notes as footnotes.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileSaveMdBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-clean-md" aria-describedby="fileSaveMdBtnFor">Markdown (.md)</button>
-              <span id="fileSaveMdBtnFor" class="wo-out-for">The settled text only.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileSaveHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-html" aria-describedby="fileSaveHtmlBtnFor">HTML page (.html)</button>
-              <span id="fileSaveHtmlBtnFor" class="wo-out-for">One page, notes in the margin.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileMoreBtn" class="wo-btn wo-btn-plain wo-btn-sm" type="button" aria-expanded="false" aria-controls="fileMoreFormats" aria-describedby="fileMoreBtnFor">More formats…</button>
-              <span id="fileMoreBtnFor" class="wo-out-for">LaTeX, the two Tufte layouts, CriticMarkup for a reviewer.</span>
-            </div>
-            <div id="fileMoreFormats" class="wo-out-more wo-hidden">
-            <div class="wo-out-row">
-              <button id="fileSaveTexBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-tex" aria-describedby="fileSaveTexBtnFor">LaTeX (.tex)</button>
-              <span id="fileSaveTexBtnFor" class="wo-out-for">An article, with its images and references beside it.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileSaveTufteBookBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-tufte-book" aria-describedby="fileSaveTufteBookBtnFor">LaTeX, Tufte book</button>
-              <span id="fileSaveTufteBookBtnFor" class="wo-out-for">Chapters, with the notes in a wide margin.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileSaveTufteHandoutBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-tufte-handout" aria-describedby="fileSaveTufteHandoutBtnFor">LaTeX, Tufte handout</button>
-              <span id="fileSaveTufteHandoutBtnFor" class="wo-out-for">A few pages, with the notes in a wide margin.</span>
-            </div>
-            <div class="wo-out-row">
-              <button id="fileSaveCriticBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" data-export="export-critic-md" aria-describedby="fileSaveCriticBtnFor">CriticMarkup (.md)</button>
-              <span id="fileSaveCriticBtnFor" class="wo-out-for">Takes, ghosted words and notes, for a reviewer.</span>
-            </div>
-            </div>
-          </section>
-          <p id="fileSendsLine" class="wo-setting-note"></p>
-          <div class="wo-publish-dock"></div>
-        </div>
-
-        <div id="pubPanelBlog" class="wo-modal-body wo-hidden">
-          <!-- DR5: the post's details first, then the connection; Send in the foot that stays in view -->
-          <section class="wo-settings-group">
-            <h3>Post details</h3>
-            <div class="wo-setting-row">
-              <label for="blogTitleInput">Post title</label>
-              <input id="blogTitleInput" type="text" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="blogStatusSelect">Publish as</label>
-              <select id="blogStatusSelect">
-                <option value="draft" selected>Draft on your blog</option>
-                <option value="published">Publish now</option>
-              </select>
-            </div>
-            <!-- ED-15: what a field is for is said under its label, where it stays while typing -->
-            <div class="wo-setting-row">
-              <span class="wo-field-label">
-                <label for="blogTagsInput">Tags</label>
-                <span id="blogTagsHelp" class="wo-field-help">Commas between them (optional).</span>
-              </span>
-              <input id="blogTagsInput" type="text" aria-describedby="blogTagsHelp" />
-            </div>
-            <div class="wo-setting-row">
-              <span class="wo-field-label">
-                <label for="blogSlugInput">Web address</label>
-                <span id="blogSlugHelp" class="wo-field-help">The end of the post’s link (optional).</span>
-              </span>
-              <input id="blogSlugInput" type="text" aria-describedby="blogSlugHelp" />
-            </div>
-            <div class="wo-setting-row">
-              <span class="wo-field-label">
-                <label for="blogExcerptInput">Excerpt</label>
-                <span id="blogExcerptHelp" class="wo-field-help">A sentence or two for lists and previews (optional).</span>
-              </span>
-              <input id="blogExcerptInput" type="text" aria-describedby="blogExcerptHelp" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="blogFeatureImageSelect">Feature image</label>
-              <select id="blogFeatureImageSelect">
-                <option value="">None</option>
-              </select>
-            </div>
-            <div id="blogUpdateExistingRow" class="wo-setting-row wo-hidden">
-              <label for="blogUpdateExistingCheck">Update previously pushed Ghost post</label>
-              <input id="blogUpdateExistingCheck" type="checkbox" checked />
-            </div>
-          </section>
-
-          <section class="wo-settings-group">
-            <h3>Ghost admin connection</h3>
-            <div class="wo-setting-row">
-              <span class="wo-field-label">
-                <label for="blogSiteUrlInput">Blog address</label>
-                <span id="blogSiteUrlHelp" class="wo-field-help">Where your Ghost blog lives, such as https://your-blog.example</span>
-              </span>
-              <input id="blogSiteUrlInput" type="text" aria-describedby="blogSiteUrlHelp blogSiteUrlError" />
-            </div>
-            <!-- ED-06: what is wrong with the connection is said under the field it concerns, the address first -->
-            <p id="blogSiteUrlError" class="wo-field-error wo-hidden" role="alert"></p>
-            <div class="wo-setting-row">
-              <span class="wo-field-label">
-                <label for="blogApiKeyInput">Admin API key</label>
-                <span id="blogApiKeyHelp" class="wo-field-help">From Ghost › Settings › Integrations. Kept for this session only.</span>
-              </span>
-              <input id="blogApiKeyInput" type="password" autocomplete="off" aria-describedby="blogApiKeyHelp blogApiKeyError" />
-            </div>
-            <p id="blogApiKeyError" class="wo-field-error wo-hidden" role="alert"></p>
-            <div class="wo-setting-row">
-              <button id="testBlogBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Test connection</button>
-              <span id="blogConnStatus" class="wo-setting-status"></span>
-            </div>
-            <!-- ED-15: the proxy is folded under Advanced, open only while one is in use. Only where the
-                 page fetches Ghost itself: hidden in the desktop app, Scriptable and the hosted app (DR5b) -->
-            <details id="blogAdvanced" class="wo-publish-advanced">
-              <summary>Advanced</summary>
-              <div id="blogProxyUrlRow" class="wo-setting-row">
-                <span class="wo-field-label">
-                  <label for="blogProxyUrlInput">Proxy address</label>
-                  <span id="blogProxyUrlHelp" class="wo-field-help">Only needed if your browser blocks the connection.</span>
-                </span>
-                <input id="blogProxyUrlInput" type="text" aria-describedby="blogProxyUrlHelp" />
-              </div>
-            </details>
-          </section>
-
-          <!-- Only when the page runs from file:// (DR5b, the owner's yes of 14 December) -->
-          <details id="blogCorsDetails" class="wo-cors-details wo-cors-link wo-hidden">
-            <summary>Ghost refuses this page? How to allow it</summary>
-            <p class="wo-setting-note">
-              <strong>Your Ghost blog may already allow <code>http://localhost</code> out of the box.</strong>
-              Double-clicking <code>write_on.html</code> as a local <code>file://</code> file sends <code>Origin: null</code>, which Ghost blocks.
-              For zero server edits, open via <strong>Start_Write_On_Browser.bat</strong> (<code>http://localhost:8765</code>), run <code>python -m http.server 8765</code>, or use <strong>Write_On.exe</strong> / <strong>iPad Scriptable</strong>.
-              Or allow <code>Origin: null</code> on your server with the Caddy / Nginx snippet below:
-            </p>
-            <pre id="blogCorsSnippetCode" class="wo-code-box"></pre>
-            <button id="copyBlogCorsBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Copy Caddy / Nginx config</button>
-          </details>
-
-          <div class="wo-publish-dock">
-            <!-- What is still open, one line above Send (DR5): it moves to the active tab's foot -->
-            <section id="publishPreflight" class="wo-preflight-panel wo-publish-preflight wo-hidden" aria-labelledby="publishPreflightHeading">
-              <p class="wo-publish-preflight-line">
-                <span id="publishPreflightSummary" class="wo-setting-status"></span>
-                <span class="wo-publish-preflight-dot" aria-hidden="true">·</span>
-                <button id="publishPreflightReviewBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-expanded="false" aria-controls="publishPreflightMore">Review</button>
-              </p>
-              <div id="publishPreflightMore" class="wo-publish-preflight-more wo-hidden">
-                <h3 id="publishPreflightHeading">Before you publish</h3>
-                <ul id="publishPreflightList" class="wo-preflight-list" aria-label="Still open"></ul>
-                <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
-              </div>
-            </section>
-            <div id="blogPublishResult" class="wo-pub-result wo-hidden"></div>
-            <div class="wo-modal-foot">
-              <button id="copyBlogHtmlBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Copy as HTML for Ghost</button>
-              <button id="sendBlogBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Send to your blog</button>
-            </div>
-          </div>
-        </div>
-
-        <div id="pubPanelLinkedin" class="wo-modal-body wo-hidden">
-          <section class="wo-settings-group">
-            <h3>Your post</h3>
-            <p id="liNoSetupLine" class="wo-setting-note">No set-up needed: <strong>Copy &amp; open LinkedIn composer</strong> puts this text on the clipboard and opens LinkedIn’s own box.</p>
-            <div class="wo-setting-row">
-              <label for="liVisibilitySelect">Visibility</label>
-              <select id="liVisibilitySelect">
-                <option value="PUBLIC" selected>Anyone (public feed)</option>
-                <option value="CONNECTIONS">Connections only</option>
-              </select>
-            </div>
-            <div class="wo-setting-row">
-              <label for="liImageSelect">Attach inline image</label>
-              <select id="liImageSelect">
-                <option value="">None (text only)</option>
-              </select>
-            </div>
-            <div class="wo-li-preview-head">
-              <span id="liCharCount" class="wo-setting-status">0 / 3,000 chars</span>
-              <button id="liRefreshFromDraftBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button">Reset from draft</button>
-            </div>
-            <textarea id="liCommentaryTextarea" class="wo-li-textarea" aria-label="LinkedIn post text" rows="7" placeholder="Post copy formatted cleanly from your active prose…"></textarea>
-          </section>
-
-          <!-- FW-14 (docs/adr/0065): what needs a developer app is folded, under the post -->
-          <details id="linkedinGuideDetails" class="wo-cors-details">
-            <summary>Post straight from drafti.ng (needs a LinkedIn developer app; set up once)</summary>
-            <ol class="wo-guide-steps">
-              <li>Create a free app at <a href="https://www.linkedin.com/developers/apps" target="_blank" rel="noopener">linkedin.com/developers/apps</a> and add products <strong>Share on LinkedIn</strong> + <strong>Sign In with LinkedIn using OpenID Connect</strong>.</li>
-              <li>In the app’s <em>Auth</em> tab, add Redirect URL <code>http://127.0.0.1:43821/linkedin/callback</code> and copy your Client ID &amp; Secret below.</li>
-              <li>Click <strong>Authorize LinkedIn</strong> (in <code>Write_On.exe</code>) or paste a generated <code>w_member_social</code> + <code>profile</code> access token directly below.</li>
-            </ol>
-            <div class="wo-setting-row">
-              <label for="liClientIdInput">Client ID</label>
-              <input id="liClientIdInput" type="text" placeholder="LinkedIn App Client ID" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="liClientSecretInput">Client secret</label>
-              <input id="liClientSecretInput" type="password" placeholder="LinkedIn app client secret" autocomplete="off" />
-            </div>
-            <div class="wo-setting-row">
-              <button id="liOAuthConnectBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Authorize LinkedIn (1-Click)</button>
-              <span class="wo-setting-status">Or, signed in through a browser:</span>
-            </div>
-            <div class="wo-li-inline-row">
-              <input id="liAuthCodeInput" type="text" aria-label="The address LinkedIn sent your browser to" placeholder="Paste the whole address LinkedIn sent you to" />
-              <button id="liExchangeCodeBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Exchange code</button>
-            </div>
-            <div class="wo-setting-row">
-              <label for="liAccessTokenInput">Access token</label>
-              <input id="liAccessTokenInput" type="password" placeholder="Bearer access token (or auto-filled)" autocomplete="off" />
-            </div>
-            <div class="wo-setting-row">
-              <label for="liAuthorUrnInput">Author URN</label>
-              <input id="liAuthorUrnInput" type="text" placeholder="urn:li:person:… (auto-fetched on verify)" />
-            </div>
-            <div class="wo-setting-row">
-              <button id="liVerifyTokenBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Verify token &amp; fetch my URN</button>
-              <span id="liConnStatus" class="wo-setting-status"></span>
-            </div>
-
-            <section class="wo-settings-group">
-              <h3>People &amp; org mentions</h3>
-              <p class="wo-setting-note">
-                LinkedIn’s API cannot search arbitrary users globally and requires exact registered names + <code>urn:li:person:…</code> (or <code>urn:li:organization:…</code>).
-                Save frequent contacts below, or use <strong>Copy &amp; open LinkedIn composer</strong> for live <code>@</code> autocomplete.
-              </p>
-              <div id="liMentionChips" class="wo-guide-chips"></div>
-              <div class="wo-li-inline-row">
-                <input id="liContactNameInput" type="text" aria-label="LinkedIn contact name" placeholder="Exact profile/org name" />
-                <input id="liContactUrnInput" type="text" aria-label="LinkedIn contact or organization URN" placeholder="urn:li:person:… or urn:li:organization:…" />
-                <button id="liAddContactBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">+ Save tag</button>
-              </div>
-            </section>
-          </details>
-
-          <div class="wo-publish-dock">
-            <div id="liPublishResult" class="wo-pub-result wo-hidden"></div>
-            <div class="wo-modal-foot">
-              <button id="liPublishDirectBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button" aria-controls="linkedinGuideDetails">Post directly (set up first)</button>
-              <button id="liCopyAndOpenBtn" class="wo-btn wo-btn-accent wo-btn-sm" type="button">Copy &amp; open LinkedIn composer</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Write_On page (issue #158, PP1, PP2 and PP3; docs/adr/0023, 0024, 0025; src/pages.js): the hosted app, signed in only -->
-        <div id="pubPanelPage" class="wo-modal-body wo-hidden">
+        <div id="pubPanelPage" class="wo-modal-body">
           <!-- HE-04 (docs/adr/0054; src/pages-ui.js): the draft as its page, made here; the frame can run nothing -->
           <section id="pagePreview" class="wo-page-preview wo-hidden" aria-labelledby="pagePreviewHeading">
             <div class="wo-page-preview-head">
@@ -2091,6 +1823,18 @@
           </section>
 
           <div class="wo-publish-dock">
+            <section id="publishPreflight" class="wo-preflight-panel wo-publish-preflight wo-hidden" aria-labelledby="publishPreflightHeading">
+              <p class="wo-publish-preflight-line">
+                <span id="publishPreflightSummary" class="wo-setting-status"></span>
+                <span class="wo-publish-preflight-dot" aria-hidden="true">·</span>
+                <button id="publishPreflightReviewBtn" class="wo-btn wo-btn-plain wo-btn-xs" type="button" aria-expanded="false" aria-controls="publishPreflightMore">Review</button>
+              </p>
+              <div id="publishPreflightMore" class="wo-publish-preflight-more wo-hidden">
+                <h3 id="publishPreflightHeading">Before you publish</h3>
+                <ul id="publishPreflightList" class="wo-preflight-list" aria-label="Still open"></ul>
+                <button id="publishPreflightGoBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Publish anyway</button>
+              </div>
+            </section>
             <div id="pagePublishResult" class="wo-pub-result wo-hidden" role="status"></div>
             <div class="wo-modal-foot">
               <button id="pagePreviewBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="button">Preview</button>
@@ -2125,7 +1869,6 @@
             <button id="settingsTab-goals" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-goals" aria-selected="false" tabindex="-1">Goals &amp; habits</button>
             <button id="settingsTab-checks" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-checks" aria-selected="false" tabindex="-1">Checks</button>
             <button id="settingsTab-ai" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-ai" aria-selected="false" tabindex="-1">Suggestions &amp; AI</button>
-            <button id="settingsTab-publishing" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-publishing" aria-selected="false" tabindex="-1">Publishing</button>
             <!-- The hosted app, signed in (src/readwise-ui.js, ADR 0070): what the account is connected to. -->
             <button id="settingsTab-connections" class="wo-settings-tab wo-hidden" type="button" role="tab" aria-controls="settingsPanel-connections" aria-selected="false" tabindex="-1">Connections</button>
             <button id="settingsTab-shortcuts" class="wo-settings-tab" type="button" role="tab" aria-controls="settingsPanel-shortcuts" aria-selected="false" tabindex="-1">Shortcuts</button>
@@ -2400,7 +2143,7 @@
           <section id="settingsPanel-ai" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-ai">
             <h3>AI suggestions (<code>??</code> &amp; the Lab)</h3>
             <p class="wo-setting-note">
-              <span id="aiKeysNote">Works 100% offline with built-in rules by default. Optional API and publishing credentials are kept in memory for this tab only and are not written to browser storage.</span>
+              <span id="aiKeysNote">Works 100% offline with built-in rules by default. Optional API credentials are kept in memory for this tab only and are not written to browser storage.</span>
               <strong>Overflow cards and ghosted text are never transmitted.</strong>
             </p>
             <div class="wo-setting-row">
@@ -2482,17 +2225,11 @@
               <span id="testAiStatus" class="wo-setting-status"></span>
             </div>
             <div class="wo-setting-row wo-security-note">
-              <span id="aiCredentialsNote" class="wo-setting-status">Credentials are session-only. Closing this tab forgets API, Ghost and LinkedIn secrets.</span>
+              <span id="aiCredentialsNote" class="wo-setting-status">Credentials are session-only. Closing this tab forgets API secrets.</span>
               <button id="forgetCredentialsBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Forget credentials now</button>
             </div>
           </section>
 
-          <section id="settingsPanel-publishing" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-publishing">
-            <p class="wo-setting-note">Your blog (Ghost) and LinkedIn are set up where you publish: Publish keeps each connection, and its keys stay in memory for this session only.</p>
-            <div class="wo-setting-row">
-              <button id="settingsPublishBtn" class="wo-btn wo-btn-outline wo-btn-xs" type="button">Open Publish</button>
-            </div>
-          </section>
 
           <section id="settingsPanel-connections" class="wo-settings-group wo-hidden" role="tabpanel" aria-labelledby="settingsTab-connections">
             <h3>Readwise</h3>

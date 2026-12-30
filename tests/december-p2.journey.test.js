@@ -104,40 +104,6 @@ test('the count waits while typing, and a press on the Lab button settles it bef
   await t.context.close();
 });
 
-test('"not a url" names no blog, and Test connection says so under Blog URL, with the caret there (ED-06)', async function () {
-  var t = await openPage();
-  var page = t.page;
-  await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
-  await page.click('#pubTabBlog');
-  await page.fill('#blogSiteUrlInput', 'not a url');
-  assert.equal(await page.textContent('#pubTabBlog'), 'Your blog (Ghost)');
-  assert.equal(await page.textContent('#sendBlogBtn'), 'Send to your blog');
-  assert.equal(await page.textContent('#blogStatusSelect option[value="draft"]'), 'Draft on your blog');
-  await page.fill('#blogApiKeyInput', 'wrong');
-  await page.click('#testBlogBtn');
-  await page.waitForSelector('#blogSiteUrlError:not(.wo-hidden)');
-  assert.match(await page.textContent('#blogSiteUrlError'), /doesn't look like a web address/);
-  assert.equal(await page.isVisible('#blogApiKeyError'), false, 'the address first');
-  assert.equal(await page.textContent('#blogConnStatus'), '');
-  assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'blogSiteUrlInput');
-  var url = await page.locator('#blogSiteUrlInput').boundingBox();
-  var note = await page.locator('#blogSiteUrlError').boundingBox();
-  var key = await page.locator('#blogApiKeyInput').boundingBox();
-  assert.ok(note.y >= url.y + url.height - 1, 'the message is under its field');
-  assert.ok(note.y + note.height <= key.y + 1, 'and above the next one');
-  assert.ok(note.width > 200, 'with room to be read: ' + note.width);
-
-  await page.fill('#blogSiteUrlInput', 'https://blog.example.com');
-  assert.equal(await page.isVisible('#blogSiteUrlError'), false, 'typing clears it');
-  assert.equal(await page.textContent('#pubTabBlog'), 'blog.example.com (Ghost)');
-  assert.equal(await page.textContent('#sendBlogBtn'), 'Send to blog.example.com');
-  await page.click('#testBlogBtn');
-  await page.waitForSelector('#blogApiKeyError:not(.wo-hidden)');
-  assert.equal(await page.evaluate(function () { return document.activeElement.id; }), 'blogApiKeyInput');
-  assert.deepEqual(t.errors, []);
-  await t.context.close();
-});
-
 test('the Library says when the drafts were last backed up, across a reload, and the browser is asked once to keep them (EN-01)', async function () {
   // A new writer's first save is at the start, when the welcome draft is stored.
   var t = await openPage({ acceptDownloads: true }, function () {

@@ -78,7 +78,6 @@ test('a pasted invitation joins without a reload; the address shown is where the
   }, DRAWN);
   await page.click('#publishModalBtn');
   await page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-  await page.click('#pubTabPage');
   await page.fill('#pageHandleInput', 'hazel');
   var site = app.origin.replace('//', '//hazel.');
   assert.equal(await page.textContent('#pageNewAddressPrefix'), site + '/');

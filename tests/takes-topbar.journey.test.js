@@ -12,6 +12,9 @@ var assert = require('node:assert/strict');
 var staticPage = require('./helpers/chromium.js').staticPage;
 
 var app = staticPage();
+var signedInHelper = require('./helpers/signed-in.js');
+var signedIn = signedInHelper.signedIn;
+var accountReady = signedInHelper.accountReady;
 
 var THEMES = ['light', 'dark', 'jason-midnight', 'gwilym-light', 'gwilym-dark'];
 var IPAD = { width: 1180, height: 820 };
@@ -30,9 +33,11 @@ async function open(theme, viewport, opts) {
     if (a.mac) Object.defineProperty(navigator, 'platform', { value: 'MacIntel', configurable: true });
     if (!localStorage.getItem('writeon_settings_v1')) localStorage.setItem('writeon_settings_v1', JSON.stringify({ theme: a.theme }));
   }, { theme: theme, mac: Boolean(o.mac) });
+  if (o.signedIn) await signedIn(page); // Publish is only there for a signed-in writer
   await page.goto(app.baseUrl);
   await page.waitForSelector('.wo-editable');
   await page.evaluate(function () { return window.WriteOnApp.getState().recoveryReady; });
+  if (o.signedIn) await accountReady(page);
   if (o.blocks) {
     await page.evaluate(function (blocks) {
       var doc = window.WriteOnApp.getDoc();
@@ -76,7 +81,7 @@ function inkContrast(page, selector) {
 
 THEMES.forEach(function (theme) {
   test('in ' + theme + ', File and Publish… are quiet buttons with no fill or outline, and read at 4.5:1 or more', async function () {
-    var s = await open(theme, { width: 1280, height: 800 });
+    var s = await open(theme, { width: 1280, height: 800 }, { signedIn: true });
     try {
       var accent = await s.page.evaluate(function () {
         var probe = document.createElement('span');
@@ -401,7 +406,7 @@ test('focus mode on a phone in Midnight blue: the keyboard icon beside Leave foc
     // The foot's icons on the page's own colour: the text under them doesn't show through.
     var foot = await s.page.evaluate(function () {
       var hit = [];
-      ['minSaveBtn', 'minOpenBtn', 'minLinkedinBtn', 'minLabBtn', 'minDraftsBtn', 'minOverflowBtn'].forEach(function (id) {
+      ['minSaveBtn', 'minOpenBtn', 'minLabBtn', 'minDraftsBtn', 'minOverflowBtn'].forEach(function (id) {
         var b = document.getElementById(id).getBoundingClientRect();
         var under = document.elementsFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         var hud = document.getElementById('minimalHud');

@@ -10,6 +10,7 @@ var assert = require('node:assert/strict');
 var Core = require('../src/core.js');
 var OfflineTakes = require('../src/offline-takes.js');
 var AiProviders = require('../src/ai-providers.js');
+var AiKeys = require('../src/ai-keys.js');
 
 test('Offline ?? suggestions and BYOK AI adapters never transmit overflow or ghosted content', async function () {
   var offline = OfflineTakes.suggestOfflineAlternatives('clear', 'Keep the prose clear.', '');
@@ -364,4 +365,20 @@ test('through the hosted app’s relay, a thinking-first Claude reply is read th
   assert.equal(posted[0].body.provider, 'anthropic');
   assert.equal(posted[0].body.body.max_tokens, 8000);
   assert.equal(JSON.stringify(posted).indexOf(AiKeys.STORED), -1, 'the stand-in key is never sent');
+});
+
+test('Gemini\'s key goes in its header, never in the address, and the hosted relay reads the calls as before', async function () {
+  var call = AiProviders.buildProviderHttpCall({ provider: 'gemini', apiKey: 'key-for-a-test', model: 'gemini-2.5-flash' }, 's', 'u');
+  assert.equal(call.url, 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent');
+  assert.equal(call.options.headers['x-goog-api-key'], 'key-for-a-test');
+  assert.equal(AiKeys.relayRequest(call.url, call.options).call, 'generate');
+
+  var asked;
+  await AiProviders.fetchProviderModels({ provider: 'gemini', apiKey: 'key-for-a-test' }, async function (url, options) {
+    asked = { url: url, options: options };
+    return { ok: true, status: 200, text: '{"models":[]}' };
+  });
+  assert.equal(asked.url, 'https://generativelanguage.googleapis.com/v1beta/models');
+  assert.equal(asked.options.headers['x-goog-api-key'], 'key-for-a-test');
+  assert.deepEqual(AiKeys.relayRequest(asked.url, asked.options), { provider: 'gemini', call: 'models' });
 });

@@ -76,9 +76,12 @@ async function goThrough(page) {
   await page.evaluate(function () { window.dispatchEvent(new Event('afterprint')); });
   assert.deepEqual((await pictures(page)).away, []);
   var files = {};
-  for (var id of ['fileSaveHtmlBtn', 'fileSaveDocxBtn', 'fileSaveTexBtn']) {
+  for (var id of ['menuExportHtml', 'menuExportDocx', 'menuExportLatex']) {
     var waiting = page.waitForEvent('download');
     await click(page, id);
+    await page.evaluate(function () { // whatever is still open in the draft: Export anyway
+      if (!document.getElementById('preflightModal').classList.contains('wo-hidden')) document.getElementById('preflightGoBtn').click();
+    });
     files[id] = fs.readFileSync(await (await waiting).path());
   }
   return files;
@@ -117,7 +120,7 @@ async function wholeDraft(browser, url, home) {
     await elsewhere.seed(s.page, ear.origin);
     var before = await working(s.page);
     var files = await goThrough(s.page);
-    var html = files.fileSaveHtmlBtn.toString('utf8');
+    var html = files.menuExportHtml.toString('utf8');
     elsewhere.addresses(ear.origin).forEach(function (address) { assert.ok(html.includes('<img src="' + address + '"'), 'the HTML export keeps ' + address); });
     assert.ok(html.includes('<img src="' + ear.origin + '/stored.png"'), 'and a stored picture’s');
     await openPlaces(s.page);
@@ -160,7 +163,6 @@ test('the page preview draws only what the draft holds, and asks for nothing', a
     await elsewhere.seed(w.page, ear.origin);
     await w.page.click('#publishModalBtn');
     await w.page.evaluate(function () { return window.WriteOnApp.getState().pagesReady; });
-    await w.page.click('#pubTabPage');
     await w.page.click('#pagePreviewBtn');
     var found = await inFrame(w, async function (cdp, root) {
       var out = { away: [], said: 0 };

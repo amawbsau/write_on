@@ -112,7 +112,7 @@ test('every shortcut that names a control clicks it, as the palette does', async
   var ctx = open();
   var clicked = [];
   ctx.Commands.COMMANDS.forEach(function (cmd) {
-    if (cmd.run || !cmd.keys) return;
+    if (cmd.run || !cmd.keys || cmd.needs === 'publishable') return; // Publish…: only where a page can be published
     ctx.Commands.allKeys(cmd).forEach(function (k) {
       var first = ctx.doc.getElementById(cmd.controls[0]);
       var seen = false;
@@ -126,7 +126,7 @@ test('every shortcut that names a control clicks it, as the palette does', async
       clicked.push(k);
     });
   });
-  assert.ok(clicked.length >= 13, 'the toolbar, Tools and File shortcuts were all pressed');
+  assert.ok(clicked.length >= 12, 'the toolbar, Tools and File shortcuts were all pressed');
   await appDom.closeApp(ctx.dom);
 });
 
@@ -254,7 +254,7 @@ test('Settings lists every registered shortcut, each key once', async function (
   assert.ok(list, 'Settings has a Shortcuts list');
   assert.equal(list.closest('#settingsModal') !== null, true);
   var shownKeys = Array.prototype.map.call(list.querySelectorAll('kbd'), function (n) { return n.textContent; });
-  var registered = ctx.Commands.COMMANDS.reduce(function (all, c) {
+  var registered = ctx.Commands.offered(ctx.Commands.COMMANDS, { publishable: false }).reduce(function (all, c) {
     return all.concat(ctx.Commands.allKeys(c).map(function (k) { return ctx.Commands.keyLabel(k, false); }));
   }, []);
   assert.deepEqual(shownKeys.slice().sort(), registered.slice().sort(), 'every key, once');
@@ -426,7 +426,6 @@ test('U20: a quote\'s typed opening mark is hidden on the page and kept in the t
   assert.equal(ed.textContent, 'Gulls waited on the wall.', 'no typed mark on screen: only the pair the page draws');
   assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited on the wall.”', 'the typed mark is in the text');
   assert.match(ctx.Core.serializeWorkingMarkdown(ctx.App.getDoc()), /^> “Gulls waited on the wall\.”$/m, 'and in the Markdown');
-  assert.match(String(ctx.win.WriteOnPublish.buildGhostPostHtml(ctx.App.getDoc())), /“Gulls/, 'and in the post');
 
   typeInto(ctx, ed, textNodeWith(ed, 'Gulls'), 0, 'The ');
   assert.equal(blockOf(ctx, 'Gulls').variants[0], '“The Gulls waited on the wall.”', 'typing at the start goes after the kept mark');
@@ -495,7 +494,6 @@ test('U22: a quote\'s typed closing mark is hidden on the page and kept in the t
   assert.equal(ed.textContent, 'Gulls waited on the wall.', 'neither typed mark on screen; the full stop after the closing one stays');
   assert.equal(blockOf(ctx, 'Gulls').variants[0], '“Gulls waited on the wall”.', 'both typed marks are in the text');
   assert.match(ctx.Core.serializeWorkingMarkdown(ctx.App.getDoc()), /^> “Gulls waited on the wall”\.$/m, 'and in the Markdown');
-  assert.match(String(ctx.win.WriteOnPublish.buildGhostPostHtml(ctx.App.getDoc())), /“Gulls waited on the wall”\./, 'and in the post');
 
   place(ctx, 'wall', true);
   press(ctx, { key: 'b', ctrlKey: true });

@@ -178,23 +178,25 @@ test('a brief and the switch are read back at boot; a draft without a brief, or 
   await appDom.closeApp(ctx.dom);
 });
 
-test('Publish Studio opens the brief; Esc closes the brief to its button and leaves Publish Studio open', async function () {
-  var ctx = open();
+test('Publish opens the brief; Esc closes the brief to its button and leaves Publish open', async function () {
+  var server = require('./helpers/fake-drafts-server.js').fakeServer({ id: 'u1', name: 'Writer', admin: false });
+  var ctx = appDom.open({ beforeParse: function (win) { win.fetch = server.fetch; } });
+  await ctx.App.getState().accountReady;
   byId(ctx, 'publishModalBtn').click();
   assert.equal(shown(ctx, 'publishModal'), true);
   byId(ctx, 'publishBriefBtn').focus();
   byId(ctx, 'publishBriefBtn').click();
   assert.equal(shown(ctx, 'briefModal'), true);
-  assert.equal(byId(ctx, 'publishModal').hasAttribute('inert'), true, 'Publish Studio waits behind the brief');
+  assert.equal(byId(ctx, 'publishModal').hasAttribute('inert'), true, 'Publish waits behind the brief');
   setField(ctx, 'briefCallToAction', 'Subscribe');
   escape(ctx);
   assert.equal(shown(ctx, 'briefModal'), false);
-  assert.equal(shown(ctx, 'publishModal'), true, 'Publish Studio is still open');
+  assert.equal(shown(ctx, 'publishModal'), true, 'Publish is still open');
   assert.equal(byId(ctx, 'publishModal').hasAttribute('inert'), false);
   assert.equal(ctx.doc.activeElement, byId(ctx, 'publishBriefBtn'), 'focus returns to the Brief button');
   assert.equal(ctx.App.getDoc().meta.brief.callToAction, 'Subscribe');
   escape(ctx);
-  assert.equal(shown(ctx, 'publishModal'), false, 'a second Esc closes Publish Studio');
+  assert.equal(shown(ctx, 'publishModal'), false, 'a second Esc closes Publish');
   assert.equal(byId(ctx, 'appRoot').querySelectorAll('[inert]').length, 0, 'nothing is left inert');
   await appDom.closeApp(ctx.dom);
 });

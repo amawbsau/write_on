@@ -1,6 +1,6 @@
 /*
- * Write_On page (issue #158, PP1 and PP2; docs/adr/0023, 0024; logic in src/pages.js): Publish's
- * third tab, on the hosted app with someone signed in. The @name is claimed at the first publish; the
+ * Write_On page (issue #158, PP1 and PP2; docs/adr/0023, 0024; logic in src/pages.js): the Publish
+ * dialog, on the hosted app with someone signed in. The @name is claimed at the first publish; the
  * page's address shows with a copy button; Publish again and Unpublish; its images go with it. PP2:
  * "Hide from search engines", changing the page's address or the @name (old ones lead on), and the
  * list of my pages. PP3 (docs/adr/0025): the index of my pages at /@name, with its feed, off until
@@ -297,18 +297,10 @@
       return false;
     }
 
-    /** Whether Publish opens on this tab (HO-12): Pages.startsOnPage, of the open draft and what is kept. */
-    function opensFirst() {
-      if (!Pages.available(account())) return false;
-      var doc = app.activeDoc();
-      return Pages.startsOnPage({ available: true, page: activePage(), marked: Boolean(Pages.metaFields(doc.meta).pageMark),
-        handle: pagesKept.handle, blog: Boolean(app.state.settings.ghost.siteUrl) });
-    }
-
-    /** The Publish… button says the page too, where one can be published (HO-12). */
+    /** The Publish… button shows only where a page can be published. */
     function renderPublishButton() {
       ['publishModalBtn', 'mobilePublishBtn'].forEach(function (id) {
-        el(id).setAttribute('title', Pages.publishTitle(Pages.available(account()), el(id).getAttribute('title')));
+        el(id).classList.toggle('wo-hidden', !Pages.available(account()));
       });
     }
 
@@ -363,7 +355,6 @@
     /** As Publish opens: the tab only where it can publish, then the @name and pages from the server. */
     function openPagePanel() {
       var on = Pages.available(account());
-      el('pubTabPage').classList.toggle('wo-hidden', !on);
       pageResult('');
       if (!on) return null;
       showPreview(null);
@@ -555,7 +546,6 @@
     return {
       bind: bind,
       open: openPagePanel,
-      opensFirst: opensFirst,
       renderPublishButton: renderPublishButton,
       loadAccount: loadAccountPages,
       /** My pages as the server last said, or null before the account's settings have read them. */

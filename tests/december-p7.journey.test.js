@@ -3,8 +3,6 @@
 // P7 of stream #259 (the owner's decisions of 24 December 2026), in real Chromium. Each finding is
 // in docs/reviews/2026-12-23-full-review.md.
 //   ED-13 B: the bar's words follow the page's text size, a step at a time.
-//   ED-15 A: Publish's blog form says what each field is for under its label; the proxy under
-//            "Advanced".
 //   ED-16 A: the right-click menu shows only what fits where you clicked.
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -73,7 +71,7 @@ function barLook(page) {
 }
 
 var WIDE = { width: 1440, height: 900 };
-var WORDS = ['draftsMenuBtn', 'docTitleInput', 'write', 'edits', 'review', 'viewBoardBtn', 'statsPillBtn', 'labToggleBtn', 'overflowToggleBtn', 'sourceToggleBtn', 'toolsMenuBtn', 'fileMenuBtn', 'publishModalBtn'];
+var WORDS = ['draftsMenuBtn', 'docTitleInput', 'write', 'edits', 'review', 'viewBoardBtn', 'statsPillBtn', 'labToggleBtn', 'overflowToggleBtn', 'sourceToggleBtn', 'toolsMenuBtn', 'fileMenuBtn'];
 
 test('ED-13: at the usual text size no word of the bar is under 12 px, and the bar is as tall as it was', async function () {
   var s = await open(WIDE, false, 19);
@@ -311,115 +309,6 @@ test('ED-16: by touch, the selection toolbar\'s More opens the same short menu, 
     await page.tap('#ctxStrikeBtn');
     assert.equal(await page.locator('.wo-editable s').count(), 1, 'Strikethrough strikes the selection');
     assert.deepEqual(s.errors, []);
-  } finally {
-    await s.context.close();
-  }
-});
-
-// ED-15 ---------------------------------------------------------------------------------------
-
-/** Publish's blog form: each field's label, the help under it and whether the field names that help. */
-function formLook(page) {
-  return page.evaluate(function () {
-    function seen(n) { return Boolean(n) && n.checkVisibility(); } // false inside a closed <details>
-    var fields = {};
-    Array.prototype.forEach.call(document.querySelectorAll('#pubPanelBlog input[type="text"], #pubPanelBlog input[type="password"]'), function (input) {
-      var label = document.querySelector('label[for="' + input.id + '"]');
-      var help = (input.getAttribute('aria-describedby') || '').split(' ').map(function (id) { return document.getElementById(id); })
-        .filter(function (n) { return n && n.classList.contains('wo-field-help'); })[0];
-      var lr = label.getBoundingClientRect();
-      var hr = help ? help.getBoundingClientRect() : null;
-      fields[input.id] = {
-        seen: seen(input),
-        label: label.textContent.trim(),
-        help: help ? help.textContent.trim() : '',
-        helpSeen: seen(help),
-        under: Boolean(hr) && hr.top >= lr.bottom - 1 && Math.abs(hr.left - lr.left) < 2,
-        helpSize: help ? parseFloat(getComputedStyle(help).fontSize) : 0,
-        placeholder: input.getAttribute('placeholder') || ''
-      };
-    });
-    var advanced = document.getElementById('blogAdvanced');
-    return {
-      fields: fields,
-      advanced: { seen: seen(advanced), open: advanced.open, summary: advanced.querySelector('summary').textContent.trim() },
-      scrollsSideways: document.querySelector('#pubPanelBlog').scrollWidth > document.querySelector('#pubPanelBlog').clientWidth + 1
-    };
-  });
-}
-
-var HELP = {
-  blogTagsInput: ['Tags', 'Commas between them (optional).'],
-  blogSlugInput: ['Web address', 'The end of the post’s link (optional).'],
-  blogExcerptInput: ['Excerpt', 'A sentence or two for lists and previews (optional).'],
-  blogSiteUrlInput: ['Blog address', 'Where your Ghost blog lives, such as https://your-blog.example'],
-  blogApiKeyInput: ['Admin API key', 'From Ghost › Settings › Integrations. Kept for this session only.']
-};
-
-[{ width: 1280, height: 800, touch: false }, { width: 390, height: 844, touch: true }].forEach(function (c) {
-  test('ED-15: at ' + c.width + ' px Publish\'s blog form says what each field is for under its label; the proxy is under Advanced', async function () {
-    var s = await open({ width: c.width, height: c.height }, c.touch);
-    try {
-      var page = s.page;
-      await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
-      await (c.touch ? page.tap('#pubTabBlog') : page.click('#pubTabBlog'));
-      await page.waitForSelector('#pubPanelBlog:not(.wo-hidden)');
-      var look = await formLook(page);
-      Object.keys(HELP).forEach(function (id) {
-        var f = look.fields[id];
-        assert.equal(f.label, HELP[id][0], id + '\'s label');
-        assert.equal(f.help, HELP[id][1], id + '\'s help');
-        assert.equal(f.helpSeen, true, id + '\'s help is on screen');
-        assert.equal(f.under, true, id + '\'s help is under its label');
-        assert.ok(f.helpSize >= 12, id + '\'s help is ' + f.helpSize + ' px');
-      });
-      Object.keys(look.fields).forEach(function (id) {
-        assert.equal(look.fields[id].placeholder, '', id + ' has no placeholder standing in for help');
-      });
-      assert.equal(look.scrollsSideways, false);
-
-      // The proxy: folded under Advanced, in a writer's words.
-      assert.deepEqual(look.advanced, { seen: true, open: false, summary: 'Advanced' });
-      assert.equal(look.fields.blogProxyUrlInput.seen, false, 'the proxy is folded away');
-      await (c.touch ? page.tap('#blogAdvanced summary') : page.click('#blogAdvanced summary'));
-      look = await formLook(page);
-      var proxy = look.fields.blogProxyUrlInput;
-      assert.equal(proxy.seen, true);
-      assert.equal(proxy.label, 'Proxy address');
-      assert.equal(proxy.help, 'Only needed if your browser blocks the connection.');
-      assert.equal(proxy.under, true);
-      assert.equal(look.scrollsSideways, false);
-      assert.deepEqual(s.errors, []);
-    } finally {
-      await s.context.close();
-    }
-  });
-});
-
-test('ED-15: a proxy address already in use is not hidden: Advanced opens with it; the key is still kept nowhere', async function () {
-  var s = await open({ width: 1280, height: 800 }, false);
-  try {
-    var page = s.page;
-    await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
-    await page.click('#pubTabBlog');
-    await page.click('#blogAdvanced summary');
-    await page.fill('#blogSiteUrlInput', 'https://blog.example');
-    await page.fill('#blogApiKeyInput', 'abc123:00ff');
-    await page.fill('#blogProxyUrlInput', 'https://relay.example/?url=');
-    await page.click('#closePublishModalBtn');
-    var stored = await page.evaluate(function () {
-      return Object.keys(localStorage).map(function (k) { return localStorage.getItem(k); }).join('\n');
-    });
-    assert.doesNotMatch(stored, /abc123:00ff/, 'the key is not in this device\'s storage');
-    await page.reload();
-    await page.waitForSelector('.wo-editable');
-    await page.evaluate(function () { window.WriteOnApp.openPublishModal('blog'); });
-    await page.click('#pubTabBlog');
-    await page.waitForSelector('#pubPanelBlog:not(.wo-hidden)');
-    var look = await formLook(page);
-    assert.equal(look.advanced.open, true, 'Advanced is open on the proxy in use');
-    assert.equal(await page.inputValue('#blogProxyUrlInput'), 'https://relay.example/?url=');
-    assert.equal(await page.inputValue('#blogApiKeyInput'), '', 'the key did not come back');
   } finally {
     await s.context.close();
   }

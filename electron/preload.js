@@ -33,14 +33,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   aiRequest: function (url, options) {
     return ipcRenderer.invoke('writeon:aiRequest', { url: url, options: options });
   },
-  httpRequest: function (url, options) {
-    return ipcRenderer.invoke('writeon:httpRequest', { url: url, options: options });
-  },
   openExternal: function (url) {
     return ipcRenderer.invoke('writeon:openExternal', url);
-  },
-  startLinkedinOAuth: function (payload) {
-    return ipcRenderer.invoke('writeon:startLinkedinOAuth', payload);
   },
   readClipboardText: function () {
     return ipcRenderer.invoke('writeon:readClipboardText');
