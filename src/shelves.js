@@ -40,7 +40,7 @@
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   }
 
-  /** An entry's identity, for the shelves and the problem log: its text, whatever its case (a word is its own text). */
+  /** An entry's identity on a shelf: its text, whatever its case (a word is its own text). */
   function keyOf(entry) {
     return String(typeof entry === 'string' ? entry : (entry && entry.text) || '').toLowerCase();
   }
@@ -189,7 +189,6 @@
     PROOF_KINDS: PROOF_KINDS,
     kindLabel: kindLabel,
     keyOf: keyOf,
-    keptList: keptList,
     proofShelf: proofShelf,
     customerWords: customerWords,
     swipeFile: swipeFile,

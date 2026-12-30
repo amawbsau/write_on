@@ -58,9 +58,10 @@ test('drafts: no list of them, one that can’t be opened, or a part of one that
 
 test('settings: a list of the writer’s that is another kind, or an entry its reader would drop; a choice isn’t looked at', function () {
   each('settings', [{ theme: 'dark', proofShelf: { 0: { text: 'Ten' } } }, { customerWords: 'cold feet' }, { swipeFile: [{ note: 'only a note' }] },
-    { problemLog: [{ text: 'Damp' }, 'Mould'] }, { positioning: ['x'] }, { draftFolders: [{ name: 'Work' }] }, { customDictionary: [{ a: 1 }] },
+    { problemLog: 'Damp' }, { positioning: { kind: 'who' } }, { draftFolders: [{ name: 'Work' }] }, { customDictionary: [{ a: 1 }] },
     { ghost: 'https://blog' }, { linkedin: ['x'] }, { linkedinContacts: ['Ann'] }], true);
-  each('settings', [{ theme: 7 }, { proofShelf: null }, { customerWords: ['cold feet', null, ''] }, { ghost: null }, { newInALaterVersion: { a: [1] } }], false);
+  each('settings', [{ theme: 7 }, { proofShelf: null }, { customerWords: ['cold feet', null, ''] }, { ghost: null }, { newInALaterVersion: { a: [1] } },
+    { problemLog: [{ text: 'Damp' }, 'Mould'] }, { positioning: ['x'] }], false); // the last two: no screen reads them, so nothing in them would be dropped
 });
 
 test('the writing log, the starters and the places: what their readers would leave out', function () {

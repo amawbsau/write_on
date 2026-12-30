@@ -13,7 +13,6 @@
   var Guides = root.WriteOnGuides;
   var Marketing = root.WriteOnMarketingChecks;
   var PieceKinds = root.WriteOnPieceKinds;
-  var Positioning = root.WriteOnPositioning;
   var Quotes = root.WriteOnQuotes;
   var Skim = root.WriteOnSkim;
   var ViewMode = root.WriteOnViewMode;
@@ -249,7 +248,6 @@
       briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
       el('briefChecksToggle').checked = Brief.checksOn(meta);
       el('briefKind').value = PieceKinds.kindOf(meta);
-      el('briefFromCardBtn').classList.toggle('wo-hidden', Positioning.isEmpty(state.settings.positioning));
       renderBriefReaders();
       syncBriefAudienceOwn();
       syncBriefKind();
@@ -306,14 +304,6 @@
       refreshSkimIfShown();
     }
 
-    /** Start the brief from the positioning card (#147 TS3): only its blank fields are filled. */
-    function briefFromCard() {
-      var brief = Positioning.briefFrom(state.settings.positioning, readBriefForm());
-      briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
-      onBriefEdited();
-      showToast('Blank fields filled from your positioning card');
-    }
-
     function fillBriefChoices(select, list) {
       [{ id: '', label: 'Not set' }].concat(list).forEach(function (item) {
         var opt = document.createElement('option');
@@ -332,7 +322,6 @@
       el('briefForm').addEventListener('input', onBriefEdited);
       el('briefForm').addEventListener('change', onBriefEdited);
       el('briefForm').addEventListener('submit', function (ev) { ev.preventDefault(); });
-      el('briefFromCardBtn').addEventListener('click', briefFromCard);
       el('labClearWritingToggle').addEventListener('change', function () {
         onChecksSwitched(el('labClearWritingToggle').checked);
       });

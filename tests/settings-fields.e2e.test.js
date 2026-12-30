@@ -287,73 +287,6 @@ test('an entry deleted in the other window stays out if it wasn’t edited here,
   });
 });
 
-test('a problem heard again in the other window keeps its count when it is edited here', async function () {
-  await two({ problemLog: [{ text: 'Mould', who: '', heard: 1, pain: 'costly', now: '', fit: 'fits' }] }, async function (a, b, at) {
-    openIdeas(a, 'problems');
-    openIdeas(b, 'problems');
-    click(a, button(a, 'problemsList', 'Edit “Mould”'));
-    click(b, button(b, 'problemsList', 'Heard “Mould” again'));
-    await pause();
-    byId(a, 'problemsWho').value = 'Tenants';
-    submit(a, 'problemsForm');
-    var kept = stored(at, 'problemLog')[0];
-    assert.deepEqual([kept.who, kept.heard], ['Tenants', 2]);
-  });
-});
-
-/* The positioning card -------------------------------------------------------------------------- */
-
-test('the positioning card: each window’s fields, proofs, words and ladders are kept', async function () {
-  await two({ positioning: [{ kind: 'who', text: 'Homeowners' }, { kind: 'proof', text: 'Half the heat' }, { kind: 'use', text: 'warm' }] }, async function (a, b, at) {
-    openIdeas(a, 'positioning');
-    openIdeas(b, 'positioning');
-    put(a, 'positioningUse', 'warm, dry', 'input');
-    put(a, 'positioningProof2', 'No mould', 'input');
-    byId(a, 'positioningWord').focus();
-    put(b, 'positioningProblem', 'Cold rooms', 'input');
-    put(b, 'positioningUse', 'warm, quiet', 'input');
-    put(b, 'positioningProof2', 'No draughts', 'input');
-    submit(b, 'positioningForm');
-    byId(b, 'ladderField').value = 'Consultants';
-    submit(b, 'ladderForm');
-    await pause();
-    assert.deepEqual([value(a, 'positioningProblem'), value(a, 'positioningUse'), value(a, 'positioningProof2')], ['Cold rooms', 'warm, dry', 'No mould'],
-      'a field shows what came in, and one with words not kept yet keeps them');
-    assert.equal(byId(a, 'ladderList').children.length, 1);
-    submit(a, 'positioningForm');
-    var card = a.win.WriteOnPositioning.card(stored(at, 'positioning'));
-    assert.deepEqual(plain([card.who, card.problem, card.use, card.proofs, card.ladders.length]),
-      ['Homeowners', 'Cold rooms', ['warm', 'quiet', 'dry'], ['Half the heat', 'No draughts', 'No mould'], 1]);
-    assert.equal(value(a, 'positioningUse'), 'warm, quiet, dry');
-    await pause();
-    // The one answer a card has room for: the last one kept.
-    put(a, 'positioningWho', 'Tenants', 'input');
-    put(b, 'positioningWho', 'Landlords', 'input');
-    submit(b, 'positioningForm');
-    await pause();
-    submit(a, 'positioningForm');
-    assert.equal(a.win.WriteOnPositioning.card(stored(at, 'positioning')).who, 'Tenants');
-  });
-});
-
-test('a rival’s name being typed on a ladder stays, with the caret, while the other window adds a ladder', async function () {
-  await two({ positioning: [{ kind: 'ladder', text: 'Consultants', rungs: '', you: 0 }] }, async function (a, b, at) {
-    openIdeas(a, 'positioning');
-    openIdeas(b, 'positioning');
-    var rival = a.doc.querySelector('.wo-ladder-add input');
-    rival.focus();
-    rival.value = 'Acme Ltd';
-    rival.setSelectionRange(2, 4);
-    byId(b, 'ladderField').value = 'Architects';
-    submit(b, 'ladderForm');
-    await pause();
-    var now = a.doc.activeElement;
-    assert.deepEqual([now.getAttribute('aria-label'), now.value, now.selectionStart, now.selectionEnd], ['A rival in Consultants', 'Acme Ltd', 2, 4]);
-    fire(a, now.closest('form'), 'submit');
-    assert.deepEqual(stored(at, 'positioning').map(function (e) { return e.text + ': ' + e.rungs; }), ['Consultants: Acme Ltd', 'Architects: ']);
-  });
-});
-
 /* A law a week, contacts, folders and tags -------------------------------------------------------- */
 
 test('a law a week: the note and the switch show the other window’s', async function () {
@@ -449,19 +382,16 @@ async function signedIn(settings, run) {
 }
 
 test('shelves that a sync brings: the entry being edited is the one saved, and the open forms show what came', async function () {
-  await signedIn({ proofShelf: PROOF, positioning: [{ kind: 'use', text: 'warm' }] }, async function (a, server) {
+  await signedIn({ proofShelf: PROOF }, async function (a, server) {
     openIdeas(a, 'proof');
     click(a, button(a, 'proofList', 'Edit “No draughts”'));
     var there = server.shelves.shelves;
     there.proofShelf = [{ kind: 'result', text: 'A warm hall', source: '' }].concat(there.proofShelf);
-    there.positioning = there.positioning.concat({ kind: 'use', text: 'quiet' });
     server.shelves.head = 'other';
     await a.App.syncNow();
     byId(a, 'proofText').value = 'No draughts at all';
     submit(a, 'proofForm');
     assert.deepEqual(setting(a, 'proofShelf').map(function (e) { return e.text; }), ['A warm hall', 'Half the heat', 'No draughts at all']);
-    openIdeas(a, 'positioning');
-    assert.equal(value(a, 'positioningUse'), 'quiet, warm', 'in the order the sync has them');
   });
 });
 

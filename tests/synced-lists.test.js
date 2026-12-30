@@ -11,8 +11,6 @@ var path = require('node:path');
 var SyncedLists = require('../src/synced-lists.js');
 var ShelfSync = require('../src/shelf-sync.js');
 var Shelves = require('../src/shelves.js');
-var ProblemLog = require('../src/problem-log.js');
-var Positioning = require('../src/positioning.js');
 var LawWeek = require('../src/law-week.js');
 
 var NAMES = ['proofShelf', 'customerWords', 'swipeFile', 'problemLog', 'positioning', 'lawWeek'];
@@ -28,11 +26,9 @@ test('an entry is known as its screen knows it', function () {
     proofShelf: [Shelves.keyOf, [{ kind: 'result', text: 'Cut Bills', source: 'a' }, 'Warm', {}, null]],
     customerWords: [Shelves.keyOf, ['It Just Works', { text: 'Quiet' }, undefined]],
     swipeFile: [Shelves.keyOf, [{ text: 'A Line', note: 'n' }, { note: 'no text' }]],
-    problemLog: [ProblemLog.keyOf, [{ text: 'Overheating', who: 'x' }, 'Damp', null]],
-    positioning: [Positioning.keyOf, [{ kind: 'avoid', text: 'Eco' }, { text: 'bare' }, { kind: 'ladder' }, null]],
     lawWeek: [LawWeek.keyOf, [{ kind: 'start', text: '2026-01-05' }, { kind: 'note', law: 'focus', text: 'T' }, {}, null]]
   };
-  NAMES.forEach(function (name) {
+  Object.keys(cases).forEach(function (name) {
     cases[name][1].forEach(function (entry) {
       assert.equal(SyncedLists.KEYS[name](entry), cases[name][0](entry), name + ': ' + JSON.stringify(entry));
     });

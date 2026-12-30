@@ -2,6 +2,8 @@
 
 **Status: accepted, 15 December 2026.** Amends [ADR 0014](0014-the-shelves-sync-with-an-account.md). The owner's decision "15 December 2026, storage: yes" is recorded in issue #147: the problem log (P1) and the positioning card (M1) are account-wide records that sync with an account like the shelves; without an account they stay on the device. Slice TS3 brings them.
 
+**The cut, 30 December 2026** ([CUT.md](../CUT.md)): the problem log and the positioning card are gone from the page, with their tabs, the brief's start from the card and the card's lens (`src/problem-log.js`, `positioning.js`), so decision 1's screen rules and the lens no longer hold. The two lists stay: in the settings, in the shelves' record and on the server as decisions 2 to 4 describe, carried as they are by `src/synced-lists.js` ([ADR 0094](0094-synced-lists-are-carried-apart-from-their-screens.md)) and read by no screen (`tests/cut-positioning.e2e.test.js`, `tests/shelf-sync.test.js`, `server/test/shelves.test.js`).
+
 ## Context
 
 The problem log is one list, across every draft, of the problems people tell the author about: each in the client's words, who has it, how often it's heard, how painful it is, what they do now, and how well it fits the author's work (`src/problem-log.js`). The positioning card is one card for the business: who you serve, the problem, what you do differently, three proof points, and words to use and avoid (`src/positioning.js`). Like the shelves, they belong to the author, not to a draft, and are small. ADR 0014 gave the shelves one sealed record per person (`server/lib/shelves.js`, table `shelves`), merged three ways on the page (`src/shelf-sync.js`) inside the drafts' pass.

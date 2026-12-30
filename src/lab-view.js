@@ -149,18 +149,6 @@
       remedy: REMEDIES.show,
       describe: function (f) { return f.questions.join(' '); }
     },
-    positioning: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return f.questions.join(' '); }
-    },
-    rivalWord: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return f.questions.join(' '); }
-    },
     badStrategy: {
       rank: 1,
       remedy: REMEDIES.show,
@@ -266,7 +254,6 @@
     { id: 'stick', legend: 'Concrete: a piece with no example, no number and no story to make it stick' },
     { id: 'opening', legend: 'A short opener: a first sentence long enough to stop the reader' },
     { id: 'badStrategy', legend: 'Bad strategy (after Rumelt): a goal as a strategy, fluff, no diagnosis, aims with no choice, actions that don’t follow' },
-    { id: 'positioning', legend: 'Positioning: a word your positioning card avoids, or a piece that drifts from it' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
     { id: 'stumbles', legend: 'Read aloud: sentences you marked as a stumble while listening' },
@@ -376,14 +363,6 @@
     return { lens: 'badStrategy', kind: 'badStrategy', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
   }
 
-  /**
-   * A word the positioning card avoids, or a piece that drifts from it (WriteOnPositioning.check, #147
-   * TS3), or a word it lists as a rival's (kind rivalWord, WriteOnPositioningLaws.check, #166 ML2).
-   */
-  function fromPositioning(p) {
-    return { lens: 'positioning', kind: p.kind === 'rivalWord' ? 'rivalWord' : 'positioning', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
-  }
-
   function fromCompare(c) {
     return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
   }
@@ -438,8 +417,7 @@
    * CM13: one card a paragraph; a phrase-list card on the same words gives way), the piece with
    * nothing concrete and the long first sentence (.stick and .opener, CM13: one card each) and the
    * signs of bad strategy (WriteOnStrategy.check, #147 TS1: one card a paragraph; a phrase-list card
-   * on the same words gives way) and the positioning card's questions (WriteOnPositioning.check,
-   * #147 TS3: one card a paragraph; a phrase-list card on the same words gives way) and the rhythm view's repeated openers
+   * on the same words gives way) and the rhythm view's repeated openers
    * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
    * used often (WriteOnRepeats.find, item 6: one card each) and the sentences stumbled on while
    * listening (WriteOnReadAloud.stillThere, item 7: one card a paragraph). A lens left out adds
@@ -460,8 +438,7 @@
     var vague = each(lenses, 'vague', fromVague);
     var buzzwords = each(lenses, 'buzzwords', fromBuzzword);
     var strategy = each(lenses, 'badStrategy', fromBadStrategy);
-    var positioning = each(lenses, 'positioning', fromPositioning);
-    var said = lab.concat(style, claims, vague, buzzwords, strategy, positioning);
+    var said = lab.concat(style, claims, vague, buzzwords, strategy);
     var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
@@ -469,7 +446,7 @@
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
       each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), buzzwords, each(lenses, 'stick', fromStick),
-      each(lenses, 'opening', fromOpening), strategy, positioning, each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
+      each(lenses, 'opening', fromOpening), strategy, each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds', 'alsoIn'];

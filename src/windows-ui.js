@@ -14,7 +14,6 @@
   var DraftLists = root.WriteOnDraftLists;
   var Jargon = root.WriteOnJargon;
   var Policy = root.WriteOnStoragePolicy;
-  var Positioning = root.WriteOnPositioning;
   var Settings = root.WriteOnSettings;
   var ShelfSync = root.WriteOnShelfSync;
   var Sync = root.WriteOnSync;
@@ -23,7 +22,7 @@
 
   // What makes two entries of a list one; in the other lists, those that are the same.
   var LIST_KEYS = Object.assign({}, ShelfSync.KEYS, {
-    positioning: Positioning.placeOf, jargonGlossary: Jargon.keyOf, phraseWatchList: WatchList.keyOf, phraseNeverCheck: WatchList.keyOf
+    jargonGlossary: Jargon.keyOf, phraseWatchList: WatchList.keyOf, phraseNeverCheck: WatchList.keyOf
   });
 
   var MOMENT_MS = 2000; // longer than another process takes to see what this one stored

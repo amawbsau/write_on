@@ -33,8 +33,6 @@
   var Jargon = globalThis.WriteOnJargon;
   var PromptCards = globalThis.WriteOnPromptCards;
   var Shelves = globalThis.WriteOnShelves;
-  var ProblemLog = globalThis.WriteOnProblemLog;
-  var Positioning = globalThis.WriteOnPositioning;
   var Readability = globalThis.WriteOnReadability;
   var ReadAloud = globalThis.WriteOnReadAloud;
   var Preflight = globalThis.WriteOnPreflight;
@@ -246,7 +244,7 @@
   var SyncedLists = globalThis.WriteOnSyncedLists;
   var LIST_SCREENS = {
     proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
-    problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list
+    lawWeek: LawWeek.list
   };
 
   var appContext = {
@@ -344,8 +342,6 @@
     // What the Lab's tools (src/lab-tools-ui.js: the idea tools, the shelves and Review ink) still use of app.js.
     popoverIds: function () { return POPOVER_IDS; },
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
-    renderPositioning: function () { return labDrawerUi.renderPositioning(); },
-    renderProblems: function () { return labDrawerUi.renderProblems(); },
     labButton: function (label, className, onClick) { return labFindingsUi.labButton(label, className, onClick); },
     draftKind: function (doc) { return labFindingsUi.draftKind(doc); },
     findBlockIndex: findBlockIndex
@@ -1138,10 +1134,8 @@
   var addTake = labToolsUi.addTake;
   var proofLine = labToolsUi.proofLine;
   var SHELVES = labToolsUi.SHELVES;
-  var setShelf = labToolsUi.setShelf;
   var shelfForm = labToolsUi.shelfForm;
   var saveShelfForm = labToolsUi.saveShelfForm;
-  var renderShelfList = labToolsUi.renderShelfList;
   var briefProblem = labToolsUi.briefProblem;
   var renderRecurring = labToolsUi.renderRecurring;
   var SVG_NS = labToolsUi.SVG_NS;
@@ -1284,11 +1278,10 @@
   // The brief's rows for who else reads this (src/brief-readers-ui.js).
   var briefReadersUi = globalThis.WriteOnBriefReadersUi.install(appContext);
 
-  // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI options fold, the problem log, the positioning card and the drawer itself.
+  // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI options fold and the drawer itself.
   Object.assign(appContext, {
     addTake: addTake,
     fetchAiReport: fetchAiReport,
-    handText: handText,
     ideaButton: ideaButton,
     readerItem: readerItem,
     renderEchoRadarList: renderEchoRadarList,
@@ -1297,20 +1290,16 @@
     renderPhraseSources: renderPhraseSources,
     renderReadersReport: renderReadersReport,
     renderRhythmSummary: renderRhythmSummary,
-    renderShelfList: renderShelfList,
     renderStyleGuidesSection: renderStyleGuidesSection,
     renderThingsToVerify: renderThingsToVerify,
     renderWorkshop: renderWorkshop,
     reportToast: reportToast,
-    setShelf: setShelf,
-    shelfForm: shelfForm,
     workshopBlock: workshopBlock
   });
   var labDrawerUi = globalThis.WriteOnLabDrawerUi.install(appContext);
   var askAiTakes = labDrawerUi.askAiTakes;
   var askAiReader = labDrawerUi.askAiReader;
   var wireAiOptions = labDrawerUi.wireAiOptions;
-  var wireProblemsAndPositioning = labDrawerUi.wireProblemsAndPositioning;
   var renderLabDrawer = labDrawerUi.renderLabDrawer;
 
   // Links and pasting (src/links-ui.js): the text paste, the link box and bare addresses. It and the right-click menu need each other.
@@ -1987,7 +1976,6 @@
       opt.textContent = k.label;
       el('proofKind').appendChild(opt);
     });
-    wireProblemsAndPositioning();
     Object.keys(SHELVES).forEach(function (name) {
       el(name + 'Form').addEventListener('submit', function (ev) {
         ev.preventDefault();

@@ -5408,7 +5408,6 @@ html[data-spine="on"] .wo-spine-controls {
   --wo-lens-stick: #4f6a2a;
   --wo-lens-opening: #5a4ab0;
   --wo-lens-badStrategy: #7a3e1d;
-  --wo-lens-positioning: #2f5f8a;
   --wo-lens-rhythm: #56677a;
   --wo-lens-repeats: #7a5c12;
   --wo-lens-stumbles: #9c4a1c;
@@ -5439,7 +5438,6 @@ html[data-scheme="dark"] {
   --wo-lens-stick: #a6cf7a;
   --wo-lens-opening: #a69cf0;
   --wo-lens-badStrategy: #e8a77f;
-  --wo-lens-positioning: #8fb8e0;
   --wo-lens-rhythm: #a9bccf;
   --wo-lens-repeats: #d8b65e;
   --wo-lens-stumbles: #e8956a;
@@ -5469,7 +5467,6 @@ html[data-scheme="dark"] {
 .wo-lens-stick { --wo-lens: var(--wo-lens-stick); }
 .wo-lens-opening { --wo-lens: var(--wo-lens-opening); }
 .wo-lens-badStrategy { --wo-lens: var(--wo-lens-badStrategy); }
-.wo-lens-positioning { --wo-lens: var(--wo-lens-positioning); }
 .wo-lens-rhythm { --wo-lens: var(--wo-lens-rhythm); }
 .wo-lens-repeats { --wo-lens: var(--wo-lens-repeats); }
 .wo-lens-stumbles { --wo-lens: var(--wo-lens-stumbles); }
@@ -10441,287 +10438,17 @@ html[data-scheme="dark"] {
 }
 
 .wo-shelf-form label,
-.wo-positioning-proofs legend,
-#ideasWords > label,
-#ideasProblems > label {
+#ideasWords > label {
   font-weight: 600;
 }
 
 .wo-shelf-form textarea,
 .wo-shelf-form input,
 .wo-shelf-form select,
-#wordsNotes,
-#problemsNotes {
+#wordsNotes {
   width: 100%;
   box-sizing: border-box;
   min-width: 0;
-}
-
-/* The positioning card's three proof points (issue #147, TS3): one field under another, no box. */
-.wo-positioning-proofs {
-  display: grid;
-  gap: 4px;
-  margin: 4px 0 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-
-.wo-positioning-proofs legend {
-  padding: 0;
-  margin-bottom: 4px;
-}
-
-#briefFromCardBtn {
-  justify-self: start;
-}
-
-/* The card read through the laws and the reader's ladder (issue #166, ML2; src/positioning-laws.js,
-   src/ladder.js): each field's law in a quiet line, the card's questions and the ladders in the
-   margin notes' hand and pen (Caveat, the pen the author picked for them), each tagged with its law. */
-.wo-positioning-laws {
-  display: grid;
-  gap: 4px;
-  margin: 10px 0 0;
-  padding: 8px 0 0;
-  border: 0;
-  border-top: 1px solid var(--wo-rule, currentColor);
-  min-width: 0;
-}
-
-.wo-positioning-laws legend {
-  font-weight: 600;
-  padding: 0;
-}
-
-.wo-law-hint {
-  margin: 0;
-  font-size: calc(12px + var(--wo-chrome-step));
-  color: var(--wo-ink-muted);
-}
-
-.wo-law-suggest {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  font-size: calc(12px + var(--wo-chrome-step));
-}
-
-.wo-law-asks,
-.wo-ladder-asks {
-  list-style: none;
-  margin: 8px 0;
-  padding: 0;
-  color: var(--wo-pen);
-  font: 21px/1.1 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
-}
-
-.wo-law-asks li,
-.wo-ladder-asks li {
-  margin-bottom: 6px;
-}
-
-.wo-law-source {
-  display: block;
-  font-size: calc(17px + var(--wo-chrome-step));
-  color: var(--wo-hand-source);
-}
-
-.wo-ladders h3 {
-  margin: 14px 0 2px;
-  font-size: calc(15px + var(--wo-chrome-step));
-}
-
-.wo-ladder {
-  margin: 10px 0 14px;
-}
-
-.wo-ladder-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.wo-ladder-field {
-  margin: 0;
-  font: 22px/1.1 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
-}
-
-.wo-ladder-drawing {
-  position: relative;
-  max-width: 380px;
-  color: var(--wo-pen);
-}
-
-.wo-ladder-drawing svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.wo-ladder-drawing path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.wo-ladder-rungs {
-  position: relative;
-  list-style: none;
-  margin: 0;
-  padding: 12px 18px;
-}
-
-.wo-ladder-rung {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 44px;
-  box-sizing: border-box;
-  touch-action: none;
-}
-
-.wo-ladder-rung.is-dragging {
-  opacity: 0.55;
-}
-
-.wo-ladder-name {
-  flex: 1;
-  min-width: 0;
-  min-height: 36px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: left;
-  border: 0;
-  background: none;
-  color: var(--wo-ink);
-  cursor: grab;
-  font: 22px/1 'Caveat', 'Segoe Print', 'Bradley Hand', cursive;
-}
-
-.wo-ladder-rung.is-you .wo-ladder-name {
-  color: var(--wo-pen);
-  text-decoration: underline wavy;
-  text-underline-offset: 4px;
-}
-
-.wo-ladder-rung .wo-btn {
-  min-width: 28px;
-  padding: 0 4px;
-}
-
-.wo-ladder-add {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-
-.wo-ladder-add input {
-  flex: 1;
-  min-width: 0;
-}
-
-.wo-shelf-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.wo-shelf-list {
-  display: grid;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.wo-shelf-list:empty {
-  display: none;
-}
-
-.wo-shelf-item {
-  display: grid;
-  gap: 4px;
-  padding: 10px 12px;
-  border: 1px solid var(--wo-border);
-  border-radius: var(--wo-radius-lg);
-}
-
-.wo-shelf-found {
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  padding: 6px 10px;
-}
-
-.wo-shelf-text {
-  font-family: var(--wo-font-serif);
-  font-size: calc(15px + var(--wo-chrome-step));
-  line-height: 1.4;
-  overflow-wrap: anywhere;
-}
-
-.wo-shelf-line,
-.wo-shelf-phrase {
-  font-size: calc(12px + var(--wo-chrome-step));
-  color: var(--wo-ink);
-  overflow-wrap: anywhere;
-}
-
-.wo-shelf-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-
-.wo-shelf-offer {
-  display: grid;
-  gap: 6px;
-  margin-top: 8px;
-  padding: 8px 10px;
-  border-left: 3px solid var(--wo-accent);
-  border-radius: 0 var(--wo-radius) var(--wo-radius) 0;
-  background: var(--wo-sheet);
-  color: var(--wo-ink);
-}
-
-.wo-shelf-offer p {
-  margin: 0;
-}
-
-.wo-shelf-offer-title {
-  font-size: calc(12px + var(--wo-chrome-step));
-  font-weight: 600;
-}
-
-.wo-shelf-offered {
-  display: grid;
-  gap: 2px;
-  justify-items: start;
-}
-
-.wo-shelf-offer .wo-shelf-text {
-  font-size: calc(14px + var(--wo-chrome-step));
-}
-
-.wo-shelf-offer .wo-shelf-text::before {
-  content: '“';
-}
-
-.wo-shelf-offer .wo-shelf-text::after {
-  content: '”';
-}
-
-.wo-shelf-offer > .wo-btn {
-  justify-self: start;
 }
 
 /* ==========================================================================
@@ -14743,7 +14470,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             <select id="briefKind" class="wo-setting-textarea" aria-describedby="briefKindNote"></select>
             <p id="briefKindNote" class="wo-setting-note" aria-live="polite"></p>
           </div>
-          <button id="briefFromCardBtn" class="wo-btn wo-btn-outline wo-btn-xs wo-hidden" type="button">Start from your positioning card</button>
           <div class="wo-setting-stack">
             <label for="briefAudience">Who it’s for</label>
             <select id="briefAudience" class="wo-setting-textarea" data-brief="audience"></select>
@@ -14834,8 +14560,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
           <button id="ideasTabProof" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasProof" data-ideas-tab="proof">Proof shelf</button>
           <button id="ideasTabWords" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasWords" data-ideas-tab="words">Customer words</button>
           <button id="ideasTabSwipe" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasSwipe" data-ideas-tab="swipe">Swipe file</button>
-          <button id="ideasTabProblems" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasProblems" data-ideas-tab="problems">Problem log</button>
-          <button id="ideasTabPositioning" class="wo-alt-tab" type="button" role="tab" aria-controls="ideasPositioning" data-ideas-tab="positioning">Positioning</button>
         </div>
         <div class="wo-modal-body wo-ideas-body">
           <section id="ideasCards" class="wo-ideas-panel" role="tabpanel" aria-labelledby="ideasTabCards" data-ideas-panel="cards">
@@ -14931,94 +14655,6 @@ html.wo-arrival-foot.wo-start-foot:not([data-chrome="minimal"]) .wo-recap-card {
             </form>
             <p id="swipeEmpty" class="wo-ideas-small">The swipe file is empty.</p>
             <ul id="swipeList" class="wo-shelf-list"></ul>
-          </section>
-          <!-- The problem log and positioning card (issue #147, TS3; src/problem-log.js, src/positioning.js): for every draft, like the shelves -->
-          <section id="ideasProblems" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabProblems" data-ideas-panel="problems">
-            <p>The problems people tell you about, across all your drafts, in their words. The one heard most, that hurts most and fits your work best comes first.</p>
-            <label for="problemsNotes">Paste notes from a call, an email or a survey</label>
-            <textarea id="problemsNotes" class="wo-setting-textarea" rows="3"></textarea>
-            <p class="wo-ideas-small">The notes are read here and not kept: only the problems you log.</p>
-            <ul id="problemsOffered" class="wo-shelf-list" aria-label="Customer words and recurring phrases not yet logged"></ul>
-            <p id="problemsOfferedNone" class="wo-ideas-small">Customer words you keep, and phrases that recur in pasted notes, show here to log.</p>
-            <form id="problemsForm" class="wo-shelf-form">
-              <label for="problemsText">The problem, in their words</label>
-              <textarea id="problemsText" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
-              <label for="problemsWho">Who has it</label>
-              <input id="problemsWho" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
-              <label for="problemsHeard">Times you’ve heard it</label>
-              <input id="problemsHeard" class="wo-setting-textarea" type="number" min="1" max="999" step="1" inputmode="numeric" />
-              <label for="problemsPain">How painful</label>
-              <select id="problemsPain" class="wo-setting-textarea"></select>
-              <label for="problemsNow">What they do about it now</label>
-              <input id="problemsNow" class="wo-setting-textarea" type="text" maxlength="120" autocomplete="off" />
-              <label for="problemsFit">Fit with your work</label>
-              <select id="problemsFit" class="wo-setting-textarea"></select>
-              <div class="wo-shelf-form-actions">
-                <button id="problemsSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Log it</button>
-                <button id="problemsCancelBtn" class="wo-btn wo-btn-plain wo-btn-sm wo-hidden" type="button">Cancel</button>
-              </div>
-            </form>
-            <p id="problemsEmpty" class="wo-ideas-small">No problems logged yet.</p>
-            <ol id="problemsList" class="wo-shelf-list" aria-label="Problems, most worth working on first"></ol>
-          </section>
-          <section id="ideasPositioning" class="wo-ideas-panel wo-hidden" role="tabpanel" aria-labelledby="ideasTabPositioning" data-ideas-panel="positioning">
-            <p>One card for your business, not this draft. A new brief can start from it, and a draft that uses a word you avoid, or drifts from the card, gets a question.</p>
-            <p id="positioningEmpty" class="wo-ideas-small">No card yet.</p>
-            <form id="positioningForm" class="wo-shelf-form">
-              <label for="positioningWho">Who you serve</label>
-              <input id="positioningWho" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
-              <label for="positioningProblem">The problem you solve</label>
-              <textarea id="positioningProblem" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
-              <label for="positioningDifferent">What you do differently</label>
-              <textarea id="positioningDifferent" class="wo-setting-textarea" rows="2" maxlength="400"></textarea>
-              <fieldset class="wo-positioning-proofs">
-                <legend>Three proof points</legend>
-                <input id="positioningProof1" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" aria-label="First proof point" />
-                <input id="positioningProof2" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" aria-label="Second proof point" />
-                <input id="positioningProof3" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" aria-label="Third proof point" />
-              </fieldset>
-              <label for="positioningUse">Words you use, with commas between</label>
-              <input id="positioningUse" class="wo-setting-textarea" type="text" autocomplete="off" />
-              <label for="positioningAvoid">Words you avoid, with commas between</label>
-              <input id="positioningAvoid" class="wo-setting-textarea" type="text" autocomplete="off" />
-              <!-- Read through the laws (issue #166, ML2, option L4; src/positioning-laws.js): each field with its law's question -->
-              <fieldset id="positioningLaws" class="wo-positioning-laws">
-                <legend>Through the laws of positioning <span class="wo-ideas-small">(after Ries &amp; Trout)</span></legend>
-                <label for="positioningWord">The word you want to own</label>
-                <p class="wo-law-hint" data-law-field="word"></p>
-                <input id="positioningWord" class="wo-setting-textarea" type="text" maxlength="60" autocomplete="off" />
-                <div id="positioningWordSuggest" class="wo-law-suggest wo-hidden" aria-label="Words from your problem log"></div>
-                <label for="positioningFirstIn">The field you could be first in</label>
-                <p class="wo-law-hint" data-law-field="firstIn"></p>
-                <input id="positioningFirstIn" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
-                <label for="positioningRung">The rung you’re on now</label>
-                <p class="wo-law-hint" data-law-field="rung"></p>
-                <input id="positioningRung" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
-                <label for="positioningGivenUp">What you’ve given up</label>
-                <p class="wo-law-hint" data-law-field="givenUp"></p>
-                <input id="positioningGivenUp" class="wo-setting-textarea" type="text" maxlength="400" autocomplete="off" />
-                <label for="positioningRivalWords">Words rivals already hold, with commas between</label>
-                <p class="wo-law-hint" data-law-field="rivalWords"></p>
-                <input id="positioningRivalWords" class="wo-setting-textarea" type="text" autocomplete="off" />
-              </fieldset>
-              <div class="wo-shelf-form-actions">
-                <button id="positioningSaveBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Keep the card</button>
-              </div>
-            </form>
-            <ul id="positioningAsks" class="wo-law-asks" aria-label="The card’s questions, after Ries &amp; Trout"></ul>
-            <!-- The reader's ladder (issue #166, ML2, option L7; src/ladder.js): kept on the card, drawn by hand -->
-            <section id="positioningLadders" class="wo-ladders" aria-labelledby="positioningLaddersHeading">
-              <h3 id="positioningLaddersHeading">The reader’s ladder</h3>
-              <p class="wo-ideas-small">How buyers rank the names in each field you compete in. Drag a name up or down, or use its arrows.</p>
-              <div id="ladderList"></div>
-              <form id="ladderForm" class="wo-shelf-form">
-                <label for="ladderField">A field you compete in</label>
-                <input id="ladderField" class="wo-setting-textarea" type="text" maxlength="60" autocomplete="off" placeholder="Passivhaus consultants in Wales" />
-                <div class="wo-shelf-form-actions">
-                  <button id="ladderAddBtn" class="wo-btn wo-btn-outline wo-btn-sm" type="submit">Draw a ladder</button>
-                </div>
-              </form>
-            </section>
           </section>
         </div>
       </div>
@@ -38401,37 +38037,36 @@ SOFTWARE.</pre>
   /**
    * The kinds, in the picker's order. Each says which brief fields it shows and what it calls
    * them, the lenses it leaves out and adds, the scaffolds it offers, the prompt cards' group it
-   * opens at (Laws, first for a marketing piece or a strategy, issue #166 ML1), whether the sceptic reads it as a plan, whether it
-   * speaks for the business (so the positioning card's lens reads it, #147 TS3) and the line
+   * opens at (Laws, first for a marketing piece or a strategy, issue #166 ML1), whether the sceptic reads it as a plan and the line
    * shown under the picker.
    */
   var KINDS = [
     {
       id: 'marketing', label: 'Marketing piece', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'aida', 'bab'], deck: 'laws', plan: false, positioning: true,
+      frameworks: ['pas', 'aida', 'bab'], deck: 'laws', plan: false,
       note: 'Checks for this kind: claims and proof, “so what?”, jargon and a call to action.'
     },
     {
       id: 'proposal', label: 'Proposal or bid', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-      frameworks: ['pas', 'bab', 'kernel'], deck: 'plans', plan: true, positioning: true,
+      frameworks: ['pas', 'bab', 'kernel'], deck: 'plans', plan: true,
       note: 'Checks for this kind: claims and proof, jargon and a call to action; the sceptic reads it as a plan.'
     },
     {
       id: 'problem', label: 'Problem statement', fields: PLAN_FIELDS,
       labels: { problem: 'The problem, in the words of those who have it', proof: 'How you know' },
-      off: ['benefits'], add: [], frameworks: ['bab'], deck: 'clarity', plan: false, positioning: false,
+      off: ['benefits'], add: [], frameworks: ['bab'], deck: 'clarity', plan: false,
       note: 'Checks for this kind: claims, jargon and point first. No call to action, no “so what?”.'
     },
     {
       id: 'strategy', label: 'Strategy', fields: PLAN_FIELDS,
       labels: { problem: 'The challenge, as you diagnose it', oneThing: 'The guiding policy, in a sentence', proof: 'Evidence' },
-      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'laws', plan: true, positioning: false,
+      off: ['benefits'], add: ['badStrategy'], frameworks: ['kernel'], deck: 'laws', plan: true,
       note: 'Checks for this kind: a diagnosis, a guiding policy and coherent actions (after Rumelt). No call to action.'
     },
     {
       id: 'decision', label: 'Decision memo', fields: PLAN_FIELDS,
       labels: { problem: 'The decision to make', oneThing: 'The recommendation', proof: 'Evidence' },
-      off: ['benefits'], add: [], frameworks: ['kernel'], deck: 'plans', plan: true, positioning: false,
+      off: ['benefits'], add: [], frameworks: ['kernel'], deck: 'plans', plan: true,
       note: 'Checks for this kind: claims, jargon and point first. No call to action; the sceptic reads it as a plan.'
     }
   ];
@@ -38439,7 +38074,7 @@ SOFTWARE.</pre>
   /** No kind chosen: every field, lens and scaffold as before kinds existed. */
   var NONE = {
     id: '', label: 'Not set', fields: ALL_FIELDS, labels: {}, off: [], add: [],
-    frameworks: ALL_FRAMEWORKS, deck: 'clarity', plan: false, positioning: true, note: ''
+    frameworks: ALL_FRAMEWORKS, deck: 'clarity', plan: false, note: ''
   };
 
   function isRecord(value) {
@@ -38517,11 +38152,6 @@ SOFTWARE.</pre>
     return find(id).deck;
   }
 
-  /** Whether the positioning card's lens reads this kind (#147 TS3): a piece that speaks for the business, or one with no kind. */
-  function checksPositioning(id) {
-    return find(id).positioning;
-  }
-
   /** The kind's name for an AI prompt when the sceptic should read it as a plan, else ''. */
   function planName(id) {
     var k = find(id);
@@ -38541,8 +38171,7 @@ SOFTWARE.</pre>
     addsLens: addsLens,
     offersFramework: offersFramework,
     deck: deck,
-    planName: planName,
-    checksPositioning: checksPositioning
+    planName: planName
   };
 
   root.WriteOnPieceKinds = WriteOnPieceKinds;
@@ -38783,7 +38412,7 @@ SOFTWARE.</pre>
     return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
   }
 
-  /** An entry's identity, for the shelves and the problem log: its text, whatever its case (a word is its own text). */
+  /** An entry's identity on a shelf: its text, whatever its case (a word is its own text). */
   function keyOf(entry) {
     return String(typeof entry === 'string' ? entry : (entry && entry.text) || '').toLowerCase();
   }
@@ -38932,7 +38561,6 @@ SOFTWARE.</pre>
     PROOF_KINDS: PROOF_KINDS,
     kindLabel: kindLabel,
     keyOf: keyOf,
-    keptList: keptList,
     proofShelf: proofShelf,
     customerWords: customerWords,
     swipeFile: swipeFile,
@@ -38946,766 +38574,6 @@ SOFTWARE.</pre>
   root.WriteOnShelves = api;
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On problem log
- * Thinking and strategy (issue #147, slice TS3, option P1; docs/adr/0021): one list, across every
- * draft, of the problems people tell the author about: each in the client's own words, who has it,
- * how often the author hears it, how painful it is, what they do about it now and how well it fits
- * the author's work. Ranked by how often × how painful × fit, so the problem worth writing about
- * comes first. Fed from customer words (src/shelves.js) and phrases recurring in pasted notes, by
- * the author's choice (the notes themselves are never kept). Kept on the device as the setting
- * `problemLog`, and synced with a signed-in author's account with the shelves (src/shelf-sync.js).
- * Pure: src/app.js draws the log and stores what the author keeps.
- */
-(function (root) {
-  'use strict';
-
-  var Shelves = root.WriteOnShelves || (typeof require === 'function' ? require('./shelves.js') : null);
-
-  var MAX_ENTRIES = 100;
-  var MAX_TEXT = 400;
-  var MAX_LINE = 120;
-  var MAX_HEARD = 999;
-
-  var PAINS = [
-    { id: 'nuisance', label: 'A nuisance', weight: 1 },
-    { id: 'costly', label: 'Costly', weight: 2 },
-    { id: 'severe', label: 'Severe', weight: 3 }
-  ];
-
-  var FITS = [
-    { id: 'fits', label: 'Fits your work', weight: 2 },
-    { id: 'partly', label: 'Partly fits', weight: 1 },
-    { id: 'no', label: 'Doesn’t fit your work', weight: 0 }
-  ];
-
-  var DEFAULT_PAIN = 'costly';
-  var DEFAULT_FIT = 'fits';
-
-  function clip(value, max) {
-    return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
-  }
-
-  function isRecord(value) {
-    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function find(choices, id) {
-    return choices.filter(function (c) { return c.id === id; })[0];
-  }
-
-  function choiceOf(choices, id, fallback) {
-    return find(choices, id) ? id : fallback;
-  }
-
-  function heardOf(value) {
-    var n = Math.floor(Number(value));
-    if (!isFinite(n) || n < 1) return 1;
-    return Math.min(n, MAX_HEARD);
-  }
-
-  /** A problem as the log keeps it, or null when it has no words. */
-  function entry(item) {
-    if (!isRecord(item)) return null;
-    var text = clip(item.text, MAX_TEXT);
-    if (!text) return null;
-    return {
-      text: text,
-      who: clip(item.who, MAX_LINE),
-      heard: heardOf(item.heard),
-      pain: choiceOf(PAINS, item.pain, DEFAULT_PAIN),
-      now: clip(item.now, MAX_LINE),
-      fit: choiceOf(FITS, item.fit, DEFAULT_FIT)
-    };
-  }
-
-  /** A problem is known by its words, whatever their case: the shelves' rule (src/shelves.js). */
-  var keyOf = Shelves.keyOf;
-
-  /** The log, tidied: each problem once by its words, whatever their case, a hundred at most. */
-  function list(value) {
-    return Shelves.keptList(value, entry, keyOf, MAX_ENTRIES);
-  }
-
-  /** How often × how painful × how well it fits. */
-  function score(e) {
-    return e.heard * find(PAINS, e.pain).weight * find(FITS, e.fit).weight;
-  }
-
-  /** The log ranked, highest score first, ties in the log's order: [{ entry, index, score }]. */
-  function ranked(value) {
-    return list(value).map(function (e, index) { return { entry: e, index: index, score: score(e) }; })
-      .sort(function (a, b) { return b.score - a.score || a.index - b.index; });
-  }
-
-  function heardLine(n) {
-    return n === 1 ? 'heard once' : 'heard ' + n + '×';
-  }
-
-  /** One line under the problem's words: how often, how painful, the fit, who, and what they do now. */
-  function line(e) {
-    var pain = find(PAINS, e.pain).label;
-    return [
-      heardLine(e.heard),
-      pain.charAt(0).toLowerCase() + pain.slice(1),
-      find(FITS, e.fit).label.toLowerCase(),
-      e.who,
-      e.now ? 'now: ' + e.now : ''
-    ].filter(Boolean).join(' · ');
-  }
-
-  /** The log with the problem at `index` heard once more (a copy). */
-  function heardAgain(value, index) {
-    return (Array.isArray(value) ? value : []).map(function (e, i) {
-      return i === index ? Object.assign({}, e, { heard: Math.min(e.heard + 1, MAX_HEARD) }) : e;
-    });
-  }
-
-  /** The phrases (customer words, or recurring in pasted notes) not yet in the log, each once. */
-  function notLogged(value, phrases) {
-    var seen = {};
-    (Array.isArray(value) ? value : []).forEach(function (e) { seen[keyOf(e.text)] = true; });
-    return (phrases || []).filter(function (p) {
-      var key = keyOf(p);
-      if (!p || seen[key]) return false;
-      seen[key] = true;
-      return true;
-    });
-  }
-
-  var WriteOnProblemLog = {
-    MAX_ENTRIES: MAX_ENTRIES,
-    MAX_TEXT: MAX_TEXT,
-    MAX_LINE: MAX_LINE,
-    PAINS: PAINS.map(function (p) { return { id: p.id, label: p.label }; }),
-    FITS: FITS.map(function (f) { return { id: f.id, label: f.label }; }),
-    keyOf: keyOf,
-    entry: entry,
-    list: list,
-    score: score,
-    ranked: ranked,
-    line: line,
-    heardAgain: heardAgain,
-    notLogged: notLogged
-  };
-
-  root.WriteOnProblemLog = WriteOnProblemLog;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnProblemLog;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On positioning card
- * Thinking and strategy (issue #147, slice TS3, option M1; docs/adr/0021): one card for the
- * business, not the draft: who you serve, the problem you solve, what you do differently, three
- * proof points, and the words you use and avoid. Kept on the device as the setting `positioning`,
- * a list of { kind, text } (so it syncs with a signed-in author's account as the shelves do,
- * src/shelf-sync.js, an entry known by its kind and text). A new brief can start from it (only its
- * blank fields are filled); a draft with the checks on that uses a word the card avoids, or drifts
- * from it (uses none of its words and doesn't name who it serves), gets a quiet question. Nothing
- * is rewritten. Pure: src/app.js draws the card and stores what the author keeps.
- *
- * Read through the laws (issue #166, ML2, options L4 and L7; docs/adr/0027): the same list also
- * holds the word you want to own, the field you could be first in, the rung you're on now, what
- * you've given up, the words rivals hold, and the reader's ladders, each a { kind: 'ladder', text:
- * the field, rungs: the rivals' names top first, one a line, you: your rung, 0 the top }.
- */
-(function (root) {
-  'use strict';
-
-  var Words = root.WriteOnWords || (typeof require === 'function' ? require('./words.js') : null);
-  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
-
-  var MAX_TEXT = 400;
-  var MAX_WORD = 60;
-  var MAX_WORDS = 20;
-  var MAX_PROOFS = 3;
-  var MAX_LADDERS = 5;
-  var MAX_RIVALS = 7;
-
-  /** The kinds of entry, and how many of each a card keeps. */
-  var KINDS = {
-    who: 1, problem: 1, different: 1, proof: MAX_PROOFS, use: MAX_WORDS, avoid: MAX_WORDS,
-    word: 1, firstIn: 1, rung: 1, givenUp: 1, rivalWord: MAX_WORDS, ladder: MAX_LADDERS
-  };
-  var ORDER = ['who', 'problem', 'different', 'proof', 'use', 'avoid', 'word', 'firstIn', 'rung', 'givenUp', 'rivalWord', 'ladder'];
-  /** The kinds that hold a word or short phrase, not a sentence. */
-  var SHORT = { use: true, avoid: true, word: true, rivalWord: true, ladder: true };
-
-  /** The fewest words a piece needs before it is asked whether it has drifted from the card. */
-  var DRIFT_WORDS = 40;
-
-  function clip(value, max) {
-    return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
-  }
-
-  function isRecord(value) {
-    return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-  }
-
-  function has(obj, key) {
-    return Object.prototype.hasOwnProperty.call(obj, key);
-  }
-
-  /** A ladder's rivals' names, top first: each once whatever its case, seven at most. */
-  function rivalsOf(value) {
-    var seen = {};
-    return (Array.isArray(value) ? value : []).map(function (n) { return clip(n, MAX_WORD); }).filter(function (n) {
-      var key = n.toLowerCase();
-      if (!n || seen[key]) return false;
-      seen[key] = true;
-      return true;
-    }).slice(0, MAX_RIVALS);
-  }
-
-  /** Your rung on a ladder of `rivals` names: a whole number from 0 (the top) to below them all. */
-  function rungOf(value, rivals) {
-    return Number.isInteger(value) ? Math.min(Math.max(value, 0), rivals.length) : 0;
-  }
-
-  function ladderEntry(text, item) {
-    var rivals = rivalsOf(typeof item.rungs === 'string' ? item.rungs.split('\n') : []);
-    return { kind: 'ladder', text: text, rungs: rivals.join('\n'), you: rungOf(item.you, rivals) };
-  }
-
-  function entryOf(item) {
-    if (!isRecord(item) || !has(KINDS, item.kind)) return null;
-    var text = clip(item.text, SHORT[item.kind] ? MAX_WORD : MAX_TEXT);
-    if (!text) return null;
-    return item.kind === 'ladder' ? ladderEntry(text, item) : { kind: item.kind, text: text };
-  }
-
-  /** An entry is known by its kind and text: a word may be both used and avoided. */
-  function keyOf(entry) {
-    return String((entry && entry.kind) || '') + '\n' + String((entry && entry.text) || '').toLowerCase();
-  }
-
-  /** The place an entry takes on the card: its own, or for the kinds that hold one answer that kind's. */
-  function placeOf(entry) {
-    return KINDS[entry.kind] === 1 ? entry.kind : keyOf(entry);
-  }
-
-  /** The card as stored, tidied: known kinds, each entry once by its kind and text, each kind to its most. */
-  function list(value) {
-    var seen = {};
-    var counts = {};
-    var out = [];
-    (Array.isArray(value) ? value : []).forEach(function (item) {
-      var e = entryOf(item);
-      if (!e) return;
-      var key = keyOf(e);
-      var n = counts[e.kind] || 0;
-      if (seen[key] || n >= KINDS[e.kind]) return;
-      seen[key] = true;
-      counts[e.kind] = n + 1;
-      out.push(e);
-    });
-    return out;
-  }
-
-  function texts(stored, kind) {
-    return stored.filter(function (e) { return e.kind === kind; }).map(function (e) { return e.text; });
-  }
-
-  /** A stored ladder as the card shows it: { field, rivals (top first), you }. */
-  function ladderOf(e) {
-    return { field: e.text, rivals: e.rungs ? e.rungs.split('\n') : [], you: e.you };
-  }
-
-  var SINGLE = ['who', 'problem', 'different', 'word', 'firstIn', 'rung', 'givenUp'];
-
-  /**
-   * The card for the form: { who, problem, different, proofs, use, avoid, word, firstIn, rung,
-   * givenUp, rivalWords, ladders }, each ladder { field, rivals, you }.
-   */
-  function card(value) {
-    var stored = list(value);
-    var out = {};
-    SINGLE.forEach(function (kind) { out[kind] = texts(stored, kind)[0] || ''; });
-    out.proofs = texts(stored, 'proof');
-    out.use = texts(stored, 'use');
-    out.avoid = texts(stored, 'avoid');
-    out.rivalWords = texts(stored, 'rivalWord');
-    out.ladders = stored.filter(function (e) { return e.kind === 'ladder'; }).map(ladderOf);
-    return out;
-  }
-
-  function many(value) {
-    return Array.isArray(value) ? value : [];
-  }
-
-  /** A card's ladder ({ field, rivals, you }) as its stored entry. */
-  function toEntry(l) {
-    var ladder = isRecord(l) ? l : {};
-    return { kind: 'ladder', text: ladder.field, rungs: many(ladder.rivals).join('\n'), you: ladder.you };
-  }
-
-  function textEntries(kind, values) {
-    return values.map(function (text) { return { kind: kind, text: text }; });
-  }
-
-  /** The form's card as the stored list, blanks left out. */
-  function fromCard(value) {
-    var c = isRecord(value) ? value : {};
-    var plural = { proof: c.proofs, use: c.use, avoid: c.avoid, rivalWord: c.rivalWords };
-    var out = [];
-    ORDER.forEach(function (kind) {
-      if (kind === 'ladder') out = out.concat(many(c.ladders).map(toEntry));
-      else out = out.concat(textEntries(kind, SINGLE.indexOf(kind) !== -1 ? [c[kind]] : many(plural[kind])));
-    });
-    return list(out);
-  }
-
-  /** The stored list with its ladders replaced by `ladders` (the card's { field, rivals, you }). */
-  function withLadders(value, ladders) {
-    var kept = list(value).filter(function (e) { return e.kind !== 'ladder'; });
-    return list(kept.concat(many(ladders).map(toEntry)));
-  }
-
-  /** Words typed with commas or semicolons between them, one each. */
-  function words(value) {
-    return String(value || '').split(/[,;]/).map(function (w) { return clip(w, MAX_WORD); }).filter(Boolean);
-  }
-
-  function isEmpty(value) {
-    return list(value).length === 0;
-  }
-
-  /** The brief's blank fields filled from the card: who (as the reader in your words), the problem, the difference, the proof. */
-  function briefFrom(value, brief) {
-    var c = card(value);
-    var out = Object.assign({}, brief || {});
-    function fill(field, text) {
-      if (text && !out[field]) out[field] = text;
-    }
-    if (c.who && !out.audience && !out.audienceOwn) {
-      out.audience = 'own';
-      out.audienceOwn = c.who;
-    }
-    fill('problem', c.problem);
-    fill('oneThing', c.different);
-    fill('proof', c.proofs.join('; '));
-    return out;
-  }
-
-  function avoidFound(paragraphs, avoid) {
-    var out = [];
-    paragraphs.forEach(function (p) {
-      avoid.forEach(function (word) {
-        var m = Phrase.wordPattern(word, { flags: 'iu' }).exec(p.text);
-        if (!m) return;
-        out.push({
-          kind: 'positioning', blockId: p.id, index: m.index, words: m[0],
-          question: 'Your positioning card says to avoid “' + word.toLowerCase() + '”. What would you say instead, in words you do use?'
-        });
-      });
-    });
-    return out;
-  }
-
-  function wordCount(text) {
-    return Words.countWords(Words.plainText(text));
-  }
-
-  function drift(paragraphs, c) {
-    if (!c.use.length) return [];
-    var all = paragraphs.map(function (p) { return p.text; }).join('\n');
-    if (wordCount(all) < DRIFT_WORDS) return [];
-    var said = c.use.concat(c.who ? [c.who] : []).some(function (w) { return Phrase.wordPattern(w, { flags: 'iu' }).test(all); });
-    if (said) return [];
-    return [{
-      kind: 'positioning', blockId: paragraphs[0].id, index: 0, words: '',
-      question: 'Nothing here uses your positioning card’s words (' + c.use.join(', ') + ') or says who you serve. ' +
-        'Has it drifted from what you do differently, or is it for someone else?'
-    }];
-  }
-
-  /**
-   * The questions for paragraphs ({ id, text }, headings left out) against the card: each word it
-   * avoids, once a paragraph, at its place; and, for a piece of 40 words or more that uses none of
-   * its words and doesn't name who it serves, one at the first paragraph. Each { kind:
-   * 'positioning', blockId, index, words, question }.
-   */
-  function check(paragraphs, value) {
-    var c = card(value);
-    var list = (paragraphs || []).filter(function (p) { return p && /\S/.test(p.text); });
-    if (!list.length) return [];
-    return avoidFound(list, c.avoid).concat(drift(list, c));
-  }
-
-  var WriteOnPositioning = {
-    KINDS: ORDER,
-    MAX_PROOFS: MAX_PROOFS,
-    MAX_LADDERS: MAX_LADDERS,
-    MAX_RIVALS: MAX_RIVALS,
-    keyOf: keyOf,
-    placeOf: placeOf,
-    list: list,
-    withLadders: withLadders,
-    card: card,
-    fromCard: fromCard,
-    words: words,
-    isEmpty: isEmpty,
-    briefFrom: briefFrom,
-    check: check
-  };
-
-  root.WriteOnPositioning = WriteOnPositioning;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnPositioning;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On positioning, read through the laws
- * Marketing laws (issue #166, slice ML2, options L4 and L7): the positioning card and the reader's
- * ladder ask the questions of Al Ries and Jack Trout's laws of positioning, named by title and
- * credited, in the app's own words (the owner's decision of 15 December 2026: nothing quotes or
- * closely paraphrases the book). The card's four fields (the word to own, the field you could be
- * first in, the rung you're on, what you've given up) each carry a law's question, and the card
- * asks its own (Focus, Exclusivity, Category, Ladder, Sacrifice); a draft with the checks on that
- * claims a word the card lists as a rival's gets a quiet question; the problem log suggests the
- * word from what clients say most; each ladder asks by Ladder, Duality, Opposite, Category and
- * Division, and offers an empty ladder for a narrower field. Questions only; nothing is rewritten.
- * Pure: src/app.js draws them. The card itself is src/positioning.js's.
- */
-(function (root) {
-  'use strict';
-
-  // The laws' titles, wording and credit are ML1's, in one place (src/marketing-laws.js).
-  var Phrase = root.WriteOnPhrasePattern || (typeof require === 'function' ? require('./phrase-pattern.js') : null);
-  var Shared = root.WriteOnMarketingLaws || (typeof require === 'function' ? require('./marketing-laws.js') : null);
-  var CREDIT = Shared.CREDIT;
-  var FULL_CREDIT = Shared.BOOK;
-
-  /** The laws ML2 uses, each { title, line } as src/marketing-laws.js words it. */
-  var LAWS = {};
-  ['focus', 'exclusivity', 'category', 'ladder', 'sacrifice', 'duality', 'opposite', 'division'].forEach(function (id) {
-    var l = Shared.law(id);
-    LAWS[id] = { title: l.title, line: l.line };
-  });
-
-  /** The card's new fields: the law each answers and the question beside it. */
-  var FIELDS = {
-    word: { law: 'focus', question: 'Which one word should bring your name to a buyer’s mind?' },
-    firstIn: { law: 'category', question: 'If someone else opened your field, which narrower one could you be first in?' },
-    rung: { law: 'ladder', question: 'Where do buyers really put you in that field, counting from the top?' },
-    givenUp: { law: 'sacrifice', question: 'What work, clients or messages have you given up to stand for your word?' },
-    rivalWords: { law: 'exclusivity', question: 'Which words do your rivals already hold in buyers’ minds?' }
-  };
-
-  /** "Ries & Trout, Ladder": the tag a question carries. */
-  function credit(law) {
-    return CREDIT + ', ' + LAWS[law].title;
-  }
-
-  function ask(law, question, more) {
-    return Object.assign({ law: law, question: question, credit: credit(law) }, more || {});
-  }
-
-  function lower(text) {
-    return String(text || '').toLowerCase();
-  }
-
-  function cardOf(value) {
-    var c = value && typeof value === 'object' ? value : {};
-    return { word: c.word || '', firstIn: c.firstIn || '', rung: c.rung || '', givenUp: c.givenUp || '', rivalWords: c.rivalWords || [] };
-  }
-
-  var SEVERAL = /,|;|\/|&|\band\b/i;
-  var TOP = /^\s*(first|top|1st|number one|no\.? ?1)\b/i;
-
-  function focusAsks(c) {
-    if (!c.word) return [ask('focus', 'No word yet. Which one word should bring your name to mind?')];
-    if (SEVERAL.test(c.word)) return [ask('focus', '“' + c.word + '” holds more than one idea. Which one would you keep?')];
-    return [];
-  }
-
-  function exclusivityAsks(c) {
-    var held = c.rivalWords.some(function (w) { return lower(w) === lower(c.word); });
-    if (!c.word || !held) return [];
-    return [ask('exclusivity', 'Your card lists “' + c.word + '” as a rival’s word too. Can you take it by saying it louder, or is there a word nobody holds yet?')];
-  }
-
-  /**
-   * The card's own questions ({ law, question, credit }), in the laws' order: Focus (no word, or a
-   * word that is several ideas), Exclusivity (your word is a rival's), Category (no field to be
-   * first in), Ladder (a rung below the top) and Sacrifice (nothing given up).
-   */
-  function asks(value) {
-    var c = cardOf(value);
-    var out = focusAsks(c).concat(exclusivityAsks(c));
-    if (!c.firstIn) out.push(ask('category', 'Which field, however narrow, could you be first in?'));
-    if (c.rung && !TOP.test(c.rung)) out.push(ask('ladder', 'You’re “' + c.rung + '”. What can that rung say that the top one can’t?'));
-    if (!c.givenUp) out.push(ask('sacrifice', 'Nothing given up yet. What will you turn away to stand for your word?'));
-    return out;
-  }
-
-  function rivalQuestion(word) {
-    return 'Your positioning card lists “' + lower(word) + '” as a rival’s word. Saying it louder won’t take it from them ' +
-      '(Exclusivity, after Ries & Trout). Which word is yours?';
-  }
-
-  /**
-   * A draft's paragraphs ({ id, text }) against the card's rivals' words: each one claimed, once a
-   * paragraph, at its place, as { kind: 'rivalWord', blockId, index, words, question }; the Lab shows
-   * them with the positioning lens, and the margin notes credit Ries & Trout, Exclusivity.
-   */
-  function check(paragraphs, value) {
-    var rivals = cardOf(value).rivalWords;
-    var out = [];
-    (paragraphs || []).forEach(function (p) {
-      rivals.forEach(function (word) {
-        var m = Phrase.wordPattern(word, { flags: 'iu' }).exec(p.text);
-        if (!m) return;
-        out.push({
-          kind: 'rivalWord', blockId: p.id, index: m.index, words: m[0],
-          question: rivalQuestion(word)
-        });
-      });
-    });
-    return out;
-  }
-
-  var COMMON = ('the and for with from that this they them their there have has had was were are not but can cannot ' +
-    'into onto over under behind about after before when what which who how why our your you its it\'s than then ' +
-    'just very more most much many some any all every each one two get got too also only even still such').split(' ');
-
-  function wordsOf(text) {
-    return lower(text).match(/[\p{L}\p{N}'’-]+/gu) || [];
-  }
-
-  function tally(log) {
-    var counts = {};
-    var order = [];
-    (Array.isArray(log) ? log : []).forEach(function (p) {
-      if (!p || typeof p !== 'object') return;
-      var weight = Math.max(1, Number(p.heard) || 0);
-      wordsOf(p.text).forEach(function (w) {
-        if (w.length < 3 || COMMON.indexOf(w) !== -1) return;
-        if (!counts[w]) order.push(w);
-        counts[w] = (counts[w] || 0) + weight;
-      });
-    });
-    return { counts: counts, order: order };
-  }
-
-  /** Up to three words for the card, from the problem log: the words clients use most, each weighted by how often its problem is heard. */
-  function suggest(log, value) {
-    var t = tally(log);
-    var kept = lower(cardOf(value).word);
-    return t.order.filter(function (w) { return w !== kept; }).sort(function (a, b) {
-      return t.counts[b] - t.counts[a] || t.order.indexOf(a) - t.order.indexOf(b);
-    }).slice(0, 3);
-  }
-
-  var NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
-  var ORDINALS = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth'];
-
-  function number(n) {
-    return NUMBERS[n - 1] || String(n);
-  }
-
-  function ordinal(n) {
-    return ORDINALS[n - 1] || n + 'th';
-  }
-
-  function capital(text) {
-    return text.charAt(0).toUpperCase() + text.slice(1);
-  }
-
-  function dualityAsk(at) {
-    return at === 0 ?
-      ask('duality', 'Who’s second here? Most fields come down to two names: make it you and them, not you and many.') :
-      ask('duality', 'Most fields come down to two names. Can you be one of the two here, or is this the wrong ladder?');
-  }
-
-  function belowTop(l, at) {
-    var n = at + 1;
-    var out = [ask('ladder', 'Rung ' + number(n) + '. What can a ' + ordinal(n) + ' rung say that the top one can’t?')];
-    if (at === 1) out.push(ask('opposite', 'Second to ' + l.rivals[0] + '. What do they stand for that you could be the opposite of?'));
-    else out.push(dualityAsk(at));
-    out.push(ask('category', 'Is there a narrower ladder where you’d be first?', { narrower: true }));
-    return out;
-  }
-
-  /**
-   * A ladder's questions ({ law, question, credit }; Category's with `narrower`, the offer of an
-   * empty ladder for a narrower field): alone on it, Ladder asks who a buyer would name first;
-   * below the top, Ladder, then Opposite (second) or Duality, then Category; on top, Duality; six
-   * names or more, Division.
-   */
-  function ladderAsks(ladder) {
-    var l = { rivals: (ladder && ladder.rivals) || [], you: (ladder && ladder.you) || 0 };
-    if (!l.rivals.length) return [ask('ladder', 'Nobody else on this ladder yet. Whose name would a buyer give before yours?')];
-    var out = l.you > 0 ? belowTop(l, l.you) : [dualityAsk(0)];
-    var names = l.rivals.length + 1;
-    if (names >= 6) out.push(ask('division', capital(number(names)) + ' names on one ladder. Has the field split into smaller ones, each an opening?'));
-    return out;
-  }
-
-  var WriteOnPositioningLaws = {
-    CREDIT: CREDIT,
-    FULL_CREDIT: FULL_CREDIT,
-    LAWS: LAWS,
-    FIELDS: FIELDS,
-    credit: credit,
-    asks: asks,
-    check: check,
-    suggest: suggest,
-    ladderAsks: ladderAsks
-  };
-
-  root.WriteOnPositioningLaws = WriteOnPositioningLaws;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnPositioningLaws;
-  }
-})(typeof globalThis !== 'undefined' ? globalThis : this);
-
-;
-/*
- * Write_On reader's ladder
- * Marketing laws (issue #166, slice ML2, option L7): a picture of the buyer's mind, one ladder per
- * field you compete in, with your name and your rivals' on its rungs, top first, which you move up
- * and down; drawn by hand like the review ink (src/review-ink.js), two wobbly rails and a rung
- * between each name. A ladder is { field, rivals (top first, yours left out), you (your rung, 0 the
- * top) }, kept on the positioning card (src/positioning.js, which tidies it). Its questions are
- * src/positioning-laws.js's. Pure: src/app.js draws it and keeps what the author changes.
- */
-(function (root) {
-  'use strict';
-
-  var MAX_RIVALS = 7;
-  var MAX_NAME = 60;
-
-  /** The drawing's width, each name's row and the rails' overhang, in px of its viewBox. */
-  var WIDTH = 300;
-  var ROW = 44;
-  var PAD = 12;
-
-  function clip(value) {
-    return typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, MAX_NAME) : '';
-  }
-
-  function copy(l) {
-    return { field: l.field, rivals: l.rivals.slice(), you: l.you };
-  }
-
-  /** The rungs top first: the rivals' names with yours at your rung, each { name, you }. */
-  function rungs(ladder) {
-    var l = ladder || {};
-    var out = (l.rivals || []).map(function (name) { return { name: name, you: false }; });
-    out.splice(l.you || 0, 0, { name: 'You', you: true });
-    return out;
-  }
-
-  function fromRungs(field, list) {
-    return {
-      field: field,
-      rivals: list.filter(function (r) { return !r.you; }).map(function (r) { return r.name; }),
-      you: list.map(function (r) { return r.you; }).indexOf(true)
-    };
-  }
-
-  /** A new ladder for `field`, you alone on its top rung; null for no field. */
-  function create(field) {
-    var name = clip(field);
-    return name ? { field: name, rivals: [], you: 0 } : null;
-  }
-
-  /** The ladder with rung `from` moved to rung `to` (kept within the ladder); unchanged for no such rung. */
-  function move(ladder, from, to) {
-    var list = rungs(ladder);
-    if (from < 0 || from >= list.length) return copy(ladder);
-    var rung = list.splice(from, 1)[0];
-    list.splice(Math.min(Math.max(to, 0), list.length), 0, rung);
-    return fromRungs(ladder.field, list);
-  }
-
-  function full(ladder) {
-    return ladder.rivals.length >= MAX_RIVALS;
-  }
-
-  /** The ladder with a rival added on the bottom rung: once, whatever its case, and seven at most. */
-  function addRival(ladder, name) {
-    var n = clip(name);
-    var known = ladder.rivals.some(function (r) { return r.toLowerCase() === n.toLowerCase(); });
-    var out = copy(ladder);
-    if (n && !known && !full(ladder)) out.rivals.push(n);
-    return out;
-  }
-
-  /** The ladder with rung `index` taken off, unless it's yours. */
-  function removeRung(ladder, index) {
-    var list = rungs(ladder);
-    if (!list[index] || list[index].you) return copy(ladder);
-    list.splice(index, 1);
-    return fromRungs(ladder.field, list);
-  }
-
-  function n(v) {
-    return String(Math.round(v * 10) / 10);
-  }
-
-  /** A pen stroke from (x0, y0) to (x1, y1) that wobbles a little either side, differently by its seed. */
-  function stroke(x0, y0, x1, y1, seed) {
-    var parts = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 40));
-    var nx = -(y1 - y0) / Math.hypot(x1 - x0, y1 - y0);
-    var ny = (x1 - x0) / Math.hypot(x1 - x0, y1 - y0);
-    var d = 'M' + n(x0) + ' ' + n(y0);
-    for (var i = 0; i < parts; i += 1) {
-      var wobble = (((seed + i * 7) % 5) - 2) * 0.8;
-      var mid = (i + 0.5) / parts;
-      var end = (i + 1) / parts;
-      d += ' Q' + n(x0 + (x1 - x0) * mid + nx * wobble) + ' ' + n(y0 + (y1 - y0) * mid + ny * wobble) +
-        ' ' + n(x0 + (x1 - x0) * end) + ' ' + n(y0 + (y1 - y0) * end);
-    }
-    return d;
-  }
-
-  /**
-   * The ladder drawn for `count` names (one at least): { width, height, rails, rungs }, the paths
-   * of its two rails, leaning in a touch, and of a rung above, between and below the names, each a
-   * little aslant. The same seed draws the same ladder.
-   */
-  function drawing(count, seed) {
-    var rows = Math.max(1, count);
-    var height = rows * ROW + 2 * PAD;
-    var s = Math.abs(seed || 0);
-    var rails = [stroke(PAD + 2, 0, PAD, height, s), stroke(WIDTH - PAD - 2, 0, WIDTH - PAD, height, s + 3)];
-    var steps = [];
-    for (var i = 0; i <= rows; i += 1) {
-      var y = PAD + i * ROW;
-      var tilt = ((s + i) % 3) - 1;
-      steps.push(stroke(PAD + 1, y + tilt, WIDTH - PAD - 1, y - tilt, s + i));
-    }
-    return { width: WIDTH, height: height, rails: rails, rungs: steps };
-  }
-
-  var WriteOnLadder = {
-    MAX_RIVALS: MAX_RIVALS,
-    WIDTH: WIDTH,
-    ROW: ROW,
-    PAD: PAD,
-    rungs: rungs,
-    create: create,
-    move: move,
-    full: full,
-    addRival: addRival,
-    removeRung: removeRung,
-    drawing: drawing
-  };
-
-  root.WriteOnLadder = WriteOnLadder;
-  if (typeof module !== 'undefined' && module.exports) {
-    module.exports = WriteOnLadder;
   }
 })(typeof globalThis !== 'undefined' ? globalThis : this);
 
@@ -40063,8 +38931,7 @@ SOFTWARE.</pre>
     adverb: function (f) { return first(f) + ': a stronger verb?'; },
     buzzword: function (f) { return first(f) + ': what do you mean, exactly?'; },
     concrete: function () { return 'An example, a number or a story?'; },
-    firstSentence: function (f) { return f.wordCount + ' words to start. Shorter, to get the second read?'; },
-    rivalWord: function (f) { return first(f) + ': a rival’s word. Which word is yours?'; }
+    firstSentence: function (f) { return f.wordCount + ' words to start. Shorter, to get the second read?'; }
   };
 
   function clip(text) {
@@ -40094,8 +38961,7 @@ SOFTWARE.</pre>
     veryLongSentence: 'Gowers, Plain Words',
     buzzword: 'GOV.UK style guide',
     concrete: 'Heath, Made to Stick',
-    firstSentence: 'Sugarman, the first sentence',
-    rivalWord: 'Ries & Trout, Exclusivity'
+    firstSentence: 'Sugarman, the first sentence'
   };
 
   var LENS_NAMES = {
@@ -41448,18 +40314,6 @@ SOFTWARE.</pre>
       remedy: REMEDIES.show,
       describe: function (f) { return f.questions.join(' '); }
     },
-    positioning: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return f.questions.join(' '); }
-    },
-    rivalWord: {
-      rank: 2,
-      remedy: REMEDIES.show,
-      grouped: true,
-      describe: function (f) { return f.questions.join(' '); }
-    },
     badStrategy: {
       rank: 1,
       remedy: REMEDIES.show,
@@ -41565,7 +40419,6 @@ SOFTWARE.</pre>
     { id: 'stick', legend: 'Concrete: a piece with no example, no number and no story to make it stick' },
     { id: 'opening', legend: 'A short opener: a first sentence long enough to stop the reader' },
     { id: 'badStrategy', legend: 'Bad strategy (after Rumelt): a goal as a strategy, fluff, no diagnosis, aims with no choice, actions that don’t follow' },
-    { id: 'positioning', legend: 'Positioning: a word your positioning card avoids, or a piece that drifts from it' },
     { id: 'rhythm', legend: 'Rhythm: sentences in a row that open with the same words' },
     { id: 'repeats', legend: 'Used often: words and phrases used often across the whole draft' },
     { id: 'stumbles', legend: 'Read aloud: sentences you marked as a stumble while listening' },
@@ -41675,14 +40528,6 @@ SOFTWARE.</pre>
     return { lens: 'badStrategy', kind: 'badStrategy', blockId: b.blockId, match: b.words, severity: 'info', question: b.question };
   }
 
-  /**
-   * A word the positioning card avoids, or a piece that drifts from it (WriteOnPositioning.check, #147
-   * TS3), or a word it lists as a rival's (kind rivalWord, WriteOnPositioningLaws.check, #166 ML2).
-   */
-  function fromPositioning(p) {
-    return { lens: 'positioning', kind: p.kind === 'rivalWord' ? 'rivalWord' : 'positioning', blockId: p.blockId, match: p.words, severity: 'info', question: p.question };
-  }
-
   function fromCompare(c) {
     return { lens: 'compare', kind: 'compare', blockId: c.blockId, match: c.words, severity: 'info', question: c.question };
   }
@@ -41737,8 +40582,7 @@ SOFTWARE.</pre>
    * CM13: one card a paragraph; a phrase-list card on the same words gives way), the piece with
    * nothing concrete and the long first sentence (.stick and .opener, CM13: one card each) and the
    * signs of bad strategy (WriteOnStrategy.check, #147 TS1: one card a paragraph; a phrase-list card
-   * on the same words gives way) and the positioning card's questions (WriteOnPositioning.check,
-   * #147 TS3: one card a paragraph; a phrase-list card on the same words gives way) and the rhythm view's repeated openers
+   * on the same words gives way) and the rhythm view's repeated openers
    * (WriteOnRhythm.measure, writing help item 3: one card a paragraph) and the words and phrases
    * used often (WriteOnRepeats.find, item 6: one card each) and the sentences stumbled on while
    * listening (WriteOnReadAloud.stillThere, item 7: one card a paragraph). A lens left out adds
@@ -41759,8 +40603,7 @@ SOFTWARE.</pre>
     var vague = each(lenses, 'vague', fromVague);
     var buzzwords = each(lenses, 'buzzwords', fromBuzzword);
     var strategy = each(lenses, 'badStrategy', fromBadStrategy);
-    var positioning = each(lenses, 'positioning', fromPositioning);
-    var said = lab.concat(style, claims, vague, buzzwords, strategy, positioning);
+    var said = lab.concat(style, claims, vague, buzzwords, strategy);
     var phrases = each(lenses, 'phrases', fromPhrase).filter(function (p) {
       return !said.some(function (f) { return overlaps(f, p); });
     });
@@ -41768,7 +40611,7 @@ SOFTWARE.</pre>
       each(lenses, 'slips', fromSlip), phrases, claims, each(lenses, 'benefits', fromBenefit),
       each(lenses, 'jargon', fromJargon), uncompared(each(lenses, 'compare', fromCompare), claims),
       each(lenses, 'point', fromPoint), vague, each(lenses, 'end', fromEnding), buzzwords, each(lenses, 'stick', fromStick),
-      each(lenses, 'opening', fromOpening), strategy, positioning, each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
+      each(lenses, 'opening', fromOpening), strategy, each(lenses, 'rhythm', fromOpener), each(lenses, 'repeats', fromRepeat), each(lenses, 'stumbles', fromStumble));
   }
 
   var CARRIED = ['wordCount', 'guideName', 'message', 'suggestion', 'concreteWords', 'abstractWords', 'sides', 'note', 'count', 'blockIds', 'alsoIn'];
@@ -50929,8 +49772,6 @@ SOFTWARE.</pre>
   var LawWeek = part('WriteOnLawWeek', './law-week.js');
   var LeftOff = part('WriteOnLeftOff', './left-off.js');
   var Policy = part('WriteOnStoragePolicy', './storage-policy.js');
-  var Positioning = part('WriteOnPositioning', './positioning.js');
-  var ProblemLog = part('WriteOnProblemLog', './problem-log.js');
   var Shelves = part('WriteOnShelves', './shelves.js');
   var Starter = part('WriteOnStarter', './starter.js');
   var Sync = part('WriteOnSync', './sync.js');
@@ -50994,7 +49835,7 @@ SOFTWARE.</pre>
   // lost. A synced list is checked though its screen is gone: one that isn't a list would sync as emptied.
   var LISTS = Object.assign(carried(), {
     proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
-    problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list, jargonGlossary: Jargon.stored,
+    lawWeek: LawWeek.list, jargonGlossary: Jargon.stored,
     draftFolders: words, phraseWatchList: words, phraseNeverCheck: words, customDictionary: words,
     linkedinContacts: function (list) { return list.filter(isObject); }
   });
@@ -56510,7 +55351,6 @@ SOFTWARE.</pre>
   var Guides = root.WriteOnGuides;
   var Marketing = root.WriteOnMarketingChecks;
   var PieceKinds = root.WriteOnPieceKinds;
-  var Positioning = root.WriteOnPositioning;
   var Quotes = root.WriteOnQuotes;
   var Skim = root.WriteOnSkim;
   var ViewMode = root.WriteOnViewMode;
@@ -56746,7 +55586,6 @@ SOFTWARE.</pre>
       briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
       el('briefChecksToggle').checked = Brief.checksOn(meta);
       el('briefKind').value = PieceKinds.kindOf(meta);
-      el('briefFromCardBtn').classList.toggle('wo-hidden', Positioning.isEmpty(state.settings.positioning));
       renderBriefReaders();
       syncBriefAudienceOwn();
       syncBriefKind();
@@ -56803,14 +55642,6 @@ SOFTWARE.</pre>
       refreshSkimIfShown();
     }
 
-    /** Start the brief from the positioning card (#147 TS3): only its blank fields are filled. */
-    function briefFromCard() {
-      var brief = Positioning.briefFrom(state.settings.positioning, readBriefForm());
-      briefFields().forEach(function (f) { f.value = brief[f.getAttribute('data-brief')]; });
-      onBriefEdited();
-      showToast('Blank fields filled from your positioning card');
-    }
-
     function fillBriefChoices(select, list) {
       [{ id: '', label: 'Not set' }].concat(list).forEach(function (item) {
         var opt = document.createElement('option');
@@ -56829,7 +55660,6 @@ SOFTWARE.</pre>
       el('briefForm').addEventListener('input', onBriefEdited);
       el('briefForm').addEventListener('change', onBriefEdited);
       el('briefForm').addEventListener('submit', function (ev) { ev.preventDefault(); });
-      el('briefFromCardBtn').addEventListener('click', briefFromCard);
       el('labClearWritingToggle').addEventListener('change', function () {
         onChecksSwitched(el('labClearWritingToggle').checked);
       });
@@ -57044,7 +55874,6 @@ SOFTWARE.</pre>
   var Core = root.WriteOnCore;
   var Marketing = root.WriteOnMarketingChecks;
   var PieceKinds = root.WriteOnPieceKinds;
-  var ProblemLog = root.WriteOnProblemLog;
   var PromptCards = root.WriteOnPromptCards;
   var Quotes = root.WriteOnQuotes;
   var ReviewInk = root.WriteOnReviewInk;
@@ -57073,8 +55902,6 @@ SOFTWARE.</pre>
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var renderAiTakes = app.renderAiTakes;
     var renderPageBlocks = app.renderPageBlocks;
-    var renderPositioning = app.renderPositioning;
-    var renderProblems = app.renderProblems;
     var renderSingleBlock = app.renderSingleBlock;
     var saveSettings = app.saveSettings;
     var saveToStorage = app.saveToStorage;
@@ -57129,7 +55956,7 @@ SOFTWARE.</pre>
       });
       var render = {
         cards: renderIdeaCard, scaffolds: renderScaffolds, headlines: renderWorkshop, ladder: renderLadder,
-        proof: renderShelf, words: renderWords, swipe: renderShelf, problems: renderProblems, positioning: renderPositioning
+        proof: renderShelf, words: renderWords, swipe: renderShelf
       };
       render[ideas.tab]();
     }
@@ -57377,22 +56204,6 @@ SOFTWARE.</pre>
         more: function (e) {
           return ideaButton('Keep in Overflow', 'wo-btn-plain wo-btn-xs', function () { keepInOverflow(e.text, 'Line kept in Overflow'); });
         }
-      },
-      // The problem log (issue #147, TS3, P1; src/problem-log.js): shown ranked, how often × how painful × fit.
-      problems: {
-        setting: 'problemLog', kept: ProblemLog.list, add: 'Log it', first: 'problemsText',
-        blank: { text: '', who: '', heard: 1, pain: 'costly', now: '', fit: 'fits' },
-        fields: { text: 'problemsText', who: 'problemsWho', heard: 'problemsHeard', pain: 'problemsPain', now: 'problemsNow', fit: 'problemsFit' },
-        text: function (e) { return e.text; },
-        line: ProblemLog.line,
-        order: function (list) { return ProblemLog.ranked(list); },
-        more: function (e, index) {
-          var btn = ideaButton('Heard again', 'wo-btn-plain wo-btn-xs', function () {
-            setShelf('problems', ProblemLog.heardAgain(state.settings.problemLog, index));
-          });
-          btn.setAttribute('aria-label', 'Heard “' + e.text + '” again');
-          return btn;
-        }
       }
     };
 
@@ -57428,7 +56239,7 @@ SOFTWARE.</pre>
         var entry = state.settings[SHELVES[name].setting][editedAt(name)];
         if (entry) eachShelfField(name, entry, function (field, text) { app.fields.follow([field], [text]); });
       });
-      if (SHELVES[ideas.tab] || ideas.tab === 'positioning') app.fields.keeping('ideasModal', renderIdeas);
+      if (SHELVES[ideas.tab]) app.fields.keeping('ideasModal', renderIdeas);
     }
 
     /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. Signed in, it syncs (CM12). */
@@ -57488,17 +56299,11 @@ SOFTWARE.</pre>
       return li;
     }
 
-    /** A shelf's entries in its order (the problem log ranked), each with its place in the stored list. */
-    function shelfRows(name, list) {
-      if (SHELVES[name].order) return SHELVES[name].order(list);
-      return list.map(function (entry, index) { return { entry: entry, index: index }; });
-    }
-
     function renderShelfList(name) {
       var list = state.settings[SHELVES[name].setting];
       var holder = el(name + 'List');
       holder.innerHTML = '';
-      shelfRows(name, list).forEach(function (r) { holder.appendChild(shelfItem(name, r.entry, r.index)); });
+      list.forEach(function (entry, index) { holder.appendChild(shelfItem(name, entry, index)); });
       el(name + 'Empty').classList.toggle('wo-hidden', list.length > 0);
     }
 
@@ -57828,10 +56633,8 @@ SOFTWARE.</pre>
       addTake: addTake,
       proofLine: proofLine,
       SHELVES: SHELVES,
-      setShelf: setShelf,
       shelfForm: shelfForm,
       saveShelfForm: saveShelfForm,
-      renderShelfList: renderShelfList,
       briefProblem: briefProblem,
       renderRecurring: renderRecurring,
       SVG_NS: SVG_NS,
@@ -57873,8 +56676,6 @@ SOFTWARE.</pre>
   var Marketing = root.WriteOnMarketingChecks;
   var OfflineTakes = root.WriteOnOfflineTakes;
   var PieceKinds = root.WriteOnPieceKinds;
-  var Positioning = root.WriteOnPositioning;
-  var PositioningLaws = root.WriteOnPositioningLaws;
   var Preflight = root.WriteOnPreflight;
   var Quotes = root.WriteOnQuotes;
   var ReviewInk = root.WriteOnReviewInk;
@@ -58199,22 +57000,13 @@ SOFTWARE.</pre>
 
     /**
      * The lenses as the draft's kind wants them (#147 TS1): those it leaves out go (a strategy has no
-     * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt). A kind
-     * that speaks for the business, with a positioning card kept, gets the positioning lens (TS3).
+     * "so what?"), and a strategy gets the bad-strategy lens (src/strategy.js, after Rumelt).
      */
     function kindLenses(lenses, doc, headings) {
       var kind = draftKind(doc);
       var out = PieceKinds.lenses(kind, lenses);
       if (PieceKinds.addsLens(kind, 'badStrategy')) {
         out.badStrategy = craftLensReport('badStrategy ' + headings, doc, function () { return Strategy.check(plainBlocks(doc)); });
-      }
-      var card = state.settings.positioning;
-      if (PieceKinds.checksPositioning(kind) && !Positioning.isEmpty(card)) {
-        out.positioning = craftLensReport('positioning ' + headings + ' ' + JSON.stringify(card), doc, function () {
-          var paragraphs = bodyParagraphs(doc);
-          // A word the card lists as a rival's (issue #166, ML2, after Ries & Trout's Exclusivity).
-          return Positioning.check(paragraphs, card).concat(PositioningLaws.check(paragraphs, Positioning.card(card)));
-        });
       }
       return out;
     }
@@ -58649,11 +57441,10 @@ SOFTWARE.</pre>
 ;
 /*
  * Write_On's Lab drawer and its advice (ADR 0037): the AI options fold (more headline takes, a sceptic's
- * objections, the brief's reader), the problem log and the positioning card with the reader's ladders, and
- * the Lab drawer itself, which draws the scores, the findings and every fold below them. A UI part: app.js
- * builds the app context and calls install(app) once; what these places draw and bind lives here, and
- * every rule they follow lives in their gated logic modules (ai-options.js, problem-log.js, positioning.js,
- * positioning-laws.js, ladder.js, lab-view.js).
+ * objections, the brief's reader) and the Lab drawer itself, which draws the scores, the findings and
+ * every fold below them. A UI part: app.js builds the app context and calls install(app) once; what these
+ * places draw and bind lives here, and every rule they follow lives in their gated logic modules
+ * (ai-options.js, lab-view.js).
  */
 (function (root) {
   'use strict';
@@ -58662,22 +57453,15 @@ SOFTWARE.</pre>
   var AiProviders = root.WriteOnAiProviders;
   var Core = root.WriteOnCore;
   var FeedbackOnly = root.WriteOnFeedbackOnly;
-  var Ladder = root.WriteOnLadder;
   var Lab = root.WriteOnLab;
   var LabView = root.WriteOnLabView;
   var PieceKinds = root.WriteOnPieceKinds;
-  var Positioning = root.WriteOnPositioning;
-  var PositioningLaws = root.WriteOnPositioningLaws;
-  var ProblemLog = root.WriteOnProblemLog;
   var ReadersReport = root.WriteOnReadersReport;
   var Readers = root.WriteOnReaders;
-  var ReviewInk = root.WriteOnReviewInk;
-  var Shelves = root.WriteOnShelves;
-  var Windows = root.WriteOnWindows;
 
   /**
    * The part, wired to the app context. Returns what app.js still calls: the AI options it wires and
-   * asks, the problem log and positioning card it wires and draws, and the Lab drawer it redraws.
+   * asks, and the Lab drawer it redraws.
    */
   function install(app) {
     var activeMeta = app.activeMeta;
@@ -58692,32 +57476,24 @@ SOFTWARE.</pre>
     var draftKind = app.draftKind;
     var el = app.el;
     var fetchAiReport = app.fetchAiReport;
-    var handText = app.handText;
     var ideaButton = app.ideaButton;
     var labFindingCard = app.labFindingCard;
     var labWorthALook = app.labWorthALook;
     var plainParagraphs = app.plainParagraphs;
     var readerItem = app.readerItem;
-    var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var renderEchoRadarList = app.renderEchoRadarList;
-    var renderIdeas = app.renderIdeas;
     var renderLabClearWriting = app.renderLabClearWriting;
     var renderLensLegend = app.renderLensLegend;
     var renderPhraseSources = app.renderPhraseSources;
     var renderReadersReport = app.renderReadersReport;
     var renderRhythmSummary = app.renderRhythmSummary;
-    var renderShelfList = app.renderShelfList;
     var renderStyleGuidesSection = app.renderStyleGuidesSection;
     var renderThingsToVerify = app.renderThingsToVerify;
     var renderTrimProposals = app.renderTrimProposals;
     var renderWorkshop = app.renderWorkshop;
     var reportToast = app.reportToast;
-    var saveSettings = app.saveSettings;
-    var setShelf = app.setShelf;
-    var shelfForm = app.shelfForm;
     var showToast = app.showToast;
     var state = app.state;
-    var syncSoon = app.syncSoon;
     var workshopBlock = app.workshopBlock;
 
     /* --------------------------------------------------------------------------
@@ -58883,337 +57659,6 @@ SOFTWARE.</pre>
       el('aiPersonaBtn').addEventListener('click', function () { askAiReader('persona'); });
     }
 
-    /* --------------------------------------------------------------------------
-     * The problem log and the positioning card (issue #147, TS3; src/problem-log.js,
-     * src/positioning.js; ADR 0021): two more tabs in the idea tools, for every draft, kept on this
-     * device as settings and, signed in on the hosted app, synced with the author's account with the
-     * shelves. The log is fed from customer words and from phrases recurring in pasted notes, only
-     * when the author logs one (the notes aren't kept); a new brief can start from the card; a draft
-     * with the checks on gets the positioning lens.
-     * ------------------------------------------------------------------------*/
-
-    var MAX_PROBLEM_OFFERS = 12;
-
-    function renderProblems() {
-      renderProblemOffers();
-      renderShelfList('problems');
-    }
-
-    /** Customer words, and phrases recurring in the pasted notes, not yet in the log: each with "Log it". */
-    function renderProblemOffers() {
-      var holder = el('problemsOffered');
-      holder.innerHTML = '';
-      var recurring = Shelves.recurring(el('problemsNotes').value).map(function (p) { return p.phrase; });
-      var phrases = ProblemLog.notLogged(state.settings.problemLog, recurring.concat(state.settings.customerWords));
-      phrases.slice(0, MAX_PROBLEM_OFFERS).forEach(function (phrase) {
-        var li = document.createElement('li');
-        li.className = 'wo-shelf-item wo-shelf-found';
-        li.appendChild(handText('span', 'wo-shelf-phrase', phrase));
-        li.appendChild(ideaButton('Log “' + phrase + '”', 'wo-btn-outline wo-btn-xs', function () { logProblem(phrase); }));
-        holder.appendChild(li);
-      });
-      el('problemsOfferedNone').classList.toggle('wo-hidden', phrases.length > 0);
-    }
-
-    /** Log a phrase as a problem, then open it in the form to say who has it, how often and how painful. */
-    function logProblem(phrase) {
-      setShelf('problems', Shelves.withEntry(state.settings.problemLog, -1, ProblemLog.entry({ text: phrase })));
-      shelfForm('problems', 0);
-      el('problemsWho').focus();
-    }
-
-    var POSITIONING_FIELDS = {
-      who: 'positioningWho', problem: 'positioningProblem', different: 'positioningDifferent',
-      // Read through the laws (issue #166, ML2, option L4).
-      word: 'positioningWord', firstIn: 'positioningFirstIn', rung: 'positioningRung', givenUp: 'positioningGivenUp'
-    };
-    var POSITIONING_WORDS = { use: 'positioningUse', avoid: 'positioningAvoid', rivalWords: 'positioningRivalWords' };
-    var POSITIONING_PROOFS = ['positioningProof1', 'positioningProof2', 'positioningProof3'];
-
-    function renderPositioning() {
-      var empty = Positioning.isEmpty(state.settings.positioning);
-      el('positioningEmpty').classList.toggle('wo-hidden', !empty);
-      renderLawAsks();
-      renderWordSuggest();
-      renderLadders();
-      drawPositioningForm(app.fields.follow);
-    }
-
-    /** The card in its form, by `show`(fields, their texts): what is typed stays until it is kept, whatever comes in meanwhile. */
-    function drawPositioningForm(show) {
-      var card = Positioning.card(state.settings.positioning);
-      Object.keys(POSITIONING_FIELDS).forEach(function (f) { show([el(POSITIONING_FIELDS[f])], [card[f]]); });
-      show(POSITIONING_PROOFS.map(el), POSITIONING_PROOFS.map(function (id, i) { return card.proofs[i] || ''; }));
-      Object.keys(POSITIONING_WORDS).forEach(function (f) { show([el(POSITIONING_WORDS[f])], [card[f].join(', ')]); });
-    }
-
-    /** The form as a stored list, each field read by `read`; the ladders as they are. */
-    function readPositioningForm(read) {
-      var card = { proofs: POSITIONING_PROOFS.map(el).map(read), ladders: ladders() };
-      Object.keys(POSITIONING_WORDS).forEach(function (f) { card[f] = Positioning.words(read(el(POSITIONING_WORDS[f]))); });
-      Object.keys(POSITIONING_FIELDS).forEach(function (f) { card[f] = read(el(POSITIONING_FIELDS[f])); });
-      return Positioning.fromCard(card);
-    }
-
-    /** The card with what was changed in its form since each field was drawn (ADR 0081). */
-    function editedPositioning() {
-      var typed = readPositioningForm(function (field) { return field.value; });
-      var joined = Windows.joinList(state.settings.positioning, readPositioningForm(app.fields.was), typed, Positioning.placeOf);
-      return Positioning.fromCard(Positioning.card(joined));
-    }
-
-    /* The card and the reader's ladder read through the laws (issue #166, ML2, options L4 and L7;
-     * src/positioning-laws.js, src/ladder.js): the card's questions and the ladders in the margin
-     * notes' hand and pen, each tagged with its law, credited to Ries & Trout. Questions only. */
-
-    function inPen(node) {
-      ReviewInk.PENS.forEach(function (p) { node.classList.remove('wo-pen-' + p.id); });
-      node.classList.add('wo-pen-' + state.settings.reviewPen);
-    }
-
-    function lawAsk(a) {
-      var li = document.createElement('li');
-      li.appendChild(handText('span', 'wo-law-question', a.question));
-      li.appendChild(handText('span', 'wo-law-source', a.credit));
-      return li;
-    }
-
-    /** The card's own questions, once it holds something. */
-    function renderLawAsks() {
-      var holder = el('positioningAsks');
-      holder.innerHTML = '';
-      inPen(holder);
-      if (Positioning.isEmpty(state.settings.positioning)) return;
-      PositioningLaws.asks(Positioning.card(state.settings.positioning)).forEach(function (a) { holder.appendChild(lawAsk(a)); });
-    }
-
-    /** Words for the card from the problem log, what clients say most: one goes into the field, kept with the card. */
-    function renderWordSuggest() {
-      var holder = el('positioningWordSuggest');
-      var words = PositioningLaws.suggest(state.settings.problemLog, Positioning.card(state.settings.positioning));
-      holder.innerHTML = '';
-      holder.classList.toggle('wo-hidden', !words.length);
-      if (!words.length) return;
-      holder.appendChild(handText('span', 'wo-ideas-small', 'From your problem log:'));
-      words.forEach(function (w) {
-        holder.appendChild(ideaButton('Use “' + w + '”', 'wo-btn-outline wo-btn-xs', function () {
-          el('positioningWord').value = w;
-          el('positioningWord').focus();
-        }));
-      });
-    }
-
-    function ladders() {
-      return Positioning.card(state.settings.positioning).ladders;
-    }
-
-    /** Keep the ladders on the card (synced with it); then redraw them, focusing `focus` (a selector) if given. */
-    function keepLadders(next, focus) {
-      state.settings.positioning = Positioning.withLadders(state.settings.positioning, next);
-      saveSettings();
-      syncSoon();
-      renderPositioning();
-      var node = focus && el('ladderList').querySelector(focus);
-      if (node) node.focus();
-    }
-
-    function changeLadder(i, ladder, focus) {
-      var next = ladders();
-      next[i] = ladder;
-      keepLadders(next, focus);
-    }
-
-    function moveRung(i, from, to) {
-      changeLadder(i, Ladder.move(ladders()[i], from, to), '[data-ladder="' + i + '"] [data-rung="' + Math.max(0, Math.min(to, ladders()[i].rivals.length)) + '"] .wo-ladder-name');
-    }
-
-    function svgNode(name, attrs) {
-      var node = document.createElementNS('http://www.w3.org/2000/svg', name);
-      Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
-      return node;
-    }
-
-    function ladderSvg(count, seed) {
-      var d = Ladder.drawing(count, seed);
-      var svg = svgNode('svg', { viewBox: '0 0 ' + d.width + ' ' + d.height, preserveAspectRatio: 'none', 'aria-hidden': 'true', focusable: 'false' });
-      d.rails.concat(d.rungs).forEach(function (path) { svg.appendChild(svgNode('path', { d: path })); });
-      return svg;
-    }
-
-    function rungButton(label, aria, onClick) {
-      var btn = ideaButton(label, 'wo-btn-plain wo-btn-xs', onClick);
-      btn.setAttribute('aria-label', aria);
-      return btn;
-    }
-
-    function ladderRungNode(i, r, j, count) {
-      var li = document.createElement('li');
-      li.className = 'wo-ladder-rung' + (r.you ? ' is-you' : '');
-      li.setAttribute('data-rung', String(j));
-      var name = rungButton(r.name, r.name + ', rung ' + (j + 1) + ' of ' + count + '. Drag, or use the arrow keys, to move it', function () {});
-      name.className = 'wo-ladder-name';
-      name.addEventListener('keydown', function (ev) {
-        var by = { ArrowUp: -1, ArrowDown: 1 }[ev.key];
-        if (!by) return;
-        ev.preventDefault();
-        moveRung(i, j, j + by);
-      });
-      li.appendChild(name);
-      li.appendChild(rungButton('↑', 'Move ' + r.name + ' up', function () { moveRung(i, j, j - 1); }));
-      li.appendChild(rungButton('↓', 'Move ' + r.name + ' down', function () { moveRung(i, j, j + 1); }));
-      if (!r.you) li.appendChild(rungButton('×', 'Take ' + r.name + ' off the ladder', function () { changeLadder(i, Ladder.removeRung(ladders()[i], j)); }));
-      return li;
-    }
-
-    function rivalForm(i, l) {
-      var form = document.createElement('form');
-      form.className = 'wo-ladder-add';
-      var input = document.createElement('input');
-      input.className = 'wo-setting-textarea';
-      input.type = 'text';
-      input.maxLength = 60;
-      input.setAttribute('aria-label', 'A rival in ' + l.field);
-      form.appendChild(input);
-      form.appendChild(ideaButton('Add a rival', 'wo-btn-outline wo-btn-xs', function () {}));
-      form.lastChild.type = 'submit';
-      form.addEventListener('submit', function (ev) {
-        ev.preventDefault();
-        changeLadder(i, Ladder.addRival(ladders()[i], input.value), '[data-ladder="' + i + '"] .wo-ladder-add input');
-      });
-      return form;
-    }
-
-    /** Offer an empty ladder for a narrower field, where you would be on the top rung (Category). */
-    function offerNarrower(l) {
-      var field = el('ladderField');
-      field.value = '';
-      field.placeholder = 'A narrower field than “' + l.field + '”';
-      field.focus();
-    }
-
-    function ladderAsksNode(l) {
-      var ul = document.createElement('ul');
-      ul.className = 'wo-ladder-asks';
-      ul.setAttribute('aria-label', 'Questions for this ladder, after Ries & Trout');
-      PositioningLaws.ladderAsks(l).forEach(function (a) {
-        var li = lawAsk(a);
-        if (a.narrower) li.appendChild(ideaButton('Sketch an empty ladder for a narrower field', 'wo-btn-outline wo-btn-xs', function () { offerNarrower(l); }));
-        ul.appendChild(li);
-      });
-      return ul;
-    }
-
-    function ladderNode(l, i) {
-      var box = document.createElement('div');
-      box.className = 'wo-ladder';
-      box.setAttribute('data-ladder', String(i));
-      var head = document.createElement('div');
-      head.className = 'wo-ladder-head';
-      head.appendChild(handText('p', 'wo-ladder-field', l.field));
-      head.appendChild(rungButton('Remove', 'Remove the ladder for ' + l.field, function () {
-        keepLadders(ladders().filter(function (x, k) { return k !== i; }));
-      }));
-      box.appendChild(head);
-      var rungs = Ladder.rungs(l);
-      var drawing = document.createElement('div');
-      drawing.className = 'wo-ladder-drawing';
-      drawing.appendChild(ladderSvg(rungs.length, i + l.field.length));
-      var ol = document.createElement('ol');
-      ol.className = 'wo-ladder-rungs';
-      ol.setAttribute('aria-label', l.field + ', the top rung first');
-      rungs.forEach(function (r, j) { ol.appendChild(ladderRungNode(i, r, j, rungs.length)); });
-      drawing.appendChild(ol);
-      box.appendChild(drawing);
-      if (!Ladder.full(l)) box.appendChild(rivalForm(i, l));
-      box.appendChild(ladderAsksNode(l));
-      return box;
-    }
-
-    function renderLadders() {
-      var holder = el('ladderList');
-      holder.innerHTML = '';
-      inPen(el('positioningLadders'));
-      ladders().forEach(function (l, i) { holder.appendChild(ladderNode(l, i)); });
-      el('ladderForm').classList.toggle('wo-hidden', ladders().length >= Positioning.MAX_LADDERS);
-    }
-
-    function addLadder() {
-      var ladder = Ladder.create(el('ladderField').value);
-      if (!ladder) return;
-      var known = ladders().some(function (l) { return l.field.toLowerCase() === ladder.field.toLowerCase(); });
-      if (known) {
-        showToast('There’s a ladder for that field already');
-        return;
-      }
-      el('ladderField').value = '';
-      el('ladderField').placeholder = 'Passivhaus consultants in Wales';
-      keepLadders(ladders().concat([ladder]));
-      showToast('Ladder drawn: you on the top rung');
-    }
-
-    // Dragging a name to another rung of its ladder (pointer, touch or pen); the arrows do the same.
-    var ladderDrag = null;
-
-    function rungFrom(node) {
-      var li = node && node.closest ? node.closest('.wo-ladder-rung') : null;
-      var box = li && li.closest('.wo-ladder');
-      return li ? { ladder: Number(box.getAttribute('data-ladder')), rung: Number(li.getAttribute('data-rung')), li: li } : null;
-    }
-
-    function wireLadders() {
-      Object.keys(PositioningLaws.FIELDS).forEach(function (f) {
-        var law = PositioningLaws.FIELDS[f];
-        document.querySelector('[data-law-field="' + f + '"]').textContent = PositioningLaws.LAWS[law.law].title + ' · ' + law.question;
-      });
-      el('ladderForm').addEventListener('submit', function (ev) {
-        ev.preventDefault();
-        addLadder();
-      });
-      el('ladderList').addEventListener('pointerdown', function (ev) {
-        if (!ev.target.classList.contains('wo-ladder-name')) return;
-        ladderDrag = rungFrom(ev.target);
-        ladderDrag.li.classList.add('is-dragging');
-      });
-      document.addEventListener('pointerup', function (ev) {
-        if (!ladderDrag) return;
-        var from = ladderDrag;
-        ladderDrag = null;
-        from.li.classList.remove('is-dragging');
-        var over = (document.elementFromPoint && document.elementFromPoint(ev.clientX, ev.clientY)) || ev.target;
-        var to = rungFrom(over);
-        if (from.li.isConnected && to && to.ladder === from.ladder && to.rung !== from.rung) moveRung(from.ladder, from.rung, to.rung);
-      });
-    }
-
-    /** Keep the card as a setting, for every draft; redraw the Lab, whose positioning lens reads it. Signed in, it syncs. */
-    function savePositioning() {
-      state.settings.positioning = editedPositioning();
-      saveSettings();
-      drawPositioningForm(function (fields, texts) { fields.forEach(function (field, i) { app.fields.draw(field, texts[i]); }); });
-      refreshStatsAndLabIndicators();
-      renderIdeas();
-      syncSoon();
-      showToast('Positioning card kept');
-    }
-
-    function wireProblemsAndPositioning() {
-      [['problemsPain', ProblemLog.PAINS], ['problemsFit', ProblemLog.FITS]].forEach(function (pair) {
-        pair[1].forEach(function (c) {
-          var opt = document.createElement('option');
-          opt.value = c.id;
-          opt.textContent = c.label;
-          el(pair[0]).appendChild(opt);
-        });
-      });
-      shelfForm('problems', -1);
-      el('problemsNotes').addEventListener('input', renderProblemOffers);
-      el('positioningForm').addEventListener('submit', function (ev) {
-        ev.preventDefault();
-        savePositioning();
-      });
-      wireLadders();
-    }
-
     function renderLabDrawer() {
       renderPhraseSources();
       renderLabClearWriting();
@@ -59266,9 +57711,6 @@ SOFTWARE.</pre>
       renderAiReaders: renderAiReaders,
       askAiReader: askAiReader,
       wireAiOptions: wireAiOptions,
-      renderProblems: renderProblems,
-      renderPositioning: renderPositioning,
-      wireProblemsAndPositioning: wireProblemsAndPositioning,
       renderLabDrawer: renderLabDrawer
     };
   }
@@ -69761,7 +68203,6 @@ SOFTWARE.</pre>
   var DraftLists = root.WriteOnDraftLists;
   var Jargon = root.WriteOnJargon;
   var Policy = root.WriteOnStoragePolicy;
-  var Positioning = root.WriteOnPositioning;
   var Settings = root.WriteOnSettings;
   var ShelfSync = root.WriteOnShelfSync;
   var Sync = root.WriteOnSync;
@@ -69770,7 +68211,7 @@ SOFTWARE.</pre>
 
   // What makes two entries of a list one; in the other lists, those that are the same.
   var LIST_KEYS = Object.assign({}, ShelfSync.KEYS, {
-    positioning: Positioning.placeOf, jargonGlossary: Jargon.keyOf, phraseWatchList: WatchList.keyOf, phraseNeverCheck: WatchList.keyOf
+    jargonGlossary: Jargon.keyOf, phraseWatchList: WatchList.keyOf, phraseNeverCheck: WatchList.keyOf
   });
 
   var MOMENT_MS = 2000; // longer than another process takes to see what this one stored
@@ -78135,8 +76576,6 @@ SOFTWARE.</pre>
   var Jargon = globalThis.WriteOnJargon;
   var PromptCards = globalThis.WriteOnPromptCards;
   var Shelves = globalThis.WriteOnShelves;
-  var ProblemLog = globalThis.WriteOnProblemLog;
-  var Positioning = globalThis.WriteOnPositioning;
   var Readability = globalThis.WriteOnReadability;
   var ReadAloud = globalThis.WriteOnReadAloud;
   var Preflight = globalThis.WriteOnPreflight;
@@ -78348,7 +76787,7 @@ SOFTWARE.</pre>
   var SyncedLists = globalThis.WriteOnSyncedLists;
   var LIST_SCREENS = {
     proofShelf: Shelves.proofShelf, customerWords: Shelves.customerWords, swipeFile: Shelves.swipeFile,
-    problemLog: ProblemLog.list, positioning: Positioning.list, lawWeek: LawWeek.list
+    lawWeek: LawWeek.list
   };
 
   var appContext = {
@@ -78446,8 +76885,6 @@ SOFTWARE.</pre>
     // What the Lab's tools (src/lab-tools-ui.js: the idea tools, the shelves and Review ink) still use of app.js.
     popoverIds: function () { return POPOVER_IDS; },
     renderAiTakes: function (blk) { return labDrawerUi.renderAiTakes(blk); },
-    renderPositioning: function () { return labDrawerUi.renderPositioning(); },
-    renderProblems: function () { return labDrawerUi.renderProblems(); },
     labButton: function (label, className, onClick) { return labFindingsUi.labButton(label, className, onClick); },
     draftKind: function (doc) { return labFindingsUi.draftKind(doc); },
     findBlockIndex: findBlockIndex
@@ -79240,10 +77677,8 @@ SOFTWARE.</pre>
   var addTake = labToolsUi.addTake;
   var proofLine = labToolsUi.proofLine;
   var SHELVES = labToolsUi.SHELVES;
-  var setShelf = labToolsUi.setShelf;
   var shelfForm = labToolsUi.shelfForm;
   var saveShelfForm = labToolsUi.saveShelfForm;
-  var renderShelfList = labToolsUi.renderShelfList;
   var briefProblem = labToolsUi.briefProblem;
   var renderRecurring = labToolsUi.renderRecurring;
   var SVG_NS = labToolsUi.SVG_NS;
@@ -79386,11 +77821,10 @@ SOFTWARE.</pre>
   // The brief's rows for who else reads this (src/brief-readers-ui.js).
   var briefReadersUi = globalThis.WriteOnBriefReadersUi.install(appContext);
 
-  // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI options fold, the problem log, the positioning card and the drawer itself.
+  // The Lab drawer and its advice (src/lab-drawer-ui.js): the AI options fold and the drawer itself.
   Object.assign(appContext, {
     addTake: addTake,
     fetchAiReport: fetchAiReport,
-    handText: handText,
     ideaButton: ideaButton,
     readerItem: readerItem,
     renderEchoRadarList: renderEchoRadarList,
@@ -79399,20 +77833,16 @@ SOFTWARE.</pre>
     renderPhraseSources: renderPhraseSources,
     renderReadersReport: renderReadersReport,
     renderRhythmSummary: renderRhythmSummary,
-    renderShelfList: renderShelfList,
     renderStyleGuidesSection: renderStyleGuidesSection,
     renderThingsToVerify: renderThingsToVerify,
     renderWorkshop: renderWorkshop,
     reportToast: reportToast,
-    setShelf: setShelf,
-    shelfForm: shelfForm,
     workshopBlock: workshopBlock
   });
   var labDrawerUi = globalThis.WriteOnLabDrawerUi.install(appContext);
   var askAiTakes = labDrawerUi.askAiTakes;
   var askAiReader = labDrawerUi.askAiReader;
   var wireAiOptions = labDrawerUi.wireAiOptions;
-  var wireProblemsAndPositioning = labDrawerUi.wireProblemsAndPositioning;
   var renderLabDrawer = labDrawerUi.renderLabDrawer;
 
   // Links and pasting (src/links-ui.js): the text paste, the link box and bare addresses. It and the right-click menu need each other.
@@ -80089,7 +78519,6 @@ SOFTWARE.</pre>
       opt.textContent = k.label;
       el('proofKind').appendChild(opt);
     });
-    wireProblemsAndPositioning();
     Object.keys(SHELVES).forEach(function (name) {
       el(name + 'Form').addEventListener('submit', function (ev) {
         ev.preventDefault();

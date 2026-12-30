@@ -13,7 +13,6 @@
   var Core = root.WriteOnCore;
   var Marketing = root.WriteOnMarketingChecks;
   var PieceKinds = root.WriteOnPieceKinds;
-  var ProblemLog = root.WriteOnProblemLog;
   var PromptCards = root.WriteOnPromptCards;
   var Quotes = root.WriteOnQuotes;
   var ReviewInk = root.WriteOnReviewInk;
@@ -42,8 +41,6 @@
     var refreshStatsAndLabIndicators = app.refreshStatsAndLabIndicators;
     var renderAiTakes = app.renderAiTakes;
     var renderPageBlocks = app.renderPageBlocks;
-    var renderPositioning = app.renderPositioning;
-    var renderProblems = app.renderProblems;
     var renderSingleBlock = app.renderSingleBlock;
     var saveSettings = app.saveSettings;
     var saveToStorage = app.saveToStorage;
@@ -98,7 +95,7 @@
       });
       var render = {
         cards: renderIdeaCard, scaffolds: renderScaffolds, headlines: renderWorkshop, ladder: renderLadder,
-        proof: renderShelf, words: renderWords, swipe: renderShelf, problems: renderProblems, positioning: renderPositioning
+        proof: renderShelf, words: renderWords, swipe: renderShelf
       };
       render[ideas.tab]();
     }
@@ -346,22 +343,6 @@
         more: function (e) {
           return ideaButton('Keep in Overflow', 'wo-btn-plain wo-btn-xs', function () { keepInOverflow(e.text, 'Line kept in Overflow'); });
         }
-      },
-      // The problem log (issue #147, TS3, P1; src/problem-log.js): shown ranked, how often × how painful × fit.
-      problems: {
-        setting: 'problemLog', kept: ProblemLog.list, add: 'Log it', first: 'problemsText',
-        blank: { text: '', who: '', heard: 1, pain: 'costly', now: '', fit: 'fits' },
-        fields: { text: 'problemsText', who: 'problemsWho', heard: 'problemsHeard', pain: 'problemsPain', now: 'problemsNow', fit: 'problemsFit' },
-        text: function (e) { return e.text; },
-        line: ProblemLog.line,
-        order: function (list) { return ProblemLog.ranked(list); },
-        more: function (e, index) {
-          var btn = ideaButton('Heard again', 'wo-btn-plain wo-btn-xs', function () {
-            setShelf('problems', ProblemLog.heardAgain(state.settings.problemLog, index));
-          });
-          btn.setAttribute('aria-label', 'Heard “' + e.text + '” again');
-          return btn;
-        }
       }
     };
 
@@ -397,7 +378,7 @@
         var entry = state.settings[SHELVES[name].setting][editedAt(name)];
         if (entry) eachShelfField(name, entry, function (field, text) { app.fields.follow([field], [text]); });
       });
-      if (SHELVES[ideas.tab] || ideas.tab === 'positioning') app.fields.keeping('ideasModal', renderIdeas);
+      if (SHELVES[ideas.tab]) app.fields.keeping('ideasModal', renderIdeas);
     }
 
     /** Keep the shelf, normalised, as a setting; then redraw its tab and the Lab's cards that offer it. Signed in, it syncs (CM12). */
@@ -457,17 +438,11 @@
       return li;
     }
 
-    /** A shelf's entries in its order (the problem log ranked), each with its place in the stored list. */
-    function shelfRows(name, list) {
-      if (SHELVES[name].order) return SHELVES[name].order(list);
-      return list.map(function (entry, index) { return { entry: entry, index: index }; });
-    }
-
     function renderShelfList(name) {
       var list = state.settings[SHELVES[name].setting];
       var holder = el(name + 'List');
       holder.innerHTML = '';
-      shelfRows(name, list).forEach(function (r) { holder.appendChild(shelfItem(name, r.entry, r.index)); });
+      list.forEach(function (entry, index) { holder.appendChild(shelfItem(name, entry, index)); });
       el(name + 'Empty').classList.toggle('wo-hidden', list.length > 0);
     }
 
@@ -797,10 +772,8 @@
       addTake: addTake,
       proofLine: proofLine,
       SHELVES: SHELVES,
-      setShelf: setShelf,
       shelfForm: shelfForm,
       saveShelfForm: saveShelfForm,
-      renderShelfList: renderShelfList,
       briefProblem: briefProblem,
       renderRecurring: renderRecurring,
       SVG_NS: SVG_NS,

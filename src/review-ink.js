@@ -75,8 +75,7 @@
     adverb: function (f) { return first(f) + ': a stronger verb?'; },
     buzzword: function (f) { return first(f) + ': what do you mean, exactly?'; },
     concrete: function () { return 'An example, a number or a story?'; },
-    firstSentence: function (f) { return f.wordCount + ' words to start. Shorter, to get the second read?'; },
-    rivalWord: function (f) { return first(f) + ': a rival’s word. Which word is yours?'; }
+    firstSentence: function (f) { return f.wordCount + ' words to start. Shorter, to get the second read?'; }
   };
 
   function clip(text) {
@@ -106,8 +105,7 @@
     veryLongSentence: 'Gowers, Plain Words',
     buzzword: 'GOV.UK style guide',
     concrete: 'Heath, Made to Stick',
-    firstSentence: 'Sugarman, the first sentence',
-    rivalWord: 'Ries & Trout, Exclusivity'
+    firstSentence: 'Sugarman, the first sentence'
   };
 
   var LENS_NAMES = {

@@ -23,7 +23,7 @@ var STEP = 'var(--wo-chrome-step)';
 
 // Why a size stays as written.
 var PAGE = 'what is on the page: its text, its marks and what is drawn among them follow the page\'s own size';
-var HAND = 'Review ink and the handwriting of the positioning notes: drawn to sit on the page';
+var HAND = 'Review ink\'s handwriting: drawn to sit on the page';
 var GLYPH = 'an icon drawn as a letter: its size is its box';
 var SAMPLE = 'a sample of the page\'s own text in Settings';
 var TOUCH = 'by touch a field is 16 px, the least iOS leaves unzoomed';
@@ -45,9 +45,6 @@ var KEPT = {
   'review-ink.css .wo-hand-num': HAND,
   'review-ink.css .wo-hand-note': HAND,
   'review-ink.css .wo-hand-tally': HAND,
-  'positioning.css .wo-law-asks, .wo-ladder-asks': HAND,
-  'positioning.css .wo-ladder-field': HAND,
-  'positioning.css .wo-ladder-name': HAND,
   'buttons.css .wo-icon-btn': GLYPH,
   'buttons.css .wo-icon-btn-sm': GLYPH,
   'dialogs.css .wo-settings-tab::after': GLYPH,
