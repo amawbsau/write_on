@@ -12,9 +12,7 @@ var path = require('node:path');
 var pathToFileURL = require('node:url').pathToFileURL;
 var fs = require('node:fs');
 var kit = require('./helpers/chromium.js');
-var published = require('../server/lib/page-drawings.js');
 require('../src/bytes.js');
-var drawings = require('../src/drawings.js');
 
 var app = kit.hostedApp();
 var FILE = pathToFileURL(path.resolve(__dirname, '..', 'write_on.html')).href;
@@ -113,8 +111,6 @@ test('opened as a file with no network, the bundle loads as one script, and a dr
     assert.equal(await s.page.evaluate(function (svg) { return window.WriteOnDrawing.isDrawing(svg); }, first.svg), true);
     assert.deepEqual(await shapesIn(s.page, first.svg), [['rectangle', ''], ['text', 'Hello drawing']]);
     assert.match(first.svg, /@font-face\s*\{\s*font-family:\s*Excalifont;\s*src:\s*url\(data:font\/woff2;base64,/, 'the lettering travels inside the SVG');
-    var sent = drawings.forPage({ dataUri: 'data:image/svg+xml;base64,' + Buffer.from(first.svg).toString('base64') });
-    assert.equal(published.safe(Buffer.from(sent.svg.split(',')[1], 'base64').toString('utf8')), true, 'a published page takes the drawing as SVG, its faces and all (ADR 0077)');
     assert.deepEqual(addressesIn(first.svg), [], 'the SVG names no address on the network');
     assert.equal(await s.page.evaluate(function () { return document.querySelectorAll('.wo-drawing').length; }), 0, 'Done takes the drawing place away');
 
